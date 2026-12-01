@@ -10,6 +10,7 @@ use phi_script::ScriptRuntime;
 use serde_json::Value;
 
 const FRAME: f32 = 1.0 / 60.0;
+const LAMPS: [&str; 5] = ["Lamp1", "Lamp2", "Lamp3", "Lamp4", "Lamp5"];
 
 struct Game {
     app: App,
@@ -22,7 +23,10 @@ impl Game {
 
     /// Starts with no Glooms, for tests of the other rules.
     fn start_without_glooms() -> Self {
-        Self::start_with(|app| set_property(app, "Night", "glooms", 0.into()))
+        Self::start_with(|app| {
+            set_property(app, "Night", "glooms", 0.into());
+            set_property(app, "Night", "extraGloomsEachNight", 0.into());
+        })
     }
 
     fn start_with(change_scene: impl FnOnce(&mut App)) -> Self {
@@ -101,6 +105,12 @@ impl Game {
         hud.bars.first().expect("the screen shows the oil").fill
     }
 
+    /// The window title gives the state of the game.
+    fn title(&self) -> &str {
+        let hud = self.app.world.get_resource::<HudOverlay>().unwrap();
+        &hud.status_title
+    }
+
     fn glooms(&self) -> Vec<Vec3> {
         self.app
             .world
@@ -123,6 +133,41 @@ impl Game {
             .into_iter()
             .map(|gloom| Vec2::new(gloom.x - center.x, gloom.z - center.z).length())
             .fold(f32::INFINITY, f32::min)
+    }
+
+    /// Plays one frame in the way that a careful player would.
+    /// It refills the lantern early, lights the nearest dark lamp and sprints away from Glooms.
+    fn play_a_frame(&mut self, is_refilling: &mut bool) {
+        let warden = self.position("Warden");
+        let ground_distance = |target: Vec3| Vec2::new(target.x - warden.x, target.z - warden.z);
+
+        if self.oil() < 0.45 {
+            *is_refilling = true;
+        } else if self.oil() > 0.98 {
+            *is_refilling = false;
+        }
+
+        let lamp = LAMPS
+            .into_iter()
+            .filter(|lamp| self.brightness(lamp) == 0.0)
+            .min_by(|a, b| {
+                let a = ground_distance(self.position(a)).length();
+                let b = ground_distance(self.position(b)).length();
+                a.total_cmp(&b)
+            });
+        let (goal, stop_distance) = match lamp {
+            Some(lamp) if !*is_refilling => (self.position(lamp), 1.5),
+            _ => (self.position("Hearth"), 2.2),
+        };
+
+        let offset = ground_distance(goal);
+        let has_arrived = offset.length() <= stop_distance;
+        let direction = if has_arrived { Vec2::ZERO } else { offset.normalize() };
+        let gloom_is_near = self.nearest_gloom_to("Warden") < 3.0;
+        self.walk(direction.x, direction.y);
+        self.hold("light", has_arrived && !*is_refilling);
+        self.hold("sprint", gloom_is_near && !has_arrived);
+        self.run(FRAME);
     }
 
     fn brightness(&self, name: &str) -> f32 {
@@ -299,4 +344,71 @@ fn glooms_do_not_enter_the_light_of_the_hearth_or_a_burning_lamp() {
         game.run(FRAME);
         assert!(game.nearest_gloom_to("Lamp2") > 3.0);
     }
+}
+
+#[test]
+fn an_empty_lantern_ends_the_night_until_the_player_starts_again() {
+    let mut game = Game::start_without_glooms();
+    game.walk_to("Lamp2", 3.0);
+    game.hold("light", true);
+    game.run(35.0);
+    assert!(game.title().contains("went out"), "{}", game.title());
+
+    let position = game.position("Warden");
+    game.walk(1.0, 0.0);
+    game.run(2.0);
+    assert!(game.position("Warden").distance(position) < 0.01);
+    assert!(game.title().contains("went out"), "the player must release the action first");
+
+    game.walk(0.0, 0.0);
+    game.hold("light", false);
+    game.run(0.2);
+    game.hold("light", true);
+    game.run(0.2);
+    assert!(game.title().contains("Night 1 of 3"), "{}", game.title());
+    assert!(game.oil() > 0.95);
+}
+
+#[test]
+fn dawn_starts_a_harder_night_after_all_five_lamps_burn() {
+    let mut game = Game::start();
+    let first_night = game.glooms().len();
+    let mut is_refilling = false;
+    for _ in 0..60 * 120 {
+        game.play_a_frame(&mut is_refilling);
+        if game.title().contains("Dawn") {
+            break;
+        }
+    }
+    assert!(game.title().contains("Dawn"), "{}", game.title());
+    assert!(LAMPS.iter().all(|lamp| game.brightness(lamp) > 0.0));
+    assert!(game.glooms().is_empty());
+
+    game.walk(0.0, 0.0);
+    game.hold("light", false);
+    game.run(6.0);
+    assert!(game.title().contains("Night 2 of 3"), "{}", game.title());
+    assert!(LAMPS.iter().all(|lamp| game.brightness(lamp) == 0.0));
+    assert!(game.glooms().len() > first_night);
+}
+
+#[test]
+fn a_careful_player_can_win_all_three_nights_and_play_again() {
+    let mut game = Game::start();
+    let mut is_refilling = false;
+    for _ in 0..60 * 420 {
+        game.play_a_frame(&mut is_refilling);
+        assert!(!game.title().contains("went out"), "the player lost");
+        if game.title().contains("You kept the light") {
+            break;
+        }
+    }
+    assert!(game.title().contains("You kept the light"), "{}", game.title());
+
+    game.walk(0.0, 0.0);
+    game.hold("light", false);
+    game.run(2.0);
+    game.hold("light", true);
+    game.run(0.2);
+    assert!(game.title().contains("Night 1 of 3"), "{}", game.title());
 }
