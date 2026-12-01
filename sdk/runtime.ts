@@ -6,6 +6,7 @@ import {
   type EntityBlueprint,
   type SceneAccessor,
 } from "./entity";
+import { EntityValues } from "./EntityValues";
 import { Color } from "./math";
 import {
   Audio,
@@ -67,8 +68,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
   private readonly entities = new Map<number, Entity>();
   /** Entities stay here until they are added, so an error in one is reported in each phase. */
   private readonly entitiesToAdd: WireEntity[] = [];
-  /** The last data that Rust and the scripts both had for each entity. */
-  private readonly sharedData = new Map<number, string>();
+  private readonly sharedValues = new Map<number, EntityValues>();
   private pendingCommands: OutCommand[] = [];
   private nextLocalId = -1;
 
@@ -131,7 +131,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
       comp.onDestroy();
     }
     this.entities.delete(entity.id);
-    this.sharedData.delete(entity.id);
+    this.sharedValues.delete(entity.id);
     this.pendingCommands.push({ op: "despawn", id: entity.id });
   }
 
@@ -293,7 +293,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
       }
     }
     this.entities.set(we.id, entity);
-    this.sharedData.set(we.id, JSON.stringify(this.serializeEntity(entity)));
+    this.hasChanged(entity);
   }
 
   /** Removes the entities that another tool removed from the world. */
@@ -305,7 +305,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
           comp.onDestroy();
         }
         this.entities.delete(id);
-        this.sharedData.delete(id);
+        this.sharedValues.delete(id);
       }
     }
   }
@@ -314,12 +314,20 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
   private flushEntityStateUpdates(): void {
     for (const e of this.entities.values()) {
       if (!e._alive) continue;
-      const data = this.serializeEntity(e);
-      const json = JSON.stringify(data);
-      if (json === this.sharedData.get(e.id)) continue;
-      this.sharedData.set(e.id, json);
-      this.pendingCommands.push({ op: "sync_entity", id: e.id, ...data });
+      if (this.hasChanged(e)) {
+        this.pendingCommands.push({ op: "sync_entity", id: e.id, ...this.serializeEntity(e) });
+      }
     }
+  }
+
+  /** Finds out if an entity changed since the last call, and stores its current values. */
+  private hasChanged(e: Entity): boolean {
+    let values = this.sharedValues.get(e.id);
+    if (!values) {
+      values = new EntityValues();
+      this.sharedValues.set(e.id, values);
+    }
+    return values.update(e);
   }
 
   private serializeSpawn(e: Entity): OutCommand {
