@@ -38,7 +38,14 @@ fn handle_run(args: &[String]) {
         std::process::exit(1);
     };
 
-    let mode = if args.iter().any(|a| a == "--mcp") {
+    if let Err(err) = run_project(project_dir, run_mode(&args[1..])) {
+        eprintln!("Error running project '{project_dir}': {err}");
+        std::process::exit(1);
+    }
+}
+
+fn run_mode(args: &[String]) -> RunMode {
+    if args.iter().any(|a| a == "--mcp") {
         RunMode::McpStdio
     } else if let Some(pos) = args.iter().position(|a| a == "--screenshot") {
         let output_path = args
@@ -63,11 +70,6 @@ fn handle_run(args: &[String]) {
             .cloned()
             .or_else(|| Some(DEFAULT_RPC_ADDR.to_string()));
         RunMode::Windowed { rpc_addr }
-    };
-
-    if let Err(err) = run_project(project_dir, mode) {
-        eprintln!("Error running project '{project_dir}': {err}");
-        std::process::exit(1);
     }
 }
 
