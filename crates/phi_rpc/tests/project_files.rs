@@ -3,7 +3,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use phi_rpc::{RpcSession, RpcTcpServer};
+use phi_core::App;
+use phi_rpc::{RpcDispatcher, RpcSession, RpcTcpServer};
+use phi_scene::ScenePlugin;
+use serde_json::{Value, json};
 
 /// Makes an empty project folder for one test.
 fn project(name: &str) -> PathBuf {
@@ -52,4 +55,20 @@ fn phi_does_not_write_through_a_symbolic_link_to_a_different_folder() {
     let server = RpcTcpServer::start().unwrap();
     assert!(server.session().save(&project).is_err());
     assert_eq!(fs::read_dir(&outside).unwrap().count(), 0);
+}
+
+fn capture(project: &Path, params: Value) -> Result<Value, String> {
+    let mut app = App::new();
+    app.add_plugin(ScenePlugin);
+    let mut dispatcher = RpcDispatcher::new(64, 64);
+    let _ = project;
+    dispatcher.dispatch(&mut app, "render.capture", params)
+}
+
+#[test]
+fn a_capture_does_not_go_to_a_path_outside_the_project() {
+    let outside = project("capture_target").join("escape.png");
+    let project = project("capture_path");
+    let result = capture(&project, json!({ "output_path": outside }));
+    assert!(!outside.exists(), "{result:?}");
 }
