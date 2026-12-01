@@ -48,3 +48,18 @@ fn a_web_request_does_not_write_a_file() {
     ));
     assert!(!file.exists(), "a web request wrote {}", file.display());
 }
+
+const SPAWN: &str = r#"{"jsonrpc":"2.0","id":2,"method":"scene.spawn","params":{}}"#;
+
+#[test]
+fn a_command_without_the_token_has_no_effect() {
+    let app = send_to_server(format!("{SPAWN}\n"));
+    assert_eq!(app.world.entity_count(), 0);
+}
+
+#[test]
+fn a_command_after_an_incorrect_token_has_no_effect() {
+    let login = r#"{"jsonrpc":"2.0","id":1,"method":"session.authenticate","params":{"token":"incorrect"}}"#;
+    let app = send_to_server(format!("{login}\n{SPAWN}\n"));
+    assert_eq!(app.world.entity_count(), 0);
+}
