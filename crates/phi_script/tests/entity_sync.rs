@@ -1,6 +1,6 @@
 //! Tests how entities move between the Rust world and the scripts.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use phi_core::{App, Color, Entity, Tag, Transform2D, Transform3D, Vec2};
 use phi_input::InputPlugin;
@@ -16,10 +16,17 @@ fn start() -> (App, Entity) {
 
 /// Starts the scripts in a fixture folder, with the component on one entity.
 fn start_with(fixture: &str, component: &str) -> (App, Entity) {
-    let entry_file = Path::new(env!("CARGO_MANIFEST_DIR"))
+    start_with_file(&fixture_file(fixture), component)
+}
+
+fn fixture_file(fixture: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures")
         .join(fixture)
-        .join("index.ts");
+        .join("index.ts")
+}
+
+fn start_with_file(entry_file: &Path, component: &str) -> (App, Entity) {
     let mut app = App::new();
     app.add_plugin(ScenePlugin)
         .add_plugin(InputPlugin::default())
@@ -235,11 +242,7 @@ fn a_script_error_does_not_send_accepted_changes_again() {
     assert_eq!(position(&app, entity).x, 5.0);
     expect_error(&app);
 
-    app.world
-        .get_component_mut::<Transform2D>(entity)
-        .unwrap()
-        .position
-        .x = 10.0;
+    set_x(&mut app, entity, 10.0);
     app.step_frames(4, 1.0 / 60.0);
     assert_eq!(position(&app, entity).x, 10.0);
 }
