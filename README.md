@@ -19,6 +19,9 @@ cargo run -p phi_cli -- run examples/neon_survivors
 # Play Example #2: Crystal Runner 3D (3D hovercraft game, PBR + dynamic point lights)
 cargo run -p phi_cli -- run examples/crystal_runner_3d
 
+# Play Example #3: Lampwarden (light all five lamps before your oil runs out)
+cargo run -p phi_cli -- run examples/lampwarden
+
 # Scaffold a brand-new 2D or 3D game project
 cargo run -p phi_cli -- new my_game
 cargo run -p phi_cli -- new my_3d_game --3d
@@ -77,7 +80,8 @@ phi-engine/
 │   └── phi_cli/          # Unified `phi` CLI (`phi run`, `phi new`, `phi rpc`)
 ├── examples/
 │   ├── neon_survivors/   # Playable 2D arcade game (pure phi.toml + JSON scene + TypeScript)
-│   └── crystal_runner_3d/# Playable 3D hovercraft game (pure phi.toml + JSON scene + TypeScript)
+│   ├── crystal_runner_3d/# Playable 3D hovercraft game (pure phi.toml + JSON scene + TypeScript)
+│   └── lampwarden/       # Playable 3D game with three nights, lamps and Glooms
 ├── docs/                 # Architecture, rendering, scripting, RPC/MCP, netcode, ADRs
 └── site/                 # Documentation site (https://alexanderwanyoike.github.io/phi-engine/)
 ```
