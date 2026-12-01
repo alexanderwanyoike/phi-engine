@@ -13,10 +13,10 @@ You need these tools:
 - [Rust](https://www.rust-lang.org/tools/install) to build the engine
 - [Bun](https://bun.sh/docs/installation) to bundle the TypeScript files
 
-On Ubuntu or Debian, also install the sound, input and graphics packages:
+On Ubuntu or Debian, also install the C compiler and the sound, input and graphics packages:
 
 ```bash
-sudo apt-get install libasound2-dev libudev-dev pkg-config mesa-vulkan-drivers
+sudo apt-get install build-essential libasound2-dev libudev-dev pkg-config mesa-vulkan-drivers
 ```
 
 CI builds and tests Phi on Ubuntu. We did not test Phi on Windows or macOS.
