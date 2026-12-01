@@ -91,12 +91,30 @@ jobs:
     steps:
       - name: Check all results
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          BASE_REF: ${{ github.base_ref }}
+          CODE: ${{ needs.changes.outputs.code }}
+          CHANGES: ${{ needs.changes.result }}
+          SOURCE: ${{ needs.release-source.result }}
+          TESTS: ${{ needs.check-and-test.result }}
+          BUILD: ${{ needs.release-build.result }}
         run: |
-          echo "Results: $RESULTS"
-          for result in $RESULTS; do
-            case "$result" in
-              success | skipped) ;;
-              *) exit 1 ;;
-            esac
-          done
+          expect() {
+            echo "$1: $2 (expected $3)"
+            [ "$2" = "$3" ] || exit 1
+          }
+
+          expect changes "$CHANGES" success
+          case "$CODE" in
+            true) tests=success ;;
+            false) tests=skipped ;;
+            *) echo "::error::The code change result is missing."; exit 1 ;;
+          esac
+          expect check-and-test "$TESTS" "$tests"
+
+          if [ "$BASE_REF" = main ]; then
+            expect release-source "$SOURCE" success
+            expect release-build "$BUILD" "$tests"
+          else
+            expect release-source "$SOURCE" skipped
+            expect release-build "$BUILD" skipped
+          fi
