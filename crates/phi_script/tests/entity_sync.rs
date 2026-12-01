@@ -47,8 +47,20 @@ fn add_item(app: &mut App) -> Entity {
 
 fn run(app: &mut App) {
     app.step_frames(2, 1.0 / 60.0);
+    expect_no_error(app);
+}
+
+fn last_error(app: &App) -> Option<&str> {
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
-    assert!(runtime.last_error.is_none(), "{:?}", runtime.last_error);
+    runtime.last_error.as_deref()
+}
+
+fn expect_no_error(app: &App) {
+    assert_eq!(last_error(app), None);
+}
+
+fn expect_error(app: &App) {
+    assert!(last_error(app).is_some(), "the script step did not fail");
 }
 
 fn position(app: &App, entity: Entity) -> Vec2 {
@@ -144,8 +156,7 @@ fn scripts_send_a_change_to_each_field() {
         );
         before = after;
     }
-    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
-    assert!(runtime.last_error.is_none(), "{:?}", runtime.last_error);
+    expect_no_error(&app);
 }
 
 #[test]
@@ -155,8 +166,7 @@ fn scripts_send_changes_again_after_rust_rejects_them() {
     app.world.insert_component(moved, Transform2D::default());
     app.world.insert_component(moved, script("MoveOnce"));
     app.step_frames(3, 1.0 / 60.0);
-    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
-    assert!(runtime.last_error.is_some(), "Rust did not reject the invalid number");
+    expect_error(&app);
 
     app.step_frames(3, 1.0 / 60.0);
     assert_eq!(position(&app, moved).x, 5.0);
@@ -171,8 +181,7 @@ fn start_with_rejected_entity() -> (App, Entity, Entity) {
     add_item(&mut app);
 
     app.step_frames(2, 1.0 / 60.0);
-    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
-    assert!(runtime.last_error.is_some(), "the scripts did not reject the entity");
+    expect_error(&app);
     assert_eq!(position(&app, counter).x, 0.0);
     (app, counter, rejected)
 }
@@ -212,8 +221,7 @@ fn a_script_error_does_not_send_accepted_changes_again() {
     app.world.insert_component(thrower, script("ThrowInUpdate"));
     app.step_frames(5, 1.0 / 60.0);
     assert_eq!(position(&app, entity).x, 5.0);
-    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
-    assert!(runtime.last_error.is_some(), "the script did not cause an error");
+    expect_error(&app);
 
     app.world
         .get_component_mut::<Transform2D>(entity)
@@ -229,8 +237,7 @@ fn scripts_keep_a_change_after_an_error_during_the_comparison() {
     let (mut app, entity) = start_with("comparison_error", "InvalidColor");
     app.world.insert_component(entity, Sprite2D::default());
     app.step_frames(2, 1.0 / 60.0);
-    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
-    assert!(runtime.last_error.is_some(), "the comparison did not cause an error");
+    expect_error(&app);
 
     app.step_frames(3, 1.0 / 60.0);
     assert_eq!(position(&app, entity).x, 5.0);
@@ -251,8 +258,7 @@ fn scripts_add_an_entity_once_when_they_reject_the_next_entity() {
     app.world.insert_component(rejected, script("StrictSpeed"));
     set_speed(&mut app, rejected, -1);
     app.step_frames(3, 1.0 / 60.0);
-    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
-    assert!(runtime.last_error.is_some(), "the scripts did not reject the entity");
+    expect_error(&app);
 
     set_speed(&mut app, rejected, 1);
     app.step_frames(2, 1.0 / 60.0);
@@ -265,8 +271,7 @@ fn scripts_start_an_entity_once_when_a_different_script_causes_an_error() {
     let thrower = app.world.spawn();
     app.world.insert_component(thrower, script("ThrowOnce"));
     app.step_frames(3, 1.0 / 60.0);
-    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
-    assert!(runtime.last_error.is_some(), "the script did not cause an error");
+    expect_error(&app);
     assert_eq!(position(&app, counter), Vec2::ONE);
 }
 
