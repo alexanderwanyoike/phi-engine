@@ -6,131 +6,122 @@
     <title>Game Guide | Phi Engine</title>
     <meta
       name="description"
-      content="Step-by-step guide to creating 2D and 3D games in Phi Engine using phi.toml, declarative JSON scenes, data-driven input maps, and TypeScript Component classes."
+      content="Step-by-step handbook for building 2D and 3D games in Phi Engine with phi.toml, JSON scenes, InputMap bindings, and object-oriented TypeScript Components."
     />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <header class="topbar">
-      <div class="topbar-inner">
+    <header class="masthead">
+      <div class="masthead-inner">
         <a class="brand" href="index.html">
-          <span class="brand-glyph">//</span>
-          <span>Phi</span>
-          <span class="brand-sub">engine</span>
+          <svg class="phi-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="16" />
+            <line x1="14.36" y1="4" x2="14.36" y2="20" />
+            <line x1="14.36" y1="13.88" x2="22" y2="13.88" />
+          </svg>
+          <span>Phi Engine</span>
         </a>
-        <nav class="nav-center">
-          <a class="active" href="guide.html">Game Guide</a>
-          <a href="sdk.html">SDK Reference</a>
-          <a href="index.html#examples">Examples</a>
-          <a href="index.html#architecture">Architecture</a>
-        </nav>
-        <div class="nav-right">
-          <span>v0.1</span>
+        <nav class="nav-bar">
+          <a class="keep-mobile active" href="guide.html">Guide</a>
+          <a class="keep-mobile" href="sdk.html">SDK</a>
+          <a href="index.html">Overview</a>
           <a href="https://github.com/alexanderwanyoike/phi-engine" target="_blank" rel="noreferrer">GitHub</a>
-        </div>
+          <button id="theme-toggle" class="theme-btn" type="button">Dark slate</button>
+        </nav>
       </div>
     </header>
 
-    <div class="docs-layout">
-      <aside class="docs-sidebar">
-        <div class="sidebar-group">
-          <div class="sidebar-title">Getting Started</div>
-          <ul class="sidebar-links">
+    <div class="handbook">
+      <aside class="toc">
+        <div class="toc-group">
+          <div class="toc-heading">Project Setup</div>
+          <ul>
             <li><a href="#setup">1. Prerequisites &amp; CLI</a></li>
-            <li><a href="#project-layout">2. Project structure</a></li>
-            <li><a href="#input-map">3. Input maps in phi.toml</a></li>
-            <li><a href="#scenes">4. Authoring JSON scenes</a></li>
+            <li><a href="#layout">2. Folder layout</a></li>
+            <li><a href="#input">3. Input maps in phi.toml</a></li>
+            <li><a href="#scenes">4. Authoring scenes</a></li>
           </ul>
         </div>
-        <div class="sidebar-group">
-          <div class="sidebar-title">Gameplay &amp; Lifecycle</div>
-          <ul class="sidebar-links">
-            <li><a href="#lifecycle">5. Engine loop &amp; hooks</a></li>
-            <li><a href="#components">6. Writing Components</a></li>
-            <li><a href="#spawning">7. Spawning &amp; queries</a></li>
-            <li><a href="#building-3d">8. Building in 3D</a></li>
+        <div class="toc-group">
+          <div class="toc-heading">Gameplay</div>
+          <ul>
+            <li><a href="#lifecycle">5. Frame loop &amp; hooks</a></li>
+            <li><a href="#components">6. Component classes</a></li>
+            <li><a href="#queries">7. Spawning &amp; queries</a></li>
+            <li><a href="#three-d">8. Building in 3D</a></li>
           </ul>
         </div>
-        <div class="sidebar-group">
-          <div class="sidebar-title">Iteration &amp; Agents</div>
-          <ul class="sidebar-links">
-            <li><a href="#hot-reload">9. Hot-reload &amp; RPC/MCP</a></li>
+        <div class="toc-group">
+          <div class="toc-heading">Iteration</div>
+          <ul>
+            <li><a href="#rpc">9. Hot-reload, RPC &amp; MCP</a></li>
           </ul>
         </div>
       </aside>
 
-      <main class="docs-content">
-        <div class="index-label">Developer Guide</div>
+      <main class="prose">
+        <div class="section-label">Developer Handbook</div>
         <h1>How to build a game in Phi Engine</h1>
-        <p class="doc-intro">
-          This guide walks through creating a playable game from scratch: scaffolding the folder,
-          configuring inputs, declaring entities in a scene, writing object-oriented TypeScript components,
-          and running headless or live-connected playtests.
+        <p class="lead">
+          Follow these nine steps to go from an empty folder to a playable 2D or 3D game with
+          data-driven controls, declarative scenes, hot-reloading TypeScript components, and live
+          RPC or AI agent tooling.
         </p>
 
-        <h2 id="setup">1. Prerequisites and installing the phi CLI</h2>
+        <h2 id="setup">1. Prerequisites and running the examples</h2>
         <p>
-          You need two tools installed on your machine: Rust (<code>cargo</code>) to compile the engine
-          once, and <code>bun</code> to bundle TypeScript scripts cleanly for hot-reload.
+          Install Rust (<code>cargo</code>) to build the engine once, and <code>bun</code> to bundle
+          TypeScript game scripts cleanly.
         </p>
-        <div class="code-block">
-          <button class="copy-btn">Copy</button>
+        <div class="code-plate">
+          <button class="copy-btn" type="button">Copy</button>
           <pre><code>git clone https://github.com/alexanderwanyoike/phi-engine.git
 cd phi-engine
 
-# Build the unified phi binary and run the workspace test suite
+# Verify all engine crates and both playable games
 cargo test --workspace
 
-# Run the included 2D and 3D example games
+# Run the included 2D and 3D games
 cargo run -p phi_cli -- run examples/neon_survivors
 cargo run -p phi_cli -- run examples/crystal_runner_3d</code></pre>
         </div>
 
-        <h2 id="project-layout">2. Creating a project and folder structure</h2>
+        <h2 id="layout">2. Scaffolding a project</h2>
         <p>
-          A Phi game does not require a Rust crate or a <code>Cargo.toml</code>. Every game is a
-          self-contained directory loaded directly by <code>phi run</code>.
+          Games never need a Rust crate or <code>Cargo.toml</code>. Generate a fresh 2D or 3D folder
+          and run it directly through <code>phi</code>:
         </p>
-        <div class="code-block">
-          <button class="copy-btn">Copy</button>
-          <pre><code># Create a new 2D game project (pass --3d for a 3D PBR starter)
-cargo run -p phi_cli -- new my_game
+        <div class="code-plate">
+          <button class="copy-btn" type="button">Copy</button>
+          <pre><code>cargo run -p phi_cli -- new my_game        # 2D starter
+cargo run -p phi_cli -- new my_3d --3d     # 3D PBR starter
 cargo run -p phi_cli -- run my_game</code></pre>
         </div>
-        <p>The generated project contains three parts:</p>
-        <div class="code-block">
+        <div class="code-plate">
           <pre><code>my_game/
-├── phi.toml                 # Window size, bloom/color defaults, input bindings
+├── phi.toml                 # Window, bloom/color settings, and input bindings
 ├── scenes/
 │   └── main.scene.json      # Initial entities, transforms, sprites/meshes, scripts
 └── scripts/
-    ├── index.ts             # Registers Component classes with the engine runtime
+    ├── index.ts             # Registers Component classes by name
     └── PlayerController.ts  # One file per behavior Component</code></pre>
         </div>
 
-        <h2 id="input-map">3. Defining input actions and axes in phi.toml</h2>
+        <h2 id="input">3. Mapping inputs in phi.toml</h2>
         <p>
-          Phi never hardcodes gameplay verbs like "jump" or "shoot" inside the engine. Your game defines
-          its own actions (booleans) and axes (floats in <code>[-1, 1]</code>) inside <code>phi.toml</code>.
-          Each binding accepts keyboard keys, mouse buttons, or gamepad controls.
+          Phi does not hardcode verbs like "fire" or "jump" inside the engine. Declare your game's own
+          actions (booleans) and axes (<code>[-1, 1]</code> floats) in <code>phi.toml</code>:
         </p>
-        <div class="code-block">
-          <button class="copy-btn">Copy</button>
+        <div class="code-plate">
+          <button class="copy-btn" type="button">Copy</button>
           <pre><code>[project]
-name = "My Arena Game"
+name = "My Arena"
 entry_scene = "scenes/main.scene.json"
 scripts_entry = "scripts/index.ts"
 
 [window]
 width = 1280
 height = 720
-
-[post_process]
-bloom_enabled = true
-bloom_threshold = 0.85
-bloom_intensity = 0.52
-saturation = 1.24
-vibrance = 0.20
 
 [input.actions]
 shoot = [
@@ -140,42 +131,30 @@ shoot = [
 ]
 dash = [
   { device = "key", code = "Shift" },
-  { device = "mouse", code = "Right" },
   { device = "gamepad", code = "East" },
 ]
 
 [input.axes.move_x]
 positive = [{ device = "key", code = "D" }, { device = "key", code = "Right" }]
 negative = [{ device = "key", code = "A" }, { device = "key", code = "Left" }]
-gamepad_axis = "LeftStickX"
-
-[input.axes.move_y]
-positive = [{ device = "key", code = "W" }, { device = "key", code = "Up" }]
-negative = [{ device = "key", code = "S" }, { device = "key", code = "Down" }]
-gamepad_axis = "LeftStickY"</code></pre>
+gamepad_axis = "LeftStickX"</code></pre>
         </div>
         <p>
-          Inside any component script, query those names through <code>Input.action("shoot")</code>,
+          Query those bindings in any script using <code>Input.action("shoot")</code>,
           <code>Input.actionJustPressed("dash")</code>, or <code>Input.vector("move_x", "move_y")</code>.
-          Because actions are data-driven, controllers and automated playtests work with zero extra code.
         </p>
 
-        <h2 id="scenes">4. Authoring declarative scenes</h2>
+        <h2 id="scenes">4. Authoring declarative JSON scenes</h2>
         <p>
-          <code>scenes/main.scene.json</code> describes the initial world state: cameras, lighting, and
-          every starting entity. Each entity can carry a <code>transform2d</code> + <code>sprite2d</code>
-          (for 2D), a <code>transform3d</code> + <code>mesh3d</code> + optional <code>point_light</code>
-          (for 3D), and an array of <code>scripts</code> with initial inspector properties.
+          <code>scenes/main.scene.json</code> lists the camera, lights, and starting entities.
+          Attach TypeScript behaviors in the <code>scripts</code> array and pass initial property values
+          through <code>props</code>:
         </p>
-        <div class="code-block">
-          <button class="copy-btn">Copy</button>
+        <div class="code-plate">
+          <button class="copy-btn" type="button">Copy</button>
           <pre><code>{
   "version": 1,
-  "camera2d": {
-    "position": [0.0, 0.0],
-    "half_height": 11.5,
-    "show_grid": true
-  },
+  "camera2d": { "position": [0.0, 0.0], "half_height": 11.5, "show_grid": true },
   "entities": [
     {
       "name": "Player",
@@ -194,36 +173,33 @@ gamepad_axis = "LeftStickY"</code></pre>
   ]
 }</code></pre>
         </div>
-        <div class="callout">
-          <strong>How bloom works:</strong> Phi renders into an <code>Rgba16Float</code> HDR buffer.
-          Any sprite or 3D mesh with <code>emissive &gt; bloom_threshold</code> (default <code>0.85</code>)
-          automatically emits into the 5-level mip-chain bloom pass and rolls off cleanly through ACES tonemapping.
+        <div class="note-box">
+          <strong>HDR bloom threshold:</strong> Both 2D sprites and 3D PBR materials render into an
+          <code>Rgba16Float</code> HDR buffer. Any emissive value above <code>bloom_threshold</code>
+          (default <code>0.85</code>) automatically emits into the 5-level mip-chain bloom pass.
         </div>
 
-        <h2 id="lifecycle">5. How the engine loop and component lifecycle work</h2>
-        <p>
-          Every frame, <code>phi_core::App</code> executes five deterministic stages in strict order:
-        </p>
+        <h2 id="lifecycle">5. Engine loop and Component lifecycle</h2>
+        <p>Each tick runs five deterministic stages:</p>
         <ol>
-          <li><code>PreUpdate</code> polls keyboard, mouse, gamepads, live TCP RPC commands, and TypeScript hot-reload timestamps.</li>
-          <li><code>FixedUpdate</code> runs at a fixed 60 Hz timestep (<code>dt = 1/60</code>). Every active TypeScript component receives <code>onFixedUpdate(dt)</code>. Put velocity, gravity, collision checks, and gameplay physics here so behavior is identical on 60 Hz and 240 Hz monitors.</li>
-          <li><code>Update</code> runs once per rendered frame. Newly attached components run <code>onStart()</code> first, then every active component runs <code>onUpdate(dt)</code>. Put camera smoothing, animations, hit-flash visuals, and HUD updates here.</li>
-          <li><code>PostUpdate</code> triggers queued audio effects and commits end-of-frame input edge states.</li>
-          <li><code>Render</code> submits 3D PBR meshes, 2D SDF sprites, mip-chain bloom, ACES color grading, and HUD bars to <code>wgpu</code>.</li>
+          <li><strong>PreUpdate</strong>: evaluates <code>InputMap</code> bindings, drains live RPC commands, and hot-reloads modified TypeScript files.</li>
+          <li><strong>FixedUpdate (60 Hz)</strong>: invokes <code>onFixedUpdate(dt)</code> on every component. Put movement, gravity, and collision checks here so physics stays consistent across refresh rates.</li>
+          <li><strong>Update (per frame)</strong>: calls <code>onStart()</code> once on newly created components, then <code>onUpdate(dt)</code> on every active component for camera smoothing, hit flashes, animations, and HUD updates.</li>
+          <li><strong>PostUpdate</strong>: plays queued sound effects and commits input frame-edge state for next frame's <code>justPressed</code> queries.</li>
+          <li><strong>Render</strong>: draws 3D PBR meshes, 2D SDF sprites, mip-chain bloom, ACES color grading, and HUD bars via <code>wgpu</code>.</li>
         </ol>
         <p>
-          When any entity is removed via <code>entity.destroy()</code> or <code>this.destroySelf()</code>,
-          Phi calls <code>onDestroy()</code> on every attached component before despawning the entity from the ECS world.
+          Calling <code>this.destroySelf()</code> or <code>entity.destroy()</code> invokes
+          <code>onDestroy()</code> on every component attached to that entity before removing it.
         </p>
 
         <h2 id="components">6. Writing Component classes</h2>
         <p>
-          Every behavior extends <code>Component</code> from the SDK. Public fields declared on your class
-          are automatically populated from the <code>props</code> object in <code>main.scene.json</code> or
-          <code>this.scene.spawn(...)</code>.
+          Extend <code>Component</code> from <code>sdk/index.ts</code>. Public properties on the class
+          automatically receive values from <code>props</code> in scenes or <code>scene.spawn(...)</code>.
         </p>
-        <div class="code-block">
-          <button class="copy-btn">Copy</button>
+        <div class="code-plate">
+          <button class="copy-btn" type="button">Copy</button>
           <pre><code>import { Audio, Camera, Color, Component, Hud, Input, Vector2 } from "../../../sdk";
 import { Projectile } from "./Projectile";
 
@@ -231,7 +207,6 @@ export class PlayerController extends Component {
   public speed = 7.8;
   public maxHp = 5;
   public hp = 5;
-
   private fireCooldown = 0;
 
   override onStart(): void {
@@ -274,66 +249,33 @@ export class PlayerController extends Component {
   }
 }</code></pre>
         </div>
-        <p>Register every component class once in <code>scripts/index.ts</code>:</p>
-        <div class="code-block">
-          <button class="copy-btn">Copy</button>
-          <pre><code>import { registerComponents } from "../../../sdk";
-import { EnemyChaser } from "./EnemyChaser";
-import { PlayerController } from "./PlayerController";
-import { Projectile } from "./Projectile";
 
-registerComponents({
-  PlayerController,
-  EnemyChaser,
-  Projectile,
-});</code></pre>
-        </div>
-
-        <h2 id="spawning">7. Querying entities and calling methods across components</h2>
+        <h2 id="queries">7. Spawning entities and querying sibling components</h2>
         <p>
-          Components communicate cleanly through typed lookups on <code>this.scene</code> and
-          <code>entity.getComponent(ClassName)</code>. Here is how <code>Projectile</code> damages an
-          <code>EnemyChaser</code> without global arrays:
+          Look up entities by name or tag on <code>this.scene</code> and call methods directly on their
+          typed component instances via <code>entity.getComponent(ClassName)</code>:
         </p>
-        <div class="code-block">
-          <button class="copy-btn">Copy</button>
-          <pre><code>import { Component } from "../../../sdk";
-import { EnemyChaser } from "./EnemyChaser";
-
-export class Projectile extends Component {
-  public vx = 0;
-  public vy = 0;
-  public life = 1.4;
-
-  override onFixedUpdate(dt: number): void {
-    this.transform2d.translate(this.vx * dt, this.vy * dt);
-    this.life -= dt;
-    if (this.life &lt;= 0) {
-      this.destroySelf();
-      return;
-    }
-
-    for (const target of this.scene.findByTag("enemy")) {
-      const enemy = target.getComponent(EnemyChaser);
-      if (!enemy) continue;
-      if (this.transform2d.position.distanceTo(target.transform2d.position) &lt; enemy.radius + 0.35) {
-        enemy.takeDamage(1);
-        this.destroySelf();
-        return;
-      }
-    }
+        <div class="code-plate">
+          <button class="copy-btn" type="button">Copy</button>
+          <pre><code>for (const target of this.scene.findByTag("enemy")) {
+  const enemy = target.getComponent(EnemyChaser);
+  if (!enemy) continue;
+  if (this.transform2d.position.distanceTo(target.transform2d.position) &lt; enemy.radius + 0.35) {
+    enemy.takeDamage(1);
+    this.destroySelf();
+    return;
   }
 }</code></pre>
         </div>
 
-        <h2 id="building-3d">8. Building 3D games with PBR and point lights</h2>
+        <h2 id="three-d">8. Building 3D games with PBR and point lights</h2>
         <p>
-          3D games use the exact same workflow. Replace <code>transform2d</code> + <code>sprite2d</code>
-          with <code>transform3d</code> + <code>mesh3d</code> + optional <code>pointLight</code>, and
-          drive the perspective camera with <code>Camera.set3D(position, target, fovDegrees)</code>.
+          3D entities use <code>transform3d</code>, <code>mesh3d</code> (<code>cube</code>,
+          <code>sphere</code>, <code>plane</code>, <code>cylinder</code>, <code>pyramid</code>), and
+          optional <code>pointLight</code>. Drive the perspective camera with <code>Camera.set3D</code>:
         </p>
-        <div class="code-block">
-          <button class="copy-btn">Copy</button>
+        <div class="code-plate">
+          <button class="copy-btn" type="button">Copy</button>
           <pre><code>this.scene.spawn({
   name: "EnergyShard",
   tag: "shard",
@@ -350,42 +292,34 @@ export class Projectile extends Component {
   components: [{ type: EnergyShard, props: { points: 10 } }],
 });</code></pre>
         </div>
-        <p>
-          See the complete 3D playable game under <code>examples/crystal_runner_3d/</code> for jumping,
-          gravity, drag, banking tilt, patrolling hazards, and third-person chase camera logic.
-        </p>
 
-        <h2 id="hot-reload">9. Hot-reload, live RPC, headless screenshots, and MCP</h2>
+        <h2 id="rpc">9. Hot-reload, local RPC, screenshots, and MCP</h2>
         <p>
-          While <code>phi run</code> is open, saving any file inside <code>scripts/</code> triggers an
-          automatic re-bundle and reload on the next frame. At the same time, the running window listens on
-          <code>127.0.0.1:7742</code> for local JSON-RPC 2.0 requests:
+          Save any TypeScript file while <code>phi run</code> is open to hot-reload on the next frame.
+          The running game also serves local TCP JSON-RPC 2.0 on <code>127.0.0.1:7742</code> so CLI tools
+          or MCP agents can inspect, mutate, and capture screenshots concurrently:
         </p>
-        <div class="code-block">
-          <button class="copy-btn">Copy</button>
-          <pre><code># Terminal 1: run your game
-cargo run -p phi_cli -- run examples/crystal_runner_3d
-
-# Terminal 2: inspect and tune the live window
+        <div class="code-plate">
+          <button class="copy-btn" type="button">Copy</button>
+          <pre><code># Control a live running game window
 cargo run -p phi_cli -- rpc state
 cargo run -p phi_cli -- rpc bloom 0.65
-cargo run -p phi_cli -- rpc saturation 1.32
 cargo run -p phi_cli -- rpc capture live_frame.png
 
-# Attach an MCP AI host directly to the running window
+# Proxy any MCP host into the live window
 cargo run -p phi_cli -- rpc mcp-bridge
 
-# Or render a deterministic headless frame in CI without a display server
-cargo run -p phi_cli -- run examples/crystal_runner_3d --screenshot verify.png --frames 60</code></pre>
+# Or run headless screenshot capture in CI
+cargo run -p phi_cli -- run examples/crystal_runner_3d --screenshot frame.png --frames 60</code></pre>
         </div>
       </main>
     </div>
 
-    <footer class="site-footer">
-      <div class="wrap footer-inner">
-        <span>Phi Engine. MIT / Apache-2.0.</span>
-        <div class="footer-links">
-          <a href="index.html">Home</a>
+    <footer class="colophon">
+      <div class="page-wrap colophon-inner">
+        <span>Phi Engine. Dual-licensed MIT / Apache-2.0.</span>
+        <div class="colophon-links">
+          <a href="index.html">Overview</a>
           <a href="sdk.html">SDK Reference</a>
           <a href="https://github.com/alexanderwanyoike/phi-engine" target="_blank" rel="noreferrer">GitHub</a>
         </div>

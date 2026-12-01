@@ -6,63 +6,62 @@
     <title>SDK Reference | Phi Engine</title>
     <meta
       name="description"
-      content="API reference for Phi Engine's object-oriented TypeScript SDK, phi.toml project manifest, phi CLI, and JSON-RPC 2.0 / MCP methods."
+      content="Complete reference for Phi Engine's TypeScript Component SDK, phi CLI, and JSON-RPC 2.0 / MCP methods."
     />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <header class="topbar">
-      <div class="topbar-inner">
+    <header class="masthead">
+      <div class="masthead-inner">
         <a class="brand" href="index.html">
-          <span class="brand-glyph">//</span>
-          <span>Phi</span>
-          <span class="brand-sub">engine</span>
+          <svg class="phi-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="16" />
+            <line x1="14.36" y1="4" x2="14.36" y2="20" />
+            <line x1="14.36" y1="13.88" x2="22" y2="13.88" />
+          </svg>
+          <span>Phi Engine</span>
         </a>
-        <nav class="nav-center">
-          <a href="guide.html">Game Guide</a>
-          <a class="active" href="sdk.html">SDK Reference</a>
-          <a href="index.html#examples">Examples</a>
-          <a href="index.html#architecture">Architecture</a>
-        </nav>
-        <div class="nav-right">
-          <span>v0.1</span>
+        <nav class="nav-bar">
+          <a class="keep-mobile" href="guide.html">Guide</a>
+          <a class="keep-mobile active" href="sdk.html">SDK</a>
+          <a href="index.html">Overview</a>
           <a href="https://github.com/alexanderwanyoike/phi-engine" target="_blank" rel="noreferrer">GitHub</a>
-        </div>
+          <button id="theme-toggle" class="theme-btn" type="button">Dark slate</button>
+        </nav>
       </div>
     </header>
 
-    <div class="docs-layout">
-      <aside class="docs-sidebar">
-        <div class="sidebar-group">
-          <div class="sidebar-title">TypeScript SDK</div>
-          <ul class="sidebar-links">
+    <div class="handbook">
+      <aside class="toc">
+        <div class="toc-group">
+          <div class="toc-heading">TypeScript SDK</div>
+          <ul>
             <li><a href="#component">Component</a></li>
             <li><a href="#entity">Entity &amp; Scene</a></li>
             <li><a href="#transforms">Transforms &amp; Visuals</a></li>
-            <li><a href="#services">Input, Audio, Camera, Hud</a></li>
-            <li><a href="#math">Vector2, Vector3, Color</a></li>
+            <li><a href="#services">Services</a></li>
+            <li><a href="#math">Math Types</a></li>
           </ul>
         </div>
-        <div class="sidebar-group">
-          <div class="sidebar-title">Tooling &amp; Protocol</div>
-          <ul class="sidebar-links">
+        <div class="toc-group">
+          <div class="toc-heading">CLI &amp; Protocol</div>
+          <ul>
             <li><a href="#cli">phi CLI</a></li>
-            <li><a href="#rpc">JSON-RPC &amp; MCP methods</a></li>
+            <li><a href="#rpc">JSON-RPC &amp; MCP</a></li>
           </ul>
         </div>
       </aside>
 
-      <main class="docs-content">
-        <div class="index-label">Reference</div>
+      <main class="prose">
+        <div class="section-label">API Reference</div>
         <h1>TypeScript SDK and RPC reference</h1>
-        <p class="doc-intro">
-          Import all classes and services from <code>sdk/index.ts</code>. The same SDK runs inside
-          embedded QuickJS on desktop and directly in the browser JS engine on WebAssembly.
+        <p class="lead">
+          Import every class and service from <code>sdk/index.ts</code>. Desktop projects run inside
+          embedded QuickJS; WebAssembly builds run directly in the browser JS runtime.
         </p>
 
         <h2 id="component">Component</h2>
-        <p>Abstract base class for every script attached to an entity.</p>
-        <div class="code-block">
+        <div class="code-plate">
           <pre><code>abstract class Component {
   public entity: Entity;
   public scene: SceneAccessor;
@@ -77,17 +76,17 @@
   protected destroySelf(): void;
   protected log(message: string): void;
 
-  onStart(): void;               // Called once when component enters the scene
+  onStart(): void;                 // Called once when component enters the scene
   onFixedUpdate(dt: number): void; // Fixed 60 Hz physics/simulation step
-  onUpdate(dt: number): void;    // Per rendered frame
-  onDestroy(): void;             // Called right before entity despawn
+  onUpdate(dt: number): void;      // Per rendered frame
+  onDestroy(): void;               // Called right before entity despawn
 }
 
 function registerComponents(map: Record&lt;string, new () =&gt; Component&gt;): void;</code></pre>
         </div>
 
         <h2 id="entity">Entity and SceneAccessor</h2>
-        <div class="code-block">
+        <div class="code-plate">
           <pre><code>class Entity {
   readonly id: number;
   name: string;
@@ -115,7 +114,7 @@ interface SceneAccessor {
         </div>
 
         <h2 id="transforms">Transforms, Sprites, 3D Meshes, and Point Lights</h2>
-        <div class="code-block">
+        <div class="code-plate">
           <pre><code>class Transform2D {
   x: number; y: number; rotation: number;
   scaleX: number; scaleY: number; z: number;
@@ -158,7 +157,7 @@ class PointLight {
         </div>
 
         <h2 id="services">Services: Input, Audio, Camera, Hud, PostProcess, Time</h2>
-        <div class="code-block">
+        <div class="code-plate">
           <pre><code>Input.action(name: string): boolean;
 Input.actionJustPressed(name: string): boolean;
 Input.actionJustReleased(name: string): boolean;
@@ -179,8 +178,8 @@ Time.fixedDelta; // Fixed timestep (1/60)
 Time.frame;      // Frame counter</code></pre>
         </div>
 
-        <h2 id="math">Math Types: Vector2, Vector3, Color</h2>
-        <div class="code-block">
+        <h2 id="math">Math Types</h2>
+        <div class="code-plate">
           <pre><code>Vector2.fromAngle(radians);
 v.length(); v.normalized(); v.add(o); v.sub(o); v.scale(s); v.distanceTo(o); v.angle();
 
@@ -190,8 +189,8 @@ new Color(r, g, b, a);
 color.withAlpha(a); color.clone(); color.toArray();</code></pre>
         </div>
 
-        <h2 id="cli">phi CLI Commands</h2>
-        <table class="arch-table">
+        <h2 id="cli">phi CLI</h2>
+        <table class="ref-table">
           <thead>
             <tr>
               <th>Command</th>
@@ -201,7 +200,7 @@ color.withAlpha(a); color.clone(); color.toArray();</code></pre>
           <tbody>
             <tr>
               <td><code>phi run &lt;dir&gt;</code></td>
-              <td>Opens a windowed game with hot-reload and live TCP JSON-RPC on <code>127.0.0.1:7742</code>.</td>
+              <td>Opens a windowed game with TypeScript hot-reload and live TCP JSON-RPC on <code>127.0.0.1:7742</code>.</td>
             </tr>
             <tr>
               <td><code>phi run &lt;dir&gt; --screenshot out.png --frames 90</code></td>
@@ -234,8 +233,8 @@ color.withAlpha(a); color.clone(); color.toArray();</code></pre>
           </tbody>
         </table>
 
-        <h2 id="rpc">JSON-RPC 2.0 and MCP Method Reference</h2>
-        <table class="arch-table">
+        <h2 id="rpc">JSON-RPC 2.0 and MCP Methods</h2>
+        <table class="ref-table">
           <thead>
             <tr>
               <th>RPC Method</th>
@@ -289,11 +288,11 @@ color.withAlpha(a); color.clone(); color.toArray();</code></pre>
       </main>
     </div>
 
-    <footer class="site-footer">
-      <div class="wrap footer-inner">
-        <span>Phi Engine. MIT / Apache-2.0.</span>
-        <div class="footer-links">
-          <a href="index.html">Home</a>
+    <footer class="colophon">
+      <div class="page-wrap colophon-inner">
+        <span>Phi Engine. Dual-licensed MIT / Apache-2.0.</span>
+        <div class="colophon-links">
+          <a href="index.html">Overview</a>
           <a href="guide.html">Game Guide</a>
           <a href="https://github.com/alexanderwanyoike/phi-engine" target="_blank" rel="noreferrer">GitHub</a>
         </div>
