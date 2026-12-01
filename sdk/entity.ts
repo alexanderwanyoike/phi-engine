@@ -59,7 +59,7 @@ export interface SceneAccessor {
  *
  * Lifecycle order:
  * 1. `onStart()`: called once when the component enters the scene.
- * 2. `onFixedUpdate(dt)`: called on deterministic 60 Hz physics/simulation ticks.
+ * 2. `onFixedUpdate(dt)`: called 60 times for each second of game time.
  * 3. `onUpdate(dt)`: called once per rendered frame.
  * 4. `onDestroy()`: called right before the owning entity is removed.
  */
