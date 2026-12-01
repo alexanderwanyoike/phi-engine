@@ -10,12 +10,16 @@ The SDK connects your TypeScript code to the engine. Each time we build this web
 
 Extend [`Component`](./reference/classes/Component.md) and add the methods that you need.
 
-| Method              | When it runs                                               |
-| ------------------- | ---------------------------------------------------------- |
-| `onStart()`         | One time, before the first update of the component         |
-| `onFixedUpdate(dt)` | 60 times each second, for movement and game rules          |
-| `onUpdate(dt)`      | One time for each frame, for the camera and visual changes |
-| `onDestroy()`       | When a script destroys the entity                          |
+| Method              | When it runs                                                       |
+| ------------------- | ------------------------------------------------------------------ |
+| `onStart()`         | One time, usually before the first update of the component         |
+| `onFixedUpdate(dt)` | 60 times for each second of game time, for movement and game rules |
+| `onUpdate(dt)`      | One time for each frame, for the camera and visual changes         |
+| `onDestroy()`       | When a script destroys the entity                                  |
+
+::: warning Start order
+If a script adds an entity during a script phase, a component on that entity can get an update before `onStart()`. Do not use values that only `onStart()` sets until it runs.
+:::
 
 Use `this.entity` to get the entity. Use `this.scene` to find, add and remove entities.
 

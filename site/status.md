@@ -22,16 +22,18 @@ Phi is in early development. This page compares the planned engine with the curr
 
 ## Available, but not fully tested
 
-- Gamepad input has not been tested with a gamepad.
-- Sound has not been tested with speakers or headphones.
-- Phi has not been tested on Windows or macOS.
-- Script reload has no automatic test.
+- We did not test gamepad input with a gamepad.
+- We did not test sound with speakers or headphones.
+- We did not test Phi on Windows or macOS.
+- Script reload does not have an automatic test.
 
 ## Known limits
 
-- The window and saved images cannot be more than 2048 pixels wide or high.
+- Windows and saved images cannot be more than 2048 physical pixels wide or high. The display scale changes the physical size of a window. Phi can stop if the window is larger than this limit.
+- The renderer does not show more than 4,096 3D meshes, 16,384 sprites or 256 rectangles in the screen display. It does not give a warning.
+- A component that a script adds can get an update before `onStart()`.
 - A 3D plane always shows a blue grid.
-- The engine sends all entities to the scripts as JSON in each update. We have not measured the cost in large scenes.
+- The engine sends all entities to the scripts as JSON in each update. We did not measure the cost in large scenes.
 - Projects from `phi new` contain a path to your copy of the repository.
 
 ## Not built
@@ -41,10 +43,10 @@ Phi is in early development. This page compares the planned engine with the curr
 - Physics
 - Text on the screen
 - A visual editor
-- Browser builds that we have tested
+- Browser builds
 
 ## In what order we will work
 
-We will improve the tools for making a game first. Then we will work on the renderer. Work on multiplayer has stopped until the core tools are reliable.
+We will improve the tools for making a game first. Then we will work on the renderer. We will not work on multiplayer until the core tools are reliable.
 
-Remote control through RPC and MCP needs a new design. Do not use it yet.
+Remote control through RPC and MCP needs a new design. Do not use it yet. Each game window tries to open a control port on your computer, and `phi run` does not have an option to turn it off. Do not browse the web or use programs that you do not trust while a game window is open.

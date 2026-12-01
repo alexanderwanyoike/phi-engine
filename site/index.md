@@ -33,7 +33,7 @@ Phi is in early development, and its API will change.
 
 ## Add behaviour with a component
 
-The pyramid has one component. It reads the `turn` axis and rotates the pyramid 60 times each second.
+The pyramid has one component. It reads the `turn` axis. For each second of game time, it updates the rotation of the pyramid 60 times.
 
 `phi.toml` connects the axis to keys and a gamepad stick. Run the scene, then press A or D to turn the pyramid.
 

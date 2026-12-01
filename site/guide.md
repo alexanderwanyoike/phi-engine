@@ -19,7 +19,7 @@ On Ubuntu or Debian, also install the sound, input and graphics packages:
 sudo apt-get install libasound2-dev libudev-dev pkg-config mesa-vulkan-drivers
 ```
 
-CI builds and tests Phi on Ubuntu. We have not tested it on Windows or macOS.
+CI builds and tests Phi on Ubuntu. We did not test Phi on Windows or macOS.
 
 ## Run the example
 
@@ -61,7 +61,7 @@ A component adds behaviour to an entity. This component turns its entity when th
 
 <<< ../examples/still_life/scripts/Turntable.ts
 
-`onFixedUpdate` runs at a fixed rate of 60 times each second. Use it for movement. `onUpdate` runs one time for each frame. Use it for the camera and visual changes.
+`onFixedUpdate` runs 60 times for each second of game time. If the game runs slowly, game time can be slower than real time. Use it for movement. `onUpdate` runs one time for each frame. Use it for the camera and visual changes.
 
 The script file must register each component:
 
@@ -78,6 +78,10 @@ cargo run -p phi_cli -- run examples/still_life --screenshot still-life.png --fr
 ```
 
 The image uses the window size in `phi.toml`. The width and height cannot be more than 2048 pixels.
+
+::: warning Check the display scale
+The limit for a window is also 2048 physical pixels. The display scale changes the number of physical pixels. At 200% scale, a 1280 by 800 window needs 2560 by 1600 physical pixels. Phi can stop if the window is larger than the limit.
+:::
 
 ## Make a new project
 
