@@ -16,8 +16,10 @@ Phi is an engine for 2D and 3D games. Put your scenes in JSON files and your gam
 Phi is in early development, and its API will change.
 
 <div class="actions">
-<a class="action-primary" href="./guide">Build your first scene</a>
-<a class="action-secondary" href="./status">See what works</a>
+
+[Build your first scene](./guide){.action-primary}
+[See what works](./status){.action-secondary}
+
 </div>
 </div>
 
