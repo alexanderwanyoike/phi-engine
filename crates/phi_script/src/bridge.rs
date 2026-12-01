@@ -471,3 +471,27 @@ fn apply_entity_components(
         );
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_entity_is_sent_in_full_only_once() {
+        let mut world = World::new();
+        let mut world_to_js = HashMap::new();
+        let mut js_to_world = HashMap::new();
+        let mut next_id = 1;
+        let mut send = |world: &World| {
+            serialize_world_entities(world, &mut world_to_js, &mut js_to_world, &mut next_id).len()
+        };
+
+        world.spawn();
+        world.spawn();
+        assert_eq!(send(&world), 2);
+        assert_eq!(send(&world), 0);
+
+        world.spawn();
+        assert_eq!(send(&world), 1);
+    }
+}
