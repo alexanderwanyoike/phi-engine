@@ -18,12 +18,18 @@ export {
 } from "./entity";
 export {
   Audio,
+  type AudioService,
   Camera,
+  type CameraService,
   Hud,
   type HudBarDef,
+  type HudService,
   Input,
+  type InputService,
   PostProcess,
+  type PostProcessService,
   type SoundName,
   Time,
+  type TimeService,
 } from "./services";
 export { registerComponents } from "./runtime";
