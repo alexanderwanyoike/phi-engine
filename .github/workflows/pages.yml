@@ -40,8 +40,10 @@ jobs:
       - run: yarn format:check
       - run: yarn typecheck
       - run: yarn lint
-      # The build also fails on dead links and missing code samples.
-      - run: yarn build
+      # The full build runs only for releases and deployments.
+      # It also fails if a Markdown path or code sample is missing.
+      - if: github.event_name != 'pull_request' || github.base_ref == 'main'
+        run: yarn build
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v4
         with:
