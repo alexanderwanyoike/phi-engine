@@ -2,6 +2,10 @@ import { defineConfig } from 'vitepress';
 import referenceSidebar from '../reference/typedoc-sidebar.json';
 
 const repository = 'https://github.com/alexanderwanyoike/phi-engine';
+const sdkSidebar = [
+  { text: 'SDK overview', link: '/sdk' },
+  { text: 'Reference', items: referenceSidebar },
+];
 
 export default defineConfig({
   title: 'Phi Engine',
@@ -26,17 +30,7 @@ export default defineConfig({
       { text: 'Status', link: '/status' },
       { text: 'GitHub', link: repository },
     ],
-    sidebar: {
-      '/guide': [],
-      '/reference/': [
-        { text: 'SDK overview', link: '/sdk' },
-        { text: 'Reference', items: referenceSidebar },
-      ],
-      '/sdk': [
-        { text: 'SDK overview', link: '/sdk' },
-        { text: 'Reference', items: referenceSidebar },
-      ],
-    },
+    sidebar: { '/reference/': sdkSidebar, '/sdk': sdkSidebar },
     outline: { level: [2, 3] },
     search: { provider: 'local' },
   },
