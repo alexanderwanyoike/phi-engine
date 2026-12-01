@@ -16,7 +16,7 @@ export class Gloom extends Component {
   public oilTaken = 12;
   public knockback = 9;
   public secondsToRest = 2.6;
-  public height = 0.62;
+  public height = 0.75;
 
   private home = new Vector2();
   private restSeconds = 0;
