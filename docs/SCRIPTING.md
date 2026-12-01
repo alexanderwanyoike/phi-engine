@@ -51,3 +51,26 @@ Register all component classes in `scripts/index.ts` via `registerComponents({ .
 
 - **Desktop**: `phi_script` bundles `scripts/index.ts` and `sdk/` cleanly via `bun build --target=browser --format=cjs` into an embedded QuickJS host (`rquickjs`), watching the `scripts/` directory for automatic hot-reload.
 - **WebAssembly**: The exact same TypeScript SDK runs directly inside the browser's native JS engine with zero embedded JS VM overhead.
+
+## How Data Moves Between Rust and the Scripts
+
+1. Rust sends the full, current data of each new entity in each step until a step has no error. Rust then knows that the scripts accepted the entity. After that, Rust sends only the entity ID in each step.
+2. The scripts add a new entity once and keep that copy. If a later error makes the step fail, Rust sends the entity again, but the scripts ignore the new data. If an error occurs while the scripts add an entity, they try to add it again in the next step.
+3. The IDs show the scripts which of the entities that Rust added are gone. They do not show this for an entity that a script added. If another tool removes that entity, the scripts still keep it.
+4. The scripts send an entity back only when one of its values changed. `sdk/EntityValues.ts` finds these changes.
+5. If a step fails, the scripts send the entity values that they sent in that step again. They do not repeat its other commands, such as spawn, destroy, camera, HUD, post-process and sound commands.
+
+### Changes from Other Tools
+
+Scripts do not replace a change that another tool makes to an entity that no script changed. There are two limits after the scripts add an entity:
+
+- Scripts do not see changes that other tools make to its data.
+- The scripts compare new values with their own old values, not with the values in Rust. If a script sets its old value again, the scripts do not send it. For example, the scripts last had an x value of 0, and another tool changes it to 3. If a script sets x to 0, it stays at 3 in Rust.
+
+If a script changes any value of the entity, the scripts send all its data. This replaces all the changes that other tools made to the same data.
+
+### Add a Field That Scripts Can Change
+
+1. Add the field to the data types, `addWorldEntity()` and `serializeEntity()` in `sdk/`, and to `bridge.rs`. If a blueprint can set the field, make sure that `spawn()` copies it.
+2. Add the field to `sdk/EntityValues.ts`.
+3. Add it to `EntityChanger.ts` and to `fields()` in `entity_sync.rs`. Use the same order in both files. The test changes each field separately. It checks only the data from the scripts to Rust, so also test the data from Rust to the scripts.

@@ -1,0 +1,282 @@
+//! Tests how entities move between the Rust world and the scripts.
+
+use std::path::Path;
+
+use phi_core::{App, Color, Entity, Tag, Transform2D, Transform3D, Vec2};
+use phi_input::InputPlugin;
+use phi_scene::{
+    Material3D, Mesh3D, MeshShape3D, PointLight, ScenePlugin, ScriptAttachment, ScriptComponents,
+    Sprite2D,
+};
+use phi_script::{ScriptPlugin, ScriptRuntime};
+
+fn start() -> (App, Entity) {
+    start_with("item_counter", "ItemCounter")
+}
+
+/// Starts the scripts in a fixture folder, with the component on one entity.
+fn start_with(fixture: &str, component: &str) -> (App, Entity) {
+    let entry_file = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(fixture)
+        .join("index.ts");
+    let mut app = App::new();
+    app.add_plugin(ScenePlugin)
+        .add_plugin(InputPlugin::default())
+        .add_plugin(ScriptPlugin::new(entry_file));
+
+    let entity = app.world.spawn();
+    app.world.insert_component(entity, Transform2D::default());
+    app.world.insert_component(entity, script(component));
+    (app, entity)
+}
+
+fn script(component: &str) -> ScriptComponents {
+    ScriptComponents(vec![ScriptAttachment {
+        component: component.to_string(),
+        props: serde_json::Map::new(),
+    }])
+}
+
+fn add_item(app: &mut App) -> Entity {
+    let item = app.world.spawn();
+    app.world.insert_component(item, Tag("item".to_string()));
+    app.world.insert_component(item, Transform2D::default());
+    item
+}
+
+fn run(app: &mut App) {
+    app.step_frames(2, 1.0 / 60.0);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert!(runtime.last_error.is_none(), "{:?}", runtime.last_error);
+}
+
+fn position(app: &App, entity: Entity) -> Vec2 {
+    app.world
+        .get_component::<Transform2D>(entity)
+        .unwrap()
+        .position
+}
+
+#[test]
+fn scripts_keep_a_change_from_another_tool() {
+    let (mut app, _) = start();
+    let item = add_item(&mut app);
+    run(&mut app);
+
+    let moved = Vec2::new(3.0, 4.0);
+    app.world
+        .get_component_mut::<Transform2D>(item)
+        .unwrap()
+        .position = moved;
+    run(&mut app);
+
+    assert_eq!(position(&app, item), moved);
+}
+
+#[test]
+fn scripts_find_added_and_removed_entities() {
+    let (mut app, counter) = start();
+    let first = add_item(&mut app);
+    run(&mut app);
+    assert_eq!(position(&app, counter).x, 1.0);
+
+    add_item(&mut app);
+    run(&mut app);
+    assert_eq!(position(&app, counter).x, 2.0);
+
+    app.world.despawn(first);
+    run(&mut app);
+    assert_eq!(position(&app, counter).x, 1.0);
+}
+
+/// Reads all the fields that scripts can change, in the order that `EntityChanger` changes them.
+fn fields(app: &App, entity: Entity) -> Vec<f32> {
+    let world = &app.world;
+    let t2 = world.get_component::<Transform2D>(entity).unwrap();
+    let s = world.get_component::<Sprite2D>(entity).unwrap();
+    let t3 = world.get_component::<Transform3D>(entity).unwrap();
+    let m = world.get_component::<Mesh3D>(entity).unwrap();
+    let light = world.get_component::<PointLight>(entity).unwrap();
+    let (rot_x, rot_y, rot_z) = t3.rotation.to_euler(glam::EulerRot::XYZ);
+
+    let mut values = vec![t2.position.x, t2.position.y, t2.rotation];
+    values.extend([t2.scale.x, t2.scale.y, t2.z]);
+    values.extend(s.color.to_array());
+    values.push(s.emissive);
+    values.extend(t3.position.to_array());
+    values.extend([rot_x, rot_y, rot_z]);
+    values.extend(t3.scale.to_array());
+    values.extend(m.material.albedo.to_array());
+    values.extend([m.material.metallic, m.material.roughness]);
+    values.extend(m.material.emissive.to_array());
+    values.push(m.material.emissive_strength);
+    values.extend(light.color.to_array());
+    values.extend([light.intensity, light.radius]);
+    values.push(s.shape.as_u32() as f32);
+    values.push(f32::from(s.visible));
+    values.push(m.shape as u8 as f32);
+    values.push(f32::from(m.visible));
+    values
+}
+
+#[test]
+fn scripts_send_a_change_to_each_field() {
+    let (mut app, entity) = start_with("entity_changer", "EntityChanger");
+    let world = &mut app.world;
+    world.insert_component(entity, Sprite2D::default());
+    world.insert_component(entity, Transform3D::default());
+    world.insert_component(
+        entity,
+        Mesh3D::new(MeshShape3D::Cube, Material3D::default()),
+    );
+    world.insert_component(entity, PointLight::new(Color::WHITE, 1.0, 1.0));
+    app.step_frames(1, 1.0 / 60.0);
+
+    // Only one field changes in each frame. Thus, a change to a different field cannot send it.
+    let mut before = fields(&app, entity);
+    for field in 0..before.len() {
+        app.step_frames(1, 1.0 / 60.0);
+        let after = fields(&app, entity);
+        assert!(
+            (after[field] - before[field]).abs() > 0.01,
+            "Rust did not receive the change to field {field}"
+        );
+        before = after;
+    }
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert!(runtime.last_error.is_none(), "{:?}", runtime.last_error);
+}
+
+#[test]
+fn scripts_send_changes_again_after_rust_rejects_them() {
+    let (mut app, _) = start_with("invalid_value", "InvalidValue");
+    let moved = app.world.spawn();
+    app.world.insert_component(moved, Transform2D::default());
+    app.world.insert_component(moved, script("MoveOnce"));
+    app.step_frames(3, 1.0 / 60.0);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert!(runtime.last_error.is_some(), "Rust did not reject the invalid number");
+
+    app.step_frames(3, 1.0 / 60.0);
+    assert_eq!(position(&app, moved).x, 5.0);
+}
+
+/// Adds an entity that its script component rejects, and then an item.
+fn start_with_rejected_entity() -> (App, Entity, Entity) {
+    let (mut app, counter) = start_with("rejected_entity", "ItemCounter");
+    let rejected = app.world.spawn();
+    app.world.insert_component(rejected, script("StrictSpeed"));
+    set_speed(&mut app, rejected, -1);
+    add_item(&mut app);
+
+    app.step_frames(2, 1.0 / 60.0);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert!(runtime.last_error.is_some(), "the scripts did not reject the entity");
+    assert_eq!(position(&app, counter).x, 0.0);
+    (app, counter, rejected)
+}
+
+fn set_speed(app: &mut App, entity: Entity, speed: i32) {
+    set_property(app, entity, "speed", speed);
+}
+
+fn set_property(app: &mut App, entity: Entity, name: &str, value: i32) {
+    let scripts = app
+        .world
+        .get_component_mut::<ScriptComponents>(entity)
+        .unwrap();
+    scripts.0[0].props.insert(name.to_string(), value.into());
+}
+
+#[test]
+fn scripts_continue_after_another_tool_removes_a_rejected_entity() {
+    let (mut app, counter, rejected) = start_with_rejected_entity();
+    app.world.despawn(rejected);
+    app.step_frames(2, 1.0 / 60.0);
+    assert_eq!(position(&app, counter).x, 1.0);
+}
+
+#[test]
+fn scripts_continue_after_another_tool_corrects_a_rejected_entity() {
+    let (mut app, counter, rejected) = start_with_rejected_entity();
+    set_speed(&mut app, rejected, 1);
+    app.step_frames(2, 1.0 / 60.0);
+    assert_eq!(position(&app, counter).x, 1.0);
+}
+
+#[test]
+fn a_script_error_does_not_send_accepted_changes_again() {
+    let (mut app, entity) = start_with("script_error", "MoveInFixedUpdate");
+    let thrower = app.world.spawn();
+    app.world.insert_component(thrower, script("ThrowInUpdate"));
+    app.step_frames(5, 1.0 / 60.0);
+    assert_eq!(position(&app, entity).x, 5.0);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert!(runtime.last_error.is_some(), "the script did not cause an error");
+
+    app.world
+        .get_component_mut::<Transform2D>(entity)
+        .unwrap()
+        .position
+        .x = 10.0;
+    app.step_frames(4, 1.0 / 60.0);
+    assert_eq!(position(&app, entity).x, 10.0);
+}
+
+#[test]
+fn scripts_keep_a_change_after_an_error_during_the_comparison() {
+    let (mut app, entity) = start_with("comparison_error", "InvalidColor");
+    app.world.insert_component(entity, Sprite2D::default());
+    app.step_frames(2, 1.0 / 60.0);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert!(runtime.last_error.is_some(), "the comparison did not cause an error");
+
+    app.step_frames(3, 1.0 / 60.0);
+    assert_eq!(position(&app, entity).x, 5.0);
+}
+
+#[test]
+fn scripts_send_a_change_that_a_property_makes_during_the_add() {
+    let (mut app, entity) = start_with("start_position", "StartPosition");
+    set_property(&mut app, entity, "startX", 5);
+    run(&mut app);
+    assert_eq!(position(&app, entity).x, 5.0);
+}
+
+#[test]
+fn scripts_add_an_entity_once_when_they_reject_the_next_entity() {
+    let (mut app, counter) = start_with("add_counter", "AddCounter");
+    let rejected = app.world.spawn();
+    app.world.insert_component(rejected, script("StrictSpeed"));
+    set_speed(&mut app, rejected, -1);
+    app.step_frames(3, 1.0 / 60.0);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert!(runtime.last_error.is_some(), "the scripts did not reject the entity");
+
+    set_speed(&mut app, rejected, 1);
+    app.step_frames(2, 1.0 / 60.0);
+    assert_eq!(position(&app, counter), Vec2::ONE);
+}
+
+#[test]
+fn scripts_start_an_entity_once_when_a_different_script_causes_an_error() {
+    let (mut app, counter) = start_with("add_counter", "AddCounter");
+    let thrower = app.world.spawn();
+    app.world.insert_component(thrower, script("ThrowOnce"));
+    app.step_frames(3, 1.0 / 60.0);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert!(runtime.last_error.is_some(), "the script did not cause an error");
+    assert_eq!(position(&app, counter), Vec2::ONE);
+}
+
+#[test]
+fn rust_sends_the_full_data_of_an_accepted_entity_only_once() {
+    let (mut app, counter) = start_with("data_counter", "DataCounter");
+    run(&mut app);
+    assert_eq!(position(&app, counter).x, 1.0);
+
+    add_item(&mut app);
+    run(&mut app);
+    assert_eq!(position(&app, counter).x, 2.0);
+}

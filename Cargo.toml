@@ -46,3 +46,7 @@ phi_net = { path = "crates/phi_net" }
 phi_rpc = { path = "crates/phi_rpc" }
 phi_mcp = { path = "crates/phi_mcp" }
 phi_engine = { path = "crates/phi_engine" }
+
+# QuickJS runs all the game scripts. Without optimisation, scripts use about three times as much time.
+[profile.dev.package.rquickjs-sys]
+opt-level = 3
