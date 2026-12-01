@@ -1635,6 +1635,7 @@ dependencies = [
  "phi_scene",
  "phi_script",
  "serde",
+ "serde_json",
  "thiserror 2.0.21",
  "toml",
  "tracing",
