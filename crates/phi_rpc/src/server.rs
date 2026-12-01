@@ -91,7 +91,8 @@ fn handle_client(stream: TcpStream, tx: Sender<PendingCall>) {
                 let resp = RpcResponse::err(Value::Null, -32700, format!("parse error: {err}"));
                 let _ = writeln!(writer, "{}", serde_json::to_string(&resp).unwrap_or_default());
                 let _ = writer.flush();
-                continue;
+                // An HTTP request contains invalid lines before its body. Do not read the body.
+                break;
             }
         };
 
