@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use phi_core::{App, Time};
 use phi_input::InputState;
 use phi_render::HeadlessRenderer;
@@ -8,27 +6,37 @@ use phi_scene::{
     SpawnMesh3DArgs, UpdateEntityArgs, apply_scene_command, export_scene, load_scene_from_file,
     snapshot_entities,
 };
+use serde::Deserialize;
 use serde_json::{Value, json};
+
+use crate::capture_folder::CaptureFolder;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CaptureArgs {
+    #[serde(default = "default_capture_name")]
+    file_name: String,
+}
+
+fn default_capture_name() -> String {
+    "viewport.png".to_string()
+}
 
 /// Stateful dispatcher executing Phi Engine's native JSON-RPC methods against an `App`.
 pub struct RpcDispatcher {
     renderer: Option<HeadlessRenderer>,
     capture_width: u32,
     capture_height: u32,
-}
-
-impl Default for RpcDispatcher {
-    fn default() -> Self {
-        Self::new(1280, 720)
-    }
+    captures: CaptureFolder,
 }
 
 impl RpcDispatcher {
-    pub fn new(capture_width: u32, capture_height: u32) -> Self {
+    pub fn new(capture_width: u32, capture_height: u32, captures: CaptureFolder) -> Self {
         Self {
             renderer: None,
             capture_width,
             capture_height,
+            captures,
         }
     }
 
@@ -125,11 +133,12 @@ impl RpcDispatcher {
                 serde_json::to_value(res).map_err(|e| e.to_string())
             }
             "render.capture" => {
-                let out_path = params
-                    .get("output_path")
-                    .and_then(|v| v.as_str())
-                    .map(PathBuf::from)
-                    .unwrap_or_else(|| PathBuf::from("/tmp/phi_viewport.png"));
+                let args: CaptureArgs = serde_json::from_value(params)
+                    .map_err(|e| format!("invalid capture args: {e}"))?;
+                let out_path = self
+                    .captures
+                    .path_for(&args.file_name)
+                    .map_err(|e| e.to_string())?;
                 let renderer = self.ensure_renderer()?;
                 renderer
                     .render_to_png(&app.world, &out_path)

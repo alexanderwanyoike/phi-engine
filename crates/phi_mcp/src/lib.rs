@@ -8,7 +8,7 @@
 use std::io::{self, BufRead, Write};
 
 use phi_core::App;
-use phi_rpc::{RpcClient, RpcClientError, RpcDispatcher, RpcSession};
+use phi_rpc::{CaptureFolder, RpcClient, RpcClientError, RpcDispatcher, RpcSession};
 use serde_json::{Value, json};
 
 /// Maps an MCP tool name cleanly to Phi Engine's native `phi_rpc` method name.
@@ -121,16 +121,10 @@ pub struct McpServer {
     dispatcher: RpcDispatcher,
 }
 
-impl Default for McpServer {
-    fn default() -> Self {
-        Self::new(1280, 720)
-    }
-}
-
 impl McpServer {
-    pub fn new(render_width: u32, render_height: u32) -> Self {
+    pub fn new(render_width: u32, render_height: u32, captures: CaptureFolder) -> Self {
         Self {
-            dispatcher: RpcDispatcher::new(render_width, render_height),
+            dispatcher: RpcDispatcher::new(render_width, render_height, captures),
         }
     }
 
@@ -273,12 +267,13 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "render_capture_viewport",
-            "description": "Render the live 2D/3D scene through the wgpu HDR + Bloom + Color Grading pipeline to a PNG file.",
+            "description": "Render the live 2D/3D scene through the wgpu HDR + Bloom + Color Grading pipeline to a PNG file in the .phi/captures folder of the project.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "output_path": { "type": "string" }
-                }
+                    "file_name": { "type": "string", "pattern": "^[A-Za-z0-9_-]+\\.png$", "default": "viewport.png" }
+                },
+                "additionalProperties": false
             }
         },
         {
@@ -318,7 +313,7 @@ mod tests {
         let mut app = App::new();
         app.add_plugin(ScenePlugin)
             .add_plugin(InputPlugin::default());
-        let mut mcp = McpServer::new(320, 180);
+        let mut mcp = McpServer::new(320, 180, CaptureFolder::new(std::env::temp_dir()));
 
         let init = mcp
             .handle_message(&mut app, json!({"jsonrpc":"2.0","id":1,"method":"initialize"}))

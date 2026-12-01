@@ -28,7 +28,7 @@ fn print_usage() {
          \t--rpc                               Let `phi rpc` control the game (off by default)\n\
          \n\
          RPC Subcommands:\n\
-         \tstate | list | export | bloom <v> | saturation <v> | capture <path> | step <n> | mcp-bridge"
+         \tstate | list | export | bloom <v> | saturation <v> | capture <name.png> | step <n> | mcp-bridge"
     );
 }
 
@@ -166,11 +166,8 @@ fn handle_rpc(args: &[String]) {
             client.call("render.post_process", json!({ "saturation": val }))
         }
         "capture" => {
-            let path = args
-                .get(idx + 1)
-                .cloned()
-                .unwrap_or_else(|| "/tmp/phi_live.png".to_string());
-            client.call("render.capture", json!({ "output_path": path }))
+            let file_name = args.get(idx + 1).map_or("capture.png", String::as_str);
+            client.call("render.capture", json!({ "file_name": file_name }))
         }
         "step" => {
             let count: u32 = args.get(idx + 1).and_then(|s| s.parse().ok()).unwrap_or(1);

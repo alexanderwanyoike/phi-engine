@@ -7,7 +7,7 @@ use std::thread;
 use std::time::Duration;
 
 use phi_core::App;
-use phi_rpc::RpcTcpServer;
+use phi_rpc::{CaptureFolder, RpcDispatcher, RpcTcpServer};
 use phi_scene::ScenePlugin;
 
 /// Sends the text to a new server, and returns the app after the server closes the connection or
@@ -15,7 +15,8 @@ use phi_scene::ScenePlugin;
 fn send_to_server(text: String) -> App {
     let mut app = App::new();
     app.add_plugin(ScenePlugin);
-    let mut server = RpcTcpServer::start().unwrap();
+    let captures = CaptureFolder::new(env!("CARGO_TARGET_TMPDIR"));
+    let mut server = RpcTcpServer::start(RpcDispatcher::new(64, 64, captures)).unwrap();
     let addr = server.session().addr;
 
     let sender = thread::spawn(move || {

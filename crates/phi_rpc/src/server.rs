@@ -33,7 +33,7 @@ pub struct RpcTcpServer {
 
 impl RpcTcpServer {
     /// Starts a server on a free port that only this computer can use.
-    pub fn start() -> io::Result<Self> {
+    pub fn start(dispatcher: RpcDispatcher) -> io::Result<Self> {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
         let session = RpcSession {
             addr: listener.local_addr()?,
@@ -61,7 +61,7 @@ impl RpcTcpServer {
         Ok(Self {
             session,
             rx,
-            dispatcher: RpcDispatcher::default(),
+            dispatcher,
         })
     }
 
