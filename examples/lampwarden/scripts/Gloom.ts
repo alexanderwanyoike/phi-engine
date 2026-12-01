@@ -3,18 +3,19 @@ import { Courtyard } from "./Courtyard";
 import { groundDistance } from "./distance";
 import { findComponent } from "./findComponent";
 import { Lantern } from "./Lantern";
+import { PlayState } from "./PlayState";
 import { SafeLights } from "./SafeLights";
 import { Warden } from "./Warden";
 
 /** Hunts the warden in the dark and takes lantern oil. */
 export class Gloom extends Component {
-  public speed = 2.4;
-  public sight = 9;
+  public speed = 2.2;
+  public sight = 8;
   public reach = 1;
   public radius = 0.45;
-  public oilTaken = 16;
+  public oilTaken = 12;
   public knockback = 9;
-  public secondsToRest = 1.8;
+  public secondsToRest = 2.6;
   public height = 0.62;
 
   private home = new Vector2();
@@ -23,6 +24,7 @@ export class Gloom extends Component {
   private safeLights!: SafeLights;
   private warden!: Warden;
   private lantern!: Lantern;
+  private playState!: PlayState;
 
   override onStart(): void {
     this.home = new Vector2(this.transform3d.x, this.transform3d.z);
@@ -30,9 +32,12 @@ export class Gloom extends Component {
     this.safeLights = findComponent(this.scene, SafeLights);
     this.warden = findComponent(this.scene, Warden);
     this.lantern = findComponent(this.scene, Lantern);
+    this.playState = findComponent(this.scene, PlayState);
   }
 
   override onFixedUpdate(dt: number): void {
+    if (!this.playState.isActive) return;
+
     this.restSeconds = Math.max(0, this.restSeconds - dt);
     this.move(this.safeLights.avoid(this, this.chooseDirection()), dt);
 

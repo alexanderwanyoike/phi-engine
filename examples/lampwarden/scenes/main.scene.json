@@ -16,6 +16,10 @@
         {
           "component": "SafeLights",
           "props": {}
+        },
+        {
+          "component": "PlayState",
+          "props": {}
         }
       ]
     },
@@ -554,7 +558,15 @@
       },
       "scripts": [
         {
+          "component": "GloomGates",
+          "props": {}
+        },
+        {
           "component": "Night",
+          "props": {}
+        },
+        {
+          "component": "Sky",
           "props": {}
         }
       ]

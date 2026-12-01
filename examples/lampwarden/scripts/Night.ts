@@ -1,49 +1,113 @@
-import { Color, Component } from "../../../sdk";
-import { AttachedPart } from "./AttachedPart";
-import { Gloom } from "./Gloom";
+import { Audio, Component, Input } from "../../../sdk";
+import { findComponent } from "./findComponent";
+import { GloomGates } from "./GloomGates";
+import { Lamp } from "./Lamp";
+import { Lantern } from "./Lantern";
+import { PlayState } from "./PlayState";
+import { Warden } from "./Warden";
 
-const GLOOM_BODY = new Color(0.035, 0.045, 0.055);
-const GLOOM_EYE = new Color(0.62, 0.74, 0.7);
+export type NightPhase = "play" | "dawn" | "lost" | "won";
 
-/** Brings the Glooms into the courtyard through the entities with the "gate" tag. */
+/** Starts each night and finds out if the player wins or loses it. */
 export class Night extends Component {
+  public nights = 3;
   public glooms = 3;
+  public extraGloomsEachNight = 1;
+  public gloomSpeed = 2.2;
+  public extraSpeedEachNight = 0.3;
+  public burnSeconds = 60;
+  public fewerBurnSecondsEachNight = 6;
+  public secondsOfDawn = 4;
+  public secondsBeforeRestart = 1;
 
+  private currentNight = 1;
+  private currentPhase: NightPhase = "play";
+  private secondsInPhase = 0;
   private hasStarted = false;
+  private hasReleasedLight = false;
+  private playState!: PlayState;
+  private gates!: GloomGates;
+  private warden!: Warden;
+  private lantern!: Lantern;
+  private lamps: Lamp[] = [];
 
-  override onFixedUpdate(_dt: number): void {
-    if (this.hasStarted) return;
-    this.hasStarted = true;
-    for (let index = 0; index < this.glooms; index += 1) {
-      this.addGloom(index);
+  get number(): number {
+    return this.currentNight;
+  }
+
+  get phase(): NightPhase {
+    return this.currentPhase;
+  }
+
+  override onStart(): void {
+    this.playState = findComponent(this.scene, PlayState);
+    this.gates = findComponent(this.scene, GloomGates);
+    this.warden = findComponent(this.scene, Warden);
+    this.lantern = findComponent(this.scene, Lantern);
+    this.lamps = this.scene.findAllWith(Lamp);
+  }
+
+  override onFixedUpdate(dt: number): void {
+    if (!this.hasStarted) {
+      this.hasStarted = true;
+      this.startNight(1);
+    }
+    this.secondsInPhase += dt;
+
+    switch (this.currentPhase) {
+      case "play":
+        this.checkResult();
+        break;
+      case "dawn":
+        if (this.secondsInPhase >= this.secondsOfDawn) this.startNight(this.currentNight + 1);
+        break;
+      case "lost":
+        if (this.playerStartsAgain()) this.startNight(this.currentNight);
+        break;
+      case "won":
+        if (this.playerStartsAgain()) this.startNight(1);
+        break;
     }
   }
 
-  private addGloom(index: number): void {
-    const gates = this.scene.findByTag("gate");
-    const gate = gates[index % gates.length];
-    if (!gate) throw new Error('The scene needs an entity with the "gate" tag');
-
-    const name = `Gloom${index + 1}`;
-    this.scene.spawn({
-      name,
-      tag: "gloom",
-      transform3d: { x: gate.transform3d.x, y: 0.62, z: gate.transform3d.z, scaleX: 0.9, scaleY: 1.1, scaleZ: 0.9 },
-      mesh3d: { shape: "sphere", albedo: GLOOM_BODY, metallic: 0, roughness: 0.85 },
-      components: [{ type: Gloom }],
+  private startNight(number: number): void {
+    const extraNights = number - 1;
+    this.currentNight = number;
+    this.enter("play");
+    this.warden.returnToStart();
+    this.lantern.refill(this.lantern.capacity);
+    this.lamps.forEach((lamp) => {
+      lamp.reset(this.burnSeconds - extraNights * this.fewerBurnSecondsEachNight);
     });
-    for (const side of [-1, 1]) {
-      this.scene.spawn({
-        name: `${name}Eye`,
-        transform3d: { scaleX: 0.11, scaleY: 0.16, scaleZ: 0.08 },
-        mesh3d: { shape: "sphere", albedo: GLOOM_EYE, emissive: GLOOM_EYE, emissiveStrength: 1.3 },
-        components: [
-          {
-            type: AttachedPart,
-            props: { ownerName: name, offsetX: side * 0.16, offsetY: 0.16, offsetZ: 0.4 },
-          },
-        ],
-      });
+    this.gates.removeAll();
+    this.gates.add(
+      this.glooms + extraNights * this.extraGloomsEachNight,
+      this.gloomSpeed + extraNights * this.extraSpeedEachNight
+    );
+  }
+
+  private checkResult(): void {
+    if (this.lantern.level === 0) {
+      this.enter("lost");
+      Audio.play("explosion");
+    } else if (this.lamps.every((lamp) => lamp.isBurning)) {
+      this.enter(this.currentNight === this.nights ? "won" : "dawn");
+      this.gates.removeAll();
+      Audio.play("level_up");
     }
+  }
+
+  private enter(phase: NightPhase): void {
+    this.currentPhase = phase;
+    this.secondsInPhase = 0;
+    this.hasReleasedLight = false;
+    this.playState.isActive = phase === "play";
+  }
+
+  /** The player must release the action first, because they can hold it when the night ends. */
+  private playerStartsAgain(): boolean {
+    const isHeld = Input.action("light");
+    if (!isHeld) this.hasReleasedLight = true;
+    return isHeld && this.hasReleasedLight && this.secondsInPhase >= this.secondsBeforeRestart;
   }
 }

@@ -2,13 +2,14 @@ import { Audio, Component, Input } from "../../../sdk";
 import { groundDistance } from "./distance";
 import { findComponent } from "./findComponent";
 import { Lantern } from "./Lantern";
+import { PlayState } from "./PlayState";
 import { Warden } from "./Warden";
 
 /** A lamp that the warden lights with oil. It burns for a limited time. */
 export class Lamp extends Component {
-  public burnSeconds = 50;
+  public burnSeconds = 60;
   public secondsToLight = 1.1;
-  public oilToLight = 16;
+  public oilToLight = 12;
   public reach = 1.9;
   public safeRadius = 3.8;
   public brightness = 16;
@@ -18,17 +19,28 @@ export class Lamp extends Component {
   private lightingSeconds = 0;
   private warden!: Warden;
   private lantern!: Lantern;
+  private playState!: PlayState;
 
   get isBurning(): boolean {
     return this.secondsLeft > 0;
   }
 
+  /** Puts the lamp out and sets how long it can burn. */
+  reset(burnSeconds: number): void {
+    this.burnSeconds = burnSeconds;
+    this.secondsLeft = 0;
+    this.lightingSeconds = 0;
+  }
+
   override onStart(): void {
     this.warden = findComponent(this.scene, Warden);
     this.lantern = findComponent(this.scene, Lantern);
+    this.playState = findComponent(this.scene, PlayState);
   }
 
   override onFixedUpdate(dt: number): void {
+    if (!this.playState.isActive) return;
+
     this.burn(dt);
     if (this.canBeLit() && Input.action("light")) {
       this.addOil(dt);

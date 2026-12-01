@@ -2,6 +2,7 @@ import { Component, Input, Vector2 } from "../../../sdk";
 import { Courtyard } from "./Courtyard";
 import { findComponent } from "./findComponent";
 import { Lantern } from "./Lantern";
+import { PlayState } from "./PlayState";
 
 /** The character that the player controls. */
 export class Warden extends Component {
@@ -15,11 +16,21 @@ export class Warden extends Component {
 
   private courtyard!: Courtyard;
   private lantern!: Lantern;
+  private playState!: PlayState;
+  private start = new Vector2();
   private velocity = new Vector2();
 
   override onStart(): void {
     this.courtyard = findComponent(this.scene, Courtyard);
     this.lantern = findComponent(this.scene, Lantern);
+    this.playState = findComponent(this.scene, PlayState);
+    this.start = new Vector2(this.transform3d.x, this.transform3d.z);
+  }
+
+  returnToStart(): void {
+    this.transform3d.x = this.start.x;
+    this.transform3d.z = this.start.y;
+    this.velocity = new Vector2();
   }
 
   /** Adds a sudden change in speed. */
@@ -28,6 +39,8 @@ export class Warden extends Component {
   }
 
   override onFixedUpdate(dt: number): void {
+    if (!this.playState.isActive) return;
+
     const direction = Input.vector("move_x", "move_z");
     const isMoving = direction.lengthSquared() > 0.01;
     const isSprinting = isMoving && Input.action("sprint");
