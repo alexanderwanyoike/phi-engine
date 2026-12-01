@@ -1,15 +1,15 @@
 //! Unified `phi` CLI & game runner:
-//!   phi run <project_dir> [--screenshot out.png] [--frames N] [--mcp] [--rpc-addr 127.0.0.1:7742]
+//!   phi run <project_dir> [--screenshot out.png] [--frames N] [--mcp] [--rpc]
 //!   phi new <dir> [--3d]
-//!   phi rpc [--addr 127.0.0.1:7742] <state|list|export|bloom|saturation|capture|step|mcp-bridge>
+//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|capture|step|mcp-bridge>
 
 mod scaffold;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use phi_engine::{RunMode, run_project};
 use phi_mcp::McpProxy;
-use phi_rpc::{DEFAULT_RPC_ADDR, RpcClient};
+use phi_rpc::{RpcClient, RpcSession};
 use serde_json::json;
 
 fn print_usage() {
@@ -19,13 +19,13 @@ fn print_usage() {
          Usage:\n\
          \tphi run <project_dir> [options]     Run a Phi game project (phi.toml)\n\
          \tphi new <dir> [--3d]                Scaffold a new 2D or 3D Phi game project\n\
-         \tphi rpc [--addr HOST:PORT] <cmd>    Control a running Phi game via JSON-RPC 2.0\n\
+         \tphi rpc [--project <dir>] <cmd>     Control a game that uses --rpc (default: this directory)\n\
          \n\
          Run Options:\n\
          \t--screenshot <path.png>             Render a headless GPU frame and exit\n\
          \t--frames <N>                        Simulation frames before screenshot (default: 100)\n\
          \t--mcp                               Run as embedded headless MCP server over stdio\n\
-         \t--rpc-addr <HOST:PORT>              Open a live TCP JSON-RPC port (off by default)\n\
+         \t--rpc                               Let `phi rpc` control the game (off by default)\n\
          \n\
          RPC Subcommands:\n\
          \tstate | list | export | bloom <v> | saturation <v> | capture <path> | step <n> | mcp-bridge"
@@ -63,12 +63,9 @@ fn run_mode(args: &[String]) -> RunMode {
             frames,
         }
     } else {
-        let rpc_addr = args
-            .iter()
-            .position(|a| a == "--rpc-addr")
-            .and_then(|i| args.get(i + 1))
-            .cloned();
-        RunMode::Windowed { rpc_addr }
+        RunMode::Windowed {
+            rpc: args.iter().any(|a| a == "--rpc"),
+        }
     }
 }
 
@@ -102,11 +99,11 @@ fn handle_new(args: &[String]) {
 }
 
 fn handle_rpc(args: &[String]) {
-    let mut addr = DEFAULT_RPC_ADDR.to_string();
+    let mut project_dir = Path::new(".");
     let mut idx = 0usize;
-    if args.get(idx).map(String::as_str) == Some("--addr") {
+    if args.get(idx).map(String::as_str) == Some("--project") {
         if let Some(val) = args.get(idx + 1) {
-            addr = val.clone();
+            project_dir = Path::new(val);
             idx += 2;
         }
     }
@@ -115,8 +112,19 @@ fn handle_rpc(args: &[String]) {
         std::process::exit(1);
     };
 
+    let session = match RpcSession::load(project_dir) {
+        Ok(session) => session,
+        Err(err) => {
+            eprintln!(
+                "Found no RPC session in {}: {err}\nStart the game with: phi run <project_dir> --rpc",
+                project_dir.display()
+            );
+            std::process::exit(1);
+        }
+    };
+
     if cmd == "mcp-bridge" {
-        match McpProxy::connect(&addr) {
+        match McpProxy::connect(&session) {
             Ok(mut proxy) => {
                 if let Err(err) = proxy.run_stdio() {
                     eprintln!("MCP bridge error: {err}");
@@ -124,17 +132,17 @@ fn handle_rpc(args: &[String]) {
                 }
             }
             Err(err) => {
-                eprintln!("Failed to connect to Phi RPC server at {addr}: {err}");
+                eprintln!("Failed to connect to the game at {}: {err}", session.addr);
                 std::process::exit(1);
             }
         }
         return;
     }
 
-    let mut client = match RpcClient::connect(&addr) {
+    let mut client = match RpcClient::connect(&session) {
         Ok(c) => c,
         Err(err) => {
-            eprintln!("Failed to connect to Phi RPC server at {addr}: {err}");
+            eprintln!("Failed to connect to the game at {}: {err}", session.addr);
             std::process::exit(1);
         }
     };
@@ -211,8 +219,8 @@ mod tests {
     #[test]
     fn a_normal_run_does_not_open_a_port() {
         let mode = run_mode(&[]);
-        assert!(matches!(mode, RunMode::Windowed { rpc_addr: None }), "{mode:?}");
+        assert!(matches!(mode, RunMode::Windowed { rpc: false }), "{mode:?}");
         let mode = RunMode::default();
-        assert!(matches!(mode, RunMode::Windowed { rpc_addr: None }), "{mode:?}");
+        assert!(matches!(mode, RunMode::Windowed { rpc: false }), "{mode:?}");
     }
 }

@@ -5,14 +5,19 @@
 //! thin adapters layered cleanly on top of this crate.
 
 mod client;
+mod data_folder;
 mod dispatch;
 mod protocol;
 mod server;
+mod session;
+mod token;
 
 pub use client::{RpcClient, RpcClientError};
 pub use dispatch::RpcDispatcher;
-pub use protocol::{DEFAULT_RPC_ADDR, RpcErrorObject, RpcRequest, RpcResponse};
+pub use protocol::{AUTHENTICATE_METHOD, RpcErrorObject, RpcRequest, RpcResponse};
 pub use server::RpcTcpServer;
+pub use session::RpcSession;
+pub use token::RpcToken;
 
 #[cfg(test)]
 mod tests {
@@ -27,11 +32,11 @@ mod tests {
         let mut app = App::new();
         app.add_plugin(ScenePlugin)
             .add_plugin(InputPlugin::default());
-        let mut server = RpcTcpServer::bind("127.0.0.1:0").unwrap();
-        let addr = server.local_addr().to_string();
+        let mut server = RpcTcpServer::start().unwrap();
+        let session = server.session().clone();
 
         let client_handle = std::thread::spawn(move || {
-            let mut client = RpcClient::connect(&addr).unwrap();
+            let mut client = RpcClient::connect(&session).unwrap();
             let spawned = client
                 .call(
                     "scene.spawn3d",

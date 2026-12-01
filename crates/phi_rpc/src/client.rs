@@ -4,7 +4,8 @@ use std::net::TcpStream;
 use serde_json::{Value, json};
 use thiserror::Error;
 
-use crate::protocol::{RpcRequest, RpcResponse};
+use crate::protocol::{AUTHENTICATE_METHOD, RpcRequest, RpcResponse};
+use crate::session::RpcSession;
 
 #[derive(Debug, Error)]
 pub enum RpcClientError {
@@ -27,14 +28,16 @@ pub struct RpcClient {
 }
 
 impl RpcClient {
-    pub fn connect(addr: &str) -> Result<Self, RpcClientError> {
-        let stream = TcpStream::connect(addr)?;
+    pub fn connect(session: &RpcSession) -> Result<Self, RpcClientError> {
+        let stream = TcpStream::connect(session.addr)?;
         let writer = stream.try_clone()?;
-        Ok(Self {
+        let mut client = Self {
             reader: BufReader::new(stream),
             writer,
             next_id: 1,
-        })
+        };
+        client.call(AUTHENTICATE_METHOD, json!({ "token": session.token }))?;
+        Ok(client)
     }
 
     pub fn call(&mut self, method: &str, params: Value) -> Result<Value, RpcClientError> {

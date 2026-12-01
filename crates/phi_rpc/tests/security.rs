@@ -15,8 +15,8 @@ use phi_scene::ScenePlugin;
 fn send_to_server(text: String) -> App {
     let mut app = App::new();
     app.add_plugin(ScenePlugin);
-    let mut server = RpcTcpServer::bind("127.0.0.1:0").unwrap();
-    let addr = server.local_addr();
+    let mut server = RpcTcpServer::start().unwrap();
+    let addr = server.session().addr;
 
     let sender = thread::spawn(move || {
         let mut stream = TcpStream::connect(addr).unwrap();

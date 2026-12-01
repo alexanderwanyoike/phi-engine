@@ -3,12 +3,12 @@
 //! Can run either:
 //! - **Embedded** against a headless `phi_core::App` (`McpServer::new(...)`), or
 //! - **Attached** to an already-running windowed Phi Engine instance over local TCP
-//!   (`McpProxy::connect("127.0.0.1:7742")`).
+//!   (`McpProxy::connect(&session)`).
 
 use std::io::{self, BufRead, Write};
 
 use phi_core::App;
-use phi_rpc::{RpcClient, RpcClientError, RpcDispatcher};
+use phi_rpc::{RpcClient, RpcClientError, RpcDispatcher, RpcSession};
 use serde_json::{Value, json};
 
 /// Maps an MCP tool name cleanly to Phi Engine's native `phi_rpc` method name.
@@ -151,9 +151,9 @@ pub struct McpProxy {
 }
 
 impl McpProxy {
-    pub fn connect(rpc_addr: &str) -> Result<Self, RpcClientError> {
+    pub fn connect(session: &RpcSession) -> Result<Self, RpcClientError> {
         Ok(Self {
-            client: RpcClient::connect(rpc_addr)?,
+            client: RpcClient::connect(session)?,
         })
     }
 

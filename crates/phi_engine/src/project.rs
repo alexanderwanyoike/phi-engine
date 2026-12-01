@@ -24,6 +24,8 @@ pub enum ProjectError {
     },
     #[error("failed to load entry scene: {0}")]
     Scene(#[from] SceneLoadError),
+    #[error("failed to start the RPC server: {0}")]
+    Rpc(#[source] std::io::Error),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

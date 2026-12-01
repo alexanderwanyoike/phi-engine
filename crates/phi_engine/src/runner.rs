@@ -3,20 +3,22 @@ use std::path::{Path, PathBuf};
 use phi_audio::AudioStats;
 use phi_mcp::McpServer;
 use phi_render::HeadlessRenderer;
+use phi_rpc::RpcTcpServer;
 
 use crate::project::{LoadedProject, ProjectError};
 use crate::window::{WindowConfig, run_windowed};
 
 #[derive(Debug, Clone)]
 pub enum RunMode {
-    Windowed { rpc_addr: Option<String> },
+    /// Opens a game window. Other programs can control the game only if `rpc` is true.
+    Windowed { rpc: bool },
     Screenshot { output_path: PathBuf, frames: u32 },
     McpStdio,
 }
 
 impl Default for RunMode {
     fn default() -> Self {
-        Self::Windowed { rpc_addr: None }
+        Self::Windowed { rpc: false }
     }
 }
 
@@ -75,19 +77,31 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
                 "Rendered headless screenshot"
             );
         }
-        RunMode::Windowed { rpc_addr } => {
+        RunMode::Windowed { rpc } => {
             let app = project.build_app(false)?;
+            let rpc_server = rpc
+                .then(|| start_rpc_server(&project.root_dir))
+                .transpose()?;
             run_windowed(
                 app,
                 WindowConfig {
                     title,
                     width,
                     height,
-                    rpc_addr,
+                    rpc_server,
                 },
             );
         }
     }
 
     Ok(())
+}
+
+fn start_rpc_server(project_dir: &Path) -> Result<RpcTcpServer, ProjectError> {
+    let server = RpcTcpServer::start().map_err(ProjectError::Rpc)?;
+    server
+        .session()
+        .save(project_dir)
+        .map_err(ProjectError::Rpc)?;
+    Ok(server)
 }
