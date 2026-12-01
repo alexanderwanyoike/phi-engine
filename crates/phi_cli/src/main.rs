@@ -204,3 +204,16 @@ fn main() {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_normal_run_does_not_open_a_port() {
+        let mode = run_mode(&[]);
+        assert!(matches!(mode, RunMode::Windowed { rpc_addr: None }), "{mode:?}");
+        let mode = RunMode::default();
+        assert!(matches!(mode, RunMode::Windowed { rpc_addr: None }), "{mode:?}");
+    }
+}
