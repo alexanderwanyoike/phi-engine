@@ -57,7 +57,9 @@ export interface SceneAccessor {
  * Base class for all gameplay behaviors attached to an `Entity`
  * (analogous to Unity's `MonoBehaviour` or Godot's node script).
  *
- * Lifecycle order:
+ * Lifecycle methods. Usually `onStart()` runs first. A component can get an update before
+ * `onStart()` if another `onStart()` adds its entity, or if a script uses `addComponent()`
+ * on an existing entity.
  * 1. `onStart()`: called once when the component enters the scene.
  * 2. `onFixedUpdate(dt)`: called 60 times for each second of game time.
  * 3. `onUpdate(dt)`: called once per rendered frame.
