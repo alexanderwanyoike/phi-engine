@@ -65,7 +65,7 @@ A component adds behaviour to an entity. This component turns its entity when th
 
 <<< ../examples/still_life/scripts/Turntable.ts
 
-`onFixedUpdate` runs 60 times for each second of game time. If the game runs slowly, game time can be slower than real time. Use it for movement. `onUpdate` runs one time for each frame. Use it for the camera and visual changes.
+`onFixedUpdate` runs 60 times for each second of game time. If the game runs slowly, game time can be slower than real time. Use `onFixedUpdate` for movement. `onUpdate` runs one time for each frame. Use it for the camera and visual changes.
 
 The script file must register each component:
 
