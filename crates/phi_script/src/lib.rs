@@ -47,6 +47,8 @@ pub struct ScriptRuntime {
     world_to_js: HashMap<Entity, i64>,
     script_spawned: Vec<Entity>,
     next_world_js_id: i64,
+    /// The scripts have accepted the world entities with IDs up to this one.
+    last_accepted_id: i64,
     last_step_failed: bool,
     pub reload_count: u32,
     pub last_error: Option<String>,
@@ -63,6 +65,7 @@ impl ScriptRuntime {
             world_to_js: HashMap::new(),
             script_spawned: Vec::new(),
             next_world_js_id: 1,
+            last_accepted_id: 0,
             last_step_failed: false,
             reload_count: 0,
             last_error: None,
@@ -91,6 +94,7 @@ impl ScriptRuntime {
                         self.js_to_world.clear();
                         self.world_to_js.clear();
                         self.next_world_js_id = 1;
+                        self.last_accepted_id = 0;
                         self.last_step_failed = false;
                         self.host = Some(host);
                         self.last_modified = Some(modified);
@@ -137,6 +141,7 @@ impl ScriptRuntime {
                     &mut self.world_to_js,
                     &mut self.js_to_world,
                     &mut self.next_world_js_id,
+                    self.last_accepted_id,
                 );
                 let payload = StepPayload {
                     phase,
@@ -153,6 +158,9 @@ impl ScriptRuntime {
             };
 
             self.last_step_failed = cmds_result.is_err();
+            if cmds_result.is_ok() {
+                self.last_accepted_id = self.next_world_js_id - 1;
+            }
             match cmds_result {
                 Ok(cmds) => apply_runtime_commands(
                     world,

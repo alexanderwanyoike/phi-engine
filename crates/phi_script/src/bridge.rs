@@ -93,7 +93,7 @@ pub struct StepPayload<'a> {
     pub elapsed: f64,
     pub frame: u64,
     pub input: InputSnapshot,
-    /// The entities that the scripts do not know yet.
+    /// The current data of the entities that the scripts have not accepted, in ID order.
     pub new_entities: Vec<WireEntity<'a>>,
     /// All the entities in the world, so that the scripts can find the removed ones.
     pub live_ids: Vec<i64>,
@@ -188,22 +188,26 @@ pub enum RuntimeCommand {
     },
 }
 
-/// Gives an ID to each entity that does not have one, and returns the full data of only those.
+/// Gives an ID to each new entity. Returns the full data of those after `last_accepted_id`.
+/// Entities that scripts add have IDs below zero, so this does not include them.
 pub fn serialize_world_entities<'a>(
     world: &'a World,
     world_to_js: &mut HashMap<Entity, i64>,
     js_to_world: &mut HashMap<i64, Entity>,
     next_world_js_id: &mut i64,
+    last_accepted_id: i64,
 ) -> Vec<WireEntity<'a>> {
     let mut out = Vec::new();
     for entity in world.entities() {
-        if world_to_js.contains_key(&entity) {
+        let js_id = *world_to_js.entry(entity).or_insert_with(|| {
+            let assigned = *next_world_js_id;
+            *next_world_js_id += 1;
+            js_to_world.insert(assigned, entity);
+            assigned
+        });
+        if js_id <= last_accepted_id {
             continue;
         }
-        let js_id = *next_world_js_id;
-        *next_world_js_id += 1;
-        world_to_js.insert(entity, js_id);
-        js_to_world.insert(js_id, entity);
 
         let transform2d = world.get_component::<Transform2D>(entity).map(|t| WireTransform2D {
             x: t.position.x,
@@ -271,6 +275,8 @@ pub fn serialize_world_entities<'a>(
             scripts,
         });
     }
+    // The world uses the slots of removed entities again, so its order is not the ID order.
+    out.sort_by_key(|entity| entity.id);
     out
 }
 
@@ -492,21 +498,35 @@ mod tests {
     use super::*;
 
     #[test]
-    fn each_entity_is_sent_in_full_only_once() {
+    fn each_entity_is_sent_in_full_until_the_scripts_accept_it() {
         let mut world = World::new();
         let mut world_to_js = HashMap::new();
         let mut js_to_world = HashMap::new();
         let mut next_id = 1;
-        let mut send = |world: &World| {
-            serialize_world_entities(world, &mut world_to_js, &mut js_to_world, &mut next_id).len()
+        let mut send = |world: &World, last_accepted_id: i64| -> Vec<i64> {
+            serialize_world_entities(
+                world,
+                &mut world_to_js,
+                &mut js_to_world,
+                &mut next_id,
+                last_accepted_id,
+            )
+            .iter()
+            .map(|entity| entity.id)
+            .collect()
         };
 
+        let first = world.spawn();
         world.spawn();
-        world.spawn();
-        assert_eq!(send(&world), 2);
-        assert_eq!(send(&world), 0);
+        assert_eq!(send(&world, 0), [1, 2]);
+        assert_eq!(send(&world, 0), [1, 2]);
+        assert!(send(&world, 2).is_empty());
 
+        // Entity 4 uses the first slot again, but the scripts must receive entity 3 first.
         world.spawn();
-        assert_eq!(send(&world), 1);
+        assert_eq!(send(&world, 2), [3]);
+        world.despawn(first);
+        world.spawn();
+        assert_eq!(send(&world, 2), [3, 4]);
     }
 }

@@ -52,7 +52,7 @@ interface StepInputWire {
   elapsed: number;
   frame: number;
   input: InputSnapshotWire;
-  /** The entities that the scripts do not know yet. */
+  /** The current data of the entities that the scripts have not accepted, in ID order. */
   new_entities: WireEntity[];
   /** All the entities in the world. */
   live_ids: number[];
@@ -67,8 +67,8 @@ interface OutCommand {
 class PhiRuntime implements SceneAccessor, EngineOutputBus {
   private readonly registry = new Map<string, ComponentConstructor>();
   private readonly entities = new Map<number, Entity>();
-  /** Entities stay here until they are added, so an error in one is reported in each phase. */
-  private readonly entitiesToAdd: WireEntity[] = [];
+  /** Rust sends entities again if a step fails. This prevents the scripts from adding one twice. */
+  private lastAddedWorldId = 0;
   private readonly sharedValues = new Map<number, EntityValues>();
   private lastSentIds: number[] = [];
   private pendingCommands: OutCommand[] = [];
@@ -220,10 +220,11 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   // --- Host Bridge Execution ---
 
-  private addNewEntities(): void {
-    for (let next = this.entitiesToAdd[0]; next; next = this.entitiesToAdd[0]) {
-      this.addWorldEntity(next);
-      this.entitiesToAdd.shift();
+  private addNewEntities(newEntities: WireEntity[]): void {
+    for (const entity of newEntities) {
+      if (entity.id <= this.lastAddedWorldId) continue;
+      this.addWorldEntity(entity);
+      this.lastAddedWorldId = entity.id;
     }
   }
 
@@ -410,8 +411,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
     Time._sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
     Input._sync(payload.input);
     if (payload.last_step_failed) this.forgetLastSentValues();
-    this.entitiesToAdd.push(...payload.new_entities);
-    this.addNewEntities();
+    this.addNewEntities(payload.new_entities);
     this.removeMissingEntities(new Set(payload.live_ids));
 
     // 1. Run onStart() for all newly attached components
