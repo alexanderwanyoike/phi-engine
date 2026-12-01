@@ -10,6 +10,7 @@ export class Lamp extends Component {
   public secondsToLight = 1.1;
   public oilToLight = 16;
   public reach = 1.9;
+  public safeRadius = 3.8;
   public brightness = 16;
   public glow = 1.6;
 

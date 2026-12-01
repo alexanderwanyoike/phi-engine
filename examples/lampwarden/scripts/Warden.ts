@@ -22,6 +22,11 @@ export class Warden extends Component {
     this.lantern = findComponent(this.scene, Lantern);
   }
 
+  /** Adds a sudden change in speed. */
+  push(change: Vector2): void {
+    this.velocity = this.velocity.add(change);
+  }
+
   override onFixedUpdate(dt: number): void {
     const direction = Input.vector("move_x", "move_z");
     const isMoving = direction.lengthSquared() > 0.01;
