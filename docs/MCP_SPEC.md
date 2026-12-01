@@ -17,7 +17,7 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. `phi_mcp` expose
 | `scene_despawn_entity` | Removes an entity from the world by ID. |
 | `scene_export_json` | Exports the entire active scene as a clean JSON document. |
 | `render_set_post_process` | Live-tunes `bloom_enabled`, `bloom_threshold`, `bloom_intensity`, `saturation`, `vibrance`, `exposure`, and `contrast`. |
-| `render_capture_viewport` | Renders the live scene through the real `wgpu` HDR + Bloom + Color Grading pipeline to a PNG file and returns its path and dimensions so the agent can visually inspect it. |
+| `render_capture_viewport` | Renders the live scene through the real `wgpu` HDR + Bloom + Color Grading pipeline to a PNG file and returns its path and dimensions so the agent can visually inspect it. The optional `file_name` (letters, digits, `-` and `_`, then `.png`; default `viewport.png`) names a file in `<project>/.phi/captures/`. Other paths are not permitted. |
 | `playtest_inject_input` | Injects synthetic movement (`move_x`, `move_y`), `fire`, `dash`, and `aim` inputs for automated playtesting. |
 | `playtest_step_frames` | Steps the engine simulation deterministically by `N` frames at a fixed `dt` (default `1/60s`). |
 
@@ -30,7 +30,7 @@ Agent                          Phi Engine (MCP Server)
   ├─ render_set_post_process (bloom) ───▶│ Adjusts bloom_intensity = 0.65
   ├─ playtest_step_frames (count: 30) ──▶│ Advances simulation 0.5s
   ├─ render_capture_viewport ───────────▶│ Renders HDR + Bloom PNG via wgpu
-  │◀── returns /tmp/phi_frame.png ───────┤
+  │◀── returns .phi/captures/viewport.png┤
   │  (Agent inspects PNG visually!)      │
   ├─ render_set_post_process (tune) ────▶│ Refines saturation & bloom
 ```
@@ -38,4 +38,4 @@ Agent                          Phi Engine (MCP Server)
 ## Transport
 
 * **`stdio` mode (`--mcp`)**: Newline-delimited JSON-RPC 2.0 on stdin/stdout (logs go strictly to `stderr` so stdout stays clean MCP protocol traffic). Works directly with any MCP-compatible host (Antigravity, Claude Desktop, Cursor, etc.).
-* **Future (Milestone 2)**: Local TCP/WebSocket sidecar mode so an MCP agent can attach live to a running windowed editor session!
+* **Live game (`phi rpc --project <dir> mcp-bridge`)**: Attaches to a game that was started with `phi run <dir> --rpc`. The bridge reads the address and token from `<dir>/.phi/rpc.json` and authenticates. A normal game window does not open a port. See [ADR 0003](adr/0003-opt-in-authenticated-rpc.md).
