@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "site/**"
+      - "!site/README.md"
       - "sdk/**"
       - "examples/still_life/**"
       - ".github/workflows/pages.yml"
@@ -11,6 +12,7 @@ on:
     branches: [main]
     paths:
       - "site/**"
+      - "!site/README.md"
       - "sdk/**"
       - "examples/still_life/**"
       - ".github/workflows/pages.yml"
