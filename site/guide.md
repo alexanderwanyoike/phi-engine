@@ -23,6 +23,10 @@ CI builds and tests Phi on Ubuntu. We did not test Phi on Windows or macOS.
 
 ## Run the example
 
+::: danger Before you open a game window
+Close web pages and programs that you do not trust. Keep them closed while the game window is open. The [status page](./status) gives the reason.
+:::
+
 Get the repository and start the scene:
 
 ```bash

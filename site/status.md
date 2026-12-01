@@ -6,6 +6,14 @@ title: Status
 
 Phi is in early development. This page compares the planned engine with the current code.
 
+## Security warning
+
+::: danger Before you open a game window
+Close web pages and programs that you do not trust. Keep them closed while the game window is open.
+
+Phi opens a control port on your computer when a game window starts. Other software on your computer, and possibly a web page, can use this port. You cannot turn it off yet.
+:::
+
 ## Available now
 
 | Area           | What you can use                                           |
@@ -49,4 +57,4 @@ Phi is in early development. This page compares the planned engine with the curr
 
 We will improve the tools for making a game first. Then we will work on the renderer. We will not work on multiplayer until the core tools are reliable.
 
-Remote control through RPC and MCP needs a new design. Do not use it yet. Each game window tries to open a control port on your computer, and `phi run` does not have an option to turn it off. Do not browse the web or use programs that you do not trust while a game window is open.
+Remote control through RPC and MCP needs a new design. Do not use it yet.
