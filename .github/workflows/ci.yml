@@ -64,9 +64,9 @@ jobs:
       - name: Install Bun
         uses: oven-sh/setup-bun@v2
       - name: Clippy (strict)
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Run workspace tests
-        run: cargo test --workspace
+        run: cargo test --workspace --locked
 
   release-build:
     needs: changes
