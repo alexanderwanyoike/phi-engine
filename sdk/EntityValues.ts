@@ -17,13 +17,16 @@ export class EntityValues {
   /** Stores the current values. Returns true if one is different from the last call. */
   update(entity: Entity): boolean {
     this.index = 0;
-    this.hasChanged = false;
     this.readTransform2D(entity);
     this.readSprite2D(entity);
     this.readTransform3D(entity);
     this.readMesh3D(entity);
     this.readPointLight(entity);
-    return this.hasChanged;
+
+    // An error above keeps the flag, so the next call still reports the change.
+    const { hasChanged } = this;
+    this.hasChanged = false;
+    return hasChanged;
   }
 
   private readTransform2D({ hasTransform2d, transform2d: t }: Entity): void {
