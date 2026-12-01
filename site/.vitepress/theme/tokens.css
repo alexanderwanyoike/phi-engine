@@ -33,6 +33,17 @@
   --vp-c-brand-3: var(--phi-clay);
   --vp-c-brand-soft: rgb(217 154 118 / 14%);
 
+  --vp-c-warning-1: var(--phi-clay);
+  --vp-c-warning-2: var(--phi-clay-light);
+  --vp-c-danger-1: var(--phi-clay);
+  --vp-c-danger-2: var(--phi-clay-light);
+  --vp-custom-block-warning-bg: var(--phi-charcoal-raised);
+  --vp-custom-block-warning-border: var(--phi-rule);
+  --vp-custom-block-warning-code-bg: var(--phi-charcoal-deep);
+  --vp-custom-block-danger-bg: var(--phi-charcoal-raised);
+  --vp-custom-block-danger-border: var(--phi-clay);
+  --vp-custom-block-danger-code-bg: var(--phi-charcoal-deep);
+
   --vp-code-color: var(--phi-bone);
   --vp-code-block-bg: var(--phi-charcoal-deep);
   --vp-code-lang-color: var(--phi-plaster);
