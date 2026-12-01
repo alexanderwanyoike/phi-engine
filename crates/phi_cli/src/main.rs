@@ -25,7 +25,7 @@ fn print_usage() {
          \t--screenshot <path.png>             Render a headless GPU frame and exit\n\
          \t--frames <N>                        Simulation frames before screenshot (default: 100)\n\
          \t--mcp                               Run as embedded headless MCP server over stdio\n\
-         \t--rpc-addr <HOST:PORT>              Live TCP JSON-RPC listen address (default: 127.0.0.1:7742)\n\
+         \t--rpc-addr <HOST:PORT>              Open a live TCP JSON-RPC port (off by default)\n\
          \n\
          RPC Subcommands:\n\
          \tstate | list | export | bloom <v> | saturation <v> | capture <path> | step <n> | mcp-bridge"
@@ -67,8 +67,7 @@ fn run_mode(args: &[String]) -> RunMode {
             .iter()
             .position(|a| a == "--rpc-addr")
             .and_then(|i| args.get(i + 1))
-            .cloned()
-            .or_else(|| Some(DEFAULT_RPC_ADDR.to_string()));
+            .cloned();
         RunMode::Windowed { rpc_addr }
     }
 }

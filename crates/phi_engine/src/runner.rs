@@ -3,7 +3,6 @@ use std::path::{Path, PathBuf};
 use phi_audio::AudioStats;
 use phi_mcp::McpServer;
 use phi_render::HeadlessRenderer;
-use phi_rpc::DEFAULT_RPC_ADDR;
 
 use crate::project::{LoadedProject, ProjectError};
 use crate::window::{WindowConfig, run_windowed};
@@ -17,9 +16,7 @@ pub enum RunMode {
 
 impl Default for RunMode {
     fn default() -> Self {
-        Self::Windowed {
-            rpc_addr: Some(DEFAULT_RPC_ADDR.to_string()),
-        }
+        Self::Windowed { rpc_addr: None }
     }
 }
 
