@@ -1,0 +1,28 @@
+import type { Transform3D, Vector2 } from "../../../sdk";
+import type { Obstacle } from "./Obstacle";
+
+export class RoundObstacle implements Obstacle {
+  private readonly x: number;
+  private readonly z: number;
+  private readonly radius: number;
+
+  constructor(transform: Transform3D) {
+    this.x = transform.x;
+    this.z = transform.z;
+    this.radius = Math.max(transform.scaleX, transform.scaleZ) / 2;
+  }
+
+  pushOut(position: Vector2, radius: number): void {
+    const offsetX = position.x - this.x;
+    const offsetZ = position.y - this.z;
+    const distance = Math.hypot(offsetX, offsetZ);
+    const clearDistance = this.radius + radius;
+    if (distance >= clearDistance) return;
+
+    // At the exact center, each direction is equally near, so this uses the x axis.
+    const directionX = distance > 0 ? offsetX / distance : 1;
+    const directionZ = distance > 0 ? offsetZ / distance : 0;
+    position.x = this.x + directionX * clearDistance;
+    position.y = this.z + directionZ * clearDistance;
+  }
+}
