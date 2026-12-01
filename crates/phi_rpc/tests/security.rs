@@ -7,17 +7,23 @@ use std::thread;
 use std::time::Duration;
 
 use phi_core::App;
-use phi_rpc::{CaptureFolder, RpcDispatcher, RpcTcpServer};
+use phi_rpc::{CaptureFolder, RpcDispatcher, RpcSession, RpcTcpServer};
 use phi_scene::ScenePlugin;
 
 /// Sends the text to a new server, and returns the app after the server closes the connection or
 /// stops sending data.
 fn send_to_server(text: String) -> App {
+    send_to_server_with(|_| text)
+}
+
+/// Like `send_to_server`, but the text can use the session of the server.
+fn send_to_server_with(text: impl FnOnce(&RpcSession) -> String) -> App {
     let mut app = App::new();
     app.add_plugin(ScenePlugin);
     let captures = CaptureFolder::new(env!("CARGO_TARGET_TMPDIR"));
     let mut server = RpcTcpServer::start(RpcDispatcher::new(64, 64, captures)).unwrap();
     let addr = server.session().addr;
+    let text = text(server.session());
 
     let sender = thread::spawn(move || {
         let mut stream = TcpStream::connect(addr).unwrap();
@@ -63,4 +69,16 @@ fn a_command_after_an_incorrect_token_has_no_effect() {
     let login = r#"{"jsonrpc":"2.0","id":1,"method":"session.authenticate","params":{"token":"incorrect"}}"#;
     let app = send_to_server(format!("{login}\n{SPAWN}\n"));
     assert_eq!(app.world.entity_count(), 0);
+}
+
+#[test]
+fn an_invalid_line_after_the_token_closes_the_connection() {
+    let app = send_to_server_with(|session| {
+        let token = serde_json::to_string(&session.token).unwrap();
+        let login = format!(
+            r#"{{"jsonrpc":"2.0","id":1,"method":"session.authenticate","params":{{"token":{token}}}}}"#
+        );
+        format!("{login}\n{SPAWN}\nPOST / HTTP/1.1\n{SPAWN}\n")
+    });
+    assert_eq!(app.world.entity_count(), 1);
 }
