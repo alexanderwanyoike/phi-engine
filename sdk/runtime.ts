@@ -285,6 +285,9 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
         we.point_light.radius
       );
     }
+    // Store the values from Rust now, because component properties can change them.
+    const values = new EntityValues();
+    values.update(entity);
     if (we.scripts) {
       for (const s of we.scripts) {
         const ctor = this.registry.get(s.component);
@@ -296,7 +299,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
       }
     }
     this.entities.set(we.id, entity);
-    this.hasChanged(entity);
+    this.sharedValues.set(we.id, values);
   }
 
   /** Removes the entities that another tool removed from the world. */
