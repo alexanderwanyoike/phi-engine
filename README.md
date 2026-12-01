@@ -81,8 +81,7 @@ phi-engine/
 ├── examples/
 │   ├── neon_survivors/   # Playable 2D arcade game (pure phi.toml + JSON scene + TypeScript)
 │   ├── crystal_runner_3d/# Playable 3D hovercraft game (pure phi.toml + JSON scene + TypeScript)
-│   ├── lampwarden/       # Playable 3D game with three nights, lamps and Glooms
-│   └── still_life/       # 3D scene for the website guide
+│   └── lampwarden/       # Playable 3D game with three nights, lamps and Glooms
 ├── docs/                 # Architecture, rendering, scripting, RPC/MCP, netcode, ADRs
 └── site/                 # Documentation site (https://alexanderwanyoike.github.io/phi-engine/)
 ```

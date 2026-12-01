@@ -52,7 +52,7 @@ mod tests {
 
     use crate::project::LoadedProject;
     use phi_audio::AudioStats;
-    use phi_core::{Name, Transform2D, Transform3D};
+    use phi_core::{Transform2D, Transform3D};
     use phi_input::InputState;
 
     fn repo_root() -> PathBuf {
@@ -127,39 +127,5 @@ mod tests {
             .iter()
             .any(|(_, t)| t.position.y > 1.8 && t.position.z < 3.5);
         assert!(jumped, "hovercraft should jump and accelerate in 3D");
-    }
-
-    #[test]
-    fn still_life_turns_the_sculpture_with_the_turn_axis() {
-        let project = LoadedProject::load(repo_root().join("examples/still_life")).unwrap();
-        let mut app = project.build_app(true).unwrap();
-        app.startup();
-
-        let sculpture = app
-            .world
-            .query::<Name>()
-            .into_iter()
-            .find_map(|(entity, name)| (name.0 == "Sculpture").then_some(entity))
-            .expect("the scene has a Sculpture entity");
-        let rotation = |app: &phi_core::App| {
-            app.world
-                .get_component::<Transform3D>(sculpture)
-                .unwrap()
-                .rotation
-        };
-
-        let at_rest = rotation(&app);
-        app.step_frames(30, 1.0 / 60.0);
-        assert!(rotation(&app).angle_between(at_rest) < 0.01);
-
-        app.world
-            .get_resource_mut::<InputState>()
-            .unwrap()
-            .set_synthetic_axis("turn", 1.0);
-        app.step_frames(30, 1.0 / 60.0);
-
-        let rt = app.world.get_resource::<phi_script::ScriptRuntime>().unwrap();
-        assert!(rt.last_error.is_none(), "script runtime error: {:?}", rt.last_error);
-        assert!(rotation(&app).angle_between(at_rest) > 0.1);
     }
 }
