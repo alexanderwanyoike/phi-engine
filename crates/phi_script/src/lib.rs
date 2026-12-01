@@ -16,7 +16,9 @@ use phi_core::{App, Entity, Plugin, Stage, Time, World};
 use phi_input::InputState;
 use thiserror::Error;
 
-use crate::bridge::{StepPayload, apply_runtime_commands, serialize_world_entities};
+use crate::bridge::{
+    StepPayload, apply_runtime_commands, live_script_ids, serialize_world_entities,
+};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::quickjs_host::QuickJsHost;
 use crate::transpile::{bundle_script, latest_script_mtime};
@@ -127,7 +129,7 @@ impl ScriptRuntime {
                 .unwrap_or_default();
 
             let cmds_result = {
-                let world_entities = serialize_world_entities(
+                let new_entities = serialize_world_entities(
                     world,
                     &mut self.world_to_js,
                     &mut self.js_to_world,
@@ -140,7 +142,8 @@ impl ScriptRuntime {
                     elapsed: time.elapsed,
                     frame: time.frame,
                     input,
-                    world_entities,
+                    new_entities,
+                    live_ids: live_script_ids(world, &self.world_to_js),
                 };
                 host.step(&payload)
             };

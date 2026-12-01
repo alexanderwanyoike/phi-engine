@@ -93,7 +93,10 @@ pub struct StepPayload<'a> {
     pub elapsed: f64,
     pub frame: u64,
     pub input: InputSnapshot,
-    pub world_entities: Vec<WireEntity<'a>>,
+    /// The entities that the scripts do not know yet.
+    pub new_entities: Vec<WireEntity<'a>>,
+    /// All the entities in the world, so that the scripts can find the removed ones.
+    pub live_ids: Vec<i64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -183,6 +186,7 @@ pub enum RuntimeCommand {
     },
 }
 
+/// Gives an ID to each entity that does not have one, and returns the full data of only those.
 pub fn serialize_world_entities<'a>(
     world: &'a World,
     world_to_js: &mut HashMap<Entity, i64>,
@@ -191,12 +195,13 @@ pub fn serialize_world_entities<'a>(
 ) -> Vec<WireEntity<'a>> {
     let mut out = Vec::new();
     for entity in world.entities() {
-        let js_id = *world_to_js.entry(entity).or_insert_with(|| {
-            let assigned = *next_world_js_id;
-            *next_world_js_id += 1;
-            js_to_world.insert(assigned, entity);
-            assigned
-        });
+        if world_to_js.contains_key(&entity) {
+            continue;
+        }
+        let js_id = *next_world_js_id;
+        *next_world_js_id += 1;
+        world_to_js.insert(entity, js_id);
+        js_to_world.insert(js_id, entity);
 
         let transform2d = world.get_component::<Transform2D>(entity).map(|t| WireTransform2D {
             x: t.position.x,
@@ -265,6 +270,14 @@ pub fn serialize_world_entities<'a>(
         });
     }
     out
+}
+
+pub fn live_script_ids(world: &World, world_to_js: &HashMap<Entity, i64>) -> Vec<i64> {
+    world
+        .entities()
+        .iter()
+        .filter_map(|entity| world_to_js.get(entity).copied())
+        .collect()
 }
 
 pub fn apply_runtime_commands(

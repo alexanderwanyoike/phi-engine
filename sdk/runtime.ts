@@ -51,7 +51,10 @@ interface StepInputWire {
   elapsed: number;
   frame: number;
   input: InputSnapshotWire;
-  world_entities: WireEntity[];
+  /** The entities that the scripts do not know yet. */
+  new_entities: WireEntity[];
+  /** All the entities in the world. */
+  live_ids: number[];
 }
 
 interface OutCommand {
@@ -62,7 +65,10 @@ interface OutCommand {
 class PhiRuntime implements SceneAccessor, EngineOutputBus {
   private readonly registry = new Map<string, ComponentConstructor>();
   private readonly entities = new Map<number, Entity>();
-  private readonly seenWorldIds = new Set<number>();
+  /** Entities stay here until they are added, so an error in one is reported in each phase. */
+  private readonly entitiesToAdd: WireEntity[] = [];
+  /** The last data that Rust and the scripts both had for each entity. */
+  private readonly sharedData = new Map<number, string>();
   private pendingCommands: OutCommand[] = [];
   private nextLocalId = -1;
 
@@ -125,6 +131,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
       comp.onDestroy();
     }
     this.entities.delete(entity.id);
+    this.sharedData.delete(entity.id);
     this.pendingCommands.push({ op: "despawn", id: entity.id });
   }
 
@@ -211,83 +218,86 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   // --- Host Bridge Execution ---
 
-  private syncFromWorld(worldEntities: WireEntity[]): void {
-    const liveIds = new Set<number>();
-    for (const we of worldEntities) {
-      liveIds.add(we.id);
-      if (!this.entities.has(we.id) && !this.seenWorldIds.has(we.id)) {
-        const entity = new Entity(we.id, we.name ?? "", we.tag ?? "", this, (m) => this.log(m));
-        if (we.transform2d) {
-          entity.transform2d = new Transform2D({
-            x: we.transform2d.x,
-            y: we.transform2d.y,
-            rotation: we.transform2d.rotation,
-            scaleX: we.transform2d.scale_x,
-            scaleY: we.transform2d.scale_y,
-            z: we.transform2d.z,
-          });
-          entity.hasTransform2d = true;
+  private addNewEntities(): void {
+    for (let next = this.entitiesToAdd[0]; next; next = this.entitiesToAdd[0]) {
+      this.addWorldEntity(next);
+      this.entitiesToAdd.shift();
+    }
+  }
+
+  private addWorldEntity(we: WireEntity): void {
+    const entity = new Entity(we.id, we.name ?? "", we.tag ?? "", this, (m) => this.log(m));
+    if (we.transform2d) {
+      entity.transform2d = new Transform2D({
+        x: we.transform2d.x,
+        y: we.transform2d.y,
+        rotation: we.transform2d.rotation,
+        scaleX: we.transform2d.scale_x,
+        scaleY: we.transform2d.scale_y,
+        z: we.transform2d.z,
+      });
+      entity.hasTransform2d = true;
+    }
+    if (we.sprite2d) {
+      const c = we.sprite2d.color;
+      entity.sprite2d = new Sprite2D({
+        color: new Color(c[0], c[1], c[2], c[3]),
+        emissive: we.sprite2d.emissive,
+        shape: we.sprite2d.shape as Sprite2D["shape"],
+        visible: we.sprite2d.visible,
+      });
+    }
+    if (we.transform3d) {
+      entity.transform3d = new Transform3D({
+        x: we.transform3d.x,
+        y: we.transform3d.y,
+        z: we.transform3d.z,
+        rotX: we.transform3d.rot_x,
+        rotY: we.transform3d.rot_y,
+        rotZ: we.transform3d.rot_z,
+        scaleX: we.transform3d.scale_x,
+        scaleY: we.transform3d.scale_y,
+        scaleZ: we.transform3d.scale_z,
+      });
+      entity.hasTransform3d = true;
+    }
+    if (we.mesh3d) {
+      const a = we.mesh3d.albedo;
+      const em = we.mesh3d.emissive;
+      entity.mesh3d = new Mesh3D({
+        shape: we.mesh3d.shape as Mesh3D["shape"],
+        albedo: new Color(a[0], a[1], a[2], a[3]),
+        metallic: we.mesh3d.metallic,
+        roughness: we.mesh3d.roughness,
+        emissive: new Color(em[0], em[1], em[2], em[3]),
+        emissiveStrength: we.mesh3d.emissive_strength,
+        visible: we.mesh3d.visible,
+      });
+    }
+    if (we.point_light) {
+      const pc = we.point_light.color;
+      entity.pointLight = new PointLight(
+        new Color(pc[0], pc[1], pc[2], pc[3]),
+        we.point_light.intensity,
+        we.point_light.radius
+      );
+    }
+    if (we.scripts) {
+      for (const s of we.scripts) {
+        const ctor = this.registry.get(s.component);
+        if (ctor) {
+          entity.addComponent(ctor, s.props as Partial<Component>);
+        } else {
+          this.log(`Warning: component '${s.component}' is not registered`);
         }
-        if (we.sprite2d) {
-          const c = we.sprite2d.color;
-          entity.sprite2d = new Sprite2D({
-            color: new Color(c[0], c[1], c[2], c[3]),
-            emissive: we.sprite2d.emissive,
-            shape: we.sprite2d.shape as Sprite2D["shape"],
-            visible: we.sprite2d.visible,
-          });
-        }
-        if (we.transform3d) {
-          entity.transform3d = new Transform3D({
-            x: we.transform3d.x,
-            y: we.transform3d.y,
-            z: we.transform3d.z,
-            rotX: we.transform3d.rot_x,
-            rotY: we.transform3d.rot_y,
-            rotZ: we.transform3d.rot_z,
-            scaleX: we.transform3d.scale_x,
-            scaleY: we.transform3d.scale_y,
-            scaleZ: we.transform3d.scale_z,
-          });
-          entity.hasTransform3d = true;
-        }
-        if (we.mesh3d) {
-          const a = we.mesh3d.albedo;
-          const em = we.mesh3d.emissive;
-          entity.mesh3d = new Mesh3D({
-            shape: we.mesh3d.shape as Mesh3D["shape"],
-            albedo: new Color(a[0], a[1], a[2], a[3]),
-            metallic: we.mesh3d.metallic,
-            roughness: we.mesh3d.roughness,
-            emissive: new Color(em[0], em[1], em[2], em[3]),
-            emissiveStrength: we.mesh3d.emissive_strength,
-            visible: we.mesh3d.visible,
-          });
-        }
-        if (we.point_light) {
-          const pc = we.point_light.color;
-          entity.pointLight = new PointLight(
-            new Color(pc[0], pc[1], pc[2], pc[3]),
-            we.point_light.intensity,
-            we.point_light.radius
-          );
-        }
-        if (we.scripts) {
-          for (const s of we.scripts) {
-            const ctor = this.registry.get(s.component);
-            if (ctor) {
-              entity.addComponent(ctor, s.props as Partial<Component>);
-            } else {
-              this.log(`Warning: component '${s.component}' is not registered`);
-            }
-          }
-        }
-        this.entities.set(we.id, entity);
-        this.seenWorldIds.add(we.id);
       }
     }
+    this.entities.set(we.id, entity);
+    this.sharedData.set(we.id, JSON.stringify(this.serializeEntity(entity)));
+  }
 
-    // Prune entities despawned externally (e.g. via RPC/MCP)
+  /** Removes the entities that another tool removed from the world. */
+  private removeMissingEntities(liveIds: Set<number>): void {
     for (const [id, ent] of Array.from(this.entities.entries())) {
       if (id > 0 && !liveIds.has(id)) {
         ent._alive = false;
@@ -295,14 +305,20 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
           comp.onDestroy();
         }
         this.entities.delete(id);
+        this.sharedData.delete(id);
       }
     }
   }
 
+  /** Sends each entity that a script changed. */
   private flushEntityStateUpdates(): void {
     for (const e of this.entities.values()) {
       if (!e._alive) continue;
-      this.pendingCommands.push({ op: "sync_entity", id: e.id, ...this.serializeEntity(e) });
+      const data = this.serializeEntity(e);
+      const json = JSON.stringify(data);
+      if (json === this.sharedData.get(e.id)) continue;
+      this.sharedData.set(e.id, json);
+      this.pendingCommands.push({ op: "sync_entity", id: e.id, ...data });
     }
   }
 
@@ -376,7 +392,9 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
     this.pendingCommands = [];
     Time._sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
     Input._sync(payload.input);
-    this.syncFromWorld(payload.world_entities);
+    this.entitiesToAdd.push(...payload.new_entities);
+    this.addNewEntities();
+    this.removeMissingEntities(new Set(payload.live_ids));
 
     // 1. Run onStart() for all newly attached components
     for (const ent of Array.from(this.entities.values())) {
