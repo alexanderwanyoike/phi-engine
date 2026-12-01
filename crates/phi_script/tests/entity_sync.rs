@@ -219,3 +219,15 @@ fn a_script_error_does_not_send_accepted_changes_again() {
     app.step_frames(4, 1.0 / 60.0);
     assert_eq!(position(&app, entity).x, 10.0);
 }
+
+#[test]
+fn scripts_keep_a_change_after_an_error_during_the_comparison() {
+    let (mut app, entity) = start_with("comparison_error", "InvalidColor");
+    app.world.insert_component(entity, Sprite2D::default());
+    app.step_frames(2, 1.0 / 60.0);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert!(runtime.last_error.is_some(), "the comparison did not cause an error");
+
+    app.step_frames(3, 1.0 / 60.0);
+    assert_eq!(position(&app, entity).x, 5.0);
+}
