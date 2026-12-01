@@ -269,3 +269,14 @@ fn scripts_start_an_entity_once_when_a_different_script_causes_an_error() {
     assert!(runtime.last_error.is_some(), "the script did not cause an error");
     assert_eq!(position(&app, counter), Vec2::ONE);
 }
+
+#[test]
+fn rust_sends_the_full_data_of_an_accepted_entity_only_once() {
+    let (mut app, counter) = start_with("data_counter", "DataCounter");
+    run(&mut app);
+    assert_eq!(position(&app, counter).x, 1.0);
+
+    add_item(&mut app);
+    run(&mut app);
+    assert_eq!(position(&app, counter).x, 2.0);
+}
