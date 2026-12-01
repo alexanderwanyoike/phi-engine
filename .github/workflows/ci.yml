@@ -84,6 +84,8 @@ jobs:
 
   # GitHub counts a skipped required check as passed, so this job must check each result.
   ci-result:
+    # Each branch requires its own check, so a result for dev cannot approve a merge into main.
+    name: ci-result-${{ github.base_ref }}
     if: always()
     needs: [changes, release-source, check-and-test, release-build]
     runs-on: ubuntu-latest
