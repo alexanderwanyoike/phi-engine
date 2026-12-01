@@ -1,3 +1,4 @@
+import vesper from '@shikijs/themes/vesper';
 import { defineConfig } from 'vitepress';
 import referenceSidebar from '../reference/typedoc-sidebar.json';
 
@@ -21,7 +22,10 @@ export default defineConfig({
     // Phi has no logo. An empty icon prevents a failed favicon request.
     ['link', { rel: 'icon', href: 'data:,' }],
   ],
-  markdown: { theme: 'vesper' },
+  markdown: {
+    // The contrast of Vesper comments is only 2.6 to 1. This is the plaster colour in tokens.css.
+    theme: { ...vesper, colorReplacements: { '#8b8b8b94': '#aca79d' } },
+  },
   themeConfig: {
     siteTitle: 'Phi Engine',
     nav: [
