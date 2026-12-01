@@ -76,3 +76,37 @@ fn a_capture_does_not_go_to_a_path_outside_the_project() {
     let result = capture(&project, json!({ "output_path": outside }));
     assert!(!outside.exists(), "{result:?}");
 }
+
+#[test]
+fn a_capture_name_cannot_leave_the_capture_folder() {
+    let outside = project("capture_name_target");
+    let project = project("capture_name");
+    let escape = outside.join("escape.png");
+    for name in [
+        "../../../capture_name_target/escape.png",
+        escape.to_str().unwrap(),
+        "folder/escape.png",
+        "escape.txt",
+        ".hidden.png",
+    ] {
+        assert!(capture(&project, json!({ "file_name": name })).is_err(), "{name}");
+    }
+    assert!(!escape.exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_capture_replaces_a_symbolic_link_and_not_its_target() {
+    let target = project("capture_link_target").join("target.png");
+    fs::write(&target, "keep").unwrap();
+    let project = project("capture_link");
+    let captures = project.join(".phi/captures");
+    fs::create_dir_all(&captures).unwrap();
+    std::os::unix::fs::symlink(&target, captures.join("frame.png")).unwrap();
+
+    let result = capture(&project, json!({ "file_name": "frame.png" })).unwrap();
+    assert_eq!(fs::read_to_string(&target).unwrap(), "keep");
+    let saved = captures.join("frame.png");
+    assert!(fs::symlink_metadata(&saved).unwrap().is_file());
+    assert_eq!(result["saved_path"], json!(saved));
+}
