@@ -178,6 +178,10 @@ fn scripts_send_changes_again_after_rust_rejects_them() {
 
     app.step_frames(3, 1.0 / 60.0);
     assert_eq!(position(&app, moved).x, 5.0);
+
+    set_x(&mut app, moved, 10.0);
+    app.step_frames(3, 1.0 / 60.0);
+    assert_eq!(position(&app, moved).x, 10.0);
 }
 
 /// Adds an entity that its script component rejects, and then an item.
