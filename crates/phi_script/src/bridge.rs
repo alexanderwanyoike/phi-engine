@@ -97,6 +97,8 @@ pub struct StepPayload<'a> {
     pub new_entities: Vec<WireEntity<'a>>,
     /// All the entities in the world, so that the scripts can find the removed ones.
     pub live_ids: Vec<i64>,
+    /// The last step failed, so the world may not have its changes.
+    pub last_step_failed: bool,
 }
 
 #[derive(Debug, Deserialize)]

@@ -56,6 +56,7 @@ interface StepInputWire {
   new_entities: WireEntity[];
   /** All the entities in the world. */
   live_ids: number[];
+  last_step_failed: boolean;
 }
 
 interface OutCommand {
@@ -69,6 +70,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
   /** Entities stay here until they are added, so an error in one is reported in each phase. */
   private readonly entitiesToAdd: WireEntity[] = [];
   private readonly sharedValues = new Map<number, EntityValues>();
+  private lastSentIds: number[] = [];
   private pendingCommands: OutCommand[] = [];
   private nextLocalId = -1;
 
@@ -312,12 +314,19 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   /** Sends each entity that a script changed. */
   private flushEntityStateUpdates(): void {
+    this.lastSentIds = [];
     for (const e of this.entities.values()) {
       if (!e._alive) continue;
       if (this.hasChanged(e)) {
+        this.lastSentIds.push(e.id);
         this.pendingCommands.push({ op: "sync_entity", id: e.id, ...this.serializeEntity(e) });
       }
     }
+  }
+
+  /** Makes the scripts send the changes from the last step again. */
+  private forgetLastSentValues(): void {
+    this.lastSentIds.forEach((id) => this.sharedValues.delete(id));
   }
 
   /** Finds out if an entity changed since the last call, and stores its current values. */
@@ -400,6 +409,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
     this.pendingCommands = [];
     Time._sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
     Input._sync(payload.input);
+    if (payload.last_step_failed) this.forgetLastSentValues();
     this.entitiesToAdd.push(...payload.new_entities);
     this.addNewEntities();
     this.removeMissingEntities(new Set(payload.live_ids));
