@@ -70,6 +70,14 @@ fn position(app: &App, entity: Entity) -> Vec2 {
         .position
 }
 
+fn set_x(app: &mut App, entity: Entity, x: f32) {
+    app.world
+        .get_component_mut::<Transform2D>(entity)
+        .unwrap()
+        .position
+        .x = x;
+}
+
 #[test]
 fn scripts_keep_a_change_from_another_tool() {
     let (mut app, _) = start();
@@ -284,4 +292,21 @@ fn rust_sends_the_full_data_of_an_accepted_entity_only_once() {
     add_item(&mut app);
     run(&mut app);
     assert_eq!(position(&app, counter).x, 2.0);
+}
+
+#[test]
+fn scripts_do_not_send_an_unchanged_entity_after_they_add_it() {
+    let (mut app, _) = start_with("add_counter", "AddCounter");
+    let item = add_item(&mut app);
+    let rejected = app.world.spawn();
+    app.world.insert_component(rejected, script("StrictSpeed"));
+    set_speed(&mut app, rejected, -1);
+    app.step_frames(2, 1.0 / 60.0);
+    expect_error(&app);
+
+    // The scripts already added the item, so they have its old position.
+    set_x(&mut app, item, 3.0);
+    set_speed(&mut app, rejected, 1);
+    app.step_frames(2, 1.0 / 60.0);
+    assert_eq!(position(&app, item).x, 3.0);
 }
