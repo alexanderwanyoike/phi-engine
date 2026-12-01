@@ -31,7 +31,7 @@ Phi is in early development. This page compares the planned engine with the curr
 
 - Windows and saved images cannot be more than 2048 physical pixels wide or high. The display scale changes the physical size of a window. Phi can stop if the window is larger than this limit.
 - The renderer does not show more than 4,096 3D meshes, 16,384 sprites or 256 rectangles in the screen display. It does not give a warning.
-- A component that a script adds can get an update before `onStart()`.
+- A component can get an update before `onStart()`. This can occur when another `onStart()` adds its entity, or when a script uses `addComponent()` on an existing entity.
 - A 3D plane always shows a blue grid.
 - The engine sends all entities to the scripts as JSON in each update. We did not measure the cost in large scenes.
 - Projects from `phi new` contain a path to your copy of the repository.

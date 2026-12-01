@@ -18,7 +18,7 @@ Extend [`Component`](./reference/classes/Component.md) and add the methods that 
 | `onDestroy()`       | When a script destroys the entity                                  |
 
 ::: warning Start order
-If a script adds an entity during a script phase, a component on that entity can get an update before `onStart()`. Do not use values that only `onStart()` sets until it runs.
+If `onStart()` adds an entity, the components of that entity can get an update before their own `onStart()`. This can also occur when a script uses `addComponent()` on an existing entity. Before `onStart()` runs, do not use values that only it sets.
 :::
 
 Use `this.entity` to get the entity. Use `this.scene` to find, add and remove entities.
