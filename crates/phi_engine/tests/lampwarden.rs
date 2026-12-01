@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use phi_core::{App, Entity, Name, Transform3D, Vec3};
+use phi_core::{App, Entity, Name, Tag, Transform3D, Vec2, Vec3};
 use phi_engine::LoadedProject;
 use phi_input::InputState;
 use phi_scene::{HudOverlay, PointLight};
@@ -88,6 +88,30 @@ impl Game {
     fn oil(&self) -> f32 {
         let hud = self.app.world.get_resource::<HudOverlay>().unwrap();
         hud.bars.first().expect("the screen shows the oil").fill
+    }
+
+    fn glooms(&self) -> Vec<Vec3> {
+        self.app
+            .world
+            .query::<Tag>()
+            .into_iter()
+            .filter(|(_, tag)| tag.0 == "gloom")
+            .map(|(entity, _)| {
+                self.app
+                    .world
+                    .get_component::<Transform3D>(entity)
+                    .unwrap()
+                    .position
+            })
+            .collect()
+    }
+
+    fn nearest_gloom_to(&self, name: &str) -> f32 {
+        let center = self.position(name);
+        self.glooms()
+            .into_iter()
+            .map(|gloom| Vec2::new(gloom.x - center.x, gloom.z - center.z).length())
+            .fold(f32::INFINITY, f32::min)
     }
 
     fn brightness(&self, name: &str) -> f32 {
@@ -201,4 +225,47 @@ fn a_lamp_becomes_dim_and_then_goes_out() {
 
     game.run(40.0);
     assert_eq!(game.brightness("Lamp2"), 0.0);
+}
+
+#[test]
+fn a_gloom_hunts_the_warden_in_the_dark_and_takes_oil() {
+    let mut game = Game::start();
+    game.run(0.1);
+    assert_eq!(game.glooms().len(), 3);
+
+    game.walk_to("Lamp2", 3.0);
+    let mut biggest_loss_in_a_frame: f32 = 0.0;
+    for _ in 0..600 {
+        let before = game.oil();
+        game.run(FRAME);
+        biggest_loss_in_a_frame = biggest_loss_in_a_frame.max(before - game.oil());
+    }
+    assert!(biggest_loss_in_a_frame > 0.1, "no gloom reached the warden");
+}
+
+#[test]
+fn glooms_do_not_enter_the_light_of_the_hearth_or_a_burning_lamp() {
+    let mut game = Game::start();
+    game.run(0.1);
+    assert_eq!(game.glooms().len(), 3);
+
+    let mut closest = f32::INFINITY;
+    for _ in 0..900 {
+        game.run(FRAME);
+        closest = closest.min(game.nearest_gloom_to("Hearth"));
+    }
+    assert!(closest > 3.0, "a gloom entered the light: {closest}");
+    assert!(closest < 6.0, "no gloom came near the light: {closest}");
+    assert!(game.oil() > 0.99);
+
+    game.walk_to("Lamp2", 1.4);
+    game.hold("light", true);
+    game.run(1.5);
+    game.hold("light", false);
+    assert!(game.brightness("Lamp2") > 0.0);
+    game.run(2.0);
+    for _ in 0..600 {
+        game.run(FRAME);
+        assert!(game.nearest_gloom_to("Lamp2") > 3.0);
+    }
 }
