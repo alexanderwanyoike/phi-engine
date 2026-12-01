@@ -130,6 +130,7 @@
 
 .home .vp-doc [class*='language-'],
 .home .vp-code-group {
+  align-self: start;
   margin: 0;
 }
 
