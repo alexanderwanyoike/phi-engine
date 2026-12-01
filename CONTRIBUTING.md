@@ -1,0 +1,61 @@
+# How to contribute
+
+## Plan the work
+
+The [Phi Project in Notion](https://app.notion.com/p/429b86307d1c8172b171d280de39d656) contains the plan and the current status. You need access to open it.
+
+1. A **feature** describes a result for a person who uses Phi.
+2. A **PRD** explains the problem, the result and how to accept the work. The owner approves it before work on the HLDD starts.
+3. An **HLDD** explains the design. The owner approves it before anyone makes Story cards.
+4. A **card** is small enough for one PR that a person can review in one sitting. It lists the tests and the other cards that must be complete first.
+5. A feature moves to **Release** only after a release PR merges it into `main` and the owner accepts the result.
+
+Bug and Tech Debt cards do not need a PRD or an HLDD. Use a spike to answer one question when you do not have the facts for a decision. Do not merge code from a spike.
+
+Put each important design decision in an ADR in `docs/adr/`.
+
+## Use the branches
+
+```text
+feature/<name> -> dev -> main
+```
+
+1. Make a `feature/<name>` branch from the latest `dev`.
+2. Open a PR from the feature branch to `dev`.
+3. To make a release, open a PR from `dev` to `main`. CI also does a release build for this PR.
+
+Do not push changes directly to `dev` or `main`. Only the owner can approve a merge.
+
+## Make the change
+
+1. Write a test for the new behaviour. Run it and make sure that it fails for the correct reason. Commit the test.
+2. Write the smallest change that makes the test pass. Commit the change.
+3. Improve the code in separate commits. Keep the tests successful.
+
+Each commit does one thing. Keep format changes, renames and refactors separate from changes in behaviour. Use a prefix such as `feat`, `fix`, `test`, `refactor`, `docs`, `build` or `ci`.
+
+Because some commits contain a test that must fail, use `git bisect skip` for those commits. Do not run the tests in a pre-commit hook.
+
+Documentation and format changes do not need new tests.
+
+## Meet the quality rules
+
+- Correct the cause of a problem. Do not add a workaround.
+- Do not merge `TODO` comments, code that is not used, or code that only looks complete. Put later work on a card.
+- Do not hide errors or turn off a check to make CI pass.
+- Say that something works only if a test or recorded manual check proves it. Keep the docs and website in agreement with the code.
+- Use a well-maintained library with a permissive license when it meets the need. If you do not use one, give the reason in the PR.
+
+## Check and review the change
+
+Run these commands before you push:
+
+```bash
+cargo build --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
+
+Use the feature as a user would. For a visual change, put screenshots of the result in the PR.
+
+After you open the PR, get a review from a person or agent that did not write the change. Correct each problem, or explain why it is not part of the PR. Then get another review. A small PR needs only one review.
