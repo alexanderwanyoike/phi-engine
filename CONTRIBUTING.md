@@ -51,9 +51,9 @@ Documentation and format changes do not need new tests.
 Run these commands before you push:
 
 ```bash
-cargo build --workspace
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+cargo build --workspace --locked
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
 ```
 
 Use the feature as a user would. For a visual change, put screenshots of the result in the PR.
