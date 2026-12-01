@@ -5,7 +5,7 @@ use std::path::Path;
 use phi_core::{App, Entity, Name, Tag, Transform3D, Vec2, Vec3};
 use phi_engine::LoadedProject;
 use phi_input::InputState;
-use phi_scene::{HudOverlay, PointLight, ScriptComponents};
+use phi_scene::{Camera3D, HudOverlay, PointLight, ScriptComponents};
 use phi_script::ScriptRuntime;
 use serde_json::Value;
 
@@ -454,4 +454,18 @@ fn a_round_object_does_not_have_square_corners() {
         let moved = (distance_from_path(&game) - start).abs();
         assert!(moved < 0.03, "a corner moved the warden by {moved}");
     }
+}
+
+#[test]
+fn the_camera_follows_the_warden() {
+    let mut game = Game::start_without_glooms();
+    let target_x = |game: &Game| {
+        let camera = game.app.world.get_resource::<Camera3D>().unwrap();
+        camera.target.x
+    };
+    let start = target_x(&game);
+
+    game.walk(1.0, 0.0);
+    game.run(1.5);
+    assert!(target_x(&game) > start + 1.0);
 }
