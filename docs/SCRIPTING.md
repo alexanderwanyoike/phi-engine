@@ -43,6 +43,8 @@ export class HoverCraftController extends Component {
 }
 ```
 
+The SDK also exports service types such as `InputService` and `CameraService`. Use them as TypeScript types.
+
 Register all component classes in `scripts/index.ts` via `registerComponents({ ... })`, then attach them to entities in `scenes/main.scene.json` with exported `props` or spawn them at runtime via `this.scene.spawn({ ..., components: [{ type: MyComponent, props: { ... } }] })`.
 
 ## Desktop vs. WebAssembly Execution

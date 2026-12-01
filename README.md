@@ -9,7 +9,7 @@ Game projects live in clean directories (`phi.toml`, `scenes/*.scene.json`, and 
 ## Quick Start
 
 ```bash
-# Run all tests (ECS, data-driven InputMap, UDP netcode, TCP RPC, 2D+3D Vulkan HDR, and both example games)
+# Run all tests (ECS, data-driven InputMap, UDP netcode, TCP RPC, 2D+3D Vulkan HDR, and the examples)
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 
@@ -77,7 +77,8 @@ phi-engine/
 │   └── phi_cli/          # Unified `phi` CLI (`phi run`, `phi new`, `phi rpc`)
 ├── examples/
 │   ├── neon_survivors/   # Playable 2D arcade game (pure phi.toml + JSON scene + TypeScript)
-│   └── crystal_runner_3d/# Playable 3D hovercraft game (pure phi.toml + JSON scene + TypeScript)
+│   ├── crystal_runner_3d/# Playable 3D hovercraft game (pure phi.toml + JSON scene + TypeScript)
+│   └── still_life/       # 3D scene for the website guide
 ├── docs/                 # Architecture, rendering, scripting, RPC/MCP, netcode, ADRs
 └── site/                 # Documentation site (https://alexanderwanyoike.github.io/phi-engine/)
 ```
