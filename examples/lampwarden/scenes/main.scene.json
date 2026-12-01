@@ -117,7 +117,7 @@
     {
       "name": "Warden",
       "transform3d": {
-        "position": [0.0, 0.7, 2.5],
+        "position": [0.0, 0.7, 2.2],
         "rotation": [0.0, 0.0, 0.0, 1.0],
         "scale": [0.95, 1.4, 0.95]
       },
@@ -135,10 +135,360 @@
       "scripts": [
         {
           "component": "Warden",
+          "props": {}
+        }
+      ]
+    },
+    {
+      "name": "Lantern",
+      "transform3d": {
+        "position": [0.5, 0.8, 2.4],
+        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "scale": [0.24, 0.3, 0.24]
+      },
+      "mesh3d": {
+        "shape": "sphere",
+        "material": {
+          "albedo": { "r": 0.5, "g": 0.42, "b": 0.3, "a": 1.0 },
+          "metallic": 0.0,
+          "roughness": 0.9,
+          "emissive": { "r": 1.0, "g": 0.66, "b": 0.34, "a": 1.0 },
+          "emissive_strength": 1.6
+        },
+        "visible": true
+      },
+      "point_light": {
+        "color": { "r": 1.0, "g": 0.66, "b": 0.34, "a": 1.0 },
+        "intensity": 9.0,
+        "radius": 8.0
+      },
+      "scripts": [
+        {
+          "component": "AttachedPart",
           "props": {
-            "walkSpeed": 4.4,
-            "sprintSpeed": 6.8
+            "ownerName": "Warden",
+            "offsetX": 0.5,
+            "offsetY": 0.1,
+            "offsetZ": 0.35
           }
+        },
+        {
+          "component": "Lantern",
+          "props": {}
+        }
+      ]
+    },
+    {
+      "name": "HearthBase",
+      "tag": "solid",
+      "transform3d": {
+        "position": [0.0, 0.3, 0.0],
+        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "scale": [1.8, 0.6, 1.8]
+      },
+      "mesh3d": {
+        "shape": "cylinder",
+        "material": {
+          "albedo": { "r": 0.16, "g": 0.165, "b": 0.17, "a": 1.0 },
+          "metallic": 0.0,
+          "roughness": 0.9,
+          "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
+          "emissive_strength": 0.0
+        },
+        "visible": true
+      }
+    },
+    {
+      "name": "Hearth",
+      "transform3d": {
+        "position": [0.0, 1.0, 0.0],
+        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "scale": [0.7, 0.9, 0.7]
+      },
+      "mesh3d": {
+        "shape": "pyramid",
+        "material": {
+          "albedo": { "r": 0.8, "g": 0.4, "b": 0.2, "a": 1.0 },
+          "metallic": 0.0,
+          "roughness": 0.9,
+          "emissive": { "r": 1.0, "g": 0.5, "b": 0.2, "a": 1.0 },
+          "emissive_strength": 1.5
+        },
+        "visible": true
+      },
+      "point_light": {
+        "color": { "r": 1.0, "g": 0.58, "b": 0.28, "a": 1.0 },
+        "intensity": 14.0,
+        "radius": 10.0
+      },
+      "scripts": [
+        {
+          "component": "Hearth",
+          "props": {}
+        }
+      ]
+    },
+    {
+      "name": "LampPost1",
+      "tag": "solid",
+      "transform3d": {
+        "position": [-11.0, 1.05, -6.5],
+        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "scale": [0.28, 2.1, 0.28]
+      },
+      "mesh3d": {
+        "shape": "cylinder",
+        "material": {
+          "albedo": { "r": 0.05, "g": 0.052, "b": 0.055, "a": 1.0 },
+          "metallic": 0.6,
+          "roughness": 0.5,
+          "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
+          "emissive_strength": 0.0
+        },
+        "visible": true
+      }
+    },
+    {
+      "name": "Lamp1",
+      "transform3d": {
+        "position": [-11.0, 2.35, -6.5],
+        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "scale": [0.5, 0.5, 0.5]
+      },
+      "mesh3d": {
+        "shape": "sphere",
+        "material": {
+          "albedo": { "r": 0.5, "g": 0.42, "b": 0.3, "a": 1.0 },
+          "metallic": 0.0,
+          "roughness": 0.9,
+          "emissive": { "r": 1.0, "g": 0.66, "b": 0.34, "a": 1.0 },
+          "emissive_strength": 0.0
+        },
+        "visible": true
+      },
+      "point_light": {
+        "color": { "r": 1.0, "g": 0.66, "b": 0.34, "a": 1.0 },
+        "intensity": 0.0,
+        "radius": 8.5
+      },
+      "scripts": [
+        {
+          "component": "Lamp",
+          "props": {}
+        }
+      ]
+    },
+    {
+      "name": "LampPost2",
+      "tag": "solid",
+      "transform3d": {
+        "position": [-10.5, 1.05, 6.5],
+        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "scale": [0.28, 2.1, 0.28]
+      },
+      "mesh3d": {
+        "shape": "cylinder",
+        "material": {
+          "albedo": { "r": 0.05, "g": 0.052, "b": 0.055, "a": 1.0 },
+          "metallic": 0.6,
+          "roughness": 0.5,
+          "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
+          "emissive_strength": 0.0
+        },
+        "visible": true
+      }
+    },
+    {
+      "name": "Lamp2",
+      "transform3d": {
+        "position": [-10.5, 2.35, 6.5],
+        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "scale": [0.5, 0.5, 0.5]
+      },
+      "mesh3d": {
+        "shape": "sphere",
+        "material": {
+          "albedo": { "r": 0.5, "g": 0.42, "b": 0.3, "a": 1.0 },
+          "metallic": 0.0,
+          "roughness": 0.9,
+          "emissive": { "r": 1.0, "g": 0.66, "b": 0.34, "a": 1.0 },
+          "emissive_strength": 0.0
+        },
+        "visible": true
+      },
+      "point_light": {
+        "color": { "r": 1.0, "g": 0.66, "b": 0.34, "a": 1.0 },
+        "intensity": 0.0,
+        "radius": 8.5
+      },
+      "scripts": [
+        {
+          "component": "Lamp",
+          "props": {}
+        }
+      ]
+    },
+    {
+      "name": "LampPost3",
+      "tag": "solid",
+      "transform3d": {
+        "position": [0.0, 1.05, -7.6],
+        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "scale": [0.28, 2.1, 0.28]
+      },
+      "mesh3d": {
+        "shape": "cylinder",
+        "material": {
+          "albedo": { "r": 0.05, "g": 0.052, "b": 0.055, "a": 1.0 },
+          "metallic": 0.6,
+          "roughness": 0.5,
+          "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
+          "emissive_strength": 0.0
+        },
+        "visible": true
+      }
+    },
+    {
+      "name": "Lamp3",
+      "transform3d": {
+        "position": [0.0, 2.35, -7.6],
+        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "scale": [0.5, 0.5, 0.5]
+      },
+      "mesh3d": {
+        "shape": "sphere",
+        "material": {
+          "albedo": { "r": 0.5, "g": 0.42, "b": 0.3, "a": 1.0 },
+          "metallic": 0.0,
+          "roughness": 0.9,
+          "emissive": { "r": 1.0, "g": 0.66, "b": 0.34, "a": 1.0 },
+          "emissive_strength": 0.0
+        },
+        "visible": true
+      },
+      "point_light": {
+        "color": { "r": 1.0, "g": 0.66, "b": 0.34, "a": 1.0 },
+        "intensity": 0.0,
+        "radius": 8.5
+      },
+      "scripts": [
+        {
+          "component": "Lamp",
+          "props": {}
+        }
+      ]
+    },
+    {
+      "name": "LampPost4",
+      "tag": "solid",
+      "transform3d": {
+        "position": [10.5, 1.05, 6.5],
+        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "scale": [0.28, 2.1, 0.28]
+      },
+      "mesh3d": {
+        "shape": "cylinder",
+        "material": {
+          "albedo": { "r": 0.05, "g": 0.052, "b": 0.055, "a": 1.0 },
+          "metallic": 0.6,
+          "roughness": 0.5,
+          "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
+          "emissive_strength": 0.0
+        },
+        "visible": true
+      }
+    },
+    {
+      "name": "Lamp4",
+      "transform3d": {
+        "position": [10.5, 2.35, 6.5],
+        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "scale": [0.5, 0.5, 0.5]
+      },
+      "mesh3d": {
+        "shape": "sphere",
+        "material": {
+          "albedo": { "r": 0.5, "g": 0.42, "b": 0.3, "a": 1.0 },
+          "metallic": 0.0,
+          "roughness": 0.9,
+          "emissive": { "r": 1.0, "g": 0.66, "b": 0.34, "a": 1.0 },
+          "emissive_strength": 0.0
+        },
+        "visible": true
+      },
+      "point_light": {
+        "color": { "r": 1.0, "g": 0.66, "b": 0.34, "a": 1.0 },
+        "intensity": 0.0,
+        "radius": 8.5
+      },
+      "scripts": [
+        {
+          "component": "Lamp",
+          "props": {}
+        }
+      ]
+    },
+    {
+      "name": "LampPost5",
+      "tag": "solid",
+      "transform3d": {
+        "position": [11.0, 1.05, -6.5],
+        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "scale": [0.28, 2.1, 0.28]
+      },
+      "mesh3d": {
+        "shape": "cylinder",
+        "material": {
+          "albedo": { "r": 0.05, "g": 0.052, "b": 0.055, "a": 1.0 },
+          "metallic": 0.6,
+          "roughness": 0.5,
+          "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
+          "emissive_strength": 0.0
+        },
+        "visible": true
+      }
+    },
+    {
+      "name": "Lamp5",
+      "transform3d": {
+        "position": [11.0, 2.35, -6.5],
+        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "scale": [0.5, 0.5, 0.5]
+      },
+      "mesh3d": {
+        "shape": "sphere",
+        "material": {
+          "albedo": { "r": 0.5, "g": 0.42, "b": 0.3, "a": 1.0 },
+          "metallic": 0.0,
+          "roughness": 0.9,
+          "emissive": { "r": 1.0, "g": 0.66, "b": 0.34, "a": 1.0 },
+          "emissive_strength": 0.0
+        },
+        "visible": true
+      },
+      "point_light": {
+        "color": { "r": 1.0, "g": 0.66, "b": 0.34, "a": 1.0 },
+        "intensity": 0.0,
+        "radius": 8.5
+      },
+      "scripts": [
+        {
+          "component": "Lamp",
+          "props": {}
+        }
+      ]
+    },
+    {
+      "name": "StatusDisplay",
+      "transform3d": {
+        "position": [0.0, 0.0, 0.0],
+        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "scale": [1.0, 1.0, 1.0]
+      },
+      "scripts": [
+        {
+          "component": "StatusDisplay",
+          "props": {}
         }
       ]
     }
