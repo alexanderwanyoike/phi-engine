@@ -302,69 +302,24 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
   private flushEntityStateUpdates(): void {
     for (const e of this.entities.values()) {
       if (!e._alive) continue;
-      const patch: OutCommand = { op: "sync_entity", id: e.id };
-      if (e.hasTransform2d) {
-        patch.transform2d = {
-          x: e.transform2d.x,
-          y: e.transform2d.y,
-          rotation: e.transform2d.rotation,
-          scale_x: e.transform2d.scaleX,
-          scale_y: e.transform2d.scaleY,
-          z: e.transform2d.z,
-        };
-      }
-      if (e.sprite2d) {
-        patch.sprite2d = {
-          color: e.sprite2d.color.toArray(),
-          emissive: e.sprite2d.emissive,
-          shape: e.sprite2d.shape,
-          visible: e.sprite2d.visible,
-        };
-      }
-      if (e.hasTransform3d) {
-        patch.transform3d = {
-          x: e.transform3d.x,
-          y: e.transform3d.y,
-          z: e.transform3d.z,
-          rot_x: e.transform3d.rotX,
-          rot_y: e.transform3d.rotY,
-          rot_z: e.transform3d.rotZ,
-          scale_x: e.transform3d.scaleX,
-          scale_y: e.transform3d.scaleY,
-          scale_z: e.transform3d.scaleZ,
-        };
-      }
-      if (e.mesh3d) {
-        patch.mesh3d = {
-          shape: e.mesh3d.shape,
-          albedo: e.mesh3d.albedo.toArray(),
-          metallic: e.mesh3d.metallic,
-          roughness: e.mesh3d.roughness,
-          emissive: e.mesh3d.emissive.toArray(),
-          emissive_strength: e.mesh3d.emissiveStrength,
-          visible: e.mesh3d.visible,
-        };
-      }
-      if (e.pointLight) {
-        patch.point_light = {
-          color: e.pointLight.color.toArray(),
-          intensity: e.pointLight.intensity,
-          radius: e.pointLight.radius,
-        };
-      }
-      this.pendingCommands.push(patch);
+      this.pendingCommands.push({ op: "sync_entity", id: e.id, ...this.serializeEntity(e) });
     }
   }
 
   private serializeSpawn(e: Entity): OutCommand {
-    const cmd: OutCommand = {
+    return {
       op: "spawn",
       local_id: e.id,
       name: e.name || null,
       tag: e.tag || null,
+      ...this.serializeEntity(e),
     };
+  }
+
+  private serializeEntity(e: Entity): Record<string, unknown> {
+    const data: Record<string, unknown> = {};
     if (e.hasTransform2d) {
-      cmd.transform2d = {
+      data.transform2d = {
         x: e.transform2d.x,
         y: e.transform2d.y,
         rotation: e.transform2d.rotation,
@@ -374,7 +329,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
       };
     }
     if (e.sprite2d) {
-      cmd.sprite2d = {
+      data.sprite2d = {
         color: e.sprite2d.color.toArray(),
         emissive: e.sprite2d.emissive,
         shape: e.sprite2d.shape,
@@ -382,7 +337,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
       };
     }
     if (e.hasTransform3d) {
-      cmd.transform3d = {
+      data.transform3d = {
         x: e.transform3d.x,
         y: e.transform3d.y,
         z: e.transform3d.z,
@@ -395,7 +350,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
       };
     }
     if (e.mesh3d) {
-      cmd.mesh3d = {
+      data.mesh3d = {
         shape: e.mesh3d.shape,
         albedo: e.mesh3d.albedo.toArray(),
         metallic: e.mesh3d.metallic,
@@ -406,13 +361,13 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
       };
     }
     if (e.pointLight) {
-      cmd.point_light = {
+      data.point_light = {
         color: e.pointLight.color.toArray(),
         intensity: e.pointLight.intensity,
         radius: e.pointLight.radius,
       };
     }
-    return cmd;
+    return data;
   }
 
   /** Called by `phi_script` on `Stage::FixedUpdate` and `Stage::Update`. */
