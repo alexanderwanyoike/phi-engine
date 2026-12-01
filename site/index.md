@@ -4,7 +4,7 @@ title: Rust game engine with TypeScript scripts
 pageClass: home
 ---
 
-<div class="vp-doc">
+<main class="vp-doc">
 
 <section class="row hero">
 <div class="intro">
@@ -110,4 +110,4 @@ cargo run -p phi_cli -- run examples/still_life
 
 </section>
 
-</div>
+</main>
