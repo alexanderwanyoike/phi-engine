@@ -49,3 +49,11 @@ Register all component classes in `scripts/index.ts` via `registerComponents({ .
 
 - **Desktop**: `phi_script` bundles `scripts/index.ts` and `sdk/` cleanly via `bun build --target=browser --format=cjs` into an embedded QuickJS host (`rquickjs`), watching the `scripts/` directory for automatic hot-reload.
 - **WebAssembly**: The exact same TypeScript SDK runs directly inside the browser's native JS engine with zero embedded JS VM overhead.
+
+## How Data Moves Between Rust and the Scripts
+
+1. Rust sends the full data of an entity only when the scripts do not know that entity. In each phase, it also sends the IDs of all the live entities, so that the scripts can find the removed ones.
+2. The scripts send an entity back only when one of its values changed. `sdk/EntityValues.ts` finds these changes. If you add a field to the data that scripts can change, add it there and to `entity_sync.rs`, the test that changes each field separately.
+3. If a step fails, the scripts send the changes from that step again.
+
+Thus, scripts do not replace a change that another tool makes to an entity that no script changed. If a script also changes that entity, the scripts send all its data and replace the other change.
