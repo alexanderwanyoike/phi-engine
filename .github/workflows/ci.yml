@@ -111,15 +111,15 @@ jobs:
 
           expect changes "$CHANGES" success
           case "$CODE" in
-            true) tests=success ;;
-            false) tests=skipped ;;
+            true) code_job=success ;;
+            false) code_job=skipped ;;
             *) echo "::error::The code change result is missing."; exit 1 ;;
           esac
-          expect check-and-test "$TESTS" "$tests"
+          expect check-and-test "$TESTS" "$code_job"
 
           if [ "$BASE_REF" = main ]; then
             expect release-source "$SOURCE" success
-            expect release-build "$BUILD" "$tests"
+            expect release-build "$BUILD" "$code_job"
           else
             expect release-source "$SOURCE" skipped
             expect release-build "$BUILD" skipped
