@@ -33,3 +33,23 @@ fn only_the_owner_can_read_the_session_file() {
     let loaded = RpcSession::load(&project).unwrap();
     assert_eq!(loaded.addr, server.session().addr);
 }
+
+#[test]
+fn git_ignores_the_files_that_phi_makes() {
+    let project = project("git_ignore");
+    let server = RpcTcpServer::start().unwrap();
+    server.session().save(&project).unwrap();
+    let rules = fs::read_to_string(project.join(".phi/.gitignore")).unwrap_or_default();
+    assert_eq!(rules, "*\n");
+}
+
+#[cfg(unix)]
+#[test]
+fn phi_does_not_write_through_a_symbolic_link_to_a_different_folder() {
+    let outside = project("link_target");
+    let project = project("linked_folder");
+    std::os::unix::fs::symlink(&outside, project.join(".phi")).unwrap();
+    let server = RpcTcpServer::start().unwrap();
+    assert!(server.session().save(&project).is_err());
+    assert_eq!(fs::read_dir(&outside).unwrap().count(), 0);
+}
