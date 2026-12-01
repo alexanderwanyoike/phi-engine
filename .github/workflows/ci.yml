@@ -97,7 +97,13 @@ jobs:
           SOURCE: ${{ needs.release-source.result }}
           TESTS: ${{ needs.check-and-test.result }}
           BUILD: ${{ needs.release-build.result }}
+          ALL_RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
+          # This also finds a failure in a job that does not have an expected result below.
+          case " $ALL_RESULTS " in
+            *" failure "* | *" cancelled "*) echo "::error::Results: $ALL_RESULTS"; exit 1 ;;
+          esac
+
           expect() {
             echo "$1: $2 (expected $3)"
             [ "$2" = "$3" ] || exit 1
