@@ -22,13 +22,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 2
       - name: Find code changes
         id: diff
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        # The checkout is the PR merge commit. Its first parent is the current base branch.
         run: |
-          if git diff --quiet "$BASE_SHA...HEAD" -- . ':(exclude)docs/**' ':(exclude,glob)*.md'; then
+          if git diff --quiet HEAD^1 HEAD -- . ':(exclude)docs/**' ':(exclude,glob)*.md'; then
             echo "code=false" >> "$GITHUB_OUTPUT"
           else
             echo "code=true" >> "$GITHUB_OUTPUT"
