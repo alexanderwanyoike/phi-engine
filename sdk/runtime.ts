@@ -315,7 +315,6 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   /** Sends each entity that a script changed. */
   private flushEntityStateUpdates(): void {
-    this.lastSentIds = [];
     for (const e of this.entities.values()) {
       if (!e._alive) continue;
       if (this.hasChanged(e)) {
@@ -411,6 +410,8 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
     Time._sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
     Input._sync(payload.input);
     if (payload.last_step_failed) this.forgetLastSentValues();
+    // A script error can end this step before the flush, so clear the list here.
+    this.lastSentIds = [];
     this.addNewEntities(payload.new_entities);
     this.removeMissingEntities(new Set(payload.live_ids));
 
