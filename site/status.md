@@ -42,7 +42,9 @@ Phi tries to open a control port on your computer when a game window starts. Oth
 - A component can get an update before `onStart()`. This can occur when another `onStart()` adds its entity, or when a script uses `addComponent()` on an existing entity.
 - In `onFixedUpdate()`, `Input.actionJustPressed()` and `Input.actionJustReleased()` can miss a change or report it more than once. Use them in `onUpdate()`.
 - A 3D plane always shows a blue grid.
-- The engine sends all entities to the scripts as JSON in each update. We did not measure the cost in large scenes.
+- After the scripts add an entity, they do not see changes that other tools make to its data. If a script then sets its own old value again, the engine does not receive it. The [scripting notes](https://github.com/alexanderwanyoike/phi-engine/blob/main/docs/SCRIPTING.md#changes-from-other-tools) give an example.
+- If a script step fails, its spawn, destroy, camera, screen display, image and sound commands are lost.
+- We measured script speed with the 174 entities in Lampwarden, but not with larger games.
 - Projects from `phi new` contain a path to your copy of the repository.
 
 ## Not built
@@ -56,6 +58,6 @@ Phi tries to open a control port on your computer when a game window starts. Oth
 
 ## In what order we will work
 
-We will improve the tools for making a game first. Then we will work on the renderer. We will not work on multiplayer until the core tools are reliable.
+Text and a game interface are next. We also plan to let you play Lampwarden on this website. This needs browser builds, and we will publish the game after it can show text. We will also improve the tools for making a game, and then work on the renderer. We will not work on multiplayer until the core tools are reliable.
 
 Remote control through RPC and MCP needs a new design. Do not use it yet.
