@@ -1,6 +1,8 @@
 //! Tests how entities move between the Rust world and the scripts.
 
+use std::fs::{self, File};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 use phi_core::{App, Color, Entity, Tag, Transform2D, Transform3D, Vec2};
 use phi_input::InputPlugin;
@@ -316,4 +318,34 @@ fn scripts_do_not_send_an_unchanged_entity_after_they_add_it() {
     set_speed(&mut app, rejected, 1);
     app.step_frames(2, 1.0 / 60.0);
     assert_eq!(position(&app, item).x, 3.0);
+}
+
+#[test]
+fn a_reload_sends_the_current_data_of_all_entities_again() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("reload");
+    let entry_file = folder.join("index.ts");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(
+        &entry_file,
+        format!("import {:?};\n", fixture_file("item_counter")),
+    )
+    .unwrap();
+    let (mut app, counter) = start_with_file(&entry_file, "ItemCounter");
+    add_item(&mut app);
+    run(&mut app);
+    assert_eq!(position(&app, counter).x, 1.0);
+
+    set_x(&mut app, counter, 9.0);
+    let later = SystemTime::now() + Duration::from_secs(10);
+    File::options()
+        .write(true)
+        .open(&entry_file)
+        .unwrap()
+        .set_modified(later)
+        .unwrap();
+    run(&mut app);
+
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(runtime.reload_count, 2);
+    assert_eq!(position(&app, counter).x, 1.0);
 }
