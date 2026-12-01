@@ -9,5 +9,5 @@
     "noEmit": true
   },
   "files": ["../sdk/index.ts"],
-  "include": ["../examples/still_life/scripts/**/*.ts"]
+  "include": ["../examples/lampwarden/scripts/**/*.ts"]
 }

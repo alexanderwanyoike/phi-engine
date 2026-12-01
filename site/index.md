@@ -17,34 +17,64 @@ Phi is in early development, and its API will change.
 
 <div class="actions">
 
-[Build your first scene](./guide){.action-primary}
+[Run and change the game](./guide){.action-primary}
 [See what works](./status){.action-secondary}
 
 </div>
 </div>
 
 <figure>
-<img src="/still-life.webp" width="1536" height="949" fetchpriority="high" alt="A clay sphere on a tall plinth, with a brass pyramid and a sage cylinder on a low plinth. A small dark sphere and a sand-coloured block are on the floor." />
-<figcaption>Phi rendered this scene from <code>examples/still_life</code>. The frame was 2048 pixels wide before we made it smaller.</figcaption>
+<img src="/lampwarden/chase.webp" width="1600" height="1000" fetchpriority="high" alt="A warden in a red coat carries a lantern across a dark courtyard. A grey Gloom is beside the warden. A fire and two lamps are burning." />
+<figcaption>Lampwarden, a game made with Phi. The Gloom beside the warden takes oil from the lantern.</figcaption>
 </figure>
+</section>
+
+<section class="row play">
+<div class="intro">
+
+## Keep all five lamps burning
+
+Light all the lamps at the same time to bring the dawn. Each lamp burns for a limited time. There are three nights, and each night is more difficult.
+
+Your lantern uses oil all the time. Go back to the fire to fill it. Glooms take your oil in the dark, but they stay out of the light of the fire and burning lamps.
+
+</div>
+
+<div class="frames">
+<figure>
+<img src="/lampwarden/three.webp" width="1600" height="1000" loading="lazy" alt="The warden stands beside a burning lamp with a Gloom near it. Three of the five lamp markers are on." />
+<figcaption>The bars at the top left show the oil and the lamps. Here, three lamps are burning.</figcaption>
+</figure>
+<figure>
+<img src="/lampwarden/start.webp" width="1200" height="750" loading="lazy" alt="The warden stands beside the fire in a dark courtyard. No lamps are burning." />
+<figcaption>The start of the first night</figcaption>
+</figure>
+<figure>
+<img src="/lampwarden/dawn.webp" width="1200" height="750" loading="lazy" alt="The courtyard is bright. All five lamp markers are on." />
+<figcaption>The first dawn</figcaption>
+</figure>
+
+A test program played the game to make these images. We saved the frames at 2048 by 1280 pixels, then made them smaller.
+
+</div>
 </section>
 
 <section class="row major-first">
 <div class="intro">
 
-## Add behaviour with a component
+## Write the game in components
 
-The pyramid has one component. It reads the `turn` axis. For each second of game time, it updates the rotation of the pyramid 60 times.
+The fire has one component. It fills the lantern when the warden is near, and it makes the light flicker.
 
-`phi.toml` connects the axis to keys and a gamepad stick. Run the scene, then press A or D to turn the pyramid.
+Movement and game rules run in `onFixedUpdate`, 60 times for each second of game time. Visual changes run in `onUpdate`, one time for each frame. `phi.toml` connects the controls to keys and a gamepad.
 
 </div>
 
 ::: code-group
 
-<<< ../examples/still_life/scripts/Turntable.ts [Turntable.ts]
+<<< ../examples/lampwarden/scripts/Hearth.ts [Hearth.ts]
 
-<<< ../examples/still_life/phi.toml [phi.toml]
+<<< ../examples/lampwarden/phi.toml [phi.toml]
 
 :::
 
@@ -62,7 +92,7 @@ You can read all the project files as text and compare their changes in Git. You
 <dl class="files">
 <div><dt>phi.toml</dt><dd>The window size, start scene and input controls</dd></div>
 <div><dt>scenes/main.scene.json</dt><dd>The camera, lights, objects and materials</dd></div>
-<div><dt>scripts/Turntable.ts</dt><dd>The component that turns the pyramid</dd></div>
+<div><dt>scripts/Hearth.ts</dt><dd>The component for the fire</dd></div>
 <div><dt>scripts/index.ts</dt><dd>The list of components that the scene can use</dd></div>
 </dl>
 </section>
@@ -98,18 +128,20 @@ You can read all the project files as text and compare their changes in Git. You
 <section class="row run">
 <div class="intro">
 
-## Run the still life
+## Run Lampwarden
 
 Do not browse the web while a game window is open. Close programs that you do not trust before you open the window, and keep them closed. The [status page](./status) gives the reason.
 
 Install Rust and Bun first. The [guide](./guide) lists the packages that Ubuntu and Debian need.
+
+Move with WASD or the arrow keys. Hold Shift to sprint, and hold Space near a lamp to light it. You cannot play the game in a browser yet.
 
 </div>
 
 ```bash
 git clone https://github.com/alexanderwanyoike/phi-engine.git
 cd phi-engine
-cargo run -p phi_cli -- run examples/still_life
+cargo run -p phi_cli -- run examples/lampwarden
 ```
 
 </section>

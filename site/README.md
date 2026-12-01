@@ -1,6 +1,6 @@
 # Phi Engine website
 
-This website uses VitePress. TypeDoc makes the SDK reference from `../sdk`. Code samples come from `../examples/still_life`.
+This website uses VitePress. TypeDoc makes the SDK reference from `../sdk`. Code samples come from `../examples/lampwarden`.
 
 ## Commands
 
@@ -14,9 +14,12 @@ yarn format:check && yarn typecheck && yarn lint && yarn build
 
 Restart `yarn preview` after each build. It lists the files only when it starts.
 
-## Update the home page image
+## Update the game images
 
-1. In a temporary copy of the repository, set the window in `examples/still_life/phi.toml` to 2048 by 1280 pixels.
-2. Save a frame: `cargo run -p phi_cli -- run examples/still_life --screenshot frame.png --frames 2`
-3. Change the size to 1536 by 960 pixels, then crop the height to 949 pixels from the centre. The result has the golden ratio.
-4. Save it as `public/still-life.webp` with a quality of 90.
+The images in `public/lampwarden/` must come from a real game. Do not pose or edit the scene.
+
+1. In a temporary copy of the repository, set the window in `examples/lampwarden/phi.toml` to 2048 by 1280 pixels.
+2. Run `phi run examples/lampwarden --mcp`. This does not open a window or a port.
+3. Play with `playtest_inject_input` and `playtest_step_frames`. Save the frames with `render_capture_viewport`.
+4. Change `chase` and `three` to 1600 by 1000 pixels. Change `start` and `dawn` to 1200 by 750 pixels. Do not crop them.
+5. Save them as WebP files with a quality of 90.

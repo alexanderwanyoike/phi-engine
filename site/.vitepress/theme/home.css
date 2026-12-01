@@ -114,11 +114,26 @@
   padding-top: clamp(32px, 4vw, 56px);
 }
 
-.home .hero img {
+.home .vp-doc figure img {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 1536 / 949;
+  aspect-ratio: 1600 / 1000;
+}
+
+.home .frames {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+
+.home .frames > :is(:first-child, p) {
+  grid-column: 1 / -1;
+}
+
+.home .vp-doc .frames p {
+  margin: 0;
+  font-size: 0.875rem;
 }
 
 .home .vp-doc figcaption {

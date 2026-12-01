@@ -4,7 +4,7 @@ A minimal, plugin-based **2D and 3D game engine** written in **Rust** targeting 
 
 Game projects live in clean directories (`phi.toml`, `scenes/*.scene.json`, and object-oriented TypeScript `Component` classes) and run directly through the unified `phi` CLI with zero Rust boilerplate.
 
-![A still life of simple shapes, rendered by Phi](site/public/still-life.webp)
+![A Gloom beside the warden in Lampwarden, a game made with Phi](site/public/lampwarden/chase.webp)
 
 ## Quick Start
 

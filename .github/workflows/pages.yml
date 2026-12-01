@@ -6,7 +6,7 @@ on:
       - "site/**"
       - "!site/README.md"
       - "sdk/**"
-      - "examples/still_life/**"
+      - "examples/lampwarden/**"
       - ".github/workflows/pages.yml"
   push:
     branches: [main]
@@ -14,7 +14,7 @@ on:
       - "site/**"
       - "!site/README.md"
       - "sdk/**"
-      - "examples/still_life/**"
+      - "examples/lampwarden/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
