@@ -26,7 +26,7 @@ export default [
   },
   {
     rules: {
-      // The site has no runtime bundle of its own. All packages are build-time tools.
+      // The build puts the fonts in the site. The published site does not install packages.
       'import-x/no-extraneous-dependencies': ['error', { devDependencies: true }],
     },
   },
