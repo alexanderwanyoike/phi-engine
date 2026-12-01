@@ -1,0 +1,33 @@
+import { Camera, Component, Vector3 } from "../../../sdk";
+import { findComponent } from "./findComponent";
+import { Warden } from "./Warden";
+
+/** Looks down at the warden and follows with a short delay. */
+export class FollowCamera extends Component {
+  public height = 13;
+  public distance = 11;
+  public fieldOfView = 38;
+  /** How closely the camera follows, from 0 (it does not move) to 1. */
+  public follow = 0.6;
+  /** How quickly the camera moves. */
+  public response = 4;
+
+  private warden!: Warden;
+  private target = new Vector3();
+
+  override onStart(): void {
+    this.warden = findComponent(this.scene, Warden);
+    this.target = this.desiredTarget();
+  }
+
+  override onUpdate(dt: number): void {
+    this.target = this.target.lerp(this.desiredTarget(), 1 - Math.exp(-this.response * dt));
+    const position = this.target.add(new Vector3(0, this.height, this.distance));
+    Camera.set3D(position, this.target, this.fieldOfView);
+  }
+
+  private desiredTarget(): Vector3 {
+    const { x, z } = this.warden.transform3d;
+    return new Vector3(x * this.follow, 0, z * this.follow);
+  }
+}

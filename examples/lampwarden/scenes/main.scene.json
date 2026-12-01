@@ -568,6 +568,10 @@
         {
           "component": "Sky",
           "props": {}
+        },
+        {
+          "component": "FollowCamera",
+          "props": {}
         }
       ]
     },

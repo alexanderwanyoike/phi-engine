@@ -1,6 +1,7 @@
 import { registerComponents } from "../../../sdk";
 import { AttachedPart } from "./AttachedPart";
 import { Courtyard } from "./Courtyard";
+import { FollowCamera } from "./FollowCamera";
 import { Gloom } from "./Gloom";
 import { GloomGates } from "./GloomGates";
 import { Hearth } from "./Hearth";
@@ -16,6 +17,7 @@ import { Warden } from "./Warden";
 registerComponents({
   AttachedPart,
   Courtyard,
+  FollowCamera,
   Gloom,
   GloomGates,
   Hearth,
