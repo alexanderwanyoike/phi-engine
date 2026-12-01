@@ -25,7 +25,7 @@ Phi is in early development, and its API will change.
 
 <figure>
 <img src="/lampwarden/chase.webp" width="1600" height="1000" fetchpriority="high" alt="A warden in a red coat carries a lantern across a dark courtyard. A grey Gloom is beside the warden. A fire and two lamps are burning." />
-<figcaption>Lampwarden, a game made with Phi. The Gloom beside the warden takes oil from the lantern.</figcaption>
+<figcaption>Lampwarden, a game made with Phi. The grey Gloom can take oil from the lantern.</figcaption>
 </figure>
 </section>
 

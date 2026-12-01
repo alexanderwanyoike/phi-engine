@@ -69,7 +69,7 @@ Open `examples/lampwarden/scenes/main.scene.json` and find the entity with the n
 ]
 ```
 
-Run the game again and stand near the fire. Your lantern now fills two times as quickly.
+Run the game again and stand near the fire. Your lantern now fills about two times as quickly.
 
 To change a colour, find an entity that has a mesh. Change the `albedo` values in its material. Colour values are linear. They are not the sRGB values that most colour pickers show.
 
