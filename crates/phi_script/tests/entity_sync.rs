@@ -243,3 +243,29 @@ fn scripts_send_a_change_that_a_property_makes_during_the_add() {
     run(&mut app);
     assert_eq!(position(&app, entity).x, 5.0);
 }
+
+#[test]
+fn scripts_add_an_entity_once_when_they_reject_the_next_entity() {
+    let (mut app, counter) = start_with("add_counter", "AddCounter");
+    let rejected = app.world.spawn();
+    app.world.insert_component(rejected, script("StrictSpeed"));
+    set_speed(&mut app, rejected, -1);
+    app.step_frames(3, 1.0 / 60.0);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert!(runtime.last_error.is_some(), "the scripts did not reject the entity");
+
+    set_speed(&mut app, rejected, 1);
+    app.step_frames(2, 1.0 / 60.0);
+    assert_eq!(position(&app, counter), Vec2::ONE);
+}
+
+#[test]
+fn scripts_start_an_entity_once_when_a_different_script_causes_an_error() {
+    let (mut app, counter) = start_with("add_counter", "AddCounter");
+    let thrower = app.world.spawn();
+    app.world.insert_component(thrower, script("ThrowOnce"));
+    app.step_frames(3, 1.0 / 60.0);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert!(runtime.last_error.is_some(), "the script did not cause an error");
+    assert_eq!(position(&app, counter), Vec2::ONE);
+}
