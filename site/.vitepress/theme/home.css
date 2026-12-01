@@ -39,6 +39,10 @@
   align-self: end;
 }
 
+.home :is(.play, .major-first) .intro {
+  align-self: start;
+}
+
 .home .vp-doc h1 {
   max-width: 14ch;
   font-size: clamp(2.5rem, 4.6vw, 4.25rem);
