@@ -39,7 +39,6 @@ phi_core          (no internal deps — pure ECS, math, Plugin trait)
 
 ## Verification Checklist Before Finishing a Task
 
-1. Run `cargo test --workspace` — all tests must pass.
-2. Run `cargo clippy --workspace --all-targets` (when modifying Rust crates) and fix warnings.
-3. If modifying `phi_render` or `examples/neon_survivors`, generate a headless screenshot (`cargo run -p neon_survivors -- --screenshot /tmp/verify.png --frames 60`) and visually inspect the output image.
-4. Update the relevant design docs if you changed a public interface. Update the Notion card when its status changes.
+1. Run the commands in [CONTRIBUTING.md](CONTRIBUTING.md#check-and-review-the-change). All the checks must pass.
+2. If modifying `phi_render` or `examples/neon_survivors`, generate a headless screenshot (`cargo run -p neon_survivors -- --screenshot /tmp/verify.png --frames 60`) and visually inspect the output image.
+3. Update the relevant design docs if you changed a public interface. Update the Notion card when its status changes.
