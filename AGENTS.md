@@ -1,6 +1,6 @@
 # AGENTS.md — Multi-Agent Collaboration Guide for Phi Engine
 
-Welcome! If you are an AI agent working on **Phi Engine**, read this file first before modifying code.
+Welcome! If you are an AI agent working on **Phi Engine**, read this file and [CONTRIBUTING.md](CONTRIBUTING.md) before you change code. `CONTRIBUTING.md` contains the required planning, branch, test and review rules.
 
 ## Project Philosophy
 
