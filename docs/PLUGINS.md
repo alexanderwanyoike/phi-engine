@@ -1,0 +1,46 @@
+# Plugin Architecture Guide
+
+Everything in Phi Engine beyond the tiny ECS core is a **Plugin**. Plugins let games stay lean — a 2D game doesn't pay for 3D physics, and a dedicated server doesn't link a GPU renderer.
+
+## The `Plugin` Trait
+
+```rust
+use phi_core::{App, Plugin, Stage};
+
+pub struct MyAwesomePlugin {
+    pub gravity: f32,
+}
+
+impl Plugin for MyAwesomePlugin {
+    fn name(&self) -> &'static str {
+        "my_awesome_plugin"
+    }
+
+    fn build(&self, app: &mut App) {
+        app.insert_resource(Gravity(self.gravity));
+        app.add_system(Stage::FixedUpdate, apply_gravity_system);
+    }
+}
+```
+
+## Why the Core Kernel Is *Not* a Plugin
+
+`phi_core` (`App`, `World`, `Entity`, `Time`, `Stage`, and the `Plugin` trait itself) is the **non-plugin kernel** — the tiny host that everything else plugs into. Making the kernel itself a plugin would add indirection without benefit; keeping it as a rock-solid ~300-line foundation means every optional capability cleanly extends it via `app.add_plugin(...)`.
+
+## Plugin Bundles
+
+Games can either register individual plugins or use a preset bundle from `phi_engine`:
+
+* **`ScenePlugin`**: Text-first scene schema, camera, post-processing settings, and unified Editor/MCP command bus.
+* **`Game2DPlugins`**: `ScenePlugin` + `InputPlugin` + `AudioPlugin` + `ScriptPlugin` (plus `phi_render` for windowed or headless rendering).
+* **`AgenticPlugins`**: Adds `McpPlugin` (JSON-RPC 2.0 server + headless viewport capture + synthetic input injection).
+* **`Game3DPlugins`** *(Milestone 2)*: Adds 3D PBR mesh renderer, directional/point shadows, glTF loader, and `rapier3d`.
+* **`EditorPlugins`** *(Milestone 2)*: Adds `egui` docked viewport, hierarchy, inspector, and live post-processing sliders.
+* **`RayTracingPlugin`** *(Future Extension)*: Plugs hardware (`wgpu` ray queries / Vulkan RT / DXR / Metal RT) or software SDF ray-traced lighting/reflections directly into the shared HDR render target before Bloom & Color Grading.
+
+## Rules for Authoring a Plugin
+
+1. **Idempotent & Self-Contained**: Declare required resources in `build()`. Don't assume another optional plugin is installed — use `world.get_resource::<T>()` gracefully.
+2. **Headless-Safe**: Never panic if no GPU window or audio output device is present.
+3. **WASM-Aware**: Isolate OS-native crates behind `#[cfg(not(target_arch = "wasm32"))]`.
+4. **Agent-Discoverable**: If a plugin introduces tunable runtime settings (like bloom, gravity, audio volume, or network lag simulation), expose them through serializable structs so `phi_mcp` can inspect and modify them live.

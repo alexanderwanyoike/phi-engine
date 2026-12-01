@@ -1,0 +1,19 @@
+[package]
+name = "phi_engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+phi_core.workspace = true
+phi_scene.workspace = true
+phi_input.workspace = true
+phi_audio.workspace = true
+phi_render.workspace = true
+phi_script.workspace = true
+phi_net.workspace = true
+phi_rpc.workspace = true
+phi_mcp.workspace = true
+winit.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

@@ -1,0 +1,100 @@
+//! Cross-platform `wgpu` 2D + 3D HDR rendering pipeline with physically-based 5-level
+//! mip-chain bloom, ACES filmic tonemapping, vibrance/saturation grading, HUD overlays,
+//! and headless PNG capture.
+
+mod headless;
+mod mesh_gen;
+mod pass_3d;
+mod pipeline_hdr;
+mod windowed;
+
+pub use headless::HeadlessRenderer;
+pub use pipeline_hdr::HdrPipeline;
+pub use windowed::WindowedRenderer;
+
+use thiserror::Error;
+
+#[derive(Debug, Error)]
+pub enum RenderError {
+    #[error("no compatible GPU adapter found")]
+    NoAdapter,
+    #[error("failed to request GPU device: {0}")]
+    RequestDevice(#[from] wgpu::RequestDeviceError),
+    #[error("surface error: {0}")]
+    Surface(#[from] wgpu::SurfaceError),
+    #[error("failed to create surface: {0}")]
+    CreateSurface(#[from] wgpu::CreateSurfaceError),
+    #[error("failed to save image: {0}")]
+    Image(#[from] image::ImageError),
+    #[error("GPU readback failed")]
+    ReadbackFailed,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use phi_core::{Color, Transform2D, Transform3D, Vec3, World};
+    use phi_scene::{
+        Camera2D, Camera3D, DirectionalLight, Material3D, Mesh3D, MeshShape3D, PointLight,
+        PostProcessSettings, Shape2D, Sprite2D,
+    };
+
+    #[test]
+    fn headless_2d_hdr_bloom_render_produces_vibrant_pixels() {
+        let mut world = World::new();
+        world.insert_resource(Camera2D::default());
+        world.insert_resource(PostProcessSettings::default());
+
+        let e = world.spawn();
+        world.insert_component(e, Transform2D::from_xy(0.0, 0.0).with_scale(2.5, 2.5));
+        world.insert_component(e, Sprite2D::neon(Color::NEON_CYAN, 3.2, Shape2D::Circle));
+
+        let renderer = HeadlessRenderer::new(320, 180).expect("headless wgpu init");
+        let pixels = renderer.render_to_rgba8(&world).expect("render 2d frame");
+        assert_eq!(pixels.len(), 320 * 180 * 4);
+
+        let center_idx = ((90 * 320) + 160) * 4;
+        let (r, g, b) = (
+            pixels[center_idx],
+            pixels[center_idx + 1],
+            pixels[center_idx + 2],
+        );
+        assert!(
+            g > 180 && b > 180,
+            "expected glowing cyan center, got ({r},{g},{b})"
+        );
+    }
+
+    #[test]
+    fn headless_3d_pbr_bloom_render_produces_lit_scene() {
+        let mut world = World::new();
+        world.insert_resource(Camera3D {
+            position: Vec3::new(0.0, 2.5, 6.0),
+            target: Vec3::new(0.0, 0.5, 0.0),
+            ..Default::default()
+        });
+        world.insert_resource(DirectionalLight::default());
+        world.insert_resource(PostProcessSettings::default());
+
+        let orb = world.spawn();
+        world.insert_component(orb, Transform3D::from_xyz(0.0, 0.5, 0.0).with_uniform_scale(2.0));
+        world.insert_component(
+            orb,
+            Mesh3D::new(MeshShape3D::Sphere, Material3D::emissive(Color::NEON_MAGENTA, 3.2)),
+        );
+        world.insert_component(orb, PointLight::new(Color::NEON_MAGENTA, 8.0, 14.0));
+
+        let renderer = HeadlessRenderer::new(320, 180).expect("headless wgpu init");
+        let pixels = renderer.render_to_rgba8(&world).expect("render 3d frame");
+        let center_idx = ((90 * 320) + 160) * 4;
+        let (r, g, b) = (
+            pixels[center_idx],
+            pixels[center_idx + 1],
+            pixels[center_idx + 2],
+        );
+        assert!(
+            r > 180 && b > 120,
+            "expected glowing magenta 3D orb in center, got ({r},{g},{b})"
+        );
+    }
+}

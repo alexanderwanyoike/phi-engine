@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Phi Engine — Minimalistic, Deeply Agentic 2D &amp; 3D Rust Game Engine</title>
+    <meta
+      name="description"
+      content="Phi Engine is a plugin-first 2D & 3D game engine written in Rust targeting Windows, macOS, Linux, and WebAssembly — featuring potato-friendly UE4-tier HDR bloom, TypeScript gameplay hot-reload, socket netcode, and native JSON-RPC + MCP agentic control."
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="nav">
+      <div class="container nav-inner">
+        <a class="brand" href="#">
+          <span class="brand-mark">φ</span>
+          <span>Phi Engine</span>
+        </a>
+        <nav class="nav-links">
+          <a href="#features">Features</a>
+          <a href="#create-game">Build a Game</a>
+          <a href="#agentic">RPC &amp; MCP</a>
+          <a href="#architecture">Architecture</a>
+          <a href="https://github.com/alexanderwanyoike/phi-engine" target="_blank" rel="noreferrer">GitHub ↗</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="container">
+          <div class="badge">Rust · wgpu 2D/3D HDR · TypeScript Hot-Reload · RPC + MCP</div>
+          <h1>
+            The <span class="gradient-text">Deeply Agentic</span> 2D &amp; 3D Game Engine Built for Speed
+          </h1>
+          <p>
+            A tiny non-plugin ECS kernel with composable plugins, potato-friendly UE4-tier HDR bloom &amp; color saturation,
+            hot-reloading TypeScript gameplay, socket netcode, and live JSON-RPC / MCP control for human + AI co-creation.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#create-game">Create a Game in 5 Min</a>
+            <a class="btn btn-ghost" href="https://github.com/alexanderwanyoike/phi-engine" target="_blank" rel="noreferrer">
+              View Source on GitHub
+            </a>
+          </div>
+
+          <div class="showcase">
+            <div class="showcase-bar">
+              <div class="showcase-tabs">
+                <button class="pill-tab active" data-showcase="citadel">3D PBR + Bloom (Neon Citadel)</button>
+                <button class="pill-tab" data-showcase="survivors">2D TypeScript + Bloom (Neon Survivors)</button>
+              </div>
+              <span id="showcase-caption" class="showcase-caption">
+                examples/neon_citadel_3d — 3D Forward+ PBR + Point Lights + 5-Level HDR Mip-Chain Bloom
+              </span>
+            </div>
+            <img
+              id="showcase-img"
+              class="showcase-img"
+              src="assets/neon_citadel_3d.png"
+              alt="Neon Citadel 3D PBR and HDR Bloom rendered by Phi Engine on Vulkan"
+            />
+          </div>
+        </div>
+      </section>
+
+      <section id="features" class="band">
+        <div class="container">
+          <div class="section-header">
+            <div class="section-kicker">Core Pillars</div>
+            <h2>Engineered cleanly. Zero bloat. Zero hacks.</h2>
+            <p>
+              Phi Engine keeps its kernel microscopic and pushes every subsystem into well-factored plugins so you only pay for what your game uses.
+            </p>
+          </div>
+          <div class="grid-3">
+            <article class="card">
+              <span class="card-tag">phi_core</span>
+              <h3>Non-Plugin Minimal Kernel</h3>
+              <p>
+                Generational ECS <code>World</code>, typed resources, frame events, and deterministic stages (<code>Startup</code> → <code>FixedUpdate</code> → <code>Render</code>). Drop rendering &amp; audio to run the exact same binary as a headless dedicated server.
+              </p>
+            </article>
+            <article class="card">
+              <span class="card-tag pink">phi_render</span>
+              <h3>Potato-Friendly UE4-Tier Visuals</h3>
+              <p>
+                Built on <code>wgpu</code> (Vulkan, DX12, Metal, WebGPU, WebGL2). 3D Forward+ PBR and 2D analytical SDF sprites share one <code>Rgba16Float</code> HDR buffer feeding a 5-level Call of Duty mip-chain bloom + ACES filmic &amp; vibrance color grading pass.
+              </p>
+            </article>
+            <article class="card">
+              <span class="card-tag">phi_script</span>
+              <h3>Hot-Reloading TypeScript</h3>
+              <p>
+                Write gameplay in clean multi-file TypeScript typed with <code>sdk/phi.d.ts</code>. Desktop embeds lightweight <strong>QuickJS</strong> with batched command buffers and live save-to-reload; WebAssembly runs directly on the browser's native JS engine.
+              </p>
+            </article>
+            <article class="card">
+              <span class="card-tag pink">phi_rpc + phi_mcp</span>
+              <h3>RPC-First, MCP-Ready Agents</h3>
+              <p>
+                Every running game opens a local TCP JSON-RPC 2.0 server (<code>127.0.0.1:7742</code>). Connect <code>phi_cli</code> or attach any AI agent via <code>phi_cli mcp-bridge</code> to edit live scenes, tune bloom, step frames, and inspect GPU screenshots.
+              </p>
+            </article>
+            <article class="card">
+              <span class="card-tag gold">phi_input + phi_audio</span>
+              <h3>Controllers &amp; Procedural Audio</h3>
+              <p>
+                Unified action mapping across keyboard, mouse, and gamepads (<code>gilrs</code> on desktop, Gamepad API on WASM) plus synthetic agent input injection and built-in procedural neon SFX with graceful headless fallback.
+              </p>
+            </article>
+            <article class="card">
+              <span class="card-tag lime">phi_net + future RT</span>
+              <h3>Socket Netcode &amp; Ray Tracing Ready</h3>
+              <p>
+                Authoritative UDP dedicated servers + LAN discovery without Steam lock-in, trait-abstracted for WebTransport/WebSocket WASM clients. And because scene passes target one HDR buffer, future <code>RayTracingPlugin</code> passes drop straight in before bloom.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="create-game" class="band">
+        <div class="container">
+          <div class="section-header">
+            <div class="section-kicker">Quickstart Tutorial</div>
+            <h2>Create Your First Game in 5 Minutes</h2>
+            <p>
+              Zero windowing boilerplate. Pick TypeScript for rapid 2D hot-reload iteration, or compose 3D PBR scenes directly in Rust.
+            </p>
+          </div>
+
+          <div class="guide-box">
+            <div class="guide-tabs">
+              <button class="guide-tab active" data-panel="panel-run">1. Clone &amp; Run</button>
+              <button class="guide-tab" data-panel="panel-ts">2. Build a 2D TypeScript Game</button>
+              <button class="guide-tab" data-panel="panel-3d">3. Build a 3D PBR Scene</button>
+              <button class="guide-tab" data-panel="panel-net">4. Headless Dedicated Server</button>
+            </div>
+
+            <div id="panel-run" class="guide-panel active">
+              <p>Requirements: <strong>Rust</strong> (<code>cargo</code>) and <strong>Bun</strong> (for TypeScript bundling).</p>
+              <div class="code-wrap">
+                <button class="copy-btn">Copy</button>
+                <pre>git clone https://github.com/alexanderwanyoike/phi-engine.git
+cd phi-engine
+
+# Verify all tests (including headless 2D &amp; 3D Vulkan HDR renders, UDP netcode, TCP RPC)
+cargo test --workspace
+
+# Play Dogfood Game #1: Neon Survivors (TypeScript + HDR Bloom + Audio)
+cargo run -p neon_survivors
+
+# Explore Example #2: Neon Citadel 3D (PBR + Dynamic Point Lights + HDR Bloom)
+cargo run -p neon_citadel_3d</pre>
+              </div>
+              <p>
+                While <strong>Neon Survivors</strong> is running, open <code>examples/neon_survivors/scripts/config.ts</code>, tweak <code>PLAYER_SPEED</code> or any neon color, hit Save — the running game hot-reloads in milliseconds.
+              </p>
+            </div>
+
+            <div id="panel-ts" class="guide-panel">
+              <p>
+                <strong>Step A — Tiny Rust launcher (<code>src/main.rs</code>)</strong>: <code>phi_engine::run_game</code> handles windowing, input, live RPC, headless screenshots, and MCP automatically.
+              </p>
+              <div class="code-wrap">
+                <button class="copy-btn">Copy</button>
+                <pre>use std::path::PathBuf;
+use phi_engine::prelude::*;
+
+fn main() {
+    let config = GameConfig {
+        title: "My Neon Game".into(),
+        ..Default::default()
+    };
+
+    run_game(
+        config,
+        |headless| {
+            let mut app = App::new();
+            app.add_plugin(ScenePlugin)
+                .add_plugin(InputPlugin)
+                .add_plugin(AudioPlugin { headless })
+                .add_plugin(ScriptPlugin::new(PathBuf::from("scripts/game.ts")));
+            app
+        },
+        |_app, _frame| {},
+    );
+}</pre>
+              </div>
+              <p>
+                <strong>Step B — Hot-reloading TypeScript gameplay (<code>scripts/game.ts</code>)</strong>:
+              </p>
+              <div class="code-wrap">
+                <button class="copy-btn">Copy</button>
+                <pre>import type { PhiContext } from "../sdk/phi";
+
+let ship = 0;
+let x = 0, y = 0;
+
+export function onInit(ctx: PhiContext): void {
+  ship = ctx.spawn({
+    name: "player",
+    x: 0, y: 0,
+    scale: 0.9,
+    color: [0.06, 0.94, 1.0, 1.0],
+    emissive: 3.4, // &gt; 1.0 triggers silky HDR bloom!
+    shape: "triangle",
+  });
+}
+
+export function onUpdate(ctx: PhiContext): void {
+  x += ctx.input.move_x * 8.0 * ctx.dt;
+  y += ctx.input.move_y * 8.0 * ctx.dt;
+  const angle = Math.atan2(ctx.input.aim_y, ctx.input.aim_x);
+
+  ctx.setTransform(ship, x, y, angle);
+  if (ctx.input.fire) ctx.playSound("shoot");
+}</pre>
+              </div>
+            </div>
+
+            <div id="panel-3d" class="guide-panel">
+              <p>
+                Spawn 3D PBR primitives with metallic/roughness materials, emissive glow, and dynamic point lights — they render straight into the shared HDR bloom &amp; ACES grading pipeline:
+              </p>
+              <div class="code-wrap">
+                <button class="copy-btn">Copy</button>
+                <pre>fn setup_scene(world: &amp;mut World) {
+    // Reflective metallic floor with glowing architectural grid
+    let floor = world.spawn();
+    world.insert_component(floor, Transform3D::from_xyz(0.0, 0.0, 0.0).with_scale(Vec3::new(32.0, 1.0, 32.0)));
+    world.insert_component(floor, Mesh3D::new(
+        MeshShape3D::Plane,
+        Material3D::pbr(Color::rgb(0.10, 0.13, 0.20), 0.78, 0.24),
+    ));
+
+    // Glowing levitating crystal casting a live cyan PointLight
+    let crystal = world.spawn();
+    world.insert_component(crystal, Transform3D::from_xyz(0.0, 2.5, 0.0).with_scale(Vec3::new(1.6, 2.4, 1.6)));
+    world.insert_component(crystal, Mesh3D::new(
+        MeshShape3D::Pyramid,
+        Material3D::emissive(Color::NEON_CYAN, 2.2),
+    ));
+    world.insert_component(crystal, PointLight::new(Color::NEON_CYAN, 12.0, 18.0));
+}</pre>
+              </div>
+            </div>
+
+            <div id="panel-net" class="guide-panel">
+              <p>
+                Because rendering and audio are plugins, a headless dedicated UDP server with LAN discovery is just a few lines of Rust:
+              </p>
+              <div class="code-wrap">
+                <button class="copy-btn">Copy</button>
+                <pre>use phi_engine::prelude::*;
+
+fn main() {
+    let mut server_app = App::new();
+    server_app
+        .add_plugin(ScenePlugin)
+        .add_plugin(NetServerPlugin {
+            bind_addr: "0.0.0.0:9000".into(),
+            server_name: "Phi Arena LAN".into(),
+            max_players: 16,
+        });
+
+    loop {
+        server_app.tick(1.0 / 60.0);
+        std::thread::sleep(std::time::Duration::from_millis(16));
+    }
+}</pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="agentic" class="band">
+        <div class="container">
+          <div class="section-header">
+            <div class="section-kicker">Agentic Co-Creation</div>
+            <h2>RPC-First Wire Protocol + Thin MCP Adapter</h2>
+            <p>
+              Keep your game window open while CLI scripts, test harnesses, and AI agents connect concurrently over localhost TCP JSON-RPC 2.0 — or run completely headless in CI.
+            </p>
+          </div>
+
+          <div class="arch-diagram">Running Phi Game Window (owns live ECS World + wgpu Renderer)
+  └── phi_rpc::RpcTcpServer  (127.0.0.1:7742 — JSON-RPC 2.0 over TCP)
+         ▲                         ▲                          ▲
+         │                         │                          │
+   phi_cli (direct)        phi_cli mcp-bridge         Automated Playtests
+ (state, bloom, capture)  (Antigravity/Claude/Cursor) (inject input + step)</div>
+
+          <div class="code-wrap" style="margin-top: 22px;">
+            <button class="copy-btn">Copy</button>
+            <pre># Terminal 1 — Launch a live game window (automatically binds 127.0.0.1:7742)
+cargo run -p neon_citadel_3d
+
+# Terminal 2 — Control the running game live via phi_cli
+cargo run -p phi_cli -- state
+cargo run -p phi_cli -- bloom 0.85
+cargo run -p phi_cli -- saturation 1.38
+cargo run -p phi_cli -- capture live_viewport.png
+
+# Or connect any MCP AI host directly to the running game window:
+cargo run -p phi_cli -- mcp-bridge
+
+# Or launch an isolated headless MCP session (no window required):
+cargo run -p neon_survivors -- --mcp</pre>
+          </div>
+        </div>
+      </section>
+
+      <section id="architecture" class="band">
+        <div class="container">
+          <div class="section-header">
+            <div class="section-kicker">Workspace Crates</div>
+            <h2>Strict Acyclic Crate Graph</h2>
+            <p>Every crate has one clear responsibility and clean module boundaries.</p>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Crate</th>
+                  <th>Role</th>
+                  <th>Key Capabilities</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>phi_core</code></td>
+                  <td>Non-plugin Kernel</td>
+                  <td>Generational ECS <code>World</code>, <code>App</code>, <code>Stage</code>, <code>Plugin</code> trait, <code>glam</code> math, <code>Color</code></td>
+                </tr>
+                <tr>
+                  <td><code>phi_scene</code></td>
+                  <td>Scene &amp; Command Bus</td>
+                  <td>2D &amp; 3D components, lighting, HUD, JSON scene export, unified <code>SceneCommand</code></td>
+                </tr>
+                <tr>
+                  <td><code>phi_render</code></td>
+                  <td>2D + 3D HDR Renderer</td>
+                  <td><code>wgpu</code> 3D Forward+ PBR, 2D SDF sprites, 5-level mip-chain bloom, ACES + vibrance grading, headless PNG</td>
+                </tr>
+                <tr>
+                  <td><code>phi_input</code></td>
+                  <td>Input Plugin</td>
+                  <td>Keyboard, mouse, <code>gilrs</code> controllers, synthetic playtest input injection</td>
+                </tr>
+                <tr>
+                  <td><code>phi_audio</code></td>
+                  <td>Audio Plugin</td>
+                  <td>Pure-Rust procedural neon synth SFX over <code>rodio</code> with graceful headless fallback</td>
+                </tr>
+                <tr>
+                  <td><code>phi_script</code></td>
+                  <td>TypeScript Plugin</td>
+                  <td>Multi-file <code>bun build</code> bundling, embedded QuickJS runtime, batched bridge, live hot-reload</td>
+                </tr>
+                <tr>
+                  <td><code>phi_net</code></td>
+                  <td>Socket Netcode</td>
+                  <td>Authoritative UDP server/client, LAN discovery, trait-abstracted for WASM WebTransport/WS</td>
+                </tr>
+                <tr>
+                  <td><code>phi_rpc</code></td>
+                  <td>Native Engine RPC</td>
+                  <td>Non-blocking local TCP JSON-RPC 2.0 server &amp; client for live co-editing</td>
+                </tr>
+                <tr>
+                  <td><code>phi_mcp</code></td>
+                  <td>MCP Adapter</td>
+                  <td>Thin Model Context Protocol adapter (embedded headless or live TCP proxy)</td>
+                </tr>
+                <tr>
+                  <td><code>phi_cli</code></td>
+                  <td>Developer CLI</td>
+                  <td>Terminal control (<code>state</code>, <code>bloom</code>, <code>capture</code>, <code>step</code>) &amp; <code>mcp-bridge</code></td>
+                </tr>
+                <tr>
+                  <td><code>phi_engine</code></td>
+                  <td>Umbrella Facade</td>
+                  <td>Re-exports + zero-boilerplate <code>GameConfig</code> / <code>run_game</code> runner</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="container footer-inner">
+        <span><strong>Phi Engine</strong> — Dual-licensed MIT / Apache-2.0. Built in Rust.</span>
+        <span>
+          <a href="https://github.com/alexanderwanyoike/phi-engine" target="_blank" rel="noreferrer">Repository</a>
+          ·
+          <a href="https://github.com/alexanderwanyoike/phi-engine/tree/main/docs" target="_blank" rel="noreferrer">Architecture Docs</a>
+          ·
+          <a href="https://github.com/alexanderwanyoike/phi-engine/tree/main/examples" target="_blank" rel="noreferrer">Examples</a>
+        </span>
+      </div>
+    </footer>
+
+    <script src="app.js"></script>
+  </body>
+</html>

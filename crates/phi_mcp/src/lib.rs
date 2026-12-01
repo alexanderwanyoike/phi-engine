@@ -1,0 +1,356 @@
+//! Thin Model Context Protocol (MCP) JSON-RPC 2.0 adapter layered cleanly over `phi_rpc`.
+//!
+//! Can run either:
+//! - **Embedded** against a headless `phi_core::App` (`McpServer::new(...)`), or
+//! - **Attached** to an already-running windowed Phi Engine instance over local TCP
+//!   (`McpProxy::connect("127.0.0.1:7742")`).
+
+use std::io::{self, BufRead, Write};
+
+use phi_core::App;
+use phi_rpc::{RpcClient, RpcClientError, RpcDispatcher};
+use serde_json::{Value, json};
+
+/// Maps an MCP tool name cleanly to Phi Engine's native `phi_rpc` method name.
+pub fn map_tool_to_rpc_method(tool_name: &str) -> Option<&'static str> {
+    match tool_name {
+        "engine_get_state" => Some("engine.state"),
+        "scene_list_entities" => Some("scene.list"),
+        "scene_spawn_entity" => Some("scene.spawn"),
+        "scene_spawn_mesh3d" => Some("scene.spawn3d"),
+        "scene_update_entity" => Some("scene.update"),
+        "scene_despawn_entity" => Some("scene.despawn"),
+        "scene_export_json" => Some("scene.export"),
+        "render_set_post_process" => Some("render.post_process"),
+        "render_capture_viewport" => Some("render.capture"),
+        "playtest_inject_input" => Some("playtest.input"),
+        "playtest_step_frames" => Some("playtest.step"),
+        _ => None,
+    }
+}
+
+fn handle_protocol_envelope<F>(msg: Value, mut call_rpc: F) -> Option<Value>
+where
+    F: FnMut(&str, Value) -> Result<Value, String>,
+{
+    let id = msg.get("id")?.clone();
+    let method = msg.get("method").and_then(|m| m.as_str()).unwrap_or("");
+    let params = msg.get("params").cloned().unwrap_or_else(|| json!({}));
+
+    let result = match method {
+        "initialize" => Ok(json!({
+            "protocolVersion": "2024-11-05",
+            "serverInfo": {
+                "name": "phi-engine-mcp",
+                "version": env!("CARGO_PKG_VERSION"),
+            },
+            "capabilities": { "tools": {} }
+        })),
+        "ping" => Ok(json!({})),
+        "tools/list" => Ok(json!({ "tools": tool_definitions() })),
+        "tools/call" => {
+            let tool_name = params.get("name").and_then(|n| n.as_str()).unwrap_or("");
+            let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+            let outcome = match map_tool_to_rpc_method(tool_name) {
+                Some(rpc_method) => call_rpc(rpc_method, args),
+                None => Err(format!("unknown MCP tool: {tool_name}")),
+            };
+            match outcome {
+                Ok(payload) => Ok(json!({
+                    "content": [{
+                        "type": "text",
+                        "text": serde_json::to_string_pretty(&payload).unwrap_or_default()
+                    }],
+                    "isError": false
+                })),
+                Err(err_msg) => Ok(json!({
+                    "content": [{ "type": "text", "text": err_msg }],
+                    "isError": true
+                })),
+            }
+        }
+        _ => Err((-32601, format!("Method not found: {method}"))),
+    };
+
+    Some(match result {
+        Ok(res) => json!({ "jsonrpc": "2.0", "id": id, "result": res }),
+        Err((code, message)) => json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "error": { "code": code, "message": message }
+        }),
+    })
+}
+
+fn run_stdio_loop<F>(mut on_message: F) -> io::Result<()>
+where
+    F: FnMut(Value) -> Option<Value>,
+{
+    let stdin = io::stdin();
+    let mut stdout = io::stdout().lock();
+    for line in stdin.lock().lines() {
+        let line = line?;
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let msg: Value = match serde_json::from_str(trimmed) {
+            Ok(v) => v,
+            Err(err) => {
+                let resp = json!({
+                    "jsonrpc": "2.0",
+                    "id": null,
+                    "error": { "code": -32700, "message": format!("Parse error: {err}") }
+                });
+                writeln!(stdout, "{resp}")?;
+                stdout.flush()?;
+                continue;
+            }
+        };
+        if let Some(resp) = on_message(msg) {
+            writeln!(stdout, "{resp}")?;
+            stdout.flush()?;
+        }
+    }
+    Ok(())
+}
+
+/// Embedded headless MCP server directly invoking `phi_rpc::RpcDispatcher`.
+pub struct McpServer {
+    dispatcher: RpcDispatcher,
+}
+
+impl Default for McpServer {
+    fn default() -> Self {
+        Self::new(1280, 720)
+    }
+}
+
+impl McpServer {
+    pub fn new(render_width: u32, render_height: u32) -> Self {
+        Self {
+            dispatcher: RpcDispatcher::new(render_width, render_height),
+        }
+    }
+
+    pub fn handle_message(&mut self, app: &mut App, msg: Value) -> Option<Value> {
+        handle_protocol_envelope(msg, |rpc_method, args| {
+            self.dispatcher.dispatch(app, rpc_method, args)
+        })
+    }
+
+    pub fn run_stdio(&mut self, app: &mut App) -> io::Result<()> {
+        run_stdio_loop(|msg| self.handle_message(app, msg))
+    }
+}
+
+/// Stateless MCP-to-RPC proxy attaching an AI host directly to a live windowed Phi Engine instance.
+pub struct McpProxy {
+    client: RpcClient,
+}
+
+impl McpProxy {
+    pub fn connect(rpc_addr: &str) -> Result<Self, RpcClientError> {
+        Ok(Self {
+            client: RpcClient::connect(rpc_addr)?,
+        })
+    }
+
+    pub fn handle_message(&mut self, msg: Value) -> Option<Value> {
+        handle_protocol_envelope(msg, |rpc_method, args| {
+            self.client.call(rpc_method, args).map_err(|e| e.to_string())
+        })
+    }
+
+    pub fn run_stdio(&mut self) -> io::Result<()> {
+        run_stdio_loop(|msg| self.handle_message(msg))
+    }
+}
+
+fn tool_definitions() -> Value {
+    json!([
+        {
+            "name": "engine_get_state",
+            "description": "Inspect live engine frame count, elapsed time, entity count, active plugins, cameras, and HDR bloom/color-grading settings.",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
+            "name": "scene_list_entities",
+            "description": "List all 2D and 3D entities in the live scene.",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
+            "name": "scene_spawn_entity",
+            "description": "Spawn a new glowing 2D SDF/sprite entity in the live scene.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "name": { "type": "string" },
+                    "tag": { "type": "string" },
+                    "x": { "type": "number" },
+                    "y": { "type": "number" },
+                    "z": { "type": "number" },
+                    "rotation": { "type": "number" },
+                    "scale_x": { "type": "number" },
+                    "scale_y": { "type": "number" },
+                    "color": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 },
+                    "emissive": { "type": "number" },
+                    "shape": { "type": "string", "enum": ["quad", "circle", "ring", "diamond", "triangle"] }
+                }
+            }
+        },
+        {
+            "name": "scene_spawn_mesh3d",
+            "description": "Spawn a 3D PBR mesh (cube, sphere, plane, cylinder, pyramid) with optional emissive bloom and point light.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "name": { "type": "string" },
+                    "tag": { "type": "string" },
+                    "position": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+                    "scale": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+                    "shape": { "type": "string", "enum": ["cube", "sphere", "plane", "cylinder", "pyramid"] },
+                    "albedo": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 },
+                    "metallic": { "type": "number" },
+                    "roughness": { "type": "number" },
+                    "emissive_strength": { "type": "number" },
+                    "point_light_radius": { "type": "number" }
+                }
+            }
+        },
+        {
+            "name": "scene_update_entity",
+            "description": "Modify an existing 2D or 3D entity's transform, color, shape, visibility, or HDR emissive glow.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["id"],
+                "properties": {
+                    "id": { "type": "integer" },
+                    "x": { "type": "number" },
+                    "y": { "type": "number" },
+                    "z": { "type": "number" },
+                    "rotation": { "type": "number" },
+                    "scale_x": { "type": "number" },
+                    "scale_y": { "type": "number" },
+                    "color": { "type": "array", "items": { "type": "number" } },
+                    "emissive": { "type": "number" },
+                    "shape": { "type": "string", "enum": ["quad", "circle", "ring", "diamond", "triangle"] },
+                    "visible": { "type": "boolean" }
+                }
+            }
+        },
+        {
+            "name": "scene_despawn_entity",
+            "description": "Remove an entity from the live scene by ID.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["id"],
+                "properties": { "id": { "type": "integer" } }
+            }
+        },
+        {
+            "name": "scene_export_json",
+            "description": "Export the active scene (cameras, lighting, post-process settings, and entities) as clean JSON.",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
+            "name": "render_set_post_process",
+            "description": "Live-tune HDR bloom, exposure, saturation, vibrance, and contrast.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "bloom_enabled": { "type": "boolean" },
+                    "bloom_threshold": { "type": "number" },
+                    "bloom_intensity": { "type": "number" },
+                    "bloom_knee": { "type": "number" },
+                    "exposure": { "type": "number" },
+                    "saturation": { "type": "number" },
+                    "vibrance": { "type": "number" },
+                    "contrast": { "type": "number" }
+                }
+            }
+        },
+        {
+            "name": "render_capture_viewport",
+            "description": "Render the live 2D/3D scene through the wgpu HDR + Bloom + Color Grading pipeline to a PNG file.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "output_path": { "type": "string" }
+                }
+            }
+        },
+        {
+            "name": "playtest_inject_input",
+            "description": "Inject synthetic keyboard/controller actions for automated playtesting.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "active": { "type": "boolean" },
+                    "move_x": { "type": "number" },
+                    "move_y": { "type": "number" },
+                    "fire": { "type": "boolean" },
+                    "dash": { "type": "boolean" },
+                    "aim_x": { "type": "number" },
+                    "aim_y": { "type": "number" }
+                }
+            }
+        },
+        {
+            "name": "playtest_step_frames",
+            "description": "Advance the game simulation deterministically by N frames.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "count": { "type": "integer", "minimum": 1, "maximum": 3600 },
+                    "dt": { "type": "number" }
+                }
+            }
+        }
+    ])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use phi_input::InputPlugin;
+    use phi_scene::ScenePlugin;
+
+    #[test]
+    fn mcp_adapter_delegates_cleanly_to_rpc_dispatcher() {
+        let mut app = App::new();
+        app.add_plugin(ScenePlugin).add_plugin(InputPlugin);
+        let mut mcp = McpServer::new(320, 180);
+
+        let init = mcp
+            .handle_message(&mut app, json!({"jsonrpc":"2.0","id":1,"method":"initialize"}))
+            .unwrap();
+        assert_eq!(init["result"]["serverInfo"]["name"], "phi-engine-mcp");
+
+        let spawn = mcp
+            .handle_message(
+                &mut app,
+                json!({
+                    "jsonrpc": "2.0",
+                    "id": 2,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "scene_spawn_entity",
+                        "arguments": {
+                            "name": "mcp_orb",
+                            "x": 0.0,
+                            "y": 0.0,
+                            "scale_x": 2.0,
+                            "scale_y": 2.0,
+                            "color": [1.0, 0.15, 0.7, 1.0],
+                            "emissive": 3.5,
+                            "shape": "ring"
+                        }
+                    }
+                }),
+            )
+            .unwrap();
+        assert_eq!(spawn["result"]["isError"], false);
+        assert_eq!(app.world.entity_count(), 1);
+    }
+}

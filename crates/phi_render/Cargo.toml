@@ -1,0 +1,17 @@
+[package]
+name = "phi_render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+phi_core.workspace = true
+phi_scene.workspace = true
+glam.workspace = true
+bytemuck.workspace = true
+wgpu.workspace = true
+winit.workspace = true
+pollster.workspace = true
+image.workspace = true
+thiserror.workspace = true
+tracing.workspace = true

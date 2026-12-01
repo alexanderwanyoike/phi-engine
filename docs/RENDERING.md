@@ -1,0 +1,74 @@
+# Rendering Pipeline (Potato-Friendly UE4-Era Visuals)
+
+## Visual Goals
+
+Phi Engine targets **clean, vibrant, UE4-era graphics** that run smoothly on integrated GPUs and in web browsers:
+1. **Rich Color Saturation**: Crisp, vibrant hues without muddy blown-out whites.
+2. **Silky Bloom Lighting**: Emissive neon elements, projectiles, magic, and bright specular highlights glow smoothly without harsh boxy artifacts.
+3. **Unified 2D & 3D Post-Processing**: Both 2D games and 3D games render into the exact same HDR pipeline, so 2D sprites automatically get real bloom and filmic color grading.
+
+## How the HDR Pipeline Works (Plain-English Guide)
+
+Normally, colors on your monitor go from `0.0` (black) to `1.0` (full brightness). If we draw directly to the screen, a "glowing neon laser" and a "white paper sheet" both top out at `1.0` — the GPU can't tell which one should glow!
+
+Phi Engine solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `phi_render`:
+
+```text
+┌────────────────────────────────────────────────────────────────┐
+│ Stage 1: HDR Scene Pass (Rgba16Float texture)                  │
+│   Sprites & 3D meshes render with emissive colors > 1.0        │
+│   (e.g., neon cyan laser = [0.2, 3.5, 4.0]).                   │
+└───────────────────────────────┬────────────────────────────────┘
+                                │
+                                ▼
+┌────────────────────────────────────────────────────────────────┐
+│ Stage 2: Bloom Prefilter + Downsample Mip Chain (4–5 levels)   │
+│   Extract pixels brighter than `bloom_threshold` (soft knee)   │
+│   and smoothly blur down through half-res mip levels.          │
+└───────────────────────────────┬────────────────────────────────┘
+                                │
+                                ▼
+┌────────────────────────────────────────────────────────────────┐
+│ Stage 3: Bloom Additive Upsample Chain                         │
+│   Walk back up the mip chain using a 9-tap tent filter,        │
+│   blending tight inner glow + wide atmospheric halo.           │
+└───────────────────────────────┬────────────────────────────────┘
+                                │
+                                ▼
+┌────────────────────────────────────────────────────────────────┐
+│ Stage 4: Composite + Filmic Tonemapping + Color Grading        │
+│   1. Add bloom * `bloom_intensity` to HDR scene                │
+│   2. Apply `exposure`                                          │
+│   3. Map HDR (>1.0) gracefully to [0..1] via ACES Filmic curve │
+│   4. Boost `saturation`, `vibrance`, and `contrast`            │
+│   5. Output to swapchain surface OR headless PNG capture!      │
+└────────────────────────────────────────────────────────────────┘
+```
+
+## Tunable Post-Process Parameters
+
+All parameters live in `PostProcessSettings` and can be tweaked live by the Visual Editor or by AI agents via `render_set_post_process`:
+
+| Parameter | Default | What it does |
+| :--- | :---: | :--- |
+| `bloom_enabled` | `true` | Toggle bloom pass on/off |
+| `bloom_threshold` | `0.85` | Minimum HDR brightness before a pixel starts glowing |
+| `bloom_intensity` | `0.45` | Strength of the glow halo added back onto the scene |
+| `bloom_knee` | `0.35` | Soft transition curve around threshold (prevents harsh flicker) |
+| `exposure` | `1.10` | Overall scene brightness multiplier before tonemapping |
+| `saturation` | `1.25` | Global color saturation multiplier (>1.0 = punchier colors) |
+| `vibrance` | `0.20` | Smart saturation that boosts muted colors without clipping neon |
+| `contrast` | `1.06` | S-curve contrast around mid-gray |
+
+## Extensibility: 3D PBR (Milestone 2) & Future Ray Tracing
+
+Because `phi_render` separates **Scene Passes** (which write linear HDR light into the shared `Rgba16Float` buffer) from **Post-Processing Passes** (Bloom + Filmic Tonemapping + Saturation/Vibrance), higher-tier rendering plugins slot in cleanly without breaking potato-tier games:
+
+1. **Milestone 1 (Built Now)**: Shared `wgpu` device, `Rgba16Float` HDR target, multi-pass mip-chain bloom, ACES filmic tonemapping + saturation/vibrance grading, world-space neon grid, and instanced 2D SDF/sprite renderer.
+2. **Milestone 2 — 3D Forward+ PBR Pass**: Slots directly into Stage 1 (rendering into the same `Rgba16Float` HDR target + `Depth32Float` buffer):
+   * glTF 2.0 mesh & material loading (albedo, metallic/roughness, normal, emissive maps)
+   * Directional sunlight with PCF soft shadows + clustered point/spot lights
+   * Stylized hemisphere ambient lighting (fast on potatoes, rich color)
+3. **Future — Optional `RayTracingPlugin`**:
+   * `wgpu` is actively expanding hardware ray-tracing support (BLAS/TLAS acceleration structures + WGSL ray queries across Vulkan `VK_KHR_ray_query`, DXR, and Metal RT).
+   * A future `RayTracingPlugin` can run a ray-traced shadows/reflections/GI pass (or a cross-platform compute SDF raymarcher for WebGPU/potato GPUs) and write directly into the same `Rgba16Float` HDR target — so ray-traced bounce light and reflections automatically feed into our existing bloom and color-grading passes!

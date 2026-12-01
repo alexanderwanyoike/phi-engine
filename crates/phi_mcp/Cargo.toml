@@ -1,0 +1,15 @@
+[package]
+name = "phi_mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+phi_core.workspace = true
+phi_rpc.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+phi_input.workspace = true
+phi_scene.workspace = true

@@ -1,0 +1,170 @@
+use glam::{Mat4, Quat, Vec2, Vec3};
+use serde::{Deserialize, Serialize};
+
+/// Linear RGBA color. Channel values > 1.0 are valid HDR colors for bloom emission.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Color {
+    pub r: f32,
+    pub g: f32,
+    pub b: f32,
+    pub a: f32,
+}
+
+impl Color {
+    pub const WHITE: Self = Self::rgb(1.0, 1.0, 1.0);
+    pub const BLACK: Self = Self::rgb(0.0, 0.0, 0.0);
+    pub const DEEP_VOID: Self = Self::rgb(0.025, 0.028, 0.055);
+    pub const NEON_CYAN: Self = Self::rgb(0.08, 0.92, 1.0);
+    pub const NEON_MAGENTA: Self = Self::rgb(1.0, 0.12, 0.68);
+    pub const NEON_ORANGE: Self = Self::rgb(1.0, 0.42, 0.06);
+    pub const NEON_LIME: Self = Self::rgb(0.28, 1.0, 0.22);
+    pub const NEON_GOLD: Self = Self::rgb(1.0, 0.82, 0.12);
+    pub const SLATE_METAL: Self = Self::rgb(0.18, 0.22, 0.32);
+
+    pub const fn rgba(r: f32, g: f32, b: f32, a: f32) -> Self {
+        Self { r, g, b, a }
+    }
+
+    pub const fn rgb(r: f32, g: f32, b: f32) -> Self {
+        Self { r, g, b, a: 1.0 }
+    }
+
+    pub fn to_array(self) -> [f32; 4] {
+        [self.r, self.g, self.b, self.a]
+    }
+
+    pub fn to_rgb_array(self) -> [f32; 3] {
+        [self.r, self.g, self.b]
+    }
+
+    pub fn scaled_hdr(self, emissive: f32) -> [f32; 4] {
+        let boost = emissive.max(0.0);
+        [self.r * boost, self.g * boost, self.b * boost, self.a]
+    }
+}
+
+impl Default for Color {
+    fn default() -> Self {
+        Self::WHITE
+    }
+}
+
+/// Human-readable entity name (used in Visual Editor, RPC, and MCP queries).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Name(pub String);
+
+/// Lightweight semantic tag (e.g., `"player"`, `"enemy"`, `"bullet"`, `"pickup"`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Tag(pub String);
+
+/// 2D spatial transform with `z` ordering layer.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Transform2D {
+    pub position: Vec2,
+    pub rotation: f32,
+    pub scale: Vec2,
+    pub z: f32,
+}
+
+impl Default for Transform2D {
+    fn default() -> Self {
+        Self {
+            position: Vec2::ZERO,
+            rotation: 0.0,
+            scale: Vec2::ONE,
+            z: 0.0,
+        }
+    }
+}
+
+impl Transform2D {
+    pub fn from_xy(x: f32, y: f32) -> Self {
+        Self {
+            position: Vec2::new(x, y),
+            ..Default::default()
+        }
+    }
+
+    pub fn with_scale(mut self, sx: f32, sy: f32) -> Self {
+        self.scale = Vec2::new(sx, sy);
+        self
+    }
+
+    pub fn with_rotation(mut self, radians: f32) -> Self {
+        self.rotation = radians;
+        self
+    }
+
+    pub fn with_z(mut self, z: f32) -> Self {
+        self.z = z;
+        self
+    }
+}
+
+/// 3D spatial transform used by the 3D PBR renderer and physics plugins.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Transform3D {
+    pub position: Vec3,
+    pub rotation: Quat,
+    pub scale: Vec3,
+}
+
+impl Default for Transform3D {
+    fn default() -> Self {
+        Self {
+            position: Vec3::ZERO,
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        }
+    }
+}
+
+impl Transform3D {
+    pub fn from_xyz(x: f32, y: f32, z: f32) -> Self {
+        Self {
+            position: Vec3::new(x, y, z),
+            ..Default::default()
+        }
+    }
+
+    pub fn with_scale(mut self, scale: Vec3) -> Self {
+        self.scale = scale;
+        self
+    }
+
+    pub fn with_uniform_scale(mut self, s: f32) -> Self {
+        self.scale = Vec3::splat(s);
+        self
+    }
+
+    pub fn with_rotation(mut self, rotation: Quat) -> Self {
+        self.rotation = rotation;
+        self
+    }
+
+    pub fn matrix(self) -> Mat4 {
+        Mat4::from_scale_rotation_translation(self.scale, self.rotation, self.position)
+    }
+}
+
+/// Frame timing resource automatically updated by `App::tick`.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub struct Time {
+    pub delta: f32,
+    pub elapsed: f64,
+    pub frame: u64,
+    pub fixed_dt: f32,
+    pub accumulator: f32,
+}
+
+impl Default for Time {
+    fn default() -> Self {
+        Self {
+            delta: 1.0 / 60.0,
+            elapsed: 0.0,
+            frame: 0,
+            fixed_dt: 1.0 / 60.0,
+            accumulator: 0.0,
+        }
+    }
+}

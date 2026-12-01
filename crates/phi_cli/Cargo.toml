@@ -1,0 +1,10 @@
+[package]
+name = "phi_cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+phi_mcp.workspace = true
+phi_rpc.workspace = true
+serde_json.workspace = true

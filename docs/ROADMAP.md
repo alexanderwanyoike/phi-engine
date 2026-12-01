@@ -1,0 +1,42 @@
+# Phi Engine Roadmap & Dogfooding Plan
+
+We harden Phi Engine by **building real games** at every milestone.
+
+---
+
+## Milestone 0 — Core Foundation & Agentic Infrastructure (Completed)
+- [x] Workspace setup, `AGENTS.md`, `docs/` architecture bible, ADR 0001
+- [x] `phi_core`: Minimal non-plugin ECS kernel (`World`, generational `Entity`, resources, events, deterministic stages, `Plugin` trait, `App`, transforms/math)
+- [x] `phi_scene`: Text-first JSON scene representation + unified Editor/MCP `SceneCommand` bus
+- [x] `phi_input`: Unified keyboard/mouse/gamepad (`gilrs`) input + action map + synthetic playtest injection
+- [x] `phi_audio`: Procedural neon synth audio engine (`rodio`) + graceful headless fallback
+- [x] `phi_render`: `wgpu` HDR pipeline (`Rgba16Float`) + 5-level mip-chain Bloom + ACES/Vibrance/Saturation color grading + 2D instanced SDF/sprite renderer + headless PNG capture
+- [x] `phi_script`: TypeScript/JS scripting plugin (embedded QuickJS on desktop + `bun` TS transpilation + hot-reload)
+- [x] `phi_mcp`: Live MCP JSON-RPC 2.0 server (`engine_get_state`, `scene_*`, `render_set_post_process`, `render_capture_viewport`, `playtest_*`)
+
+## Milestone 1 — Dogfood Game #1: *Neon Survivors* (2D Arcade) (Initial Playable Vertical Slice Complete)
+- [x] Playable windowed 2D top-down neon arena shooter/survivors in `examples/neon_survivors`
+- [x] Gameplay written in hot-reloading TypeScript (`scripts/game.ts`)
+- [x] Neon bloom + vibrant color saturation verified visually via headless `wgpu` Vulkan screenshot
+- [x] Keyboard + Gamepad (`gilrs`) controls + procedural neon SFX (shoot, hit, explosion, pickup, dash, level_up)
+- [x] Live `--mcp` stdio mode + automated headless MCP render & scene mutation tests
+- [ ] HUD / text rendering overlay (score, wave, HP bar) + enemy collision damage / game-over restart loop
+- [ ] Texture & spritesheet support alongside analytical SDF shapes
+
+## Milestone 2 — Dogfood Game #2: *Stylized 3D Arena* + Visual Editor
+- [ ] 3D Forward+ PBR pass in `phi_render` (sharing the existing HDR bloom & color-grading pipeline!)
+- [ ] glTF 2.0 mesh & texture loader, directional shadows, point lights, stylized hemisphere ambient
+- [ ] `phi_physics`: Optional `rapier2d` and `rapier3d` plugins
+- [ ] `phi_editor`: Docked `egui` visual editor plugin (live viewport, hierarchy, inspector, bloom/saturation sliders, live TCP MCP attach)
+- [ ] WebAssembly (`wasm32-unknown-unknown`) build pipeline + browser JS bridge verification
+
+## Milestone 3 — Dogfood Game #3: *LAN & Dedicated Server Multiplayer*
+- [ ] `phi_net`: UDP socket transport + LAN discovery + WebSocket/WebTransport bridge for WASM
+- [ ] Headless dedicated server binary sharing 100% of game simulation code
+- [ ] Client-side prediction, snapshot interpolation, and automated multi-client soak tests
+
+## Milestone 4 — Production Polish & Future Extensions
+- [ ] Asset pipeline (textures, spritesheets, audio banks, glTF hot-reload)
+- [ ] Cross-platform export templates (Windows `.exe`, macOS `.app`, Linux binary, WebAssembly bundle)
+- [ ] Built-in profiler overlay + MCP performance metrics
+- [ ] Optional `RayTracingPlugin` (hardware `wgpu` ray queries / compute SDF GI plugging into the shared HDR target)

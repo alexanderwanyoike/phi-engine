@@ -1,0 +1,375 @@
+use phi_core::{Color, Entity, Name, Quat, Tag, Transform2D, Transform3D, Vec2, Vec3, World};
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+use crate::components::{
+    Camera2D, Camera3D, Material3D, Mesh3D, MeshShape3D, PointLight, PostProcessSettings, Shape2D,
+    Sprite2D,
+};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SpawnEntityArgs {
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub tag: Option<String>,
+    #[serde(default)]
+    pub x: f32,
+    #[serde(default)]
+    pub y: f32,
+    #[serde(default)]
+    pub z: f32,
+    #[serde(default)]
+    pub rotation: f32,
+    #[serde(default = "default_one")]
+    pub scale_x: f32,
+    #[serde(default = "default_one")]
+    pub scale_y: f32,
+    #[serde(default = "default_color")]
+    pub color: [f32; 4],
+    #[serde(default = "default_one")]
+    pub emissive: f32,
+    #[serde(default)]
+    pub shape: Shape2D,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SpawnMesh3DArgs {
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub tag: Option<String>,
+    #[serde(default)]
+    pub position: [f32; 3],
+    #[serde(default = "default_scale3")]
+    pub scale: [f32; 3],
+    #[serde(default)]
+    pub shape: MeshShape3D,
+    #[serde(default = "default_color")]
+    pub albedo: [f32; 4],
+    #[serde(default = "default_metallic")]
+    pub metallic: f32,
+    #[serde(default = "default_roughness")]
+    pub roughness: f32,
+    #[serde(default)]
+    pub emissive_strength: f32,
+    #[serde(default)]
+    pub point_light_radius: Option<f32>,
+}
+
+fn default_one() -> f32 {
+    1.0
+}
+
+fn default_color() -> [f32; 4] {
+    [1.0, 1.0, 1.0, 1.0]
+}
+
+fn default_scale3() -> [f32; 3] {
+    [1.0, 1.0, 1.0]
+}
+
+fn default_metallic() -> f32 {
+    0.2
+}
+
+fn default_roughness() -> f32 {
+    0.4
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UpdateEntityArgs {
+    pub id: u64,
+    #[serde(default)]
+    pub x: Option<f32>,
+    #[serde(default)]
+    pub y: Option<f32>,
+    #[serde(default)]
+    pub z: Option<f32>,
+    #[serde(default)]
+    pub rotation: Option<f32>,
+    #[serde(default)]
+    pub scale_x: Option<f32>,
+    #[serde(default)]
+    pub scale_y: Option<f32>,
+    #[serde(default)]
+    pub color: Option<[f32; 4]>,
+    #[serde(default)]
+    pub emissive: Option<f32>,
+    #[serde(default)]
+    pub shape: Option<Shape2D>,
+    #[serde(default)]
+    pub visible: Option<bool>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct PostProcessPatch {
+    pub bloom_enabled: Option<bool>,
+    pub bloom_threshold: Option<f32>,
+    pub bloom_intensity: Option<f32>,
+    pub bloom_knee: Option<f32>,
+    pub exposure: Option<f32>,
+    pub saturation: Option<f32>,
+    pub vibrance: Option<f32>,
+    pub contrast: Option<f32>,
+}
+
+/// Unified mutation command shared by Visual Editor, RPC server, MCP adapter, and scripts.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum SceneCommand {
+    SpawnEntity(SpawnEntityArgs),
+    SpawnMesh3D(SpawnMesh3DArgs),
+    UpdateEntity(UpdateEntityArgs),
+    DespawnEntity { id: u64 },
+    SetPostProcess(PostProcessPatch),
+    SetCamera2D {
+        x: Option<f32>,
+        y: Option<f32>,
+        half_height: Option<f32>,
+    },
+    SetCamera3D {
+        position: Option<[f32; 3]>,
+        target: Option<[f32; 3]>,
+        fov_y_degrees: Option<f32>,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum SceneCommandResult {
+    Spawned { id: u64 },
+    Updated { id: u64 },
+    Despawned { id: u64 },
+    PostProcessUpdated(PostProcessSettings),
+    Camera2DUpdated(Camera2D),
+    Camera3DUpdated(Camera3D),
+}
+
+#[derive(Debug, Error)]
+pub enum SceneError {
+    #[error("entity {0} does not exist or was despawned")]
+    EntityNotFound(u64),
+}
+
+/// Queued commands drained each `PreUpdate` stage.
+#[derive(Default)]
+pub struct CommandQueue {
+    pub pending: Vec<SceneCommand>,
+}
+
+impl CommandQueue {
+    pub fn push(&mut self, cmd: SceneCommand) {
+        self.pending.push(cmd);
+    }
+}
+
+pub fn apply_scene_command(
+    world: &mut World,
+    cmd: SceneCommand,
+) -> Result<SceneCommandResult, SceneError> {
+    match cmd {
+        SceneCommand::SpawnEntity(args) => {
+            let entity = world.spawn();
+            if let Some(name) = args.name {
+                world.insert_component(entity, Name(name));
+            }
+            if let Some(tag) = args.tag {
+                world.insert_component(entity, Tag(tag));
+            }
+            world.insert_component(
+                entity,
+                Transform2D {
+                    position: Vec2::new(args.x, args.y),
+                    rotation: args.rotation,
+                    scale: Vec2::new(args.scale_x, args.scale_y),
+                    z: args.z,
+                },
+            );
+            world.insert_component(
+                entity,
+                Sprite2D {
+                    color: Color::rgba(args.color[0], args.color[1], args.color[2], args.color[3]),
+                    emissive: args.emissive,
+                    shape: args.shape,
+                    visible: true,
+                },
+            );
+            Ok(SceneCommandResult::Spawned {
+                id: entity.to_u64(),
+            })
+        }
+        SceneCommand::SpawnMesh3D(args) => {
+            let entity = world.spawn();
+            if let Some(name) = args.name {
+                world.insert_component(entity, Name(name));
+            }
+            if let Some(tag) = args.tag {
+                world.insert_component(entity, Tag(tag));
+            }
+            world.insert_component(
+                entity,
+                Transform3D {
+                    position: Vec3::from_array(args.position),
+                    rotation: Quat::IDENTITY,
+                    scale: Vec3::from_array(args.scale),
+                },
+            );
+            let albedo = Color::rgba(
+                args.albedo[0],
+                args.albedo[1],
+                args.albedo[2],
+                args.albedo[3],
+            );
+            let material = Material3D {
+                albedo,
+                metallic: args.metallic.clamp(0.0, 1.0),
+                roughness: args.roughness.clamp(0.06, 1.0),
+                emissive: albedo,
+                emissive_strength: args.emissive_strength.max(0.0),
+            };
+            world.insert_component(entity, Mesh3D::new(args.shape, material));
+            if let Some(radius) = args.point_light_radius {
+                world.insert_component(
+                    entity,
+                    PointLight::new(albedo, args.emissive_strength.max(1.5) * 4.0, radius),
+                );
+            }
+            Ok(SceneCommandResult::Spawned {
+                id: entity.to_u64(),
+            })
+        }
+        SceneCommand::UpdateEntity(args) => {
+            let entity = Entity::from_u64(args.id);
+            if !world.is_alive(entity) {
+                return Err(SceneError::EntityNotFound(args.id));
+            }
+            if let Some(tr) = world.get_component_mut::<Transform2D>(entity) {
+                if let Some(x) = args.x {
+                    tr.position.x = x;
+                }
+                if let Some(y) = args.y {
+                    tr.position.y = y;
+                }
+                if let Some(z) = args.z {
+                    tr.z = z;
+                }
+                if let Some(rot) = args.rotation {
+                    tr.rotation = rot;
+                }
+                if let Some(sx) = args.scale_x {
+                    tr.scale.x = sx;
+                }
+                if let Some(sy) = args.scale_y {
+                    tr.scale.y = sy;
+                }
+            }
+            if let Some(tr3) = world.get_component_mut::<Transform3D>(entity) {
+                if let Some(x) = args.x {
+                    tr3.position.x = x;
+                }
+                if let Some(y) = args.y {
+                    tr3.position.y = y;
+                }
+                if let Some(z) = args.z {
+                    tr3.position.z = z;
+                }
+                if let Some(rot) = args.rotation {
+                    tr3.rotation = Quat::from_rotation_y(rot);
+                }
+            }
+            if let Some(sprite) = world.get_component_mut::<Sprite2D>(entity) {
+                if let Some(c) = args.color {
+                    sprite.color = Color::rgba(c[0], c[1], c[2], c[3]);
+                }
+                if let Some(emissive) = args.emissive {
+                    sprite.emissive = emissive;
+                }
+                if let Some(shape) = args.shape {
+                    sprite.shape = shape;
+                }
+                if let Some(visible) = args.visible {
+                    sprite.visible = visible;
+                }
+            }
+            if let Some(mesh) = world.get_component_mut::<Mesh3D>(entity) {
+                if let Some(c) = args.color {
+                    mesh.material.albedo = Color::rgba(c[0], c[1], c[2], c[3]);
+                    mesh.material.emissive = mesh.material.albedo;
+                }
+                if let Some(em) = args.emissive {
+                    mesh.material.emissive_strength = em.max(0.0);
+                }
+                if let Some(visible) = args.visible {
+                    mesh.visible = visible;
+                }
+            }
+            Ok(SceneCommandResult::Updated { id: args.id })
+        }
+        SceneCommand::DespawnEntity { id } => {
+            let entity = Entity::from_u64(id);
+            if !world.despawn(entity) {
+                return Err(SceneError::EntityNotFound(id));
+            }
+            Ok(SceneCommandResult::Despawned { id })
+        }
+        SceneCommand::SetPostProcess(patch) => {
+            let pp = world.resource_or_default::<PostProcessSettings>();
+            if let Some(v) = patch.bloom_enabled {
+                pp.bloom_enabled = v;
+            }
+            if let Some(v) = patch.bloom_threshold {
+                pp.bloom_threshold = v;
+            }
+            if let Some(v) = patch.bloom_intensity {
+                pp.bloom_intensity = v;
+            }
+            if let Some(v) = patch.bloom_knee {
+                pp.bloom_knee = v;
+            }
+            if let Some(v) = patch.exposure {
+                pp.exposure = v;
+            }
+            if let Some(v) = patch.saturation {
+                pp.saturation = v;
+            }
+            if let Some(v) = patch.vibrance {
+                pp.vibrance = v;
+            }
+            if let Some(v) = patch.contrast {
+                pp.contrast = v;
+            }
+            Ok(SceneCommandResult::PostProcessUpdated(*pp))
+        }
+        SceneCommand::SetCamera2D { x, y, half_height } => {
+            let cam = world.resource_or_default::<Camera2D>();
+            if let Some(x) = x {
+                cam.position.x = x;
+            }
+            if let Some(y) = y {
+                cam.position.y = y;
+            }
+            if let Some(hh) = half_height {
+                cam.half_height = hh.max(0.5);
+            }
+            Ok(SceneCommandResult::Camera2DUpdated(*cam))
+        }
+        SceneCommand::SetCamera3D {
+            position,
+            target,
+            fov_y_degrees,
+        } => {
+            let cam = world.resource_or_default::<Camera3D>();
+            if let Some(p) = position {
+                cam.position = Vec3::from_array(p);
+            }
+            if let Some(t) = target {
+                cam.target = Vec3::from_array(t);
+            }
+            if let Some(fov) = fov_y_degrees {
+                cam.fov_y_degrees = fov.clamp(15.0, 110.0);
+            }
+            Ok(SceneCommandResult::Camera3DUpdated(*cam))
+        }
+    }
+}

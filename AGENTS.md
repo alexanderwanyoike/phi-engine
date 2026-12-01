@@ -1,0 +1,45 @@
+# AGENTS.md — Multi-Agent Collaboration Guide for Phi Engine
+
+Welcome! If you are an AI agent working on **Phi Engine**, read this file first before modifying code.
+
+## Project Philosophy
+
+1. **Zero Hacks or Workarounds**: Never patch around root causes with regex hacks, brittle sleep loops, swallowed errors, or ad-hoc glue. Always fix design issues properly at the right architectural layer.
+2. **Minimal Non-Plugin Kernel, Maximum Plugins**: `phi_core` is the tiny non-plugin kernel (ECS, resources, events, schedules, math, `Plugin` trait). Never bloat `phi_core` with rendering, audio, networking, or scripting dependencies — every subsystem belongs in its own crate as a plugin.
+3. **RPC-First Wire Protocol, Thin MCP Adapter, One Command Bus**: All live mutations flow through `phi_scene::SceneCommand`. The engine speaks clean JSON-RPC 2.0 over local TCP (`phi_rpc`), while `phi_mcp` and `phi_cli` are thin adapters on top — guaranteeing 100% parity between visual editing, scripts, CLI tools, and AI agents.
+4. **Headless-First Testability**: Every subsystem (renderer, audio, input, scripting, netcode) must work headlessly without requiring an active display server (`DISPLAY` / `WAYLAND_DISPLAY`) or audio hardware. On Linux, `wgpu` renders headlessly via Vulkan/lavapipe so agents can visually inspect frames via `render.capture`.
+5. **Cross-Platform Including WASM**: Avoid desktop-only assumptions in shared engine crates. Gate OS-specific backends (`gilrs`, `rquickjs`, UDP sockets, filesystem watchers) behind `#[cfg(not(target_arch = "wasm32"))]` with clean traits for WASM counterparts.
+6. **Text-First, Diff-Friendly Formats**: Scenes, materials, prefabs, and project settings are serialized as clean JSON/TOML. Never introduce opaque binary scene formats.
+7. **Dogfood Everything with Clean Examples**: Every new engine feature is exercised by clean, modular, boilerplate-free games in `examples/` and covered by automated tests.
+
+## Documentation Map
+
+Always keep these docs in sync when changing architecture or APIs:
+- `docs/ARCHITECTURE.md` — Core ECS, stages, and crate dependency graph
+- `docs/PLUGINS.md` — Plugin contract and checklist
+- `docs/RENDERING.md` — `wgpu` HDR pipeline, bloom, color grading, 2D/3D passes
+- `docs/SCRIPTING.md` — TypeScript API surface & QuickJS / browser JS bridge
+- `docs/MCP_SPEC.md` — JSON-RPC 2.0 MCP tool definitions and schemas
+- `docs/NETCODE.md` — Socket protocol for LAN, dedicated servers, and WASM clients
+- `docs/ROADMAP.md` — Current milestone progress and next tasks
+- `docs/adr/` — Architecture Decision Records (add a new numbered ADR for major design decisions)
+
+## Crate Dependency Rules (Strict Acyclic Graph)
+
+```text
+phi_core          (no internal deps — pure ECS, math, Plugin trait)
+  ├── phi_scene   (depends on: phi_core)
+  ├── phi_input   (depends on: phi_core)
+  ├── phi_audio   (depends on: phi_core)
+  ├── phi_render  (depends on: phi_core, phi_scene)
+  ├── phi_script  (depends on: phi_core, phi_scene, phi_input)
+  ├── phi_mcp     (depends on: phi_core, phi_scene, phi_input, phi_render)
+  └── phi_engine  (facade re-exporting all crates & plugin bundles)
+```
+
+## Verification Checklist Before Finishing a Task
+
+1. Run `cargo test --workspace` — all tests must pass.
+2. Run `cargo clippy --workspace --all-targets` (when modifying Rust crates) and fix warnings.
+3. If modifying `phi_render` or `examples/neon_survivors`, generate a headless screenshot (`cargo run -p neon_survivors -- --screenshot /tmp/verify.png --frames 60`) and visually inspect the output image.
+4. Update `docs/ROADMAP.md` and relevant design docs if you completed a milestone item or changed a public interface.

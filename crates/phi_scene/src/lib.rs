@@ -1,0 +1,98 @@
+//! Text-first 2D & 3D scene schema, lighting/post-processing components, and unified command bus.
+
+mod command;
+mod components;
+mod snapshot;
+
+pub use command::{
+    CommandQueue, PostProcessPatch, SceneCommand, SceneCommandResult, SceneError, SpawnEntityArgs,
+    SpawnMesh3DArgs, UpdateEntityArgs, apply_scene_command,
+};
+pub use components::{
+    Camera2D, Camera3D, DirectionalLight, HudBar, HudOverlay, Material3D, Mesh3D, MeshShape3D,
+    PointLight, PostProcessSettings, Shape2D, Sprite2D,
+};
+pub use snapshot::{EntitySnapshot, SceneDocument, export_scene, snapshot_entities};
+
+use phi_core::{App, Plugin, Stage};
+
+/// Core scene plugin registering 2D/3D cameras, lighting, HUD, post-process settings,
+/// and draining queued `SceneCommand` mutations each `PreUpdate`.
+pub struct ScenePlugin;
+
+impl Plugin for ScenePlugin {
+    fn name(&self) -> &'static str {
+        "phi_scene"
+    }
+
+    fn build(&self, app: &mut App) {
+        app.insert_resource(Camera2D::default());
+        app.insert_resource(Camera3D::default());
+        app.insert_resource(DirectionalLight::default());
+        app.insert_resource(PostProcessSettings::default());
+        app.insert_resource(HudOverlay::default());
+        app.insert_resource(CommandQueue::default());
+        app.add_system(Stage::PreUpdate, |world| {
+            let commands = {
+                let Some(q) = world.get_resource_mut::<CommandQueue>() else {
+                    return;
+                };
+                std::mem::take(&mut q.pending)
+            };
+            for cmd in commands {
+                let _ = apply_scene_command(world, cmd);
+            }
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use phi_core::World;
+
+    #[test]
+    fn command_bus_handles_2d_and_3d_entities() {
+        let mut world = World::new();
+        let r2 = apply_scene_command(
+            &mut world,
+            SceneCommand::SpawnEntity(SpawnEntityArgs {
+                name: Some("hero".into()),
+                tag: Some("player".into()),
+                x: 1.0,
+                y: 2.0,
+                z: 0.5,
+                rotation: 0.0,
+                scale_x: 1.5,
+                scale_y: 1.5,
+                color: [0.1, 0.9, 1.0, 1.0],
+                emissive: 2.5,
+                shape: Shape2D::Triangle,
+            }),
+        )
+        .unwrap();
+
+        let r3 = apply_scene_command(
+            &mut world,
+            SceneCommand::SpawnMesh3D(SpawnMesh3DArgs {
+                name: Some("crystal".into()),
+                tag: Some("prop".into()),
+                position: [0.0, 2.0, 0.0],
+                scale: [1.0, 1.5, 1.0],
+                shape: MeshShape3D::Pyramid,
+                albedo: [0.1, 0.95, 1.0, 1.0],
+                metallic: 0.2,
+                roughness: 0.2,
+                emissive_strength: 3.5,
+                point_light_radius: Some(12.0),
+            }),
+        )
+        .unwrap();
+
+        assert!(matches!(r2, SceneCommandResult::Spawned { .. }));
+        assert!(matches!(r3, SceneCommandResult::Spawned { .. }));
+
+        let doc = export_scene(&world);
+        assert_eq!(doc.entities.len(), 2);
+    }
+}
