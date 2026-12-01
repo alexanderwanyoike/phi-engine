@@ -162,7 +162,11 @@ impl Game {
 
         let offset = ground_distance(goal);
         let has_arrived = offset.length() <= stop_distance;
-        let direction = if has_arrived { Vec2::ZERO } else { offset.normalize() };
+        let direction = if has_arrived {
+            Vec2::ZERO
+        } else {
+            around_hearth(offset.normalize(), ground_distance(self.position("Hearth")))
+        };
         let gloom_is_near = self.nearest_gloom_to("Warden") < 3.0;
         self.walk(direction.x, direction.y);
         self.hold("light", has_arrived && !*is_refilling);
@@ -177,6 +181,16 @@ impl Game {
             .unwrap()
             .intensity
     }
+}
+
+/// Turns to one side when the hearth is directly in front of the warden.
+fn around_hearth(direction: Vec2, to_hearth: Vec2) -> Vec2 {
+    let is_in_front = direction.dot(to_hearth.normalize()) > 0.5;
+    if to_hearth.length() > 1.9 || !is_in_front {
+        return direction;
+    }
+    let side = to_hearth.perp().normalize();
+    if side.dot(direction) < 0.0 { -side } else { side }
 }
 
 /// Changes a script property in the loaded scene before the scripts start.
