@@ -11,6 +11,21 @@ pub fn data_folder(project_dir: &Path) -> PathBuf {
 
 pub fn create_data_folder(project_dir: &Path) -> io::Result<PathBuf> {
     let folder = data_folder(project_dir);
-    fs::create_dir_all(&folder)?;
+    create_real_folder(&folder)?;
+    fs::write(folder.join(".gitignore"), "*\n")?;
     Ok(folder)
+}
+
+/// Creates a folder if necessary. Returns an error if it is a symbolic link or a file, because
+/// Phi must not write outside the project.
+pub fn create_real_folder(folder: &Path) -> io::Result<()> {
+    match fs::create_dir(folder) {
+        Err(err) if err.kind() != io::ErrorKind::AlreadyExists => return Err(err),
+        _ => {}
+    }
+    if fs::symlink_metadata(folder)?.is_dir() {
+        return Ok(());
+    }
+    let message = format!("{} is not a normal folder", folder.display());
+    Err(io::Error::new(io::ErrorKind::InvalidInput, message))
 }
