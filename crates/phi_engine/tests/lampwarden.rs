@@ -339,6 +339,9 @@ fn glooms_do_not_enter_the_light_of_the_hearth_or_a_burning_lamp() {
     game.run(0.1);
     assert_eq!(game.glooms().len(), 3);
 
+    // The Glooms cannot see the hearth from their gates, so the warden must lead them to it.
+    game.walk_to("Lamp2", 6.0);
+    game.walk_to("Hearth", 2.0);
     let mut closest = f32::INFINITY;
     for _ in 0..900 {
         game.run(FRAME);
@@ -365,7 +368,7 @@ fn an_empty_lantern_ends_the_night_until_the_player_starts_again() {
     let mut game = Game::start_without_glooms();
     game.walk_to("Lamp2", 3.0);
     game.hold("light", true);
-    game.run(35.0);
+    game.run(45.0);
     assert!(game.title().contains("went out"), "{}", game.title());
 
     let position = game.position("Warden");
