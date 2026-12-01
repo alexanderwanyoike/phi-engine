@@ -9,9 +9,9 @@ Phi is in early development. This page compares the planned engine with the curr
 ## Security warning
 
 ::: danger Before you open a game window
-Close web pages and programs that you do not trust. Keep them closed while the game window is open.
+Do not browse the web while a game window is open. Close programs that you do not trust before you open the window, and keep them closed.
 
-Phi opens a control port on your computer when a game window starts. Other software on your computer, and possibly a web page, can use this port. You cannot turn it off yet.
+Phi tries to open a control port on your computer when a game window starts. Other software on your computer, and possibly a web page, can use this port. It can change the game. It can also replace or empty image files that you can change. `phi run` does not have an option to turn the port off.
 :::
 
 ## Available now
