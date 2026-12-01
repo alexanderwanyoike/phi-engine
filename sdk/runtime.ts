@@ -1,0 +1,464 @@
+import { Mesh3D, PointLight, Sprite2D, Transform2D, Transform3D } from "./components";
+import {
+  type Component,
+  type ComponentConstructor,
+  Entity,
+  type EntityBlueprint,
+  type SceneAccessor,
+} from "./entity";
+import { Color } from "./math";
+import {
+  Audio,
+  Camera,
+  type EngineOutputBus,
+  Hud,
+  type HudBarDef,
+  Input,
+  type InputSnapshotWire,
+  PostProcess,
+  type SoundName,
+  Time,
+} from "./services";
+
+interface WireEntity {
+  id: number;
+  name: string | null;
+  tag: string | null;
+  transform2d?: { x: number; y: number; rotation: number; scale_x: number; scale_y: number; z: number };
+  sprite2d?: { color: [number, number, number, number]; emissive: number; shape: string; visible: boolean };
+  transform3d?: {
+    x: number; y: number; z: number;
+    rot_x: number; rot_y: number; rot_z: number;
+    scale_x: number; scale_y: number; scale_z: number;
+  };
+  mesh3d?: {
+    shape: string;
+    albedo: [number, number, number, number];
+    metallic: number;
+    roughness: number;
+    emissive: [number, number, number, number];
+    emissive_strength: number;
+    visible: boolean;
+  };
+  point_light?: { color: [number, number, number, number]; intensity: number; radius: number };
+  scripts?: Array<{ component: string; props: Record<string, unknown> }>;
+}
+
+interface StepInputWire {
+  phase: "fixed_update" | "update";
+  dt: number;
+  fixed_dt: number;
+  elapsed: number;
+  frame: number;
+  input: InputSnapshotWire;
+  world_entities: WireEntity[];
+}
+
+interface OutCommand {
+  op: string;
+  [key: string]: unknown;
+}
+
+class PhiRuntime implements SceneAccessor, EngineOutputBus {
+  private readonly registry = new Map<string, ComponentConstructor>();
+  private readonly entities = new Map<number, Entity>();
+  private readonly seenWorldIds = new Set<number>();
+  private pendingCommands: OutCommand[] = [];
+  private nextLocalId = -1;
+
+  constructor() {
+    Audio._attach(this);
+    Camera._attach(this);
+    Hud._attach(this);
+    PostProcess._attach(this);
+  }
+
+  register(components: Record<string, ComponentConstructor>): void {
+    for (const [name, ctor] of Object.entries(components)) {
+      this.registry.set(name, ctor);
+    }
+  }
+
+  // --- SceneAccessor ---
+
+  spawn(blueprint: EntityBlueprint): Entity {
+    const id = this.nextLocalId--;
+    const entity = new Entity(id, blueprint.name ?? "", blueprint.tag ?? "", this, (m) => this.log(m));
+
+    if (blueprint.transform2d || blueprint.sprite2d) {
+      entity.transform2d = new Transform2D(blueprint.transform2d);
+      entity.hasTransform2d = true;
+    }
+    if (blueprint.sprite2d) {
+      entity.sprite2d = new Sprite2D(blueprint.sprite2d);
+    }
+    if (blueprint.transform3d || blueprint.mesh3d || blueprint.pointLight) {
+      entity.transform3d = new Transform3D(blueprint.transform3d);
+      entity.hasTransform3d = true;
+    }
+    if (blueprint.mesh3d) {
+      entity.mesh3d = new Mesh3D(blueprint.mesh3d);
+    }
+    if (blueprint.pointLight) {
+      entity.pointLight = new PointLight(
+        blueprint.pointLight.color,
+        blueprint.pointLight.intensity,
+        blueprint.pointLight.radius
+      );
+    }
+
+    if (blueprint.components) {
+      for (const spec of blueprint.components) {
+        entity.addComponent(spec.type, spec.props);
+      }
+    }
+
+    this.entities.set(id, entity);
+    this.pendingCommands.push(this.serializeSpawn(entity));
+    return entity;
+  }
+
+  destroy(entity: Entity): void {
+    if (!entity._alive) return;
+    entity._alive = false;
+    for (const comp of entity._components) {
+      comp.onDestroy();
+    }
+    this.entities.delete(entity.id);
+    this.pendingCommands.push({ op: "despawn", id: entity.id });
+  }
+
+  findByName(name: string): Entity | null {
+    for (const e of this.entities.values()) {
+      if (e._alive && e.name === name) return e;
+    }
+    return null;
+  }
+
+  findByTag(tag: string): Entity[] {
+    const out: Entity[] = [];
+    for (const e of this.entities.values()) {
+      if (e._alive && e.tag === tag) out.push(e);
+    }
+    return out;
+  }
+
+  findAllWith<T extends Component>(ctor: ComponentConstructor<T>): T[] {
+    const out: T[] = [];
+    for (const e of this.entities.values()) {
+      if (!e._alive) continue;
+      const comp = e.getComponent(ctor);
+      if (comp) out.push(comp);
+    }
+    return out;
+  }
+
+  entityCount(): number {
+    return this.entities.size;
+  }
+
+  // --- EngineOutputBus ---
+
+  playSound(sound: SoundName): void {
+    this.pendingCommands.push({ op: "play_sound", sound });
+  }
+
+  setCamera2D(x: number, y: number, halfHeight?: number): void {
+    this.pendingCommands.push({ op: "set_camera_2d", x, y, half_height: halfHeight ?? null });
+  }
+
+  setCamera3D(
+    pos: [number, number, number],
+    target: [number, number, number],
+    fovDegrees?: number
+  ): void {
+    this.pendingCommands.push({
+      op: "set_camera_3d",
+      position: pos,
+      target,
+      fov_y_degrees: fovDegrees ?? null,
+    });
+  }
+
+  setHud(bars: HudBarDef[], statusTitle?: string): void {
+    this.pendingCommands.push({
+      op: "set_hud",
+      bars: bars.map((b) => ({
+        x: b.x,
+        y: b.y,
+        width: b.width,
+        height: b.height,
+        fill: b.fill,
+        color: b.color.toArray(),
+        bg_color: b.bgColor ? b.bgColor.toArray() : [0.06, 0.07, 0.08, 0.82],
+      })),
+      status_title: statusTitle ?? null,
+    });
+  }
+
+  setPostProcess(patch: { bloomIntensity?: number; saturation?: number; exposure?: number }): void {
+    this.pendingCommands.push({
+      op: "set_post_process",
+      bloom_intensity: patch.bloomIntensity ?? null,
+      saturation: patch.saturation ?? null,
+      exposure: patch.exposure ?? null,
+    });
+  }
+
+  log(message: string): void {
+    this.pendingCommands.push({ op: "log", message: String(message) });
+  }
+
+  // --- Host Bridge Execution ---
+
+  private syncFromWorld(worldEntities: WireEntity[]): void {
+    const liveIds = new Set<number>();
+    for (const we of worldEntities) {
+      liveIds.add(we.id);
+      if (!this.entities.has(we.id) && !this.seenWorldIds.has(we.id)) {
+        const entity = new Entity(we.id, we.name ?? "", we.tag ?? "", this, (m) => this.log(m));
+        if (we.transform2d) {
+          entity.transform2d = new Transform2D({
+            x: we.transform2d.x,
+            y: we.transform2d.y,
+            rotation: we.transform2d.rotation,
+            scaleX: we.transform2d.scale_x,
+            scaleY: we.transform2d.scale_y,
+            z: we.transform2d.z,
+          });
+          entity.hasTransform2d = true;
+        }
+        if (we.sprite2d) {
+          const c = we.sprite2d.color;
+          entity.sprite2d = new Sprite2D({
+            color: new Color(c[0], c[1], c[2], c[3]),
+            emissive: we.sprite2d.emissive,
+            shape: we.sprite2d.shape as Sprite2D["shape"],
+            visible: we.sprite2d.visible,
+          });
+        }
+        if (we.transform3d) {
+          entity.transform3d = new Transform3D({
+            x: we.transform3d.x,
+            y: we.transform3d.y,
+            z: we.transform3d.z,
+            rotX: we.transform3d.rot_x,
+            rotY: we.transform3d.rot_y,
+            rotZ: we.transform3d.rot_z,
+            scaleX: we.transform3d.scale_x,
+            scaleY: we.transform3d.scale_y,
+            scaleZ: we.transform3d.scale_z,
+          });
+          entity.hasTransform3d = true;
+        }
+        if (we.mesh3d) {
+          const a = we.mesh3d.albedo;
+          const em = we.mesh3d.emissive;
+          entity.mesh3d = new Mesh3D({
+            shape: we.mesh3d.shape as Mesh3D["shape"],
+            albedo: new Color(a[0], a[1], a[2], a[3]),
+            metallic: we.mesh3d.metallic,
+            roughness: we.mesh3d.roughness,
+            emissive: new Color(em[0], em[1], em[2], em[3]),
+            emissiveStrength: we.mesh3d.emissive_strength,
+            visible: we.mesh3d.visible,
+          });
+        }
+        if (we.point_light) {
+          const pc = we.point_light.color;
+          entity.pointLight = new PointLight(
+            new Color(pc[0], pc[1], pc[2], pc[3]),
+            we.point_light.intensity,
+            we.point_light.radius
+          );
+        }
+        if (we.scripts) {
+          for (const s of we.scripts) {
+            const ctor = this.registry.get(s.component);
+            if (ctor) {
+              entity.addComponent(ctor, s.props as Partial<Component>);
+            } else {
+              this.log(`Warning: component '${s.component}' is not registered`);
+            }
+          }
+        }
+        this.entities.set(we.id, entity);
+        this.seenWorldIds.add(we.id);
+      }
+    }
+
+    // Prune entities despawned externally (e.g. via RPC/MCP)
+    for (const [id, ent] of Array.from(this.entities.entries())) {
+      if (id > 0 && !liveIds.has(id)) {
+        ent._alive = false;
+        for (const comp of ent._components) {
+          comp.onDestroy();
+        }
+        this.entities.delete(id);
+      }
+    }
+  }
+
+  private flushEntityStateUpdates(): void {
+    for (const e of this.entities.values()) {
+      if (!e._alive) continue;
+      const patch: OutCommand = { op: "sync_entity", id: e.id };
+      if (e.hasTransform2d) {
+        patch.transform2d = {
+          x: e.transform2d.x,
+          y: e.transform2d.y,
+          rotation: e.transform2d.rotation,
+          scale_x: e.transform2d.scaleX,
+          scale_y: e.transform2d.scaleY,
+          z: e.transform2d.z,
+        };
+      }
+      if (e.sprite2d) {
+        patch.sprite2d = {
+          color: e.sprite2d.color.toArray(),
+          emissive: e.sprite2d.emissive,
+          shape: e.sprite2d.shape,
+          visible: e.sprite2d.visible,
+        };
+      }
+      if (e.hasTransform3d) {
+        patch.transform3d = {
+          x: e.transform3d.x,
+          y: e.transform3d.y,
+          z: e.transform3d.z,
+          rot_x: e.transform3d.rotX,
+          rot_y: e.transform3d.rotY,
+          rot_z: e.transform3d.rotZ,
+          scale_x: e.transform3d.scaleX,
+          scale_y: e.transform3d.scaleY,
+          scale_z: e.transform3d.scaleZ,
+        };
+      }
+      if (e.mesh3d) {
+        patch.mesh3d = {
+          shape: e.mesh3d.shape,
+          albedo: e.mesh3d.albedo.toArray(),
+          metallic: e.mesh3d.metallic,
+          roughness: e.mesh3d.roughness,
+          emissive: e.mesh3d.emissive.toArray(),
+          emissive_strength: e.mesh3d.emissiveStrength,
+          visible: e.mesh3d.visible,
+        };
+      }
+      if (e.pointLight) {
+        patch.point_light = {
+          color: e.pointLight.color.toArray(),
+          intensity: e.pointLight.intensity,
+          radius: e.pointLight.radius,
+        };
+      }
+      this.pendingCommands.push(patch);
+    }
+  }
+
+  private serializeSpawn(e: Entity): OutCommand {
+    const cmd: OutCommand = {
+      op: "spawn",
+      local_id: e.id,
+      name: e.name || null,
+      tag: e.tag || null,
+    };
+    if (e.hasTransform2d) {
+      cmd.transform2d = {
+        x: e.transform2d.x,
+        y: e.transform2d.y,
+        rotation: e.transform2d.rotation,
+        scale_x: e.transform2d.scaleX,
+        scale_y: e.transform2d.scaleY,
+        z: e.transform2d.z,
+      };
+    }
+    if (e.sprite2d) {
+      cmd.sprite2d = {
+        color: e.sprite2d.color.toArray(),
+        emissive: e.sprite2d.emissive,
+        shape: e.sprite2d.shape,
+        visible: e.sprite2d.visible,
+      };
+    }
+    if (e.hasTransform3d) {
+      cmd.transform3d = {
+        x: e.transform3d.x,
+        y: e.transform3d.y,
+        z: e.transform3d.z,
+        rot_x: e.transform3d.rotX,
+        rot_y: e.transform3d.rotY,
+        rot_z: e.transform3d.rotZ,
+        scale_x: e.transform3d.scaleX,
+        scale_y: e.transform3d.scaleY,
+        scale_z: e.transform3d.scaleZ,
+      };
+    }
+    if (e.mesh3d) {
+      cmd.mesh3d = {
+        shape: e.mesh3d.shape,
+        albedo: e.mesh3d.albedo.toArray(),
+        metallic: e.mesh3d.metallic,
+        roughness: e.mesh3d.roughness,
+        emissive: e.mesh3d.emissive.toArray(),
+        emissive_strength: e.mesh3d.emissiveStrength,
+        visible: e.mesh3d.visible,
+      };
+    }
+    if (e.pointLight) {
+      cmd.point_light = {
+        color: e.pointLight.color.toArray(),
+        intensity: e.pointLight.intensity,
+        radius: e.pointLight.radius,
+      };
+    }
+    return cmd;
+  }
+
+  /** Called by `phi_script` on `Stage::FixedUpdate` and `Stage::Update`. */
+  step(payloadJson: string): string {
+    const payload = JSON.parse(payloadJson) as StepInputWire;
+    this.pendingCommands = [];
+    Time._sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
+    Input._sync(payload.input);
+    this.syncFromWorld(payload.world_entities);
+
+    // 1. Run onStart() for all newly attached components
+    for (const ent of Array.from(this.entities.values())) {
+      if (!ent._alive) continue;
+      for (const comp of ent._components) {
+        if (!comp._started) {
+          comp._started = true;
+          comp.onStart();
+        }
+      }
+    }
+
+    // 2. Execute phase lifecycle hook on all active components
+    for (const ent of Array.from(this.entities.values())) {
+      if (!ent._alive) continue;
+      for (const comp of ent._components) {
+        if (!ent._alive) break;
+        if (payload.phase === "fixed_update") {
+          comp.onFixedUpdate(payload.fixed_dt);
+        } else {
+          comp.onUpdate(payload.dt);
+        }
+      }
+    }
+
+    // 3. Emit synchronized entity component state back to Rust ECS World
+    this.flushEntityStateUpdates();
+    return JSON.stringify(this.pendingCommands);
+  }
+}
+
+const runtime = new PhiRuntime();
+
+// Expose the single runtime step bridge to the native QuickJS / WASM host.
+(globalThis as Record<string, unknown>).__phiStep = (payloadJson: string): string =>
+  runtime.step(payloadJson);
+
+export function registerComponents(components: Record<string, ComponentConstructor>): void {
+  runtime.register(components);
+}

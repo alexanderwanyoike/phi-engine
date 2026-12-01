@@ -1,7 +1,10 @@
-//! TypeScript/JavaScript gameplay scripting plugin with multi-file bundling,
-//! batched Rust↔JS command bridge, QuickJS desktop host, and live hot-reload.
+//! Object-oriented TypeScript Component scripting runtime plugin for Phi Engine.
+//!
+//! Executes Unity/Godot-style `Component` classes (`onStart`, `onFixedUpdate`, `onUpdate`,
+//! `onDestroy`) cleanly across `Stage::FixedUpdate` and `Stage::Update`, backed by embedded
+//! QuickJS on desktop and browser-native JS on WebAssembly, with multi-file hot-reload.
 
-mod commands;
+mod bridge;
 mod quickjs_host;
 mod transpile;
 
@@ -13,8 +16,7 @@ use phi_core::{App, Entity, Plugin, Stage, Time, World};
 use phi_input::InputState;
 use thiserror::Error;
 
-use crate::commands::apply_script_commands;
-use crate::quickjs_host::FramePayload;
+use crate::bridge::{StepPayload, apply_runtime_commands, serialize_world_entities};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::quickjs_host::QuickJsHost;
 use crate::transpile::{bundle_script, latest_script_mtime};
@@ -39,8 +41,10 @@ pub struct ScriptRuntime {
     last_modified: Option<SystemTime>,
     #[cfg(not(target_arch = "wasm32"))]
     host: Option<QuickJsHost>,
-    handles: HashMap<u64, Entity>,
-    initialized: bool,
+    js_to_world: HashMap<i64, Entity>,
+    world_to_js: HashMap<Entity, i64>,
+    script_spawned: Vec<Entity>,
+    next_world_js_id: i64,
     pub reload_count: u32,
     pub last_error: Option<String>,
 }
@@ -52,29 +56,16 @@ impl ScriptRuntime {
             last_modified: None,
             #[cfg(not(target_arch = "wasm32"))]
             host: None,
-            handles: HashMap::new(),
-            initialized: false,
+            js_to_world: HashMap::new(),
+            world_to_js: HashMap::new(),
+            script_spawned: Vec::new(),
+            next_world_js_id: 1,
             reload_count: 0,
             last_error: None,
         }
     }
 
-    pub fn from_inline_js(js_source: &str) -> Result<Self, ScriptError> {
-        #[cfg(not(target_arch = "wasm32"))]
-        let host = Some(QuickJsHost::new(js_source)?);
-        Ok(Self {
-            entry_path: None,
-            last_modified: None,
-            #[cfg(not(target_arch = "wasm32"))]
-            host,
-            handles: HashMap::new(),
-            initialized: false,
-            reload_count: 1,
-            last_error: None,
-        })
-    }
-
-    fn check_hot_reload(&mut self, world: &mut World) {
+    pub fn check_hot_reload(&mut self, world: &mut World) {
         let Some(path) = self.entry_path.clone() else {
             return;
         };
@@ -90,18 +81,20 @@ impl ScriptRuntime {
                 #[cfg(not(target_arch = "wasm32"))]
                 match QuickJsHost::new(&js) {
                     Ok(host) => {
-                        for (_, entity) in self.handles.drain() {
+                        for entity in self.script_spawned.drain(..) {
                             world.despawn(entity);
                         }
+                        self.js_to_world.clear();
+                        self.world_to_js.clear();
+                        self.next_world_js_id = 1;
                         self.host = Some(host);
                         self.last_modified = Some(modified);
-                        self.initialized = false;
                         self.reload_count += 1;
                         self.last_error = None;
                         tracing::info!(
                             path = %path.display(),
                             reload = self.reload_count,
-                            "Loaded bundled TypeScript/JS gameplay module"
+                            "Loaded bundled TypeScript component runtime"
                         );
                     }
                     Err(err) => {
@@ -124,38 +117,44 @@ impl ScriptRuntime {
         }
     }
 
-    fn tick(&mut self, world: &mut World) {
-        self.check_hot_reload(world);
-
-        let time = world.get_resource::<Time>().copied().unwrap_or_default();
-        let input = world
-            .get_resource::<InputState>()
-            .map(|i| i.actions)
-            .unwrap_or_default();
-        let payload = FramePayload {
-            dt: time.delta,
-            time: time.elapsed,
-            frame: time.frame,
-            input,
-        };
-
+    pub fn step_phase(&mut self, world: &mut World, phase: &'static str) {
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(host) = &self.host {
-            if !self.initialized {
-                self.initialized = true;
-                match host.call_hook("__phiInvokeInit", &payload) {
-                    Ok(cmds) => apply_script_commands(&mut self.handles, world, cmds),
-                    Err(err) => {
-                        tracing::error!(%err, "Script onInit error");
-                        self.last_error = Some(err.to_string());
-                    }
-                }
-            }
+            let time = world.get_resource::<Time>().copied().unwrap_or_default();
+            let input = world
+                .get_resource::<InputState>()
+                .map(InputState::snapshot)
+                .unwrap_or_default();
 
-            match host.call_hook("__phiInvokeUpdate", &payload) {
-                Ok(cmds) => apply_script_commands(&mut self.handles, world, cmds),
+            let cmds_result = {
+                let world_entities = serialize_world_entities(
+                    world,
+                    &mut self.world_to_js,
+                    &mut self.js_to_world,
+                    &mut self.next_world_js_id,
+                );
+                let payload = StepPayload {
+                    phase,
+                    dt: time.delta,
+                    fixed_dt: time.fixed_dt,
+                    elapsed: time.elapsed,
+                    frame: time.frame,
+                    input,
+                    world_entities,
+                };
+                host.step(&payload)
+            };
+
+            match cmds_result {
+                Ok(cmds) => apply_runtime_commands(
+                    world,
+                    &mut self.js_to_world,
+                    &mut self.world_to_js,
+                    &mut self.script_spawned,
+                    cmds,
+                ),
                 Err(err) => {
-                    tracing::error!(%err, "Script onUpdate error");
+                    tracing::error!(%err, phase, "Component script step failed");
                     self.last_error = Some(err.to_string());
                 }
             }
@@ -163,7 +162,7 @@ impl ScriptRuntime {
     }
 }
 
-/// Plugin enabling hot-reloading TypeScript/JS gameplay scripts.
+/// Plugin executing OOP TypeScript `Component` classes across `FixedUpdate` and `Update`.
 pub struct ScriptPlugin {
     pub entry_path: PathBuf,
 }
@@ -183,54 +182,29 @@ impl Plugin for ScriptPlugin {
 
     fn build(&self, app: &mut App) {
         app.insert_resource(ScriptRuntime::from_file(self.entry_path.clone()));
+
+        app.add_system(Stage::PreUpdate, |world| {
+            let Some(mut rt) = world.remove_resource::<ScriptRuntime>() else {
+                return;
+            };
+            rt.check_hot_reload(world);
+            world.insert_resource(rt);
+        });
+
+        app.add_system(Stage::FixedUpdate, |world| {
+            let Some(mut rt) = world.remove_resource::<ScriptRuntime>() else {
+                return;
+            };
+            rt.step_phase(world, "fixed_update");
+            world.insert_resource(rt);
+        });
+
         app.add_system(Stage::Update, |world| {
             let Some(mut rt) = world.remove_resource::<ScriptRuntime>() else {
                 return;
             };
-            rt.tick(world);
+            rt.step_phase(world, "update");
             world.insert_resource(rt);
         });
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use phi_core::Transform2D;
-    use phi_scene::ScenePlugin;
-
-    #[test]
-    fn quickjs_cjs_module_spawns_moves_and_updates_hud() {
-        let mut app = App::new();
-        app.add_plugin(ScenePlugin);
-        let rt = ScriptRuntime::from_inline_js(
-            r#"
-            let hero = 0;
-            let px = 0;
-            module.exports.onInit = function(ctx) {
-                hero = ctx.spawn({ name: "hero", x: 0, y: 0, color: [0.1, 0.9, 1.0, 1.0], emissive: 2.5, shape: "triangle" });
-            };
-            module.exports.onUpdate = function(ctx) {
-                px += 6.0 * ctx.dt;
-                ctx.setTransform(hero, px, 0, 0);
-                ctx.setHud([{ x: -0.95, y: 0.9, width: 0.3, height: 0.04, fill: 0.75, color: [0.1, 1.0, 0.4, 1.0] }], "Wave 1");
-            };
-            "#,
-        )
-        .unwrap();
-        app.insert_resource(rt);
-        app.add_system(Stage::Update, |world| {
-            let mut rt = world.remove_resource::<ScriptRuntime>().unwrap();
-            rt.tick(world);
-            world.insert_resource(rt);
-        });
-
-        app.step_frames(10, 0.1);
-        assert_eq!(app.world.entity_count(), 1);
-        let (_, tr) = app.world.query::<Transform2D>()[0];
-        assert!((tr.position.x - 6.0).abs() < 0.01);
-        let hud = app.world.get_resource::<phi_scene::HudOverlay>().unwrap();
-        assert_eq!(hud.bars.len(), 1);
-        assert_eq!(hud.status_title, "Wave 1");
     }
 }

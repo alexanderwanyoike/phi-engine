@@ -260,3 +260,16 @@ pub struct HudOverlay {
     pub bars: Vec<HudBar>,
     pub status_title: String,
 }
+
+/// Declarative script component attachment stored on an entity (analogous to a Unity
+/// `MonoBehaviour` or Godot attached script with exported inspector properties).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ScriptAttachment {
+    pub component: String,
+    #[serde(default)]
+    pub props: serde_json::Map<String, serde_json::Value>,
+}
+
+/// Component holding all TypeScript behavior scripts attached to an entity.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ScriptComponents(pub Vec<ScriptAttachment>);

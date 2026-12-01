@@ -1,0 +1,77 @@
+import { Audio, Color, Component } from "../../../sdk";
+import { spawnBurst } from "./ParticleFx";
+import { PlayerController } from "./PlayerController";
+import { XpCrystal } from "./XpCrystal";
+
+export class EnemyChaser extends Component {
+  public kind: "swarmer" | "tank" = "swarmer";
+  public hp = 1;
+  public speed = 4.2;
+  public radius = 0.62;
+  public scoreValue = 10;
+
+  private hitFlash = 0;
+
+  public takeDamage(amount: number): void {
+    this.hp -= amount;
+    this.hitFlash = 0.1;
+    if (this.hp <= 0) {
+      const player = this.scene.findByName("Player")?.getComponent(PlayerController);
+      player?.addScore(this.scoreValue);
+      player?.addCameraShake(this.kind === "tank" ? 0.35 : 0.18);
+      Audio.play("explosion");
+      this.destroySelf();
+    } else {
+      Audio.play("hit");
+    }
+  }
+
+  override onFixedUpdate(dt: number): void {
+    const playerEntity = this.scene.findByName("Player");
+    if (!playerEntity) return;
+
+    const dx = playerEntity.transform2d.x - this.transform2d.x;
+    const dy = playerEntity.transform2d.y - this.transform2d.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    this.transform2d.translate((dx / dist) * this.speed * dt, (dy / dist) * this.speed * dt);
+
+    if (dist < this.radius + 0.65) {
+      playerEntity.getComponent(PlayerController)?.applyDamage(1);
+    }
+  }
+
+  override onUpdate(dt: number): void {
+    this.transform2d.rotation += (this.kind === "tank" ? 1.1 : 3.2) * dt;
+    if (!this.sprite2d) return;
+
+    if (this.hitFlash > 0) {
+      this.hitFlash -= dt;
+      this.sprite2d.color = Color.WHITE.clone();
+      this.sprite2d.emissive = 5.0;
+    } else if (this.kind === "tank") {
+      this.sprite2d.color = Color.NEON_ORANGE.clone();
+      this.sprite2d.emissive = 2.8;
+    } else {
+      this.sprite2d.color = Color.NEON_MAGENTA.clone();
+      this.sprite2d.emissive = 3.1;
+    }
+  }
+
+  override onDestroy(): void {
+    const burstColor = this.kind === "tank" ? Color.NEON_ORANGE : Color.NEON_MAGENTA;
+    spawnBurst(
+      this.scene,
+      this.transform2d.x,
+      this.transform2d.y,
+      burstColor,
+      this.kind === "tank" ? 8 : 5
+    );
+    this.scene.spawn({
+      name: "XpCrystal",
+      tag: "pickup",
+      transform2d: { x: this.transform2d.x, y: this.transform2d.y, scaleX: 0.34, scaleY: 0.34, z: 0.15 },
+      sprite2d: { color: Color.NEON_LIME, emissive: 3.5, shape: "diamond" },
+      components: [{ type: XpCrystal, props: { phase: this.transform2d.x + this.transform2d.y } }],
+    });
+  }
+}

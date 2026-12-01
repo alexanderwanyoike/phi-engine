@@ -1,0 +1,18 @@
+import { registerComponents } from "../../../sdk";
+import { EnemyChaser } from "./EnemyChaser";
+import { OrbitalShield } from "./OrbitalShield";
+import { ParticleFx } from "./ParticleFx";
+import { PlayerController } from "./PlayerController";
+import { Projectile } from "./Projectile";
+import { WaveSpawner } from "./WaveSpawner";
+import { XpCrystal } from "./XpCrystal";
+
+registerComponents({
+  PlayerController,
+  OrbitalShield,
+  EnemyChaser,
+  Projectile,
+  XpCrystal,
+  ParticleFx,
+  WaveSpawner,
+});

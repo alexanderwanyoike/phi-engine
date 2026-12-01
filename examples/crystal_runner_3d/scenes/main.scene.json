@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "camera3d": {
+    "position": [0.0, 7.2, 13.5],
+    "target": [0.0, 1.2, 0.0],
+    "up": [0.0, 1.0, 0.0],
+    "fov_y_degrees": 50.0,
+    "near": 0.1,
+    "far": 220.0,
+    "sky_zenith": { "r": 0.028, "g": 0.04, "b": 0.095, "a": 1.0 },
+    "sky_horizon": { "r": 0.095, "g": 0.075, "b": 0.17, "a": 1.0 }
+  },
+  "directional_light": {
+    "direction": [-0.45, -0.78, -0.42],
+    "color": { "r": 1.0, "g": 0.90, "b": 0.78, "a": 1.0 },
+    "intensity": 2.6,
+    "sky_ambient": { "r": 0.16, "g": 0.25, "b": 0.46, "a": 1.0 },
+    "ground_ambient": { "r": 0.08, "g": 0.05, "b": 0.12, "a": 1.0 }
+  },
+  "entities": [
+    {
+      "name": "ArenaFloor",
+      "tag": "world",
+      "transform3d": { "position": [0.0, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0, 1.0], "scale": [34.0, 1.0, 34.0] },
+      "mesh3d": {
+        "shape": "plane",
+        "material": {
+          "albedo": { "r": 0.10, "g": 0.13, "b": 0.19, "a": 1.0 },
+          "metallic": 0.76,
+          "roughness": 0.26,
+          "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
+          "emissive_strength": 0.0
+        },
+        "visible": true
+      }
+    },
+    {
+      "name": "PlayerCraft",
+      "tag": "player",
+      "transform3d": { "position": [0.0, 0.85, 4.0], "rotation": [0.0, 0.0, 0.0, 1.0], "scale": [1.05, 0.52, 1.55] },
+      "mesh3d": {
+        "shape": "cube",
+        "material": {
+          "albedo": { "r": 0.08, "g": 0.90, "b": 1.0, "a": 1.0 },
+          "metallic": 0.45,
+          "roughness": 0.20,
+          "emissive": { "r": 0.08, "g": 0.90, "b": 1.0, "a": 1.0 },
+          "emissive_strength": 1.7
+        },
+        "visible": true
+      },
+      "point_light": {
+        "color": { "r": 0.08, "g": 0.90, "b": 1.0, "a": 1.0 },
+        "intensity": 12.0,
+        "radius": 15.0
+      },
+      "scripts": [
+        { "component": "HoverCraftController", "props": { "maxSpeed": 13.0, "jumpForce": 10.5, "maxHp": 4 } }
+      ]
+    },
+    {
+      "name": "ArenaManager",
+      "tag": "manager",
+      "scripts": [
+        { "component": "ArenaManager", "props": { "arenaHalfSize": 13.5, "shardCount": 6, "sentinelCount": 4 } }
+      ]
+    }
+  ]
+}

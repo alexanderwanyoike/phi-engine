@@ -21,6 +21,7 @@ pub fn map_tool_to_rpc_method(tool_name: &str) -> Option<&'static str> {
         "scene_update_entity" => Some("scene.update"),
         "scene_despawn_entity" => Some("scene.despawn"),
         "scene_export_json" => Some("scene.export"),
+        "scene_load_file" => Some("scene.load"),
         "render_set_post_process" => Some("render.post_process"),
         "render_capture_viewport" => Some("render.capture"),
         "playtest_inject_input" => Some("playtest.input"),
@@ -282,17 +283,13 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "playtest_inject_input",
-            "description": "Inject synthetic keyboard/controller actions for automated playtesting.",
+            "description": "Inject synthetic named action or axis overrides (matching the game's phi.toml InputMap) for automated playtesting.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "active": { "type": "boolean" },
-                    "move_x": { "type": "number" },
-                    "move_y": { "type": "number" },
-                    "fire": { "type": "boolean" },
-                    "dash": { "type": "boolean" },
-                    "aim_x": { "type": "number" },
-                    "aim_y": { "type": "number" }
+                    "clear": { "type": "boolean" },
+                    "actions": { "type": "object", "additionalProperties": { "type": "boolean" } },
+                    "axes": { "type": "object", "additionalProperties": { "type": "number" } }
                 }
             }
         },
@@ -319,7 +316,8 @@ mod tests {
     #[test]
     fn mcp_adapter_delegates_cleanly_to_rpc_dispatcher() {
         let mut app = App::new();
-        app.add_plugin(ScenePlugin).add_plugin(InputPlugin);
+        app.add_plugin(ScenePlugin)
+            .add_plugin(InputPlugin::default());
         let mut mcp = McpServer::new(320, 180);
 
         let init = mcp

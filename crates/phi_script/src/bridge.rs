@@ -1,0 +1,473 @@
+use std::collections::HashMap;
+
+use phi_audio::{PlaySoundEvent, SoundEffect};
+use phi_core::{
+    Color, Entity, Name, Quat, Tag, Transform2D, Transform3D, Vec2, Vec3, World,
+};
+use phi_input::InputSnapshot;
+use phi_scene::{
+    Camera2D, Camera3D, HudBar, HudOverlay, Material3D, Mesh3D, MeshShape3D, PointLight,
+    PostProcessPatch, SceneCommand, ScriptComponents, Shape2D, Sprite2D, apply_scene_command,
+};
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct WireTransform2D {
+    pub x: f32,
+    pub y: f32,
+    pub rotation: f32,
+    pub scale_x: f32,
+    pub scale_y: f32,
+    pub z: f32,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct WireSprite2D {
+    pub color: [f32; 4],
+    pub emissive: f32,
+    pub shape: Shape2D,
+    pub visible: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct WireTransform3D {
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+    pub rot_x: f32,
+    pub rot_y: f32,
+    pub rot_z: f32,
+    pub scale_x: f32,
+    pub scale_y: f32,
+    pub scale_z: f32,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct WireMesh3D {
+    pub shape: MeshShape3D,
+    pub albedo: [f32; 4],
+    pub metallic: f32,
+    pub roughness: f32,
+    pub emissive: [f32; 4],
+    pub emissive_strength: f32,
+    pub visible: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct WirePointLight {
+    pub color: [f32; 4],
+    pub intensity: f32,
+    pub radius: f32,
+}
+
+#[derive(Debug, Serialize)]
+pub struct WireScriptAttachment<'a> {
+    pub component: &'a str,
+    pub props: &'a serde_json::Map<String, serde_json::Value>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct WireEntity<'a> {
+    pub id: i64,
+    pub name: Option<&'a str>,
+    pub tag: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transform2d: Option<WireTransform2D>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sprite2d: Option<WireSprite2D>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transform3d: Option<WireTransform3D>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mesh3d: Option<WireMesh3D>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub point_light: Option<WirePointLight>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub scripts: Vec<WireScriptAttachment<'a>>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StepPayload<'a> {
+    pub phase: &'static str,
+    pub dt: f32,
+    pub fixed_dt: f32,
+    pub elapsed: f64,
+    pub frame: u64,
+    pub input: InputSnapshot,
+    pub world_entities: Vec<WireEntity<'a>>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct WireHudBar {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    pub fill: f32,
+    pub color: [f32; 4],
+    #[serde(default = "default_hud_bg")]
+    pub bg_color: [f32; 4],
+}
+
+fn default_hud_bg() -> [f32; 4] {
+    [0.06, 0.07, 0.08, 0.82]
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum RuntimeCommand {
+    Spawn {
+        local_id: i64,
+        #[serde(default)]
+        name: Option<String>,
+        #[serde(default)]
+        tag: Option<String>,
+        #[serde(default)]
+        transform2d: Option<WireTransform2D>,
+        #[serde(default)]
+        sprite2d: Option<WireSprite2D>,
+        #[serde(default)]
+        transform3d: Option<WireTransform3D>,
+        #[serde(default)]
+        mesh3d: Option<WireMesh3D>,
+        #[serde(default)]
+        point_light: Option<WirePointLight>,
+    },
+    SyncEntity {
+        id: i64,
+        #[serde(default)]
+        transform2d: Option<WireTransform2D>,
+        #[serde(default)]
+        sprite2d: Option<WireSprite2D>,
+        #[serde(default)]
+        transform3d: Option<WireTransform3D>,
+        #[serde(default)]
+        mesh3d: Option<WireMesh3D>,
+        #[serde(default)]
+        point_light: Option<WirePointLight>,
+    },
+    Despawn {
+        id: i64,
+    },
+    #[serde(rename = "set_camera_2d")]
+    SetCamera2d {
+        x: f32,
+        y: f32,
+        #[serde(default)]
+        half_height: Option<f32>,
+    },
+    #[serde(rename = "set_camera_3d")]
+    SetCamera3d {
+        position: [f32; 3],
+        target: [f32; 3],
+        #[serde(default)]
+        fov_y_degrees: Option<f32>,
+    },
+    SetPostProcess {
+        #[serde(default)]
+        bloom_intensity: Option<f32>,
+        #[serde(default)]
+        saturation: Option<f32>,
+        #[serde(default)]
+        exposure: Option<f32>,
+    },
+    SetHud {
+        bars: Vec<WireHudBar>,
+        #[serde(default)]
+        status_title: Option<String>,
+    },
+    PlaySound {
+        sound: String,
+    },
+    Log {
+        message: String,
+    },
+}
+
+pub fn serialize_world_entities<'a>(
+    world: &'a World,
+    world_to_js: &mut HashMap<Entity, i64>,
+    js_to_world: &mut HashMap<i64, Entity>,
+    next_world_js_id: &mut i64,
+) -> Vec<WireEntity<'a>> {
+    let mut out = Vec::new();
+    for entity in world.entities() {
+        let js_id = *world_to_js.entry(entity).or_insert_with(|| {
+            let assigned = *next_world_js_id;
+            *next_world_js_id += 1;
+            js_to_world.insert(assigned, entity);
+            assigned
+        });
+
+        let transform2d = world.get_component::<Transform2D>(entity).map(|t| WireTransform2D {
+            x: t.position.x,
+            y: t.position.y,
+            rotation: t.rotation,
+            scale_x: t.scale.x,
+            scale_y: t.scale.y,
+            z: t.z,
+        });
+        let sprite2d = world.get_component::<Sprite2D>(entity).map(|s| WireSprite2D {
+            color: s.color.to_array(),
+            emissive: s.emissive,
+            shape: s.shape,
+            visible: s.visible,
+        });
+        let transform3d = world.get_component::<Transform3D>(entity).map(|t| {
+            let (rx, ry, rz) = t.rotation.to_euler(glam::EulerRot::XYZ);
+            WireTransform3D {
+                x: t.position.x,
+                y: t.position.y,
+                z: t.position.z,
+                rot_x: rx,
+                rot_y: ry,
+                rot_z: rz,
+                scale_x: t.scale.x,
+                scale_y: t.scale.y,
+                scale_z: t.scale.z,
+            }
+        });
+        let mesh3d = world.get_component::<Mesh3D>(entity).map(|m| WireMesh3D {
+            shape: m.shape,
+            albedo: m.material.albedo.to_array(),
+            metallic: m.material.metallic,
+            roughness: m.material.roughness,
+            emissive: m.material.emissive.to_array(),
+            emissive_strength: m.material.emissive_strength,
+            visible: m.visible,
+        });
+        let point_light = world.get_component::<PointLight>(entity).map(|p| WirePointLight {
+            color: p.color.to_array(),
+            intensity: p.intensity,
+            radius: p.radius,
+        });
+        let scripts = world
+            .get_component::<ScriptComponents>(entity)
+            .map(|sc| {
+                sc.0.iter()
+                    .map(|a| WireScriptAttachment {
+                        component: a.component.as_str(),
+                        props: &a.props,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        out.push(WireEntity {
+            id: js_id,
+            name: world.get_component::<Name>(entity).map(|n| n.0.as_str()),
+            tag: world.get_component::<Tag>(entity).map(|t| t.0.as_str()),
+            transform2d,
+            sprite2d,
+            transform3d,
+            mesh3d,
+            point_light,
+            scripts,
+        });
+    }
+    out
+}
+
+pub fn apply_runtime_commands(
+    world: &mut World,
+    js_to_world: &mut HashMap<i64, Entity>,
+    world_to_js: &mut HashMap<Entity, i64>,
+    script_spawned: &mut Vec<Entity>,
+    cmds: Vec<RuntimeCommand>,
+) {
+    for cmd in cmds {
+        match cmd {
+            RuntimeCommand::Spawn {
+                local_id,
+                name,
+                tag,
+                transform2d,
+                sprite2d,
+                transform3d,
+                mesh3d,
+                point_light,
+            } => {
+                let entity = world.spawn();
+                if let Some(n) = name {
+                    world.insert_component(entity, Name(n));
+                }
+                if let Some(t) = tag {
+                    world.insert_component(entity, Tag(t));
+                }
+                apply_entity_components(
+                    world,
+                    entity,
+                    transform2d,
+                    sprite2d,
+                    transform3d,
+                    mesh3d,
+                    point_light,
+                );
+                js_to_world.insert(local_id, entity);
+                world_to_js.insert(entity, local_id);
+                script_spawned.push(entity);
+            }
+            RuntimeCommand::SyncEntity {
+                id,
+                transform2d,
+                sprite2d,
+                transform3d,
+                mesh3d,
+                point_light,
+            } => {
+                if let Some(&entity) = js_to_world.get(&id) {
+                    if world.is_alive(entity) {
+                        apply_entity_components(
+                            world,
+                            entity,
+                            transform2d,
+                            sprite2d,
+                            transform3d,
+                            mesh3d,
+                            point_light,
+                        );
+                    }
+                }
+            }
+            RuntimeCommand::Despawn { id } => {
+                if let Some(entity) = js_to_world.remove(&id) {
+                    world_to_js.remove(&entity);
+                    world.despawn(entity);
+                }
+            }
+            RuntimeCommand::SetCamera2d { x, y, half_height } => {
+                let cam = world.resource_or_default::<Camera2D>();
+                cam.position = Vec2::new(x, y);
+                if let Some(hh) = half_height {
+                    cam.half_height = hh.max(0.5);
+                }
+            }
+            RuntimeCommand::SetCamera3d {
+                position,
+                target,
+                fov_y_degrees,
+            } => {
+                let cam = world.resource_or_default::<Camera3D>();
+                cam.position = Vec3::from_array(position);
+                cam.target = Vec3::from_array(target);
+                if let Some(fov) = fov_y_degrees {
+                    cam.fov_y_degrees = fov.clamp(15.0, 110.0);
+                }
+            }
+            RuntimeCommand::SetPostProcess {
+                bloom_intensity,
+                saturation,
+                exposure,
+            } => {
+                let _ = apply_scene_command(
+                    world,
+                    SceneCommand::SetPostProcess(PostProcessPatch {
+                        bloom_intensity,
+                        saturation,
+                        exposure,
+                        ..Default::default()
+                    }),
+                );
+            }
+            RuntimeCommand::SetHud { bars, status_title } => {
+                let hud = world.resource_or_default::<HudOverlay>();
+                hud.bars = bars
+                    .into_iter()
+                    .map(|b| HudBar {
+                        x: b.x,
+                        y: b.y,
+                        width: b.width,
+                        height: b.height,
+                        fill: b.fill,
+                        color: Color::rgba(b.color[0], b.color[1], b.color[2], b.color[3]),
+                        bg_color: Color::rgba(
+                            b.bg_color[0],
+                            b.bg_color[1],
+                            b.bg_color[2],
+                            b.bg_color[3],
+                        ),
+                    })
+                    .collect();
+                if let Some(title) = status_title {
+                    hud.status_title = title;
+                }
+            }
+            RuntimeCommand::PlaySound { sound } => {
+                if let Some(sfx) = SoundEffect::from_name(&sound) {
+                    world.send_event(PlaySoundEvent(sfx));
+                }
+            }
+            RuntimeCommand::Log { message } => {
+                tracing::info!(target: "phi_script", "{message}");
+            }
+        }
+    }
+}
+
+fn apply_entity_components(
+    world: &mut World,
+    entity: Entity,
+    transform2d: Option<WireTransform2D>,
+    sprite2d: Option<WireSprite2D>,
+    transform3d: Option<WireTransform3D>,
+    mesh3d: Option<WireMesh3D>,
+    point_light: Option<WirePointLight>,
+) {
+    if let Some(t) = transform2d {
+        world.insert_component(
+            entity,
+            Transform2D {
+                position: Vec2::new(t.x, t.y),
+                rotation: t.rotation,
+                scale: Vec2::new(t.scale_x, t.scale_y),
+                z: t.z,
+            },
+        );
+    }
+    if let Some(s) = sprite2d {
+        world.insert_component(
+            entity,
+            Sprite2D {
+                color: Color::rgba(s.color[0], s.color[1], s.color[2], s.color[3]),
+                emissive: s.emissive,
+                shape: s.shape,
+                visible: s.visible,
+            },
+        );
+    }
+    if let Some(t) = transform3d {
+        world.insert_component(
+            entity,
+            Transform3D {
+                position: Vec3::new(t.x, t.y, t.z),
+                rotation: Quat::from_euler(glam::EulerRot::XYZ, t.rot_x, t.rot_y, t.rot_z),
+                scale: Vec3::new(t.scale_x, t.scale_y, t.scale_z),
+            },
+        );
+    }
+    if let Some(m) = mesh3d {
+        world.insert_component(
+            entity,
+            Mesh3D {
+                shape: m.shape,
+                material: Material3D {
+                    albedo: Color::rgba(m.albedo[0], m.albedo[1], m.albedo[2], m.albedo[3]),
+                    metallic: m.metallic,
+                    roughness: m.roughness,
+                    emissive: Color::rgba(m.emissive[0], m.emissive[1], m.emissive[2], m.emissive[3]),
+                    emissive_strength: m.emissive_strength,
+                },
+                visible: m.visible,
+            },
+        );
+    }
+    if let Some(p) = point_light {
+        world.insert_component(
+            entity,
+            PointLight {
+                color: Color::rgba(p.color[0], p.color[1], p.color[2], p.color[3]),
+                intensity: p.intensity,
+                radius: p.radius,
+            },
+        );
+    }
+}

@@ -1,0 +1,40 @@
+import { Component, Time } from "../../../sdk";
+import { HoverCraftController } from "./HoverCraftController";
+
+export class EnergyShard extends Component {
+  public baseY = 1.6;
+  public phase = 0;
+  public points = 10;
+  public arenaHalfSize = 11.5;
+
+  private seed = 91823;
+
+  private rand(): number {
+    this.seed = (this.seed * 1664525 + 1013904223) >>> 0;
+    return this.seed / 4294967296;
+  }
+
+  override onStart(): void {
+    this.seed = Math.floor((Math.abs(this.transform3d.x) * 97 + Math.abs(this.transform3d.z) * 131 + 17) * 100) >>> 0;
+  }
+
+  override onFixedUpdate(_dt: number): void {
+    const playerEntity = this.scene.findByName("PlayerCraft");
+    if (!playerEntity) return;
+
+    const dist = this.transform3d.position.distanceTo(playerEntity.transform3d.position);
+    if (dist < 1.65) {
+      playerEntity.getComponent(HoverCraftController)?.collectShard(this.points);
+      // Relocate shard to a fresh spot across the 3D arena
+      const rx = (this.rand() * 2 - 1) * this.arenaHalfSize;
+      const rz = (this.rand() * 2 - 1) * this.arenaHalfSize;
+      this.transform3d.x = rx;
+      this.transform3d.z = rz;
+    }
+  }
+
+  override onUpdate(dt: number): void {
+    this.transform3d.rotY += 2.2 * dt;
+    this.transform3d.y = this.baseY + Math.sin(Time.elapsed * 3.2 + this.phase) * 0.35;
+  }
+}

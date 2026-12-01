@@ -25,7 +25,8 @@ mod tests {
     #[test]
     fn tcp_rpc_server_handles_live_client_requests() {
         let mut app = App::new();
-        app.add_plugin(ScenePlugin).add_plugin(InputPlugin);
+        app.add_plugin(ScenePlugin)
+            .add_plugin(InputPlugin::default());
         let mut server = RpcTcpServer::bind("127.0.0.1:0").unwrap();
         let addr = server.local_addr().to_string();
 

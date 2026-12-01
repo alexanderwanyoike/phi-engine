@@ -1,8 +1,0 @@
-[package]
-name = "neon_survivors"
-version.workspace = true
-edition.workspace = true
-license.workspace = true
-
-[dependencies]
-phi_engine.workspace = true

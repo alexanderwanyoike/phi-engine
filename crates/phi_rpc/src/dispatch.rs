@@ -1,11 +1,12 @@
 use std::path::PathBuf;
 
 use phi_core::{App, Time};
-use phi_input::{InputState, SyntheticInput};
+use phi_input::InputState;
 use phi_render::HeadlessRenderer;
 use phi_scene::{
     Camera2D, Camera3D, PostProcessPatch, PostProcessSettings, SceneCommand, SpawnEntityArgs,
-    SpawnMesh3DArgs, UpdateEntityArgs, apply_scene_command, export_scene, snapshot_entities,
+    SpawnMesh3DArgs, UpdateEntityArgs, apply_scene_command, export_scene, load_scene_from_file,
+    snapshot_entities,
 };
 use serde_json::{Value, json};
 
@@ -107,6 +108,15 @@ impl RpcDispatcher {
                 let doc = export_scene(&app.world);
                 serde_json::to_value(doc).map_err(|e| e.to_string())
             }
+            "scene.load" => {
+                let path = params
+                    .get("path")
+                    .and_then(|v| v.as_str())
+                    .ok_or_else(|| "missing string field 'path'".to_string())?;
+                let entities = load_scene_from_file(&mut app.world, std::path::Path::new(path))
+                    .map_err(|e| e.to_string())?;
+                Ok(json!({ "loaded_entities": entities.len(), "path": path }))
+            }
             "render.post_process" => {
                 let patch: PostProcessPatch =
                     serde_json::from_value(params).map_err(|e| format!("invalid patch: {e}"))?;
@@ -133,25 +143,26 @@ impl RpcDispatcher {
                 }))
             }
             "playtest.input" => {
-                let active = params.get("active").and_then(|v| v.as_bool()).unwrap_or(true);
-                let move_x = params.get("move_x").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
-                let move_y = params.get("move_y").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
-                let fire = params.get("fire").and_then(|v| v.as_bool()).unwrap_or(false);
-                let dash = params.get("dash").and_then(|v| v.as_bool()).unwrap_or(false);
-                let aim_x = params.get("aim_x").and_then(|v| v.as_f64()).unwrap_or(1.0) as f32;
-                let aim_y = params.get("aim_y").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
-
                 let input = app.world.resource_or_default::<InputState>();
-                input.inject_synthetic(SyntheticInput {
-                    active,
-                    move_x,
-                    move_y,
-                    fire,
-                    dash,
-                    aim_x,
-                    aim_y,
-                });
-                Ok(json!({ "actions": input.actions }))
+                if params.get("clear").and_then(|v| v.as_bool()).unwrap_or(false) {
+                    input.clear_synthetic();
+                }
+                if let Some(actions) = params.get("actions").and_then(|v| v.as_object()) {
+                    for (name, val) in actions {
+                        if let Some(b) = val.as_bool() {
+                            input.set_synthetic_action(name.clone(), b);
+                        }
+                    }
+                }
+                if let Some(axes) = params.get("axes").and_then(|v| v.as_object()) {
+                    for (name, val) in axes {
+                        if let Some(num) = val.as_f64() {
+                            input.set_synthetic_axis(name.clone(), num as f32);
+                        }
+                    }
+                }
+                input.evaluate_frame();
+                Ok(json!({ "input": input.snapshot() }))
             }
             "playtest.step" => {
                 let count = params.get("count").and_then(|v| v.as_u64()).unwrap_or(1) as u32;

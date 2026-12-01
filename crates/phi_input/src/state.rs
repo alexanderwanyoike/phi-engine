@@ -1,0 +1,228 @@
+use std::collections::{HashMap, HashSet};
+
+use phi_core::Vec2;
+use serde::{Deserialize, Serialize};
+
+use crate::action_map::{InputBinding, InputMap};
+use crate::devices::{GamepadAxis, GamepadButton, KeyCode, MouseButton};
+
+/// Serializable frame input snapshot passed into scripts and RPC diagnostics.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct InputSnapshot {
+    pub actions_pressed: HashMap<String, bool>,
+    pub actions_just_pressed: HashMap<String, bool>,
+    pub actions_just_released: HashMap<String, bool>,
+    pub axes: HashMap<String, f32>,
+    pub keys_down: Vec<KeyCode>,
+    pub mouse_ndc: [f32; 2],
+}
+
+/// Complete per-frame input state tracking raw hardware devices, previous-frame edges
+/// (`just_pressed` / `just_released`), data-driven `InputMap` bindings, and synthetic overrides.
+#[derive(Debug, Default)]
+pub struct InputState {
+    pub map: InputMap,
+
+    keys_down: HashSet<KeyCode>,
+    keys_prev: HashSet<KeyCode>,
+
+    mouse_down: HashSet<MouseButton>,
+    mouse_prev: HashSet<MouseButton>,
+    pub mouse_ndc: Vec2,
+
+    gamepad_buttons_down: HashSet<GamepadButton>,
+    gamepad_buttons_prev: HashSet<GamepadButton>,
+    gamepad_axes: HashMap<GamepadAxis, f32>,
+
+    /// Synthetic overrides injected by automated playtests or RPC/MCP agents (game-agnostic!).
+    synthetic_actions: HashMap<String, bool>,
+    synthetic_axes: HashMap<String, f32>,
+
+    actions_curr: HashMap<String, bool>,
+    actions_prev: HashMap<String, bool>,
+    axes_curr: HashMap<String, f32>,
+}
+
+impl InputState {
+    pub fn with_map(map: InputMap) -> Self {
+        Self {
+            map,
+            ..Default::default()
+        }
+    }
+
+    // --- Hardware event ingestion ---
+
+    pub fn set_key(&mut self, key: KeyCode, pressed: bool) {
+        if pressed {
+            self.keys_down.insert(key);
+        } else {
+            self.keys_down.remove(&key);
+        }
+    }
+
+    pub fn set_mouse_button(&mut self, button: MouseButton, pressed: bool) {
+        if pressed {
+            self.mouse_down.insert(button);
+        } else {
+            self.mouse_down.remove(&button);
+        }
+    }
+
+    pub fn set_gamepad_state(
+        &mut self,
+        buttons: HashSet<GamepadButton>,
+        axes: HashMap<GamepadAxis, f32>,
+    ) {
+        self.gamepad_buttons_down = buttons;
+        self.gamepad_axes = axes;
+    }
+
+    // --- Synthetic playtest overrides (works with any game's custom action/axis names) ---
+
+    pub fn set_synthetic_action(&mut self, name: impl Into<String>, pressed: bool) {
+        self.synthetic_actions.insert(name.into(), pressed);
+    }
+
+    pub fn set_synthetic_axis(&mut self, name: impl Into<String>, value: f32) {
+        self.synthetic_axes
+            .insert(name.into(), value.clamp(-1.0, 1.0));
+    }
+
+    pub fn clear_synthetic(&mut self) {
+        self.synthetic_actions.clear();
+        self.synthetic_axes.clear();
+    }
+
+    // --- Raw queries ---
+
+    pub fn is_key_down(&self, key: KeyCode) -> bool {
+        self.keys_down.contains(&key)
+    }
+
+    pub fn is_key_just_pressed(&self, key: KeyCode) -> bool {
+        self.keys_down.contains(&key) && !self.keys_prev.contains(&key)
+    }
+
+    pub fn is_key_just_released(&self, key: KeyCode) -> bool {
+        !self.keys_down.contains(&key) && self.keys_prev.contains(&key)
+    }
+
+    pub fn is_mouse_down(&self, btn: MouseButton) -> bool {
+        self.mouse_down.contains(&btn)
+    }
+
+    pub fn is_mouse_just_pressed(&self, btn: MouseButton) -> bool {
+        self.mouse_down.contains(&btn) && !self.mouse_prev.contains(&btn)
+    }
+
+    pub fn gamepad_axis(&self, axis: GamepadAxis) -> f32 {
+        self.gamepad_axes.get(&axis).copied().unwrap_or(0.0)
+    }
+
+    // --- Data-driven Action & Axis queries ---
+
+    pub fn is_action_pressed(&self, action: &str) -> bool {
+        self.actions_curr.get(action).copied().unwrap_or(false)
+    }
+
+    pub fn is_action_just_pressed(&self, action: &str) -> bool {
+        self.is_action_pressed(action) && !self.actions_prev.get(action).copied().unwrap_or(false)
+    }
+
+    pub fn is_action_just_released(&self, action: &str) -> bool {
+        !self.is_action_pressed(action) && self.actions_prev.get(action).copied().unwrap_or(false)
+    }
+
+    pub fn axis(&self, name: &str) -> f32 {
+        self.axes_curr.get(name).copied().unwrap_or(0.0)
+    }
+
+    pub fn vector(&self, axis_x: &str, axis_y: &str) -> Vec2 {
+        let v = Vec2::new(self.axis(axis_x), self.axis(axis_y));
+        if v.length_squared() > 1.0 {
+            v.normalize()
+        } else {
+            v
+        }
+    }
+
+    fn is_binding_down(&self, binding: &InputBinding) -> bool {
+        match binding {
+            InputBinding::Key(k) => self.keys_down.contains(k),
+            InputBinding::Mouse(m) => self.mouse_down.contains(m),
+            InputBinding::Gamepad(g) => self.gamepad_buttons_down.contains(g),
+        }
+    }
+
+    /// Evaluates all mapped actions and axes from current hardware & synthetic state.
+    /// Must be called once per frame during `Stage::PreUpdate`.
+    pub fn evaluate_frame(&mut self) {
+        self.actions_prev = self.actions_curr.clone();
+        self.actions_curr.clear();
+
+        for (name, bindings) in &self.map.actions {
+            let down = self
+                .synthetic_actions
+                .get(name)
+                .copied()
+                .unwrap_or_else(|| bindings.iter().any(|b| self.is_binding_down(b)));
+            self.actions_curr.insert(name.clone(), down);
+        }
+        // Also expose synthetic actions even if not pre-declared in map
+        for (name, &down) in &self.synthetic_actions {
+            self.actions_curr.entry(name.clone()).or_insert(down);
+        }
+
+        self.axes_curr.clear();
+        for (name, cfg) in &self.map.axes {
+            let val = if let Some(&override_val) = self.synthetic_axes.get(name) {
+                override_val
+            } else {
+                let mut digital = 0.0f32;
+                if cfg.positive.iter().any(|b| self.is_binding_down(b)) {
+                    digital += 1.0;
+                }
+                if cfg.negative.iter().any(|b| self.is_binding_down(b)) {
+                    digital -= 1.0;
+                }
+                let analog = cfg
+                    .gamepad_axis
+                    .map(|ax| {
+                        let raw = self.gamepad_axis(ax);
+                        if raw.abs() >= cfg.deadzone { raw } else { 0.0 }
+                    })
+                    .unwrap_or(0.0);
+                (digital + analog).clamp(-1.0, 1.0)
+            };
+            self.axes_curr.insert(name.clone(), val);
+        }
+        for (name, &val) in &self.synthetic_axes {
+            self.axes_curr.entry(name.clone()).or_insert(val);
+        }
+    }
+
+    /// Commits current raw hardware states to previous-frame buffers at end of frame (`PostUpdate`).
+    pub fn end_frame(&mut self) {
+        self.keys_prev = self.keys_down.clone();
+        self.mouse_prev = self.mouse_down.clone();
+        self.gamepad_buttons_prev = self.gamepad_buttons_down.clone();
+    }
+
+    pub fn snapshot(&self) -> InputSnapshot {
+        let mut actions_just_pressed = HashMap::new();
+        let mut actions_just_released = HashMap::new();
+        for name in self.actions_curr.keys() {
+            actions_just_pressed.insert(name.clone(), self.is_action_just_pressed(name));
+            actions_just_released.insert(name.clone(), self.is_action_just_released(name));
+        }
+        InputSnapshot {
+            actions_pressed: self.actions_curr.clone(),
+            actions_just_pressed,
+            actions_just_released,
+            axes: self.axes_curr.clone(),
+            keys_down: self.keys_down.iter().copied().collect(),
+            mouse_ndc: [self.mouse_ndc.x, self.mouse_ndc.y],
+        }
+    }
+}

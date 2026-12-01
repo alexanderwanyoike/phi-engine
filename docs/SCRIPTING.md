@@ -1,49 +1,51 @@
-# TypeScript Scripting Architecture (`phi_script`)
+# TypeScript Component Scripting (`sdk/` & `phi_script`)
 
-## Why TypeScript?
+Phi Engine uses an **object-oriented Component model** similar to Unity (`MonoBehaviour`) and Godot node scripts. Games do not need a Rust crate: every game is a project folder containing `phi.toml`, `scenes/*.scene.json`, and TypeScript component classes under `scripts/`.
 
-1. **Fast Iteration**: Edit `game.ts`, save, and the running game hot-reloads logic in milliseconds — no Rust recompile wait.
-2. **Human & Agent Friendly**: TypeScript is clean, strongly typed, and the strongest language for LLM-assisted game creation.
-3. **Zero-Overhead WASM Strategy**:
-   * **Desktop (Win / Mac / Linux)**: Phi Engine embeds **QuickJS** (`rquickjs` — ~1 MB footprint, ES2023 support) directly inside the Rust binary. TypeScript is transpiled to plain JS on load/reload.
-   * **WebAssembly (Browser)**: Instead of shipping QuickJS inside WASM, `phi_script` binds directly to the **browser's native JS engine** via `wasm-bindgen`.
+## Lifecycle Execution Order
 
-## Boundary Design (Keeping 60+ FPS on Potatoes)
+| Stage | Frequency | Component Hook | Typical Responsibility |
+| :--- | :--- | :--- | :--- |
+| `Startup` / spawn | Once per component | `onStart()` | Initial state, spawning starting entities |
+| `FixedUpdate` | Fixed 60 Hz (`dt = 1/60`) | `onFixedUpdate(dt)` | Movement, gravity, collisions, physics |
+| `Update` | Every rendered frame | `onUpdate(dt)` | Camera smoothing, animations, hit-flash, HUD |
+| Despawn | Once before removal | `onDestroy()` | Death bursts, dropping loot, cleanup |
 
-Crossing between Rust and JS thousands of times per frame is slow if done poorly. Phi Engine keeps the boundary coarse and clean:
+## Writing a Component
 
-* **Rust Plugins Own**: Rendering, bloom, audio mixing, physics/collisions, input polling, networking, and particle simulation.
-* **TypeScript Owns**: Game rules, wave spawning, weapon behavior, scoring, state machines, AI decisions, and tuning values.
-
-## Gameplay Script Contract (`game.ts`)
-
-A game script exports lifecycle hooks that `phi_script` invokes each frame, passing a typed `PhiContext` object:
+Import classes and services from `sdk/index.ts`:
 
 ```ts
-export interface PhiContext {
-  dt: number;
-  time: number;
-  frame: number;
-  input: {
-    moveX: number;
-    moveY: number;
-    fire: boolean;
-    dash: boolean;
-    aimX: number;
-    aimY: number;
-  };
-  spawn(def: SpawnRequest): number;
-  despawn(id: number): void;
-  setTransform(id: number, x: number, y: number, rotation?: number, scaleX?: number, scaleY?: number): void;
-  setColor(id: number, r: number, g: number, b: number, a?: number, emissive?: number): void;
-  playSound(sound: "shoot" | "hit" | "explosion" | "pickup" | "dash"): void;
-  log(message: string): void;
-}
+import { Audio, Camera, Component, Input, Vector3 } from "../../../sdk";
 
-export function onInit(ctx: PhiContext): void { /* ... */ }
-export function onUpdate(ctx: PhiContext): void { /* ... */ }
+export class HoverCraftController extends Component {
+  public maxSpeed = 13.0;
+  public jumpForce = 10.5;
+  private vy = 0;
+
+  override onFixedUpdate(dt: number): void {
+    const ix = Input.axis("move_x");
+    const iz = Input.axis("move_z");
+    this.transform3d.translate(ix * this.maxSpeed * dt, 0, iz * this.maxSpeed * dt);
+
+    if (this.transform3d.y <= 0.86 && Input.actionJustPressed("jump")) {
+      this.vy = this.jumpForce;
+      Audio.play("jump");
+    }
+    this.vy -= 26.0 * dt;
+    this.transform3d.y = Math.max(0.85, this.transform3d.y + this.vy * dt);
+  }
+
+  override onUpdate(_dt: number): void {
+    const p = this.transform3d.position;
+    Camera.set3D(new Vector3(p.x, p.y + 6.4, p.z + 11.2), p);
+  }
+}
 ```
 
-## Hot Reload
+Register all component classes in `scripts/index.ts` via `registerComponents({ ... })`, then attach them to entities in `scenes/main.scene.json` with exported `props` or spawn them at runtime via `this.scene.spawn({ ..., components: [{ type: MyComponent, props: { ... } }] })`.
 
-On desktop, `ScriptPlugin` tracks the modification timestamp of the game's `.ts` / `.js` entry file. When a human or an AI agent edits `scripts/game.ts`, Phi Engine automatically transpiles (using `bun` if available, or its built-in lightweight TypeScript type stripper) and swaps the script module cleanly on the next `PreUpdate` tick — preserving or resetting state depending on the reload mode.
+## Desktop vs. WebAssembly Execution
+
+- **Desktop**: `phi_script` bundles `scripts/index.ts` and `sdk/` cleanly via `bun build --target=browser --format=cjs` into an embedded QuickJS host (`rquickjs`), watching the `scripts/` directory for automatic hot-reload.
+- **WebAssembly**: The exact same TypeScript SDK runs directly inside the browser's native JS engine with zero embedded JS VM overhead.

@@ -10,9 +10,12 @@ pub use command::{
 };
 pub use components::{
     Camera2D, Camera3D, DirectionalLight, HudBar, HudOverlay, Material3D, Mesh3D, MeshShape3D,
-    PointLight, PostProcessSettings, Shape2D, Sprite2D,
+    PointLight, PostProcessSettings, ScriptAttachment, ScriptComponents, Shape2D, Sprite2D,
 };
-pub use snapshot::{EntitySnapshot, SceneDocument, export_scene, snapshot_entities};
+pub use snapshot::{
+    EntitySnapshot, SceneDocument, SceneLoadError, export_scene, load_scene_from_file,
+    load_scene_into_world, snapshot_entities,
+};
 
 use phi_core::{App, Plugin, Stage};
 

@@ -1,0 +1,79 @@
+#[cfg(not(target_arch = "wasm32"))]
+use std::collections::{HashMap, HashSet};
+
+#[cfg(not(target_arch = "wasm32"))]
+use crate::devices::{GamepadAxis, GamepadButton};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::state::InputState;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub struct GamepadBackend {
+    gilrs: Option<gilrs::Gilrs>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl GamepadBackend {
+    pub fn new() -> Self {
+        match gilrs::Gilrs::new() {
+            Ok(g) => {
+                tracing::info!("Gamepad backend (gilrs) initialized");
+                Self { gilrs: Some(g) }
+            }
+            Err(err) => {
+                tracing::debug!(%err, "No gamepad backend available; keyboard/mouse/synthetic active");
+                Self { gilrs: None }
+            }
+        }
+    }
+
+    pub fn poll(&mut self, input: &mut InputState) {
+        let Some(gilrs) = self.gilrs.as_mut() else {
+            return;
+        };
+        while let Some(_ev) = gilrs.next_event() {}
+
+        let mut buttons = HashSet::new();
+        let mut axes = HashMap::new();
+
+        for (_id, gp) in gilrs.gamepads() {
+            if !gp.is_connected() {
+                continue;
+            }
+            let button_pairs = [
+                (gilrs::Button::South, GamepadButton::South),
+                (gilrs::Button::East, GamepadButton::East),
+                (gilrs::Button::West, GamepadButton::West),
+                (gilrs::Button::North, GamepadButton::North),
+                (gilrs::Button::LeftTrigger, GamepadButton::LeftBumper),
+                (gilrs::Button::RightTrigger, GamepadButton::RightBumper),
+                (gilrs::Button::LeftTrigger2, GamepadButton::LeftTrigger),
+                (gilrs::Button::RightTrigger2, GamepadButton::RightTrigger),
+                (gilrs::Button::Start, GamepadButton::Start),
+                (gilrs::Button::Select, GamepadButton::Select),
+                (gilrs::Button::DPadUp, GamepadButton::DPadUp),
+                (gilrs::Button::DPadDown, GamepadButton::DPadDown),
+                (gilrs::Button::DPadLeft, GamepadButton::DPadLeft),
+                (gilrs::Button::DPadRight, GamepadButton::DPadRight),
+            ];
+            for (src, dst) in button_pairs {
+                if gp.is_pressed(src) {
+                    buttons.insert(dst);
+                }
+            }
+            let axis_pairs = [
+                (gilrs::Axis::LeftStickX, GamepadAxis::LeftStickX),
+                (gilrs::Axis::LeftStickY, GamepadAxis::LeftStickY),
+                (gilrs::Axis::RightStickX, GamepadAxis::RightStickX),
+                (gilrs::Axis::RightStickY, GamepadAxis::RightStickY),
+            ];
+            for (src, dst) in axis_pairs {
+                let v = gp.value(src);
+                if v.abs() > 0.01 {
+                    axes.insert(dst, v);
+                }
+            }
+        }
+
+        input.set_gamepad_state(buttons, axes);
+    }
+}
