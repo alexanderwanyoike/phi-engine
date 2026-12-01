@@ -9,9 +9,5 @@
     "resolveJsonModule": true,
     "types": ["node", "vite/client"]
   },
-  "include": [
-    ".vitepress/*.ts",
-    ".vitepress/theme/**/*.ts",
-    "../examples/still_life/scripts/**/*.ts"
-  ]
+  "include": [".vitepress/*.ts", ".vitepress/theme/**/*.ts"]
 }
