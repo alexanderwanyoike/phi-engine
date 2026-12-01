@@ -27,7 +27,7 @@ jobs:
         id: diff
         # The checkout is the PR merge commit. Its first parent is the current base branch.
         run: |
-          if git diff --quiet HEAD^1 HEAD -- . ':(exclude)docs/**' ':(exclude,glob)*.md'; then
+          if git diff --quiet HEAD^1 HEAD -- . ':(exclude)docs/**' ':(exclude,glob)*.md' ':(exclude).github/pull_request_template.md'; then
             echo "code=false" >> "$GITHUB_OUTPUT"
           else
             echo "code=true" >> "$GITHUB_OUTPUT"
