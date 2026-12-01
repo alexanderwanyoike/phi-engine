@@ -200,3 +200,22 @@ fn scripts_continue_after_another_tool_corrects_a_rejected_entity() {
     app.step_frames(2, 1.0 / 60.0);
     assert_eq!(position(&app, counter).x, 1.0);
 }
+
+#[test]
+fn a_script_error_does_not_send_accepted_changes_again() {
+    let (mut app, entity) = start_with("script_error", "MoveInFixedUpdate");
+    let thrower = app.world.spawn();
+    app.world.insert_component(thrower, script("ThrowInUpdate"));
+    app.step_frames(5, 1.0 / 60.0);
+    assert_eq!(position(&app, entity).x, 5.0);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert!(runtime.last_error.is_some(), "the script did not cause an error");
+
+    app.world
+        .get_component_mut::<Transform2D>(entity)
+        .unwrap()
+        .position
+        .x = 10.0;
+    app.step_frames(4, 1.0 / 60.0);
+    assert_eq!(position(&app, entity).x, 10.0);
+}
