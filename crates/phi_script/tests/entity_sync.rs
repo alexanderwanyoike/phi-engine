@@ -147,3 +147,17 @@ fn scripts_send_a_change_to_each_field() {
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
     assert!(runtime.last_error.is_none(), "{:?}", runtime.last_error);
 }
+
+#[test]
+fn scripts_send_changes_again_after_rust_rejects_them() {
+    let (mut app, _) = start_with("invalid_value", "InvalidValue");
+    let moved = app.world.spawn();
+    app.world.insert_component(moved, Transform2D::default());
+    app.world.insert_component(moved, script("MoveOnce"));
+    app.step_frames(3, 1.0 / 60.0);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert!(runtime.last_error.is_some(), "Rust did not reject the invalid number");
+
+    app.step_frames(3, 1.0 / 60.0);
+    assert_eq!(position(&app, moved).x, 5.0);
+}
