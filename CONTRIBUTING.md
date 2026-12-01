@@ -24,6 +24,8 @@ feature/<name> -> dev -> main
 2. Open a PR from the feature branch to `dev`.
 3. To make a release, open a PR from `dev` to `main`. CI also does a release build for this PR.
 
+Use merge commits for all PRs. A squash merge removes the separate test and change commits. A squash or rebase merge into `main` also makes the history of `dev` and `main` different.
+
 Do not push changes directly to `dev` or `main`. Only the owner can approve a merge.
 
 ## Make the change
