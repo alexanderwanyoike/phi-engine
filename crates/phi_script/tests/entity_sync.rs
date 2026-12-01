@@ -161,3 +161,42 @@ fn scripts_send_changes_again_after_rust_rejects_them() {
     app.step_frames(3, 1.0 / 60.0);
     assert_eq!(position(&app, moved).x, 5.0);
 }
+
+/// Adds an entity that its script component rejects, and then an item.
+fn start_with_rejected_entity() -> (App, Entity, Entity) {
+    let (mut app, counter) = start_with("rejected_entity", "ItemCounter");
+    let rejected = app.world.spawn();
+    app.world.insert_component(rejected, script("StrictSpeed"));
+    set_speed(&mut app, rejected, -1);
+    add_item(&mut app);
+
+    app.step_frames(2, 1.0 / 60.0);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert!(runtime.last_error.is_some(), "the scripts did not reject the entity");
+    assert_eq!(position(&app, counter).x, 0.0);
+    (app, counter, rejected)
+}
+
+fn set_speed(app: &mut App, entity: Entity, speed: i32) {
+    let scripts = app
+        .world
+        .get_component_mut::<ScriptComponents>(entity)
+        .unwrap();
+    scripts.0[0].props.insert("speed".to_string(), speed.into());
+}
+
+#[test]
+fn scripts_continue_after_another_tool_removes_a_rejected_entity() {
+    let (mut app, counter, rejected) = start_with_rejected_entity();
+    app.world.despawn(rejected);
+    app.step_frames(2, 1.0 / 60.0);
+    assert_eq!(position(&app, counter).x, 1.0);
+}
+
+#[test]
+fn scripts_continue_after_another_tool_corrects_a_rejected_entity() {
+    let (mut app, counter, rejected) = start_with_rejected_entity();
+    set_speed(&mut app, rejected, 1);
+    app.step_frames(2, 1.0 / 60.0);
+    assert_eq!(position(&app, counter).x, 1.0);
+}
