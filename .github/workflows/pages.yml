@@ -42,7 +42,7 @@ jobs:
       - run: yarn format:check
       - run: yarn typecheck
       - run: yarn lint
-      # The build also fails if a Markdown path or code sample is missing.
+      # The build fails if a Markdown path or code sample is missing.
       - if: github.event_name != 'pull_request' || github.base_ref == 'main'
         run: yarn build
       - if: github.event_name != 'pull_request'
