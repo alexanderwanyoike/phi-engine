@@ -21,7 +21,7 @@ Always keep these docs in sync when changing architecture or APIs:
 - `docs/SCRIPTING.md` — TypeScript API surface & QuickJS / browser JS bridge
 - `docs/MCP_SPEC.md` — JSON-RPC 2.0 MCP tool definitions and schemas
 - `docs/NETCODE.md` — Socket protocol for LAN, dedicated servers, and WASM clients
-- `docs/ROADMAP.md` — Current milestone progress and next tasks
+- [Phi Project in Notion](https://app.notion.com/p/429b86307d1c8172b171d280de39d656): the only source for the plan, status and next tasks. Do not use `docs/ROADMAP.md` to plan work.
 - `docs/adr/` — Architecture Decision Records (add a new numbered ADR for major design decisions)
 
 ## Crate Dependency Rules (Strict Acyclic Graph)
@@ -42,4 +42,4 @@ phi_core          (no internal deps — pure ECS, math, Plugin trait)
 1. Run `cargo test --workspace` — all tests must pass.
 2. Run `cargo clippy --workspace --all-targets` (when modifying Rust crates) and fix warnings.
 3. If modifying `phi_render` or `examples/neon_survivors`, generate a headless screenshot (`cargo run -p neon_survivors -- --screenshot /tmp/verify.png --frames 60`) and visually inspect the output image.
-4. Update `docs/ROADMAP.md` and relevant design docs if you completed a milestone item or changed a public interface.
+4. Update the relevant design docs if you changed a public interface. Update the Notion card when its status changes.
