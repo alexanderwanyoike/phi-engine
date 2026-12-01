@@ -83,7 +83,10 @@ impl Game {
 
     /// Walks in a straight line until the warden is this close to the target.
     fn walk_to(&mut self, target: &str, distance: f32) {
-        let goal = self.position(target);
+        self.walk_to_point(self.position(target), distance);
+    }
+
+    fn walk_to_point(&mut self, goal: Vec3, distance: f32) {
         for _ in 0..600 {
             let mut offset = goal - self.position("Warden");
             offset.y = 0.0;
@@ -96,7 +99,7 @@ impl Game {
             self.walk(direction.x, direction.z);
             self.run(FRAME);
         }
-        panic!("the warden did not reach {target} in 10 seconds");
+        panic!("the warden did not reach {goal} in 10 seconds");
     }
 
     /// The first bar on the screen shows the lantern oil, from 0 to 1.
@@ -428,4 +431,27 @@ fn a_careful_player_can_win_all_three_nights_and_play_again() {
     game.hold("light", true);
     game.run(0.2);
     assert!(game.title().contains("Night 1 of 3"), "{}", game.title());
+}
+
+#[test]
+fn a_round_object_does_not_have_square_corners() {
+    // The diagonal path is clear of the round hearth, but a square corner would block it.
+    const CLEAR_OF_CIRCLE: f32 = 0.9 + 0.45;
+    let diagonal = Vec2::new(1.0, 1.0).normalize();
+    let mut game = Game::start_without_glooms();
+    game.walk_to_point(Vec3::new(-0.71, 0.0, 2.83), 0.05);
+
+    let distance_from_path = |game: &Game| {
+        let offset = game.position("Warden") - game.position("Hearth");
+        Vec2::new(offset.x, offset.z).dot(diagonal)
+    };
+    let start = distance_from_path(&game);
+    assert!((CLEAR_OF_CIRCLE..1.65).contains(&start), "the path starts at {start}");
+
+    game.walk(diagonal.x, -diagonal.y);
+    for _ in 0..72 {
+        game.run(FRAME);
+        let moved = (distance_from_path(&game) - start).abs();
+        assert!(moved < 0.03, "a corner moved the warden by {moved}");
+    }
 }
