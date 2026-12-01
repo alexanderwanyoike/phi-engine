@@ -4,7 +4,7 @@ A minimal, plugin-based **2D and 3D game engine** written in **Rust** targeting 
 
 Game projects live in clean directories (`phi.toml`, `scenes/*.scene.json`, and object-oriented TypeScript `Component` classes) and run directly through the unified `phi` CLI with zero Rust boilerplate.
 
-![Crystal Runner 3D](site/assets/crystal_runner_3d.png)
+![A still life of simple shapes, rendered by Phi](site/public/still-life.webp)
 
 ## Quick Start
 
@@ -85,6 +85,6 @@ phi-engine/
 ## Documentation
 
 - **Website & Game Creation Guide**: https://alexanderwanyoike.github.io/phi-engine/
-- [Game Guide](https://alexanderwanyoike.github.io/phi-engine/guide.html)
-- [SDK Reference](https://alexanderwanyoike.github.io/phi-engine/sdk.html)
+- [Game Guide](https://alexanderwanyoike.github.io/phi-engine/guide)
+- [SDK Reference](https://alexanderwanyoike.github.io/phi-engine/sdk)
 - [AGENTS.md](AGENTS.md)

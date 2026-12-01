@@ -1,0 +1,214 @@
+/* Each row divides its width by the golden ratio, the number that phi names. */
+.home {
+  --home-gutter: 24px;
+  --home-section: clamp(72px, 11vw, 144px);
+}
+
+.home .vp-doc h1,
+.home .vp-doc h2,
+.home .vp-doc h3,
+.home .vp-doc p,
+.home .vp-doc ul,
+.home .vp-doc dl,
+.home .vp-doc dd,
+.home .vp-doc figure {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* The home page is short and has no outline, so it does not need this bar. */
+.home .VPLocalNav {
+  display: none;
+}
+
+.home .row {
+  display: grid;
+  gap: clamp(32px, 5vw, 72px);
+  width: 100%;
+  max-width: 1376px;
+  margin-inline: auto;
+  padding: var(--home-section) var(--home-gutter) 0;
+}
+
+.home .row > * {
+  min-width: 0;
+}
+
+.home .intro {
+  align-self: end;
+}
+
+.home .vp-doc h1 {
+  max-width: 14ch;
+  font-size: clamp(2.5rem, 4.6vw, 4.25rem);
+  line-height: 1.04;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+.home .vp-doc h2 {
+  max-width: 16ch;
+  font-size: clamp(1.7rem, 2.7vw, 2.5rem);
+  line-height: 1.14;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.home .vp-doc p {
+  max-width: 46ch;
+  margin-top: 20px;
+  color: var(--phi-plaster);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+}
+
+.home .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  align-items: center;
+  margin-top: 32px;
+}
+
+.home .vp-doc .action-primary,
+.home .vp-doc .action-secondary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 46px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.home .vp-doc .action-primary {
+  padding: 0 20px;
+  border-radius: 4px;
+  background: var(--phi-clay);
+  color: var(--phi-charcoal);
+}
+
+.home .vp-doc .action-primary:hover {
+  background: var(--phi-clay-light);
+}
+
+.home .vp-doc .action-primary:active {
+  background: var(--phi-bone);
+}
+
+.home .vp-doc .action-secondary {
+  color: var(--phi-bone);
+  text-decoration: underline;
+  text-decoration-color: var(--phi-control);
+  text-underline-offset: 6px;
+}
+
+.home .vp-doc .action-secondary:hover {
+  text-decoration-color: var(--phi-bone);
+}
+
+.home .vp-doc .action-secondary:active {
+  color: var(--phi-clay-light);
+}
+
+.home .hero {
+  padding-top: clamp(32px, 4vw, 56px);
+}
+
+.home .hero img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1536 / 949;
+}
+
+.home .vp-doc figcaption {
+  margin: 12px 0 0;
+  color: var(--phi-plaster);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.home .vp-doc [class*='language-'],
+.home .vp-code-group {
+  margin: 0;
+}
+
+.home .vp-doc .files > div {
+  padding: 22px 0;
+  border-top: 1px solid var(--phi-rule);
+}
+
+.home .vp-doc .files dt {
+  overflow-wrap: anywhere;
+  font-family: var(--vp-font-family-mono);
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+
+.home .vp-doc .files dd {
+  margin-top: 6px;
+  color: var(--phi-plaster);
+}
+
+.home .vp-doc .state ul {
+  margin-top: 20px;
+  list-style: none;
+}
+
+.home .vp-doc .state li {
+  margin: 0;
+  padding: 13px 0;
+  border-top: 1px solid var(--phi-rule);
+}
+
+.home .vp-doc .planned li {
+  color: var(--phi-plaster);
+}
+
+.home .run {
+  padding-bottom: var(--home-section);
+}
+
+@media (min-width: 640px) {
+  .home .vp-doc .files > div {
+    display: grid;
+    grid-template-columns: 1fr 1.618fr;
+    gap: 24px;
+  }
+
+  .home .vp-doc .files dd {
+    margin-top: 0;
+  }
+}
+
+/* The navigation bar changes its side padding to 32px at this width. */
+@media (min-width: 768px) {
+  .home {
+    --home-gutter: 32px;
+  }
+}
+
+@media (min-width: 960px) {
+  .home .vp-doc h1 {
+    max-width: 11ch;
+  }
+
+  .home .row {
+    grid-template-columns: 1fr 1.618fr;
+  }
+
+  .home .row.major-first,
+  .home .row.state {
+    grid-template-columns: 1.618fr 1fr;
+  }
+
+  .home .major-first .intro {
+    order: 1;
+  }
+
+  .home .hero {
+    padding-right: 0;
+    max-width: none;
+    padding-left: max(var(--home-gutter), calc((100% - 1376px) / 2 + var(--home-gutter)));
+  }
+}
