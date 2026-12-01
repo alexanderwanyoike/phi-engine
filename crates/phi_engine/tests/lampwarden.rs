@@ -5,8 +5,9 @@ use std::path::Path;
 use phi_core::{App, Entity, Name, Tag, Transform3D, Vec2, Vec3};
 use phi_engine::LoadedProject;
 use phi_input::InputState;
-use phi_scene::{HudOverlay, PointLight};
+use phi_scene::{HudOverlay, PointLight, ScriptComponents};
 use phi_script::ScriptRuntime;
+use serde_json::Value;
 
 const FRAME: f32 = 1.0 / 60.0;
 
@@ -16,11 +17,21 @@ struct Game {
 
 impl Game {
     fn start() -> Self {
+        Self::start_with(|_| {})
+    }
+
+    /// Starts with no Glooms, for tests of the other rules.
+    fn start_without_glooms() -> Self {
+        Self::start_with(|app| set_property(app, "Night", "glooms", 0.into()))
+    }
+
+    fn start_with(change_scene: impl FnOnce(&mut App)) -> Self {
         let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden");
         let mut app = LoadedProject::load(project)
             .expect("the project loads")
             .build_app(true)
             .expect("the scene loads");
+        change_scene(&mut app);
         app.startup();
         let mut game = Self { app };
         game.run(FRAME);
@@ -123,9 +134,29 @@ impl Game {
     }
 }
 
+/// Changes a script property in the loaded scene before the scripts start.
+fn set_property(app: &mut App, component: &str, property: &str, value: Value) {
+    let entities: Vec<Entity> = app
+        .world
+        .query::<ScriptComponents>()
+        .into_iter()
+        .filter(|(_, scripts)| scripts.0.iter().any(|s| s.component == component))
+        .map(|(entity, _)| entity)
+        .collect();
+    for entity in entities {
+        let scripts = app
+            .world
+            .get_component_mut::<ScriptComponents>(entity)
+            .unwrap();
+        for script in scripts.0.iter_mut().filter(|s| s.component == component) {
+            script.props.insert(property.to_string(), value.clone());
+        }
+    }
+}
+
 #[test]
 fn the_warden_walks_until_a_wall_stops_it() {
-    let mut game = Game::start();
+    let mut game = Game::start_without_glooms();
     let start = game.position("Warden");
 
     game.walk(1.0, 0.0);
@@ -146,7 +177,7 @@ fn the_warden_walks_until_a_wall_stops_it() {
 #[test]
 fn sprinting_is_faster_than_walking() {
     let distance = |sprint: bool| {
-        let mut game = Game::start();
+        let mut game = Game::start_without_glooms();
         let start = game.position("Warden");
         game.hold("sprint", sprint);
         game.walk(0.0, 1.0);
@@ -160,7 +191,7 @@ fn sprinting_is_faster_than_walking() {
 #[test]
 fn the_lantern_uses_oil_and_sprinting_uses_more() {
     let oil_used = |sprint: bool| {
-        let mut game = Game::start();
+        let mut game = Game::start_without_glooms();
         game.walk_to("Lamp2", 4.0);
         let before = game.oil();
         game.hold("sprint", sprint);
@@ -176,7 +207,7 @@ fn the_lantern_uses_oil_and_sprinting_uses_more() {
 
 #[test]
 fn the_hearth_refills_the_lantern() {
-    let mut game = Game::start();
+    let mut game = Game::start_without_glooms();
     game.walk_to("Lamp2", 4.0);
     let away = game.oil();
     assert!(away < 0.95);
@@ -188,7 +219,7 @@ fn the_hearth_refills_the_lantern() {
 
 #[test]
 fn holding_light_beside_a_lamp_lights_it_and_uses_oil() {
-    let mut game = Game::start();
+    let mut game = Game::start_without_glooms();
     assert_eq!(game.brightness("Lamp2"), 0.0);
 
     game.hold("light", true);
@@ -211,7 +242,7 @@ fn holding_light_beside_a_lamp_lights_it_and_uses_oil() {
 
 #[test]
 fn a_lamp_becomes_dim_and_then_goes_out() {
-    let mut game = Game::start();
+    let mut game = Game::start_without_glooms();
     game.walk_to("Lamp2", 1.4);
     game.hold("light", true);
     game.run(1.5);
