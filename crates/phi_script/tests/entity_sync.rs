@@ -6,7 +6,7 @@ use phi_core::{App, Color, Entity, Tag, Transform2D, Transform3D, Vec2};
 use phi_input::InputPlugin;
 use phi_scene::{
     Material3D, Mesh3D, MeshShape3D, PointLight, ScenePlugin, ScriptAttachment, ScriptComponents,
-    Shape2D, Sprite2D,
+    Sprite2D,
 };
 use phi_script::{ScriptPlugin, ScriptRuntime};
 
@@ -16,25 +16,26 @@ fn start() -> (App, Entity) {
 
 /// Starts the scripts in a fixture folder, with the component on one entity.
 fn start_with(fixture: &str, component: &str) -> (App, Entity) {
-    let script = Path::new(env!("CARGO_MANIFEST_DIR"))
+    let entry_file = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures")
         .join(fixture)
         .join("index.ts");
     let mut app = App::new();
     app.add_plugin(ScenePlugin)
         .add_plugin(InputPlugin::default())
-        .add_plugin(ScriptPlugin::new(script));
+        .add_plugin(ScriptPlugin::new(entry_file));
 
     let entity = app.world.spawn();
     app.world.insert_component(entity, Transform2D::default());
-    app.world.insert_component(
-        entity,
-        ScriptComponents(vec![ScriptAttachment {
-            component: component.to_string(),
-            props: serde_json::Map::new(),
-        }]),
-    );
+    app.world.insert_component(entity, script(component));
     (app, entity)
+}
+
+fn script(component: &str) -> ScriptComponents {
+    ScriptComponents(vec![ScriptAttachment {
+        component: component.to_string(),
+        props: serde_json::Map::new(),
+    }])
 }
 
 fn add_item(app: &mut App) -> Entity {
@@ -89,8 +90,38 @@ fn scripts_find_added_and_removed_entities() {
     assert_eq!(position(&app, counter).x, 1.0);
 }
 
+/// Reads all the fields that scripts can change, in the order that `EntityChanger` changes them.
+fn fields(app: &App, entity: Entity) -> Vec<f32> {
+    let world = &app.world;
+    let t2 = world.get_component::<Transform2D>(entity).unwrap();
+    let s = world.get_component::<Sprite2D>(entity).unwrap();
+    let t3 = world.get_component::<Transform3D>(entity).unwrap();
+    let m = world.get_component::<Mesh3D>(entity).unwrap();
+    let light = world.get_component::<PointLight>(entity).unwrap();
+    let (rot_x, rot_y, rot_z) = t3.rotation.to_euler(glam::EulerRot::XYZ);
+
+    let mut values = vec![t2.position.x, t2.position.y, t2.rotation];
+    values.extend([t2.scale.x, t2.scale.y, t2.z]);
+    values.extend(s.color.to_array());
+    values.push(s.emissive);
+    values.extend(t3.position.to_array());
+    values.extend([rot_x, rot_y, rot_z]);
+    values.extend(t3.scale.to_array());
+    values.extend(m.material.albedo.to_array());
+    values.extend([m.material.metallic, m.material.roughness]);
+    values.extend(m.material.emissive.to_array());
+    values.push(m.material.emissive_strength);
+    values.extend(light.color.to_array());
+    values.extend([light.intensity, light.radius]);
+    values.push(s.shape.as_u32() as f32);
+    values.push(f32::from(s.visible));
+    values.push(m.shape as u8 as f32);
+    values.push(f32::from(m.visible));
+    values
+}
+
 #[test]
-fn scripts_send_each_type_of_change() {
+fn scripts_send_a_change_to_each_field() {
     let (mut app, entity) = start_with("entity_changer", "EntityChanger");
     let world = &mut app.world;
     world.insert_component(entity, Sprite2D::default());
@@ -100,22 +131,19 @@ fn scripts_send_each_type_of_change() {
         Mesh3D::new(MeshShape3D::Cube, Material3D::default()),
     );
     world.insert_component(entity, PointLight::new(Color::WHITE, 1.0, 1.0));
-    run(&mut app);
+    app.step_frames(1, 1.0 / 60.0);
 
-    let world = &app.world;
-    let sprite = world.get_component::<Sprite2D>(entity).unwrap();
-    let mesh = world.get_component::<Mesh3D>(entity).unwrap();
-    let light = world.get_component::<PointLight>(entity).unwrap();
-    let transform = world.get_component::<Transform3D>(entity).unwrap();
-    assert_eq!(
-        world
-            .get_component::<Transform2D>(entity)
-            .unwrap()
-            .rotation,
-        1.0
-    );
-    assert_eq!(sprite.shape, Shape2D::Ring);
-    assert_eq!(transform.scale.z, 2.0);
-    assert_eq!(mesh.material.albedo.g, 0.25);
-    assert_eq!(light.color.b, 0.5);
+    // Only one field changes in each frame. Thus, a change to a different field cannot send it.
+    let mut before = fields(&app, entity);
+    for field in 0..before.len() {
+        app.step_frames(1, 1.0 / 60.0);
+        let after = fields(&app, entity);
+        assert!(
+            (after[field] - before[field]).abs() > 0.01,
+            "Rust did not receive the change to field {field}"
+        );
+        before = after;
+    }
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert!(runtime.last_error.is_none(), "{:?}", runtime.last_error);
 }
