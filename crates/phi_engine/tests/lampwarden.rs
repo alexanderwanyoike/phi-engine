@@ -5,6 +5,7 @@ use std::path::Path;
 use phi_core::{App, Entity, Name, Transform3D, Vec3};
 use phi_engine::LoadedProject;
 use phi_input::InputState;
+use phi_scene::{HudOverlay, PointLight};
 use phi_script::ScriptRuntime;
 
 const FRAME: f32 = 1.0 / 60.0;
@@ -64,6 +65,38 @@ impl Game {
             .unwrap()
             .position
     }
+
+    /// Walks in a straight line until the warden is this close to the target.
+    fn walk_to(&mut self, target: &str, distance: f32) {
+        let goal = self.position(target);
+        for _ in 0..600 {
+            let mut offset = goal - self.position("Warden");
+            offset.y = 0.0;
+            if offset.length() <= distance {
+                self.walk(0.0, 0.0);
+                self.run(0.5);
+                return;
+            }
+            let direction = offset.normalize();
+            self.walk(direction.x, direction.z);
+            self.run(FRAME);
+        }
+        panic!("the warden did not reach {target} in 10 seconds");
+    }
+
+    /// The first bar on the screen shows the lantern oil, from 0 to 1.
+    fn oil(&self) -> f32 {
+        let hud = self.app.world.get_resource::<HudOverlay>().unwrap();
+        hud.bars.first().expect("the screen shows the oil").fill
+    }
+
+    fn brightness(&self, name: &str) -> f32 {
+        self.app
+            .world
+            .get_component::<PointLight>(self.entity(name))
+            .unwrap()
+            .intensity
+    }
 }
 
 #[test]
@@ -98,4 +131,74 @@ fn sprinting_is_faster_than_walking() {
     };
 
     assert!(distance(true) > distance(false) * 1.25);
+}
+
+#[test]
+fn the_lantern_uses_oil_and_sprinting_uses_more() {
+    let oil_used = |sprint: bool| {
+        let mut game = Game::start();
+        game.walk_to("Lamp2", 4.0);
+        let before = game.oil();
+        game.hold("sprint", sprint);
+        game.walk(0.0, -1.0);
+        game.run(1.0);
+        before - game.oil()
+    };
+
+    let walking = oil_used(false);
+    assert!(walking > 0.0);
+    assert!(oil_used(true) > walking * 1.5);
+}
+
+#[test]
+fn the_hearth_refills_the_lantern() {
+    let mut game = Game::start();
+    game.walk_to("Lamp2", 4.0);
+    let away = game.oil();
+    assert!(away < 0.95);
+
+    game.walk_to("Hearth", 2.0);
+    game.run(4.0);
+    assert!(game.oil() > 0.99);
+}
+
+#[test]
+fn holding_light_beside_a_lamp_lights_it_and_uses_oil() {
+    let mut game = Game::start();
+    assert_eq!(game.brightness("Lamp2"), 0.0);
+
+    game.hold("light", true);
+    game.run(2.0);
+    assert_eq!(game.brightness("Lamp2"), 0.0, "the warden is too far away");
+    game.hold("light", false);
+
+    game.walk_to("Lamp2", 1.4);
+    let before = game.oil();
+    game.run(1.5);
+    let used_by_waiting = before - game.oil();
+    assert_eq!(game.brightness("Lamp2"), 0.0, "the action is not held");
+
+    let before = game.oil();
+    game.hold("light", true);
+    game.run(1.5);
+    assert!(game.brightness("Lamp2") > 0.0);
+    assert!(before - game.oil() > used_by_waiting * 2.0);
+}
+
+#[test]
+fn a_lamp_becomes_dim_and_then_goes_out() {
+    let mut game = Game::start();
+    game.walk_to("Lamp2", 1.4);
+    game.hold("light", true);
+    game.run(1.5);
+    game.hold("light", false);
+    let bright = game.brightness("Lamp2");
+
+    game.walk_to("Hearth", 2.0);
+    game.run(25.0);
+    let dim = game.brightness("Lamp2");
+    assert!(dim > 0.0 && dim < bright);
+
+    game.run(40.0);
+    assert_eq!(game.brightness("Lamp2"), 0.0);
 }
