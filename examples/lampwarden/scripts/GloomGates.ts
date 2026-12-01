@@ -29,19 +29,18 @@ export class GloomGates extends Component {
       tag: "gloom",
       transform3d: { x, y: 0.62, z, scaleX: 0.9, scaleY: 1.1, scaleZ: 0.9 },
       mesh3d: { shape: "sphere", albedo: BODY, metallic: 0, roughness: 0.85 },
-      components: [{ type: Gloom, props: { speed } }],
     });
+    body.addComponent(Gloom, { speed });
     this.parts.push(body, this.addEye(name, -0.16), this.addEye(name, 0.16));
   }
 
   private addEye(ownerName: string, offsetX: number): Entity {
-    return this.scene.spawn({
+    const eye = this.scene.spawn({
       name: `${ownerName}Eye`,
       transform3d: { scaleX: 0.11, scaleY: 0.16, scaleZ: 0.08 },
       mesh3d: { shape: "sphere", albedo: EYE, emissive: EYE, emissiveStrength: 1.3 },
-      components: [
-        { type: AttachedPart, props: { ownerName, offsetX, offsetY: 0.16, offsetZ: 0.4 } },
-      ],
     });
+    eye.addComponent(AttachedPart, { ownerName, offsetX, offsetY: 0.16, offsetZ: 0.4 });
+    return eye;
   }
 }
