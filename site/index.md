@@ -1,7 +1,6 @@
 ---
 layout: page
 title: Rust game engine with TypeScript scripts
-titleTemplate: Phi Engine
 pageClass: home
 ---
 
