@@ -178,11 +178,15 @@ fn start_with_rejected_entity() -> (App, Entity, Entity) {
 }
 
 fn set_speed(app: &mut App, entity: Entity, speed: i32) {
+    set_property(app, entity, "speed", speed);
+}
+
+fn set_property(app: &mut App, entity: Entity, name: &str, value: i32) {
     let scripts = app
         .world
         .get_component_mut::<ScriptComponents>(entity)
         .unwrap();
-    scripts.0[0].props.insert("speed".to_string(), speed.into());
+    scripts.0[0].props.insert(name.to_string(), value.into());
 }
 
 #[test]
@@ -229,5 +233,13 @@ fn scripts_keep_a_change_after_an_error_during_the_comparison() {
     assert!(runtime.last_error.is_some(), "the comparison did not cause an error");
 
     app.step_frames(3, 1.0 / 60.0);
+    assert_eq!(position(&app, entity).x, 5.0);
+}
+
+#[test]
+fn scripts_send_a_change_that_a_property_makes_during_the_add() {
+    let (mut app, entity) = start_with("start_position", "StartPosition");
+    set_property(&mut app, entity, "startX", 5);
+    run(&mut app);
     assert_eq!(position(&app, entity).x, 5.0);
 }
