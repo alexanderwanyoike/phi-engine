@@ -1,0 +1,18 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "entryPoints": ["../sdk/index.ts"],
+  "tsconfig": "./tsconfig.sdk.json",
+  "plugin": ["typedoc-plugin-markdown", "typedoc-vitepress-theme"],
+  "out": "./reference",
+  "docsRoot": ".",
+  "name": "SDK reference",
+  "readme": "none",
+  "excludeInternal": true,
+  "excludePrivate": true,
+  "disableSources": true,
+  "hidePageHeader": true,
+  "hideBreadcrumbs": true,
+  "parametersFormat": "table",
+  "interfacePropertiesFormat": "table",
+  "classPropertiesFormat": "table"
+}
