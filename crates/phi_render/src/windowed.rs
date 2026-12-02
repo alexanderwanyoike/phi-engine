@@ -19,8 +19,7 @@ pub struct WindowedRenderer {
 impl WindowedRenderer {
     /// Starts the renderer when the GPU device is ready.
     ///
-    /// It is a future because a browser page must not block while it waits
-    /// for the device.
+    /// docs/RENDERING.md (Graphics Start) gives the reason that this is a future.
     pub async fn new(window: Arc<winit::window::Window>) -> Result<Self, RenderError> {
         let size = window.inner_size();
         let width = size.width.max(1);

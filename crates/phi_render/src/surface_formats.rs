@@ -13,7 +13,7 @@ impl SurfaceFormats {
             .copied()
             .find(|format| format.is_srgb())
             .or_else(|| supported.first().copied())?;
-        // A WebGPU canvas has no sRGB format. Without the sRGB view, the picture is too dark.
+        // docs/RENDERING.md (Graphics Start) gives the reason for the sRGB view.
         Some(Self {
             surface,
             view: surface.add_srgb_suffix(),
