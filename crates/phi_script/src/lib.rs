@@ -87,7 +87,7 @@ impl ScriptRuntime {
         let Some(modified) = latest_script_mtime(&path) else {
             return;
         };
-        if self.last_modified == Some(modified) && self.reload_count > 0 {
+        if self.last_modified == Some(modified) {
             return;
         }
 
