@@ -60,6 +60,13 @@ pub enum ScriptError {
     ProtocolMismatch { found: Option<u32> },
 }
 
+/// Loads a script bundle as a desktop game start does, and gives the same error for a bundle
+/// that cannot load or that has another script protocol.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn check_bundle(bundled_js: &str) -> Result<(), ScriptError> {
+    ScriptHost::new(bundled_js).map(drop)
+}
+
 /// Live scripting runtime resource managed by `ScriptPlugin`.
 pub struct ScriptRuntime {
     scripts: ScriptLoader,
