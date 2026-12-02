@@ -27,7 +27,7 @@ fn screen_after_one_second(example: &str) -> Screen {
 #[test]
 fn the_neon_survivors_hud_shows_the_health_the_level_the_dash_and_the_score() {
     let screen = screen_after_one_second("neon_survivors");
-    for part in ["HP ", "/5", "Level 1", "Dash", "Score "] {
+    for part in ["HP 5/5", "Level 1", "Dash", "Score "] {
         assert!(screen.shows(part), "no {part:?} in {screen}");
     }
     assert_eq!(
@@ -35,13 +35,14 @@ fn the_neon_survivors_hud_shows_the_health_the_level_the_dash_and_the_score() {
         3,
         "health, experience and dash: {screen}"
     );
+    assert_eq!(screen.bars[0], 1.0, "full health: {screen}");
 }
 
 #[test]
 fn the_crystal_runner_hud_shows_the_hull_the_boost_the_level_and_the_score() {
     let screen = screen_after_one_second("crystal_runner_3d");
-    for part in ["Hull ", "/4", "Boost", "Level 1", "Score "] {
+    for part in ["Hull 4/4", "Boost", "Level 1", "Score 0"] {
         assert!(screen.shows(part), "no {part:?} in {screen}");
     }
-    assert_eq!(screen.bars.len(), 2, "hull and boost: {screen}");
+    assert_eq!(screen.bars, [1.0, 1.0], "a full hull and boost: {screen}");
 }
