@@ -179,3 +179,16 @@ fn the_scripts_get_the_viewport_in_ui_units() {
     assert_eq!(transform.rotation, 0.75);
     assert_eq!(transform.z, 1.5);
 }
+
+#[test]
+fn a_property_that_is_not_a_finite_number_gives_an_error_where_the_script_sets_it() {
+    let mut app = start("ui_not_finite");
+    add(&mut app, "BrokenBar", serde_json::json!({}));
+    app.tick(FRAME);
+
+    let error = last_error(&app).expect("the value gives a script error");
+    assert!(
+        error.contains("Bar.value must be a finite number, not NaN"),
+        "{error}"
+    );
+}
