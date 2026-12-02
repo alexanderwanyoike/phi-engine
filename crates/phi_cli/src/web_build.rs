@@ -1,0 +1,48 @@
+//! `phi build --web`: the folder of static files of a web game.
+
+mod engine_source;
+mod file_list;
+mod gzip_report;
+mod output_folder;
+mod tool;
+mod toolchain;
+mod web_build_args;
+mod web_build_error;
+
+use phi_engine::script::{bundle_script, BundleStyle, COMMONJS_SHIM};
+use phi_engine::ProjectSources;
+
+use engine_source::EngineSource;
+use file_list::FileList;
+pub use gzip_report::GzipReport;
+use output_folder::OutputFolder;
+use toolchain::Toolchain;
+pub use web_build_args::WebBuildArgs;
+pub use web_build_error::WebBuildError;
+
+/// The folder in the build for the project files, apart from the engine and page files.
+const GAME_FOLDER: &str = "game";
+const PLACEHOLDER_PAGE: &str = include_str!("../web/index.html");
+
+/// Makes the web build, and gives the gzip sizes of its files.
+pub fn build(args: &WebBuildArgs) -> Result<GzipReport, WebBuildError> {
+    let engine = EngineSource::of_this_phi()?;
+    let tools = Toolchain::new(&engine.wasm_bindgen_version()?);
+    let project = ProjectSources::read(&args.project)?;
+    let scripts_entry = args.project.join(&project.manifest.project.scripts_entry);
+    let scripts = bundle_script(&scripts_entry, BundleStyle::Minified)?;
+
+    let out = OutputFolder::prepare(&args.out)?;
+    out.write(&format!("{GAME_FOLDER}/phi.toml"), &project.manifest_text)?;
+    for (path, text) in &project.scenes {
+        out.write(&format!("{GAME_FOLDER}/{path}"), text)?;
+    }
+    out.write(&format!("{GAME_FOLDER}/scripts.js"), scripts)?;
+    out.write(&format!("{GAME_FOLDER}/shim.js"), COMMONJS_SHIM)?;
+    out.write("index.html", PLACEHOLDER_PAGE)?;
+    engine.build(&tools, &out)?;
+
+    let files = FileList::of(&out)?;
+    files.write(&out)?;
+    GzipReport::measure(&out, &files)
+}

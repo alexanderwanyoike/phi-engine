@@ -1,0 +1,92 @@
+use std::fs;
+use std::path::{Component, Path, PathBuf};
+
+use super::web_build_error::WebBuildError;
+
+/// The file that lists the files of a web build. Its presence marks a folder as a web build.
+pub const FILE_LIST: &str = "files.json";
+
+/// The folder that a web build writes to.
+pub struct OutputFolder {
+    root: PathBuf,
+}
+
+impl OutputFolder {
+    /// Removes an earlier web build in the folder, and makes the folder.
+    pub fn prepare(root: &Path) -> Result<Self, WebBuildError> {
+        if root.join(FILE_LIST).is_file() {
+            fs::remove_dir_all(root).map_err(WebBuildError::io(root))?;
+        }
+        fs::create_dir_all(root).map_err(WebBuildError::io(root))?;
+        Ok(Self {
+            root: root.to_path_buf(),
+        })
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// Writes a file at a relative path with `/` between the parts, and makes its folders.
+    pub fn write(&self, path: &str, contents: impl AsRef<[u8]>) -> Result<(), WebBuildError> {
+        let relative = Path::new(path);
+        if !relative
+            .components()
+            .all(|part| matches!(part, Component::Normal(_)))
+        {
+            return Err(WebBuildError::PathOutsideOutput(relative.to_path_buf()));
+        }
+        let file = self.root.join(relative);
+        if let Some(folder) = file.parent() {
+            fs::create_dir_all(folder).map_err(WebBuildError::io(folder))?;
+        }
+        fs::write(&file, contents).map_err(WebBuildError::io(file))
+    }
+
+    /// The relative paths of all the files, with `/` between the parts, in order.
+    pub fn files(&self) -> Result<Vec<String>, WebBuildError> {
+        let mut files = Vec::new();
+        let mut folders = vec![(self.root.clone(), String::new())];
+        while let Some((folder, prefix)) = folders.pop() {
+            for entry in fs::read_dir(&folder).map_err(WebBuildError::io(&folder))? {
+                let entry = entry.map_err(WebBuildError::io(&folder))?;
+                let name = entry.file_name().to_string_lossy().into_owned();
+                let relative = if prefix.is_empty() {
+                    name
+                } else {
+                    format!("{prefix}/{name}")
+                };
+                if entry.path().is_dir() {
+                    folders.push((entry.path(), relative));
+                } else {
+                    files.push(relative);
+                }
+            }
+        }
+        files.sort();
+        Ok(files)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_cannot_go_outside_the_folder() {
+        let root = std::env::temp_dir().join(format!("phi-output-folder-{}", std::process::id()));
+        let folder = OutputFolder::prepare(&root).unwrap();
+        for path in ["../escape.txt", "/escape.txt", "game/../../escape.txt"] {
+            assert!(
+                matches!(
+                    folder.write(path, "x"),
+                    Err(WebBuildError::PathOutsideOutput(_))
+                ),
+                "{path} was written"
+            );
+        }
+        folder.write("game/inside.txt", "x").unwrap();
+        assert_eq!(folder.files().unwrap(), ["game/inside.txt"]);
+        fs::remove_dir_all(&root).unwrap();
+    }
+}
