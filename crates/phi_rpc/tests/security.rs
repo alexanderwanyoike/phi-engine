@@ -162,3 +162,16 @@ fn a_long_login_line_has_no_effect() {
     });
     assert_eq!(app.world.entity_count(), 0);
 }
+
+#[test]
+fn a_command_with_a_different_protocol_version_closes_the_connection() {
+    let app = send_to_server_with(|session| {
+        let token = serde_json::to_string(&session.token).unwrap();
+        let login = format!(
+            r#"{{"jsonrpc":"2.0","id":1,"method":"session.authenticate","params":{{"token":{token}}}}}"#
+        );
+        let old = r#"{"jsonrpc":"1.0","id":2,"method":"scene.spawn","params":{}}"#;
+        format!("{login}\n{old}\n{SPAWN}\n")
+    });
+    assert_eq!(app.world.entity_count(), 0);
+}
