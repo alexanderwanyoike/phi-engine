@@ -39,22 +39,33 @@ test('Tab moves the focus from the canvas to the next element of the page', asyn
   await expect(page.getByRole('button', { name: 'Next' })).toBeFocused();
 });
 
-test('the game keys do not scroll the page, and the other keys do', async ({ page }) => {
+test('the game keys do not scroll the page, and the other keys keep their default action', async ({
+  page,
+}) => {
   await startLampwarden(page);
   await page.evaluate(() => {
     document.body.style.height = '5000px';
+    const globals = globalThis as unknown as { prevented: Record<string, boolean> };
+    globals.prevented = {};
+    // The window gets each key after the canvas and its listeners.
+    window.addEventListener('keydown', (event) => {
+      globals.prevented[event.code] = event.defaultPrevented;
+    });
   });
-  const scroll = () => page.evaluate(() => window.scrollY);
 
   await page.locator('canvas').focus();
   // Lampwarden moves with the arrow keys and lights a lamp with Space.
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Space');
   await waitFrames(page, 10);
-  expect(await scroll()).toBe(0);
-
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  // A busy page can scroll late, so the test reads the default action of the other key.
   await page.keyboard.press('PageDown');
-  await expect.poll(scroll).toBeGreaterThan(0);
+
+  const prevented = await page.evaluate(
+    () => (globalThis as unknown as { prevented: Record<string, boolean> }).prevented,
+  );
+  expect(prevented).toEqual({ ArrowDown: true, Space: true, PageDown: false });
 });
 
 test('a blur releases the keys and pauses the game for focus, and the focus resumes it', async ({
