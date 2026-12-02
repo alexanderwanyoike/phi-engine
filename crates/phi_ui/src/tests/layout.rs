@@ -109,3 +109,15 @@ fn a_column_puts_its_children_one_below_the_other() {
     assert_eq!(rect_of(&layout, 3), UiRect::new(42.0, 42.0, 100.0, 20.0));
     assert_eq!(rect_of(&layout, 4), UiRect::new(42.0, 70.0, 50.0, 30.0));
 }
+
+#[test]
+fn a_column_aligns_its_children_across_its_direction() {
+    assert_eq!(
+        rect_of(&column_with_align(Align::Center), 4),
+        UiRect::new(67.0, 70.0, 50.0, 30.0)
+    );
+    assert_eq!(
+        rect_of(&column_with_align(Align::End), 4),
+        UiRect::new(92.0, 70.0, 50.0, 30.0)
+    );
+}
