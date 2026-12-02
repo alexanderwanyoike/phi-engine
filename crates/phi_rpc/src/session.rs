@@ -31,7 +31,7 @@ impl RpcSession {
     }
 
     /// Removes the session file of the project, if it exists.
-    pub fn remove(project_dir: &Path) -> io::Result<()> {
+    pub fn remove_from(&self, project_dir: &Path) -> io::Result<()> {
         remove_entry(&data_folder(project_dir).join(SESSION_FILE))
     }
 
