@@ -4,6 +4,7 @@ use js_sys::Promise;
 use phi_engine::script::ScriptSource;
 use phi_engine::{start_in_canvas, LoadedProject};
 use wasm_bindgen::prelude::*;
+use wasm_bindgen_futures::spawn_local;
 use web_sys::HtmlCanvasElement;
 
 use crate::captured_keys::captured_keys;
@@ -42,11 +43,14 @@ export interface GameCallbacks {
 #[wasm_bindgen(unchecked_return_type = "Promise<GameHandle>")]
 pub fn start(canvas: HtmlCanvasElement, files: GameFiles, callbacks: GameCallbacks) -> Promise {
     let (report, started) = PageReport::new(callbacks);
-    report_panics_to(&report);
-    match start_game(canvas, &files, &report) {
-        Ok(handle) => report.set_handle(handle),
-        Err(error) => report.failed(error),
-    }
+    // The start runs after start() returns, so the page has the promise that a panic rejects.
+    spawn_local(async move {
+        report_panics_to(&report);
+        match start_game(canvas, &files, &report) {
+            Ok(handle) => report.set_handle(handle),
+            Err(error) => report.failed(error),
+        }
+    });
     started
 }
 
