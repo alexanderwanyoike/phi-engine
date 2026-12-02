@@ -4,6 +4,7 @@ members = [
     "crates/phi_core",
     "crates/phi_scene",
     "crates/phi_input",
+    "crates/phi_ui",
     "crates/phi_audio",
     "crates/phi_render",
     "crates/phi_script",
@@ -40,10 +41,12 @@ rquickjs = "0.9"
 getrandom = { version = "0.4", features = ["std"] }
 subtle = "2.6"
 libc = "0.2"
+taffy = { version = "0.16", default-features = false, features = ["std", "taffy_tree", "flexbox"] }
 
 phi_core = { path = "crates/phi_core" }
 phi_scene = { path = "crates/phi_scene" }
 phi_input = { path = "crates/phi_input" }
+phi_ui = { path = "crates/phi_ui" }
 phi_audio = { path = "crates/phi_audio" }
 phi_render = { path = "crates/phi_render" }
 phi_script = { path = "crates/phi_script" }
