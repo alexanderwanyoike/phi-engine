@@ -57,5 +57,13 @@ flow through **`phi_scene::SceneCommand`**. This guarantees 100% parity between 
 | Game Logic | TypeScript → JS in embedded QuickJS (`rquickjs`) | TypeScript → JS in browser's native JS engine (`wasm-bindgen`) |
 | Gamepads | `gilrs` | Browser Gamepad API |
 | Audio | `cpal` / `rodio` (with headless fallback) | Web Audio API |
-| Netcode | UDP sockets (LAN & dedicated servers) | WebTransport / WebSocket bridge to same server |
-| MCP Server | Embedded stdio / opt-in, authenticated local TCP JSON-RPC 2.0 | Optional WebSocket bridge during dev |
+| Netcode | UDP sockets (LAN & dedicated servers) | Not in the web build (`live_tools` is off). Later: WebTransport / WebSocket bridge to same server |
+| RPC and MCP Server | Embedded stdio / opt-in, authenticated local TCP JSON-RPC 2.0 | Not in the web build (`live_tools` is off) |
+
+## `phi_engine` Features
+
+`phi_engine` has one default feature, `live_tools`. It adds `phi_rpc`, `phi_mcp` and `phi_net`, the RPC server of the game window (`phi run --rpc`) and the MCP mode (`phi run --mcp`). These tools open network ports or let other programs control a running game, so a game in a browser must not contain them. See [ADR 0005](adr/0005-live-tools-feature.md).
+
+* `phi_cli` uses the default features, so the desktop CLI has all the live tools.
+* The web crate (`phi_web`, a later card) will use `phi_engine` with `default-features = false`.
+* The `web` CI job checks that `cargo tree -p phi_engine --no-default-features --target wasm32-unknown-unknown -e normal` does not list `phi_rpc`, `phi_mcp`, `phi_net`, `rquickjs` or `rodio` (`scripts/check-web-dependencies.sh`). Then it builds the web crates for `wasm32-unknown-unknown` and runs Clippy on them.

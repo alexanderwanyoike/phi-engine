@@ -65,10 +65,10 @@ fn run_mode(args: &[String]) -> RunMode {
             output_path,
             frames,
         }
+    } else if args.iter().any(|a| a == "--rpc") {
+        RunMode::WindowedWithRpc
     } else {
-        RunMode::Windowed {
-            rpc: args.iter().any(|a| a == "--rpc"),
-        }
+        RunMode::Windowed
     }
 }
 
@@ -279,9 +279,15 @@ mod tests {
     #[test]
     fn a_normal_run_does_not_open_a_port() {
         let mode = run_mode(&[]);
-        assert!(matches!(mode, RunMode::Windowed { rpc: false }), "{mode:?}");
+        assert!(matches!(mode, RunMode::Windowed), "{mode:?}");
         let mode = RunMode::default();
-        assert!(matches!(mode, RunMode::Windowed { rpc: false }), "{mode:?}");
+        assert!(matches!(mode, RunMode::Windowed), "{mode:?}");
+    }
+
+    #[test]
+    fn the_rpc_option_opens_a_window_that_phi_rpc_can_control() {
+        let mode = run_mode(&["--rpc".to_owned()]);
+        assert!(matches!(mode, RunMode::WindowedWithRpc), "{mode:?}");
     }
 
     #[test]
