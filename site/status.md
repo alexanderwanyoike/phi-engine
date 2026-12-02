@@ -43,7 +43,7 @@ Phi is in early development. This page compares the planned engine with the curr
 ## Not built
 
 - Textures, model files and animation
-- Shadows, normal maps, image-based lighting and anti-aliasing
+- Shadows, normal maps, image-based lighting and 3D anti-aliasing
 - Physics
 - Text on the screen
 - A visual editor

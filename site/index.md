@@ -116,7 +116,7 @@ You can read all the project files as text and compare their changes in Git. You
 ## What is not built yet
 
 - Textures and model files
-- Shadows and anti-aliasing
+- Shadows and 3D anti-aliasing
 - Physics
 - Text on the screen
 - A visual editor
