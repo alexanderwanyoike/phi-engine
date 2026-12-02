@@ -20,7 +20,7 @@ impl HeadlessRenderer {
     pub fn new(width: u32, height: u32) -> Result<Self, RenderError> {
         let w = width.max(16);
         let h = height.max(16);
-        let adapter = &crate::gpu::headless_gpu().ok_or(RenderError::NoAdapter)?.adapter;
+        let adapter = crate::gpu::headless_adapter().ok_or(RenderError::NoAdapter)?;
 
         let info = adapter.get_info();
         tracing::info!(
