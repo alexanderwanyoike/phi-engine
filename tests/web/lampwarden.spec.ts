@@ -1,29 +1,6 @@
-import { expect, test as base, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, openTestPage, test } from './fixtures';
 import type { GameError, GameFiles } from './testPage';
-
-/** Fails each test that writes an error to the console of the page, or that throws in it. */
-const test = base.extend<{ pageErrors: string[] }>({
-  pageErrors: [
-    async ({ page }, use) => {
-      const errors: string[] = [];
-      page.on('console', (message) => {
-        if (message.type() === 'error') {
-          errors.push(message.text());
-        }
-      });
-      page.on('pageerror', (error) => errors.push(error.message));
-      await use(errors);
-      expect(errors).toEqual([]);
-    },
-    { auto: true },
-  ],
-});
-
-/** Opens the test page, and waits until its module has loaded the engine. */
-const openTestPage = async (page: Page): Promise<void> => {
-  await page.goto('/');
-  await page.waitForFunction(() => window.phi !== undefined);
-};
 
 /** The share of the pixels that differ between two PNG pictures of the same size. */
 const changedShare = (page: Page, before: Buffer, after: Buffer): Promise<number> =>
