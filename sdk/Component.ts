@@ -66,7 +66,7 @@ export abstract class Component {
   }
 
   protected log(message: string): void {
-    this.entity._log(message);
+    this.entity.log(message);
   }
 
   /** Called once when this component becomes active in the scene. */

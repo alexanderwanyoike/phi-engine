@@ -93,7 +93,7 @@ export class Entity {
   }
 
   /** @internal */
-  _log(message: string): void {
+  log(message: string): void {
     this.logger(message);
   }
 }
