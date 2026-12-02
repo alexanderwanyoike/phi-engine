@@ -1,0 +1,103 @@
+import type { Entity } from '../scene/Entity';
+import type { Color } from '../math/Color';
+
+type Value = number | string | boolean;
+
+/**
+ * The last values of an entity that Rust and the scripts both had.
+ *
+ * This runs for each entity in each phase. It reads the fields directly because QuickJS was
+ * much slower when it listed the fields or made JSON text.
+ */
+export class EntityValues {
+  private readonly values: Value[] = [];
+
+  private index = 0;
+
+  private hasChanged = false;
+
+  /** Stores the current values. Returns true if one is different from the last call. */
+  update(entity: Entity): boolean {
+    this.index = 0;
+    this.readTransform2D(entity);
+    this.readSprite2D(entity);
+    this.readTransform3D(entity);
+    this.readMesh3D(entity);
+    this.readPointLight(entity);
+
+    // An error above keeps the flag, so the next call still reports the change.
+    const { hasChanged } = this;
+    this.hasChanged = false;
+    return hasChanged;
+  }
+
+  private readTransform2D({ hasTransform2d, transform2d: t }: Entity): void {
+    this.read(hasTransform2d);
+    if (!hasTransform2d) return;
+    this.read(t.x);
+    this.read(t.y);
+    this.read(t.rotation);
+    this.read(t.scaleX);
+    this.read(t.scaleY);
+    this.read(t.z);
+  }
+
+  private readSprite2D({ sprite2d: s }: Entity): void {
+    this.read(s !== null);
+    if (!s) return;
+    this.readColor(s.color);
+    this.read(s.emissive);
+    this.read(s.shape);
+    this.read(s.visible);
+  }
+
+  private readTransform3D({ hasTransform3d, transform3d: t }: Entity): void {
+    this.read(hasTransform3d);
+    if (!hasTransform3d) return;
+    this.read(t.x);
+    this.read(t.y);
+    this.read(t.z);
+    this.read(t.rotX);
+    this.read(t.rotY);
+    this.read(t.rotZ);
+    this.read(t.scaleX);
+    this.read(t.scaleY);
+    this.read(t.scaleZ);
+  }
+
+  private readMesh3D({ mesh3d: m }: Entity): void {
+    this.read(m !== null);
+    if (!m) return;
+    this.read(m.shape);
+    this.readColor(m.albedo);
+    this.read(m.metallic);
+    this.read(m.roughness);
+    this.readColor(m.emissive);
+    this.read(m.emissiveStrength);
+    this.read(m.visible);
+  }
+
+  private readPointLight({ pointLight: p }: Entity): void {
+    this.read(p !== null);
+    if (!p) return;
+    this.readColor(p.color);
+    this.read(p.intensity);
+    this.read(p.radius);
+  }
+
+  private readColor({ r, g, b, a }: Color): void {
+    this.read(r);
+    this.read(g);
+    this.read(b);
+    this.read(a);
+  }
+
+  private read(value: Value): void {
+    // NaN is never equal to itself, so Rust receives and reports it in each phase.
+    if (this.values[this.index] !== value) {
+      this.values[this.index] = value;
+      this.hasChanged = true;
+    }
+    this.index += 1;
+  }
+}

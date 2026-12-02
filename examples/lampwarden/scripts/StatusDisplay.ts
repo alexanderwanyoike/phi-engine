@@ -1,4 +1,6 @@
-import { Color, Component, Hud, type HudBarDef } from 'phi-engine';
+import { Color } from 'phi-engine/math';
+import { Hud, type HudBarDef } from 'phi-engine/render';
+import { Component } from 'phi-engine/scene';
 import { findComponent } from './findComponent';
 import { Lamp } from './Lamp';
 import { Lantern } from './Lantern';

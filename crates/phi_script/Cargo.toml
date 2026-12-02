@@ -21,3 +21,6 @@ rquickjs.workspace = true
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys.workspace = true
 wasm-bindgen.workspace = true
+
+[dev-dependencies]
+tracing-subscriber.workspace = true

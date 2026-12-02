@@ -1,4 +1,5 @@
-import { Audio, Color } from 'phi-engine';
+import { Audio } from 'phi-engine/audio';
+import { Color } from 'phi-engine/math';
 import { Hittable } from './Hittable';
 import { spawnBurst } from './ParticleFx';
 import { PlayerController } from './PlayerController';

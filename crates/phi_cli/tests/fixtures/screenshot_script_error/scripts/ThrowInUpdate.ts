@@ -1,4 +1,4 @@
-import { Component } from "phi-engine";
+import { Component } from "phi-engine/scene";
 
 /** Causes an error in each frame update. Each later error differs from the first. */
 export class ThrowInUpdate extends Component {

@@ -1,10 +1,11 @@
 //! Unified `phi` CLI & game runner:
-//!   phi run <project_dir> [--screenshot out.png] [--frames N] [--mcp] [--rpc]
+//!   phi run <project_dir> [--screenshot out.png] [--frames N] [--size WxH] [--mcp] [--rpc]
 //!   phi new <dir> [--template <name>] | phi new --list
 //!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|capture|step|mcp-bridge>
 
 mod new_project_error;
 mod package_name;
+mod screenshot_size;
 mod templates;
 
 use std::path::{Path, PathBuf};
@@ -12,6 +13,7 @@ use std::path::{Path, PathBuf};
 use phi_engine::{run_project, RunMode};
 use phi_mcp::McpProxy;
 use phi_rpc::{GameLock, RpcClient, RpcSession};
+use screenshot_size::parse_screenshot_size;
 use serde_json::json;
 
 fn print_usage() {
@@ -27,6 +29,7 @@ fn print_usage() {
          Run Options:\n\
          \t--screenshot <path.png>             Render a headless GPU frame and exit\n\
          \t--frames <N>                        Simulation frames before screenshot (default: 100)\n\
+         \t--size <WIDTHxHEIGHT>               Screenshot size (default: the window size in phi.toml)\n\
          \t--mcp                               Run as embedded headless MCP server over stdio\n\
          \t--rpc                               Let `phi rpc` control the game (off by default)\n\
          \n\
@@ -41,14 +44,18 @@ fn handle_run(args: &[String]) {
         std::process::exit(1);
     };
 
-    if let Err(err) = run_project(project_dir, run_mode(&args[1..])) {
+    let mode = run_mode(&args[1..]).unwrap_or_else(|err| {
+        eprintln!("{err}");
+        std::process::exit(1);
+    });
+    if let Err(err) = run_project(project_dir, mode) {
         eprintln!("Error running project '{project_dir}': {err}");
         std::process::exit(1);
     }
 }
 
-fn run_mode(args: &[String]) -> RunMode {
-    if args.iter().any(|a| a == "--mcp") {
+fn run_mode(args: &[String]) -> Result<RunMode, String> {
+    Ok(if args.iter().any(|a| a == "--mcp") {
         RunMode::McpStdio
     } else if let Some(pos) = args.iter().position(|a| a == "--screenshot") {
         let output_path = args
@@ -61,15 +68,21 @@ fn run_mode(args: &[String]) -> RunMode {
             .and_then(|i| args.get(i + 1))
             .and_then(|s| s.parse().ok())
             .unwrap_or(100);
+        let size = args
+            .iter()
+            .position(|a| a == "--size")
+            .map(|i| parse_screenshot_size(args.get(i + 1).map_or("", String::as_str)))
+            .transpose()?;
         RunMode::Screenshot {
             output_path,
             frames,
+            size,
         }
     } else if args.iter().any(|a| a == "--rpc") {
         RunMode::WindowedWithRpc
     } else {
         RunMode::Windowed
-    }
+    })
 }
 
 fn handle_new(args: &[String]) {
@@ -278,7 +291,7 @@ mod tests {
 
     #[test]
     fn a_normal_run_does_not_open_a_port() {
-        let mode = run_mode(&[]);
+        let mode = run_mode(&[]).unwrap();
         assert!(matches!(mode, RunMode::Windowed), "{mode:?}");
         let mode = RunMode::default();
         assert!(matches!(mode, RunMode::Windowed), "{mode:?}");
@@ -286,7 +299,7 @@ mod tests {
 
     #[test]
     fn the_rpc_option_opens_a_window_that_phi_rpc_can_control() {
-        let mode = run_mode(&["--rpc".to_owned()]);
+        let mode = run_mode(&["--rpc".to_owned()]).unwrap();
         assert!(matches!(mode, RunMode::WindowedWithRpc), "{mode:?}");
     }
 

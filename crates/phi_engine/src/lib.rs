@@ -36,6 +36,7 @@ pub use phi_render as render;
 pub use phi_rpc as rpc;
 pub use phi_scene as scene;
 pub use phi_script as script;
+pub use phi_ui as ui;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use desktop_start::run_windowed;

@@ -1,4 +1,9 @@
-import { Audio, Camera, Color, Component, Hud, Input, Time, Vector3 } from 'phi-engine';
+import { Audio } from 'phi-engine/audio';
+import { Time } from 'phi-engine/game';
+import { Input } from 'phi-engine/input';
+import { Color, Vector3 } from 'phi-engine/math';
+import { Camera, Hud } from 'phi-engine/render';
+import { Component } from 'phi-engine/scene';
 
 export class HoverCraftController extends Component {
   public maxSpeed = 13.0;

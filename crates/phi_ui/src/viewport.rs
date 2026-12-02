@@ -1,0 +1,61 @@
+/// The window that the interface fills, in physical pixels.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct UiViewport {
+    pub width: u32,
+    pub height: u32,
+    /// The display scale of the operating system or the browser, such as 2 on a high-density screen.
+    pub display_scale: f32,
+    /// The text size that the player selects, from 1 to 2.
+    pub text_scale: f32,
+}
+
+impl UiViewport {
+    pub fn new(width: u32, height: u32, display_scale: f32) -> Self {
+        Self {
+            width,
+            height,
+            display_scale,
+            text_scale: 1.0,
+        }
+    }
+
+    /// Physical pixels for each UI unit. A UI unit is one pixel on a 1920 by 1080 window.
+    /// The display scale minimum keeps text readable on a small browser canvas.
+    pub fn scale(&self) -> f32 {
+        let fit = (self.width as f32 / 1920.0).min(self.height as f32 / 1080.0);
+        fit.max(0.75 * self.display_scale)
+    }
+}
+
+impl Default for UiViewport {
+    fn default() -> Self {
+        Self::new(1920, 1080, 1.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scale_at(width: u32, height: u32, display_scale: f32) -> f32 {
+        UiViewport::new(width, height, display_scale).scale()
+    }
+
+    #[test]
+    fn one_ui_unit_is_one_pixel_at_1080p() {
+        assert_eq!(scale_at(1920, 1080, 1.0), 1.0);
+    }
+
+    #[test]
+    fn the_scale_follows_the_smaller_side_of_a_large_window() {
+        assert_eq!(scale_at(2560, 1440, 1.0), 2560.0 / 1920.0);
+        assert_eq!(scale_at(3840, 1600, 1.0), 1600.0 / 1080.0);
+    }
+
+    #[test]
+    fn a_small_window_keeps_three_quarters_of_the_display_scale() {
+        assert_eq!(scale_at(1280, 720, 1.0), 0.75);
+        assert_eq!(scale_at(640, 360, 1.0), 0.75);
+        assert_eq!(scale_at(640, 360, 2.0), 1.5);
+    }
+}

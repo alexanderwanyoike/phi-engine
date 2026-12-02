@@ -1,4 +1,4 @@
-import { Component } from "../../../../../sdk";
+import { Component } from "phi-engine/scene";
 
 /** Causes an error the first time that it starts. */
 export class ThrowOnce extends Component {

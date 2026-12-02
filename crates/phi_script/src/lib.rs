@@ -10,6 +10,7 @@ mod bridge;
 mod browser_host;
 #[cfg(target_arch = "wasm32")]
 mod page_scripts;
+mod protocol;
 #[cfg(not(target_arch = "wasm32"))]
 mod quickjs_host;
 mod script_source;
@@ -47,6 +48,8 @@ pub enum ScriptError {
     Transpile(String),
     #[error("JavaScript runtime error: {0}")]
     Runtime(String),
+    #[error("{}", protocol::mismatch_message(*found))]
+    ProtocolMismatch { found: Option<u32> },
 }
 
 /// Live scripting runtime resource managed by `ScriptPlugin`.
@@ -91,18 +94,28 @@ impl ScriptRuntime {
         };
         match loaded {
             Ok(host) => {
-                if let Some(old) = self.session.take() {
-                    old.despawn_spawned(world);
-                }
+                self.stop_session(world);
                 self.session = Some(ScriptSession::new(host));
                 self.reload_count += 1;
                 self.last_error = None;
                 self.first_error = None;
             }
             Err(err) => {
-                tracing::error!(%err, "Script load failed");
+                tracing::error!(%err, "Script runtime reload failed");
+                if let ScriptError::ProtocolMismatch { .. } = err {
+                    // The game now has a package of another protocol, so the scripts of the
+                    // old bundle stop too.
+                    self.stop_session(world);
+                }
                 self.record_error(err.to_string());
             }
+        }
+    }
+
+    /// Removes the session and the entities that its scripts spawned.
+    fn stop_session(&mut self, world: &mut World) {
+        if let Some(old) = self.session.take() {
+            old.despawn_spawned(world);
         }
     }
 

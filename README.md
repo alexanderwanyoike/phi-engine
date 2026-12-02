@@ -71,7 +71,7 @@ cargo run -p phi_cli -- run examples/neon_survivors --mcp
 
 ```text
 phi-engine/
-├── sdk/                  # Object-oriented TypeScript SDK (Component, Entity, Input, Audio, Camera, Hud)
+├── sdk/                  # TypeScript SDK modules: scene, math, game, input, audio and render
 ├── crates/
 │   ├── phi_core/         # Non-plugin ECS kernel, resources, events, deterministic stages, Plugin trait
 │   ├── phi_scene/        # Declarative 2D/3D .scene.json loader/exporter + unified SceneCommand bus

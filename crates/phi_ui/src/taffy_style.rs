@@ -1,0 +1,71 @@
+use taffy::prelude::{length, AlignItems, FlexDirection, FlexWrap, Size, Style};
+
+use crate::{Align, ContainerProps, ElementProps, Spacer};
+
+/// The taffy style of an element, with all lengths in physical pixels.
+/// Bevy also gives taffy physical pixels, so that taffy rounds each edge to a whole pixel.
+pub(crate) fn style_of(props: &ElementProps, scale: f32) -> Style {
+    match props {
+        ElementProps::Layer(_) => layer_style(),
+        ElementProps::Row(row) => container_style(row, FlexDirection::Row, scale),
+        ElementProps::Column(column) => container_style(column, FlexDirection::Column, scale),
+        ElementProps::Bar(bar) => fixed_size(bar.width * scale, bar.height * scale),
+        ElementProps::Icon(icon) => fixed_size(icon.size * scale, icon.size * scale),
+        ElementProps::Spacer(Spacer::Fixed(size)) => Style {
+            flex_basis: length(size * scale),
+            flex_shrink: 0.0,
+            ..Style::default()
+        },
+        ElementProps::Spacer(Spacer::Grow) => Style {
+            flex_grow: 1.0,
+            ..Style::default()
+        },
+        // A text element has no size until a taffy measure function measures its text.
+        ElementProps::Text(_) => Style::default(),
+    }
+}
+
+/// Bars and icons keep their size, so that a row that is too long overflows and the overflow report finds it.
+fn fixed_size(width: f32, height: f32) -> Style {
+    Style {
+        size: Size {
+            width: length(width),
+            height: length(height),
+        },
+        flex_shrink: 0.0,
+        ..Style::default()
+    }
+}
+
+/// A layer puts its children in a column.
+pub(crate) fn layer_style() -> Style {
+    Style {
+        flex_direction: FlexDirection::Column,
+        align_items: AlignItems::START,
+        ..Style::default()
+    }
+}
+
+fn container_style(props: &ContainerProps, direction: FlexDirection, scale: f32) -> Style {
+    Style {
+        flex_direction: direction,
+        gap: length(props.gap * scale),
+        padding: length(props.padding * scale),
+        align_items: align_items(props.align),
+        flex_wrap: if props.wrap {
+            FlexWrap::Wrap
+        } else {
+            FlexWrap::NoWrap
+        },
+        ..Style::default()
+    }
+}
+
+fn align_items(align: Align) -> AlignItems {
+    match align {
+        Align::Start => AlignItems::START,
+        Align::Center => AlignItems::CENTER,
+        Align::End => AlignItems::END,
+        Align::Stretch => AlignItems::STRETCH,
+    }
+}

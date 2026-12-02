@@ -1,4 +1,5 @@
-import { Color, Component, type Entity, type EntityBlueprint } from 'phi-engine';
+import { Color } from 'phi-engine/math';
+import { Component, type Entity, type EntityBlueprint } from 'phi-engine/scene';
 import { AttachedPart } from './AttachedPart';
 import { GLOOM_HEIGHT, Gloom } from './Gloom';
 

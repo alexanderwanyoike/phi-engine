@@ -25,6 +25,8 @@ Startup (runs once at boot)
 └───────────────────────────────────────────────┘
 ```
 
+While `Time::paused` is `Some`, a frame runs no `FixedUpdate` and the game time (`Time::elapsed`) does not increase. If a system pauses the game during the fixed steps of a frame, the other steps of that frame do not run. The fixed update time that is left stays for the frames after the pause. Thus a pause does not change the result of the fixed updates. The other stages still run, so menus and the interface work while the game is paused. The value of `paused` gives the `PauseReason`.
+
 Because `App::tick(dt)` is completely decoupled from OS windowing, the exact same engine runs in four modes:
 1. **Windowed Desktop Game** (`winit` + `wgpu` + QuickJS + `gilrs` + audio)
 2. **WebAssembly Browser Game** (`winit` web canvas + `wgpu` WebGL2 + native browser JS)
@@ -47,6 +49,16 @@ All scene mutations — whether triggered by:
 * loading a `.scene.json` file
 
 flow through **`phi_scene::SceneCommand`**. This guarantees 100% parity between human editing and agentic editing, and sets up clean undo/redo history for free.
+
+## Game Interface (`phi_ui`)
+
+`phi_ui` depends only on `phi_core` and on `taffy` (MIT) for layout. It does not use `wgpu`, so all its tests run without a GPU.
+
+* **`UiTree`**: The resource that holds the interface elements. Each tree starts at a layer. A layer has an anchor, an offset, a draw order, and the flags `modal` and `visible`. The tree refuses more than 4,096 elements with a clear error.
+* **Units**: A UI unit is one pixel on a 1920 by 1080 window. The scale is the larger of min(width / 1920, height / 1080) and 0.75 times the display scale. Layers stay 32 UI units from the edges.
+* **`UiLayout`**: In `PostUpdate`, `taffy` lays out the rows and columns of each visible layer in physical pixels. Phi then puts each layer at its anchor. Layout runs only after an element, the window size or the text scale changed.
+* **`UiDrawList`**: The shapes of each visible layer in physical pixels, from the lowest draw order to the highest. The interface pass of `phi_render` draws it after the tonemap (see [RENDERING.md](RENDERING.md)).
+* **Checks**: `UiLayout::overflow_report()` finds elements outside the screen. `UiTree::contrast_report()` finds text and bars with less contrast than WCAG requires.
 
 ## Native vs. WebAssembly Matrix
 
