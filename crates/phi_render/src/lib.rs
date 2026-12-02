@@ -7,6 +7,7 @@ mod headless;
 mod mesh_gen;
 mod pass_3d;
 mod pipeline_hdr;
+mod surface_formats;
 mod windowed;
 
 pub use headless::HeadlessRenderer;
@@ -25,6 +26,8 @@ pub enum RenderError {
     Surface(#[from] wgpu::SurfaceError),
     #[error("failed to create surface: {0}")]
     CreateSurface(#[from] wgpu::CreateSurfaceError),
+    #[error("the GPU adapter cannot draw to the window surface")]
+    UnsupportedSurface,
     #[error("failed to save image: {0}")]
     Image(#[from] image::ImageError),
     #[error("GPU readback failed")]
