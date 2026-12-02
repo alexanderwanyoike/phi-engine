@@ -14,7 +14,7 @@ use crate::game_files::{read_game_files, GameFiles};
 use crate::game_handle::GameHandle;
 use crate::page_listener::PageListener;
 use crate::page_report::PageReport;
-use crate::panic_report::report_panics_to;
+use crate::panic_report::{report_panics_to, restore_panic_report};
 
 #[wasm_bindgen(typescript_custom_section)]
 const TYPES: &str = r#"
@@ -45,10 +45,13 @@ pub fn start(canvas: HtmlCanvasElement, files: GameFiles, callbacks: GameCallbac
     let (report, started) = PageReport::new(callbacks);
     // The start runs after start() returns, so the page has the promise that a panic rejects.
     spawn_local(async move {
-        report_panics_to(&report);
+        let previous = report_panics_to(&report);
         match start_game(canvas, &files, &report) {
             Ok(handle) => report.set_handle(handle),
-            Err(error) => report.failed(error),
+            Err(error) => {
+                restore_panic_report(previous);
+                report.failed(error);
+            }
         }
     });
     started
