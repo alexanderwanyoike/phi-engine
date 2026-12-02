@@ -129,3 +129,15 @@ fn clients_without_the_token_cannot_use_up_the_server() {
         .count();
     assert!(closed >= 20, "the server kept {} waiting connections", 40 - closed);
 }
+
+#[test]
+fn a_login_with_a_different_protocol_version_has_no_effect() {
+    let app = send_to_server_with(|session| {
+        let token = serde_json::to_string(&session.token).unwrap();
+        let login = format!(
+            r#"{{"jsonrpc":"1.0","id":1,"method":"session.authenticate","params":{{"token":{token}}}}}"#
+        );
+        format!("{login}\n{SPAWN}\n")
+    });
+    assert_eq!(app.world.entity_count(), 0);
+}
