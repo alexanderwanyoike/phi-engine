@@ -1,6 +1,6 @@
 import { Color } from 'phi-engine/math';
 import { Component } from 'phi-engine/scene';
-import { Bar, Column, Icon, Layer, Row, Text, Theme } from 'phi-engine/ui';
+import { Bar, Column, type ContainerOptions, Icon, Layer, Row, Text, Theme } from 'phi-engine/ui';
 import { findComponent } from './findComponent';
 import { Lamp } from './Lamp';
 import { Lantern } from './Lantern';
@@ -9,6 +9,8 @@ import { Night } from './Night';
 const LOW_OIL = new Color(0.85, 0.34, 0.24);
 const LIT_LAMP = new Color(0.96, 0.8, 0.45);
 const DARK_LAMP = new Color(0.42, 0.46, 0.47);
+/** A row of a bar or icons with its label. */
+const LINE: ContainerOptions = { align: 'center', gap: 12 };
 
 /** Shows the oil, the lamps that burn and the night, and a message at the end of a night. */
 export class StatusDisplay extends Component {
@@ -45,11 +47,8 @@ export class StatusDisplay extends Component {
       new Layer({ anchor: 'top-left' }, [
         new Column({ padding: 16, gap: 12, background: Theme.panel }, [
           this.nightText,
-          new Row({ align: 'center', gap: 12 }, [new Text('Oil'), this.oil]),
-          new Row({ align: 'center', gap: 12 }, [
-            new Row({ gap: 6 }, this.lampIcons),
-            this.burningLampsText,
-          ]),
+          new Row(LINE, [new Text('Oil'), this.oil]),
+          new Row(LINE, [new Row({ gap: 6 }, this.lampIcons), this.burningLampsText]),
         ]),
       ]),
     );

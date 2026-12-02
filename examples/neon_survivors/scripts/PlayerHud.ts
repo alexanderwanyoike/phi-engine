@@ -1,6 +1,6 @@
 import { Color } from 'phi-engine/math';
 import { Component } from 'phi-engine/scene';
-import { Bar, Column, Layer, Row, Text, Theme } from 'phi-engine/ui';
+import { Bar, Column, type ContainerOptions, Layer, Row, Text, Theme } from 'phi-engine/ui';
 import { PlayerController } from './PlayerController';
 
 const HEALTHY = new Color(0.18, 0.88, 0.65);
@@ -9,6 +9,8 @@ const EXPERIENCE = new Color(0.45, 0.95, 0.4);
 const DASH = new Color(0.3, 0.86, 1.0);
 /** The bar shows the low health colour at this share of the health or less. */
 const LOW_HEALTH_SHARE = 0.35;
+/** A row of a bar or icons with its label. */
+const LINE: ContainerOptions = { align: 'center', gap: 12 };
 
 /** Shows the health, the level, the dash and the score of the player on its entity. */
 export class PlayerHud extends Component {
@@ -43,9 +45,9 @@ export class PlayerHud extends Component {
       new Layer({ anchor: 'top-left' }, [
         new Column({ padding: 16, gap: 10, background: Theme.panel }, [
           this.scoreText,
-          new Row({ align: 'center', gap: 12 }, [this.health, this.healthText]),
-          new Row({ align: 'center', gap: 12 }, [this.experience, this.levelText]),
-          new Row({ align: 'center', gap: 12 }, [this.dash, new Text('Dash')]),
+          new Row(LINE, [this.health, this.healthText]),
+          new Row(LINE, [this.experience, this.levelText]),
+          new Row(LINE, [this.dash, new Text('Dash')]),
         ]),
       ]),
     );
