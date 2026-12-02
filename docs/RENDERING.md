@@ -64,7 +64,7 @@ All parameters live in `PostProcessSettings` and can be tweaked live by the Visu
 
 Because `phi_render` separates **Scene Passes** (which write linear HDR light into the shared `Rgba16Float` buffer) from **Post-Processing Passes** (Bloom + Filmic Tonemapping + Saturation/Vibrance), higher-tier rendering plugins slot in cleanly without breaking potato-tier games:
 
-1. **Milestone 1 (Built Now)**: Shared `wgpu` device, `Rgba16Float` HDR target, multi-pass mip-chain bloom, ACES filmic tonemapping + saturation/vibrance grading, world-space neon grid, and instanced 2D SDF/sprite renderer.
+1. **Milestone 1 (Built Now)**: One `wgpu` adapter for all headless renderers in a process (each renderer has its own device), `Rgba16Float` HDR target, multi-pass mip-chain bloom, ACES filmic tonemapping + saturation/vibrance grading, world-space neon grid, and instanced 2D SDF/sprite renderer.
 2. **Milestone 2 — 3D Forward+ PBR Pass**: Slots directly into Stage 1 (rendering into the same `Rgba16Float` HDR target + `Depth32Float` buffer):
    * glTF 2.0 mesh & material loading (albedo, metallic/roughness, normal, emissive maps)
    * Directional sunlight with PCF soft shadows + clustered point/spot lights

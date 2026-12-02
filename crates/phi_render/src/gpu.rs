@@ -6,7 +6,8 @@
 /// it. Separate instances on separate threads crash the Vulkan loader
 /// 1.4.341 in `vkSetDebugUtilsObjectNameEXT`, and adapter requests on
 /// separate threads at the same time fail in the wgpu 23 EGL back end with
-/// `BadAccess` (see `tests/parallel_renderers.rs`).
+/// `BadAccess` (see `tests/parallel_renderers.rs`). If the process finds
+/// no adapter, it does not try again.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn headless_adapter() -> Option<&'static wgpu::Adapter> {
     static ADAPTER: std::sync::OnceLock<Option<wgpu::Adapter>> = std::sync::OnceLock::new();
