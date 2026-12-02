@@ -175,3 +175,16 @@ fn a_command_with_a_different_protocol_version_closes_the_connection() {
     });
     assert_eq!(app.world.entity_count(), 0);
 }
+
+#[test]
+fn a_client_that_must_wait_gets_a_clear_message() {
+    let server = idle_server();
+    let waiting: Vec<TcpStream> = (0..40)
+        .map(|_| TcpStream::connect(server.session().addr).unwrap())
+        .collect();
+    let mut text = String::new();
+    let mut last = &waiting[39];
+    last.set_read_timeout(Some(Duration::from_secs(1))).unwrap();
+    let _ = last.read_to_string(&mut text);
+    assert!(text.contains("busy"), "{text:?}");
+}
