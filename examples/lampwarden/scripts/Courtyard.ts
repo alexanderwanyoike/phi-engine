@@ -8,7 +8,7 @@ export class Courtyard extends Component {
   private obstacles: Obstacle[] = [];
 
   override onStart(): void {
-    this.obstacles = this.scene.findByTag('solid').map(Courtyard.toObstacle);
+    this.obstacles = this.scene.findByTag('solid').map((entity) => Courtyard.toObstacle(entity));
   }
 
   /** Moves a circle out of each solid entity, one entity at a time. */
