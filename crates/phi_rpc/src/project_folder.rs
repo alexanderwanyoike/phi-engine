@@ -1,4 +1,4 @@
-use std::fs::{self, File};
+use std::fs;
 use std::io::{self, Read};
 use std::path::{Component, Path, PathBuf};
 
@@ -51,13 +51,21 @@ impl ProjectFolder {
             )));
         }
         let root = fs::canonicalize(&self.project_dir)?;
-        let file = fs::canonicalize(root.join(path))?;
-        let metadata = fs::metadata(&file)?;
-        if !file.starts_with(&root) || !metadata.is_file() {
-            return Err(invalid_input(format!(
-                "'{}' is not a normal file in the project",
-                path.display()
-            )));
+        // Give the same error for each failure here, so that a link does not show what is outside.
+        let not_found = || invalid_input(format!("'{}' is not a normal file in the project", path.display()));
+        let file = fs::canonicalize(root.join(path)).map_err(|_| not_found())?;
+        if !file.starts_with(&root) {
+            return Err(not_found());
+        }
+        // Do not wait if the file is now a FIFO, and check the file that is open.
+        let mut options = fs::OpenOptions::new();
+        options.read(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::custom_flags(&mut options, libc::O_NONBLOCK);
+        let open = options.open(&file).map_err(|_| not_found())?;
+        let metadata = open.metadata()?;
+        if !metadata.is_file() {
+            return Err(not_found());
         }
         if metadata.len() > MAX_SCENE_BYTES {
             return Err(invalid_input(format!(
@@ -66,9 +74,7 @@ impl ProjectFolder {
             )));
         }
         let mut json = Vec::new();
-        File::open(&file)?
-            .take(MAX_SCENE_BYTES)
-            .read_to_end(&mut json)?;
+        open.take(MAX_SCENE_BYTES).read_to_end(&mut json)?;
         serde_json::from_slice(&json).map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))
     }
 }

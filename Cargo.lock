@@ -1697,6 +1697,7 @@ name = "phi_rpc"
 version = "0.1.0"
 dependencies = [
  "getrandom",
+ "libc",
  "phi_core",
  "phi_input",
  "phi_render",
