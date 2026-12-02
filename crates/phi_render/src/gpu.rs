@@ -42,7 +42,7 @@ fn choose_headless_adapter() -> Option<wgpu::Adapter> {
 
 /// The device limits that a renderer asks for on an adapter with these limits.
 ///
-/// docs/RENDERING.md (Graphics Start) gives the reason for the WebGL2 base.
+/// docs/adr/0004-webgl2-first-on-the-web.md gives the reason for the WebGL2 base.
 pub(crate) fn required_limits(adapter_limits: wgpu::Limits) -> wgpu::Limits {
     wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter_limits)
 }
