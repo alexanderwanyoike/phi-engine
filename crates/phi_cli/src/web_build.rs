@@ -11,6 +11,7 @@ mod web_build_args;
 mod web_build_error;
 
 use phi_engine::script::{bundle_script, check_bundle, BundleStyle, COMMONJS_SHIM};
+use phi_engine::ui::BUNDLED_FONT_LICENSE;
 use phi_engine::{ProjectSources, MANIFEST_FILE};
 
 use engine_source::EngineSource;
@@ -48,6 +49,10 @@ pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
     for (path, bytes) in &project.fonts {
         out.write(&format!("{GAME_FOLDER}/{path}"), bytes)?;
     }
+    out.write(
+        &format!("{GAME_FOLDER}/fonts/OFL.txt"),
+        BUNDLED_FONT_LICENSE,
+    )?;
     out.write(&format!("{GAME_FOLDER}/scripts.js"), scripts)?;
     out.write(&format!("{GAME_FOLDER}/shim.js"), COMMONJS_SHIM)?;
     out.write("index.html", PLACEHOLDER_PAGE)?;
