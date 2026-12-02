@@ -65,7 +65,7 @@ impl UiFonts {
     }
 
     /// The font size and line height in physical pixels of a text size token in this viewport.
-    /// The font size gives capital letters the height of the token, so another font keeps the minimum.
+    /// The font size comes from the cap height of the interface font, so its capital letters have the letter height of the token.
     pub fn metrics(&self, size: TextSize, viewport: &UiViewport) -> Metrics {
         let letter_height = size.letter_height() * viewport.scale() * viewport.text_scale;
         let font_size = letter_height / self.cap_height;
