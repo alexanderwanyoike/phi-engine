@@ -1,0 +1,52 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+# Trusted publishing gets a short-lived npm credential from the OIDC token, so the repository has no npm token.
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The full history has origin/main, so the next step can find the tagged commit on it.
+          fetch-depth: 0
+      - name: Check that the tagged commit is on main
+        run: |
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::Tag $GITHUB_REF_NAME is not on main. Tag a merge commit of a release PR."
+            exit 1
+          fi
+      - name: Check that the tag is the SDK version
+        run: |
+          version="$(node -p "require('./sdk/package.json').version")"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not agree with sdk/package.json version $version."
+            exit 1
+          fi
+      # No dependency cache, so a cache from another workflow cannot change what this job publishes.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      # Staged publishing needs npm 11.15.0 or later. Node 24 can come with an older npm.
+      - name: Install npm
+        run: npm install --global npm@11.21.3
+      - name: Install the workspace packages
+        run: yarn install --frozen-lockfile
+      - name: Format check
+        run: yarn format:check
+      - name: Type check
+        run: yarn typecheck
+      - name: Lint
+        run: yarn lint
+      # A staged version is not public. The owner approves it with 2FA on npmjs.com or with npm stage approve.
+      - name: Stage the package on npm
+        working-directory: sdk
+        run: npm stage publish
