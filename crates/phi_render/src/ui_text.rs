@@ -59,7 +59,6 @@ impl UiText {
             bottom: height as i32,
         };
         let mut result = Ok(());
-        self.ready.clear();
         for (layer, renderer) in draw_list.layers.iter().zip(&mut self.renderers) {
             let areas = layer.texts.iter().filter_map(|text| {
                 Some(TextArea {
@@ -101,9 +100,11 @@ impl UiText {
         }
     }
 
-    /// Lets the atlas remove the glyphs that this frame did not use.
+    /// Lets the atlas remove the glyphs that this frame did not use. A text renderer keeps its
+    /// glyphs until the next `prepare`, so no layer is ready until the next frame prepares it.
     pub(crate) fn finish_frame(&mut self) {
         self.atlas.trim();
+        self.ready.clear();
     }
 }
 
