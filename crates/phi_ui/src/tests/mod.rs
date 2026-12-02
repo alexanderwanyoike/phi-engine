@@ -1,6 +1,7 @@
 mod button;
 mod contrast;
 mod draw_list;
+mod focus_modal;
 mod focus_mouse;
 mod focus_order;
 mod focus_repeat;
