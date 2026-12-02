@@ -21,6 +21,8 @@ mod game_handle;
 #[cfg(target_arch = "wasm32")]
 mod page_listener;
 #[cfg(target_arch = "wasm32")]
+mod page_report;
+#[cfg(target_arch = "wasm32")]
 mod panic_report;
 #[cfg(target_arch = "wasm32")]
 mod start;

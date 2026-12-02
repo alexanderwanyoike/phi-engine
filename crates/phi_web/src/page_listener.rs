@@ -1,45 +1,28 @@
-use js_sys::{Function, Promise};
+use std::rc::Rc;
+
 use phi_engine::{HostError, HostListener};
 use wasm_bindgen::JsValue;
 
-use crate::game_callbacks::GameCallbacks;
 use crate::game_error::GameError;
+use crate::page_report::PageReport;
 
-/// Settles the start promise of the page, and then gives later errors to `onError`.
+/// Gives the start and the failures of the window host to the page report.
 pub(crate) struct PageListener {
-    start: Option<(Function, Function)>,
-    callbacks: GameCallbacks,
+    report: Rc<PageReport>,
 }
 
 impl PageListener {
-    /// The listener, and the promise that settles when the game starts or fails to start.
-    pub(crate) fn new(callbacks: GameCallbacks) -> (Self, Promise) {
-        let mut start = None;
-        let promise = Promise::new(&mut |resolve, reject| start = Some((resolve, reject)));
-        let listener = Self { start, callbacks };
-        (listener, promise)
+    pub(crate) fn new(report: Rc<PageReport>) -> Self {
+        Self { report }
     }
 }
 
 impl HostListener for PageListener {
     fn started(&mut self) {
-        if let Some((resolve, _)) = self.start.take() {
-            // A resolve function of a promise does not throw.
-            resolve
-                .call0(&JsValue::UNDEFINED)
-                .expect("resolve does not throw");
-        }
+        self.report.started(&JsValue::UNDEFINED);
     }
 
     fn failed(&mut self, error: HostError) {
-        let error = GameError::from(error);
-        match self.start.take() {
-            Some((_, reject)) => {
-                reject
-                    .call1(&JsValue::UNDEFINED, &error.into())
-                    .expect("reject does not throw");
-            }
-            None => self.callbacks.report(error),
-        }
+        self.report.failed(GameError::from(error));
     }
 }

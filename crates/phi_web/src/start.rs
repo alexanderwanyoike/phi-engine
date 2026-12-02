@@ -10,6 +10,7 @@ use crate::game_error::GameError;
 use crate::game_files::{read_game_files, GameFiles};
 use crate::game_handle::GameHandle;
 use crate::page_listener::PageListener;
+use crate::page_report::PageReport;
 use crate::panic_report::report_panics_to;
 
 #[wasm_bindgen(typescript_custom_section)]
@@ -46,9 +47,14 @@ pub async fn start(
     let project = LoadedProject::from_sources(&manifest, scenes, ScriptSource::Page)
         .map_err(GameError::from)?;
     let app = project.build_app(true).map_err(GameError::from)?;
-    let (listener, started) = PageListener::new(callbacks);
-    let control =
-        start_in_canvas(app, project.window_config(), canvas, listener).map_err(GameError::from)?;
+    let (report, started) = PageReport::new(callbacks);
+    let control = start_in_canvas(
+        app,
+        project.window_config(),
+        canvas,
+        PageListener::new(report),
+    )
+    .map_err(GameError::from)?;
     JsFuture::from(started).await?;
     Ok(GameHandle::new(
         control,
