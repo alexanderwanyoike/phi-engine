@@ -4,7 +4,7 @@ use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::path::Path;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use phi_core::App;
 use phi_rpc::{ProjectFolder, RpcDispatcher, RpcSession, RpcTcpServer};
@@ -81,4 +81,37 @@ fn an_invalid_line_after_the_token_closes_the_connection() {
         format!("{login}\n{SPAWN}\nPOST / HTTP/1.1\n{SPAWN}\n")
     });
     assert_eq!(app.world.entity_count(), 1);
+}
+
+fn idle_server() -> RpcTcpServer {
+    let project = ProjectFolder::new(env!("CARGO_TARGET_TMPDIR"));
+    RpcTcpServer::start(RpcDispatcher::new(64, 64, project)).unwrap()
+}
+
+/// Returns true if the server closed the connection.
+fn is_closed(mut stream: &TcpStream, wait: Duration) -> bool {
+    stream.set_read_timeout(Some(wait)).unwrap();
+    match stream.read(&mut [0; 512]) {
+        Ok(0) => true,
+        Ok(_) => is_closed(stream, wait),
+        Err(err) => !matches!(
+            err.kind(),
+            std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+        ),
+    }
+}
+
+#[test]
+fn a_slow_first_line_does_not_keep_the_connection() {
+    let server = idle_server();
+    let stream = TcpStream::connect(server.session().addr).unwrap();
+    let mut writer = stream.try_clone().unwrap();
+    thread::spawn(move || {
+        while writer.write_all(b" ").is_ok() {
+            thread::sleep(Duration::from_millis(500));
+        }
+    });
+    let start = Instant::now();
+    assert!(is_closed(&stream, Duration::from_secs(12)), "the server kept the connection");
+    assert!(start.elapsed() < Duration::from_secs(7), "{:?}", start.elapsed());
 }
