@@ -17,15 +17,20 @@ fn package_json(folder: &Path) -> Value {
         .unwrap_or_else(|err| panic!("{} is not valid JSON: {err}", path.display()))
 }
 
-fn example_folders() -> Vec<PathBuf> {
-    let mut folders: Vec<PathBuf> = fs::read_dir(repository().join("examples"))
-        .expect("the examples folder")
-        .map(|entry| entry.expect("an examples entry").path())
+/// Gives the Phi projects (folders with a `phi.toml`) in a folder of the repository.
+fn project_folders(parent: &str) -> Vec<PathBuf> {
+    let mut folders: Vec<PathBuf> = fs::read_dir(repository().join(parent))
+        .unwrap_or_else(|err| panic!("cannot read the {parent} folder: {err}"))
+        .map(|entry| entry.expect("a folder entry").path())
         .filter(|path| path.join("phi.toml").is_file())
         .collect();
     folders.sort();
-    assert!(!folders.is_empty(), "no example projects found");
+    assert!(!folders.is_empty(), "no projects found in {parent}");
     folders
+}
+
+fn example_folders() -> Vec<PathBuf> {
+    project_folders("examples")
 }
 
 #[test]
