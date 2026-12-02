@@ -41,7 +41,9 @@ export class Warden extends Component {
   override onFixedUpdate(dt: number): void {
     if (!this.playState.isActive) return;
 
-    const direction = Input.vector("move_x", "move_z");
+    // Forward is up the screen, which is the negative z direction.
+    const input = Input.vector("move_x", "move_forward");
+    const direction = new Vector2(input.x, -input.y);
     const isMoving = direction.lengthSquared() > 0.01;
     const isSprinting = isMoving && Input.action("sprint");
     if (isSprinting) this.lantern.use(this.sprintOilPerSecond * dt);

@@ -58,7 +58,7 @@ impl Game {
 
     fn walk(&mut self, x: f32, z: f32) {
         self.input().set_synthetic_axis("move_x", x);
-        self.input().set_synthetic_axis("move_z", z);
+        self.input().set_synthetic_axis("move_forward", -z);
     }
 
     fn hold(&mut self, action: &str, held: bool) {

@@ -22,7 +22,7 @@ positive = [{ device = "key", code = "D" }, { device = "key", code = "Right" }]
 negative = [{ device = "key", code = "A" }, { device = "key", code = "Left" }]
 gamepad_axis = "LeftStickX"
 
-[input.axes.move_z]
-positive = [{ device = "key", code = "S" }, { device = "key", code = "Down" }]
-negative = [{ device = "key", code = "W" }, { device = "key", code = "Up" }]
+[input.axes.move_forward]
+positive = [{ device = "key", code = "W" }, { device = "key", code = "Up" }]
+negative = [{ device = "key", code = "S" }, { device = "key", code = "Down" }]
 gamepad_axis = "LeftStickY"
