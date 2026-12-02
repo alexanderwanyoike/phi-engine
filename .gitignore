@@ -7,3 +7,7 @@ node_modules/
 dist/
 .DS_Store
 .env
+
+# The browser tests build these files.
+/tests/web/page/build/
+/tests/web/test-results/
