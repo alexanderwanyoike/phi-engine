@@ -1,4 +1,4 @@
-use taffy::prelude::{length, AlignItems, FlexDirection, Rect, Size, Style};
+use taffy::prelude::{length, AlignItems, FlexDirection, FlexWrap, Rect, Size, Style};
 
 use crate::{Align, ContainerProps, ElementProps};
 
@@ -45,6 +45,11 @@ fn container_style(props: &ContainerProps, direction: FlexDirection, scale: f32)
             bottom: padding,
         },
         align_items: align_items(props.align),
+        flex_wrap: if props.wrap {
+            FlexWrap::Wrap
+        } else {
+            FlexWrap::NoWrap
+        },
         ..Style::default()
     }
 }
