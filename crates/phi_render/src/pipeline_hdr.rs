@@ -698,7 +698,7 @@ impl HdrPipeline {
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        world: &World,
+        world: &mut World,
         output_view: &wgpu::TextureView,
     ) {
         let camera = world

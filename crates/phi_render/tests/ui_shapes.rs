@@ -49,7 +49,7 @@ fn render(draw_list: Option<UiDrawList>) -> Picture {
     }
     let mut renderer = HeadlessRenderer::new(WIDTH, HEIGHT).expect("headless renderer");
     Picture {
-        pixels: renderer.render_to_rgba8(&world).expect("a frame"),
+        pixels: renderer.render_to_rgba8(&mut world).expect("a frame"),
     }
 }
 
