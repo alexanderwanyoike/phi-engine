@@ -45,6 +45,9 @@ pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
     for (path, text) in &project.scenes {
         out.write(&format!("{GAME_FOLDER}/{path}"), text)?;
     }
+    for (path, bytes) in &project.fonts {
+        out.write(&format!("{GAME_FOLDER}/{path}"), bytes)?;
+    }
     out.write(&format!("{GAME_FOLDER}/scripts.js"), scripts)?;
     out.write(&format!("{GAME_FOLDER}/shim.js"), COMMONJS_SHIM)?;
     out.write("index.html", PLACEHOLDER_PAGE)?;
