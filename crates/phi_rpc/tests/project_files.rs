@@ -110,3 +110,16 @@ fn a_capture_replaces_a_symbolic_link_and_not_its_target() {
     assert!(fs::symlink_metadata(&saved).unwrap().is_file());
     assert_eq!(result["saved_path"], json!(saved));
 }
+
+#[cfg(unix)]
+#[test]
+fn phi_does_not_write_through_a_link_in_the_data_folder() {
+    let target = project("ignore_link_target").join("victim.txt");
+    fs::write(&target, "keep").unwrap();
+    let project = project("ignore_link");
+    fs::create_dir_all(project.join(".phi")).unwrap();
+    std::os::unix::fs::symlink(&target, project.join(".phi/.gitignore")).unwrap();
+    server().session().save(&project).unwrap();
+    assert_eq!(fs::read_to_string(&target).unwrap(), "keep");
+    assert_eq!(fs::read_to_string(project.join(".phi/.gitignore")).unwrap(), "*\n");
+}
