@@ -46,16 +46,18 @@ examples/crystal_runner_3d/
 
 ## Live RPC, CLI, and MCP
 
-Every running `phi run` window exposes a local TCP JSON-RPC 2.0 server at `127.0.0.1:7742`:
+A normal `phi run` window does not open a port. To control a game from other tools, start it with `--rpc`. The game then opens a JSON-RPC 2.0 port on `127.0.0.1` and saves its address and a new secret token in `<project>/.phi/rpc.json`. On Linux and macOS, only you can read that file. Git ignores the folder. While the game runs, it holds a lock on `.phi/rpc.lock`, and `phi rpc` connects only when a game holds that lock. See [ADR 0003](docs/adr/0003-opt-in-authenticated-rpc.md).
 
 ```bash
-cargo run -p phi_cli -- rpc state
-cargo run -p phi_cli -- rpc bloom 0.65
-cargo run -p phi_cli -- rpc saturation 1.30
-cargo run -p phi_cli -- rpc capture live_frame.png
+cargo run -p phi_cli -- run examples/neon_survivors --rpc
+
+# In a second terminal. The commands read the session file of the project.
+cargo run -p phi_cli -- rpc --project examples/neon_survivors state
+cargo run -p phi_cli -- rpc --project examples/neon_survivors bloom 0.65
+cargo run -p phi_cli -- rpc --project examples/neon_survivors capture live_frame.png
 
 # Attach an MCP host directly to a running game window
-cargo run -p phi_cli -- rpc mcp-bridge
+cargo run -p phi_cli -- rpc --project examples/neon_survivors mcp-bridge
 
 # Or run a project headlessly as an embedded MCP stdio server
 cargo run -p phi_cli -- run examples/neon_survivors --mcp

@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-/// Default localhost address for Phi Engine's native JSON-RPC 2.0 server.
-pub const DEFAULT_RPC_ADDR: &str = "127.0.0.1:7742";
+/// The first request on each connection. Its `token` must be the token of the session.
+pub const AUTHENTICATE_METHOD: &str = "session.authenticate";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RpcRequest {

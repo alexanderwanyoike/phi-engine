@@ -13,6 +13,7 @@ We harden Phi Engine by **building real games** at every milestone.
 - [x] `phi_render`: `wgpu` HDR pipeline (`Rgba16Float`) + 5-level mip-chain Bloom + ACES/Vibrance/Saturation color grading + 2D instanced SDF/sprite renderer + headless PNG capture
 - [x] `phi_script`: TypeScript/JS scripting plugin (embedded QuickJS on desktop + `bun` TS transpilation + hot-reload)
 - [x] `phi_mcp`: Live MCP JSON-RPC 2.0 server (`engine_get_state`, `scene_*`, `render_set_post_process`, `render_capture_viewport`, `playtest_*`)
+- [x] Opt-in, authenticated RPC port: `phi run --rpc` and `phi rpc --project <dir>` (ADR 0003)
 
 ## Milestone 1 — Dogfood Game #1: *Neon Survivors* (2D Arcade) (Initial Playable Vertical Slice Complete)
 - [x] Playable windowed 2D top-down neon arena shooter/survivors in `examples/neon_survivors`

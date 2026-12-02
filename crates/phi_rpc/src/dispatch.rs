@@ -1,34 +1,42 @@
-use std::path::PathBuf;
-
 use phi_core::{App, Time};
 use phi_input::InputState;
 use phi_render::HeadlessRenderer;
 use phi_scene::{
     Camera2D, Camera3D, PostProcessPatch, PostProcessSettings, SceneCommand, SpawnEntityArgs,
-    SpawnMesh3DArgs, UpdateEntityArgs, apply_scene_command, export_scene, load_scene_from_file,
+    SpawnMesh3DArgs, UpdateEntityArgs, apply_scene_command, export_scene, load_scene_into_world,
     snapshot_entities,
 };
+use serde::Deserialize;
 use serde_json::{Value, json};
+
+use crate::project_folder::ProjectFolder;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CaptureArgs {
+    #[serde(default = "default_capture_name")]
+    file_name: String,
+}
+
+fn default_capture_name() -> String {
+    "viewport.png".to_string()
+}
 
 /// Stateful dispatcher executing Phi Engine's native JSON-RPC methods against an `App`.
 pub struct RpcDispatcher {
     renderer: Option<HeadlessRenderer>,
     capture_width: u32,
     capture_height: u32,
-}
-
-impl Default for RpcDispatcher {
-    fn default() -> Self {
-        Self::new(1280, 720)
-    }
+    project: ProjectFolder,
 }
 
 impl RpcDispatcher {
-    pub fn new(capture_width: u32, capture_height: u32) -> Self {
+    pub fn new(capture_width: u32, capture_height: u32, project: ProjectFolder) -> Self {
         Self {
             renderer: None,
             capture_width,
             capture_height,
+            project,
         }
     }
 
@@ -113,8 +121,11 @@ impl RpcDispatcher {
                     .get("path")
                     .and_then(|v| v.as_str())
                     .ok_or_else(|| "missing string field 'path'".to_string())?;
-                let entities = load_scene_from_file(&mut app.world, std::path::Path::new(path))
+                let document = self
+                    .project
+                    .read_scene(std::path::Path::new(path))
                     .map_err(|e| e.to_string())?;
+                let entities = load_scene_into_world(&mut app.world, &document);
                 Ok(json!({ "loaded_entities": entities.len(), "path": path }))
             }
             "render.post_process" => {
@@ -125,16 +136,18 @@ impl RpcDispatcher {
                 serde_json::to_value(res).map_err(|e| e.to_string())
             }
             "render.capture" => {
-                let out_path = params
-                    .get("output_path")
-                    .and_then(|v| v.as_str())
-                    .map(PathBuf::from)
-                    .unwrap_or_else(|| PathBuf::from("/tmp/phi_viewport.png"));
+                let params = if params.is_null() { json!({}) } else { params };
+                let args: CaptureArgs = serde_json::from_value(params)
+                    .map_err(|e| format!("invalid capture args: {e}"))?;
                 let renderer = self.ensure_renderer()?;
-                renderer
-                    .render_to_png(&app.world, &out_path)
+                let png = renderer
+                    .render_to_png_bytes(&app.world)
                     .map_err(|e| e.to_string())?;
                 let (width, height) = renderer.dimensions();
+                let out_path = self
+                    .project
+                    .save_capture(&args.file_name, &png)
+                    .map_err(|e| e.to_string())?;
                 Ok(json!({
                     "saved_path": out_path,
                     "width": width,

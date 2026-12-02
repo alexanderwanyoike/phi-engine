@@ -58,4 +58,4 @@ flow through **`phi_scene::SceneCommand`**. This guarantees 100% parity between 
 | Gamepads | `gilrs` | Browser Gamepad API |
 | Audio | `cpal` / `rodio` (with headless fallback) | Web Audio API |
 | Netcode | UDP sockets (LAN & dedicated servers) | WebTransport / WebSocket bridge to same server |
-| MCP Server | Embedded stdio / local TCP JSON-RPC 2.0 | Optional WebSocket bridge during dev |
+| MCP Server | Embedded stdio / opt-in, authenticated local TCP JSON-RPC 2.0 | Optional WebSocket bridge during dev |

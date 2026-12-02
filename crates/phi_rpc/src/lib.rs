@@ -4,15 +4,25 @@
 //! deterministic playtesting flow through `phi_rpc`. `phi_mcp` and `phi_cli` are
 //! thin adapters layered cleanly on top of this crate.
 
+mod project_folder;
 mod client;
+mod data_folder;
 mod dispatch;
+mod game_lock;
+mod line_reader;
 mod protocol;
 mod server;
+mod session;
+mod token;
 
+pub use project_folder::ProjectFolder;
 pub use client::{RpcClient, RpcClientError};
 pub use dispatch::RpcDispatcher;
-pub use protocol::{DEFAULT_RPC_ADDR, RpcErrorObject, RpcRequest, RpcResponse};
+pub use game_lock::GameLock;
+pub use protocol::{AUTHENTICATE_METHOD, RpcErrorObject, RpcRequest, RpcResponse};
 pub use server::RpcTcpServer;
+pub use session::RpcSession;
+pub use token::RpcToken;
 
 #[cfg(test)]
 mod tests {
@@ -27,11 +37,17 @@ mod tests {
         let mut app = App::new();
         app.add_plugin(ScenePlugin)
             .add_plugin(InputPlugin::default());
-        let mut server = RpcTcpServer::bind("127.0.0.1:0").unwrap();
-        let addr = server.local_addr().to_string();
+        let mut server = RpcTcpServer::start(RpcDispatcher::new(
+            320,
+            180,
+            // This test saves no capture.
+            ProjectFolder::new(std::env::temp_dir()),
+        ))
+        .unwrap();
+        let session = server.session().clone();
 
         let client_handle = std::thread::spawn(move || {
-            let mut client = RpcClient::connect(&addr).unwrap();
+            let mut client = RpcClient::connect(&session).unwrap();
             let spawned = client
                 .call(
                     "scene.spawn3d",
