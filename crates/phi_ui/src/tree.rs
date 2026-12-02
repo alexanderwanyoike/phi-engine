@@ -19,6 +19,12 @@ impl UiTree {
     }
 
     pub fn insert(&mut self, id: ElementId, element: Element) -> Result<(), UiTreeError> {
+        if self.elements.len() >= Self::MAX_ELEMENTS {
+            return Err(UiTreeError::ElementLimit {
+                id,
+                limit: Self::MAX_ELEMENTS,
+            });
+        }
         match element.parent {
             Some(parent) => self.children.entry(parent).or_default().push(id),
             None => self.layers.push(id),
