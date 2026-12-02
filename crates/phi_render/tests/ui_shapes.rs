@@ -210,3 +210,27 @@ fn more_than_256_shapes_all_draw() {
         assert_color(&picture, x, y, LEAF, &format!("shape {index}"));
     }
 }
+
+#[test]
+fn an_outline_with_no_corner_radius_has_square_corners() {
+    let rect = UiRect::new(100.0, 60.0, 40.0, 40.0);
+    let outline = ShapeKind::Outline { width: 4.0 };
+    let picture = render(Some(UiDrawList {
+        layers: vec![layer(1, vec![shape(outline, rect, FOCUS, 0.0)])],
+    }));
+
+    assert_color(
+        &picture,
+        100,
+        60,
+        FOCUS,
+        "the top-left corner of the outline",
+    );
+    assert_color(
+        &picture,
+        139,
+        99,
+        FOCUS,
+        "the bottom-right corner of the outline",
+    );
+}
