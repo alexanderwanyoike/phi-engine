@@ -45,6 +45,14 @@ Phi Engine solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `
 └────────────────────────────────────────────────────────────────┘
 ```
 
+## Graphics Start
+
+`WindowedRenderer::new` is `async`. A browser page must not block while it waits for the GPU adapter and device. The desktop window host waits for the renderer with `pollster::block_on`.
+
+- **Limits**: each renderer asks for `Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits())`. The WebGL2 base has no storage buffers and no compute, so a WebGL2 adapter can give it. The texture sizes come from the adapter, so a large window or canvas is not limited to 2048 pixels.
+- **sRGB output**: the renderer uses an sRGB surface format when the surface has one. If the surface has no sRGB format (a WebGPU canvas), the renderer adds the sRGB form of the format to `view_formats` and draws through an sRGB view. Without this view, the picture is too dark.
+- **Web back end**: the web build uses the `wgpu` `webgl` feature and not `webgpu`. In a test with a real GPU, WebGPU started with no error but showed a black canvas. WebGL2 showed the correct picture.
+
 ## Tunable Post-Process Parameters
 
 All parameters live in `PostProcessSettings` and can be tweaked live by the Visual Editor or by AI agents via `render_set_post_process`:
