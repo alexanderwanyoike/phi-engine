@@ -3,9 +3,6 @@
 /// `sdk/runtime/protocol.ts` when one side can no longer read the data of the other side.
 pub(crate) const SCRIPT_PROTOCOL_VERSION: u32 = 1;
 
-/// The global that the runtime sets to its script protocol version when its bundle loads.
-pub(crate) const PROTOCOL_GLOBAL: &str = "__phiProtocolVersion";
-
 /// Tells the developer which versions do not agree and how to make them agree. `found` is
 /// `None` for a package that is older than the protocol version.
 pub(crate) fn mismatch_message(found: Option<u32>) -> String {

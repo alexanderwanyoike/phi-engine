@@ -1,8 +1,11 @@
 use rquickjs::CatchResultExt;
 
 use crate::bridge::{RuntimeCommand, StepPayload};
-use crate::protocol::{PROTOCOL_GLOBAL, SCRIPT_PROTOCOL_VERSION};
+use crate::protocol::SCRIPT_PROTOCOL_VERSION;
 use crate::ScriptError;
+
+/// The global that the runtime sets to its script protocol version when its bundle loads.
+const PROTOCOL_GLOBAL: &str = "__phiProtocolVersion";
 
 const CJS_SHIM: &str =
     "globalThis.module = { exports: {} }; globalThis.exports = globalThis.module.exports;";
