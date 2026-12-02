@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use phi_audio::AudioStats;
 use phi_render::HeadlessRenderer;
 use phi_script::ScriptRuntime;
+use phi_ui::UiViewport;
 
 use crate::desktop_start::run_windowed;
 #[cfg(feature = "live_tools")]
@@ -55,7 +56,17 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
             frames,
             size,
         } => {
+            let WindowConfig {
+                title,
+                width,
+                height,
+            } = project.window_config();
+            let (width, height) = size.unwrap_or((width, height));
             let mut app = project.build_app(true)?;
+            // The scripts lay out their interface for the size of the picture.
+            app.world
+                .resource_or_default::<UiViewport>()
+                .resize(width, height, 1.0);
             app.startup();
             app.step_frames(frames, 1.0 / 60.0);
             if let Some(error) = app
@@ -66,12 +77,6 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
                 return Err(ProjectError::Script(error));
             }
 
-            let WindowConfig {
-                title,
-                width,
-                height,
-            } = project.window_config();
-            let (width, height) = size.unwrap_or((width, height));
             let mut renderer = HeadlessRenderer::new(width, height)
                 .expect("failed to initialize headless renderer");
             renderer
