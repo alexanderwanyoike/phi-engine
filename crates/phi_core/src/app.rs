@@ -96,33 +96,23 @@ impl App {
         }
 
         let clamped_dt = dt.clamp(0.0, 0.25);
-        let fixed_steps = {
+        {
             let time = self.world.resource_or_default::<Time>();
             time.delta = clamped_dt;
             time.frame += 1;
-            if time.paused.is_some() {
-                0
-            } else {
+            if time.paused.is_none() {
                 time.elapsed += clamped_dt as f64;
                 time.accumulator += clamped_dt;
-                let mut steps = 0u32;
-                while time.accumulator >= time.fixed_dt && steps < 8 {
-                    time.accumulator -= time.fixed_dt;
-                    steps += 1;
-                }
-                steps
             }
-        };
+        }
 
         self.run_stage(Stage::PreUpdate);
-        for step in 0..fixed_steps {
+        for _ in 0..8 {
             let time = self.world.resource_or_default::<Time>();
-            if time.paused.is_some() {
-                // A system paused the game in this frame. The steps that did not run keep their
-                // time for the frames after the pause.
-                time.accumulator += (fixed_steps - step) as f32 * time.fixed_dt;
+            if time.paused.is_some() || time.accumulator < time.fixed_dt {
                 break;
             }
+            time.accumulator -= time.fixed_dt;
             self.run_stage(Stage::FixedUpdate);
         }
         self.run_stage(Stage::Update);
