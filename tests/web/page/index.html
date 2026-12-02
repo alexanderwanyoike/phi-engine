@@ -37,9 +37,22 @@
         return response.text();
       };
 
+      // The engine lets each key keep its default action. The page prevents it only for the
+      // keys of the game, so they do not scroll the page, and Tab still leaves the canvas.
+      const startGame = async (canvas, files, callbacks) => {
+        const game = await start(canvas, files, callbacks);
+        const keys = new Set(game.capturedKeys());
+        canvas.addEventListener('keydown', (event) => {
+          if (keys.has(event.code)) {
+            event.preventDefault();
+          }
+        });
+        return game;
+      };
+
       await init();
       window.phi = {
-        start,
+        start: startGame,
         canvas: document.getElementById('game'),
         lampwarden: async () => ({
           manifest: await text('build/lampwarden/phi.toml'),
