@@ -1,10 +1,15 @@
 use phi_core::{App, Plugin, Stage, World};
+use phi_input::InputState;
 
-use crate::{UiDrawList, UiFonts, UiLayout, UiStatus, UiTree, UiViewport};
+use crate::{
+    FocusScope, UiAction, UiDrawList, UiEvents, UiFocus, UiFonts, UiLayout, UiStatus, UiTree,
+    UiViewport,
+};
 
-/// Adds the interface tree, its layout and its draw list to an app.
+/// Adds the interface tree, its layout, its draw list and its focus to an app.
 /// The window host keeps `UiViewport` up to date. An app that has no `UiFonts`
-/// before it adds the plugin gets the bundled fonts.
+/// before it adds the plugin gets the bundled fonts. Add it after the input plugin, so that
+/// it binds the UI actions in the input map and reads the input of each frame.
 pub struct UiPlugin;
 
 impl Plugin for UiPlugin {
@@ -19,8 +24,36 @@ impl Plugin for UiPlugin {
             .insert_resource(UiLayout::default())
             .insert_resource(UiDrawList::default())
             .insert_resource(UiStatus::default())
+            .insert_resource(UiFocus::default())
+            .insert_resource(UiEvents::default())
+            .add_system(Stage::PreUpdate, update_focus)
             .add_system(Stage::PostUpdate, update_layout);
+        if let Some(input) = app.world.get_resource_mut::<InputState>() {
+            UiAction::bind_missing(&mut input.map);
+        }
     }
+}
+
+/// Runs after the input plugin reads the input of the frame, so that the scripts get the
+/// events of this frame in `Update`. It uses the layout of the last frame, which is the
+/// picture that the player sees.
+fn update_focus(world: &mut World) {
+    let Some(mut focus) = world.remove_resource::<UiFocus>() else {
+        return;
+    };
+    let scope = match (
+        world.get_resource::<UiTree>(),
+        world.get_resource::<UiLayout>(),
+    ) {
+        (Some(tree), Some(layout)) => Some(FocusScope::new(tree, layout)),
+        _ => None,
+    };
+    let events = match (scope, world.get_resource::<InputState>()) {
+        (Some(scope), Some(input)) => focus.update(input, &scope),
+        _ => Vec::new(),
+    };
+    world.resource_or_default::<UiEvents>().set(events);
+    world.insert_resource(focus);
 }
 
 /// Runs after the scripts changed the tree in `Update`, so the renderer gets the layout of this frame.

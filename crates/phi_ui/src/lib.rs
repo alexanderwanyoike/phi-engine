@@ -15,6 +15,7 @@ mod element;
 mod element_id;
 mod element_kind;
 mod element_props;
+mod focus_scope;
 mod font_error;
 mod fonts;
 mod icon_props;
@@ -23,6 +24,7 @@ mod laid_out;
 mod layer_props;
 mod layout;
 mod layout_pass;
+mod nav_direction;
 mod overflow;
 mod owner_id;
 mod plugin;
@@ -38,6 +40,11 @@ mod text_props;
 mod text_size;
 mod tree;
 mod tree_error;
+mod ui_action;
+mod ui_event;
+mod ui_event_kind;
+mod ui_events;
+mod ui_focus;
 mod viewport;
 
 pub use align::Align;
@@ -72,7 +79,15 @@ pub use text_props::TextProps;
 pub use text_size::TextSize;
 pub use tree::UiTree;
 pub use tree_error::UiTreeError;
+pub use ui_action::UiAction;
+pub use ui_event::UiEvent;
+pub use ui_event_kind::UiEventKind;
+pub use ui_events::UiEvents;
+pub use ui_focus::UiFocus;
 pub use viewport::UiViewport;
+
+use focus_scope::FocusScope;
+use nav_direction::NavDirection;
 
 #[cfg(test)]
 mod tests;
