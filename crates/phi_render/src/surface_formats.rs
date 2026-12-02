@@ -28,3 +28,39 @@ impl SurfaceFormats {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::SurfaceFormats;
+    use wgpu::TextureFormat;
+
+    #[test]
+    fn a_surface_with_an_srgb_format_draws_to_it_directly() {
+        let formats =
+            SurfaceFormats::choose(&[TextureFormat::Bgra8Unorm, TextureFormat::Bgra8UnormSrgb])
+                .expect("a format");
+
+        assert_eq!(formats.surface, TextureFormat::Bgra8UnormSrgb);
+        assert_eq!(formats.view, TextureFormat::Bgra8UnormSrgb);
+        assert!(formats.extra_view_formats().is_empty());
+    }
+
+    #[test]
+    fn a_surface_without_an_srgb_format_draws_through_an_srgb_view() {
+        let formats =
+            SurfaceFormats::choose(&[TextureFormat::Bgra8Unorm, TextureFormat::Rgba8Unorm])
+                .expect("a format");
+
+        assert_eq!(formats.surface, TextureFormat::Bgra8Unorm);
+        assert_eq!(formats.view, TextureFormat::Bgra8UnormSrgb);
+        assert_eq!(
+            formats.extra_view_formats(),
+            vec![TextureFormat::Bgra8UnormSrgb]
+        );
+    }
+
+    #[test]
+    fn a_surface_with_no_formats_has_no_choice() {
+        assert_eq!(SurfaceFormats::choose(&[]), None);
+    }
+}
