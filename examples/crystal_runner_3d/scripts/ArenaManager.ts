@@ -4,7 +4,9 @@ import { PatrolSentinel } from './PatrolSentinel';
 
 export class ArenaManager extends Component {
   public arenaHalfSize = 13.5;
+
   public shardCount = 6;
+
   public sentinelCount = 4;
 
   override onStart(): void {

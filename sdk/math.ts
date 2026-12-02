@@ -1,5 +1,6 @@
 export class Vector2 {
   public x: number;
+
   public y: number;
 
   constructor(x = 0, y = 0) {
@@ -8,8 +9,11 @@ export class Vector2 {
   }
 
   static readonly ZERO = new Vector2(0, 0);
+
   static readonly ONE = new Vector2(1, 1);
+
   static readonly RIGHT = new Vector2(1, 0);
+
   static readonly UP = new Vector2(0, 1);
 
   static fromAngle(radians: number): Vector2 {
@@ -56,7 +60,9 @@ export class Vector2 {
 
 export class Vector3 {
   public x: number;
+
   public y: number;
+
   public z: number;
 
   constructor(x = 0, y = 0, z = 0) {
@@ -66,7 +72,9 @@ export class Vector3 {
   }
 
   static readonly ZERO = new Vector3(0, 0, 0);
+
   static readonly ONE = new Vector3(1, 1, 1);
+
   static readonly UP = new Vector3(0, 1, 0);
 
   clone(): Vector3 {
@@ -116,8 +124,11 @@ export class Vector3 {
 
 export class Color {
   public r: number;
+
   public g: number;
+
   public b: number;
+
   public a: number;
 
   constructor(r = 1, g = 1, b = 1, a = 1) {
@@ -128,13 +139,21 @@ export class Color {
   }
 
   static readonly WHITE = new Color(1, 1, 1, 1);
+
   static readonly BLACK = new Color(0, 0, 0, 1);
+
   static readonly NEON_CYAN = new Color(0.06, 0.94, 1.0, 1.0);
+
   static readonly NEON_MAGENTA = new Color(1.0, 0.1, 0.66, 1.0);
+
   static readonly NEON_ORANGE = new Color(1.0, 0.38, 0.06, 1.0);
+
   static readonly NEON_LIME = new Color(0.22, 1.0, 0.32, 1.0);
+
   static readonly NEON_GOLD = new Color(1.0, 0.86, 0.18, 1.0);
+
   static readonly DANGER_RED = new Color(1.0, 0.18, 0.28, 1.0);
+
   static readonly SLATE_METAL = new Color(0.16, 0.2, 0.28, 1.0);
 
   withAlpha(a: number): Color {

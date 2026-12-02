@@ -7,17 +7,25 @@ import { PlayState } from './PlayState';
 /** The character that the player controls. */
 export class Warden extends Component {
   public walkSpeed = 4.4;
+
   public sprintSpeed = 6.8;
+
   /** The extra oil that sprinting uses. */
   public sprintOilPerSecond = 7;
+
   /** How quickly the warden reaches a new speed. */
   public response = 12;
+
   public radius = 0.45;
 
   private courtyard!: Courtyard;
+
   private lantern!: Lantern;
+
   private playState!: PlayState;
+
   private start = new Vector2();
+
   private velocity = new Vector2();
 
   override onStart(): void {

@@ -3,11 +3,17 @@ import { HoverCraftController } from './HoverCraftController';
 
 export class PatrolSentinel extends Component {
   public originX = 0;
+
   public originZ = 0;
+
   public axisX = 1;
+
   public axisZ = 0;
+
   public patrolRange = 6.0;
+
   public speed = 1.5;
+
   public phase = 0;
 
   override onFixedUpdate(_dt: number): void {

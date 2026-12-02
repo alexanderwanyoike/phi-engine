@@ -11,24 +11,41 @@ export type NightPhase = 'play' | 'dawn' | 'lost' | 'won';
 /** Starts each night and finds out if the player wins or loses it. */
 export class Night extends Component {
   public nights = 3;
+
   public glooms = 3;
+
   public extraGloomsEachNight = 1;
+
   public gloomSpeed = 2.2;
+
   public extraSpeedEachNight = 0.3;
+
   public burnSeconds = 60;
+
   public fewerBurnSecondsEachNight = 6;
+
   public secondsOfDawn = 4;
+
   public secondsBeforeRestart = 1;
 
   private currentNight = 1;
+
   private currentPhase: NightPhase = 'play';
+
   private secondsInPhase = 0;
+
   private hasStarted = false;
+
   private hasReleasedLight = false;
+
   private playState!: PlayState;
+
   private gates!: GloomGates;
+
   private warden!: Warden;
+
   private lantern!: Lantern;
+
   private lamps: Lamp[] = [];
 
   get number(): number {

@@ -5,10 +5,15 @@ export type MeshShape3D = 'cube' | 'sphere' | 'plane' | 'cylinder' | 'pyramid';
 
 export class Transform2D {
   public x: number;
+
   public y: number;
+
   public rotation: number;
+
   public scaleX: number;
+
   public scaleY: number;
+
   public z: number;
 
   constructor(init?: Partial<Transform2D>) {
@@ -42,14 +47,22 @@ export class Transform2D {
 
 export class Transform3D {
   public x: number;
+
   public y: number;
+
   public z: number;
+
   /** Euler rotation in radians (XYZ). */
   public rotX: number;
+
   public rotY: number;
+
   public rotZ: number;
+
   public scaleX: number;
+
   public scaleY: number;
+
   public scaleZ: number;
 
   constructor(init?: Partial<Transform3D>) {
@@ -89,8 +102,11 @@ export class Transform3D {
 
 export class Sprite2D {
   public color: Color;
+
   public emissive: number;
+
   public shape: Shape2D;
+
   public visible: boolean;
 
   constructor(init?: { color?: Color; emissive?: number; shape?: Shape2D; visible?: boolean }) {
@@ -103,11 +119,17 @@ export class Sprite2D {
 
 export class Mesh3D {
   public shape: MeshShape3D;
+
   public albedo: Color;
+
   public metallic: number;
+
   public roughness: number;
+
   public emissive: Color;
+
   public emissiveStrength: number;
+
   public visible: boolean;
 
   constructor(init?: {
@@ -131,7 +153,9 @@ export class Mesh3D {
 
 export class PointLight {
   public color: Color;
+
   public intensity: number;
+
   public radius: number;
 
   constructor(color: Color = Color.WHITE, intensity = 8.0, radius = 14.0) {

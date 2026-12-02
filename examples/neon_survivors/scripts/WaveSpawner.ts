@@ -5,9 +5,11 @@ import { XpCrystal } from './XpCrystal';
 
 export class WaveSpawner extends Component {
   public maxEnemies = 24;
+
   public initialWave = 8;
 
   private spawnTimer = 0.6;
+
   private rng = 133742;
 
   private rand(): number {

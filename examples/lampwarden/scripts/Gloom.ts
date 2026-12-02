@@ -14,19 +14,31 @@ export const GLOOM_HEIGHT = 0.75;
 export class Gloom extends Component {
   /** The gate sets the speed for each night. */
   public speed = 0;
+
   public sight = 8;
+
   public reach = 1;
+
   public radius = 0.45;
+
   public oilTaken = 12;
+
   public knockback = 9;
+
   public secondsToRest = 2.6;
 
   private home = new Vector2();
+
   private restSeconds = 0;
+
   private courtyard!: Courtyard;
+
   private safeLights!: SafeLights;
+
   private warden!: Warden;
+
   private lantern!: Lantern;
+
   private playState!: PlayState;
 
   override onStart(): void {

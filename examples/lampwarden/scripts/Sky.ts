@@ -5,12 +5,16 @@ import { Night, type NightPhase } from './Night';
 /** Makes the picture brighter at dawn and darker when the lantern goes out. */
 export class Sky extends Component {
   public nightExposure = 1;
+
   public dawnExposure = 2.4;
+
   public lostExposure = 0.35;
+
   /** How quickly the picture changes. */
   public response = 1.2;
 
   private exposure = 0;
+
   private night!: Night;
 
   override onStart(): void {

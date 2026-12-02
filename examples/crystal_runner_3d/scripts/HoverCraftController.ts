@@ -2,24 +2,39 @@ import { Audio, Camera, Color, Component, Hud, Input, Time, Vector3 } from 'phi-
 
 export class HoverCraftController extends Component {
   public maxSpeed = 13.0;
+
   public acceleration = 42.0;
+
   public drag = 5.5;
+
   public jumpForce = 10.5;
+
   public gravity = 26.0;
+
   public hoverHeight = 0.85;
+
   public arenaHalfSize = 13.5;
+
   public maxHp = 4;
 
   public hp = 4;
+
   public score = 0;
+
   public level = 1;
 
   private vx = 0;
+
   private vy = 0;
+
   private vz = 0;
+
   private boostEnergy = 1.0;
+
   private boostTimer = 0;
+
   private invulnTimer = 0;
+
   private camPos = new Vector3(0, 7.2, 13.5);
 
   override onStart(): void {

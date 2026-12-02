@@ -69,8 +69,10 @@ export interface SceneAccessor {
 export abstract class Component {
   /** Owning scene entity (assigned automatically by Phi Runtime). */
   public entity!: Entity;
+
   /** Active scene query & spawning interface. */
   public scene!: SceneAccessor;
+
   /** @internal */
   public _started = false;
 
@@ -125,21 +127,33 @@ export abstract class Component {
  */
 export class Entity {
   public readonly id: number;
+
   public name: string;
+
   public tag: string;
+
   public transform2d: Transform2D;
+
   public hasTransform2d: boolean;
+
   public sprite2d: Sprite2D | null;
+
   public transform3d: Transform3D;
+
   public hasTransform3d: boolean;
+
   public mesh3d: Mesh3D | null;
+
   public pointLight: PointLight | null;
 
   /** @internal */
   public _alive = true;
+
   /** @internal */
   public readonly _components: Component[] = [];
+
   private readonly _scene: SceneAccessor;
+
   private readonly _logger: (msg: string) => void;
 
   constructor(

@@ -6,20 +6,33 @@ const ARENA_RADIUS = 17.2;
 
 export class PlayerController extends Component {
   public speed = 7.8;
+
   public dashSpeed = 22.0;
+
   public maxHp = 5;
+
   public hp = 5;
+
   public score = 0;
+
   public level = 1;
+
   public xp = 0;
 
   private invulnTimer = 0;
+
   private fireCooldown = 0;
+
   private dashCooldown = 0;
+
   private dashTimer = 0;
+
   private dashDir = Vector2.RIGHT;
+
   private camX = 0;
+
   private camY = 0;
+
   private shake = 0;
 
   override onStart(): void {

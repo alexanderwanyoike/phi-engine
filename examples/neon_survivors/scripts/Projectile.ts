@@ -3,8 +3,11 @@ import { EnemyChaser } from './EnemyChaser';
 
 export class Projectile extends Component {
   public vx = 0;
+
   public vy = 0;
+
   public life = 1.4;
+
   public damage = 1;
 
   override onFixedUpdate(dt: number): void {

@@ -2,11 +2,17 @@ import { Color, Component, type SceneAccessor } from 'phi-engine';
 
 export class ParticleFx extends Component {
   public vx = 0;
+
   public vy = 0;
+
   public life = 0.35;
+
   public maxLife = 0.35;
+
   public startScale = 0.3;
+
   public endScale = 0.05;
+
   public baseEmissive = 3.8;
 
   override onUpdate(dt: number): void {

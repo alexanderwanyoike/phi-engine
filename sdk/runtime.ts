@@ -84,12 +84,18 @@ interface OutCommand {
 
 class PhiRuntime implements SceneAccessor, EngineOutputBus {
   private readonly registry = new Map<string, ComponentConstructor>();
+
   private readonly entities = new Map<number, Entity>();
+
   /** Rust sends entities again if a step fails. This prevents the scripts from adding one twice. */
   private lastAddedWorldId = 0;
+
   private readonly sharedValues = new Map<number, EntityValues>();
+
   private lastSentIds: number[] = [];
+
   private pendingCommands: OutCommand[] = [];
+
   private nextLocalId = -1;
 
   constructor() {

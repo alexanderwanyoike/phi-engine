@@ -3,8 +3,11 @@ import { HoverCraftController } from './HoverCraftController';
 
 export class EnergyShard extends Component {
   public baseY = 1.6;
+
   public phase = 0;
+
   public points = 10;
+
   public arenaHalfSize = 11.5;
 
   private seed = 91823;

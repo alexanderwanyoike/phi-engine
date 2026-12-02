@@ -4,8 +4,11 @@ import type { Obstacle } from './Obstacle';
 /** A box that follows the world axes. Its entity must not be rotated. */
 export class BoxObstacle implements Obstacle {
   private readonly minX: number;
+
   private readonly maxX: number;
+
   private readonly minZ: number;
+
   private readonly maxZ: number;
 
   constructor({ x, z, scaleX, scaleZ }: Transform3D) {

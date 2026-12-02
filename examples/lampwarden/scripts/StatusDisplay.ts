@@ -14,7 +14,9 @@ export class StatusDisplay extends Component {
   public lowOil = 0.3;
 
   private lantern!: Lantern;
+
   private lamps: Lamp[] = [];
+
   private night!: Night;
 
   override onStart(): void {

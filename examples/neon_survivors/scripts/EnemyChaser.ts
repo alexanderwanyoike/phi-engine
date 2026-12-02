@@ -5,9 +5,13 @@ import { XpCrystal } from './XpCrystal';
 
 export class EnemyChaser extends Component {
   public kind: 'swarmer' | 'tank' = 'swarmer';
+
   public hp = 1;
+
   public speed = 4.2;
+
   public radius = 0.62;
+
   public scoreValue = 10;
 
   private hitFlash = 0;

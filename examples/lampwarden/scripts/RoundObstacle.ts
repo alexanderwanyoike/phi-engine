@@ -3,7 +3,9 @@ import type { Obstacle } from './Obstacle';
 
 export class RoundObstacle implements Obstacle {
   private readonly x: number;
+
   private readonly z: number;
+
   private readonly radius: number;
 
   constructor(transform: Transform3D) {

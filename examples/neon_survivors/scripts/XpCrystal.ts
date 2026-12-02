@@ -3,7 +3,9 @@ import { PlayerController } from './PlayerController';
 
 export class XpCrystal extends Component {
   public magnetRadius = 4.6;
+
   public pickupRadius = 0.9;
+
   public phase = 0;
 
   override onFixedUpdate(dt: number): void {

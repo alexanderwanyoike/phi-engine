@@ -86,8 +86,11 @@ export class InputService {
 
 export class TimeService {
   public elapsed = 0;
+
   public delta = 1 / 60;
+
   public fixedDelta = 1 / 60;
+
   public frame = 0;
 
   /** @internal */
@@ -101,10 +104,12 @@ export class TimeService {
 
 export class AudioService {
   private bus: EngineOutputBus | null = null;
+
   /** @internal */
   _attach(bus: EngineOutputBus): void {
     this.bus = bus;
   }
+
   play(sound: SoundName): void {
     this.bus?.playSound(sound);
   }
@@ -112,13 +117,16 @@ export class AudioService {
 
 export class CameraService {
   private bus: EngineOutputBus | null = null;
+
   /** @internal */
   _attach(bus: EngineOutputBus): void {
     this.bus = bus;
   }
+
   set2D(x: number, y: number, halfHeight?: number): void {
     this.bus?.setCamera2D(x, y, halfHeight);
   }
+
   set3D(position: Vector3, target: Vector3, fovDegrees?: number): void {
     this.bus?.setCamera3D(position.toTuple(), target.toTuple(), fovDegrees);
   }
@@ -126,10 +134,12 @@ export class CameraService {
 
 export class HudService {
   private bus: EngineOutputBus | null = null;
+
   /** @internal */
   _attach(bus: EngineOutputBus): void {
     this.bus = bus;
   }
+
   setBars(bars: HudBarDef[], statusTitle?: string): void {
     this.bus?.setHud(bars, statusTitle);
   }
@@ -137,10 +147,12 @@ export class HudService {
 
 export class PostProcessService {
   private bus: EngineOutputBus | null = null;
+
   /** @internal */
   _attach(bus: EngineOutputBus): void {
     this.bus = bus;
   }
+
   set(patch: { bloomIntensity?: number; saturation?: number; exposure?: number }): void {
     this.bus?.setPostProcess(patch);
   }

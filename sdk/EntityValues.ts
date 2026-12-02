@@ -11,7 +11,9 @@ type Value = number | string | boolean;
  */
 export class EntityValues {
   private readonly values: Value[] = [];
+
   private index = 0;
+
   private hasChanged = false;
 
   /** Stores the current values. Returns true if one is different from the last call. */
