@@ -1,6 +1,6 @@
 import type { Element } from './Element';
 import type { Layer } from './Layer';
-import type { UiTracker } from '../runtime/UiTracker';
+import type { UiBridge } from '../runtime/UiBridge';
 
 /**
  * The interface elements of one component, as `this.ui`. The component owns the layers that
@@ -12,12 +12,12 @@ export class ComponentUi {
 
   private readonly layers: Layer[] = [];
 
-  private readonly tracker: UiTracker;
+  private readonly bridge: UiBridge;
 
   /** @internal */
-  constructor(tracker: UiTracker) {
-    this.tracker = tracker;
-    this.id = tracker.newOwnerId();
+  constructor(bridge: UiBridge) {
+    this.bridge = bridge;
+    this.id = bridge.newOwnerId();
   }
 
   /** Shows a layer and its elements on the screen, and returns the layer. */
@@ -27,7 +27,7 @@ export class ComponentUi {
     }
     layer.setOwner(this);
     this.layers.push(layer);
-    this.tracker.added(layer);
+    this.bridge.added(layer);
     return layer;
   }
 
@@ -38,7 +38,7 @@ export class ComponentUi {
       throw new Error(`Layer ${layer.id} is not a layer of this component.`);
     }
     this.layers.splice(index, 1);
-    this.tracker.removed(layer);
+    this.bridge.removed(layer);
     layer.setOwner(null);
   }
 
@@ -49,16 +49,16 @@ export class ComponentUi {
 
   /** @internal */
   added(element: Element): void {
-    this.tracker.added(element);
+    this.bridge.added(element);
   }
 
   /** @internal */
   changed(element: Element): void {
-    this.tracker.changed(element);
+    this.bridge.changed(element);
   }
 
   /** @internal */
   removed(element: Element): void {
-    this.tracker.removed(element);
+    this.bridge.removed(element);
   }
 }

@@ -1,5 +1,5 @@
 import { ComponentUi } from '../ui/ComponentUi';
-import { uiChanges } from '../runtime/uiChanges';
+import { interfaceBridge } from '../runtime/interfaceBridge';
 import type { Entity } from './Entity';
 import type { Mesh3D } from './Mesh3D';
 import type { PointLight } from './PointLight';
@@ -53,7 +53,7 @@ export abstract class Component {
    * the layers when the component is destroyed.
    */
   get ui(): ComponentUi {
-    this.interfaceElements ??= new ComponentUi(uiChanges);
+    this.interfaceElements ??= new ComponentUi(interfaceBridge);
     return this.interfaceElements;
   }
 

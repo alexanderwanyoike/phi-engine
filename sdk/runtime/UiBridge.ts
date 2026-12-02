@@ -15,7 +15,7 @@ function sameValue(a: WireValue | undefined, b: WireValue | undefined): boolean 
  * It compares each element with the properties that Rust has, so a value that changes and
  * then changes back sends nothing.
  */
-export class UiTracker {
+export class UiBridge {
   private nextOwnerId = 1;
 
   /** The roots of the trees that came on the screen in this step, in order. */
