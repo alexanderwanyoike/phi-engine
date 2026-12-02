@@ -242,3 +242,15 @@ fn scene_load_gives_one_error_for_links_to_outside_files() {
     let missing = load_scene(&project, Path::new("b.json")).unwrap_err();
     assert_eq!(existing.replace("a.json", "x"), missing.replace("b.json", "x"));
 }
+
+#[test]
+fn a_game_removes_only_its_own_session_file() {
+    let project = project("own_session");
+    let first = server();
+    let second = server();
+    first.session().save(&project).unwrap();
+    second.session().save(&project).unwrap();
+    first.session().remove_from(&project).unwrap();
+    let saved = RpcSession::load(&project).expect("the second session file stays");
+    assert_eq!(saved.addr, second.session().addr);
+}
