@@ -77,6 +77,11 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Run workspace tests
         run: cargo test --workspace --locked
+      - name: Run each template headless
+        run: |
+          for template in templates/*/; do
+            cargo run --locked -q -p phi_cli -- run "$template" --screenshot "$RUNNER_TEMP/$(basename "$template").png" --frames 60
+          done
 
   typescript:
     needs: changes
@@ -97,6 +102,14 @@ jobs:
         run: yarn typecheck
       - name: Lint
         run: yarn lint
+      # Each template has its own config, because it must work alone after phi new copies it.
+      - name: Check the templates
+        run: |
+          for template in templates/*/; do
+            echo "::group::$template"
+            (cd "$template" && yarn format:check && yarn typecheck && yarn lint) || exit 1
+            echo "::endgroup::"
+          done
 
   release-build:
     needs: changes
