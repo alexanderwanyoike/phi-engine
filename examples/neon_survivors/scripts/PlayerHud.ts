@@ -7,6 +7,8 @@ const HEALTHY = new Color(0.18, 0.88, 0.65);
 const LOW_HEALTH = new Color(1.0, 0.33, 0.38);
 const EXPERIENCE = new Color(0.45, 0.95, 0.4);
 const DASH = new Color(0.3, 0.86, 1.0);
+/** The bar shows the low health colour at this share of the health or less. */
+const LOW_HEALTH_SHARE = 0.35;
 
 /** Shows the health, the level, the dash and the score of the player on its entity. */
 export class PlayerHud extends Component {
@@ -58,7 +60,7 @@ export class PlayerHud extends Component {
     const { hp, maxHp, level, xp, score } = this.player;
     const health = hp / Math.max(1, maxHp);
     this.health.value = health;
-    this.health.fill = health > 0.35 ? HEALTHY : LOW_HEALTH;
+    this.health.fill = health > LOW_HEALTH_SHARE ? HEALTHY : LOW_HEALTH;
     this.healthText.text = `HP ${hp}/${maxHp}`;
     this.experience.value = xp / this.player.xpToNextLevel;
     this.levelText.text = `Level ${level}`;

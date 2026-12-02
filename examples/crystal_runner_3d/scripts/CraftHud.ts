@@ -6,6 +6,8 @@ import { HoverCraftController } from './HoverCraftController';
 const HEALTHY = new Color(0.18, 0.88, 0.65);
 const LOW_HULL = new Color(1.0, 0.33, 0.38);
 const BOOST = new Color(0.3, 0.86, 1.0);
+/** The bar shows the low hull colour at this share of the hull or less. */
+const LOW_HULL_SHARE = 0.35;
 
 /** Shows the hull, the boost, the level and the score of the craft on its entity. */
 export class CraftHud extends Component {
@@ -54,7 +56,7 @@ export class CraftHud extends Component {
     const { hp, maxHp, level, score } = this.craft;
     const hull = hp / Math.max(1, maxHp);
     this.hull.value = hull;
-    this.hull.fill = hull > 0.35 ? HEALTHY : LOW_HULL;
+    this.hull.fill = hull > LOW_HULL_SHARE ? HEALTHY : LOW_HULL;
     this.hullText.text = `Hull ${hp}/${maxHp}`;
     this.boost.value = this.craft.boostCharge;
     this.levelText.text = `Level ${level}`;
