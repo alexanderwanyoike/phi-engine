@@ -123,6 +123,24 @@ mod tests {
     }
 
     #[test]
+    fn a_lost_focus_during_a_game_pause_keeps_the_gamepad_released() {
+        let mut world = world();
+        let mut map = InputMap::default();
+        map.bind_action("light", vec![InputBinding::Gamepad(GamepadButton::South)]);
+        world.insert_resource(InputState::with_map(map));
+        set_paused(&mut world, Some(PauseReason::Game));
+        let mut focus = focused_window(&mut world);
+
+        focus.set_focused(&mut world, false);
+
+        // The gamepad backend gives the pad state again in the next frame.
+        let input = world.get_resource_mut::<InputState>().unwrap();
+        input.set_gamepad_state(HashSet::from([GamepadButton::South]), HashMap::new());
+        input.evaluate_frame();
+        assert!(!input.is_action_pressed("light"));
+    }
+
+    #[test]
     fn the_focus_resumes_a_focus_pause() {
         let mut world = world();
         let mut focus = focused_window(&mut world);

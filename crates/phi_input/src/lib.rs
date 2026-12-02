@@ -62,6 +62,8 @@ impl Plugin for InputPlugin {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::{HashMap, HashSet};
+
     use super::*;
 
     #[test]
@@ -98,5 +100,28 @@ mod tests {
         input.evaluate_frame();
         assert!(!input.is_action_pressed("jump"));
         assert!(input.is_action_just_released("jump"));
+    }
+
+    #[test]
+    fn an_input_without_the_focus_releases_all_and_ignores_the_gamepad() {
+        let mut map = InputMap::default();
+        map.bind_action("jump", vec![InputBinding::Key(KeyCode::Space)]);
+        map.bind_action("light", vec![InputBinding::Gamepad(GamepadButton::South)]);
+        let mut input = InputState::with_map(map);
+        let south = || (HashSet::from([GamepadButton::South]), HashMap::new());
+        input.set_key(KeyCode::Space, true);
+
+        input.set_focused(false);
+        let (buttons, axes) = south();
+        input.set_gamepad_state(buttons, axes);
+        input.evaluate_frame();
+        assert!(!input.is_action_pressed("jump"));
+        assert!(!input.is_action_pressed("light"));
+
+        input.set_focused(true);
+        let (buttons, axes) = south();
+        input.set_gamepad_state(buttons, axes);
+        input.evaluate_frame();
+        assert!(input.is_action_pressed("light"));
     }
 }
