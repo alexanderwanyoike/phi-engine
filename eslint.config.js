@@ -35,6 +35,15 @@ export default [
       // Named exports keep one name for each class in each import. The scenes and
       // registerComponents() find a component by that class name.
       'import-x/prefer-default-export': 'off',
+      // TypeScript knows when a switch covers each member of a union. A default branch there
+      // would hide a member that a later change adds, so this rule replaces default-case.
+      'default-case': 'off',
+      '@typescript-eslint/switch-exhaustiveness-check': [
+        'error',
+        { requireDefaultForNonUnion: true },
+      ],
+      // noImplicitReturns in tsconfig.json checks the return paths with the types.
+      'consistent-return': 'off',
     },
   },
   prettier,
