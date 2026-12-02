@@ -42,6 +42,11 @@ pub enum WebBuildError {
     CargoMessage(#[source] serde_json::Error),
     #[error("cargo made no phi_web .wasm file")]
     NoEngineFile,
+    #[error(
+        "{} is not empty and has no files.json of a web build. Choose an empty folder",
+        .0.display()
+    )]
+    OutNotEmpty(PathBuf),
     #[error("{} is not a path in the output folder", .0.display())]
     PathOutsideOutput(PathBuf),
     #[error(

@@ -12,10 +12,16 @@ pub struct OutputFolder {
 }
 
 impl OutputFolder {
-    /// Removes an earlier web build in the folder, and makes the folder.
+    /// Removes an earlier web build in the folder, and makes the folder. It does not use a
+    /// folder with other files, because a wrong --out must not remove the files of a developer.
     pub fn prepare(root: &Path) -> Result<Self, WebBuildError> {
         if root.join(FILE_LIST).is_file() {
             fs::remove_dir_all(root).map_err(WebBuildError::io(root))?;
+        } else if root.exists() {
+            let mut entries = fs::read_dir(root).map_err(WebBuildError::io(root))?;
+            if entries.next().is_some() {
+                return Err(WebBuildError::OutNotEmpty(root.to_path_buf()));
+            }
         }
         fs::create_dir_all(root).map_err(WebBuildError::io(root))?;
         Ok(Self {
