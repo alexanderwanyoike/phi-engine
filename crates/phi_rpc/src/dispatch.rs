@@ -136,6 +136,7 @@ impl RpcDispatcher {
                 serde_json::to_value(res).map_err(|e| e.to_string())
             }
             "render.capture" => {
+                let params = if params.is_null() { json!({}) } else { params };
                 let args: CaptureArgs = serde_json::from_value(params)
                     .map_err(|e| format!("invalid capture args: {e}"))?;
                 let renderer = self.ensure_renderer()?;
