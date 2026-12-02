@@ -18,7 +18,11 @@ fn work_folder(test: &str) -> PathBuf {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join("new_project")
         .join(test);
-    let _ = fs::remove_dir_all(&folder);
+    match fs::remove_dir_all(&folder) {
+        Ok(()) => {}
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+        Err(err) => panic!("cannot clear {}: {err}", folder.display()),
+    }
     fs::create_dir_all(&folder).expect("a work folder");
     folder
 }
@@ -60,13 +64,14 @@ fn list_shows_each_template_with_its_description() {
     let output = phi_new(&work, &["--list"]);
     assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
     let listing = text(&output.stdout);
-    for template in ["2d", "3d"] {
-        let package = read_json(
-            &repository()
-                .join("templates")
-                .join(template)
-                .join("package.json"),
-        );
+    let templates = fs::read_dir(repository().join("templates")).expect("the templates folder");
+    for entry in templates {
+        let folder = entry.expect("a template folder").path();
+        let template = folder
+            .file_name()
+            .and_then(|name| name.to_str())
+            .expect("a name");
+        let package = read_json(&folder.join("package.json"));
         let description = package["description"].as_str().expect("a description");
         assert!(
             listing.contains(template) && listing.contains(description),
@@ -118,10 +123,14 @@ fn a_new_project_has_each_template_file() {
                     .expect("a file in the folder")
                     .to_path_buf()
             })
-            .filter(|path| !path.starts_with("node_modules") && !path.starts_with(".phi"))
             .collect()
     };
-    assert_eq!(names(&project), names(&template));
+    // A local run of the template makes node_modules and .phi, which phi new must not copy.
+    let template_files: Vec<PathBuf> = names(&template)
+        .into_iter()
+        .filter(|path| !path.starts_with("node_modules") && !path.starts_with(".phi"))
+        .collect();
+    assert_eq!(names(&project), template_files);
     assert!(project.join(".gitignore").is_file());
 }
 
