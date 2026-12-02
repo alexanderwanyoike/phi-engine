@@ -20,14 +20,12 @@ impl UiColor {
 
     /// The colour in linear values, for a shader that writes to an sRGB picture. Alpha does not change.
     pub fn to_linear(self) -> [f32; 4] {
-        let linear = |channel: f32| {
-            if channel <= 0.04045 {
-                channel / 12.92
-            } else {
-                ((channel + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        [linear(self.r), linear(self.g), linear(self.b), self.a]
+        [
+            srgb_to_linear(self.r),
+            srgb_to_linear(self.g),
+            srgb_to_linear(self.b),
+            self.a,
+        ]
     }
 
     /// The WCAG 2 contrast ratio of two colours, from 1 to 21. The alpha channels are not used.
@@ -37,14 +35,16 @@ impl UiColor {
     }
 
     fn relative_luminance(self) -> f32 {
-        let linear = |channel: f32| {
-            if channel <= 0.04045 {
-                channel / 12.92
-            } else {
-                ((channel + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        0.2126 * linear(self.r) + 0.7152 * linear(self.g) + 0.0722 * linear(self.b)
+        let [r, g, b, _] = self.to_linear();
+        0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+}
+
+fn srgb_to_linear(channel: f32) -> f32 {
+    if channel <= 0.04045 {
+        channel / 12.92
+    } else {
+        ((channel + 0.055) / 1.055).powf(2.4)
     }
 }
 
