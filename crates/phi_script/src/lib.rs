@@ -139,18 +139,12 @@ impl ScriptRuntime {
 
     #[cfg(not(target_arch = "wasm32"))]
     pub fn step_phase(&mut self, world: &mut World, phase: &'static str) {
-        let Some(session) = &mut self.session else {
-            return;
-        };
-        let Err(err) = session.step(world, phase) else {
-            return;
-        };
-        tracing::error!(%err, phase, "Component script step failed");
-        if let ScriptError::ProtocolMismatch { .. } = err {
-            // Rust cannot read the commands of another protocol, so no later step runs.
-            self.session = None;
+        if let Some(session) = &mut self.session {
+            if let Err(err) = session.step(world, phase) {
+                tracing::error!(%err, phase, "Component script step failed");
+                self.record_error(err.to_string());
+            }
         }
-        self.record_error(err.to_string());
     }
 }
 
