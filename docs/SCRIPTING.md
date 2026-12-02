@@ -47,7 +47,7 @@ export class HoverCraftController extends Component {
 
 The SDK also exports service types such as `InputService` and `CameraService`. Use them as TypeScript types.
 
-`getComponent()` and `scene.findAllWith()` also accept an abstract base class, typed as `ComponentClass`. They return each component that is an instance of it. For example, Neon Survivors finds each `Hittable`.
+`getComponent()` and `scene.findAllWith()` also accept an abstract base class, typed as `ComponentClass`. They find the components that are instances of that class. For example, Neon Survivors finds each `Hittable`.
 
 Register all component classes in `scripts/index.ts` via `registerComponents({ ... })`, then attach them to entities in `scenes/main.scene.json` with exported `props` or spawn them at runtime via `this.scene.spawn({ ..., components: [{ type: MyComponent, props: { ... } }] })`.
 
