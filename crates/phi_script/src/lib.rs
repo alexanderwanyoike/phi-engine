@@ -13,6 +13,7 @@ mod page_scripts;
 mod protocol;
 #[cfg(not(target_arch = "wasm32"))]
 mod quickjs_host;
+mod quit_control;
 mod script_source;
 mod script_ui;
 mod session;
@@ -37,6 +38,7 @@ use crate::browser_host::BrowserHost as ScriptHost;
 use crate::page_scripts::PageScripts as ScriptLoader;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::quickjs_host::QuickJsHost as ScriptHost;
+pub use crate::quit_control::QuitControl;
 pub use crate::script_source::ScriptSource;
 use crate::session::ScriptSession;
 #[cfg(not(target_arch = "wasm32"))]
@@ -167,6 +169,7 @@ impl Plugin for ScriptPlugin {
 
     fn build(&self, app: &mut App) {
         app.insert_resource(ScriptRuntime::new(self.source.clone()));
+        app.world.resource_or_default::<QuitControl>();
 
         app.add_system(Stage::PreUpdate, |world| {
             let Some(mut rt) = world.remove_resource::<ScriptRuntime>() else {

@@ -7,6 +7,7 @@ use phi_ui::{UiEvents, UiTree, UiViewport};
 use crate::bridge::{
     apply_runtime_commands, live_script_ids, serialize_world_entities, StepPayload,
 };
+use crate::quit_control::QuitControl;
 use crate::script_ui::ScriptUi;
 use crate::ui_command_error::UiCommandError;
 use crate::wire_viewport::WireViewport;
@@ -89,6 +90,9 @@ impl ScriptSession {
                 input,
                 viewport: WireViewport::from(&viewport),
                 ui_events,
+                can_quit: world
+                    .get_resource::<QuitControl>()
+                    .is_some_and(QuitControl::can_quit),
                 new_entities,
                 live_ids: live_script_ids(world, &self.world_to_js),
                 last_step_failed: self.last_step_failed,

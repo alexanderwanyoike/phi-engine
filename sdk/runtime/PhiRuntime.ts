@@ -78,6 +78,7 @@ interface StepInputWire {
   viewport: ViewportWire;
   /** The element events of this frame, in the update phase only. */
   ui_events: UiEventWire[];
+  can_quit: boolean;
   /** The current data of the entities that the scripts have not accepted, in ID order. */
   new_entities: WireEntity[];
   /** All the entities in the world. */
@@ -317,6 +318,10 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     this.pendingCommands.push({ op: 'set_paused', paused });
   }
 
+  quit(): void {
+    this.pendingCommands.push({ op: 'quit' });
+  }
+
   log(message: string): void {
     this.pendingCommands.push({ op: 'log', message: String(message) });
   }
@@ -447,7 +452,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     const payload = JSON.parse(payloadJson) as StepInputWire;
     this.pendingCommands = [];
     Time.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
-    Game.sync(payload.pause_reason);
+    Game.sync(payload.pause_reason, payload.can_quit);
     Input.sync(payload.input);
     interfaceBridge.sync(payload.viewport);
     interfaceBridge.begin(payload.last_step_failed);

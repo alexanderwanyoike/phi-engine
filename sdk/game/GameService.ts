@@ -6,14 +6,25 @@ export class GameService {
 
   private reason: PauseReason | null = null;
 
+  private quitAllowed = false;
+
   /** @internal */
   attach(bus: EngineOutputBus): void {
     this.bus = bus;
   }
 
   /** @internal */
-  sync(pauseReason: PauseReason | null): void {
+  sync(pauseReason: PauseReason | null, canQuit: boolean): void {
     this.reason = pauseReason;
+    this.quitAllowed = canQuit;
+  }
+
+  /**
+   * True where `quit()` closes the game, as in a desktop window. A page cannot close its tab,
+   * so on the web it is false. Show a Quit button only when it is true.
+   */
+  get canQuit(): boolean {
+    return this.quitAllowed;
   }
 
   /**
@@ -37,5 +48,10 @@ export class GameService {
   /** Resumes the game. `paused` changes on the next step. */
   resume(): void {
     this.bus?.setPaused(false);
+  }
+
+  /** Closes the game after this step. Where `canQuit` is false, it does nothing. */
+  quit(): void {
+    this.bus?.quit();
   }
 }
