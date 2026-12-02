@@ -59,13 +59,13 @@ Phi Engine solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `
 - **Layers**: the pass draws the layers in the order of the draw list. Each layer is one instanced draw of its shapes. Thus a later layer covers an earlier layer. The text of a layer will come after its shapes, in the same loop.
 - **Shapes**: `shaders/ui_shapes.wgsl` draws rounded rectangles, outlines, circles, diamonds, triangles and check marks with signed distance functions. The distances are in physical pixels, so each edge is soft for one pixel at each window size.
 - **Buffer**: all the shapes of a frame go into one instance vertex buffer. When a frame has more shapes than the buffer holds, the pass makes a larger buffer with the next power of two. The pass has no shape limit. `phi_ui` limits the number of elements.
-- **Colours**: interface colours are sRGB values, as in CSS. `UiColor::to_linear` changes them to linear values, and the sRGB output changes them back. Thus `#D98A4E` in the draw list is `#D98A4E` in the picture.
+- **Colors**: interface colors are sRGB values, as in CSS. `UiColor::to_linear` changes them to linear values, and the sRGB output changes them back. Thus `#D98A4E` in the draw list is `#D98A4E` in the picture. The GPU blends in linear values, so a color that is not opaque and the soft edges of a shape blend in linear light. CSS blends in sRGB values, so these pixels are a little different from a browser.
 - **WebGL2**: the pass uses one uniform buffer and one instance vertex buffer. It uses no storage buffers. On GLES and WebGL2, `wgpu` gives the first instance of each layer through the vertex buffer offset.
 - **Old HUD**: the `HudOverlay` bars still draw in the composite pass with `hud.wgsl`, until the examples use the interface.
 
 ### Screenshots at a Size
 
-`phi run <project> --screenshot out.png --size 1920x1080` makes the picture at that size. Without `--size`, the picture has the window size in `phi.toml`.
+`phi run <project> --screenshot out.png --size 1920x1080` makes the picture at that size. Without `--size`, the picture has the window size in `phi.toml`. Each side must be 16 pixels or more, because the headless renderer makes no smaller picture.
 
 ## Graphics Start
 
