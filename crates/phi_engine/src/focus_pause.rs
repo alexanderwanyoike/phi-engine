@@ -71,13 +71,20 @@ mod tests {
         world.get_resource_mut::<Time>().unwrap().paused = paused;
     }
 
+    /// The focus pause of a window that got the focus.
+    fn focused_window(world: &mut World) -> FocusPause {
+        let mut focus = FocusPause::default();
+        focus.set_focused(world, true);
+        focus
+    }
+
     #[test]
     fn a_lost_focus_releases_the_keys_and_buttons_and_pauses_for_focus() {
         let mut world = world();
         let input = world.get_resource_mut::<InputState>().unwrap();
         input.set_key(KeyCode::D, true);
         input.set_mouse_button(MouseButton::Left, true);
-        let mut focus = FocusPause::default();
+        let mut focus = focused_window(&mut world);
 
         focus.set_focused(&mut world, false);
 
@@ -90,7 +97,7 @@ mod tests {
     #[test]
     fn the_focus_resumes_a_focus_pause() {
         let mut world = world();
-        let mut focus = FocusPause::default();
+        let mut focus = focused_window(&mut world);
         focus.set_focused(&mut world, false);
 
         focus.set_focused(&mut world, true);
@@ -101,7 +108,7 @@ mod tests {
     #[test]
     fn a_hidden_window_pauses_until_it_is_visible_and_has_the_focus() {
         let mut world = world();
-        let mut focus = FocusPause::default();
+        let mut focus = focused_window(&mut world);
 
         focus.set_visible(&mut world, false);
         assert_eq!(paused(&world), Some(PauseReason::Focus));
@@ -114,10 +121,22 @@ mod tests {
     }
 
     #[test]
+    fn a_new_window_without_the_focus_does_not_pause() {
+        let mut world = world();
+        let mut focus = FocusPause::default();
+
+        // winit sends this for a new window that has no focus, as in Xvfb without a window
+        // manager. The window did not lose the focus.
+        focus.set_focused(&mut world, false);
+
+        assert_eq!(paused(&world), None);
+    }
+
+    #[test]
     fn a_lost_focus_keeps_the_reason_of_a_game_pause() {
         let mut world = world();
         set_paused(&mut world, Some(PauseReason::Game));
-        let mut focus = FocusPause::default();
+        let mut focus = focused_window(&mut world);
 
         focus.set_focused(&mut world, false);
 
@@ -128,7 +147,7 @@ mod tests {
     fn the_focus_does_not_resume_a_game_pause() {
         let mut world = world();
         set_paused(&mut world, Some(PauseReason::Game));
-        let mut focus = FocusPause::default();
+        let mut focus = focused_window(&mut world);
         focus.set_focused(&mut world, false);
 
         focus.set_focused(&mut world, true);
@@ -139,7 +158,7 @@ mod tests {
     #[test]
     fn a_game_pause_during_a_focus_pause_stays_after_the_focus_comes_back() {
         let mut world = world();
-        let mut focus = FocusPause::default();
+        let mut focus = focused_window(&mut world);
         focus.set_focused(&mut world, false);
         set_paused(&mut world, Some(PauseReason::Game));
 
