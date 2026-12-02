@@ -4,7 +4,7 @@ use std::path::{Component, Path, PathBuf};
 
 use phi_scene::SceneDocument;
 
-use crate::data_folder::{create_data_folder, create_real_folder, remove_entry};
+use crate::data_folder::{create_data_folder, create_real_folder, write_new_file};
 
 /// The project folder. RPC clients can save images only in its capture folder.
 #[derive(Debug, Clone)]
@@ -19,8 +19,8 @@ impl ProjectFolder {
         }
     }
 
-    /// Returns an empty path in the folder for an image with this file name.
-    pub fn capture_path(&self, file_name: &str) -> io::Result<PathBuf> {
+    /// Saves a PNG image with this file name in the capture folder, and returns its path.
+    pub fn save_capture(&self, file_name: &str, png: &[u8]) -> io::Result<PathBuf> {
         if !is_safe_name(file_name) {
             return Err(invalid_input(format!(
                 "'{file_name}' is not a capture name. Use letters, digits, '-' and '_', then '.png'."
@@ -31,8 +31,8 @@ impl ProjectFolder {
         let folder = create_data_folder(&project_dir)?.join("captures");
         create_real_folder(&folder)?;
         let path = folder.join(file_name);
-        // The image must not go through an old link to a different place.
-        remove_entry(&path)?;
+        // A new file never goes through a link, also one that appears after an old one is removed.
+        write_new_file(&path, png, false)?;
         Ok(path)
     }
 }

@@ -160,4 +160,14 @@ impl HeadlessRenderer {
         img.save(path)?;
         Ok(())
     }
+
+    /// Renders a frame and returns it as a PNG file in memory.
+    pub fn render_to_png_bytes(&self, world: &World) -> Result<Vec<u8>, RenderError> {
+        let pixels = self.render_to_rgba8(world)?;
+        let img = image::RgbaImage::from_raw(self.width, self.height, pixels)
+            .ok_or(RenderError::ReadbackFailed)?;
+        let mut png = std::io::Cursor::new(Vec::new());
+        img.write_to(&mut png, image::ImageFormat::Png)?;
+        Ok(png.into_inner())
+    }
 }

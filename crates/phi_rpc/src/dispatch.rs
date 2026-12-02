@@ -138,15 +138,15 @@ impl RpcDispatcher {
             "render.capture" => {
                 let args: CaptureArgs = serde_json::from_value(params)
                     .map_err(|e| format!("invalid capture args: {e}"))?;
-                let out_path = self
-                    .project
-                    .capture_path(&args.file_name)
-                    .map_err(|e| e.to_string())?;
                 let renderer = self.ensure_renderer()?;
-                renderer
-                    .render_to_png(&app.world, &out_path)
+                let png = renderer
+                    .render_to_png_bytes(&app.world)
                     .map_err(|e| e.to_string())?;
                 let (width, height) = renderer.dimensions();
+                let out_path = self
+                    .project
+                    .save_capture(&args.file_name, &png)
+                    .map_err(|e| e.to_string())?;
                 Ok(json!({
                     "saved_path": out_path,
                     "width": width,
