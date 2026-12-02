@@ -87,6 +87,32 @@ fn the_sdk_package_has_only_the_sources_the_readme_and_the_manifest() {
     assert_eq!(packed_files(&sdk), expected_package_files(&sdk));
 }
 
+fn copy_folder(from: &Path, to: &Path) {
+    fs::create_dir_all(to).expect("a copy folder");
+    for entry in fs::read_dir(from).expect("a folder to copy") {
+        let path = entry.expect("an entry to copy").path();
+        let target = to.join(path.file_name().expect("a file name"));
+        if path.is_dir() {
+            if path.file_name().is_some_and(|name| name != "node_modules") {
+                copy_folder(&path, &target);
+            }
+        } else {
+            fs::copy(&path, &target).expect("a copied file");
+        }
+    }
+}
+
+#[test]
+fn the_sdk_package_leaves_out_files_that_are_not_sources() {
+    let copy = Path::new(env!("CARGO_TARGET_TMPDIR")).join("sdk-with-other-files");
+    if copy.exists() {
+        fs::remove_dir_all(&copy).expect("an old copy removed");
+    }
+    copy_folder(&repository().join("sdk"), &copy);
+    fs::write(copy.join("notes.txt"), "not part of the package").expect("a notes file");
+    assert_eq!(packed_files(&copy), expected_package_files(&copy));
+}
+
 #[test]
 fn each_example_asks_for_the_sdk_of_this_engine_version() {
     let expected = format!("^{}", env!("CARGO_PKG_VERSION"));
