@@ -86,25 +86,21 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
         }
         RunMode::Windowed => {
             let app = project.build_app(false)?;
-            run_windowed(
-                app,
-                WindowConfig {
-                    title,
-                    width,
-                    height,
-                },
-            );
+            run_windowed(app, window_config(&project));
         }
         #[cfg(feature = "live_tools")]
-        RunMode::WindowedWithRpc => live_tools::run_rpc_window(
-            &project,
-            WindowConfig {
-                title,
-                width,
-                height,
-            },
-        )?,
+        RunMode::WindowedWithRpc => {
+            live_tools::run_rpc_window(&project, window_config(&project))?;
+        }
     }
 
     Ok(())
+}
+
+fn window_config(project: &LoadedProject) -> WindowConfig {
+    WindowConfig {
+        title: project.manifest.project.name.clone(),
+        width: project.manifest.window.width,
+        height: project.manifest.window.height,
+    }
 }
