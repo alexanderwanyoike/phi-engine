@@ -29,7 +29,7 @@ fn print_usage() {
          Run Options:\n\
          \t--screenshot <path.png>             Render a headless GPU frame and exit\n\
          \t--frames <N>                        Simulation frames before screenshot (default: 100)\n\
-         \t--size <WIDTHxHEIGHT>                Screenshot size (default: the window size in phi.toml)\n\
+         \t--size <WIDTHxHEIGHT>               Screenshot size (default: the window size in phi.toml)\n\
          \t--mcp                               Run as embedded headless MCP server over stdio\n\
          \t--rpc                               Let `phi rpc` control the game (off by default)\n\
          \n\
