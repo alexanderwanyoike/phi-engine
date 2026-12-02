@@ -8,8 +8,9 @@ const [underscoreLevel, underscoreOptions] = rules.base.style.rules['no-undersco
 const [restrictedSyntaxLevel, ...restrictedSyntax] = rules.base.style.rules['no-restricted-syntax'];
 
 export default [
-  // The site has its own config. The crate test fixtures are not part of the SDK or the examples.
-  { ignores: ['site/', 'crates/', 'target/'] },
+  // The site and each template have their own config. The crate test fixtures are not part of
+  // the SDK or the examples.
+  { ignores: ['site/', 'templates/', 'crates/', 'target/'] },
   plugins.stylistic,
   plugins.importX,
   ...configs.base.recommended,

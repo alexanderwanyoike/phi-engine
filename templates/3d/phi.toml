@@ -1,0 +1,31 @@
+[project]
+name = "template-3d"
+entry_scene = "scenes/main.scene.json"
+scripts_entry = "scripts/index.ts"
+
+[window]
+width = 1280
+height = 720
+
+[post_process]
+bloom_enabled = true
+bloom_threshold = 0.90
+bloom_intensity = 0.52
+bloom_knee = 0.35
+exposure = 1.12
+saturation = 1.26
+vibrance = 0.22
+contrast = 1.06
+
+[input.actions]
+jump = [{ device = "key", code = "Space" }, { device = "gamepad", code = "South" }]
+
+[input.axes.move_x]
+positive = [{ device = "key", code = "D" }, { device = "key", code = "Right" }]
+negative = [{ device = "key", code = "A" }, { device = "key", code = "Left" }]
+gamepad_axis = "LeftStickX"
+
+[input.axes.move_z]
+positive = [{ device = "key", code = "S" }, { device = "key", code = "Down" }]
+negative = [{ device = "key", code = "W" }, { device = "key", code = "Up" }]
+gamepad_axis = "LeftStickY"
