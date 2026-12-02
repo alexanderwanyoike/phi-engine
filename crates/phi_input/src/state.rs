@@ -5,6 +5,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::action_map::{InputBinding, InputMap};
 use crate::devices::{GamepadAxis, GamepadButton, KeyCode, MouseButton};
+use crate::input_device::InputDevice;
+
+/// A stick that moves this far from the centre counts as a press.
+const STICK_PRESS: f32 = 0.5;
 
 /// Serializable frame input snapshot passed into scripts and RPC diagnostics.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -15,6 +19,7 @@ pub struct InputSnapshot {
     pub axes: HashMap<String, f32>,
     pub keys_down: Vec<KeyCode>,
     pub mouse_ndc: [f32; 2],
+    pub last_device: InputDevice,
 }
 
 /// Complete per-frame input state tracking raw hardware devices, previous-frame edges
@@ -36,6 +41,7 @@ pub struct InputState {
     /// gilrs reads the gamepads also while the window has no focus, and such a window must
     /// get no input.
     unfocused: bool,
+    last_device: InputDevice,
 
     /// Synthetic overrides injected by automated playtests or RPC/MCP agents (game-agnostic!).
     synthetic_actions: HashMap<String, bool>,
@@ -59,6 +65,7 @@ impl InputState {
     pub fn set_key(&mut self, key: KeyCode, pressed: bool) {
         if pressed {
             self.keys_down.insert(key);
+            self.last_device = InputDevice::Keyboard;
         } else {
             self.keys_down.remove(&key);
         }
@@ -67,6 +74,7 @@ impl InputState {
     pub fn set_mouse_button(&mut self, button: MouseButton, pressed: bool) {
         if pressed {
             self.mouse_down.insert(button);
+            self.last_device = InputDevice::Mouse;
         } else {
             self.mouse_down.remove(&button);
         }
@@ -74,6 +82,9 @@ impl InputState {
 
     /// The mouse position in normalized device coordinates: -1 to 1, with +y up.
     pub fn set_mouse_ndc(&mut self, ndc: Vec2) {
+        if ndc != self.mouse_ndc {
+            self.last_device = InputDevice::Mouse;
+        }
         self.mouse_ndc = ndc;
     }
 
@@ -96,6 +107,15 @@ impl InputState {
     ) {
         if self.unfocused {
             return;
+        }
+        let new_press = buttons
+            .iter()
+            .any(|button| !self.gamepad_buttons_down.contains(button));
+        let new_tilt = axes.iter().any(|(axis, value)| {
+            value.abs() >= STICK_PRESS && self.gamepad_axis(*axis).abs() < STICK_PRESS
+        });
+        if new_press || new_tilt {
+            self.last_device = InputDevice::Gamepad;
         }
         self.gamepad_buttons_down = buttons;
         self.gamepad_axes = axes;
@@ -254,6 +274,7 @@ impl InputState {
             axes: self.axes_curr.clone(),
             keys_down: self.keys_down.iter().copied().collect(),
             mouse_ndc: [self.mouse_ndc.x, self.mouse_ndc.y],
+            last_device: self.last_device,
         }
     }
 }

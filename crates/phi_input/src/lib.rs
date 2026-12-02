@@ -4,10 +4,12 @@
 mod action_map;
 mod devices;
 mod gamepad;
+mod input_device;
 mod state;
 
 pub use action_map::{AxisConfig, InputBinding, InputMap};
 pub use devices::{GamepadAxis, GamepadButton, KeyCode, MouseButton};
+pub use input_device::InputDevice;
 pub use state::{InputSnapshot, InputState};
 
 use phi_core::{App, Plugin, Stage};
