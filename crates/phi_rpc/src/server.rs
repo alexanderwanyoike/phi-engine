@@ -144,7 +144,8 @@ fn authenticate(
 
     let request = serde_json::from_slice::<RpcRequest>(&line).ok();
     let accepted = request.filter(|request| {
-        request.method == AUTHENTICATE_METHOD
+        request.jsonrpc == "2.0"
+            && request.method == AUTHENTICATE_METHOD
             && request.params["token"]
                 .as_str()
                 .is_some_and(|candidate| token.matches(candidate))
