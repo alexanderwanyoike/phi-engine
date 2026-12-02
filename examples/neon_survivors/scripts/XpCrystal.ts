@@ -1,4 +1,6 @@
-import { Audio, Component, Time } from 'phi-engine';
+import { Audio } from 'phi-engine/audio';
+import { Time } from 'phi-engine/game';
+import { Component } from 'phi-engine/scene';
 import { PlayerController } from './PlayerController';
 
 export class XpCrystal extends Component {

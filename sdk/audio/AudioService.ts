@@ -1,4 +1,5 @@
-import type { EngineOutputBus, SoundName } from './EngineOutputBus';
+import type { EngineOutputBus } from '../runtime/EngineOutputBus';
+import type { SoundName } from './SoundName';
 
 export class AudioService {
   private bus: EngineOutputBus | null = null;

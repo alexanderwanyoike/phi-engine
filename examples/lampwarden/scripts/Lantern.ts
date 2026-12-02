@@ -1,4 +1,4 @@
-import { Component } from 'phi-engine';
+import { Component } from 'phi-engine/scene';
 import { findComponent } from './findComponent';
 import { PlayState } from './PlayState';
 

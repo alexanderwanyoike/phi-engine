@@ -1,4 +1,4 @@
-import type { Vector2 } from 'phi-engine';
+import type { Vector2 } from 'phi-engine/math';
 
 /** An area on the ground that characters cannot enter. */
 export interface Obstacle {

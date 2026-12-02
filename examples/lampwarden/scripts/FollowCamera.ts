@@ -1,4 +1,6 @@
-import { Camera, Component, Vector3 } from 'phi-engine';
+import { Vector3 } from 'phi-engine/math';
+import { Camera } from 'phi-engine/render';
+import { Component } from 'phi-engine/scene';
 import { findComponent } from './findComponent';
 import { Warden } from './Warden';
 

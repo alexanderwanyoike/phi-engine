@@ -7,6 +7,7 @@
 
 #[cfg(not(target_arch = "wasm32"))]
 mod bridge;
+mod protocol;
 #[cfg(not(target_arch = "wasm32"))]
 mod quickjs_host;
 #[cfg(not(target_arch = "wasm32"))]
@@ -37,6 +38,8 @@ pub enum ScriptError {
     Transpile(String),
     #[error("JavaScript runtime error: {0}")]
     Runtime(String),
+    #[error("{}", protocol::mismatch_message(*found))]
+    ProtocolMismatch { found: Option<u32> },
 }
 
 /// Live scripting runtime resource managed by `ScriptPlugin`.
@@ -84,7 +87,7 @@ impl ScriptRuntime {
         let Some(modified) = latest_script_mtime(&path) else {
             return;
         };
-        if self.last_modified == Some(modified) && self.reload_count > 0 {
+        if self.last_modified == Some(modified) {
             return;
         }
 
@@ -93,9 +96,7 @@ impl ScriptRuntime {
                 #[cfg(not(target_arch = "wasm32"))]
                 match QuickJsHost::new(&js) {
                     Ok(host) => {
-                        if let Some(old) = self.session.take() {
-                            old.despawn_spawned(world);
-                        }
+                        self.stop_session(world);
                         self.session = Some(ScriptSession::new(host));
                         self.last_modified = Some(modified);
                         self.reload_count += 1;
@@ -109,6 +110,11 @@ impl ScriptRuntime {
                     }
                     Err(err) => {
                         tracing::error!(%err, "Script runtime reload failed");
+                        if let ScriptError::ProtocolMismatch { .. } = err {
+                            // The game now has a package of another protocol, so the scripts of
+                            // the old bundle stop too.
+                            self.stop_session(world);
+                        }
                         self.record_error(err.to_string());
                         self.last_modified = Some(modified);
                     }
@@ -124,6 +130,14 @@ impl ScriptRuntime {
                 self.record_error(err.to_string());
                 self.last_modified = Some(modified);
             }
+        }
+    }
+
+    /// Removes the session and the entities that its scripts spawned.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn stop_session(&mut self, world: &mut World) {
+        if let Some(old) = self.session.take() {
+            old.despawn_spawned(world);
         }
     }
 

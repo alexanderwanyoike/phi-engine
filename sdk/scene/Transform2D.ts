@@ -1,4 +1,4 @@
-import { Vector2 } from './Vector2';
+import { Vector2 } from '../math/Vector2';
 
 export class Transform2D {
   public x: number;

@@ -1,16 +1,23 @@
-import { Mesh3D } from './Mesh3D';
-import { PointLight } from './PointLight';
-import { Sprite2D } from './Sprite2D';
-import { Transform2D } from './Transform2D';
-import { Transform3D } from './Transform3D';
-import type { Component, ComponentClass, ComponentConstructor } from './Component';
-import { Entity } from './Entity';
-import type { EntityBlueprint, SceneAccessor } from './SceneAccessor';
+import { Mesh3D } from '../scene/Mesh3D';
+import { PointLight } from '../scene/PointLight';
+import { Sprite2D } from '../scene/Sprite2D';
+import { Transform2D } from '../scene/Transform2D';
+import { Transform3D } from '../scene/Transform3D';
+import type { Component, ComponentClass, ComponentConstructor } from '../scene/Component';
+import { Entity } from '../scene/Entity';
+import type { EntityBlueprint, SceneAccessor } from '../scene/SceneAccessor';
 import { EntityValues } from './EntityValues';
-import { Color } from './Color';
-import type { EngineOutputBus, HudBarDef, SoundName } from './EngineOutputBus';
-import type { InputSnapshotWire } from './InputService';
-import { Audio, Camera, Hud, Input, PostProcess, Time } from './services';
+import { Color } from '../math/Color';
+import type { EngineOutputBus } from './EngineOutputBus';
+import type { HudBarDef } from '../render/HudBarDef';
+import type { SoundName } from '../audio/SoundName';
+import type { InputSnapshotWire } from '../input/InputService';
+import { Audio } from '../audio/Audio';
+import { Camera } from '../render/Camera';
+import { Hud } from '../render/Hud';
+import { Input } from '../input/Input';
+import { PostProcess } from '../render/PostProcess';
+import { Time } from '../game/Time';
 
 interface WireEntity {
   id: number;
@@ -137,7 +144,7 @@ function serializeSpawn(e: Entity): OutCommand {
   };
 }
 
-class PhiRuntime implements SceneAccessor, EngineOutputBus {
+export class PhiRuntime implements SceneAccessor, EngineOutputBus {
   private readonly registry = new Map<string, ComponentConstructor>();
 
   private readonly entities = new Map<number, Entity>();
@@ -460,14 +467,4 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
     this.flushEntityStateUpdates();
     return JSON.stringify(this.pendingCommands);
   }
-}
-
-const runtime = new PhiRuntime();
-
-// Expose the single runtime step bridge to the native QuickJS / WASM host.
-(globalThis as Record<string, unknown>).__phiStep = (payloadJson: string): string =>
-  runtime.step(payloadJson);
-
-export function registerComponents(components: Record<string, ComponentConstructor>): void {
-  runtime.register(components);
 }

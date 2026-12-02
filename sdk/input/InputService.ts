@@ -1,4 +1,4 @@
-import { Vector2 } from './Vector2';
+import { Vector2 } from '../math/Vector2';
 
 export interface InputSnapshotWire {
   actions_pressed: Record<string, boolean>;

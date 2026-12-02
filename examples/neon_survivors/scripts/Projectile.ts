@@ -1,4 +1,4 @@
-import { Component } from 'phi-engine';
+import { Component } from 'phi-engine/scene';
 import { Hittable } from './Hittable';
 
 export class Projectile extends Component {

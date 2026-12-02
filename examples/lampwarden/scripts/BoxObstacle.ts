@@ -1,4 +1,5 @@
-import { type Transform3D, Vector2 } from 'phi-engine';
+import { Vector2 } from 'phi-engine/math';
+import type { Transform3D } from 'phi-engine/scene';
 import type { Obstacle } from './Obstacle';
 
 /** A box that follows the world axes. Its entity must not be rotated. */

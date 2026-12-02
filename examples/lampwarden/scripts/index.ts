@@ -1,4 +1,4 @@
-import { registerComponents } from 'phi-engine';
+import { registerComponents } from 'phi-engine/scene';
 import { AttachedPart } from './AttachedPart';
 import { Courtyard } from './Courtyard';
 import { FollowCamera } from './FollowCamera';

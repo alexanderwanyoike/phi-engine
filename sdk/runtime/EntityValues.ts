@@ -1,5 +1,5 @@
-import type { Entity } from './Entity';
-import type { Color } from './Color';
+import type { Entity } from '../scene/Entity';
+import type { Color } from '../math/Color';
 
 type Value = number | string | boolean;
 

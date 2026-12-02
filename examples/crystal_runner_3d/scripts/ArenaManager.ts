@@ -1,4 +1,5 @@
-import { Color, Component } from 'phi-engine';
+import { Color } from 'phi-engine/math';
+import { Component } from 'phi-engine/scene';
 import { EnergyShard } from './EnergyShard';
 import { PatrolSentinel } from './PatrolSentinel';
 
