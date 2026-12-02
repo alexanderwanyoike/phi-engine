@@ -174,6 +174,20 @@ mod tests {
         assert_eq!(paused(&world), None);
     }
 
+    #[cfg(feature = "live_tools")]
+    #[test]
+    fn a_remote_controlled_window_keeps_a_game_pause() {
+        let mut world = world();
+        set_paused(&mut world, Some(PauseReason::Game));
+        let mut focus = FocusPause::remote_controlled();
+        focus.set_focused(&mut world, true);
+
+        focus.set_focused(&mut world, false);
+        focus.set_focused(&mut world, true);
+
+        assert_eq!(paused(&world), Some(PauseReason::Game));
+    }
+
     #[test]
     fn the_focus_resumes_a_focus_pause() {
         let mut world = world();
