@@ -1,0 +1,98 @@
+import { Element } from './Element';
+import { Theme } from './Theme';
+import type { Color } from '../math/Color';
+import type { WireValue } from './WireValue';
+
+export interface BarOptions {
+  /** The filled part, from 0 to 1. The default is 1. */
+  value?: number;
+  /** The default is `Theme.barWidth`. */
+  width?: number;
+  /** The default is `Theme.barHeight`. */
+  height?: number;
+  /** The default is `Theme.barFill`. */
+  fill?: Color;
+  /** The default is `Theme.barTrack`. */
+  track?: Color;
+}
+
+/** A bar that shows a value from 0 to 1, such as the oil of a lantern. Lengths are in UI units. */
+export class Bar extends Element {
+  private level: number;
+
+  private widthValue: number;
+
+  private heightValue: number;
+
+  private fillValue: Color;
+
+  private trackValue: Color;
+
+  constructor(options: BarOptions = {}) {
+    super('bar');
+    this.level = options.value ?? 1;
+    this.widthValue = options.width ?? Theme.barWidth;
+    this.heightValue = options.height ?? Theme.barHeight;
+    this.fillValue = (options.fill ?? Theme.barFill).clone();
+    this.trackValue = (options.track ?? Theme.barTrack).clone();
+  }
+
+  /** The filled part, from 0 to 1. */
+  get value(): number {
+    return this.level;
+  }
+
+  set value(value: number) {
+    this.level = value;
+    this.changed();
+  }
+
+  get width(): number {
+    return this.widthValue;
+  }
+
+  set width(value: number) {
+    this.widthValue = value;
+    this.changed();
+  }
+
+  get height(): number {
+    return this.heightValue;
+  }
+
+  set height(value: number) {
+    this.heightValue = value;
+    this.changed();
+  }
+
+  /** A copy of the fill colour. Set a new colour to change it. */
+  get fill(): Color {
+    return this.fillValue.clone();
+  }
+
+  set fill(value: Color) {
+    this.fillValue = value.clone();
+    this.changed();
+  }
+
+  /** A copy of the track colour. Set a new colour to change it. */
+  get track(): Color {
+    return this.trackValue.clone();
+  }
+
+  set track(value: Color) {
+    this.trackValue = value.clone();
+    this.changed();
+  }
+
+  /** @internal */
+  wireProps(): Record<string, WireValue> {
+    return {
+      value: this.level,
+      width: this.widthValue,
+      height: this.heightValue,
+      fill: this.fillValue.toArray(),
+      track: this.trackValue.toArray(),
+    };
+  }
+}

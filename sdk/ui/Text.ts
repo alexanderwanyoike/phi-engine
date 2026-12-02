@@ -1,0 +1,61 @@
+import { Element } from './Element';
+import { Theme } from './Theme';
+import type { Color } from '../math/Color';
+import type { TextSize } from './TextSize';
+import type { WireValue } from './WireValue';
+
+export interface TextOptions {
+  /** The default is `body`. */
+  size?: TextSize;
+  /** The default is `Theme.text`. */
+  color?: Color;
+}
+
+/** Text, such as a label or the night number. `\n` starts a new line. */
+export class Text extends Element {
+  private textValue: string;
+
+  private sizeValue: TextSize;
+
+  private colorValue: Color;
+
+  constructor(text: string, options: TextOptions = {}) {
+    super('text');
+    this.textValue = text;
+    this.sizeValue = options.size ?? 'body';
+    this.colorValue = (options.color ?? Theme.text).clone();
+  }
+
+  get text(): string {
+    return this.textValue;
+  }
+
+  set text(value: string) {
+    this.textValue = value;
+    this.changed();
+  }
+
+  get size(): TextSize {
+    return this.sizeValue;
+  }
+
+  set size(value: TextSize) {
+    this.sizeValue = value;
+    this.changed();
+  }
+
+  /** A copy of the colour. Set a new colour to change it. */
+  get color(): Color {
+    return this.colorValue.clone();
+  }
+
+  set color(value: Color) {
+    this.colorValue = value.clone();
+    this.changed();
+  }
+
+  /** @internal */
+  wireProps(): Record<string, WireValue> {
+    return { text: this.textValue, size: this.sizeValue, color: this.colorValue.toArray() };
+  }
+}

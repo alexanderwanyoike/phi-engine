@@ -1,0 +1,45 @@
+import { Element } from './Element';
+import type { WireValue } from './WireValue';
+
+export interface SpacerOptions {
+  /** The length along the direction of the parent, in UI units. The default is 0. */
+  size?: number;
+  /** Also takes the free space of the parent. The default is false. */
+  grow?: boolean;
+}
+
+/** Empty space in a row or a column. */
+export class Spacer extends Element {
+  private sizeValue: number;
+
+  private growValue: boolean;
+
+  constructor(options: SpacerOptions = {}) {
+    super('spacer');
+    this.sizeValue = options.size ?? 0;
+    this.growValue = options.grow ?? false;
+  }
+
+  get size(): number {
+    return this.sizeValue;
+  }
+
+  set size(value: number) {
+    this.sizeValue = value;
+    this.changed();
+  }
+
+  get grow(): boolean {
+    return this.growValue;
+  }
+
+  set grow(value: boolean) {
+    this.growValue = value;
+    this.changed();
+  }
+
+  /** @internal */
+  wireProps(): Record<string, WireValue> {
+    return { size: this.sizeValue, grow: this.growValue };
+  }
+}

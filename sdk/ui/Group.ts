@@ -1,0 +1,103 @@
+import { Container } from './Container';
+import { Theme } from './Theme';
+import type { Color } from '../math/Color';
+import type { Align } from './Align';
+import type { ContainerOptions } from './ContainerOptions';
+import type { Element } from './Element';
+import type { WireValue } from './WireValue';
+
+/** The properties that a row and a column share. */
+export abstract class Group extends Container {
+  private gapValue: number;
+
+  private paddingValue: number;
+
+  private alignValue: Align;
+
+  private wrapValue: boolean;
+
+  private backgroundValue: Color | null;
+
+  private cornerRadiusValue: number;
+
+  protected constructor(
+    kind: 'row' | 'column',
+    options: ContainerOptions,
+    children: readonly Element[],
+  ) {
+    super(kind, children);
+    this.gapValue = options.gap ?? Theme.gap;
+    this.paddingValue = options.padding ?? 0;
+    this.alignValue = options.align ?? 'start';
+    this.wrapValue = options.wrap ?? false;
+    this.backgroundValue = options.background?.clone() ?? null;
+    this.cornerRadiusValue = options.cornerRadius ?? Theme.cornerRadius;
+  }
+
+  get gap(): number {
+    return this.gapValue;
+  }
+
+  set gap(value: number) {
+    this.gapValue = value;
+    this.changed();
+  }
+
+  get padding(): number {
+    return this.paddingValue;
+  }
+
+  set padding(value: number) {
+    this.paddingValue = value;
+    this.changed();
+  }
+
+  get align(): Align {
+    return this.alignValue;
+  }
+
+  set align(value: Align) {
+    this.alignValue = value;
+    this.changed();
+  }
+
+  get wrap(): boolean {
+    return this.wrapValue;
+  }
+
+  set wrap(value: boolean) {
+    this.wrapValue = value;
+    this.changed();
+  }
+
+  /** A copy of the background colour. Set a new colour to change it. */
+  get background(): Color | null {
+    return this.backgroundValue?.clone() ?? null;
+  }
+
+  set background(value: Color | null) {
+    this.backgroundValue = value?.clone() ?? null;
+    this.changed();
+  }
+
+  get cornerRadius(): number {
+    return this.cornerRadiusValue;
+  }
+
+  set cornerRadius(value: number) {
+    this.cornerRadiusValue = value;
+    this.changed();
+  }
+
+  /** @internal */
+  wireProps(): Record<string, WireValue> {
+    return {
+      gap: this.gapValue,
+      padding: this.paddingValue,
+      align: this.alignValue,
+      wrap: this.wrapValue,
+      background: this.backgroundValue?.toArray() ?? null,
+      corner_radius: this.cornerRadiusValue,
+    };
+  }
+}

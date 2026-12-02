@@ -1,0 +1,96 @@
+import { Container } from './Container';
+import type { Anchor } from './Anchor';
+import type { Element } from './Element';
+import type { WireValue } from './WireValue';
+
+export interface LayerOptions {
+  /** The point of the screen where the layer stays. The default is `top-left`. */
+  anchor?: Anchor;
+  /** A move from the anchor in UI units. Layers also stay 32 UI units from the screen edges. */
+  offset?: [number, number];
+  /** Layers with a higher order draw over layers with a lower order. The default is 0. */
+  order?: number;
+  /** A visible modal layer keeps the focus. The default is false. */
+  modal?: boolean;
+  /** The default is true. */
+  visible?: boolean;
+}
+
+/** The root of a tree of elements. Add it to the screen with `this.ui.add()` in a component. */
+export class Layer extends Container {
+  private anchorValue: Anchor;
+
+  private offsetValue: [number, number];
+
+  private orderValue: number;
+
+  private modalValue: boolean;
+
+  private visibleValue: boolean;
+
+  constructor(options: LayerOptions = {}, children: readonly Element[] = []) {
+    super('layer', children);
+    this.anchorValue = options.anchor ?? 'top-left';
+    this.offsetValue = options.offset ? [...options.offset] : [0, 0];
+    this.orderValue = options.order ?? 0;
+    this.modalValue = options.modal ?? false;
+    this.visibleValue = options.visible ?? true;
+  }
+
+  get anchor(): Anchor {
+    return this.anchorValue;
+  }
+
+  set anchor(value: Anchor) {
+    this.anchorValue = value;
+    this.changed();
+  }
+
+  /** A copy of the offset. Set a new offset to change it. */
+  get offset(): [number, number] {
+    return [...this.offsetValue];
+  }
+
+  set offset(value: [number, number]) {
+    this.offsetValue = [...value];
+    this.changed();
+  }
+
+  get order(): number {
+    return this.orderValue;
+  }
+
+  set order(value: number) {
+    this.orderValue = value;
+    this.changed();
+  }
+
+  get modal(): boolean {
+    return this.modalValue;
+  }
+
+  set modal(value: boolean) {
+    this.modalValue = value;
+    this.changed();
+  }
+
+  get visible(): boolean {
+    return this.visibleValue;
+  }
+
+  set visible(value: boolean) {
+    this.visibleValue = value;
+    this.changed();
+  }
+
+  /** @internal */
+  wireProps(): Record<string, WireValue> {
+    return {
+      anchor: this.anchorValue,
+      offset: this.offsetValue,
+      order: this.orderValue,
+      modal: this.modalValue,
+      visible: this.visibleValue,
+    };
+  }
+}

@@ -20,6 +20,7 @@ import { PostProcess } from '../render/PostProcess';
 import { Game } from '../game/Game';
 import type { PauseReason } from '../game/PauseReason';
 import { Time } from '../game/Time';
+import { uiChanges } from './uiChanges';
 
 interface WireEntity {
   id: number;
@@ -475,6 +476,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
     // 3. Emit synchronized entity component state back to Rust ECS World
     this.flushEntityStateUpdates();
+    this.pendingCommands.push(...uiChanges.flush());
     return JSON.stringify(this.pendingCommands);
   }
 }
