@@ -3,8 +3,8 @@
 use phi_core::App;
 use phi_render::HeadlessRenderer;
 use phi_ui::{
-    Element, ElementId, ElementProps, LayerProps, OwnerId, TextProps, TextSize, UiColor, UiFonts,
-    UiLayout, UiPlugin, UiRect, UiTree, UiViewport,
+    DrawLayer, Element, ElementId, ElementProps, LayerProps, OwnerId, TextProps, TextSize, UiColor,
+    UiDrawList, UiFonts, UiLayout, UiPlugin, UiRect, UiStatus, UiTextArea, UiTree, UiViewport,
 };
 
 const CHALK: u32 = 0xF2EEE6;
@@ -173,5 +173,32 @@ fn a_frame_without_the_fonts_draws_no_text_of_an_earlier_frame() {
     assert!(
         pixels == scene.pixels,
         "the text of the earlier frame was drawn again"
+    );
+}
+
+#[test]
+fn a_text_area_with_no_shaped_text_is_a_text_error_in_the_status() {
+    let (width, height) = (320, 180);
+    let mut app = text_app(width, height, &[]);
+    app.world.insert_resource(UiDrawList {
+        layers: vec![DrawLayer {
+            layer: ElementId(1),
+            order: 0,
+            shapes: Vec::new(),
+            texts: vec![UiTextArea {
+                element: ElementId(99),
+                rect: UiRect::new(10.0, 10.0, 50.0, 20.0),
+                color: UiColor::hex(CHALK),
+            }],
+        }],
+    });
+
+    render(&mut app, width, height);
+
+    let status = app.world.get_resource::<UiStatus>().expect("the status");
+    let error = status.text_error().unwrap_or_default();
+    assert!(
+        error.contains("99"),
+        "no text error for element 99: {error:?}"
     );
 }
