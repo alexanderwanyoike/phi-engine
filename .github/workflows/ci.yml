@@ -107,7 +107,7 @@ jobs:
         run: |
           for template in templates/*/; do
             echo "::group::$template"
-            (cd "$template" && yarn format:check && yarn typecheck && yarn lint) || exit 1
+            (cd "$template" && yarn format:check && yarn typecheck && yarn lint)
             echo "::endgroup::"
           done
 
