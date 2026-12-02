@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use phi_audio::AudioStats;
 use phi_mcp::McpServer;
 use phi_render::HeadlessRenderer;
-use phi_rpc::{ProjectFolder, RpcDispatcher, RpcSession, RpcTcpServer};
+use phi_rpc::{GameLock, ProjectFolder, RpcDispatcher, RpcTcpServer};
 
 use crate::project::{LoadedProject, ProjectError};
 use crate::window::{WindowConfig, run_windowed};
@@ -80,10 +80,11 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
         }
         RunMode::Windowed { rpc } => {
             let app = project.build_app(false)?;
-            let rpc_server = rpc
+            let rpc = rpc
                 .then(|| start_rpc_server(&project.root_dir, width, height))
                 .transpose()?;
-            let session = rpc_server.as_ref().map(|server| server.session().clone());
+            let session = rpc.as_ref().map(|(server, _)| server.session().clone());
+            let (rpc_server, _lock) = rpc.unzip();
             run_windowed(
                 app,
                 WindowConfig {
@@ -105,24 +106,20 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
     Ok(())
 }
 
+/// Starts the server, and returns it with the lock that the game must hold while it runs.
 fn start_rpc_server(
     project_dir: &Path,
     width: u32,
     height: u32,
-) -> Result<RpcTcpServer, ProjectError> {
-    if RpcSession::load(project_dir).is_ok_and(|session| session.is_open()) {
-        return Err(ProjectError::Rpc(std::io::Error::new(
-            std::io::ErrorKind::AlreadyExists,
-            "another game already uses RPC for this project",
-        )));
-    }
+) -> Result<(RpcTcpServer, GameLock), ProjectError> {
+    let lock = GameLock::acquire(project_dir).map_err(ProjectError::Rpc)?;
     let dispatcher = RpcDispatcher::new(width, height, ProjectFolder::new(project_dir));
     let server = RpcTcpServer::start(dispatcher).map_err(ProjectError::Rpc)?;
     server
         .session()
         .save(project_dir)
         .map_err(ProjectError::Rpc)?;
-    Ok(server)
+    Ok((server, lock))
 }
 
 #[cfg(test)]
@@ -137,7 +134,7 @@ mod tests {
         let second = start_rpc_server(&project, 64, 64);
         assert!(second.is_err(), "the second game replaced the session");
         let saved = phi_rpc::RpcSession::load(&project).unwrap();
-        assert_eq!(saved.addr, first.session().addr);
+        assert_eq!(saved.addr, first.0.session().addr);
         let _ = std::fs::remove_dir_all(&project);
     }
 
@@ -162,7 +159,7 @@ mod tests {
         std::fs::create_dir_all(&project).unwrap();
         // A different program now uses the port of the old session.
         let other = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let old = RpcSession {
+        let old = phi_rpc::RpcSession {
             addr: other.local_addr().unwrap(),
             token: phi_rpc::RpcToken::generate().unwrap(),
         };
