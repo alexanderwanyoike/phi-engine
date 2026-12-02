@@ -1,3 +1,4 @@
+use crate::bridge::{RuntimeCommand, StepPayload};
 use crate::ScriptError;
 
 /// The global step function of the runtime.
@@ -35,4 +36,15 @@ pub(crate) fn check_version(found: Option<u32>) -> Result<(), ScriptError> {
     } else {
         Err(ScriptError::ProtocolMismatch { found })
     }
+}
+
+/// The step data as the JSON text that the step function of the runtime reads.
+pub(crate) fn encode_step(payload: &StepPayload<'_>) -> Result<String, ScriptError> {
+    serde_json::to_string(payload).map_err(|e| ScriptError::Runtime(e.to_string()))
+}
+
+/// The commands in the JSON text that the step function of the runtime gives.
+pub(crate) fn decode_commands(json: &str) -> Result<Vec<RuntimeCommand>, ScriptError> {
+    serde_json::from_str(json)
+        .map_err(|e| ScriptError::Runtime(format!("invalid runtime command payload: {e}")))
 }

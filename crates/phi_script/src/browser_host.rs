@@ -2,7 +2,7 @@ use js_sys::{Function, Reflect};
 use wasm_bindgen::{JsCast, JsValue};
 
 use crate::bridge::{RuntimeCommand, StepPayload};
-use crate::protocol::{check_version, PROTOCOL_GLOBAL, STEP_GLOBAL};
+use crate::protocol::{check_version, decode_commands, encode_step, PROTOCOL_GLOBAL, STEP_GLOBAL};
 use crate::ScriptError;
 
 /// Runs the scripts in the JavaScript engine of the page, through the step function that
@@ -27,8 +27,7 @@ impl BrowserHost {
     }
 
     pub fn step(&self, payload: &StepPayload<'_>) -> Result<Vec<RuntimeCommand>, ScriptError> {
-        let payload_json =
-            serde_json::to_string(payload).map_err(|e| ScriptError::Runtime(e.to_string()))?;
+        let payload_json = encode_step(payload)?;
 
         let out = self
             .step
@@ -43,8 +42,7 @@ impl BrowserHost {
             ScriptError::Runtime(format!("{STEP_GLOBAL} did not give the commands as text"))
         })?;
 
-        serde_json::from_str(&out_json)
-            .map_err(|e| ScriptError::Runtime(format!("invalid runtime command payload: {e}")))
+        decode_commands(&out_json)
     }
 }
 

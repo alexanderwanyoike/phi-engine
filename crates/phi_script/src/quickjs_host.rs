@@ -1,7 +1,7 @@
 use rquickjs::CatchResultExt;
 
 use crate::bridge::{RuntimeCommand, StepPayload};
-use crate::protocol::{check_version, PROTOCOL_GLOBAL, STEP_GLOBAL};
+use crate::protocol::{check_version, decode_commands, encode_step, PROTOCOL_GLOBAL, STEP_GLOBAL};
 use crate::ScriptError;
 
 const CJS_SHIM: &str =
@@ -43,8 +43,7 @@ impl QuickJsHost {
     }
 
     pub fn step(&self, payload: &StepPayload<'_>) -> Result<Vec<RuntimeCommand>, ScriptError> {
-        let payload_json =
-            serde_json::to_string(payload).map_err(|e| ScriptError::Runtime(e.to_string()))?;
+        let payload_json = encode_step(payload)?;
 
         let out_json: String = self.context.with(|ctx| -> Result<String, ScriptError> {
             let step_fn: rquickjs::Function = ctx
@@ -57,8 +56,7 @@ impl QuickJsHost {
                 .map_err(|e| ScriptError::Runtime(format!("component step error: {e}")))
         })?;
 
-        serde_json::from_str(&out_json)
-            .map_err(|e| ScriptError::Runtime(format!("invalid runtime command payload: {e}")))
+        decode_commands(&out_json)
     }
 }
 
