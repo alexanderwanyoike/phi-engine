@@ -472,7 +472,8 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
     // 3. Emit synchronized entity component state back to Rust ECS World
     this.flushEntityStateUpdates();
+    const output = JSON.stringify(this.pendingCommands);
     this.protocolSent = true;
-    return JSON.stringify(this.pendingCommands);
+    return output;
   }
 }
