@@ -154,3 +154,12 @@ fn scene_load_does_not_wait_for_a_special_file() {
         .expect("scene.load waited for the special file");
     assert!(result.is_err());
 }
+
+#[test]
+fn scene_load_reads_a_scene_in_the_project() {
+    let project = project("scene_inside");
+    fs::create_dir_all(project.join("scenes")).unwrap();
+    fs::write(project.join("scenes/extra.json"), r#"{"entities":[{"name":"Extra"}]}"#).unwrap();
+    let result = load_scene(&project, Path::new("scenes/extra.json")).unwrap();
+    assert_eq!(result["loaded_entities"], 1);
+}
