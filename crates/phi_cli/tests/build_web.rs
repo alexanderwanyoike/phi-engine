@@ -312,3 +312,17 @@ fn a_build_can_use_the_folder_of_a_build_that_failed() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
 }
+
+#[test]
+fn the_cargo_settings_of_the_current_folder_do_not_change_the_engine_build() {
+    let work = work_folder("cargo_settings");
+    fs::create_dir_all(work.join(".cargo")).expect("the cargo settings folder");
+    fs::write(work.join(".cargo/config.toml"), "this is not TOML").expect("bad cargo settings");
+
+    let output = build_web_command(&fixture("web_two_scenes"), &work.join("web"))
+        .current_dir(&work)
+        .output()
+        .expect("the phi binary runs");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
+}
