@@ -120,7 +120,8 @@ fn handle_rpc(args: &[String]) {
         eprintln!("{err}");
         std::process::exit(1);
     });
-    let Some(&cmd) = rest.first() else {
+    let commands = ["state", "list", "export", "bloom", "saturation", "capture", "step", "mcp-bridge"];
+    let Some(&cmd) = rest.first().filter(|cmd| commands.contains(cmd)) else {
         print_usage();
         std::process::exit(1);
     };
