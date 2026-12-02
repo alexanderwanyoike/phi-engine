@@ -1,4 +1,4 @@
-use crate::{BarProps, ContainerProps, ElementKind, IconProps, LayerProps, Spacer, TextProps};
+use crate::{BarProps, ContainerProps, ElementKind, IconProps, LayerProps, SpacerProps, TextProps};
 
 /// The properties of an element. The variant gives the kind, so a kind cannot have the properties of another kind.
 #[derive(Debug, Clone, PartialEq)]
@@ -9,7 +9,7 @@ pub enum ElementProps {
     Text(TextProps),
     Bar(BarProps),
     Icon(IconProps),
-    Spacer(Spacer),
+    Spacer(SpacerProps),
 }
 
 impl ElementProps {

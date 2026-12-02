@@ -1,6 +1,7 @@
 use super::support::{child, layer, tree_of};
 use crate::{
-    ContainerProps, ElementId, ElementKind, ElementProps, LayerProps, Spacer, UiTree, UiTreeError,
+    ContainerProps, ElementId, ElementKind, ElementProps, LayerProps, SpacerProps, UiTree,
+    UiTreeError,
 };
 
 #[test]
@@ -8,8 +9,20 @@ fn the_tree_keeps_each_layer_and_its_children_in_order() {
     let tree = tree_of(vec![
         layer(LayerProps::default()),
         child(1, ElementProps::Column(ContainerProps::default())),
-        child(2, ElementProps::Spacer(Spacer::Fixed(8.0))),
-        child(2, ElementProps::Spacer(Spacer::Fixed(16.0))),
+        child(
+            2,
+            ElementProps::Spacer(SpacerProps {
+                size: 8.0,
+                grow: false,
+            }),
+        ),
+        child(
+            2,
+            ElementProps::Spacer(SpacerProps {
+                size: 16.0,
+                grow: false,
+            }),
+        ),
         layer(LayerProps::default()),
     ]);
 
@@ -26,7 +39,13 @@ fn the_tree_refuses_an_element_over_the_limit_with_a_clear_error() {
     for id in 2..=UiTree::MAX_ELEMENTS as u32 {
         tree.insert(
             ElementId(id),
-            child(1, ElementProps::Spacer(Spacer::Fixed(1.0))),
+            child(
+                1,
+                ElementProps::Spacer(SpacerProps {
+                    size: 1.0,
+                    grow: false,
+                }),
+            ),
         )
         .expect("the elements up to the limit are accepted");
     }
@@ -34,7 +53,13 @@ fn the_tree_refuses_an_element_over_the_limit_with_a_clear_error() {
     let error = tree
         .insert(
             ElementId(4097),
-            child(1, ElementProps::Spacer(Spacer::Fixed(1.0))),
+            child(
+                1,
+                ElementProps::Spacer(SpacerProps {
+                    size: 1.0,
+                    grow: false,
+                }),
+            ),
         )
         .expect_err("element 4097 is over the limit");
 
@@ -53,7 +78,13 @@ fn the_tree_refuses_an_element_over_the_limit_with_a_clear_error() {
     assert_eq!(
         tree.insert(
             ElementId(2),
-            child(1, ElementProps::Spacer(Spacer::Fixed(1.0)))
+            child(
+                1,
+                ElementProps::Spacer(SpacerProps {
+                    size: 1.0,
+                    grow: false
+                })
+            )
         ),
         Err(UiTreeError::DuplicateId(ElementId(2))),
         "a full tree still gives the real error of a wrong element"
@@ -64,9 +95,20 @@ fn the_tree_refuses_an_element_over_the_limit_with_a_clear_error() {
 fn the_tree_refuses_an_element_that_breaks_the_tree_structure() {
     let mut tree = tree_of(vec![
         layer(LayerProps::default()),
-        child(1, ElementProps::Spacer(Spacer::Fixed(8.0))),
+        child(
+            1,
+            ElementProps::Spacer(SpacerProps {
+                size: 8.0,
+                grow: false,
+            }),
+        ),
     ]);
-    let spacer = || ElementProps::Spacer(Spacer::Fixed(8.0));
+    let spacer = || {
+        ElementProps::Spacer(SpacerProps {
+            size: 8.0,
+            grow: false,
+        })
+    };
 
     assert_eq!(
         tree.insert(ElementId(2), child(1, spacer())),
@@ -107,14 +149,29 @@ fn the_tree_refuses_an_element_that_breaks_the_tree_structure() {
 fn an_update_replaces_the_properties_but_keeps_the_kind() {
     let mut tree = tree_of(vec![
         layer(LayerProps::default()),
-        child(1, ElementProps::Spacer(Spacer::Fixed(8.0))),
+        child(
+            1,
+            ElementProps::Spacer(SpacerProps {
+                size: 8.0,
+                grow: false,
+            }),
+        ),
     ]);
 
-    tree.update(ElementId(2), ElementProps::Spacer(Spacer::Grow))
-        .expect("a spacer can change its size");
+    tree.update(
+        ElementId(2),
+        ElementProps::Spacer(SpacerProps {
+            size: 0.0,
+            grow: true,
+        }),
+    )
+    .expect("a spacer can change its size");
     assert_eq!(
         tree.get(ElementId(2)).map(|element| &element.props),
-        Some(&ElementProps::Spacer(Spacer::Grow))
+        Some(&ElementProps::Spacer(SpacerProps {
+            size: 0.0,
+            grow: true
+        }))
     );
     assert_eq!(
         tree.update(ElementId(2), ElementProps::Row(ContainerProps::default())),
@@ -125,7 +182,13 @@ fn an_update_replaces_the_properties_but_keeps_the_kind() {
         })
     );
     assert_eq!(
-        tree.update(ElementId(9), ElementProps::Spacer(Spacer::Grow)),
+        tree.update(
+            ElementId(9),
+            ElementProps::Spacer(SpacerProps {
+                size: 0.0,
+                grow: true
+            })
+        ),
         Err(UiTreeError::UnknownElement(ElementId(9)))
     );
 }
@@ -135,10 +198,28 @@ fn a_remove_also_removes_all_descendants() {
     let mut tree = tree_of(vec![
         layer(LayerProps::default()),
         child(1, ElementProps::Column(ContainerProps::default())),
-        child(2, ElementProps::Spacer(Spacer::Fixed(8.0))),
-        child(1, ElementProps::Spacer(Spacer::Fixed(8.0))),
+        child(
+            2,
+            ElementProps::Spacer(SpacerProps {
+                size: 8.0,
+                grow: false,
+            }),
+        ),
+        child(
+            1,
+            ElementProps::Spacer(SpacerProps {
+                size: 8.0,
+                grow: false,
+            }),
+        ),
         layer(LayerProps::default()),
-        child(5, ElementProps::Spacer(Spacer::Fixed(8.0))),
+        child(
+            5,
+            ElementProps::Spacer(SpacerProps {
+                size: 8.0,
+                grow: false,
+            }),
+        ),
     ]);
 
     tree.remove(ElementId(2)).expect("the column exists");
