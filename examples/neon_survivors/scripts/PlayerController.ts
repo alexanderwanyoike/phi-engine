@@ -2,7 +2,7 @@ import { Audio } from 'phi-engine/audio';
 import { Time } from 'phi-engine/game';
 import { Input } from 'phi-engine/input';
 import { Color, Vector2 } from 'phi-engine/math';
-import { Camera, Hud } from 'phi-engine/render';
+import { Camera } from 'phi-engine/render';
 import { Component } from 'phi-engine/scene';
 import { spawnBurst } from './ParticleFx';
 import { Projectile } from './Projectile';
@@ -192,39 +192,5 @@ export class PlayerController extends Component {
     const sx = Math.sin(Time.elapsed * 73.0) * this.shake * 0.4;
     const sy = Math.cos(Time.elapsed * 91.0) * this.shake * 0.4;
     Camera.set2D(this.camX + sx, this.camY + sy, 11.5);
-
-    // Update HUD bars
-    const hpFill = this.hp / Math.max(1, this.maxHp);
-    const xpFill = this.xp / this.xpToNextLevel;
-    const dashFill = this.dashCharge;
-    Hud.setBars(
-      [
-        {
-          x: -0.95,
-          y: 0.88,
-          width: 0.34,
-          height: 0.042,
-          fill: hpFill,
-          color: hpFill > 0.35 ? new Color(0.18, 0.88, 0.65, 0.95) : Color.DANGER_RED,
-        },
-        {
-          x: -0.95,
-          y: 0.82,
-          width: 0.34,
-          height: 0.026,
-          fill: xpFill,
-          color: Color.NEON_LIME,
-        },
-        {
-          x: -0.95,
-          y: 0.77,
-          width: 0.22,
-          height: 0.02,
-          fill: dashFill,
-          color: Color.NEON_CYAN,
-        },
-      ],
-      `Lv ${this.level} | Score ${this.score} | HP ${this.hp}/${this.maxHp}`,
-    );
   }
 }

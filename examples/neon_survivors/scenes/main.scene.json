@@ -18,7 +18,8 @@
         "visible": true
       },
       "scripts": [
-        { "component": "PlayerController", "props": { "speed": 7.8, "dashSpeed": 22.0, "maxHp": 5 } }
+        { "component": "PlayerController", "props": { "speed": 7.8, "dashSpeed": 22.0, "maxHp": 5 } },
+        { "component": "PlayerHud", "props": {} }
       ]
     },
     {
