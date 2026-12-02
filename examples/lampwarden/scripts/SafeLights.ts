@@ -1,4 +1,5 @@
-import { Component, Vector2 } from 'phi-engine';
+import { Vector2 } from 'phi-engine/math';
+import { Component } from 'phi-engine/scene';
 import { groundDistance } from './distance';
 import { Hearth } from './Hearth';
 import { Lamp } from './Lamp';

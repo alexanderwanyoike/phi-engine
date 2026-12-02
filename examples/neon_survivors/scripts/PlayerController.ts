@@ -1,4 +1,9 @@
-import { Audio, Camera, Color, Component, Hud, Input, Time, Vector2 } from 'phi-engine';
+import { Audio } from 'phi-engine/audio';
+import { Time } from 'phi-engine/game';
+import { Input } from 'phi-engine/input';
+import { Color, Vector2 } from 'phi-engine/math';
+import { Camera, Hud } from 'phi-engine/render';
+import { Component } from 'phi-engine/scene';
 import { spawnBurst } from './ParticleFx';
 import { Projectile } from './Projectile';
 

@@ -1,4 +1,6 @@
-import { Audio, Component, Input } from 'phi-engine';
+import { Audio } from 'phi-engine/audio';
+import { Input } from 'phi-engine/input';
+import { Component } from 'phi-engine/scene';
 import { findComponent } from './findComponent';
 import { GloomGates } from './GloomGates';
 import { Lamp } from './Lamp';

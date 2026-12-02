@@ -1,4 +1,4 @@
-import type { Component, ComponentConstructor, SceneAccessor } from 'phi-engine';
+import type { Component, ComponentConstructor, SceneAccessor } from 'phi-engine/scene';
 
 /** Finds a component that the scene must have. */
 export function findComponent<T extends Component>(

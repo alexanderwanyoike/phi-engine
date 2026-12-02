@@ -1,4 +1,4 @@
-import type { Component } from 'phi-engine';
+import type { Component } from 'phi-engine/scene';
 
 /** Returns the distance along the ground between two components. */
 export function groundDistance(a: Component, b: Component): number {

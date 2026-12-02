@@ -1,4 +1,6 @@
-import { Audio, Component, Input } from 'phi-engine';
+import { Audio } from 'phi-engine/audio';
+import { Input } from 'phi-engine/input';
+import { Component } from 'phi-engine/scene';
 import { groundDistance } from './distance';
 import { findComponent } from './findComponent';
 import { Lantern } from './Lantern';

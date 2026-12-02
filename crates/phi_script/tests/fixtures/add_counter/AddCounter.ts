@@ -1,4 +1,4 @@
-import { Component } from "../../../../../sdk";
+import { Component } from "phi-engine/scene";
 
 /** Puts the number of times that the scripts made it in x, and started it in y. */
 export class AddCounter extends Component {
