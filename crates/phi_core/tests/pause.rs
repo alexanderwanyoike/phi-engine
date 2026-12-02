@@ -114,7 +114,11 @@ fn a_paused_game_runs_no_fixed_updates_and_keeps_its_time_but_runs_the_other_sta
     assert_eq!(time.elapsed, before.elapsed);
     assert_eq!(time.accumulator, before.accumulator);
     assert_eq!(time.frame, before.frame + 30);
-    assert_eq!(time.delta, 1.0 / 60.0, "the other stages get the frame time");
+    assert_eq!(
+        time.delta,
+        1.0 / 60.0,
+        "the other stages get the frame time"
+    );
     let runs = app.world.get_resource::<StageRuns>().unwrap();
     assert_eq!(
         *runs,
