@@ -226,3 +226,29 @@ fn the_other_texts_of_a_layer_still_draw_when_one_text_area_has_no_shaped_text()
         "the valid text in {rect:?} did not draw"
     );
 }
+
+fn text_error(app: &App) -> Option<String> {
+    app.world
+        .get_resource::<UiStatus>()
+        .and_then(|status| status.text_error().map(str::to_owned))
+}
+
+#[test]
+fn a_frame_that_draws_all_its_text_clears_the_text_error() {
+    let (width, height) = (320, 180);
+    let mut app = text_app(width, height, &[TextSize::Body]);
+    let good = app
+        .world
+        .get_resource::<UiDrawList>()
+        .expect("the plugin makes the draw list")
+        .clone();
+    let mut renderer = HeadlessRenderer::new(width, height).expect("headless renderer");
+
+    app.world.insert_resource(with_unknown_text(&app));
+    renderer.render_to_rgba8(&mut app.world).expect("a frame");
+    assert!(text_error(&app).is_some(), "no error for the unknown text");
+
+    app.world.insert_resource(good);
+    renderer.render_to_rgba8(&mut app.world).expect("a frame");
+    assert_eq!(text_error(&app), None);
+}
