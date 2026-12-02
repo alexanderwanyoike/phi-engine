@@ -1,19 +1,32 @@
-use std::path::{Path, PathBuf};
+use std::collections::BTreeMap;
+#[cfg(not(target_arch = "wasm32"))]
+use std::path::Path;
+use std::path::PathBuf;
 
 use phi_audio::AudioPlugin;
 use phi_core::App;
 use phi_input::{InputMap, InputPlugin};
-use phi_scene::{load_scene_from_file, PostProcessSettings, SceneLoadError, ScenePlugin};
-use phi_script::ScriptPlugin;
+use phi_scene::{
+    load_scene_into_world, PostProcessSettings, SceneDocument, SceneLoadError, ScenePlugin,
+};
+use phi_script::{ScriptPlugin, ScriptSource};
 use phi_ui::{UiFontError, UiFonts, UiPlugin};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+
+#[cfg(not(target_arch = "wasm32"))]
+use crate::font_files::read_font_files;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::scene_files::read_scene_files;
+use crate::window::WindowConfig;
+
+const MANIFEST_FILE: &str = "phi.toml";
 
 #[derive(Debug, Error)]
 // The live_tools feature adds variants.
 #[non_exhaustive]
 pub enum ProjectError {
-    #[error("failed to read project manifest {path}: {source}")]
+    #[error("failed to read the project file {path}: {source}")]
     Io {
         path: PathBuf,
         #[source]
@@ -27,6 +40,10 @@ pub enum ProjectError {
     },
     #[error("failed to load entry scene: {0}")]
     Scene(#[from] SceneLoadError),
+    #[error("the project has no scene file {0}")]
+    MissingScene(String),
+    #[error("the project has no font file {0}, which phi.toml lists")]
+    MissingFont(String),
     #[cfg(feature = "live_tools")]
     #[error("failed to start the RPC server: {0}")]
     Rpc(#[source] std::io::Error),
@@ -81,9 +98,10 @@ fn default_height() -> u32 {
 /// The `[ui]` table of `phi.toml`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct UiMeta {
-    /// Font files, relative to the project folder, that the interface adds to its bundled fonts.
+    /// Font files that the interface adds to its bundled fonts, as paths in the project with `/`
+    /// between the parts.
     #[serde(default)]
-    pub fonts: Vec<PathBuf>,
+    pub fonts: Vec<String>,
 }
 
 /// Declarative game project manifest loaded from `<game_dir>/phi.toml`.
@@ -100,60 +118,103 @@ pub struct ProjectManifest {
     pub ui: UiMeta,
 }
 
-/// Loaded project root + parsed manifest.
+/// A project in memory: its manifest, its scenes and font files by path, and the place of its scripts.
 #[derive(Debug, Clone)]
 pub struct LoadedProject {
-    pub root_dir: PathBuf,
     pub manifest: ProjectManifest,
+    scenes: BTreeMap<String, SceneDocument>,
+    fonts: BTreeMap<String, Vec<u8>>,
+    scripts: ScriptSource,
 }
 
 impl LoadedProject {
+    /// Reads the project files of a folder, and watches its scripts for changes.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn load(project_dir: impl AsRef<Path>) -> Result<Self, ProjectError> {
-        let root_dir = project_dir.as_ref().to_path_buf();
-        let manifest_path = root_dir.join("phi.toml");
-        let raw = std::fs::read_to_string(&manifest_path).map_err(|source| ProjectError::Io {
-            path: manifest_path.clone(),
-            source,
-        })?;
-        let manifest: ProjectManifest =
-            toml::from_str(&raw).map_err(|source| ProjectError::Toml {
+        let project_dir = project_dir.as_ref();
+        let manifest_path = project_dir.join(MANIFEST_FILE);
+        let manifest =
+            std::fs::read_to_string(&manifest_path).map_err(|source| ProjectError::Io {
                 path: manifest_path,
                 source,
             })?;
-        Ok(Self { root_dir, manifest })
+        let ProjectManifest { project, ui, .. } = parse_manifest(&manifest)?;
+        let scenes = read_scene_files(project_dir, &project.entry_scene)?;
+        let fonts = read_font_files(project_dir, &ui.fonts)?;
+        let scripts = ScriptSource::Watched(project_dir.join(project.scripts_entry));
+        Self::from_sources(&manifest, scenes, fonts, scripts)
     }
 
-    pub fn entry_scene_path(&self) -> PathBuf {
-        self.root_dir.join(&self.manifest.project.entry_scene)
+    /// Makes a project from the text of `phi.toml`, the text of its scenes and the bytes of its
+    /// font files, by project path. The scenes must include the entry scene, and the fonts must
+    /// include each font that `phi.toml` lists.
+    pub fn from_sources(
+        manifest: &str,
+        scenes: BTreeMap<String, String>,
+        fonts: BTreeMap<String, Vec<u8>>,
+        scripts: ScriptSource,
+    ) -> Result<Self, ProjectError> {
+        let manifest = parse_manifest(manifest)?;
+        let scenes = scenes
+            .into_iter()
+            .map(|(path, text)| match serde_json::from_str(&text) {
+                Ok(scene) => Ok((path, scene)),
+                Err(source) => Err(SceneLoadError::Json {
+                    path: PathBuf::from(path),
+                    source,
+                }),
+            })
+            .collect::<Result<_, _>>()?;
+        if let Some(missing) = manifest
+            .ui
+            .fonts
+            .iter()
+            .find(|font| !fonts.contains_key(*font))
+        {
+            return Err(ProjectError::MissingFont(missing.clone()));
+        }
+        let project = Self {
+            manifest,
+            scenes,
+            fonts,
+            scripts,
+        };
+        project.entry_scene()?;
+        Ok(project)
     }
 
-    pub fn scripts_entry_path(&self) -> PathBuf {
-        self.root_dir.join(&self.manifest.project.scripts_entry)
+    fn entry_scene(&self) -> Result<&SceneDocument, ProjectError> {
+        let path = &self.manifest.project.entry_scene;
+        self.scenes
+            .get(path)
+            .ok_or_else(|| ProjectError::MissingScene(path.clone()))
+    }
+
+    /// The window of the game, with the project name as its title.
+    pub fn window_config(&self) -> WindowConfig {
+        WindowConfig {
+            title: self.manifest.project.name.clone(),
+            width: self.manifest.window.width,
+            height: self.manifest.window.height,
+        }
     }
 
     /// Instantiates a configured `phi_core::App` from this project manifest and loads its entry scene.
     pub fn build_app(&self, headless_audio: bool) -> Result<App, ProjectError> {
-        let font_files: Vec<PathBuf> = self
-            .manifest
-            .ui
+        let fonts = self
             .fonts
             .iter()
-            .map(|font| self.root_dir.join(font))
-            .collect();
+            .map(|(path, data)| (path.as_str(), data.as_slice()));
         let mut app = App::new();
-        app.insert_resource(UiFonts::with_files(&font_files)?)
+        app.insert_resource(UiFonts::with_fonts(fonts)?)
             .add_plugin(UiPlugin)
             .add_plugin(ScenePlugin)
             .add_plugin(InputPlugin::with_map(self.manifest.input.clone()))
             .add_plugin(AudioPlugin {
                 headless: headless_audio,
             })
-            .add_plugin(ScriptPlugin::new(self.scripts_entry_path()));
-
-        let scene_path = self.entry_scene_path();
-        if scene_path.exists() {
-            load_scene_from_file(&mut app.world, &scene_path)?;
-        }
+            .add_plugin(ScriptPlugin::new(self.scripts.clone()));
+        load_scene_into_world(&mut app.world, self.entry_scene()?);
 
         if let Some(pp) = self.manifest.post_process {
             app.world.insert_resource(pp);
@@ -161,4 +222,11 @@ impl LoadedProject {
 
         Ok(app)
     }
+}
+
+fn parse_manifest(text: &str) -> Result<ProjectManifest, ProjectError> {
+    toml::from_str(text).map_err(|source| ProjectError::Toml {
+        path: PathBuf::from(MANIFEST_FILE),
+        source,
+    })
 }

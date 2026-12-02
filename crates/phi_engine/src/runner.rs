@@ -4,10 +4,11 @@ use phi_audio::AudioStats;
 use phi_render::HeadlessRenderer;
 use phi_script::ScriptRuntime;
 
+use crate::desktop_start::run_windowed;
 #[cfg(feature = "live_tools")]
 use crate::live_tools;
 use crate::project::{LoadedProject, ProjectError};
-use crate::window::{run_windowed, WindowConfig};
+use crate::window::WindowConfig;
 
 #[derive(Debug, Clone, Default)]
 // The live_tools feature adds variants.
@@ -43,11 +44,12 @@ pub fn init_logging() {
 /// Loads and runs a Phi game project directory (`phi.toml` + `scenes/` + `scripts/`).
 pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), ProjectError> {
     init_logging();
+    let project_dir = project_dir.as_ref();
     let project = LoadedProject::load(project_dir)?;
 
     match mode {
         #[cfg(feature = "live_tools")]
-        RunMode::McpStdio => live_tools::run_mcp_stdio(&project)?,
+        RunMode::McpStdio => live_tools::run_mcp_stdio(&project, project_dir)?,
         RunMode::Screenshot {
             output_path,
             frames,
@@ -68,7 +70,7 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
                 title,
                 width,
                 height,
-            } = window_config(&project);
+            } = project.window_config();
             let (width, height) = size.unwrap_or((width, height));
             let mut renderer = HeadlessRenderer::new(width, height)
                 .expect("failed to initialize headless renderer");
@@ -92,21 +94,13 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
         }
         RunMode::Windowed => {
             let app = project.build_app(false)?;
-            run_windowed(app, window_config(&project));
+            run_windowed(app, project.window_config());
         }
         #[cfg(feature = "live_tools")]
         RunMode::WindowedWithRpc => {
-            live_tools::run_rpc_window(&project, window_config(&project))?;
+            live_tools::run_rpc_window(&project, project_dir, project.window_config())?;
         }
     }
 
     Ok(())
-}
-
-fn window_config(project: &LoadedProject) -> WindowConfig {
-    WindowConfig {
-        title: project.manifest.project.name.clone(),
-        width: project.manifest.window.width,
-        height: project.manifest.window.height,
-    }
 }

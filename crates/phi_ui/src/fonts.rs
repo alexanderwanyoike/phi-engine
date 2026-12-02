@@ -1,4 +1,3 @@
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use cosmic_text::{
@@ -34,18 +33,20 @@ impl UiFonts {
         Self::from_db(bundled_fonts())
     }
 
-    /// The fonts that come with Phi and the font files of a project, such as `phi.toml` lists.
-    pub fn with_files(files: &[PathBuf]) -> Result<Self, UiFontError> {
+    /// The fonts that come with Phi and the font files of a project, such as `phi.toml` lists,
+    /// as their paths in the project and their bytes. The interface does not read files, so the
+    /// desktop and the web give the fonts in the same way.
+    pub fn with_fonts<'a>(
+        fonts: impl IntoIterator<Item = (&'a str, &'a [u8])>,
+    ) -> Result<Self, UiFontError> {
         let mut db = bundled_fonts();
-        for path in files {
-            let data = std::fs::read(path).map_err(|source| UiFontError::Read {
-                path: path.clone(),
-                source,
-            })?;
+        for (path, data) in fonts {
             let faces = db.len();
-            db.load_font_data(data);
+            db.load_font_data(data.to_vec());
             if db.len() == faces {
-                return Err(UiFontError::NotAFont { path: path.clone() });
+                return Err(UiFontError::NotAFont {
+                    path: path.to_owned(),
+                });
             }
         }
         Ok(Self::from_db(db))

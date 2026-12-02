@@ -6,7 +6,7 @@ use std::time::{Duration, SystemTime};
 
 use phi_core::{App, Name};
 use phi_scene::ScenePlugin;
-use phi_script::{ScriptPlugin, ScriptRuntime};
+use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
 fn run_fixture(fixture: &str) -> App {
     let entry_file = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -15,7 +15,7 @@ fn run_fixture(fixture: &str) -> App {
         .join("index.js");
     let mut app = App::new();
     app.add_plugin(ScenePlugin)
-        .add_plugin(ScriptPlugin::new(entry_file));
+        .add_plugin(ScriptPlugin::new(ScriptSource::Watched(entry_file)));
     app.step_frames(3, 1.0 / 60.0);
     app
 }
@@ -116,7 +116,7 @@ fn a_reload_with_another_protocol_version_stops_the_old_scripts() {
 
     let mut app = App::new();
     app.add_plugin(ScenePlugin)
-        .add_plugin(ScriptPlugin::new(&entry_file));
+        .add_plugin(ScriptPlugin::new(ScriptSource::Watched(entry_file.clone())));
     app.step_frames(3, 1.0 / 60.0);
     assert!(spawned_while_running(&app) > 0, "the scripts did not run");
 

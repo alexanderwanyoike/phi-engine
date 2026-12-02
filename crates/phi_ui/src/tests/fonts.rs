@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use cosmic_text::ttf_parser::Face;
 
 use crate::fonts::REGULAR;
@@ -63,15 +61,12 @@ fn the_text_scale_of_the_player_makes_letters_larger() {
 
 #[test]
 fn a_project_file_that_is_not_a_font_gives_an_error_with_its_path() {
-    let license = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/fonts/OFL.txt"));
-    let Err(error) = UiFonts::with_files(std::slice::from_ref(&license)) else {
+    let license = include_bytes!("../../fonts/OFL.txt");
+    let Err(error) = UiFonts::with_fonts([("fonts/OFL.txt", license.as_slice())]) else {
         panic!("the license text was added as a font");
     };
     let message = error.to_string();
-    assert!(
-        message.contains(&license.display().to_string()),
-        "no path in: {message}"
-    );
+    assert!(message.contains("fonts/OFL.txt"), "no path in: {message}");
 }
 
 #[test]
@@ -89,10 +84,8 @@ fn the_interface_has_only_the_bundled_fonts_and_the_fonts_of_the_project() {
         ["HankenGrotesk-Regular", "HankenGrotesk-SemiBold"]
     );
 
-    let project_font = PathBuf::from(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/fonts/HankenGrotesk-SemiBold.ttf"
-    ));
-    let mut fonts = UiFonts::with_files(&[project_font]).expect("the project font loads");
+    let project_font = include_bytes!("../../fonts/HankenGrotesk-SemiBold.ttf");
+    let mut fonts = UiFonts::with_fonts([("fonts/SemiBold.ttf", project_font.as_slice())])
+        .expect("the project font loads");
     assert_eq!(faces(&mut fonts).len(), 3);
 }

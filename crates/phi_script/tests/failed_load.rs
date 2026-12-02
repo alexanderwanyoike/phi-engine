@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 
 use phi_core::App;
 use phi_scene::ScenePlugin;
-use phi_script::ScriptPlugin;
+use phi_script::{ScriptPlugin, ScriptSource};
 
 /// Keeps the log text of the test, so the test can count the log lines.
 #[derive(Clone, Default)]
@@ -42,7 +42,7 @@ fn a_failed_load_waits_for_a_script_change() {
     tracing::subscriber::with_default(subscriber, || {
         let mut app = App::new();
         app.add_plugin(ScenePlugin)
-            .add_plugin(ScriptPlugin::new(entry_file));
+            .add_plugin(ScriptPlugin::new(ScriptSource::Watched(entry_file)));
         app.step_frames(3, 1.0 / 60.0);
     });
     let text = String::from_utf8(log.0.lock().expect("the log text").clone()).expect("UTF-8");
