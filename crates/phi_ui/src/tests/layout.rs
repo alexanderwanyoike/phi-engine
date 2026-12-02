@@ -1,7 +1,7 @@
 use phi_core::Vec2;
 
-use super::support::{bar, child, layer, layout_of, rect_of, tree_of};
-use crate::{Align, Anchor, ContainerProps, ElementProps, LayerProps, UiLayout, UiRect};
+use super::support::{bar, child, icon, layer, layout_of, rect_of, tree_of};
+use crate::{Align, Anchor, ContainerProps, ElementProps, LayerProps, Spacer, UiLayout, UiRect};
 
 fn bar_at_anchor(anchor: Anchor, width: u32, height: u32) -> UiRect {
     let tree = tree_of(vec![
@@ -144,4 +144,18 @@ fn a_wrapping_row_moves_children_that_do_not_fit_to_a_new_line() {
 
     assert_eq!(rect_of(&layout, 5), UiRect::new(1248.0, 32.0, 600.0, 20.0));
     assert_eq!(rect_of(&layout, 6), UiRect::new(32.0, 60.0, 600.0, 20.0));
+}
+
+#[test]
+fn an_icon_and_a_fixed_spacer_take_their_size() {
+    let tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(1, icon(24.0)),
+        child(1, ElementProps::Spacer(Spacer::Fixed(16.0))),
+        child(1, bar(100.0, 20.0)),
+    ]);
+    let layout = layout_of(&tree, 1920, 1080);
+
+    assert_eq!(rect_of(&layout, 2), UiRect::new(32.0, 32.0, 24.0, 24.0));
+    assert_eq!(rect_of(&layout, 4), UiRect::new(32.0, 72.0, 100.0, 20.0));
 }

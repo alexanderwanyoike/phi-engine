@@ -1,6 +1,6 @@
 use crate::{
-    BarProps, Element, ElementId, ElementProps, LayerProps, OwnerId, UiColor, UiLayout, UiRect,
-    UiTree, UiViewport,
+    BarProps, Element, ElementId, ElementProps, IconProps, IconShape, LayerProps, OwnerId, UiColor,
+    UiLayout, UiRect, UiTree, UiViewport,
 };
 
 pub const OWNER: OwnerId = OwnerId(1);
@@ -52,4 +52,12 @@ pub fn rect_of(layout: &UiLayout, id: u32) -> UiRect {
     layout
         .rect(ElementId(id))
         .unwrap_or_else(|| panic!("element {id} has a layout"))
+}
+
+pub fn icon(size: f32) -> ElementProps {
+    ElementProps::Icon(IconProps {
+        shape: IconShape::Circle,
+        size,
+        color: UiColor::hex(0xF2EEE6),
+    })
 }
