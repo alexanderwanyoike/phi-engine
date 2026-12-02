@@ -23,7 +23,7 @@ pub enum UiTreeError {
     LayerWithParent(ElementId),
     #[error("element {0} does not exist")]
     UnknownElement(ElementId),
-    #[error("element {id} cannot change from a {from} kind to a {to} kind")]
+    #[error("element {id} cannot change from the {from} kind to the {to} kind")]
     KindChange {
         id: ElementId,
         from: ElementKind,
