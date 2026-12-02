@@ -16,6 +16,7 @@ use serde_json::{Map, Value};
 use crate::script_ui::ScriptUi;
 use crate::ui_command_error::UiCommandError;
 use crate::wire_ui_create::WireUiCreate;
+use crate::wire_viewport::WireViewport;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct WireTransform2D {
@@ -101,6 +102,7 @@ pub struct StepPayload<'a> {
     pub paused: bool,
     pub pause_reason: Option<PauseReason>,
     pub input: InputSnapshot,
+    pub viewport: WireViewport,
     /// The current data of the entities that the scripts have not accepted, in ID order.
     pub new_entities: Vec<WireEntity<'a>>,
     /// All the entities in the world, so that the scripts can find the removed ones.

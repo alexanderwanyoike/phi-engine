@@ -2,6 +2,8 @@ import { Container } from '../ui/Container';
 import type { Element } from '../ui/Element';
 import type { WireValue } from '../ui/WireValue';
 import type { UiCommand } from './UiCommand';
+import type { Viewport } from '../ui/Viewport';
+import type { ViewportWire } from './ViewportWire';
 
 function sameValue(a: WireValue | undefined, b: WireValue | undefined): boolean {
   if (Array.isArray(a) && Array.isArray(b)) {
@@ -11,12 +13,15 @@ function sameValue(a: WireValue | undefined, b: WireValue | undefined): boolean 
 }
 
 /**
- * Collects the changes to the elements in one step, and makes the fewest commands for them.
+ * The interface side of each step. It keeps the viewport that Rust gives, and collects the
+ * changes to the elements in one step, and makes the fewest commands for them.
  * It compares each element with the properties that Rust has, so a value that changes and
  * then changes back sends nothing.
  */
 export class UiBridge {
   private nextOwnerId = 1;
+
+  private currentViewport: Viewport = { width: 1920, height: 1080, scale: 1, textScale: 1 };
 
   /** The roots of the trees that came on the screen in this step, in order. */
   private created: Element[] = [];
@@ -28,6 +33,19 @@ export class UiBridge {
 
   /** The properties that Rust has for each element. */
   private readonly sent = new Map<Element, Record<string, WireValue>>();
+
+  get viewport(): Viewport {
+    return this.currentViewport;
+  }
+
+  sync(viewport: ViewportWire): void {
+    this.currentViewport = {
+      width: viewport.width,
+      height: viewport.height,
+      scale: viewport.scale,
+      textScale: viewport.text_scale,
+    };
+  }
 
   newOwnerId(): number {
     const id = this.nextOwnerId;

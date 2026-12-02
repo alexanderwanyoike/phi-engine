@@ -16,3 +16,4 @@ export { Text, type TextOptions } from './Text';
 export type { TextSize } from './TextSize';
 export { Theme } from './Theme';
 export type { ThemeValues } from './ThemeValues';
+export type { Viewport } from './Viewport';

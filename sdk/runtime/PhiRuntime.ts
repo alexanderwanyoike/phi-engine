@@ -21,6 +21,7 @@ import { Game } from '../game/Game';
 import type { PauseReason } from '../game/PauseReason';
 import { Time } from '../game/Time';
 import { interfaceBridge } from './interfaceBridge';
+import type { ViewportWire } from './ViewportWire';
 
 interface WireEntity {
   id: number;
@@ -73,6 +74,7 @@ interface StepInputWire {
   paused: boolean;
   pause_reason: PauseReason | null;
   input: InputSnapshotWire;
+  viewport: ViewportWire;
   /** The current data of the entities that the scripts have not accepted, in ID order. */
   new_entities: WireEntity[];
   /** All the entities in the world. */
@@ -444,6 +446,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     Time.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
     Game.sync(payload.pause_reason);
     Input.sync(payload.input);
+    interfaceBridge.sync(payload.viewport);
     if (payload.last_step_failed) this.forgetLastSentValues();
     // A script error can end this step before the flush, so clear the list here.
     this.lastSentIds = [];

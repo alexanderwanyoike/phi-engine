@@ -3,11 +3,13 @@
 use std::path::Path;
 
 use phi_input::InputSnapshot;
+use phi_ui::UiViewport;
 use serde_json::{Map, Value};
 
 use crate::bridge::{RuntimeCommand, StepPayload, WireEntity, WireScriptAttachment};
 use crate::quickjs_host::QuickJsHost;
 use crate::transpile::bundle_script;
+use crate::wire_viewport::WireViewport;
 
 fn host(fixture: &str) -> QuickJsHost {
     let entry_file = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -29,6 +31,7 @@ fn step(host: &QuickJsHost, frame: u64, new_entities: Vec<WireEntity<'_>>) -> Ve
         paused: false,
         pause_reason: None,
         input: InputSnapshot::default(),
+        viewport: WireViewport::from(&UiViewport::default()),
         live_ids: vec![1],
         new_entities,
         last_step_failed: false,

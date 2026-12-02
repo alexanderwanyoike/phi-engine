@@ -1,6 +1,7 @@
 import type { Element } from './Element';
 import type { Layer } from './Layer';
 import type { UiBridge } from '../runtime/UiBridge';
+import type { Viewport } from './Viewport';
 
 /**
  * The interface elements of one component, as `this.ui`. The component owns the layers that
@@ -18,6 +19,11 @@ export class ComponentUi {
   constructor(bridge: UiBridge) {
     this.bridge = bridge;
     this.id = bridge.newOwnerId();
+  }
+
+  /** The window of the game in UI units, as it was at the start of this step. */
+  get viewport(): Viewport {
+    return this.bridge.viewport;
   }
 
   /** Shows a layer and its elements on the screen, and returns the layer. */
