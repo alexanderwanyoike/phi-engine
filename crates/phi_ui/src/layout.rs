@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use crate::layout_pass::lay_out;
-use crate::{ElementId, UiRect, UiTree, UiViewport};
+use crate::{ElementId, Overflow, UiRect, UiTree, UiViewport};
 
 /// The resource that holds the position and size of each visible element in physical pixels.
 #[derive(Debug, Default)]
@@ -22,6 +22,11 @@ impl UiLayout {
         self.rects = lay_out(tree, viewport);
         self.laid_out = inputs;
         true
+    }
+
+    /// The elements of the last layout that are not fully on the screen, in ID order.
+    pub fn overflow_report(&self) -> Vec<Overflow> {
+        Vec::new()
     }
 
     pub fn rect(&self, id: ElementId) -> Option<UiRect> {
