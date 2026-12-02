@@ -33,6 +33,10 @@ fn example_folders() -> Vec<PathBuf> {
     project_folders("examples")
 }
 
+fn template_folders() -> Vec<PathBuf> {
+    project_folders("templates")
+}
+
 #[test]
 fn the_sdk_package_has_the_engine_version() {
     let sdk = package_json(&repository().join("sdk"));
@@ -105,6 +109,55 @@ fn relative_sdk_paths_finds_each_import_form() {
 #[test]
 fn example_scripts_import_the_sdk_by_its_package_name() {
     for folder in example_folders() {
+        for path in script_files(&folder.join("scripts")) {
+            let source = fs::read_to_string(&path).expect("a script");
+            assert_eq!(
+                relative_sdk_paths(&source),
+                Vec::<usize>::new(),
+                "{} imports the SDK with a relative path on these lines. Use \"phi-engine\".",
+                path.display()
+            );
+        }
+    }
+}
+
+#[test]
+fn each_template_asks_for_the_sdk_of_this_engine_version() {
+    let expected = format!("^{}", env!("CARGO_PKG_VERSION"));
+    for folder in template_folders() {
+        assert_eq!(
+            package_json(&folder)["dependencies"]["phi-engine"],
+            Value::String(expected.clone()),
+            "{} must ask for phi-engine {expected}",
+            folder.display()
+        );
+    }
+}
+
+#[test]
+fn each_template_has_a_description_and_the_check_scripts() {
+    for folder in template_folders() {
+        let package = package_json(&folder);
+        assert!(
+            package["description"]
+                .as_str()
+                .is_some_and(|text| !text.is_empty()),
+            "{} needs a description for phi new --list",
+            folder.display()
+        );
+        for script in ["lint", "typecheck", "format", "format:check"] {
+            assert!(
+                package["scripts"][script].is_string(),
+                "{} needs the {script} script",
+                folder.display()
+            );
+        }
+    }
+}
+
+#[test]
+fn template_scripts_import_the_sdk_by_its_package_name() {
+    for folder in template_folders() {
         for path in script_files(&folder.join("scripts")) {
             let source = fs::read_to_string(&path).expect("a script");
             assert_eq!(
