@@ -103,6 +103,9 @@ fn resolved_folder(target: &Path) -> Result<PathBuf, NewProjectError> {
 }
 
 fn is_empty_or_missing(target: &Path) -> Result<bool, NewProjectError> {
+    if target.exists() && !target.is_dir() {
+        return Ok(false);
+    }
     match fs::read_dir(target) {
         Ok(mut entries) => Ok(entries.next().is_none()),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(true),

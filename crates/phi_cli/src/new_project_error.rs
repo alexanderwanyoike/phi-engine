@@ -4,7 +4,7 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum NewProjectError {
-    #[error("{} is not empty. Choose a new folder", .0.display())]
+    #[error("{} already exists and is not empty. Choose a new folder", .0.display())]
     TargetNotEmpty(PathBuf),
     #[error("{} has no folder name. Give a folder such as my-game", .0.display())]
     MissingName(PathBuf),
