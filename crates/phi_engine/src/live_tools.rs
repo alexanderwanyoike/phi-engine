@@ -5,8 +5,9 @@ use std::path::Path;
 use phi_mcp::McpServer;
 use phi_rpc::{GameLock, ProjectFolder, RpcDispatcher, RpcTcpServer};
 
+use crate::desktop_start::run_windowed_with_rpc;
 use crate::project::{LoadedProject, ProjectError};
-use crate::window::{run_windowed_with_rpc, WindowConfig};
+use crate::window::WindowConfig;
 
 pub(crate) fn run_mcp_stdio(
     project: &LoadedProject,

@@ -1,6 +1,7 @@
 //! Umbrella facade crate for Phi Engine: declarative project loader (`phi.toml`),
 //! window host, headless runner, and re-exports of the core kernel and official plugins.
 
+mod desktop_start;
 mod host_event;
 mod key_map;
 #[cfg(feature = "live_tools")]
@@ -27,16 +28,18 @@ pub use phi_rpc as rpc;
 pub use phi_scene as scene;
 pub use phi_script as script;
 
+pub use desktop_start::run_windowed;
 pub use project::{LoadedProject, ProjectError, ProjectManifest, ProjectMeta, WindowMeta};
 #[cfg(not(target_arch = "wasm32"))]
 pub use runner::{init_logging, run_project, RunMode};
-pub use window::{run_windowed, WindowConfig};
+pub use window::WindowConfig;
 
 pub mod prelude {
+    pub use crate::desktop_start::run_windowed;
     pub use crate::project::{LoadedProject, ProjectManifest};
     #[cfg(not(target_arch = "wasm32"))]
     pub use crate::runner::{run_project, RunMode};
-    pub use crate::window::{run_windowed, WindowConfig};
+    pub use crate::window::WindowConfig;
     pub use phi_audio::{AudioPlugin, AudioStats, PlaySoundEvent, SoundEffect};
     pub use phi_core::{
         App, Color, Entity, Mat4, Name, Plugin, Quat, Stage, Tag, Time, Transform2D, Transform3D,

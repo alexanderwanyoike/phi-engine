@@ -4,10 +4,11 @@ use phi_audio::AudioStats;
 use phi_render::HeadlessRenderer;
 use phi_script::ScriptRuntime;
 
+use crate::desktop_start::run_windowed;
 #[cfg(feature = "live_tools")]
 use crate::live_tools;
 use crate::project::{LoadedProject, ProjectError};
-use crate::window::{run_windowed, WindowConfig};
+use crate::window::WindowConfig;
 
 #[derive(Debug, Clone, Default)]
 // The live_tools feature adds variants.
