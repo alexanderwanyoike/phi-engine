@@ -52,16 +52,12 @@ mod tests {
 
     #[test]
     fn the_options_can_come_in_any_order() {
-        let expected = WebBuildArgs {
+        let expected = || WebBuildArgs {
             project: PathBuf::from("game"),
             out: PathBuf::from("dist"),
         };
-        assert_eq!(parse(&["--web", "game", "--out", "dist"]), Ok(expected));
-        let expected = WebBuildArgs {
-            project: PathBuf::from("game"),
-            out: PathBuf::from("dist"),
-        };
-        assert_eq!(parse(&["--out", "dist", "game", "--web"]), Ok(expected));
+        assert_eq!(parse(&["--web", "game", "--out", "dist"]), Ok(expected()));
+        assert_eq!(parse(&["--out", "dist", "game", "--web"]), Ok(expected()));
     }
 
     #[test]
