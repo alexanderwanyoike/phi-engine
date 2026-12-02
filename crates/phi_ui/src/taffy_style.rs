@@ -1,4 +1,4 @@
-use taffy::prelude::{length, AlignItems, FlexDirection, FlexWrap, Rect, Size, Style};
+use taffy::prelude::{length, AlignItems, FlexDirection, FlexWrap, Size, Style};
 
 use crate::{Align, ContainerProps, ElementProps, Spacer};
 
@@ -9,22 +9,8 @@ pub(crate) fn style_of(props: &ElementProps, scale: f32) -> Style {
         ElementProps::Layer(_) => layer_style(),
         ElementProps::Row(row) => container_style(row, FlexDirection::Row, scale),
         ElementProps::Column(column) => container_style(column, FlexDirection::Column, scale),
-        ElementProps::Bar(bar) => Style {
-            size: Size {
-                width: length(bar.width * scale),
-                height: length(bar.height * scale),
-            },
-            flex_shrink: 0.0,
-            ..Style::default()
-        },
-        ElementProps::Icon(icon) => Style {
-            size: Size {
-                width: length(icon.size * scale),
-                height: length(icon.size * scale),
-            },
-            flex_shrink: 0.0,
-            ..Style::default()
-        },
+        ElementProps::Bar(bar) => fixed_size(bar.width * scale, bar.height * scale),
+        ElementProps::Icon(icon) => fixed_size(icon.size * scale, icon.size * scale),
         ElementProps::Spacer(Spacer::Fixed(size)) => Style {
             flex_basis: length(size * scale),
             flex_shrink: 0.0,
@@ -39,6 +25,18 @@ pub(crate) fn style_of(props: &ElementProps, scale: f32) -> Style {
     }
 }
 
+/// Bars and icons keep their size, so that a row that is too long overflows and the overflow report finds it.
+fn fixed_size(width: f32, height: f32) -> Style {
+    Style {
+        size: Size {
+            width: length(width),
+            height: length(height),
+        },
+        flex_shrink: 0.0,
+        ..Style::default()
+    }
+}
+
 /// A layer puts its children in a column.
 pub(crate) fn layer_style() -> Style {
     Style {
@@ -49,20 +47,10 @@ pub(crate) fn layer_style() -> Style {
 }
 
 fn container_style(props: &ContainerProps, direction: FlexDirection, scale: f32) -> Style {
-    let gap = length(props.gap * scale);
-    let padding = length(props.padding * scale);
     Style {
         flex_direction: direction,
-        gap: Size {
-            width: gap,
-            height: gap,
-        },
-        padding: Rect {
-            left: padding,
-            right: padding,
-            top: padding,
-            bottom: padding,
-        },
+        gap: length(props.gap * scale),
+        padding: length(props.padding * scale),
         align_items: align_items(props.align),
         flex_wrap: if props.wrap {
             FlexWrap::Wrap
