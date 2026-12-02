@@ -130,7 +130,7 @@ fn the_sdk_package_root_exports_nothing() {
     match exported_names("phi-engine") {
         Ok(names) => panic!("the package root exports {names:?}"),
         Err(error) => assert!(
-            error.contains("Cannot find module 'phi-engine'"),
+            error.contains("Cannot find package 'phi-engine'"),
             "the package root import failed for another reason: {error}"
         ),
     }
