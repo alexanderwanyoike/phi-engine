@@ -13,6 +13,7 @@ use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
 use winit::keyboard::{KeyCode as WinitKey, PhysicalKey};
 use winit::window::{Window, WindowAttributes, WindowId};
 
+use crate::focus_pause::FocusPause;
 use crate::host_error::HostError;
 use crate::host_event::HostEvent;
 use crate::host_listener::HostListener;
@@ -31,6 +32,7 @@ pub(crate) struct WindowedHost<L: HostListener> {
     renderer: Option<WindowedRenderer>,
     last_frame: Instant,
     window_size: (f32, f32),
+    focus: FocusPause,
     #[cfg(feature = "live_tools")]
     pub(crate) rpc_server: Option<RpcTcpServer>,
 }
@@ -54,6 +56,7 @@ impl<L: HostListener> WindowedHost<L> {
             renderer: None,
             last_frame: Instant::now(),
             window_size: size,
+            focus: FocusPause::default(),
             #[cfg(feature = "live_tools")]
             rpc_server: None,
         }
@@ -105,6 +108,10 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 if let Some(renderer) = self.renderer.as_mut() {
                     renderer.resize(new_size.width, new_size.height);
                 }
+            }
+            WindowEvent::Focused(focused) => self.focus.set_focused(&mut self.app.world, focused),
+            WindowEvent::Occluded(occluded) => {
+                self.focus.set_visible(&mut self.app.world, !occluded);
             }
             WindowEvent::KeyboardInput { event, .. } => {
                 if let PhysicalKey::Code(code) = event.physical_key {

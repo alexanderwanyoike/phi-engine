@@ -1,3 +1,54 @@
+use phi_core::{PauseReason, Time, World};
+use phi_input::InputState;
+
+/// Pauses the game while its window has no focus or is hidden, and resumes the game when the
+/// window is visible and has the focus again. It resumes only its own pause, so a game pause
+/// stays until a script resumes it.
+pub(crate) struct FocusPause {
+    focused: bool,
+    visible: bool,
+}
+
+impl Default for FocusPause {
+    /// A window has the focus and is visible until the system says that it is not. On the web,
+    /// winit sends no `Focused(true)` for a canvas that the page has not focused yet.
+    fn default() -> Self {
+        Self {
+            focused: true,
+            visible: true,
+        }
+    }
+}
+
+impl FocusPause {
+    pub(crate) fn set_focused(&mut self, world: &mut World, focused: bool) {
+        self.focused = focused;
+        self.apply(world);
+    }
+
+    pub(crate) fn set_visible(&mut self, world: &mut World, visible: bool) {
+        self.visible = visible;
+        self.apply(world);
+    }
+
+    fn apply(&self, world: &mut World) {
+        let time = world.resource_or_default::<Time>();
+        if self.focused && self.visible {
+            if time.paused == Some(PauseReason::Focus) {
+                time.paused = None;
+            }
+            return;
+        }
+        if time.paused.is_none() {
+            time.paused = Some(PauseReason::Focus);
+        }
+        // A window without the focus gets no key or button release.
+        if let Some(input) = world.get_resource_mut::<InputState>() {
+            input.release_all();
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use phi_core::{PauseReason, Time, World};

@@ -69,6 +69,13 @@ impl InputState {
         }
     }
 
+    /// Releases all keys and mouse buttons, for example when the window loses the focus and
+    /// cannot get their release. The gamepad backend reads the gamepads again each frame.
+    pub fn release_all(&mut self) {
+        self.keys_down.clear();
+        self.mouse_down.clear();
+    }
+
     pub fn set_gamepad_state(
         &mut self,
         buttons: HashSet<GamepadButton>,
