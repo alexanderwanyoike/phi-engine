@@ -158,3 +158,17 @@ fn a_remove_also_removes_all_descendants() {
 fn layer_ids(tree: &UiTree) -> Vec<ElementId> {
     tree.layers().map(|(id, _)| id).collect()
 }
+
+#[test]
+fn the_errors_name_the_kinds_in_plain_words() {
+    let error = UiTreeError::KindChange {
+        id: ElementId(2),
+        from: ElementKind::Spacer,
+        to: ElementKind::Row,
+    };
+
+    assert_eq!(
+        error.to_string(),
+        "element 2 cannot change from a spacer kind to a row kind"
+    );
+}
