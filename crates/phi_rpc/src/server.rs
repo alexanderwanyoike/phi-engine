@@ -66,10 +66,14 @@ impl RpcTcpServer {
                     }
                     let conn_tx = tx.clone();
                     let token = token.clone();
-                    let waiting = Arc::clone(&waiting);
-                    let _ = thread::Builder::new()
+                    let place = Arc::clone(&waiting);
+                    let started = thread::Builder::new()
                         .name("phi-rpc-client".to_string())
-                        .spawn(move || handle_client(stream, &token, &waiting, conn_tx));
+                        .spawn(move || handle_client(stream, &token, &place, conn_tx));
+                    if let Err(err) = started {
+                        waiting.fetch_sub(1, Ordering::SeqCst);
+                        tracing::warn!(%err, "The RPC server could not start a client thread");
+                    }
                 }
             })?;
 
