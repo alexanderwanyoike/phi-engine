@@ -42,7 +42,7 @@ Documentation and format changes do not need new tests.
 
 ### Change a template
 
-The 2D and 3D starter games are real projects in `templates/<name>/`. `phi new` does not copy them yet: it still writes the same games from `crates/phi_cli/src/scaffold.rs`, so change both until it uses the templates. Change a template as a game: run it with `cargo run -p phi_cli -- run templates/<name>`. Each template has its own ESLint, Prettier and TypeScript setup, because it must work alone after `phi new` copies it. In the template folder, run `yarn format:check`, `yarn typecheck` and `yarn lint`. The `description` in its `package.json` is the text for `phi new --list`.
+The 2D and 3D starter games are real projects in `templates/<name>/`. `phi new` does not copy them yet. It still writes the same games from `crates/phi_cli/src/scaffold.rs`, so change both until it uses the templates. Change a template as a game: run it with `cargo run -p phi_cli -- run templates/<name>`. Each template has its own ESLint, Prettier and TypeScript setup, because it must work alone when `phi new` copies it. In the template folder, run `yarn format:check`, `yarn typecheck` and `yarn lint`. The `description` in its `package.json` will be the text for `phi new --list`.
 
 ## Meet the quality rules
 
