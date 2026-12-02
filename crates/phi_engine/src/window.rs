@@ -1,11 +1,11 @@
 use std::sync::Arc;
-use std::time::Instant;
 
 use phi_core::{App, Vec2};
 use phi_input::{InputState, KeyCode, MouseButton as PhiMouseButton};
 use phi_render::WindowedRenderer;
 use phi_rpc::RpcTcpServer;
 use phi_scene::{HudOverlay, PostProcessSettings};
+use web_time::Instant;
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::{ElementState, MouseButton, WindowEvent};
