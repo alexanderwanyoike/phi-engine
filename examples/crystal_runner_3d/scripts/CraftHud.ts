@@ -55,12 +55,12 @@ export class CraftHud extends Component {
   }
 
   private show(): void {
-    const { hp, maxHp, level, score } = this.craft;
+    const { hp, maxHp, level, score, boostCharge } = this.craft;
     const hull = hp / Math.max(1, maxHp);
     this.hull.value = hull;
     this.hull.fill = hull > LOW_HULL_SHARE ? HEALTHY : LOW_HULL;
     this.hullText.text = `Hull ${hp}/${maxHp}`;
-    this.boost.value = this.craft.boostCharge;
+    this.boost.value = boostCharge;
     this.levelText.text = `Level ${level}`;
     this.scoreText.text = `Score ${score}`;
   }

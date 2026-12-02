@@ -59,14 +59,14 @@ export class PlayerHud extends Component {
   }
 
   private show(): void {
-    const { hp, maxHp, level, xp, score } = this.player;
+    const { hp, maxHp, level, xp, xpToNextLevel, dashCharge, score } = this.player;
     const health = hp / Math.max(1, maxHp);
     this.health.value = health;
     this.health.fill = health > LOW_HEALTH_SHARE ? HEALTHY : LOW_HEALTH;
     this.healthText.text = `HP ${hp}/${maxHp}`;
-    this.experience.value = xp / this.player.xpToNextLevel;
+    this.experience.value = xp / xpToNextLevel;
     this.levelText.text = `Level ${level}`;
-    this.dash.value = this.player.dashCharge;
+    this.dash.value = dashCharge;
     this.scoreText.text = `Score ${score}`;
   }
 }
