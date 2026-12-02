@@ -115,6 +115,25 @@ fn split_project(args: &[String]) -> Result<(&Path, Vec<&str>), String> {
     Ok((Path::new(dir), rest))
 }
 
+/// Returns the RPC method and parameters for a `phi rpc` command.
+fn rpc_request(cmd: &str, arg: Option<&str>) -> Option<(&'static str, serde_json::Value)> {
+    let number = |default: f32| arg.and_then(|s| s.parse::<f32>().ok()).unwrap_or(default);
+    Some(match cmd {
+        "state" => ("engine.state", json!({})),
+        "list" => ("scene.list", json!({})),
+        "export" => ("scene.export", json!({})),
+        "bloom" => ("render.post_process", json!({ "bloom_intensity": number(0.55) })),
+        "saturation" => ("render.post_process", json!({ "saturation": number(1.25) })),
+        // Without a name, the server uses its default name.
+        "capture" => ("render.capture", arg.map_or(json!({}), |name| json!({ "file_name": name }))),
+        "step" => {
+            let count: u32 = arg.and_then(|s| s.parse().ok()).unwrap_or(1);
+            ("playtest.step", json!({ "count": count }))
+        }
+        _ => return None,
+    })
+}
+
 /// Reads the session of the game that uses RPC for this project.
 fn find_session(project_dir: &Path) -> Result<RpcSession, String> {
     // A different program can use the port of a game that stopped. Only a game holds the lock.
@@ -132,18 +151,24 @@ fn handle_rpc(args: &[String]) {
         eprintln!("{err}");
         std::process::exit(1);
     });
-    let commands = ["state", "list", "export", "bloom", "saturation", "capture", "step", "mcp-bridge"];
-    let Some(&cmd) = rest.first().filter(|cmd| commands.contains(cmd)) else {
+    let Some(&cmd) = rest.first() else {
         print_usage();
         std::process::exit(1);
     };
+    // No request means the MCP bridge.
+    let request = (cmd != "mcp-bridge").then(|| {
+        rpc_request(cmd, rest.get(1).copied()).unwrap_or_else(|| {
+            print_usage();
+            std::process::exit(1);
+        })
+    });
 
     let session = find_session(project_dir).unwrap_or_else(|err| {
         eprintln!("{err}\nStart the game with: phi run <project_dir> --rpc");
         std::process::exit(1);
     });
 
-    if cmd == "mcp-bridge" {
+    let Some((method, params)) = request else {
         match McpProxy::connect(&session) {
             Ok(mut proxy) => {
                 if let Err(err) = proxy.run_stdio() {
@@ -157,7 +182,7 @@ fn handle_rpc(args: &[String]) {
             }
         }
         return;
-    }
+    };
 
     let mut client = match RpcClient::connect(&session) {
         Ok(c) => c,
@@ -167,31 +192,7 @@ fn handle_rpc(args: &[String]) {
         }
     };
 
-    let response = match cmd {
-        "state" => client.call("engine.state", json!({})),
-        "list" => client.call("scene.list", json!({})),
-        "export" => client.call("scene.export", json!({})),
-        "bloom" => {
-            let val: f32 = rest.get(1).and_then(|s| s.parse().ok()).unwrap_or(0.55);
-            client.call("render.post_process", json!({ "bloom_intensity": val }))
-        }
-        "saturation" => {
-            let val: f32 = rest.get(1).and_then(|s| s.parse().ok()).unwrap_or(1.25);
-            client.call("render.post_process", json!({ "saturation": val }))
-        }
-        "capture" => {
-            let file_name = rest.get(1).copied().unwrap_or("viewport.png");
-            client.call("render.capture", json!({ "file_name": file_name }))
-        }
-        "step" => {
-            let count: u32 = rest.get(1).and_then(|s| s.parse().ok()).unwrap_or(1);
-            client.call("playtest.step", json!({ "count": count }))
-        }
-        _ => {
-            print_usage();
-            std::process::exit(1);
-        }
-    };
+    let response = client.call(method, params);
 
     match response {
         Ok(val) => println!(
