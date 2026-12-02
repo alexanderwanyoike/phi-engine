@@ -60,7 +60,7 @@ interface WireEntity {
     visible: boolean;
   };
   point_light?: { color: [number, number, number, number]; intensity: number; radius: number };
-  scripts?: Array<{ component: string; props: Record<string, unknown> }>;
+  scripts?: { component: string; props: Record<string, unknown> }[];
 }
 
 interface StepInputWire {

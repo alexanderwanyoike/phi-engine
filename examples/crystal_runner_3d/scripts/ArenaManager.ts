@@ -11,7 +11,7 @@ export class ArenaManager extends Component {
 
   override onStart(): void {
     // 1. Architectural perimeter monolith pillars with warm beacon caps
-    const corners: Array<[number, number]> = [
+    const corners: [number, number][] = [
       [-12.5, -12.5],
       [12.5, -12.5],
       [-12.5, 12.5],
@@ -56,7 +56,7 @@ export class ArenaManager extends Component {
     }
 
     // 3. Patrolling 3D Sentinel Hazards (jump over or dodge!)
-    const lanes: Array<[number, number, number, number, number]> = [
+    const lanes: [number, number, number, number, number][] = [
       [0.0, -5.5, 1.0, 0.0, 8.5],
       [0.0, -0.5, -1.0, 0.0, 7.5],
       [-5.5, -3.0, 0.0, 1.0, 6.5],
