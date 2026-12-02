@@ -1,4 +1,3 @@
-import { Container } from '../ui/Container';
 import type { Element } from '../ui/Element';
 import type { WireValue } from '../ui/WireValue';
 import type { UiCommand } from './UiCommand';
@@ -126,9 +125,7 @@ export class UiBridge {
     });
     this.lastFlush.set(element, undefined);
     this.sent.set(element, props);
-    if (element instanceof Container) {
-      element.children.forEach((child) => this.create(child, commands));
-    }
+    element.children.forEach((child) => this.create(child, commands));
   }
 
   private update(element: Element, commands: UiCommand[]): void {
@@ -148,8 +145,6 @@ export class UiBridge {
   private forget(element: Element): void {
     this.sent.delete(element);
     this.changedElements.delete(element);
-    if (element instanceof Container) {
-      element.children.forEach((child) => this.forget(child));
-    }
+    element.children.forEach((child) => this.forget(child));
   }
 }

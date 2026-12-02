@@ -1,19 +1,11 @@
 import { Element } from './Element';
-import type { ComponentUi } from './ComponentUi';
 import type { ElementKind } from './ElementKind';
 
 /** An element that holds other elements: a layer, a row or a column. */
 export abstract class Container extends Element {
-  private readonly items: Element[] = [];
-
   protected constructor(kind: ElementKind, children: readonly Element[]) {
     super(kind);
     children.forEach((child) => this.add(child));
-  }
-
-  /** The children in the order they were added. */
-  get children(): readonly Element[] {
-    return this.items;
   }
 
   /** Adds a child after the other children, and returns it. */
@@ -43,11 +35,5 @@ export abstract class Container extends Element {
     this.owner?.removed(child);
     child.setOwner(null);
     child.setParent(null);
-  }
-
-  /** @internal */
-  override setOwner(owner: ComponentUi | null): void {
-    super.setOwner(owner);
-    this.items.forEach((child) => child.setOwner(owner));
   }
 }
