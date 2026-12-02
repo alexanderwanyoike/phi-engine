@@ -10,7 +10,7 @@ Do these steps for each release. The examples use version `0.3.0`.
 
 ### 1. Bump the version on `dev`
 
-Make one commit on `dev` that changes the version in all of these places:
+Make one commit on a feature branch from `dev` that changes the version in all of these places:
 
 - `version` in `[workspace.package]` in `Cargo.toml`.
 - `Cargo.lock`. Run `cargo update --workspace` to write the new crate versions.
@@ -19,7 +19,7 @@ Make one commit on `dev` that changes the version in all of these places:
 
 Then run `yarn install` and `cargo test --workspace --locked`. The version tests in `crates/phi_cli/tests/sdk_package.rs` fail if these versions do not agree.
 
-Use a feature branch and a PR for this commit, as for all changes to `dev`.
+Merge the feature branch into `dev` with a PR, as for all changes to `dev`.
 
 ### 2. Merge `dev` into `main`
 
