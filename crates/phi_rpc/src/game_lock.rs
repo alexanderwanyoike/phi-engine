@@ -15,7 +15,7 @@ pub struct GameLock {
 impl GameLock {
     pub fn acquire(project_dir: &Path) -> io::Result<Self> {
         let path = create_data_folder(project_dir)?.join(LOCK_FILE);
-        let file = open_lock_file(&path, true)?;
+        let file = open_lock_file(&path, true).map_err(|err| with_path(&path, err))?;
         // A different user must not open an old lock file, so it cannot hold the lock.
         #[cfg(unix)]
         file.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
@@ -23,9 +23,12 @@ impl GameLock {
             Ok(()) => Ok(Self { _file: file }),
             Err(TryLockError::WouldBlock) => Err(io::Error::new(
                 io::ErrorKind::AlreadyExists,
-                "another game already uses RPC for this project",
+                format!(
+                    "another game already uses RPC for this project, or a program holds {} now. Try again.",
+                    path.display()
+                ),
             )),
-            Err(TryLockError::Error(err)) => Err(err),
+            Err(TryLockError::Error(err)) => Err(with_path(&path, err)),
         }
     }
 
@@ -35,14 +38,22 @@ impl GameLock {
         let file = match open_lock_file(&path, false) {
             Ok(file) => file,
             Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(false),
-            Err(err) => return Err(err),
+            Err(err) => return Err(with_path(&path, err)),
         };
         match file.try_lock_shared() {
-            Ok(()) => Ok(false),
+            Ok(()) => {
+                // Release the lock at once, so that a game that starts now can take it.
+                file.unlock().map_err(|err| with_path(&path, err))?;
+                Ok(false)
+            }
             Err(TryLockError::WouldBlock) => Ok(true),
-            Err(TryLockError::Error(err)) => Err(err),
+            Err(TryLockError::Error(err)) => Err(with_path(&path, err)),
         }
     }
+}
+
+fn with_path(path: &Path, err: io::Error) -> io::Error {
+    io::Error::new(err.kind(), format!("{}: {err}", path.display()))
 }
 
 fn open_lock_file(path: &Path, create: bool) -> io::Result<File> {
