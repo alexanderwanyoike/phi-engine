@@ -17,7 +17,7 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. `phi_mcp` expose
 | `scene_despawn_entity` | Removes an entity from the world by ID. |
 | `scene_export_json` | Exports the entire active scene as a clean JSON document. |
 | `render_set_post_process` | Live-tunes `bloom_enabled`, `bloom_threshold`, `bloom_intensity`, `saturation`, `vibrance`, `exposure`, and `contrast`. |
-| `render_capture_viewport` | Renders the live scene through the real `wgpu` HDR + Bloom + Color Grading pipeline to a PNG file and returns its path and dimensions so the agent can visually inspect it. The optional `file_name` (letters, digits, `-` and `_`, then `.png`; default `viewport.png`) names a file in `<project>/.phi/captures/`. Other paths are not permitted. |
+| `render_capture_viewport` | Renders the live scene through the real `wgpu` HDR + Bloom + Color Grading pipeline to a PNG file and returns its path and dimensions so the agent can visually inspect it. The optional `file_name` (letters, digits, `-` and `_`, then `.png`; default `viewport.png`) names a file in `<project>/.phi/captures/`. Other paths are not permitted. The result gives the absolute path. |
 | `playtest_inject_input` | Injects synthetic movement (`move_x`, `move_y`), `fire`, `dash`, and `aim` inputs for automated playtesting. |
 | `playtest_step_frames` | Steps the engine simulation deterministically by `N` frames at a fixed `dt` (default `1/60s`). |
 
