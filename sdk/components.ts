@@ -1,4 +1,6 @@
-import { Color, Vector2, Vector3 } from './math';
+import { Color } from './Color';
+import { Vector2 } from './Vector2';
+import { Vector3 } from './Vector3';
 
 export type Shape2D = 'quad' | 'circle' | 'ring' | 'diamond' | 'triangle';
 export type MeshShape3D = 'cube' | 'sphere' | 'plane' | 'cylinder' | 'pyramid';

@@ -7,7 +7,7 @@ import {
   type SceneAccessor,
 } from './entity';
 import { EntityValues } from './EntityValues';
-import { Color } from './math';
+import { Color } from './Color';
 import {
   Audio,
   Camera,

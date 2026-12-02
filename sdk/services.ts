@@ -1,4 +1,6 @@
-import { Color, Vector2, type Vector3 } from './math';
+import type { Color } from './Color';
+import { Vector2 } from './Vector2';
+import type { Vector3 } from './Vector3';
 
 export type SoundName = 'shoot' | 'hit' | 'explosion' | 'pickup' | 'dash' | 'level_up' | 'jump';
 

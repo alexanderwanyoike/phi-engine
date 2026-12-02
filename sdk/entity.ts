@@ -7,7 +7,7 @@ import {
   Transform2D,
   Transform3D,
 } from './components';
-import type { Color } from './math';
+import type { Color } from './Color';
 
 export type ComponentConstructor<T extends Component = Component> = new () => T;
 

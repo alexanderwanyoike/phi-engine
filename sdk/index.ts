@@ -1,4 +1,6 @@
-export { Color, Vector2, Vector3 } from './math';
+export { Color } from './Color';
+export { Vector2 } from './Vector2';
+export { Vector3 } from './Vector3';
 export {
   Mesh3D,
   type MeshShape3D,
