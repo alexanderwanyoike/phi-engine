@@ -27,10 +27,6 @@ impl FileList {
         Ok(Self { files })
     }
 
-    pub fn paths(&self) -> impl Iterator<Item = &str> {
-        self.files.iter().map(|(path, _)| path.as_str())
-    }
-
     pub fn write(&self, out: &OutputFolder) -> Result<(), WebBuildError> {
         let files: Vec<_> = self
             .files

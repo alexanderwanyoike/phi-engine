@@ -49,7 +49,7 @@ pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
 
     let files = FileList::of(&out)?;
     files.write(&out)?;
-    let report = GzipReport::measure(&out, &files)?;
+    let report = GzipReport::measure(&out)?;
     println!("{report}");
     report.check_limit(project.manifest.web.max_gzip_kb)
 }

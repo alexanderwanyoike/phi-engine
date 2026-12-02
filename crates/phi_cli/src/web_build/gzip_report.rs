@@ -4,7 +4,6 @@ use std::io::Write;
 use flate2::write::GzEncoder;
 use flate2::Compression;
 
-use super::file_list::FileList;
 use super::output_folder::OutputFolder;
 use super::web_build_error::WebBuildError;
 
@@ -14,16 +13,16 @@ pub struct GzipReport {
 }
 
 impl GzipReport {
-    pub fn measure(out: &OutputFolder, files: &FileList) -> Result<Self, WebBuildError> {
-        let sizes = files
-            .paths()
+    /// Measures all the files in the folder, because the page downloads each of them.
+    pub fn measure(out: &OutputFolder) -> Result<Self, WebBuildError> {
+        let sizes = out
+            .files()?
+            .into_iter()
             .map(|path| {
-                let file = out.root().join(path);
+                let file = out.root().join(&path);
                 let bytes = std::fs::read(&file).map_err(WebBuildError::io(&file))?;
-                Ok((
-                    path.to_owned(),
-                    gzip_size(&bytes).map_err(WebBuildError::io(file))?,
-                ))
+                let size = gzip_size(&bytes).map_err(WebBuildError::io(file))?;
+                Ok((path, size))
             })
             .collect::<Result<_, WebBuildError>>()?;
         Ok(Self { sizes })
