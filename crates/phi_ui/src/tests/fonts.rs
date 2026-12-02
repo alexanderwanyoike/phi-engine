@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use cosmic_text::ttf_parser::Face;
 
 use crate::{TextSize, UiFonts, UiViewport};
@@ -57,5 +59,18 @@ fn the_text_scale_of_the_player_makes_letters_larger() {
         letter_height(TextSize::Body, viewport),
         36.0,
         "text scale 2",
+    );
+}
+
+#[test]
+fn a_project_file_that_is_not_a_font_gives_an_error_with_its_path() {
+    let license = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/fonts/OFL.txt"));
+    let Err(error) = UiFonts::with_files(&[license.clone()]) else {
+        panic!("the license text was added as a font");
+    };
+    let message = error.to_string();
+    assert!(
+        message.contains(&license.display().to_string()),
+        "no path in: {message}"
     );
 }
