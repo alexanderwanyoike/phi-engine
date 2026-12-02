@@ -377,3 +377,17 @@ fn the_web_build_copies_the_font_files_that_phi_toml_lists() {
         "game/fonts/Title.ttf is missing or is not the font of the project"
     );
 }
+
+#[test]
+fn a_missing_font_in_phi_toml_stops_the_web_build_with_its_path() {
+    let out = work_folder("missing_font").join("web");
+
+    let output = build_web(&fixture("missing_font"), &out);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "stderr: {stderr}");
+    assert!(
+        stderr.contains("fonts/Missing.ttf"),
+        "no font path: {stderr}"
+    );
+    assert!(!out.exists(), "the failed build made the output folder");
+}
