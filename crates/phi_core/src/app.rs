@@ -86,6 +86,9 @@ impl App {
     }
 
     /// Advances the simulation by one frame of length `dt` seconds.
+    ///
+    /// While `Time::paused` is `Some`, the frame runs no `FixedUpdate` and the game time does
+    /// not increase. The other stages still run.
     pub fn tick(&mut self, dt: f32) {
         if !self.started {
             self.startup();
@@ -95,17 +98,19 @@ impl App {
         let fixed_steps = {
             let time = self.world.resource_or_default::<Time>();
             time.delta = clamped_dt;
-            time.elapsed += clamped_dt as f64;
             time.frame += 1;
-            if time.paused.is_none() {
+            if time.paused.is_some() {
+                0
+            } else {
+                time.elapsed += clamped_dt as f64;
                 time.accumulator += clamped_dt;
+                let mut steps = 0u32;
+                while time.accumulator >= time.fixed_dt && steps < 8 {
+                    time.accumulator -= time.fixed_dt;
+                    steps += 1;
+                }
+                steps
             }
-            let mut steps = 0u32;
-            while time.accumulator >= time.fixed_dt && steps < 8 {
-                time.accumulator -= time.fixed_dt;
-                steps += 1;
-            }
-            steps
         };
 
         self.run_stage(Stage::PreUpdate);
