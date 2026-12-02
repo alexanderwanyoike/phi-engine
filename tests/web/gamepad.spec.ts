@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { lastStep, startLampwarden } from './lastStep';
+import { lastStep, startLampwarden } from './lampwardenSteps';
 
 /** The parts of a standard `Gamepad` that the engine reads. */
 interface TestGamepad {

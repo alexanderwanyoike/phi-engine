@@ -1,9 +1,10 @@
 import type { Page } from '@playwright/test';
+import type { PauseReason } from 'phi-engine/game';
 import { openTestPage } from './fixtures';
 
 /** The part of the step data that the tests read. */
 export interface LastStep {
-  pause_reason: string | null;
+  pause_reason: PauseReason | null;
   input: {
     keys_down: string[];
     actions_pressed: Record<string, boolean>;

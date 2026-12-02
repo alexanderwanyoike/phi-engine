@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
+import type { PauseReason } from 'phi-engine/game';
 import { expect, test } from './fixtures';
-import { lastStep, startLampwarden } from './lastStep';
+import { lastStep, startLampwarden } from './lampwardenSteps';
 
 /** Waits for this number of animation frames, so that the page can act on the last key. */
 const waitFrames = (page: Page, frames: number): Promise<void> =>
@@ -20,7 +21,7 @@ const waitFrames = (page: Page, frames: number): Promise<void> =>
   );
 
 /** The pause reason and the held keys that the scripts got in their last step. */
-const pauseAndKeys = async (page: Page): Promise<[string | null, string[]]> => {
+const pauseAndKeys = async (page: Page): Promise<[PauseReason | null, string[]]> => {
   const step = await lastStep(page);
   return [step.pause_reason, step.input.keys_down];
 };
