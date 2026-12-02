@@ -117,10 +117,10 @@ impl ScriptRuntime {
         }
     }
 
-    /// Removes the session and the entities that its scripts spawned.
+    /// Removes the session and what its scripts made in the world.
     fn stop_session(&mut self, world: &mut World) {
         if let Some(old) = self.session.take() {
-            old.despawn_spawned(world);
+            old.stop(world);
         }
     }
 

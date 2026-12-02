@@ -37,8 +37,8 @@ impl ScriptSession {
         }
     }
 
-    /// Removes the entities that the scripts of this session spawned.
-    pub fn despawn_spawned(self, world: &mut World) {
+    /// Removes what the scripts of this session made in the world.
+    pub fn stop(self, world: &mut World) {
         for entity in self.script_spawned {
             world.despawn(entity);
         }
