@@ -1,9 +1,11 @@
 use phi_core::Vec2;
+use serde::{Deserialize, Serialize};
 
 use crate::Anchor;
 
 /// The properties of a layer, the root of an element tree.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct LayerProps {
     pub anchor: Anchor,
     /// A move from the anchor, in UI units.

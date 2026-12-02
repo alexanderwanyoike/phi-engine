@@ -103,13 +103,14 @@ impl UiTree {
             None => Err(UiTreeError::MissingParent(id)),
             Some(_) if is_layer => Err(UiTreeError::LayerWithParent(id)),
             Some(parent) => {
-                let parent_kind = self
+                let parent_element = self
                     .elements
                     .get(&parent)
-                    .ok_or(UiTreeError::UnknownParent { id, parent })?
-                    .props
-                    .kind();
-                if parent_kind.can_have_children() {
+                    .ok_or(UiTreeError::UnknownParent { id, parent })?;
+                let parent_kind = parent_element.props.kind();
+                if parent_element.owner != element.owner {
+                    Err(UiTreeError::OtherOwner { id, parent })
+                } else if parent_kind.can_have_children() {
                     Ok(())
                 } else {
                     Err(UiTreeError::NotAContainer {

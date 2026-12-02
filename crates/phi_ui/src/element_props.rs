@@ -1,7 +1,11 @@
-use crate::{BarProps, ContainerProps, ElementKind, IconProps, LayerProps, Spacer, TextProps};
+use serde::{Deserialize, Serialize};
+
+use crate::{BarProps, ContainerProps, ElementKind, IconProps, LayerProps, SpacerProps, TextProps};
 
 /// The properties of an element. The variant gives the kind, so a kind cannot have the properties of another kind.
-#[derive(Debug, Clone, PartialEq)]
+/// Scripts give it as `{ "kind": "text", "props": { ... } }`, with all the properties of the kind.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "props", rename_all = "snake_case")]
 pub enum ElementProps {
     Layer(LayerProps),
     Row(ContainerProps),
@@ -9,7 +13,7 @@ pub enum ElementProps {
     Text(TextProps),
     Bar(BarProps),
     Icon(IconProps),
-    Spacer(Spacer),
+    Spacer(SpacerProps),
 }
 
 impl ElementProps {

@@ -1,0 +1,214 @@
+//! Tests the interface elements that components make with phi-engine/ui.
+
+use std::fs::{self, File};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+use phi_core::{App, Entity, Transform2D};
+use phi_input::{InputPlugin, InputState};
+use phi_scene::{ScenePlugin, ScriptAttachment, ScriptComponents};
+use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
+use phi_ui::{ElementProps, UiPlugin, UiTree, UiViewport};
+
+const FRAME: f32 = 1.0 / 60.0;
+
+fn fixture_file(fixture: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(fixture)
+        .join("index.ts")
+}
+
+fn start(fixture: &str) -> App {
+    start_with_file(fixture_file(fixture))
+}
+
+fn start_with_file(entry_file: PathBuf) -> App {
+    let mut app = App::new();
+    app.add_plugin(UiPlugin)
+        .add_plugin(ScenePlugin)
+        .add_plugin(InputPlugin::default())
+        .add_plugin(ScriptPlugin::new(ScriptSource::Watched(entry_file)));
+    app
+}
+
+fn add(app: &mut App, component: &str, props: serde_json::Value) -> Entity {
+    let entity = app.world.spawn();
+    app.world.insert_component(entity, Transform2D::default());
+    app.world.insert_component(
+        entity,
+        ScriptComponents(vec![ScriptAttachment {
+            component: component.to_string(),
+            props: props.as_object().cloned().unwrap_or_default(),
+        }]),
+    );
+    entity
+}
+
+fn last_error(app: &App) -> Option<&str> {
+    app.world
+        .get_resource::<ScriptRuntime>()
+        .unwrap()
+        .last_error()
+}
+
+/// Runs the frames and fails on a script error.
+fn run(app: &mut App, frames: u32) {
+    for _ in 0..frames {
+        app.tick(FRAME);
+        assert_eq!(last_error(app), None);
+    }
+}
+
+/// Holds the action for one frame, and then releases it.
+fn press(app: &mut App, action: &str) {
+    for held in [true, false] {
+        let input = app.world.get_resource_mut::<InputState>().unwrap();
+        input.set_synthetic_action(action, held);
+        run(app, 1);
+    }
+}
+
+/// The text of each text element in each layer, in the order of the layers.
+fn texts(app: &App) -> Vec<String> {
+    let tree = app.world.get_resource::<UiTree>().unwrap();
+    tree.layers()
+        .flat_map(|(layer, _)| tree.children(layer))
+        .filter_map(|&id| match &tree.get(id)?.props {
+            ElementProps::Text(text) => Some(text.content.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn two_components_own_separate_elements_and_a_change_to_one_does_not_change_the_other() {
+    let mut app = start("ui_owners");
+    let oil = add(
+        &mut app,
+        "StatusLine",
+        serde_json::json!({ "label": "oil" }),
+    );
+    add(
+        &mut app,
+        "StatusLine",
+        serde_json::json!({ "label": "lamps" }),
+    );
+    run(&mut app, 2);
+    assert_eq!(texts(&app), ["oil 0", "lamps 0"]);
+
+    press(&mut app, "oil");
+    assert_eq!(texts(&app), ["oil 1", "lamps 0"]);
+
+    app.world.despawn(oil);
+    run(&mut app, 1);
+    assert_eq!(
+        texts(&app),
+        ["lamps 0"],
+        "the elements of a removed component go"
+    );
+}
+
+#[test]
+fn an_element_over_the_limit_is_a_script_error_and_the_other_commands_apply() {
+    let mut app = start("ui_limit");
+    let entity = add(&mut app, "TooManyElements", serde_json::json!({}));
+    app.tick(FRAME);
+
+    let error = last_error(&app).expect("the limit gives a script error");
+    assert!(error.contains("limit of 4096 elements"), "{error}");
+    let position = app.world.get_component::<Transform2D>(entity).unwrap();
+    assert_eq!(position.position.x, 1.0);
+    let tree = app.world.get_resource::<UiTree>().unwrap();
+    let (layer, _) = tree.layers().next().expect("the layer");
+    assert_eq!(tree.children(layer).len(), UiTree::MAX_ELEMENTS - 1);
+}
+
+#[test]
+fn a_reload_removes_the_elements_that_the_scripts_made() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("ui_reload");
+    let entry_file = folder.join("index.ts");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(
+        &entry_file,
+        format!("import {:?};\n", fixture_file("ui_owners")),
+    )
+    .unwrap();
+    let mut app = start_with_file(entry_file.clone());
+    add(
+        &mut app,
+        "StatusLine",
+        serde_json::json!({ "label": "oil" }),
+    );
+    run(&mut app, 2);
+    press(&mut app, "oil");
+    assert_eq!(texts(&app), ["oil 1"]);
+
+    let later = SystemTime::now() + Duration::from_secs(10);
+    File::options()
+        .write(true)
+        .open(&entry_file)
+        .unwrap()
+        .set_modified(later)
+        .unwrap();
+    run(&mut app, 2);
+
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(runtime.reload_count, 2);
+    assert_eq!(
+        texts(&app),
+        ["oil 0"],
+        "only the elements of the new scripts stay"
+    );
+}
+
+#[test]
+fn the_scripts_get_the_viewport_in_ui_units() {
+    let mut app = start("ui_viewport");
+    let entity = add(&mut app, "ViewportReader", serde_json::json!({}));
+    let viewport = app.world.get_resource_mut::<UiViewport>().unwrap();
+    *viewport = UiViewport {
+        text_scale: 1.5,
+        ..UiViewport::new(1280, 720, 1.0)
+    };
+    run(&mut app, 1);
+
+    let transform = app.world.get_component::<Transform2D>(entity).unwrap();
+    assert_eq!(transform.position.x, 1280.0 / 0.75);
+    assert_eq!(transform.position.y, 720.0 / 0.75);
+    assert_eq!(transform.rotation, 0.75);
+    assert_eq!(transform.z, 1.5);
+}
+
+#[test]
+fn a_property_that_is_not_a_finite_number_gives_an_error_where_the_script_sets_it() {
+    let mut app = start("ui_not_finite");
+    add(&mut app, "BrokenBar", serde_json::json!({}));
+    app.tick(FRAME);
+
+    let error = last_error(&app).expect("the value gives a script error");
+    assert!(
+        error.contains("Bar.value must be a finite number, not NaN"),
+        "{error}"
+    );
+}
+
+#[test]
+fn an_order_that_is_not_whole_or_a_colour_that_is_not_finite_gives_an_error_where_the_script_sets_it(
+) {
+    for (value, expected) in [
+        ("order", "Layer.order must be a whole number"),
+        ("color", "Text.color.r must be a finite number, not NaN"),
+    ] {
+        let mut app = start("ui_wrong_values");
+        add(
+            &mut app,
+            "WrongValue",
+            serde_json::json!({ "value": value }),
+        );
+        app.tick(FRAME);
+
+        let error = last_error(&app).expect("the value gives a script error");
+        assert!(error.contains(expected), "{value}: {error}");
+    }
+}

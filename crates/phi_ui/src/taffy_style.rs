@@ -1,6 +1,6 @@
 use taffy::prelude::{length, AlignItems, FlexDirection, FlexWrap, Size, Style};
 
-use crate::{Align, ContainerProps, ElementProps, Spacer};
+use crate::{Align, ContainerProps, ElementProps};
 
 /// The taffy style of an element, with all lengths in physical pixels.
 /// Bevy also gives taffy physical pixels, so that taffy rounds each edge to a whole pixel.
@@ -11,13 +11,10 @@ pub(crate) fn style_of(props: &ElementProps, scale: f32) -> Style {
         ElementProps::Column(column) => container_style(column, FlexDirection::Column, scale),
         ElementProps::Bar(bar) => fixed_size(bar.width * scale, bar.height * scale),
         ElementProps::Icon(icon) => fixed_size(icon.size * scale, icon.size * scale),
-        ElementProps::Spacer(Spacer::Fixed(size)) => Style {
-            flex_basis: length(size * scale),
+        ElementProps::Spacer(spacer) => Style {
+            flex_basis: length(spacer.size * scale),
+            flex_grow: if spacer.grow { 1.0 } else { 0.0 },
             flex_shrink: 0.0,
-            ..Style::default()
-        },
-        ElementProps::Spacer(Spacer::Grow) => Style {
-            flex_grow: 1.0,
             ..Style::default()
         },
         // The measure function of the layout gives a text element the size of its text.

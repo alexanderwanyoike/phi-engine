@@ -19,6 +19,10 @@ pub enum UiTreeError {
         parent: ElementId,
         parent_kind: ElementKind,
     },
+    #[error(
+        "element {id} cannot be in element {parent}, because another owner made element {parent}"
+    )]
+    OtherOwner { id: ElementId, parent: ElementId },
     #[error("layer {0} cannot have a parent, because a layer is the root of a tree")]
     LayerWithParent(ElementId),
     #[error("element {0} does not exist")]

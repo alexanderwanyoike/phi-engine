@@ -2,8 +2,8 @@ use phi_core::Vec2;
 
 use super::support::{bar, child, icon, layer, layout_of, rect_of, tree_of};
 use crate::{
-    Align, Anchor, ContainerProps, ElementId, ElementProps, LayerProps, Spacer, UiFonts, UiLayout,
-    UiRect, UiViewport,
+    Align, Anchor, ContainerProps, ElementId, ElementProps, LayerProps, SpacerProps, UiFonts,
+    UiLayout, UiRect, UiViewport,
 };
 
 fn bar_at_anchor(anchor: Anchor, width: u32, height: u32) -> UiRect {
@@ -154,7 +154,13 @@ fn an_icon_and_a_fixed_spacer_take_their_size() {
     let tree = tree_of(vec![
         layer(LayerProps::default()),
         child(1, icon(24.0)),
-        child(1, ElementProps::Spacer(Spacer::Fixed(16.0))),
+        child(
+            1,
+            ElementProps::Spacer(SpacerProps {
+                size: 16.0,
+                grow: false,
+            }),
+        ),
         child(1, bar(100.0, 20.0)),
     ]);
     let layout = layout_of(&tree, 1920, 1080);
@@ -177,7 +183,13 @@ fn a_growing_spacer_takes_the_free_space_of_its_row() {
         child(2, bar(400.0, 20.0)),
         child(2, ElementProps::Row(ContainerProps::default())),
         child(4, icon(20.0)),
-        child(4, ElementProps::Spacer(Spacer::Grow)),
+        child(
+            4,
+            ElementProps::Spacer(SpacerProps {
+                size: 0.0,
+                grow: true,
+            }),
+        ),
         child(4, icon(20.0)),
     ]);
     let layout = layout_of(&tree, 1920, 1080);

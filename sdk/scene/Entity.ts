@@ -92,13 +92,15 @@ export class Entity {
   }
 
   /**
-   * Marks the entity as removed and runs the onDestroy() hook of each component.
+   * Marks the entity as removed, runs the onDestroy() hook of each component and removes its
+   * interface elements.
    * @internal
    */
   markDestroyed(): void {
     this.alive = false;
     for (const comp of this.components) {
       comp.onDestroy?.();
+      comp.removeUi();
     }
   }
 

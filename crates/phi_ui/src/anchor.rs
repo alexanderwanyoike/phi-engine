@@ -1,7 +1,9 @@
 use phi_core::Vec2;
+use serde::{Deserialize, Serialize};
 
 /// The point of the screen where a layer stays.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum Anchor {
     #[default]
     TopLeft,

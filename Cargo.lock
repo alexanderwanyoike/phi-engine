@@ -1823,6 +1823,7 @@ name = "phi_cli"
 version = "0.2.0"
 dependencies = [
  "flate2",
+ "image",
  "phi_engine",
  "phi_mcp",
  "phi_rpc",
@@ -1959,6 +1960,7 @@ dependencies = [
  "phi_core",
  "phi_input",
  "phi_scene",
+ "phi_ui",
  "rquickjs",
  "serde",
  "serde_json",
@@ -1974,6 +1976,7 @@ version = "0.2.0"
 dependencies = [
  "cosmic-text",
  "phi_core",
+ "serde",
  "taffy",
  "thiserror 2.0.21",
 ]

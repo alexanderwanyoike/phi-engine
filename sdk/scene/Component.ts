@@ -1,3 +1,5 @@
+import { ComponentUi } from '../ui/ComponentUi';
+import { interfaceBridge } from '../runtime/interfaceBridge';
 import type { Entity } from './Entity';
 import type { Mesh3D } from './Mesh3D';
 import type { PointLight } from './PointLight';
@@ -29,7 +31,7 @@ export interface ComponentSpec<T extends Component = Component> {
  * 3. `onUpdate(dt)`: called once per rendered frame. While the game is paused, only on the
  *    components with `runsWhenPaused`.
  * 4. `onDestroy()`: called before a script removes the owning entity, or after another tool
- *    removes it.
+ *    removes it. After it, Phi removes the layers of `this.ui`.
  */
 export abstract class Component {
   /**
@@ -43,6 +45,17 @@ export abstract class Component {
 
   /** Active scene query & spawning interface. */
   public scene!: SceneAccessor;
+
+  private interfaceElements: ComponentUi | null = null;
+
+  /**
+   * The interface elements of this component. Add a layer with `this.ui.add()`. Phi removes
+   * the layers when the component is destroyed.
+   */
+  get ui(): ComponentUi {
+    this.interfaceElements ??= new ComponentUi(interfaceBridge);
+    return this.interfaceElements;
+  }
 
   get transform2d(): Transform2D {
     return this.entity.transform2d;
@@ -62,6 +75,11 @@ export abstract class Component {
 
   get pointLight(): PointLight | null {
     return this.entity.pointLight;
+  }
+
+  /** @internal */
+  removeUi(): void {
+    this.interfaceElements?.removeAll();
   }
 
   protected getComponent<T extends Component>(ctor: ComponentClass<T>): T | null {

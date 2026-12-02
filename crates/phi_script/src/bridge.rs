@@ -9,7 +9,14 @@ use phi_scene::{
     apply_scene_command, Camera2D, Camera3D, HudBar, HudOverlay, Material3D, Mesh3D, MeshShape3D,
     PointLight, PostProcessPatch, SceneCommand, ScriptComponents, Shape2D, Sprite2D,
 };
+use phi_ui::{ElementId, UiTree};
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+use crate::script_ui::ScriptUi;
+use crate::ui_command_error::UiCommandError;
+use crate::wire_ui_create::WireUiCreate;
+use crate::wire_viewport::WireViewport;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct WireTransform2D {
@@ -95,6 +102,7 @@ pub struct StepPayload<'a> {
     pub paused: bool,
     pub pause_reason: Option<PauseReason>,
     pub input: InputSnapshot,
+    pub viewport: WireViewport,
     /// The current data of the entities that the scripts have not accepted, in ID order.
     pub new_entities: Vec<WireEntity<'a>>,
     /// All the entities in the world, so that the scripts can find the removed ones.
@@ -187,6 +195,14 @@ pub enum RuntimeCommand {
     },
     SetPaused {
         paused: bool,
+    },
+    UiCreate(WireUiCreate),
+    UiUpdate {
+        id: ElementId,
+        props: Map<String, Value>,
+    },
+    UiRemove {
+        id: ElementId,
     },
     Log {
         message: String,
@@ -299,13 +315,17 @@ pub fn live_script_ids(world: &World, world_to_js: &HashMap<Entity, i64>) -> Vec
         .collect()
 }
 
+/// Applies the commands in order. Gives the errors of the interface commands that Rust
+/// refused. The other commands still apply.
 pub fn apply_runtime_commands(
     world: &mut World,
     js_to_world: &mut HashMap<i64, Entity>,
     world_to_js: &mut HashMap<Entity, i64>,
     script_spawned: &mut Vec<Entity>,
+    ui: &mut ScriptUi,
     cmds: Vec<RuntimeCommand>,
-) {
+) -> Vec<UiCommandError> {
+    let mut ui_errors = Vec::new();
     for cmd in cmds {
         match cmd {
             RuntimeCommand::Spawn {
@@ -431,11 +451,24 @@ pub fn apply_runtime_commands(
             RuntimeCommand::SetPaused { paused } => {
                 world.resource_or_default::<Time>().paused = paused.then_some(PauseReason::Game);
             }
+            RuntimeCommand::UiCreate(create) => {
+                let tree = world.resource_or_default::<UiTree>();
+                ui_errors.extend(ui.create(tree, create).err());
+            }
+            RuntimeCommand::UiUpdate { id, props } => {
+                let tree = world.resource_or_default::<UiTree>();
+                ui_errors.extend(ui.update(tree, id, props).err());
+            }
+            RuntimeCommand::UiRemove { id } => {
+                let tree = world.resource_or_default::<UiTree>();
+                ui_errors.extend(ui.remove(tree, id).err());
+            }
             RuntimeCommand::Log { message } => {
                 tracing::info!(target: "phi_script", "{message}");
             }
         }
     }
+    ui_errors
 }
 
 fn apply_entity_components(

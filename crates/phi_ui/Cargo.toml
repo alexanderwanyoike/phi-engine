@@ -8,4 +8,5 @@ license.workspace = true
 phi_core.workspace = true
 taffy.workspace = true
 cosmic-text.workspace = true
+serde.workspace = true
 thiserror.workspace = true
