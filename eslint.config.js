@@ -32,6 +32,9 @@ export default [
         restrictedSyntaxLevel,
         ...restrictedSyntax.filter(({ selector }) => selector !== 'ForOfStatement'),
       ],
+      // Named exports keep one name for each class in each import. The scenes and
+      // registerComponents() find a component by that class name.
+      'import-x/prefer-default-export': 'off',
     },
   },
   prettier,
