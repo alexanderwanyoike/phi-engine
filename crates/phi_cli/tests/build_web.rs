@@ -251,3 +251,15 @@ fn a_build_above_the_size_limit_in_phi_toml_fails_after_it_shows_the_sizes() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("phi_web_bg.wasm"), "no sizes: {stdout}");
 }
+
+#[test]
+fn a_build_does_not_write_to_a_folder_with_other_files() {
+    let out = work_folder("other_files");
+    fs::write(out.join("notes.txt"), "keep me").expect("a file of the developer");
+
+    let output = build_web(&fixture("web_two_scenes"), &out);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "stderr: {stderr}");
+    assert!(stderr.contains("not empty"), "no clear error: {stderr}");
+    assert_eq!(files_in(&out), ["notes.txt"]);
+}
