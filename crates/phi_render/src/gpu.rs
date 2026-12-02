@@ -44,7 +44,13 @@ fn choose_headless_adapter() -> Option<wgpu::Adapter> {
 ///
 /// docs/adr/0004-webgl2-first-on-the-web.md gives the reason for the WebGL2 base.
 pub(crate) fn required_limits(adapter_limits: wgpu::Limits) -> wgpu::Limits {
-    wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter_limits)
+    wgpu::Limits {
+        // The renderer draws to one target in each pass. WebGL2 guarantees four, but the
+        // wgpu 23 WebGL2 defaults ask for eight, which some browsers do not have.
+        max_color_attachments: 4,
+        ..wgpu::Limits::downlevel_webgl2_defaults()
+    }
+    .using_resolution(adapter_limits)
 }
 
 #[cfg(test)]
