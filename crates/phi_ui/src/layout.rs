@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use crate::layout_pass::lay_out;
 use crate::{ElementId, UiRect, UiTree, UiViewport};
 
 /// The resource that holds the position and size of each visible element in physical pixels.
@@ -10,7 +11,8 @@ pub struct UiLayout {
 
 impl UiLayout {
     /// Lays out all visible layers. Returns true if a layout ran.
-    pub fn update(&mut self, _tree: &UiTree, _viewport: &UiViewport) -> bool {
+    pub fn update(&mut self, tree: &UiTree, viewport: &UiViewport) -> bool {
+        self.rects = lay_out(tree, viewport);
         true
     }
 
