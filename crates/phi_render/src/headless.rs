@@ -154,11 +154,8 @@ impl HeadlessRenderer {
     }
 
     pub fn render_to_png(&self, world: &World, path: impl AsRef<Path>) -> Result<(), RenderError> {
-        let pixels = self.render_to_rgba8(world)?;
-        let img = image::RgbaImage::from_raw(self.width, self.height, pixels)
-            .ok_or(RenderError::ReadbackFailed)?;
-        img.save(path)?;
-        Ok(())
+        std::fs::write(path, self.render_to_png_bytes(world)?)
+            .map_err(|err| RenderError::Image(image::ImageError::IoError(err)))
     }
 
     /// Renders a frame and returns it as a PNG file in memory.
