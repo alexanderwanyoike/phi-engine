@@ -5,6 +5,8 @@ import { Color, Vector3 } from 'phi-engine/math';
 import { Camera } from 'phi-engine/render';
 import { Component } from 'phi-engine/scene';
 
+const BOOST_COST = 0.45;
+
 export class HoverCraftController extends Component {
   public maxSpeed = 13.0;
 
@@ -42,7 +44,7 @@ export class HoverCraftController extends Component {
 
   private camPos = new Vector3(0, 7.2, 13.5);
 
-  /** The boost energy, from 0 to 1. A boost needs 0.45. */
+  /** The boost energy, from 0 to 1. A boost needs `BOOST_COST`. */
   get boostCharge(): number {
     return this.boostEnergy;
   }
@@ -91,8 +93,8 @@ export class HoverCraftController extends Component {
     const nx = inputLen > 1 ? ix / inputLen : ix;
     const nz = inputLen > 1 ? iz / inputLen : iz;
 
-    if (Input.actionJustPressed('boost') && this.boostEnergy >= 0.45) {
-      this.boostEnergy -= 0.45;
+    if (Input.actionJustPressed('boost') && this.boostEnergy >= BOOST_COST) {
+      this.boostEnergy -= BOOST_COST;
       this.boostTimer = 0.28;
       const bx = inputLen > 0.1 ? nx : Math.sin(this.transform3d.rotY);
       const bz = inputLen > 0.1 ? nz : -Math.cos(this.transform3d.rotY);
