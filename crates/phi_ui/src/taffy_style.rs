@@ -30,6 +30,10 @@ pub(crate) fn style_of(props: &ElementProps, scale: f32) -> Style {
             flex_shrink: 0.0,
             ..Style::default()
         },
+        ElementProps::Spacer(Spacer::Grow) => Style {
+            flex_grow: 1.0,
+            ..Style::default()
+        },
         _ => Style::default(),
     }
 }
