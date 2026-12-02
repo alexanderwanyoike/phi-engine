@@ -152,9 +152,11 @@ test('a script that throws gives the script error with its message, and stops th
     const globals = globalThis as unknown as { __phiStep: (payload: string) => string };
     const step = globals.__phiStep;
     let count = 0;
+    let stepsAtThrow = 0;
     globals.__phiStep = (payload) => {
       count += 1;
       if (count > 30) {
+        stepsAtThrow = stepsAtThrow || count;
         throw new Error('the test script failed');
       }
       return step(payload);
@@ -166,7 +168,6 @@ test('a script that throws gives the script error with its message, and stops th
         .catch(reject);
     });
     const { kind, message } = await failed;
-    const stepsAtError = count;
     // The game steps once in each animation frame, so ten frames show that it stopped.
     await new Promise<void>((resolve) => {
       const waitFrames = (left: number) => {
@@ -178,12 +179,12 @@ test('a script that throws gives the script error with its message, and stops th
       };
       waitFrames(10);
     });
-    return { error: { kind, message }, steps: { atError: stepsAtError, later: count } };
+    return { error: { kind, message }, steps: { atThrow: stepsAtThrow, later: count } };
   });
 
   expect(error.kind).toBe('script');
   expect(error.message).toContain('the test script failed');
-  expect(steps.later, 'no step after the error').toBe(steps.atError);
+  expect(steps.later, 'no step after the exception').toBe(steps.atThrow);
 });
 
 test('a script bundle of another protocol gives the script error before its first step', async ({
