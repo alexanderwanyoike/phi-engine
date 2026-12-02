@@ -3,6 +3,7 @@ use std::sync::Arc;
 use phi_core::World;
 
 use crate::pipeline_hdr::HdrPipeline;
+use crate::surface_formats::SurfaceFormats;
 use crate::RenderError;
 
 /// Interactive windowed renderer backed by `winit` + `wgpu`.
@@ -11,6 +12,7 @@ pub struct WindowedRenderer {
     device: wgpu::Device,
     queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
+    view_format: wgpu::TextureFormat,
     pipeline: HdrPipeline,
 }
 
@@ -33,38 +35,35 @@ impl WindowedRenderer {
             &wgpu::DeviceDescriptor {
                 label: Some("phi_window_device"),
                 required_features: wgpu::Features::empty(),
-                required_limits: wgpu::Limits::downlevel_defaults(),
+                required_limits: crate::gpu::required_limits(adapter.limits()),
                 memory_hints: wgpu::MemoryHints::Performance,
             },
             None,
         ))?;
 
         let caps = surface.get_capabilities(&adapter);
-        let format = caps
-            .formats
-            .iter()
-            .copied()
-            .find(|f| f.is_srgb())
-            .unwrap_or(caps.formats[0]);
+        let formats =
+            SurfaceFormats::choose(&caps.formats).ok_or(RenderError::UnsupportedSurface)?;
 
         let config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            format,
+            format: formats.surface,
             width,
             height,
             present_mode: wgpu::PresentMode::AutoVsync,
             alpha_mode: caps.alpha_modes[0],
-            view_formats: vec![],
+            view_formats: formats.extra_view_formats(),
             desired_maximum_frame_latency: 2,
         };
         surface.configure(&device, &config);
 
-        let pipeline = HdrPipeline::new(&device, format, width, height);
+        let pipeline = HdrPipeline::new(&device, formats.view, width, height);
         Ok(Self {
             surface,
             device,
             queue,
             config,
+            view_format: formats.view,
             pipeline,
         })
     }
@@ -81,9 +80,10 @@ impl WindowedRenderer {
 
     pub fn render(&mut self, world: &World) -> Result<(), RenderError> {
         let frame = self.surface.get_current_texture()?;
-        let view = frame
-            .texture
-            .create_view(&wgpu::TextureViewDescriptor::default());
+        let view = frame.texture.create_view(&wgpu::TextureViewDescriptor {
+            format: Some(self.view_format),
+            ..Default::default()
+        });
         self.pipeline
             .render_world(&self.device, &self.queue, world, &view);
         frame.present();

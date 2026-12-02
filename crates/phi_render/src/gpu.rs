@@ -39,3 +39,8 @@ fn choose_headless_adapter() -> Option<wgpu::Adapter> {
         }))
     })
 }
+
+/// The device limits that a renderer asks for on an adapter with these limits.
+pub(crate) fn required_limits(_adapter_limits: wgpu::Limits) -> wgpu::Limits {
+    wgpu::Limits::downlevel_defaults()
+}
