@@ -8,6 +8,7 @@ pub(crate) fn style_of(props: &ElementProps, scale: f32) -> Style {
     match props {
         ElementProps::Layer(_) => layer_style(),
         ElementProps::Row(row) => container_style(row, FlexDirection::Row, scale),
+        ElementProps::Column(column) => container_style(column, FlexDirection::Column, scale),
         ElementProps::Bar(bar) => Style {
             size: Size {
                 width: length(bar.width * scale),
