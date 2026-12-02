@@ -130,3 +130,23 @@ fn a_paused_game_runs_no_fixed_updates_and_keeps_its_time_but_runs_the_other_sta
         }
     );
 }
+
+#[test]
+fn a_pause_during_the_fixed_updates_stops_the_other_steps_of_the_frame() {
+    let mut app = app();
+    app.add_system(Stage::FixedUpdate, |world| {
+        world.get_resource_mut::<Time>().unwrap().paused = Some(PauseReason::Game);
+    });
+
+    // A long frame has time for 8 fixed steps.
+    app.tick(0.25);
+    assert_eq!(body(&app).fixed_steps, 1);
+
+    set_paused(&mut app, None);
+    app.tick(0.0);
+    assert_eq!(
+        body(&app).fixed_steps,
+        2,
+        "the steps that did not run stay for the frames after the pause"
+    );
+}
