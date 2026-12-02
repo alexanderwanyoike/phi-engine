@@ -115,3 +115,29 @@ fn the_draw_list_has_the_shapes_of_each_visible_layer_in_physical_pixels_and_dra
         ]
     );
 }
+
+fn fill_width(value: f32) -> f32 {
+    let tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(
+            1,
+            ElementProps::Bar(BarProps {
+                value,
+                width: 100.0,
+                height: 20.0,
+                fill: OIL,
+                track: TRACK,
+            }),
+        ),
+    ]);
+    let layout = layout_of(&tree, 1920, 1080);
+    let draw_list = UiDrawList::build(&tree, &layout, 1.0);
+    draw_list.layers[0].shapes[1].rect.width
+}
+
+#[test]
+fn a_bar_fills_whole_pixels_and_shows_no_fill_for_a_value_that_is_not_a_number() {
+    assert_eq!(fill_width(1.0 / 3.0), 33.0);
+    assert_eq!(fill_width(2.0), 100.0);
+    assert_eq!(fill_width(f32::NAN), 0.0);
+}
