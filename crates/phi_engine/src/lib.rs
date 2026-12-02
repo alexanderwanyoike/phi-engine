@@ -86,9 +86,9 @@ mod tests {
             .get_resource::<phi_script::ScriptRuntime>()
             .unwrap();
         assert!(
-            rt.last_error.is_none(),
+            rt.last_error().is_none(),
             "script runtime error: {:?}",
-            rt.last_error
+            rt.last_error()
         );
         assert!(
             app.world.entity_count() > 10,
@@ -132,9 +132,9 @@ mod tests {
             .get_resource::<phi_script::ScriptRuntime>()
             .unwrap();
         assert!(
-            rt.last_error.is_none(),
+            rt.last_error().is_none(),
             "script runtime error: {:?}",
-            rt.last_error
+            rt.last_error()
         );
         assert!(
             app.world.entity_count() > 15,

@@ -61,7 +61,7 @@ fn run(app: &mut App) {
 
 fn last_error(app: &App) -> Option<&str> {
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
-    runtime.last_error.as_deref()
+    runtime.last_error()
 }
 
 fn expect_no_error(app: &App) {
@@ -348,4 +348,17 @@ fn a_reload_sends_the_current_data_of_all_entities_again() {
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
     assert_eq!(runtime.reload_count, 2);
     assert_eq!(position(&app, counter).x, 1.0);
+}
+
+#[test]
+fn a_script_error_gives_the_message_that_the_script_threw() {
+    let (mut app, _) = start_with("script_error", "MoveInFixedUpdate");
+    let thrower = app.world.spawn();
+    app.world.insert_component(thrower, script("ThrowInUpdate"));
+    app.step_frames(5, 1.0 / 60.0);
+    let error = last_error(&app).expect("the script step did not fail");
+    assert!(
+        error.contains("This error is part of the test"),
+        "the error does not give the message: {error}"
+    );
 }
