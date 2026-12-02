@@ -9,7 +9,7 @@ pub(crate) fn mismatch_message(found: Option<u32>) -> String {
     let engine = env!("CARGO_PKG_VERSION");
     let package = match found {
         Some(version) => format!("uses script protocol {version}"),
-        None => "sends no script protocol version".to_owned(),
+        None => "sets no script protocol version".to_owned(),
     };
     format!(
         "The phi-engine package {package}, but this phi ({engine}) uses script protocol \
