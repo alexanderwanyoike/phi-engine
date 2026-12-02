@@ -43,7 +43,7 @@ examples/crystal_runner_3d/
 
 ## Live RPC, CLI, and MCP
 
-A normal `phi run` window does not open a port. To control a game from other tools, start it with `--rpc`. The game then opens a JSON-RPC 2.0 port on `127.0.0.1` and saves its address and a new secret token in `<project>/.phi/rpc.json`. Only you can read that file, and Git ignores the folder. See [ADR 0003](docs/adr/0003-opt-in-authenticated-rpc.md).
+A normal `phi run` window does not open a port. To control a game from other tools, start it with `--rpc`. The game then opens a JSON-RPC 2.0 port on `127.0.0.1` and saves its address and a new secret token in `<project>/.phi/rpc.json`. On Linux and macOS, only you can read that file. Git ignores the folder. While the game runs, it holds a lock on `.phi/rpc.lock`, and `phi rpc` connects only when a game holds that lock. See [ADR 0003](docs/adr/0003-opt-in-authenticated-rpc.md).
 
 ```bash
 cargo run -p phi_cli -- run examples/neon_survivors --rpc

@@ -28,6 +28,8 @@ Any program on the computer could control a game, and possibly a web page could 
 - On Windows, the session file has the permissions of the project folder.
 - Tools that load scenes from outside the project must copy the scene into the project.
 - An authenticated client can still do all that the RPC methods permit in the project. Only programs with access to the session file are authenticated.
+- If a person or a tool such as `git clean -fdX` removes `.phi` while a game runs, the lock is on a removed file. A second game can then start, and tools cannot reach the first game.
+- On Windows, Phi does not check for a link or junction at `.phi/rpc.lock`. On a network or shared folder, the OS lock can fail or be local only. Then `phi run --rpc` stops with the OS error.
 - A local program can keep the 16 waiting places full, and other clients then cannot connect. This stops remote control, but not the game.
 - Phi does not check the owner of `.phi`. A different user who can write in the project folder can change its files.
 - A local program that can write in the project can replace a folder or link between a check and a read or write. Phi does not use folder handles (`openat`) yet.

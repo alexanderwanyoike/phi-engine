@@ -35,17 +35,19 @@ Agent                          Phi Engine (MCP Server)
   ├─ render_set_post_process (tune) ────▶│ Refines saturation & bloom
 ```
 
-## Error Codes
+## Error Codes of the TCP Port
+
+These codes come from the port of `phi run --rpc`. The stdio MCP server keeps the connection open after an error.
 
 | Code | Meaning |
 | :--- | :--- |
 | `-32700` | A line is not JSON. The server closes the connection. |
-| `-32600` | A request does not use JSON-RPC 2.0. The server closes the connection. |
-| `-32001` | The first request is not `session.authenticate` with the token of the session. The server closes the connection. |
+| `-32600` | A line is JSON, but it is not a JSON-RPC 2.0 request. The server closes the connection. |
+| `-32001` | The first line is not `session.authenticate` with the token of the session. The server closes the connection. A first line that is too long or too slow gets no reply. |
 | `-32002` | Too many clients wait for their first line. The server closes the connection. |
 | `-32000` | A method failed. The message gives the reason. |
 
 ## Transport
 
 * **`stdio` mode (`--mcp`)**: Newline-delimited JSON-RPC 2.0 on stdin/stdout (logs go strictly to `stderr` so stdout stays clean MCP protocol traffic). Works directly with any MCP-compatible host (Antigravity, Claude Desktop, Cursor, etc.).
-* **Live game (`phi rpc --project <dir> mcp-bridge`)**: Attaches to a game that was started with `phi run <dir> --rpc`. The bridge reads the address and token from `<dir>/.phi/rpc.json` and authenticates. A normal game window does not open a port. See [ADR 0003](adr/0003-opt-in-authenticated-rpc.md).
+* **Live game (`phi rpc --project <dir> mcp-bridge`)**: Attaches to a game that was started with `phi run <dir> --rpc`. The bridge connects only while a game holds the lock on `<dir>/.phi/rpc.lock`. It reads the address and token from `<dir>/.phi/rpc.json` and authenticates. A normal game window does not open a port. See [ADR 0003](adr/0003-opt-in-authenticated-rpc.md).
