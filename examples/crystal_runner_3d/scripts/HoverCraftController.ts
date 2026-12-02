@@ -2,7 +2,7 @@ import { Audio } from 'phi-engine/audio';
 import { Time } from 'phi-engine/game';
 import { Input } from 'phi-engine/input';
 import { Color, Vector3 } from 'phi-engine/math';
-import { Camera, Hud } from 'phi-engine/render';
+import { Camera } from 'phi-engine/render';
 import { Component } from 'phi-engine/scene';
 
 export class HoverCraftController extends Component {
@@ -41,6 +41,11 @@ export class HoverCraftController extends Component {
   private invulnTimer = 0;
 
   private camPos = new Vector3(0, 7.2, 13.5);
+
+  /** The boost energy, from 0 to 1. A boost needs 0.45. */
+  get boostCharge(): number {
+    return this.boostEnergy;
+  }
 
   override onStart(): void {
     this.hp = this.maxHp;
@@ -162,29 +167,5 @@ export class HoverCraftController extends Component {
     const desiredCam = new Vector3(p.x * 0.72, p.y + 6.4, p.z + 11.2);
     this.camPos = this.camPos.lerp(desiredCam, Math.min(1, dt * 6.0));
     Camera.set3D(this.camPos, new Vector3(p.x * 0.85, p.y + 0.6, p.z - 1.5), 50.0);
-
-    // HUD bars: Hull HP + Boost Energy
-    const hpFill = this.hp / Math.max(1, this.maxHp);
-    Hud.setBars(
-      [
-        {
-          x: -0.95,
-          y: 0.88,
-          width: 0.34,
-          height: 0.042,
-          fill: hpFill,
-          color: hpFill > 0.35 ? new Color(0.18, 0.88, 0.65, 0.95) : Color.DANGER_RED,
-        },
-        {
-          x: -0.95,
-          y: 0.82,
-          width: 0.26,
-          height: 0.026,
-          fill: this.boostEnergy,
-          color: Color.NEON_CYAN,
-        },
-      ],
-      `Lv ${this.level} | Score ${this.score} | Hull ${this.hp}/${this.maxHp}`,
-    );
   }
 }
