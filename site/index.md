@@ -130,8 +130,6 @@ You can read all the project files as text and compare their changes in Git. You
 
 ## Run Lampwarden
 
-Do not browse the web while a game window is open. Close programs that you do not trust before you open the window, and keep them closed. The [status page](./status) gives the reason.
-
 Install Rust and Bun first. The [guide](./guide) lists the packages that Ubuntu and Debian need.
 
 Move with WASD or the arrow keys. Hold Shift to sprint, and hold Space near a lamp to light it. You cannot play the game in a browser yet.

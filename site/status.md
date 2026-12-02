@@ -6,27 +6,20 @@ title: Status
 
 Phi is in early development. This page compares the planned engine with the current code.
 
-## Security warning
-
-::: danger Before you open a game window
-Do not browse the web while a game window is open. Close programs that you do not trust before you open the window, and keep them closed.
-
-Phi tries to open a control port on your computer when a game window starts. Other software on your computer, and possibly a web page, can use this port. It can change the game. It can also replace or empty image files that you can change. `phi run` does not have an option to turn the port off.
-:::
-
 ## Available now
 
-| Area           | What you can use                                           |
-| -------------- | ---------------------------------------------------------- |
-| 2D             | Quads, circles, rings, diamonds and triangles              |
-| 3D             | Cubes, spheres, planes, cylinders and pyramids             |
-| Materials      | Colour, metallic, roughness and emissive values            |
-| Lights         | One sun, sky and ground light, and up to 16 point lights   |
-| Image controls | Bloom, exposure, saturation, vibrance and contrast         |
-| Scripts        | TypeScript components with fixed updates and frame updates |
-| Input          | Named actions and axes for the keyboard and mouse          |
-| Screen display | Coloured bars                                              |
-| Output         | A window, or an image without a window                     |
+| Area           | What you can use                                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| 2D             | Quads, circles, rings, diamonds and triangles                                                                                   |
+| 3D             | Cubes, spheres, planes, cylinders and pyramids                                                                                  |
+| Materials      | Colour, metallic, roughness and emissive values                                                                                 |
+| Lights         | One sun, sky and ground light, and up to 16 point lights                                                                        |
+| Image controls | Bloom, exposure, saturation, vibrance and contrast                                                                              |
+| Scripts        | TypeScript components with fixed updates and frame updates                                                                      |
+| Input          | Named actions and axes for the keyboard and mouse                                                                               |
+| Screen display | Coloured bars                                                                                                                   |
+| Output         | A window, or an image without a window                                                                                          |
+| Remote control | `phi run --rpc` lets the `phi rpc` command and MCP tools control a game. It is off by default, and each game uses a new secret. |
 
 ## Available, but not fully tested
 
@@ -59,5 +52,3 @@ Phi tries to open a control port on your computer when a game window starts. Oth
 ## In what order we will work
 
 Text and a game interface are next. We also plan to let you play Lampwarden on this website. This needs browser builds, and we will publish the game after it can show text. We will also improve the tools for making a game, and then work on the renderer. We will not work on multiplayer until the core tools are reliable.
-
-Remote control through RPC and MCP needs a new design. Do not use it yet.
