@@ -1,7 +1,6 @@
 use std::rc::Rc;
 
 use phi_engine::{HostError, HostListener};
-use wasm_bindgen::JsValue;
 
 use crate::game_error::GameError;
 use crate::page_report::PageReport;
@@ -19,7 +18,7 @@ impl PageListener {
 
 impl HostListener for PageListener {
     fn started(&mut self) {
-        self.report.started(&JsValue::UNDEFINED);
+        self.report.started();
     }
 
     fn failed(&mut self, error: HostError) {

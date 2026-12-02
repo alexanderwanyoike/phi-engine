@@ -1,7 +1,9 @@
+use std::rc::Rc;
+
+use js_sys::Promise;
 use phi_engine::script::ScriptSource;
 use phi_engine::{start_in_canvas, LoadedProject};
 use wasm_bindgen::prelude::*;
-use wasm_bindgen_futures::JsFuture;
 use web_sys::HtmlCanvasElement;
 
 use crate::captured_keys::captured_keys;
@@ -35,27 +37,29 @@ export interface GameCallbacks {
 /// Starts a game in the canvas. The page must load the script bundle of the game before.
 ///
 /// The promise gives the game when its graphics are ready. It rejects with a `GameError` when
-/// the game cannot start. After the start, `onError` gets each error that stops the game.
-#[wasm_bindgen]
-pub async fn start(
-    canvas: HtmlCanvasElement,
-    files: GameFiles,
-    callbacks: GameCallbacks,
-) -> Result<GameHandle, JsValue> {
-    report_panics_to(&callbacks);
-    let (manifest, scenes) = read_game_files(&files)?;
-    let project = LoadedProject::from_sources(&manifest, scenes, ScriptSource::Page)
-        .map_err(GameError::from)?;
-    let app = project.build_app(true).map_err(GameError::from)?;
+/// the game cannot start, also after a Rust panic. After the start, `onError` gets each error
+/// that stops the game.
+#[wasm_bindgen(unchecked_return_type = "Promise<GameHandle>")]
+pub fn start(canvas: HtmlCanvasElement, files: GameFiles, callbacks: GameCallbacks) -> Promise {
     let (report, started) = PageReport::new(callbacks);
-    let control = start_in_canvas(
-        app,
-        project.window_config(),
-        canvas,
-        PageListener::new(report),
-    )
-    .map_err(GameError::from)?;
-    JsFuture::from(started).await?;
+    report_panics_to(&report);
+    match start_game(canvas, &files, &report) {
+        Ok(handle) => report.set_handle(handle),
+        Err(error) => report.failed(error),
+    }
+    started
+}
+
+fn start_game(
+    canvas: HtmlCanvasElement,
+    files: &GameFiles,
+    report: &Rc<PageReport>,
+) -> Result<GameHandle, GameError> {
+    let (manifest, scenes) = read_game_files(files)?;
+    let project = LoadedProject::from_sources(&manifest, scenes, ScriptSource::Page)?;
+    let app = project.build_app(true)?;
+    let listener = PageListener::new(Rc::clone(report));
+    let control = start_in_canvas(app, project.window_config(), canvas, listener)?;
     Ok(GameHandle::new(
         control,
         captured_keys(&project.manifest.input),
