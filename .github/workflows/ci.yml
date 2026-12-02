@@ -53,14 +53,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - name: Rust format
+        run: cargo fmt --all -- --check
       - name: Install Linux audio/input/Vulkan dev libraries
         run: |
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libudev-dev pkg-config mesa-vulkan-drivers
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
       - name: Install Bun
         uses: oven-sh/setup-bun@v2
       - name: Clippy (strict)

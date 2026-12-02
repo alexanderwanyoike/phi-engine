@@ -44,7 +44,10 @@ impl ProjectFolder {
     /// Reads a scene from a normal file in the project. `path` is relative to the project.
     pub fn read_scene(&self, path: &Path) -> io::Result<SceneDocument> {
         // Check the path before Phi uses it, so that a client cannot test for files outside.
-        if !path.components().all(|part| matches!(part, Component::Normal(_))) {
+        if !path
+            .components()
+            .all(|part| matches!(part, Component::Normal(_)))
+        {
             return Err(invalid_input(format!(
                 "'{}' is not a path in the project. Use a relative path without '..'.",
                 path.display()
@@ -52,7 +55,12 @@ impl ProjectFolder {
         }
         let root = fs::canonicalize(&self.project_dir)?;
         // Give the same error for each failure here, so that a link does not show what is outside.
-        let not_found = || invalid_input(format!("'{}' is not a normal file in the project", path.display()));
+        let not_found = || {
+            invalid_input(format!(
+                "'{}' is not a normal file in the project",
+                path.display()
+            ))
+        };
         let file = fs::canonicalize(root.join(path)).map_err(|_| not_found())?;
         if !file.starts_with(&root) {
             return Err(not_found());

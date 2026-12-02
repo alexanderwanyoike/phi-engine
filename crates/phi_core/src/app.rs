@@ -73,10 +73,7 @@ impl App {
     where
         F: FnMut(&mut World) + 'static,
     {
-        self.stages
-            .entry(stage)
-            .or_default()
-            .push(Box::new(system));
+        self.stages.entry(stage).or_default().push(Box::new(system));
         self
     }
 

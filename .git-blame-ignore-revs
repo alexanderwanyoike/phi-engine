@@ -1,0 +1,4 @@
+# git blame --ignore-revs-file skips these commits. GitHub reads this file too.
+
+# style: format the Rust workspace with rustfmt
+5ef5292860baf5e949b212c0461ea32a55060b1d

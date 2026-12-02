@@ -1,13 +1,11 @@
 use std::collections::HashMap;
 
 use phi_audio::{PlaySoundEvent, SoundEffect};
-use phi_core::{
-    Color, Entity, Name, Quat, Tag, Transform2D, Transform3D, Vec2, Vec3, World,
-};
+use phi_core::{Color, Entity, Name, Quat, Tag, Transform2D, Transform3D, Vec2, Vec3, World};
 use phi_input::InputSnapshot;
 use phi_scene::{
-    Camera2D, Camera3D, HudBar, HudOverlay, Material3D, Mesh3D, MeshShape3D, PointLight,
-    PostProcessPatch, SceneCommand, ScriptComponents, Shape2D, Sprite2D, apply_scene_command,
+    apply_scene_command, Camera2D, Camera3D, HudBar, HudOverlay, Material3D, Mesh3D, MeshShape3D,
+    PointLight, PostProcessPatch, SceneCommand, ScriptComponents, Shape2D, Sprite2D,
 };
 use serde::{Deserialize, Serialize};
 
@@ -209,20 +207,24 @@ pub fn serialize_world_entities<'a>(
             continue;
         }
 
-        let transform2d = world.get_component::<Transform2D>(entity).map(|t| WireTransform2D {
-            x: t.position.x,
-            y: t.position.y,
-            rotation: t.rotation,
-            scale_x: t.scale.x,
-            scale_y: t.scale.y,
-            z: t.z,
-        });
-        let sprite2d = world.get_component::<Sprite2D>(entity).map(|s| WireSprite2D {
-            color: s.color.to_array(),
-            emissive: s.emissive,
-            shape: s.shape,
-            visible: s.visible,
-        });
+        let transform2d = world
+            .get_component::<Transform2D>(entity)
+            .map(|t| WireTransform2D {
+                x: t.position.x,
+                y: t.position.y,
+                rotation: t.rotation,
+                scale_x: t.scale.x,
+                scale_y: t.scale.y,
+                z: t.z,
+            });
+        let sprite2d = world
+            .get_component::<Sprite2D>(entity)
+            .map(|s| WireSprite2D {
+                color: s.color.to_array(),
+                emissive: s.emissive,
+                shape: s.shape,
+                visible: s.visible,
+            });
         let transform3d = world.get_component::<Transform3D>(entity).map(|t| {
             let (rx, ry, rz) = t.rotation.to_euler(glam::EulerRot::XYZ);
             WireTransform3D {
@@ -246,11 +248,13 @@ pub fn serialize_world_entities<'a>(
             emissive_strength: m.material.emissive_strength,
             visible: m.visible,
         });
-        let point_light = world.get_component::<PointLight>(entity).map(|p| WirePointLight {
-            color: p.color.to_array(),
-            intensity: p.intensity,
-            radius: p.radius,
-        });
+        let point_light = world
+            .get_component::<PointLight>(entity)
+            .map(|p| WirePointLight {
+                color: p.color.to_array(),
+                intensity: p.intensity,
+                radius: p.radius,
+            });
         let scripts = world
             .get_component::<ScriptComponents>(entity)
             .map(|sc| {
@@ -474,7 +478,12 @@ fn apply_entity_components(
                     albedo: Color::rgba(m.albedo[0], m.albedo[1], m.albedo[2], m.albedo[3]),
                     metallic: m.metallic,
                     roughness: m.roughness,
-                    emissive: Color::rgba(m.emissive[0], m.emissive[1], m.emissive[2], m.emissive[3]),
+                    emissive: Color::rgba(
+                        m.emissive[0],
+                        m.emissive[1],
+                        m.emissive[2],
+                        m.emissive[3],
+                    ),
                     emissive_strength: m.emissive_strength,
                 },
                 visible: m.visible,

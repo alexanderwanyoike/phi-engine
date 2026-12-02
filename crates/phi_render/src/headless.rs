@@ -2,8 +2,8 @@ use std::path::Path;
 
 use phi_core::World;
 
-use crate::RenderError;
 use crate::pipeline_hdr::HdrPipeline;
+use crate::RenderError;
 
 /// Offscreen GPU renderer for RPC/MCP `render_capture_viewport`, headless CI, and visual verification.
 pub struct HeadlessRenderer {
@@ -142,7 +142,8 @@ impl HeadlessRenderer {
 
     fn render_image(&self, world: &World) -> Result<image::RgbaImage, RenderError> {
         let pixels = self.render_to_rgba8(world)?;
-        image::RgbaImage::from_raw(self.width, self.height, pixels).ok_or(RenderError::ReadbackFailed)
+        image::RgbaImage::from_raw(self.width, self.height, pixels)
+            .ok_or(RenderError::ReadbackFailed)
     }
 
     /// Saves the frame in the format of the file name. Phi can encode only PNG files.

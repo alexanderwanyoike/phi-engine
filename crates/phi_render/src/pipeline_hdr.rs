@@ -3,7 +3,7 @@ use phi_core::{Time, Transform2D, World};
 use phi_scene::{Camera2D, HudOverlay, PostProcessSettings, Sprite2D};
 use wgpu::util::DeviceExt;
 
-use crate::pass_3d::{DEPTH_FORMAT, Pass3D};
+use crate::pass_3d::{Pass3D, DEPTH_FORMAT};
 
 pub const HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const BLOOM_MIP_COUNT: usize = 5;
@@ -588,38 +588,39 @@ impl HdrPipeline {
             mh = (mh / 2).max(1);
         }
 
-        let make_bloom_step = |label: &str, src_view: &wgpu::TextureView, src_w: u32, src_h: u32| {
-            let buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some(label),
-                contents: bytemuck::bytes_of(&BloomParams {
-                    texel_size: [1.0 / src_w.max(1) as f32, 1.0 / src_h.max(1) as f32],
-                    threshold: 0.85,
-                    knee: 0.35,
-                    filter_radius: 1.25,
-                    _pad: [0.0; 3],
-                }),
-                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            });
-            let bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some(label),
-                layout: bloom_bgl,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(src_view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::Sampler(sampler),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: buf.as_entire_binding(),
-                    },
-                ],
-            });
-            (bg, buf)
-        };
+        let make_bloom_step =
+            |label: &str, src_view: &wgpu::TextureView, src_w: u32, src_h: u32| {
+                let buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some(label),
+                    contents: bytemuck::bytes_of(&BloomParams {
+                        texel_size: [1.0 / src_w.max(1) as f32, 1.0 / src_h.max(1) as f32],
+                        threshold: 0.85,
+                        knee: 0.35,
+                        filter_radius: 1.25,
+                        _pad: [0.0; 3],
+                    }),
+                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                });
+                let bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some(label),
+                    layout: bloom_bgl,
+                    entries: &[
+                        wgpu::BindGroupEntry {
+                            binding: 0,
+                            resource: wgpu::BindingResource::TextureView(src_view),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 1,
+                            resource: wgpu::BindingResource::Sampler(sampler),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 2,
+                            resource: buf.as_entire_binding(),
+                        },
+                    ],
+                });
+                (bg, buf)
+            };
 
         let (prefilter_bg, prefilter_buf) =
             make_bloom_step("phi_prefilter", &hdr_view, width, height);
@@ -694,7 +695,10 @@ impl HdrPipeline {
         world: &World,
         output_view: &wgpu::TextureView,
     ) {
-        let camera = world.get_resource::<Camera2D>().copied().unwrap_or_default();
+        let camera = world
+            .get_resource::<Camera2D>()
+            .copied()
+            .unwrap_or_default();
         let pp = world
             .get_resource::<PostProcessSettings>()
             .copied()

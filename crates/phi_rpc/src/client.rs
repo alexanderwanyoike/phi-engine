@@ -2,11 +2,11 @@ use std::io::{BufRead, BufReader, Write};
 use std::net::TcpStream;
 use std::time::{Duration, Instant};
 
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use thiserror::Error;
 
-use crate::protocol::{AUTHENTICATE_METHOD, RpcRequest, RpcResponse};
 use crate::line_reader::read_line_before;
+use crate::protocol::{RpcRequest, RpcResponse, AUTHENTICATE_METHOD};
 use crate::session::RpcSession;
 
 /// A different program can use the port of an old session, and it may never answer.
@@ -50,18 +50,21 @@ impl RpcClient {
         };
         client.send(AUTHENTICATE_METHOD, json!({ "token": session.token }))?;
         let deadline = Instant::now() + AUTHENTICATION_TIMEOUT;
-        let line = read_line_before(&mut client.reader, deadline, MAX_LOGIN_REPLY_BYTES)
-            .map_err(|err| match err.kind() {
-                std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut => std::io::Error::new(
-                    std::io::ErrorKind::TimedOut,
-                    "the game did not answer the login in time",
-                ),
+        let line = read_line_before(&mut client.reader, deadline, MAX_LOGIN_REPLY_BYTES).map_err(
+            |err| match err.kind() {
+                std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut => {
+                    std::io::Error::new(
+                        std::io::ErrorKind::TimedOut,
+                        "the game did not answer the login in time",
+                    )
+                }
                 std::io::ErrorKind::InvalidData => std::io::Error::new(
                     std::io::ErrorKind::InvalidData,
                     "the login reply is longer than the limit",
                 ),
                 _ => err,
-            })?;
+            },
+        )?;
         parse_response(&line)?;
         client.writer.set_read_timeout(None)?;
         Ok(client)

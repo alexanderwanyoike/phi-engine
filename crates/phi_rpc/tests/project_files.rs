@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use phi_core::App;
 use phi_rpc::{ProjectFolder, RpcDispatcher, RpcSession, RpcTcpServer};
 use phi_scene::ScenePlugin;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 fn server() -> RpcTcpServer {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));
@@ -89,7 +89,10 @@ fn a_capture_name_cannot_leave_the_project_folder() {
         "escape.txt",
         ".hidden.png",
     ] {
-        assert!(capture(&project, json!({ "file_name": name })).is_err(), "{name}");
+        assert!(
+            capture(&project, json!({ "file_name": name })).is_err(),
+            "{name}"
+        );
     }
     assert!(!escape.exists());
 }
@@ -121,7 +124,10 @@ fn phi_does_not_write_through_a_link_in_the_data_folder() {
     std::os::unix::fs::symlink(&target, project.join(".phi/.gitignore")).unwrap();
     server().session().save(&project).unwrap();
     assert_eq!(fs::read_to_string(&target).unwrap(), "keep");
-    assert_eq!(fs::read_to_string(project.join(".phi/.gitignore")).unwrap(), "*\n");
+    assert_eq!(
+        fs::read_to_string(project.join(".phi/.gitignore")).unwrap(),
+        "*\n"
+    );
 }
 
 fn load_scene(project: &Path, path: &Path) -> Result<Value, String> {
@@ -145,7 +151,10 @@ fn scene_load_does_not_read_a_file_outside_the_project() {
 fn scene_load_does_not_wait_for_a_special_file() {
     let project = project("scene_fifo");
     let fifo = project.join("scene.json");
-    let made = std::process::Command::new("mkfifo").arg(&fifo).status().unwrap();
+    let made = std::process::Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap();
     assert!(made.success());
     let (sender, receiver) = std::sync::mpsc::channel();
     std::thread::spawn(move || sender.send(load_scene(&project, &fifo)));
@@ -159,7 +168,11 @@ fn scene_load_does_not_wait_for_a_special_file() {
 fn scene_load_reads_a_scene_in_the_project() {
     let project = project("scene_inside");
     fs::create_dir_all(project.join("scenes")).unwrap();
-    fs::write(project.join("scenes/extra.json"), r#"{"entities":[{"name":"Extra"}]}"#).unwrap();
+    fs::write(
+        project.join("scenes/extra.json"),
+        r#"{"entities":[{"name":"Extra"}]}"#,
+    )
+    .unwrap();
     let result = load_scene(&project, Path::new("scenes/extra.json")).unwrap();
     assert_eq!(result["loaded_entities"], 1);
 }
@@ -167,8 +180,13 @@ fn scene_load_reads_a_scene_in_the_project() {
 #[test]
 fn a_capture_name_cannot_be_a_windows_device() {
     let project = project("capture_device");
-    for name in ["CON.png", "nul.png", "Com1.png", "LPT9.png", "aux.png", "prn.png", "COM0.png", "lpt0.png"] {
-        assert!(capture(&project, json!({ "file_name": name })).is_err(), "{name}");
+    for name in [
+        "CON.png", "nul.png", "Com1.png", "LPT9.png", "aux.png", "prn.png", "COM0.png", "lpt0.png",
+    ] {
+        assert!(
+            capture(&project, json!({ "file_name": name })).is_err(),
+            "{name}"
+        );
     }
 }
 
@@ -197,8 +215,8 @@ fn a_capture_gives_an_absolute_path() {
 #[cfg(unix)]
 #[test]
 fn a_capture_does_not_write_through_a_link_that_appears_during_the_capture() {
-    use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
 
     let victim = project("capture_race_target").join("victim.txt");
     fs::write(&victim, "keep").unwrap();
@@ -227,7 +245,10 @@ fn a_capture_does_not_write_through_a_link_that_appears_during_the_capture() {
 fn a_capture_needs_no_parameters() {
     let project = project("capture_no_parameters");
     let result = capture(&project, Value::Null).unwrap();
-    assert!(result["saved_path"].as_str().unwrap().ends_with("viewport.png"));
+    assert!(result["saved_path"]
+        .as_str()
+        .unwrap()
+        .ends_with("viewport.png"));
 }
 
 #[cfg(unix)]
@@ -240,7 +261,10 @@ fn scene_load_gives_one_error_for_links_to_outside_files() {
     std::os::unix::fs::symlink(outside.join("missing.json"), project.join("b.json")).unwrap();
     let existing = load_scene(&project, Path::new("a.json")).unwrap_err();
     let missing = load_scene(&project, Path::new("b.json")).unwrap_err();
-    assert_eq!(existing.replace("a.json", "x"), missing.replace("b.json", "x"));
+    assert_eq!(
+        existing.replace("a.json", "x"),
+        missing.replace("b.json", "x")
+    );
 }
 
 #[test]
