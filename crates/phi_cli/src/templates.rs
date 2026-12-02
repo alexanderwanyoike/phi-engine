@@ -125,11 +125,15 @@ fn set_project_name(template: &str, project_name: &str) -> Result<Vec<u8>, NewPr
     let mut manifest: toml_edit::DocumentMut = template_text(template, "phi.toml")?
         .parse()
         .map_err(|err| invalid_template(template, format!("phi.toml: {err}")))?;
-    let project = manifest
+    let name = manifest
         .get_mut("project")
-        .and_then(toml_edit::Item::as_table_like_mut)
-        .ok_or_else(|| invalid_template(template, "phi.toml has no [project] table".to_owned()))?;
-    project.insert("name", toml_edit::value(project_name));
+        .and_then(|project| project.get_mut("name"))
+        .and_then(toml_edit::Item::as_value_mut)
+        .ok_or_else(|| invalid_template(template, "phi.toml has no project.name".to_owned()))?;
+    // A new value has no decor, so the comments and spaces around the old value would be lost.
+    let decor = name.decor().clone();
+    *name = toml_edit::Value::from(project_name);
+    *name.decor_mut() = decor;
     Ok(manifest.to_string().into_bytes())
 }
 
