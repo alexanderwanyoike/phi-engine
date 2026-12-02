@@ -13,9 +13,10 @@ export class Courtyard extends Component {
 
   /** Moves a circle out of each solid entity, one entity at a time. */
   resolve(x: number, z: number, radius: number): Vector2 {
-    const position = new Vector2(x, z);
-    this.obstacles.forEach((obstacle) => obstacle.pushOut(position, radius));
-    return position;
+    return this.obstacles.reduce(
+      (position, obstacle) => obstacle.pushOut(position, radius),
+      new Vector2(x, z),
+    );
   }
 
   private static toObstacle({ mesh3d, transform3d }: Entity): Obstacle {
