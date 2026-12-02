@@ -19,9 +19,11 @@ impl UiViewport {
         }
     }
 
-    /// Physical pixels for each UI unit.
+    /// Physical pixels for each UI unit. A UI unit is one pixel on a 1920 by 1080 window.
+    /// The display scale minimum keeps text readable on a small browser canvas.
     pub fn scale(&self) -> f32 {
-        1.0
+        let fit = (self.width as f32 / 1920.0).min(self.height as f32 / 1080.0);
+        fit.max(0.75 * self.display_scale)
     }
 }
 
