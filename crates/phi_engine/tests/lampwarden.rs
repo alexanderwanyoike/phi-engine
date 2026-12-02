@@ -47,7 +47,7 @@ impl Game {
         for _ in 0..(seconds / FRAME).round() as u32 {
             self.app.tick(FRAME);
             let runtime = self.app.world.get_resource::<ScriptRuntime>().unwrap();
-            assert!(runtime.last_error.is_none(), "{:?}", runtime.last_error);
+            assert!(runtime.last_error().is_none(), "{:?}", runtime.last_error());
         }
     }
 
