@@ -121,3 +121,27 @@ fn a_column_aligns_its_children_across_its_direction() {
         UiRect::new(92.0, 70.0, 50.0, 30.0)
     );
 }
+
+#[test]
+fn a_wrapping_row_moves_children_that_do_not_fit_to_a_new_line() {
+    let wide_bar = || bar(600.0, 20.0);
+    let tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(
+            1,
+            ElementProps::Row(ContainerProps {
+                gap: 8.0,
+                wrap: true,
+                ..ContainerProps::default()
+            }),
+        ),
+        child(2, wide_bar()),
+        child(2, wide_bar()),
+        child(2, wide_bar()),
+        child(2, wide_bar()),
+    ]);
+    let layout = layout_of(&tree, 1920, 1080);
+
+    assert_eq!(rect_of(&layout, 5), UiRect::new(1248.0, 32.0, 600.0, 20.0));
+    assert_eq!(rect_of(&layout, 6), UiRect::new(32.0, 60.0, 600.0, 20.0));
+}
