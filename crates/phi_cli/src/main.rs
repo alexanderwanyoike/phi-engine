@@ -74,6 +74,10 @@ fn run_mode(args: &[String]) -> RunMode {
 
 fn handle_new(args: &[String]) {
     if args.iter().any(|arg| arg == "--list") {
+        if args.len() > 1 {
+            eprintln!("--list takes no other arguments\nUsage: phi new --list");
+            std::process::exit(1);
+        }
         match templates::list() {
             Ok(list) => {
                 for info in list {
