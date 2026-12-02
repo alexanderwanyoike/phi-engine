@@ -9,6 +9,7 @@ mod pass_3d;
 mod pipeline_hdr;
 mod surface_formats;
 mod ui_pass;
+mod ui_screen_uniform;
 mod ui_shape_instance;
 mod windowed;
 

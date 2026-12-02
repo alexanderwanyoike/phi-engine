@@ -1,18 +1,11 @@
 use std::ops::Range;
 
-use bytemuck::{Pod, Zeroable};
 use phi_ui::UiDrawList;
 
+use crate::ui_screen_uniform::UiScreenUniform;
 use crate::ui_shape_instance::UiShapeInstance;
 
 const FIRST_CAPACITY: usize = 64;
-
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-struct ScreenUniform {
-    size: [f32; 2],
-    _pad: [f32; 2],
-}
 
 /// Draws the `UiDrawList` over the tonemapped picture, layer by layer.
 pub(crate) struct UiPass {
@@ -27,7 +20,7 @@ impl UiPass {
     pub(crate) fn new(device: &wgpu::Device, output_format: wgpu::TextureFormat) -> Self {
         let screen_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("phi_ui_screen"),
-            size: std::mem::size_of::<ScreenUniform>() as u64,
+            size: std::mem::size_of::<UiScreenUniform>() as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -138,10 +131,7 @@ impl UiPass {
         queue.write_buffer(
             &self.screen_buf,
             0,
-            bytemuck::bytes_of(&ScreenUniform {
-                size: [size.0 as f32, size.1 as f32],
-                _pad: [0.0; 2],
-            }),
+            bytemuck::bytes_of(&UiScreenUniform::new(size)),
         );
 
         let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
