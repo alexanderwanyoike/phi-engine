@@ -18,6 +18,7 @@ mod font_error;
 mod fonts;
 mod icon_props;
 mod icon_shape;
+mod laid_out;
 mod layer_props;
 mod layout;
 mod layout_pass;

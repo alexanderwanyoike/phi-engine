@@ -4,6 +4,7 @@ use cosmic_text::{Buffer, Shaping, Wrap};
 use phi_core::Vec2;
 use taffy::prelude::{AvailableSpace, NodeId, Size, Style, TaffyTree};
 
+use crate::laid_out::LaidOut;
 use crate::taffy_style::{layer_style, style_of};
 use crate::text_measure::{measure_text, shape};
 use crate::{ElementId, ElementProps, LayerProps, UiFonts, UiRect, UiTree, UiViewport};
@@ -13,12 +14,6 @@ const EDGE_MARGIN: f32 = 32.0;
 
 // Taffy returns an error only for node IDs that it did not make. This file uses only the IDs that taffy gives.
 const TAFFY_NODE: &str = "taffy knows each node that it made";
-
-/// The result of a layout: the rectangle of each element in physical pixels, and the shaped text of each text element.
-pub(crate) struct LaidOut {
-    pub(crate) rects: HashMap<ElementId, UiRect>,
-    pub(crate) texts: HashMap<ElementId, Buffer>,
-}
 
 /// Lays out each visible layer and gives the rectangle of each of its elements in physical pixels.
 pub(crate) fn lay_out(tree: &UiTree, viewport: &UiViewport, fonts: &mut UiFonts) -> LaidOut {
