@@ -147,6 +147,14 @@ impl Transform3D {
     }
 }
 
+/// Why the game is paused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PauseReason {
+    /// A script paused the game.
+    Game,
+}
+
 /// Frame timing resource automatically updated by `App::tick`.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct Time {
@@ -155,6 +163,8 @@ pub struct Time {
     pub frame: u64,
     pub fixed_dt: f32,
     pub accumulator: f32,
+    /// `Some` while the game is paused.
+    pub paused: Option<PauseReason>,
 }
 
 impl Default for Time {
@@ -165,6 +175,7 @@ impl Default for Time {
             frame: 0,
             fixed_dt: 1.0 / 60.0,
             accumulator: 0.0,
+            paused: None,
         }
     }
 }

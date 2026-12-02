@@ -26,11 +26,18 @@ export interface ComponentSpec<T extends Component = Component> {
  * on an existing entity.
  * 1. `onStart()`: called once when the component enters the scene.
  * 2. `onFixedUpdate(dt)`: called 60 times for each second of game time.
- * 3. `onUpdate(dt)`: called once per rendered frame.
+ * 3. `onUpdate(dt)`: called once per rendered frame. While the game is paused, only on the
+ *    components with `runsWhenPaused`.
  * 4. `onDestroy()`: called before a script removes the owning entity, or after another tool
  *    removes it.
  */
 export abstract class Component {
+  /**
+   * Set it to true in a subclass to get `onUpdate()` while the game is paused, as a pause menu
+   * must. A paused game calls no `onFixedUpdate()`.
+   */
+  static runsWhenPaused = false;
+
   /** Owning scene entity (assigned automatically by Phi Runtime). */
   public entity!: Entity;
 
