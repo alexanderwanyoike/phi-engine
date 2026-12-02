@@ -1,4 +1,5 @@
-//! Tests that the `phi-engine` package and the projects that use it agree on one version.
+//! Tests the modules of the `phi-engine` package, its files, and the version that the projects
+//! that use it ask for.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -51,6 +52,87 @@ fn the_sdk_package_has_the_engine_version() {
     let sdk = package_json(&repository().join("sdk"));
     assert_eq!(sdk["name"], "phi-engine");
     assert_eq!(sdk["version"], env!("CARGO_PKG_VERSION"));
+}
+
+/// The names that each module gives at run time. Type names do not exist at run time.
+const MODULE_NAMES: [(&str, &[&str]); 6] = [
+    ("phi-engine/audio", &["Audio"]),
+    ("phi-engine/game", &["Time"]),
+    ("phi-engine/input", &["Input"]),
+    ("phi-engine/math", &["Color", "Vector2", "Vector3"]),
+    ("phi-engine/render", &["Camera", "Hud", "PostProcess"]),
+    (
+        "phi-engine/scene",
+        &[
+            "Component",
+            "Entity",
+            "Mesh3D",
+            "PointLight",
+            "Sprite2D",
+            "Transform2D",
+            "Transform3D",
+            "registerComponents",
+        ],
+    ),
+];
+
+/// Imports a module with Bun from the repository root, as an example does, and gives the
+/// names that it exports, or the error of Bun.
+fn exported_names(module: &str) -> Result<Vec<String>, String> {
+    let script = format!(
+        "const module = await import({module:?}); console.log(JSON.stringify(Object.keys(module).sort()));"
+    );
+    let output = Command::new("bun")
+        .args(["--eval", &script])
+        .current_dir(repository())
+        .output()
+        .expect("bun must be installed to import the SDK modules");
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).into_owned());
+    }
+    Ok(serde_json::from_slice(&output.stdout).expect("a JSON list of names"))
+}
+
+#[test]
+fn each_sdk_module_exports_its_names() {
+    for (module, names) in MODULE_NAMES {
+        let mut expected: Vec<String> = names.iter().map(|name| (*name).to_owned()).collect();
+        expected.sort();
+        assert_eq!(
+            exported_names(module)
+                .unwrap_or_else(|error| panic!("cannot import {module}: {error}")),
+            expected,
+            "{module} exports other names"
+        );
+    }
+}
+
+#[test]
+fn the_sdk_package_lists_only_its_modules() {
+    let exports = &package_json(&repository().join("sdk"))["exports"];
+    let mut entries: Vec<&str> = exports
+        .as_object()
+        .expect("an exports map")
+        .keys()
+        .map(String::as_str)
+        .collect();
+    entries.sort_unstable();
+    let modules: Vec<String> = MODULE_NAMES
+        .iter()
+        .map(|(module, _)| module.replacen("phi-engine", ".", 1))
+        .collect();
+    assert_eq!(entries, modules);
+}
+
+#[test]
+fn the_sdk_package_root_exports_nothing() {
+    match exported_names("phi-engine") {
+        Ok(names) => panic!("the package root exports {names:?}"),
+        Err(error) => assert!(
+            error.contains("Cannot find module 'phi-engine'"),
+            "the package root import failed for another reason: {error}"
+        ),
+    }
 }
 
 fn packed_files(folder: &Path) -> Vec<String> {
