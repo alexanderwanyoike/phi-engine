@@ -14,6 +14,12 @@
     "README.md"
   ],
   "exports": {
-    ".": "./index.ts"
+    ".": "./index.ts",
+    "./audio": "./audio/index.ts",
+    "./game": "./game/index.ts",
+    "./input": "./input/index.ts",
+    "./math": "./math/index.ts",
+    "./render": "./render/index.ts",
+    "./scene": "./scene/index.ts"
   }
 }
