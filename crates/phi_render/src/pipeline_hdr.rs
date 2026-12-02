@@ -689,7 +689,7 @@ impl HdrPipeline {
     /// Renders active 3D PBR meshes and/or 2D sprites through HDR + Mip-Chain Bloom +
     /// ACES/Saturation color grading + HUD overlay into `output_view`.
     pub fn render_world(
-        &self,
+        &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         world: &World,
