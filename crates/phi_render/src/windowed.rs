@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use phi_core::World;
 
-use crate::RenderError;
 use crate::pipeline_hdr::HdrPipeline;
+use crate::RenderError;
 
 /// Interactive windowed renderer backed by `winit` + `wgpu`.
 pub struct WindowedRenderer {

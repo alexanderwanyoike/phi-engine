@@ -2,12 +2,12 @@ use phi_core::{App, Time};
 use phi_input::InputState;
 use phi_render::HeadlessRenderer;
 use phi_scene::{
-    Camera2D, Camera3D, PostProcessPatch, PostProcessSettings, SceneCommand, SpawnEntityArgs,
-    SpawnMesh3DArgs, UpdateEntityArgs, apply_scene_command, export_scene, load_scene_into_world,
-    snapshot_entities,
+    apply_scene_command, export_scene, load_scene_into_world, snapshot_entities, Camera2D,
+    Camera3D, PostProcessPatch, PostProcessSettings, SceneCommand, SpawnEntityArgs,
+    SpawnMesh3DArgs, UpdateEntityArgs,
 };
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 use crate::project_folder::ProjectFolder;
 
@@ -49,10 +49,19 @@ impl RpcDispatcher {
         Ok(self.renderer.as_ref().expect("renderer just initialized"))
     }
 
-    pub fn dispatch(&mut self, app: &mut App, method: &str, params: Value) -> Result<Value, String> {
+    pub fn dispatch(
+        &mut self,
+        app: &mut App,
+        method: &str,
+        params: Value,
+    ) -> Result<Value, String> {
         match method {
             "engine.state" => {
-                let time = app.world.get_resource::<Time>().copied().unwrap_or_default();
+                let time = app
+                    .world
+                    .get_resource::<Time>()
+                    .copied()
+                    .unwrap_or_default();
                 let camera2d = app
                     .world
                     .get_resource::<Camera2D>()
@@ -157,7 +166,11 @@ impl RpcDispatcher {
             }
             "playtest.input" => {
                 let input = app.world.resource_or_default::<InputState>();
-                if params.get("clear").and_then(|v| v.as_bool()).unwrap_or(false) {
+                if params
+                    .get("clear")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false)
+                {
                     input.clear_synthetic();
                 }
                 if let Some(actions) = params.get("actions").and_then(|v| v.as_object()) {
@@ -185,7 +198,11 @@ impl RpcDispatcher {
                     .unwrap_or(1.0 / 60.0) as f32;
                 let clamped = count.min(3600);
                 app.step_frames(clamped, dt);
-                let time = app.world.get_resource::<Time>().copied().unwrap_or_default();
+                let time = app
+                    .world
+                    .get_resource::<Time>()
+                    .copied()
+                    .unwrap_or_default();
                 Ok(json!({
                     "stepped": clamped,
                     "frame": time.frame,

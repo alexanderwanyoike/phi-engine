@@ -5,7 +5,7 @@ use phi_core::{Mat4, Transform3D, World};
 use phi_scene::{Camera3D, DirectionalLight, Mesh3D, MeshShape3D, PointLight};
 use wgpu::util::DeviceExt;
 
-use crate::mesh_gen::{Vertex3D, generate_primitive};
+use crate::mesh_gen::{generate_primitive, Vertex3D};
 use crate::pipeline_hdr::HDR_FORMAT;
 
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
@@ -305,7 +305,10 @@ impl Pass3D {
         depth_view: &wgpu::TextureView,
         aspect: f32,
     ) {
-        let cam = world.get_resource::<Camera3D>().copied().unwrap_or_default();
+        let cam = world
+            .get_resource::<Camera3D>()
+            .copied()
+            .unwrap_or_default();
         let sun = world
             .get_resource::<DirectionalLight>()
             .copied()
@@ -410,11 +413,7 @@ impl Pass3D {
         }
 
         if !flat_instances.is_empty() {
-            queue.write_buffer(
-                &self.instance_buf,
-                0,
-                bytemuck::cast_slice(&flat_instances),
-            );
+            queue.write_buffer(&self.instance_buf, 0, bytemuck::cast_slice(&flat_instances));
         }
 
         let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {

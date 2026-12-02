@@ -89,10 +89,16 @@ mod tests {
         world.insert_resource(PostProcessSettings::default());
 
         let orb = world.spawn();
-        world.insert_component(orb, Transform3D::from_xyz(0.0, 0.5, 0.0).with_uniform_scale(2.0));
         world.insert_component(
             orb,
-            Mesh3D::new(MeshShape3D::Sphere, Material3D::emissive(Color::NEON_MAGENTA, 3.2)),
+            Transform3D::from_xyz(0.0, 0.5, 0.0).with_uniform_scale(2.0),
+        );
+        world.insert_component(
+            orb,
+            Mesh3D::new(
+                MeshShape3D::Sphere,
+                Material3D::emissive(Color::NEON_MAGENTA, 3.2),
+            ),
         );
         world.insert_component(orb, PointLight::new(Color::NEON_MAGENTA, 8.0, 14.0));
 

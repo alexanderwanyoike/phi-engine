@@ -1,7 +1,7 @@
 #[cfg(not(target_arch = "wasm32"))]
-use crate::SoundEffect;
-#[cfg(not(target_arch = "wasm32"))]
 use crate::synth::synthesize_sfx;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::SoundEffect;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub struct AudioOutput {

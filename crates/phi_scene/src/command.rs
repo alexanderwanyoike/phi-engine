@@ -121,7 +121,9 @@ pub enum SceneCommand {
     SpawnEntity(SpawnEntityArgs),
     SpawnMesh3D(SpawnMesh3DArgs),
     UpdateEntity(UpdateEntityArgs),
-    DespawnEntity { id: u64 },
+    DespawnEntity {
+        id: u64,
+    },
     SetPostProcess(PostProcessPatch),
     SetCamera2D {
         x: Option<f32>,

@@ -244,7 +244,11 @@ fn around_hearth(direction: Vec2, to_hearth: Vec2) -> Vec2 {
         return direction;
     }
     let side = to_hearth.perp().normalize();
-    if side.dot(direction) < 0.0 { -side } else { side }
+    if side.dot(direction) < 0.0 {
+        -side
+    } else {
+        side
+    }
 }
 
 /// Changes a script property in the loaded scene before the scripts start.
@@ -423,7 +427,10 @@ fn an_empty_lantern_ends_the_night_until_the_player_starts_again() {
     game.walk(1.0, 0.0);
     game.run(2.0);
     assert!(game.position("Warden").distance(position) < 0.01);
-    assert!(game.title().contains("went out"), "the player must release the action first");
+    assert!(
+        game.title().contains("went out"),
+        "the player must release the action first"
+    );
 
     game.walk(0.0, 0.0);
     game.hold("light", false);
@@ -457,7 +464,10 @@ fn dawn_starts_a_harder_night_after_all_five_lamps_burn() {
     assert!(LAMPS.iter().all(|lamp| game.brightness(lamp) == 0.0));
     assert!(game.glooms().len() > first_night);
     let second_speed = game.fastest_hunting_gloom(2.0);
-    assert!(second_speed > first_speed + 0.1, "{first_speed} then {second_speed}");
+    assert!(
+        second_speed > first_speed + 0.1,
+        "{first_speed} then {second_speed}"
+    );
 }
 
 #[test]
@@ -473,7 +483,10 @@ fn a_lamp_burns_for_less_time_on_a_later_night() {
     game.run(6.0);
     assert!(game.title().contains("Night 2 of 3"), "{}", game.title());
     let second_night = game.dimming_of_a_new_flame("Lamp2");
-    assert!(second_night > first_night * 1.01, "{first_night} then {second_night}");
+    assert!(
+        second_night > first_night * 1.01,
+        "{first_night} then {second_night}"
+    );
 }
 
 #[test]
@@ -490,12 +503,18 @@ fn a_loss_starts_the_night_again_from_the_beginning() {
         }
     }
     assert!(game.title().contains("went out"), "{}", game.title());
-    assert!(game.brightness("Lamp2") > 0.0, "the lamp went out before the loss");
+    assert!(
+        game.brightness("Lamp2") > 0.0,
+        "the lamp went out before the loss"
+    );
 
     game.start_again();
     assert!(game.title().contains("Night 1 of 3"), "{}", game.title());
     assert!(game.brightness("Lamp2") == 0.0, "a lamp still burns");
-    assert!(game.position("Warden").distance(start) < 0.5, "the warden did not go back");
+    assert!(
+        game.position("Warden").distance(start) < 0.5,
+        "the warden did not go back"
+    );
     let glooms = game.glooms();
     assert_eq!(glooms.len(), homes.len());
     for gloom in glooms {
@@ -515,7 +534,10 @@ fn the_warden_can_refill_a_burning_lamp() {
     game.hold("light", true);
     game.run(1.5);
     game.hold("light", false);
-    assert!(game.brightness("Lamp2") > dimmer + 0.5, "the lamp did not take more oil");
+    assert!(
+        game.brightness("Lamp2") > dimmer + 0.5,
+        "the lamp did not take more oil"
+    );
 }
 
 #[test]
@@ -562,7 +584,11 @@ fn check_safe_light(game: &mut Game, light: &str, safe_radius: f32, toward: &str
     for _ in 0..900 {
         // Go back to the spot after each push.
         let offset = (spot - game.position("Warden")).with_y(0.0);
-        let step = if offset.length() > 0.05 { offset.normalize() } else { Vec3::ZERO };
+        let step = if offset.length() > 0.05 {
+            offset.normalize()
+        } else {
+            Vec3::ZERO
+        };
         game.walk(step.x, step.z);
         let warden = game.position("Warden");
         let is_safe =
@@ -570,13 +596,19 @@ fn check_safe_light(game: &mut Game, light: &str, safe_radius: f32, toward: &str
         let before = game.oil();
         game.run(FRAME);
         if is_safe {
-            assert!(before - game.oil() < 0.05, "a gloom took oil in the safe light of {light}");
+            assert!(
+                before - game.oil() < 0.05,
+                "a gloom took oil in the safe light of {light}"
+            );
             if game.nearest_gloom_to("Warden") < REACH {
                 frames_in_reach_of_a_gloom += 1;
             }
         }
     }
-    assert!(frames_in_reach_of_a_gloom > 0, "no gloom came within reach of the safe warden");
+    assert!(
+        frames_in_reach_of_a_gloom > 0,
+        "no gloom came within reach of the safe warden"
+    );
 }
 
 #[test]
@@ -616,7 +648,11 @@ fn a_careful_player_can_win_all_three_nights_and_play_again() {
             break;
         }
     }
-    assert!(game.title().contains("You kept the light"), "{}", game.title());
+    assert!(
+        game.title().contains("You kept the light"),
+        "{}",
+        game.title()
+    );
     assert!(has_played_night_3, "the player won before night 3");
     assert_eq!(glooms_each_night, [3, 4, 5]);
 
@@ -637,7 +673,10 @@ fn a_round_object_does_not_have_square_corners() {
         Vec2::new(offset.x, offset.z).dot(diagonal)
     };
     let start = distance_from_path(&game);
-    assert!((CLEAR_OF_CIRCLE..1.65).contains(&start), "the path starts at {start}");
+    assert!(
+        (CLEAR_OF_CIRCLE..1.65).contains(&start),
+        "the path starts at {start}"
+    );
 
     game.walk(diagonal.x, -diagonal.y);
     for _ in 0..72 {
@@ -681,7 +720,9 @@ fn input_with(change: impl FnOnce(&mut InputState)) -> (InputState, Vec<String>,
 /// Returns the value of each axis in the controls of the game.
 fn axes_with(change: impl FnOnce(&mut InputState)) -> Vec<(String, f32)> {
     let (input, _, axes) = input_with(change);
-    axes.into_iter().map(|name| (name.clone(), input.axis(&name))).collect()
+    axes.into_iter()
+        .map(|name| (name.clone(), input.axis(&name)))
+        .collect()
 }
 
 /// Returns the state of each action in the controls of the game.
@@ -717,14 +758,26 @@ fn the_down_key_moves_the_warden_down_the_screen() {
 #[test]
 fn a_gamepad_stick_moves_the_warden_like_the_keys() {
     // gilrs gives a positive Y value when the player pushes the stick up.
-    assert_eq!(axes_with(stick(GamepadAxis::LeftStickY, 1.0)), axes_with(key(KeyCode::W)));
-    assert_eq!(axes_with(stick(GamepadAxis::LeftStickX, 1.0)), axes_with(key(KeyCode::D)));
+    assert_eq!(
+        axes_with(stick(GamepadAxis::LeftStickY, 1.0)),
+        axes_with(key(KeyCode::W))
+    );
+    assert_eq!(
+        axes_with(stick(GamepadAxis::LeftStickX, 1.0)),
+        axes_with(key(KeyCode::D))
+    );
 }
 
 #[test]
 fn the_gamepad_buttons_do_what_the_messages_say() {
-    assert_eq!(actions_with(button(GamepadButton::South)), actions_with(key(KeyCode::Space)));
-    assert_eq!(actions_with(button(GamepadButton::East)), actions_with(key(KeyCode::Shift)));
+    assert_eq!(
+        actions_with(button(GamepadButton::South)),
+        actions_with(key(KeyCode::Space))
+    );
+    assert_eq!(
+        actions_with(button(GamepadButton::East)),
+        actions_with(key(KeyCode::Shift))
+    );
 }
 
 #[test]

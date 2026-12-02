@@ -1,17 +1,17 @@
 use std::io::{self, BufRead, BufReader, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
 use phi_core::App;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 use crate::dispatch::RpcDispatcher;
 use crate::line_reader::read_line_before;
-use crate::protocol::{AUTHENTICATE_METHOD, RpcRequest, RpcResponse};
+use crate::protocol::{RpcRequest, RpcResponse, AUTHENTICATE_METHOD};
 use crate::session::RpcSession;
 use crate::token::RpcToken;
 
@@ -97,13 +97,14 @@ impl RpcTcpServer {
     pub fn poll(&mut self, app: &mut App) {
         while let Ok(call) = self.rx.try_recv() {
             let id = call.request.id.unwrap_or(Value::Null);
-            let resp = match self
-                .dispatcher
-                .dispatch(app, &call.request.method, call.request.params)
-            {
-                Ok(val) => RpcResponse::ok(id, val),
-                Err(msg) => RpcResponse::err(id, -32000, msg),
-            };
+            let resp =
+                match self
+                    .dispatcher
+                    .dispatch(app, &call.request.method, call.request.params)
+                {
+                    Ok(val) => RpcResponse::ok(id, val),
+                    Err(msg) => RpcResponse::err(id, -32000, msg),
+                };
             let _ = call.reply_tx.send(resp);
         }
     }
@@ -137,7 +138,10 @@ fn authenticate(
         return Ok(false);
     };
     let id = request.id.unwrap_or(Value::Null);
-    send(writer, &RpcResponse::ok(id, json!({ "authenticated": true })))?;
+    send(
+        writer,
+        &RpcResponse::ok(id, json!({ "authenticated": true })),
+    )?;
     Ok(true)
 }
 
@@ -171,12 +175,17 @@ fn handle_client(
         let req: RpcRequest = match serde_json::from_str::<RpcRequest>(trimmed) {
             Ok(r) if r.jsonrpc == "2.0" => r,
             Ok(_) => {
-                let resp = RpcResponse::err(Value::Null, -32600, "the request must use JSON-RPC 2.0");
+                let resp =
+                    RpcResponse::err(Value::Null, -32600, "the request must use JSON-RPC 2.0");
                 let _ = send(&mut writer, &resp);
                 break;
             }
             Err(err) => {
-                let code = if err.classify() == serde_json::error::Category::Data { -32600 } else { -32700 };
+                let code = if err.classify() == serde_json::error::Category::Data {
+                    -32600
+                } else {
+                    -32700
+                };
                 let resp = RpcResponse::err(Value::Null, code, format!("invalid request: {err}"));
                 let _ = send(&mut writer, &resp);
                 // An HTTP request contains invalid lines before its body. Do not read the body.

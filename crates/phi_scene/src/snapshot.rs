@@ -94,8 +94,14 @@ pub fn snapshot_entities(world: &World) -> Vec<EntitySnapshot> {
 pub fn export_scene(world: &World) -> SceneDocument {
     SceneDocument {
         version: 1,
-        camera2d: world.get_resource::<Camera2D>().copied().unwrap_or_default(),
-        camera3d: world.get_resource::<Camera3D>().copied().unwrap_or_default(),
+        camera2d: world
+            .get_resource::<Camera2D>()
+            .copied()
+            .unwrap_or_default(),
+        camera3d: world
+            .get_resource::<Camera3D>()
+            .copied()
+            .unwrap_or_default(),
         directional_light: world
             .get_resource::<DirectionalLight>()
             .copied()

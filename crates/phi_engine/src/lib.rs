@@ -16,13 +16,13 @@ pub use phi_scene as scene;
 pub use phi_script as script;
 
 pub use project::{LoadedProject, ProjectError, ProjectManifest, ProjectMeta, WindowMeta};
-pub use runner::{RunMode, init_logging, run_project};
-pub use window::{WindowConfig, run_windowed};
+pub use runner::{init_logging, run_project, RunMode};
+pub use window::{run_windowed, WindowConfig};
 
 pub mod prelude {
     pub use crate::project::{LoadedProject, ProjectManifest};
-    pub use crate::runner::{RunMode, run_project};
-    pub use crate::window::{WindowConfig, run_windowed};
+    pub use crate::runner::{run_project, RunMode};
+    pub use crate::window::{run_windowed, WindowConfig};
     pub use phi_audio::{AudioPlugin, AudioStats, PlaySoundEvent, SoundEffect};
     pub use phi_core::{
         App, Color, Entity, Mat4, Name, Plugin, Quat, Stage, Tag, Time, Transform2D, Transform3D,
@@ -33,9 +33,9 @@ pub mod prelude {
         InputState, KeyCode, MouseButton,
     };
     pub use phi_mcp::{McpProxy, McpServer};
+    pub use phi_net::{NetClient, NetMessage, NetServer, ReplicatedEntity};
     #[cfg(not(target_arch = "wasm32"))]
     pub use phi_net::{NetServerPlugin, UdpTransport};
-    pub use phi_net::{NetClient, NetMessage, NetServer, ReplicatedEntity};
     pub use phi_render::{HeadlessRenderer, WindowedRenderer};
     pub use phi_rpc::{ProjectFolder, RpcClient, RpcDispatcher, RpcSession, RpcTcpServer};
     pub use phi_scene::{
@@ -81,9 +81,19 @@ mod tests {
 
         app.step_frames(45, 1.0 / 60.0);
 
-        let rt = app.world.get_resource::<phi_script::ScriptRuntime>().unwrap();
-        assert!(rt.last_error.is_none(), "script runtime error: {:?}", rt.last_error);
-        assert!(app.world.entity_count() > 10, "spawner and projectiles should populate scene");
+        let rt = app
+            .world
+            .get_resource::<phi_script::ScriptRuntime>()
+            .unwrap();
+        assert!(
+            rt.last_error.is_none(),
+            "script runtime error: {:?}",
+            rt.last_error
+        );
+        assert!(
+            app.world.entity_count() > 10,
+            "spawner and projectiles should populate scene"
+        );
         assert!(
             app.world.get_resource::<AudioStats>().unwrap().total_played > 0,
             "shooting and combat should trigger audio events"
@@ -93,7 +103,10 @@ mod tests {
             .query::<Transform2D>()
             .iter()
             .any(|(_, t)| t.position.x > 1.0);
-        assert!(player_moved, "player should move via data-driven move_x axis");
+        assert!(
+            player_moved,
+            "player should move via data-driven move_x axis"
+        );
     }
 
     #[test]
@@ -114,9 +127,19 @@ mod tests {
 
         app.step_frames(15, 1.0 / 60.0);
 
-        let rt = app.world.get_resource::<phi_script::ScriptRuntime>().unwrap();
-        assert!(rt.last_error.is_none(), "script runtime error: {:?}", rt.last_error);
-        assert!(app.world.entity_count() > 15, "3D arena manager should spawn pillars, shards, and sentinels");
+        let rt = app
+            .world
+            .get_resource::<phi_script::ScriptRuntime>()
+            .unwrap();
+        assert!(
+            rt.last_error.is_none(),
+            "script runtime error: {:?}",
+            rt.last_error
+        );
+        assert!(
+            app.world.entity_count() > 15,
+            "3D arena manager should spawn pillars, shards, and sentinels"
+        );
         assert!(
             app.world.get_resource::<AudioStats>().unwrap().total_played > 0,
             "jumping should trigger jump audio event"
