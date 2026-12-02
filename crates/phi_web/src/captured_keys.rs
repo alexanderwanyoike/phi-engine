@@ -1,10 +1,11 @@
 use std::collections::BTreeSet;
 
-use phi_engine::input::{InputBinding, InputMap};
+use phi_engine::input::{InputBinding, InputMap, KeyCode};
 
 use crate::dom_key_codes::dom_key_codes;
 
-/// The `KeyboardEvent.code` values of the keys in the input map of a game, in order.
+/// The `KeyboardEvent.code` values of the keys in the input map of a game, in order. Tab is
+/// never one of them, so that the player can always move the focus out of the canvas.
 pub(crate) fn captured_keys(map: &InputMap) -> Vec<String> {
     let bindings = map.actions.values().flatten().chain(
         map.axes
@@ -13,6 +14,7 @@ pub(crate) fn captured_keys(map: &InputMap) -> Vec<String> {
     );
     let codes: BTreeSet<&str> = bindings
         .filter_map(|binding| match binding {
+            InputBinding::Key(KeyCode::Tab) => None,
             InputBinding::Key(key) => Some(dom_key_codes(*key)),
             InputBinding::Mouse(_) | InputBinding::Gamepad(_) => None,
         })
@@ -24,7 +26,7 @@ pub(crate) fn captured_keys(map: &InputMap) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use phi_engine::input::{AxisConfig, GamepadButton, KeyCode};
+    use phi_engine::input::{AxisConfig, GamepadButton};
 
     use super::*;
 
@@ -55,5 +57,19 @@ mod tests {
             captured_keys(&map),
             ["KeyA", "KeyD", "ShiftLeft", "ShiftRight", "Space"]
         );
+    }
+
+    #[test]
+    fn tab_is_never_captured_so_that_the_player_can_leave_the_canvas() {
+        let mut map = InputMap::default();
+        map.bind_action(
+            "next",
+            vec![
+                InputBinding::Key(KeyCode::Tab),
+                InputBinding::Key(KeyCode::Enter),
+            ],
+        );
+
+        assert_eq!(captured_keys(&map), ["Enter"]);
     }
 }

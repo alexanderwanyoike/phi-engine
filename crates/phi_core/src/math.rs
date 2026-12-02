@@ -153,6 +153,8 @@ impl Transform3D {
 pub enum PauseReason {
     /// A script paused the game.
     Game,
+    /// The window lost the focus, or the player cannot see it.
+    Focus,
 }
 
 /// Frame timing resource automatically updated by `App::tick`.
