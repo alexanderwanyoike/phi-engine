@@ -5,20 +5,21 @@ use phi_input::{InputState, MouseButton as PhiMouseButton};
 use phi_render::WindowedRenderer;
 #[cfg(feature = "live_tools")]
 use phi_rpc::RpcTcpServer;
-use phi_scene::{HudOverlay, PostProcessSettings};
 use phi_ui::UiViewport;
 use web_time::Instant;
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, MouseButton, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
-use winit::keyboard::{KeyCode as WinitKey, PhysicalKey};
+use winit::keyboard::PhysicalKey;
 use winit::window::{Window, WindowAttributes, WindowId};
 
+use crate::after_frame::after_frame;
 use crate::focus_pause::FocusPause;
 use crate::host_error::HostError;
 use crate::host_event::HostEvent;
 use crate::host_listener::HostListener;
-use crate::key_map::map_winit_key;
+use crate::host_request::HostRequest;
+use crate::key_input::key_input;
 use crate::renderer_start::start_renderer;
 use crate::window::WindowConfig;
 
@@ -127,24 +128,8 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             WindowEvent::KeyboardInput { event, .. } => {
                 if let PhysicalKey::Code(code) = event.physical_key {
                     let pressed = event.state == ElementState::Pressed;
-                    // Escape closes a desktop window. A page has no window to close.
-                    #[cfg(not(target_arch = "wasm32"))]
-                    if code == WinitKey::Escape && pressed {
-                        event_loop.exit();
-                        return;
-                    }
-                    if pressed && (code == WinitKey::Equal || code == WinitKey::Minus) {
-                        if let Some(pp) = self.app.world.get_resource_mut::<PostProcessSettings>() {
-                            let delta = if code == WinitKey::Equal { 0.1 } else { -0.1 };
-                            pp.bloom_intensity = (pp.bloom_intensity + delta).clamp(0.0, 2.0);
-                            tracing::info!(bloom = pp.bloom_intensity, "Adjusted bloom intensity");
-                        }
-                    }
-                    if let Some(mapped) = map_winit_key(code) {
-                        if let Some(input) = self.app.world.get_resource_mut::<InputState>() {
-                            input.set_key(mapped, pressed);
-                        }
-                    }
+                    let request = key_input(&mut self.app.world, code, pressed);
+                    self.handle(event_loop, request);
                 }
             }
             WindowEvent::MouseInput { state, button, .. } => {
@@ -188,14 +173,8 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     return;
                 }
 
-                if let (Some(win), Some(hud)) = (
-                    self.window.as_ref(),
-                    self.app.world.get_resource::<HudOverlay>(),
-                ) {
-                    if !hud.status_title.is_empty() {
-                        win.set_title(&format!("{}: {}", self.config.title, hud.status_title));
-                    }
-                }
+                let request = after_frame(&self.app.world);
+                self.handle(event_loop, request);
 
                 if let Some(renderer) = self.renderer.as_mut() {
                     if let Err(err) = renderer.render(&mut self.app.world) {
@@ -212,6 +191,18 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
 }
 
 impl<L: HostListener> WindowedHost<L> {
+    fn handle(&self, event_loop: &ActiveEventLoop, request: Option<HostRequest>) {
+        match request {
+            Some(HostRequest::Exit) => event_loop.exit(),
+            Some(HostRequest::SetTitle(status)) => {
+                if let Some(window) = self.window.as_ref() {
+                    window.set_title(&format!("{}: {}", self.config.title, status));
+                }
+            }
+            None => {}
+        }
+    }
+
     /// Gives the interface the size of the window in physical pixels and the display scale.
     fn update_viewport(&mut self) {
         if let Some(window) = self.window.as_ref() {

@@ -1,6 +1,7 @@
 //! Umbrella facade crate for Phi Engine: declarative project loader (`phi.toml`),
 //! window host, headless runner, and re-exports of the core kernel and official plugins.
 
+mod after_frame;
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop_listener;
 #[cfg(not(target_arch = "wasm32"))]
@@ -13,6 +14,8 @@ mod game_control;
 mod host_error;
 mod host_event;
 mod host_listener;
+mod host_request;
+mod key_input;
 mod key_map;
 #[cfg(feature = "live_tools")]
 mod live_tools;
