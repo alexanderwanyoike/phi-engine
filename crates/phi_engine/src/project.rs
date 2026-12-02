@@ -15,6 +15,7 @@ use thiserror::Error;
 
 #[cfg(not(target_arch = "wasm32"))]
 use crate::project_sources::ProjectSources;
+use crate::web_meta::WebMeta;
 use crate::window::WindowConfig;
 
 pub(crate) const MANIFEST_FILE: &str = "phi.toml";
@@ -98,6 +99,8 @@ pub struct ProjectManifest {
     pub post_process: Option<PostProcessSettings>,
     #[serde(default)]
     pub input: InputMap,
+    #[serde(default)]
+    pub web: WebMeta,
 }
 
 /// A project in memory: its manifest, its scenes by path, and the place of its scripts.

@@ -21,6 +21,7 @@ mod renderer_start;
 mod runner;
 #[cfg(not(target_arch = "wasm32"))]
 mod scene_files;
+mod web_meta;
 #[cfg(target_arch = "wasm32")]
 mod web_start;
 mod window;
@@ -51,6 +52,7 @@ pub use project::{LoadedProject, ProjectError, ProjectManifest, ProjectMeta, Win
 pub use project_sources::ProjectSources;
 #[cfg(not(target_arch = "wasm32"))]
 pub use runner::{init_logging, run_project, RunMode};
+pub use web_meta::WebMeta;
 #[cfg(target_arch = "wasm32")]
 pub use web_start::start_in_canvas;
 pub use window::WindowConfig;
