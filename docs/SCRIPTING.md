@@ -11,6 +11,8 @@ Phi Engine uses an **object-oriented Component model** similar to Unity (`MonoBe
 | `Update` | Every rendered frame | `onUpdate(dt)` | Camera smoothing, animations, hit-flash, HUD |
 | Despawn | Once before removal | `onDestroy()` | Death bursts, dropping loot, cleanup |
 
+Each hook is optional. `Component` has no body for the hooks, so a subclass must not call `super.onUpdate(dt)` or another hook on `super`.
+
 ## Writing a Component
 
 Import classes and services from the `phi-engine` package. In this repository, `yarn install` at the root links it to `sdk/`:
@@ -44,6 +46,8 @@ export class HoverCraftController extends Component {
 ```
 
 The SDK also exports service types such as `InputService` and `CameraService`. Use them as TypeScript types.
+
+`getComponent()` and `scene.findAllWith()` also accept an abstract base class, typed as `ComponentClass`. They return each component that is an instance of it. For example, Neon Survivors finds each `Hittable`.
 
 Register all component classes in `scripts/index.ts` via `registerComponents({ ... })`, then attach them to entities in `scenes/main.scene.json` with exported `props` or spawn them at runtime via `this.scene.spawn({ ..., components: [{ type: MyComponent, props: { ... } }] })`.
 
