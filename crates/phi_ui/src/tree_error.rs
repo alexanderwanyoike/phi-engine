@@ -11,7 +11,9 @@ pub enum UiTreeError {
     DuplicateId(ElementId),
     #[error("element {id} cannot be added, because its parent {parent} does not exist")]
     UnknownParent { id: ElementId, parent: ElementId },
-    #[error("element {id} cannot be in element {parent}, because a {parent_kind:?} cannot have children")]
+    #[error(
+        "element {id} cannot be in element {parent}, because elements of the {parent_kind} kind cannot have children"
+    )]
     NotAContainer {
         id: ElementId,
         parent: ElementId,
@@ -21,7 +23,7 @@ pub enum UiTreeError {
     LayerWithParent(ElementId),
     #[error("element {0} does not exist")]
     UnknownElement(ElementId),
-    #[error("element {id} is a {from:?} and cannot change to a {to:?}")]
+    #[error("element {id} cannot change from a {from} kind to a {to} kind")]
     KindChange {
         id: ElementId,
         from: ElementKind,
