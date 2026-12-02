@@ -193,3 +193,32 @@ fn a_capture_gives_an_absolute_path() {
     assert!(saved.is_absolute(), "{}", saved.display());
     assert!(saved.is_file());
 }
+
+#[cfg(unix)]
+#[test]
+fn a_capture_does_not_write_through_a_link_that_appears_during_the_capture() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    let victim = project("capture_race_target").join("victim.txt");
+    fs::write(&victim, "keep").unwrap();
+    let project = project("capture_race");
+    let link = project.join(".phi/captures/race.png");
+    fs::create_dir_all(link.parent().unwrap()).unwrap();
+    let stop = Arc::new(AtomicBool::new(false));
+    let attacker = {
+        let (stop, victim, link) = (Arc::clone(&stop), victim.clone(), link.clone());
+        std::thread::spawn(move || {
+            while !stop.load(Ordering::SeqCst) {
+                let _ = fs::remove_file(&link);
+                let _ = std::os::unix::fs::symlink(&victim, &link);
+            }
+        })
+    };
+    for _ in 0..20 {
+        let _ = capture(&project, json!({ "file_name": "race.png" }));
+    }
+    stop.store(true, Ordering::SeqCst);
+    attacker.join().unwrap();
+    assert_eq!(fs::read(&victim).unwrap(), b"keep");
+}
