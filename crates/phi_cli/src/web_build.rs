@@ -22,7 +22,7 @@ use toolchain::Toolchain;
 pub use web_build_args::WebBuildArgs;
 pub use web_build_error::WebBuildError;
 
-/// The folder in the build for the project files, apart from the engine and page files.
+/// The folder in the build for the project files, other than the engine and page files.
 const GAME_FOLDER: &str = "game";
 const PLACEHOLDER_PAGE: &str = include_str!("../web/index.html");
 

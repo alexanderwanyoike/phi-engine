@@ -90,4 +90,4 @@ Make the project and link the SDK package as in [Make a new project](/guide#make
 phi build --web . --out dist/web
 ```
 
-`phi build --web` compiles the engine from the copy of the repository that you installed `phi` from. Thus, keep that copy in the same place.
+`phi build --web` compiles the engine from the copy of the repository that you installed `phi` from. So, keep that copy in the same place.

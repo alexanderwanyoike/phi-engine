@@ -38,7 +38,6 @@ impl OutputFolder {
         Ok(folder)
     }
 
-    /// Writes the file list with the marker of a web build.
     pub fn write_file_list(&self, files: Vec<Value>) -> Result<(), WebBuildError> {
         self.write(FILE_LIST, json!({ MARKER: 1, "files": files }).to_string())
     }

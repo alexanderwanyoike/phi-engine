@@ -77,7 +77,7 @@ impl EngineSource {
     }
 
     /// Runs cargo, and finds the .wasm file in its messages, because only cargo knows its
-    /// target folder for certain. Cargo runs in the source folder, so that the toolchain and
+    /// target folder. Cargo runs in the source folder, so that the toolchain and
     /// cargo settings of the game folder do not change the engine.
     fn compile(&self, tools: &Toolchain) -> Result<PathBuf, WebBuildError> {
         let messages = tools.cargo.run_in(
