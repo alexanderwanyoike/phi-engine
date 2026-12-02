@@ -69,11 +69,13 @@ impl InputState {
         }
     }
 
-    /// Releases all keys and mouse buttons, for example when the window loses the focus and
-    /// cannot get their release. The gamepad backend reads the gamepads again each frame.
+    /// Releases all keys and buttons, and centers the gamepad sticks, for example when the
+    /// window loses the focus and cannot get their release.
     pub fn release_all(&mut self) {
         self.keys_down.clear();
         self.mouse_down.clear();
+        self.gamepad_buttons_down.clear();
+        self.gamepad_axes.clear();
     }
 
     pub fn set_gamepad_state(
