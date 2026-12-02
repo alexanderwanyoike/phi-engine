@@ -4,17 +4,23 @@
 use std::path::Path;
 
 use phi_core::{App, Name};
-use phi_scene::ScenePlugin;
+use phi_scene::{ScenePlugin, ScriptAttachment, ScriptComponents};
 use phi_script::{ScriptPlugin, ScriptRuntime};
 
 fn run_fixture(fixture: &str) -> App {
+    run_entry(fixture, "index.js", |_| {})
+}
+
+/// Runs three frames of the scripts in a fixture folder, after `prepare` adds entities.
+fn run_entry(fixture: &str, entry: &str, prepare: impl FnOnce(&mut App)) -> App {
     let entry_file = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures")
         .join(fixture)
-        .join("index.js");
+        .join(entry);
     let mut app = App::new();
     app.add_plugin(ScenePlugin)
         .add_plugin(ScriptPlugin::new(entry_file));
+    prepare(&mut app);
     app.step_frames(3, 1.0 / 60.0);
     app
 }
@@ -88,5 +94,24 @@ fn a_command_that_rust_cannot_read_in_the_first_step_does_not_stop_the_scripts()
     assert!(
         spawned_while_running(&app) > 0,
         "the scripts stopped after the first step"
+    );
+}
+
+#[test]
+fn a_first_step_that_json_cannot_hold_does_not_stop_the_scripts() {
+    let app = run_entry("unserializable_start", "index.ts", |app| {
+        let entity = app.world.spawn();
+        app.world.insert_component(
+            entity,
+            ScriptComponents(vec![ScriptAttachment {
+                component: "UnserializableStart".to_string(),
+                props: serde_json::Map::new(),
+            }]),
+        );
+    });
+    assert!(
+        spawned_while_running(&app) > 0,
+        "the scripts stopped after the first step: {}",
+        last_error(&app)
     );
 }
