@@ -1,17 +1,23 @@
-import { Component, Time } from "phi-engine";
-import { HoverCraftController } from "./HoverCraftController";
+import { Component, Time } from 'phi-engine';
+import { HoverCraftController } from './HoverCraftController';
 
 export class PatrolSentinel extends Component {
   public originX = 0;
+
   public originZ = 0;
+
   public axisX = 1;
+
   public axisZ = 0;
+
   public patrolRange = 6.0;
+
   public speed = 1.5;
+
   public phase = 0;
 
   override onFixedUpdate(_dt: number): void {
-    const playerEntity = this.scene.findByName("PlayerCraft");
+    const playerEntity = this.scene.findByName('PlayerCraft');
     const level = playerEntity?.getComponent(HoverCraftController)?.level ?? 1;
     const rate = this.speed * (1.0 + (level - 1) * 0.14);
     const offset = Math.sin(Time.elapsed * rate + this.phase) * this.patrolRange;

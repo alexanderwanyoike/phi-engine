@@ -1,11 +1,11 @@
-import { registerComponents } from "phi-engine";
-import { EnemyChaser } from "./EnemyChaser";
-import { OrbitalShield } from "./OrbitalShield";
-import { ParticleFx } from "./ParticleFx";
-import { PlayerController } from "./PlayerController";
-import { Projectile } from "./Projectile";
-import { WaveSpawner } from "./WaveSpawner";
-import { XpCrystal } from "./XpCrystal";
+import { registerComponents } from 'phi-engine';
+import { EnemyChaser } from './EnemyChaser';
+import { OrbitalShield } from './OrbitalShield';
+import { ParticleFx } from './ParticleFx';
+import { PlayerController } from './PlayerController';
+import { Projectile } from './Projectile';
+import { WaveSpawner } from './WaveSpawner';
+import { XpCrystal } from './XpCrystal';
 
 registerComponents({
   PlayerController,

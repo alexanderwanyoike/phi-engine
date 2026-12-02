@@ -1,30 +1,45 @@
-import { Audio, Camera, Color, Component, Hud, Input, Time, Vector3 } from "phi-engine";
+import { Audio, Camera, Color, Component, Hud, Input, Time, Vector3 } from 'phi-engine';
 
 export class HoverCraftController extends Component {
   public maxSpeed = 13.0;
+
   public acceleration = 42.0;
+
   public drag = 5.5;
+
   public jumpForce = 10.5;
+
   public gravity = 26.0;
+
   public hoverHeight = 0.85;
+
   public arenaHalfSize = 13.5;
+
   public maxHp = 4;
 
   public hp = 4;
+
   public score = 0;
+
   public level = 1;
 
   private vx = 0;
+
   private vy = 0;
+
   private vz = 0;
+
   private boostEnergy = 1.0;
+
   private boostTimer = 0;
+
   private invulnTimer = 0;
+
   private camPos = new Vector3(0, 7.2, 13.5);
 
   override onStart(): void {
     this.hp = this.maxHp;
-    this.log("Crystal Runner 3D ready — WASD/Arrows to pilot, Space to jump, Shift to boost");
+    this.log('Crystal Runner 3D ready — WASD/Arrows to pilot, Space to jump, Shift to boost');
   }
 
   public collectShard(points: number): void {
@@ -33,10 +48,10 @@ export class HoverCraftController extends Component {
     if (nextLevel > this.level) {
       this.level = nextLevel;
       this.hp = Math.min(this.maxHp, this.hp + 1);
-      Audio.play("level_up");
+      Audio.play('level_up');
       this.log(`Reached Level ${this.level} (Score: ${this.score})`);
     } else {
-      Audio.play("pickup");
+      Audio.play('pickup');
     }
   }
 
@@ -47,7 +62,7 @@ export class HoverCraftController extends Component {
     this.vx += knockX * 14.0;
     this.vz += knockZ * 14.0;
     this.vy = 5.5;
-    Audio.play("hit");
+    Audio.play('hit');
     if (this.hp <= 0) {
       this.log(`Hull breached at Score ${this.score} — resetting shield!`);
       this.hp = this.maxHp;
@@ -60,20 +75,20 @@ export class HoverCraftController extends Component {
     this.boostTimer = Math.max(0, this.boostTimer - dt);
     this.boostEnergy = Math.min(1.0, this.boostEnergy + dt * 0.28);
 
-    const ix = Input.axis("move_x");
-    const iz = Input.axis("move_z");
+    const ix = Input.axis('move_x');
+    const iz = Input.axis('move_z');
     const inputLen = Math.hypot(ix, iz);
     const nx = inputLen > 1 ? ix / inputLen : ix;
     const nz = inputLen > 1 ? iz / inputLen : iz;
 
-    if (Input.actionJustPressed("boost") && this.boostEnergy >= 0.45) {
+    if (Input.actionJustPressed('boost') && this.boostEnergy >= 0.45) {
       this.boostEnergy -= 0.45;
       this.boostTimer = 0.28;
       const bx = inputLen > 0.1 ? nx : Math.sin(this.transform3d.rotY);
       const bz = inputLen > 0.1 ? nz : -Math.cos(this.transform3d.rotY);
       this.vx = bx * 24.0;
       this.vz = bz * 24.0;
-      Audio.play("dash");
+      Audio.play('dash');
     }
 
     this.vx += nx * this.acceleration * dt;
@@ -92,9 +107,9 @@ export class HoverCraftController extends Component {
 
     // Vertical jump & gravity
     const grounded = this.transform3d.y <= this.hoverHeight + 0.03;
-    if (grounded && Input.actionJustPressed("jump")) {
+    if (grounded && Input.actionJustPressed('jump')) {
       this.vy = this.jumpForce;
-      Audio.play("jump");
+      Audio.play('jump');
     }
     this.vy -= this.gravity * dt;
 
@@ -164,7 +179,7 @@ export class HoverCraftController extends Component {
           color: Color.NEON_CYAN,
         },
       ],
-      `Lv ${this.level} | Score ${this.score} | Hull ${this.hp}/${this.maxHp}`
+      `Lv ${this.level} | Score ${this.score} | Hull ${this.hp}/${this.maxHp}`,
     );
   }
 }

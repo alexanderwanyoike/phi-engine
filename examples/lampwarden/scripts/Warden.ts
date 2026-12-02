@@ -1,23 +1,31 @@
-import { Component, Input, Vector2 } from "phi-engine";
-import { Courtyard } from "./Courtyard";
-import { findComponent } from "./findComponent";
-import { Lantern } from "./Lantern";
-import { PlayState } from "./PlayState";
+import { Component, Input, Vector2 } from 'phi-engine';
+import { Courtyard } from './Courtyard';
+import { findComponent } from './findComponent';
+import { Lantern } from './Lantern';
+import { PlayState } from './PlayState';
 
 /** The character that the player controls. */
 export class Warden extends Component {
   public walkSpeed = 4.4;
+
   public sprintSpeed = 6.8;
+
   /** The extra oil that sprinting uses. */
   public sprintOilPerSecond = 7;
+
   /** How quickly the warden reaches a new speed. */
   public response = 12;
+
   public radius = 0.45;
 
   private courtyard!: Courtyard;
+
   private lantern!: Lantern;
+
   private playState!: PlayState;
+
   private start = new Vector2();
+
   private velocity = new Vector2();
 
   override onStart(): void {
@@ -42,10 +50,10 @@ export class Warden extends Component {
     if (!this.playState.isActive) return;
 
     // Forward is up the screen, which is the negative z direction.
-    const input = Input.vector("move_x", "move_forward");
+    const input = Input.vector('move_x', 'move_forward');
     const direction = new Vector2(input.x, -input.y);
     const isMoving = direction.lengthSquared() > 0.01;
-    const isSprinting = isMoving && Input.action("sprint");
+    const isSprinting = isMoving && Input.action('sprint');
     if (isSprinting) this.lantern.use(this.sprintOilPerSecond * dt);
 
     const speed = isSprinting ? this.sprintSpeed : this.walkSpeed;
@@ -55,7 +63,7 @@ export class Warden extends Component {
     const { x, y } = this.courtyard.resolve(
       this.transform3d.x + this.velocity.x * dt,
       this.transform3d.z + this.velocity.y * dt,
-      this.radius
+      this.radius,
     );
     this.transform3d.x = x;
     this.transform3d.z = y;

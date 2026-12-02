@@ -1,7 +1,7 @@
-import { Component, Time } from "phi-engine";
+import { Component, Time } from 'phi-engine';
 
 export class OrbitalShield extends Component {
-  public targetName = "Player";
+  public targetName = 'Player';
 
   override onUpdate(_dt: number): void {
     const target = this.scene.findByName(this.targetName);

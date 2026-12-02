@@ -1,13 +1,15 @@
-import { Audio, Component, Time } from "phi-engine";
-import { PlayerController } from "./PlayerController";
+import { Audio, Component, Time } from 'phi-engine';
+import { PlayerController } from './PlayerController';
 
 export class XpCrystal extends Component {
   public magnetRadius = 4.6;
+
   public pickupRadius = 0.9;
+
   public phase = 0;
 
   override onFixedUpdate(dt: number): void {
-    const playerEntity = this.scene.findByName("Player");
+    const playerEntity = this.scene.findByName('Player');
     if (!playerEntity) return;
 
     const dx = playerEntity.transform2d.x - this.transform2d.x;
@@ -22,7 +24,7 @@ export class XpCrystal extends Component {
     if (dist < this.pickupRadius) {
       const player = playerEntity.getComponent(PlayerController);
       player?.grantXp(1);
-      Audio.play("pickup");
+      Audio.play('pickup');
       this.destroySelf();
     }
   }

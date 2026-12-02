@@ -1,12 +1,18 @@
-import { Color, Component, type SceneAccessor } from "phi-engine";
+import { Color, Component, type SceneAccessor } from 'phi-engine';
 
 export class ParticleFx extends Component {
   public vx = 0;
+
   public vy = 0;
+
   public life = 0.35;
+
   public maxLife = 0.35;
+
   public startScale = 0.3;
+
   public endScale = 0.05;
+
   public baseEmissive = 3.8;
 
   override onUpdate(dt: number): void {
@@ -37,12 +43,12 @@ export function spawnBurst(
   x: number,
   y: number,
   color: Color,
-  shardCount: number
+  shardCount: number,
 ): void {
   scene.spawn({
-    tag: "fx",
+    tag: 'fx',
     transform2d: { x, y, scaleX: 0.45, scaleY: 0.45, z: 0.4 },
-    sprite2d: { color: color.withAlpha(0.9), emissive: 3.6, shape: "ring" },
+    sprite2d: { color: color.withAlpha(0.9), emissive: 3.6, shape: 'ring' },
     components: [
       {
         type: ParticleFx,
@@ -51,13 +57,13 @@ export function spawnBurst(
     ],
   });
 
-  for (let i = 0; i < shardCount; i++) {
+  for (let i = 0; i < shardCount; i += 1) {
     const angle = (i / Math.max(1, shardCount)) * Math.PI * 2 + (x + y) * 0.37;
     const speed = 4.5 + (i % 3) * 2.6;
     scene.spawn({
-      tag: "fx",
+      tag: 'fx',
       transform2d: { x, y, rotation: angle, scaleX: 0.28, scaleY: 0.28, z: 0.6 },
-      sprite2d: { color: color.clone(), emissive: 3.8, shape: i % 2 === 0 ? "diamond" : "circle" },
+      sprite2d: { color: color.clone(), emissive: 3.8, shape: i % 2 === 0 ? 'diamond' : 'circle' },
       components: [
         {
           type: ParticleFx,

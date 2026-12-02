@@ -1,11 +1,11 @@
-import { Audio, Component, Time, Vector2 } from "phi-engine";
-import { Courtyard } from "./Courtyard";
-import { groundDistance } from "./distance";
-import { findComponent } from "./findComponent";
-import { Lantern } from "./Lantern";
-import { PlayState } from "./PlayState";
-import { SafeLights } from "./SafeLights";
-import { Warden } from "./Warden";
+import { Audio, Component, Time, Vector2 } from 'phi-engine';
+import { Courtyard } from './Courtyard';
+import { groundDistance } from './distance';
+import { findComponent } from './findComponent';
+import { Lantern } from './Lantern';
+import { PlayState } from './PlayState';
+import { SafeLights } from './SafeLights';
+import { Warden } from './Warden';
 
 /** The height of the centre of a Gloom above the ground. */
 export const GLOOM_HEIGHT = 0.75;
@@ -14,19 +14,31 @@ export const GLOOM_HEIGHT = 0.75;
 export class Gloom extends Component {
   /** The gate sets the speed for each night. */
   public speed = 0;
+
   public sight = 8;
+
   public reach = 1;
+
   public radius = 0.45;
+
   public oilTaken = 12;
+
   public knockback = 9;
+
   public secondsToRest = 2.6;
 
   private home = new Vector2();
+
   private restSeconds = 0;
+
   private courtyard!: Courtyard;
+
   private safeLights!: SafeLights;
+
   private warden!: Warden;
+
   private lantern!: Lantern;
+
   private playState!: PlayState;
 
   override onStart(): void {
@@ -69,7 +81,7 @@ export class Gloom extends Component {
     const { x, y } = this.courtyard.resolve(
       this.transform3d.x + direction.x * this.speed * dt,
       this.transform3d.z + direction.y * this.speed * dt,
-      this.radius
+      this.radius,
     );
     this.transform3d.x = x;
     this.transform3d.z = y;
@@ -89,6 +101,6 @@ export class Gloom extends Component {
     this.warden.push(push.scale(this.knockback));
     this.lantern.use(this.oilTaken);
     this.restSeconds = this.secondsToRest;
-    Audio.play("hit");
+    Audio.play('hit');
   }
 }
