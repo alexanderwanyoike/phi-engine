@@ -77,6 +77,14 @@ mod tests {
     }
 
     #[test]
+    fn a_missing_font_is_a_missing_file_with_its_path() {
+        let error = GameError::from(ProjectError::MissingFont("fonts/Extra.ttf".to_owned()));
+
+        assert_eq!(error.kind, ErrorKind::MissingFile);
+        assert!(error.message.contains("fonts/Extra.ttf"), "{error:?}");
+    }
+
+    #[test]
     fn a_missing_manifest_is_a_missing_file() {
         let error = GameError::missing_file("phi.toml");
 
