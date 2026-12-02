@@ -4,7 +4,7 @@ export class AudioService {
   private bus: EngineOutputBus | null = null;
 
   /** @internal */
-  _attach(bus: EngineOutputBus): void {
+  attach(bus: EngineOutputBus): void {
     this.bus = bus;
   }
 

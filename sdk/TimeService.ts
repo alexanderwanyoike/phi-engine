@@ -8,7 +8,7 @@ export class TimeService {
   public frame = 0;
 
   /** @internal */
-  _sync(elapsed: number, delta: number, fixedDelta: number, frame: number): void {
+  sync(elapsed: number, delta: number, fixedDelta: number, frame: number): void {
     this.elapsed = elapsed;
     this.delta = delta;
     this.fixedDelta = fixedDelta;

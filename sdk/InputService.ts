@@ -24,7 +24,7 @@ export class InputService {
   };
 
   /** @internal */
-  _sync(snapshot: InputSnapshotWire): void {
+  sync(snapshot: InputSnapshotWire): void {
     this.snap = snapshot;
   }
 

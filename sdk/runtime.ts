@@ -90,10 +90,10 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
   private nextLocalId = -1;
 
   constructor() {
-    Audio._attach(this);
-    Camera._attach(this);
-    Hud._attach(this);
-    PostProcess._attach(this);
+    Audio.attach(this);
+    Camera.attach(this);
+    Hud.attach(this);
+    PostProcess.attach(this);
   }
 
   register(components: Record<string, ComponentConstructor>): void {
@@ -427,8 +427,8 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
   step(payloadJson: string): string {
     const payload = JSON.parse(payloadJson) as StepInputWire;
     this.pendingCommands = [];
-    Time._sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
-    Input._sync(payload.input);
+    Time.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
+    Input.sync(payload.input);
     if (payload.last_step_failed) this.forgetLastSentValues();
     // A script error can end this step before the flush, so clear the list here.
     this.lastSentIds = [];
