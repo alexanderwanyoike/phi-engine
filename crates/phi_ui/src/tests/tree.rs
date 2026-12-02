@@ -161,14 +161,23 @@ fn layer_ids(tree: &UiTree) -> Vec<ElementId> {
 
 #[test]
 fn the_errors_name_the_kinds_in_plain_words() {
-    let error = UiTreeError::KindChange {
+    let kind_change = UiTreeError::KindChange {
         id: ElementId(2),
-        from: ElementKind::Spacer,
+        from: ElementKind::Icon,
         to: ElementKind::Row,
+    };
+    let not_a_container = UiTreeError::NotAContainer {
+        id: ElementId(3),
+        parent: ElementId(2),
+        parent_kind: ElementKind::Icon,
     };
 
     assert_eq!(
-        error.to_string(),
-        "element 2 cannot change from a spacer kind to a row kind"
+        kind_change.to_string(),
+        "element 2 cannot change from the icon kind to the row kind"
+    );
+    assert_eq!(
+        not_a_container.to_string(),
+        "element 3 cannot be in element 2, because elements of the icon kind cannot have children"
     );
 }
