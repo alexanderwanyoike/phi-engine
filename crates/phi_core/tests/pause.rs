@@ -75,3 +75,54 @@ fn the_same_input_with_and_without_a_pause_gives_the_same_fixed_update_results()
 
     assert_eq!(body(&paused), body(&unpaused));
 }
+
+/// The number of times that each stage ran.
+#[derive(Default, Debug, PartialEq)]
+struct StageRuns {
+    pre_update: u32,
+    update: u32,
+    post_update: u32,
+    render: u32,
+}
+
+fn count_stage_runs(app: &mut App) {
+    app.insert_resource(StageRuns::default());
+    let count = |stage: fn(&mut StageRuns) -> &mut u32| {
+        move |world: &mut phi_core::World| *stage(world.get_resource_mut().unwrap()) += 1
+    };
+    app.add_system(Stage::PreUpdate, count(|runs| &mut runs.pre_update))
+        .add_system(Stage::Update, count(|runs| &mut runs.update))
+        .add_system(Stage::PostUpdate, count(|runs| &mut runs.post_update))
+        .add_system(Stage::Render, count(|runs| &mut runs.render));
+}
+
+#[test]
+fn a_paused_game_runs_no_fixed_updates_and_keeps_its_time_but_runs_the_other_stages() {
+    let mut app = app();
+    count_stage_runs(&mut app);
+    // A long frame leaves fixed update time that the next frames use.
+    app.tick(0.25);
+    let before = *app.world.get_resource::<Time>().unwrap();
+    let fixed_steps = body(&app).fixed_steps;
+    app.insert_resource(StageRuns::default());
+
+    set_paused(&mut app, Some(PauseReason::Game));
+    app.step_frames(30, 1.0 / 60.0);
+
+    assert_eq!(body(&app).fixed_steps, fixed_steps);
+    let time = *app.world.get_resource::<Time>().unwrap();
+    assert_eq!(time.elapsed, before.elapsed);
+    assert_eq!(time.accumulator, before.accumulator);
+    assert_eq!(time.frame, before.frame + 30);
+    assert_eq!(time.delta, 1.0 / 60.0, "the other stages get the frame time");
+    let runs = app.world.get_resource::<StageRuns>().unwrap();
+    assert_eq!(
+        *runs,
+        StageRuns {
+            pre_update: 30,
+            update: 30,
+            post_update: 30,
+            render: 30,
+        }
+    );
+}
