@@ -130,7 +130,7 @@ You can read all the project files as text and compare their changes in Git. You
 
 ## Run Lampwarden
 
-Install Rust and Bun first. The [guide](./guide) lists the packages that Ubuntu and Debian need.
+Install Rust, Bun, Node.js and Yarn first. The [guide](./guide) lists the packages that Ubuntu and Debian need.
 
 Move with WASD or the arrow keys. Hold Shift to sprint, and hold Space near a lamp to light it. You cannot play the game in a browser yet.
 
@@ -139,6 +139,7 @@ Move with WASD or the arrow keys. Hold Shift to sprint, and hold Space near a la
 ```bash
 git clone https://github.com/alexanderwanyoike/phi-engine.git
 cd phi-engine
+yarn install
 cargo run -p phi_cli -- run examples/lampwarden
 ```
 
