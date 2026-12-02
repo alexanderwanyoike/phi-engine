@@ -1,11 +1,11 @@
+#[cfg(not(target_arch = "wasm32"))]
+use rquickjs::CatchResultExt;
+
 use crate::bridge::{RuntimeCommand, StepPayload};
 use crate::ScriptError;
 
 const CJS_SHIM: &str =
     "globalThis.module = { exports: {} }; globalThis.exports = globalThis.module.exports;";
-
-#[cfg(not(target_arch = "wasm32"))]
-use rquickjs::CatchResultExt;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub struct QuickJsHost {
