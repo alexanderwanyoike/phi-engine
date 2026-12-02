@@ -82,6 +82,17 @@ mod tests {
     }
 
     #[test]
+    fn a_webgl2_adapter_with_four_color_attachments_can_give_the_required_limits() {
+        // WebGL2 guarantees four. Chromium with SwiftShader gives six.
+        let webgl2 = wgpu::Limits {
+            max_color_attachments: 4,
+            ..wgpu::Limits::downlevel_webgl2_defaults()
+        };
+
+        assert!(required_limits(webgl2.clone()).check_limits(&webgl2));
+    }
+
+    #[test]
     fn a_webgl2_adapter_can_give_the_required_limits() {
         let webgl2 = wgpu::Limits::downlevel_webgl2_defaults();
 
