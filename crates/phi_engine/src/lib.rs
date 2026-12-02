@@ -5,6 +5,7 @@
 mod live_tools;
 mod project;
 mod runner;
+mod scene_files;
 mod window;
 
 pub use phi_audio as audio;
