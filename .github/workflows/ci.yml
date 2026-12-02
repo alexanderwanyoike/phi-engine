@@ -82,6 +82,8 @@ jobs:
           for template in templates/*/; do
             cargo run --locked -q -p phi_cli -- run "$template" --screenshot "$RUNNER_TEMP/$(basename "$template").png" --frames 60
           done
+      - name: Make and check a new project from each template
+        run: scripts/check-new-projects.sh target/debug/phi "$RUNNER_TEMP/new-projects"
 
   typescript:
     needs: changes
