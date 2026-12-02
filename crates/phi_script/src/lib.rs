@@ -4,7 +4,9 @@
 //! `onDestroy`) cleanly across `Stage::FixedUpdate` and `Stage::Update`, backed by embedded
 //! QuickJS on desktop and browser-native JS on WebAssembly, with multi-file hot-reload.
 
+#[cfg(not(target_arch = "wasm32"))]
 mod bridge;
+#[cfg(not(target_arch = "wasm32"))]
 mod quickjs_host;
 #[cfg(not(target_arch = "wasm32"))]
 mod session;
@@ -124,8 +126,8 @@ impl ScriptRuntime {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn step_phase(&mut self, world: &mut World, phase: &'static str) {
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(session) = &mut self.session {
             if let Err(err) = session.step(world, phase) {
                 tracing::error!(%err, phase, "Component script step failed");
@@ -164,20 +166,24 @@ impl Plugin for ScriptPlugin {
             world.insert_resource(rt);
         });
 
-        app.add_system(Stage::FixedUpdate, |world| {
-            let Some(mut rt) = world.remove_resource::<ScriptRuntime>() else {
-                return;
-            };
-            rt.step_phase(world, "fixed_update");
-            world.insert_resource(rt);
-        });
+        // Only the desktop has a script host, so the web build has no step to run.
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            app.add_system(Stage::FixedUpdate, |world| {
+                let Some(mut rt) = world.remove_resource::<ScriptRuntime>() else {
+                    return;
+                };
+                rt.step_phase(world, "fixed_update");
+                world.insert_resource(rt);
+            });
 
-        app.add_system(Stage::Update, |world| {
-            let Some(mut rt) = world.remove_resource::<ScriptRuntime>() else {
-                return;
-            };
-            rt.step_phase(world, "update");
-            world.insert_resource(rt);
-        });
+            app.add_system(Stage::Update, |world| {
+                let Some(mut rt) = world.remove_resource::<ScriptRuntime>() else {
+                    return;
+                };
+                rt.step_phase(world, "update");
+                world.insert_resource(rt);
+            });
+        }
     }
 }
