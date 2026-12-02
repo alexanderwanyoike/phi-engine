@@ -1,6 +1,6 @@
-use taffy::prelude::{length, AlignItems, FlexDirection, FlexWrap, Size, Style};
+use taffy::prelude::{length, AlignItems, FlexDirection, FlexWrap, JustifyContent, Size, Style};
 
-use crate::{Align, ContainerProps, ElementProps};
+use crate::{Align, ButtonProps, ContainerProps, ElementProps};
 
 /// The taffy style of an element, with all lengths in physical pixels.
 /// Bevy also gives taffy physical pixels, so that taffy rounds each edge to a whole pixel.
@@ -9,6 +9,7 @@ pub(crate) fn style_of(props: &ElementProps, scale: f32) -> Style {
         ElementProps::Layer(_) => layer_style(),
         ElementProps::Row(row) => container_style(row, FlexDirection::Row, scale),
         ElementProps::Column(column) => container_style(column, FlexDirection::Column, scale),
+        ElementProps::Button(button) => button_style(button, scale),
         ElementProps::Bar(bar) => fixed_size(bar.width * scale, bar.height * scale),
         ElementProps::Icon(icon) => fixed_size(icon.size * scale, icon.size * scale),
         ElementProps::Spacer(spacer) => Style {
@@ -54,6 +55,17 @@ fn container_style(props: &ContainerProps, direction: FlexDirection, scale: f32)
         } else {
             FlexWrap::NoWrap
         },
+        ..Style::default()
+    }
+}
+
+/// A button puts its label in its centre, also when a column stretches it.
+fn button_style(props: &ButtonProps, scale: f32) -> Style {
+    Style {
+        flex_direction: FlexDirection::Row,
+        padding: length(props.padding * scale),
+        align_items: AlignItems::CENTER,
+        justify_content: JustifyContent::CENTER,
         ..Style::default()
     }
 }

@@ -4,6 +4,7 @@
 mod align;
 mod anchor;
 mod bar_props;
+mod button_props;
 mod color;
 mod container_props;
 mod contrast_issue;
@@ -42,6 +43,7 @@ mod viewport;
 pub use align::Align;
 pub use anchor::Anchor;
 pub use bar_props::BarProps;
+pub use button_props::ButtonProps;
 pub use color::UiColor;
 pub use container_props::ContainerProps;
 pub use contrast_issue::ContrastIssue;

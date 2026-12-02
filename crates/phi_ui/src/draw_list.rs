@@ -50,6 +50,12 @@ fn add_element(tree: &UiTree, layout: &UiLayout, id: ElementId, scale: f32, laye
                 });
             }
         }
+        ElementProps::Button(button) => shapes.push(UiShape {
+            kind: ShapeKind::Rect,
+            rect,
+            color: button.background,
+            corner_radius: button.corner_radius * scale,
+        }),
         ElementProps::Bar(bar) => {
             let value = if bar.value.is_nan() {
                 0.0
