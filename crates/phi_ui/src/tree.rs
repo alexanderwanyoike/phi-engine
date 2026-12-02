@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::{Element, ElementId, ElementKind, ElementProps, UiTreeError};
+use crate::{Element, ElementId, ElementKind, ElementProps, LayerProps, UiTreeError};
 
 /// The resource that holds all interface elements, as trees that start at a layer.
 #[derive(Debug, Default)]
@@ -106,8 +106,13 @@ impl UiTree {
         self.children.get(&id).map_or(&[], Vec::as_slice)
     }
 
-    /// The layers, in the order they were added.
-    pub fn layers(&self) -> &[ElementId] {
-        &self.layers
+    /// The layers with their properties, in the order they were added.
+    pub fn layers(&self) -> impl Iterator<Item = (ElementId, &LayerProps)> {
+        self.layers
+            .iter()
+            .filter_map(|&id| match &self.elements.get(&id)?.props {
+                ElementProps::Layer(props) => Some((id, props)),
+                _ => None,
+            })
     }
 }

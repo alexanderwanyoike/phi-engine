@@ -13,7 +13,7 @@ fn the_tree_keeps_each_layer_and_its_children_in_order() {
         layer(LayerProps::default()),
     ]);
 
-    assert_eq!(tree.layers(), &[ElementId(1), ElementId(5)]);
+    assert_eq!(layer_ids(&tree), [ElementId(1), ElementId(5)]);
     assert_eq!(tree.children(ElementId(2)), &[ElementId(3), ElementId(4)]);
     let spacer = tree.get(ElementId(4)).expect("the spacer is in the tree");
     assert_eq!(spacer.parent, Some(ElementId(2)));
@@ -140,9 +140,13 @@ fn a_remove_also_removes_all_descendants() {
 
     tree.remove(ElementId(1)).expect("the layer exists");
     assert!(tree.get(ElementId(4)).is_none());
-    assert_eq!(tree.layers(), &[ElementId(5)]);
+    assert_eq!(layer_ids(&tree), [ElementId(5)]);
     assert_eq!(
         tree.remove(ElementId(1)),
         Err(UiTreeError::UnknownElement(ElementId(1)))
     );
+}
+
+fn layer_ids(tree: &UiTree) -> Vec<ElementId> {
+    tree.layers().map(|(id, _)| id).collect()
 }
