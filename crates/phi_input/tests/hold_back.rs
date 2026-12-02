@@ -26,7 +26,10 @@ fn a_held_back_action_stays_hidden_until_the_player_releases_it() {
     input.evaluate_frame();
     input.hold_back_actions(MENU);
     assert!(!input.is_action_pressed("light"));
-    assert!(input.is_action_just_pressed("ui_accept"), "menu actions stay");
+    assert!(
+        input.is_action_just_pressed("ui_accept"),
+        "menu actions stay"
+    );
     input.end_frame();
 
     // The menu closed, but the key is still down.

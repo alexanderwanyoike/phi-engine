@@ -50,6 +50,10 @@ pub struct InputState {
     actions_curr: HashMap<String, bool>,
     actions_prev: HashMap<String, bool>,
     axes_curr: HashMap<String, f32>,
+
+    /// Actions and axes that read as released until the player releases them.
+    held_back_actions: HashSet<String>,
+    held_back_axes: HashSet<String>,
 }
 
 impl InputState {
@@ -254,6 +258,42 @@ impl InputState {
         }
         for (name, &val) in &self.synthetic_axes {
             self.axes_curr.entry(name.clone()).or_insert(val);
+        }
+
+        let actions = &mut self.actions_curr;
+        self.held_back_actions
+            .retain(|name| match actions.get_mut(name) {
+                Some(down) if *down => {
+                    *down = false;
+                    true
+                }
+                _ => false,
+            });
+        let axes = &mut self.axes_curr;
+        self.held_back_axes.retain(|name| match axes.get_mut(name) {
+            Some(value) if *value != 0.0 => {
+                *value = 0.0;
+                true
+            }
+            _ => false,
+        });
+    }
+
+    /// Hides each action and axis of this frame that the player holds, except the named
+    /// actions. A hidden action reads as released until the player releases it, so the press
+    /// that closes a menu does not also act in the game. Call it after `evaluate_frame`.
+    pub fn hold_back_actions(&mut self, except: &[&str]) {
+        for (name, down) in &mut self.actions_curr {
+            if *down && !except.contains(&name.as_str()) {
+                *down = false;
+                self.held_back_actions.insert(name.clone());
+            }
+        }
+        for (name, value) in &mut self.axes_curr {
+            if *value != 0.0 {
+                *value = 0.0;
+                self.held_back_axes.insert(name.clone());
+            }
         }
     }
 
