@@ -9,6 +9,7 @@ mod client;
 mod data_folder;
 mod dispatch;
 mod game_lock;
+mod line_reader;
 mod protocol;
 mod server;
 mod session;

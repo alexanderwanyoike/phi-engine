@@ -10,6 +10,7 @@ use phi_core::App;
 use serde_json::{Value, json};
 
 use crate::dispatch::RpcDispatcher;
+use crate::line_reader::read_line_before;
 use crate::protocol::{AUTHENTICATE_METHOD, RpcRequest, RpcResponse};
 use crate::session::RpcSession;
 use crate::token::RpcToken;
@@ -112,41 +113,14 @@ fn send(writer: &mut TcpStream, response: &RpcResponse) -> io::Result<()> {
     writeln!(writer, "{}", serde_json::to_string(response)?)
 }
 
-/// Reads one line before the time limit. A time limit for each read is not sufficient, because
-/// a client can send one byte at a time.
-fn read_first_line(reader: &mut BufReader<TcpStream>) -> io::Result<Vec<u8>> {
-    let deadline = Instant::now() + AUTHENTICATION_TIMEOUT;
-    let mut line = Vec::new();
-    loop {
-        let time_left = deadline
-            .checked_duration_since(Instant::now())
-            .filter(|left| !left.is_zero())
-            .ok_or(io::ErrorKind::TimedOut)?;
-        reader.get_ref().set_read_timeout(Some(time_left))?;
-        let available = reader.fill_buf()?;
-        if available.is_empty() {
-            return Ok(line);
-        }
-        let end = available.iter().position(|&byte| byte == b'\n');
-        let used = end.map_or(available.len(), |index| index + 1);
-        line.extend_from_slice(&available[..used]);
-        reader.consume(used);
-        if line.len() as u64 > MAX_AUTHENTICATION_BYTES {
-            return Err(io::ErrorKind::InvalidData.into());
-        }
-        if end.is_some() {
-            return Ok(line);
-        }
-    }
-}
-
 /// Reads the first request, and returns true only if it has the correct token.
 fn authenticate(
     reader: &mut BufReader<TcpStream>,
     writer: &mut TcpStream,
     token: &RpcToken,
 ) -> io::Result<bool> {
-    let line = read_first_line(reader)?;
+    let deadline = Instant::now() + AUTHENTICATION_TIMEOUT;
+    let line = read_line_before(reader, deadline, MAX_AUTHENTICATION_BYTES)?;
     reader.get_ref().set_read_timeout(None)?;
 
     let request = serde_json::from_slice::<RpcRequest>(&line).ok();
