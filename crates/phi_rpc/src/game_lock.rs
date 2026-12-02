@@ -16,6 +16,9 @@ impl GameLock {
     pub fn acquire(project_dir: &Path) -> io::Result<Self> {
         let path = create_data_folder(project_dir)?.join(LOCK_FILE);
         let file = open_lock_file(&path, true)?;
+        // A different user must not open an old lock file, so it cannot hold the lock.
+        #[cfg(unix)]
+        file.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
         match file.try_lock() {
             Ok(()) => Ok(Self { _file: file }),
             Err(TryLockError::WouldBlock) => Err(io::Error::new(
