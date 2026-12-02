@@ -58,3 +58,36 @@ fn a_project_without_its_entry_scene_names_the_missing_file() {
         "{error}"
     );
 }
+
+fn with_font(manifest: &str, font: &str) -> String {
+    format!("{manifest}\n[ui]\nfonts = [\"{font}\"]\n")
+}
+
+fn entry_scene() -> BTreeMap<String, String> {
+    BTreeMap::from([(ENTRY_SCENE.to_owned(), read(ENTRY_SCENE))])
+}
+
+#[test]
+fn a_font_in_phi_toml_without_its_bytes_names_the_missing_file() {
+    let manifest = with_font(&read("phi.toml"), "fonts/Extra.ttf");
+    let error = LoadedProject::from_sources(&manifest, entry_scene(), BTreeMap::new(), scripts())
+        .expect_err("the font is missing");
+
+    assert!(
+        matches!(&error, ProjectError::MissingFont(path) if path == "fonts/Extra.ttf"),
+        "{error}"
+    );
+}
+
+#[test]
+fn font_bytes_that_are_not_a_font_stop_the_app_with_the_font_path() {
+    let manifest = with_font(&read("phi.toml"), "fonts/Extra.ttf");
+    let fonts = BTreeMap::from([("fonts/Extra.ttf".to_owned(), b"not a font".to_vec())]);
+    let project = LoadedProject::from_sources(&manifest, entry_scene(), fonts, scripts())
+        .expect("the project has its font file");
+
+    let Err(error) = project.build_app(true) else {
+        panic!("an app with a font that is not a font");
+    };
+    assert!(error.to_string().contains("fonts/Extra.ttf"), "{error}");
+}
