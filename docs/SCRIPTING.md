@@ -50,6 +50,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/input` | `Input` |
 | `phi-engine/audio` | `Audio`, `SoundName` |
 | `phi-engine/render` | `Camera`, `PostProcess`, and `Hud` until the interface elements replace it |
+| `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Bar`, `Icon`, `Spacer`, `Theme` and their types, such as `LayerOptions` and `Viewport` |
 
 The package root `phi-engine` exports nothing. ESLint refuses an import of the package root and a relative import of the `sdk/` folder. Each module has its own folder in `sdk/`, with one class in each file. The `exports` map in `sdk/package.json` lists only the `index.ts` file of each module, so the runtime in `sdk/runtime/` and the wire types stay internal.
 
@@ -91,6 +92,55 @@ Each module also exports the type of its service, such as `InputService` and `Ca
 
 Register all component classes in `scripts/index.ts` via `registerComponents({ ... })`, then attach them to entities in `scenes/main.scene.json` with exported `props` or spawn them at runtime via `this.scene.spawn({ ..., components: [{ type: MyComponent, props: { ... } }] })`.
 
+## Interface Elements
+
+`phi-engine/ui` makes HUDs from elements. Menus need focus and buttons, which come in a later version. A `Layer` is the root of a tree. `Row` and `Column` hold other elements. `Text`, `Bar`, `Icon` and `Spacer` are the leaves.
+
+```ts
+import { Color } from "phi-engine/math";
+import { Component } from "phi-engine/scene";
+import { Bar, Column, Layer, Text, Theme } from "phi-engine/ui";
+
+export class StatusDisplay extends Component {
+  public lanternLevel = 1;
+  private oil!: Bar;
+  private night!: Text;
+
+  override onStart(): void {
+    const panel = new Column({ gap: 8, padding: 16, background: Theme.panel });
+    this.night = panel.add(new Text("Night 1 of 3", { size: "heading" }));
+    this.oil = panel.add(new Bar({ value: 1, width: 320, fill: new Color(0.85, 0.54, 0.31) }));
+    this.ui.add(new Layer({ anchor: "top-left" }, [panel]));
+  }
+
+  override onUpdate(_dt: number): void {
+    this.oil.value = this.lanternLevel; // Phi sends the value only when it changes.
+  }
+}
+```
+
+- `this.ui` belongs to the component. The component owns the layers that it adds with `this.ui.add()`. Phi removes them when the component is destroyed, after `onDestroy()`. A component cannot add an element that is in the tree of another component.
+- `add()` returns the element that it adds, with its type. `remove()` removes an element and its children.
+- Phi sends an element to Rust only after it is in a layer that `this.ui` holds. After that, Phi sends a property only when its value changes. All the changes to one element in one step go in one command. A value that changes and then changes back in the same step sends nothing.
+- Lengths are in UI units. A UI unit is one pixel on a 1920 by 1080 window. `this.ui.viewport` gives the window size in UI units, the scale and the text scale of the player.
+- A number property must be finite. A setter gives an error for `NaN` or `Infinity`, so the error points to the script line.
+- Colours are sRGB, as in CSS. A colour property gives a copy, so set a new `Color` to change it.
+- `Theme` gives the default colours and sizes of new elements. Change it at the start of the game.
+- When the scripts reload, Rust removes all the elements that the scripts made.
+
+### Interface Commands
+
+| Direction | Message | Content |
+| :--- | :--- | :--- |
+| Script to Rust | `ui_create` | `id`, `parent` (null for a layer), `owner`, `kind` and all the `props` of the kind |
+| Script to Rust | `ui_update` | `id` and only the `props` that changed |
+| Script to Rust | `ui_remove` | `id`. Rust also removes the children |
+| Rust to script | `viewport` in the step data | `width` and `height` in UI units, `scale` and `text_scale` |
+
+The scripts give positive element IDs from a counter. They are separate from entity IDs. The owner is a number for each component interface. The `props` names are the snake_case names of the properties, such as `corner_radius`. A colour is `[r, g, b, a]` and an offset is `[x, y]`.
+
+Rust checks each interface command. A wrong kind, a property that does not exist, a missing property, a wrong value, an unknown parent, a parent of another owner and the limit of 4,096 elements each give an error. Rust puts the error in the script error and in the log. The other commands of the step still apply.
+
 ## Desktop vs. WebAssembly Execution
 
 - **Desktop**: `phi_script` bundles `scripts/index.ts` and the `phi-engine` modules via `bun build --target=browser --format=cjs` into an embedded QuickJS host (`rquickjs`), watching the `scripts/` directory for automatic hot-reload.
@@ -104,7 +154,7 @@ Each target compiles one script host, so `phi_script` has no host trait. `Script
 2. The scripts add a new entity once and keep that copy. If a later error makes the step fail, Rust sends the entity again, but the scripts ignore the new data. If an error occurs while the scripts add an entity, they try to add it again in the next step.
 3. The scripts use the IDs only to find the entities that Rust added and that are now gone. If another tool removes an entity that a script added, the scripts still keep it.
 4. The scripts send an entity back only when one of its values changed. `sdk/runtime/EntityValues.ts` finds these changes. There is one exception. When a script adds an entity, the scripts send its full data in the spawn command, and then again in the next update.
-5. If a step fails, the scripts send the current values of the entities that they sent in that step. They do not repeat its other commands, such as spawn, destroy, camera, HUD, post-process, pause and sound commands.
+5. If a step fails, the scripts send the current values of the entities that they sent in that step. They also send its interface commands again. They do not repeat its other commands, such as spawn, destroy, camera, HUD, post-process, pause and sound commands.
 
 ### Script Protocol Version
 

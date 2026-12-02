@@ -19,6 +19,13 @@ impl UiViewport {
         }
     }
 
+    /// Sets the window size and the display scale. The text scale of the player does not change.
+    pub fn resize(&mut self, width: u32, height: u32, display_scale: f32) {
+        self.width = width;
+        self.height = height;
+        self.display_scale = display_scale;
+    }
+
     /// Physical pixels for each UI unit. A UI unit is one pixel on a 1920 by 1080 window.
     /// The display scale minimum keeps text readable on a small browser canvas.
     pub fn scale(&self) -> f32 {
@@ -50,6 +57,22 @@ mod tests {
     fn the_scale_follows_the_smaller_side_of_a_large_window() {
         assert_eq!(scale_at(2560, 1440, 1.0), 2560.0 / 1920.0);
         assert_eq!(scale_at(3840, 1600, 1.0), 1600.0 / 1080.0);
+    }
+
+    #[test]
+    fn a_new_window_size_keeps_the_text_scale_of_the_player() {
+        let mut viewport = UiViewport {
+            text_scale: 1.5,
+            ..UiViewport::default()
+        };
+        viewport.resize(1280, 720, 2.0);
+        assert_eq!(
+            viewport,
+            UiViewport {
+                text_scale: 1.5,
+                ..UiViewport::new(1280, 720, 2.0)
+            }
+        );
     }
 
     #[test]

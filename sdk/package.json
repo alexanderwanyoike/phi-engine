@@ -19,6 +19,7 @@
     "./input": "./input/index.ts",
     "./math": "./math/index.ts",
     "./render": "./render/index.ts",
-    "./scene": "./scene/index.ts"
+    "./scene": "./scene/index.ts",
+    "./ui": "./ui/index.ts"
   }
 }

@@ -14,7 +14,8 @@
     "../sdk/input/index.ts",
     "../sdk/math/index.ts",
     "../sdk/render/index.ts",
-    "../sdk/scene/index.ts"
+    "../sdk/scene/index.ts",
+    "../sdk/ui/index.ts"
   ],
   "include": ["../examples/lampwarden/scripts/**/*.ts"]
 }

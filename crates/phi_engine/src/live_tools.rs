@@ -4,6 +4,7 @@ use std::path::Path;
 
 use phi_mcp::McpServer;
 use phi_rpc::{GameLock, ProjectFolder, RpcDispatcher, RpcTcpServer};
+use phi_ui::UiViewport;
 
 use crate::desktop_start::run_windowed_with_rpc;
 use crate::project::{LoadedProject, ProjectError};
@@ -15,6 +16,10 @@ pub(crate) fn run_mcp_stdio(
 ) -> Result<(), ProjectError> {
     let window = &project.manifest.window;
     let mut app = project.build_app(true)?;
+    // MCP has no window to give the size, and its captures have the window size of the project.
+    app.world
+        .resource_or_default::<UiViewport>()
+        .resize(window.width, window.height, 1.0);
     app.startup();
     let project_folder = ProjectFolder::new(project_dir);
     let mut mcp = McpServer::new(window.width, window.height, project_folder);

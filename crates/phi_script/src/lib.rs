@@ -14,11 +14,17 @@ mod protocol;
 #[cfg(not(target_arch = "wasm32"))]
 mod quickjs_host;
 mod script_source;
+mod script_ui;
 mod session;
+#[cfg(test)]
+mod tests;
 #[cfg(not(target_arch = "wasm32"))]
 mod transpile;
+mod ui_command_error;
 #[cfg(not(target_arch = "wasm32"))]
 mod watched_scripts;
+mod wire_ui_create;
+mod wire_viewport;
 
 use std::path::PathBuf;
 
@@ -112,10 +118,10 @@ impl ScriptRuntime {
         }
     }
 
-    /// Removes the session and the entities that its scripts spawned.
+    /// Removes the session and what its scripts made in the world.
     fn stop_session(&mut self, world: &mut World) {
         if let Some(old) = self.session.take() {
-            old.despawn_spawned(world);
+            old.stop(world);
         }
     }
 
@@ -125,8 +131,17 @@ impl ScriptRuntime {
         if !ScriptLoader::RELOADS && self.first_error.is_some() {
             return;
         }
-        if let Some(session) = &mut self.session {
-            if let Err(err) = session.step(world, phase) {
+        let Some(session) = &mut self.session else {
+            return;
+        };
+        match session.step(world, phase) {
+            Ok(ui_errors) => {
+                for error in ui_errors {
+                    tracing::error!(%error, phase, "Interface command failed");
+                    self.record_error(error.to_string());
+                }
+            }
+            Err(err) => {
                 tracing::error!(%err, phase, "Component script step failed");
                 self.record_error(err.to_string());
             }

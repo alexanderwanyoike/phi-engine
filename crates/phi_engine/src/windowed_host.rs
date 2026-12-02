@@ -6,6 +6,7 @@ use phi_render::WindowedRenderer;
 #[cfg(feature = "live_tools")]
 use phi_rpc::RpcTcpServer;
 use phi_scene::{HudOverlay, PostProcessSettings};
+use phi_ui::UiViewport;
 use web_time::Instant;
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, MouseButton, WindowEvent};
@@ -84,6 +85,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
         self.window_size = (size.width as f32, size.height as f32);
         start_renderer(Arc::clone(&window), self.proxy.clone());
         self.window = Some(window);
+        self.update_viewport();
     }
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: HostEvent) {
@@ -115,7 +117,9 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 if let Some(renderer) = self.renderer.as_mut() {
                     renderer.resize(new_size.width, new_size.height);
                 }
+                self.update_viewport();
             }
+            WindowEvent::ScaleFactorChanged { .. } => self.update_viewport(),
             WindowEvent::Focused(focused) => self.focus.set_focused(&mut self.app.world, focused),
             WindowEvent::Occluded(occluded) => {
                 self.focus.set_visible(&mut self.app.world, !occluded);
@@ -203,6 +207,20 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 }
             }
             _ => {}
+        }
+    }
+}
+
+impl<L: HostListener> WindowedHost<L> {
+    /// Gives the interface the size of the window in physical pixels and the display scale.
+    fn update_viewport(&mut self) {
+        if let Some(window) = self.window.as_ref() {
+            let size = window.inner_size();
+            self.app.world.resource_or_default::<UiViewport>().resize(
+                size.width,
+                size.height,
+                window.scale_factor() as f32,
+            );
         }
     }
 }
