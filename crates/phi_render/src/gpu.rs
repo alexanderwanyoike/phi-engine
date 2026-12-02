@@ -68,6 +68,20 @@ mod tests {
     }
 
     #[test]
+    fn a_stronger_adapter_still_gets_only_the_webgl2_limits() {
+        let adapter = wgpu::Limits {
+            max_storage_buffers_per_shader_stage: 8,
+            max_compute_invocations_per_workgroup: 256,
+            ..wgpu::Limits::default()
+        };
+
+        let limits = required_limits(adapter);
+
+        assert_eq!(limits.max_storage_buffers_per_shader_stage, 0);
+        assert_eq!(limits.max_compute_invocations_per_workgroup, 0);
+    }
+
+    #[test]
     fn a_webgl2_adapter_can_give_the_required_limits() {
         let webgl2 = wgpu::Limits::downlevel_webgl2_defaults();
 
