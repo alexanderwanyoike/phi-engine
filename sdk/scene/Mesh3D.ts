@@ -1,4 +1,4 @@
-import { Color } from './Color';
+import { Color } from '../math/Color';
 
 export type MeshShape3D = 'cube' | 'sphere' | 'plane' | 'cylinder' | 'pyramid';
 

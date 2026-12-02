@@ -1,4 +1,4 @@
-import { registerComponents } from 'phi-engine';
+import { registerComponents } from 'phi-engine/scene';
 import { ArenaManager } from './ArenaManager';
 import { EnergyShard } from './EnergyShard';
 import { HoverCraftController } from './HoverCraftController';

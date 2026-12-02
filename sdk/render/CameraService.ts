@@ -1,5 +1,5 @@
-import type { EngineOutputBus } from './EngineOutputBus';
-import type { Vector3 } from './Vector3';
+import type { EngineOutputBus } from '../runtime/EngineOutputBus';
+import type { Vector3 } from '../math/Vector3';
 
 export class CameraService {
   private bus: EngineOutputBus | null = null;

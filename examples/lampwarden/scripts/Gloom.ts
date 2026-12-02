@@ -1,4 +1,7 @@
-import { Audio, Component, Time, Vector2 } from 'phi-engine';
+import { Audio } from 'phi-engine/audio';
+import { Time } from 'phi-engine/game';
+import { Vector2 } from 'phi-engine/math';
+import { Component } from 'phi-engine/scene';
 import { Courtyard } from './Courtyard';
 import { groundDistance } from './distance';
 import { findComponent } from './findComponent';

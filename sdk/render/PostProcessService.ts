@@ -1,4 +1,4 @@
-import type { EngineOutputBus } from './EngineOutputBus';
+import type { EngineOutputBus } from '../runtime/EngineOutputBus';
 
 export class PostProcessService {
   private bus: EngineOutputBus | null = null;

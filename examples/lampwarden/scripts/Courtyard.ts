@@ -1,4 +1,5 @@
-import { Component, type Entity, Vector2 } from 'phi-engine';
+import { Vector2 } from 'phi-engine/math';
+import { Component, type Entity } from 'phi-engine/scene';
 import { BoxObstacle } from './BoxObstacle';
 import type { Obstacle } from './Obstacle';
 import { RoundObstacle } from './RoundObstacle';

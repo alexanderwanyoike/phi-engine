@@ -1,4 +1,4 @@
-import { Component } from "../../../../../sdk";
+import { Component } from "phi-engine/scene";
 
 /** Moves its entity when the scene gives the start position. */
 export class StartPosition extends Component {

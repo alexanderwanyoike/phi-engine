@@ -1,4 +1,4 @@
-import { Component } from "../../../../../sdk";
+import { Component } from "phi-engine/scene";
 
 /** Puts the number of times that Rust sent the full data of an entity in its x position. */
 export class DataCounter extends Component {

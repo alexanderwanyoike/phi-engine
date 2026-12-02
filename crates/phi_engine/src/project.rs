@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
+// The live_tools feature adds variants.
+#[non_exhaustive]
 pub enum ProjectError {
     #[error("failed to read project manifest {path}: {source}")]
     Io {
@@ -24,6 +26,7 @@ pub enum ProjectError {
     },
     #[error("failed to load entry scene: {0}")]
     Scene(#[from] SceneLoadError),
+    #[cfg(feature = "live_tools")]
     #[error("failed to start the RPC server: {0}")]
     Rpc(#[source] std::io::Error),
     #[error("a script failed: {0}")]
