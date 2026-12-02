@@ -506,6 +506,19 @@ fn a_loss_starts_the_night_again_from_the_beginning() {
 }
 
 #[test]
+fn the_warden_can_refill_a_burning_lamp() {
+    let mut game = Game::start_without_glooms();
+    game.light("Lamp2");
+    // A lamp can take oil again when it has less than 90% of its time left.
+    game.run(8.0);
+    let dimmer = game.brightness("Lamp2");
+    game.hold("light", true);
+    game.run(1.5);
+    game.hold("light", false);
+    assert!(game.brightness("Lamp2") > dimmer + 0.5, "the lamp did not take more oil");
+}
+
+#[test]
 fn losing_a_later_night_starts_that_night_again() {
     let mut game = Game::start_without_glooms();
     game.light_every_lamp();
