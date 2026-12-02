@@ -1,4 +1,4 @@
-use phi_core::{App, Plugin, Stage, World};
+use phi_core::{App, Plugin, Stage, Time, World};
 use phi_input::InputState;
 
 use crate::{
@@ -41,6 +41,8 @@ fn update_focus(world: &mut World) {
     let Some(mut focus) = world.remove_resource::<UiFocus>() else {
         return;
     };
+    // The frame time, which also passes while the game is paused.
+    let dt = world.get_resource::<Time>().map_or(0.0, |time| time.delta);
     let scope = match (
         world.get_resource::<UiTree>(),
         world.get_resource::<UiLayout>(),
@@ -49,7 +51,7 @@ fn update_focus(world: &mut World) {
         _ => None,
     };
     let events = match (scope, world.get_resource::<InputState>()) {
-        (Some(scope), Some(input)) => focus.update(input, &scope),
+        (Some(scope), Some(input)) => focus.update(input, &scope, dt),
         _ => Vec::new(),
     };
     world.resource_or_default::<UiEvents>().set(events);

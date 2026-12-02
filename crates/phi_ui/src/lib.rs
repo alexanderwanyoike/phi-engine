@@ -20,6 +20,7 @@ mod font_error;
 mod fonts;
 mod icon_props;
 mod icon_shape;
+mod key_repeat;
 mod laid_out;
 mod layer_props;
 mod layout;
@@ -87,6 +88,7 @@ pub use ui_focus::UiFocus;
 pub use viewport::UiViewport;
 
 use focus_scope::FocusScope;
+use key_repeat::KeyRepeat;
 use nav_direction::NavDirection;
 
 #[cfg(test)]
