@@ -83,6 +83,7 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
             let rpc_server = rpc
                 .then(|| start_rpc_server(&project.root_dir, width, height))
                 .transpose()?;
+            let has_rpc = rpc_server.is_some();
             run_windowed(
                 app,
                 WindowConfig {
@@ -92,6 +93,9 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
                     rpc_server,
                 },
             );
+            if has_rpc {
+                RpcSession::remove(&project.root_dir).map_err(ProjectError::Rpc)?;
+            }
         }
     }
 
