@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "camera3d": {
+    "position": [0.0, 6.5, 11.0],
+    "target": [0.0, 1.0, 0.0],
+    "up": [0.0, 1.0, 0.0],
+    "fov_y_degrees": 50.0,
+    "near": 0.1,
+    "far": 200.0,
+    "sky_zenith": { "r": 0.03, "g": 0.045, "b": 0.10, "a": 1.0 },
+    "sky_horizon": { "r": 0.10, "g": 0.08, "b": 0.18, "a": 1.0 }
+  },
+  "entities": [
+    {
+      "name": "Floor",
+      "tag": "world",
+      "transform3d": { "position": [0.0, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0, 1.0], "scale": [36.0, 1.0, 36.0] },
+      "mesh3d": {
+        "shape": "plane",
+        "material": {
+          "albedo": { "r": 0.10, "g": 0.13, "b": 0.18, "a": 1.0 },
+          "metallic": 0.72,
+          "roughness": 0.28,
+          "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
+          "emissive_strength": 0.0
+        },
+        "visible": true
+      }
+    },
+    {
+      "name": "Player",
+      "tag": "player",
+      "transform3d": { "position": [0.0, 0.8, 0.0], "rotation": [0.0, 0.0, 0.0, 1.0], "scale": [1.0, 0.6, 1.4] },
+      "mesh3d": {
+        "shape": "cube",
+        "material": {
+          "albedo": { "r": 0.12, "g": 0.88, "b": 1.0, "a": 1.0 },
+          "metallic": 0.3,
+          "roughness": 0.2,
+          "emissive": { "r": 0.12, "g": 0.88, "b": 1.0, "a": 1.0 },
+          "emissive_strength": 1.8
+        },
+        "visible": true
+      },
+      "point_light": {
+        "color": { "r": 0.12, "g": 0.88, "b": 1.0, "a": 1.0 },
+        "intensity": 10.0,
+        "radius": 14.0
+      },
+      "scripts": [
+        { "component": "PlayerController", "props": { "speed": 10.0, "jumpForce": 9.5 } }
+      ]
+    }
+  ]
+}

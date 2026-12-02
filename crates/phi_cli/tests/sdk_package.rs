@@ -18,15 +18,32 @@ fn package_json(folder: &Path) -> Value {
         .unwrap_or_else(|err| panic!("{} is not valid JSON: {err}", path.display()))
 }
 
-fn example_folders() -> Vec<PathBuf> {
-    let mut folders: Vec<PathBuf> = fs::read_dir(repository().join("examples"))
-        .expect("the examples folder")
-        .map(|entry| entry.expect("an examples entry").path())
-        .filter(|path| path.join("phi.toml").is_file())
+/// Gives the Phi projects in a folder of the repository. Each subfolder must be a project, so
+/// that a broken project cannot drop out of the tests.
+fn project_folders(parent: &str) -> Vec<PathBuf> {
+    let mut folders: Vec<PathBuf> = fs::read_dir(repository().join(parent))
+        .unwrap_or_else(|err| panic!("cannot read the {parent} folder: {err}"))
+        .map(|entry| entry.expect("a folder entry").path())
+        .filter(|path| path.is_dir())
         .collect();
     folders.sort();
-    assert!(!folders.is_empty(), "no example projects found");
+    assert!(!folders.is_empty(), "no projects found in {parent}");
+    for folder in &folders {
+        assert!(
+            folder.join("phi.toml").is_file(),
+            "{} has no phi.toml",
+            folder.display()
+        );
+    }
     folders
+}
+
+fn example_folders() -> Vec<PathBuf> {
+    project_folders("examples")
+}
+
+fn template_folders() -> Vec<PathBuf> {
+    project_folders("templates")
 }
 
 #[test]
@@ -179,6 +196,55 @@ fn relative_sdk_paths_finds_each_import_form() {
 #[test]
 fn example_scripts_import_the_sdk_by_its_package_name() {
     for folder in example_folders() {
+        for path in script_files(&folder.join("scripts")) {
+            let source = fs::read_to_string(&path).expect("a script");
+            assert_eq!(
+                relative_sdk_paths(&source),
+                Vec::<usize>::new(),
+                "{} imports the SDK with a relative path on these lines. Use \"phi-engine\".",
+                path.display()
+            );
+        }
+    }
+}
+
+#[test]
+fn each_template_asks_for_the_sdk_of_this_engine_version() {
+    let expected = format!("^{}", env!("CARGO_PKG_VERSION"));
+    for folder in template_folders() {
+        assert_eq!(
+            package_json(&folder)["dependencies"]["phi-engine"],
+            Value::String(expected.clone()),
+            "{} must ask for phi-engine {expected}",
+            folder.display()
+        );
+    }
+}
+
+#[test]
+fn each_template_has_a_description_and_the_check_scripts() {
+    for folder in template_folders() {
+        let package = package_json(&folder);
+        assert!(
+            package["description"]
+                .as_str()
+                .is_some_and(|text| !text.is_empty()),
+            "{} needs a description for phi new --list",
+            folder.display()
+        );
+        for script in ["lint", "typecheck", "format", "format:check"] {
+            assert!(
+                package["scripts"][script].is_string(),
+                "{} needs the {script} script",
+                folder.display()
+            );
+        }
+    }
+}
+
+#[test]
+fn template_scripts_import_the_sdk_by_its_package_name() {
+    for folder in template_folders() {
         for path in script_files(&folder.join("scripts")) {
             let source = fs::read_to_string(&path).expect("a script");
             assert_eq!(
