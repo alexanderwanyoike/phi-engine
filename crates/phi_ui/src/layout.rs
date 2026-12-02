@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use crate::layout_pass::lay_out;
-use crate::{ElementId, Overflow, UiRect, UiTree, UiViewport};
+use crate::{ElementId, Overflow, UiFonts, UiRect, UiTree, UiViewport};
 
 /// The resource that holds the position and size of each visible element in physical pixels.
 #[derive(Debug, Default)]
@@ -14,7 +14,7 @@ pub struct UiLayout {
 impl UiLayout {
     /// Lays out all visible layers if an element, the window or the text scale changed
     /// after the last layout. Returns true if a layout ran.
-    pub fn update(&mut self, tree: &UiTree, viewport: &UiViewport) -> bool {
+    pub fn update(&mut self, tree: &UiTree, viewport: &UiViewport, _fonts: &mut UiFonts) -> bool {
         let inputs = Some((tree.revision(), *viewport));
         if self.laid_out == inputs {
             return false;

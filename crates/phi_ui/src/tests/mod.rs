@@ -5,4 +5,5 @@ mod layout;
 mod overflow;
 mod plugin;
 mod support;
+mod text_layout;
 mod tree;
