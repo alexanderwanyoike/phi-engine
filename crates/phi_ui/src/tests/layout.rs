@@ -1,7 +1,7 @@
 use phi_core::Vec2;
 
 use super::support::{bar, child, layer, layout_of, rect_of, tree_of};
-use crate::{Anchor, LayerProps, UiRect};
+use crate::{Anchor, ContainerProps, ElementProps, LayerProps, UiRect};
 
 fn bar_at_anchor(anchor: Anchor, width: u32, height: u32) -> UiRect {
     let tree = tree_of(vec![
@@ -57,4 +57,28 @@ fn the_offset_moves_a_layer_from_its_anchor() {
         rect_of(&layout_of(&tree, 3840, 2160), 2),
         UiRect::new(84.0, 104.0, 400.0, 80.0)
     );
+}
+
+#[test]
+fn a_row_puts_its_children_side_by_side_with_gap_and_padding() {
+    let tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(
+            1,
+            ElementProps::Row(ContainerProps {
+                gap: 8.0,
+                padding: 10.0,
+                ..ContainerProps::default()
+            }),
+        ),
+        child(2, bar(100.0, 20.0)),
+        child(2, bar(50.0, 30.0)),
+        child(2, bar(70.0, 20.0)),
+    ]);
+    let layout = layout_of(&tree, 1920, 1080);
+
+    assert_eq!(rect_of(&layout, 2), UiRect::new(32.0, 32.0, 256.0, 50.0));
+    assert_eq!(rect_of(&layout, 3), UiRect::new(42.0, 42.0, 100.0, 20.0));
+    assert_eq!(rect_of(&layout, 4), UiRect::new(150.0, 42.0, 50.0, 30.0));
+    assert_eq!(rect_of(&layout, 5), UiRect::new(208.0, 42.0, 70.0, 20.0));
 }
