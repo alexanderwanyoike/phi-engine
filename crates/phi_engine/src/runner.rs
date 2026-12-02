@@ -18,6 +18,8 @@ pub enum RunMode {
     Screenshot {
         output_path: PathBuf,
         frames: u32,
+        /// The width and height of the picture. `None` uses the window size of the project.
+        size: Option<(u32, u32)>,
     },
     McpStdio,
 }
@@ -59,7 +61,9 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
         RunMode::Screenshot {
             output_path,
             frames,
+            size,
         } => {
+            let (width, height) = size.unwrap_or((width, height));
             let mut app = project.build_app(true)?;
             app.startup();
             app.step_frames(frames, 1.0 / 60.0);
