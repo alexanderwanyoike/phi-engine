@@ -1,5 +1,7 @@
 //! Tests `phi build --web`, which makes the folder of static files of a web game.
 //! These tests need Bun, the wasm32 target, the pinned wasm-bindgen CLI and wasm-opt.
+// The tests make fake tools as shell scripts.
+#![cfg(unix)]
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
