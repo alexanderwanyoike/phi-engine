@@ -210,3 +210,21 @@ fn a_slow_reply_does_not_keep_a_client_waiting() {
         .expect("the client waited for the slow reply");
     assert!(failed);
 }
+
+#[test]
+fn a_long_login_reply_is_refused() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let session: RpcSession = serde_json::from_value(serde_json::json!({
+        "addr": listener.local_addr().unwrap(),
+        "token": "test",
+    }))
+    .unwrap();
+    thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let padding = "x".repeat(5000);
+        let reply = format!(r#"{{"jsonrpc":"2.0","id":1,"result":{{"padding":"{padding}"}}}}"#);
+        let _ = writeln!(stream, "{reply}");
+        thread::sleep(Duration::from_secs(1));
+    });
+    assert!(RpcClient::connect(&session).is_err());
+}
