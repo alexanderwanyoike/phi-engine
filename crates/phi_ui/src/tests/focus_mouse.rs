@@ -1,0 +1,92 @@
+use phi_core::{App, Vec2};
+use phi_input::{InputDevice, KeyCode, MouseButton};
+
+use super::focus_support::{app_with, centre_of, events, focused, input, menu, tap_key, FRAME};
+use crate::{ElementId, UiEvent, UiEventKind};
+
+fn move_mouse_to(app: &mut App, id: u32) {
+    let point = centre_of(app, id);
+    input(app).set_mouse_ndc(point);
+    app.tick(FRAME);
+}
+
+fn set_left(app: &mut App, down: bool) {
+    input(app).set_mouse_button(MouseButton::Left, down);
+    app.tick(FRAME);
+}
+
+fn press(id: u32) -> UiEvent {
+    UiEvent {
+        id: ElementId(id),
+        kind: UiEventKind::Press,
+    }
+}
+
+#[test]
+fn the_mouse_moves_the_focus_to_the_button_under_it() {
+    let mut app = app_with(menu(false, 3));
+
+    move_mouse_to(&mut app, 5);
+    assert_eq!(focused(&app), Some(5));
+    assert_eq!(input(&mut app).snapshot().last_device, InputDevice::Mouse);
+
+    tap_key(&mut app, KeyCode::Down);
+    assert_eq!(
+        focused(&app),
+        Some(7),
+        "a mouse that does not move keeps no focus"
+    );
+
+    input(&mut app).set_mouse_ndc(Vec2::new(0.9, -0.9));
+    app.tick(FRAME);
+    assert_eq!(
+        focused(&app),
+        Some(7),
+        "a mouse over no button keeps the focus"
+    );
+}
+
+#[test]
+fn a_click_presses_a_button_when_the_press_and_the_release_are_on_it() {
+    let mut app = app_with(menu(false, 3));
+    move_mouse_to(&mut app, 3);
+
+    set_left(&mut app, true);
+    assert!(events(&app).is_empty(), "the press alone does nothing");
+    set_left(&mut app, false);
+    assert_eq!(events(&app), [press(3)]);
+}
+
+#[test]
+fn a_click_that_leaves_the_button_before_the_release_presses_nothing() {
+    let mut app = app_with(menu(false, 3));
+    move_mouse_to(&mut app, 3);
+
+    set_left(&mut app, true);
+    move_mouse_to(&mut app, 5);
+    set_left(&mut app, false);
+    assert!(events(&app).is_empty());
+
+    move_mouse_to(&mut app, 7);
+    set_left(&mut app, true);
+    move_mouse_to(&mut app, 5);
+    move_mouse_to(&mut app, 7);
+    set_left(&mut app, false);
+    assert_eq!(
+        events(&app),
+        [press(7)],
+        "a press and a release on the same button"
+    );
+}
+
+#[test]
+fn a_click_outside_the_buttons_presses_nothing() {
+    let mut app = app_with(menu(false, 3));
+    input(&mut app).set_mouse_ndc(Vec2::new(0.9, -0.9));
+    app.tick(FRAME);
+
+    set_left(&mut app, true);
+    set_left(&mut app, false);
+    assert!(events(&app).is_empty());
+    assert_eq!(focused(&app), None);
+}
