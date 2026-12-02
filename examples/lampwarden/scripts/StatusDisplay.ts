@@ -1,17 +1,17 @@
 import { Color } from 'phi-engine/math';
-import { Hud, type HudBarDef } from 'phi-engine/render';
 import { Component } from 'phi-engine/scene';
+import { Bar, Column, Icon, Layer, Row, Text, Theme } from 'phi-engine/ui';
 import { findComponent } from './findComponent';
 import { Lamp } from './Lamp';
 import { Lantern } from './Lantern';
 import { Night } from './Night';
 
-const OIL = new Color(0.86, 0.6, 0.34, 0.95);
-const LOW_OIL = new Color(0.72, 0.24, 0.16, 0.95);
-const LAMP = new Color(0.94, 0.8, 0.52, 0.95);
-const NIGHT = new Color(0.6, 0.68, 0.64, 0.95);
+// Interface colours are sRGB, as in CSS.
+const LOW_OIL = new Color(0.85, 0.34, 0.24);
+const LIT_LAMP = new Color(0.96, 0.8, 0.45);
+const DARK_LAMP = new Color(0.42, 0.46, 0.47);
 
-/** Shows the oil, then one block for each lamp and each night. */
+/** Shows the oil, the lamps that burn and the night, and a message at the end of a night. */
 export class StatusDisplay extends Component {
   public lowOil = 0.3;
 
@@ -21,47 +21,74 @@ export class StatusDisplay extends Component {
 
   private night!: Night;
 
+  private oil!: Bar;
+
+  private lampIcons: Icon[] = [];
+
+  private burningLamps!: Text;
+
+  private nightNumber!: Text;
+
+  private messageLayer!: Layer;
+
+  private message!: Text;
+
   override onStart(): void {
     this.lantern = findComponent(this.scene, Lantern);
     this.lamps = this.scene.findAllWith(Lamp);
     this.night = findComponent(this.scene, Night);
+
+    this.oil = new Bar();
+    this.lampIcons = this.lamps.map(() => new Icon('circle', { color: DARK_LAMP }));
+    this.burningLamps = new Text('');
+    this.nightNumber = new Text('', { size: 'heading' });
+    this.ui.add(
+      new Layer({ anchor: 'top-left' }, [
+        new Column({ padding: 16, gap: 12, background: Theme.panel }, [
+          this.nightNumber,
+          new Row({ align: 'center', gap: 12 }, [new Text('Oil'), this.oil]),
+          new Row({ align: 'center', gap: 12 }, [
+            new Row({ gap: 6 }, this.lampIcons),
+            this.burningLamps,
+          ]),
+        ]),
+      ]),
+    );
+
+    this.message = new Text('', { size: 'heading' });
+    this.messageLayer = this.ui.add(
+      new Layer({ anchor: 'center', visible: false }, [
+        new Column({ padding: 24, background: Theme.panel }, [this.message]),
+      ]),
+    );
+    this.show();
   }
 
-  override onUpdate(_dt: number): void {
+  override onUpdate(): void {
+    this.show();
+  }
+
+  private show(): void {
     const { level } = this.lantern;
-    const oil: HudBarDef = {
-      x: -0.94,
-      y: 0.87,
-      width: 0.4,
-      height: 0.045,
-      fill: level,
-      color: level > this.lowOil ? OIL : LOW_OIL,
-    };
-    const lamps = this.lamps.map((lamp, index) => ({
-      x: -0.94 + index * 0.083,
-      y: 0.81,
-      width: 0.068,
-      height: 0.03,
-      fill: lamp.isBurning ? 1 : 0,
-      color: LAMP,
-    }));
-    const nights = Array.from({ length: this.night.nights }, (_, index) => ({
-      x: 0.94 - (this.night.nights - index) * 0.06,
-      y: 0.87,
-      width: 0.045,
-      height: 0.045,
-      fill: index < this.night.number ? 1 : 0,
-      color: NIGHT,
-    }));
-    Hud.setBars([oil, ...lamps, ...nights], this.message());
+    this.oil.value = level;
+    this.oil.fill = level > this.lowOil ? Theme.barFill : LOW_OIL;
+
+    this.lamps.forEach((lamp, index) => {
+      this.lampIcons[index].color = lamp.isBurning ? LIT_LAMP : DARK_LAMP;
+    });
+    const burning = this.lamps.filter((lamp) => lamp.isBurning).length;
+    this.burningLamps.text = `${burning} of ${this.lamps.length} lamps`;
+    this.nightNumber.text = `Night ${this.night.number} of ${this.night.nights}`;
+
+    const message = this.messageText();
+    this.message.text = message;
+    this.messageLayer.visible = message !== '';
   }
 
-  private message(): string {
+  private messageText(): string {
     switch (this.night.phase) {
-      case 'play': {
-        const burning = this.lamps.filter((lamp) => lamp.isBurning).length;
-        return `Night ${this.night.number} of ${this.night.nights}, ${burning} of ${this.lamps.length} lamps`;
-      }
+      case 'play':
+        return '';
       case 'dawn':
         return 'Dawn';
       case 'lost':
