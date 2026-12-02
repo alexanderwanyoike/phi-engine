@@ -20,4 +20,4 @@ tracing.workspace = true
 getrandom = { workspace = true, features = ["wasm_js"] }
 
 [target.'cfg(unix)'.dependencies]
-libc = "0.2"
+libc.workspace = true

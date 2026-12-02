@@ -37,6 +37,7 @@ rodio = { version = "0.19", default-features = false }
 rquickjs = "0.9"
 getrandom = { version = "0.4", features = ["std"] }
 subtle = "2.6"
+libc = "0.2"
 
 phi_core = { path = "crates/phi_core" }
 phi_scene = { path = "crates/phi_scene" }
