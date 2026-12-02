@@ -1,0 +1,35 @@
+use std::collections::HashMap;
+
+use crate::{Element, ElementId, UiTreeError};
+
+/// The resource that holds all interface elements, as trees that start at a layer.
+#[derive(Debug, Default)]
+pub struct UiTree {
+    elements: HashMap<ElementId, Element>,
+    children: HashMap<ElementId, Vec<ElementId>>,
+    layers: Vec<ElementId>,
+}
+
+impl UiTree {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn insert(&mut self, _id: ElementId, _element: Element) -> Result<(), UiTreeError> {
+        Ok(())
+    }
+
+    pub fn get(&self, id: ElementId) -> Option<&Element> {
+        self.elements.get(&id)
+    }
+
+    /// The children of an element, in the order they were added.
+    pub fn children(&self, id: ElementId) -> &[ElementId] {
+        self.children.get(&id).map_or(&[], Vec::as_slice)
+    }
+
+    /// The layers, in the order they were added.
+    pub fn layers(&self) -> &[ElementId] {
+        &self.layers
+    }
+}

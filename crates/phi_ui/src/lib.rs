@@ -1,6 +1,45 @@
 //! Game interface plugin: a tree of interface elements, its layout in physical pixels,
 //! and checks for overflow and contrast. It does not draw, so all of it runs without a GPU.
 
+mod align;
+mod anchor;
+mod bar_props;
+mod color;
+mod container_props;
+mod element;
+mod element_id;
+mod element_kind;
+mod element_props;
+mod icon_props;
+mod icon_shape;
+mod layer_props;
+mod owner_id;
+mod spacer;
+mod text_props;
+mod text_size;
+mod tree;
+mod tree_error;
 mod viewport;
 
+pub use align::Align;
+pub use anchor::Anchor;
+pub use bar_props::BarProps;
+pub use color::UiColor;
+pub use container_props::ContainerProps;
+pub use element::Element;
+pub use element_id::ElementId;
+pub use element_kind::ElementKind;
+pub use element_props::ElementProps;
+pub use icon_props::IconProps;
+pub use icon_shape::IconShape;
+pub use layer_props::LayerProps;
+pub use owner_id::OwnerId;
+pub use spacer::Spacer;
+pub use text_props::TextProps;
+pub use text_size::TextSize;
+pub use tree::UiTree;
+pub use tree_error::UiTreeError;
 pub use viewport::UiViewport;
+
+#[cfg(test)]
+mod tests;
