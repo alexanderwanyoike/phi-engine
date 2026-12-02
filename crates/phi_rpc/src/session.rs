@@ -1,12 +1,12 @@
 use std::fs;
 use std::io;
-use std::net::{SocketAddr, TcpStream};
+use std::net::SocketAddr;
 use std::path::Path;
-use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
 use crate::data_folder::{create_data_folder, data_folder, remove_entry, write_new_file};
+use crate::client::RpcClient;
 use crate::token::RpcToken;
 
 const SESSION_FILE: &str = "rpc.json";
@@ -25,9 +25,9 @@ impl RpcSession {
         write_new_file(&path, &serde_json::to_vec(self)?, true)
     }
 
-    /// Returns true if a game still uses this session.
+    /// Returns true if a game still accepts the token of this session.
     pub fn is_open(&self) -> bool {
-        TcpStream::connect_timeout(&self.addr, Duration::from_millis(200)).is_ok()
+        RpcClient::connect(self).is_ok()
     }
 
     /// Removes the session file of the project, if it exists.
