@@ -4,6 +4,7 @@ use std::time::Instant;
 use phi_core::{App, Vec2};
 use phi_input::{InputState, KeyCode, MouseButton as PhiMouseButton};
 use phi_render::WindowedRenderer;
+#[cfg(feature = "live_tools")]
 use phi_rpc::RpcTcpServer;
 use phi_scene::{HudOverlay, PostProcessSettings};
 use winit::application::ApplicationHandler;
@@ -82,11 +83,12 @@ struct WindowedHost {
     renderer: Option<WindowedRenderer>,
     last_frame: Instant,
     window_size: (f32, f32),
+    #[cfg(feature = "live_tools")]
     rpc_server: Option<RpcTcpServer>,
 }
 
 impl WindowedHost {
-    fn new(app: App, config: WindowConfig, rpc_server: Option<RpcTcpServer>) -> Self {
+    fn new(app: App, config: WindowConfig) -> Self {
         let size = (config.width as f32, config.height as f32);
         Self {
             app,
@@ -95,7 +97,8 @@ impl WindowedHost {
             renderer: None,
             last_frame: Instant::now(),
             window_size: size,
-            rpc_server,
+            #[cfg(feature = "live_tools")]
+            rpc_server: None,
         }
     }
 }
@@ -178,6 +181,7 @@ impl ApplicationHandler for WindowedHost {
                 let dt = (now - self.last_frame).as_secs_f32().clamp(0.001, 0.05);
                 self.last_frame = now;
 
+                #[cfg(feature = "live_tools")]
                 if let Some(rpc) = self.rpc_server.as_mut() {
                     rpc.poll(&mut self.app);
                 }
@@ -207,12 +211,15 @@ impl ApplicationHandler for WindowedHost {
 }
 
 pub fn run_windowed(app: App, config: WindowConfig) {
-    run_host(WindowedHost::new(app, config, None));
+    run_host(WindowedHost::new(app, config));
 }
 
 /// Opens the window, and answers the requests of the server before each frame.
+#[cfg(feature = "live_tools")]
 pub(crate) fn run_windowed_with_rpc(app: App, config: WindowConfig, rpc_server: RpcTcpServer) {
-    run_host(WindowedHost::new(app, config, Some(rpc_server)));
+    let mut host = WindowedHost::new(app, config);
+    host.rpc_server = Some(rpc_server);
+    run_host(host);
 }
 
 fn run_host(mut host: WindowedHost) {

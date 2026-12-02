@@ -4,21 +4,26 @@ use phi_audio::AudioStats;
 use phi_render::HeadlessRenderer;
 use phi_script::ScriptRuntime;
 
+#[cfg(feature = "live_tools")]
 use crate::live_tools;
 use crate::project::{LoadedProject, ProjectError};
 use crate::window::{run_windowed, WindowConfig};
 
 #[derive(Debug, Clone, Default)]
+// The live_tools feature adds variants.
+#[non_exhaustive]
 pub enum RunMode {
     /// Opens a game window that only the player controls.
     #[default]
     Windowed,
     /// Opens a game window that other programs can control through `phi rpc`.
+    #[cfg(feature = "live_tools")]
     WindowedWithRpc,
     Screenshot {
         output_path: PathBuf,
         frames: u32,
     },
+    #[cfg(feature = "live_tools")]
     McpStdio,
 }
 
@@ -42,6 +47,7 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
     let title = project.manifest.project.name.clone();
 
     match mode {
+        #[cfg(feature = "live_tools")]
         RunMode::McpStdio => live_tools::run_mcp_stdio(&project)?,
         RunMode::Screenshot {
             output_path,
@@ -89,6 +95,7 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
                 },
             );
         }
+        #[cfg(feature = "live_tools")]
         RunMode::WindowedWithRpc => live_tools::run_rpc_window(
             &project,
             WindowConfig {

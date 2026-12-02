@@ -1,6 +1,7 @@
 //! Umbrella facade crate for Phi Engine: declarative project loader (`phi.toml`),
 //! window host, headless runner, and re-exports of the core kernel and official plugins.
 
+#[cfg(feature = "live_tools")]
 mod live_tools;
 mod project;
 mod runner;
@@ -9,9 +10,12 @@ mod window;
 pub use phi_audio as audio;
 pub use phi_core as core;
 pub use phi_input as input;
+#[cfg(feature = "live_tools")]
 pub use phi_mcp as mcp;
+#[cfg(feature = "live_tools")]
 pub use phi_net as net;
 pub use phi_render as render;
+#[cfg(feature = "live_tools")]
 pub use phi_rpc as rpc;
 pub use phi_scene as scene;
 pub use phi_script as script;
@@ -33,11 +37,14 @@ pub mod prelude {
         AxisConfig, GamepadAxis, GamepadButton, InputBinding, InputMap, InputPlugin, InputSnapshot,
         InputState, KeyCode, MouseButton,
     };
+    #[cfg(feature = "live_tools")]
     pub use phi_mcp::{McpProxy, McpServer};
+    #[cfg(feature = "live_tools")]
     pub use phi_net::{NetClient, NetMessage, NetServer, ReplicatedEntity};
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(feature = "live_tools", not(target_arch = "wasm32")))]
     pub use phi_net::{NetServerPlugin, UdpTransport};
     pub use phi_render::{HeadlessRenderer, WindowedRenderer};
+    #[cfg(feature = "live_tools")]
     pub use phi_rpc::{ProjectFolder, RpcClient, RpcDispatcher, RpcSession, RpcTcpServer};
     pub use phi_scene::{
         Camera2D, Camera3D, DirectionalLight, HudBar, HudOverlay, Material3D, Mesh3D, MeshShape3D,
