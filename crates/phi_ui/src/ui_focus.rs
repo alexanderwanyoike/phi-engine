@@ -23,15 +23,20 @@ impl UiFocus {
     }
 
     /// Moves the focus with the input of this frame, and gives the events that it makes.
+    /// A modal scope holds back the game actions, so that the game does not see a press in
+    /// the menu.
     pub(crate) fn update(
         &mut self,
-        input: &InputState,
+        input: &mut InputState,
         scope: &FocusScope,
         viewport: &UiViewport,
         dt: f32,
     ) -> Vec<UiEvent> {
         if self.focused.is_some_and(|id| !scope.contains(id)) {
             self.focused = None;
+        }
+        if scope.is_modal() && self.focused.is_none() {
+            self.focused = scope.first();
         }
         for (index, direction) in NavDirection::ALL.into_iter().enumerate() {
             let down = input.is_action_pressed(direction.action().name());
@@ -44,6 +49,9 @@ impl UiFocus {
             events.extend(self.focused.map(press));
         }
         events.extend(self.follow_mouse(input, scope, viewport));
+        if scope.is_modal() {
+            input.hold_back_actions(&UiAction::names());
+        }
         events
     }
 

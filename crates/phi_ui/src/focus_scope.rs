@@ -3,9 +3,11 @@ use phi_core::Vec2;
 use crate::{ElementId, ElementProps, NavDirection, UiLayout, UiRect, UiTree};
 
 /// The elements that can take the focus in this frame, with their rectangles: each enabled
-/// button of the visible layers, in draw order and then in tree order.
+/// button of the visible layers, in draw order and then in tree order. While a modal layer is
+/// visible, only the buttons of the top modal layer.
 pub(crate) struct FocusScope {
     targets: Vec<(ElementId, UiRect)>,
+    modal: bool,
 }
 
 impl FocusScope {
@@ -13,11 +15,24 @@ impl FocusScope {
         let mut layers: Vec<_> = tree.layers().filter(|(_, props)| props.visible).collect();
         // A stable sort keeps the order in which layers were added when their orders are equal.
         layers.sort_by_key(|(_, props)| props.order);
+        let top_modal = layers.iter().rev().find(|(_, props)| props.modal);
+        let roots: Vec<ElementId> = match top_modal {
+            Some(&(modal, _)) => vec![modal],
+            None => layers.iter().map(|&(id, _)| id).collect(),
+        };
         let mut targets = Vec::new();
-        for (layer, _) in layers {
-            add_targets(tree, layout, layer, &mut targets);
+        for root in roots {
+            add_targets(tree, layout, root, &mut targets);
         }
-        Self { targets }
+        Self {
+            targets,
+            modal: top_modal.is_some(),
+        }
+    }
+
+    /// A visible modal layer keeps the focus and holds back the game actions.
+    pub(crate) fn is_modal(&self) -> bool {
+        self.modal
     }
 
     pub(crate) fn contains(&self, id: ElementId) -> bool {

@@ -54,7 +54,7 @@ fn update_focus(world: &mut World) {
         .get_resource::<UiViewport>()
         .copied()
         .unwrap_or_default();
-    let events = match (scope, world.get_resource::<InputState>()) {
+    let events = match (scope, world.get_resource_mut::<InputState>()) {
         (Some(scope), Some(input)) => focus.update(input, &scope, &viewport, dt),
         _ => Vec::new(),
     };
