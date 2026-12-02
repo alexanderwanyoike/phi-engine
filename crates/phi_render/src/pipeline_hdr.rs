@@ -1,9 +1,11 @@
 use bytemuck::{Pod, Zeroable};
 use phi_core::{Time, Transform2D, World};
 use phi_scene::{Camera2D, HudOverlay, PostProcessSettings, Sprite2D};
+use phi_ui::UiDrawList;
 use wgpu::util::DeviceExt;
 
 use crate::pass_3d::{Pass3D, DEPTH_FORMAT};
+use crate::ui_pass::UiPass;
 
 pub const HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const BLOOM_MIP_COUNT: usize = 5;
@@ -101,6 +103,7 @@ pub struct HdrPipeline {
     upsample_pipeline: wgpu::RenderPipeline,
     post_pipeline: wgpu::RenderPipeline,
     hud_pipeline: wgpu::RenderPipeline,
+    ui_pass: UiPass,
 
     targets: RenderTargets,
 }
@@ -473,6 +476,8 @@ impl HdrPipeline {
             cache: None,
         });
 
+        let ui_pass = UiPass::new(device, output_format);
+
         let targets = Self::create_targets(
             device,
             &sampler,
@@ -501,6 +506,7 @@ impl HdrPipeline {
             upsample_pipeline,
             post_pipeline,
             hud_pipeline,
+            ui_pass,
             targets,
         }
     }
@@ -959,6 +965,13 @@ impl HdrPipeline {
                 rpass.set_vertex_buffer(0, self.hud_buf.slice(..));
                 rpass.draw(0..6, 0..hud_rects.len() as u32);
             }
+        }
+
+        // Stage 5: Interface shapes in sRGB colours, over the tonemapped picture
+        if let Some(draw_list) = world.get_resource::<UiDrawList>() {
+            let size = (self.targets.width, self.targets.height);
+            self.ui_pass
+                .render(device, queue, &mut encoder, draw_list, output_view, size);
         }
 
         queue.submit(Some(encoder.finish()));
