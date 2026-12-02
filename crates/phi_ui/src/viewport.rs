@@ -53,6 +53,22 @@ mod tests {
     }
 
     #[test]
+    fn a_new_window_size_keeps_the_text_scale_of_the_player() {
+        let mut viewport = UiViewport {
+            text_scale: 1.5,
+            ..UiViewport::default()
+        };
+        viewport.resize(1280, 720, 2.0);
+        assert_eq!(
+            viewport,
+            UiViewport {
+                text_scale: 1.5,
+                ..UiViewport::new(1280, 720, 2.0)
+            }
+        );
+    }
+
+    #[test]
     fn a_small_window_keeps_three_quarters_of_the_display_scale() {
         assert_eq!(scale_at(1280, 720, 1.0), 0.75);
         assert_eq!(scale_at(640, 360, 1.0), 0.75);
