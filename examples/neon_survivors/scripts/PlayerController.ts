@@ -9,6 +9,8 @@ import { Projectile } from './Projectile';
 
 const ARENA_RADIUS = 17.2;
 
+const DASH_COOLDOWN = 1.1;
+
 export class PlayerController extends Component {
   public speed = 7.8;
 
@@ -40,6 +42,16 @@ export class PlayerController extends Component {
 
   private shake = 0;
 
+  /** The experience that the player needs for the next level. */
+  get xpToNextLevel(): number {
+    return this.level * 5;
+  }
+
+  /** How ready the dash is, from 0 just after a dash to 1 when the player can dash again. */
+  get dashCharge(): number {
+    return 1.0 - Math.min(1.0, this.dashCooldown / DASH_COOLDOWN);
+  }
+
   override onStart(): void {
     this.hp = this.maxHp;
     this.log('Neon Survivors PlayerController initialized');
@@ -56,7 +68,7 @@ export class PlayerController extends Component {
   public grantXp(amount: number): void {
     this.xp += amount;
     this.score += 5;
-    if (this.xp >= this.level * 5) {
+    if (this.xp >= this.xpToNextLevel) {
       this.xp = 0;
       this.level += 1;
       this.hp = Math.min(this.maxHp, this.hp + 1);
@@ -87,7 +99,7 @@ export class PlayerController extends Component {
 
     const move = Input.vector('move_x', 'move_y');
     if (Input.actionJustPressed('dash') && this.dashCooldown <= 0) {
-      this.dashCooldown = 1.1;
+      this.dashCooldown = DASH_COOLDOWN;
       this.dashTimer = 0.16;
       this.dashDir =
         move.lengthSquared() > 0.04
@@ -183,8 +195,8 @@ export class PlayerController extends Component {
 
     // Update HUD bars
     const hpFill = this.hp / Math.max(1, this.maxHp);
-    const xpFill = this.xp / Math.max(1, this.level * 5);
-    const dashFill = 1.0 - Math.min(1.0, this.dashCooldown / 1.1);
+    const xpFill = this.xp / this.xpToNextLevel;
+    const dashFill = this.dashCharge;
     Hud.setBars(
       [
         {
