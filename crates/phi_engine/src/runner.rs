@@ -9,23 +9,18 @@ use phi_script::ScriptRuntime;
 use crate::project::{LoadedProject, ProjectError};
 use crate::window::{run_windowed, WindowConfig};
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub enum RunMode {
-    /// Opens a game window. Other programs can control the game only if `rpc` is true.
-    Windowed {
-        rpc: bool,
-    },
+    /// Opens a game window that only the player controls.
+    #[default]
+    Windowed,
+    /// Opens a game window that other programs can control through `phi rpc`.
+    WindowedWithRpc,
     Screenshot {
         output_path: PathBuf,
         frames: u32,
     },
     McpStdio,
-}
-
-impl Default for RunMode {
-    fn default() -> Self {
-        Self::Windowed { rpc: false }
-    }
 }
 
 /// Initializes clean stderr logging (keeping stdout 100% pure for `--mcp`).
@@ -91,29 +86,34 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
                 "Rendered headless screenshot"
             );
         }
-        RunMode::Windowed { rpc } => {
+        RunMode::Windowed => {
             let app = project.build_app(false)?;
-            let remote_control = rpc
-                .then(|| start_rpc_server(&project.root_dir, width, height))
-                .transpose()?;
-            let session = remote_control
-                .as_ref()
-                .map(|(server, _)| server.session().clone());
-            let (rpc_server, _lock) = remote_control.unzip();
             run_windowed(
                 app,
                 WindowConfig {
                     title,
                     width,
                     height,
-                    rpc_server,
+                    rpc_server: None,
                 },
             );
-            if let Some(session) = session {
-                // The game has closed, so this is not an error of the game.
-                if let Err(err) = session.remove_from(&project.root_dir) {
-                    tracing::warn!(%err, "Could not remove the RPC session file");
-                }
+        }
+        RunMode::WindowedWithRpc => {
+            let app = project.build_app(false)?;
+            let (rpc_server, _lock) = start_rpc_server(&project.root_dir, width, height)?;
+            let session = rpc_server.session().clone();
+            run_windowed(
+                app,
+                WindowConfig {
+                    title,
+                    width,
+                    height,
+                    rpc_server: Some(rpc_server),
+                },
+            );
+            // The game has closed, so this is not an error of the game.
+            if let Err(err) = session.remove_from(&project.root_dir) {
+                tracing::warn!(%err, "Could not remove the RPC session file");
             }
         }
     }

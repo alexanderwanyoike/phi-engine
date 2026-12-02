@@ -65,10 +65,10 @@ fn run_mode(args: &[String]) -> RunMode {
             output_path,
             frames,
         }
+    } else if args.iter().any(|a| a == "--rpc") {
+        RunMode::WindowedWithRpc
     } else {
-        RunMode::Windowed {
-            rpc: args.iter().any(|a| a == "--rpc"),
-        }
+        RunMode::Windowed
     }
 }
 
@@ -279,9 +279,9 @@ mod tests {
     #[test]
     fn a_normal_run_does_not_open_a_port() {
         let mode = run_mode(&[]);
-        assert!(matches!(mode, RunMode::Windowed { rpc: false }), "{mode:?}");
+        assert!(matches!(mode, RunMode::Windowed), "{mode:?}");
         let mode = RunMode::default();
-        assert!(matches!(mode, RunMode::Windowed { rpc: false }), "{mode:?}");
+        assert!(matches!(mode, RunMode::Windowed), "{mode:?}");
     }
 
     #[test]
