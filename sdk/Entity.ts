@@ -65,8 +65,8 @@ export class Entity {
     return this.alive;
   }
 
-  addComponent<T extends Component>(ctor: ComponentConstructor<T>, props?: Partial<T>): T {
-    const instance = new ctor();
+  addComponent<T extends Component>(ComponentType: ComponentConstructor<T>, props?: Partial<T>): T {
+    const instance = new ComponentType();
     instance.entity = this;
     instance.scene = this.scene;
     if (props) {
