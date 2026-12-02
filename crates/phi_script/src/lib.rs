@@ -6,6 +6,7 @@
 //! JavaScript engine of the page. Each target compiles one script host.
 
 mod bridge;
+mod commonjs_shim;
 #[cfg(target_arch = "wasm32")]
 mod browser_host;
 #[cfg(target_arch = "wasm32")]
@@ -31,6 +32,7 @@ use crate::browser_host::BrowserHost as ScriptHost;
 use crate::page_scripts::PageScripts as ScriptLoader;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::quickjs_host::QuickJsHost as ScriptHost;
+pub use crate::commonjs_shim::COMMONJS_SHIM;
 pub use crate::script_source::ScriptSource;
 use crate::session::ScriptSession;
 #[cfg(not(target_arch = "wasm32"))]
