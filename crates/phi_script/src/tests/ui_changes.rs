@@ -22,6 +22,20 @@ fn host(fixture: &str) -> QuickJsHost {
 
 /// Runs the update phase of one frame, and gives only the interface commands.
 fn step(host: &QuickJsHost, frame: u64, new_entities: Vec<WireEntity<'_>>) -> Vec<RuntimeCommand> {
+    step_with(host, frame, new_entities, false)
+}
+
+/// Runs a step after a step whose commands Rust could not read.
+fn step_after_failure(host: &QuickJsHost, frame: u64) -> Vec<RuntimeCommand> {
+    step_with(host, frame, Vec::new(), true)
+}
+
+fn step_with(
+    host: &QuickJsHost,
+    frame: u64,
+    new_entities: Vec<WireEntity<'_>>,
+    last_step_failed: bool,
+) -> Vec<RuntimeCommand> {
     let payload = StepPayload {
         phase: "update",
         dt: 1.0 / 60.0,
@@ -34,7 +48,7 @@ fn step(host: &QuickJsHost, frame: u64, new_entities: Vec<WireEntity<'_>>) -> Ve
         viewport: WireViewport::from(&UiViewport::default()),
         live_ids: vec![1],
         new_entities,
-        last_step_failed: false,
+        last_step_failed,
     };
     host.step(&payload)
         .expect("the step runs")
@@ -91,4 +105,25 @@ fn a_step_with_no_change_sends_no_interface_command_and_the_changes_to_one_eleme
     );
     let same = step(&host, 4, Vec::new());
     assert!(same.is_empty(), "no change sends nothing: {same:?}");
+}
+
+#[test]
+fn the_interface_commands_of_a_step_that_rust_could_not_read_come_again() {
+    let host = host("ui_changes");
+    let props = Map::new();
+    let created = step(&host, 1, vec![entity_with("NightDisplay", &props)]);
+    assert_eq!(created.len(), 3);
+    let again = step_after_failure(&host, 4);
+    assert_eq!(again.len(), 3, "the creates come again: {again:?}");
+
+    let changed = step(&host, 2, Vec::new());
+    assert_eq!(changed.len(), 1);
+    let again = step_after_failure(&host, 4);
+    let [RuntimeCommand::UiUpdate { props, .. }] = again.as_slice() else {
+        panic!("the update comes again: {again:?}");
+    };
+    assert_eq!(props["text"], "Night 3 of 3");
+
+    let later = step(&host, 4, Vec::new());
+    assert!(later.is_empty(), "{later:?}");
 }
