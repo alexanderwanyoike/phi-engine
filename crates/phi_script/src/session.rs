@@ -4,8 +4,9 @@ use phi_core::{Entity, Time, World};
 use phi_input::InputState;
 
 use crate::bridge::{
-    apply_runtime_commands, live_script_ids, serialize_world_entities, StepPayload,
+    apply_runtime_commands, live_script_ids, serialize_world_entities, RuntimeCommand, StepPayload,
 };
+use crate::protocol::SCRIPT_PROTOCOL_VERSION;
 use crate::quickjs_host::QuickJsHost;
 use crate::ScriptError;
 
@@ -19,6 +20,8 @@ pub struct ScriptSession {
     /// The scripts have accepted the world entities with IDs up to this one.
     last_accepted_id: i64,
     last_step_failed: bool,
+    /// The runtime sent the script protocol version of Rust.
+    protocol_checked: bool,
 }
 
 impl ScriptSession {
@@ -31,6 +34,7 @@ impl ScriptSession {
             next_world_js_id: 1,
             last_accepted_id: 0,
             last_step_failed: false,
+            protocol_checked: false,
         }
     }
 
@@ -71,7 +75,8 @@ impl ScriptSession {
         };
 
         self.last_step_failed = cmds_result.is_err();
-        let cmds = cmds_result?;
+        let mut cmds = cmds_result?;
+        self.check_protocol(&mut cmds)?;
         self.last_accepted_id = self.next_world_js_id - 1;
         apply_runtime_commands(
             world,
@@ -80,6 +85,23 @@ impl ScriptSession {
             &mut self.script_spawned,
             cmds,
         );
+        Ok(())
+    }
+
+    /// Removes the protocol version from the commands of the first step that did not fail.
+    fn check_protocol(&mut self, cmds: &mut Vec<RuntimeCommand>) -> Result<(), ScriptError> {
+        if self.protocol_checked {
+            return Ok(());
+        }
+        let found = match cmds.first() {
+            Some(RuntimeCommand::Protocol { version }) => Some(*version),
+            _ => None,
+        };
+        if found != Some(SCRIPT_PROTOCOL_VERSION) {
+            return Err(ScriptError::ProtocolMismatch { found });
+        }
+        cmds.remove(0);
+        self.protocol_checked = true;
         Ok(())
     }
 }

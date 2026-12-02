@@ -18,6 +18,7 @@ import { Hud } from '../render/Hud';
 import { Input } from '../input/Input';
 import { PostProcess } from '../render/PostProcess';
 import { Time } from '../game/Time';
+import { PROTOCOL_VERSION } from './protocol';
 
 interface WireEntity {
   id: number;
@@ -159,6 +160,9 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
   private pendingCommands: OutCommand[] = [];
 
   private nextLocalId = -1;
+
+  /** Rust reads the protocol version from the first step that does not fail. */
+  private protocolSent = false;
 
   /** The components whose onStart() has run. It is weak, so removed components do not stay. */
   private readonly startedComponents = new WeakSet<Component>();
@@ -431,6 +435,9 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
   step(payloadJson: string): string {
     const payload = JSON.parse(payloadJson) as StepInputWire;
     this.pendingCommands = [];
+    if (!this.protocolSent) {
+      this.pendingCommands.push({ op: 'protocol', version: PROTOCOL_VERSION });
+    }
     Time.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
     Input.sync(payload.input);
     if (payload.last_step_failed) this.forgetLastSentValues();
@@ -465,6 +472,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
     // 3. Emit synchronized entity component state back to Rust ECS World
     this.flushEntityStateUpdates();
+    this.protocolSent = true;
     return JSON.stringify(this.pendingCommands);
   }
 }

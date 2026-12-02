@@ -118,6 +118,10 @@ fn default_hud_bg() -> [f32; 4] {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum RuntimeCommand {
+    /// The script protocol of the runtime. The runtime sends it first in its first step.
+    Protocol {
+        version: u32,
+    },
     Spawn {
         local_id: i64,
         #[serde(default)]
@@ -301,6 +305,9 @@ pub fn apply_runtime_commands(
 ) {
     for cmd in cmds {
         match cmd {
+            RuntimeCommand::Protocol { version } => {
+                tracing::warn!(version, "The scripts sent their protocol version again");
+            }
             RuntimeCommand::Spawn {
                 local_id,
                 name,

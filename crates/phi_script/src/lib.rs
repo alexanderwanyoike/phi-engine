@@ -7,6 +7,7 @@
 
 #[cfg(not(target_arch = "wasm32"))]
 mod bridge;
+mod protocol;
 #[cfg(not(target_arch = "wasm32"))]
 mod quickjs_host;
 #[cfg(not(target_arch = "wasm32"))]
@@ -37,6 +38,8 @@ pub enum ScriptError {
     Transpile(String),
     #[error("JavaScript runtime error: {0}")]
     Runtime(String),
+    #[error("{}", protocol::mismatch_message(*found))]
+    ProtocolMismatch { found: Option<u32> },
 }
 
 /// Live scripting runtime resource managed by `ScriptPlugin`.
@@ -129,12 +132,18 @@ impl ScriptRuntime {
 
     #[cfg(not(target_arch = "wasm32"))]
     pub fn step_phase(&mut self, world: &mut World, phase: &'static str) {
-        if let Some(session) = &mut self.session {
-            if let Err(err) = session.step(world, phase) {
-                tracing::error!(%err, phase, "Component script step failed");
-                self.record_error(err.to_string());
-            }
+        let Some(session) = &mut self.session else {
+            return;
+        };
+        let Err(err) = session.step(world, phase) else {
+            return;
+        };
+        tracing::error!(%err, phase, "Component script step failed");
+        if let ScriptError::ProtocolMismatch { .. } = err {
+            // Rust cannot read the commands of another protocol, so no later step runs.
+            self.session = None;
         }
+        self.record_error(err.to_string());
     }
 }
 
