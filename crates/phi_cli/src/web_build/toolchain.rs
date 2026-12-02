@@ -25,7 +25,9 @@ impl Toolchain {
             },
             wasm_bindgen: Tool {
                 name: "wasm-bindgen",
-                install: wasm_bindgen_install(wasm_bindgen_version),
+                install: format!(
+                    "Install it with: cargo install wasm-bindgen-cli --version {wasm_bindgen_version} --locked"
+                ),
             },
             wasm_opt: Tool {
                 name: "wasm-opt",
@@ -45,13 +47,9 @@ impl Toolchain {
         if found != format!("wasm-bindgen {}", self.wasm_bindgen_version) {
             return Err(WebBuildError::WrongWasmBindgen {
                 found,
-                install: wasm_bindgen_install(&self.wasm_bindgen_version),
+                install: self.wasm_bindgen.install.clone(),
             });
         }
         Ok(())
     }
-}
-
-fn wasm_bindgen_install(version: &str) -> String {
-    format!("Install it with: cargo install wasm-bindgen-cli --version {version} --locked")
 }
