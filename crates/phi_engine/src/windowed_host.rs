@@ -109,6 +109,8 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             WindowEvent::KeyboardInput { event, .. } => {
                 if let PhysicalKey::Code(code) = event.physical_key {
                     let pressed = event.state == ElementState::Pressed;
+                    // Escape closes a desktop window. A page has no window to close.
+                    #[cfg(not(target_arch = "wasm32"))]
                     if code == WinitKey::Escape && pressed {
                         event_loop.exit();
                         return;
