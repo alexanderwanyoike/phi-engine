@@ -31,8 +31,7 @@ impl Game {
     }
 
     fn start_with(change_scene: impl FnOnce(&mut App)) -> Self {
-        let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden");
-        let mut app = LoadedProject::load(project)
+        let mut app = LoadedProject::load(project_dir())
             .expect("the project loads")
             .build_app(true)
             .expect("the scene loads");
@@ -652,28 +651,33 @@ fn the_camera_follows_the_warden() {
     assert!(target_x(&game) > start + 1.0);
 }
 
-/// Returns the value of each axis in the controls of the game.
-fn axes_with(change: impl FnOnce(&mut InputState)) -> Vec<(String, f32)> {
-    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden");
-    let map = LoadedProject::load(project).unwrap().manifest.input;
-    let mut names: Vec<String> = map.axes.keys().cloned().collect();
-    names.sort();
+fn project_dir() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden")
+}
+
+/// Returns the input of the game after the change, with the names of its actions and axes.
+fn input_with(change: impl FnOnce(&mut InputState)) -> (InputState, Vec<String>, Vec<String>) {
+    let map = LoadedProject::load(project_dir()).unwrap().manifest.input;
+    let mut actions: Vec<String> = map.actions.keys().cloned().collect();
+    let mut axes: Vec<String> = map.axes.keys().cloned().collect();
+    actions.sort();
+    axes.sort();
     let mut input = InputState::with_map(map);
     change(&mut input);
     input.evaluate_frame();
-    names.into_iter().map(|name| (name.clone(), input.axis(&name))).collect()
+    (input, actions, axes)
+}
+
+/// Returns the value of each axis in the controls of the game.
+fn axes_with(change: impl FnOnce(&mut InputState)) -> Vec<(String, f32)> {
+    let (input, _, axes) = input_with(change);
+    axes.into_iter().map(|name| (name.clone(), input.axis(&name))).collect()
 }
 
 /// Returns the state of each action in the controls of the game.
 fn actions_with(change: impl FnOnce(&mut InputState)) -> Vec<(String, bool)> {
-    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden");
-    let map = LoadedProject::load(project).unwrap().manifest.input;
-    let mut names: Vec<String> = map.actions.keys().cloned().collect();
-    names.sort();
-    let mut input = InputState::with_map(map);
-    change(&mut input);
-    input.evaluate_frame();
-    names
+    let (input, actions, _) = input_with(change);
+    actions
         .into_iter()
         .map(|name| (name.clone(), input.is_action_pressed(&name)))
         .collect()
