@@ -55,8 +55,12 @@ impl FocusPause {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::{HashMap, HashSet};
+
     use phi_core::{PauseReason, Time, World};
-    use phi_input::{InputState, KeyCode, MouseButton};
+    use phi_input::{
+        GamepadAxis, GamepadButton, InputBinding, InputMap, InputState, KeyCode, MouseButton,
+    };
 
     use super::FocusPause;
 
@@ -96,6 +100,27 @@ mod tests {
         assert!(!input.is_key_down(KeyCode::D));
         assert!(!input.is_mouse_down(MouseButton::Left));
         assert_eq!(paused(&world), Some(PauseReason::Focus));
+    }
+
+    #[test]
+    fn a_lost_focus_releases_the_gamepad() {
+        let mut world = world();
+        let mut map = InputMap::default();
+        map.bind_action("light", vec![InputBinding::Gamepad(GamepadButton::South)]);
+        world.insert_resource(InputState::with_map(map));
+        let input = world.get_resource_mut::<InputState>().unwrap();
+        input.set_gamepad_state(
+            HashSet::from([GamepadButton::South]),
+            HashMap::from([(GamepadAxis::LeftStickX, 1.0)]),
+        );
+        let mut focus = focused_window(&mut world);
+
+        focus.set_focused(&mut world, false);
+
+        let input = world.get_resource_mut::<InputState>().unwrap();
+        input.evaluate_frame();
+        assert!(!input.is_action_pressed("light"));
+        assert_eq!(input.gamepad_axis(GamepadAxis::LeftStickX), 0.0);
     }
 
     #[test]
