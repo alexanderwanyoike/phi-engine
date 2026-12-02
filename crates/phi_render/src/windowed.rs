@@ -17,29 +17,37 @@ pub struct WindowedRenderer {
 }
 
 impl WindowedRenderer {
-    pub fn new(window: Arc<winit::window::Window>) -> Result<Self, RenderError> {
+    /// Starts the renderer when the GPU device is ready.
+    ///
+    /// It is a future because a browser page must not block while it waits
+    /// for the device. The desktop waits for it with `pollster::block_on`.
+    pub async fn new(window: Arc<winit::window::Window>) -> Result<Self, RenderError> {
         let size = window.inner_size();
         let width = size.width.max(1);
         let height = size.height.max(1);
 
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::default());
         let surface = instance.create_surface(window)?;
-        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            compatible_surface: Some(&surface),
-            force_fallback_adapter: false,
-        }))
-        .ok_or(RenderError::NoAdapter)?;
+        let adapter = instance
+            .request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference: wgpu::PowerPreference::HighPerformance,
+                compatible_surface: Some(&surface),
+                force_fallback_adapter: false,
+            })
+            .await
+            .ok_or(RenderError::NoAdapter)?;
 
-        let (device, queue) = pollster::block_on(adapter.request_device(
-            &wgpu::DeviceDescriptor {
-                label: Some("phi_window_device"),
-                required_features: wgpu::Features::empty(),
-                required_limits: crate::gpu::required_limits(adapter.limits()),
-                memory_hints: wgpu::MemoryHints::Performance,
-            },
-            None,
-        ))?;
+        let (device, queue) = adapter
+            .request_device(
+                &wgpu::DeviceDescriptor {
+                    label: Some("phi_window_device"),
+                    required_features: wgpu::Features::empty(),
+                    required_limits: crate::gpu::required_limits(adapter.limits()),
+                    memory_hints: wgpu::MemoryHints::Performance,
+                },
+                None,
+            )
+            .await?;
 
         let caps = surface.get_capabilities(&adapter);
         let formats =
