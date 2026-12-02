@@ -29,12 +29,12 @@ export class GameService {
     return this.reason;
   }
 
-  /** Pauses the game. Rust applies it after this step, so `paused` changes on the next step. */
+  /** Pauses the game. `paused` changes on the next step. */
   pause(): void {
     this.bus?.setPaused(true);
   }
 
-  /** Resumes the game. Rust applies it after this step, so `paused` changes on the next step. */
+  /** Resumes the game. `paused` changes on the next step. */
   resume(): void {
     this.bus?.setPaused(false);
   }

@@ -25,7 +25,7 @@ Startup (runs once at boot)
 └───────────────────────────────────────────────┘
 ```
 
-While `Time::paused` is `Some`, a frame runs no `FixedUpdate` and the game time (`Time::elapsed`) does not increase. The fixed update time that is left stays for the frames after the pause. Thus a pause does not change the result of the fixed updates. The other stages still run, so menus and the interface work while the game is paused. The value of `paused` gives the `PauseReason`.
+While `Time::paused` is `Some`, a frame runs no `FixedUpdate` and the game time (`Time::elapsed`) does not increase. If a system pauses the game during the fixed steps of a frame, the other steps of that frame do not run. The fixed update time that is left stays for the frames after the pause. Thus a pause does not change the result of the fixed updates. The other stages still run, so menus and the interface work while the game is paused. The value of `paused` gives the `PauseReason`.
 
 Because `App::tick(dt)` is completely decoupled from OS windowing, the exact same engine runs in four modes:
 1. **Windowed Desktop Game** (`winit` + `wgpu` + QuickJS + `gilrs` + audio)

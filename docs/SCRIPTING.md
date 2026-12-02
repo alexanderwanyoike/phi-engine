@@ -15,9 +15,9 @@ Each hook is optional. `Component` has no body for the hooks, so a class that ex
 
 ### Pause
 
-`Game.pause()` and `Game.resume()` in `phi-engine/game` send a `set_paused` command. Rust applies it after the step, so `Game.paused` changes on the next step. `Game.pauseReason` tells why the game is paused. It is `'game'` after `Game.pause()`, and `null` while the game runs.
+`Game.pause()` and `Game.resume()` in `phi-engine/game` send a `set_paused` command. Rust applies it after the step, so `Game.paused` changes on the next step. If `onFixedUpdate()` pauses the game, the other fixed steps of that frame do not run. `Game.pauseReason` tells why the game is paused. It is `'game'` after `Game.pause()`, and `null` while the game runs.
 
-While the game is paused, Rust runs no `FixedUpdate` and the game time (`Time.elapsed`) does not increase. `Time.delta` still gives the frame time. Only the components with `static runsWhenPaused = true` get `onUpdate()`, so a pause menu must set it:
+While the game is paused, Rust runs no `FixedUpdate` and the game time (`Time.elapsed`) does not increase. `Time.delta` still gives the frame time. Only the components with `static runsWhenPaused = true` get `onUpdate()`, so a pause menu must set it. `onStart()` and `onDestroy()` still run on all components:
 
 ```ts
 import { Game } from "phi-engine/game";

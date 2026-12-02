@@ -88,7 +88,8 @@ impl App {
     /// Advances the simulation by one frame of length `dt` seconds.
     ///
     /// While `Time::paused` is `Some`, the frame runs no `FixedUpdate` and the game time does
-    /// not increase. The other stages still run.
+    /// not increase. The other stages still run. A pause during the fixed steps stops the steps
+    /// that are left.
     pub fn tick(&mut self, dt: f32) {
         if !self.started {
             self.startup();
