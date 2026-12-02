@@ -10,7 +10,7 @@ mod toolchain;
 mod web_build_args;
 mod web_build_error;
 
-use phi_engine::script::{bundle_script, BundleStyle, COMMONJS_SHIM};
+use phi_engine::script::{bundle_script, check_bundle, BundleStyle, COMMONJS_SHIM};
 use phi_engine::ProjectSources;
 
 use engine_source::EngineSource;
@@ -34,6 +34,7 @@ pub fn build(args: &WebBuildArgs) -> Result<GzipReport, WebBuildError> {
     require_sdk_package(&args.project)?;
     let scripts_entry = args.project.join(&project.manifest.project.scripts_entry);
     let scripts = bundle_script(&scripts_entry, BundleStyle::Minified)?;
+    check_bundle(&scripts)?;
 
     let out = OutputFolder::prepare(&args.out)?;
     out.write(&format!("{GAME_FOLDER}/phi.toml"), &project.manifest_text)?;
