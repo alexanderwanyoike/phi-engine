@@ -1,18 +1,24 @@
 /// The resource that keeps the problems of the interface that the game cannot see in its own state,
 /// such as text that the renderer cannot draw.
 #[derive(Debug, Default)]
-pub struct UiStatus;
+pub struct UiStatus {
+    text_error: Option<String>,
+}
 
 impl UiStatus {
     /// Keeps a text error. Returns true if it is not the error that the status already has,
     /// so that the caller logs each error once and not on each frame.
-    pub fn report_text_error(&mut self, _error: &str) -> bool {
-        false
+    pub fn report_text_error(&mut self, error: &str) -> bool {
+        if self.text_error.as_deref() == Some(error) {
+            return false;
+        }
+        self.text_error = Some(error.to_owned());
+        true
     }
 
     /// The last text error.
     pub fn text_error(&self) -> Option<&str> {
-        None
+        self.text_error.as_deref()
     }
 }
 

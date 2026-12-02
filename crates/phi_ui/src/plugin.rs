@@ -1,6 +1,6 @@
 use phi_core::{App, Plugin, Stage, World};
 
-use crate::{UiDrawList, UiFonts, UiLayout, UiTree, UiViewport};
+use crate::{UiDrawList, UiFonts, UiLayout, UiStatus, UiTree, UiViewport};
 
 /// Adds the interface tree, its layout and its draw list to an app.
 /// The window host keeps `UiViewport` up to date. An app that has no `UiFonts`
@@ -18,6 +18,7 @@ impl Plugin for UiPlugin {
             .insert_resource(UiViewport::default())
             .insert_resource(UiLayout::default())
             .insert_resource(UiDrawList::default())
+            .insert_resource(UiStatus::default())
             .add_system(Stage::PostUpdate, update_layout);
     }
 }

@@ -1,6 +1,7 @@
 use bytemuck::{Pod, Zeroable};
 use phi_core::{Time, Transform2D, World};
 use phi_scene::{Camera2D, HudOverlay, PostProcessSettings, Sprite2D};
+use phi_ui::UiStatus;
 use wgpu::util::DeviceExt;
 
 use crate::pass_3d::{Pass3D, DEPTH_FORMAT};
@@ -973,7 +974,13 @@ impl HdrPipeline {
             self.ui_pass
                 .render(device, queue, &mut encoder, world, output_view, size)
         {
-            tracing::error!(%error, "Interface text error");
+            let error = error.to_string();
+            if world
+                .resource_or_default::<UiStatus>()
+                .report_text_error(&error)
+            {
+                tracing::error!(%error, "The interface cannot draw its text");
+            }
         }
 
         queue.submit(Some(encoder.finish()));
