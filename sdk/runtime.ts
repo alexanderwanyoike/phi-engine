@@ -12,18 +12,9 @@ import {
 } from './entity';
 import { EntityValues } from './EntityValues';
 import { Color } from './Color';
-import {
-  Audio,
-  Camera,
-  type EngineOutputBus,
-  Hud,
-  type HudBarDef,
-  Input,
-  type InputSnapshotWire,
-  PostProcess,
-  type SoundName,
-  Time,
-} from './services';
+import type { EngineOutputBus, HudBarDef, SoundName } from './EngineOutputBus';
+import type { InputSnapshotWire } from './InputService';
+import { Audio, Camera, Hud, Input, PostProcess, Time } from './services';
 
 interface WireEntity {
   id: number;

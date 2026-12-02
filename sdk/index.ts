@@ -14,20 +14,12 @@ export {
   type EntityBlueprint,
   type SceneAccessor,
 } from './entity';
-export {
-  Audio,
-  type AudioService,
-  Camera,
-  type CameraService,
-  Hud,
-  type HudBarDef,
-  type HudService,
-  Input,
-  type InputService,
-  PostProcess,
-  type PostProcessService,
-  type SoundName,
-  Time,
-  type TimeService,
-} from './services';
+export type { AudioService } from './AudioService';
+export type { CameraService } from './CameraService';
+export type { HudBarDef, SoundName } from './EngineOutputBus';
+export type { HudService } from './HudService';
+export type { InputService } from './InputService';
+export type { PostProcessService } from './PostProcessService';
+export type { TimeService } from './TimeService';
+export { Audio, Camera, Hud, Input, PostProcess, Time } from './services';
 export { registerComponents } from './runtime';
