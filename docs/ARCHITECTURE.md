@@ -84,7 +84,7 @@ flow through **`phi_scene::SceneCommand`**. This guarantees 100% parity between 
 
 `LoadedProject::from_sources(manifest, scenes, scripts)` makes a project from the text of `phi.toml`, the text of each scene by project path, and a `ScriptSource`. The scenes must include the entry scene, or the result is `ProjectError::MissingScene` with its path.
 
-* On the desktop, `LoadedProject::load(folder)` reads `phi.toml` and each `.scene.json` file in the folder of the entry scene. Then it calls `from_sources` with `ScriptSource::Watched`, so the desktop and the web use one code path.
+* On the desktop, `LoadedProject::load(folder)` reads `phi.toml` and each `.scene.json` file in the folder of the entry scene. Each of these scenes must be valid JSON, and the entry scene must be there. Then it calls `from_sources` with `ScriptSource::Watched`, so the desktop and the web use one code path.
 * In a browser, `phi_web` gets the text from the page and uses `ScriptSource::Page`.
 
 ## Window Host
@@ -107,6 +107,6 @@ start(canvas: HTMLCanvasElement, files: GameFiles, callbacks: GameCallbacks): Pr
 * `GameFiles` has `manifest` (the text of `phi.toml`) and `scenes` (the text of each scene by project path).
 * The page must load the script bundle of the game with a `<script>` tag before `start`. The bundle is CommonJS, so the page sets `module` and `exports` first.
 * The promise gives a `GameHandle` with `stop()` and `capturedKeys()` when the graphics are ready. `capturedKeys()` gives the `KeyboardEvent.code` of each key in the input map.
-* The promise rejects with an `Error` that has a `kind`: `missing-file` (with the path), `no-graphics`, `script` or `engine`. After the start, `callbacks.onError` gets each error that stops the game. A Rust panic goes to the console and to `onError` as `engine`.
+* The promise rejects with an `Error` that has a `kind`: `missing-file` (with the path), `no-graphics`, `script` or `engine`. After the start, `callbacks.onError` gets each error that stops the game. A Rust panic goes to the console and has the `engine` kind. Before the start, it rejects the promise. After the start, it goes to `onError`.
 
 `tests/web` has a test page and Playwright tests that start Lampwarden in Chromium through WebGL2. `scripts/build-web-test.sh` builds the page files.
