@@ -1,5 +1,5 @@
 import { expect, test as base, type Page } from '@playwright/test';
-import type { GameError } from './testPage';
+import type { GameError, GameFiles } from './testPage';
 
 /** Fails each test that writes an error to the console of the page, or that throws in it. */
 const test = base.extend<{ pageErrors: string[] }>({
@@ -123,6 +123,24 @@ test('a missing scene gives the missing-file error with its path', async ({ page
 
   expect(error?.kind).toBe('missing-file');
   expect(error?.message).toContain('scenes/main.scene.json');
+});
+
+test('scenes that are not an object give an error that says so', async ({ page }) => {
+  await openTestPage(page);
+  const error = await page.evaluate(async () => {
+    const { phi } = window;
+    const files = { ...(await phi.lampwarden()), scenes: 'scenes/main.scene.json' };
+    try {
+      await phi.start(phi.canvas, files as unknown as GameFiles, { onError: () => {} });
+      return null;
+    } catch (thrown) {
+      const { kind, message } = thrown as GameError;
+      return { kind, message };
+    }
+  });
+
+  expect(error?.kind).toBe('engine');
+  expect(error?.message).toContain('scenes');
 });
 
 test('a script that throws gives the script error with its message, and stops the game', async ({
