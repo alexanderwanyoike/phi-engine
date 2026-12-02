@@ -72,9 +72,9 @@ phi_engine = { path = "crates/phi_engine" }
 opt-level = 3
 
 # phi build --web compiles the engine with this profile, because a player downloads it.
-# The wasm32 target always aborts on a panic. The panic hook of phi_web still reports it.
-# No strip: wasm-opt finds the Wasm features in the target_features section, and wasm-opt
-# removes the names itself.
+# panic = "abort" states the strategy that the wasm32 target uses already. The panic hook of
+# phi_web reports a panic before the abort. No strip = "symbols": wasm-opt finds the Wasm
+# features in the target_features section, and wasm-opt removes the names itself.
 [profile.web-release]
 inherits = "release"
 opt-level = "z"
