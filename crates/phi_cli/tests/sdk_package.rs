@@ -48,3 +48,32 @@ fn each_example_asks_for_the_sdk_of_this_engine_version() {
         );
     }
 }
+
+/// Gives the module names after `from "` in a TypeScript file.
+fn imported_modules(source: &str) -> Vec<&str> {
+    source
+        .split("from \"")
+        .skip(1)
+        .filter_map(|rest| rest.split('"').next())
+        .collect()
+}
+
+#[test]
+fn example_scripts_import_the_sdk_by_its_package_name() {
+    for folder in example_folders() {
+        for entry in fs::read_dir(folder.join("scripts")).expect("a scripts folder") {
+            let path = entry.expect("a scripts entry").path();
+            if path.extension().is_none_or(|extension| extension != "ts") {
+                continue;
+            }
+            let source = fs::read_to_string(&path).expect("a script");
+            for module in imported_modules(&source) {
+                assert!(
+                    !(module.starts_with('.') && module.split('/').any(|part| part == "sdk")),
+                    "{} imports the SDK as {module:?}. Use \"phi-engine\".",
+                    path.display()
+                );
+            }
+        }
+    }
+}
