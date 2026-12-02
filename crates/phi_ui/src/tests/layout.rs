@@ -212,3 +212,18 @@ fn layout_runs_only_after_an_element_the_window_or_the_text_scale_changed() {
     assert!(layout.update(&tree, &larger_text), "the text scale changed");
     assert!(!layout.update(&tree, &larger_text), "nothing changed");
 }
+
+#[test]
+fn a_hidden_layer_has_no_layout() {
+    let tree = tree_of(vec![
+        layer(LayerProps {
+            visible: false,
+            ..LayerProps::default()
+        }),
+        child(1, bar(200.0, 40.0)),
+    ]);
+    let layout = layout_of(&tree, 1920, 1080);
+
+    assert_eq!(layout.rect(ElementId(1)), None);
+    assert_eq!(layout.rect(ElementId(2)), None);
+}
