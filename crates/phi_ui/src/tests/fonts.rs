@@ -65,7 +65,7 @@ fn the_text_scale_of_the_player_makes_letters_larger() {
 #[test]
 fn a_project_file_that_is_not_a_font_gives_an_error_with_its_path() {
     let license = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/fonts/OFL.txt"));
-    let Err(error) = UiFonts::with_files(&[license.clone()]) else {
+    let Err(error) = UiFonts::with_files(std::slice::from_ref(&license)) else {
         panic!("the license text was added as a font");
     };
     let message = error.to_string();
