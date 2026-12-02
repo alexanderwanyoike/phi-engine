@@ -1,0 +1,60 @@
+use phi_core::Vec2;
+
+use super::support::{bar, child, layer, layout_of, rect_of, tree_of};
+use crate::{Anchor, LayerProps, UiRect};
+
+fn bar_at_anchor(anchor: Anchor, width: u32, height: u32) -> UiRect {
+    let tree = tree_of(vec![
+        layer(LayerProps {
+            anchor,
+            ..LayerProps::default()
+        }),
+        child(1, bar(200.0, 40.0)),
+    ]);
+    rect_of(&layout_of(&tree, width, height), 2)
+}
+
+#[test]
+fn each_layer_stays_at_its_anchor_32_units_from_the_edges() {
+    let expected = [
+        (Anchor::TopLeft, 32.0, 32.0),
+        (Anchor::Top, 860.0, 32.0),
+        (Anchor::TopRight, 1688.0, 32.0),
+        (Anchor::Left, 32.0, 520.0),
+        (Anchor::Center, 860.0, 520.0),
+        (Anchor::Right, 1688.0, 520.0),
+        (Anchor::BottomLeft, 32.0, 1008.0),
+        (Anchor::Bottom, 860.0, 1008.0),
+        (Anchor::BottomRight, 1688.0, 1008.0),
+    ];
+    for (anchor, x, y) in expected {
+        assert_eq!(
+            bar_at_anchor(anchor, 1920, 1080),
+            UiRect::new(x, y, 200.0, 40.0),
+            "{anchor:?}"
+        );
+    }
+}
+
+#[test]
+fn anchors_and_sizes_follow_the_scale() {
+    assert_eq!(
+        bar_at_anchor(Anchor::BottomRight, 3840, 2160),
+        UiRect::new(3376.0, 2016.0, 400.0, 80.0)
+    );
+}
+
+#[test]
+fn the_offset_moves_a_layer_from_its_anchor() {
+    let tree = tree_of(vec![
+        layer(LayerProps {
+            offset: Vec2::new(10.0, 20.0),
+            ..LayerProps::default()
+        }),
+        child(1, bar(200.0, 40.0)),
+    ]);
+    assert_eq!(
+        rect_of(&layout_of(&tree, 3840, 2160), 2),
+        UiRect::new(84.0, 104.0, 400.0, 80.0)
+    );
+}
