@@ -17,9 +17,12 @@ pub struct HeadlessRenderer {
 }
 
 impl HeadlessRenderer {
+    /// The smallest width and height. A smaller size gives a picture of this size.
+    pub const MIN_SIDE: u32 = 16;
+
     pub fn new(width: u32, height: u32) -> Result<Self, RenderError> {
-        let w = width.max(16);
-        let h = height.max(16);
+        let w = width.max(Self::MIN_SIDE);
+        let h = height.max(Self::MIN_SIDE);
         let adapter = crate::gpu::headless_adapter().ok_or(RenderError::NoAdapter)?;
 
         let info = adapter.get_info();
