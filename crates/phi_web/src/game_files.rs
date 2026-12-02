@@ -27,8 +27,15 @@ pub(crate) fn read_game_files(
         .manifest()
         .ok_or_else(|| GameError::missing_file("phi.toml"))?;
     let scenes = files.scenes();
-    if !scenes.is_object() {
+    // No scenes is a project without its entry scene, and that gives a missing-file error.
+    if scenes.is_undefined() || scenes.is_null() {
         return Ok((manifest, BTreeMap::new()));
+    }
+    if !scenes.is_object() {
+        return Err(GameError::new(
+            ErrorKind::Engine,
+            "the scenes of the game files must be an object of scene text by path",
+        ));
     }
     let scenes = Object::entries(scenes.unchecked_ref())
         .iter()
