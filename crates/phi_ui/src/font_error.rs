@@ -11,4 +11,6 @@ pub enum UiFontError {
         #[source]
         source: std::io::Error,
     },
+    #[error("the file {path} is not a TrueType or OpenType font")]
+    NotAFont { path: PathBuf },
 }

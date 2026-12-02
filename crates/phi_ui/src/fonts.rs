@@ -37,7 +37,11 @@ impl UiFonts {
                 path: path.clone(),
                 source,
             })?;
+            let faces = db.len();
             db.load_font_data(data);
+            if db.len() == faces {
+                return Err(UiFontError::NotAFont { path: path.clone() });
+            }
         }
         Ok(Self::from_db(db))
     }
