@@ -12,6 +12,7 @@ members = [
     "crates/phi_mcp",
     "crates/phi_engine",
     "crates/phi_cli",
+    "crates/phi_web",
 ]
 
 [workspace.package]

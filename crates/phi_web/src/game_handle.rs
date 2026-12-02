@@ -1,0 +1,32 @@
+use phi_engine::GameControl;
+use wasm_bindgen::prelude::*;
+
+/// A game that runs in a page canvas.
+#[wasm_bindgen]
+pub struct GameHandle {
+    control: GameControl,
+    captured_keys: Vec<String>,
+}
+
+impl GameHandle {
+    pub(crate) fn new(control: GameControl, captured_keys: Vec<String>) -> Self {
+        Self {
+            control,
+            captured_keys,
+        }
+    }
+}
+
+#[wasm_bindgen]
+impl GameHandle {
+    /// Stops the game. The page cannot start another game until it loads again.
+    pub fn stop(&self) {
+        self.control.stop();
+    }
+
+    /// The `KeyboardEvent.code` values of the keys in the input map of the game.
+    #[wasm_bindgen(js_name = capturedKeys)]
+    pub fn captured_keys(&self) -> Vec<String> {
+        self.captured_keys.clone()
+    }
+}
