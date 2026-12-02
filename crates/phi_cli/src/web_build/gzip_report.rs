@@ -32,6 +32,17 @@ impl GzipReport {
     pub fn total(&self) -> u64 {
         self.sizes.iter().map(|(_, size)| size).sum()
     }
+
+    pub fn check_limit(&self, max_gzip_kb: u64) -> Result<(), WebBuildError> {
+        if self.total() > max_gzip_kb.saturating_mul(1000) {
+            Err(WebBuildError::AboveSizeLimit {
+                total: kilobytes(self.total()),
+                max_gzip_kb,
+            })
+        } else {
+            Ok(())
+        }
+    }
 }
 
 /// Hosts often use the default level, so this level gives the size that a player downloads.

@@ -15,7 +15,7 @@ use phi_engine::ProjectSources;
 
 use engine_source::EngineSource;
 use file_list::FileList;
-pub use gzip_report::GzipReport;
+use gzip_report::GzipReport;
 use output_folder::OutputFolder;
 use sdk_package::require_sdk_package;
 use toolchain::Toolchain;
@@ -26,8 +26,8 @@ pub use web_build_error::WebBuildError;
 const GAME_FOLDER: &str = "game";
 const PLACEHOLDER_PAGE: &str = include_str!("../web/index.html");
 
-/// Makes the web build, and gives the gzip sizes of its files.
-pub fn build(args: &WebBuildArgs) -> Result<GzipReport, WebBuildError> {
+/// Makes the web build, shows the gzip size of each file, and checks the size limit.
+pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
     let engine = EngineSource::of_this_phi()?;
     let tools = Toolchain::new(&engine.wasm_bindgen_version()?);
     tools.check()?;
@@ -49,5 +49,7 @@ pub fn build(args: &WebBuildArgs) -> Result<GzipReport, WebBuildError> {
 
     let files = FileList::of(&out)?;
     files.write(&out)?;
-    GzipReport::measure(&out, &files)
+    let report = GzipReport::measure(&out, &files)?;
+    println!("{report}");
+    report.check_limit(project.manifest.web.max_gzip_kb)
 }

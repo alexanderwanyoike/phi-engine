@@ -275,12 +275,9 @@ fn handle_build(args: &[String]) {
         eprintln!("{message}\nUsage: phi build --web <project_dir> --out <dir>");
         std::process::exit(1);
     });
-    match web_build::build(&args) {
-        Ok(report) => println!("{report}"),
-        Err(err) => {
-            eprintln!("The web build failed: {err}");
-            std::process::exit(1);
-        }
+    if let Err(err) = web_build::build(&args) {
+        eprintln!("The web build failed: {err}");
+        std::process::exit(1);
     }
 }
 

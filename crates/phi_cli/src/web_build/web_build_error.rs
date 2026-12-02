@@ -44,6 +44,10 @@ pub enum WebBuildError {
     NoEngineFile,
     #[error("{} is not a path in the output folder", .0.display())]
     PathOutsideOutput(PathBuf),
+    #[error(
+        "the download with gzip is {total}, above the limit of {max_gzip_kb} kB. Make the game smaller, or change max_gzip_kb in the [web] table of phi.toml"
+    )]
+    AboveSizeLimit { total: String, max_gzip_kb: u64 },
     #[error("could not use {}: {source}", path.display())]
     Io {
         path: PathBuf,
