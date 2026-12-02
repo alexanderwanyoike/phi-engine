@@ -29,6 +29,7 @@ mod shape;
 mod shape_kind;
 mod spacer;
 mod taffy_style;
+mod text_measure;
 mod text_props;
 mod text_size;
 mod tree;

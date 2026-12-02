@@ -1,12 +1,15 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use cosmic_text::{fontdb, ttf_parser, FontSystem, Metrics};
+use cosmic_text::{fontdb, ttf_parser, Attrs, Family, FontSystem, Metrics, Weight};
 
 use crate::{TextSize, UiFontError, UiViewport};
 
 const REGULAR: &[u8] = include_bytes!("../fonts/HankenGrotesk-Regular.ttf");
 const SEMI_BOLD: &[u8] = include_bytes!("../fonts/HankenGrotesk-SemiBold.ttf");
+
+/// The family of both bundled font files.
+const FAMILY: &str = "Hanken Grotesk";
 
 // A fixed locale, so that text shapes the same on each computer.
 const LOCALE: &str = "en-US";
@@ -65,6 +68,15 @@ impl UiFonts {
         let letter_height = size.letter_height() * viewport.scale() * viewport.text_scale;
         let font_size = letter_height / self.cap_height;
         Metrics::new(font_size, font_size * self.line_spacing)
+    }
+
+    /// The font and weight of a text size token.
+    pub fn attrs(size: TextSize) -> Attrs<'static> {
+        let weight = match size {
+            TextSize::Body => Weight::NORMAL,
+            TextSize::Heading | TextSize::Title => Weight::SEMIBOLD,
+        };
+        Attrs::new().family(Family::Name(FAMILY)).weight(weight)
     }
 
     /// The font system that shapes and draws all interface text.
