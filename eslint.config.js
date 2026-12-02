@@ -1,8 +1,10 @@
-import { configs, plugins } from 'eslint-config-airbnb-extended';
+import { configs, plugins, rules } from 'eslint-config-airbnb-extended';
 import prettier from 'eslint-config-prettier';
 import tseslint from 'typescript-eslint';
 
 const typescriptFiles = ['sdk/**/*.ts', 'examples/*/scripts/**/*.ts'];
+
+const [restrictedSyntaxLevel, ...restrictedSyntax] = rules.base.style.rules['no-restricted-syntax'];
 
 export default [
   // The site has its own config. The crate test fixtures are not part of the SDK or the examples.
@@ -23,6 +25,13 @@ export default [
     },
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
+      // Airbnb bans for...of because a build for old browsers adds regenerator-runtime for it.
+      // The scripts run as ES2022, so nothing adds it, and the runtime loops need for...of to
+      // see the components that a hook adds during the loop.
+      'no-restricted-syntax': [
+        restrictedSyntaxLevel,
+        ...restrictedSyntax.filter(({ selector }) => selector !== 'ForOfStatement'),
+      ],
     },
   },
   prettier,
