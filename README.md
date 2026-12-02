@@ -9,6 +9,9 @@ Game projects live in clean directories (`phi.toml`, `scenes/*.scene.json`, and 
 ## Quick Start
 
 ```bash
+# Link the phi-engine SDK package that the example scripts import (once, and after a change to a package.json)
+yarn install
+
 # Run all tests (ECS, data-driven InputMap, UDP netcode, TCP RPC, 2D+3D Vulkan HDR, and the examples)
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
