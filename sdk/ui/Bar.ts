@@ -1,4 +1,5 @@
 import { Element } from './Element';
+import { finiteColor } from './finiteColor';
 import { finiteNumber } from './finiteNumber';
 import { Theme } from './Theme';
 import type { Color } from '../math/Color';
@@ -34,8 +35,8 @@ export class Bar extends Element {
     this.level = finiteNumber('Bar.value', options.value ?? 1);
     this.widthValue = finiteNumber('Bar.width', options.width ?? Theme.barWidth);
     this.heightValue = finiteNumber('Bar.height', options.height ?? Theme.barHeight);
-    this.fillValue = (options.fill ?? Theme.barFill).clone();
-    this.trackValue = (options.track ?? Theme.barTrack).clone();
+    this.fillValue = finiteColor('Bar.fill', options.fill ?? Theme.barFill);
+    this.trackValue = finiteColor('Bar.track', options.track ?? Theme.barTrack);
   }
 
   /** The filled part, from 0 to 1. */
@@ -72,7 +73,7 @@ export class Bar extends Element {
   }
 
   set fill(value: Color) {
-    this.fillValue = value.clone();
+    this.fillValue = finiteColor('Bar.fill', value);
     this.changed();
   }
 
@@ -82,7 +83,7 @@ export class Bar extends Element {
   }
 
   set track(value: Color) {
-    this.trackValue = value.clone();
+    this.trackValue = finiteColor('Bar.track', value);
     this.changed();
   }
 

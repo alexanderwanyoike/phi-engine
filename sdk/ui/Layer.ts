@@ -1,5 +1,6 @@
 import { Container } from './Container';
 import { finiteNumber } from './finiteNumber';
+import { wholeNumber } from './wholeNumber';
 import type { Anchor } from './Anchor';
 import type { Element } from './Element';
 import type { WireValue } from './WireValue';
@@ -33,7 +34,7 @@ export class Layer extends Container {
     super('layer', children);
     this.anchorValue = options.anchor ?? 'top-left';
     this.offsetValue = Layer.finiteOffset(options.offset ?? [0, 0]);
-    this.orderValue = finiteNumber('Layer.order', options.order ?? 0);
+    this.orderValue = wholeNumber('Layer.order', options.order ?? 0);
     this.modalValue = options.modal ?? false;
     this.visibleValue = options.visible ?? true;
   }
@@ -62,7 +63,7 @@ export class Layer extends Container {
   }
 
   set order(value: number) {
-    this.orderValue = finiteNumber('Layer.order', value);
+    this.orderValue = wholeNumber('Layer.order', value);
     this.changed();
   }
 

@@ -1,4 +1,5 @@
 import { Element } from './Element';
+import { finiteColor } from './finiteColor';
 import { Theme } from './Theme';
 import type { Color } from '../math/Color';
 import type { TextSize } from './TextSize';
@@ -23,7 +24,7 @@ export class Text extends Element {
     super('text');
     this.textValue = text;
     this.sizeValue = options.size ?? 'body';
-    this.colorValue = (options.color ?? Theme.text).clone();
+    this.colorValue = finiteColor('Text.color', options.color ?? Theme.text);
   }
 
   get text(): string {
@@ -50,7 +51,7 @@ export class Text extends Element {
   }
 
   set color(value: Color) {
-    this.colorValue = value.clone();
+    this.colorValue = finiteColor('Text.color', value);
     this.changed();
   }
 

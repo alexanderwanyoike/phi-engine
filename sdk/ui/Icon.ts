@@ -1,4 +1,5 @@
 import { Element } from './Element';
+import { finiteColor } from './finiteColor';
 import { finiteNumber } from './finiteNumber';
 import { Theme } from './Theme';
 import type { Color } from '../math/Color';
@@ -24,7 +25,7 @@ export class Icon extends Element {
     super('icon');
     this.shapeValue = shape;
     this.sizeValue = finiteNumber('Icon.size', options.size ?? Theme.iconSize);
-    this.colorValue = (options.color ?? Theme.text).clone();
+    this.colorValue = finiteColor('Icon.color', options.color ?? Theme.text);
   }
 
   get shape(): IconShape {
@@ -51,7 +52,7 @@ export class Icon extends Element {
   }
 
   set color(value: Color) {
-    this.colorValue = value.clone();
+    this.colorValue = finiteColor('Icon.color', value);
     this.changed();
   }
 

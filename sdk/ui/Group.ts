@@ -1,5 +1,6 @@
 import { Container } from './Container';
 import { Theme } from './Theme';
+import { finiteColor } from './finiteColor';
 import { finiteNumber } from './finiteNumber';
 import type { Color } from '../math/Color';
 import type { Align } from './Align';
@@ -31,7 +32,9 @@ export abstract class Group extends Container {
     this.paddingValue = finiteNumber('padding', options.padding ?? 0);
     this.alignValue = options.align ?? 'start';
     this.wrapValue = options.wrap ?? false;
-    this.backgroundValue = options.background?.clone() ?? null;
+    this.backgroundValue = options.background
+      ? finiteColor('background', options.background)
+      : null;
     this.cornerRadiusValue = finiteNumber(
       'cornerRadius',
       options.cornerRadius ?? Theme.cornerRadius,
@@ -80,7 +83,7 @@ export abstract class Group extends Container {
   }
 
   set background(value: Color | null) {
-    this.backgroundValue = value?.clone() ?? null;
+    this.backgroundValue = value ? finiteColor('background', value) : null;
     this.changed();
   }
 
