@@ -11,7 +11,7 @@ Phi Engine targets **clean, vibrant, UE4-era graphics** that run smoothly on int
 
 Normally, colors on your monitor go from `0.0` (black) to `1.0` (full brightness). If we draw directly to the screen, a "glowing neon laser" and a "white paper sheet" both top out at `1.0` — the GPU can't tell which one should glow!
 
-Phi Engine solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `phi_render`:
+Phi Engine solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `phi_render`, and then draws the game interface over the result:
 
 ```text
 ┌────────────────────────────────────────────────────────────────┐
@@ -42,8 +42,30 @@ Phi Engine solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `
 │   3. Map HDR (>1.0) gracefully to [0..1] via ACES Filmic curve │
 │   4. Boost `saturation`, `vibrance`, and `contrast`            │
 │   5. Output to swapchain surface OR headless PNG capture!      │
+└───────────────────────────────┬────────────────────────────────┘
+                                │
+                                ▼
+┌────────────────────────────────────────────────────────────────┐
+│ Stage 5: Interface Pass (sRGB output, no tonemap, no bloom)    │
+│   Draws the shapes of each `UiDrawList` layer over the picture │
 └────────────────────────────────────────────────────────────────┘
 ```
+
+## Interface Pass
+
+`ui_pass.rs` draws the `UiDrawList` resource of `phi_ui` after the composite pass. The windowed and the headless renderers use the same pass, so `phi run --screenshot` and `render.capture` show the interface.
+
+- **Load, not clear**: the pass loads the output picture and draws over it. If the draw list has no shapes, the pass does not start.
+- **Layers**: the pass draws the layers in the order of the draw list. Each layer is one instanced draw of its shapes. Thus a later layer covers an earlier layer. The text of a layer will come after its shapes, in the same loop.
+- **Shapes**: `shaders/ui_shapes.wgsl` draws rounded rectangles, outlines, circles, diamonds, triangles and check marks with signed distance functions. The distances are in physical pixels, so each edge is soft for one pixel at each window size.
+- **Buffer**: all the shapes of a frame go into one instance vertex buffer. When a frame has more shapes than the buffer holds, the pass makes a larger buffer with the next power of two. The pass has no shape limit. `phi_ui` limits the number of elements.
+- **Colours**: interface colours are sRGB values, as in CSS. `UiColor::to_linear` changes them to linear values, and the sRGB output changes them back. Thus `#D98A4E` in the draw list is `#D98A4E` in the picture.
+- **WebGL2**: the pass uses one uniform buffer and one instance vertex buffer. It uses no storage buffers. On GLES and WebGL2, `wgpu` gives the first instance of each layer through the vertex buffer offset.
+- **Old HUD**: the `HudOverlay` bars still draw in the composite pass with `hud.wgsl`, until the examples use the interface.
+
+### Screenshots at a Size
+
+`phi run <project> --screenshot out.png --size 1920x1080` makes the picture at that size. Without `--size`, the picture has the window size in `phi.toml`.
 
 ## Graphics Start
 

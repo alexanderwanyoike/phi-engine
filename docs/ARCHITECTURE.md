@@ -55,7 +55,7 @@ flow through **`phi_scene::SceneCommand`**. This guarantees 100% parity between 
 * **`UiTree`**: The resource that holds the interface elements. Each tree starts at a layer. A layer has an anchor, an offset, a draw order, and the flags `modal` and `visible`. The tree refuses more than 4,096 elements with a clear error.
 * **Units**: A UI unit is one pixel on a 1920 by 1080 window. The scale is the larger of min(width / 1920, height / 1080) and 0.75 times the display scale. Layers stay 32 UI units from the edges.
 * **`UiLayout`**: In `PostUpdate`, `taffy` lays out the rows and columns of each visible layer in physical pixels. Phi then puts each layer at its anchor. Layout runs only after an element, the window size or the text scale changed.
-* **`UiDrawList`**: The shapes of each visible layer in physical pixels, from the lowest draw order to the highest.
+* **`UiDrawList`**: The shapes of each visible layer in physical pixels, from the lowest draw order to the highest. The interface pass of `phi_render` draws it after the tonemap (see [RENDERING.md](RENDERING.md)).
 * **Checks**: `UiLayout::overflow_report()` finds elements outside the screen. `UiTree::contrast_report()` finds text and bars with less contrast than WCAG requires.
 
 ## Native vs. WebAssembly Matrix
