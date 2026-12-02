@@ -41,11 +41,12 @@ pub fn init_logging() {
 /// Loads and runs a Phi game project directory (`phi.toml` + `scenes/` + `scripts/`).
 pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), ProjectError> {
     init_logging();
+    let project_dir = project_dir.as_ref();
     let project = LoadedProject::load(project_dir)?;
 
     match mode {
         #[cfg(feature = "live_tools")]
-        RunMode::McpStdio => live_tools::run_mcp_stdio(&project)?,
+        RunMode::McpStdio => live_tools::run_mcp_stdio(&project, project_dir)?,
         RunMode::Screenshot {
             output_path,
             frames,
@@ -92,7 +93,7 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
         }
         #[cfg(feature = "live_tools")]
         RunMode::WindowedWithRpc => {
-            live_tools::run_rpc_window(&project, window_config(&project))?;
+            live_tools::run_rpc_window(&project, project_dir, window_config(&project))?;
         }
     }
 

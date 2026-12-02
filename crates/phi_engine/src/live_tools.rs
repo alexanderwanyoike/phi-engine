@@ -8,11 +8,14 @@ use phi_rpc::{GameLock, ProjectFolder, RpcDispatcher, RpcTcpServer};
 use crate::project::{LoadedProject, ProjectError};
 use crate::window::{run_windowed_with_rpc, WindowConfig};
 
-pub(crate) fn run_mcp_stdio(project: &LoadedProject) -> Result<(), ProjectError> {
+pub(crate) fn run_mcp_stdio(
+    project: &LoadedProject,
+    project_dir: &Path,
+) -> Result<(), ProjectError> {
     let window = &project.manifest.window;
     let mut app = project.build_app(true)?;
     app.startup();
-    let project_folder = ProjectFolder::new(&project.root_dir);
+    let project_folder = ProjectFolder::new(project_dir);
     let mut mcp = McpServer::new(window.width, window.height, project_folder);
     tracing::info!(project = %project.manifest.project.name, "Running project in headless MCP stdio mode");
     mcp.run_stdio(&mut app).expect("MCP stdio loop failed");
@@ -21,14 +24,15 @@ pub(crate) fn run_mcp_stdio(project: &LoadedProject) -> Result<(), ProjectError>
 
 pub(crate) fn run_rpc_window(
     project: &LoadedProject,
+    project_dir: &Path,
     config: WindowConfig,
 ) -> Result<(), ProjectError> {
     let app = project.build_app(false)?;
-    let (rpc_server, _lock) = start_rpc_server(&project.root_dir, config.width, config.height)?;
+    let (rpc_server, _lock) = start_rpc_server(project_dir, config.width, config.height)?;
     let session = rpc_server.session().clone();
     run_windowed_with_rpc(app, config, rpc_server);
     // The game has closed, so this is not an error of the game.
-    if let Err(err) = session.remove_from(&project.root_dir) {
+    if let Err(err) = session.remove_from(project_dir) {
         tracing::warn!(%err, "Could not remove the RPC session file");
     }
     Ok(())
