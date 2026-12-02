@@ -47,7 +47,8 @@ Phi Engine solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `
                                 ▼
 ┌────────────────────────────────────────────────────────────────┐
 │ Stage 5: Interface Pass (sRGB output, no tonemap, no bloom)    │
-│   Draws the shapes of each `UiDrawList` layer over the picture │
+│   Draws the shapes and then the text of each `UiDrawList`      │
+│   layer over the picture                                       │
 └────────────────────────────────────────────────────────────────┘
 ```
 
@@ -55,13 +56,26 @@ Phi Engine solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `
 
 `ui_pass.rs` draws the `UiDrawList` resource of `phi_ui` after the composite pass. The windowed and the headless renderers use the same pass, so `phi run --screenshot` and `render.capture` show the interface.
 
-- **Load, not clear**: the pass loads the output picture and draws over it. If the draw list has no shapes, the pass does not start.
-- **Layers**: the pass draws the layers in the order of the draw list. Each layer is one instanced draw of its shapes. Thus a later layer covers an earlier layer. The text of a layer will come after its shapes, in the same loop.
+- **Load, not clear**: the pass loads the output picture and draws over it. If the draw list has no shapes and no text, the pass does not start.
+- **Layers**: the pass draws the layers in the order of the draw list. Each layer is one instanced draw of its shapes, and then the text of that layer. Thus a later layer covers the shapes and the text of an earlier layer.
 - **Shapes**: `shaders/ui_shapes.wgsl` draws rounded rectangles, outlines, circles, diamonds, triangles and check marks with signed distance functions. The distances are in physical pixels, so each edge is soft for one pixel at each window size.
 - **Buffer**: all the shapes of a frame go into one instance vertex buffer. When a frame has more shapes than the buffer holds, the pass makes a larger buffer with the next power of two. The pass has no shape limit. `phi_ui` limits the number of elements.
 - **Colors**: interface colors are sRGB values, as in CSS. `UiColor::to_linear` changes them to linear values, and the sRGB output changes them back. Thus `#D98A4E` in the draw list is `#D98A4E` in the picture. The GPU blends in linear values, so a color that is not opaque and the soft edges of a shape blend in linear light. CSS blends in sRGB values, so these pixels are a little different from a browser.
+- **Text**: `ui_text.rs` draws text with `glyphon` 0.7 (MIT, Apache 2.0 or Zlib). Each layer has its own `glyphon` `TextRenderer`, because one renderer keeps the glyphs of only one `prepare` call. The pass does not shape text. It takes the shaped `cosmic_text::Buffer` of each text element from `UiLayout::text` and the `FontSystem` from `UiFonts` (see "Interface Text" below).
+- **Text colors**: the text color is an sRGB value, as for the shapes. `glyphon` changes it to a linear value for the sRGB output.
 - **WebGL2**: the pass uses one uniform buffer and one instance vertex buffer. It uses no storage buffers. On GLES and WebGL2, `wgpu` gives the first instance of each layer through the vertex buffer offset.
 - **Old HUD**: the `HudOverlay` bars still draw in the composite pass with `hud.wgsl`, until the examples use the interface.
+
+### Interface Text
+
+- **Fonts**: `UiFonts` holds one `cosmic_text::FontSystem`. It starts with an empty font database and adds Hanken Grotesk Regular and SemiBold, which are in `crates/phi_ui/fonts`. Then it adds the font files in the `[ui]` table of `phi.toml`, such as `fonts = ["fonts/NotoSansJP-Regular.ttf"]`. It never reads the fonts of the computer, so the text is the same on each system. `cosmic-text` uses the project fonts for letters that Hanken Grotesk does not have.
+- **Font errors**: if a font file of `phi.toml` is missing, cannot be read, or has no font in it, the project does not start. The error gives the path and the cause.
+- **Sizes**: text has three size tokens. `body` letters are 18 UI units high, `heading` letters are 1.35 times that, and `title` letters are 1.8 times that. The letter height is the cap height in the font file, so the font size is the letter height divided by the cap height. Thus `body` letters are 18 pixels high at 1920x1080 and 36 pixels high at 3840x2160. The text scale of the player multiplies all three sizes. `body` uses Regular, and `heading` and `title` use SemiBold.
+- **Layout**: a taffy measure function shapes each text element with `cosmic-text` and gives taffy its size. Text wraps at words in the width that the layout gives it, and a line break starts a new line.
+- **Atlas errors**: `glyphon` makes the glyph atlas larger when it is full, up to the largest texture of the GPU. If the atlas cannot become larger, the text of that layer does not draw, and the other layers still draw. The renderer logs the error once and keeps it in the `UiStatus` resource of `phi_ui`.
+- **One version**: `phi_ui` and `glyphon` must use the same `cosmic-text` version. [ADR 0006](adr/0006-one-cosmic-text-version.md) gives the reason.
+- **Font license**: Hanken Grotesk uses the SIL Open Font License 1.1. `crates/phi_ui/fonts/OFL.txt` is next to the font files. A game can include the fonts, but the fonts must not be sold alone.
+- **`&mut World`**: `glyphon` needs `&mut FontSystem` to prepare text. Thus `HeadlessRenderer::render_to_rgba8`, `render_to_png`, `render_to_png_bytes`, `WindowedRenderer::render` and `HdrPipeline::render_world` take `&mut World`.
 
 ### Screenshots at a Size
 
