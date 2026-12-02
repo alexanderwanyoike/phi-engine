@@ -1,6 +1,8 @@
 //! Tests that Rust stops the scripts of a `phi-engine` package with another script protocol.
 
+use std::fs::{self, File};
 use std::path::Path;
+use std::time::{Duration, SystemTime};
 
 use phi_core::{App, Name};
 use phi_scene::ScenePlugin;
@@ -26,9 +28,8 @@ fn last_error(app: &App) -> &str {
         .expect("the scripts did not stop with an error")
 }
 
-fn expect_stopped(app: &App) {
-    let spawned = app
-        .world
+fn spawned_while_running(app: &App) -> usize {
+    app.world
         .entities()
         .into_iter()
         .filter(|&entity| {
@@ -36,8 +37,15 @@ fn expect_stopped(app: &App) {
                 .get_component::<Name>(entity)
                 .is_some_and(|name| name.0 == "still running")
         })
-        .count();
-    assert_eq!(spawned, 0, "the scripts continued after the error");
+        .count()
+}
+
+fn expect_stopped(app: &App) {
+    assert_eq!(
+        spawned_while_running(app),
+        0,
+        "the scripts continued after the error"
+    );
 }
 
 #[test]
@@ -92,4 +100,33 @@ fn scripts_without_the_runtime_get_the_register_components_hint() {
         error.contains("did scripts/index.ts call registerComponents from phi-engine/scene?"),
         "the error does not give the hint: {error}"
     );
+}
+
+#[test]
+fn a_reload_with_another_protocol_version_stops_the_old_scripts() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("protocol_reload");
+    fs::create_dir_all(&folder).unwrap();
+    let entry_file = folder.join("index.js");
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/other_protocol/index.js");
+    let other_protocol = fs::read_to_string(fixture).unwrap();
+    let this_protocol =
+        other_protocol.replace("__phiProtocolVersion = 999", "__phiProtocolVersion = 1");
+    fs::write(&entry_file, this_protocol).unwrap();
+
+    let mut app = App::new();
+    app.add_plugin(ScenePlugin)
+        .add_plugin(ScriptPlugin::new(&entry_file));
+    app.step_frames(3, 1.0 / 60.0);
+    assert!(spawned_while_running(&app) > 0, "the scripts did not run");
+
+    fs::write(&entry_file, other_protocol).unwrap();
+    File::options()
+        .write(true)
+        .open(&entry_file)
+        .unwrap()
+        .set_modified(SystemTime::now() + Duration::from_secs(10))
+        .unwrap();
+    app.step_frames(3, 1.0 / 60.0);
+    expect_stopped(&app);
 }
