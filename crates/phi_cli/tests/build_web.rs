@@ -344,3 +344,28 @@ fn the_cargo_settings_of_the_current_folder_do_not_change_the_engine_build() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
 }
+
+#[test]
+fn the_web_build_copies_the_font_files_that_phi_toml_lists() {
+    let work = work_folder("fonts");
+    let project = work.join("game");
+    copy_fixture("web_two_scenes", &project);
+    let font = fs::read(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../phi_ui/fonts/HankenGrotesk-SemiBold.ttf"),
+    )
+    .expect("a font file");
+    fs::create_dir_all(project.join("fonts")).expect("the fonts folder");
+    fs::write(project.join("fonts/Title.ttf"), &font).expect("the font of the project");
+    let mut manifest = fs::read_to_string(project.join("phi.toml")).expect("phi.toml");
+    manifest.push_str("\n[ui]\nfonts = [\"fonts/Title.ttf\"]\n");
+    fs::write(project.join("phi.toml"), manifest).expect("the font in phi.toml");
+    let out = work.join("web");
+
+    let output = build_web(&project, &out);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
+    assert!(
+        fs::read(out.join("game/fonts/Title.ttf")).ok() == Some(font),
+        "game/fonts/Title.ttf is missing or is not the font of the project"
+    );
+}
