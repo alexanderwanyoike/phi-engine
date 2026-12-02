@@ -3,11 +3,11 @@ use phi_input::InputState;
 use phi_scene::PostProcessSettings;
 use winit::keyboard::KeyCode as WinitKey;
 
-use crate::host_request::HostRequest;
 use crate::key_map::map_winit_key;
 
-/// Gives a key press or release of the window to the game.
-pub(crate) fn key_input(world: &mut World, code: WinitKey, pressed: bool) -> Option<HostRequest> {
+/// Gives a key press or release of the window to the game. Escape is the pause action of the
+/// game, so the window closes only with its close button or `Game.quit()`.
+pub(crate) fn key_input(world: &mut World, code: WinitKey, pressed: bool) {
     if pressed && (code == WinitKey::Equal || code == WinitKey::Minus) {
         if let Some(pp) = world.get_resource_mut::<PostProcessSettings>() {
             let delta = if code == WinitKey::Equal { 0.1 } else { -0.1 };
@@ -20,7 +20,6 @@ pub(crate) fn key_input(world: &mut World, code: WinitKey, pressed: bool) -> Opt
             input.set_key(mapped, pressed);
         }
     }
-    None
 }
 
 #[cfg(test)]
@@ -37,7 +36,7 @@ mod tests {
         let mut app = App::new();
         app.add_plugin(InputPlugin::default()).add_plugin(UiPlugin);
 
-        assert_eq!(key_input(&mut app.world, WinitKey::Escape, true), None);
+        key_input(&mut app.world, WinitKey::Escape, true);
         app.tick(1.0 / 60.0);
 
         let input = app.world.get_resource::<InputState>().unwrap();
