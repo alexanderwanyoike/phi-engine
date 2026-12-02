@@ -163,3 +163,11 @@ fn scene_load_reads_a_scene_in_the_project() {
     let result = load_scene(&project, Path::new("scenes/extra.json")).unwrap();
     assert_eq!(result["loaded_entities"], 1);
 }
+
+#[test]
+fn a_capture_name_cannot_be_a_windows_device() {
+    let project = project("capture_device");
+    for name in ["CON.png", "nul.png", "Com1.png", "LPT9.png", "aux.png", "prn.png"] {
+        assert!(capture(&project, json!({ "file_name": name })).is_err(), "{name}");
+    }
+}
