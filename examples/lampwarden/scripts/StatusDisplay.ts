@@ -49,7 +49,7 @@ export class StatusDisplay extends Component {
       fill: index < this.night.number ? 1 : 0,
       color: NIGHT,
     }));
-    Hud.setBars([oil, ...lamps, ...nights], `Lampwarden: ${this.message()}`);
+    Hud.setBars([oil, ...lamps, ...nights], this.message());
   }
 
   private message(): string {
@@ -61,9 +61,9 @@ export class StatusDisplay extends Component {
       case "dawn":
         return "Dawn";
       case "lost":
-        return "The lantern went out. Press Space to try again";
+        return "The lantern went out. Press Space, or A on a gamepad, to try again";
       case "won":
-        return "You kept the light. Press Space to play again";
+        return "You kept the light. Press Space, or A on a gamepad, to play again";
     }
   }
 }

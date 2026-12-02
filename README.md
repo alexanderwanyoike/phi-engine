@@ -19,7 +19,7 @@ cargo run -p phi_cli -- run examples/neon_survivors
 # Play Example #2: Crystal Runner 3D (3D hovercraft game, PBR + dynamic point lights)
 cargo run -p phi_cli -- run examples/crystal_runner_3d
 
-# Play Example #3: Lampwarden (light all five lamps before your oil runs out)
+# Play Lampwarden (light all five lamps before your oil runs out)
 cargo run -p phi_cli -- run examples/lampwarden
 
 # Scaffold a brand-new 2D or 3D game project

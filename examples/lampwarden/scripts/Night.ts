@@ -48,6 +48,8 @@ export class Night extends Component {
   }
 
   override onFixedUpdate(dt: number): void {
+    // The first Glooms are added here, not in onStart(). An entity that onStart() adds can get an
+    // update before its own onStart(), and the Glooms need their onStart() first.
     if (!this.hasStarted) {
       this.hasStarted = true;
       this.startNight(1);

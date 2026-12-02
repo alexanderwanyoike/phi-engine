@@ -7,16 +7,19 @@ import { PlayState } from "./PlayState";
 import { SafeLights } from "./SafeLights";
 import { Warden } from "./Warden";
 
+/** The height of the centre of a Gloom above the ground. */
+export const GLOOM_HEIGHT = 0.75;
+
 /** Hunts the warden in the dark and takes lantern oil. */
 export class Gloom extends Component {
-  public speed = 2.2;
+  /** The gate sets the speed for each night. */
+  public speed = 0;
   public sight = 8;
   public reach = 1;
   public radius = 0.45;
   public oilTaken = 12;
   public knockback = 9;
   public secondsToRest = 2.6;
-  public height = 0.75;
 
   private home = new Vector2();
   private restSeconds = 0;
@@ -47,7 +50,7 @@ export class Gloom extends Component {
   }
 
   override onUpdate(_dt: number): void {
-    this.transform3d.y = this.height + Math.sin(Time.elapsed * 3 + this.home.x) * 0.08;
+    this.transform3d.y = GLOOM_HEIGHT + Math.sin(Time.elapsed * 3 + this.home.x) * 0.08;
   }
 
   private chooseDirection(): Vector2 {

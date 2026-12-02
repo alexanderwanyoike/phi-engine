@@ -7,7 +7,6 @@ import { Warden } from "./Warden";
 
 /** A lamp that the warden lights with oil. It burns for a limited time. */
 export class Lamp extends Component {
-  public burnSeconds = 60;
   public secondsToLight = 1.1;
   public oilToLight = 12;
   public reach = 1.9;
@@ -15,6 +14,8 @@ export class Lamp extends Component {
   public brightness = 16;
   public glow = 1.6;
 
+  /** The night sets this with reset(). */
+  private burnSeconds = 0;
   private secondsLeft = 0;
   private lightingSeconds = 0;
   private warden!: Warden;
