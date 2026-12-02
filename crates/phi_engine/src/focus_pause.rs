@@ -10,6 +10,7 @@ pub(crate) struct FocusPause {
     had_focus: bool,
     focused: bool,
     visible: bool,
+    pauses_game: bool,
 }
 
 impl Default for FocusPause {
@@ -18,11 +19,22 @@ impl Default for FocusPause {
             had_focus: false,
             focused: false,
             visible: true,
+            pauses_game: true,
         }
     }
 }
 
 impl FocusPause {
+    /// For a game that an RPC client controls with `phi run --rpc`. The client steps the game
+    /// from another window, so a lost focus only releases the input.
+    #[cfg(feature = "live_tools")]
+    pub(crate) fn remote_controlled() -> Self {
+        Self {
+            pauses_game: false,
+            ..Self::default()
+        }
+    }
+
     pub(crate) fn set_focused(&mut self, world: &mut World, focused: bool) {
         self.had_focus |= focused;
         self.focused = focused;
@@ -38,6 +50,9 @@ impl FocusPause {
         let has_focus = self.visible && (self.focused || !self.had_focus);
         if let Some(input) = world.get_resource_mut::<InputState>() {
             input.set_focused(has_focus);
+        }
+        if !self.pauses_game {
+            return;
         }
         let time = world.resource_or_default::<Time>();
         if has_focus {

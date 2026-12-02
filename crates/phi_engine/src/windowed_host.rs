@@ -34,7 +34,7 @@ pub(crate) struct WindowedHost<L: HostListener> {
     window_size: (f32, f32),
     focus: FocusPause,
     #[cfg(feature = "live_tools")]
-    pub(crate) rpc_server: Option<RpcTcpServer>,
+    rpc_server: Option<RpcTcpServer>,
 }
 
 impl<L: HostListener> WindowedHost<L> {
@@ -60,6 +60,14 @@ impl<L: HostListener> WindowedHost<L> {
             #[cfg(feature = "live_tools")]
             rpc_server: None,
         }
+    }
+
+    /// Lets the RPC server answer its requests before each frame. A lost focus does not pause
+    /// the game then.
+    #[cfg(feature = "live_tools")]
+    pub(crate) fn control_remotely(&mut self, rpc_server: RpcTcpServer) {
+        self.rpc_server = Some(rpc_server);
+        self.focus = FocusPause::remote_controlled();
     }
 }
 
