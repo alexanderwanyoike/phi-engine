@@ -25,7 +25,15 @@ fi
 (cd "$repository/sdk" && npm pack --pack-destination "$work" >/dev/null)
 package=("$work"/phi-engine-*.tgz)
 
-for template in $("$phi" new --list | awk '{ print $1 }'); do
+# A failed `phi new --list` stops the script here, because set -e covers an assignment.
+listing="$("$phi" new --list)"
+mapfile -t templates < <(printf '%s\n' "$listing" | awk 'NF { print $1 }')
+if [ "${#templates[@]}" -eq 0 ]; then
+  echo "phi new --list gave no templates." >&2
+  exit 1
+fi
+
+for template in "${templates[@]}"; do
   echo "== $template"
   project="$work/$template/game"
   "$phi" new "$project" --template "$template"
