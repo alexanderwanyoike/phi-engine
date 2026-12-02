@@ -199,6 +199,10 @@ impl InputState {
             InputBinding::Key(k) => self.keys_down.contains(k),
             InputBinding::Mouse(m) => self.mouse_down.contains(m),
             InputBinding::Gamepad(g) => self.gamepad_buttons_down.contains(g),
+            InputBinding::GamepadStick(direction) => {
+                let (axis, sign) = direction.axis();
+                self.gamepad_axis(axis) * sign >= STICK_PRESS
+            }
         }
     }
 

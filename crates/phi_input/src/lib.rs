@@ -6,11 +6,13 @@ mod devices;
 mod gamepad;
 mod input_device;
 mod state;
+mod stick_direction;
 
 pub use action_map::{AxisConfig, InputBinding, InputMap};
 pub use devices::{GamepadAxis, GamepadButton, KeyCode, MouseButton};
 pub use input_device::InputDevice;
 pub use state::{InputSnapshot, InputState};
+pub use stick_direction::StickDirection;
 
 use phi_core::{App, Plugin, Stage};
 

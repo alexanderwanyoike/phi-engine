@@ -16,7 +16,9 @@ pub(crate) fn captured_keys(map: &InputMap) -> Vec<String> {
         .filter_map(|binding| match binding {
             InputBinding::Key(KeyCode::Tab) => None,
             InputBinding::Key(key) => Some(dom_key_codes(*key)),
-            InputBinding::Mouse(_) | InputBinding::Gamepad(_) => None,
+            InputBinding::Mouse(_) | InputBinding::Gamepad(_) | InputBinding::GamepadStick(_) => {
+                None
+            }
         })
         .flatten()
         .copied()
