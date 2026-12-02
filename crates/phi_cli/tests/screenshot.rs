@@ -10,7 +10,12 @@ fn fixture(name: &str) -> PathBuf {
 }
 
 fn run_screenshot(project: &str) -> (Output, PathBuf) {
-    let picture = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{project}.png"));
+    run_screenshot_with(project, project, &[])
+}
+
+/// `name` keeps the pictures of tests that run at the same time apart.
+fn run_screenshot_with(project: &str, name: &str, options: &[&str]) -> (Output, PathBuf) {
+    let picture = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}.png"));
     let _ = std::fs::remove_file(&picture);
     let output = Command::new(env!("CARGO_BIN_EXE_phi"))
         .arg("run")
@@ -19,9 +24,17 @@ fn run_screenshot(project: &str) -> (Output, PathBuf) {
         .arg(&picture)
         .arg("--frames")
         .arg("10")
+        .args(options)
         .output()
         .expect("the phi binary runs");
     (output, picture)
+}
+
+/// The width and height in the IHDR chunk, which is first in each PNG file.
+fn png_size(picture: &Path) -> (u32, u32) {
+    let bytes = std::fs::read(picture).expect("the picture");
+    let number = |at: usize| u32::from_be_bytes(bytes[at..at + 4].try_into().expect("4 bytes"));
+    (number(16), number(20))
 }
 
 #[test]
@@ -46,4 +59,33 @@ fn a_run_with_no_script_error_saves_the_picture() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
     assert!(picture.is_file(), "no picture at {}", picture.display());
+}
+
+#[test]
+fn the_size_option_sets_the_size_of_the_picture() {
+    let (output, picture) =
+        run_screenshot_with("screenshot_ok", "size_option", &["--size", "96x48"]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
+    assert_eq!(png_size(&picture), (96, 48));
+}
+
+#[test]
+fn a_wrong_size_stops_the_run_with_a_clear_error() {
+    // The headless renderer makes no picture smaller than 16 pixels on a side.
+    for size in ["96", "96x", "0x48", "8x48", "wide"] {
+        let (output, picture) =
+            run_screenshot_with("screenshot_ok", "wrong_size", &["--size", size]);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "--size {size}, stderr: {stderr}"
+        );
+        assert!(
+            stderr.contains("WIDTHxHEIGHT"),
+            "--size {size} gave no clear error: {stderr}"
+        );
+        assert!(!picture.exists(), "--size {size} made a picture");
+    }
 }

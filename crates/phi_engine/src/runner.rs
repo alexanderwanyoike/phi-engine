@@ -22,6 +22,8 @@ pub enum RunMode {
     Screenshot {
         output_path: PathBuf,
         frames: u32,
+        /// The width and height of the picture. `None` uses the window size of the project.
+        size: Option<(u32, u32)>,
     },
     #[cfg(feature = "live_tools")]
     McpStdio,
@@ -49,6 +51,7 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
         RunMode::Screenshot {
             output_path,
             frames,
+            size,
         } => {
             let mut app = project.build_app(true)?;
             app.startup();
@@ -66,7 +69,8 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
                 width,
                 height,
             } = window_config(&project);
-            let renderer = HeadlessRenderer::new(width, height)
+            let (width, height) = size.unwrap_or((width, height));
+            let mut renderer = HeadlessRenderer::new(width, height)
                 .expect("failed to initialize headless renderer");
             renderer
                 .render_to_png(&app.world, &output_path)

@@ -23,7 +23,8 @@ We harden Phi Engine by **building real games** at every milestone.
 - [x] Live `--mcp` stdio mode + automated headless MCP render & scene mutation tests
 - [ ] HUD / text rendering overlay (score, wave, HP bar) + enemy collision damage / game-over restart loop
   - [x] `phi_ui`: interface tree, `taffy` layout of rows and columns, scale rule, draw list, overflow and contrast reports
-  - [ ] Interface pass in `phi_render`, text with `glyphon`, script bridge, focus and menus
+  - [x] Interface pass in `phi_render` for the shapes of each layer, and `phi run --screenshot --size`
+  - [ ] Text with `glyphon`, script bridge, focus and menus
 - [ ] Texture & spritesheet support alongside analytical SDF shapes
 
 ## Milestone 2 — Dogfood Game #2: *Stylized 3D Arena* + Visual Editor

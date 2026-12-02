@@ -40,13 +40,13 @@ impl RpcDispatcher {
         }
     }
 
-    fn ensure_renderer(&mut self) -> Result<&HeadlessRenderer, String> {
+    fn ensure_renderer(&mut self) -> Result<&mut HeadlessRenderer, String> {
         if self.renderer.is_none() {
             let r = HeadlessRenderer::new(self.capture_width, self.capture_height)
                 .map_err(|e| e.to_string())?;
             self.renderer = Some(r);
         }
-        Ok(self.renderer.as_ref().expect("renderer just initialized"))
+        Ok(self.renderer.as_mut().expect("renderer just initialized"))
     }
 
     pub fn dispatch(

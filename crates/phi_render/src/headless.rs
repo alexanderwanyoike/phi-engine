@@ -17,9 +17,12 @@ pub struct HeadlessRenderer {
 }
 
 impl HeadlessRenderer {
+    /// The smallest width and height. A smaller size gives a picture of this size.
+    pub const MIN_SIDE: u32 = 16;
+
     pub fn new(width: u32, height: u32) -> Result<Self, RenderError> {
-        let w = width.max(16);
-        let h = height.max(16);
+        let w = width.max(Self::MIN_SIDE);
+        let h = height.max(Self::MIN_SIDE);
         let adapter = crate::gpu::headless_adapter().ok_or(RenderError::NoAdapter)?;
 
         let info = adapter.get_info();
@@ -73,7 +76,7 @@ impl HeadlessRenderer {
         (self.width, self.height)
     }
 
-    pub fn render_to_rgba8(&self, world: &World) -> Result<Vec<u8>, RenderError> {
+    pub fn render_to_rgba8(&mut self, world: &World) -> Result<Vec<u8>, RenderError> {
         self.pipeline
             .render_world(&self.device, &self.queue, world, &self.output_view);
 
@@ -140,20 +143,24 @@ impl HeadlessRenderer {
         Ok(pixels)
     }
 
-    fn render_image(&self, world: &World) -> Result<image::RgbaImage, RenderError> {
+    fn render_image(&mut self, world: &World) -> Result<image::RgbaImage, RenderError> {
         let pixels = self.render_to_rgba8(world)?;
         image::RgbaImage::from_raw(self.width, self.height, pixels)
             .ok_or(RenderError::ReadbackFailed)
     }
 
     /// Saves the frame in the format of the file name. Phi can encode only PNG files.
-    pub fn render_to_png(&self, world: &World, path: impl AsRef<Path>) -> Result<(), RenderError> {
+    pub fn render_to_png(
+        &mut self,
+        world: &World,
+        path: impl AsRef<Path>,
+    ) -> Result<(), RenderError> {
         self.render_image(world)?.save(path)?;
         Ok(())
     }
 
     /// Renders a frame and returns it as a PNG file in memory.
-    pub fn render_to_png_bytes(&self, world: &World) -> Result<Vec<u8>, RenderError> {
+    pub fn render_to_png_bytes(&mut self, world: &World) -> Result<Vec<u8>, RenderError> {
         let img = self.render_image(world)?;
         let mut png = std::io::Cursor::new(Vec::new());
         img.write_to(&mut png, image::ImageFormat::Png)?;
