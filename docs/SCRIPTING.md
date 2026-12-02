@@ -110,6 +110,8 @@ When the script bundle loads, the runtime in the package sets the global `__phiP
 
 If the versions are different, or if the package sets no version, Rust stops the scripts. A reload with another version also stops the scripts of the old bundle. After a failed load, Rust waits for a script change before it loads the scripts again. The error gives both versions. It tells the developer to run `yarn add phi-engine@<engine version>` or to update phi. Then the developer starts the game again.
 
+In a browser, the page loads the bundle before `start`. The browser script host reads the same global before the first step. A different version gives the `script` error kind, and the game stops.
+
 Change `SCRIPT_PROTOCOL_VERSION` in `crates/phi_script/src/protocol.rs` and `PROTOCOL_VERSION` in `sdk/runtime/protocol.ts` together. Change them when one side can no longer read the data of the other side.
 
 ### Changes from Other Tools
