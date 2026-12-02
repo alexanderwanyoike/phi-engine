@@ -1,5 +1,6 @@
 [project]
-name = "template-3d"
+# The window title shows the name.
+name = "template-3d" # phi new sets this to the name of the new folder
 entry_scene = "scenes/main.scene.json"
 scripts_entry = "scripts/index.ts"
 

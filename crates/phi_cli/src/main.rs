@@ -1,9 +1,11 @@
 //! Unified `phi` CLI & game runner:
 //!   phi run <project_dir> [--screenshot out.png] [--frames N] [--mcp] [--rpc]
-//!   phi new <dir> [--3d]
+//!   phi new <dir> [--template <name>] | phi new --list
 //!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|capture|step|mcp-bridge>
 
-mod scaffold;
+mod new_project_error;
+mod package_name;
+mod templates;
 
 use std::path::{Path, PathBuf};
 
@@ -18,7 +20,8 @@ fn print_usage() {
          \n\
          Usage:\n\
          \tphi run <project_dir> [options]     Run a Phi game project (phi.toml)\n\
-         \tphi new <dir> [--3d]                Scaffold a new 2D or 3D Phi game project\n\
+         \tphi new <dir> [--template <name>]   Make a project from a template (default: 2d)\n\
+         \tphi new --list                      List the templates\n\
          \tphi rpc [--project <dir>] <cmd>     Control a game that uses --rpc (default: this directory)\n\
          \n\
          Run Options:\n\
@@ -70,32 +73,71 @@ fn run_mode(args: &[String]) -> RunMode {
 }
 
 fn handle_new(args: &[String]) {
-    let Some(target) = args.first() else {
-        eprintln!("Missing target directory. Example: phi new my_game [--3d]");
-        std::process::exit(1);
-    };
-    let is_3d = args.iter().any(|a| a == "--3d");
-    let target_path = PathBuf::from(target);
-    let sdk_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(|p| p.parent())
-        .map(|root| root.join("sdk"))
-        .unwrap_or_else(|| PathBuf::from("sdk"));
-
-    match scaffold::create_project(&target_path, is_3d, &sdk_path.to_string_lossy()) {
-        Ok(()) => {
-            println!(
-                "Created {} Phi project at {}\nRun it with: phi run {}",
-                if is_3d { "3D" } else { "2D" },
-                target_path.display(),
-                target_path.display()
-            );
-        }
-        Err(err) => {
-            eprintln!("Failed to scaffold project: {err}");
+    if args.iter().any(|arg| arg == "--list") {
+        if args.len() > 1 {
+            eprintln!("--list takes no other arguments\nUsage: phi new --list");
             std::process::exit(1);
         }
+        match templates::list() {
+            Ok(list) => {
+                for info in list {
+                    println!("{:<6} {}", info.name, info.description);
+                }
+            }
+            Err(err) => {
+                eprintln!("{err}");
+                std::process::exit(1);
+            }
+        }
+        return;
     }
+    let (target, template) = match new_project_args(args) {
+        Ok(parsed) => parsed,
+        Err(message) => {
+            eprintln!("{message}\nUsage: phi new <dir> [--template <name>] | phi new --list");
+            std::process::exit(1);
+        }
+    };
+    if let Err(err) = templates::create(&target, &template) {
+        eprintln!("Could not make the project: {err}");
+        std::process::exit(1);
+    }
+    let folder = target.display().to_string();
+    let cd_folder = if folder.contains(char::is_whitespace) {
+        format!("\"{folder}\"")
+    } else {
+        folder.clone()
+    };
+    println!(
+        "Made {folder} from the {template} template.\nNext steps:\n  cd {cd_folder}\n  yarn install\n  phi run ."
+    );
+}
+
+fn new_project_args(args: &[String]) -> Result<(PathBuf, String), String> {
+    let mut target = None;
+    let mut template = None;
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        match arg.as_str() {
+            "--template" => {
+                let name = rest.next().ok_or("--template needs a name")?;
+                if template.replace(name.clone()).is_some() {
+                    return Err("give --template only one time".to_string());
+                }
+            }
+            option if option.starts_with("--") => return Err(format!("unknown option {option}")),
+            folder => {
+                if target.replace(PathBuf::from(folder)).is_some() {
+                    return Err("give only one folder".to_string());
+                }
+            }
+        }
+    }
+    let target = target.ok_or("give the folder of the new project")?;
+    Ok((
+        target,
+        template.unwrap_or_else(|| templates::DEFAULT_TEMPLATE.to_string()),
+    ))
 }
 
 /// Separates `--project <dir>` from the other arguments of `phi rpc`.
