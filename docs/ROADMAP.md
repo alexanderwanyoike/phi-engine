@@ -33,7 +33,8 @@ We harden Phi Engine by **building real games** at every milestone.
 - [ ] `phi_physics`: Optional `rapier2d` and `rapier3d` plugins
 - [ ] `phi_editor`: Docked `egui` visual editor plugin (live viewport, hierarchy, inspector, bloom/saturation sliders, live TCP MCP attach)
 - [x] Browser JS bridge: `phi_web` runs Lampwarden and its scripts in a page through WebGL2, and Playwright checks it in CI
-- [ ] WebAssembly build pipeline (`phi build --web`) and loader page
+- [x] `phi build --web` makes the static files of a web game, and CI checks the gzip size of Lampwarden
+- [ ] Loader page with Play, progress, errors and the content security policy
 
 ## Milestone 3 — Dogfood Game #3: *LAN & Dedicated Server Multiplayer*
 - [ ] `phi_net`: UDP socket transport + LAN discovery + WebSocket/WebTransport bridge for WASM

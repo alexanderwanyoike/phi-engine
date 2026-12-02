@@ -105,8 +105,21 @@ start(canvas: HTMLCanvasElement, files: GameFiles, callbacks: GameCallbacks): Pr
 ```
 
 * `GameFiles` has `manifest` (the text of `phi.toml`) and `scenes` (the text of each scene by project path).
-* The page must load the script bundle of the game with a `<script>` tag before `start`. The bundle is CommonJS, so the page sets `module` and `exports` first.
+* The page must load the script bundle of the game with a `<script>` tag before `start`. The bundle is CommonJS, so the page first loads the shim that sets `module` and `exports`.
 * The promise gives a `GameHandle` with `stop()` and `capturedKeys()` when the graphics are ready. `capturedKeys()` gives the `KeyboardEvent.code` of each key in the input map.
 * The promise rejects with an `Error` that has a `kind`: `missing-file` (with the path), `no-graphics`, `script` or `engine`. After the start, `callbacks.onError` gets each error that stops the game. A Rust panic goes to the console and has the `engine` kind. Before the start, it rejects the promise. After the start, it goes to `onError`.
 
-`tests/web` has a test page and Playwright tests that start Lampwarden in Chromium through WebGL2. `scripts/build-web-test.sh` builds the page files.
+`tests/web` has a test page and Playwright tests that start Lampwarden in Chromium through WebGL2. `phi build --web` makes the page files.
+
+## Web Build (`phi build --web`)
+
+`phi build --web <project> --out <dir>` in `phi_cli` makes a folder of static files:
+
+* `phi_web_bg.wasm` and `phi_web.js`: the engine and its bindings. Until Phi has prebuilt engine files, the command compiles `phi_web` from the repository that `phi` was built from. It uses `cargo build --release`, the `wasm-bindgen` CLI at the version of the crate in `Cargo.lock`, and `wasm-opt -Oz`.
+* `game/phi.toml`, `game/scenes/*.scene.json`: the project files, read by `ProjectSources` as the desktop reads them.
+* `game/scripts.js`: the minified Bun bundle, with the same options as the desktop. The command loads it in QuickJS first, so a `phi-engine` package of another script protocol stops the build.
+* `game/shim.js`: `COMMONJS_SHIM`, the same CommonJS globals that QuickJS gets.
+* `index.html`: a plain page that starts the game. The loader page will replace it.
+* `files.json`: the path and size of each other file. It also marks the folder as a web build, so a later build can replace it. The command does not write to a folder with other files.
+
+Before the build, the command checks for Bun, `wasm-opt`, the `wasm-bindgen` version and the `phi-engine` package, and says what to install. After the build, it shows the gzip size of each file. It fails if the total is above `max_gzip_kb` in the `[web]` table of `phi.toml` (default 1500 kB).
