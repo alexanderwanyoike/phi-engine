@@ -11,6 +11,7 @@ pub use session::{ConnectedClient, NetClient, NetServer};
 pub use transport::UdpTransport;
 pub use transport::{NetError, NetTransport};
 
+#[cfg(not(target_arch = "wasm32"))]
 use phi_core::{App, Plugin, Stage, Time};
 
 /// Plugin turning any headless `phi_core::App` into an authoritative UDP dedicated server.

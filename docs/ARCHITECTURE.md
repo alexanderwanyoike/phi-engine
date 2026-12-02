@@ -27,7 +27,7 @@ Startup (runs once at boot)
 
 Because `App::tick(dt)` is completely decoupled from OS windowing, the exact same engine runs in four modes:
 1. **Windowed Desktop Game** (`winit` + `wgpu` + QuickJS + `gilrs` + audio)
-2. **WebAssembly Browser Game** (`winit` web canvas + `wgpu` WebGPU/WebGL2 + native browser JS)
+2. **WebAssembly Browser Game** (`winit` web canvas + `wgpu` WebGL2 + native browser JS)
 3. **Headless Dedicated Server** (no renderer, no audio — pure simulation + sockets)
 4. **Headless Agentic / CI Mode** (offscreen `wgpu` Vulkan/lavapipe + `phi_mcp` stdio server for live inspection, screenshots, and automated playtesting)
 
@@ -62,7 +62,7 @@ flow through **`phi_scene::SceneCommand`**. This guarantees 100% parity between 
 
 | Subsystem | Desktop (Win / Mac / Linux) | WebAssembly (Browser) |
 | :--- | :--- | :--- |
-| Graphics | `wgpu` (Vulkan / DX12 / Metal) | `wgpu` (WebGPU / WebGL2) |
+| Graphics | `wgpu` (Vulkan / DX12 / Metal) | `wgpu` (WebGL2 first, WebGPU after tests on more devices) |
 | Windowing | `winit` | `winit` (`<canvas>`) |
 | Game Logic | TypeScript → JS in embedded QuickJS (`rquickjs`) | TypeScript → JS in browser's native JS engine (`wasm-bindgen`) |
 | Gamepads | `gilrs` | Browser Gamepad API |

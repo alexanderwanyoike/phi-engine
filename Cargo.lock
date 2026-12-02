@@ -1736,12 +1736,14 @@ dependencies = [
  "phi_scene",
  "phi_script",
  "phi_ui",
+ "pollster",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
  "toml",
  "tracing",
  "tracing-subscriber",
+ "web-time",
  "winit",
 ]
 

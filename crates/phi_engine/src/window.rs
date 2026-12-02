@@ -1,11 +1,11 @@
 use std::sync::Arc;
-use std::time::Instant;
 
 use phi_core::{App, Vec2};
 use phi_input::{InputState, KeyCode, MouseButton as PhiMouseButton};
 use phi_render::WindowedRenderer;
 use phi_rpc::RpcTcpServer;
 use phi_scene::{HudOverlay, PostProcessSettings};
+use web_time::Instant;
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::{ElementState, MouseButton, WindowEvent};
@@ -114,8 +114,8 @@ impl ApplicationHandler for WindowedHost {
         );
         let size = window.inner_size();
         self.window_size = (size.width as f32, size.height as f32);
-        let renderer =
-            WindowedRenderer::new(Arc::clone(&window)).expect("failed to initialize wgpu renderer");
+        let renderer = pollster::block_on(WindowedRenderer::new(Arc::clone(&window)))
+            .expect("failed to initialize wgpu renderer");
         self.window = Some(window);
         self.renderer = Some(renderer);
         self.last_frame = Instant::now();
