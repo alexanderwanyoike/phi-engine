@@ -33,7 +33,7 @@ impl EngineSource {
         }
     }
 
-    /// The version of the wasm-bindgen crate in `Cargo.lock`. The CLI must have the same version.
+    /// The version of the wasm-bindgen crate in `Cargo.lock`.
     pub fn wasm_bindgen_version(&self) -> Result<String, WebBuildError> {
         let path = self.root.join("Cargo.lock");
         let text = std::fs::read_to_string(&path).map_err(WebBuildError::io(&path))?;
