@@ -72,7 +72,8 @@ fn the_size_option_sets_the_size_of_the_picture() {
 
 #[test]
 fn a_wrong_size_stops_the_run_with_a_clear_error() {
-    for size in ["96", "96x", "0x48", "wide"] {
+    // The headless renderer makes no picture smaller than 16 pixels on a side.
+    for size in ["96", "96x", "0x48", "8x48", "wide"] {
         let (output, picture) =
             run_screenshot_with("screenshot_ok", "wrong_size", &["--size", size]);
         let stderr = String::from_utf8_lossy(&output.stderr);
