@@ -15,7 +15,12 @@ impl UiTree {
         Self::default()
     }
 
-    pub fn insert(&mut self, _id: ElementId, _element: Element) -> Result<(), UiTreeError> {
+    pub fn insert(&mut self, id: ElementId, element: Element) -> Result<(), UiTreeError> {
+        match element.parent {
+            Some(parent) => self.children.entry(parent).or_default().push(id),
+            None => self.layers.push(id),
+        }
+        self.elements.insert(id, element);
         Ok(())
     }
 
