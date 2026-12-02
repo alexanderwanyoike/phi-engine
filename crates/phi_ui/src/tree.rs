@@ -1,9 +1,18 @@
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::{Element, ElementId, ElementKind, ElementProps, LayerProps, UiTreeError};
 
+// One counter for all trees, so that a new tree never has the revision of an earlier tree,
+// and a layout of the earlier tree is never kept for it.
+static NEXT_REVISION: AtomicU64 = AtomicU64::new(0);
+
+fn next_revision() -> u64 {
+    NEXT_REVISION.fetch_add(1, Ordering::Relaxed)
+}
+
 /// The resource that holds all interface elements, as trees that start at a layer.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct UiTree {
     elements: HashMap<ElementId, Element>,
     children: HashMap<ElementId, Vec<ElementId>>,
@@ -16,7 +25,12 @@ impl UiTree {
     pub const MAX_ELEMENTS: usize = 4096;
 
     pub fn new() -> Self {
-        Self::default()
+        Self {
+            elements: HashMap::new(),
+            children: HashMap::new(),
+            layers: Vec::new(),
+            revision: next_revision(),
+        }
     }
 
     pub fn insert(&mut self, id: ElementId, element: Element) -> Result<(), UiTreeError> {
@@ -32,7 +46,7 @@ impl UiTree {
             None => self.layers.push(id),
         }
         self.elements.insert(id, element);
-        self.revision += 1;
+        self.revision = next_revision();
         Ok(())
     }
 
@@ -47,7 +61,7 @@ impl UiTree {
             return Err(UiTreeError::KindChange { id, from, to });
         }
         element.props = props;
-        self.revision += 1;
+        self.revision = next_revision();
         Ok(())
     }
 
@@ -68,11 +82,11 @@ impl UiTree {
             self.elements.remove(&next);
             doomed.extend(self.children.remove(&next).unwrap_or_default());
         }
-        self.revision += 1;
+        self.revision = next_revision();
         Ok(())
     }
 
-    /// A number that changes with each change to the tree.
+    /// A number that changes with each change to the tree. No two trees have the same revision.
     pub fn revision(&self) -> u64 {
         self.revision
     }
@@ -123,5 +137,11 @@ impl UiTree {
                 ElementProps::Layer(props) => Some((id, props)),
                 _ => None,
             })
+    }
+}
+
+impl Default for UiTree {
+    fn default() -> Self {
+        Self::new()
     }
 }
