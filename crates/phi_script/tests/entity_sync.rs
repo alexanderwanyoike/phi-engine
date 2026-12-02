@@ -1,6 +1,8 @@
 //! Tests how entities move between the Rust world and the scripts.
 
-use std::path::Path;
+use std::fs::{self, File};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 use phi_core::{App, Color, Entity, Tag, Transform2D, Transform3D, Vec2};
 use phi_input::InputPlugin;
@@ -16,10 +18,17 @@ fn start() -> (App, Entity) {
 
 /// Starts the scripts in a fixture folder, with the component on one entity.
 fn start_with(fixture: &str, component: &str) -> (App, Entity) {
-    let entry_file = Path::new(env!("CARGO_MANIFEST_DIR"))
+    start_with_file(&fixture_file(fixture), component)
+}
+
+fn fixture_file(fixture: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures")
         .join(fixture)
-        .join("index.ts");
+        .join("index.ts")
+}
+
+fn start_with_file(entry_file: &Path, component: &str) -> (App, Entity) {
     let mut app = App::new();
     app.add_plugin(ScenePlugin)
         .add_plugin(InputPlugin::default())
@@ -47,8 +56,20 @@ fn add_item(app: &mut App) -> Entity {
 
 fn run(app: &mut App) {
     app.step_frames(2, 1.0 / 60.0);
+    expect_no_error(app);
+}
+
+fn last_error(app: &App) -> Option<&str> {
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
-    assert!(runtime.last_error.is_none(), "{:?}", runtime.last_error);
+    runtime.last_error.as_deref()
+}
+
+fn expect_no_error(app: &App) {
+    assert_eq!(last_error(app), None);
+}
+
+fn expect_error(app: &App) {
+    assert!(last_error(app).is_some(), "the script step did not fail");
 }
 
 fn position(app: &App, entity: Entity) -> Vec2 {
@@ -56,6 +77,14 @@ fn position(app: &App, entity: Entity) -> Vec2 {
         .get_component::<Transform2D>(entity)
         .unwrap()
         .position
+}
+
+fn set_x(app: &mut App, entity: Entity, x: f32) {
+    app.world
+        .get_component_mut::<Transform2D>(entity)
+        .unwrap()
+        .position
+        .x = x;
 }
 
 #[test]
@@ -144,8 +173,7 @@ fn scripts_send_a_change_to_each_field() {
         );
         before = after;
     }
-    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
-    assert!(runtime.last_error.is_none(), "{:?}", runtime.last_error);
+    expect_no_error(&app);
 }
 
 #[test]
@@ -155,11 +183,14 @@ fn scripts_send_changes_again_after_rust_rejects_them() {
     app.world.insert_component(moved, Transform2D::default());
     app.world.insert_component(moved, script("MoveOnce"));
     app.step_frames(3, 1.0 / 60.0);
-    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
-    assert!(runtime.last_error.is_some(), "Rust did not reject the invalid number");
+    expect_error(&app);
 
     app.step_frames(3, 1.0 / 60.0);
     assert_eq!(position(&app, moved).x, 5.0);
+
+    set_x(&mut app, moved, 10.0);
+    app.step_frames(3, 1.0 / 60.0);
+    assert_eq!(position(&app, moved).x, 10.0);
 }
 
 /// Adds an entity that its script component rejects, and then an item.
@@ -171,8 +202,7 @@ fn start_with_rejected_entity() -> (App, Entity, Entity) {
     add_item(&mut app);
 
     app.step_frames(2, 1.0 / 60.0);
-    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
-    assert!(runtime.last_error.is_some(), "the scripts did not reject the entity");
+    expect_error(&app);
     assert_eq!(position(&app, counter).x, 0.0);
     (app, counter, rejected)
 }
@@ -212,14 +242,9 @@ fn a_script_error_does_not_send_accepted_changes_again() {
     app.world.insert_component(thrower, script("ThrowInUpdate"));
     app.step_frames(5, 1.0 / 60.0);
     assert_eq!(position(&app, entity).x, 5.0);
-    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
-    assert!(runtime.last_error.is_some(), "the script did not cause an error");
+    expect_error(&app);
 
-    app.world
-        .get_component_mut::<Transform2D>(entity)
-        .unwrap()
-        .position
-        .x = 10.0;
+    set_x(&mut app, entity, 10.0);
     app.step_frames(4, 1.0 / 60.0);
     assert_eq!(position(&app, entity).x, 10.0);
 }
@@ -229,8 +254,7 @@ fn scripts_keep_a_change_after_an_error_during_the_comparison() {
     let (mut app, entity) = start_with("comparison_error", "InvalidColor");
     app.world.insert_component(entity, Sprite2D::default());
     app.step_frames(2, 1.0 / 60.0);
-    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
-    assert!(runtime.last_error.is_some(), "the comparison did not cause an error");
+    expect_error(&app);
 
     app.step_frames(3, 1.0 / 60.0);
     assert_eq!(position(&app, entity).x, 5.0);
@@ -251,8 +275,7 @@ fn scripts_add_an_entity_once_when_they_reject_the_next_entity() {
     app.world.insert_component(rejected, script("StrictSpeed"));
     set_speed(&mut app, rejected, -1);
     app.step_frames(3, 1.0 / 60.0);
-    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
-    assert!(runtime.last_error.is_some(), "the scripts did not reject the entity");
+    expect_error(&app);
 
     set_speed(&mut app, rejected, 1);
     app.step_frames(2, 1.0 / 60.0);
@@ -265,8 +288,7 @@ fn scripts_start_an_entity_once_when_a_different_script_causes_an_error() {
     let thrower = app.world.spawn();
     app.world.insert_component(thrower, script("ThrowOnce"));
     app.step_frames(3, 1.0 / 60.0);
-    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
-    assert!(runtime.last_error.is_some(), "the script did not cause an error");
+    expect_error(&app);
     assert_eq!(position(&app, counter), Vec2::ONE);
 }
 
@@ -279,4 +301,51 @@ fn rust_sends_the_full_data_of_an_accepted_entity_only_once() {
     add_item(&mut app);
     run(&mut app);
     assert_eq!(position(&app, counter).x, 2.0);
+}
+
+#[test]
+fn scripts_do_not_send_an_unchanged_entity_after_they_add_it() {
+    let (mut app, _) = start_with("add_counter", "AddCounter");
+    let item = add_item(&mut app);
+    let rejected = app.world.spawn();
+    app.world.insert_component(rejected, script("StrictSpeed"));
+    set_speed(&mut app, rejected, -1);
+    app.step_frames(2, 1.0 / 60.0);
+    expect_error(&app);
+
+    // The scripts already added the item, so they have its old position.
+    set_x(&mut app, item, 3.0);
+    set_speed(&mut app, rejected, 1);
+    app.step_frames(2, 1.0 / 60.0);
+    assert_eq!(position(&app, item).x, 3.0);
+}
+
+#[test]
+fn a_reload_sends_the_current_data_of_all_entities_again() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("reload");
+    let entry_file = folder.join("index.ts");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(
+        &entry_file,
+        format!("import {:?};\n", fixture_file("item_counter")),
+    )
+    .unwrap();
+    let (mut app, counter) = start_with_file(&entry_file, "ItemCounter");
+    add_item(&mut app);
+    run(&mut app);
+    assert_eq!(position(&app, counter).x, 1.0);
+
+    set_x(&mut app, counter, 9.0);
+    let later = SystemTime::now() + Duration::from_secs(10);
+    File::options()
+        .write(true)
+        .open(&entry_file)
+        .unwrap()
+        .set_modified(later)
+        .unwrap();
+    run(&mut app);
+
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(runtime.reload_count, 2);
+    assert_eq!(position(&app, counter).x, 1.0);
 }
