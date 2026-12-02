@@ -123,7 +123,8 @@ pub struct ProjectManifest {
 pub struct LoadedProject {
     pub manifest: ProjectManifest,
     scenes: BTreeMap<String, SceneDocument>,
-    fonts: BTreeMap<String, Vec<u8>>,
+    /// The font files by path, in the order of `phi.toml`.
+    fonts: Vec<(String, Vec<u8>)>,
     scripts: ScriptSource,
 }
 
@@ -151,7 +152,7 @@ impl LoadedProject {
     pub fn from_sources(
         manifest: &str,
         scenes: BTreeMap<String, String>,
-        fonts: BTreeMap<String, Vec<u8>>,
+        mut fonts: BTreeMap<String, Vec<u8>>,
         scripts: ScriptSource,
     ) -> Result<Self, ProjectError> {
         let manifest = parse_manifest(manifest)?;
@@ -165,14 +166,15 @@ impl LoadedProject {
                 }),
             })
             .collect::<Result<_, _>>()?;
-        if let Some(missing) = manifest
+        let fonts = manifest
             .ui
             .fonts
             .iter()
-            .find(|font| !fonts.contains_key(*font))
-        {
-            return Err(ProjectError::MissingFont(missing.clone()));
-        }
+            .map(|path| match fonts.remove(path) {
+                Some(data) => Ok((path.clone(), data)),
+                None => Err(ProjectError::MissingFont(path.clone())),
+            })
+            .collect::<Result<_, _>>()?;
         let project = Self {
             manifest,
             scenes,
