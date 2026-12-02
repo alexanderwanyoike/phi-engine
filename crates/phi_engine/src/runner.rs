@@ -142,6 +142,21 @@ mod tests {
     }
 
     #[test]
+    fn a_second_game_finds_a_busy_game() {
+        let project = std::env::temp_dir().join(format!("phi-busy-game-{}", std::process::id()));
+        std::fs::create_dir_all(&project).unwrap();
+        let first = start_rpc_server(&project, 64, 64).unwrap();
+        let addr = phi_rpc::RpcSession::load(&project).unwrap().addr;
+        let _waiting: Vec<std::net::TcpStream> = (0..20)
+            .map(|_| std::net::TcpStream::connect(addr).unwrap())
+            .collect();
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        assert!(start_rpc_server(&project, 64, 64).is_err(), "the second game replaced the session");
+        drop(first);
+        let _ = std::fs::remove_dir_all(&project);
+    }
+
+    #[test]
     fn an_old_session_file_does_not_stop_a_new_game() {
         let project = std::env::temp_dir().join(format!("phi-old-session-{}", std::process::id()));
         std::fs::create_dir_all(&project).unwrap();
