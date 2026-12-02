@@ -22,7 +22,7 @@ export class PlayerHud extends Component {
 
   private dash!: Bar;
 
-  private score!: Text;
+  private scoreText!: Text;
 
   override onStart(): void {
     const player = this.getComponent(PlayerController);
@@ -36,12 +36,12 @@ export class PlayerHud extends Component {
     this.experience = new Bar({ width: 200, fill: EXPERIENCE });
     this.levelText = new Text('');
     this.dash = new Bar({ width: 200, fill: DASH });
-    this.score = new Text('', { size: 'heading' });
+    this.scoreText = new Text('', { size: 'heading' });
     const line = (bar: Bar, label: Text) => new Row({ align: 'center', gap: 12 }, [bar, label]);
     this.ui.add(
       new Layer({ anchor: 'top-left' }, [
         new Column({ padding: 16, gap: 10, background: Theme.panel }, [
-          this.score,
+          this.scoreText,
           line(this.health, this.healthText),
           line(this.experience, this.levelText),
           line(this.dash, new Text('Dash')),
@@ -64,6 +64,6 @@ export class PlayerHud extends Component {
     this.experience.value = xp / this.player.xpToNextLevel;
     this.levelText.text = `Level ${level}`;
     this.dash.value = this.player.dashCharge;
-    this.score.text = `Score ${score}`;
+    this.scoreText.text = `Score ${score}`;
   }
 }

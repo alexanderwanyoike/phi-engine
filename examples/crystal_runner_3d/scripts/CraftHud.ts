@@ -17,9 +17,9 @@ export class CraftHud extends Component {
 
   private boost!: Bar;
 
-  private level!: Text;
+  private levelText!: Text;
 
-  private score!: Text;
+  private scoreText!: Text;
 
   override onStart(): void {
     const craft = this.getComponent(HoverCraftController);
@@ -31,13 +31,13 @@ export class CraftHud extends Component {
     this.hull = new Bar({ width: 200 });
     this.hullText = new Text('');
     this.boost = new Bar({ width: 200, fill: BOOST });
-    this.level = new Text('');
-    this.score = new Text('', { size: 'heading' });
+    this.levelText = new Text('');
+    this.scoreText = new Text('', { size: 'heading' });
     this.ui.add(
       new Layer({ anchor: 'top-left' }, [
         new Column({ padding: 16, gap: 10, background: Theme.panel }, [
-          this.score,
-          this.level,
+          this.scoreText,
+          this.levelText,
           new Row({ align: 'center', gap: 12 }, [this.hull, this.hullText]),
           new Row({ align: 'center', gap: 12 }, [this.boost, new Text('Boost')]),
         ]),
@@ -57,7 +57,7 @@ export class CraftHud extends Component {
     this.hull.fill = hull > 0.35 ? HEALTHY : LOW_HULL;
     this.hullText.text = `Hull ${hp}/${maxHp}`;
     this.boost.value = this.craft.boostCharge;
-    this.level.text = `Level ${level}`;
-    this.score.text = `Score ${score}`;
+    this.levelText.text = `Level ${level}`;
+    this.scoreText.text = `Score ${score}`;
   }
 }
