@@ -40,6 +40,11 @@ impl UiLayout {
         report
     }
 
+    /// The scale of the last layout. Before the first layout there are no rectangles to scale.
+    pub(crate) fn scale(&self) -> f32 {
+        self.laid_out.map_or(1.0, |(_, viewport)| viewport.scale())
+    }
+
     pub fn rect(&self, id: ElementId) -> Option<UiRect> {
         self.rects.get(&id).copied()
     }

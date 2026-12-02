@@ -67,7 +67,7 @@ fn the_draw_list_has_the_shapes_of_each_visible_layer_in_physical_pixels_and_dra
     ]);
     let layout = layout_of(&tree, 3840, 2160);
 
-    let draw_list = UiDrawList::build(&tree, &layout, 2.0);
+    let draw_list = UiDrawList::build(&tree, &layout);
 
     assert_eq!(
         draw_list.layers,
@@ -131,7 +131,7 @@ fn fill_width(value: f32) -> f32 {
         ),
     ]);
     let layout = layout_of(&tree, 1920, 1080);
-    let draw_list = UiDrawList::build(&tree, &layout, 1.0);
+    let draw_list = UiDrawList::build(&tree, &layout);
     draw_list.layers[0].shapes[1].rect.width
 }
 

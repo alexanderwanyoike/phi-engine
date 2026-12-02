@@ -30,7 +30,7 @@ fn update_layout(world: &mut World) {
         world.get_resource::<UiViewport>(),
     ) {
         (Some(tree), Some(viewport)) if layout.update(tree, viewport) => {
-            Some(UiDrawList::build(tree, &layout, viewport.scale()))
+            Some(UiDrawList::build(tree, &layout))
         }
         _ => None,
     };

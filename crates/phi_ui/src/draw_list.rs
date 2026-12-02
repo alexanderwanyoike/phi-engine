@@ -10,8 +10,9 @@ pub struct UiDrawList {
 }
 
 impl UiDrawList {
-    /// Makes the draw list from a tree and its layout. `scale` is the scale of that layout.
-    pub fn build(tree: &UiTree, layout: &UiLayout, scale: f32) -> Self {
+    /// Makes the draw list from a tree and its layout.
+    pub fn build(tree: &UiTree, layout: &UiLayout) -> Self {
+        let scale = layout.scale();
         let mut layers: Vec<DrawLayer> = tree
             .layers()
             .filter(|(_, props)| props.visible)
