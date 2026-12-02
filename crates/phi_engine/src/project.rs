@@ -4,7 +4,7 @@ use phi_audio::AudioPlugin;
 use phi_core::App;
 use phi_input::{InputMap, InputPlugin};
 use phi_scene::{load_scene_from_file, PostProcessSettings, SceneLoadError, ScenePlugin};
-use phi_script::ScriptPlugin;
+use phi_script::{ScriptPlugin, ScriptSource};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -137,7 +137,9 @@ impl LoadedProject {
             .add_plugin(AudioPlugin {
                 headless: headless_audio,
             })
-            .add_plugin(ScriptPlugin::new(self.scripts_entry_path()));
+            .add_plugin(ScriptPlugin::new(ScriptSource::Watched(
+                self.scripts_entry_path(),
+            )));
 
         let scene_path = self.entry_scene_path();
         if scene_path.exists() {

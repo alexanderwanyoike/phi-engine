@@ -9,21 +9,24 @@
 mod bridge;
 #[cfg(not(target_arch = "wasm32"))]
 mod quickjs_host;
+mod script_source;
 #[cfg(not(target_arch = "wasm32"))]
 mod session;
+#[cfg(not(target_arch = "wasm32"))]
 mod transpile;
+#[cfg(not(target_arch = "wasm32"))]
+mod watched_scripts;
 
 use std::path::PathBuf;
-use std::time::SystemTime;
 
 use phi_core::{App, Plugin, Stage, World};
 use thiserror::Error;
 
-#[cfg(not(target_arch = "wasm32"))]
-use crate::quickjs_host::QuickJsHost;
+pub use crate::script_source::ScriptSource;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::session::ScriptSession;
-use crate::transpile::{bundle_script, latest_script_mtime};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::watched_scripts::WatchedScripts;
 
 #[derive(Debug, Error)]
 pub enum ScriptError {
@@ -41,8 +44,8 @@ pub enum ScriptError {
 
 /// Live scripting runtime resource managed by `ScriptPlugin`.
 pub struct ScriptRuntime {
-    entry_path: Option<PathBuf>,
-    last_modified: Option<SystemTime>,
+    #[cfg(not(target_arch = "wasm32"))]
+    scripts: WatchedScripts,
     #[cfg(not(target_arch = "wasm32"))]
     session: Option<ScriptSession>,
     pub reload_count: u32,
@@ -52,10 +55,12 @@ pub struct ScriptRuntime {
 }
 
 impl ScriptRuntime {
-    pub fn from_file(path: impl Into<PathBuf>) -> Self {
+    pub fn new(source: ScriptSource) -> Self {
+        #[cfg(target_arch = "wasm32")]
+        let _ = source;
         Self {
-            entry_path: Some(path.into()),
-            last_modified: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            scripts: WatchedScripts::new(source),
             #[cfg(not(target_arch = "wasm32"))]
             session: None,
             reload_count: 0,
@@ -72,60 +77,38 @@ impl ScriptRuntime {
         self.first_error.as_deref()
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn record_error(&mut self, error: String) {
         self.first_error.get_or_insert_with(|| error.clone());
         self.last_error = Some(error);
     }
 
+    /// Starts a new session when the scripts changed. The entities that the old session
+    /// spawned go away.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn check_hot_reload(&mut self, world: &mut World) {
-        let Some(path) = self.entry_path.clone() else {
+        let Some(loaded) = self.scripts.new_host() else {
             return;
         };
-        let Some(modified) = latest_script_mtime(&path) else {
-            return;
-        };
-        if self.last_modified == Some(modified) && self.reload_count > 0 {
-            return;
-        }
-
-        match bundle_script(&path) {
-            Ok(js) => {
-                #[cfg(not(target_arch = "wasm32"))]
-                match QuickJsHost::new(&js) {
-                    Ok(host) => {
-                        if let Some(old) = self.session.take() {
-                            old.despawn_spawned(world);
-                        }
-                        self.session = Some(ScriptSession::new(host));
-                        self.last_modified = Some(modified);
-                        self.reload_count += 1;
-                        self.last_error = None;
-                        self.first_error = None;
-                        tracing::info!(
-                            path = %path.display(),
-                            reload = self.reload_count,
-                            "Loaded bundled TypeScript component runtime"
-                        );
-                    }
-                    Err(err) => {
-                        tracing::error!(%err, "Script runtime reload failed");
-                        self.record_error(err.to_string());
-                        self.last_modified = Some(modified);
-                    }
+        match loaded {
+            Ok(host) => {
+                if let Some(old) = self.session.take() {
+                    old.despawn_spawned(world);
                 }
-                #[cfg(target_arch = "wasm32")]
-                {
-                    let _ = (js, world);
-                    self.last_modified = Some(modified);
-                }
+                self.session = Some(ScriptSession::new(host));
+                self.reload_count += 1;
+                self.last_error = None;
+                self.first_error = None;
             }
             Err(err) => {
-                tracing::error!(%err, "Script bundle failed");
+                tracing::error!(%err, "Script load failed");
                 self.record_error(err.to_string());
-                self.last_modified = Some(modified);
             }
         }
     }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn check_hot_reload(&mut self, _world: &mut World) {}
 
     #[cfg(not(target_arch = "wasm32"))]
     pub fn step_phase(&mut self, world: &mut World, phase: &'static str) {
@@ -142,14 +125,12 @@ impl ScriptRuntime {
 ///
 /// Only the desktop build adds the step systems, because only the desktop has a script host.
 pub struct ScriptPlugin {
-    pub entry_path: PathBuf,
+    pub source: ScriptSource,
 }
 
 impl ScriptPlugin {
-    pub fn new(entry_path: impl Into<PathBuf>) -> Self {
-        Self {
-            entry_path: entry_path.into(),
-        }
+    pub fn new(source: ScriptSource) -> Self {
+        Self { source }
     }
 }
 
@@ -159,7 +140,7 @@ impl Plugin for ScriptPlugin {
     }
 
     fn build(&self, app: &mut App) {
-        app.insert_resource(ScriptRuntime::from_file(self.entry_path.clone()));
+        app.insert_resource(ScriptRuntime::new(self.source.clone()));
 
         app.add_system(Stage::PreUpdate, |world| {
             let Some(mut rt) = world.remove_resource::<ScriptRuntime>() else {

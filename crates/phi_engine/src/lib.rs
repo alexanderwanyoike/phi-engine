@@ -51,7 +51,7 @@ pub mod prelude {
         PointLight, PostProcessPatch, PostProcessSettings, SceneCommand, SceneDocument,
         ScenePlugin, ScriptAttachment, ScriptComponents, Shape2D, Sprite2D,
     };
-    pub use phi_script::{ScriptPlugin, ScriptRuntime};
+    pub use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 }
 
 #[cfg(test)]
