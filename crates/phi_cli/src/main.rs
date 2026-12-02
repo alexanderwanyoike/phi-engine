@@ -98,16 +98,20 @@ fn handle_new(args: &[String]) {
     }
 }
 
-fn handle_rpc(args: &[String]) {
+/// Separates `--project <dir>` from the other arguments of `phi rpc`.
+fn split_project(args: &[String]) -> (&Path, Vec<&str>) {
     let mut project_dir = Path::new(".");
-    let mut idx = 0usize;
-    if args.get(idx).map(String::as_str) == Some("--project") {
-        if let Some(val) = args.get(idx + 1) {
-            project_dir = Path::new(val);
-            idx += 2;
-        }
+    let mut rest: Vec<&str> = args.iter().map(String::as_str).collect();
+    if rest.first() == Some(&"--project") && rest.len() > 1 {
+        project_dir = Path::new(&args[1]);
+        rest.drain(..2);
     }
-    let Some(cmd) = args.get(idx).map(String::as_str) else {
+    (project_dir, rest)
+}
+
+fn handle_rpc(args: &[String]) {
+    let (project_dir, rest) = split_project(args);
+    let Some(&cmd) = rest.first() else {
         print_usage();
         std::process::exit(1);
     };
@@ -152,25 +156,19 @@ fn handle_rpc(args: &[String]) {
         "list" => client.call("scene.list", json!({})),
         "export" => client.call("scene.export", json!({})),
         "bloom" => {
-            let val: f32 = args
-                .get(idx + 1)
-                .and_then(|s| s.parse().ok())
-                .unwrap_or(0.55);
+            let val: f32 = rest.get(1).and_then(|s| s.parse().ok()).unwrap_or(0.55);
             client.call("render.post_process", json!({ "bloom_intensity": val }))
         }
         "saturation" => {
-            let val: f32 = args
-                .get(idx + 1)
-                .and_then(|s| s.parse().ok())
-                .unwrap_or(1.25);
+            let val: f32 = rest.get(1).and_then(|s| s.parse().ok()).unwrap_or(1.25);
             client.call("render.post_process", json!({ "saturation": val }))
         }
         "capture" => {
-            let file_name = args.get(idx + 1).map_or("capture.png", String::as_str);
+            let file_name = rest.get(1).copied().unwrap_or("capture.png");
             client.call("render.capture", json!({ "file_name": file_name }))
         }
         "step" => {
-            let count: u32 = args.get(idx + 1).and_then(|s| s.parse().ok()).unwrap_or(1);
+            let count: u32 = rest.get(1).and_then(|s| s.parse().ok()).unwrap_or(1);
             client.call("playtest.step", json!({ "count": count }))
         }
         _ => {
