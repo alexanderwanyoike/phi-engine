@@ -36,6 +36,11 @@ impl RpcSession {
         }
     }
 
+    /// Removes an old session file. Only the game that holds the lock may do this.
+    pub fn remove_old(project_dir: &Path) -> io::Result<()> {
+        remove_entry(&data_folder(project_dir).join(SESSION_FILE))
+    }
+
     pub fn load(project_dir: &Path) -> io::Result<Self> {
         let json = fs::read(data_folder(project_dir).join(SESSION_FILE))?;
         Ok(serde_json::from_slice(&json)?)

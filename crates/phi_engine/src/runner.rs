@@ -113,6 +113,8 @@ fn start_rpc_server(
     height: u32,
 ) -> Result<(RpcTcpServer, GameLock), ProjectError> {
     let lock = GameLock::acquire(project_dir).map_err(ProjectError::Rpc)?;
+    // A client must not use the session of a game that stopped while this game starts.
+    phi_rpc::RpcSession::remove_old(project_dir).map_err(ProjectError::Rpc)?;
     let dispatcher = RpcDispatcher::new(width, height, ProjectFolder::new(project_dir));
     let server = RpcTcpServer::start(dispatcher).map_err(ProjectError::Rpc)?;
     server
