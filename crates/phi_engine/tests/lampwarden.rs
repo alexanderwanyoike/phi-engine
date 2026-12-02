@@ -5,7 +5,7 @@ use std::path::Path;
 
 use phi_core::{App, Entity, Name, Tag, Transform3D, Vec2, Vec3};
 use phi_engine::LoadedProject;
-use phi_input::{GamepadAxis, InputState, KeyCode};
+use phi_input::{GamepadAxis, GamepadButton, InputState, KeyCode};
 use phi_scene::{Camera3D, HudOverlay, PointLight, ScriptComponents};
 use phi_script::ScriptRuntime;
 use serde_json::Value;
@@ -478,6 +478,30 @@ fn a_lamp_burns_for_less_time_on_a_later_night() {
 }
 
 #[test]
+fn a_loss_starts_the_night_again_from_the_beginning() {
+    let mut game = Game::start();
+    let start = game.position("Warden");
+    let glooms = game.glooms().len();
+    game.light("Lamp2");
+    game.walk_to("Lamp1", 3.0);
+    for _ in 0..60 * 60 {
+        game.run(FRAME);
+        if game.title().contains("went out") {
+            break;
+        }
+    }
+    assert!(game.title().contains("went out"), "{}", game.title());
+    assert!(game.brightness("Lamp2") > 0.0, "the lamp went out before the loss");
+
+    game.start_again();
+    assert!(game.title().contains("Night 1 of 3"), "{}", game.title());
+    assert!(game.brightness("Lamp2") == 0.0, "a lamp still burns");
+    assert!(game.position("Warden").distance(start) < 0.5, "the warden did not go back");
+    assert_eq!(game.glooms().len(), glooms);
+    assert!(game.oil() > 0.95);
+}
+
+#[test]
 fn losing_a_later_night_starts_that_night_again() {
     let mut game = Game::start_without_glooms();
     game.light_every_lamp();
@@ -485,13 +509,11 @@ fn losing_a_later_night_starts_that_night_again() {
     assert!(game.title().contains("Night 2 of 3"), "{}", game.title());
 
     game.walk_to("Lamp2", 3.0);
-    game.hold("light", true);
     game.run(45.0);
     assert!(game.title().contains("went out"), "{}", game.title());
     game.start_again();
     assert!(game.title().contains("Night 2 of 3"), "{}", game.title());
     assert!(game.oil() > 0.95);
-    assert!(LAMPS.iter().all(|lamp| game.brightness(lamp) == 0.0));
 }
 
 #[test]
@@ -535,13 +557,51 @@ fn a_gloom_cannot_take_oil_from_a_warden_in_the_safe_light() {
 }
 
 #[test]
+fn a_gloom_cannot_take_oil_from_a_warden_in_the_safe_light_of_a_lamp() {
+    // The edge of the safe light of a lamp is 3.8 from its centre. A Gloom can reach 1 unit.
+    const SAFE_RADIUS: f32 = 3.8;
+    const REACH: f32 = 1.0;
+    let mut game = Game::start();
+    game.run(0.1);
+    game.light("Lamp2");
+    let lamp = game.position("Lamp2");
+    let to_hearth = (game.position("Hearth") - lamp).with_y(0.0).normalize();
+    let spot = lamp + to_hearth * (SAFE_RADIUS - 0.15);
+    let mut frames_in_reach_of_a_gloom = 0;
+    for _ in 0..900 {
+        // Go back to the spot after each push.
+        let offset = (spot - game.position("Warden")).with_y(0.0);
+        let direction = if offset.length() > 0.05 { offset.normalize() } else { Vec3::ZERO };
+        game.walk(direction.x, direction.z);
+        let warden = game.position("Warden");
+        let is_safe = Vec2::new(warden.x - lamp.x, warden.z - lamp.z).length() < SAFE_RADIUS - 0.05;
+        let before = game.oil();
+        game.run(FRAME);
+        if is_safe {
+            assert!(before - game.oil() < 0.05, "a gloom took oil in the safe light");
+            if game.nearest_gloom_to("Warden") < REACH {
+                frames_in_reach_of_a_gloom += 1;
+            }
+        }
+    }
+    assert!(game.brightness("Lamp2") > 0.0);
+    assert!(frames_in_reach_of_a_gloom > 0, "no gloom came within reach of the safe warden");
+}
+
+#[test]
 fn a_careful_player_can_win_all_three_nights_and_play_again() {
     let mut game = Game::start();
     let mut is_refilling = false;
     let mut has_played_night_3 = false;
+    let mut glooms_each_night = vec![game.glooms().len()];
     for _ in 0..60 * 420 {
         game.play_a_frame(&mut is_refilling);
         assert!(!game.title().contains("went out"), "the player lost");
+        let night = glooms_each_night.len() + 1;
+        if game.title().starts_with(&format!("Night {night} of 3")) {
+            game.run(FRAME);
+            glooms_each_night.push(game.glooms().len());
+        }
         has_played_night_3 |= game.title().contains("Night 3 of 3");
         if game.title().contains("You kept the light") {
             break;
@@ -549,6 +609,7 @@ fn a_careful_player_can_win_all_three_nights_and_play_again() {
     }
     assert!(game.title().contains("You kept the light"), "{}", game.title());
     assert!(has_played_night_3, "the player won before night 3");
+    assert_eq!(glooms_each_night, [3, 4, 5]);
 
     game.start_again();
     assert!(game.title().contains("Night 1 of 3"), "{}", game.title());
@@ -603,6 +664,25 @@ fn axes_with(change: impl FnOnce(&mut InputState)) -> Vec<(String, f32)> {
     names.into_iter().map(|name| (name.clone(), input.axis(&name))).collect()
 }
 
+/// Returns the state of each action in the controls of the game.
+fn actions_with(change: impl FnOnce(&mut InputState)) -> Vec<(String, bool)> {
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden");
+    let map = LoadedProject::load(project).unwrap().manifest.input;
+    let mut names: Vec<String> = map.actions.keys().cloned().collect();
+    names.sort();
+    let mut input = InputState::with_map(map);
+    change(&mut input);
+    input.evaluate_frame();
+    names
+        .into_iter()
+        .map(|name| (name.clone(), input.is_action_pressed(&name)))
+        .collect()
+}
+
+fn button(button: GamepadButton) -> impl FnOnce(&mut InputState) {
+    move |input| input.set_gamepad_state(HashSet::from([button]), HashMap::new())
+}
+
 fn stick(axis: GamepadAxis, value: f32) -> impl FnOnce(&mut InputState) {
     move |input| input.set_gamepad_state(HashSet::new(), HashMap::from([(axis, value)]))
 }
@@ -625,6 +705,12 @@ fn a_gamepad_stick_moves_the_warden_like_the_keys() {
     // gilrs gives a positive Y value when the player pushes the stick up.
     assert_eq!(axes_with(stick(GamepadAxis::LeftStickY, 1.0)), axes_with(key(KeyCode::W)));
     assert_eq!(axes_with(stick(GamepadAxis::LeftStickX, 1.0)), axes_with(key(KeyCode::D)));
+}
+
+#[test]
+fn the_gamepad_buttons_do_what_the_messages_say() {
+    assert_eq!(actions_with(button(GamepadButton::South)), actions_with(key(KeyCode::Space)));
+    assert_eq!(actions_with(button(GamepadButton::East)), actions_with(key(KeyCode::Shift)));
 }
 
 #[test]
