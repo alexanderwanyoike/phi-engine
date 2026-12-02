@@ -225,3 +225,29 @@ fn a_missing_tool_gives_an_error_that_says_what_to_install() {
         );
     }
 }
+
+#[test]
+fn a_build_above_the_size_limit_in_phi_toml_fails_after_it_shows_the_sizes() {
+    let work = work_folder("size_limit");
+    // In the work folder, the project finds the phi-engine package of the repository.
+    let project = work.join("game");
+    let source = fixture("web_two_scenes");
+    for file in files_in(&source) {
+        let target = project.join(&file);
+        fs::create_dir_all(target.parent().expect("a folder")).expect("the project folder");
+        fs::copy(source.join(&file), &target).expect("a copy of the fixture file");
+    }
+    let mut manifest = fs::read_to_string(project.join("phi.toml")).expect("phi.toml");
+    manifest.push_str("\n[web]\nmax_gzip_kb = 1\n");
+    fs::write(project.join("phi.toml"), manifest).expect("the limit in phi.toml");
+
+    let output = build_web(&project, &work.join("web"));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "stderr: {stderr}");
+    assert!(
+        stderr.contains("above the limit of 1 kB") && stderr.contains("max_gzip_kb"),
+        "no clear error: {stderr}"
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("phi_web_bg.wasm"), "no sizes: {stdout}");
+}
