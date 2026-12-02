@@ -28,6 +28,7 @@ mod layout_pass;
 mod nav_direction;
 mod overflow;
 mod owner_id;
+mod pause_action;
 mod plugin;
 mod rect;
 mod shape;

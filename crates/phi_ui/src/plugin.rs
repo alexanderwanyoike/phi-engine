@@ -1,6 +1,7 @@
 use phi_core::{App, Plugin, Stage, Time, World};
 use phi_input::InputState;
 
+use crate::pause_action::toggle_pause;
 use crate::{
     ElementId, FocusScope, UiAction, UiDrawList, UiEvents, UiFocus, UiFonts, UiLayout, UiStatus,
     UiTree, UiViewport,
@@ -27,6 +28,7 @@ impl Plugin for UiPlugin {
             .insert_resource(UiFocus::default())
             .insert_resource(UiEvents::default())
             .add_system(Stage::PreUpdate, update_focus)
+            .add_system(Stage::PreUpdate, toggle_pause)
             .add_system(Stage::PostUpdate, {
                 let mut drawn_focus = None;
                 move |world| update_layout(world, &mut drawn_focus)
