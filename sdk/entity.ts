@@ -63,7 +63,8 @@ export interface SceneAccessor {
  * 1. `onStart()`: called once when the component enters the scene.
  * 2. `onFixedUpdate(dt)`: called 60 times for each second of game time.
  * 3. `onUpdate(dt)`: called once per rendered frame.
- * 4. `onDestroy()`: called right before the owning entity is removed.
+ * 4. `onDestroy()`: called before a script removes the owning entity, or after another tool
+ *    removes it.
  */
 export abstract class Component {
   /** Owning scene entity (assigned automatically by Phi Runtime). */
