@@ -54,8 +54,14 @@ fn add_shapes(
             }
         }
         ElementProps::Bar(bar) => {
+            let value = if bar.value.is_nan() {
+                0.0
+            } else {
+                bar.value.clamp(0.0, 1.0)
+            };
+            // Taffy puts all other edges on whole pixels, so the fill edge is also on one.
             let filled = UiRect {
-                width: rect.width * bar.value.clamp(0.0, 1.0),
+                width: (rect.width * value).round(),
                 ..rect
             };
             shapes.push(flat(ShapeKind::Rect, rect, bar.track));
