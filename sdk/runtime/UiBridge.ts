@@ -23,7 +23,7 @@ export class UiBridge {
 
   private currentViewport: Viewport = { width: 1920, height: 1080, scale: 1, textScale: 1 };
 
-  /** The roots of the trees that came on the screen in this step, in order. */
+  /** The elements that came on the screen in this step, in order. */
   private created: Element[] = [];
 
   private readonly changedElements = new Set<Element>();
@@ -113,6 +113,8 @@ export class UiBridge {
   private create(element: Element, commands: UiCommand[]): void {
     // A tree that left the screen in the same step has no owner.
     if (element.owner === null || this.sent.has(element)) return;
+    // The create of the parent also creates its children, after the parent.
+    if (element.parent !== null && !this.sent.has(element.parent)) return;
     const props = element.wireProps();
     commands.push({
       op: 'ui_create',
