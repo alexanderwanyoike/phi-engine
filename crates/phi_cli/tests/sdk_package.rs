@@ -2,6 +2,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use serde_json::Value;
 
@@ -50,6 +51,84 @@ fn the_sdk_package_has_the_engine_version() {
     let sdk = package_json(&repository().join("sdk"));
     assert_eq!(sdk["name"], "phi-engine");
     assert_eq!(sdk["version"], env!("CARGO_PKG_VERSION"));
+}
+
+fn packed_files(folder: &Path) -> Vec<String> {
+    let output = Command::new("npm")
+        .args(["pack", "--dry-run", "--json"])
+        .current_dir(folder)
+        .output()
+        .expect("npm must be installed to run npm pack");
+    assert!(
+        output.status.success(),
+        "npm pack failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: Value = serde_json::from_slice(&output.stdout).expect("npm pack gives JSON");
+    let mut paths: Vec<String> = report[0]["files"]
+        .as_array()
+        .expect("npm pack lists the files")
+        .iter()
+        .map(|file| file["path"].as_str().expect("a file path").to_owned())
+        .collect();
+    paths.sort();
+    paths
+}
+
+/// Lists the files in all subfolders, so a module in a subfolder that the `files` list
+/// leaves out makes the package test fail. npm never packs `node_modules`.
+fn package_folder_files(folder: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    for entry in fs::read_dir(folder).expect("an sdk folder") {
+        let path = entry.expect("an sdk entry").path();
+        if path.is_dir() {
+            if path.file_name().is_some_and(|name| name != "node_modules") {
+                files.extend(package_folder_files(&path));
+            }
+        } else {
+            files.push(path);
+        }
+    }
+    files
+}
+
+fn expected_package_files(sdk: &Path) -> Vec<String> {
+    let mut paths: Vec<String> = package_folder_files(sdk)
+        .into_iter()
+        .filter(|path| path.extension().is_some_and(|extension| extension == "ts"))
+        .map(|path| {
+            let relative = path.strip_prefix(sdk).expect("a path in the sdk folder");
+            relative.to_string_lossy().replace('\\', "/")
+        })
+        .chain(["README.md".to_owned(), "package.json".to_owned()])
+        .collect();
+    paths.sort();
+    paths
+}
+
+#[test]
+fn the_sdk_package_has_only_the_sources_the_readme_and_the_manifest() {
+    let sdk = repository().join("sdk");
+    assert_eq!(packed_files(&sdk), expected_package_files(&sdk));
+}
+
+fn copy_folder(from: &Path, to: &Path) {
+    for path in package_folder_files(from) {
+        let target = to.join(path.strip_prefix(from).expect("a path in the folder"));
+        fs::create_dir_all(target.parent().expect("a parent folder")).expect("a copy folder");
+        fs::copy(&path, &target).expect("a copied file");
+    }
+}
+
+#[test]
+fn the_sdk_package_leaves_out_files_that_are_not_sources() {
+    let copy = Path::new(env!("CARGO_TARGET_TMPDIR")).join("sdk-with-other-files");
+    if copy.exists() {
+        fs::remove_dir_all(&copy).expect("an old copy removed");
+    }
+    copy_folder(&repository().join("sdk"), &copy);
+    fs::write(copy.join("notes.txt"), "not part of the package").expect("a notes file");
+    assert_eq!(packed_files(&copy), expected_package_files(&copy));
 }
 
 #[test]
