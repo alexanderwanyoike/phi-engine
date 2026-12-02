@@ -4,6 +4,7 @@ use phi_audio::AudioStats;
 use phi_mcp::McpServer;
 use phi_render::HeadlessRenderer;
 use phi_rpc::{GameLock, ProjectFolder, RpcDispatcher, RpcTcpServer};
+use phi_script::ScriptRuntime;
 
 use crate::project::{LoadedProject, ProjectError};
 use crate::window::{run_windowed, WindowConfig};
@@ -62,6 +63,13 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
             let mut app = project.build_app(true)?;
             app.startup();
             app.step_frames(frames, 1.0 / 60.0);
+            if let Some(error) = app
+                .world
+                .get_resource::<ScriptRuntime>()
+                .and_then(|scripts| scripts.last_error.clone())
+            {
+                return Err(ProjectError::Script(error));
+            }
 
             let renderer = HeadlessRenderer::new(width, height)
                 .expect("failed to initialize headless renderer");
