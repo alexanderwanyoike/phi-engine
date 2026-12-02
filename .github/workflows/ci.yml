@@ -56,6 +56,8 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
+          # The phi build --web tests compile the engine for the web.
+          targets: wasm32-unknown-unknown
           components: clippy, rustfmt
       - name: Rust format
         run: cargo fmt --all -- --check
@@ -65,6 +67,15 @@ jobs:
           sudo apt-get install -y libasound2-dev libudev-dev pkg-config mesa-vulkan-drivers
       - name: Install Bun
         uses: oven-sh/setup-bun@v2
+      - name: Install the wasm-bindgen CLI
+        uses: taiki-e/install-action@v2
+        with:
+          # The same version as the wasm-bindgen crate in Cargo.lock.
+          tool: wasm-bindgen@0.2.130
+      - name: Install wasm-opt
+        run: |
+          scripts/install-binaryen.sh "$RUNNER_TEMP/binaryen"
+          echo "$RUNNER_TEMP/binaryen/bin" >> "$GITHUB_PATH"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -141,6 +152,15 @@ jobs:
         with:
           # The same version as the wasm-bindgen crate in Cargo.lock.
           tool: wasm-bindgen@0.2.130
+      - name: Install wasm-opt
+        run: |
+          scripts/install-binaryen.sh "$RUNNER_TEMP/binaryen"
+          echo "$RUNNER_TEMP/binaryen/bin" >> "$GITHUB_PATH"
+      # phi build --web runs in the phi CLI, which is a desktop program.
+      - name: Install Linux audio and input libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libudev-dev pkg-config
       - name: Install Bun
         uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v4
@@ -152,7 +172,8 @@ jobs:
         run: yarn install --frozen-lockfile
       - name: Install Chromium for Playwright
         run: yarn playwright install --with-deps chromium
-      - name: Run the browser tests
+      # This runs phi build --web examples/lampwarden, which fails above the size limit.
+      - name: Build Lampwarden for the web, check its size, and run the browser tests
         run: yarn test:web
 
   release-build:
