@@ -119,7 +119,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # The engine crates that build for the browser, without the live tools of phi_engine.
-      WEB_CRATES: >-
+      WEB_BUILD_ARGS: >-
         --no-default-features
         -p phi_core -p phi_scene -p phi_input -p phi_audio -p phi_render -p phi_script -p phi_engine
     steps:
@@ -132,9 +132,9 @@ jobs:
       - name: Check that the web engine has no live tools
         run: scripts/check-web-dependencies.sh
       - name: Build for WebAssembly
-        run: cargo build --locked --target wasm32-unknown-unknown $WEB_CRATES
+        run: cargo build --locked --target wasm32-unknown-unknown $WEB_BUILD_ARGS
       - name: Clippy for WebAssembly (strict)
-        run: cargo clippy --locked --target wasm32-unknown-unknown $WEB_CRATES -- -D warnings
+        run: cargo clippy --locked --target wasm32-unknown-unknown $WEB_BUILD_ARGS -- -D warnings
 
   release-build:
     needs: changes
