@@ -3,6 +3,13 @@ use crate::{
     UiTextArea, UiTree,
 };
 
+/// The colour of the focus ring. It has a contrast of 10.9:1 on the default panel.
+const FOCUS_RING: UiColor = UiColor::hex(0xF2C46B);
+/// The width of the focus ring and the gap between it and the element, in UI units. The ring
+/// shows the focus by its shape, so a player who cannot see its colour still sees it.
+const RING_WIDTH: f32 = 3.0;
+const RING_GAP: f32 = 3.0;
+
 /// The resource that tells the renderer what to draw: the visible layers, from the lowest draw order to the highest.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct UiDrawList {
@@ -10,8 +17,9 @@ pub struct UiDrawList {
 }
 
 impl UiDrawList {
-    /// Makes the draw list from a tree and its layout.
-    pub fn build(tree: &UiTree, layout: &UiLayout) -> Self {
+    /// Makes the draw list from a tree and its layout, with a ring around the focused element
+    /// over the other shapes of its layer.
+    pub fn build(tree: &UiTree, layout: &UiLayout, focus: Option<ElementId>) -> Self {
         let scale = layout.scale();
         let mut layers: Vec<DrawLayer> = tree
             .layers()
@@ -24,6 +32,10 @@ impl UiDrawList {
                     texts: Vec::new(),
                 };
                 add_element(tree, layout, id, scale, &mut layer);
+                let ring = focus
+                    .filter(|&focused| tree.layer_of(focused) == Some(id))
+                    .and_then(|focused| focus_ring(tree, layout, focused, scale));
+                layer.shapes.extend(ring);
                 layer
             })
             .collect();
@@ -81,6 +93,28 @@ fn add_element(tree: &UiTree, layout: &UiLayout, id: ElementId, scale: f32, laye
     for &child in tree.children(id) {
         add_element(tree, layout, child, scale, layer);
     }
+}
+
+fn focus_ring(tree: &UiTree, layout: &UiLayout, id: ElementId, scale: f32) -> Option<UiShape> {
+    let rect = layout.rect(id)?;
+    let corner_radius = match &tree.get(id)?.props {
+        ElementProps::Button(button) => button.corner_radius,
+        _ => 0.0,
+    };
+    let grow = (RING_GAP + RING_WIDTH) * scale;
+    Some(UiShape {
+        kind: ShapeKind::Outline {
+            width: RING_WIDTH * scale,
+        },
+        rect: UiRect {
+            x: rect.x - grow,
+            y: rect.y - grow,
+            width: rect.width + 2.0 * grow,
+            height: rect.height + 2.0 * grow,
+        },
+        color: FOCUS_RING,
+        corner_radius: corner_radius * scale + grow,
+    })
 }
 
 fn flat(kind: ShapeKind, rect: UiRect, color: UiColor) -> UiShape {

@@ -25,7 +25,7 @@ fn a_button_draws_its_background_under_its_label() {
     ]);
     let layout = layout_of(&tree, 3840, 2160);
 
-    let draw_list = UiDrawList::build(&tree, &layout);
+    let draw_list = UiDrawList::build(&tree, &layout, None);
 
     let first = draw_list.layers[0].shapes[0];
     assert_eq!(first.kind, ShapeKind::Rect);

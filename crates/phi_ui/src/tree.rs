@@ -127,6 +127,14 @@ impl UiTree {
         self.elements.get(&id)
     }
 
+    /// The layer at the root of the tree of an element.
+    pub(crate) fn layer_of(&self, mut id: ElementId) -> Option<ElementId> {
+        while let Some(parent) = self.get(id)?.parent {
+            id = parent;
+        }
+        Some(id)
+    }
+
     /// The children of an element, in the order they were added.
     pub fn children(&self, id: ElementId) -> &[ElementId] {
         self.children.get(&id).map_or(&[], Vec::as_slice)

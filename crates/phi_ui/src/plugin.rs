@@ -2,8 +2,8 @@ use phi_core::{App, Plugin, Stage, Time, World};
 use phi_input::InputState;
 
 use crate::{
-    FocusScope, UiAction, UiDrawList, UiEvents, UiFocus, UiFonts, UiLayout, UiStatus, UiTree,
-    UiViewport,
+    ElementId, FocusScope, UiAction, UiDrawList, UiEvents, UiFocus, UiFonts, UiLayout, UiStatus,
+    UiTree, UiViewport,
 };
 
 /// Adds the interface tree, its layout, its draw list and its focus to an app.
@@ -27,7 +27,10 @@ impl Plugin for UiPlugin {
             .insert_resource(UiFocus::default())
             .insert_resource(UiEvents::default())
             .add_system(Stage::PreUpdate, update_focus)
-            .add_system(Stage::PostUpdate, update_layout);
+            .add_system(Stage::PostUpdate, {
+                let mut drawn_focus = None;
+                move |world| update_layout(world, &mut drawn_focus)
+            });
         if let Some(input) = app.world.get_resource_mut::<InputState>() {
             UiAction::bind_missing(&mut input.map);
         }
@@ -63,7 +66,9 @@ fn update_focus(world: &mut World) {
 }
 
 /// Runs after the scripts changed the tree in `Update`, so the renderer gets the layout of this frame.
-fn update_layout(world: &mut World) {
+/// It makes the draw list again when the layout or the focus changed.
+fn update_layout(world: &mut World, drawn_focus: &mut Option<ElementId>) {
+    let focus = world.get_resource::<UiFocus>().and_then(UiFocus::focused);
     let Some(mut fonts) = world.remove_resource::<UiFonts>() else {
         return;
     };
@@ -72,12 +77,14 @@ fn update_layout(world: &mut World) {
             world.get_resource::<UiTree>(),
             world.get_resource::<UiViewport>(),
         ) {
-            (Some(tree), Some(viewport)) if layout.update(tree, viewport, &mut fonts) => {
-                Some(UiDrawList::build(tree, &layout))
+            (Some(tree), Some(viewport)) => {
+                let laid_out = layout.update(tree, viewport, &mut fonts);
+                (laid_out || focus != *drawn_focus).then(|| UiDrawList::build(tree, &layout, focus))
             }
             _ => None,
         };
         if let Some(draw_list) = draw_list {
+            *drawn_focus = focus;
             world.insert_resource(draw_list);
         }
         world.insert_resource(layout);
