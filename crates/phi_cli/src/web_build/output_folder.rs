@@ -20,7 +20,7 @@ impl OutputFolder {
     /// Removes an earlier web build in the folder, and makes the folder. It does not use a
     /// folder with other files, because a wrong --out must not remove the files of a developer.
     pub fn prepare(root: &Path) -> Result<Self, WebBuildError> {
-        if is_web_build(root) {
+        if is_web_build(root)? {
             fs::remove_dir_all(root).map_err(WebBuildError::io(root))?;
         } else if root.exists() {
             let mut entries = fs::read_dir(root).map_err(WebBuildError::io(root))?;
@@ -89,11 +89,14 @@ impl OutputFolder {
 }
 
 /// A file list that is missing or that another program wrote does not mark a web build.
-fn is_web_build(root: &Path) -> bool {
-    fs::read_to_string(root.join(FILE_LIST))
-        .ok()
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-        .is_some_and(|list| list[MARKER] == 1)
+/// Other errors, such as no permission to read, stop the build.
+fn is_web_build(root: &Path) -> Result<bool, WebBuildError> {
+    let path = root.join(FILE_LIST);
+    match fs::read_to_string(&path) {
+        Ok(text) => Ok(serde_json::from_str::<Value>(&text).is_ok_and(|list| list[MARKER] == 1)),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(err) => Err(WebBuildError::Io { path, source: err }),
+    }
 }
 
 #[cfg(test)]
