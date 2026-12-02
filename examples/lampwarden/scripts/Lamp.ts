@@ -1,0 +1,83 @@
+import { Audio, Component, Input } from "../../../sdk";
+import { groundDistance } from "./distance";
+import { findComponent } from "./findComponent";
+import { Lantern } from "./Lantern";
+import { PlayState } from "./PlayState";
+import { Warden } from "./Warden";
+
+/** A lamp that the warden lights with oil. It burns for a limited time. */
+export class Lamp extends Component {
+  public secondsToLight = 1.1;
+  public oilToLight = 12;
+  public reach = 1.9;
+  public safeRadius = 3.8;
+  public brightness = 16;
+  public glow = 1.6;
+
+  /** The night sets this with reset(). */
+  private burnSeconds = 0;
+  private secondsLeft = 0;
+  private lightingSeconds = 0;
+  private warden!: Warden;
+  private lantern!: Lantern;
+  private playState!: PlayState;
+
+  get isBurning(): boolean {
+    return this.secondsLeft > 0;
+  }
+
+  /** Puts the lamp out and sets how long it can burn. */
+  reset(burnSeconds: number): void {
+    this.burnSeconds = burnSeconds;
+    this.secondsLeft = 0;
+    this.lightingSeconds = 0;
+  }
+
+  override onStart(): void {
+    this.warden = findComponent(this.scene, Warden);
+    this.lantern = findComponent(this.scene, Lantern);
+    this.playState = findComponent(this.scene, PlayState);
+  }
+
+  override onFixedUpdate(dt: number): void {
+    if (!this.playState.isActive) return;
+
+    this.burn(dt);
+    if (this.canBeLit() && Input.action("light")) {
+      this.addOil(dt);
+    } else {
+      this.lightingSeconds = 0;
+    }
+  }
+
+  override onUpdate(_dt: number): void {
+    const strength = this.isBurning ? 0.35 + 0.65 * (this.secondsLeft / this.burnSeconds) : 0;
+    if (this.pointLight) this.pointLight.intensity = this.brightness * strength;
+    if (this.mesh3d) this.mesh3d.emissiveStrength = this.glow * strength;
+  }
+
+  private burn(dt: number): void {
+    if (!this.isBurning) return;
+    this.secondsLeft = Math.max(0, this.secondsLeft - dt);
+    if (!this.isBurning) Audio.play("dash");
+  }
+
+  /** The warden can also refill a lamp that is already burning. */
+  private canBeLit(): boolean {
+    return (
+      this.lantern.level > 0 &&
+      this.secondsLeft < this.burnSeconds * 0.9 &&
+      groundDistance(this, this.warden) <= this.reach
+    );
+  }
+
+  private addOil(dt: number): void {
+    this.lantern.use((this.oilToLight / this.secondsToLight) * dt);
+    this.lightingSeconds += dt;
+    if (this.lightingSeconds >= this.secondsToLight) {
+      this.lightingSeconds = 0;
+      this.secondsLeft = this.burnSeconds;
+      Audio.play("pickup");
+    }
+  }
+}
