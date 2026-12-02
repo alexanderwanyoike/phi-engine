@@ -467,7 +467,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
         if (!ent.isAlive) break;
         if (payload.phase === 'fixed_update') {
           comp.onFixedUpdate?.(payload.fixed_dt);
-        } else if (!payload.paused || (comp.constructor as typeof Component).runsWhenPaused) {
+        } else if (!Game.paused || (comp.constructor as typeof Component).runsWhenPaused) {
           comp.onUpdate?.(payload.dt);
         }
       }
