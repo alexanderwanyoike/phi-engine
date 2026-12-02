@@ -1,12 +1,16 @@
 use std::collections::BTreeSet;
 
 use phi_engine::input::{InputBinding, InputMap, KeyCode};
+use phi_engine::ui::UiAction;
 
 use crate::dom_key_codes::dom_key_codes;
 
-/// The `KeyboardEvent.code` values of the keys in the input map of a game, in order. Tab is
-/// never one of them, so that the player can always move the focus out of the canvas.
-pub(crate) fn captured_keys(map: &InputMap) -> Vec<String> {
+/// The `KeyboardEvent.code` values of the keys in the input map of a game and of the UI
+/// actions that the game does not bind, in order. Tab is never one of them, so that the
+/// player can always move the focus out of the canvas.
+pub(crate) fn captured_keys(game_map: &InputMap) -> Vec<String> {
+    let mut map = game_map.clone();
+    UiAction::bind_missing(&mut map);
     let bindings = map.actions.values().flatten().chain(
         map.axes
             .values()
