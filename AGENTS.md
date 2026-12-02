@@ -34,7 +34,8 @@ phi_core          (no internal deps — pure ECS, math, Plugin trait)
   ├── phi_render  (depends on: phi_core, phi_scene)
   ├── phi_script  (depends on: phi_core, phi_scene, phi_input)
   ├── phi_mcp     (depends on: phi_core, phi_scene, phi_input, phi_render)
-  └── phi_engine  (facade re-exporting all crates & plugin bundles)
+  ├── phi_engine  (facade re-exporting all crates & plugin bundles)
+  └── phi_web     (browser start point; depends on: phi_engine without live_tools)
 ```
 
 ## Verification Checklist Before Finishing a Task

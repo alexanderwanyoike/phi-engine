@@ -29,7 +29,8 @@ We harden Phi Engine by **building real games** at every milestone.
 - [ ] glTF 2.0 mesh & texture loader, directional shadows, point lights, stylized hemisphere ambient
 - [ ] `phi_physics`: Optional `rapier2d` and `rapier3d` plugins
 - [ ] `phi_editor`: Docked `egui` visual editor plugin (live viewport, hierarchy, inspector, bloom/saturation sliders, live TCP MCP attach)
-- [ ] WebAssembly (`wasm32-unknown-unknown`) build pipeline + browser JS bridge verification
+- [x] Browser JS bridge: `phi_web` runs Lampwarden and its scripts in a page through WebGL2, and Playwright checks it in CI
+- [ ] WebAssembly build pipeline (`phi build --web`) and loader page
 
 ## Milestone 3 — Dogfood Game #3: *LAN & Dedicated Server Multiplayer*
 - [ ] `phi_net`: UDP socket transport + LAN discovery + WebSocket/WebTransport bridge for WASM

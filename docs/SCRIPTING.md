@@ -54,7 +54,9 @@ Register all component classes in `scripts/index.ts` via `registerComponents({ .
 ## Desktop vs. WebAssembly Execution
 
 - **Desktop**: `phi_script` bundles `scripts/index.ts` and `sdk/` cleanly via `bun build --target=browser --format=cjs` into an embedded QuickJS host (`rquickjs`), watching the `scripts/` directory for automatic hot-reload.
-- **WebAssembly**: Not done yet. The web build has no script host, so it does not run scripts. The browser script host of the Browser games HLDD (delivery item 3) will run the same TypeScript SDK in the JavaScript engine of the browser.
+- **WebAssembly**: the page loads the same bundle with a `<script>` tag, after a small script that sets the CommonJS globals `module` and `exports`. The browser script host (`browser_host.rs`) calls `globalThis.__phiStep` with the same JSON as the desktop, in the same update order. Rust evaluates no code from text, so the page does not need `unsafe-eval`. The scripts load once and do not reload. A JavaScript exception becomes a script error with its message, and the game stops.
+
+Each target compiles one script host, so `phi_script` has no host trait. `ScriptSource` names where the scripts come from: `Watched(path)` on the desktop, with hot-reload, and `Page` on the web.
 
 ## How Data Moves Between Rust and the Scripts
 
