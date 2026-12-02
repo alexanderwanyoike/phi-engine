@@ -96,7 +96,7 @@ One window host (`windowed_host.rs`) runs the game on the desktop and in a brows
 
 The renderer starts as a future (see [RENDERING.md](RENDERING.md#graphics-start)). An `EventLoopProxy` event gives it to the host when it is ready, and the game starts then. A `HostListener` gets the start and each error that stops the game. On the web, a script error stops the game, because a page has no script reload and a player has no console.
 
-`Focused(false)` and `Occluded(true)` release all keys and mouse buttons and pause the game with `PauseReason::Focus` (`focus_pause.rs`). On the web, winit sends them when the canvas loses the focus and when the page is hidden. When the window is visible and has the focus again, the host resumes the game, but only from a focus pause. A game pause stays.
+`Focused(false)` and `Occluded(true)` release all keys and mouse buttons and pause the game with `PauseReason::Focus` (`focus_pause.rs`). On the web, winit sends them when the canvas loses the focus and when the page is hidden. When the window is visible and has the focus again, the host resumes the game, but only from a focus pause. A game pause stays. A new window that never had the focus does not pause, because it did not lose the focus. For example, winit sends `Focused(false)` for a new window in Xvfb without a window manager, and agents run games there.
 
 On the web, winit prevents the default action of all keys on the canvas, and that includes Tab. The web start turns this off with `with_prevent_default(false)`. The page then prevents the default action only for the keys that `capturedKeys()` gives, so the game keys do not scroll the page and Tab still leaves the canvas.
 
