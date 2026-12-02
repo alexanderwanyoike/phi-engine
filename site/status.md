@@ -35,9 +35,9 @@ Phi is in early development. This page compares the planned engine with the curr
 - A component can get an update before `onStart()`. This can occur when another `onStart()` adds its entity, or when a script uses `addComponent()` on an existing entity.
 - In `onFixedUpdate()`, `Input.actionJustPressed()` and `Input.actionJustReleased()` can miss a change or report it more than once. Use them in `onUpdate()`.
 - A 3D plane always shows a blue grid.
-- After the scripts add an entity, they do not see changes that other tools make to its data. If a script then sets its own old value again, the engine does not receive it. The [scripting notes](https://github.com/alexanderwanyoike/phi-engine/blob/main/docs/SCRIPTING.md#changes-from-other-tools) give an example.
+- After the scripts add an entity, they do not see changes that other tools make to its data. When a script changes that entity, it replaces those changes. If a script sets its own old value again and changes nothing else in the entity, the engine does not receive the value. The [scripting notes](https://github.com/alexanderwanyoike/phi-engine/blob/main/docs/SCRIPTING.md#changes-from-other-tools) give an example.
 - If a script step fails, its spawn, destroy, camera, screen display, image and sound commands are lost.
-- We measured script speed with the 174 entities in Lampwarden, but not with larger games.
+- We measured script speed with Lampwarden, which has 174 entities at the start and about 200 during play. We did not measure larger games.
 - Projects from `phi new` contain a path to your copy of the repository.
 
 ## Not built
