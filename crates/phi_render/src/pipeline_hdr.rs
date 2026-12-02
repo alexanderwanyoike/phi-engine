@@ -1,7 +1,6 @@
 use bytemuck::{Pod, Zeroable};
 use phi_core::{Time, Transform2D, World};
 use phi_scene::{Camera2D, HudOverlay, PostProcessSettings, Sprite2D};
-use phi_ui::UiDrawList;
 use wgpu::util::DeviceExt;
 
 use crate::pass_3d::{Pass3D, DEPTH_FORMAT};
@@ -111,6 +110,7 @@ pub struct HdrPipeline {
 impl HdrPipeline {
     pub fn new(
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         output_format: wgpu::TextureFormat,
         width: u32,
         height: u32,
@@ -476,7 +476,7 @@ impl HdrPipeline {
             cache: None,
         });
 
-        let ui_pass = UiPass::new(device, output_format);
+        let ui_pass = UiPass::new(device, queue, output_format);
 
         let targets = Self::create_targets(
             device,
@@ -967,11 +967,13 @@ impl HdrPipeline {
             }
         }
 
-        // Stage 5: Interface shapes in sRGB colours, over the tonemapped picture
-        if let Some(draw_list) = world.get_resource::<UiDrawList>() {
-            let size = (self.targets.width, self.targets.height);
+        // Stage 5: Interface shapes and text in sRGB colours, over the tonemapped picture
+        let size = (self.targets.width, self.targets.height);
+        if let Err(error) =
             self.ui_pass
-                .render(device, queue, &mut encoder, draw_list, output_view, size);
+                .render(device, queue, &mut encoder, world, output_view, size)
+        {
+            tracing::error!(%error, "Interface text error");
         }
 
         queue.submit(Some(encoder.finish()));

@@ -64,7 +64,7 @@ impl WindowedRenderer {
         };
         surface.configure(&device, &config);
 
-        let pipeline = HdrPipeline::new(&device, formats.view, width, height);
+        let pipeline = HdrPipeline::new(&device, &queue, formats.view, width, height);
         Ok(Self {
             surface,
             device,

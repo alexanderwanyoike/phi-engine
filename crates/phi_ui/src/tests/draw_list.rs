@@ -81,6 +81,7 @@ fn the_draw_list_has_the_shapes_of_each_visible_layer_in_physical_pixels_and_dra
                     LIGHT,
                     0.0
                 )],
+                texts: Vec::new(),
             },
             DrawLayer {
                 layer: ElementId(1),
@@ -111,6 +112,7 @@ fn the_draw_list_has_the_shapes_of_each_visible_layer_in_physical_pixels_and_dra
                         0.0
                     ),
                 ],
+                texts: Vec::new(),
             },
         ]
     );

@@ -28,6 +28,7 @@ fn layer(id: u32, shapes: Vec<UiShape>) -> DrawLayer {
         layer: ElementId(id),
         order: id as i32,
         shapes,
+        texts: Vec::new(),
     }
 }
 
