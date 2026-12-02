@@ -57,11 +57,14 @@ export interface SceneAccessor {
  * Base class for all gameplay behaviors attached to an `Entity`
  * (analogous to Unity's `MonoBehaviour` or Godot's node script).
  *
- * Lifecycle order:
- * 1. `onStart()`        — called once when the component enters the scene.
- * 2. `onFixedUpdate(dt)`— called on deterministic 60 Hz physics/simulation ticks.
- * 3. `onUpdate(dt)`     — called once per rendered frame.
- * 4. `onDestroy()`      — called right before the owning entity is removed.
+ * Lifecycle methods. Usually `onStart()` runs first. A component can get an update before
+ * `onStart()` if another `onStart()` adds its entity, or if a script uses `addComponent()`
+ * on an existing entity.
+ * 1. `onStart()`: called once when the component enters the scene.
+ * 2. `onFixedUpdate(dt)`: called 60 times for each second of game time.
+ * 3. `onUpdate(dt)`: called once per rendered frame.
+ * 4. `onDestroy()`: called before a script removes the owning entity, or after another tool
+ *    removes it.
  */
 export abstract class Component {
   /** Owning scene entity (assigned automatically by Phi Runtime). */

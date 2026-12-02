@@ -1,0 +1,53 @@
+body {
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--phi-clay);
+  outline-offset: 3px;
+}
+
+button:not(:disabled),
+summary,
+.vp-code-group .tabs label {
+  cursor: pointer;
+}
+
+.vp-code-group .tabs input:focus-visible + label {
+  outline: 2px solid var(--phi-clay);
+  outline-offset: -3px;
+}
+
+.vp-doc h1,
+.vp-doc h2,
+.vp-doc h3 {
+  font-weight: 550;
+  letter-spacing: -0.02em;
+}
+
+.VPNavBarTitle .title {
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.VPLocalNav button,
+.VPNavBarSearch button {
+  min-height: 44px;
+}
+
+.VPNavBarHamburger,
+.vp-doc [class*='language-'] > button.copy {
+  width: 44px;
+}
+
+.vp-doc [class*='language-'] > button.copy {
+  height: 44px;
+}

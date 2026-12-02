@@ -1,0 +1,53 @@
+/* Charcoal and plaster neutrals, with one clay accent that agrees with the warm light in Lampwarden. */
+:root {
+  --phi-charcoal: #1a1a19;
+  --phi-charcoal-deep: #141413;
+  --phi-charcoal-raised: #222220;
+  --phi-rule: #383733;
+  --phi-control: #77736b;
+  --phi-bone: #ebe6dc;
+  --phi-plaster: #aca79d;
+  --phi-clay: #d99a76;
+  --phi-clay-light: #e6b394;
+}
+
+:root,
+.dark {
+  --vp-font-family-base: 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  --vp-font-family-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  --vp-c-bg: var(--phi-charcoal);
+  --vp-c-bg-alt: var(--phi-charcoal-deep);
+  --vp-c-bg-elv: var(--phi-charcoal-raised);
+  --vp-c-bg-soft: var(--phi-charcoal-raised);
+  --vp-c-divider: var(--phi-rule);
+  --vp-c-gutter: var(--phi-rule);
+  --vp-c-border: var(--phi-control);
+
+  --vp-c-text-1: var(--phi-bone);
+  --vp-c-text-2: var(--phi-plaster);
+  --vp-c-text-3: var(--phi-plaster);
+
+  --vp-c-brand-1: var(--phi-clay);
+  --vp-c-brand-2: var(--phi-clay-light);
+  --vp-c-brand-3: var(--phi-clay);
+  --vp-c-brand-soft: rgb(217 154 118 / 14%);
+
+  --vp-c-warning-1: var(--phi-clay);
+  --vp-c-warning-2: var(--phi-clay-light);
+  --vp-c-danger-1: var(--phi-clay);
+  --vp-c-danger-2: var(--phi-clay-light);
+  --vp-custom-block-warning-bg: var(--phi-charcoal-raised);
+  --vp-custom-block-warning-border: var(--phi-rule);
+  --vp-custom-block-warning-code-bg: var(--phi-charcoal-deep);
+  --vp-custom-block-danger-bg: var(--phi-charcoal-raised);
+  --vp-custom-block-danger-border: var(--phi-clay);
+  --vp-custom-block-danger-code-bg: var(--phi-charcoal-deep);
+
+  --vp-code-color: var(--phi-bone);
+  --vp-code-block-bg: var(--phi-charcoal-deep);
+  --vp-code-lang-color: var(--phi-plaster);
+  --vp-code-tab-text-color: var(--phi-plaster);
+  --vp-code-line-height: 1.65;
+  --vp-layout-max-width: 1376px;
+}
