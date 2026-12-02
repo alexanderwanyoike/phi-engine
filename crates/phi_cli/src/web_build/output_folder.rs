@@ -1,10 +1,15 @@
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
+use serde_json::{json, Value};
+
 use super::web_build_error::WebBuildError;
 
-/// The file that lists the files of a web build. Its presence marks a folder as a web build.
+/// The file that lists the files of a web build.
 pub const FILE_LIST: &str = "files.json";
+/// The key in the file list that marks a folder as a web build. Other programs also write a
+/// files.json, and a build must not remove their folders.
+const MARKER: &str = "phi_web_build";
 
 /// The folder that a web build writes to.
 pub struct OutputFolder {
@@ -15,7 +20,7 @@ impl OutputFolder {
     /// Removes an earlier web build in the folder, and makes the folder. It does not use a
     /// folder with other files, because a wrong --out must not remove the files of a developer.
     pub fn prepare(root: &Path) -> Result<Self, WebBuildError> {
-        if root.join(FILE_LIST).is_file() {
+        if is_web_build(root) {
             fs::remove_dir_all(root).map_err(WebBuildError::io(root))?;
         } else if root.exists() {
             let mut entries = fs::read_dir(root).map_err(WebBuildError::io(root))?;
@@ -29,8 +34,13 @@ impl OutputFolder {
         };
         // An empty list marks the folder at once, so that a build that fails later does not
         // stop the next build.
-        folder.write(FILE_LIST, r#"{"files":[]}"#)?;
+        folder.write_file_list(Vec::new())?;
         Ok(folder)
+    }
+
+    /// Writes the file list with the marker of a web build.
+    pub fn write_file_list(&self, files: Vec<Value>) -> Result<(), WebBuildError> {
+        self.write(FILE_LIST, json!({ MARKER: 1, "files": files }).to_string())
     }
 
     pub fn root(&self) -> &Path {
@@ -76,6 +86,14 @@ impl OutputFolder {
         files.sort();
         Ok(files)
     }
+}
+
+/// A file list that is missing or that another program wrote does not mark a web build.
+fn is_web_build(root: &Path) -> bool {
+    fs::read_to_string(root.join(FILE_LIST))
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .is_some_and(|list| list[MARKER] == 1)
 }
 
 #[cfg(test)]

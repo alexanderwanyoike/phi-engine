@@ -37,6 +37,6 @@ impl FileList {
             .iter()
             .map(|(path, size)| json!({ "path": path, "size": size }))
             .collect();
-        out.write(FILE_LIST, json!({ "files": files }).to_string())
+        out.write_file_list(files)
     }
 }
