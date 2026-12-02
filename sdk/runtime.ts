@@ -318,7 +318,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
       for (const s of we.scripts) {
         const ctor = this.registry.get(s.component);
         if (ctor) {
-          entity.addComponent(ctor, s.props as Partial<Component>);
+          entity.addComponent(ctor, s.props);
         } else {
           this.log(`Warning: component '${s.component}' is not registered`);
         }
