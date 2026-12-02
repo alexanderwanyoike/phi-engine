@@ -9,6 +9,8 @@ use super::web_build_error::WebBuildError;
 
 const ENGINE_CRATE: &str = "phi_web";
 const WASM_TARGET: &str = "wasm32-unknown-unknown";
+/// The Cargo profile in the root Cargo.toml for the engine of a web build.
+const WEB_PROFILE: &str = "web-release";
 /// The name that wasm-bindgen gives the engine file.
 const ENGINE_FILE: &str = "phi_web_bg.wasm";
 
@@ -85,7 +87,8 @@ impl EngineSource {
             [
                 OsStr::new("build"),
                 OsStr::new("--locked"),
-                OsStr::new("--release"),
+                OsStr::new("--profile"),
+                OsStr::new(WEB_PROFILE),
                 OsStr::new("--target"),
                 OsStr::new(WASM_TARGET),
                 OsStr::new("-p"),
