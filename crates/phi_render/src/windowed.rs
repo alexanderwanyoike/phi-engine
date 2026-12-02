@@ -64,7 +64,7 @@ impl WindowedRenderer {
         };
         surface.configure(&device, &config);
 
-        let pipeline = HdrPipeline::new(&device, formats.view, width, height);
+        let pipeline = HdrPipeline::new(&device, &queue, formats.view, width, height);
         Ok(Self {
             surface,
             device,
@@ -85,7 +85,7 @@ impl WindowedRenderer {
         self.pipeline.resize(&self.device, width, height);
     }
 
-    pub fn render(&mut self, world: &World) -> Result<(), RenderError> {
+    pub fn render(&mut self, world: &mut World) -> Result<(), RenderError> {
         let frame = self.surface.get_current_texture()?;
         let view = frame.texture.create_view(&wgpu::TextureViewDescriptor {
             format: Some(self.formats.view),

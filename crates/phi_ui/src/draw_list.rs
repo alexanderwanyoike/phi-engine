@@ -1,6 +1,6 @@
 use crate::{
     DrawLayer, ElementId, ElementProps, IconShape, ShapeKind, UiColor, UiLayout, UiRect, UiShape,
-    UiTree,
+    UiTextArea, UiTree,
 };
 
 /// The resource that tells the renderer what to draw: the visible layers, from the lowest draw order to the highest.
@@ -17,13 +17,14 @@ impl UiDrawList {
             .layers()
             .filter(|(_, props)| props.visible)
             .map(|(id, props)| {
-                let mut shapes = Vec::new();
-                add_shapes(tree, layout, id, scale, &mut shapes);
-                DrawLayer {
+                let mut layer = DrawLayer {
                     layer: id,
                     order: props.order,
-                    shapes,
-                }
+                    shapes: Vec::new(),
+                    texts: Vec::new(),
+                };
+                add_element(tree, layout, id, scale, &mut layer);
+                layer
             })
             .collect();
         // A stable sort keeps the order in which layers were added when their draw orders are equal.
@@ -32,14 +33,9 @@ impl UiDrawList {
     }
 }
 
-/// Adds the shapes of an element and then of its children, so that children draw over their parent.
-fn add_shapes(
-    tree: &UiTree,
-    layout: &UiLayout,
-    id: ElementId,
-    scale: f32,
-    shapes: &mut Vec<UiShape>,
-) {
+/// Adds the shapes and the text of an element and then of its children, so that children draw over their parent.
+fn add_element(tree: &UiTree, layout: &UiLayout, id: ElementId, scale: f32, layer: &mut DrawLayer) {
+    let shapes = &mut layer.shapes;
     let (Some(element), Some(rect)) = (tree.get(id), layout.rect(id)) else {
         return;
     };
@@ -69,10 +65,15 @@ fn add_shapes(
             shapes.push(flat(ShapeKind::Rect, filled, bar.fill));
         }
         ElementProps::Icon(icon) => shapes.push(flat(shape_kind(icon.shape), rect, icon.color)),
-        ElementProps::Layer(_) | ElementProps::Text(_) | ElementProps::Spacer(_) => {}
+        ElementProps::Text(text) => layer.texts.push(UiTextArea {
+            element: id,
+            rect,
+            color: text.color,
+        }),
+        ElementProps::Layer(_) | ElementProps::Spacer(_) => {}
     }
     for &child in tree.children(id) {
-        add_shapes(tree, layout, child, scale, shapes);
+        add_element(tree, layout, child, scale, layer);
     }
 }
 

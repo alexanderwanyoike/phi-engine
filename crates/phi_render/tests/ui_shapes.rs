@@ -1,5 +1,8 @@
 //! Headless pictures of a known `UiDrawList`, read back pixel by pixel.
 
+mod common;
+
+use common::Picture;
 use phi_core::World;
 use phi_render::HeadlessRenderer;
 use phi_ui::{DrawLayer, ElementId, ShapeKind, UiColor, UiDrawList, UiRect, UiShape};
@@ -28,17 +31,7 @@ fn layer(id: u32, shapes: Vec<UiShape>) -> DrawLayer {
         layer: ElementId(id),
         order: id as i32,
         shapes,
-    }
-}
-
-struct Picture {
-    pixels: Vec<u8>,
-}
-
-impl Picture {
-    fn rgb(&self, x: u32, y: u32) -> [u8; 3] {
-        let i = ((y * WIDTH + x) * 4) as usize;
-        [self.pixels[i], self.pixels[i + 1], self.pixels[i + 2]]
+        texts: Vec::new(),
     }
 }
 
@@ -49,7 +42,8 @@ fn render(draw_list: Option<UiDrawList>) -> Picture {
     }
     let mut renderer = HeadlessRenderer::new(WIDTH, HEIGHT).expect("headless renderer");
     Picture {
-        pixels: renderer.render_to_rgba8(&world).expect("a frame"),
+        width: WIDTH,
+        pixels: renderer.render_to_rgba8(&mut world).expect("a frame"),
     }
 }
 

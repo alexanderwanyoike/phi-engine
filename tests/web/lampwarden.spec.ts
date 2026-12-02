@@ -102,6 +102,25 @@ test('a missing scene gives the missing-file error with its path', async ({ page
   expect(error?.message).toContain('scenes/main.scene.json');
 });
 
+test('a font in phi.toml gives the missing-file error with its path', async ({ page }) => {
+  await openTestPage(page);
+  const error = await page.evaluate(async () => {
+    const { phi } = window;
+    const files = await phi.lampwarden();
+    const manifest = `${files.manifest}\n[ui]\nfonts = ["fonts/Extra.ttf"]\n`;
+    try {
+      await phi.start(phi.canvas, { ...files, manifest }, { onError: () => {} });
+      return null;
+    } catch (thrown) {
+      const { kind, message } = thrown as GameError;
+      return { kind, message };
+    }
+  });
+
+  expect(error?.kind).toBe('missing-file');
+  expect(error?.message).toContain('fonts/Extra.ttf');
+});
+
 test('scenes that are not an object give an error that says so', async ({ page }) => {
   await openTestPage(page);
   const error = await page.evaluate(async () => {

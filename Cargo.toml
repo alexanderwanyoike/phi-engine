@@ -50,6 +50,9 @@ getrandom = { version = "0.4", features = ["std"] }
 subtle = "2.6"
 libc = "0.2"
 taffy = { version = "0.16", default-features = false, features = ["std", "taffy_tree", "flexbox"] }
+# docs/adr/0006-one-cosmic-text-version.md gives the reason for one version.
+cosmic-text = { version = "0.12", default-features = false, features = ["std"] }
+glyphon = "0.7"
 
 phi_core = { path = "crates/phi_core" }
 phi_scene = { path = "crates/phi_scene" }
