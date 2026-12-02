@@ -2,7 +2,9 @@
 //! These tests need Bun, the wasm32 target, the pinned wasm-bindgen CLI and wasm-opt.
 
 use std::collections::BTreeMap;
+use std::ffi::OsString;
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -37,7 +39,12 @@ fn project_outside_repository(fixture_name: &str, name: &str) -> PathBuf {
 }
 
 fn build_web(project: &Path, out: &Path) -> Output {
+    build_web_with_path(project, out, std::env::var_os("PATH").unwrap_or_default())
+}
+
+fn build_web_with_path(project: &Path, out: &Path, path: OsString) -> Output {
     Command::new(env!("CARGO_BIN_EXE_phi"))
+        .env("PATH", path)
         .args(["build", "--web"])
         .arg(project)
         .arg("--out")
@@ -154,4 +161,33 @@ fn a_package_of_another_script_protocol_gives_an_error_that_says_what_to_install
         stderr.contains("script protocol 999") && stderr.contains("yarn add phi-engine@"),
         "no clear error: {stderr}"
     );
+}
+
+#[test]
+fn a_wasm_bindgen_of_another_version_gives_an_error_that_says_what_to_install() {
+    let work = work_folder("wasm_bindgen_version");
+    let tools = work.join("bin");
+    fs::create_dir_all(&tools).expect("the tools folder");
+    let fake = tools.join("wasm-bindgen");
+    fs::write(&fake, "#!/bin/sh\necho 'wasm-bindgen 0.2.1'\n").expect("the fake wasm-bindgen");
+    fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).expect("an executable");
+    let mut path = vec![tools];
+    path.extend(std::env::split_paths(
+        &std::env::var_os("PATH").unwrap_or_default(),
+    ));
+    let out = work.join("web");
+
+    let output = build_web_with_path(
+        &fixture("web_two_scenes"),
+        &out,
+        std::env::join_paths(path).expect("a PATH"),
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "stderr: {stderr}");
+    assert!(
+        stderr.contains("wasm-bindgen 0.2.1")
+            && stderr.contains("cargo install wasm-bindgen-cli --version"),
+        "no clear error: {stderr}"
+    );
+    assert!(!out.exists(), "the failed build made the output folder");
 }
