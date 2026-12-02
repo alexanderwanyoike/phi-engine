@@ -970,16 +970,23 @@ impl HdrPipeline {
 
         // Stage 5: Interface shapes and text in sRGB colours, over the tonemapped picture
         let size = (self.targets.width, self.targets.height);
-        if let Err(error) =
-            self.ui_pass
-                .render(device, queue, &mut encoder, world, output_view, size)
+        match self
+            .ui_pass
+            .render(device, queue, &mut encoder, world, output_view, size)
         {
-            let error = error.to_string();
-            if world
-                .resource_or_default::<UiStatus>()
-                .report_text_error(&error)
-            {
-                tracing::error!(%error, "The interface cannot draw its text");
+            Ok(()) => {
+                if let Some(status) = world.get_resource_mut::<UiStatus>() {
+                    status.clear_text_error();
+                }
+            }
+            Err(error) => {
+                let error = error.to_string();
+                if world
+                    .resource_or_default::<UiStatus>()
+                    .report_text_error(&error)
+                {
+                    tracing::error!(%error, "The interface cannot draw its text");
+                }
             }
         }
 

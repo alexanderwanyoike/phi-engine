@@ -17,7 +17,9 @@ impl UiStatus {
     }
 
     /// Forgets the text error after a frame that drew all its text.
-    pub fn clear_text_error(&mut self) {}
+    pub fn clear_text_error(&mut self) {
+        self.text_error = None;
+    }
 
     /// The last text error.
     pub fn text_error(&self) -> Option<&str> {
