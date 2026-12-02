@@ -193,3 +193,32 @@ test('a script bundle of another protocol gives the script error before its firs
   expect(result.message).toContain('uses script protocol 999');
   expect(result.steps).toBe(0);
 });
+
+test('Escape does not stop a game in a page', async ({ page }) => {
+  await openTestPage(page);
+  await page.evaluate(async () => {
+    const { phi } = window;
+    const globals = globalThis as unknown as {
+      __phiStep: (payload: string) => string;
+      steps: number;
+    };
+    const step = globals.__phiStep;
+    globals.steps = 0;
+    globals.__phiStep = (payload) => {
+      globals.steps += 1;
+      return step(payload);
+    };
+    await phi.start(phi.canvas, await phi.lampwarden(), {
+      onError: (error) => {
+        throw error;
+      },
+    });
+  });
+  const steps = () => page.evaluate(() => (globalThis as unknown as { steps: number }).steps);
+
+  await page.locator('canvas').focus();
+  await page.keyboard.press('Escape');
+  const afterEscape = await steps();
+
+  await expect.poll(steps, { timeout: 15_000 }).toBeGreaterThan(afterEscape + 4);
+});
