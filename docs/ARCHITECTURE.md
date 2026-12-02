@@ -59,7 +59,7 @@ flow through **`phi_scene::SceneCommand`**. This guarantees 100% parity between 
 * **`UiFonts`**: The resource that holds the one `cosmic_text::FontSystem` of the interface, with the bundled Hanken Grotesk fonts and the fonts in `phi.toml`. The project loader of `phi_engine` makes it from `phi.toml` and adds `UiPlugin`. A font file that cannot be used stops the project (see [RENDERING.md](RENDERING.md), "Interface Text").
 * **`UiLayout`**: In `PostUpdate`, `taffy` lays out the rows and columns of each visible layer in physical pixels. A measure function gives each text element the size of its text, and the layout keeps the shaped text. Phi then puts each layer at its anchor. Layout runs only after an element, the window size or the text scale changed.
 * **`UiDrawList`**: The shapes and the text areas of each visible layer in physical pixels, from the lowest draw order to the highest. The interface pass of `phi_render` draws it after the tonemap (see [RENDERING.md](RENDERING.md)).
-* **`UiStatus`**: The text errors of the renderer, such as a glyph atlas that cannot become larger.
+* **`UiStatus`**: The last text error of the renderer, such as a glyph atlas that cannot become larger. A frame that draws all its text clears it.
 * **Checks**: `UiLayout::overflow_report()` finds elements outside the screen. `UiTree::contrast_report()` finds text and bars with less contrast than WCAG requires.
 
 ## Native vs. WebAssembly Matrix
