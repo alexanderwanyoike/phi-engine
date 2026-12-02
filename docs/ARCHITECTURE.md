@@ -61,6 +61,8 @@ flow through **`phi_scene::SceneCommand`**. This guarantees 100% parity between 
 * **`UiDrawList`**: The shapes and the text areas of each visible layer in physical pixels, from the lowest draw order to the highest. The interface pass of `phi_render` draws it after the tonemap (see [RENDERING.md](RENDERING.md)).
 * **`UiStatus`**: The last text error of the renderer, such as a glyph atlas that cannot become larger. A frame that draws all its text clears it.
 * **Checks**: `UiLayout::overflow_report()` finds elements outside the screen. `UiTree::contrast_report()` finds text and bars with less contrast than WCAG requires.
+* **`UiViewport`**: The window size in physical pixels, the display scale and the text scale. The window host sets it from the window and its display scale. `phi run --screenshot` sets it from the picture size (`--size`), and the MCP mode sets it from the window size in `phi.toml`.
+* **Scripts**: `phi_script` depends on `phi_ui`. It applies the `ui_create`, `ui_update` and `ui_remove` commands of the scripts to `UiTree`, and checks each command (see [SCRIPTING.md](SCRIPTING.md), "Interface Elements"). The element properties derive `serde`, so a command and the tree use the same names.
 
 ## Native vs. WebAssembly Matrix
 

@@ -18,6 +18,7 @@ Import each name from its module, for example `import { Component } from 'phi-en
 | [`phi-engine/input`](./reference/input/)   | `Input`                                                                                                       |
 | [`phi-engine/audio`](./reference/audio/)   | `Audio`, `SoundName`                                                                                          |
 | [`phi-engine/render`](./reference/render/) | `Camera`, `PostProcess`, `Hud`                                                                                |
+| [`phi-engine/ui`](./reference/ui/)         | `Layer`, `Row`, `Column`, `Text`, `Bar`, `Icon`, `Spacer`, `Theme`                                            |
 
 Use the version of the package that is the same as the version of `phi`. The package and `phi` must use the same script protocol. If the protocols are different, `phi` stops the scripts. The error tells you to run `yarn add phi-engine@<phi version>` or to update `phi`, and then to start the game again.
 
@@ -36,7 +37,7 @@ Extend [`Component`](./reference/scene/classes/Component.md) and add the methods
 If `onStart()` adds an entity, the components of that entity can get an update before their own `onStart()`. This can also occur when a script uses `addComponent()` on an existing entity. Before `onStart()` runs, do not use values that only it sets.
 :::
 
-Use `this.entity` to get the entity. Use `this.scene` to find, add and remove entities.
+Use `this.entity` to get the entity. Use `this.scene` to find, add and remove entities. Use `this.ui` to show the interface elements of the component. Phi removes them when the component is destroyed.
 
 ## Services
 
@@ -59,3 +60,17 @@ Use `this.entity` to get the entity. Use `this.scene` to find, add and remove en
 | [`Sprite2D`](./reference/scene/classes/Sprite2D.md) and [`Mesh3D`](./reference/scene/classes/Mesh3D.md)                 | Set the shape and material                          |
 | [`PointLight`](./reference/scene/classes/PointLight.md)                                                                 | Set the light colour, strength and radius           |
 | [`EntityBlueprint`](./reference/scene/interfaces/EntityBlueprint.md)                                                    | Describe an entity that `scene.spawn()` will make   |
+
+## Interface elements
+
+Make a HUD or a menu from the elements in `phi-engine/ui`. Add a layer with `this.ui.add()`. Phi sends a property to the engine only when its value changes. Lengths are in UI units. A UI unit is one pixel on a 1920 by 1080 screen.
+
+| Element                                                                                 | Use                                                    |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| [`Layer`](./reference/ui/classes/Layer.md)                                              | The root of a tree, at an anchor of the screen         |
+| [`Row`](./reference/ui/classes/Row.md) and [`Column`](./reference/ui/classes/Column.md) | Put elements from left to right, or from top to bottom |
+| [`Text`](./reference/ui/classes/Text.md)                                                | Show text in the `body`, `heading` or `title` size     |
+| [`Bar`](./reference/ui/classes/Bar.md)                                                  | Show a value from 0 to 1, such as health               |
+| [`Icon`](./reference/ui/classes/Icon.md)                                                | Show a circle, square, diamond, triangle or check mark |
+| [`Spacer`](./reference/ui/classes/Spacer.md)                                            | Add empty space                                        |
+| [`Theme`](./reference/ui/interfaces/ThemeValues.md)                                     | Set the default colours and sizes of new elements      |

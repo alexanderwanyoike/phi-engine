@@ -25,7 +25,8 @@ We harden Phi Engine by **building real games** at every milestone.
   - [x] `phi_ui`: interface tree, `taffy` layout of rows and columns, scale rule, draw list, overflow and contrast reports
   - [x] Interface pass in `phi_render` for the shapes of each layer, and `phi run --screenshot --size`
   - [x] Text with `glyphon`: bundled Hanken Grotesk fonts, fonts from `phi.toml`, size tokens, text measuring in the layout
-  - [ ] Script bridge, focus and menus
+  - [x] Script bridge: `phi-engine/ui` with `Layer`, `Row`, `Column`, `Text`, `Bar`, `Icon`, `Spacer` and `Theme`, change-only updates, and the viewport from the window and `--size`
+  - [ ] Focus and menus
 - [ ] Texture & spritesheet support alongside analytical SDF shapes
 
 ## Milestone 2 — Dogfood Game #2: *Stylized 3D Arena* + Visual Editor
