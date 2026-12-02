@@ -25,7 +25,7 @@
   display: grid;
   gap: clamp(32px, 5vw, 72px);
   width: 100%;
-  max-width: 1376px;
+  max-width: var(--vp-layout-max-width);
   margin-inline: auto;
   padding: var(--home-section) var(--home-gutter) 0;
 }
@@ -228,6 +228,9 @@
   .home .hero {
     padding-right: 0;
     max-width: none;
-    padding-left: max(var(--home-gutter), calc((100% - 1376px) / 2 + var(--home-gutter)));
+    padding-left: max(
+      var(--home-gutter),
+      calc((100% - var(--vp-layout-max-width)) / 2 + var(--home-gutter))
+    );
   }
 }
