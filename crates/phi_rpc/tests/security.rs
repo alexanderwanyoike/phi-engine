@@ -188,3 +188,25 @@ fn a_client_that_must_wait_gets_a_clear_message() {
     let _ = last.read_to_string(&mut text);
     assert!(text.contains("busy"), "{text:?}");
 }
+
+#[test]
+fn a_slow_reply_does_not_keep_a_client_waiting() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let session: RpcSession = serde_json::from_value(serde_json::json!({
+        "addr": listener.local_addr().unwrap(),
+        "token": "test",
+    }))
+    .unwrap();
+    thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        while stream.write_all(b" ").is_ok() {
+            thread::sleep(Duration::from_millis(300));
+        }
+    });
+    let (sender, receiver) = std::sync::mpsc::channel();
+    thread::spawn(move || sender.send(RpcClient::connect(&session).is_err()));
+    let failed = receiver
+        .recv_timeout(Duration::from_secs(6))
+        .expect("the client waited for the slow reply");
+    assert!(failed);
+}
