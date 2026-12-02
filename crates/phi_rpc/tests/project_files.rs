@@ -254,3 +254,18 @@ fn a_game_removes_only_its_own_session_file() {
     let saved = RpcSession::load(&project).expect("the second session file stays");
     assert_eq!(saved.addr, second.session().addr);
 }
+
+#[cfg(unix)]
+#[test]
+fn the_lock_file_is_private_when_it_exists_first() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let project = project("lock_mode");
+    fs::create_dir_all(project.join(".phi")).unwrap();
+    let lock = project.join(".phi/rpc.lock");
+    fs::write(&lock, "").unwrap();
+    fs::set_permissions(&lock, fs::Permissions::from_mode(0o644)).unwrap();
+    let _held = phi_rpc::GameLock::acquire(&project).unwrap();
+    let mode = fs::metadata(&lock).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
+}
