@@ -285,6 +285,12 @@ mod tests {
     }
 
     #[test]
+    fn the_rpc_option_opens_a_window_that_phi_rpc_can_control() {
+        let mode = run_mode(&["--rpc".to_owned()]);
+        assert!(matches!(mode, RunMode::WindowedWithRpc), "{mode:?}");
+    }
+
+    #[test]
     fn the_project_option_can_come_after_the_command() {
         let args: Vec<String> = ["state", "--project", "game"].map(String::from).to_vec();
         let (project_dir, rest) = split_project(&args).unwrap();
