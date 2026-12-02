@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use phi_core::{App, Entity, PauseReason, Time, Transform2D, Vec2};
-use phi_input::InputPlugin;
+use phi_input::{InputPlugin, InputState};
 use phi_scene::{ScenePlugin, ScriptAttachment, ScriptComponents};
 use phi_script::{ScriptPlugin, ScriptRuntime};
 
@@ -70,4 +70,38 @@ fn a_paused_game_updates_only_the_components_that_run_when_paused() {
 
     assert_eq!(counts(&app, game), game_before);
     assert_eq!(counts(&app, menu), menu_before + Vec2::new(10.0, 0.0));
+}
+
+/// Holds the action for one frame, and then releases it.
+fn press(app: &mut App, action: &str) {
+    for held in [true, false] {
+        let input = app.world.get_resource_mut::<InputState>().unwrap();
+        input.set_synthetic_action(action, held);
+        run(app, 1);
+    }
+}
+
+fn paused(app: &App) -> Option<PauseReason> {
+    app.world.get_resource::<Time>().unwrap().paused
+}
+
+#[test]
+fn a_script_pauses_and_resumes_the_game() {
+    let mut app = start("pause_menu");
+    let menu = add(&mut app, "PauseMenu");
+    run(&mut app, 2);
+    assert_eq!(paused(&app), None);
+    assert_eq!(counts(&app, menu), Vec2::ZERO);
+
+    press(&mut app, "pause");
+    assert_eq!(paused(&app), Some(PauseReason::Game));
+    assert_eq!(
+        counts(&app, menu),
+        Vec2::ONE,
+        "the scripts see the pause and its reason"
+    );
+
+    press(&mut app, "resume");
+    assert_eq!(paused(&app), None);
+    assert_eq!(counts(&app, menu), Vec2::ZERO);
 }
