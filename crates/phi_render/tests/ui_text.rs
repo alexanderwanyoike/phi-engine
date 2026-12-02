@@ -252,3 +252,18 @@ fn a_frame_that_draws_all_its_text_clears_the_text_error() {
     renderer.render_to_rgba8(&mut app.world).expect("a frame");
     assert_eq!(text_error(&app), None);
 }
+
+#[test]
+fn text_with_no_fonts_is_a_text_error_in_the_status() {
+    let (width, height) = (320, 180);
+    let mut app = text_app(width, height, &[TextSize::Body]);
+    app.world.remove_resource::<UiFonts>();
+
+    render(&mut app, width, height);
+
+    assert!(
+        text_error(&app).is_some_and(|error| error.contains("UiFonts")),
+        "no error for the missing fonts: {:?}",
+        text_error(&app)
+    );
+}
