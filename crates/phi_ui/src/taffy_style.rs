@@ -1,12 +1,13 @@
-use taffy::prelude::{length, FlexDirection, Size, Style};
+use taffy::prelude::{length, FlexDirection, Rect, Size, Style};
 
-use crate::ElementProps;
+use crate::{ContainerProps, ElementProps};
 
 /// The taffy style of an element, with all lengths in physical pixels.
 /// Bevy also gives taffy physical pixels, so that taffy rounds each edge to a whole pixel.
 pub(crate) fn style_of(props: &ElementProps, scale: f32) -> Style {
     match props {
         ElementProps::Layer(_) => layer_style(),
+        ElementProps::Row(row) => container_style(row, FlexDirection::Row, scale),
         ElementProps::Bar(bar) => Style {
             size: Size {
                 width: length(bar.width * scale),
@@ -23,6 +24,25 @@ pub(crate) fn style_of(props: &ElementProps, scale: f32) -> Style {
 pub(crate) fn layer_style() -> Style {
     Style {
         flex_direction: FlexDirection::Column,
+        ..Style::default()
+    }
+}
+
+fn container_style(props: &ContainerProps, direction: FlexDirection, scale: f32) -> Style {
+    let gap = length(props.gap * scale);
+    let padding = length(props.padding * scale);
+    Style {
+        flex_direction: direction,
+        gap: Size {
+            width: gap,
+            height: gap,
+        },
+        padding: Rect {
+            left: padding,
+            right: padding,
+            top: padding,
+            bottom: padding,
+        },
         ..Style::default()
     }
 }
