@@ -1,4 +1,4 @@
-import { Audio, Component, Input } from "../../../sdk";
+import { Audio, Component, Input } from "phi-engine";
 import { findComponent } from "./findComponent";
 import { GloomGates } from "./GloomGates";
 import { Lamp } from "./Lamp";

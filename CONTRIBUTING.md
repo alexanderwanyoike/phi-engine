@@ -53,6 +53,7 @@ Documentation and format changes do not need new tests.
 Run these commands before you push:
 
 ```bash
+yarn install --frozen-lockfile
 cargo build --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked

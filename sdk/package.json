@@ -1,0 +1,10 @@
+{
+  "name": "phi-engine",
+  "version": "0.1.0",
+  "description": "TypeScript SDK for games made with Phi Engine",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  }
+}

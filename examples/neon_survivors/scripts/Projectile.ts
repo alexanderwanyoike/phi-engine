@@ -1,4 +1,4 @@
-import { Component } from "../../../sdk";
+import { Component } from "phi-engine";
 import { EnemyChaser } from "./EnemyChaser";
 
 export class Projectile extends Component {

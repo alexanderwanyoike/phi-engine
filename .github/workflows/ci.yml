@@ -65,6 +65,14 @@ jobs:
           sudo apt-get install -y libasound2-dev libudev-dev pkg-config mesa-vulkan-drivers
       - name: Install Bun
         uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+          cache-dependency-path: yarn.lock
+      # The example scripts import phi-engine from the root node_modules.
+      - name: Install the workspace packages
+        run: yarn install --frozen-lockfile
       - name: Clippy (strict)
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Run workspace tests

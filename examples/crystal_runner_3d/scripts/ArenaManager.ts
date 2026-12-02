@@ -1,4 +1,4 @@
-import { Color, Component } from "../../../sdk";
+import { Color, Component } from "phi-engine";
 import { EnergyShard } from "./EnergyShard";
 import { PatrolSentinel } from "./PatrolSentinel";
 

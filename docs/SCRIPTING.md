@@ -13,10 +13,10 @@ Phi Engine uses an **object-oriented Component model** similar to Unity (`MonoBe
 
 ## Writing a Component
 
-Import classes and services from `sdk/index.ts`:
+Import classes and services from the `phi-engine` package. In this repository, `yarn install` at the root links it to `sdk/`:
 
 ```ts
-import { Audio, Camera, Component, Input, Vector3 } from "../../../sdk";
+import { Audio, Camera, Component, Input, Vector3 } from "phi-engine";
 
 export class HoverCraftController extends Component {
   public maxSpeed = 13.0;

@@ -1,4 +1,4 @@
-import { Component, type Entity } from "../../../sdk";
+import { Component, type Entity } from "phi-engine";
 
 /** Moves with another entity. The offset turns with its owner. */
 export class AttachedPart extends Component {

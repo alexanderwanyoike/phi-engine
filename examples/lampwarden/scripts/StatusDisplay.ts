@@ -1,4 +1,4 @@
-import { Color, Component, Hud, type HudBarDef } from "../../../sdk";
+import { Color, Component, Hud, type HudBarDef } from "phi-engine";
 import { findComponent } from "./findComponent";
 import { Lamp } from "./Lamp";
 import { Lantern } from "./Lantern";

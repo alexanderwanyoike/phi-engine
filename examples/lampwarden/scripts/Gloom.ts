@@ -1,4 +1,4 @@
-import { Audio, Component, Time, Vector2 } from "../../../sdk";
+import { Audio, Component, Time, Vector2 } from "phi-engine";
 import { Courtyard } from "./Courtyard";
 import { groundDistance } from "./distance";
 import { findComponent } from "./findComponent";

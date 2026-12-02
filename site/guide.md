@@ -12,6 +12,7 @@ You need these tools:
 
 - [Rust](https://www.rust-lang.org/tools/install) to build the engine
 - [Bun](https://bun.sh/docs/installation) to bundle the TypeScript files
+- [Node.js](https://nodejs.org/) and [Yarn 1](https://classic.yarnpkg.com/en/docs/install) to link the `phi-engine` SDK package
 
 On Ubuntu or Debian, also install the C compiler and the sound, input and graphics packages:
 
@@ -23,11 +24,12 @@ CI builds and tests Phi on Ubuntu. We did not test Phi on Windows or macOS.
 
 ## Run the example
 
-Get the repository and start the game:
+Get the repository, link the SDK package, and start the game:
 
 ```bash
 git clone https://github.com/alexanderwanyoike/phi-engine.git
 cd phi-engine
+yarn install
 cargo run -p phi_cli -- run examples/lampwarden
 ```
 

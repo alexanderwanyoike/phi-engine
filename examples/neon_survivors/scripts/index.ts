@@ -1,4 +1,4 @@
-import { registerComponents } from "../../../sdk";
+import { registerComponents } from "phi-engine";
 import { EnemyChaser } from "./EnemyChaser";
 import { OrbitalShield } from "./OrbitalShield";
 import { ParticleFx } from "./ParticleFx";

@@ -1,4 +1,4 @@
-import { Component, Input, Vector2 } from "../../../sdk";
+import { Component, Input, Vector2 } from "phi-engine";
 import { Courtyard } from "./Courtyard";
 import { findComponent } from "./findComponent";
 import { Lantern } from "./Lantern";
