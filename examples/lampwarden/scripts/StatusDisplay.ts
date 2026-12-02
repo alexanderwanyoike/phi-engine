@@ -61,9 +61,9 @@ export class StatusDisplay extends Component {
       case "dawn":
         return "Dawn";
       case "lost":
-        return "The lantern went out. Press Space to try again";
+        return "The lantern went out. Press Space, or A on a gamepad, to try again";
       case "won":
-        return "You kept the light. Press Space to play again";
+        return "You kept the light. Press Space, or A on a gamepad, to play again";
     }
   }
 }
