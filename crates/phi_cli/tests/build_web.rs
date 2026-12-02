@@ -266,8 +266,9 @@ fn a_build_above_the_size_limit_in_phi_toml_fails_after_it_shows_the_sizes() {
     // In the work folder, the project finds the phi-engine package of the repository.
     let project = work.join("game");
     copy_fixture("web_two_scenes", &project);
-    let mut manifest = fs::read_to_string(project.join("phi.toml")).expect("phi.toml");
-    manifest.push_str("\n[web]\nmax_gzip_kb = 1\n");
+    let manifest = fs::read_to_string(project.join("phi.toml"))
+        .expect("phi.toml")
+        .replace("max_gzip_kb = 100000", "max_gzip_kb = 1");
     fs::write(project.join("phi.toml"), manifest).expect("the limit in phi.toml");
 
     let output = build_web(&project, &work.join("web"));
