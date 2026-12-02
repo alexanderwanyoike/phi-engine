@@ -13,10 +13,12 @@ export type ComponentConstructor<T extends Component = Component> = new () => T;
 
 export interface ComponentSpec<T extends Component = Component> {
   type: ComponentConstructor<T>;
-  props?: Partial<T>;
+  /** NoInfer makes `type` alone set T, so the props must agree with that component. */
+  props?: Partial<NoInfer<T>>;
 }
 
-export interface EntityBlueprint {
+/** C has the component type of each spec, so each spec checks its props against its own type. */
+export interface EntityBlueprint<C extends readonly Component[] = Component[]> {
   name?: string;
   tag?: string;
   transform2d?: Partial<Transform2D>;
@@ -41,11 +43,11 @@ export interface EntityBlueprint {
     intensity: number;
     radius: number;
   };
-  components?: ComponentSpec[];
+  components?: { [K in keyof C]: ComponentSpec<C[K]> };
 }
 
 export interface SceneAccessor {
-  spawn(blueprint: EntityBlueprint): Entity;
+  spawn<const C extends readonly Component[]>(blueprint: EntityBlueprint<C>): Entity;
   destroy(entity: Entity): void;
   findByName(name: string): Entity | null;
   findByTag(tag: string): Entity[];
