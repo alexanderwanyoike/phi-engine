@@ -1,6 +1,8 @@
 //! Tests the interface elements that components make with phi-engine/ui.
 
-use std::path::Path;
+use std::fs::{self, File};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 use phi_core::{App, Entity, Transform2D};
 use phi_input::{InputPlugin, InputState};
@@ -10,11 +12,18 @@ use phi_ui::{ElementProps, UiPlugin, UiTree};
 
 const FRAME: f32 = 1.0 / 60.0;
 
-fn start(fixture: &str) -> App {
-    let entry_file = Path::new(env!("CARGO_MANIFEST_DIR"))
+fn fixture_file(fixture: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures")
         .join(fixture)
-        .join("index.ts");
+        .join("index.ts")
+}
+
+fn start(fixture: &str) -> App {
+    start_with_file(fixture_file(fixture))
+}
+
+fn start_with_file(entry_file: PathBuf) -> App {
     let mut app = App::new();
     app.add_plugin(UiPlugin)
         .add_plugin(ScenePlugin)
@@ -113,4 +122,42 @@ fn an_element_over_the_limit_is_a_script_error_and_the_other_commands_apply() {
     let tree = app.world.get_resource::<UiTree>().unwrap();
     let (layer, _) = tree.layers().next().expect("the layer");
     assert_eq!(tree.children(layer).len(), UiTree::MAX_ELEMENTS - 1);
+}
+
+#[test]
+fn a_reload_removes_the_elements_that_the_scripts_made() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("ui_reload");
+    let entry_file = folder.join("index.ts");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(
+        &entry_file,
+        format!("import {:?};\n", fixture_file("ui_owners")),
+    )
+    .unwrap();
+    let mut app = start_with_file(entry_file.clone());
+    add(
+        &mut app,
+        "StatusLine",
+        serde_json::json!({ "label": "oil" }),
+    );
+    run(&mut app, 2);
+    press(&mut app, "oil");
+    assert_eq!(texts(&app), ["oil 1"]);
+
+    let later = SystemTime::now() + Duration::from_secs(10);
+    File::options()
+        .write(true)
+        .open(&entry_file)
+        .unwrap()
+        .set_modified(later)
+        .unwrap();
+    run(&mut app, 2);
+
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(runtime.reload_count, 2);
+    assert_eq!(
+        texts(&app),
+        ["oil 0"],
+        "only the elements of the new scripts stay"
+    );
 }
