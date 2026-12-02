@@ -14,6 +14,7 @@ pub use phi_render as render;
 pub use phi_rpc as rpc;
 pub use phi_scene as scene;
 pub use phi_script as script;
+pub use phi_ui as ui;
 
 pub use project::{LoadedProject, ProjectError, ProjectManifest, ProjectMeta, WindowMeta};
 pub use runner::{init_logging, run_project, RunMode};

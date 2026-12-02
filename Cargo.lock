@@ -1735,6 +1735,7 @@ dependencies = [
  "phi_rpc",
  "phi_scene",
  "phi_script",
+ "phi_ui",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
