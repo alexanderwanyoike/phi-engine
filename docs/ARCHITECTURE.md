@@ -52,12 +52,14 @@ flow through **`phi_scene::SceneCommand`**. This guarantees 100% parity between 
 
 ## Game Interface (`phi_ui`)
 
-`phi_ui` depends only on `phi_core` and on `taffy` (MIT) for layout. It does not use `wgpu`, so all its tests run without a GPU.
+`phi_ui` depends only on `phi_core`, on `taffy` (MIT) for layout and on `cosmic-text` (MIT or Apache 2.0) for text. It does not use `wgpu`, so all its tests run without a GPU.
 
 * **`UiTree`**: The resource that holds the interface elements. Each tree starts at a layer. A layer has an anchor, an offset, a draw order, and the flags `modal` and `visible`. The tree refuses more than 4,096 elements with a clear error.
 * **Units**: A UI unit is one pixel on a 1920 by 1080 window. The scale is the larger of min(width / 1920, height / 1080) and 0.75 times the display scale. Layers stay 32 UI units from the edges.
-* **`UiLayout`**: In `PostUpdate`, `taffy` lays out the rows and columns of each visible layer in physical pixels. Phi then puts each layer at its anchor. Layout runs only after an element, the window size or the text scale changed.
-* **`UiDrawList`**: The shapes of each visible layer in physical pixels, from the lowest draw order to the highest. The interface pass of `phi_render` draws it after the tonemap (see [RENDERING.md](RENDERING.md)).
+* **`UiFonts`**: The resource that holds the one `cosmic_text::FontSystem` of the interface, with the bundled Hanken Grotesk fonts and the fonts in `phi.toml`. The project loader of `phi_engine` makes it from `phi.toml` and adds `UiPlugin`. A font file that cannot be used stops the project (see [RENDERING.md](RENDERING.md), "Interface Text").
+* **`UiLayout`**: In `PostUpdate`, `taffy` lays out the rows and columns of each visible layer in physical pixels. A measure function gives each text element the size of its text, and the layout keeps the shaped text. Phi then puts each layer at its anchor. Layout runs only after an element, the window size or the text scale changed.
+* **`UiDrawList`**: The shapes and the text areas of each visible layer in physical pixels, from the lowest draw order to the highest. The interface pass of `phi_render` draws it after the tonemap (see [RENDERING.md](RENDERING.md)).
+* **`UiStatus`**: The last text error of the renderer, such as a glyph atlas that cannot become larger. A frame that draws all its text clears it.
 * **Checks**: `UiLayout::overflow_report()` finds elements outside the screen. `UiTree::contrast_report()` finds text and bars with less contrast than WCAG requires.
 
 ## Native vs. WebAssembly Matrix
@@ -82,10 +84,10 @@ flow through **`phi_scene::SceneCommand`**. This guarantees 100% parity between 
 
 ## Projects in Memory
 
-`LoadedProject::from_sources(manifest, scenes, scripts)` makes a project from the text of `phi.toml`, the text of each scene by project path, and a `ScriptSource`. The scenes must include the entry scene, or the result is `ProjectError::MissingScene` with its path.
+`LoadedProject::from_sources(manifest, scenes, fonts, scripts)` makes a project from the text of `phi.toml`, the text of each scene by project path, the bytes of each font file by project path, and a `ScriptSource`. The scenes must include the entry scene, or the result is `ProjectError::MissingScene` with its path. The fonts must include each font in the `[ui]` table of `phi.toml`, or the result is `ProjectError::MissingFont` with its path.
 
-* On the desktop, `LoadedProject::load(folder)` reads `phi.toml` and each `.scene.json` file in the folder of the entry scene. Each of these scenes must be valid JSON, and the entry scene must be there. Then it calls `from_sources` with `ScriptSource::Watched`, so the desktop and the web use one code path.
-* In a browser, `phi_web` gets the text from the page and uses `ScriptSource::Page`.
+* On the desktop, `LoadedProject::load(folder)` reads `phi.toml`, each `.scene.json` file in the folder of the entry scene, and each font file in the `[ui]` table. Each of these scenes must be valid JSON, and the entry scene must be there. A font file that cannot be read gives `ProjectError::Io` with the full path and the cause. Then it calls `from_sources` with `ScriptSource::Watched`, so the desktop and the web use one code path.
+* In a browser, `phi_web` gets the text from the page and uses `ScriptSource::Page`. A page gives no font files yet, so a font in `phi.toml` stops a web game with the `missing-file` error.
 
 ## Window Host
 
@@ -104,7 +106,7 @@ The renderer starts as a future (see [RENDERING.md](RENDERING.md#graphics-start)
 start(canvas: HTMLCanvasElement, files: GameFiles, callbacks: GameCallbacks): Promise<GameHandle>
 ```
 
-* `GameFiles` has `manifest` (the text of `phi.toml`) and `scenes` (the text of each scene by project path).
+* `GameFiles` has `manifest` (the text of `phi.toml`) and `scenes` (the text of each scene by project path). It has no font files yet.
 * The page must load the script bundle of the game with a `<script>` tag before `start`. The bundle is CommonJS, so the page sets `module` and `exports` first.
 * The promise gives a `GameHandle` with `stop()` and `capturedKeys()` when the graphics are ready. `capturedKeys()` gives the `KeyboardEvent.code` of each key in the input map.
 * The promise rejects with an `Error` that has a `kind`: `missing-file` (with the path), `no-graphics`, `script` or `engine`. After the start, `callbacks.onError` gets each error that stops the game. A Rust panic goes to the console and has the `engine` kind. Before the start, it rejects the promise. After the start, it goes to `onError`.

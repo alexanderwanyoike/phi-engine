@@ -75,7 +75,7 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
             let mut renderer = HeadlessRenderer::new(width, height)
                 .expect("failed to initialize headless renderer");
             renderer
-                .render_to_png(&app.world, &output_path)
+                .render_to_png(&mut app.world, &output_path)
                 .expect("failed to render headless screenshot");
             let audio = app
                 .world

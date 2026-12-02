@@ -89,3 +89,21 @@ fn a_wrong_size_stops_the_run_with_a_clear_error() {
         assert!(!picture.exists(), "--size {size} made a picture");
     }
 }
+
+#[test]
+fn a_missing_font_in_the_project_stops_the_run_with_its_path_and_the_cause() {
+    let (output, picture) = run_screenshot("missing_font");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "stderr: {stderr}");
+    let font = fixture("missing_font").join("fonts/Missing.ttf");
+    assert!(
+        stderr.contains(&font.display().to_string()),
+        "no font path in stderr: {stderr}"
+    );
+    // The operating system gives the cause, and its words differ on each system, but not its number.
+    assert!(
+        stderr.contains("(os error 2)"),
+        "no cause in stderr: {stderr}"
+    );
+    assert!(!picture.exists(), "the run made a picture");
+}

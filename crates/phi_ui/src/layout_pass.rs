@@ -1,10 +1,13 @@
 use std::collections::HashMap;
 
+use cosmic_text::Buffer;
 use phi_core::Vec2;
 use taffy::prelude::{AvailableSpace, NodeId, Size, Style, TaffyTree};
 
+use crate::laid_out::LaidOut;
 use crate::taffy_style::{layer_style, style_of};
-use crate::{ElementId, LayerProps, UiRect, UiTree, UiViewport};
+use crate::text_measure::{measure_text, shape};
+use crate::{ElementId, ElementProps, LayerProps, UiFonts, UiRect, UiTree, UiViewport};
 
 /// The space between the layers and the edges of the screen, in UI units.
 const EDGE_MARGIN: f32 = 32.0;
@@ -13,51 +16,63 @@ const EDGE_MARGIN: f32 = 32.0;
 const TAFFY_NODE: &str = "taffy knows each node that it made";
 
 /// Lays out each visible layer and gives the rectangle of each of its elements in physical pixels.
-pub(crate) fn lay_out(tree: &UiTree, viewport: &UiViewport) -> HashMap<ElementId, UiRect> {
+pub(crate) fn lay_out(tree: &UiTree, viewport: &UiViewport, fonts: &mut UiFonts) -> LaidOut {
     let scale = viewport.scale();
     let margin = Vec2::splat(EDGE_MARGIN * scale);
     let screen = Vec2::new(viewport.width as f32, viewport.height as f32);
     let area = (screen - 2.0 * margin).max(Vec2::ZERO);
 
-    let mut rects = HashMap::new();
+    let mut laid_out = LaidOut {
+        rects: HashMap::new(),
+        texts: HashMap::new(),
+    };
     for (id, props) in tree.layers().filter(|(_, props)| props.visible) {
         let mut pass = LayerPass {
             tree,
-            scale,
+            viewport,
+            fonts: &mut *fonts,
             taffy: TaffyTree::new(),
             nodes: HashMap::new(),
+            texts: HashMap::new(),
         };
         let root = pass.add(id, layer_style());
-        pass.taffy
-            .compute_layout(
-                root,
-                Size {
-                    width: AvailableSpace::Definite(area.x),
-                    height: AvailableSpace::Definite(area.y),
-                },
-            )
-            .expect(TAFFY_NODE);
+        pass.compute(root, area);
         let origin = pass.layer_origin(root, props, margin, area);
-        pass.place(id, origin, &mut rects);
+        pass.place(id, origin, &mut laid_out.rects);
+        laid_out.texts.extend(pass.finish_texts());
     }
-    rects
+    laid_out
 }
 
 struct LayerPass<'a> {
     tree: &'a UiTree,
-    scale: f32,
-    taffy: TaffyTree,
+    viewport: &'a UiViewport,
+    fonts: &'a mut UiFonts,
+    /// The context of a text node is its element, so that the measure function finds its text.
+    taffy: TaffyTree<ElementId>,
     nodes: HashMap<ElementId, NodeId>,
+    texts: HashMap<ElementId, Buffer>,
 }
 
 impl LayerPass<'_> {
     fn add(&mut self, id: ElementId, style: Style) -> NodeId {
         let tree = self.tree;
+        if let Some(ElementProps::Text(text)) = tree.get(id).map(|element| &element.props) {
+            let buffer = self.fonts.text_buffer(text, self.viewport);
+            self.texts.insert(id, buffer);
+            let node = self
+                .taffy
+                .new_leaf_with_context(style, id)
+                .expect(TAFFY_NODE);
+            self.nodes.insert(id, node);
+            return node;
+        }
+        let scale = self.viewport.scale();
         let children: Vec<NodeId> = tree
             .children(id)
             .iter()
             .filter_map(|&child| {
-                let style = style_of(&tree.get(child)?.props, self.scale);
+                let style = style_of(&tree.get(child)?.props, scale);
                 Some(self.add(child, style))
             })
             .collect();
@@ -69,10 +84,46 @@ impl LayerPass<'_> {
         node
     }
 
+    fn compute(&mut self, root: NodeId, area: Vec2) {
+        let available = Size {
+            width: AvailableSpace::Definite(area.x),
+            height: AvailableSpace::Definite(area.y),
+        };
+        let (texts, system) = (&mut self.texts, self.fonts.system_mut());
+        self.taffy
+            .compute_layout_with_measure(root, available, |inputs, _, context, style| {
+                taffy::compute_leaf_layout(
+                    inputs,
+                    style,
+                    |_, _| 0.0,
+                    |known, space| match context.and_then(|id| texts.get_mut(id)) {
+                        Some(buffer) => measure_text(buffer, system, known, space),
+                        None => Size::ZERO,
+                    },
+                )
+            })
+            .expect(TAFFY_NODE);
+    }
+
+    /// Shapes each text again in the width that the layout gave it. The width before rounding
+    /// is the width that the measure function gave, so the lines break at the same words.
+    fn finish_texts(self) -> HashMap<ElementId, Buffer> {
+        let mut texts = self.texts;
+        let system = self.fonts.system_mut();
+        for (id, buffer) in &mut texts {
+            let width = self
+                .nodes
+                .get(id)
+                .map(|&node| self.taffy.unrounded_layout(node).size.width);
+            shape(buffer, system, width);
+        }
+        texts
+    }
+
     fn layer_origin(&self, root: NodeId, props: &LayerProps, margin: Vec2, area: Vec2) -> Vec2 {
         let size = self.taffy.layout(root).expect(TAFFY_NODE).size;
         let at_anchor = props.anchor.place(Vec2::new(size.width, size.height), area);
-        (margin + at_anchor + props.offset * self.scale).round()
+        (margin + at_anchor + props.offset * self.viewport.scale()).round()
     }
 
     fn place(&self, id: ElementId, origin: Vec2, rects: &mut HashMap<ElementId, UiRect>) {

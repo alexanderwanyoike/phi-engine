@@ -43,7 +43,7 @@ impl HeadlessRenderer {
         ))?;
 
         let format = wgpu::TextureFormat::Rgba8UnormSrgb;
-        let pipeline = HdrPipeline::new(&device, format, w, h);
+        let pipeline = HdrPipeline::new(&device, &queue, format, w, h);
 
         let output_texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("phi_headless_output"),
@@ -76,7 +76,7 @@ impl HeadlessRenderer {
         (self.width, self.height)
     }
 
-    pub fn render_to_rgba8(&mut self, world: &World) -> Result<Vec<u8>, RenderError> {
+    pub fn render_to_rgba8(&mut self, world: &mut World) -> Result<Vec<u8>, RenderError> {
         self.pipeline
             .render_world(&self.device, &self.queue, world, &self.output_view);
 
@@ -143,7 +143,7 @@ impl HeadlessRenderer {
         Ok(pixels)
     }
 
-    fn render_image(&mut self, world: &World) -> Result<image::RgbaImage, RenderError> {
+    fn render_image(&mut self, world: &mut World) -> Result<image::RgbaImage, RenderError> {
         let pixels = self.render_to_rgba8(world)?;
         image::RgbaImage::from_raw(self.width, self.height, pixels)
             .ok_or(RenderError::ReadbackFailed)
@@ -152,7 +152,7 @@ impl HeadlessRenderer {
     /// Saves the frame in the format of the file name. Phi can encode only PNG files.
     pub fn render_to_png(
         &mut self,
-        world: &World,
+        world: &mut World,
         path: impl AsRef<Path>,
     ) -> Result<(), RenderError> {
         self.render_image(world)?.save(path)?;
@@ -160,7 +160,7 @@ impl HeadlessRenderer {
     }
 
     /// Renders a frame and returns it as a PNG file in memory.
-    pub fn render_to_png_bytes(&mut self, world: &World) -> Result<Vec<u8>, RenderError> {
+    pub fn render_to_png_bytes(&mut self, world: &mut World) -> Result<Vec<u8>, RenderError> {
         let img = self.render_image(world)?;
         let mut png = std::io::Cursor::new(Vec::new());
         img.write_to(&mut png, image::ImageFormat::Png)?;

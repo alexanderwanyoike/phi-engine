@@ -2,8 +2,8 @@ use phi_core::Vec2;
 
 use super::support::{bar, child, icon, layer, layout_of, rect_of, tree_of};
 use crate::{
-    Align, Anchor, ContainerProps, ElementId, ElementProps, LayerProps, Spacer, UiLayout, UiRect,
-    UiViewport,
+    Align, Anchor, ContainerProps, ElementId, ElementProps, LayerProps, Spacer, UiFonts, UiLayout,
+    UiRect, UiViewport,
 };
 
 fn bar_at_anchor(anchor: Anchor, width: u32, height: u32) -> UiRect {
@@ -193,24 +193,43 @@ fn layout_runs_only_after_an_element_the_window_or_the_text_scale_changed() {
     ]);
     let mut layout = UiLayout::default();
     let window = UiViewport::default();
+    let mut fonts = UiFonts::new();
 
-    assert!(layout.update(&tree, &window), "the first frame");
-    assert!(!layout.update(&tree, &window), "nothing changed");
+    assert!(layout.update(&tree, &window, &mut fonts), "the first frame");
+    assert!(
+        !layout.update(&tree, &window, &mut fonts),
+        "nothing changed"
+    );
 
     tree.update(ElementId(2), bar(300.0, 40.0))
         .expect("the bar exists");
-    assert!(layout.update(&tree, &window), "an element changed");
+    assert!(
+        layout.update(&tree, &window, &mut fonts),
+        "an element changed"
+    );
     assert_eq!(rect_of(&layout, 2).width, 300.0);
-    assert!(!layout.update(&tree, &window), "nothing changed");
+    assert!(
+        !layout.update(&tree, &window, &mut fonts),
+        "nothing changed"
+    );
 
     let resized = UiViewport::new(2560, 1440, 1.0);
-    assert!(layout.update(&tree, &resized), "the window changed");
+    assert!(
+        layout.update(&tree, &resized, &mut fonts),
+        "the window changed"
+    );
     let larger_text = UiViewport {
         text_scale: 2.0,
         ..resized
     };
-    assert!(layout.update(&tree, &larger_text), "the text scale changed");
-    assert!(!layout.update(&tree, &larger_text), "nothing changed");
+    assert!(
+        layout.update(&tree, &larger_text, &mut fonts),
+        "the text scale changed"
+    );
+    assert!(
+        !layout.update(&tree, &larger_text, &mut fonts),
+        "nothing changed"
+    );
 }
 
 #[test]
@@ -240,11 +259,12 @@ fn layout_runs_for_a_new_tree_with_the_same_number_of_changes() {
     ]);
     let mut layout = UiLayout::default();
     let window = UiViewport::default();
+    let mut fonts = UiFonts::new();
 
-    layout.update(&first, &window);
+    layout.update(&first, &window, &mut fonts);
 
     assert!(
-        layout.update(&second, &window),
+        layout.update(&second, &window, &mut fonts),
         "the tree is a different tree"
     );
     assert_eq!(rect_of(&layout, 2).width, 300.0);

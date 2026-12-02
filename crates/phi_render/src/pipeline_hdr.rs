@@ -1,7 +1,7 @@
 use bytemuck::{Pod, Zeroable};
 use phi_core::{Time, Transform2D, World};
 use phi_scene::{Camera2D, HudOverlay, PostProcessSettings, Sprite2D};
-use phi_ui::UiDrawList;
+use phi_ui::UiStatus;
 use wgpu::util::DeviceExt;
 
 use crate::pass_3d::{Pass3D, DEPTH_FORMAT};
@@ -111,6 +111,7 @@ pub struct HdrPipeline {
 impl HdrPipeline {
     pub fn new(
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         output_format: wgpu::TextureFormat,
         width: u32,
         height: u32,
@@ -476,7 +477,7 @@ impl HdrPipeline {
             cache: None,
         });
 
-        let ui_pass = UiPass::new(device, output_format);
+        let ui_pass = UiPass::new(device, queue, output_format);
 
         let targets = Self::create_targets(
             device,
@@ -698,7 +699,7 @@ impl HdrPipeline {
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        world: &World,
+        world: &mut World,
         output_view: &wgpu::TextureView,
     ) {
         let camera = world
@@ -967,11 +968,26 @@ impl HdrPipeline {
             }
         }
 
-        // Stage 5: Interface shapes in sRGB colours, over the tonemapped picture
-        if let Some(draw_list) = world.get_resource::<UiDrawList>() {
-            let size = (self.targets.width, self.targets.height);
-            self.ui_pass
-                .render(device, queue, &mut encoder, draw_list, output_view, size);
+        // Stage 5: Interface shapes and text in sRGB colours, over the tonemapped picture
+        let size = (self.targets.width, self.targets.height);
+        match self
+            .ui_pass
+            .render(device, queue, &mut encoder, world, output_view, size)
+        {
+            Ok(()) => {
+                if let Some(status) = world.get_resource_mut::<UiStatus>() {
+                    status.clear_text_error();
+                }
+            }
+            Err(error) => {
+                let error = error.to_string();
+                if world
+                    .resource_or_default::<UiStatus>()
+                    .report_text_error(&error)
+                {
+                    tracing::error!(%error, "The interface cannot draw its text");
+                }
+            }
         }
 
         queue.submit(Some(encoder.finish()));

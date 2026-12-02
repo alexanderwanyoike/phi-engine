@@ -150,7 +150,7 @@ impl RpcDispatcher {
                     .map_err(|e| format!("invalid capture args: {e}"))?;
                 let renderer = self.ensure_renderer()?;
                 let png = renderer
-                    .render_to_png_bytes(&app.world)
+                    .render_to_png_bytes(&mut app.world)
                     .map_err(|e| e.to_string())?;
                 let (width, height) = renderer.dimensions();
                 let out_path = self

@@ -1,12 +1,15 @@
 use std::collections::HashMap;
 
+use cosmic_text::Buffer;
+
 use crate::layout_pass::lay_out;
-use crate::{ElementId, Overflow, UiRect, UiTree, UiViewport};
+use crate::{ElementId, Overflow, UiFonts, UiRect, UiTree, UiViewport};
 
 /// The resource that holds the position and size of each visible element in physical pixels.
 #[derive(Debug, Default)]
 pub struct UiLayout {
     rects: HashMap<ElementId, UiRect>,
+    texts: HashMap<ElementId, Buffer>,
     /// The tree revision and the viewport of the last layout.
     laid_out: Option<(u64, UiViewport)>,
 }
@@ -14,12 +17,14 @@ pub struct UiLayout {
 impl UiLayout {
     /// Lays out all visible layers if an element, the window or the text scale changed
     /// after the last layout. Returns true if a layout ran.
-    pub fn update(&mut self, tree: &UiTree, viewport: &UiViewport) -> bool {
+    pub fn update(&mut self, tree: &UiTree, viewport: &UiViewport, fonts: &mut UiFonts) -> bool {
         let inputs = Some((tree.revision(), *viewport));
         if self.laid_out == inputs {
             return false;
         }
-        self.rects = lay_out(tree, viewport);
+        let laid_out = lay_out(tree, viewport, fonts);
+        self.rects = laid_out.rects;
+        self.texts = laid_out.texts;
         self.laid_out = inputs;
         true
     }
@@ -47,5 +52,10 @@ impl UiLayout {
 
     pub fn rect(&self, id: ElementId) -> Option<UiRect> {
         self.rects.get(&id).copied()
+    }
+
+    /// The shaped text of a visible text element, which the renderer draws in the rectangle of the element.
+    pub fn text(&self, id: ElementId) -> Option<&Buffer> {
+        self.texts.get(&id)
     }
 }

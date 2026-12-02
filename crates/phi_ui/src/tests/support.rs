@@ -1,6 +1,6 @@
 use crate::{
-    BarProps, Element, ElementId, ElementProps, IconProps, IconShape, LayerProps, OwnerId, UiColor,
-    UiLayout, UiRect, UiTree, UiViewport,
+    BarProps, Element, ElementId, ElementProps, IconProps, IconShape, LayerProps, OwnerId,
+    TextProps, TextSize, UiColor, UiFonts, UiLayout, UiRect, UiTree, UiViewport,
 };
 
 pub const OWNER: OwnerId = OwnerId(1);
@@ -44,7 +44,11 @@ pub fn bar(width: f32, height: f32) -> ElementProps {
 /// Lays out the tree once in a window of this size, with a display scale of 1.
 pub fn layout_of(tree: &UiTree, width: u32, height: u32) -> UiLayout {
     let mut layout = UiLayout::default();
-    layout.update(tree, &UiViewport::new(width, height, 1.0));
+    layout.update(
+        tree,
+        &UiViewport::new(width, height, 1.0),
+        &mut UiFonts::new(),
+    );
     layout
 }
 
@@ -57,6 +61,14 @@ pub fn rect_of(layout: &UiLayout, id: u32) -> UiRect {
 pub fn icon(size: f32) -> ElementProps {
     ElementProps::Icon(IconProps {
         shape: IconShape::Circle,
+        size,
+        color: UiColor::hex(0xF2EEE6),
+    })
+}
+
+pub fn text(content: &str, size: TextSize) -> ElementProps {
+    ElementProps::Text(TextProps {
+        content: content.to_owned(),
         size,
         color: UiColor::hex(0xF2EEE6),
     })

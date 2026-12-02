@@ -7,4 +7,5 @@ license.workspace = true
 [dependencies]
 phi_core.workspace = true
 taffy.workspace = true
+cosmic-text.workspace = true
 thiserror.workspace = true

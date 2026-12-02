@@ -5,6 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use phi_core::App;
+use phi_engine::ui::UiFonts;
 use phi_engine::{LoadedProject, ProjectError};
 use phi_scene::export_scene;
 use phi_script::{ScriptRuntime, ScriptSource};
@@ -36,7 +37,8 @@ fn run_one_second(project: &LoadedProject) -> serde_json::Value {
 #[test]
 fn a_project_from_text_builds_the_same_app_as_the_project_folder() {
     let scenes = BTreeMap::from([(ENTRY_SCENE.to_owned(), read(ENTRY_SCENE))]);
-    let from_text = LoadedProject::from_sources(&read("phi.toml"), scenes, scripts()).unwrap();
+    let from_text =
+        LoadedProject::from_sources(&read("phi.toml"), scenes, BTreeMap::new(), scripts()).unwrap();
     let from_folder = LoadedProject::load(lampwarden()).unwrap();
 
     assert_eq!(run_one_second(&from_text), run_one_second(&from_folder));
@@ -44,11 +46,78 @@ fn a_project_from_text_builds_the_same_app_as_the_project_folder() {
 
 #[test]
 fn a_project_without_its_entry_scene_names_the_missing_file() {
-    let error = LoadedProject::from_sources(&read("phi.toml"), BTreeMap::new(), scripts())
-        .expect_err("the entry scene is missing");
+    let error = LoadedProject::from_sources(
+        &read("phi.toml"),
+        BTreeMap::new(),
+        BTreeMap::new(),
+        scripts(),
+    )
+    .expect_err("the entry scene is missing");
 
     assert!(
         matches!(&error, ProjectError::MissingScene(path) if path == ENTRY_SCENE),
         "{error}"
+    );
+}
+
+fn with_font(manifest: &str, font: &str) -> String {
+    format!("{manifest}\n[ui]\nfonts = [\"{font}\"]\n")
+}
+
+fn entry_scene() -> BTreeMap<String, String> {
+    BTreeMap::from([(ENTRY_SCENE.to_owned(), read(ENTRY_SCENE))])
+}
+
+#[test]
+fn a_font_in_phi_toml_without_its_bytes_names_the_missing_file() {
+    let manifest = with_font(&read("phi.toml"), "fonts/Extra.ttf");
+    let error = LoadedProject::from_sources(&manifest, entry_scene(), BTreeMap::new(), scripts())
+        .expect_err("the font is missing");
+
+    assert!(
+        matches!(&error, ProjectError::MissingFont(path) if path == "fonts/Extra.ttf"),
+        "{error}"
+    );
+}
+
+#[test]
+fn font_bytes_that_are_not_a_font_stop_the_app_with_the_font_path() {
+    let manifest = with_font(&read("phi.toml"), "fonts/Extra.ttf");
+    let fonts = BTreeMap::from([("fonts/Extra.ttf".to_owned(), b"not a font".to_vec())]);
+    let project = LoadedProject::from_sources(&manifest, entry_scene(), fonts, scripts())
+        .expect("the project has its font file");
+
+    let Err(error) = project.build_app(true) else {
+        panic!("an app with a font that is not a font");
+    };
+    assert!(error.to_string().contains("fonts/Extra.ttf"), "{error}");
+}
+
+#[test]
+fn the_project_fonts_load_in_the_order_of_phi_toml() {
+    let bundled = Path::new(env!("CARGO_MANIFEST_DIR")).join("../phi_ui/fonts");
+    let font = |name: &str| fs::read(bundled.join(name)).unwrap();
+    let manifest = format!(
+        "{}\n[ui]\nfonts = [\"fonts/b.ttf\", \"fonts/a.ttf\"]\n",
+        read("phi.toml")
+    );
+    let fonts = BTreeMap::from([
+        ("fonts/a.ttf".to_owned(), font("HankenGrotesk-SemiBold.ttf")),
+        ("fonts/b.ttf".to_owned(), font("HankenGrotesk-Regular.ttf")),
+    ]);
+    let project = LoadedProject::from_sources(&manifest, entry_scene(), fonts, scripts()).unwrap();
+    let mut app = project.build_app(true).unwrap();
+
+    let fonts = app.world.get_resource_mut::<UiFonts>().unwrap();
+    let project_faces: Vec<String> = fonts
+        .system_mut()
+        .db()
+        .faces()
+        .skip(2)
+        .map(|face| face.post_script_name.clone())
+        .collect();
+    assert_eq!(
+        project_faces,
+        ["HankenGrotesk-Regular", "HankenGrotesk-SemiBold"]
     );
 }
