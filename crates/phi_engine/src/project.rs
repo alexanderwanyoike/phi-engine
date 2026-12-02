@@ -8,6 +8,8 @@ use phi_script::ScriptPlugin;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::window::WindowConfig;
+
 #[derive(Debug, Error)]
 // The live_tools feature adds variants.
 #[non_exhaustive]
@@ -116,6 +118,15 @@ impl LoadedProject {
 
     pub fn scripts_entry_path(&self) -> PathBuf {
         self.root_dir.join(&self.manifest.project.scripts_entry)
+    }
+
+    /// The window of the game, with the project name as its title.
+    pub fn window_config(&self) -> WindowConfig {
+        WindowConfig {
+            title: self.manifest.project.name.clone(),
+            width: self.manifest.window.width,
+            height: self.manifest.window.height,
+        }
     }
 
     /// Instantiates a configured `phi_core::App` from this project manifest and loads its entry scene.

@@ -66,7 +66,7 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
                 title,
                 width,
                 height,
-            } = window_config(&project);
+            } = project.window_config();
             let renderer = HeadlessRenderer::new(width, height)
                 .expect("failed to initialize headless renderer");
             renderer
@@ -89,21 +89,13 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
         }
         RunMode::Windowed => {
             let app = project.build_app(false)?;
-            run_windowed(app, window_config(&project));
+            run_windowed(app, project.window_config());
         }
         #[cfg(feature = "live_tools")]
         RunMode::WindowedWithRpc => {
-            live_tools::run_rpc_window(&project, project_dir, window_config(&project))?;
+            live_tools::run_rpc_window(&project, project_dir, project.window_config())?;
         }
     }
 
     Ok(())
-}
-
-fn window_config(project: &LoadedProject) -> WindowConfig {
-    WindowConfig {
-        title: project.manifest.project.name.clone(),
-        width: project.manifest.window.width,
-        height: project.manifest.window.height,
-    }
 }
