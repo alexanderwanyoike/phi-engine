@@ -32,8 +32,8 @@ export default [
       // Scenes and registerComponents() find a component by its class name, so components use
       // named exports.
       'import-x/prefer-default-export': 'off',
-      // TypeScript knows when a switch covers each member of a union, so this rule replaces
-      // default-case.
+      // TypeScript knows when a switch covers each member of a union. A default branch there
+      // would hide a member that a later change adds, so this rule replaces default-case.
       'default-case': 'off',
       '@typescript-eslint/switch-exhaustiveness-check': [
         'error',
