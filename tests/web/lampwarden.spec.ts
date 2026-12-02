@@ -19,6 +19,12 @@ const test = base.extend<{ pageErrors: string[] }>({
   ],
 });
 
+/** Opens the test page, and waits until its module has loaded the engine. */
+const openTestPage = async (page: Page): Promise<void> => {
+  await page.goto('/');
+  await page.waitForFunction(() => window.phi !== undefined);
+};
+
 /** The share of the pixels that differ between two PNG pictures of the same size. */
 const changedShare = (page: Page, before: Buffer, after: Buffer): Promise<number> =>
   page.evaluate(
@@ -50,7 +56,7 @@ const changedShare = (page: Page, before: Buffer, after: Buffer): Promise<number
 test('Lampwarden draws through WebGL2, and its scripts move the warden after a key press', async ({
   page,
 }) => {
-  await page.goto('/');
+  await openTestPage(page);
   const capturedKeys = await page.evaluate(async () => {
     const { phi } = window;
     const game = await phi.start(phi.canvas, await phi.lampwarden(), {
@@ -74,23 +80,35 @@ test('Lampwarden draws through WebGL2, and its scripts move the warden after a k
   expect(graphics, 'the game draws through WebGL2').not.toBeNull();
   test.info().annotations.push({ type: 'graphics', description: String(graphics) });
 
-  const first = await canvas.screenshot();
-  await page.waitForTimeout(1000);
-  const idle = await canvas.screenshot();
+  // The sky gets lighter at the start, so the test waits until the picture is still.
+  let still = await canvas.screenshot();
+  await expect
+    .poll(
+      async () => {
+        const next = await canvas.screenshot();
+        const change = await changedShare(page, still, next);
+        still = next;
+        return change;
+      },
+      { timeout: 30_000, intervals: [1000] },
+    )
+    .toBeLessThan(0.01);
+
   await canvas.focus();
   await page.keyboard.down('KeyD');
-  await page.waitForTimeout(1500);
+  // The camera follows the warden, so the walk moves the whole picture.
+  await expect
+    .poll(async () => changedShare(page, still, await canvas.screenshot()), {
+      timeout: 30_000,
+      intervals: [1000],
+    })
+    .toBeGreaterThan(0.2);
   await page.keyboard.up('KeyD');
-  const moved = await canvas.screenshot({ path: test.info().outputPath('lampwarden-moved.png') });
-
-  const idleChange = await changedShare(page, first, idle);
-  const walkChange = await changedShare(page, idle, moved);
-  // The camera follows the warden, so a walk changes much more of the picture than the flames do.
-  expect(walkChange).toBeGreaterThan(Math.max(0.2, 4 * idleChange));
+  await canvas.screenshot({ path: test.info().outputPath('lampwarden-walked.png') });
 });
 
 test('a missing scene gives the missing-file error with its path', async ({ page }) => {
-  await page.goto('/');
+  await openTestPage(page);
   const error = await page.evaluate(async () => {
     const { phi } = window;
     const files = { ...(await phi.lampwarden()), scenes: {} };
@@ -110,7 +128,7 @@ test('a missing scene gives the missing-file error with its path', async ({ page
 test('a script that throws gives the script error with its message, and stops the game', async ({
   page,
 }) => {
-  await page.goto('/');
+  await openTestPage(page);
   const { error, steps } = await page.evaluate(async () => {
     const { phi } = window;
     const globals = globalThis as unknown as { __phiStep: (payload: string) => string };

@@ -11,6 +11,5 @@ export default defineConfig({
   use: {
     ...devices['Desktop Chrome'],
     baseURL: `http://127.0.0.1:${PORT}/`,
-    viewport: { width: 1280, height: 800 },
   },
 });
