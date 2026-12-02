@@ -1,5 +1,7 @@
 use std::io::{self, BufRead, BufReader, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -15,6 +17,9 @@ use crate::token::RpcToken;
 /// These limits prevent a client without the token from using much memory or time.
 const MAX_AUTHENTICATION_BYTES: u64 = 1024;
 const AUTHENTICATION_TIMEOUT: Duration = Duration::from_secs(5);
+const MAX_WAITING_CLIENTS: usize = 16;
+/// The wait after an error such as too many open files, so that the loop does not use all the CPU.
+const ACCEPT_RETRY_DELAY: Duration = Duration::from_millis(50);
 
 struct PendingCall {
     request: RpcRequest,
@@ -41,19 +46,30 @@ impl RpcTcpServer {
         };
         let token = session.token.clone();
         let (tx, rx) = mpsc::channel::<PendingCall>();
+        let waiting = Arc::new(AtomicUsize::new(0));
 
         thread::Builder::new()
             .name("phi-rpc-accept".to_string())
             .spawn(move || {
                 for stream in listener.incoming() {
-                    let Ok(stream) = stream else {
-                        break;
+                    let stream = match stream {
+                        Ok(stream) => stream,
+                        Err(err) => {
+                            tracing::warn!(%err, "The RPC server could not accept a connection");
+                            thread::sleep(ACCEPT_RETRY_DELAY);
+                            continue;
+                        }
                     };
+                    if waiting.fetch_add(1, Ordering::SeqCst) >= MAX_WAITING_CLIENTS {
+                        waiting.fetch_sub(1, Ordering::SeqCst);
+                        continue;
+                    }
                     let conn_tx = tx.clone();
                     let token = token.clone();
+                    let waiting = Arc::clone(&waiting);
                     let _ = thread::Builder::new()
                         .name("phi-rpc-client".to_string())
-                        .spawn(move || handle_client(stream, &token, conn_tx));
+                        .spawn(move || handle_client(stream, &token, &waiting, conn_tx));
                 }
             })?;
 
@@ -143,14 +159,25 @@ fn authenticate(
     Ok(true)
 }
 
-fn handle_client(stream: TcpStream, token: &RpcToken, tx: Sender<PendingCall>) {
-    let Ok(mut writer) = stream.try_clone() else {
-        return;
+fn handle_client(
+    stream: TcpStream,
+    token: &RpcToken,
+    waiting: &AtomicUsize,
+    tx: Sender<PendingCall>,
+) {
+    let authenticated = stream.try_clone().and_then(|mut writer| {
+        let mut reader = BufReader::new(stream);
+        authenticate(&mut reader, &mut writer, token).map(|ok| ok.then_some((reader, writer)))
+    });
+    waiting.fetch_sub(1, Ordering::SeqCst);
+    let (reader, mut writer) = match authenticated {
+        Ok(Some(connection)) => connection,
+        Ok(None) => return,
+        Err(err) => {
+            tracing::debug!(%err, "An RPC client did not authenticate");
+            return;
+        }
     };
-    let mut reader = BufReader::new(stream);
-    if !authenticate(&mut reader, &mut writer, token).unwrap_or(false) {
-        return;
-    }
     for line in reader.lines() {
         let Ok(line) = line else {
             break;
