@@ -118,7 +118,8 @@ start(canvas: HTMLCanvasElement, files: GameFiles, callbacks: GameCallbacks): Pr
 `phi build --web <project> --out <dir>` in `phi_cli` makes a folder of static files:
 
 * `phi_web_bg.wasm` and `phi_web.js`: the engine and its bindings. Until Phi has prebuilt engine files, the command compiles `phi_web` from the repository that `phi` was built from. It uses `cargo build --release`, the `wasm-bindgen` CLI at the version of the crate in `Cargo.lock`, and `wasm-opt -Oz`.
-* `game/phi.toml`, `game/scenes/*.scene.json`: the project files, read by `ProjectSources` as the desktop reads them.
+* `game/phi.toml`, `game/scenes/*.scene.json` and the font files in the `[ui]` table: the project files, read by `ProjectSources` as the desktop reads them. The web start cannot give the fonts to the engine yet.
+* `game/fonts/OFL.txt`: `BUNDLED_FONT_LICENSE` of `phi_ui`, because the engine file has the bundled fonts.
 * `game/scripts.js`: the minified Bun bundle, with the same options as the desktop. The command loads it in QuickJS first, so a `phi-engine` package of another script protocol stops the build.
 * `game/shim.js`: `COMMONJS_SHIM`, the same CommonJS globals that QuickJS gets.
 * `index.html`: a plain page that starts the game. The loader page will replace it.

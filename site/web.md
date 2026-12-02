@@ -53,7 +53,10 @@ The first build compiles the engine for the web, so it takes longer than later b
 | `phi_web_bg.wasm`, `phi_web.js`   | The engine and its JavaScript bindings                   |
 | `game/phi.toml`, `game/scenes/`   | The project file and all the scenes                      |
 | `game/scripts.js`, `game/shim.js` | The script bundle and the CommonJS globals that it needs |
+| `game/fonts/OFL.txt`              | The license of the fonts that are in the engine          |
 | `files.json`                      | The name and size of each file                           |
+
+If `phi.toml` lists font files in its `[ui]` table, the build copies them to the same paths in `game/`. The web game cannot use them yet.
 
 The command replaces an earlier web build in the output folder. It does not write to a folder that has other files.
 
