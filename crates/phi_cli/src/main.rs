@@ -115,6 +115,12 @@ fn split_project(args: &[String]) -> Result<(&Path, Vec<&str>), String> {
     Ok((Path::new(dir), rest))
 }
 
+/// Reads the session of the game that uses RPC for this project.
+fn find_session(project_dir: &Path) -> Result<RpcSession, String> {
+    RpcSession::load(project_dir)
+        .map_err(|err| format!("Found no RPC session in {}: {err}", project_dir.display()))
+}
+
 fn handle_rpc(args: &[String]) {
     let (project_dir, rest) = split_project(args).unwrap_or_else(|err| {
         eprintln!("{err}");
@@ -126,16 +132,10 @@ fn handle_rpc(args: &[String]) {
         std::process::exit(1);
     };
 
-    let session = match RpcSession::load(project_dir) {
-        Ok(session) => session,
-        Err(err) => {
-            eprintln!(
-                "Found no RPC session in {}: {err}\nStart the game with: phi run <project_dir> --rpc",
-                project_dir.display()
-            );
-            std::process::exit(1);
-        }
-    };
+    let session = find_session(project_dir).unwrap_or_else(|err| {
+        eprintln!("{err}\nStart the game with: phi run <project_dir> --rpc");
+        std::process::exit(1);
+    });
 
     if cmd == "mcp-bridge" {
         match McpProxy::connect(&session) {
