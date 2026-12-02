@@ -10,8 +10,8 @@ interface TestGamepad {
 test('the button and the stick of a gamepad give their action and axis to the scripts', async ({
   page,
 }) => {
-  // The browser test has no gamepad, so the page gets one from this function. A browser
-  // gives a new gamepad object for each call, so the test changes the object in place.
+  // The browser test has no gamepad, so the page gets this test gamepad. Each call gives the
+  // same object, so a change to it is the next state of the gamepad.
   await page.addInitScript(() => {
     const gamepad = {
       id: 'Test gamepad (STANDARD GAMEPAD Vendor: 045e Product: 028e)',
