@@ -128,11 +128,11 @@ fn read_first_line(reader: &mut BufReader<TcpStream>) -> io::Result<Vec<u8>> {
         let used = end.map_or(available.len(), |index| index + 1);
         line.extend_from_slice(&available[..used]);
         reader.consume(used);
-        if end.is_some() {
-            return Ok(line);
-        }
         if line.len() as u64 > MAX_AUTHENTICATION_BYTES {
             return Err(io::ErrorKind::InvalidData.into());
+        }
+        if end.is_some() {
+            return Ok(line);
         }
     }
 }
