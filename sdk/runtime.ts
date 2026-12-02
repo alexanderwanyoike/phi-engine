@@ -3,13 +3,9 @@ import { PointLight } from './PointLight';
 import { Sprite2D } from './Sprite2D';
 import { Transform2D } from './Transform2D';
 import { Transform3D } from './Transform3D';
-import {
-  type Component,
-  type ComponentConstructor,
-  Entity,
-  type EntityBlueprint,
-  type SceneAccessor,
-} from './entity';
+import type { Component, ComponentConstructor } from './Component';
+import { Entity } from './Entity';
+import type { EntityBlueprint, SceneAccessor } from './SceneAccessor';
 import { EntityValues } from './EntityValues';
 import { Color } from './Color';
 import type { EngineOutputBus, HudBarDef, SoundName } from './EngineOutputBus';

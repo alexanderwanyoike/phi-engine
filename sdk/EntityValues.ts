@@ -1,4 +1,4 @@
-import type { Entity } from './entity';
+import type { Entity } from './Entity';
 import type { Color } from './Color';
 
 type Value = number | string | boolean;
