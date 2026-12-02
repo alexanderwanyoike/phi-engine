@@ -34,7 +34,8 @@ pub(crate) fn style_of(props: &ElementProps, scale: f32) -> Style {
             flex_grow: 1.0,
             ..Style::default()
         },
-        _ => Style::default(),
+        // A text element has no size until a taffy measure function measures its text.
+        ElementProps::Text(_) => Style::default(),
     }
 }
 
