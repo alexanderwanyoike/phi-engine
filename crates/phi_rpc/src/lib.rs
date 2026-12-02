@@ -4,7 +4,7 @@
 //! deterministic playtesting flow through `phi_rpc`. `phi_mcp` and `phi_cli` are
 //! thin adapters layered cleanly on top of this crate.
 
-mod capture_folder;
+mod project_folder;
 mod client;
 mod data_folder;
 mod dispatch;
@@ -13,7 +13,7 @@ mod server;
 mod session;
 mod token;
 
-pub use capture_folder::CaptureFolder;
+pub use project_folder::ProjectFolder;
 pub use client::{RpcClient, RpcClientError};
 pub use dispatch::RpcDispatcher;
 pub use protocol::{AUTHENTICATE_METHOD, RpcErrorObject, RpcRequest, RpcResponse};
@@ -38,7 +38,7 @@ mod tests {
             320,
             180,
             // This test saves no capture.
-            CaptureFolder::new(std::env::temp_dir()),
+            ProjectFolder::new(std::env::temp_dir()),
         ))
         .unwrap();
         let session = server.session().clone();

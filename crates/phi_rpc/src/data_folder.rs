@@ -16,6 +16,15 @@ pub fn create_data_folder(project_dir: &Path) -> io::Result<PathBuf> {
     Ok(folder)
 }
 
+/// Removes a file or link, if it exists. The next file at this path is then new, and not a link
+/// to a different place.
+pub fn remove_entry(path: &Path) -> io::Result<()> {
+    match fs::remove_file(path) {
+        Err(err) if err.kind() != io::ErrorKind::NotFound => Err(err),
+        _ => Ok(()),
+    }
+}
+
 /// Creates a folder if necessary. Returns an error if it is a symbolic link or a file, because
 /// Phi must not write outside the project.
 pub fn create_real_folder(folder: &Path) -> io::Result<()> {

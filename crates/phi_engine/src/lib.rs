@@ -37,7 +37,7 @@ pub mod prelude {
     pub use phi_net::{NetServerPlugin, UdpTransport};
     pub use phi_net::{NetClient, NetMessage, NetServer, ReplicatedEntity};
     pub use phi_render::{HeadlessRenderer, WindowedRenderer};
-    pub use phi_rpc::{CaptureFolder, RpcClient, RpcDispatcher, RpcSession, RpcTcpServer};
+    pub use phi_rpc::{ProjectFolder, RpcClient, RpcDispatcher, RpcSession, RpcTcpServer};
     pub use phi_scene::{
         Camera2D, Camera3D, DirectionalLight, HudBar, HudOverlay, Material3D, Mesh3D, MeshShape3D,
         PointLight, PostProcessPatch, PostProcessSettings, SceneCommand, SceneDocument,

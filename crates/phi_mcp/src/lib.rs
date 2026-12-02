@@ -8,7 +8,7 @@
 use std::io::{self, BufRead, Write};
 
 use phi_core::App;
-use phi_rpc::{CaptureFolder, RpcClient, RpcClientError, RpcDispatcher, RpcSession};
+use phi_rpc::{ProjectFolder, RpcClient, RpcClientError, RpcDispatcher, RpcSession};
 use serde_json::{Value, json};
 
 /// Maps an MCP tool name cleanly to Phi Engine's native `phi_rpc` method name.
@@ -122,9 +122,9 @@ pub struct McpServer {
 }
 
 impl McpServer {
-    pub fn new(render_width: u32, render_height: u32, captures: CaptureFolder) -> Self {
+    pub fn new(render_width: u32, render_height: u32, project: ProjectFolder) -> Self {
         Self {
-            dispatcher: RpcDispatcher::new(render_width, render_height, captures),
+            dispatcher: RpcDispatcher::new(render_width, render_height, project),
         }
     }
 
@@ -313,7 +313,7 @@ mod tests {
         let mut app = App::new();
         app.add_plugin(ScenePlugin)
             .add_plugin(InputPlugin::default());
-        let mut mcp = McpServer::new(320, 180, CaptureFolder::new(std::env::temp_dir()));
+        let mut mcp = McpServer::new(320, 180, ProjectFolder::new(std::env::temp_dir()));
 
         let init = mcp
             .handle_message(&mut app, json!({"jsonrpc":"2.0","id":1,"method":"initialize"}))

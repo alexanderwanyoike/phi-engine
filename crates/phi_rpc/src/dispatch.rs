@@ -9,7 +9,7 @@ use phi_scene::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::capture_folder::CaptureFolder;
+use crate::project_folder::ProjectFolder;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -27,16 +27,16 @@ pub struct RpcDispatcher {
     renderer: Option<HeadlessRenderer>,
     capture_width: u32,
     capture_height: u32,
-    captures: CaptureFolder,
+    project: ProjectFolder,
 }
 
 impl RpcDispatcher {
-    pub fn new(capture_width: u32, capture_height: u32, captures: CaptureFolder) -> Self {
+    pub fn new(capture_width: u32, capture_height: u32, project: ProjectFolder) -> Self {
         Self {
             renderer: None,
             capture_width,
             capture_height,
-            captures,
+            project,
         }
     }
 
@@ -136,8 +136,8 @@ impl RpcDispatcher {
                 let args: CaptureArgs = serde_json::from_value(params)
                     .map_err(|e| format!("invalid capture args: {e}"))?;
                 let out_path = self
-                    .captures
-                    .path_for(&args.file_name)
+                    .project
+                    .capture_path(&args.file_name)
                     .map_err(|e| e.to_string())?;
                 let renderer = self.ensure_renderer()?;
                 renderer

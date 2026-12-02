@@ -5,7 +5,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::data_folder::{create_data_folder, data_folder};
+use crate::data_folder::{create_data_folder, data_folder, remove_entry};
 use crate::token::RpcToken;
 
 const SESSION_FILE: &str = "rpc.json";
@@ -22,10 +22,7 @@ impl RpcSession {
     pub fn save(&self, project_dir: &Path) -> io::Result<()> {
         let path = create_data_folder(project_dir)?.join(SESSION_FILE);
         // A new file does not keep the permissions of the old one, and is not a symbolic link.
-        match fs::remove_file(&path) {
-            Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(err),
-            _ => {}
-        }
+        remove_entry(&path)?;
         let mut options = OpenOptions::new();
         options.write(true).create_new(true);
         #[cfg(unix)]

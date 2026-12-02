@@ -4,13 +4,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use phi_core::App;
-use phi_rpc::{CaptureFolder, RpcDispatcher, RpcSession, RpcTcpServer};
+use phi_rpc::{ProjectFolder, RpcDispatcher, RpcSession, RpcTcpServer};
 use phi_scene::ScenePlugin;
 use serde_json::{Value, json};
 
 fn server() -> RpcTcpServer {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));
-    RpcTcpServer::start(RpcDispatcher::new(64, 64, CaptureFolder::new(folder))).unwrap()
+    RpcTcpServer::start(RpcDispatcher::new(64, 64, ProjectFolder::new(folder))).unwrap()
 }
 
 /// Makes an empty project folder for one test.
@@ -65,7 +65,7 @@ fn phi_does_not_write_through_a_symbolic_link_to_a_different_folder() {
 fn capture(project: &Path, params: Value) -> Result<Value, String> {
     let mut app = App::new();
     app.add_plugin(ScenePlugin);
-    let mut dispatcher = RpcDispatcher::new(64, 64, CaptureFolder::new(project));
+    let mut dispatcher = RpcDispatcher::new(64, 64, ProjectFolder::new(project));
     dispatcher.dispatch(&mut app, "render.capture", params)
 }
 
@@ -78,7 +78,7 @@ fn a_capture_does_not_go_to_a_path_outside_the_project() {
 }
 
 #[test]
-fn a_capture_name_cannot_leave_the_capture_folder() {
+fn a_capture_name_cannot_leave_the_project_folder() {
     let outside = project("capture_name_target");
     let project = project("capture_name");
     let escape = outside.join("escape.png");

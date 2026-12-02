@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use phi_audio::AudioStats;
 use phi_mcp::McpServer;
 use phi_render::HeadlessRenderer;
-use phi_rpc::{CaptureFolder, RpcDispatcher, RpcTcpServer};
+use phi_rpc::{ProjectFolder, RpcDispatcher, RpcTcpServer};
 
 use crate::project::{LoadedProject, ProjectError};
 use crate::window::{WindowConfig, run_windowed};
@@ -45,8 +45,8 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
         RunMode::McpStdio => {
             let mut app = project.build_app(true)?;
             app.startup();
-            let captures = CaptureFolder::new(&project.root_dir);
-            let mut mcp = McpServer::new(width, height, captures);
+            let project_folder = ProjectFolder::new(&project.root_dir);
+            let mut mcp = McpServer::new(width, height, project_folder);
             tracing::info!(project = %title, "Running project in headless MCP stdio mode");
             mcp.run_stdio(&mut app).expect("MCP stdio loop failed");
         }
@@ -103,7 +103,7 @@ fn start_rpc_server(
     width: u32,
     height: u32,
 ) -> Result<RpcTcpServer, ProjectError> {
-    let dispatcher = RpcDispatcher::new(width, height, CaptureFolder::new(project_dir));
+    let dispatcher = RpcDispatcher::new(width, height, ProjectFolder::new(project_dir));
     let server = RpcTcpServer::start(dispatcher).map_err(ProjectError::Rpc)?;
     server
         .session()
