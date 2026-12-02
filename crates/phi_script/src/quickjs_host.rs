@@ -40,7 +40,7 @@ impl QuickJsHost {
         self.context.with(|ctx| -> Result<String, ScriptError> {
             let step_fn: rquickjs::Function = ctx.globals().get("__phiStep").map_err(|e| {
                 ScriptError::Runtime(format!(
-                    "missing __phiStep runtime bridge (did scripts/index.ts import sdk and call registerComponents?): {e}"
+                    "missing __phiStep runtime bridge (did scripts/index.ts call registerComponents from phi-engine/scene?): {e}"
                 ))
             })?;
             step_fn
