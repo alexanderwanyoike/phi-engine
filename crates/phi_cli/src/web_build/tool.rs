@@ -1,5 +1,6 @@
 use std::ffi::OsStr;
 use std::io::ErrorKind;
+use std::path::Path;
 use std::process::{Command, Stdio};
 
 use super::web_build_error::WebBuildError;
@@ -17,8 +18,20 @@ impl Tool {
         I: IntoIterator<Item = S>,
         S: AsRef<OsStr>,
     {
-        let output = Command::new(self.name)
-            .args(args)
+        self.output(Command::new(self.name).args(args))
+    }
+
+    /// Runs the tool in a folder, because some tools read settings from their folder.
+    pub fn run_in<I, S>(&self, folder: &Path, args: I) -> Result<Vec<u8>, WebBuildError>
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<OsStr>,
+    {
+        self.output(Command::new(self.name).current_dir(folder).args(args))
+    }
+
+    fn output(&self, command: &mut Command) -> Result<Vec<u8>, WebBuildError> {
+        let output = command
             .stderr(Stdio::inherit())
             .output()
             .map_err(|source| match source.kind() {

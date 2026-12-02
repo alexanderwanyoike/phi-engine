@@ -77,21 +77,22 @@ impl EngineSource {
     }
 
     /// Runs cargo, and finds the .wasm file in its messages, because only cargo knows its
-    /// target folder for certain.
+    /// target folder for certain. Cargo runs in the source folder, so that the toolchain and
+    /// cargo settings of the game folder do not change the engine.
     fn compile(&self, tools: &Toolchain) -> Result<PathBuf, WebBuildError> {
-        let manifest = self.root.join("Cargo.toml");
-        let messages = tools.cargo.run([
-            OsStr::new("build"),
-            OsStr::new("--locked"),
-            OsStr::new("--release"),
-            OsStr::new("--target"),
-            OsStr::new(WASM_TARGET),
-            OsStr::new("-p"),
-            OsStr::new(ENGINE_CRATE),
-            OsStr::new("--manifest-path"),
-            manifest.as_os_str(),
-            OsStr::new("--message-format=json-render-diagnostics"),
-        ])?;
+        let messages = tools.cargo.run_in(
+            &self.root,
+            [
+                OsStr::new("build"),
+                OsStr::new("--locked"),
+                OsStr::new("--release"),
+                OsStr::new("--target"),
+                OsStr::new(WASM_TARGET),
+                OsStr::new("-p"),
+                OsStr::new(ENGINE_CRATE),
+                OsStr::new("--message-format=json-render-diagnostics"),
+            ],
+        )?;
         for line in String::from_utf8_lossy(&messages).lines() {
             let message: Value = serde_json::from_str(line).map_err(WebBuildError::CargoMessage)?;
             if message["reason"] != "compiler-artifact" || message["target"]["name"] != ENGINE_CRATE
