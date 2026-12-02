@@ -84,10 +84,10 @@ flow through **`phi_scene::SceneCommand`**. This guarantees 100% parity between 
 
 ## Projects in Memory
 
-`LoadedProject::from_sources(manifest, scenes, scripts)` makes a project from the text of `phi.toml`, the text of each scene by project path, and a `ScriptSource`. The scenes must include the entry scene, or the result is `ProjectError::MissingScene` with its path.
+`LoadedProject::from_sources(manifest, scenes, fonts, scripts)` makes a project from the text of `phi.toml`, the text of each scene by project path, the bytes of each font file by project path, and a `ScriptSource`. The scenes must include the entry scene, or the result is `ProjectError::MissingScene` with its path. The fonts must include each font in the `[ui]` table of `phi.toml`, or the result is `ProjectError::MissingFont` with its path.
 
-* On the desktop, `LoadedProject::load(folder)` reads `phi.toml` and each `.scene.json` file in the folder of the entry scene. Each of these scenes must be valid JSON, and the entry scene must be there. Then it calls `from_sources` with `ScriptSource::Watched`, so the desktop and the web use one code path.
-* In a browser, `phi_web` gets the text from the page and uses `ScriptSource::Page`.
+* On the desktop, `LoadedProject::load(folder)` reads `phi.toml`, each `.scene.json` file in the folder of the entry scene, and each font file in the `[ui]` table. Each of these scenes must be valid JSON, and the entry scene must be there. A font file that cannot be read gives `ProjectError::Io` with the full path and the cause. Then it calls `from_sources` with `ScriptSource::Watched`, so the desktop and the web use one code path.
+* In a browser, `phi_web` gets the text from the page and uses `ScriptSource::Page`. A page gives no font files yet, so a font in `phi.toml` stops a web game with the `missing-file` error.
 
 ## Window Host
 
@@ -106,7 +106,7 @@ The renderer starts as a future (see [RENDERING.md](RENDERING.md#graphics-start)
 start(canvas: HTMLCanvasElement, files: GameFiles, callbacks: GameCallbacks): Promise<GameHandle>
 ```
 
-* `GameFiles` has `manifest` (the text of `phi.toml`) and `scenes` (the text of each scene by project path).
+* `GameFiles` has `manifest` (the text of `phi.toml`) and `scenes` (the text of each scene by project path). It has no font files yet.
 * The page must load the script bundle of the game with a `<script>` tag before `start`. The bundle is CommonJS, so the page sets `module` and `exports` first.
 * The promise gives a `GameHandle` with `stop()` and `capturedKeys()` when the graphics are ready. `capturedKeys()` gives the `KeyboardEvent.code` of each key in the input map.
 * The promise rejects with an `Error` that has a `kind`: `missing-file` (with the path), `no-graphics`, `script` or `engine`. After the start, `callbacks.onError` gets each error that stops the game. A Rust panic goes to the console and has the `engine` kind. Before the start, it rejects the promise. After the start, it goes to `onError`.
