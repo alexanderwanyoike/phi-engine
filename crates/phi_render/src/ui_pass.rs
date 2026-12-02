@@ -13,7 +13,6 @@ pub(crate) struct UiPass {
     screen_buf: wgpu::Buffer,
     screen_bg: wgpu::BindGroup,
     shape_buf: wgpu::Buffer,
-    capacity: usize,
 }
 
 impl UiPass {
@@ -90,7 +89,6 @@ impl UiPass {
             screen_buf,
             screen_bg,
             shape_buf: Self::create_shape_buf(device, FIRST_CAPACITY),
-            capacity: FIRST_CAPACITY,
         }
     }
 
@@ -123,9 +121,9 @@ impl UiPass {
         if shapes.is_empty() {
             return;
         }
-        if shapes.len() > self.capacity {
-            self.capacity = shapes.len().next_power_of_two();
-            self.shape_buf = Self::create_shape_buf(device, self.capacity);
+        let capacity = self.shape_buf.size() as usize / std::mem::size_of::<UiShapeInstance>();
+        if shapes.len() > capacity {
+            self.shape_buf = Self::create_shape_buf(device, shapes.len().next_power_of_two());
         }
         queue.write_buffer(&self.shape_buf, 0, bytemuck::cast_slice(&shapes));
         queue.write_buffer(
