@@ -175,7 +175,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     self.app.world.get_resource::<HudOverlay>(),
                 ) {
                     if !hud.status_title.is_empty() {
-                        win.set_title(&format!("{} — {}", self.config.title, hud.status_title));
+                        win.set_title(&format!("{}: {}", self.config.title, hud.status_title));
                     }
                 }
 
