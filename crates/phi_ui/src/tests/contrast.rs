@@ -1,0 +1,90 @@
+use super::support::{child, layer, tree_of};
+use crate::{
+    BarProps, ContainerProps, ElementId, ElementProps, LayerProps, TextProps, TextSize, UiColor,
+};
+
+const PANEL: UiColor = UiColor::hex(0x15191B);
+const LIGHT: UiColor = UiColor::hex(0xF2EEE6);
+// On the panel, DIM has a contrast of 2.74 and GREY of 3.69.
+const DIM: UiColor = UiColor::hex(0x5A5F62);
+const GREY: UiColor = UiColor::hex(0x6E7377);
+
+fn text(size: TextSize, color: UiColor) -> ElementProps {
+    ElementProps::Text(TextProps {
+        content: "Night 1 of 3".to_string(),
+        size,
+        color,
+    })
+}
+
+fn bar(fill: UiColor, track: UiColor) -> ElementProps {
+    ElementProps::Bar(BarProps {
+        value: 0.5,
+        width: 100.0,
+        height: 10.0,
+        fill,
+        track,
+    })
+}
+
+#[test]
+fn the_contrast_report_finds_text_and_bars_under_the_wcag_minimum() {
+    let tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(
+            1,
+            ElementProps::Column(ContainerProps {
+                background: Some(PANEL),
+                ..ContainerProps::default()
+            }),
+        ),
+        child(2, text(TextSize::Body, DIM)),
+        child(2, text(TextSize::Heading, GREY)),
+        child(2, text(TextSize::Body, LIGHT)),
+        child(2, text(TextSize::Title, DIM)),
+        child(2, bar(UiColor::hex(0x3A3F42), PANEL)),
+        child(2, bar(UiColor::hex(0xD98A4E), PANEL)),
+        child(2, ElementProps::Row(ContainerProps::default())),
+        child(9, text(TextSize::Body, DIM)),
+        layer(LayerProps {
+            visible: false,
+            ..LayerProps::default()
+        }),
+        child(
+            11,
+            ElementProps::Column(ContainerProps {
+                background: Some(PANEL),
+                ..ContainerProps::default()
+            }),
+        ),
+        child(12, text(TextSize::Body, DIM)),
+    ]);
+
+    let report = tree.contrast_report();
+
+    let found: Vec<(ElementId, f32)> = report
+        .iter()
+        .map(|issue| (issue.element, issue.minimum))
+        .collect();
+    assert_eq!(
+        found,
+        vec![
+            (ElementId(3), 4.5),
+            (ElementId(6), 3.0),
+            (ElementId(7), 3.0),
+            (ElementId(10), 4.5),
+            (ElementId(13), 4.5),
+        ]
+    );
+    assert!(report.iter().all(|issue| issue.ratio < issue.minimum));
+}
+
+#[test]
+fn the_contrast_report_skips_text_with_no_background_in_the_interface() {
+    let tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(1, text(TextSize::Body, DIM)),
+    ]);
+
+    assert_eq!(tree.contrast_report(), vec![]);
+}

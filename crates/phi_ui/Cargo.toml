@@ -1,0 +1,10 @@
+[package]
+name = "phi_ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+phi_core.workspace = true
+taffy.workspace = true
+thiserror.workspace = true

@@ -1,0 +1,63 @@
+use crate::{
+    BarProps, Element, ElementId, ElementProps, IconProps, IconShape, LayerProps, OwnerId, UiColor,
+    UiLayout, UiRect, UiTree, UiViewport,
+};
+
+pub const OWNER: OwnerId = OwnerId(1);
+
+pub fn layer(props: LayerProps) -> Element {
+    Element {
+        parent: None,
+        owner: OWNER,
+        props: ElementProps::Layer(props),
+    }
+}
+
+pub fn child(parent: u32, props: ElementProps) -> Element {
+    Element {
+        parent: Some(ElementId(parent)),
+        owner: OWNER,
+        props,
+    }
+}
+
+/// Inserts each element with the next ID, from 1.
+pub fn tree_of(elements: Vec<Element>) -> UiTree {
+    let mut tree = UiTree::new();
+    for (index, element) in elements.into_iter().enumerate() {
+        let id = ElementId(index as u32 + 1);
+        tree.insert(id, element).expect("the test tree is valid");
+    }
+    tree
+}
+
+pub fn bar(width: f32, height: f32) -> ElementProps {
+    ElementProps::Bar(BarProps {
+        value: 0.5,
+        width,
+        height,
+        fill: UiColor::hex(0xD98A4E),
+        track: UiColor::hex(0x15191B),
+    })
+}
+
+/// Lays out the tree once in a window of this size, with a display scale of 1.
+pub fn layout_of(tree: &UiTree, width: u32, height: u32) -> UiLayout {
+    let mut layout = UiLayout::default();
+    layout.update(tree, &UiViewport::new(width, height, 1.0));
+    layout
+}
+
+pub fn rect_of(layout: &UiLayout, id: u32) -> UiRect {
+    layout
+        .rect(ElementId(id))
+        .unwrap_or_else(|| panic!("element {id} has a layout"))
+}
+
+pub fn icon(size: f32) -> ElementProps {
+    ElementProps::Icon(IconProps {
+        shape: IconShape::Circle,
+        size,
+        color: UiColor::hex(0xF2EEE6),
+    })
+}
