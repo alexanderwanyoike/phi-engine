@@ -141,11 +141,10 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
         fs::read_to_string(project.join("phi.toml")).expect("the project phi.toml")
     );
 
-    // The engine file has the bundled interface fonts, so their license goes with it.
-    assert!(
-        fs::read_to_string(out.join("game/fonts/OFL.txt"))
-            .expect("OFL.txt")
-            .contains("SIL Open Font License"),
+    assert_eq!(
+        fs::read_to_string(out.join("game/fonts/OFL.txt")).expect("OFL.txt"),
+        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../phi_ui/fonts/OFL.txt"))
+            .expect("the license of the bundled fonts"),
         "OFL.txt is not the license of the bundled fonts"
     );
 
