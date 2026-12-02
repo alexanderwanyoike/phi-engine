@@ -11,6 +11,9 @@ pub struct UiTree {
 }
 
 impl UiTree {
+    /// The most elements that all layers together can have.
+    pub const MAX_ELEMENTS: usize = 4096;
+
     pub fn new() -> Self {
         Self::default()
     }
