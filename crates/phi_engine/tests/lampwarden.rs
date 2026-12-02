@@ -533,58 +533,50 @@ fn dawn_needs_all_five_lamps_to_burn_at_the_same_time() {
     assert!(game.title().contains("Night 1 of 3"), "{}", game.title());
 }
 
-#[test]
-fn a_gloom_cannot_take_oil_from_a_warden_in_the_safe_light() {
-    let mut game = Game::start();
-    game.run(0.1);
-    game.walk_to("Lamp2", 6.0);
-    // The edge of the safe light of the hearth is 3.6 from its centre. A Gloom can reach 1 unit.
-    game.walk_to("Hearth", 3.55);
-    let mut closest = f32::INFINITY;
-    let mut biggest_loss_in_a_frame: f32 = 0.0;
-    for _ in 0..900 {
-        let before = game.oil();
-        game.run(FRAME);
-        closest = closest.min(game.nearest_gloom_to("Warden"));
-        biggest_loss_in_a_frame = biggest_loss_in_a_frame.max(before - game.oil());
-    }
-    let hearth = game.position("Hearth");
-    let warden = game.position("Warden");
-    assert!(Vec2::new(warden.x - hearth.x, warden.z - hearth.z).length() < 3.6);
-    assert!(closest < 1.0, "no gloom came within reach: {closest}");
-    assert!(biggest_loss_in_a_frame < 0.05, "a gloom took oil");
-}
-
-#[test]
-fn a_gloom_cannot_take_oil_from_a_warden_in_the_safe_light_of_a_lamp() {
-    // The edge of the safe light of a lamp is 3.8 from its centre. A Gloom can reach 1 unit.
-    const SAFE_RADIUS: f32 = 3.8;
+/// Keeps the warden just inside the safe light, on the side of `toward`, for 15 seconds. Fails if
+/// a Gloom takes oil there, or if no Gloom comes within reach.
+fn check_safe_light(game: &mut Game, light: &str, safe_radius: f32, toward: &str) {
     const REACH: f32 = 1.0;
-    let mut game = Game::start();
-    game.run(0.1);
-    game.light("Lamp2");
-    let lamp = game.position("Lamp2");
-    let to_hearth = (game.position("Hearth") - lamp).with_y(0.0).normalize();
-    let spot = lamp + to_hearth * (SAFE_RADIUS - 0.15);
+    let center = game.position(light);
+    let direction = (game.position(toward) - center).with_y(0.0).normalize();
+    let spot = center + direction * (safe_radius - 0.15);
     let mut frames_in_reach_of_a_gloom = 0;
     for _ in 0..900 {
         // Go back to the spot after each push.
         let offset = (spot - game.position("Warden")).with_y(0.0);
-        let direction = if offset.length() > 0.05 { offset.normalize() } else { Vec3::ZERO };
-        game.walk(direction.x, direction.z);
+        let step = if offset.length() > 0.05 { offset.normalize() } else { Vec3::ZERO };
+        game.walk(step.x, step.z);
         let warden = game.position("Warden");
-        let is_safe = Vec2::new(warden.x - lamp.x, warden.z - lamp.z).length() < SAFE_RADIUS - 0.05;
+        let is_safe =
+            Vec2::new(warden.x - center.x, warden.z - center.z).length() < safe_radius - 0.05;
         let before = game.oil();
         game.run(FRAME);
         if is_safe {
-            assert!(before - game.oil() < 0.05, "a gloom took oil in the safe light");
+            assert!(before - game.oil() < 0.05, "a gloom took oil in the safe light of {light}");
             if game.nearest_gloom_to("Warden") < REACH {
                 frames_in_reach_of_a_gloom += 1;
             }
         }
     }
-    assert!(game.brightness("Lamp2") > 0.0);
     assert!(frames_in_reach_of_a_gloom > 0, "no gloom came within reach of the safe warden");
+}
+
+#[test]
+fn a_gloom_cannot_take_oil_from_a_warden_in_the_safe_light() {
+    let mut game = Game::start();
+    game.run(0.1);
+    // The Glooms cannot see the hearth from their gates, so the warden must lead them to it.
+    game.walk_to("Lamp2", 6.0);
+    check_safe_light(&mut game, "Hearth", 3.6, "Lamp2");
+}
+
+#[test]
+fn a_gloom_cannot_take_oil_from_a_warden_in_the_safe_light_of_a_lamp() {
+    let mut game = Game::start();
+    game.run(0.1);
+    game.light("Lamp2");
+    check_safe_light(&mut game, "Lamp2", 3.8, "Hearth");
+    assert!(game.brightness("Lamp2") > 0.0);
 }
 
 #[test]
