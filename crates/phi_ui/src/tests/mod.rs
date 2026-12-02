@@ -1,3 +1,4 @@
+mod button;
 mod contrast;
 mod draw_list;
 mod fonts;
