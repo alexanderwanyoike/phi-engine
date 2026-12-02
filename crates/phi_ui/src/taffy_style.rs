@@ -1,6 +1,6 @@
-use taffy::prelude::{length, FlexDirection, Rect, Size, Style};
+use taffy::prelude::{length, AlignItems, FlexDirection, Rect, Size, Style};
 
-use crate::{ContainerProps, ElementProps};
+use crate::{Align, ContainerProps, ElementProps};
 
 /// The taffy style of an element, with all lengths in physical pixels.
 /// Bevy also gives taffy physical pixels, so that taffy rounds each edge to a whole pixel.
@@ -44,6 +44,16 @@ fn container_style(props: &ContainerProps, direction: FlexDirection, scale: f32)
             top: padding,
             bottom: padding,
         },
+        align_items: align_items(props.align),
         ..Style::default()
+    }
+}
+
+fn align_items(align: Align) -> AlignItems {
+    match align {
+        Align::Start => AlignItems::START,
+        Align::Center => AlignItems::CENTER,
+        Align::End => AlignItems::END,
+        Align::Stretch => AlignItems::STRETCH,
     }
 }
