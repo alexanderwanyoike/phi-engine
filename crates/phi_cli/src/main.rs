@@ -71,7 +71,7 @@ fn run_mode(args: &[String]) -> Result<RunMode, String> {
         let size = args
             .iter()
             .position(|a| a == "--size")
-            .map(|i| parse_screenshot_size(args.get(i + 1).map(String::as_str)))
+            .map(|i| parse_screenshot_size(args.get(i + 1).map_or("", String::as_str)))
             .transpose()?;
         RunMode::Screenshot {
             output_path,
