@@ -19,7 +19,7 @@ Import each name from its module. The package root `phi-engine` exports nothing.
 | `phi-engine/audio`  | `Audio`, `SoundName`                                                                                          |
 | `phi-engine/render` | `Camera`, `PostProcess`, `Hud`                                                                                |
 
-The version of this package must agree with the version of `phi`. If they do not agree, `phi` stops the scripts and tells you the command that fixes it.
+Use the version of the package that is the same as the version of `phi`. The package and `phi` must use the same script protocol. If the protocols are different, `phi` stops the scripts. The error tells you to run `yarn add phi-engine@<phi version>` or to update `phi`, and then to start the game again.
 
 ## Install
 

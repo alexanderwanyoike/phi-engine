@@ -81,7 +81,7 @@ Register all component classes in `scripts/index.ts` via `registerComponents({ .
 
 ### Script Protocol Version
 
-The runtime in the package sends its script protocol version as the first command of its first step that does not fail. Rust compares it with its own version. If the versions are different, or if the package sends no version, Rust stops the scripts. The error gives both versions and tells the developer to run `yarn add phi-engine@<engine version>` or to update phi. Change `SCRIPT_PROTOCOL_VERSION` in `crates/phi_script/src/protocol.rs` and `PROTOCOL_VERSION` in `sdk/runtime/protocol.ts` together, when one side can no longer read the data of the other side.
+The runtime in the package sends its script protocol version as the first command of the first step that returns. Rust reads the version before it reads the other commands, because a runtime of another protocol can send commands that Rust cannot read. If the versions are different, or if the package sends no version, Rust stops the scripts. The error gives both versions and tells the developer to run `yarn add phi-engine@<engine version>` or to update phi, and then to start the game again. Change `SCRIPT_PROTOCOL_VERSION` in `crates/phi_script/src/protocol.rs` and `PROTOCOL_VERSION` in `sdk/runtime/protocol.ts` together, when one side can no longer read the data of the other side.
 
 ### Changes from Other Tools
 
