@@ -105,7 +105,10 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     for path in expected.keys() {
-        assert!(stdout.contains(path.as_str()), "no gzip size for {path}: {stdout}");
+        assert!(
+            stdout.contains(path.as_str()),
+            "no gzip size for {path}: {stdout}"
+        );
     }
     assert!(stdout.contains("Total"), "no total gzip size: {stdout}");
 }
