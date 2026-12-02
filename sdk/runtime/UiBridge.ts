@@ -34,6 +34,14 @@ export class UiBridge {
   /** The properties that Rust has for each element. */
   private readonly sent = new Map<Element, Record<string, WireValue>>();
 
+  /**
+   * The elements that the last flush sent, with the properties that Rust had before it, or
+   * undefined for a new element.
+   */
+  private lastFlush = new Map<Element, Record<string, WireValue> | undefined>();
+
+  private lastRemovedIds: number[] = [];
+
   get viewport(): Viewport {
     return this.currentViewport;
   }
@@ -45,6 +53,28 @@ export class UiBridge {
       scale: viewport.scale,
       textScale: viewport.text_scale,
     };
+  }
+
+  /**
+   * Starts a step. If Rust could not read the commands of the last step, the next flush sends
+   * them again.
+   */
+  begin(lastStepFailed: boolean): void {
+    if (lastStepFailed) {
+      this.removedIds = [...this.lastRemovedIds, ...this.removedIds];
+      this.lastFlush.forEach((previous, element) => {
+        if (previous === undefined) {
+          this.sent.delete(element);
+          this.created.push(element);
+        } else {
+          this.sent.set(element, previous);
+          this.changedElements.add(element);
+        }
+      });
+    }
+    // A script error can end this step before the flush, so forget the last flush here.
+    this.lastFlush = new Map();
+    this.lastRemovedIds = [];
   }
 
   newOwnerId(): number {
@@ -73,6 +103,7 @@ export class UiBridge {
     const commands: UiCommand[] = this.removedIds.map((id) => ({ op: 'ui_remove', id }));
     this.created.forEach((element) => this.create(element, commands));
     this.changedElements.forEach((element) => this.update(element, commands));
+    this.lastRemovedIds = this.removedIds;
     this.created = [];
     this.changedElements.clear();
     this.removedIds = [];
@@ -91,6 +122,7 @@ export class UiBridge {
       kind: element.kind,
       props,
     });
+    this.lastFlush.set(element, undefined);
     this.sent.set(element, props);
     if (element instanceof Container) {
       element.children.forEach((child) => this.create(child, commands));
@@ -107,6 +139,7 @@ export class UiBridge {
     );
     if (Object.keys(changes).length === 0) return;
     commands.push({ op: 'ui_update', id: element.id, props: changes });
+    this.lastFlush.set(element, last);
     this.sent.set(element, props);
   }
 

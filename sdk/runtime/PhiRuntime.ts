@@ -447,6 +447,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     Game.sync(payload.pause_reason);
     Input.sync(payload.input);
     interfaceBridge.sync(payload.viewport);
+    interfaceBridge.begin(payload.last_step_failed);
     if (payload.last_step_failed) this.forgetLastSentValues();
     // A script error can end this step before the flush, so clear the list here.
     this.lastSentIds = [];
