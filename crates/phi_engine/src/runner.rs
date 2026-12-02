@@ -42,9 +42,6 @@ pub fn init_logging() {
 pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), ProjectError> {
     init_logging();
     let project = LoadedProject::load(project_dir)?;
-    let width = project.manifest.window.width;
-    let height = project.manifest.window.height;
-    let title = project.manifest.project.name.clone();
 
     match mode {
         #[cfg(feature = "live_tools")]
@@ -64,6 +61,11 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
                 return Err(ProjectError::Script(error));
             }
 
+            let WindowConfig {
+                title,
+                width,
+                height,
+            } = window_config(&project);
             let renderer = HeadlessRenderer::new(width, height)
                 .expect("failed to initialize headless renderer");
             renderer
