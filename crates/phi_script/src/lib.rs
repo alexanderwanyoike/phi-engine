@@ -96,9 +96,7 @@ impl ScriptRuntime {
                 #[cfg(not(target_arch = "wasm32"))]
                 match QuickJsHost::new(&js) {
                     Ok(host) => {
-                        if let Some(old) = self.session.take() {
-                            old.despawn_spawned(world);
-                        }
+                        self.stop_session(world);
                         self.session = Some(ScriptSession::new(host));
                         self.last_modified = Some(modified);
                         self.reload_count += 1;
@@ -115,9 +113,7 @@ impl ScriptRuntime {
                         if let ScriptError::ProtocolMismatch { .. } = err {
                             // The game now has a package of another protocol, so the scripts of
                             // the old bundle stop too.
-                            if let Some(old) = self.session.take() {
-                                old.despawn_spawned(world);
-                            }
+                            self.stop_session(world);
                         }
                         self.record_error(err.to_string());
                         self.last_modified = Some(modified);
@@ -134,6 +130,14 @@ impl ScriptRuntime {
                 self.record_error(err.to_string());
                 self.last_modified = Some(modified);
             }
+        }
+    }
+
+    /// Removes the session and the entities that its scripts spawned.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn stop_session(&mut self, world: &mut World) {
+        if let Some(old) = self.session.take() {
+            old.despawn_spawned(world);
         }
     }
 
