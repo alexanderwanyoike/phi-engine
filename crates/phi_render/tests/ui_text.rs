@@ -193,3 +193,36 @@ fn a_text_area_with_no_shaped_text_is_a_text_error_in_the_status() {
         "no text error for element 99: {error:?}"
     );
 }
+
+/// The draw list of the app with one more text area, for an element that the layout does not know.
+fn with_unknown_text(app: &App) -> UiDrawList {
+    let mut draw_list = app
+        .world
+        .get_resource::<UiDrawList>()
+        .expect("the plugin makes the draw list")
+        .clone();
+    draw_list.layers[0].texts.push(UiTextArea {
+        element: ElementId(99),
+        rect: UiRect::new(300.0, 100.0, 50.0, 20.0),
+        color: UiColor::hex(CHALK),
+    });
+    draw_list
+}
+
+#[test]
+fn the_other_texts_of_a_layer_still_draw_when_one_text_area_has_no_shaped_text() {
+    let (width, height) = (640, 360);
+    let mut scene_app = text_app(width, height, &[]);
+    let scene = render(&mut scene_app, width, height);
+    let mut app = text_app(width, height, &[TextSize::Body]);
+    let draw_list = with_unknown_text(&app);
+    app.world.insert_resource(draw_list);
+
+    let picture = render(&mut app, width, height);
+
+    let rect = text_rect(&app, 0);
+    assert!(
+        !ink_rows(&picture, &scene, rect).is_empty(),
+        "the valid text in {rect:?} did not draw"
+    );
+}
