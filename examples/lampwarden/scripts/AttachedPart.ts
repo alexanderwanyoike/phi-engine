@@ -1,10 +1,13 @@
-import { Component, type Entity } from "phi-engine";
+import { Component, type Entity } from 'phi-engine';
 
 /** Moves with another entity. The offset turns with its owner. */
 export class AttachedPart extends Component {
-  public ownerName = "";
+  public ownerName = '';
+
   public offsetX = 0;
+
   public offsetY = 0;
+
   public offsetZ = 0;
 
   private owner!: Entity;

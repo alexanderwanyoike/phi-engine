@@ -22,7 +22,7 @@ feature/<name> -> dev -> main
 
 1. Make a `feature/<name>` branch from the latest `dev`.
 2. Open a PR from the feature branch to `dev`.
-3. To make a release, open a PR from `dev` to `main`. CI also does a release build for this PR.
+3. To make a release, open a PR from `dev` to `main`. CI also does a release build for this PR. [docs/RELEASING.md](docs/RELEASING.md) gives all the release steps, with the npm release of the SDK.
 
 Use merge commits for all PRs. A squash merge removes the separate test and change commits. A squash or rebase merge into `main` also makes the history of `dev` and `main` different.
 
@@ -40,6 +40,17 @@ Because some commits contain a test that must fail, use `git bisect skip` for th
 
 Documentation and format changes do not need new tests.
 
+### Change a template
+
+The 2D and 3D starter games are real projects in `templates/<name>/`. `phi new` copies them from the `phi` binary, so rebuild `phi` after you change a template. Change a template as a game: run it with `cargo run -p phi_cli -- run templates/<name>`. Each template has its own ESLint, Prettier and TypeScript setup, because it must work alone after `phi new` copies it. In the template folder, run `yarn format:check`, `yarn typecheck` and `yarn lint`. The `description` in its `package.json` is the text that `phi new --list` shows.
+
+After you change a template or `phi new`, check a new project from each template as CI does. The script needs an empty folder outside the repository, and `mktemp -d` makes a new one for each run:
+
+```bash
+cargo build -p phi_cli
+scripts/check-new-projects.sh target/debug/phi "$(mktemp -d)"
+```
+
 ## Meet the quality rules
 
 - Correct the cause of a problem. Do not add a workaround.
@@ -54,6 +65,9 @@ Run these commands before you push:
 
 ```bash
 yarn install --frozen-lockfile
+yarn format:check
+yarn typecheck
+yarn lint
 cargo build --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked

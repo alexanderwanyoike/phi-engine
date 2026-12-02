@@ -2,6 +2,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use serde_json::Value;
 
@@ -17,15 +18,32 @@ fn package_json(folder: &Path) -> Value {
         .unwrap_or_else(|err| panic!("{} is not valid JSON: {err}", path.display()))
 }
 
-fn example_folders() -> Vec<PathBuf> {
-    let mut folders: Vec<PathBuf> = fs::read_dir(repository().join("examples"))
-        .expect("the examples folder")
-        .map(|entry| entry.expect("an examples entry").path())
-        .filter(|path| path.join("phi.toml").is_file())
+/// Gives the Phi projects in a folder of the repository. Each subfolder must be a project, so
+/// that a broken project cannot drop out of the tests.
+fn project_folders(parent: &str) -> Vec<PathBuf> {
+    let mut folders: Vec<PathBuf> = fs::read_dir(repository().join(parent))
+        .unwrap_or_else(|err| panic!("cannot read the {parent} folder: {err}"))
+        .map(|entry| entry.expect("a folder entry").path())
+        .filter(|path| path.is_dir())
         .collect();
     folders.sort();
-    assert!(!folders.is_empty(), "no example projects found");
+    assert!(!folders.is_empty(), "no projects found in {parent}");
+    for folder in &folders {
+        assert!(
+            folder.join("phi.toml").is_file(),
+            "{} has no phi.toml",
+            folder.display()
+        );
+    }
     folders
+}
+
+fn example_folders() -> Vec<PathBuf> {
+    project_folders("examples")
+}
+
+fn template_folders() -> Vec<PathBuf> {
+    project_folders("templates")
 }
 
 #[test]
@@ -33,6 +51,84 @@ fn the_sdk_package_has_the_engine_version() {
     let sdk = package_json(&repository().join("sdk"));
     assert_eq!(sdk["name"], "phi-engine");
     assert_eq!(sdk["version"], env!("CARGO_PKG_VERSION"));
+}
+
+fn packed_files(folder: &Path) -> Vec<String> {
+    let output = Command::new("npm")
+        .args(["pack", "--dry-run", "--json"])
+        .current_dir(folder)
+        .output()
+        .expect("npm must be installed to run npm pack");
+    assert!(
+        output.status.success(),
+        "npm pack failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: Value = serde_json::from_slice(&output.stdout).expect("npm pack gives JSON");
+    let mut paths: Vec<String> = report[0]["files"]
+        .as_array()
+        .expect("npm pack lists the files")
+        .iter()
+        .map(|file| file["path"].as_str().expect("a file path").to_owned())
+        .collect();
+    paths.sort();
+    paths
+}
+
+/// Lists the files in all subfolders, so a module in a subfolder that the `files` list
+/// leaves out makes the package test fail. npm never packs `node_modules`.
+fn package_folder_files(folder: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    for entry in fs::read_dir(folder).expect("an sdk folder") {
+        let path = entry.expect("an sdk entry").path();
+        if path.is_dir() {
+            if path.file_name().is_some_and(|name| name != "node_modules") {
+                files.extend(package_folder_files(&path));
+            }
+        } else {
+            files.push(path);
+        }
+    }
+    files
+}
+
+fn expected_package_files(sdk: &Path) -> Vec<String> {
+    let mut paths: Vec<String> = package_folder_files(sdk)
+        .into_iter()
+        .filter(|path| path.extension().is_some_and(|extension| extension == "ts"))
+        .map(|path| {
+            let relative = path.strip_prefix(sdk).expect("a path in the sdk folder");
+            relative.to_string_lossy().replace('\\', "/")
+        })
+        .chain(["README.md".to_owned(), "package.json".to_owned()])
+        .collect();
+    paths.sort();
+    paths
+}
+
+#[test]
+fn the_sdk_package_has_only_the_sources_the_readme_and_the_manifest() {
+    let sdk = repository().join("sdk");
+    assert_eq!(packed_files(&sdk), expected_package_files(&sdk));
+}
+
+fn copy_folder(from: &Path, to: &Path) {
+    for path in package_folder_files(from) {
+        let target = to.join(path.strip_prefix(from).expect("a path in the folder"));
+        fs::create_dir_all(target.parent().expect("a parent folder")).expect("a copy folder");
+        fs::copy(&path, &target).expect("a copied file");
+    }
+}
+
+#[test]
+fn the_sdk_package_leaves_out_files_that_are_not_sources() {
+    let copy = Path::new(env!("CARGO_TARGET_TMPDIR")).join("sdk-with-other-files");
+    if copy.exists() {
+        fs::remove_dir_all(&copy).expect("an old copy removed");
+    }
+    copy_folder(&repository().join("sdk"), &copy);
+    fs::write(copy.join("notes.txt"), "not part of the package").expect("a notes file");
+    assert_eq!(packed_files(&copy), expected_package_files(&copy));
 }
 
 #[test]
@@ -100,6 +196,55 @@ fn relative_sdk_paths_finds_each_import_form() {
 #[test]
 fn example_scripts_import_the_sdk_by_its_package_name() {
     for folder in example_folders() {
+        for path in script_files(&folder.join("scripts")) {
+            let source = fs::read_to_string(&path).expect("a script");
+            assert_eq!(
+                relative_sdk_paths(&source),
+                Vec::<usize>::new(),
+                "{} imports the SDK with a relative path on these lines. Use \"phi-engine\".",
+                path.display()
+            );
+        }
+    }
+}
+
+#[test]
+fn each_template_asks_for_the_sdk_of_this_engine_version() {
+    let expected = format!("^{}", env!("CARGO_PKG_VERSION"));
+    for folder in template_folders() {
+        assert_eq!(
+            package_json(&folder)["dependencies"]["phi-engine"],
+            Value::String(expected.clone()),
+            "{} must ask for phi-engine {expected}",
+            folder.display()
+        );
+    }
+}
+
+#[test]
+fn each_template_has_a_description_and_the_check_scripts() {
+    for folder in template_folders() {
+        let package = package_json(&folder);
+        assert!(
+            package["description"]
+                .as_str()
+                .is_some_and(|text| !text.is_empty()),
+            "{} needs a description for phi new --list",
+            folder.display()
+        );
+        for script in ["lint", "typecheck", "format", "format:check"] {
+            assert!(
+                package["scripts"][script].is_string(),
+                "{} needs the {script} script",
+                folder.display()
+            );
+        }
+    }
+}
+
+#[test]
+fn template_scripts_import_the_sdk_by_its_package_name() {
+    for folder in template_folders() {
         for path in script_files(&folder.join("scripts")) {
             let source = fs::read_to_string(&path).expect("a script");
             assert_eq!(

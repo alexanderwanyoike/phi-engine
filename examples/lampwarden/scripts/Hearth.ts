@@ -1,18 +1,23 @@
-import { Component, Time } from "phi-engine";
-import { groundDistance } from "./distance";
-import { findComponent } from "./findComponent";
-import { Lantern } from "./Lantern";
-import { Warden } from "./Warden";
+import { Component, Time } from 'phi-engine';
+import { groundDistance } from './distance';
+import { findComponent } from './findComponent';
+import { Lantern } from './Lantern';
+import { Warden } from './Warden';
 
 /** A fire that always burns and refills the lantern. */
 export class Hearth extends Component {
   public readonly isBurning = true;
+
   public safeRadius = 3.6;
+
   public refillRadius = 2.6;
+
   public refillPerSecond = 30;
+
   public brightness = 14;
 
   private warden!: Warden;
+
   private lantern!: Lantern;
 
   override onStart(): void {

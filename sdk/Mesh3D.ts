@@ -1,0 +1,37 @@
+import { Color } from './Color';
+
+export type MeshShape3D = 'cube' | 'sphere' | 'plane' | 'cylinder' | 'pyramid';
+
+export class Mesh3D {
+  public shape: MeshShape3D;
+
+  public albedo: Color;
+
+  public metallic: number;
+
+  public roughness: number;
+
+  public emissive: Color;
+
+  public emissiveStrength: number;
+
+  public visible: boolean;
+
+  constructor(init?: {
+    shape?: MeshShape3D;
+    albedo?: Color;
+    metallic?: number;
+    roughness?: number;
+    emissive?: Color;
+    emissiveStrength?: number;
+    visible?: boolean;
+  }) {
+    this.shape = init?.shape ?? 'cube';
+    this.albedo = init?.albedo ? init.albedo.clone() : Color.WHITE.clone();
+    this.metallic = init?.metallic ?? 0.2;
+    this.roughness = init?.roughness ?? 0.4;
+    this.emissive = init?.emissive ? init.emissive.clone() : this.albedo.clone();
+    this.emissiveStrength = init?.emissiveStrength ?? 0.0;
+    this.visible = init?.visible ?? true;
+  }
+}

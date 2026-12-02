@@ -1,0 +1,10 @@
+# Prettier checks only the SDK, the example scripts and the root config files.
+# The site has its own settings, and the crates and docs have their own formats.
+/*
+!/sdk/
+!/examples/
+/examples/*/*
+!/examples/*/scripts/
+!/eslint.config.js
+!/tsconfig.json
+!/.prettierrc.json

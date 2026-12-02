@@ -1,3 +1,6 @@
+#[cfg(not(target_arch = "wasm32"))]
+use rquickjs::CatchResultExt;
+
 use crate::bridge::{RuntimeCommand, StepPayload};
 use crate::ScriptError;
 
@@ -44,6 +47,7 @@ impl QuickJsHost {
             })?;
             step_fn
                 .call((payload_json,))
+                .catch(&ctx)
                 .map_err(|e| ScriptError::Runtime(format!("component step error: {e}")))
         })?;
 

@@ -1,0 +1,25 @@
+{
+  "name": "template-3d",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A 3D game: a character that moves on a floor and jumps, with a camera that follows it",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint .",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "phi-engine": "^0.2.0"
+  },
+  "devDependencies": {
+    "eslint": "9.39.5",
+    "eslint-config-airbnb-extended": "3.3.0",
+    "eslint-config-prettier": "10.1.9",
+    "prettier": "3.10.1",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0"
+  }
+}

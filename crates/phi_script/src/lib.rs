@@ -51,7 +51,9 @@ pub struct ScriptRuntime {
     last_accepted_id: i64,
     last_step_failed: bool,
     pub reload_count: u32,
-    pub last_error: Option<String>,
+    last_error: Option<String>,
+    /// The first error since the last successful load. It is usually the cause of the later errors.
+    first_error: Option<String>,
 }
 
 impl ScriptRuntime {
@@ -69,7 +71,21 @@ impl ScriptRuntime {
             last_step_failed: false,
             reload_count: 0,
             last_error: None,
+            first_error: None,
         }
+    }
+
+    pub fn last_error(&self) -> Option<&str> {
+        self.last_error.as_deref()
+    }
+
+    pub fn first_error(&self) -> Option<&str> {
+        self.first_error.as_deref()
+    }
+
+    fn record_error(&mut self, error: String) {
+        self.first_error.get_or_insert_with(|| error.clone());
+        self.last_error = Some(error);
     }
 
     pub fn check_hot_reload(&mut self, world: &mut World) {
@@ -100,6 +116,7 @@ impl ScriptRuntime {
                         self.last_modified = Some(modified);
                         self.reload_count += 1;
                         self.last_error = None;
+                        self.first_error = None;
                         tracing::info!(
                             path = %path.display(),
                             reload = self.reload_count,
@@ -108,7 +125,7 @@ impl ScriptRuntime {
                     }
                     Err(err) => {
                         tracing::error!(%err, "Script runtime reload failed");
-                        self.last_error = Some(err.to_string());
+                        self.record_error(err.to_string());
                         self.last_modified = Some(modified);
                     }
                 }
@@ -120,7 +137,7 @@ impl ScriptRuntime {
             }
             Err(err) => {
                 tracing::error!(%err, "Script bundle failed");
-                self.last_error = Some(err.to_string());
+                self.record_error(err.to_string());
                 self.last_modified = Some(modified);
             }
         }
@@ -171,7 +188,7 @@ impl ScriptRuntime {
                 ),
                 Err(err) => {
                     tracing::error!(%err, phase, "Component script step failed");
-                    self.last_error = Some(err.to_string());
+                    self.record_error(err.to_string());
                 }
             }
         }

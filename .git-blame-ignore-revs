@@ -2,3 +2,9 @@
 
 # style: format the Rust workspace with rustfmt
 5ef5292860baf5e949b212c0461ea32a55060b1d
+
+# style: format the SDK and example scripts with Prettier
+fd545dbbe53b80a4ccb6147e4f7f806e54d47a2b
+
+# style: put a blank line between class members
+e8f3e3cc9165c8d85b19d4a9e58b983974426032

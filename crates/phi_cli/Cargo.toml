@@ -12,4 +12,8 @@ path = "src/main.rs"
 phi_engine.workspace = true
 phi_mcp.workspace = true
 phi_rpc.workspace = true
-serde_json.workspace = true
+# preserve_order keeps the key order of a template package.json in the new project.
+serde_json = { workspace = true, features = ["preserve_order"] }
+rust-embed.workspace = true
+thiserror.workspace = true
+toml_edit.workspace = true

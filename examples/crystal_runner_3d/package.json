@@ -1,8 +1,9 @@
 {
   "name": "crystal-runner-3d",
+  "version": "0.0.0",
   "private": true,
   "license": "MIT OR Apache-2.0",
   "dependencies": {
-    "phi-engine": "^0.1.0"
+    "phi-engine": "^0.2.0"
   }
 }

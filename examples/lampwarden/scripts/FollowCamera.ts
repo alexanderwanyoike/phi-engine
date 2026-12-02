@@ -1,18 +1,23 @@
-import { Camera, Component, Vector3 } from "phi-engine";
-import { findComponent } from "./findComponent";
-import { Warden } from "./Warden";
+import { Camera, Component, Vector3 } from 'phi-engine';
+import { findComponent } from './findComponent';
+import { Warden } from './Warden';
 
 /** Looks down at the warden and follows with a short delay. */
 export class FollowCamera extends Component {
   public height = 13;
+
   public distance = 11;
+
   public fieldOfView = 38;
+
   /** How closely the camera follows, from 0 (it does not move) to 1. */
   public follow = 0.6;
+
   /** How quickly the camera moves. */
   public response = 4;
 
   private warden!: Warden;
+
   private target = new Vector3();
 
   override onStart(): void {

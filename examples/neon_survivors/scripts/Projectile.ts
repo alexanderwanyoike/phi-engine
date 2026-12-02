@@ -1,10 +1,13 @@
-import { Component } from "phi-engine";
-import { EnemyChaser } from "./EnemyChaser";
+import { Component } from 'phi-engine';
+import { Hittable } from './Hittable';
 
 export class Projectile extends Component {
   public vx = 0;
+
   public vy = 0;
+
   public life = 1.4;
+
   public damage = 1;
 
   override onFixedUpdate(dt: number): void {
@@ -15,11 +18,10 @@ export class Projectile extends Component {
       return;
     }
 
-    for (const enemyEntity of this.scene.findByTag("enemy")) {
-      const enemy = enemyEntity.getComponent(EnemyChaser);
-      if (!enemy) continue;
+    for (const enemyEntity of this.scene.findByTag('enemy')) {
+      const enemy = enemyEntity.getComponent(Hittable);
       const dist = this.transform2d.position.distanceTo(enemyEntity.transform2d.position);
-      if (dist < enemy.radius + 0.35) {
+      if (enemy && dist < enemy.radius + 0.35) {
         enemy.takeDamage(this.damage);
         this.destroySelf();
         return;

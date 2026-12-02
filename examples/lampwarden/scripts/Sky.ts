@@ -1,16 +1,20 @@
-import { Component, PostProcess } from "phi-engine";
-import { findComponent } from "./findComponent";
-import { Night, type NightPhase } from "./Night";
+import { Component, PostProcess } from 'phi-engine';
+import { findComponent } from './findComponent';
+import { Night, type NightPhase } from './Night';
 
 /** Makes the picture brighter at dawn and darker when the lantern goes out. */
 export class Sky extends Component {
   public nightExposure = 1;
+
   public dawnExposure = 2.4;
+
   public lostExposure = 0.35;
+
   /** How quickly the picture changes. */
   public response = 1.2;
 
   private exposure = 0;
+
   private night!: Night;
 
   override onStart(): void {
@@ -25,12 +29,12 @@ export class Sky extends Component {
 
   private exposureFor(phase: NightPhase): number {
     switch (phase) {
-      case "play":
+      case 'play':
         return this.nightExposure;
-      case "lost":
+      case 'lost':
         return this.lostExposure;
-      case "dawn":
-      case "won":
+      case 'dawn':
+      case 'won':
         return this.dawnExposure;
     }
   }

@@ -1,34 +1,51 @@
-import { Audio, Component, Input } from "phi-engine";
-import { findComponent } from "./findComponent";
-import { GloomGates } from "./GloomGates";
-import { Lamp } from "./Lamp";
-import { Lantern } from "./Lantern";
-import { PlayState } from "./PlayState";
-import { Warden } from "./Warden";
+import { Audio, Component, Input } from 'phi-engine';
+import { findComponent } from './findComponent';
+import { GloomGates } from './GloomGates';
+import { Lamp } from './Lamp';
+import { Lantern } from './Lantern';
+import { PlayState } from './PlayState';
+import { Warden } from './Warden';
 
-export type NightPhase = "play" | "dawn" | "lost" | "won";
+export type NightPhase = 'play' | 'dawn' | 'lost' | 'won';
 
 /** Starts each night and finds out if the player wins or loses it. */
 export class Night extends Component {
   public nights = 3;
+
   public glooms = 3;
+
   public extraGloomsEachNight = 1;
+
   public gloomSpeed = 2.2;
+
   public extraSpeedEachNight = 0.3;
+
   public burnSeconds = 60;
+
   public fewerBurnSecondsEachNight = 6;
+
   public secondsOfDawn = 4;
+
   public secondsBeforeRestart = 1;
 
   private currentNight = 1;
-  private currentPhase: NightPhase = "play";
+
+  private currentPhase: NightPhase = 'play';
+
   private secondsInPhase = 0;
+
   private hasStarted = false;
+
   private hasReleasedLight = false;
+
   private playState!: PlayState;
+
   private gates!: GloomGates;
+
   private warden!: Warden;
+
   private lantern!: Lantern;
+
   private lamps: Lamp[] = [];
 
   get number(): number {
@@ -57,16 +74,16 @@ export class Night extends Component {
     this.secondsInPhase += dt;
 
     switch (this.currentPhase) {
-      case "play":
+      case 'play':
         this.checkResult();
         break;
-      case "dawn":
+      case 'dawn':
         if (this.secondsInPhase >= this.secondsOfDawn) this.startNight(this.currentNight + 1);
         break;
-      case "lost":
+      case 'lost':
         if (this.playerStartsAgain()) this.startNight(this.currentNight);
         break;
-      case "won":
+      case 'won':
         if (this.playerStartsAgain()) this.startNight(1);
         break;
     }
@@ -75,7 +92,7 @@ export class Night extends Component {
   private startNight(number: number): void {
     const extraNights = number - 1;
     this.currentNight = number;
-    this.enter("play");
+    this.enter('play');
     this.warden.returnToStart();
     this.lantern.refill(this.lantern.capacity);
     this.lamps.forEach((lamp) => {
@@ -84,18 +101,18 @@ export class Night extends Component {
     this.gates.removeAll();
     this.gates.add(
       this.glooms + extraNights * this.extraGloomsEachNight,
-      this.gloomSpeed + extraNights * this.extraSpeedEachNight
+      this.gloomSpeed + extraNights * this.extraSpeedEachNight,
     );
   }
 
   private checkResult(): void {
     if (this.lantern.level === 0) {
-      this.enter("lost");
-      Audio.play("explosion");
+      this.enter('lost');
+      Audio.play('explosion');
     } else if (this.lamps.every((lamp) => lamp.isBurning)) {
-      this.enter(this.currentNight === this.nights ? "won" : "dawn");
+      this.enter(this.currentNight === this.nights ? 'won' : 'dawn');
       this.gates.removeAll();
-      Audio.play("level_up");
+      Audio.play('level_up');
     }
   }
 
@@ -103,12 +120,12 @@ export class Night extends Component {
     this.currentPhase = phase;
     this.secondsInPhase = 0;
     this.hasReleasedLight = false;
-    this.playState.isActive = phase === "play";
+    this.playState.isActive = phase === 'play';
   }
 
   /** The player must release the action first, because they can hold it when the night ends. */
   private playerStartsAgain(): boolean {
-    const isHeld = Input.action("light");
+    const isHeld = Input.action('light');
     if (!isHeld) this.hasReleasedLight = true;
     return isHeld && this.hasReleasedLight && this.secondsInPhase >= this.secondsBeforeRestart;
   }

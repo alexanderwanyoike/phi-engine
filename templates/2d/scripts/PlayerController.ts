@@ -1,0 +1,24 @@
+import { Audio, Camera, Component, Input } from 'phi-engine';
+
+export class PlayerController extends Component {
+  public speed = 8.0;
+
+  override onStart(): void {
+    this.log('PlayerController started');
+  }
+
+  override onFixedUpdate(dt: number): void {
+    const move = Input.vector('move_x', 'move_y');
+    this.transform2d.translate(move.x * this.speed * dt, move.y * this.speed * dt);
+    if (move.lengthSquared() > 0.01) {
+      this.transform2d.rotation = move.angle();
+    }
+  }
+
+  override onUpdate(_dt: number): void {
+    if (Input.actionJustPressed('action')) {
+      Audio.play('shoot');
+    }
+    Camera.set2D(this.transform2d.x * 0.5, this.transform2d.y * 0.5, 11.0);
+  }
+}

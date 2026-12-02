@@ -1,36 +1,45 @@
-import { Mesh3D, PointLight, Sprite2D, Transform2D, Transform3D } from "./components";
-import {
-  type Component,
-  type ComponentConstructor,
-  Entity,
-  type EntityBlueprint,
-  type SceneAccessor,
-} from "./entity";
-import { EntityValues } from "./EntityValues";
-import { Color } from "./math";
-import {
-  Audio,
-  Camera,
-  type EngineOutputBus,
-  Hud,
-  type HudBarDef,
-  Input,
-  type InputSnapshotWire,
-  PostProcess,
-  type SoundName,
-  Time,
-} from "./services";
+import { Mesh3D } from './Mesh3D';
+import { PointLight } from './PointLight';
+import { Sprite2D } from './Sprite2D';
+import { Transform2D } from './Transform2D';
+import { Transform3D } from './Transform3D';
+import type { Component, ComponentClass, ComponentConstructor } from './Component';
+import { Entity } from './Entity';
+import type { EntityBlueprint, SceneAccessor } from './SceneAccessor';
+import { EntityValues } from './EntityValues';
+import { Color } from './Color';
+import type { EngineOutputBus, HudBarDef, SoundName } from './EngineOutputBus';
+import type { InputSnapshotWire } from './InputService';
+import { Audio, Camera, Hud, Input, PostProcess, Time } from './services';
 
 interface WireEntity {
   id: number;
   name: string | null;
   tag: string | null;
-  transform2d?: { x: number; y: number; rotation: number; scale_x: number; scale_y: number; z: number };
-  sprite2d?: { color: [number, number, number, number]; emissive: number; shape: string; visible: boolean };
+  transform2d?: {
+    x: number;
+    y: number;
+    rotation: number;
+    scale_x: number;
+    scale_y: number;
+    z: number;
+  };
+  sprite2d?: {
+    color: [number, number, number, number];
+    emissive: number;
+    shape: string;
+    visible: boolean;
+  };
   transform3d?: {
-    x: number; y: number; z: number;
-    rot_x: number; rot_y: number; rot_z: number;
-    scale_x: number; scale_y: number; scale_z: number;
+    x: number;
+    y: number;
+    z: number;
+    rot_x: number;
+    rot_y: number;
+    rot_z: number;
+    scale_x: number;
+    scale_y: number;
+    scale_z: number;
   };
   mesh3d?: {
     shape: string;
@@ -42,11 +51,11 @@ interface WireEntity {
     visible: boolean;
   };
   point_light?: { color: [number, number, number, number]; intensity: number; radius: number };
-  scripts?: Array<{ component: string; props: Record<string, unknown> }>;
+  scripts?: { component: string; props: Record<string, unknown> }[];
 }
 
 interface StepInputWire {
-  phase: "fixed_update" | "update";
+  phase: 'fixed_update' | 'update';
   dt: number;
   fixed_dt: number;
   elapsed: number;
@@ -64,21 +73,94 @@ interface OutCommand {
   [key: string]: unknown;
 }
 
+function serializeEntity(e: Entity): Record<string, unknown> {
+  const data: Record<string, unknown> = {};
+  if (e.hasTransform2d) {
+    data.transform2d = {
+      x: e.transform2d.x,
+      y: e.transform2d.y,
+      rotation: e.transform2d.rotation,
+      scale_x: e.transform2d.scaleX,
+      scale_y: e.transform2d.scaleY,
+      z: e.transform2d.z,
+    };
+  }
+  if (e.sprite2d) {
+    data.sprite2d = {
+      color: e.sprite2d.color.toArray(),
+      emissive: e.sprite2d.emissive,
+      shape: e.sprite2d.shape,
+      visible: e.sprite2d.visible,
+    };
+  }
+  if (e.hasTransform3d) {
+    data.transform3d = {
+      x: e.transform3d.x,
+      y: e.transform3d.y,
+      z: e.transform3d.z,
+      rot_x: e.transform3d.rotX,
+      rot_y: e.transform3d.rotY,
+      rot_z: e.transform3d.rotZ,
+      scale_x: e.transform3d.scaleX,
+      scale_y: e.transform3d.scaleY,
+      scale_z: e.transform3d.scaleZ,
+    };
+  }
+  if (e.mesh3d) {
+    data.mesh3d = {
+      shape: e.mesh3d.shape,
+      albedo: e.mesh3d.albedo.toArray(),
+      metallic: e.mesh3d.metallic,
+      roughness: e.mesh3d.roughness,
+      emissive: e.mesh3d.emissive.toArray(),
+      emissive_strength: e.mesh3d.emissiveStrength,
+      visible: e.mesh3d.visible,
+    };
+  }
+  if (e.pointLight) {
+    data.point_light = {
+      color: e.pointLight.color.toArray(),
+      intensity: e.pointLight.intensity,
+      radius: e.pointLight.radius,
+    };
+  }
+  return data;
+}
+
+function serializeSpawn(e: Entity): OutCommand {
+  return {
+    op: 'spawn',
+    local_id: e.id,
+    name: e.name || null,
+    tag: e.tag || null,
+    ...serializeEntity(e),
+  };
+}
+
 class PhiRuntime implements SceneAccessor, EngineOutputBus {
   private readonly registry = new Map<string, ComponentConstructor>();
+
   private readonly entities = new Map<number, Entity>();
+
   /** Rust sends entities again if a step fails. This prevents the scripts from adding one twice. */
   private lastAddedWorldId = 0;
+
   private readonly sharedValues = new Map<number, EntityValues>();
+
   private lastSentIds: number[] = [];
+
   private pendingCommands: OutCommand[] = [];
+
   private nextLocalId = -1;
 
+  /** The components whose onStart() has run. It is weak, so removed components do not stay. */
+  private readonly startedComponents = new WeakSet<Component>();
+
   constructor() {
-    Audio._attach(this);
-    Camera._attach(this);
-    Hud._attach(this);
-    PostProcess._attach(this);
+    Audio.attach(this);
+    Camera.attach(this);
+    Hud.attach(this);
+    PostProcess.attach(this);
   }
 
   register(components: Record<string, ComponentConstructor>): void {
@@ -89,9 +171,12 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   // --- SceneAccessor ---
 
-  spawn(blueprint: EntityBlueprint): Entity {
-    const id = this.nextLocalId--;
-    const entity = new Entity(id, blueprint.name ?? "", blueprint.tag ?? "", this, (m) => this.log(m));
+  spawn<const C extends readonly Component[]>(blueprint: EntityBlueprint<C>): Entity {
+    const id = this.nextLocalId;
+    this.nextLocalId -= 1;
+    const entity = new Entity(id, blueprint.name ?? '', blueprint.tag ?? '', this, (m) =>
+      this.log(m),
+    );
 
     if (blueprint.transform2d || blueprint.sprite2d) {
       entity.transform2d = new Transform2D(blueprint.transform2d);
@@ -111,7 +196,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
       entity.pointLight = new PointLight(
         blueprint.pointLight.color,
         blueprint.pointLight.intensity,
-        blueprint.pointLight.radius
+        blueprint.pointLight.radius,
       );
     }
 
@@ -122,24 +207,21 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
     }
 
     this.entities.set(id, entity);
-    this.pendingCommands.push(this.serializeSpawn(entity));
+    this.pendingCommands.push(serializeSpawn(entity));
     return entity;
   }
 
   destroy(entity: Entity): void {
-    if (!entity._alive) return;
-    entity._alive = false;
-    for (const comp of entity._components) {
-      comp.onDestroy();
-    }
+    if (!entity.isAlive) return;
+    entity.markDestroyed();
     this.entities.delete(entity.id);
     this.sharedValues.delete(entity.id);
-    this.pendingCommands.push({ op: "despawn", id: entity.id });
+    this.pendingCommands.push({ op: 'despawn', id: entity.id });
   }
 
   findByName(name: string): Entity | null {
     for (const e of this.entities.values()) {
-      if (e._alive && e.name === name) return e;
+      if (e.isAlive && e.name === name) return e;
     }
     return null;
   }
@@ -147,16 +229,15 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
   findByTag(tag: string): Entity[] {
     const out: Entity[] = [];
     for (const e of this.entities.values()) {
-      if (e._alive && e.tag === tag) out.push(e);
+      if (e.isAlive && e.tag === tag) out.push(e);
     }
     return out;
   }
 
-  findAllWith<T extends Component>(ctor: ComponentConstructor<T>): T[] {
+  findAllWith<T extends Component>(ctor: ComponentClass<T>): T[] {
     const out: T[] = [];
     for (const e of this.entities.values()) {
-      if (!e._alive) continue;
-      const comp = e.getComponent(ctor);
+      const comp = e.isAlive ? e.getComponent(ctor) : null;
       if (comp) out.push(comp);
     }
     return out;
@@ -169,20 +250,20 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
   // --- EngineOutputBus ---
 
   playSound(sound: SoundName): void {
-    this.pendingCommands.push({ op: "play_sound", sound });
+    this.pendingCommands.push({ op: 'play_sound', sound });
   }
 
   setCamera2D(x: number, y: number, halfHeight?: number): void {
-    this.pendingCommands.push({ op: "set_camera_2d", x, y, half_height: halfHeight ?? null });
+    this.pendingCommands.push({ op: 'set_camera_2d', x, y, half_height: halfHeight ?? null });
   }
 
   setCamera3D(
     pos: [number, number, number],
     target: [number, number, number],
-    fovDegrees?: number
+    fovDegrees?: number,
   ): void {
     this.pendingCommands.push({
-      op: "set_camera_3d",
+      op: 'set_camera_3d',
       position: pos,
       target,
       fov_y_degrees: fovDegrees ?? null,
@@ -191,7 +272,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   setHud(bars: HudBarDef[], statusTitle?: string): void {
     this.pendingCommands.push({
-      op: "set_hud",
+      op: 'set_hud',
       bars: bars.map((b) => ({
         x: b.x,
         y: b.y,
@@ -207,7 +288,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   setPostProcess(patch: { bloomIntensity?: number; saturation?: number; exposure?: number }): void {
     this.pendingCommands.push({
-      op: "set_post_process",
+      op: 'set_post_process',
       bloom_intensity: patch.bloomIntensity ?? null,
       saturation: patch.saturation ?? null,
       exposure: patch.exposure ?? null,
@@ -215,21 +296,22 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
   }
 
   log(message: string): void {
-    this.pendingCommands.push({ op: "log", message: String(message) });
+    this.pendingCommands.push({ op: 'log', message: String(message) });
   }
 
   // --- Host Bridge Execution ---
 
   private addNewEntities(newEntities: WireEntity[]): void {
     for (const entity of newEntities) {
-      if (entity.id <= this.lastAddedWorldId) continue;
-      this.addWorldEntity(entity);
-      this.lastAddedWorldId = entity.id;
+      if (entity.id > this.lastAddedWorldId) {
+        this.addWorldEntity(entity);
+        this.lastAddedWorldId = entity.id;
+      }
     }
   }
 
   private addWorldEntity(we: WireEntity): void {
-    const entity = new Entity(we.id, we.name ?? "", we.tag ?? "", this, (m) => this.log(m));
+    const entity = new Entity(we.id, we.name ?? '', we.tag ?? '', this, (m) => this.log(m));
     if (we.transform2d) {
       entity.transform2d = new Transform2D({
         x: we.transform2d.x,
@@ -246,7 +328,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
       entity.sprite2d = new Sprite2D({
         color: new Color(c[0], c[1], c[2], c[3]),
         emissive: we.sprite2d.emissive,
-        shape: we.sprite2d.shape as Sprite2D["shape"],
+        shape: we.sprite2d.shape as Sprite2D['shape'],
         visible: we.sprite2d.visible,
       });
     }
@@ -268,7 +350,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
       const a = we.mesh3d.albedo;
       const em = we.mesh3d.emissive;
       entity.mesh3d = new Mesh3D({
-        shape: we.mesh3d.shape as Mesh3D["shape"],
+        shape: we.mesh3d.shape as Mesh3D['shape'],
         albedo: new Color(a[0], a[1], a[2], a[3]),
         metallic: we.mesh3d.metallic,
         roughness: we.mesh3d.roughness,
@@ -282,7 +364,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
       entity.pointLight = new PointLight(
         new Color(pc[0], pc[1], pc[2], pc[3]),
         we.point_light.intensity,
-        we.point_light.radius
+        we.point_light.radius,
       );
     }
     // Store the values from Rust now, because component properties can change them.
@@ -292,7 +374,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
       for (const s of we.scripts) {
         const ctor = this.registry.get(s.component);
         if (ctor) {
-          entity.addComponent(ctor, s.props as Partial<Component>);
+          entity.addComponent(ctor, s.props);
         } else {
           this.log(`Warning: component '${s.component}' is not registered`);
         }
@@ -306,10 +388,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
   private removeMissingEntities(liveIds: Set<number>): void {
     for (const [id, ent] of Array.from(this.entities.entries())) {
       if (id > 0 && !liveIds.has(id)) {
-        ent._alive = false;
-        for (const comp of ent._components) {
-          comp.onDestroy();
-        }
+        ent.markDestroyed();
         this.entities.delete(id);
         this.sharedValues.delete(id);
       }
@@ -319,10 +398,9 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
   /** Sends each entity that a script changed. */
   private flushEntityStateUpdates(): void {
     for (const e of this.entities.values()) {
-      if (!e._alive) continue;
-      if (this.hasChanged(e)) {
+      if (e.isAlive && this.hasChanged(e)) {
         this.lastSentIds.push(e.id);
-        this.pendingCommands.push({ op: "sync_entity", id: e.id, ...this.serializeEntity(e) });
+        this.pendingCommands.push({ op: 'sync_entity', id: e.id, ...serializeEntity(e) });
       }
     }
   }
@@ -342,76 +420,12 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
     return values.update(e);
   }
 
-  private serializeSpawn(e: Entity): OutCommand {
-    return {
-      op: "spawn",
-      local_id: e.id,
-      name: e.name || null,
-      tag: e.tag || null,
-      ...this.serializeEntity(e),
-    };
-  }
-
-  private serializeEntity(e: Entity): Record<string, unknown> {
-    const data: Record<string, unknown> = {};
-    if (e.hasTransform2d) {
-      data.transform2d = {
-        x: e.transform2d.x,
-        y: e.transform2d.y,
-        rotation: e.transform2d.rotation,
-        scale_x: e.transform2d.scaleX,
-        scale_y: e.transform2d.scaleY,
-        z: e.transform2d.z,
-      };
-    }
-    if (e.sprite2d) {
-      data.sprite2d = {
-        color: e.sprite2d.color.toArray(),
-        emissive: e.sprite2d.emissive,
-        shape: e.sprite2d.shape,
-        visible: e.sprite2d.visible,
-      };
-    }
-    if (e.hasTransform3d) {
-      data.transform3d = {
-        x: e.transform3d.x,
-        y: e.transform3d.y,
-        z: e.transform3d.z,
-        rot_x: e.transform3d.rotX,
-        rot_y: e.transform3d.rotY,
-        rot_z: e.transform3d.rotZ,
-        scale_x: e.transform3d.scaleX,
-        scale_y: e.transform3d.scaleY,
-        scale_z: e.transform3d.scaleZ,
-      };
-    }
-    if (e.mesh3d) {
-      data.mesh3d = {
-        shape: e.mesh3d.shape,
-        albedo: e.mesh3d.albedo.toArray(),
-        metallic: e.mesh3d.metallic,
-        roughness: e.mesh3d.roughness,
-        emissive: e.mesh3d.emissive.toArray(),
-        emissive_strength: e.mesh3d.emissiveStrength,
-        visible: e.mesh3d.visible,
-      };
-    }
-    if (e.pointLight) {
-      data.point_light = {
-        color: e.pointLight.color.toArray(),
-        intensity: e.pointLight.intensity,
-        radius: e.pointLight.radius,
-      };
-    }
-    return data;
-  }
-
   /** Called by `phi_script` on `Stage::FixedUpdate` and `Stage::Update`. */
   step(payloadJson: string): string {
     const payload = JSON.parse(payloadJson) as StepInputWire;
     this.pendingCommands = [];
-    Time._sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
-    Input._sync(payload.input);
+    Time.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
+    Input.sync(payload.input);
     if (payload.last_step_failed) this.forgetLastSentValues();
     // A script error can end this step before the flush, so clear the list here.
     this.lastSentIds = [];
@@ -420,24 +434,24 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
     // 1. Run onStart() for all newly attached components
     for (const ent of Array.from(this.entities.values())) {
-      if (!ent._alive) continue;
-      for (const comp of ent._components) {
-        if (!comp._started) {
-          comp._started = true;
-          comp.onStart();
+      if (ent.isAlive) {
+        for (const comp of ent.components) {
+          if (!this.startedComponents.has(comp)) {
+            this.startedComponents.add(comp);
+            comp.onStart?.();
+          }
         }
       }
     }
 
     // 2. Execute phase lifecycle hook on all active components
     for (const ent of Array.from(this.entities.values())) {
-      if (!ent._alive) continue;
-      for (const comp of ent._components) {
-        if (!ent._alive) break;
-        if (payload.phase === "fixed_update") {
-          comp.onFixedUpdate(payload.fixed_dt);
+      for (const comp of ent.components) {
+        if (!ent.isAlive) break;
+        if (payload.phase === 'fixed_update') {
+          comp.onFixedUpdate?.(payload.fixed_dt);
         } else {
-          comp.onUpdate(payload.dt);
+          comp.onUpdate?.(payload.dt);
         }
       }
     }

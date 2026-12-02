@@ -1,9 +1,18 @@
 {
   "name": "phi-engine",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "TypeScript SDK for games made with Phi Engine",
   "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alexanderwanyoike/phi-engine.git",
+    "directory": "sdk"
+  },
   "type": "module",
+  "files": [
+    "*.ts",
+    "README.md"
+  ],
   "exports": {
     ".": "./index.ts"
   }

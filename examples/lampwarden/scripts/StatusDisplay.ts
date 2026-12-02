@@ -1,8 +1,8 @@
-import { Color, Component, Hud, type HudBarDef } from "phi-engine";
-import { findComponent } from "./findComponent";
-import { Lamp } from "./Lamp";
-import { Lantern } from "./Lantern";
-import { Night } from "./Night";
+import { Color, Component, Hud, type HudBarDef } from 'phi-engine';
+import { findComponent } from './findComponent';
+import { Lamp } from './Lamp';
+import { Lantern } from './Lantern';
+import { Night } from './Night';
 
 const OIL = new Color(0.86, 0.6, 0.34, 0.95);
 const LOW_OIL = new Color(0.72, 0.24, 0.16, 0.95);
@@ -14,7 +14,9 @@ export class StatusDisplay extends Component {
   public lowOil = 0.3;
 
   private lantern!: Lantern;
+
   private lamps: Lamp[] = [];
+
   private night!: Night;
 
   override onStart(): void {
@@ -54,16 +56,16 @@ export class StatusDisplay extends Component {
 
   private message(): string {
     switch (this.night.phase) {
-      case "play": {
+      case 'play': {
         const burning = this.lamps.filter((lamp) => lamp.isBurning).length;
         return `Night ${this.night.number} of ${this.night.nights}, ${burning} of ${this.lamps.length} lamps`;
       }
-      case "dawn":
-        return "Dawn";
-      case "lost":
-        return "The lantern went out. Press Space, or A on a gamepad, to try again";
-      case "won":
-        return "You kept the light. Press Space, or A on a gamepad, to play again";
+      case 'dawn':
+        return 'Dawn';
+      case 'lost':
+        return 'The lantern went out. Press Space, or A on a gamepad, to try again';
+      case 'won':
+        return 'You kept the light. Press Space, or A on a gamepad, to play again';
     }
   }
 }
