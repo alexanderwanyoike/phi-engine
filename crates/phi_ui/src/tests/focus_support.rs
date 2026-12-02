@@ -16,6 +16,11 @@ pub const FRAME: f32 = 1.0 / 60.0;
 pub fn app_with(elements: Vec<Element>) -> App {
     let mut map = InputMap::default();
     map.bind_action("light", vec![InputBinding::Key(KeyCode::Space)]);
+    app_with_map(map, elements)
+}
+
+/// An app as `app_with` makes it, with the actions and axes of a game.
+pub fn app_with_map(map: InputMap, elements: Vec<Element>) -> App {
     let mut app = App::new();
     app.insert_resource(InputState::with_map(map))
         .add_system(Stage::PreUpdate, |world| {

@@ -10,6 +10,7 @@ mod focus_support;
 mod fonts;
 mod layout;
 mod overflow;
+mod pause_action;
 mod plugin;
 mod support;
 mod text_layout;
