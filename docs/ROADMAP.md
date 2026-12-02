@@ -34,6 +34,7 @@ We harden Phi Engine by **building real games** at every milestone.
 - [ ] `phi_physics`: Optional `rapier2d` and `rapier3d` plugins
 - [ ] `phi_editor`: Docked `egui` visual editor plugin (live viewport, hierarchy, inspector, bloom/saturation sliders, live TCP MCP attach)
 - [x] Browser JS bridge: `phi_web` runs Lampwarden and its scripts in a page through WebGL2, and Playwright checks it in CI
+- [x] Browser keys, focus and gamepads: Tab leaves the canvas, the game keys do not scroll the page, `gilrs` reads browser gamepads, and a lost focus pauses the game on the web and the desktop, but not under `phi run --rpc`
 - [x] `phi build --web` makes the static files of a web game, and CI checks the gzip size of Lampwarden
 - [ ] Loader page with Play, progress, errors and the content security policy
 - [ ] Give the font files of `phi.toml` to a web game at its start (`phi build --web` already copies them and `OFL.txt`)

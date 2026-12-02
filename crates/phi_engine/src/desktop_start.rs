@@ -21,7 +21,7 @@ pub fn run_windowed(app: App, config: WindowConfig) {
 pub(crate) fn run_windowed_with_rpc(app: App, config: WindowConfig, rpc_server: RpcTcpServer) {
     let event_loop = new_event_loop();
     let mut host = new_host(app, config, &event_loop);
-    host.rpc_server = Some(rpc_server);
+    host.control_remotely(rpc_server);
     run_host(event_loop, host);
 }
 

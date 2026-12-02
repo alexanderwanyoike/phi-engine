@@ -5,6 +5,7 @@
 mod desktop_listener;
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop_start;
+mod focus_pause;
 #[cfg(not(target_arch = "wasm32"))]
 mod font_files;
 #[cfg(target_arch = "wasm32")]

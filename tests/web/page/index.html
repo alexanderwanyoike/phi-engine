@@ -33,9 +33,21 @@
         return response.text();
       };
 
+      // The loader page of the web build must also prevent the default action of these keys only.
+      const startGame = async (canvas, files, callbacks) => {
+        const game = await start(canvas, files, callbacks);
+        const keys = new Set(game.capturedKeys());
+        canvas.addEventListener('keydown', (event) => {
+          if (keys.has(event.code)) {
+            event.preventDefault();
+          }
+        });
+        return game;
+      };
+
       await init();
       window.phi = {
-        start,
+        start: startGame,
         canvas: document.getElementById('game'),
         lampwarden: async () => ({
           manifest: await text('build/game/phi.toml'),
