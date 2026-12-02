@@ -34,8 +34,27 @@ export default [
         restrictedSyntaxLevel,
         ...restrictedSyntax.filter(({ selector }) => selector !== 'ForOfStatement'),
       ],
-      // The Rust host calls the runtime with this global name.
-      'no-underscore-dangle': [underscoreLevel, { ...underscoreOptions, allow: ['__phiStep'] }],
+      // Each name comes from its module, such as phi-engine/scene. The package root exports
+      // nothing, and a relative path to the SDK folder skips the exports map of the package.
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            { name: 'phi-engine', message: 'Import from a module, such as phi-engine/scene.' },
+          ],
+          patterns: [
+            {
+              regex: '^\\.{1,2}/(.*/)?sdk(/|$)',
+              message: 'Import the SDK by its package name, such as phi-engine/scene.',
+            },
+          ],
+        },
+      ],
+      // The Rust host reads these global names of the runtime.
+      'no-underscore-dangle': [
+        underscoreLevel,
+        { ...underscoreOptions, allow: ['__phiProtocolVersion', '__phiStep'] },
+      ],
       // Named exports keep one name for each class in each import. The scenes and
       // registerComponents() find a component by that class name.
       'import-x/prefer-default-export': 'off',

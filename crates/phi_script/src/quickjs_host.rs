@@ -1,20 +1,26 @@
-#[cfg(not(target_arch = "wasm32"))]
 use rquickjs::CatchResultExt;
 
 use crate::bridge::{RuntimeCommand, StepPayload};
+use crate::protocol::SCRIPT_PROTOCOL_VERSION;
 use crate::ScriptError;
+
+/// The global that the runtime sets to its script protocol version when its bundle loads.
+const PROTOCOL_GLOBAL: &str = "__phiProtocolVersion";
+
+/// The global step function of the runtime.
+const STEP_GLOBAL: &str = "__phiStep";
 
 const CJS_SHIM: &str =
     "globalThis.module = { exports: {} }; globalThis.exports = globalThis.module.exports;";
 
-#[cfg(not(target_arch = "wasm32"))]
 pub struct QuickJsHost {
     _runtime: rquickjs::Runtime,
     context: rquickjs::Context,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl QuickJsHost {
+    /// Loads a script bundle. A bundle with another script protocol gives an error before its
+    /// first step, because its step can fail on the step data of this protocol.
     pub fn new(bundled_js: &str) -> Result<Self, ScriptError> {
         let runtime = rquickjs::Runtime::new().map_err(|e| ScriptError::Runtime(e.to_string()))?;
         let context =
@@ -26,6 +32,18 @@ impl QuickJsHost {
             ctx.eval::<(), _>(bundled_js).map_err(|e| {
                 ScriptError::Runtime(format!("script bundle evaluation failed: {e}"))
             })?;
+            // Scripts that never load the runtime have no version either, and need this hint more.
+            ctx.globals()
+                .get::<_, rquickjs::Function>(STEP_GLOBAL)
+                .map_err(missing_step_function)?;
+            let version: rquickjs::Value = ctx
+                .globals()
+                .get(PROTOCOL_GLOBAL)
+                .map_err(|e| ScriptError::Runtime(e.to_string()))?;
+            let found = version.as_int().and_then(|v| u32::try_from(v).ok());
+            if found != Some(SCRIPT_PROTOCOL_VERSION) {
+                return Err(ScriptError::ProtocolMismatch { found });
+            }
             Ok(())
         })?;
 
@@ -40,11 +58,10 @@ impl QuickJsHost {
             serde_json::to_string(payload).map_err(|e| ScriptError::Runtime(e.to_string()))?;
 
         let out_json: String = self.context.with(|ctx| -> Result<String, ScriptError> {
-            let step_fn: rquickjs::Function = ctx.globals().get("__phiStep").map_err(|e| {
-                ScriptError::Runtime(format!(
-                    "missing __phiStep runtime bridge (did scripts/index.ts import sdk and call registerComponents?): {e}"
-                ))
-            })?;
+            let step_fn: rquickjs::Function = ctx
+                .globals()
+                .get(STEP_GLOBAL)
+                .map_err(missing_step_function)?;
             step_fn
                 .call((payload_json,))
                 .catch(&ctx)
@@ -54,4 +71,10 @@ impl QuickJsHost {
         serde_json::from_str(&out_json)
             .map_err(|e| ScriptError::Runtime(format!("invalid runtime command payload: {e}")))
     }
+}
+
+fn missing_step_function(err: rquickjs::Error) -> ScriptError {
+    ScriptError::Runtime(format!(
+        "missing {STEP_GLOBAL} runtime bridge (did scripts/index.ts call registerComponents from phi-engine/scene?): {err}"
+    ))
 }

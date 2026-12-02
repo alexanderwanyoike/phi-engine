@@ -1,0 +1,14 @@
+export {
+  Component,
+  type ComponentClass,
+  type ComponentConstructor,
+  type ComponentSpec,
+} from './Component';
+export { Entity } from './Entity';
+export { Mesh3D, type MeshShape3D } from './Mesh3D';
+export { PointLight } from './PointLight';
+export { registerComponents } from './registerComponents';
+export type { EntityBlueprint, SceneAccessor } from './SceneAccessor';
+export { Sprite2D, type Shape2D } from './Sprite2D';
+export { Transform2D } from './Transform2D';
+export { Transform3D } from './Transform3D';

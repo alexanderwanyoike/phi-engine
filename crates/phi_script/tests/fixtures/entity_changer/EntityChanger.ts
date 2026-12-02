@@ -1,4 +1,5 @@
-import { Component, Time } from "../../../../../sdk";
+import { Time } from "phi-engine/game";
+import { Component } from "phi-engine/scene";
 
 /** Changes one field in each frame, starting with frame 2. */
 export class EntityChanger extends Component {

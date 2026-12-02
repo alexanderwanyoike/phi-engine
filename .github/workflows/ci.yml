@@ -75,6 +75,9 @@ jobs:
         run: yarn install --frozen-lockfile
       - name: Clippy (strict)
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # The web job does not compile tests, so this finds test code that needs the live tools.
+      - name: Clippy for the engine without the live tools (strict)
+        run: cargo clippy -p phi_engine --no-default-features --all-targets --locked -- -D warnings
       - name: Run workspace tests
         run: cargo test --workspace --locked
       - name: Run each template headless
@@ -113,6 +116,27 @@ jobs:
             echo "::endgroup::"
           done
 
+  web:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: clippy
+      - name: Check that the web engine has no live tools
+        run: scripts/check-web-dependencies.sh
+      - name: Build for WebAssembly
+        # The engine crates that build for the browser, without the live tools of phi_engine.
+        run: >-
+          cargo build --locked --target wasm32-unknown-unknown --no-default-features
+          -p phi_core -p phi_scene -p phi_input -p phi_audio -p phi_render -p phi_script -p phi_engine
+      - name: Clippy for WebAssembly (strict, with the web rules)
+        run: scripts/clippy-web.sh
+
   release-build:
     needs: changes
     if: github.base_ref == 'main' && needs.changes.outputs.code == 'true'
@@ -131,7 +155,7 @@ jobs:
     # Each branch requires its own check, so a result for dev cannot approve a merge into main.
     name: ci-result-${{ github.base_ref }}
     if: always()
-    needs: [changes, release-source, check-and-test, typescript, release-build]
+    needs: [changes, release-source, check-and-test, typescript, web, release-build]
     runs-on: ubuntu-latest
     steps:
       - name: Check all results
@@ -142,6 +166,7 @@ jobs:
           SOURCE: ${{ needs.release-source.result }}
           TESTS: ${{ needs.check-and-test.result }}
           TYPESCRIPT: ${{ needs.typescript.result }}
+          WEB: ${{ needs.web.result }}
           BUILD: ${{ needs.release-build.result }}
           ALL_RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
@@ -163,6 +188,7 @@ jobs:
           esac
           expect check-and-test "$TESTS" "$code_job"
           expect typescript "$TYPESCRIPT" "$code_job"
+          expect web "$WEB" "$code_job"
 
           if [ "$BASE_REF" = main ]; then
             expect release-source "$SOURCE" success

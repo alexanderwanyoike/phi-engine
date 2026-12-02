@@ -1,4 +1,4 @@
-import { Component } from "../../../../../sdk";
+import { Component } from "phi-engine/scene";
 
 /** Puts the number of items in its x position. */
 export class ItemCounter extends Component {

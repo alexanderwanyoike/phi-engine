@@ -1,4 +1,5 @@
-import { Color, Component } from 'phi-engine';
+import { Color } from 'phi-engine/math';
+import { Component } from 'phi-engine/scene';
 import { EnemyChaser } from './EnemyChaser';
 import { PlayerController } from './PlayerController';
 import { XpCrystal } from './XpCrystal';

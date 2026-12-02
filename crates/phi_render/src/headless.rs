@@ -33,7 +33,7 @@ impl HeadlessRenderer {
             &wgpu::DeviceDescriptor {
                 label: Some("phi_headless_device"),
                 required_features: wgpu::Features::empty(),
-                required_limits: wgpu::Limits::downlevel_defaults(),
+                required_limits: crate::gpu::required_limits(adapter.limits()),
                 memory_hints: wgpu::MemoryHints::Performance,
             },
             None,

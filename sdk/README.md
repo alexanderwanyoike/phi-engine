@@ -6,6 +6,21 @@ A Phi game is a folder with a `phi.toml` file, scenes in JSON and TypeScript com
 
 The package contains only TypeScript source files. Phi bundles the scripts of a game when it runs the game, so the package has no build step.
 
+## Modules
+
+Import each name from its module. The package root `phi-engine` exports nothing.
+
+| Module              | Exports                                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `phi-engine/scene`  | `Component`, `Entity`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight` |
+| `phi-engine/math`   | `Vector2`, `Vector3`, `Color`                                                                                 |
+| `phi-engine/game`   | `Time`                                                                                                        |
+| `phi-engine/input`  | `Input`                                                                                                       |
+| `phi-engine/audio`  | `Audio`, `SoundName`                                                                                          |
+| `phi-engine/render` | `Camera`, `PostProcess`, `Hud`                                                                                |
+
+Use the version of the package that is the same as the version of `phi`. The package and `phi` must use the same script protocol. If the protocols are different, `phi` stops the scripts. The error tells you to run `yarn add phi-engine@<phi version>` or to update `phi`, and then to start the game again.
+
 ## Install
 
 ```bash
@@ -17,7 +32,7 @@ yarn add phi-engine
 A component is a class that extends `Component`. Phi calls its lifecycle methods, such as `onUpdate`. Register each component in `scripts/index.ts`.
 
 ```ts
-import { Component, registerComponents } from 'phi-engine';
+import { Component, registerComponents } from 'phi-engine/scene';
 
 /** Turns its entity at a constant speed. */
 export class Spinner extends Component {

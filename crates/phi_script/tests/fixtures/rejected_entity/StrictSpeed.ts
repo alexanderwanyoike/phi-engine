@@ -1,4 +1,4 @@
-import { Component } from "../../../../../sdk";
+import { Component } from "phi-engine/scene";
 
 /** Rejects a speed below zero. */
 export class StrictSpeed extends Component {

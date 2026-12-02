@@ -1,4 +1,5 @@
-import { Component, PostProcess } from 'phi-engine';
+import { PostProcess } from 'phi-engine/render';
+import { Component } from 'phi-engine/scene';
 import { findComponent } from './findComponent';
 import { Night, type NightPhase } from './Night';
 

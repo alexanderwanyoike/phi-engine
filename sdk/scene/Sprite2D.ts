@@ -1,4 +1,4 @@
-import { Color } from './Color';
+import { Color } from '../math/Color';
 
 export type Shape2D = 'quad' | 'circle' | 'ring' | 'diamond' | 'triangle';
 
