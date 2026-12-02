@@ -3,8 +3,8 @@
 use phi_core::App;
 use phi_render::HeadlessRenderer;
 use phi_ui::{
-    Element, ElementId, ElementProps, LayerProps, OwnerId, TextProps, TextSize, UiColor, UiLayout,
-    UiPlugin, UiRect, UiTree, UiViewport,
+    Element, ElementId, ElementProps, LayerProps, OwnerId, TextProps, TextSize, UiColor, UiFonts,
+    UiLayout, UiPlugin, UiRect, UiTree, UiViewport,
 };
 
 const CHALK: u32 = 0xF2EEE6;
@@ -152,4 +152,26 @@ fn text_changes_no_pixel_far_from_its_element() {
             }
         }
     }
+}
+
+#[test]
+fn a_frame_without_the_fonts_draws_no_text_of_an_earlier_frame() {
+    let (width, height) = (640, 360);
+    let mut scene_app = text_app(width, height, &[]);
+    let scene = render(&mut scene_app, width, height);
+    let mut app = text_app(width, height, &TOKENS);
+    let mut renderer = HeadlessRenderer::new(width, height).expect("headless renderer");
+    renderer
+        .render_to_rgba8(&mut app.world)
+        .expect("a frame with text");
+
+    app.world.remove_resource::<UiFonts>();
+    let pixels = renderer
+        .render_to_rgba8(&mut app.world)
+        .expect("a frame without the fonts");
+
+    assert!(
+        pixels == scene.pixels,
+        "the text of the earlier frame was drawn again"
+    );
 }
