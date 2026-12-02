@@ -62,7 +62,7 @@ flow through **`phi_scene::SceneCommand`**. This guarantees 100% parity between 
 
 ## `phi_engine` Features
 
-`phi_engine` has one default feature, `live_tools`. It adds `phi_rpc`, `phi_mcp` and `phi_net`, the RPC server of the game window (`phi run --rpc`) and the MCP mode (`phi run --mcp`). These tools open network ports or let other programs control a running game, so a game in a browser must not contain them.
+`phi_engine` has one default feature, `live_tools`. It adds `phi_rpc`, `phi_mcp` and `phi_net`, the RPC server of the game window (`phi run --rpc`) and the MCP mode (`phi run --mcp`). These tools open network ports or let other programs control a running game, so a game in a browser must not contain them. See [ADR 0005](adr/0005-live-tools-feature.md).
 
 * `phi_cli` uses the default features, so the desktop CLI has all the live tools.
 * The web crate (`phi_web`, a later card) will use `phi_engine` with `default-features = false`.
