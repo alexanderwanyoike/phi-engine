@@ -35,12 +35,36 @@ impl UiTree {
     }
 
     /// Replaces the properties of an element. The kind of the element cannot change.
-    pub fn update(&mut self, _id: ElementId, _props: ElementProps) -> Result<(), UiTreeError> {
+    pub fn update(&mut self, id: ElementId, props: ElementProps) -> Result<(), UiTreeError> {
+        let element = self
+            .elements
+            .get_mut(&id)
+            .ok_or(UiTreeError::UnknownElement(id))?;
+        let (from, to) = (element.props.kind(), props.kind());
+        if from != to {
+            return Err(UiTreeError::KindChange { id, from, to });
+        }
+        element.props = props;
         Ok(())
     }
 
     /// Removes an element and all its descendants.
-    pub fn remove(&mut self, _id: ElementId) -> Result<(), UiTreeError> {
+    pub fn remove(&mut self, id: ElementId) -> Result<(), UiTreeError> {
+        let element = self
+            .elements
+            .get(&id)
+            .ok_or(UiTreeError::UnknownElement(id))?;
+        let siblings = match element.parent {
+            Some(parent) => self.children.entry(parent).or_default(),
+            None => &mut self.layers,
+        };
+        siblings.retain(|&sibling| sibling != id);
+
+        let mut doomed = vec![id];
+        while let Some(next) = doomed.pop() {
+            self.elements.remove(&next);
+            doomed.extend(self.children.remove(&next).unwrap_or_default());
+        }
         Ok(())
     }
 
