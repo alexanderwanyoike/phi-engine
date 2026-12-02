@@ -165,7 +165,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 if let Some(input) = self.app.world.get_resource_mut::<InputState>() {
                     let nx = (position.x as f32 / self.window_size.0.max(1.0)) * 2.0 - 1.0;
                     let ny = 1.0 - (position.y as f32 / self.window_size.1.max(1.0)) * 2.0;
-                    input.mouse_ndc = Vec2::new(nx, ny);
+                    input.set_mouse_ndc(Vec2::new(nx, ny));
                 }
             }
             // The game starts when its renderer is ready.

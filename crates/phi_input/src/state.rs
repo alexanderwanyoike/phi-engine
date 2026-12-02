@@ -28,7 +28,7 @@ pub struct InputState {
 
     mouse_down: HashSet<MouseButton>,
     mouse_prev: HashSet<MouseButton>,
-    pub mouse_ndc: Vec2,
+    mouse_ndc: Vec2,
 
     gamepad_buttons_down: HashSet<GamepadButton>,
     gamepad_buttons_prev: HashSet<GamepadButton>,
@@ -70,6 +70,11 @@ impl InputState {
         } else {
             self.mouse_down.remove(&button);
         }
+    }
+
+    /// The mouse position in normalized device coordinates: -1 to 1, with +y up.
+    pub fn set_mouse_ndc(&mut self, ndc: Vec2) {
+        self.mouse_ndc = ndc;
     }
 
     /// Without the focus, the window gets no key or button release, so this releases all
@@ -132,6 +137,10 @@ impl InputState {
 
     pub fn is_mouse_just_pressed(&self, btn: MouseButton) -> bool {
         self.mouse_down.contains(&btn) && !self.mouse_prev.contains(&btn)
+    }
+
+    pub fn mouse_ndc(&self) -> Vec2 {
+        self.mouse_ndc
     }
 
     pub fn gamepad_axis(&self, axis: GamepadAxis) -> f32 {
