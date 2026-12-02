@@ -9,6 +9,7 @@ phi_core.workspace = true
 phi_scene.workspace = true
 phi_input.workspace = true
 phi_audio.workspace = true
+phi_ui.workspace = true
 glam.workspace = true
 serde.workspace = true
 serde_json.workspace = true

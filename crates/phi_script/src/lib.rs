@@ -15,6 +15,8 @@ mod protocol;
 mod quickjs_host;
 mod script_source;
 mod session;
+#[cfg(test)]
+mod tests;
 #[cfg(not(target_arch = "wasm32"))]
 mod transpile;
 #[cfg(not(target_arch = "wasm32"))]

@@ -1957,6 +1957,7 @@ dependencies = [
  "phi_core",
  "phi_input",
  "phi_scene",
+ "phi_ui",
  "rquickjs",
  "serde",
  "serde_json",
