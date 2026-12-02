@@ -43,7 +43,11 @@ pub struct InputMap {
 }
 
 impl InputMap {
-    pub fn bind_action(&mut self, name: impl Into<String>, bindings: Vec<InputBinding>) -> &mut Self {
+    pub fn bind_action(
+        &mut self,
+        name: impl Into<String>,
+        bindings: Vec<InputBinding>,
+    ) -> &mut Self {
         self.actions.insert(name.into(), bindings);
         self
     }

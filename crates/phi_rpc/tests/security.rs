@@ -119,8 +119,15 @@ fn a_slow_first_line_does_not_keep_the_connection() {
         }
     });
     let start = Instant::now();
-    assert!(is_closed(&stream, Duration::from_secs(12)), "the server kept the connection");
-    assert!(start.elapsed() < Duration::from_secs(7), "{:?}", start.elapsed());
+    assert!(
+        is_closed(&stream, Duration::from_secs(12)),
+        "the server kept the connection"
+    );
+    assert!(
+        start.elapsed() < Duration::from_secs(7),
+        "{:?}",
+        start.elapsed()
+    );
 }
 
 #[test]
@@ -134,7 +141,11 @@ fn clients_without_the_token_cannot_use_up_the_server() {
         .iter()
         .filter(|stream| is_closed(stream, Duration::from_millis(50)))
         .count();
-    assert!(closed >= 20, "the server kept {} waiting connections", 40 - closed);
+    assert!(
+        closed >= 20,
+        "the server kept {} waiting connections",
+        40 - closed
+    );
 }
 
 #[test]
@@ -153,7 +164,9 @@ fn a_login_with_a_different_protocol_version_has_no_effect() {
 fn a_client_connects_only_to_this_computer() {
     let session: RpcSession =
         serde_json::from_str(r#"{"addr":"0.0.0.0:9","token":"test"}"#).unwrap();
-    let error = RpcClient::connect(&session).err().expect("the client connected");
+    let error = RpcClient::connect(&session)
+        .err()
+        .expect("the client connected");
     assert!(error.to_string().contains("loopback"), "{error}");
 }
 

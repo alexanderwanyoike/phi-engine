@@ -190,7 +190,11 @@ impl InputState {
                     .gamepad_axis
                     .map(|ax| {
                         let raw = self.gamepad_axis(ax);
-                        if raw.abs() >= cfg.deadzone { raw } else { 0.0 }
+                        if raw.abs() >= cfg.deadzone {
+                            raw
+                        } else {
+                            0.0
+                        }
                     })
                     .unwrap_or(0.0);
                 (digital + analog).clamp(-1.0, 1.0)

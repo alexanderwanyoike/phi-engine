@@ -7,7 +7,7 @@ mod scaffold;
 
 use std::path::{Path, PathBuf};
 
-use phi_engine::{RunMode, run_project};
+use phi_engine::{run_project, RunMode};
 use phi_mcp::McpProxy;
 use phi_rpc::{GameLock, RpcClient, RpcSession};
 use serde_json::json;
@@ -122,10 +122,16 @@ fn rpc_request(cmd: &str, arg: Option<&str>) -> Option<(&'static str, serde_json
         "state" => ("engine.state", json!({})),
         "list" => ("scene.list", json!({})),
         "export" => ("scene.export", json!({})),
-        "bloom" => ("render.post_process", json!({ "bloom_intensity": number(0.55) })),
+        "bloom" => (
+            "render.post_process",
+            json!({ "bloom_intensity": number(0.55) }),
+        ),
         "saturation" => ("render.post_process", json!({ "saturation": number(1.25) })),
         // Without a name, the server uses its default name.
-        "capture" => ("render.capture", arg.map_or(json!({}), |name| json!({ "file_name": name }))),
+        "capture" => (
+            "render.capture",
+            arg.map_or(json!({}), |name| json!({ "file_name": name })),
+        ),
         "step" => {
             let count: u32 = arg.and_then(|s| s.parse().ok()).unwrap_or(1);
             ("playtest.step", json!({ "count": count }))
@@ -254,7 +260,10 @@ mod tests {
             token: phi_rpc::RpcToken::generate().unwrap(),
         };
         old.save(&project).unwrap();
-        assert!(find_session(&project).is_err(), "phi rpc used a session with no game");
+        assert!(
+            find_session(&project).is_err(),
+            "phi rpc used a session with no game"
+        );
         let _ = std::fs::remove_dir_all(&project);
     }
 
@@ -262,7 +271,9 @@ mod tests {
     fn the_project_option_needs_one_value() {
         let without_value: Vec<String> = ["state", "--project"].map(String::from).to_vec();
         assert!(split_project(&without_value).is_err());
-        let twice: Vec<String> = ["--project", "a", "state", "--project", "b"].map(String::from).to_vec();
+        let twice: Vec<String> = ["--project", "a", "state", "--project", "b"]
+            .map(String::from)
+            .to_vec();
         assert!(split_project(&twice).is_err());
     }
 }

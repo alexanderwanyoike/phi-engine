@@ -2,7 +2,11 @@ use std::path::Path;
 
 /// Scaffolds a clean, immediately runnable Phi game project (`phi.toml`, `scenes/main.scene.json`,
 /// and object-oriented TypeScript `Component` scripts).
-pub fn create_project(target_dir: &Path, is_3d: bool, sdk_import_path: &str) -> std::io::Result<()> {
+pub fn create_project(
+    target_dir: &Path,
+    is_3d: bool,
+    sdk_import_path: &str,
+) -> std::io::Result<()> {
     let name = target_dir
         .file_name()
         .and_then(|s| s.to_str())

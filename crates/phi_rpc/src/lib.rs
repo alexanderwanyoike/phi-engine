@@ -4,22 +4,22 @@
 //! deterministic playtesting flow through `phi_rpc`. `phi_mcp` and `phi_cli` are
 //! thin adapters layered cleanly on top of this crate.
 
-mod project_folder;
 mod client;
 mod data_folder;
 mod dispatch;
 mod game_lock;
 mod line_reader;
+mod project_folder;
 mod protocol;
 mod server;
 mod session;
 mod token;
 
-pub use project_folder::ProjectFolder;
 pub use client::{RpcClient, RpcClientError};
 pub use dispatch::RpcDispatcher;
 pub use game_lock::GameLock;
-pub use protocol::{AUTHENTICATE_METHOD, RpcErrorObject, RpcRequest, RpcResponse};
+pub use project_folder::ProjectFolder;
+pub use protocol::{RpcErrorObject, RpcRequest, RpcResponse, AUTHENTICATE_METHOD};
 pub use server::RpcTcpServer;
 pub use session::RpcSession;
 pub use token::RpcToken;

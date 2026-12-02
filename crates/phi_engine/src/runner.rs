@@ -6,13 +6,18 @@ use phi_render::HeadlessRenderer;
 use phi_rpc::{GameLock, ProjectFolder, RpcDispatcher, RpcTcpServer};
 
 use crate::project::{LoadedProject, ProjectError};
-use crate::window::{WindowConfig, run_windowed};
+use crate::window::{run_windowed, WindowConfig};
 
 #[derive(Debug, Clone)]
 pub enum RunMode {
     /// Opens a game window. Other programs can control the game only if `rpc` is true.
-    Windowed { rpc: bool },
-    Screenshot { output_path: PathBuf, frames: u32 },
+    Windowed {
+        rpc: bool,
+    },
+    Screenshot {
+        output_path: PathBuf,
+        frames: u32,
+    },
     McpStdio,
 }
 
@@ -152,7 +157,10 @@ mod tests {
             .map(|_| std::net::TcpStream::connect(addr).unwrap())
             .collect();
         std::thread::sleep(std::time::Duration::from_millis(200));
-        assert!(start_rpc_server(&project, 64, 64).is_err(), "the second game replaced the session");
+        assert!(
+            start_rpc_server(&project, 64, 64).is_err(),
+            "the second game replaced the session"
+        );
         drop(first);
         let _ = std::fs::remove_dir_all(&project);
     }

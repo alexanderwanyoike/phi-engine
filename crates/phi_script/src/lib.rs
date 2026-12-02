@@ -17,7 +17,7 @@ use phi_input::InputState;
 use thiserror::Error;
 
 use crate::bridge::{
-    StepPayload, apply_runtime_commands, live_script_ids, serialize_world_entities,
+    apply_runtime_commands, live_script_ids, serialize_world_entities, StepPayload,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use crate::quickjs_host::QuickJsHost;

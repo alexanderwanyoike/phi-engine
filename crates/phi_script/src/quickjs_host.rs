@@ -1,7 +1,8 @@
-use crate::ScriptError;
 use crate::bridge::{RuntimeCommand, StepPayload};
+use crate::ScriptError;
 
-const CJS_SHIM: &str = "globalThis.module = { exports: {} }; globalThis.exports = globalThis.module.exports;";
+const CJS_SHIM: &str =
+    "globalThis.module = { exports: {} }; globalThis.exports = globalThis.module.exports;";
 
 #[cfg(not(target_arch = "wasm32"))]
 pub struct QuickJsHost {
@@ -12,16 +13,16 @@ pub struct QuickJsHost {
 #[cfg(not(target_arch = "wasm32"))]
 impl QuickJsHost {
     pub fn new(bundled_js: &str) -> Result<Self, ScriptError> {
-        let runtime =
-            rquickjs::Runtime::new().map_err(|e| ScriptError::Runtime(e.to_string()))?;
+        let runtime = rquickjs::Runtime::new().map_err(|e| ScriptError::Runtime(e.to_string()))?;
         let context =
             rquickjs::Context::full(&runtime).map_err(|e| ScriptError::Runtime(e.to_string()))?;
 
         context.with(|ctx| -> Result<(), ScriptError> {
             ctx.eval::<(), _>(CJS_SHIM)
                 .map_err(|e| ScriptError::Runtime(format!("CommonJS shim failed: {e}")))?;
-            ctx.eval::<(), _>(bundled_js)
-                .map_err(|e| ScriptError::Runtime(format!("script bundle evaluation failed: {e}")))?;
+            ctx.eval::<(), _>(bundled_js).map_err(|e| {
+                ScriptError::Runtime(format!("script bundle evaluation failed: {e}"))
+            })?;
             Ok(())
         })?;
 
