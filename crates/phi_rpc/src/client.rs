@@ -29,6 +29,11 @@ pub struct RpcClient {
 
 impl RpcClient {
     pub fn connect(session: &RpcSession) -> Result<Self, RpcClientError> {
+        // The session file could come from a different person. The token must stay here.
+        if !session.addr.ip().is_loopback() {
+            let message = format!("{} is not a loopback address", session.addr);
+            return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, message).into());
+        }
         let stream = TcpStream::connect(session.addr)?;
         let writer = stream.try_clone()?;
         let mut client = Self {
