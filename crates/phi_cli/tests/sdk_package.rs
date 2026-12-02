@@ -2,6 +2,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use serde_json::Value;
 
@@ -33,6 +34,50 @@ fn the_sdk_package_has_the_engine_version() {
     let sdk = package_json(&repository().join("sdk"));
     assert_eq!(sdk["name"], "phi-engine");
     assert_eq!(sdk["version"], env!("CARGO_PKG_VERSION"));
+}
+
+/// Gives the paths that `npm pack` puts in the package, sorted.
+fn packed_files(folder: &Path) -> Vec<String> {
+    let output = Command::new("npm")
+        .args(["pack", "--dry-run", "--json"])
+        .current_dir(folder)
+        .output()
+        .expect("npm must be installed to run npm pack");
+    assert!(
+        output.status.success(),
+        "npm pack failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: Value = serde_json::from_slice(&output.stdout).expect("npm pack gives JSON");
+    let mut paths: Vec<String> = report[0]["files"]
+        .as_array()
+        .expect("npm pack lists the files")
+        .iter()
+        .map(|file| file["path"].as_str().expect("a file path").to_owned())
+        .collect();
+    paths.sort();
+    paths
+}
+
+#[test]
+fn the_sdk_package_has_only_the_sources_the_readme_and_the_manifest() {
+    let sdk = repository().join("sdk");
+    let mut expected: Vec<String> = fs::read_dir(&sdk)
+        .expect("the sdk folder")
+        .map(|entry| entry.expect("an sdk entry").path())
+        .filter(|path| {
+            path.is_file() && path.extension().is_some_and(|extension| extension == "ts")
+        })
+        .map(|path| {
+            path.file_name()
+                .expect("a file name")
+                .to_string_lossy()
+                .into_owned()
+        })
+        .chain(["README.md".to_owned(), "package.json".to_owned()])
+        .collect();
+    expected.sort();
+    assert_eq!(packed_files(&sdk), expected);
 }
 
 #[test]
