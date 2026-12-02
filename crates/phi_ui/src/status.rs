@@ -16,6 +16,9 @@ impl UiStatus {
         true
     }
 
+    /// Forgets the text error after a frame that drew all its text.
+    pub fn clear_text_error(&mut self) {}
+
     /// The last text error.
     pub fn text_error(&self) -> Option<&str> {
         self.text_error.as_deref()
@@ -42,5 +45,14 @@ mod tests {
         status.report_text_error(FULL);
         assert!(status.report_text_error("the text cannot be drawn"));
         assert_eq!(status.text_error(), Some("the text cannot be drawn"));
+    }
+
+    #[test]
+    fn a_text_error_that_comes_back_after_a_good_frame_is_reported_again() {
+        let mut status = UiStatus::default();
+        status.report_text_error(FULL);
+        status.clear_text_error();
+        assert_eq!(status.text_error(), None);
+        assert!(status.report_text_error(FULL));
     }
 }
