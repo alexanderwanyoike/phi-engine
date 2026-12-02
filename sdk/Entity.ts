@@ -37,9 +37,9 @@ export class Entity {
   /** @internal */
   public readonly _components: Component[] = [];
 
-  private readonly _scene: SceneAccessor;
+  private readonly scene: SceneAccessor;
 
-  private readonly _logger: (msg: string) => void;
+  private readonly logger: (msg: string) => void;
 
   constructor(
     id: number,
@@ -58,8 +58,8 @@ export class Entity {
     this.hasTransform3d = false;
     this.mesh3d = null;
     this.pointLight = null;
-    this._scene = scene;
-    this._logger = logger;
+    this.scene = scene;
+    this.logger = logger;
   }
 
   get isAlive(): boolean {
@@ -69,7 +69,7 @@ export class Entity {
   addComponent<T extends Component>(ctor: ComponentConstructor<T>, props?: Partial<T>): T {
     const instance = new ctor();
     instance.entity = this;
-    instance.scene = this._scene;
+    instance.scene = this.scene;
     if (props) {
       Object.assign(instance, props);
     }
@@ -88,12 +88,12 @@ export class Entity {
 
   destroy(): void {
     if (this._alive) {
-      this._scene.destroy(this);
+      this.scene.destroy(this);
     }
   }
 
   /** @internal */
   _log(message: string): void {
-    this._logger(message);
+    this.logger(message);
   }
 }
