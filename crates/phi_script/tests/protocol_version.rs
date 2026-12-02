@@ -70,7 +70,7 @@ fn a_package_without_a_protocol_version_stops_the_scripts() {
     assert_eq!(
         last_error(&app),
         format!(
-            "The phi-engine package sends no script protocol version, but this phi ({version}) \
+            "The phi-engine package sets no script protocol version, but this phi ({version}) \
              uses script protocol 1. Run `yarn add phi-engine@{version}` in the game folder, or \
              update phi to the version of the package. Then start the game again."
         )
