@@ -70,7 +70,7 @@ test('Lampwarden draws through WebGL2, and its scripts move the warden after a k
 
   const canvas = page.locator('canvas');
   // The status display script writes this text to the HUD, and the window host gives it to the canvas.
-  await expect(canvas).toHaveAttribute('alt', /Night 1 of 3, 0 of 5 lamps/);
+  await expect(canvas).toHaveAttribute('alt', 'Lampwarden: Night 1 of 3, 0 of 5 lamps');
 
   const graphics = await page.evaluate(() => {
     const gl = window.phi.canvas.getContext('webgl2');
