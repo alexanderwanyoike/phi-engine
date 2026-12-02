@@ -191,8 +191,13 @@ fn handle_client(
         if trimmed.is_empty() {
             continue;
         }
-        let req: RpcRequest = match serde_json::from_str(trimmed) {
-            Ok(r) => r,
+        let req: RpcRequest = match serde_json::from_str::<RpcRequest>(trimmed) {
+            Ok(r) if r.jsonrpc == "2.0" => r,
+            Ok(_) => {
+                let resp = RpcResponse::err(Value::Null, -32600, "the request must use JSON-RPC 2.0");
+                let _ = send(&mut writer, &resp);
+                break;
+            }
             Err(err) => {
                 let resp = RpcResponse::err(Value::Null, -32700, format!("parse error: {err}"));
                 let _ = send(&mut writer, &resp);
