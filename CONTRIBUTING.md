@@ -44,6 +44,13 @@ Documentation and format changes do not need new tests.
 
 The 2D and 3D starter games are real projects in `templates/<name>/`. `phi new` copies them from the `phi` binary, so rebuild `phi` after you change a template. Change a template as a game: run it with `cargo run -p phi_cli -- run templates/<name>`. Each template has its own ESLint, Prettier and TypeScript setup, because it must work alone after `phi new` copies it. In the template folder, run `yarn format:check`, `yarn typecheck` and `yarn lint`. The `description` in its `package.json` is the text that `phi new --list` shows.
 
+After you change a template or `phi new`, check a new project from each template as CI does. Use an empty folder outside the repository:
+
+```bash
+cargo build -p phi_cli
+scripts/check-new-projects.sh target/debug/phi /tmp/phi-new-projects
+```
+
 ## Meet the quality rules
 
 - Correct the cause of a problem. Do not add a workaround.
