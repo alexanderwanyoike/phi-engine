@@ -67,14 +67,14 @@ export abstract class Component {
   }
 
   /** Called once when this component becomes active in the scene. */
-  onStart(): void {}
+  onStart?(): void;
 
   /** Called on fixed-timestep simulation ticks (`Stage::FixedUpdate`, default 60 Hz). */
-  onFixedUpdate(_dt: number): void {}
+  onFixedUpdate?(dt: number): void;
 
   /** Called once per rendered frame (`Stage::Update`). */
-  onUpdate(_dt: number): void {}
+  onUpdate?(dt: number): void;
 
   /** Called immediately before the entity is despawned from the scene. */
-  onDestroy(): void {}
+  onDestroy?(): void;
 }

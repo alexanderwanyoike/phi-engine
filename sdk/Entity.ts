@@ -98,7 +98,7 @@ export class Entity {
   markDestroyed(): void {
     this.alive = false;
     for (const comp of this.components) {
-      comp.onDestroy();
+      comp.onDestroy?.();
     }
   }
 

@@ -438,7 +438,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
       for (const comp of ent.components) {
         if (!this.startedComponents.has(comp)) {
           this.startedComponents.add(comp);
-          comp.onStart();
+          comp.onStart?.();
         }
       }
     }
@@ -449,9 +449,9 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
       for (const comp of ent.components) {
         if (!ent.isAlive) break;
         if (payload.phase === 'fixed_update') {
-          comp.onFixedUpdate(payload.fixed_dt);
+          comp.onFixedUpdate?.(payload.fixed_dt);
         } else {
-          comp.onUpdate(payload.dt);
+          comp.onUpdate?.(payload.dt);
         }
       }
     }
