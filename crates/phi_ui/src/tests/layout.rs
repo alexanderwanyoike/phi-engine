@@ -1,7 +1,10 @@
 use phi_core::Vec2;
 
 use super::support::{bar, child, icon, layer, layout_of, rect_of, tree_of};
-use crate::{Align, Anchor, ContainerProps, ElementProps, LayerProps, Spacer, UiLayout, UiRect};
+use crate::{
+    Align, Anchor, ContainerProps, ElementId, ElementProps, LayerProps, Spacer, UiLayout, UiRect,
+    UiViewport,
+};
 
 fn bar_at_anchor(anchor: Anchor, width: u32, height: u32) -> UiRect {
     let tree = tree_of(vec![
@@ -180,4 +183,32 @@ fn a_growing_spacer_takes_the_free_space_of_its_row() {
     let layout = layout_of(&tree, 1920, 1080);
 
     assert_eq!(rect_of(&layout, 7), UiRect::new(412.0, 52.0, 20.0, 20.0));
+}
+
+#[test]
+fn layout_runs_only_after_an_element_the_window_or_the_text_scale_changed() {
+    let mut tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(1, bar(200.0, 40.0)),
+    ]);
+    let mut layout = UiLayout::default();
+    let window = UiViewport::default();
+
+    assert!(layout.update(&tree, &window), "the first frame");
+    assert!(!layout.update(&tree, &window), "nothing changed");
+
+    tree.update(ElementId(2), bar(300.0, 40.0))
+        .expect("the bar exists");
+    assert!(layout.update(&tree, &window), "an element changed");
+    assert_eq!(rect_of(&layout, 2).width, 300.0);
+    assert!(!layout.update(&tree, &window), "nothing changed");
+
+    let resized = UiViewport::new(2560, 1440, 1.0);
+    assert!(layout.update(&tree, &resized), "the window changed");
+    let larger_text = UiViewport {
+        text_scale: 2.0,
+        ..resized
+    };
+    assert!(layout.update(&tree, &larger_text), "the text scale changed");
+    assert!(!layout.update(&tree, &larger_text), "nothing changed");
 }
