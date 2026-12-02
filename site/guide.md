@@ -103,11 +103,17 @@ The limit for a window is also 2048 physical pixels. The display scale changes t
 
 ## Make a new project
 
-See the templates, then make a project from one of them. The default template is `2d`.
+Install the `phi` command from your copy of the repository. Do this again after you update the repository.
 
 ```bash
-cargo run -p phi_cli -- new --list
-cargo run -p phi_cli -- new my-game --template 3d
+cargo install --locked --path crates/phi_cli
+```
+
+Go to the folder where you keep your games. See the templates, then make a project from one of them. The default template is `2d`.
+
+```bash
+phi new --list
+phi new my-game --template 3d
 ```
 
 The new project is a normal project with its own lint, format and type checks. It does not depend on the place of the repository.
@@ -117,9 +123,9 @@ The project asks for the `phi-engine` package. Until that package is on npm, lin
 
 ```bash
 cd my-game
-yarn add phi-engine@file:../phi-engine/sdk
-cargo run --manifest-path ../phi-engine/Cargo.toml -p phi_cli -- run .
+yarn add phi-engine@file:/path/to/phi-engine/sdk
+phi run .
 ```
 
-Change `../phi-engine` to the place of your copy.
+Change `/path/to/phi-engine` to the place of your copy.
 :::

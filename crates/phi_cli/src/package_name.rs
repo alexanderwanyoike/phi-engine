@@ -1,8 +1,10 @@
 //! The npm package name of a new project.
 
 /// Gives the npm package name for a project folder name: lower case, with hyphens in place of
-/// spaces. It follows the rules that npm uses for a new package (validate-npm-package-name):
-/// only `a-z`, `0-9`, `-`, `.` and `_`, no `.` or `_` first, and at most 214 characters.
+/// spaces. It checks the name format of validate-npm-package-name for a new package: only
+/// `a-z`, `0-9`, `-`, `.` and `_`, no `.` or `_` first, and at most 214 characters. It does not
+/// refuse Node core module names such as `http`, because a game package is private and npm
+/// never publishes it. No maintained Rust crate checks npm names.
 pub fn package_name(folder_name: &str) -> Result<String, String> {
     let name = folder_name.to_lowercase().replace(' ', "-");
     let invalid: String = name
