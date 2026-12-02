@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use phi_audio::AudioStats;
 use phi_mcp::McpServer;
 use phi_render::HeadlessRenderer;
-use phi_rpc::{ProjectFolder, RpcDispatcher, RpcTcpServer};
+use phi_rpc::{ProjectFolder, RpcDispatcher, RpcSession, RpcTcpServer};
 
 use crate::project::{LoadedProject, ProjectError};
 use crate::window::{WindowConfig, run_windowed};
@@ -103,6 +103,12 @@ fn start_rpc_server(
     width: u32,
     height: u32,
 ) -> Result<RpcTcpServer, ProjectError> {
+    if RpcSession::load(project_dir).is_ok_and(|session| session.is_open()) {
+        return Err(ProjectError::Rpc(std::io::Error::new(
+            std::io::ErrorKind::AlreadyExists,
+            "another game already uses RPC for this project",
+        )));
+    }
     let dispatcher = RpcDispatcher::new(width, height, ProjectFolder::new(project_dir));
     let server = RpcTcpServer::start(dispatcher).map_err(ProjectError::Rpc)?;
     server
