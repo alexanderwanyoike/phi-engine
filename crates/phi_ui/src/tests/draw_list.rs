@@ -1,7 +1,7 @@
-use super::support::{child, layer, layout_of, tree_of};
+use super::support::{child, layer, layout_of, text, tree_of};
 use crate::{
     Anchor, BarProps, ContainerProps, DrawLayer, ElementId, ElementProps, IconProps, IconShape,
-    LayerProps, ShapeKind, UiColor, UiDrawList, UiRect, UiShape,
+    LayerProps, ShapeKind, TextSize, UiColor, UiDrawList, UiRect, UiShape, UiTextArea,
 };
 
 const PANEL: UiColor = UiColor::hex(0x15191B);
@@ -142,4 +142,29 @@ fn a_bar_fills_whole_pixels_and_shows_no_fill_for_a_value_that_is_not_a_number()
     assert_eq!(fill_width(1.0 / 3.0), 33.0);
     assert_eq!(fill_width(2.0), 100.0);
     assert_eq!(fill_width(f32::NAN), 0.0);
+}
+
+#[test]
+fn the_draw_list_has_the_text_area_of_each_text_element_with_its_shaped_text() {
+    let tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(1, text("Night 1 of 3", TextSize::Body)),
+    ]);
+    let layout = layout_of(&tree, 1920, 1080);
+
+    let draw_list = UiDrawList::build(&tree, &layout);
+
+    let rect = layout.rect(ElementId(2)).expect("the text has a layout");
+    assert_eq!(
+        draw_list.layers[0].texts,
+        vec![UiTextArea {
+            element: ElementId(2),
+            rect,
+            color: LIGHT,
+        }]
+    );
+    let shaped = layout
+        .text(ElementId(2))
+        .expect("the layout keeps the text");
+    assert_eq!(shaped.layout_runs().count(), 1);
 }
