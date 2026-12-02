@@ -1,6 +1,7 @@
 export type { Align } from './Align';
 export type { Anchor } from './Anchor';
 export { Bar, type BarOptions } from './Bar';
+export { Button, type ButtonOptions } from './Button';
 export { Column } from './Column';
 export type { ComponentUi } from './ComponentUi';
 export type { Container } from './Container';

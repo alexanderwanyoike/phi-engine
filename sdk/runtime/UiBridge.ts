@@ -1,4 +1,6 @@
+import { Button } from '../ui/Button';
 import type { Element } from '../ui/Element';
+import type { UiEventWire } from './UiEventWire';
 import type { WireValue } from '../ui/WireValue';
 import type { UiCommand } from './UiCommand';
 import type { Viewport } from '../ui/Viewport';
@@ -95,6 +97,19 @@ export class UiBridge {
       this.removedIds.push(element.id);
     }
     this.forget(element);
+  }
+
+  /**
+   * Gives each event to its element. An element that left the screen after Rust made the
+   * event gets nothing.
+   */
+  dispatch(events: readonly UiEventWire[]): void {
+    events.forEach((event) => {
+      const element = [...this.sent.keys()].find((candidate) => candidate.id === event.id);
+      if (element instanceof Button && event.kind === 'press') {
+        element.press();
+      }
+    });
   }
 
   /** Gives the commands for the changes since the last call. Removes come first, so an ID can come back. */

@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use phi_core::{Entity, Time, World};
 use phi_input::InputState;
-use phi_ui::{UiTree, UiViewport};
+use phi_ui::{UiEvents, UiTree, UiViewport};
 
 use crate::bridge::{
     apply_runtime_commands, live_script_ids, serialize_world_entities, StepPayload,
@@ -65,6 +65,10 @@ impl ScriptSession {
             .get_resource::<UiViewport>()
             .copied()
             .unwrap_or_default();
+        let ui_events = match world.get_resource_mut::<UiEvents>() {
+            Some(events) if phase == "update" => events.take(),
+            _ => Vec::new(),
+        };
 
         let cmds_result = {
             let new_entities = serialize_world_entities(
@@ -84,6 +88,7 @@ impl ScriptSession {
                 pause_reason: time.paused,
                 input,
                 viewport: WireViewport::from(&viewport),
+                ui_events,
                 new_entities,
                 live_ids: live_script_ids(world, &self.world_to_js),
                 last_step_failed: self.last_step_failed,

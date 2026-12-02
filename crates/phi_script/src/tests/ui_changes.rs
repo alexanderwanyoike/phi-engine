@@ -46,6 +46,7 @@ fn step_with(
         pause_reason: None,
         input: InputSnapshot::default(),
         viewport: WireViewport::from(&UiViewport::default()),
+        ui_events: Vec::new(),
         live_ids: vec![1],
         new_entities,
         last_step_failed,
