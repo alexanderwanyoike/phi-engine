@@ -1790,6 +1790,7 @@ dependencies = [
  "image",
  "phi_core",
  "phi_scene",
+ "phi_ui",
  "pollster",
  "thiserror 2.0.21",
  "tracing",
