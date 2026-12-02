@@ -49,6 +49,8 @@ pub enum WebBuildError {
         .0.display()
     )]
     OutNotEmpty(PathBuf),
+    #[error("the name of {} is not UTF-8, so files.json cannot list it", .0.display())]
+    NameNotUtf8(PathBuf),
     #[error("{} is not a path in the output folder", .0.display())]
     PathOutsideOutput(PathBuf),
     #[error(

@@ -70,7 +70,10 @@ impl OutputFolder {
         while let Some((folder, prefix)) = folders.pop() {
             for entry in fs::read_dir(&folder).map_err(WebBuildError::io(&folder))? {
                 let entry = entry.map_err(WebBuildError::io(&folder))?;
-                let name = entry.file_name().to_string_lossy().into_owned();
+                let name = entry
+                    .file_name()
+                    .into_string()
+                    .map_err(|name| WebBuildError::NameNotUtf8(folder.join(name)))?;
                 let relative = if prefix.is_empty() {
                     name
                 } else {
