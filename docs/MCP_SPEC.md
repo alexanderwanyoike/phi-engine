@@ -35,6 +35,16 @@ Agent                          Phi Engine (MCP Server)
   ├─ render_set_post_process (tune) ────▶│ Refines saturation & bloom
 ```
 
+## Error Codes
+
+| Code | Meaning |
+| :--- | :--- |
+| `-32700` | A line is not JSON. The server closes the connection. |
+| `-32600` | A request does not use JSON-RPC 2.0. The server closes the connection. |
+| `-32001` | The first request is not `session.authenticate` with the token of the session. The server closes the connection. |
+| `-32002` | Too many clients wait for their first line. The server closes the connection. |
+| `-32000` | A method failed. The message gives the reason. |
+
 ## Transport
 
 * **`stdio` mode (`--mcp`)**: Newline-delimited JSON-RPC 2.0 on stdin/stdout (logs go strictly to `stderr` so stdout stays clean MCP protocol traffic). Works directly with any MCP-compatible host (Antigravity, Claude Desktop, Cursor, etc.).
