@@ -1,8 +1,9 @@
 use glyphon::{
-    Cache, Color, PrepareError, Resolution, SwashCache, TextArea, TextAtlas, TextBounds,
-    TextRenderer, Viewport,
+    Cache, Color, Resolution, SwashCache, TextArea, TextAtlas, TextBounds, TextRenderer, Viewport,
 };
 use phi_ui::{UiColor, UiDrawList, UiFonts, UiLayout};
+
+use crate::ui_text_error::UiTextError;
 
 /// Draws the text of the interface layers with `glyphon`. Each layer has its own text renderer,
 /// so that the shapes of a later layer draw over the text of an earlier layer.
@@ -41,7 +42,7 @@ impl UiText {
         fonts: &mut UiFonts,
         layout: &UiLayout,
         (width, height): (u32, u32),
-    ) -> Result<(), PrepareError> {
+    ) -> Result<(), UiTextError> {
         self.viewport.update(queue, Resolution { width, height });
         while self.renderers.len() < draw_list.layers.len() {
             let renderer = TextRenderer::new(
@@ -60,26 +61,36 @@ impl UiText {
         };
         let mut result = Ok(());
         for (layer, renderer) in draw_list.layers.iter().zip(&mut self.renderers) {
-            let areas = layer.texts.iter().filter_map(|text| {
-                Some(TextArea {
-                    buffer: layout.text(text.element)?,
-                    left: text.rect.x,
-                    top: text.rect.y,
-                    scale: 1.0,
-                    bounds,
-                    default_color: glyph_color(text.color),
-                    custom_glyphs: &[],
+            let areas: Result<Vec<TextArea>, UiTextError> = layer
+                .texts
+                .iter()
+                .map(|text| {
+                    Ok(TextArea {
+                        buffer: layout
+                            .text(text.element)
+                            .ok_or(UiTextError::MissingText(text.element))?,
+                        left: text.rect.x,
+                        top: text.rect.y,
+                        scale: 1.0,
+                        bounds,
+                        default_color: glyph_color(text.color),
+                        custom_glyphs: &[],
+                    })
                 })
+                .collect();
+            let prepared = areas.and_then(|areas| {
+                renderer
+                    .prepare(
+                        device,
+                        queue,
+                        fonts.system_mut(),
+                        &mut self.atlas,
+                        &self.viewport,
+                        areas,
+                        &mut self.swash,
+                    )
+                    .map_err(UiTextError::from)
             });
-            let prepared = renderer.prepare(
-                device,
-                queue,
-                fonts.system_mut(),
-                &mut self.atlas,
-                &self.viewport,
-                areas,
-                &mut self.swash,
-            );
             self.ready.push(prepared.is_ok());
             result = result.and(prepared);
         }

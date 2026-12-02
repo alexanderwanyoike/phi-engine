@@ -1,3 +1,4 @@
+use phi_ui::ElementId;
 use thiserror::Error;
 
 /// A failure to draw the text of the interface.
@@ -7,4 +8,6 @@ pub(crate) enum UiTextError {
     Prepare(#[from] glyphon::PrepareError),
     #[error("cannot draw the text: {0}")]
     Render(#[from] glyphon::RenderError),
+    #[error("the layout has no shaped text for the text element {0}")]
+    MissingText(ElementId),
 }

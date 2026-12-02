@@ -130,9 +130,7 @@ impl UiPass {
                     _ => Ok(()),
                 };
                 let drawn = self.draw(device, queue, encoder, draw_list, output_view, size);
-                prepared
-                    .map_err(UiTextError::from)
-                    .and(drawn.map_err(UiTextError::from))
+                prepared.and(drawn.map_err(UiTextError::from))
             }
             None => Ok(()),
         };
