@@ -1,8 +1,9 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use cosmic_text::{fontdb, ttf_parser, FontSystem, Metrics};
 
-use crate::{TextSize, UiViewport};
+use crate::{TextSize, UiFontError, UiViewport};
 
 const REGULAR: &[u8] = include_bytes!("../fonts/HankenGrotesk-Regular.ttf");
 const SEMI_BOLD: &[u8] = include_bytes!("../fonts/HankenGrotesk-SemiBold.ttf");
@@ -25,10 +26,23 @@ pub struct UiFonts {
 impl UiFonts {
     /// The fonts that come with Phi: Hanken Grotesk Regular and SemiBold.
     pub fn new() -> Self {
-        let mut db = fontdb::Database::new();
-        db.load_font_source(fontdb::Source::Binary(Arc::new(REGULAR)));
-        db.load_font_source(fontdb::Source::Binary(Arc::new(SEMI_BOLD)));
+        Self::from_db(bundled_fonts())
+    }
 
+    /// The fonts that come with Phi and the font files of a project, such as `phi.toml` lists.
+    pub fn with_files(files: &[PathBuf]) -> Result<Self, UiFontError> {
+        let mut db = bundled_fonts();
+        for path in files {
+            let data = std::fs::read(path).map_err(|source| UiFontError::Read {
+                path: path.clone(),
+                source,
+            })?;
+            db.load_font_data(data);
+        }
+        Ok(Self::from_db(db))
+    }
+
+    fn from_db(db: fontdb::Database) -> Self {
         let face = ttf_parser::Face::parse(REGULAR, 0).expect(BUNDLED);
         let em = f32::from(face.units_per_em());
         let cap_height = f32::from(face.capital_height().expect(BUNDLED)) / em;
@@ -53,6 +67,13 @@ impl UiFonts {
     pub fn system_mut(&mut self) -> &mut FontSystem {
         &mut self.system
     }
+}
+
+fn bundled_fonts() -> fontdb::Database {
+    let mut db = fontdb::Database::new();
+    db.load_font_source(fontdb::Source::Binary(Arc::new(REGULAR)));
+    db.load_font_source(fontdb::Source::Binary(Arc::new(SEMI_BOLD)));
+    db
 }
 
 impl Default for UiFonts {

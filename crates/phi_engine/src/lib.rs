@@ -21,7 +21,7 @@ pub use phi_scene as scene;
 pub use phi_script as script;
 pub use phi_ui as ui;
 
-pub use project::{LoadedProject, ProjectError, ProjectManifest, ProjectMeta, WindowMeta};
+pub use project::{LoadedProject, ProjectError, ProjectManifest, ProjectMeta, UiMeta, WindowMeta};
 pub use runner::{init_logging, run_project, RunMode};
 pub use window::{run_windowed, WindowConfig};
 
