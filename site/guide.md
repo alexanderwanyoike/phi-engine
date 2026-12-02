@@ -33,12 +33,12 @@ cargo run -p phi_cli -- run examples/lampwarden
 
 The first build takes longer than later builds. When the window opens, use these controls:
 
-| Control                  | What it does                                          |
-| ------------------------ | ----------------------------------------------------- |
-| WASD or arrow keys       | Move                                                  |
-| Hold Shift               | Sprint. This uses more oil.                           |
-| Hold Space near a lamp   | Light the lamp. This also uses oil.                   |
-| Hold Space after the end | Start the night again, or start a new game if you won |
+| Control                                          | What it does                                          |
+| ------------------------------------------------ | ----------------------------------------------------- |
+| WASD or arrow keys                               | Move                                                  |
+| Hold Shift                                       | Sprint. This uses more oil.                           |
+| Hold Space near a lamp                           | Light the lamp. This also uses oil.                   |
+| Release Space, then press it again after the end | Start the night again, or start a new game if you won |
 
 Light all five lamps at the same time to bring the dawn. Go back to the fire to fill your lantern. The window title gives the messages of the game, because Phi cannot show text on the screen yet.
 

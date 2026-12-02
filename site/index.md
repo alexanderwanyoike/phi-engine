@@ -36,7 +36,7 @@ Phi is in early development, and its API will change.
 
 Light all the lamps at the same time to bring the dawn. Each lamp burns for a limited time. There are three nights, and each night is more difficult.
 
-Your lantern uses oil all the time. Go back to the fire to fill it. Glooms take your oil in the dark, but they stay out of the light of the fire and burning lamps.
+Your lantern uses oil all the time. Go back to the fire to fill it. Glooms take your oil in the dark. They move away from the fire and burning lamps, and they cannot take oil while you stand near one.
 
 </div>
 
