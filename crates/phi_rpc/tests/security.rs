@@ -235,3 +235,16 @@ fn a_long_login_reply_is_refused() {
     });
     assert!(RpcClient::connect(&session).is_err());
 }
+
+#[test]
+fn json_that_is_not_a_request_gets_the_invalid_request_code() {
+    let (_, replies) = exchange_with_server(|session| {
+        let token = serde_json::to_string(&session.token).unwrap();
+        let login = format!(
+            r#"{{"jsonrpc":"2.0","id":1,"method":"session.authenticate","params":{{"token":{token}}}}}"#
+        );
+        format!("{login}\n{{\"method\":\"x\"}}\n")
+    });
+    let last = replies.lines().last().unwrap_or_default();
+    assert!(last.contains("-32600"), "{replies}");
+}
