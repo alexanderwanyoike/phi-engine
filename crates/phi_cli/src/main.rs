@@ -102,9 +102,11 @@ fn handle_new(args: &[String]) {
 fn split_project(args: &[String]) -> (&Path, Vec<&str>) {
     let mut project_dir = Path::new(".");
     let mut rest: Vec<&str> = args.iter().map(String::as_str).collect();
-    if rest.first() == Some(&"--project") && rest.len() > 1 {
-        project_dir = Path::new(&args[1]);
-        rest.drain(..2);
+    if let Some(index) = rest.iter().position(|&arg| arg == "--project") {
+        if let Some(&dir) = rest.get(index + 1) {
+            project_dir = Path::new(dir);
+            rest.drain(index..=index + 1);
+        }
     }
     (project_dir, rest)
 }
