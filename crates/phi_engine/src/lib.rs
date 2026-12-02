@@ -7,7 +7,9 @@ mod key_map;
 mod live_tools;
 mod project;
 mod renderer_start;
+#[cfg(not(target_arch = "wasm32"))]
 mod runner;
+#[cfg(not(target_arch = "wasm32"))]
 mod scene_files;
 mod window;
 mod windowed_host;
@@ -26,11 +28,13 @@ pub use phi_scene as scene;
 pub use phi_script as script;
 
 pub use project::{LoadedProject, ProjectError, ProjectManifest, ProjectMeta, WindowMeta};
+#[cfg(not(target_arch = "wasm32"))]
 pub use runner::{init_logging, run_project, RunMode};
 pub use window::{run_windowed, WindowConfig};
 
 pub mod prelude {
     pub use crate::project::{LoadedProject, ProjectManifest};
+    #[cfg(not(target_arch = "wasm32"))]
     pub use crate::runner::{run_project, RunMode};
     pub use crate::window::{run_windowed, WindowConfig};
     pub use phi_audio::{AudioPlugin, AudioStats, PlaySoundEvent, SoundEffect};

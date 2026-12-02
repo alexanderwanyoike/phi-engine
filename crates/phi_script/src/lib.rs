@@ -2,15 +2,17 @@
 //!
 //! Executes Unity/Godot-style `Component` classes (`onStart`, `onFixedUpdate`, `onUpdate`,
 //! `onDestroy`) cleanly across `Stage::FixedUpdate` and `Stage::Update`, backed by embedded
-//! QuickJS on desktop, with multi-file hot-reload. The WebAssembly build has no script host
-//! yet, so it does not run scripts.
+//! QuickJS on desktop, with multi-file hot-reload. In a browser, the scripts run in the
+//! JavaScript engine of the page. Each target compiles one script host.
 
-#[cfg(not(target_arch = "wasm32"))]
 mod bridge;
+#[cfg(target_arch = "wasm32")]
+mod browser_host;
+#[cfg(target_arch = "wasm32")]
+mod page_scripts;
 #[cfg(not(target_arch = "wasm32"))]
 mod quickjs_host;
 mod script_source;
-#[cfg(not(target_arch = "wasm32"))]
 mod session;
 #[cfg(not(target_arch = "wasm32"))]
 mod transpile;
@@ -22,11 +24,16 @@ use std::path::PathBuf;
 use phi_core::{App, Plugin, Stage, World};
 use thiserror::Error;
 
-pub use crate::script_source::ScriptSource;
+#[cfg(target_arch = "wasm32")]
+use crate::browser_host::BrowserHost as ScriptHost;
+#[cfg(target_arch = "wasm32")]
+use crate::page_scripts::PageScripts as ScriptLoader;
 #[cfg(not(target_arch = "wasm32"))]
+use crate::quickjs_host::QuickJsHost as ScriptHost;
+pub use crate::script_source::ScriptSource;
 use crate::session::ScriptSession;
 #[cfg(not(target_arch = "wasm32"))]
-use crate::watched_scripts::WatchedScripts;
+use crate::watched_scripts::WatchedScripts as ScriptLoader;
 
 #[derive(Debug, Error)]
 pub enum ScriptError {
@@ -44,9 +51,7 @@ pub enum ScriptError {
 
 /// Live scripting runtime resource managed by `ScriptPlugin`.
 pub struct ScriptRuntime {
-    #[cfg(not(target_arch = "wasm32"))]
-    scripts: WatchedScripts,
-    #[cfg(not(target_arch = "wasm32"))]
+    scripts: ScriptLoader,
     session: Option<ScriptSession>,
     pub reload_count: u32,
     last_error: Option<String>,
@@ -56,12 +61,8 @@ pub struct ScriptRuntime {
 
 impl ScriptRuntime {
     pub fn new(source: ScriptSource) -> Self {
-        #[cfg(target_arch = "wasm32")]
-        let _ = source;
         Self {
-            #[cfg(not(target_arch = "wasm32"))]
-            scripts: WatchedScripts::new(source),
-            #[cfg(not(target_arch = "wasm32"))]
+            scripts: ScriptLoader::new(source),
             session: None,
             reload_count: 0,
             last_error: None,
@@ -77,7 +78,6 @@ impl ScriptRuntime {
         self.first_error.as_deref()
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn record_error(&mut self, error: String) {
         self.first_error.get_or_insert_with(|| error.clone());
         self.last_error = Some(error);
@@ -85,7 +85,6 @@ impl ScriptRuntime {
 
     /// Starts a new session when the scripts changed. The entities that the old session
     /// spawned go away.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn check_hot_reload(&mut self, world: &mut World) {
         let Some(loaded) = self.scripts.new_host() else {
             return;
@@ -107,10 +106,6 @@ impl ScriptRuntime {
         }
     }
 
-    #[cfg(target_arch = "wasm32")]
-    pub fn check_hot_reload(&mut self, _world: &mut World) {}
-
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn step_phase(&mut self, world: &mut World, phase: &'static str) {
         if let Some(session) = &mut self.session {
             if let Err(err) = session.step(world, phase) {
@@ -122,8 +117,6 @@ impl ScriptRuntime {
 }
 
 /// Plugin executing OOP TypeScript `Component` classes across `FixedUpdate` and `Update`.
-///
-/// Only the desktop build adds the step systems, because only the desktop has a script host.
 pub struct ScriptPlugin {
     pub source: ScriptSource,
 }
@@ -150,23 +143,20 @@ impl Plugin for ScriptPlugin {
             world.insert_resource(rt);
         });
 
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            app.add_system(Stage::FixedUpdate, |world| {
-                let Some(mut rt) = world.remove_resource::<ScriptRuntime>() else {
-                    return;
-                };
-                rt.step_phase(world, "fixed_update");
-                world.insert_resource(rt);
-            });
+        app.add_system(Stage::FixedUpdate, |world| {
+            let Some(mut rt) = world.remove_resource::<ScriptRuntime>() else {
+                return;
+            };
+            rt.step_phase(world, "fixed_update");
+            world.insert_resource(rt);
+        });
 
-            app.add_system(Stage::Update, |world| {
-                let Some(mut rt) = world.remove_resource::<ScriptRuntime>() else {
-                    return;
-                };
-                rt.step_phase(world, "update");
-                world.insert_resource(rt);
-            });
-        }
+        app.add_system(Stage::Update, |world| {
+            let Some(mut rt) = world.remove_resource::<ScriptRuntime>() else {
+                return;
+            };
+            rt.step_phase(world, "update");
+            world.insert_resource(rt);
+        });
     }
 }

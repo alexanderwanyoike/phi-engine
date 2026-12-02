@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+#[cfg(not(target_arch = "wasm32"))]
+use std::path::Path;
+use std::path::PathBuf;
 
 use phi_audio::AudioPlugin;
 use phi_core::App;
@@ -11,6 +13,7 @@ use phi_script::{ScriptPlugin, ScriptSource};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+#[cfg(not(target_arch = "wasm32"))]
 use crate::scene_files::read_scene_files;
 use crate::window::WindowConfig;
 
@@ -107,6 +110,7 @@ pub struct LoadedProject {
 
 impl LoadedProject {
     /// Reads the project files of a folder, and watches its scripts for changes.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn load(project_dir: impl AsRef<Path>) -> Result<Self, ProjectError> {
         let project_dir = project_dir.as_ref();
         let manifest_path = project_dir.join(MANIFEST_FILE);

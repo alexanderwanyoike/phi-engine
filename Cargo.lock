@@ -1830,6 +1830,7 @@ name = "phi_script"
 version = "0.2.0"
 dependencies = [
  "glam",
+ "js-sys",
  "phi_audio",
  "phi_core",
  "phi_input",
@@ -1839,6 +1840,7 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "tracing",
+ "wasm-bindgen",
 ]
 
 [[package]]
