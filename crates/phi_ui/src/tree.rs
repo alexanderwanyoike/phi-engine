@@ -8,6 +8,7 @@ pub struct UiTree {
     elements: HashMap<ElementId, Element>,
     children: HashMap<ElementId, Vec<ElementId>>,
     layers: Vec<ElementId>,
+    revision: u64,
 }
 
 impl UiTree {
@@ -31,6 +32,7 @@ impl UiTree {
             None => self.layers.push(id),
         }
         self.elements.insert(id, element);
+        self.revision += 1;
         Ok(())
     }
 
@@ -45,6 +47,7 @@ impl UiTree {
             return Err(UiTreeError::KindChange { id, from, to });
         }
         element.props = props;
+        self.revision += 1;
         Ok(())
     }
 
@@ -65,7 +68,13 @@ impl UiTree {
             self.elements.remove(&next);
             doomed.extend(self.children.remove(&next).unwrap_or_default());
         }
+        self.revision += 1;
         Ok(())
+    }
+
+    /// A number that changes with each change to the tree.
+    pub fn revision(&self) -> u64 {
+        self.revision
     }
 
     fn check_place(&self, id: ElementId, element: &Element) -> Result<(), UiTreeError> {

@@ -7,12 +7,20 @@ use crate::{ElementId, UiRect, UiTree, UiViewport};
 #[derive(Debug, Default)]
 pub struct UiLayout {
     rects: HashMap<ElementId, UiRect>,
+    /// The tree revision and the viewport of the last layout.
+    laid_out: Option<(u64, UiViewport)>,
 }
 
 impl UiLayout {
-    /// Lays out all visible layers. Returns true if a layout ran.
+    /// Lays out all visible layers if an element, the window or the text scale changed
+    /// after the last layout. Returns true if a layout ran.
     pub fn update(&mut self, tree: &UiTree, viewport: &UiViewport) -> bool {
+        let inputs = Some((tree.revision(), *viewport));
+        if self.laid_out == inputs {
+            return false;
+        }
         self.rects = lay_out(tree, viewport);
+        self.laid_out = inputs;
         true
     }
 
