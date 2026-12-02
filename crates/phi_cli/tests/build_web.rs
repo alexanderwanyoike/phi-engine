@@ -271,6 +271,19 @@ fn a_build_does_not_write_to_a_folder_with_other_files() {
 }
 
 #[test]
+fn a_build_does_not_remove_a_folder_with_a_files_json_of_another_program() {
+    let out = work_folder("other_files_json");
+    fs::write(out.join("files.json"), r#"{"files":[]}"#).expect("a file list of another program");
+    fs::write(out.join("notes.txt"), "keep me").expect("a file of the developer");
+
+    let output = build_web(&fixture("web_two_scenes"), &out);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "stderr: {stderr}");
+    assert!(stderr.contains("not empty"), "no clear error: {stderr}");
+    assert_eq!(files_in(&out), ["files.json", "notes.txt"]);
+}
+
+#[test]
 fn a_build_can_use_the_folder_of_a_build_that_failed() {
     let work = work_folder("after_failure");
     let bin = work.join("bin");
