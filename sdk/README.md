@@ -1,0 +1,45 @@
+# phi-engine
+
+The TypeScript SDK for games made with [Phi Engine](https://github.com/alexanderwanyoike/phi-engine).
+
+A Phi game is a folder with a `phi.toml` file, scenes in JSON and TypeScript components. The `phi` command runs the game. This package gives the classes and types that the components use.
+
+The package contains only TypeScript source files. Phi bundles the scripts of a game when it runs the game, so the package has no build step.
+
+## Install
+
+```bash
+yarn add phi-engine
+```
+
+## Write a component
+
+A component is a class that extends `Component`. Phi calls its lifecycle methods, such as `onUpdate`. Register each component in `scripts/index.ts`.
+
+```ts
+import { Component, registerComponents } from 'phi-engine';
+
+/** Turns its entity at a constant speed. */
+export class Spinner extends Component {
+  public speed = 1.5;
+
+  override onUpdate(dt: number): void {
+    this.transform2d.rotation += this.speed * dt;
+  }
+}
+
+registerComponents({ Spinner });
+```
+
+An entity in a scene uses the component by its name. The `props` set the public fields.
+
+```json
+"scripts": [{ "component": "Spinner", "props": { "speed": 3 } }]
+```
+
+## Learn more
+
+- [Website](https://alexanderwanyoike.github.io/phi-engine/)
+- [Game guide](https://alexanderwanyoike.github.io/phi-engine/guide)
+- [SDK reference](https://alexanderwanyoike.github.io/phi-engine/sdk)
+- [Repository](https://github.com/alexanderwanyoike/phi-engine)
