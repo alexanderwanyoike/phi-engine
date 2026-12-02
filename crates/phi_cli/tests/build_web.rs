@@ -24,18 +24,40 @@ fn work_folder(name: &str) -> PathBuf {
     folder
 }
 
-/// A copy of a fixture outside the repository, so that it cannot find the repository
-/// node_modules.
-fn project_outside_repository(fixture_name: &str, name: &str) -> PathBuf {
-    let project = std::env::temp_dir().join(format!("phi-build-web-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&project);
-    let source = fixture(fixture_name);
+/// Copies the files of a fixture project to a new folder.
+fn copy_fixture(name: &str, project: &Path) {
+    let source = fixture(name);
     for file in files_in(&source) {
         let target = project.join(&file);
         fs::create_dir_all(target.parent().expect("a folder")).expect("the project folder");
         fs::copy(source.join(&file), &target).expect("a copy of the fixture file");
     }
+}
+
+/// A copy of a fixture outside the repository, so that it cannot find the repository
+/// node_modules.
+fn project_outside_repository(fixture_name: &str, name: &str) -> PathBuf {
+    let project = std::env::temp_dir().join(format!("phi-build-web-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&project);
+    copy_fixture(fixture_name, &project);
     project
+}
+
+/// Writes a shell script as a program in the folder.
+fn fake_tool(folder: &Path, name: &str, script: &str) {
+    fs::create_dir_all(folder).expect("the tools folder");
+    let file = folder.join(name);
+    fs::write(&file, format!("#!/bin/sh\n{script}\n")).expect("the fake tool");
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).expect("an executable");
+}
+
+/// PATH with the folder first, so that its programs come before the real ones.
+fn path_with_first(folder: PathBuf) -> OsString {
+    let mut folders = vec![folder];
+    folders.extend(std::env::split_paths(
+        &std::env::var_os("PATH").unwrap_or_default(),
+    ));
+    std::env::join_paths(folders).expect("a PATH")
 }
 
 fn build_web(project: &Path, out: &Path) -> Output {
@@ -167,21 +189,10 @@ fn a_package_of_another_script_protocol_gives_an_error_that_says_what_to_install
 fn a_wasm_bindgen_of_another_version_gives_an_error_that_says_what_to_install() {
     let work = work_folder("wasm_bindgen_version");
     let tools = work.join("bin");
-    fs::create_dir_all(&tools).expect("the tools folder");
-    let fake = tools.join("wasm-bindgen");
-    fs::write(&fake, "#!/bin/sh\necho 'wasm-bindgen 0.2.1'\n").expect("the fake wasm-bindgen");
-    fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).expect("an executable");
-    let mut path = vec![tools];
-    path.extend(std::env::split_paths(
-        &std::env::var_os("PATH").unwrap_or_default(),
-    ));
+    fake_tool(&tools, "wasm-bindgen", "echo 'wasm-bindgen 0.2.1'");
     let out = work.join("web");
 
-    let output = build_web_with_path(
-        &fixture("web_two_scenes"),
-        &out,
-        std::env::join_paths(path).expect("a PATH"),
-    );
+    let output = build_web_with_path(&fixture("web_two_scenes"), &out, path_with_first(tools));
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "stderr: {stderr}");
     assert!(
@@ -231,12 +242,7 @@ fn a_build_above_the_size_limit_in_phi_toml_fails_after_it_shows_the_sizes() {
     let work = work_folder("size_limit");
     // In the work folder, the project finds the phi-engine package of the repository.
     let project = work.join("game");
-    let source = fixture("web_two_scenes");
-    for file in files_in(&source) {
-        let target = project.join(&file);
-        fs::create_dir_all(target.parent().expect("a folder")).expect("the project folder");
-        fs::copy(source.join(&file), &target).expect("a copy of the fixture file");
-    }
+    copy_fixture("web_two_scenes", &project);
     let mut manifest = fs::read_to_string(project.join("phi.toml")).expect("phi.toml");
     manifest.push_str("\n[web]\nmax_gzip_kb = 1\n");
     fs::write(project.join("phi.toml"), manifest).expect("the limit in phi.toml");
@@ -268,23 +274,16 @@ fn a_build_does_not_write_to_a_folder_with_other_files() {
 fn a_build_can_use_the_folder_of_a_build_that_failed() {
     let work = work_folder("after_failure");
     let bin = work.join("bin");
-    fs::create_dir_all(&bin).expect("the tools folder");
     // This wasm-opt gives its version, and then fails after the build wrote the game files.
-    let fake = bin.join("wasm-opt");
-    fs::write(
-        &fake,
-        "#!/bin/sh\n[ \"$1\" = --version ] && echo 'wasm-opt version 0' && exit 0\nexit 1\n",
-    )
-    .expect("the fake wasm-opt");
-    fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).expect("an executable");
-    let mut path = vec![bin];
-    path.extend(std::env::split_paths(
-        &std::env::var_os("PATH").unwrap_or_default(),
-    ));
+    fake_tool(
+        &bin,
+        "wasm-opt",
+        "[ \"$1\" = --version ] && echo 'wasm-opt version 0' && exit 0\nexit 1",
+    );
     let out = work.join("web");
     let project = fixture("web_two_scenes");
 
-    let failed = build_web_with_path(&project, &out, std::env::join_paths(path).expect("a PATH"));
+    let failed = build_web_with_path(&project, &out, path_with_first(bin));
     assert_eq!(
         failed.status.code(),
         Some(1),
