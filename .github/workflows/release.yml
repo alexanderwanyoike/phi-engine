@@ -15,19 +15,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # The full history has origin/main, so the next step can find the tagged commit on it.
+          # The full history has origin/main, so a later step can find the tagged commit on it.
           fetch-depth: 0
-      - name: Check that the tagged commit is on main
-        run: |
-          if ! git merge-base --is-ancestor HEAD origin/main; then
-            echo "::error::Tag $GITHUB_REF_NAME is not on main. Tag a merge commit of a release PR."
-            exit 1
-          fi
       - name: Check that the tag is the SDK version
         run: |
           version="$(node -p "require('./sdk/package.json').version")"
           if [ "$GITHUB_REF_NAME" != "v$version" ]; then
             echo "::error::Tag $GITHUB_REF_NAME does not agree with sdk/package.json version $version."
+            exit 1
+          fi
+      - name: Check that the tagged commit is on main
+        run: |
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::Tag $GITHUB_REF_NAME is not on main. Tag a merge commit of a release PR."
             exit 1
           fi
       # No dependency cache, so a cache from another workflow cannot change what this job publishes.
