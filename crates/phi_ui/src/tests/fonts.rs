@@ -74,3 +74,26 @@ fn a_project_file_that_is_not_a_font_gives_an_error_with_its_path() {
         "no path in: {message}"
     );
 }
+
+#[test]
+fn the_interface_has_only_the_bundled_fonts_and_the_fonts_of_the_project() {
+    let faces = |fonts: &mut UiFonts| -> Vec<String> {
+        fonts
+            .system_mut()
+            .db()
+            .faces()
+            .map(|face| face.post_script_name.clone())
+            .collect()
+    };
+    assert_eq!(
+        faces(&mut UiFonts::new()),
+        ["HankenGrotesk-Regular", "HankenGrotesk-SemiBold"]
+    );
+
+    let project_font = PathBuf::from(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/fonts/HankenGrotesk-SemiBold.ttf"
+    ));
+    let mut fonts = UiFonts::with_files(&[project_font]).expect("the project font loads");
+    assert_eq!(faces(&mut fonts).len(), 3);
+}
