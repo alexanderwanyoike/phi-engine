@@ -80,11 +80,13 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
         }
         RunMode::Windowed { rpc } => {
             let app = project.build_app(false)?;
-            let rpc = rpc
+            let remote_control = rpc
                 .then(|| start_rpc_server(&project.root_dir, width, height))
                 .transpose()?;
-            let session = rpc.as_ref().map(|(server, _)| server.session().clone());
-            let (rpc_server, _lock) = rpc.unzip();
+            let session = remote_control
+                .as_ref()
+                .map(|(server, _)| server.session().clone());
+            let (rpc_server, _lock) = remote_control.unzip();
             run_windowed(
                 app,
                 WindowConfig {
