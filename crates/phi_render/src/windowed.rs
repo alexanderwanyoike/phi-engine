@@ -12,7 +12,7 @@ pub struct WindowedRenderer {
     device: wgpu::Device,
     queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
-    view_format: wgpu::TextureFormat,
+    formats: SurfaceFormats,
     pipeline: HdrPipeline,
 }
 
@@ -71,7 +71,7 @@ impl WindowedRenderer {
             device,
             queue,
             config,
-            view_format: formats.view,
+            formats,
             pipeline,
         })
     }
@@ -89,7 +89,7 @@ impl WindowedRenderer {
     pub fn render(&mut self, world: &World) -> Result<(), RenderError> {
         let frame = self.surface.get_current_texture()?;
         let view = frame.texture.create_view(&wgpu::TextureViewDescriptor {
-            format: Some(self.view_format),
+            format: Some(self.formats.view),
             ..Default::default()
         });
         self.pipeline
