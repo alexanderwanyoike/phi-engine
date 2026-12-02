@@ -10,7 +10,7 @@
   },
   "type": "module",
   "files": [
-    "*.ts",
+    "**/*.ts",
     "README.md"
   ],
   "exports": {

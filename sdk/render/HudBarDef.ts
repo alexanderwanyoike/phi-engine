@@ -1,4 +1,4 @@
-import type { Color } from './Color';
+import type { Color } from '../math/Color';
 
 export interface HudBarDef {
   x: number;

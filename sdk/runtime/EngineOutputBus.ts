@@ -1,5 +1,5 @@
-import type { HudBarDef } from './HudBarDef';
-import type { SoundName } from './SoundName';
+import type { HudBarDef } from '../render/HudBarDef';
+import type { SoundName } from '../audio/SoundName';
 
 export interface EngineOutputBus {
   playSound(sound: SoundName): void;

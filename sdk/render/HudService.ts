@@ -1,4 +1,4 @@
-import type { EngineOutputBus } from './EngineOutputBus';
+import type { EngineOutputBus } from '../runtime/EngineOutputBus';
 import type { HudBarDef } from './HudBarDef';
 
 export class HudService {

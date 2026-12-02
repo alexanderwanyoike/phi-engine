@@ -1,4 +1,4 @@
-import type { Color } from './Color';
+import type { Color } from '../math/Color';
 import type { Component, ComponentClass, ComponentSpec } from './Component';
 import type { Entity } from './Entity';
 import type { MeshShape3D } from './Mesh3D';
