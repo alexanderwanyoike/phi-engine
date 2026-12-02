@@ -111,3 +111,20 @@ fn start_rpc_server(
         .map_err(ProjectError::Rpc)?;
     Ok(server)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_second_game_does_not_replace_a_running_session() {
+        let project = std::env::temp_dir().join(format!("phi-second-game-{}", std::process::id()));
+        std::fs::create_dir_all(&project).unwrap();
+        let first = start_rpc_server(&project, 64, 64).unwrap();
+        let second = start_rpc_server(&project, 64, 64);
+        assert!(second.is_err(), "the second game replaced the session");
+        let saved = phi_rpc::RpcSession::load(&project).unwrap();
+        assert_eq!(saved.addr, first.session().addr);
+        let _ = std::fs::remove_dir_all(&project);
+    }
+}
