@@ -1,11 +1,11 @@
-use std::fs::{self, OpenOptions};
-use std::io::{self, Write};
+use std::fs;
+use std::io;
 use std::net::SocketAddr;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::data_folder::{create_data_folder, data_folder, remove_entry};
+use crate::data_folder::{create_data_folder, data_folder, write_new_file};
 use crate::token::RpcToken;
 
 const SESSION_FILE: &str = "rpc.json";
@@ -21,13 +21,7 @@ impl RpcSession {
     /// Saves the session in the project, so that `phi rpc` and the MCP bridge can find it.
     pub fn save(&self, project_dir: &Path) -> io::Result<()> {
         let path = create_data_folder(project_dir)?.join(SESSION_FILE);
-        // A new file does not keep the permissions of the old one, and is not a symbolic link.
-        remove_entry(&path)?;
-        let mut options = OpenOptions::new();
-        options.write(true).create_new(true);
-        #[cfg(unix)]
-        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-        options.open(path)?.write_all(&serde_json::to_vec(self)?)
+        write_new_file(&path, &serde_json::to_vec(self)?, true)
     }
 
     pub fn load(project_dir: &Path) -> io::Result<Self> {
