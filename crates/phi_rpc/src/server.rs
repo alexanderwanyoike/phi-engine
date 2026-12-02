@@ -62,6 +62,9 @@ impl RpcTcpServer {
                     };
                     if waiting.fetch_add(1, Ordering::SeqCst) >= MAX_WAITING_CLIENTS {
                         waiting.fetch_sub(1, Ordering::SeqCst);
+                        let busy = RpcResponse::err(Value::Null, -32002, "the server is busy");
+                        let mut stream = stream;
+                        let _ = send(&mut stream, &busy);
                         continue;
                     }
                     let conn_tx = tx.clone();
