@@ -1,4 +1,4 @@
-//! The GPU adapter that all headless renderers in the process share.
+//! The GPU adapter that all headless renderers in the process share, and the device limits of all renderers.
 
 /// Gives the headless adapter of the process, or `None` if it has no adapter.
 ///
