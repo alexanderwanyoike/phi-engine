@@ -1,0 +1,77 @@
+//! Tests how a pause changes the schedule of `App::tick`.
+
+use std::ops::Range;
+
+use phi_core::{App, PauseReason, Stage, Time};
+
+/// The input of one frame, which the fixed updates read.
+#[derive(Default)]
+struct Steer(f32);
+
+/// A body that the fixed updates move with the input.
+#[derive(Default, Debug, Clone, Copy, PartialEq)]
+struct Body {
+    position: f32,
+    velocity: f32,
+    fixed_steps: u32,
+}
+
+fn app() -> App {
+    let mut app = App::new();
+    app.insert_resource(Steer::default())
+        .insert_resource(Body::default());
+    app.add_system(Stage::FixedUpdate, |world| {
+        let dt = world.get_resource::<Time>().unwrap().fixed_dt;
+        let steer = world.get_resource::<Steer>().unwrap().0;
+        let body = world.get_resource_mut::<Body>().unwrap();
+        body.velocity += steer * dt;
+        body.position += body.velocity * dt;
+        body.fixed_steps += 1;
+    });
+    app
+}
+
+/// Frame times that do not divide into fixed steps, so the fixed updates keep time from one
+/// frame to the next.
+fn frame_time(frame: usize) -> f32 {
+    [1.0 / 50.0, 1.0 / 75.0, 1.0 / 144.0, 1.0 / 30.0][frame % 4]
+}
+
+fn steer(frame: usize) -> f32 {
+    ((frame * 7) % 11) as f32 - 5.0
+}
+
+/// Plays the frames with the input that each frame gives.
+fn play(app: &mut App, frames: Range<usize>) {
+    for frame in frames {
+        app.world.get_resource_mut::<Steer>().unwrap().0 = steer(frame);
+        app.tick(frame_time(frame));
+    }
+}
+
+fn set_paused(app: &mut App, paused: Option<PauseReason>) {
+    app.world.get_resource_mut::<Time>().unwrap().paused = paused;
+}
+
+fn body(app: &App) -> Body {
+    *app.world.get_resource::<Body>().unwrap()
+}
+
+#[test]
+fn the_same_input_with_and_without_a_pause_gives_the_same_fixed_update_results() {
+    let mut unpaused = app();
+    play(&mut unpaused, 0..120);
+
+    let mut paused = app();
+    play(&mut paused, 0..50);
+    set_paused(&mut paused, Some(PauseReason::Game));
+    for frame in 0..40 {
+        // The input during the pause must not reach the fixed updates.
+        paused.world.get_resource_mut::<Steer>().unwrap().0 = 9.0;
+        paused.tick(frame_time(frame));
+    }
+    set_paused(&mut paused, None);
+    play(&mut paused, 50..120);
+
+    assert_eq!(body(&paused), body(&unpaused));
+}
