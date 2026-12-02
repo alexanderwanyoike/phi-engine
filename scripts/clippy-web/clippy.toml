@@ -1,0 +1,6 @@
+# Clippy reads this file only in the WebAssembly check (scripts/clippy-web.sh).
+# On the desktop, web_time::Instant is std::time::Instant, so this rule in a root
+# clippy.toml would also refuse web_time::Instant there.
+disallowed-types = [
+    { path = "std::time::Instant", reason = "Instant::now() stops the program in a browser. Use web_time::Instant." },
+]
