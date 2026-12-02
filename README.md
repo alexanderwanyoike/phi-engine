@@ -25,9 +25,10 @@ cargo run -p phi_cli -- run examples/crystal_runner_3d
 # Play Lampwarden (light all five lamps before your oil runs out)
 cargo run -p phi_cli -- run examples/lampwarden
 
-# Make a new project from a template (2d by default; --list shows them)
-cargo run -p phi_cli -- new --list
-cargo run -p phi_cli -- new my-game --template 3d
+# Install the phi command, then make a new project outside the repository
+# (2d by default; --list shows the templates)
+cargo install --locked --path crates/phi_cli
+cd .. && phi new my-game --template 3d
 ```
 
 ## How a Phi Game Is Structured
