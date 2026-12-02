@@ -30,9 +30,16 @@ impl RpcSession {
         RpcClient::connect(self).is_ok()
     }
 
-    /// Removes the session file of the project, if it exists.
+    /// Removes the session file of the project if it is the file of this session. A different game
+    /// can use the file now.
     pub fn remove_from(&self, project_dir: &Path) -> io::Result<()> {
-        remove_entry(&data_folder(project_dir).join(SESSION_FILE))
+        match Self::load(project_dir) {
+            Ok(saved) if saved.addr == self.addr && saved.token.matches_token(&self.token) => {
+                remove_entry(&data_folder(project_dir).join(SESSION_FILE))
+            }
+            Err(err) if err.kind() != io::ErrorKind::NotFound => Err(err),
+            _ => Ok(()),
+        }
     }
 
     pub fn load(project_dir: &Path) -> io::Result<Self> {

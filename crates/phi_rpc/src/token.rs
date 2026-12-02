@@ -17,6 +17,10 @@ impl RpcToken {
     pub fn matches(&self, candidate: &str) -> bool {
         self.0.as_bytes().ct_eq(candidate.as_bytes()).into()
     }
+
+    pub fn matches_token(&self, other: &RpcToken) -> bool {
+        self.matches(&other.0)
+    }
 }
 
 /// Keeps the secret out of logs.

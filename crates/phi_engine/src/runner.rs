@@ -94,9 +94,10 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
                 },
             );
             if let Some(session) = session {
-                session
-                    .remove_from(&project.root_dir)
-                    .map_err(ProjectError::Rpc)?;
+                // The game has closed, so this is not an error of the game.
+                if let Err(err) = session.remove_from(&project.root_dir) {
+                    tracing::warn!(%err, "Could not remove the RPC session file");
+                }
             }
         }
     }
