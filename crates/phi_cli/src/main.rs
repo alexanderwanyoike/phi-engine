@@ -238,6 +238,20 @@ mod tests {
     }
 
     #[test]
+    fn phi_rpc_needs_a_running_game() {
+        let project = std::env::temp_dir().join(format!("phi-cli-no-game-{}", std::process::id()));
+        std::fs::create_dir_all(&project).unwrap();
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let old = RpcSession {
+            addr: listener.local_addr().unwrap(),
+            token: phi_rpc::RpcToken::generate().unwrap(),
+        };
+        old.save(&project).unwrap();
+        assert!(find_session(&project).is_err(), "phi rpc used a session with no game");
+        let _ = std::fs::remove_dir_all(&project);
+    }
+
+    #[test]
     fn the_project_option_needs_one_value() {
         let without_value: Vec<String> = ["state", "--project"].map(String::from).to_vec();
         assert!(split_project(&without_value).is_err());
