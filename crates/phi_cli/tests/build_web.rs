@@ -16,10 +16,20 @@ fn fixture(name: &str) -> PathBuf {
         .join(name)
 }
 
+/// Removes a folder of an earlier test run, if there is one.
+fn remove_old(folder: &Path) {
+    match fs::remove_dir_all(folder) {
+        Err(err) if err.kind() != std::io::ErrorKind::NotFound => {
+            panic!("cannot remove {}: {err}", folder.display())
+        }
+        _ => {}
+    }
+}
+
 /// An empty folder for one test. `name` keeps the tests that run at the same time apart.
 fn work_folder(name: &str) -> PathBuf {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("build_web_{name}"));
-    let _ = fs::remove_dir_all(&folder);
+    remove_old(&folder);
     fs::create_dir_all(&folder).expect("the work folder");
     folder
 }
@@ -38,7 +48,7 @@ fn copy_fixture(name: &str, project: &Path) {
 /// node_modules.
 fn project_outside_repository(fixture_name: &str, name: &str) -> PathBuf {
     let project = std::env::temp_dir().join(format!("phi-build-web-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&project);
+    remove_old(&project);
     copy_fixture(fixture_name, &project);
     project
 }
