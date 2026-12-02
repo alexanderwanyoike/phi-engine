@@ -35,7 +35,7 @@ export class Entity {
   public _alive = true;
 
   /** @internal */
-  public readonly _components: Component[] = [];
+  public readonly components: Component[] = [];
 
   private readonly scene: SceneAccessor;
 
@@ -73,12 +73,12 @@ export class Entity {
     if (props) {
       Object.assign(instance, props);
     }
-    this._components.push(instance);
+    this.components.push(instance);
     return instance;
   }
 
   getComponent<T extends Component>(ctor: ComponentConstructor<T>): T | null {
-    for (const c of this._components) {
+    for (const c of this.components) {
       if (c instanceof ctor) {
         return c;
       }

@@ -146,7 +146,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
   destroy(entity: Entity): void {
     if (!entity._alive) return;
     entity._alive = false;
-    for (const comp of entity._components) {
+    for (const comp of entity.components) {
       comp.onDestroy();
     }
     this.entities.delete(entity.id);
@@ -324,7 +324,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
     for (const [id, ent] of Array.from(this.entities.entries())) {
       if (id > 0 && !liveIds.has(id)) {
         ent._alive = false;
-        for (const comp of ent._components) {
+        for (const comp of ent.components) {
           comp.onDestroy();
         }
         this.entities.delete(id);
@@ -438,7 +438,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
     // 1. Run onStart() for all newly attached components
     for (const ent of Array.from(this.entities.values())) {
       if (!ent._alive) continue;
-      for (const comp of ent._components) {
+      for (const comp of ent.components) {
         if (!comp._started) {
           comp._started = true;
           comp.onStart();
@@ -449,7 +449,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
     // 2. Execute phase lifecycle hook on all active components
     for (const ent of Array.from(this.entities.values())) {
       if (!ent._alive) continue;
-      for (const comp of ent._components) {
+      for (const comp of ent.components) {
         if (!ent._alive) break;
         if (payload.phase === 'fixed_update') {
           comp.onFixedUpdate(payload.fixed_dt);
