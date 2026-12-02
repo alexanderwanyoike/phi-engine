@@ -14,7 +14,7 @@ Import each name from its module, for example `import { Component } from 'phi-en
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | [`phi-engine/scene`](./reference/scene/)   | `Component`, `Entity`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight` |
 | [`phi-engine/math`](./reference/math/)     | `Vector2`, `Vector3`, `Color`                                                                                 |
-| [`phi-engine/game`](./reference/game/)     | `Time`                                                                                                        |
+| [`phi-engine/game`](./reference/game/)     | `Game`, `Time`                                                                                                |
 | [`phi-engine/input`](./reference/input/)   | `Input`                                                                                                       |
 | [`phi-engine/audio`](./reference/audio/)   | `Audio`, `SoundName`                                                                                          |
 | [`phi-engine/render`](./reference/render/) | `Camera`, `PostProcess`, `Hud`                                                                                |
@@ -25,12 +25,12 @@ Use the version of the package that is the same as the version of `phi`. The pac
 
 Extend [`Component`](./reference/scene/classes/Component.md) and add the methods that you need.
 
-| Method              | When it runs                                                        |
-| ------------------- | ------------------------------------------------------------------- |
-| `onStart()`         | One time, usually before the first update of the component          |
-| `onFixedUpdate(dt)` | 60 times for each second of game time, for movement and game rules  |
-| `onUpdate(dt)`      | One time for each frame, for the camera and visual changes          |
-| `onDestroy()`       | When a script destroys the entity, or after another tool removes it |
+| Method              | When it runs                                                                                                                                 |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `onStart()`         | One time, usually before the first update of the component                                                                                   |
+| `onFixedUpdate(dt)` | 60 times for each second of game time, for movement and game rules                                                                           |
+| `onUpdate(dt)`      | One time for each frame, for the camera and visual changes. While the game is paused, only on components with `static runsWhenPaused = true` |
+| `onDestroy()`       | When a script destroys the entity, or after another tool removes it                                                                          |
 
 ::: warning Start order
 If `onStart()` adds an entity, the components of that entity can get an update before their own `onStart()`. This can also occur when a script uses `addComponent()` on an existing entity. Before `onStart()` runs, do not use values that only it sets.
@@ -43,6 +43,7 @@ Use `this.entity` to get the entity. Use `this.scene` to find, add and remove en
 | Service                                                              | Use                                             |
 | -------------------------------------------------------------------- | ----------------------------------------------- |
 | [`Input`](./reference/input/interfaces/InputService.md)              | Read actions, axes, keys and the mouse position |
+| [`Game`](./reference/game/interfaces/GameService.md)                 | Pause and resume the game                       |
 | [`Time`](./reference/game/interfaces/TimeService.md)                 | Read the elapsed time and frame number          |
 | [`Camera`](./reference/render/interfaces/CameraService.md)           | Move the 2D or 3D camera                        |
 | [`Audio`](./reference/audio/interfaces/AudioService.md)              | Play one of the built-in sounds                 |

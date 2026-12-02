@@ -7,11 +7,34 @@ Phi Engine uses an **object-oriented Component model** similar to Unity (`MonoBe
 | Stage | Frequency | Component Hook | Typical Responsibility |
 | :--- | :--- | :--- | :--- |
 | `Startup` / spawn | Once per component | `onStart()` | Initial state, spawning starting entities |
-| `FixedUpdate` | Fixed 60 Hz (`dt = 1/60`) | `onFixedUpdate(dt)` | Movement, gravity, collisions, physics |
-| `Update` | Every rendered frame | `onUpdate(dt)` | Camera smoothing, animations, hit-flash, HUD |
+| `FixedUpdate` | Fixed 60 Hz (`dt = 1/60`), never while paused | `onFixedUpdate(dt)` | Movement, gravity, collisions, physics |
+| `Update` | Every rendered frame. While paused, only on components with `runsWhenPaused` | `onUpdate(dt)` | Camera smoothing, animations, hit-flash, HUD, menus |
 | Despawn | Once before removal | `onDestroy()` | Death bursts, dropping loot, cleanup |
 
 Each hook is optional. `Component` has no body for the hooks, so a class that extends `Component` directly must not call a hook on `super`.
+
+### Pause
+
+`Game.pause()` and `Game.resume()` in `phi-engine/game` send a `set_paused` command. Rust applies it after the step, so `Game.paused` changes on the next step. `Game.pauseReason` tells why the game is paused. It is `'game'` after `Game.pause()`, and `null` while the game runs.
+
+While the game is paused, Rust runs no `FixedUpdate` and the game time (`Time.elapsed`) does not increase. `Time.delta` still gives the frame time. Only the components with `static runsWhenPaused = true` get `onUpdate()`, so a pause menu must set it:
+
+```ts
+import { Game } from "phi-engine/game";
+import { Input } from "phi-engine/input";
+import { Component } from "phi-engine/scene";
+
+export class PauseMenu extends Component {
+  static runsWhenPaused = true;
+
+  override onUpdate(_dt: number): void {
+    if (Input.actionJustPressed("pause")) {
+      if (Game.paused) Game.resume();
+      else Game.pause();
+    }
+  }
+}
+```
 
 ## Writing a Component
 
@@ -21,7 +44,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | :--- | :--- |
 | `phi-engine/scene` | `Component`, `Entity`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight` and their types, such as `EntityBlueprint` and `SceneAccessor` |
 | `phi-engine/math` | `Vector2`, `Vector3`, `Color` |
-| `phi-engine/game` | `Time` |
+| `phi-engine/game` | `Game`, `Time` and the type `PauseReason` |
 | `phi-engine/input` | `Input` |
 | `phi-engine/audio` | `Audio`, `SoundName` |
 | `phi-engine/render` | `Camera`, `PostProcess`, and `Hud` until the interface elements replace it |
@@ -77,7 +100,7 @@ Register all component classes in `scripts/index.ts` via `registerComponents({ .
 2. The scripts add a new entity once and keep that copy. If a later error makes the step fail, Rust sends the entity again, but the scripts ignore the new data. If an error occurs while the scripts add an entity, they try to add it again in the next step.
 3. The scripts use the IDs only to find the entities that Rust added and that are now gone. If another tool removes an entity that a script added, the scripts still keep it.
 4. The scripts send an entity back only when one of its values changed. `sdk/runtime/EntityValues.ts` finds these changes. There is one exception. When a script adds an entity, the scripts send its full data in the spawn command, and then again in the next update.
-5. If a step fails, the scripts send the current values of the entities that they sent in that step. They do not repeat its other commands, such as spawn, destroy, camera, HUD, post-process and sound commands.
+5. If a step fails, the scripts send the current values of the entities that they sent in that step. They do not repeat its other commands, such as spawn, destroy, camera, HUD, post-process, pause and sound commands.
 
 ### Script Protocol Version
 
