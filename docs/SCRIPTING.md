@@ -54,7 +54,7 @@ Register all component classes in `scripts/index.ts` via `registerComponents({ .
 ## Desktop vs. WebAssembly Execution
 
 - **Desktop**: `phi_script` bundles `scripts/index.ts` and `sdk/` cleanly via `bun build --target=browser --format=cjs` into an embedded QuickJS host (`rquickjs`), watching the `scripts/` directory for automatic hot-reload.
-- **WebAssembly**: The exact same TypeScript SDK runs directly inside the browser's native JS engine with zero embedded JS VM overhead.
+- **WebAssembly**: Not done yet. The web build has no script host, so it does not run scripts. The browser script host of the Browser games HLDD (delivery item 3) will run the same TypeScript SDK in the JavaScript engine of the browser.
 
 ## How Data Moves Between Rust and the Scripts
 

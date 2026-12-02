@@ -2,7 +2,8 @@
 //!
 //! Executes Unity/Godot-style `Component` classes (`onStart`, `onFixedUpdate`, `onUpdate`,
 //! `onDestroy`) cleanly across `Stage::FixedUpdate` and `Stage::Update`, backed by embedded
-//! QuickJS on desktop and browser-native JS on WebAssembly, with multi-file hot-reload.
+//! QuickJS on desktop, with multi-file hot-reload. The WebAssembly build has no script host
+//! yet, so it does not run scripts.
 
 #[cfg(not(target_arch = "wasm32"))]
 mod bridge;
@@ -138,6 +139,8 @@ impl ScriptRuntime {
 }
 
 /// Plugin executing OOP TypeScript `Component` classes across `FixedUpdate` and `Update`.
+///
+/// Only the desktop build adds the step systems, because only the desktop has a script host.
 pub struct ScriptPlugin {
     pub entry_path: PathBuf,
 }
@@ -166,7 +169,6 @@ impl Plugin for ScriptPlugin {
             world.insert_resource(rt);
         });
 
-        // Only the desktop has a script host, so the web build has no step to run.
         #[cfg(not(target_arch = "wasm32"))]
         {
             app.add_system(Stage::FixedUpdate, |world| {
