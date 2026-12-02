@@ -19,7 +19,8 @@ pub fn start_in_canvas(
     listener: impl HostListener + 'static,
 ) -> Result<GameControl, HostError> {
     let event_loop = EventLoop::with_user_event().build()?;
-    event_loop.set_control_flow(ControlFlow::Poll);
+    // The page gives each frame through requestAnimationFrame, so a poll only uses the CPU.
+    event_loop.set_control_flow(ControlFlow::Wait);
     // The page sets the size of the canvas.
     let attributes = Window::default_attributes()
         .with_title(&config.title)
