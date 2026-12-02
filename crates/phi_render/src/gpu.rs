@@ -42,9 +42,7 @@ fn choose_headless_adapter() -> Option<wgpu::Adapter> {
 
 /// The device limits that a renderer asks for on an adapter with these limits.
 ///
-/// The base is the WebGL2 set because a WebGL2 adapter has no storage buffers
-/// or compute, and the web build draws with WebGL2. The texture sizes come
-/// from the adapter, so a large window or canvas is not limited to 2048 pixels.
+/// docs/RENDERING.md (Graphics Start) gives the reason for the WebGL2 base.
 pub(crate) fn required_limits(adapter_limits: wgpu::Limits) -> wgpu::Limits {
     wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter_limits)
 }
