@@ -1,13 +1,13 @@
-import { Mesh3D, PointLight, Sprite2D, Transform2D, Transform3D } from "./components";
+import { Mesh3D, PointLight, Sprite2D, Transform2D, Transform3D } from './components';
 import {
   type Component,
   type ComponentConstructor,
   Entity,
   type EntityBlueprint,
   type SceneAccessor,
-} from "./entity";
-import { EntityValues } from "./EntityValues";
-import { Color } from "./math";
+} from './entity';
+import { EntityValues } from './EntityValues';
+import { Color } from './math';
 import {
   Audio,
   Camera,
@@ -19,18 +19,36 @@ import {
   PostProcess,
   type SoundName,
   Time,
-} from "./services";
+} from './services';
 
 interface WireEntity {
   id: number;
   name: string | null;
   tag: string | null;
-  transform2d?: { x: number; y: number; rotation: number; scale_x: number; scale_y: number; z: number };
-  sprite2d?: { color: [number, number, number, number]; emissive: number; shape: string; visible: boolean };
+  transform2d?: {
+    x: number;
+    y: number;
+    rotation: number;
+    scale_x: number;
+    scale_y: number;
+    z: number;
+  };
+  sprite2d?: {
+    color: [number, number, number, number];
+    emissive: number;
+    shape: string;
+    visible: boolean;
+  };
   transform3d?: {
-    x: number; y: number; z: number;
-    rot_x: number; rot_y: number; rot_z: number;
-    scale_x: number; scale_y: number; scale_z: number;
+    x: number;
+    y: number;
+    z: number;
+    rot_x: number;
+    rot_y: number;
+    rot_z: number;
+    scale_x: number;
+    scale_y: number;
+    scale_z: number;
   };
   mesh3d?: {
     shape: string;
@@ -46,7 +64,7 @@ interface WireEntity {
 }
 
 interface StepInputWire {
-  phase: "fixed_update" | "update";
+  phase: 'fixed_update' | 'update';
   dt: number;
   fixed_dt: number;
   elapsed: number;
@@ -91,7 +109,9 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   spawn(blueprint: EntityBlueprint): Entity {
     const id = this.nextLocalId--;
-    const entity = new Entity(id, blueprint.name ?? "", blueprint.tag ?? "", this, (m) => this.log(m));
+    const entity = new Entity(id, blueprint.name ?? '', blueprint.tag ?? '', this, (m) =>
+      this.log(m),
+    );
 
     if (blueprint.transform2d || blueprint.sprite2d) {
       entity.transform2d = new Transform2D(blueprint.transform2d);
@@ -111,7 +131,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
       entity.pointLight = new PointLight(
         blueprint.pointLight.color,
         blueprint.pointLight.intensity,
-        blueprint.pointLight.radius
+        blueprint.pointLight.radius,
       );
     }
 
@@ -134,7 +154,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
     }
     this.entities.delete(entity.id);
     this.sharedValues.delete(entity.id);
-    this.pendingCommands.push({ op: "despawn", id: entity.id });
+    this.pendingCommands.push({ op: 'despawn', id: entity.id });
   }
 
   findByName(name: string): Entity | null {
@@ -169,20 +189,20 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
   // --- EngineOutputBus ---
 
   playSound(sound: SoundName): void {
-    this.pendingCommands.push({ op: "play_sound", sound });
+    this.pendingCommands.push({ op: 'play_sound', sound });
   }
 
   setCamera2D(x: number, y: number, halfHeight?: number): void {
-    this.pendingCommands.push({ op: "set_camera_2d", x, y, half_height: halfHeight ?? null });
+    this.pendingCommands.push({ op: 'set_camera_2d', x, y, half_height: halfHeight ?? null });
   }
 
   setCamera3D(
     pos: [number, number, number],
     target: [number, number, number],
-    fovDegrees?: number
+    fovDegrees?: number,
   ): void {
     this.pendingCommands.push({
-      op: "set_camera_3d",
+      op: 'set_camera_3d',
       position: pos,
       target,
       fov_y_degrees: fovDegrees ?? null,
@@ -191,7 +211,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   setHud(bars: HudBarDef[], statusTitle?: string): void {
     this.pendingCommands.push({
-      op: "set_hud",
+      op: 'set_hud',
       bars: bars.map((b) => ({
         x: b.x,
         y: b.y,
@@ -207,7 +227,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   setPostProcess(patch: { bloomIntensity?: number; saturation?: number; exposure?: number }): void {
     this.pendingCommands.push({
-      op: "set_post_process",
+      op: 'set_post_process',
       bloom_intensity: patch.bloomIntensity ?? null,
       saturation: patch.saturation ?? null,
       exposure: patch.exposure ?? null,
@@ -215,7 +235,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
   }
 
   log(message: string): void {
-    this.pendingCommands.push({ op: "log", message: String(message) });
+    this.pendingCommands.push({ op: 'log', message: String(message) });
   }
 
   // --- Host Bridge Execution ---
@@ -229,7 +249,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
   }
 
   private addWorldEntity(we: WireEntity): void {
-    const entity = new Entity(we.id, we.name ?? "", we.tag ?? "", this, (m) => this.log(m));
+    const entity = new Entity(we.id, we.name ?? '', we.tag ?? '', this, (m) => this.log(m));
     if (we.transform2d) {
       entity.transform2d = new Transform2D({
         x: we.transform2d.x,
@@ -246,7 +266,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
       entity.sprite2d = new Sprite2D({
         color: new Color(c[0], c[1], c[2], c[3]),
         emissive: we.sprite2d.emissive,
-        shape: we.sprite2d.shape as Sprite2D["shape"],
+        shape: we.sprite2d.shape as Sprite2D['shape'],
         visible: we.sprite2d.visible,
       });
     }
@@ -268,7 +288,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
       const a = we.mesh3d.albedo;
       const em = we.mesh3d.emissive;
       entity.mesh3d = new Mesh3D({
-        shape: we.mesh3d.shape as Mesh3D["shape"],
+        shape: we.mesh3d.shape as Mesh3D['shape'],
         albedo: new Color(a[0], a[1], a[2], a[3]),
         metallic: we.mesh3d.metallic,
         roughness: we.mesh3d.roughness,
@@ -282,7 +302,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
       entity.pointLight = new PointLight(
         new Color(pc[0], pc[1], pc[2], pc[3]),
         we.point_light.intensity,
-        we.point_light.radius
+        we.point_light.radius,
       );
     }
     // Store the values from Rust now, because component properties can change them.
@@ -322,7 +342,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
       if (!e._alive) continue;
       if (this.hasChanged(e)) {
         this.lastSentIds.push(e.id);
-        this.pendingCommands.push({ op: "sync_entity", id: e.id, ...this.serializeEntity(e) });
+        this.pendingCommands.push({ op: 'sync_entity', id: e.id, ...this.serializeEntity(e) });
       }
     }
   }
@@ -344,7 +364,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   private serializeSpawn(e: Entity): OutCommand {
     return {
-      op: "spawn",
+      op: 'spawn',
       local_id: e.id,
       name: e.name || null,
       tag: e.tag || null,
@@ -434,7 +454,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
       if (!ent._alive) continue;
       for (const comp of ent._components) {
         if (!ent._alive) break;
-        if (payload.phase === "fixed_update") {
+        if (payload.phase === 'fixed_update') {
           comp.onFixedUpdate(payload.fixed_dt);
         } else {
           comp.onUpdate(payload.dt);

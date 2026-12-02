@@ -1,15 +1,6 @@
-import {
-  Audio,
-  Camera,
-  Color,
-  Component,
-  Hud,
-  Input,
-  Time,
-  Vector2,
-} from "phi-engine";
-import { spawnBurst } from "./ParticleFx";
-import { Projectile } from "./Projectile";
+import { Audio, Camera, Color, Component, Hud, Input, Time, Vector2 } from 'phi-engine';
+import { spawnBurst } from './ParticleFx';
+import { Projectile } from './Projectile';
 
 const ARENA_RADIUS = 17.2;
 
@@ -33,7 +24,7 @@ export class PlayerController extends Component {
 
   override onStart(): void {
     this.hp = this.maxHp;
-    this.log("Neon Survivors PlayerController initialized");
+    this.log('Neon Survivors PlayerController initialized');
   }
 
   public addScore(points: number): void {
@@ -52,7 +43,7 @@ export class PlayerController extends Component {
       this.level += 1;
       this.hp = Math.min(this.maxHp, this.hp + 1);
       this.shake = 0.35;
-      Audio.play("level_up");
+      Audio.play('level_up');
       spawnBurst(this.scene, this.transform2d.x, this.transform2d.y, Color.NEON_LIME, 10);
       this.log(`Level up! Level ${this.level} (Score: ${this.score})`);
     }
@@ -63,7 +54,7 @@ export class PlayerController extends Component {
     this.hp -= amount;
     this.invulnTimer = 1.0;
     this.shake = 0.45;
-    Audio.play("hit");
+    Audio.play('hit');
     spawnBurst(this.scene, this.transform2d.x, this.transform2d.y, Color.DANGER_RED, 8);
     if (this.hp <= 0) {
       this.log(`Shield depleted at Level ${this.level} (Score: ${this.score}) — recharging!`);
@@ -76,14 +67,16 @@ export class PlayerController extends Component {
     this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     this.dashCooldown = Math.max(0, this.dashCooldown - dt);
 
-    const move = Input.vector("move_x", "move_y");
-    if (Input.actionJustPressed("dash") && this.dashCooldown <= 0) {
+    const move = Input.vector('move_x', 'move_y');
+    if (Input.actionJustPressed('dash') && this.dashCooldown <= 0) {
       this.dashCooldown = 1.1;
       this.dashTimer = 0.16;
       this.dashDir =
-        move.lengthSquared() > 0.04 ? move.normalized() : Vector2.fromAngle(this.transform2d.rotation);
+        move.lengthSquared() > 0.04
+          ? move.normalized()
+          : Vector2.fromAngle(this.transform2d.rotation);
       this.shake = Math.max(this.shake, 0.25);
-      Audio.play("dash");
+      Audio.play('dash');
       spawnBurst(this.scene, this.transform2d.x, this.transform2d.y, Color.NEON_CYAN, 6);
     }
 
@@ -91,7 +84,7 @@ export class PlayerController extends Component {
       this.dashTimer -= dt;
       this.transform2d.translate(
         this.dashDir.x * this.dashSpeed * dt,
-        this.dashDir.y * this.dashSpeed * dt
+        this.dashDir.y * this.dashSpeed * dt,
       );
     } else {
       this.transform2d.translate(move.x * this.speed * dt, move.y * this.speed * dt);
@@ -109,7 +102,7 @@ export class PlayerController extends Component {
     // Auto-target nearest threat or face movement direction
     let nearestDist = 9999;
     let nearestPos: Vector2 | null = null;
-    for (const enemy of this.scene.findByTag("enemy")) {
+    for (const enemy of this.scene.findByTag('enemy')) {
       const d = this.transform2d.position.distanceTo(enemy.transform2d.position);
       if (d < nearestDist) {
         nearestDist = d;
@@ -117,7 +110,7 @@ export class PlayerController extends Component {
       }
     }
 
-    const move = Input.vector("move_x", "move_y");
+    const move = Input.vector('move_x', 'move_y');
     if (nearestPos && nearestDist < 15.0) {
       this.transform2d.rotation = nearestPos.sub(this.transform2d.position).angle();
     } else if (move.lengthSquared() > 0.04) {
@@ -136,13 +129,13 @@ export class PlayerController extends Component {
 
     // Plasma blaster
     this.fireCooldown -= dt;
-    const shouldFire = Input.action("shoot") || (nearestPos !== null && nearestDist < 14.5);
+    const shouldFire = Input.action('shoot') || (nearestPos !== null && nearestDist < 14.5);
     if (shouldFire && this.fireCooldown <= 0) {
       this.fireCooldown = Math.max(0.11, 0.24 - this.level * 0.015);
       const dir = Vector2.fromAngle(this.transform2d.rotation);
       const boltSpeed = 21.0;
       this.scene.spawn({
-        tag: "projectile",
+        tag: 'projectile',
         transform2d: {
           x: this.transform2d.x + dir.x * 0.85,
           y: this.transform2d.y + dir.y * 0.85,
@@ -151,7 +144,7 @@ export class PlayerController extends Component {
           scaleY: 0.2,
           z: 0.7,
         },
-        sprite2d: { color: Color.NEON_GOLD, emissive: 4.5, shape: "quad" },
+        sprite2d: { color: Color.NEON_GOLD, emissive: 4.5, shape: 'quad' },
         components: [
           {
             type: Projectile,
@@ -159,7 +152,7 @@ export class PlayerController extends Component {
           },
         ],
       });
-      Audio.play("shoot");
+      Audio.play('shoot');
     }
 
     // Smooth camera follow + shake
@@ -201,7 +194,7 @@ export class PlayerController extends Component {
           color: Color.NEON_CYAN,
         },
       ],
-      `Lv ${this.level} | Score ${this.score} | HP ${this.hp}/${this.maxHp}`
+      `Lv ${this.level} | Score ${this.score} | HP ${this.hp}/${this.maxHp}`,
     );
   }
 }

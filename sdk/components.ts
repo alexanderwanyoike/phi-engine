@@ -1,7 +1,7 @@
-import { Color, Vector2, Vector3 } from "./math";
+import { Color, Vector2, Vector3 } from './math';
 
-export type Shape2D = "quad" | "circle" | "ring" | "diamond" | "triangle";
-export type MeshShape3D = "cube" | "sphere" | "plane" | "cylinder" | "pyramid";
+export type Shape2D = 'quad' | 'circle' | 'ring' | 'diamond' | 'triangle';
+export type MeshShape3D = 'cube' | 'sphere' | 'plane' | 'cylinder' | 'pyramid';
 
 export class Transform2D {
   public x: number;
@@ -93,15 +93,10 @@ export class Sprite2D {
   public shape: Shape2D;
   public visible: boolean;
 
-  constructor(init?: {
-    color?: Color;
-    emissive?: number;
-    shape?: Shape2D;
-    visible?: boolean;
-  }) {
+  constructor(init?: { color?: Color; emissive?: number; shape?: Shape2D; visible?: boolean }) {
     this.color = init?.color ? init.color.clone() : Color.WHITE.clone();
     this.emissive = init?.emissive ?? 1.0;
-    this.shape = init?.shape ?? "quad";
+    this.shape = init?.shape ?? 'quad';
     this.visible = init?.visible ?? true;
   }
 }
@@ -124,7 +119,7 @@ export class Mesh3D {
     emissiveStrength?: number;
     visible?: boolean;
   }) {
-    this.shape = init?.shape ?? "cube";
+    this.shape = init?.shape ?? 'cube';
     this.albedo = init?.albedo ? init.albedo.clone() : Color.WHITE.clone();
     this.metallic = init?.metallic ?? 0.2;
     this.roughness = init?.roughness ?? 0.4;

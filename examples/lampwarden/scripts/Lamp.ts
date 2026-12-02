@@ -1,9 +1,9 @@
-import { Audio, Component, Input } from "phi-engine";
-import { groundDistance } from "./distance";
-import { findComponent } from "./findComponent";
-import { Lantern } from "./Lantern";
-import { PlayState } from "./PlayState";
-import { Warden } from "./Warden";
+import { Audio, Component, Input } from 'phi-engine';
+import { groundDistance } from './distance';
+import { findComponent } from './findComponent';
+import { Lantern } from './Lantern';
+import { PlayState } from './PlayState';
+import { Warden } from './Warden';
 
 /** A lamp that the warden lights with oil. It burns for a limited time. */
 export class Lamp extends Component {
@@ -43,7 +43,7 @@ export class Lamp extends Component {
     if (!this.playState.isActive) return;
 
     this.burn(dt);
-    if (this.canBeLit() && Input.action("light")) {
+    if (this.canBeLit() && Input.action('light')) {
       this.addOil(dt);
     } else {
       this.lightingSeconds = 0;
@@ -59,7 +59,7 @@ export class Lamp extends Component {
   private burn(dt: number): void {
     if (!this.isBurning) return;
     this.secondsLeft = Math.max(0, this.secondsLeft - dt);
-    if (!this.isBurning) Audio.play("dash");
+    if (!this.isBurning) Audio.play('dash');
   }
 
   /** The warden can also refill a lamp that is already burning. */
@@ -77,7 +77,7 @@ export class Lamp extends Component {
     if (this.lightingSeconds >= this.secondsToLight) {
       this.lightingSeconds = 0;
       this.secondsLeft = this.burnSeconds;
-      Audio.play("pickup");
+      Audio.play('pickup');
     }
   }
 }

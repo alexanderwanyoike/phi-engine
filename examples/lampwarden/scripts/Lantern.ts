@@ -1,6 +1,6 @@
-import { Component } from "phi-engine";
-import { findComponent } from "./findComponent";
-import { PlayState } from "./PlayState";
+import { Component } from 'phi-engine';
+import { findComponent } from './findComponent';
+import { PlayState } from './PlayState';
 
 /** Holds the oil that keeps the warden safe. */
 export class Lantern extends Component {

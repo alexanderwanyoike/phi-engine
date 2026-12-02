@@ -1,5 +1,5 @@
-import { Component, Time } from "phi-engine";
-import { HoverCraftController } from "./HoverCraftController";
+import { Component, Time } from 'phi-engine';
+import { HoverCraftController } from './HoverCraftController';
 
 export class EnergyShard extends Component {
   public baseY = 1.6;
@@ -15,11 +15,14 @@ export class EnergyShard extends Component {
   }
 
   override onStart(): void {
-    this.seed = Math.floor((Math.abs(this.transform3d.x) * 97 + Math.abs(this.transform3d.z) * 131 + 17) * 100) >>> 0;
+    this.seed =
+      Math.floor(
+        (Math.abs(this.transform3d.x) * 97 + Math.abs(this.transform3d.z) * 131 + 17) * 100,
+      ) >>> 0;
   }
 
   override onFixedUpdate(_dt: number): void {
-    const playerEntity = this.scene.findByName("PlayerCraft");
+    const playerEntity = this.scene.findByName('PlayerCraft');
     if (!playerEntity) return;
 
     const dist = this.transform3d.position.distanceTo(playerEntity.transform3d.position);

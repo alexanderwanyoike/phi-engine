@@ -1,4 +1,4 @@
-export { Color, Vector2, Vector3 } from "./math";
+export { Color, Vector2, Vector3 } from './math';
 export {
   Mesh3D,
   type MeshShape3D,
@@ -7,7 +7,7 @@ export {
   Sprite2D,
   Transform2D,
   Transform3D,
-} from "./components";
+} from './components';
 export {
   Component,
   type ComponentConstructor,
@@ -15,7 +15,7 @@ export {
   Entity,
   type EntityBlueprint,
   type SceneAccessor,
-} from "./entity";
+} from './entity';
 export {
   Audio,
   type AudioService,
@@ -31,5 +31,5 @@ export {
   type SoundName,
   Time,
   type TimeService,
-} from "./services";
-export { registerComponents } from "./runtime";
+} from './services';
+export { registerComponents } from './runtime';

@@ -1,7 +1,7 @@
-import { Component, Vector2 } from "phi-engine";
-import { groundDistance } from "./distance";
-import { Hearth } from "./Hearth";
-import { Lamp } from "./Lamp";
+import { Component, Vector2 } from 'phi-engine';
+import { groundDistance } from './distance';
+import { Hearth } from './Hearth';
+import { Lamp } from './Lamp';
 
 type SafeLight = Hearth | Lamp;
 
@@ -18,7 +18,7 @@ export class SafeLights extends Component {
 
   contains(target: Component): boolean {
     return this.lights.some(
-      (light) => light.isBurning && groundDistance(light, target) < light.safeRadius
+      (light) => light.isBurning && groundDistance(light, target) < light.safeRadius,
     );
   }
 
@@ -39,7 +39,7 @@ export class SafeLights extends Component {
 
     const outward = new Vector2(
       target.transform3d.x - light.transform3d.x,
-      target.transform3d.z - light.transform3d.z
+      target.transform3d.z - light.transform3d.z,
     ).normalized();
     const inwardSpeed = -(direction.x * outward.x + direction.y * outward.y);
     const aroundLight = direction.add(outward.scale(Math.max(0, inwardSpeed)));

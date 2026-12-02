@@ -79,7 +79,9 @@ export class Vector3 {
 
   normalized(): Vector3 {
     const len = this.length();
-    return len > 1e-6 ? new Vector3(this.x / len, this.y / len, this.z / len) : new Vector3(0, 0, 0);
+    return len > 1e-6
+      ? new Vector3(this.x / len, this.y / len, this.z / len)
+      : new Vector3(0, 0, 0);
   }
 
   add(other: Vector3): Vector3 {
@@ -103,7 +105,7 @@ export class Vector3 {
     return new Vector3(
       this.x + (target.x - this.x) * c,
       this.y + (target.y - this.y) * c,
-      this.z + (target.z - this.z) * c
+      this.z + (target.z - this.z) * c,
     );
   }
 
@@ -128,12 +130,12 @@ export class Color {
   static readonly WHITE = new Color(1, 1, 1, 1);
   static readonly BLACK = new Color(0, 0, 0, 1);
   static readonly NEON_CYAN = new Color(0.06, 0.94, 1.0, 1.0);
-  static readonly NEON_MAGENTA = new Color(1.0, 0.10, 0.66, 1.0);
+  static readonly NEON_MAGENTA = new Color(1.0, 0.1, 0.66, 1.0);
   static readonly NEON_ORANGE = new Color(1.0, 0.38, 0.06, 1.0);
   static readonly NEON_LIME = new Color(0.22, 1.0, 0.32, 1.0);
   static readonly NEON_GOLD = new Color(1.0, 0.86, 0.18, 1.0);
   static readonly DANGER_RED = new Color(1.0, 0.18, 0.28, 1.0);
-  static readonly SLATE_METAL = new Color(0.16, 0.20, 0.28, 1.0);
+  static readonly SLATE_METAL = new Color(0.16, 0.2, 0.28, 1.0);
 
   withAlpha(a: number): Color {
     return new Color(this.r, this.g, this.b, a);

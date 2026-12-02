@@ -1,8 +1,8 @@
-import { Component, Time } from "phi-engine";
-import { groundDistance } from "./distance";
-import { findComponent } from "./findComponent";
-import { Lantern } from "./Lantern";
-import { Warden } from "./Warden";
+import { Component, Time } from 'phi-engine';
+import { groundDistance } from './distance';
+import { findComponent } from './findComponent';
+import { Lantern } from './Lantern';
+import { Warden } from './Warden';
 
 /** A fire that always burns and refills the lantern. */
 export class Hearth extends Component {

@@ -1,6 +1,6 @@
-import { Camera, Component, Vector3 } from "phi-engine";
-import { findComponent } from "./findComponent";
-import { Warden } from "./Warden";
+import { Camera, Component, Vector3 } from 'phi-engine';
+import { findComponent } from './findComponent';
+import { Warden } from './Warden';
 
 /** Looks down at the warden and follows with a short delay. */
 export class FollowCamera extends Component {

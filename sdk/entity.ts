@@ -6,8 +6,8 @@ import {
   Sprite2D,
   Transform2D,
   Transform3D,
-} from "./components";
-import type { Color } from "./math";
+} from './components';
+import type { Color } from './math';
 
 export type ComponentConstructor<T extends Component = Component> = new () => T;
 
@@ -147,7 +147,7 @@ export class Entity {
     name: string,
     tag: string,
     scene: SceneAccessor,
-    logger: (msg: string) => void
+    logger: (msg: string) => void,
   ) {
     this.id = id;
     this.name = name;
