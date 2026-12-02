@@ -171,3 +171,25 @@ fn a_capture_name_cannot_be_a_windows_device() {
         assert!(capture(&project, json!({ "file_name": name })).is_err(), "{name}");
     }
 }
+
+/// Returns the same path, relative to the folder where the tests run.
+fn relative_to_current_dir(path: &Path) -> PathBuf {
+    let current = std::env::current_dir().unwrap();
+    let common = current
+        .ancestors()
+        .find(|folder| path.starts_with(folder))
+        .unwrap();
+    let up = current.strip_prefix(common).unwrap().components().count();
+    std::iter::repeat_n("..", up)
+        .collect::<PathBuf>()
+        .join(path.strip_prefix(common).unwrap())
+}
+
+#[test]
+fn a_capture_gives_an_absolute_path() {
+    let project = relative_to_current_dir(&project("capture_absolute"));
+    let result = capture(&project, json!({ "file_name": "frame.png" })).unwrap();
+    let saved = PathBuf::from(result["saved_path"].as_str().unwrap());
+    assert!(saved.is_absolute(), "{}", saved.display());
+    assert!(saved.is_file());
+}
