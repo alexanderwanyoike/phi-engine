@@ -56,4 +56,18 @@ mod tests {
             ["KeyA", "KeyD", "ShiftLeft", "ShiftRight", "Space"]
         );
     }
+
+    #[test]
+    fn tab_is_never_captured_so_that_the_player_can_leave_the_canvas() {
+        let mut map = InputMap::default();
+        map.bind_action(
+            "next",
+            vec![
+                InputBinding::Key(KeyCode::Tab),
+                InputBinding::Key(KeyCode::Enter),
+            ],
+        );
+
+        assert_eq!(captured_keys(&map), ["Enter"]);
+    }
 }
