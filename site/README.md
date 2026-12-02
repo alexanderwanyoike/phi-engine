@@ -16,7 +16,7 @@ Restart `yarn preview` after each build. It lists the files only when it starts.
 
 ## Update the game images
 
-The images in `public/lampwarden/` must come from a real game. Do not pose or edit the scene.
+The images in `public/lampwarden/` must come from a real game. Do not change the scene or the images.
 
 1. In a temporary copy of the repository, set the window in `examples/lampwarden/phi.toml` to 2048 by 1280 pixels.
 2. Run `phi run examples/lampwarden --mcp`. This does not open a window or a port.
