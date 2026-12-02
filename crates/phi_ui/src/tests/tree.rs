@@ -50,6 +50,14 @@ fn the_tree_refuses_an_element_over_the_limit_with_a_clear_error() {
         "element 4097 cannot be added, because the interface already has the limit of 4096 elements; remove elements first"
     );
     assert!(tree.get(ElementId(4097)).is_none());
+    assert_eq!(
+        tree.insert(
+            ElementId(2),
+            child(1, ElementProps::Spacer(Spacer::Fixed(1.0)))
+        ),
+        Err(UiTreeError::DuplicateId(ElementId(2))),
+        "a full tree still gives the real error of a wrong element"
+    );
 }
 
 #[test]
