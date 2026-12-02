@@ -149,3 +149,16 @@ fn a_client_connects_only_to_this_computer() {
     let error = RpcClient::connect(&session).err().expect("the client connected");
     assert!(error.to_string().contains("loopback"), "{error}");
 }
+
+#[test]
+fn a_long_login_line_has_no_effect() {
+    let app = send_to_server_with(|session| {
+        let token = serde_json::to_string(&session.token).unwrap();
+        let padding = " ".repeat(2000);
+        let login = format!(
+            r#"{{"jsonrpc":"2.0","id":1,"method":"session.authenticate","params":{{"token":{token}}}{padding}}}"#
+        );
+        format!("{login}\n{SPAWN}\n")
+    });
+    assert_eq!(app.world.entity_count(), 0);
+}
