@@ -8,12 +8,13 @@ license.workspace = true
 phi_core.workspace = true
 phi_scene.workspace = true
 phi_input.workspace = true
+phi_ui.workspace = true
 phi_audio.workspace = true
 phi_render.workspace = true
 phi_script.workspace = true
-phi_net.workspace = true
-phi_rpc.workspace = true
-phi_mcp.workspace = true
+phi_net = { workspace = true, optional = true }
+phi_rpc = { workspace = true, optional = true }
+phi_mcp = { workspace = true, optional = true }
 serde.workspace = true
 thiserror.workspace = true
 toml.workspace = true
@@ -22,6 +23,11 @@ pollster.workspace = true
 web-time.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+
+[features]
+default = ["live_tools"]
+# The RPC server, MCP and netcode. The web build turns this off.
+live_tools = ["dep:phi_net", "dep:phi_rpc", "dep:phi_mcp"]
 
 [dev-dependencies]
 serde_json.workspace = true

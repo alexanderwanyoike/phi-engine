@@ -3,6 +3,7 @@ use std::sync::Arc;
 use phi_core::{App, Vec2};
 use phi_input::{InputState, KeyCode, MouseButton as PhiMouseButton};
 use phi_render::WindowedRenderer;
+#[cfg(feature = "live_tools")]
 use phi_rpc::RpcTcpServer;
 use phi_scene::{HudOverlay, PostProcessSettings};
 use web_time::Instant;
@@ -17,7 +18,6 @@ pub struct WindowConfig {
     pub title: String,
     pub width: u32,
     pub height: u32,
-    pub rpc_server: Option<RpcTcpServer>,
 }
 
 fn map_winit_key(code: WinitKey) -> Option<KeyCode> {
@@ -83,6 +83,8 @@ struct WindowedHost {
     renderer: Option<WindowedRenderer>,
     last_frame: Instant,
     window_size: (f32, f32),
+    #[cfg(feature = "live_tools")]
+    rpc_server: Option<RpcTcpServer>,
 }
 
 impl WindowedHost {
@@ -95,6 +97,8 @@ impl WindowedHost {
             renderer: None,
             last_frame: Instant::now(),
             window_size: size,
+            #[cfg(feature = "live_tools")]
+            rpc_server: None,
         }
     }
 }
@@ -177,7 +181,8 @@ impl ApplicationHandler for WindowedHost {
                 let dt = (now - self.last_frame).as_secs_f32().clamp(0.001, 0.05);
                 self.last_frame = now;
 
-                if let Some(rpc) = self.config.rpc_server.as_mut() {
+                #[cfg(feature = "live_tools")]
+                if let Some(rpc) = self.rpc_server.as_mut() {
                     rpc.poll(&mut self.app);
                 }
                 self.app.tick(dt);
@@ -206,8 +211,19 @@ impl ApplicationHandler for WindowedHost {
 }
 
 pub fn run_windowed(app: App, config: WindowConfig) {
+    run_host(WindowedHost::new(app, config));
+}
+
+/// Opens the window, and answers the requests of the server before each frame.
+#[cfg(feature = "live_tools")]
+pub(crate) fn run_windowed_with_rpc(app: App, config: WindowConfig, rpc_server: RpcTcpServer) {
+    let mut host = WindowedHost::new(app, config);
+    host.rpc_server = Some(rpc_server);
+    run_host(host);
+}
+
+fn run_host(mut host: WindowedHost) {
     let event_loop = EventLoop::new().expect("failed to create event loop");
     event_loop.set_control_flow(ControlFlow::Poll);
-    let mut host = WindowedHost::new(app, config);
     event_loop.run_app(&mut host).expect("event loop failed");
 }
