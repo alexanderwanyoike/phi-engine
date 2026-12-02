@@ -218,4 +218,12 @@ mod tests {
         let mode = RunMode::default();
         assert!(matches!(mode, RunMode::Windowed { rpc: false }), "{mode:?}");
     }
+
+    #[test]
+    fn the_project_option_can_come_after_the_command() {
+        let args: Vec<String> = ["state", "--project", "game"].map(String::from).to_vec();
+        let (project_dir, rest) = split_project(&args);
+        assert_eq!(project_dir, Path::new("game"));
+        assert_eq!(rest, ["state"]);
+    }
 }
