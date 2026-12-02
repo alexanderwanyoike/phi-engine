@@ -1,7 +1,7 @@
 use super::support::{child, layer, tree_of};
 use crate::{
-    ContainerProps, ElementId, ElementKind, ElementProps, LayerProps, SpacerProps, UiTree,
-    UiTreeError,
+    ContainerProps, Element, ElementId, ElementKind, ElementProps, LayerProps, OwnerId,
+    SpacerProps, UiTree, UiTreeError,
 };
 
 #[test]
@@ -261,4 +261,22 @@ fn the_errors_name_the_kinds_in_plain_words() {
         not_a_container.to_string(),
         "element 3 cannot be in element 2, because elements of the icon kind cannot have children"
     );
+}
+
+#[test]
+fn the_tree_refuses_a_child_of_an_element_that_another_owner_made() {
+    let mut tree = tree_of(vec![layer(LayerProps::default())]);
+    let other_owner = Element {
+        owner: OwnerId(2),
+        ..child(1, ElementProps::Column(ContainerProps::default()))
+    };
+
+    assert_eq!(
+        tree.insert(ElementId(2), other_owner),
+        Err(UiTreeError::OtherOwner {
+            id: ElementId(2),
+            parent: ElementId(1),
+        })
+    );
+    assert!(tree.get(ElementId(2)).is_none());
 }
