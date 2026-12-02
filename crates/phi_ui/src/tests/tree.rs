@@ -51,3 +51,46 @@ fn the_tree_refuses_an_element_over_the_limit_with_a_clear_error() {
     );
     assert!(tree.get(ElementId(4097)).is_none());
 }
+
+#[test]
+fn the_tree_refuses_an_element_that_breaks_the_tree_structure() {
+    let mut tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(1, ElementProps::Spacer(Spacer::Fixed(8.0))),
+    ]);
+    let spacer = || ElementProps::Spacer(Spacer::Fixed(8.0));
+
+    assert_eq!(
+        tree.insert(ElementId(2), child(1, spacer())),
+        Err(UiTreeError::DuplicateId(ElementId(2)))
+    );
+    assert_eq!(
+        tree.insert(ElementId(3), child(9, spacer())),
+        Err(UiTreeError::UnknownParent {
+            id: ElementId(3),
+            parent: ElementId(9)
+        })
+    );
+    assert_eq!(
+        tree.insert(ElementId(3), child(2, spacer())),
+        Err(UiTreeError::NotAContainer {
+            id: ElementId(3),
+            parent: ElementId(2),
+            parent_kind: ElementKind::Spacer
+        })
+    );
+    assert_eq!(
+        tree.insert(
+            ElementId(3),
+            child(1, ElementProps::Layer(LayerProps::default()))
+        ),
+        Err(UiTreeError::LayerWithParent(ElementId(3)))
+    );
+    let mut orphan = child(1, spacer());
+    orphan.parent = None;
+    assert_eq!(
+        tree.insert(ElementId(3), orphan),
+        Err(UiTreeError::MissingParent(ElementId(3)))
+    );
+    assert!(tree.get(ElementId(3)).is_none());
+}
