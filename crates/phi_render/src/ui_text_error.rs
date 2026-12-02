@@ -10,4 +10,6 @@ pub(crate) enum UiTextError {
     Render(#[from] glyphon::RenderError),
     #[error("the layout has no shaped text for the text element {0}")]
     MissingText(ElementId),
+    #[error("the interface has text, but the world has no UiFonts or no UiLayout")]
+    NoFonts,
 }

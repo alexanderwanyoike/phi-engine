@@ -109,7 +109,8 @@ impl UiPass {
     }
 
     /// Records the pass into `encoder`. It loads `output_view` and draws over it. The text needs
-    /// the `UiFonts` and the `UiLayout` of the world. Without them the pass draws only the shapes.
+    /// the `UiFonts` and the `UiLayout` of the world. Without them the pass draws only the shapes,
+    /// and text in the draw list is an error.
     pub(crate) fn render(
         &mut self,
         device: &wgpu::Device,
@@ -127,6 +128,9 @@ impl UiPass {
                     (Some(fonts), Some(layout)) => self
                         .text
                         .prepare(device, queue, draw_list, fonts, layout, size),
+                    _ if draw_list.layers.iter().any(|layer| !layer.texts.is_empty()) => {
+                        Err(UiTextError::NoFonts)
+                    }
                     _ => Ok(()),
                 };
                 let drawn = self.draw(device, queue, encoder, draw_list, output_view, size);
