@@ -32,10 +32,9 @@ export class Entity {
   public pointLight: PointLight | null;
 
   /** @internal */
-  public _alive = true;
-
-  /** @internal */
   public readonly components: Component[] = [];
+
+  private alive = true;
 
   private readonly scene: SceneAccessor;
 
@@ -63,7 +62,7 @@ export class Entity {
   }
 
   get isAlive(): boolean {
-    return this._alive;
+    return this.alive;
   }
 
   addComponent<T extends Component>(ctor: ComponentConstructor<T>, props?: Partial<T>): T {
@@ -87,8 +86,19 @@ export class Entity {
   }
 
   destroy(): void {
-    if (this._alive) {
+    if (this.alive) {
       this.scene.destroy(this);
+    }
+  }
+
+  /**
+   * Marks the entity as removed and runs the onDestroy() hook of each component.
+   * @internal
+   */
+  markDestroyed(): void {
+    this.alive = false;
+    for (const comp of this.components) {
+      comp.onDestroy();
     }
   }
 

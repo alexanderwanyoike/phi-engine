@@ -144,11 +144,8 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
   }
 
   destroy(entity: Entity): void {
-    if (!entity._alive) return;
-    entity._alive = false;
-    for (const comp of entity.components) {
-      comp.onDestroy();
-    }
+    if (!entity.isAlive) return;
+    entity.markDestroyed();
     this.entities.delete(entity.id);
     this.sharedValues.delete(entity.id);
     this.pendingCommands.push({ op: 'despawn', id: entity.id });
@@ -156,7 +153,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   findByName(name: string): Entity | null {
     for (const e of this.entities.values()) {
-      if (e._alive && e.name === name) return e;
+      if (e.isAlive && e.name === name) return e;
     }
     return null;
   }
@@ -164,7 +161,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
   findByTag(tag: string): Entity[] {
     const out: Entity[] = [];
     for (const e of this.entities.values()) {
-      if (e._alive && e.tag === tag) out.push(e);
+      if (e.isAlive && e.tag === tag) out.push(e);
     }
     return out;
   }
@@ -172,7 +169,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
   findAllWith<T extends Component>(ctor: ComponentConstructor<T>): T[] {
     const out: T[] = [];
     for (const e of this.entities.values()) {
-      if (!e._alive) continue;
+      if (!e.isAlive) continue;
       const comp = e.getComponent(ctor);
       if (comp) out.push(comp);
     }
@@ -323,10 +320,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
   private removeMissingEntities(liveIds: Set<number>): void {
     for (const [id, ent] of Array.from(this.entities.entries())) {
       if (id > 0 && !liveIds.has(id)) {
-        ent._alive = false;
-        for (const comp of ent.components) {
-          comp.onDestroy();
-        }
+        ent.markDestroyed();
         this.entities.delete(id);
         this.sharedValues.delete(id);
       }
@@ -336,7 +330,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
   /** Sends each entity that a script changed. */
   private flushEntityStateUpdates(): void {
     for (const e of this.entities.values()) {
-      if (!e._alive) continue;
+      if (!e.isAlive) continue;
       if (this.hasChanged(e)) {
         this.lastSentIds.push(e.id);
         this.pendingCommands.push({ op: 'sync_entity', id: e.id, ...this.serializeEntity(e) });
@@ -437,7 +431,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
     // 1. Run onStart() for all newly attached components
     for (const ent of Array.from(this.entities.values())) {
-      if (!ent._alive) continue;
+      if (!ent.isAlive) continue;
       for (const comp of ent.components) {
         if (!comp._started) {
           comp._started = true;
@@ -448,9 +442,9 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
     // 2. Execute phase lifecycle hook on all active components
     for (const ent of Array.from(this.entities.values())) {
-      if (!ent._alive) continue;
+      if (!ent.isAlive) continue;
       for (const comp of ent.components) {
-        if (!ent._alive) break;
+        if (!ent.isAlive) break;
         if (payload.phase === 'fixed_update') {
           comp.onFixedUpdate(payload.fixed_dt);
         } else {
