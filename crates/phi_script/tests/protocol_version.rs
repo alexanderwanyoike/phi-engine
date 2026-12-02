@@ -83,3 +83,13 @@ fn rust_checks_the_protocol_version_before_the_first_step() {
         )
     );
 }
+
+#[test]
+fn scripts_without_the_runtime_get_the_register_components_hint() {
+    let app = run_fixture("no_runtime");
+    let error = last_error(&app);
+    assert!(
+        error.contains("did scripts/index.ts call registerComponents from phi-engine/scene?"),
+        "the error does not give the hint: {error}"
+    );
+}
