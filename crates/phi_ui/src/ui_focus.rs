@@ -1,6 +1,9 @@
-use phi_input::InputState;
+use phi_core::Vec2;
+use phi_input::{InputState, MouseButton};
 
-use crate::{ElementId, FocusScope, KeyRepeat, NavDirection, UiAction, UiEvent, UiEventKind};
+use crate::{
+    ElementId, FocusScope, KeyRepeat, NavDirection, UiAction, UiEvent, UiEventKind, UiViewport,
+};
 
 /// The resource that keeps the element with the focus, which the UI actions move and press.
 #[derive(Debug, Default)]
@@ -8,6 +11,10 @@ pub struct UiFocus {
     focused: Option<ElementId>,
     /// The repeat of each direction, in the order of `NavDirection::ALL`.
     repeats: [KeyRepeat; 4],
+    /// The mouse position of the last frame in physical pixels.
+    mouse: Option<Vec2>,
+    /// The element under the mouse when the player pressed the left button.
+    press_target: Option<ElementId>,
 }
 
 impl UiFocus {
@@ -20,6 +27,7 @@ impl UiFocus {
         &mut self,
         input: &InputState,
         scope: &FocusScope,
+        viewport: &UiViewport,
         dt: f32,
     ) -> Vec<UiEvent> {
         if self.focused.is_some_and(|id| !scope.contains(id)) {
@@ -33,14 +41,43 @@ impl UiFocus {
         }
         let mut events = Vec::new();
         if input.is_action_just_pressed(UiAction::Accept.name()) {
-            if let Some(id) = self.focused {
-                events.push(UiEvent {
-                    id,
-                    kind: UiEventKind::Press,
-                });
+            events.extend(self.focused.map(press));
+        }
+        events.extend(self.follow_mouse(input, scope, viewport));
+        events
+    }
+
+    /// Moves the focus to the element under a moving mouse. Gives a press when the player
+    /// presses and releases the left button on the same element.
+    fn follow_mouse(
+        &mut self,
+        input: &InputState,
+        scope: &FocusScope,
+        viewport: &UiViewport,
+    ) -> Option<UiEvent> {
+        let ndc = input.mouse_ndc();
+        let point = Vec2::new(
+            (ndc.x + 1.0) / 2.0 * viewport.width as f32,
+            (1.0 - ndc.y) / 2.0 * viewport.height as f32,
+        );
+        let under = scope.at(point);
+        // The first position is where the mouse was before the game, not a move.
+        let moved = self.mouse.is_some_and(|last| last != point);
+        self.mouse = Some(point);
+        if moved && under.is_some() {
+            self.focused = under;
+        }
+        if input.is_mouse_just_pressed(MouseButton::Left) {
+            self.press_target = under;
+            if under.is_some() {
+                self.focused = under;
             }
         }
-        events
+        if input.is_mouse_just_released(MouseButton::Left) {
+            let target = self.press_target.take();
+            return under.filter(|&id| target == Some(id)).map(press);
+        }
+        None
     }
 
     /// The first move gives the focus to the first element.
@@ -49,5 +86,12 @@ impl UiFocus {
             None => scope.first(),
             Some(id) => scope.next(id, direction).or(Some(id)),
         };
+    }
+}
+
+fn press(id: ElementId) -> UiEvent {
+    UiEvent {
+        id,
+        kind: UiEventKind::Press,
     }
 }

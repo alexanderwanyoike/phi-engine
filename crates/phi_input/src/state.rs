@@ -163,6 +163,10 @@ impl InputState {
         self.mouse_down.contains(&btn) && !self.mouse_prev.contains(&btn)
     }
 
+    pub fn is_mouse_just_released(&self, btn: MouseButton) -> bool {
+        !self.mouse_down.contains(&btn) && self.mouse_prev.contains(&btn)
+    }
+
     pub fn mouse_ndc(&self) -> Vec2 {
         self.mouse_ndc
     }

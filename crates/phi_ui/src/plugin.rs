@@ -50,8 +50,12 @@ fn update_focus(world: &mut World) {
         (Some(tree), Some(layout)) => Some(FocusScope::new(tree, layout)),
         _ => None,
     };
+    let viewport = world
+        .get_resource::<UiViewport>()
+        .copied()
+        .unwrap_or_default();
     let events = match (scope, world.get_resource::<InputState>()) {
-        (Some(scope), Some(input)) => focus.update(input, &scope, dt),
+        (Some(scope), Some(input)) => focus.update(input, &scope, &viewport, dt),
         _ => Vec::new(),
     };
     world.resource_or_default::<UiEvents>().set(events);
