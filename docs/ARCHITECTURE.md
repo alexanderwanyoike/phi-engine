@@ -52,7 +52,7 @@ flow through **`phi_scene::SceneCommand`**. This guarantees 100% parity between 
 
 ## Game Interface (`phi_ui`)
 
-`phi_ui` depends only on `phi_core`, on `taffy` (MIT) for layout and on `cosmic-text` (MIT or Apache 2.0) for text. It does not use `wgpu`, so all its tests run without a GPU.
+`phi_ui` depends only on `phi_core`, on `taffy` (MIT) for layout, on `cosmic-text` (MIT or Apache 2.0) for text, on `serde` for the element properties of the script commands and on `thiserror`. It does not use `wgpu`, so all its tests run without a GPU.
 
 * **`UiTree`**: The resource that holds the interface elements. Each tree starts at a layer. A layer has an anchor, an offset, a draw order, and the flags `modal` and `visible`. The tree refuses more than 4,096 elements with a clear error.
 * **Units**: A UI unit is one pixel on a 1920 by 1080 window. The scale is the larger of min(width / 1920, height / 1080) and 0.75 times the display scale. Layers stay 32 UI units from the edges.

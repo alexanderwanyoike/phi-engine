@@ -16,7 +16,7 @@ pub(crate) fn run_mcp_stdio(
 ) -> Result<(), ProjectError> {
     let window = &project.manifest.window;
     let mut app = project.build_app(true)?;
-    // The captures have the window size of the project.
+    // MCP has no window to give the size, and its captures have the window size of the project.
     app.world
         .resource_or_default::<UiViewport>()
         .resize(window.width, window.height, 1.0);
