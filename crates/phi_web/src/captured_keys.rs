@@ -57,7 +57,19 @@ mod tests {
 
         assert_eq!(
             captured_keys(&map),
-            ["KeyA", "KeyD", "ShiftLeft", "ShiftRight", "Space"]
+            [
+                "ArrowDown",
+                "ArrowLeft",
+                "ArrowRight",
+                "ArrowUp",
+                "Enter",
+                "Escape",
+                "KeyA",
+                "KeyD",
+                "ShiftLeft",
+                "ShiftRight",
+                "Space"
+            ]
         );
     }
 
@@ -72,6 +84,22 @@ mod tests {
             ],
         );
 
-        assert_eq!(captured_keys(&map), ["Enter"]);
+        assert!(!captured_keys(&map).contains(&"Tab".to_owned()));
+    }
+
+    #[test]
+    fn the_keys_of_the_ui_actions_are_captured_so_that_a_menu_does_not_scroll_the_page() {
+        assert_eq!(
+            captured_keys(&InputMap::default()),
+            [
+                "ArrowDown",
+                "ArrowLeft",
+                "ArrowRight",
+                "ArrowUp",
+                "Enter",
+                "Escape",
+                "Space"
+            ]
+        );
     }
 }
