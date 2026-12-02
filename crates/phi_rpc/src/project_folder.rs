@@ -37,7 +37,7 @@ impl ProjectFolder {
     }
 }
 
-/// Larger scene files are probably a mistake, and they could use too much memory.
+/// A larger scene file could use too much memory.
 const MAX_SCENE_BYTES: u64 = 16 * 1024 * 1024;
 
 impl ProjectFolder {
