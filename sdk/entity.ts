@@ -1,13 +1,9 @@
-import {
-  Mesh3D,
-  type MeshShape3D,
-  PointLight,
-  type Shape2D,
-  Sprite2D,
-  Transform2D,
-  Transform3D,
-} from './components';
 import type { Color } from './Color';
+import type { Mesh3D, MeshShape3D } from './Mesh3D';
+import type { PointLight } from './PointLight';
+import type { Shape2D, Sprite2D } from './Sprite2D';
+import { Transform2D } from './Transform2D';
+import { Transform3D } from './Transform3D';
 
 export type ComponentConstructor<T extends Component = Component> = new () => T;
 

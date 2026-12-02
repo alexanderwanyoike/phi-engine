@@ -1,4 +1,8 @@
-import { Mesh3D, PointLight, Sprite2D, Transform2D, Transform3D } from './components';
+import { Mesh3D } from './Mesh3D';
+import { PointLight } from './PointLight';
+import { Sprite2D } from './Sprite2D';
+import { Transform2D } from './Transform2D';
+import { Transform3D } from './Transform3D';
 import {
   type Component,
   type ComponentConstructor,

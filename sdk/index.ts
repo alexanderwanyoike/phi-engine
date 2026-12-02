@@ -1,15 +1,11 @@
 export { Color } from './Color';
 export { Vector2 } from './Vector2';
 export { Vector3 } from './Vector3';
-export {
-  Mesh3D,
-  type MeshShape3D,
-  PointLight,
-  type Shape2D,
-  Sprite2D,
-  Transform2D,
-  Transform3D,
-} from './components';
+export { Mesh3D, type MeshShape3D } from './Mesh3D';
+export { PointLight } from './PointLight';
+export { Sprite2D, type Shape2D } from './Sprite2D';
+export { Transform2D } from './Transform2D';
+export { Transform3D } from './Transform3D';
 export {
   Component,
   type ComponentConstructor,
