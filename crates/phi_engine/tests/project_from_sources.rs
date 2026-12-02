@@ -5,6 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use phi_core::App;
+use phi_engine::ui::UiFonts;
 use phi_engine::{LoadedProject, ProjectError};
 use phi_scene::export_scene;
 use phi_script::{ScriptRuntime, ScriptSource};
@@ -90,4 +91,33 @@ fn font_bytes_that_are_not_a_font_stop_the_app_with_the_font_path() {
         panic!("an app with a font that is not a font");
     };
     assert!(error.to_string().contains("fonts/Extra.ttf"), "{error}");
+}
+
+#[test]
+fn the_project_fonts_load_in_the_order_of_phi_toml() {
+    let bundled = Path::new(env!("CARGO_MANIFEST_DIR")).join("../phi_ui/fonts");
+    let font = |name: &str| fs::read(bundled.join(name)).unwrap();
+    let manifest = format!(
+        "{}\n[ui]\nfonts = [\"fonts/b.ttf\", \"fonts/a.ttf\"]\n",
+        read("phi.toml")
+    );
+    let fonts = BTreeMap::from([
+        ("fonts/a.ttf".to_owned(), font("HankenGrotesk-SemiBold.ttf")),
+        ("fonts/b.ttf".to_owned(), font("HankenGrotesk-Regular.ttf")),
+    ]);
+    let project = LoadedProject::from_sources(&manifest, entry_scene(), fonts, scripts()).unwrap();
+    let mut app = project.build_app(true).unwrap();
+
+    let fonts = app.world.get_resource_mut::<UiFonts>().unwrap();
+    let project_faces: Vec<String> = fonts
+        .system_mut()
+        .db()
+        .faces()
+        .skip(2)
+        .map(|face| face.post_script_name.clone())
+        .collect();
+    assert_eq!(
+        project_faces,
+        ["HankenGrotesk-Regular", "HankenGrotesk-SemiBold"]
+    );
 }
