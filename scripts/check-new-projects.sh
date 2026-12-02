@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Makes a project from each template with `phi new`, as a developer would, and checks it.
+# The work folder must be outside the repository, so that the project cannot find the
+# repository node_modules and must use the packed phi-engine package.
+#
+# Usage: scripts/check-new-projects.sh <phi binary> <empty work folder outside the repository>
+set -euo pipefail
+
+phi="$(realpath "$1")"
+work="$(realpath -m "$2")"
+repository="$(cd "$(dirname "$0")/.." && pwd)"
+
+case "$work/" in
+  "$repository"/*)
+    echo "The work folder must be outside the repository: $work" >&2
+    exit 1
+    ;;
+esac
+mkdir -p "$work"
+if [ -n "$(ls -A "$work")" ]; then
+  echo "The work folder must be empty: $work" >&2
+  exit 1
+fi
+
+(cd "$repository/sdk" && npm pack --pack-destination "$work" >/dev/null)
+package=("$work"/phi-engine-*.tgz)
+
+for template in $("$phi" new --list | awk '{ print $1 }'); do
+  echo "== $template"
+  project="$work/$template/game"
+  "$phi" new "$project" --template "$template"
+  (
+    cd "$project"
+    yarn add --silent "phi-engine@file:${package[0]}"
+    yarn format:check
+    yarn typecheck
+    yarn lint
+  )
+  # The trailing slash keeps a work folder whose name starts with the repository path apart.
+  if grep -rl --exclude-dir=node_modules "$repository/" "$project"; then
+    echo "The $template project contains a path to the repository." >&2
+    exit 1
+  fi
+  "$phi" run "$project" --screenshot "$work/$template.png" --frames 60
+
+  moved="$work/$template/moved"
+  mv "$project" "$moved"
+  "$phi" run "$moved" --screenshot "$work/$template-moved.png" --frames 60
+done
