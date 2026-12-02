@@ -115,3 +115,17 @@ fn a_slow_first_line_does_not_keep_the_connection() {
     assert!(is_closed(&stream, Duration::from_secs(12)), "the server kept the connection");
     assert!(start.elapsed() < Duration::from_secs(7), "{:?}", start.elapsed());
 }
+
+#[test]
+fn clients_without_the_token_cannot_use_up_the_server() {
+    let server = idle_server();
+    let waiting: Vec<TcpStream> = (0..40)
+        .map(|_| TcpStream::connect(server.session().addr).unwrap())
+        .collect();
+    thread::sleep(Duration::from_millis(300));
+    let closed = waiting
+        .iter()
+        .filter(|stream| is_closed(stream, Duration::from_millis(50)))
+        .count();
+    assert!(closed >= 20, "the server kept {} waiting connections", 40 - closed);
+}
