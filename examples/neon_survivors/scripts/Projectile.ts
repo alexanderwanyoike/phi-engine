@@ -20,9 +20,8 @@ export class Projectile extends Component {
 
     for (const enemyEntity of this.scene.findByTag('enemy')) {
       const enemy = enemyEntity.getComponent(EnemyChaser);
-      if (!enemy) continue;
       const dist = this.transform2d.position.distanceTo(enemyEntity.transform2d.position);
-      if (dist < enemy.radius + 0.35) {
+      if (enemy && dist < enemy.radius + 0.35) {
         enemy.takeDamage(this.damage);
         this.destroySelf();
         return;

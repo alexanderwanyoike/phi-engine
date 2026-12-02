@@ -237,8 +237,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
   findAllWith<T extends Component>(ctor: ComponentConstructor<T>): T[] {
     const out: T[] = [];
     for (const e of this.entities.values()) {
-      if (!e.isAlive) continue;
-      const comp = e.getComponent(ctor);
+      const comp = e.isAlive ? e.getComponent(ctor) : null;
       if (comp) out.push(comp);
     }
     return out;
@@ -304,9 +303,10 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   private addNewEntities(newEntities: WireEntity[]): void {
     for (const entity of newEntities) {
-      if (entity.id <= this.lastAddedWorldId) continue;
-      this.addWorldEntity(entity);
-      this.lastAddedWorldId = entity.id;
+      if (entity.id > this.lastAddedWorldId) {
+        this.addWorldEntity(entity);
+        this.lastAddedWorldId = entity.id;
+      }
     }
   }
 
@@ -398,8 +398,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
   /** Sends each entity that a script changed. */
   private flushEntityStateUpdates(): void {
     for (const e of this.entities.values()) {
-      if (!e.isAlive) continue;
-      if (this.hasChanged(e)) {
+      if (e.isAlive && this.hasChanged(e)) {
         this.lastSentIds.push(e.id);
         this.pendingCommands.push({ op: 'sync_entity', id: e.id, ...serializeEntity(e) });
       }
@@ -435,18 +434,18 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
     // 1. Run onStart() for all newly attached components
     for (const ent of Array.from(this.entities.values())) {
-      if (!ent.isAlive) continue;
-      for (const comp of ent.components) {
-        if (!this.startedComponents.has(comp)) {
-          this.startedComponents.add(comp);
-          comp.onStart?.();
+      if (ent.isAlive) {
+        for (const comp of ent.components) {
+          if (!this.startedComponents.has(comp)) {
+            this.startedComponents.add(comp);
+            comp.onStart?.();
+          }
         }
       }
     }
 
     // 2. Execute phase lifecycle hook on all active components
     for (const ent of Array.from(this.entities.values())) {
-      if (!ent.isAlive) continue;
       for (const comp of ent.components) {
         if (!ent.isAlive) break;
         if (payload.phase === 'fixed_update') {
