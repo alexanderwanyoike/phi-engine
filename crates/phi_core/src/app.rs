@@ -114,7 +114,14 @@ impl App {
         };
 
         self.run_stage(Stage::PreUpdate);
-        for _ in 0..fixed_steps {
+        for step in 0..fixed_steps {
+            let time = self.world.resource_or_default::<Time>();
+            if time.paused.is_some() {
+                // A system paused the game in this frame. The steps that did not run keep their
+                // time for the frames after the pause.
+                time.accumulator += (fixed_steps - step) as f32 * time.fixed_dt;
+                break;
+            }
             self.run_stage(Stage::FixedUpdate);
         }
         self.run_stage(Stage::Update);
