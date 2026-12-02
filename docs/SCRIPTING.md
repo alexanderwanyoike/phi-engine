@@ -11,7 +11,7 @@ Phi Engine uses an **object-oriented Component model** similar to Unity (`MonoBe
 | `Update` | Every rendered frame | `onUpdate(dt)` | Camera smoothing, animations, hit-flash, HUD |
 | Despawn | Once before removal | `onDestroy()` | Death bursts, dropping loot, cleanup |
 
-Each hook is optional. `Component` has no body for the hooks, so a subclass must not call `super.onUpdate(dt)` or another hook on `super`.
+Each hook is optional. `Component` has no body for the hooks, so a class that extends `Component` directly must not call a hook on `super`.
 
 ## Writing a Component
 
