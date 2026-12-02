@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use phi_engine::{RunMode, run_project};
 use phi_mcp::McpProxy;
-use phi_rpc::{RpcClient, RpcSession};
+use phi_rpc::{GameLock, RpcClient, RpcSession};
 use serde_json::json;
 
 fn print_usage() {
@@ -117,6 +117,12 @@ fn split_project(args: &[String]) -> Result<(&Path, Vec<&str>), String> {
 
 /// Reads the session of the game that uses RPC for this project.
 fn find_session(project_dir: &Path) -> Result<RpcSession, String> {
+    // A different program can use the port of a game that stopped. Only a game holds the lock.
+    match GameLock::is_held(project_dir) {
+        Ok(true) => {}
+        Ok(false) => return Err(format!("No game uses RPC for {}", project_dir.display())),
+        Err(err) => return Err(format!("Could not check the game lock: {err}")),
+    }
     RpcSession::load(project_dir)
         .map_err(|err| format!("Found no RPC session in {}: {err}", project_dir.display()))
 }
