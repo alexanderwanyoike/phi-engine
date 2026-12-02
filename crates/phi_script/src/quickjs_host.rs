@@ -32,6 +32,10 @@ impl QuickJsHost {
             ctx.eval::<(), _>(bundled_js).map_err(|e| {
                 ScriptError::Runtime(format!("script bundle evaluation failed: {e}"))
             })?;
+            // Scripts that never load the runtime have no version either, and need this hint more.
+            ctx.globals()
+                .get::<_, rquickjs::Function>(STEP_GLOBAL)
+                .map_err(missing_step_function)?;
             let version: rquickjs::Value = ctx
                 .globals()
                 .get(PROTOCOL_GLOBAL)
