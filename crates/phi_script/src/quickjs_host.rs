@@ -7,6 +7,9 @@ use crate::ScriptError;
 /// The global that the runtime sets to its script protocol version when its bundle loads.
 const PROTOCOL_GLOBAL: &str = "__phiProtocolVersion";
 
+/// The global step function of the runtime.
+const STEP_GLOBAL: &str = "__phiStep";
+
 const CJS_SHIM: &str =
     "globalThis.module = { exports: {} }; globalThis.exports = globalThis.module.exports;";
 
@@ -51,11 +54,10 @@ impl QuickJsHost {
             serde_json::to_string(payload).map_err(|e| ScriptError::Runtime(e.to_string()))?;
 
         let out_json: String = self.context.with(|ctx| -> Result<String, ScriptError> {
-            let step_fn: rquickjs::Function = ctx.globals().get("__phiStep").map_err(|e| {
-                ScriptError::Runtime(format!(
-                    "missing __phiStep runtime bridge (did scripts/index.ts call registerComponents from phi-engine/scene?): {e}"
-                ))
-            })?;
+            let step_fn: rquickjs::Function = ctx
+                .globals()
+                .get(STEP_GLOBAL)
+                .map_err(missing_step_function)?;
             step_fn
                 .call((payload_json,))
                 .catch(&ctx)
@@ -65,4 +67,10 @@ impl QuickJsHost {
         serde_json::from_str(&out_json)
             .map_err(|e| ScriptError::Runtime(format!("invalid runtime command payload: {e}")))
     }
+}
+
+fn missing_step_function(err: rquickjs::Error) -> ScriptError {
+    ScriptError::Runtime(format!(
+        "missing {STEP_GLOBAL} runtime bridge (did scripts/index.ts call registerComponents from phi-engine/scene?): {err}"
+    ))
 }
