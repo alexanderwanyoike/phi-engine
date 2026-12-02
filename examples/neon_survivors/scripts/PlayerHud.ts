@@ -37,14 +37,13 @@ export class PlayerHud extends Component {
     this.levelText = new Text('');
     this.dash = new Bar({ width: 200, fill: DASH });
     this.scoreText = new Text('', { size: 'heading' });
-    const line = (bar: Bar, label: Text) => new Row({ align: 'center', gap: 12 }, [bar, label]);
     this.ui.add(
       new Layer({ anchor: 'top-left' }, [
         new Column({ padding: 16, gap: 10, background: Theme.panel }, [
           this.scoreText,
-          line(this.health, this.healthText),
-          line(this.experience, this.levelText),
-          line(this.dash, new Text('Dash')),
+          new Row({ align: 'center', gap: 12 }, [this.health, this.healthText]),
+          new Row({ align: 'center', gap: 12 }, [this.experience, this.levelText]),
+          new Row({ align: 'center', gap: 12 }, [this.dash, new Text('Dash')]),
         ]),
       ]),
     );
