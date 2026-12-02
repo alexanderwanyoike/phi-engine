@@ -11,7 +11,7 @@ export class Courtyard extends Component {
     this.obstacles = this.scene.findByTag("solid").map(Courtyard.toObstacle);
   }
 
-  /** Returns the nearest position where a circle does not touch a solid entity. */
+  /** Moves a circle out of each solid entity, one entity at a time. */
   resolve(x: number, z: number, radius: number): Vector2 {
     const position = new Vector2(x, z);
     this.obstacles.forEach((obstacle) => obstacle.pushOut(position, radius));
