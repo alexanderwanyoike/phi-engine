@@ -1,6 +1,6 @@
 use rquickjs::CatchResultExt;
 
-use crate::bridge::{RuntimeCommand, StepPayload};
+use crate::bridge::StepPayload;
 use crate::ScriptError;
 
 const CJS_SHIM: &str =
@@ -32,11 +32,12 @@ impl QuickJsHost {
         })
     }
 
-    pub fn step(&self, payload: &StepPayload<'_>) -> Result<Vec<RuntimeCommand>, ScriptError> {
+    /// Runs one step of the runtime and gives its commands as JSON text.
+    pub fn step(&self, payload: &StepPayload<'_>) -> Result<String, ScriptError> {
         let payload_json =
             serde_json::to_string(payload).map_err(|e| ScriptError::Runtime(e.to_string()))?;
 
-        let out_json: String = self.context.with(|ctx| -> Result<String, ScriptError> {
+        self.context.with(|ctx| -> Result<String, ScriptError> {
             let step_fn: rquickjs::Function = ctx.globals().get("__phiStep").map_err(|e| {
                 ScriptError::Runtime(format!(
                     "missing __phiStep runtime bridge (did scripts/index.ts import sdk and call registerComponents?): {e}"
@@ -46,9 +47,6 @@ impl QuickJsHost {
                 .call((payload_json,))
                 .catch(&ctx)
                 .map_err(|e| ScriptError::Runtime(format!("component step error: {e}")))
-        })?;
-
-        serde_json::from_str(&out_json)
-            .map_err(|e| ScriptError::Runtime(format!("invalid runtime command payload: {e}")))
+        })
     }
 }

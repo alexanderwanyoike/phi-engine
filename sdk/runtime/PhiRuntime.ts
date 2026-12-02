@@ -161,7 +161,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   private nextLocalId = -1;
 
-  /** Rust reads the protocol version from the first step that does not fail. */
+  /** Rust reads the protocol version from the first step that returns. */
   private protocolSent = false;
 
   /** The components whose onStart() has run. It is weak, so removed components do not stay. */

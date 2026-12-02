@@ -52,7 +52,7 @@ impl ScriptSession {
             .map(InputState::snapshot)
             .unwrap_or_default();
 
-        let cmds_result = {
+        let output = {
             let new_entities = serialize_world_entities(
                 world,
                 &mut self.world_to_js,
@@ -74,9 +74,9 @@ impl ScriptSession {
             self.host.step(&payload)
         };
 
+        let cmds_result = output.and_then(|json| self.read_commands(&json));
         self.last_step_failed = cmds_result.is_err();
-        let mut cmds = cmds_result?;
-        self.check_protocol(&mut cmds)?;
+        let cmds = cmds_result?;
         self.last_accepted_id = self.next_world_js_id - 1;
         apply_runtime_commands(
             world,
@@ -88,20 +88,38 @@ impl ScriptSession {
         Ok(())
     }
 
-    /// Removes the protocol version from the commands of the first step that did not fail.
-    fn check_protocol(&mut self, cmds: &mut Vec<RuntimeCommand>) -> Result<(), ScriptError> {
+    /// Reads the commands of a step. Rust checks the protocol version in the first output
+    /// before it reads the other commands, because a runtime of another protocol can send
+    /// commands that Rust cannot read.
+    fn read_commands(&mut self, json: &str) -> Result<Vec<RuntimeCommand>, ScriptError> {
         if self.protocol_checked {
-            return Ok(());
+            return serde_json::from_str(json).map_err(invalid_commands);
         }
-        let found = match cmds.first() {
-            Some(RuntimeCommand::Protocol { version }) => Some(*version),
-            _ => None,
-        };
+        let mut cmds: Vec<serde_json::Value> =
+            serde_json::from_str(json).map_err(invalid_commands)?;
+        let found = cmds.first().and_then(protocol_version);
         if found != Some(SCRIPT_PROTOCOL_VERSION) {
             return Err(ScriptError::ProtocolMismatch { found });
         }
-        cmds.remove(0);
         self.protocol_checked = true;
-        Ok(())
+        cmds.remove(0);
+        cmds.into_iter()
+            .map(serde_json::from_value)
+            .collect::<Result<_, _>>()
+            .map_err(invalid_commands)
     }
+}
+
+/// Gives the version of a `protocol` command.
+fn protocol_version(cmd: &serde_json::Value) -> Option<u32> {
+    if cmd["op"] != "protocol" {
+        return None;
+    }
+    cmd["version"]
+        .as_u64()
+        .and_then(|version| u32::try_from(version).ok())
+}
+
+fn invalid_commands(err: serde_json::Error) -> ScriptError {
+    ScriptError::Runtime(format!("invalid runtime command payload: {err}"))
 }
