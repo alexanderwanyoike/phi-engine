@@ -14,6 +14,6 @@ pub(crate) fn mismatch_message(found: Option<u32>) -> String {
     format!(
         "The phi-engine package {package}, but this phi ({engine}) uses script protocol \
          {SCRIPT_PROTOCOL_VERSION}. Run `yarn add phi-engine@{engine}` in the game folder, or \
-         update phi to the version of the package."
+         update phi to the version of the package. Then start the game again."
     )
 }
