@@ -2,6 +2,7 @@
 // read, as when a script sets a value to NaN. After the first step it spawns an entity, which
 // shows that the scripts still run.
 let steps = 0;
+globalThis.__phiProtocolVersion = 1;
 globalThis.__phiStep = () => {
   steps += 1;
   if (steps === 1) {

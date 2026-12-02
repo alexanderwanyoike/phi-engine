@@ -1,6 +1,7 @@
 use rquickjs::CatchResultExt;
 
 use crate::bridge::StepPayload;
+use crate::protocol::{PROTOCOL_GLOBAL, SCRIPT_PROTOCOL_VERSION};
 use crate::ScriptError;
 
 const CJS_SHIM: &str =
@@ -12,6 +13,8 @@ pub struct QuickJsHost {
 }
 
 impl QuickJsHost {
+    /// Loads a script bundle. A bundle with another script protocol gives an error before its
+    /// first step, because its step can fail on the step data of this protocol.
     pub fn new(bundled_js: &str) -> Result<Self, ScriptError> {
         let runtime = rquickjs::Runtime::new().map_err(|e| ScriptError::Runtime(e.to_string()))?;
         let context =
@@ -23,6 +26,14 @@ impl QuickJsHost {
             ctx.eval::<(), _>(bundled_js).map_err(|e| {
                 ScriptError::Runtime(format!("script bundle evaluation failed: {e}"))
             })?;
+            let version: rquickjs::Value = ctx
+                .globals()
+                .get(PROTOCOL_GLOBAL)
+                .map_err(|e| ScriptError::Runtime(e.to_string()))?;
+            let found = version.as_int().and_then(|v| u32::try_from(v).ok());
+            if found != Some(SCRIPT_PROTOCOL_VERSION) {
+                return Err(ScriptError::ProtocolMismatch { found });
+            }
             Ok(())
         })?;
 

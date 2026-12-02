@@ -112,6 +112,13 @@ impl ScriptRuntime {
                     }
                     Err(err) => {
                         tracing::error!(%err, "Script runtime reload failed");
+                        if let ScriptError::ProtocolMismatch { .. } = err {
+                            // The game now has a package of another protocol, so the scripts of
+                            // the old bundle stop too.
+                            if let Some(old) = self.session.take() {
+                                old.despawn_spawned(world);
+                            }
+                        }
                         self.record_error(err.to_string());
                         self.last_modified = Some(modified);
                     }
