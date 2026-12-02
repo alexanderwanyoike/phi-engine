@@ -15,7 +15,7 @@ Make one commit on a feature branch from `dev` that changes the version in all o
 - `version` in `[workspace.package]` in `Cargo.toml`.
 - `Cargo.lock`. Run `cargo update --workspace` to write the new crate versions.
 - `version` in `sdk/package.json`.
-- The `phi-engine` range in the `package.json` of each example, for example `"phi-engine": "^0.3.0"`.
+- The `phi-engine` range in the `package.json` of each example and each template, for example `"phi-engine": "^0.3.0"`. `phi new` copies the template range into each new project.
 
 Then run `yarn install` and `cargo test --workspace --locked`. The version tests in `crates/phi_cli/tests/sdk_package.rs` fail if these versions do not agree.
 
