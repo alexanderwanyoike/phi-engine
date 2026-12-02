@@ -54,9 +54,9 @@ Register all component classes in `scripts/index.ts` via `registerComponents({ .
 
 1. Rust sends the full, current data of each new entity in each step until a step has no error. Rust then knows that the scripts accepted the entity. After that, Rust sends only the entity ID in each step.
 2. The scripts add a new entity once and keep that copy. If a later error makes the step fail, Rust sends the entity again, but the scripts ignore the new data. If an error occurs while the scripts add an entity, they try to add it again in the next step.
-3. The IDs show the scripts which of the entities that Rust added are gone. They do not show this for an entity that a script added. If another tool removes that entity, the scripts still keep it.
-4. The scripts send an entity back only when one of its values changed. `sdk/EntityValues.ts` finds these changes.
-5. If a step fails, the scripts send the entity values that they sent in that step again. They do not repeat its other commands, such as spawn, destroy, camera, HUD, post-process and sound commands.
+3. The scripts use the IDs only to find the entities that Rust added and that are now gone. If another tool removes an entity that a script added, the scripts still keep it.
+4. The scripts send an entity back only when one of its values changed. `sdk/EntityValues.ts` finds these changes. There is one exception. When a script adds an entity, the scripts send its full data in the spawn command, and then again in the next update.
+5. If a step fails, the scripts send the current values of the entities that they sent in that step. They do not repeat its other commands, such as spawn, destroy, camera, HUD, post-process and sound commands.
 
 ### Changes from Other Tools
 
