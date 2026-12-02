@@ -125,6 +125,7 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
         files_in(&out),
         [
             "files.json",
+            "game/fonts/OFL.txt",
             "game/phi.toml",
             "game/scenes/main.scene.json",
             "game/scenes/second.scene.json",
@@ -138,6 +139,14 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
     assert_eq!(
         fs::read_to_string(out.join("game/phi.toml")).expect("phi.toml"),
         fs::read_to_string(project.join("phi.toml")).expect("the project phi.toml")
+    );
+
+    // The engine file has the bundled interface fonts, so their license goes with it.
+    assert!(
+        fs::read_to_string(out.join("game/fonts/OFL.txt"))
+            .expect("OFL.txt")
+            .contains("SIL Open Font License"),
+        "OFL.txt is not the license of the bundled fonts"
     );
 
     let files_json: Value =
