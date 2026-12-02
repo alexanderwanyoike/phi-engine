@@ -72,10 +72,12 @@ impl UiTree {
             .get(&id)
             .ok_or(UiTreeError::UnknownElement(id))?;
         let siblings = match element.parent {
-            Some(parent) => self.children.entry(parent).or_default(),
-            None => &mut self.layers,
+            Some(parent) => self.children.get_mut(&parent),
+            None => Some(&mut self.layers),
         };
-        siblings.retain(|&sibling| sibling != id);
+        if let Some(siblings) = siblings {
+            siblings.retain(|&sibling| sibling != id);
+        }
 
         let mut doomed = vec![id];
         while let Some(next) = doomed.pop() {
