@@ -635,3 +635,9 @@ fn a_gamepad_stick_moves_the_warden_like_the_keys() {
     assert_eq!(axes_with(stick(GamepadAxis::LeftStickY, 1.0)), axes_with(key(KeyCode::W)));
     assert_eq!(axes_with(stick(GamepadAxis::LeftStickX, 1.0)), axes_with(key(KeyCode::D)));
 }
+
+#[test]
+fn the_messages_do_not_repeat_the_name_that_the_window_shows() {
+    let game = Game::start_without_glooms();
+    assert!(game.title().starts_with("Night 1 of 3"), "{}", game.title());
+}
