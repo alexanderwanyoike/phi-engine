@@ -172,6 +172,12 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
         .collect();
     assert_eq!(sizes, expected);
 
+    // Cargo names the profile of each build on stderr.
+    assert!(
+        stderr.contains("`web-release` profile"),
+        "the engine was not built with the web profile: {stderr}"
+    );
+
     let stdout = String::from_utf8_lossy(&output.stdout);
     for path in expected.keys() {
         assert!(
