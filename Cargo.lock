@@ -1973,6 +1973,7 @@ version = "0.2.0"
 dependencies = [
  "cosmic-text",
  "phi_core",
+ "serde",
  "taffy",
  "thiserror 2.0.21",
 ]

@@ -1,5 +1,9 @@
+use serde::{Deserialize, Serialize};
+
 /// An interface colour in sRGB, as in CSS. Each channel is from 0 to 1.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// Scripts give it as `[r, g, b, a]`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(from = "[f32; 4]", into = "[f32; 4]")]
 pub struct UiColor {
     pub r: f32,
     pub g: f32,
@@ -37,6 +41,18 @@ impl UiColor {
     fn relative_luminance(self) -> f32 {
         let [r, g, b, _] = self.to_linear();
         0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+}
+
+impl From<[f32; 4]> for UiColor {
+    fn from([r, g, b, a]: [f32; 4]) -> Self {
+        Self { r, g, b, a }
+    }
+}
+
+impl From<UiColor> for [f32; 4] {
+    fn from(color: UiColor) -> Self {
+        [color.r, color.g, color.b, color.a]
     }
 }
 
