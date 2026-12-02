@@ -11,3 +11,6 @@ serde.workspace = true
 tracing.workspace = true
 # On the web, gilrs reads navigator.getGamepads().
 gilrs.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
