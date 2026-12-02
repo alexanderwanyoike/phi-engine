@@ -137,4 +137,19 @@ mod tests {
         assert_eq!(saved.addr, first.session().addr);
         let _ = std::fs::remove_dir_all(&project);
     }
+
+    #[test]
+    fn an_old_session_file_does_not_stop_a_new_game() {
+        let project = std::env::temp_dir().join(format!("phi-old-session-{}", std::process::id()));
+        std::fs::create_dir_all(&project).unwrap();
+        // A different program now uses the port of the old session.
+        let other = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let old = RpcSession {
+            addr: other.local_addr().unwrap(),
+            token: phi_rpc::RpcToken::generate().unwrap(),
+        };
+        old.save(&project).unwrap();
+        assert!(start_rpc_server(&project, 64, 64).is_ok());
+        let _ = std::fs::remove_dir_all(&project);
+    }
 }
