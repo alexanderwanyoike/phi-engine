@@ -16,4 +16,11 @@ impl UiRect {
             height,
         }
     }
+
+    pub fn contains(&self, other: &UiRect) -> bool {
+        other.x >= self.x
+            && other.y >= self.y
+            && other.x + other.width <= self.x + self.width
+            && other.y + other.height <= self.y + self.height
+    }
 }

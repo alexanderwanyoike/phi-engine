@@ -26,7 +26,18 @@ impl UiLayout {
 
     /// The elements of the last layout that are not fully on the screen, in ID order.
     pub fn overflow_report(&self) -> Vec<Overflow> {
-        Vec::new()
+        let Some((_, viewport)) = self.laid_out else {
+            return Vec::new();
+        };
+        let screen = UiRect::new(0.0, 0.0, viewport.width as f32, viewport.height as f32);
+        let mut report: Vec<Overflow> = self
+            .rects
+            .iter()
+            .filter(|(_, rect)| !screen.contains(rect))
+            .map(|(&element, &rect)| Overflow { element, rect })
+            .collect();
+        report.sort_by_key(|overflow| overflow.element);
+        report
     }
 
     pub fn rect(&self, id: ElementId) -> Option<UiRect> {
