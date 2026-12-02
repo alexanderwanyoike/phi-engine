@@ -1,14 +1,18 @@
 //! Plays Lampwarden without a window, through the actions and axes in its `phi.toml`.
 
+mod support;
+
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use phi_core::{App, Entity, Name, Tag, Transform3D, Vec2, Vec3};
+use phi_engine::ui::Anchor;
 use phi_engine::LoadedProject;
 use phi_input::{GamepadAxis, GamepadButton, InputState, KeyCode};
-use phi_scene::{Camera3D, HudOverlay, PointLight, ScriptComponents};
+use phi_scene::{Camera3D, PointLight, ScriptComponents};
 use phi_script::ScriptRuntime;
 use serde_json::Value;
+use support::Screen;
 
 const FRAME: f32 = 1.0 / 60.0;
 const LAMPS: [&str; 5] = ["Lamp1", "Lamp2", "Lamp3", "Lamp4", "Lamp5"];
@@ -102,16 +106,30 @@ impl Game {
         panic!("the warden did not reach {goal} in 10 seconds");
     }
 
-    /// The first bar on the screen shows the lantern oil, from 0 to 1.
-    fn oil(&self) -> f32 {
-        let hud = self.app.world.get_resource::<HudOverlay>().unwrap();
-        hud.bars.first().expect("the screen shows the oil").fill
+    /// All the visible interface elements.
+    fn screen(&self) -> Screen {
+        Screen::read(&self.app, None)
     }
 
-    /// The window title gives the state of the game.
-    fn title(&self) -> &str {
-        let hud = self.app.world.get_resource::<HudOverlay>().unwrap();
-        &hud.status_title
+    /// The first bar on the screen shows the lantern oil, from 0 to 1.
+    fn oil(&self) -> f32 {
+        *self
+            .screen()
+            .bars
+            .first()
+            .expect("the screen shows the oil")
+    }
+
+    /// The status message in the center of the screen, such as the result of a night.
+    fn message(&self) -> String {
+        Screen::read(&self.app, Some(Anchor::Center))
+            .texts
+            .join(" ")
+    }
+
+    /// True while the player plays this night, with no message on the screen.
+    fn is_playing_night(&self, night: usize) -> bool {
+        self.message().is_empty() && self.screen().shows(&format!("Night {night} of 3"))
     }
 
     fn glooms(&self) -> Vec<Vec3> {
@@ -421,14 +439,14 @@ fn an_empty_lantern_ends_the_night_until_the_player_starts_again() {
     game.walk_to("Lamp2", 3.0);
     game.hold("light", true);
     game.run(45.0);
-    assert!(game.title().contains("went out"), "{}", game.title());
+    assert!(game.message().contains("went out"), "{}", game.message());
 
     let position = game.position("Warden");
     game.walk(1.0, 0.0);
     game.run(2.0);
     assert!(game.position("Warden").distance(position) < 0.01);
     assert!(
-        game.title().contains("went out"),
+        game.message().contains("went out"),
         "the player must release the action first"
     );
 
@@ -437,7 +455,7 @@ fn an_empty_lantern_ends_the_night_until_the_player_starts_again() {
     game.run(0.2);
     game.hold("light", true);
     game.run(0.2);
-    assert!(game.title().contains("Night 1 of 3"), "{}", game.title());
+    assert!(game.is_playing_night(1), "{}", game.screen());
     assert!(game.oil() > 0.95);
 }
 
@@ -449,18 +467,18 @@ fn dawn_starts_a_harder_night_after_all_five_lamps_burn() {
     let mut is_refilling = false;
     for _ in 0..60 * 120 {
         game.play_a_frame(&mut is_refilling);
-        if game.title().contains("Dawn") {
+        if game.message().contains("Dawn") {
             break;
         }
     }
-    assert!(game.title().contains("Dawn"), "{}", game.title());
+    assert!(game.message().contains("Dawn"), "{}", game.message());
     assert!(LAMPS.iter().all(|lamp| game.brightness(lamp) > 0.0));
     assert!(game.glooms().is_empty());
 
     game.walk(0.0, 0.0);
     game.hold("light", false);
     game.run(6.0);
-    assert!(game.title().contains("Night 2 of 3"), "{}", game.title());
+    assert!(game.is_playing_night(2), "{}", game.screen());
     assert!(LAMPS.iter().all(|lamp| game.brightness(lamp) == 0.0));
     assert!(game.glooms().len() > first_night);
     let second_speed = game.fastest_hunting_gloom(2.0);
@@ -481,7 +499,7 @@ fn a_lamp_burns_for_less_time_on_a_later_night() {
         game.run(2.0);
     }
     game.run(6.0);
-    assert!(game.title().contains("Night 2 of 3"), "{}", game.title());
+    assert!(game.is_playing_night(2), "{}", game.screen());
     let second_night = game.dimming_of_a_new_flame("Lamp2");
     assert!(
         second_night > first_night * 1.01,
@@ -498,18 +516,18 @@ fn a_loss_starts_the_night_again_from_the_beginning() {
     game.walk_to("Lamp1", 3.0);
     for _ in 0..60 * 60 {
         game.run(FRAME);
-        if game.title().contains("went out") {
+        if game.message().contains("went out") {
             break;
         }
     }
-    assert!(game.title().contains("went out"), "{}", game.title());
+    assert!(game.message().contains("went out"), "{}", game.message());
     assert!(
         game.brightness("Lamp2") > 0.0,
         "the lamp went out before the loss"
     );
 
     game.start_again();
-    assert!(game.title().contains("Night 1 of 3"), "{}", game.title());
+    assert!(game.is_playing_night(1), "{}", game.screen());
     assert!(game.brightness("Lamp2") == 0.0, "a lamp still burns");
     assert!(
         game.position("Warden").distance(start) < 0.5,
@@ -545,13 +563,13 @@ fn losing_a_later_night_starts_that_night_again() {
     let mut game = Game::start_without_glooms();
     game.light_every_lamp();
     game.run(6.0);
-    assert!(game.title().contains("Night 2 of 3"), "{}", game.title());
+    assert!(game.is_playing_night(2), "{}", game.screen());
 
     game.walk_to("Lamp2", 3.0);
     game.run(45.0);
-    assert!(game.title().contains("went out"), "{}", game.title());
+    assert!(game.message().contains("went out"), "{}", game.message());
     game.start_again();
-    assert!(game.title().contains("Night 2 of 3"), "{}", game.title());
+    assert!(game.is_playing_night(2), "{}", game.screen());
     assert!(game.oil() > 0.95);
 }
 
@@ -565,12 +583,12 @@ fn dawn_needs_all_five_lamps_to_burn_at_the_same_time() {
     for lamp in LAMPS {
         game.light(lamp);
         assert!(game.brightness(lamp) > 0.0, "{lamp} did not light");
-        assert!(!game.title().contains("Dawn"), "dawn came after {lamp}");
+        assert!(!game.message().contains("Dawn"), "dawn came after {lamp}");
         game.walk_to("Hearth", 2.0);
     }
     game.run(1.0);
     assert!(LAMPS.iter().any(|lamp| game.brightness(lamp) == 0.0));
-    assert!(game.title().contains("Night 1 of 3"), "{}", game.title());
+    assert!(game.is_playing_night(1), "{}", game.screen());
 }
 
 /// Keeps the warden just inside the safe light, on the side of `toward`, for 15 seconds. Fails if
@@ -637,27 +655,27 @@ fn a_careful_player_can_win_all_three_nights_and_play_again() {
     let mut glooms_each_night = vec![game.glooms().len()];
     for _ in 0..60 * 420 {
         game.play_a_frame(&mut is_refilling);
-        assert!(!game.title().contains("went out"), "the player lost");
+        assert!(!game.message().contains("went out"), "the player lost");
         let night = glooms_each_night.len() + 1;
-        if game.title().starts_with(&format!("Night {night} of 3")) {
+        if game.is_playing_night(night) {
             game.run(FRAME);
             glooms_each_night.push(game.glooms().len());
         }
-        has_played_night_3 |= game.title().contains("Night 3 of 3");
-        if game.title().contains("You kept the light") {
+        has_played_night_3 |= game.screen().shows("Night 3 of 3");
+        if game.message().contains("You kept the light") {
             break;
         }
     }
     assert!(
-        game.title().contains("You kept the light"),
+        game.message().contains("You kept the light"),
         "{}",
-        game.title()
+        game.message()
     );
     assert!(has_played_night_3, "the player won before night 3");
     assert_eq!(glooms_each_night, [3, 4, 5]);
 
     game.start_again();
-    assert!(game.title().contains("Night 1 of 3"), "{}", game.title());
+    assert!(game.is_playing_night(1), "{}", game.screen());
 }
 
 #[test]
@@ -781,7 +799,24 @@ fn the_gamepad_buttons_do_what_the_messages_say() {
 }
 
 #[test]
-fn the_messages_do_not_repeat_the_name_that_the_window_shows() {
-    let game = Game::start_without_glooms();
-    assert!(game.title().starts_with("Night 1 of 3"), "{}", game.title());
+fn the_screen_shows_the_oil_the_lamps_and_the_night() {
+    let mut game = Game::start_without_glooms();
+    let screen = game.screen();
+    for part in ["Oil", "0 of 5 lamps", "Night 1 of 3"] {
+        assert!(screen.shows(part), "no {part:?} in {screen}");
+    }
+    assert!(game.oil() > 0.95, "{screen}");
+    assert_eq!(screen.icons.len(), 5, "one icon for each lamp");
+    assert!(game.message().is_empty(), "{}", game.message());
+
+    game.light("Lamp2");
+    let lit = game.screen();
+    assert!(lit.shows("1 of 5 lamps"), "{lit}");
+    let changed = lit
+        .icons
+        .iter()
+        .zip(&screen.icons)
+        .filter(|(now, before)| now != before)
+        .count();
+    assert_eq!(changed, 1, "the icon of the lit lamp changes");
 }
