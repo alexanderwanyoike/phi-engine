@@ -1822,6 +1822,7 @@ dependencies = [
 name = "phi_cli"
 version = "0.2.0"
 dependencies = [
+ "image",
  "phi_engine",
  "phi_mcp",
  "phi_rpc",

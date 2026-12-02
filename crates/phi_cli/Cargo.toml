@@ -17,3 +17,6 @@ serde_json = { workspace = true, features = ["preserve_order"] }
 rust-embed.workspace = true
 thiserror.workspace = true
 toml_edit.workspace = true
+
+[dev-dependencies]
+image.workspace = true
