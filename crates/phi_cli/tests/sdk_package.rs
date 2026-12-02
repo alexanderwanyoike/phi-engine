@@ -58,25 +58,33 @@ fn packed_files(folder: &Path) -> Vec<String> {
     paths
 }
 
-/// Lists the `.ts` files in all subfolders, so a module in a subfolder that the `files`
-/// list leaves out makes the package test fail.
-fn source_files(root: &Path, folder: &Path, paths: &mut Vec<String>) {
+/// Lists the files in all subfolders, so a module in a subfolder that the `files` list
+/// leaves out makes the package test fail. npm never packs `node_modules`.
+fn package_folder_files(folder: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
     for entry in fs::read_dir(folder).expect("an sdk folder") {
         let path = entry.expect("an sdk entry").path();
         if path.is_dir() {
             if path.file_name().is_some_and(|name| name != "node_modules") {
-                source_files(root, &path, paths);
+                files.extend(package_folder_files(&path));
             }
-        } else if path.extension().is_some_and(|extension| extension == "ts") {
-            let relative = path.strip_prefix(root).expect("a path in the sdk folder");
-            paths.push(relative.to_string_lossy().replace('\\', "/"));
+        } else {
+            files.push(path);
         }
     }
+    files
 }
 
 fn expected_package_files(sdk: &Path) -> Vec<String> {
-    let mut paths = vec!["README.md".to_owned(), "package.json".to_owned()];
-    source_files(sdk, sdk, &mut paths);
+    let mut paths: Vec<String> = package_folder_files(sdk)
+        .into_iter()
+        .filter(|path| path.extension().is_some_and(|extension| extension == "ts"))
+        .map(|path| {
+            let relative = path.strip_prefix(sdk).expect("a path in the sdk folder");
+            relative.to_string_lossy().replace('\\', "/")
+        })
+        .chain(["README.md".to_owned(), "package.json".to_owned()])
+        .collect();
     paths.sort();
     paths
 }
@@ -88,17 +96,10 @@ fn the_sdk_package_has_only_the_sources_the_readme_and_the_manifest() {
 }
 
 fn copy_folder(from: &Path, to: &Path) {
-    fs::create_dir_all(to).expect("a copy folder");
-    for entry in fs::read_dir(from).expect("a folder to copy") {
-        let path = entry.expect("an entry to copy").path();
-        let target = to.join(path.file_name().expect("a file name"));
-        if path.is_dir() {
-            if path.file_name().is_some_and(|name| name != "node_modules") {
-                copy_folder(&path, &target);
-            }
-        } else {
-            fs::copy(&path, &target).expect("a copied file");
-        }
+    for path in package_folder_files(from) {
+        let target = to.join(path.strip_prefix(from).expect("a path in the folder"));
+        fs::create_dir_all(target.parent().expect("a parent folder")).expect("a copy folder");
+        fs::copy(&path, &target).expect("a copied file");
     }
 }
 
