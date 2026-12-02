@@ -1,9 +1,10 @@
-import { Audio, Color, Component } from 'phi-engine';
+import { Audio, Color } from 'phi-engine';
+import { Hittable } from './Hittable';
 import { spawnBurst } from './ParticleFx';
 import { PlayerController } from './PlayerController';
 import { XpCrystal } from './XpCrystal';
 
-export class EnemyChaser extends Component {
+export class EnemyChaser extends Hittable {
   public kind: 'swarmer' | 'tank' = 'swarmer';
 
   public hp = 1;
@@ -16,7 +17,7 @@ export class EnemyChaser extends Component {
 
   private hitFlash = 0;
 
-  public takeDamage(amount: number): void {
+  public override takeDamage(amount: number): void {
     this.hp -= amount;
     this.hitFlash = 0.1;
     if (this.hp <= 0) {

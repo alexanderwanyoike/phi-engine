@@ -1,5 +1,5 @@
 import { Component } from 'phi-engine';
-import { EnemyChaser } from './EnemyChaser';
+import { Hittable } from './Hittable';
 
 export class Projectile extends Component {
   public vx = 0;
@@ -19,7 +19,7 @@ export class Projectile extends Component {
     }
 
     for (const enemyEntity of this.scene.findByTag('enemy')) {
-      const enemy = enemyEntity.getComponent(EnemyChaser);
+      const enemy = enemyEntity.getComponent(Hittable);
       const dist = this.transform2d.position.distanceTo(enemyEntity.transform2d.position);
       if (enemy && dist < enemy.radius + 0.35) {
         enemy.takeDamage(this.damage);
