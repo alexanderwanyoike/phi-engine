@@ -33,7 +33,6 @@
         return response.text();
       };
 
-      // The loader page of the web build must also prevent the default action of these keys only.
       const startGame = async (canvas, files, callbacks) => {
         const game = await start(canvas, files, callbacks);
         const keys = new Set(game.capturedKeys());
