@@ -1,7 +1,7 @@
 use phi_core::Vec2;
 
 use super::support::{bar, child, layer, layout_of, rect_of, tree_of};
-use crate::{Anchor, ContainerProps, ElementProps, LayerProps, UiRect};
+use crate::{Align, Anchor, ContainerProps, ElementProps, LayerProps, UiLayout, UiRect};
 
 fn bar_at_anchor(anchor: Anchor, width: u32, height: u32) -> UiRect {
     let tree = tree_of(vec![
@@ -81,4 +81,31 @@ fn a_row_puts_its_children_side_by_side_with_gap_and_padding() {
     assert_eq!(rect_of(&layout, 3), UiRect::new(42.0, 42.0, 100.0, 20.0));
     assert_eq!(rect_of(&layout, 4), UiRect::new(150.0, 42.0, 50.0, 30.0));
     assert_eq!(rect_of(&layout, 5), UiRect::new(208.0, 42.0, 70.0, 20.0));
+}
+
+fn column_with_align(align: Align) -> UiLayout {
+    let tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(
+            1,
+            ElementProps::Column(ContainerProps {
+                gap: 8.0,
+                padding: 10.0,
+                align,
+                ..ContainerProps::default()
+            }),
+        ),
+        child(2, bar(100.0, 20.0)),
+        child(2, bar(50.0, 30.0)),
+    ]);
+    layout_of(&tree, 1920, 1080)
+}
+
+#[test]
+fn a_column_puts_its_children_one_below_the_other() {
+    let layout = column_with_align(Align::Start);
+
+    assert_eq!(rect_of(&layout, 2), UiRect::new(32.0, 32.0, 120.0, 78.0));
+    assert_eq!(rect_of(&layout, 3), UiRect::new(42.0, 42.0, 100.0, 20.0));
+    assert_eq!(rect_of(&layout, 4), UiRect::new(42.0, 70.0, 50.0, 30.0));
 }
