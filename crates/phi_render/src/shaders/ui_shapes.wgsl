@@ -74,10 +74,11 @@ fn sd_round_rect(p: vec2<f32>, half_size: vec2<f32>, radius: f32) -> f32 {
     return length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0) - r;
 }
 
+// The outer edge keeps the corner radius, and the inner edge follows it at the outline width.
 fn sd_outline(p: vec2<f32>, half_size: vec2<f32>, radius: f32, width: f32) -> f32 {
-    let half_width = width * 0.5;
-    let middle = sd_round_rect(p, half_size - half_width, max(radius - half_width, 0.0));
-    return abs(middle) - half_width;
+    let outer = sd_round_rect(p, half_size, radius);
+    let inner = sd_round_rect(p, half_size - width, max(radius - width, 0.0));
+    return max(outer, -inner);
 }
 
 fn sd_rhombus(p_in: vec2<f32>, b: vec2<f32>) -> f32 {
