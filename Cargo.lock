@@ -1692,7 +1692,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
 name = "phi_audio"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "phi_core",
  "rodio",
@@ -1702,7 +1702,7 @@ dependencies = [
 
 [[package]]
 name = "phi_cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "phi_engine",
  "phi_mcp",
@@ -1715,7 +1715,7 @@ dependencies = [
 
 [[package]]
 name = "phi_core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "glam",
  "serde",
@@ -1724,7 +1724,7 @@ dependencies = [
 
 [[package]]
 name = "phi_engine"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "phi_audio",
  "phi_core",
@@ -1746,7 +1746,7 @@ dependencies = [
 
 [[package]]
 name = "phi_input"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gilrs",
  "glam",
@@ -1757,7 +1757,7 @@ dependencies = [
 
 [[package]]
 name = "phi_mcp"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "phi_core",
  "phi_input",
@@ -1769,7 +1769,7 @@ dependencies = [
 
 [[package]]
 name = "phi_net"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "phi_core",
  "serde",
@@ -1780,7 +1780,7 @@ dependencies = [
 
 [[package]]
 name = "phi_render"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bytemuck",
  "glam",
@@ -1796,7 +1796,7 @@ dependencies = [
 
 [[package]]
 name = "phi_rpc"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "getrandom",
  "libc",
@@ -1813,7 +1813,7 @@ dependencies = [
 
 [[package]]
 name = "phi_scene"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "glam",
  "phi_core",
@@ -1824,7 +1824,7 @@ dependencies = [
 
 [[package]]
 name = "phi_script"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "glam",
  "phi_audio",
