@@ -60,7 +60,18 @@
           }
         }
         const canvas = document.getElementById('game');
-        await start(canvas, { manifest: await text('game/phi.toml'), scenes }, { onError: showError });
+        const game = await start(
+          canvas,
+          { manifest: await text('game/phi.toml'), scenes },
+          { onError: showError },
+        );
+        // The engine leaves the default action of keys to the page, so that Tab can leave the canvas.
+        const gameKeys = new Set(game.capturedKeys());
+        canvas.addEventListener('keydown', (event) => {
+          if (gameKeys.has(event.code)) {
+            event.preventDefault();
+          }
+        });
         status.textContent = '';
         canvas.focus();
       } catch (error) {
