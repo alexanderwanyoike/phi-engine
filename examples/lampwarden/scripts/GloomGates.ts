@@ -1,6 +1,6 @@
 import { Color, Component, type Entity, type EntityBlueprint } from "../../../sdk";
 import { AttachedPart } from "./AttachedPart";
-import { Gloom } from "./Gloom";
+import { GLOOM_HEIGHT, Gloom } from "./Gloom";
 
 const BODY = new Color(0.04, 0.055, 0.062);
 const HOOD = new Color(0.065, 0.085, 0.09);
@@ -35,7 +35,7 @@ export class GloomGates extends Component {
     const body = this.scene.spawn({
       name,
       tag: "gloom",
-      transform3d: { x, y: 0.75, z, scaleX: 0.95, scaleY: 1.15, scaleZ: 0.95 },
+      transform3d: { x, y: GLOOM_HEIGHT, z, scaleX: 0.95, scaleY: 1.15, scaleZ: 0.95 },
       mesh3d: { shape: "sphere", albedo: BODY, metallic: 0, roughness: 0.9 },
     });
     body.addComponent(Gloom, { speed });
