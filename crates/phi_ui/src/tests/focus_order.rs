@@ -93,6 +93,7 @@ fn accept_presses_the_focused_button_with_enter_space_or_south() {
     assert_eq!(events(&app), [press(3)]);
     app.tick(FRAME);
     assert!(events(&app).is_empty(), "a held key presses once");
+    input(&mut app).set_key(KeyCode::Enter, false);
 
     tap_key(&mut app, KeyCode::Down);
     input_press(&mut app, KeyCode::Space);
