@@ -1,0 +1,73 @@
+//! Tests what the scripts do while the game is paused.
+
+use std::path::Path;
+
+use phi_core::{App, Entity, PauseReason, Time, Transform2D, Vec2};
+use phi_input::InputPlugin;
+use phi_scene::{ScenePlugin, ScriptAttachment, ScriptComponents};
+use phi_script::{ScriptPlugin, ScriptRuntime};
+
+const FRAME: f32 = 1.0 / 60.0;
+
+fn start(fixture: &str) -> App {
+    let entry_file = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(fixture)
+        .join("index.ts");
+    let mut app = App::new();
+    app.add_plugin(ScenePlugin)
+        .add_plugin(InputPlugin::default())
+        .add_plugin(ScriptPlugin::new(entry_file));
+    app
+}
+
+fn add(app: &mut App, component: &str) -> Entity {
+    let entity = app.world.spawn();
+    app.world.insert_component(entity, Transform2D::default());
+    app.world.insert_component(
+        entity,
+        ScriptComponents(vec![ScriptAttachment {
+            component: component.to_string(),
+            props: serde_json::Map::new(),
+        }]),
+    );
+    entity
+}
+
+/// Runs the frames and fails on a script error.
+fn run(app: &mut App, frames: u32) {
+    for _ in 0..frames {
+        app.tick(FRAME);
+        let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+        assert_eq!(runtime.last_error(), None);
+    }
+}
+
+fn set_paused(app: &mut App, paused: Option<PauseReason>) {
+    app.world.get_resource_mut::<Time>().unwrap().paused = paused;
+}
+
+/// The update count in x and the fixed update count in y.
+fn counts(app: &App, entity: Entity) -> Vec2 {
+    app.world
+        .get_component::<Transform2D>(entity)
+        .unwrap()
+        .position
+}
+
+#[test]
+fn a_paused_game_updates_only_the_components_that_run_when_paused() {
+    let mut app = start("update_counter");
+    let game = add(&mut app, "UpdateCounter");
+    let menu = add(&mut app, "MenuCounter");
+    run(&mut app, 3);
+    let game_before = counts(&app, game);
+    let menu_before = counts(&app, menu);
+    assert!(game_before.x > 0.0 && game_before.y > 0.0);
+
+    set_paused(&mut app, Some(PauseReason::Game));
+    run(&mut app, 10);
+
+    assert_eq!(counts(&app, game), game_before);
+    assert_eq!(counts(&app, menu), menu_before + Vec2::new(10.0, 0.0));
+}
