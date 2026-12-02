@@ -1,0 +1,155 @@
+//! Headless pictures of interface text at each size token, read back pixel by pixel.
+
+use phi_core::App;
+use phi_render::HeadlessRenderer;
+use phi_ui::{
+    Element, ElementId, ElementProps, LayerProps, OwnerId, TextProps, TextSize, UiColor, UiLayout,
+    UiPlugin, UiRect, UiTree, UiViewport,
+};
+
+const CHALK: u32 = 0xF2EEE6;
+const TOKENS: [TextSize; 3] = [TextSize::Body, TextSize::Heading, TextSize::Title];
+
+struct Picture {
+    width: u32,
+    pixels: Vec<u8>,
+}
+
+impl Picture {
+    fn rgb(&self, x: u32, y: u32) -> [u8; 3] {
+        let i = ((y * self.width + x) * 4) as usize;
+        [self.pixels[i], self.pixels[i + 1], self.pixels[i + 2]]
+    }
+}
+
+/// An app with one layer at the top left that holds the text "HH" at each size token, laid out in a window of this size.
+fn text_app(width: u32, height: u32, tokens: &[TextSize]) -> App {
+    let mut app = App::new();
+    app.add_plugin(UiPlugin);
+    app.world
+        .insert_resource(UiViewport::new(width, height, 1.0));
+    let tree = app
+        .world
+        .get_resource_mut::<UiTree>()
+        .expect("the plugin adds the tree");
+    let element = |parent: Option<u32>, props| Element {
+        parent: parent.map(ElementId),
+        owner: OwnerId(1),
+        props,
+    };
+    tree.insert(
+        ElementId(1),
+        element(None, ElementProps::Layer(LayerProps::default())),
+    )
+    .expect("a layer is valid");
+    for (index, &size) in tokens.iter().enumerate() {
+        let text = ElementProps::Text(TextProps {
+            content: "HH".to_owned(),
+            size,
+            color: UiColor::hex(CHALK),
+        });
+        tree.insert(ElementId(index as u32 + 2), element(Some(1), text))
+            .expect("a text is valid");
+    }
+    app.tick(1.0 / 60.0);
+    app
+}
+
+fn render(app: &mut App, width: u32, height: u32) -> Picture {
+    let mut renderer = HeadlessRenderer::new(width, height).expect("headless renderer");
+    Picture {
+        width,
+        pixels: renderer.render_to_rgba8(&mut app.world).expect("a frame"),
+    }
+}
+
+fn text_rect(app: &App, index: usize) -> UiRect {
+    app.world
+        .get_resource::<UiLayout>()
+        .and_then(|layout| layout.rect(ElementId(index as u32 + 2)))
+        .expect("the text has a layout")
+}
+
+/// The rows in the rectangle where the text covers at least half of a pixel. The text is
+/// bright on a dark scene, so half the change to the text colour in green is half the cover.
+fn ink_rows(picture: &Picture, scene: &Picture, rect: UiRect) -> Vec<u32> {
+    let half = |scene_green: u8| (u32::from(scene_green) + ((CHALK >> 8) & 0xFF)) / 2;
+    let (left, top) = (rect.x as u32, rect.y as u32);
+    let (right, bottom) = (left + rect.width as u32, top + rect.height as u32);
+    (top..bottom)
+        .filter(|&y| {
+            (left..right).any(|x| u32::from(picture.rgb(x, y)[1]) >= half(scene.rgb(x, y)[1]))
+        })
+        .collect()
+}
+
+fn letter_height(picture: &Picture, scene: &Picture, rect: UiRect) -> u32 {
+    let rows = ink_rows(picture, scene, rect);
+    match (rows.first(), rows.last()) {
+        (Some(top), Some(bottom)) => bottom - top + 1,
+        _ => 0,
+    }
+}
+
+#[test]
+fn each_size_token_draws_its_text_in_its_element_with_its_letter_height() {
+    let (width, height) = (1920, 1080);
+    let mut scene_app = text_app(width, height, &[]);
+    let scene = render(&mut scene_app, width, height);
+    let mut app = text_app(width, height, &TOKENS);
+    let picture = render(&mut app, width, height);
+
+    for (index, size) in TOKENS.into_iter().enumerate() {
+        let rect = text_rect(&app, index);
+        let measured = letter_height(&picture, &scene, rect);
+        let want = size.letter_height();
+        assert!(
+            (measured as f32 - want).abs() <= 1.0,
+            "{size:?} in {rect:?}: want letters {want} px high, got {measured} px"
+        );
+    }
+}
+
+#[test]
+fn body_letters_are_36_pixels_high_at_4k() {
+    let (width, height) = (3840, 2160);
+    let mut scene_app = text_app(width, height, &[]);
+    let scene = render(&mut scene_app, width, height);
+    let mut app = text_app(width, height, &[TextSize::Body]);
+    let picture = render(&mut app, width, height);
+
+    let measured = letter_height(&picture, &scene, text_rect(&app, 0));
+    assert!(
+        measured.abs_diff(36) <= 1,
+        "want letters 36 px high, got {measured} px"
+    );
+}
+
+#[test]
+fn text_changes_no_pixel_far_from_its_element() {
+    let (width, height) = (640, 360);
+    let mut scene_app = text_app(width, height, &[]);
+    let scene = render(&mut scene_app, width, height);
+    let mut app = text_app(width, height, &TOKENS);
+    let picture = render(&mut app, width, height);
+
+    let rects: Vec<UiRect> = (0..TOKENS.len()).map(|i| text_rect(&app, i)).collect();
+    // Two pixels of space for the soft edges of the letters.
+    let near = |x: u32, y: u32| {
+        let (x, y) = (x as f32, y as f32);
+        rects.iter().any(|r| {
+            x >= r.x - 2.0 && x < r.x + r.width + 2.0 && y >= r.y - 2.0 && y < r.y + r.height + 2.0
+        })
+    };
+    for y in 0..height {
+        for x in 0..width {
+            if !near(x, y) {
+                assert_eq!(
+                    picture.rgb(x, y),
+                    scene.rgb(x, y),
+                    "the pixel at ({x}, {y}) far from the text changed"
+                );
+            }
+        }
+    }
+}
