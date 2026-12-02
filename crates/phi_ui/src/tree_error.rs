@@ -19,6 +19,14 @@ pub enum UiTreeError {
     },
     #[error("layer {0} cannot have a parent, because a layer is the root of a tree")]
     LayerWithParent(ElementId),
+    #[error("element {0} does not exist")]
+    UnknownElement(ElementId),
+    #[error("element {id} is a {from:?} and cannot change to a {to:?}")]
+    KindChange {
+        id: ElementId,
+        from: ElementKind,
+        to: ElementKind,
+    },
     #[error("element {0} must have a parent, because only a layer can be the root of a tree")]
     MissingParent(ElementId),
 }

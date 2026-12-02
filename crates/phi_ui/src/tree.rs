@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::{Element, ElementId, ElementKind, UiTreeError};
+use crate::{Element, ElementId, ElementKind, ElementProps, UiTreeError};
 
 /// The resource that holds all interface elements, as trees that start at a layer.
 #[derive(Debug, Default)]
@@ -31,6 +31,16 @@ impl UiTree {
             None => self.layers.push(id),
         }
         self.elements.insert(id, element);
+        Ok(())
+    }
+
+    /// Replaces the properties of an element. The kind of the element cannot change.
+    pub fn update(&mut self, _id: ElementId, _props: ElementProps) -> Result<(), UiTreeError> {
+        Ok(())
+    }
+
+    /// Removes an element and all its descendants.
+    pub fn remove(&mut self, _id: ElementId) -> Result<(), UiTreeError> {
         Ok(())
     }
 

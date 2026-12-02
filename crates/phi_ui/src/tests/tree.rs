@@ -94,3 +94,55 @@ fn the_tree_refuses_an_element_that_breaks_the_tree_structure() {
     );
     assert!(tree.get(ElementId(3)).is_none());
 }
+
+#[test]
+fn an_update_replaces_the_properties_but_keeps_the_kind() {
+    let mut tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(1, ElementProps::Spacer(Spacer::Fixed(8.0))),
+    ]);
+
+    tree.update(ElementId(2), ElementProps::Spacer(Spacer::Grow))
+        .expect("a spacer can change its size");
+    assert_eq!(
+        tree.get(ElementId(2)).map(|element| &element.props),
+        Some(&ElementProps::Spacer(Spacer::Grow))
+    );
+    assert_eq!(
+        tree.update(ElementId(2), ElementProps::Row(ContainerProps::default())),
+        Err(UiTreeError::KindChange {
+            id: ElementId(2),
+            from: ElementKind::Spacer,
+            to: ElementKind::Row
+        })
+    );
+    assert_eq!(
+        tree.update(ElementId(9), ElementProps::Spacer(Spacer::Grow)),
+        Err(UiTreeError::UnknownElement(ElementId(9)))
+    );
+}
+
+#[test]
+fn a_remove_also_removes_all_descendants() {
+    let mut tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(1, ElementProps::Column(ContainerProps::default())),
+        child(2, ElementProps::Spacer(Spacer::Fixed(8.0))),
+        child(1, ElementProps::Spacer(Spacer::Fixed(8.0))),
+        layer(LayerProps::default()),
+        child(5, ElementProps::Spacer(Spacer::Fixed(8.0))),
+    ]);
+
+    tree.remove(ElementId(2)).expect("the column exists");
+    assert!(tree.get(ElementId(2)).is_none());
+    assert!(tree.get(ElementId(3)).is_none());
+    assert_eq!(tree.children(ElementId(1)), &[ElementId(4)]);
+
+    tree.remove(ElementId(1)).expect("the layer exists");
+    assert!(tree.get(ElementId(4)).is_none());
+    assert_eq!(tree.layers(), &[ElementId(5)]);
+    assert_eq!(
+        tree.remove(ElementId(1)),
+        Err(UiTreeError::UnknownElement(ElementId(1)))
+    );
+}
