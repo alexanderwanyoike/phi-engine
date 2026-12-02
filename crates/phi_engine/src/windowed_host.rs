@@ -8,18 +8,22 @@ use phi_rpc::RpcTcpServer;
 use phi_scene::{HudOverlay, PostProcessSettings};
 use web_time::Instant;
 use winit::application::ApplicationHandler;
-use winit::dpi::LogicalSize;
 use winit::event::{ElementState, MouseButton, WindowEvent};
-use winit::event_loop::ActiveEventLoop;
+use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
 use winit::keyboard::{KeyCode as WinitKey, PhysicalKey};
-use winit::window::{Window, WindowId};
+use winit::window::{Window, WindowAttributes, WindowId};
 
+use crate::host_event::HostEvent;
 use crate::key_map::map_winit_key;
+use crate::renderer_start::start_renderer;
 use crate::window::WindowConfig;
 
+/// Runs a game in a window. The start function of each target makes the window attributes.
 pub(crate) struct WindowedHost {
     app: App,
     config: WindowConfig,
+    attributes: WindowAttributes,
+    proxy: EventLoopProxy<HostEvent>,
     window: Option<Arc<Window>>,
     renderer: Option<WindowedRenderer>,
     last_frame: Instant,
@@ -29,11 +33,18 @@ pub(crate) struct WindowedHost {
 }
 
 impl WindowedHost {
-    pub(crate) fn new(app: App, config: WindowConfig) -> Self {
+    pub(crate) fn new(
+        app: App,
+        config: WindowConfig,
+        attributes: WindowAttributes,
+        proxy: EventLoopProxy<HostEvent>,
+    ) -> Self {
         let size = (config.width as f32, config.height as f32);
         Self {
             app,
             config,
+            attributes,
+            proxy,
             window: None,
             renderer: None,
             last_frame: Instant::now(),
@@ -44,26 +55,37 @@ impl WindowedHost {
     }
 }
 
-impl ApplicationHandler for WindowedHost {
+impl ApplicationHandler<HostEvent> for WindowedHost {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_some() {
             return;
         }
-        let attrs = Window::default_attributes()
-            .with_title(&self.config.title)
-            .with_inner_size(LogicalSize::new(self.config.width, self.config.height));
         let window = Arc::new(
             event_loop
-                .create_window(attrs)
+                .create_window(self.attributes.clone())
                 .expect("failed to create OS window"),
         );
         let size = window.inner_size();
         self.window_size = (size.width as f32, size.height as f32);
-        let renderer = pollster::block_on(WindowedRenderer::new(Arc::clone(&window)))
-            .expect("failed to initialize wgpu renderer");
+        start_renderer(Arc::clone(&window), self.proxy.clone());
         self.window = Some(window);
-        self.renderer = Some(renderer);
-        self.last_frame = Instant::now();
+    }
+
+    fn user_event(&mut self, _event_loop: &ActiveEventLoop, event: HostEvent) {
+        match event {
+            HostEvent::RendererReady(Ok(mut renderer)) => {
+                // The window can change size while the GPU device starts.
+                renderer.resize(self.window_size.0 as u32, self.window_size.1 as u32);
+                self.renderer = Some(renderer);
+                self.last_frame = Instant::now();
+                if let Some(window) = self.window.as_ref() {
+                    window.request_redraw();
+                }
+            }
+            HostEvent::RendererReady(Err(err)) => {
+                panic!("failed to initialize wgpu renderer: {err}")
+            }
+        }
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
@@ -117,7 +139,8 @@ impl ApplicationHandler for WindowedHost {
                     input.mouse_ndc = Vec2::new(nx, ny);
                 }
             }
-            WindowEvent::RedrawRequested => {
+            // The game starts when its renderer is ready.
+            WindowEvent::RedrawRequested if self.renderer.is_some() => {
                 let now = Instant::now();
                 let dt = (now - self.last_frame).as_secs_f32().clamp(0.001, 0.05);
                 self.last_frame = now;

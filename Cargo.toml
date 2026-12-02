@@ -35,6 +35,7 @@ wgpu = { version = "23", default-features = false, features = ["wgsl"] }
 winit = "0.30"
 pollster = "0.4"
 web-time = "1.1"
+wasm-bindgen-futures = "0.4"
 image = { version = "0.25", default-features = false, features = ["png"] }
 gilrs = "0.11"
 rodio = { version = "0.19", default-features = false }

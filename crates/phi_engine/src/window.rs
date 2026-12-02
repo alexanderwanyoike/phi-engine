@@ -1,8 +1,11 @@
 use phi_core::App;
 #[cfg(feature = "live_tools")]
 use phi_rpc::RpcTcpServer;
+use winit::dpi::LogicalSize;
 use winit::event_loop::{ControlFlow, EventLoop};
+use winit::window::{Window, WindowAttributes};
 
+use crate::host_event::HostEvent;
 use crate::windowed_host::WindowedHost;
 
 pub struct WindowConfig {
@@ -12,19 +15,38 @@ pub struct WindowConfig {
 }
 
 pub fn run_windowed(app: App, config: WindowConfig) {
-    run_host(WindowedHost::new(app, config));
+    let event_loop = new_event_loop();
+    let host = new_host(app, config, &event_loop);
+    run_host(event_loop, host);
 }
 
 /// Opens the window, and answers the requests of the server before each frame.
 #[cfg(feature = "live_tools")]
 pub(crate) fn run_windowed_with_rpc(app: App, config: WindowConfig, rpc_server: RpcTcpServer) {
-    let mut host = WindowedHost::new(app, config);
+    let event_loop = new_event_loop();
+    let mut host = new_host(app, config, &event_loop);
     host.rpc_server = Some(rpc_server);
-    run_host(host);
+    run_host(event_loop, host);
 }
 
-fn run_host(mut host: WindowedHost) {
-    let event_loop = EventLoop::new().expect("failed to create event loop");
+fn new_event_loop() -> EventLoop<HostEvent> {
+    EventLoop::with_user_event()
+        .build()
+        .expect("failed to create event loop")
+}
+
+fn new_host(app: App, config: WindowConfig, event_loop: &EventLoop<HostEvent>) -> WindowedHost {
+    let attributes = desktop_window(&config);
+    WindowedHost::new(app, config, attributes, event_loop.create_proxy())
+}
+
+fn desktop_window(config: &WindowConfig) -> WindowAttributes {
+    Window::default_attributes()
+        .with_title(&config.title)
+        .with_inner_size(LogicalSize::new(config.width, config.height))
+}
+
+fn run_host(event_loop: EventLoop<HostEvent>, mut host: WindowedHost) {
     event_loop.set_control_flow(ControlFlow::Poll);
     event_loop.run_app(&mut host).expect("event loop failed");
 }

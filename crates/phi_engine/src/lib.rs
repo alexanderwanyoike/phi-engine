@@ -1,10 +1,12 @@
 //! Umbrella facade crate for Phi Engine: declarative project loader (`phi.toml`),
 //! window host, headless runner, and re-exports of the core kernel and official plugins.
 
+mod host_event;
 mod key_map;
 #[cfg(feature = "live_tools")]
 mod live_tools;
 mod project;
+mod renderer_start;
 mod runner;
 mod scene_files;
 mod window;
