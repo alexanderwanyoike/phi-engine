@@ -65,14 +65,20 @@ fn build_web(project: &Path, out: &Path) -> Output {
 }
 
 fn build_web_with_path(project: &Path, out: &Path, path: OsString) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_phi"))
+    build_web_command(project, out)
         .env("PATH", path)
+        .output()
+        .expect("the phi binary runs")
+}
+
+fn build_web_command(project: &Path, out: &Path) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_phi"));
+    command
         .args(["build", "--web"])
         .arg(project)
         .arg("--out")
-        .arg(out)
-        .output()
-        .expect("the phi binary runs")
+        .arg(out);
+    command
 }
 
 /// The paths of all the files in a folder, relative to it, with `/` between the parts.
