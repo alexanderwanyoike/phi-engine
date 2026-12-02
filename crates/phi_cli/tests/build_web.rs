@@ -263,3 +263,34 @@ fn a_build_does_not_write_to_a_folder_with_other_files() {
     assert!(stderr.contains("not empty"), "no clear error: {stderr}");
     assert_eq!(files_in(&out), ["notes.txt"]);
 }
+
+#[test]
+fn a_build_can_use_the_folder_of_a_build_that_failed() {
+    let work = work_folder("after_failure");
+    let bin = work.join("bin");
+    fs::create_dir_all(&bin).expect("the tools folder");
+    // This wasm-opt gives its version, and then fails after the build wrote the game files.
+    let fake = bin.join("wasm-opt");
+    fs::write(
+        &fake,
+        "#!/bin/sh\n[ \"$1\" = --version ] && echo 'wasm-opt version 0' && exit 0\nexit 1\n",
+    )
+    .expect("the fake wasm-opt");
+    fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).expect("an executable");
+    let mut path = vec![bin];
+    path.extend(std::env::split_paths(
+        &std::env::var_os("PATH").unwrap_or_default(),
+    ));
+    let out = work.join("web");
+    let project = fixture("web_two_scenes");
+
+    let failed = build_web_with_path(&project, &out, std::env::join_paths(path).expect("a PATH"));
+    assert_eq!(
+        failed.status.code(),
+        Some(1),
+        "the fake wasm-opt did not fail"
+    );
+    let output = build_web(&project, &out);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
+}
