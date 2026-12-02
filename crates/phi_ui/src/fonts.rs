@@ -7,7 +7,7 @@ use cosmic_text::{
 
 use crate::{TextProps, TextSize, UiFontError, UiViewport};
 
-const REGULAR: &[u8] = include_bytes!("../fonts/HankenGrotesk-Regular.ttf");
+pub(crate) const REGULAR: &[u8] = include_bytes!("../fonts/HankenGrotesk-Regular.ttf");
 const SEMI_BOLD: &[u8] = include_bytes!("../fonts/HankenGrotesk-SemiBold.ttf");
 
 /// The family of both bundled font files.

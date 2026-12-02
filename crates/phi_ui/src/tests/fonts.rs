@@ -2,9 +2,8 @@ use std::path::PathBuf;
 
 use cosmic_text::ttf_parser::Face;
 
+use crate::fonts::REGULAR;
 use crate::{TextSize, UiFonts, UiViewport};
-
-const REGULAR: &[u8] = include_bytes!("../../fonts/HankenGrotesk-Regular.ttf");
 
 /// The height in pixels of the outline of the letter H at this font size.
 fn h_height(font_size: f32) -> f32 {
