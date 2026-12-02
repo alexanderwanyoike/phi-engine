@@ -192,3 +192,23 @@ fn a_property_that_is_not_a_finite_number_gives_an_error_where_the_script_sets_i
         "{error}"
     );
 }
+
+#[test]
+fn an_order_that_is_not_whole_or_a_colour_that_is_not_finite_gives_an_error_where_the_script_sets_it(
+) {
+    for (value, expected) in [
+        ("order", "Layer.order must be a whole number"),
+        ("color", "Text.color.r must be a finite number, not NaN"),
+    ] {
+        let mut app = start("ui_wrong_values");
+        add(
+            &mut app,
+            "WrongValue",
+            serde_json::json!({ "value": value }),
+        );
+        app.tick(FRAME);
+
+        let error = last_error(&app).expect("the value gives a script error");
+        assert!(error.contains(expected), "{value}: {error}");
+    }
+}
