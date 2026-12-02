@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::{Element, ElementId, UiTreeError};
+use crate::{Element, ElementId, ElementKind, UiTreeError};
 
 /// The resource that holds all interface elements, as trees that start at a layer.
 #[derive(Debug, Default)]
@@ -25,12 +25,42 @@ impl UiTree {
                 limit: Self::MAX_ELEMENTS,
             });
         }
+        self.check_place(id, &element)?;
         match element.parent {
             Some(parent) => self.children.entry(parent).or_default().push(id),
             None => self.layers.push(id),
         }
         self.elements.insert(id, element);
         Ok(())
+    }
+
+    fn check_place(&self, id: ElementId, element: &Element) -> Result<(), UiTreeError> {
+        if self.elements.contains_key(&id) {
+            return Err(UiTreeError::DuplicateId(id));
+        }
+        let is_layer = element.props.kind() == ElementKind::Layer;
+        match element.parent {
+            None if is_layer => Ok(()),
+            None => Err(UiTreeError::MissingParent(id)),
+            Some(_) if is_layer => Err(UiTreeError::LayerWithParent(id)),
+            Some(parent) => {
+                let parent_kind = self
+                    .elements
+                    .get(&parent)
+                    .ok_or(UiTreeError::UnknownParent { id, parent })?
+                    .props
+                    .kind();
+                if parent_kind.can_have_children() {
+                    Ok(())
+                } else {
+                    Err(UiTreeError::NotAContainer {
+                        id,
+                        parent,
+                        parent_kind,
+                    })
+                }
+            }
+        }
     }
 
     pub fn get(&self, id: ElementId) -> Option<&Element> {
