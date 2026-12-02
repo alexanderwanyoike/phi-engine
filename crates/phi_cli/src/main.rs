@@ -28,7 +28,7 @@ fn print_usage() {
          \t--rpc                               Let `phi rpc` control the game (off by default)\n\
          \n\
          RPC Subcommands:\n\
-         \tstate | list | export | bloom <v> | saturation <v> | capture <name.png> | step <n> | mcp-bridge"
+         \tstate | list | export | bloom <v> | saturation <v> | capture [name.png] | step <n> | mcp-bridge"
     );
 }
 
@@ -166,7 +166,7 @@ fn handle_rpc(args: &[String]) {
             client.call("render.post_process", json!({ "saturation": val }))
         }
         "capture" => {
-            let file_name = rest.get(1).copied().unwrap_or("capture.png");
+            let file_name = rest.get(1).copied().unwrap_or("viewport.png");
             client.call("render.capture", json!({ "file_name": file_name }))
         }
         "step" => {
