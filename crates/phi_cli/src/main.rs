@@ -99,7 +99,7 @@ fn handle_new(args: &[String]) {
 }
 
 /// Separates `--project <dir>` from the other arguments of `phi rpc`.
-fn split_project(args: &[String]) -> (&Path, Vec<&str>) {
+fn split_project(args: &[String]) -> Result<(&Path, Vec<&str>), String> {
     let mut project_dir = Path::new(".");
     let mut rest: Vec<&str> = args.iter().map(String::as_str).collect();
     if let Some(index) = rest.iter().position(|&arg| arg == "--project") {
@@ -108,11 +108,14 @@ fn split_project(args: &[String]) -> (&Path, Vec<&str>) {
             rest.drain(index..=index + 1);
         }
     }
-    (project_dir, rest)
+    Ok((project_dir, rest))
 }
 
 fn handle_rpc(args: &[String]) {
-    let (project_dir, rest) = split_project(args);
+    let (project_dir, rest) = split_project(args).unwrap_or_else(|err| {
+        eprintln!("{err}");
+        std::process::exit(1);
+    });
     let Some(&cmd) = rest.first() else {
         print_usage();
         std::process::exit(1);
@@ -224,7 +227,7 @@ mod tests {
     #[test]
     fn the_project_option_can_come_after_the_command() {
         let args: Vec<String> = ["state", "--project", "game"].map(String::from).to_vec();
-        let (project_dir, rest) = split_project(&args);
+        let (project_dir, rest) = split_project(&args).unwrap();
         assert_eq!(project_dir, Path::new("game"));
         assert_eq!(rest, ["state"]);
     }
