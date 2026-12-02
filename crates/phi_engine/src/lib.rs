@@ -1,8 +1,15 @@
 //! Umbrella facade crate for Phi Engine: declarative project loader (`phi.toml`),
 //! window host, headless runner, and re-exports of the core kernel and official plugins.
 
+#[cfg(not(target_arch = "wasm32"))]
+mod desktop_listener;
+#[cfg(not(target_arch = "wasm32"))]
 mod desktop_start;
+#[cfg(target_arch = "wasm32")]
+mod game_control;
+mod host_error;
 mod host_event;
+mod host_listener;
 mod key_map;
 #[cfg(feature = "live_tools")]
 mod live_tools;
@@ -12,6 +19,8 @@ mod renderer_start;
 mod runner;
 #[cfg(not(target_arch = "wasm32"))]
 mod scene_files;
+#[cfg(target_arch = "wasm32")]
+mod web_start;
 mod window;
 mod windowed_host;
 
@@ -28,13 +37,21 @@ pub use phi_rpc as rpc;
 pub use phi_scene as scene;
 pub use phi_script as script;
 
+#[cfg(not(target_arch = "wasm32"))]
 pub use desktop_start::run_windowed;
+#[cfg(target_arch = "wasm32")]
+pub use game_control::GameControl;
+pub use host_error::HostError;
+pub use host_listener::HostListener;
 pub use project::{LoadedProject, ProjectError, ProjectManifest, ProjectMeta, WindowMeta};
 #[cfg(not(target_arch = "wasm32"))]
 pub use runner::{init_logging, run_project, RunMode};
+#[cfg(target_arch = "wasm32")]
+pub use web_start::start_in_canvas;
 pub use window::WindowConfig;
 
 pub mod prelude {
+    #[cfg(not(target_arch = "wasm32"))]
     pub use crate::desktop_start::run_windowed;
     pub use crate::project::{LoadedProject, ProjectManifest};
     #[cfg(not(target_arch = "wasm32"))]

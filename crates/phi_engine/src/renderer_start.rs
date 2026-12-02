@@ -10,7 +10,7 @@ use crate::host_event::HostEvent;
 /// Starts the renderer of the window, and sends it to the host as an event when it is ready.
 pub(crate) fn start_renderer(window: Arc<Window>, proxy: EventLoopProxy<HostEvent>) {
     run_to_end(async move {
-        let renderer = WindowedRenderer::new(window).await;
+        let renderer = WindowedRenderer::new(window).await.map(Box::new);
         if proxy
             .send_event(HostEvent::RendererReady(renderer))
             .is_err()

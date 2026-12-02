@@ -5,6 +5,7 @@ use winit::dpi::LogicalSize;
 use winit::event_loop::{ControlFlow, EventLoop};
 use winit::window::{Window, WindowAttributes};
 
+use crate::desktop_listener::DesktopListener;
 use crate::host_event::HostEvent;
 use crate::window::WindowConfig;
 use crate::windowed_host::WindowedHost;
@@ -30,9 +31,19 @@ fn new_event_loop() -> EventLoop<HostEvent> {
         .expect("failed to create event loop")
 }
 
-fn new_host(app: App, config: WindowConfig, event_loop: &EventLoop<HostEvent>) -> WindowedHost {
+fn new_host(
+    app: App,
+    config: WindowConfig,
+    event_loop: &EventLoop<HostEvent>,
+) -> WindowedHost<DesktopListener> {
     let attributes = desktop_window(&config);
-    WindowedHost::new(app, config, attributes, event_loop.create_proxy())
+    WindowedHost::new(
+        app,
+        config,
+        attributes,
+        event_loop.create_proxy(),
+        DesktopListener,
+    )
 }
 
 fn desktop_window(config: &WindowConfig) -> WindowAttributes {
@@ -41,7 +52,7 @@ fn desktop_window(config: &WindowConfig) -> WindowAttributes {
         .with_inner_size(LogicalSize::new(config.width, config.height))
 }
 
-fn run_host(event_loop: EventLoop<HostEvent>, mut host: WindowedHost) {
+fn run_host(event_loop: EventLoop<HostEvent>, mut host: WindowedHost<DesktopListener>) {
     event_loop.set_control_flow(ControlFlow::Poll);
     event_loop.run_app(&mut host).expect("event loop failed");
 }

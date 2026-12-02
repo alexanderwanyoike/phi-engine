@@ -13,17 +13,20 @@ use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
 use winit::keyboard::{KeyCode as WinitKey, PhysicalKey};
 use winit::window::{Window, WindowAttributes, WindowId};
 
+use crate::host_error::HostError;
 use crate::host_event::HostEvent;
+use crate::host_listener::HostListener;
 use crate::key_map::map_winit_key;
 use crate::renderer_start::start_renderer;
 use crate::window::WindowConfig;
 
 /// Runs a game in a window. The start function of each target makes the window attributes.
-pub(crate) struct WindowedHost {
+pub(crate) struct WindowedHost<L: HostListener> {
     app: App,
     config: WindowConfig,
     attributes: WindowAttributes,
     proxy: EventLoopProxy<HostEvent>,
+    listener: L,
     window: Option<Arc<Window>>,
     renderer: Option<WindowedRenderer>,
     last_frame: Instant,
@@ -32,12 +35,13 @@ pub(crate) struct WindowedHost {
     pub(crate) rpc_server: Option<RpcTcpServer>,
 }
 
-impl WindowedHost {
+impl<L: HostListener> WindowedHost<L> {
     pub(crate) fn new(
         app: App,
         config: WindowConfig,
         attributes: WindowAttributes,
         proxy: EventLoopProxy<HostEvent>,
+        listener: L,
     ) -> Self {
         let size = (config.width as f32, config.height as f32);
         Self {
@@ -45,6 +49,7 @@ impl WindowedHost {
             config,
             attributes,
             proxy,
+            listener,
             window: None,
             renderer: None,
             last_frame: Instant::now(),
@@ -55,7 +60,7 @@ impl WindowedHost {
     }
 }
 
-impl ApplicationHandler<HostEvent> for WindowedHost {
+impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_some() {
             return;
@@ -71,20 +76,24 @@ impl ApplicationHandler<HostEvent> for WindowedHost {
         self.window = Some(window);
     }
 
-    fn user_event(&mut self, _event_loop: &ActiveEventLoop, event: HostEvent) {
+    fn user_event(&mut self, event_loop: &ActiveEventLoop, event: HostEvent) {
         match event {
             HostEvent::RendererReady(Ok(mut renderer)) => {
                 // The window can change size while the GPU device starts.
                 renderer.resize(self.window_size.0 as u32, self.window_size.1 as u32);
-                self.renderer = Some(renderer);
+                self.renderer = Some(*renderer);
                 self.last_frame = Instant::now();
                 if let Some(window) = self.window.as_ref() {
                     window.request_redraw();
                 }
+                self.listener.started();
             }
             HostEvent::RendererReady(Err(err)) => {
-                panic!("failed to initialize wgpu renderer: {err}")
+                self.listener.failed(HostError::Graphics(err));
+                event_loop.exit();
             }
+            #[cfg(target_arch = "wasm32")]
+            HostEvent::Stop => event_loop.exit(),
         }
     }
 
@@ -150,6 +159,14 @@ impl ApplicationHandler<HostEvent> for WindowedHost {
                     rpc.poll(&mut self.app);
                 }
                 self.app.tick(dt);
+                #[cfg(target_arch = "wasm32")]
+                if let Some(error) = self.script_error() {
+                    // A page has no script reload and no console for the player, so a script
+                    // error stops the game.
+                    self.listener.failed(HostError::Script(error));
+                    event_loop.exit();
+                    return;
+                }
 
                 if let (Some(win), Some(hud)) = (
                     self.window.as_ref(),
@@ -171,5 +188,15 @@ impl ApplicationHandler<HostEvent> for WindowedHost {
             }
             _ => {}
         }
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+impl<L: HostListener> WindowedHost<L> {
+    fn script_error(&self) -> Option<String> {
+        self.app
+            .world
+            .get_resource::<phi_script::ScriptRuntime>()
+            .and_then(|scripts| scripts.first_error().map(str::to_owned))
     }
 }
