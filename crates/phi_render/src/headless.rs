@@ -158,9 +158,10 @@ impl HeadlessRenderer {
         image::RgbaImage::from_raw(self.width, self.height, pixels).ok_or(RenderError::ReadbackFailed)
     }
 
+    /// Saves the frame in the format of the file name. Phi can encode only PNG files.
     pub fn render_to_png(&self, world: &World, path: impl AsRef<Path>) -> Result<(), RenderError> {
-        std::fs::write(path, self.render_to_png_bytes(world)?)
-            .map_err(|err| RenderError::Image(image::ImageError::IoError(err)))
+        self.render_image(world)?.save(path)?;
+        Ok(())
     }
 
     /// Renders a frame and returns it as a PNG file in memory.
