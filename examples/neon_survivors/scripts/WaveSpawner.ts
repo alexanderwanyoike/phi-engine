@@ -51,12 +51,12 @@ export class WaveSpawner extends Component {
   }
 
   override onStart(): void {
-    for (let i = 0; i < this.initialWave; i++) {
+    for (let i = 0; i < this.initialWave; i += 1) {
       const a = (i / this.initialWave) * Math.PI * 2 + 0.3;
       this.spawnEnemy(a, 7.5 + (i % 3) * 1.8, i % 3 === 0 ? 'tank' : 'swarmer');
     }
 
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 5; i += 1) {
       const a = (i / 5) * Math.PI * 2 + 0.9;
       this.scene.spawn({
         name: 'XpCrystal',

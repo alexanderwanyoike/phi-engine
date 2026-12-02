@@ -172,7 +172,8 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
   // --- SceneAccessor ---
 
   spawn<const C extends readonly Component[]>(blueprint: EntityBlueprint<C>): Entity {
-    const id = this.nextLocalId--;
+    const id = this.nextLocalId;
+    this.nextLocalId -= 1;
     const entity = new Entity(id, blueprint.name ?? '', blueprint.tag ?? '', this, (m) =>
       this.log(m),
     );

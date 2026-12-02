@@ -20,7 +20,7 @@ export class ArenaManager extends Component {
       [-13.0, 0.0],
       [13.0, 0.0],
     ];
-    for (let i = 0; i < corners.length; i++) {
+    for (let i = 0; i < corners.length; i += 1) {
       const [x, z] = corners[i];
       const h = i < 4 ? 5.2 : 3.6;
       this.scene.spawn({
@@ -39,7 +39,7 @@ export class ArenaManager extends Component {
     }
 
     // 2. Collectible glowing Energy Shards
-    for (let i = 0; i < this.shardCount; i++) {
+    for (let i = 0; i < this.shardCount; i += 1) {
       const a = (i / this.shardCount) * Math.PI * 2 + 0.4;
       const dist = 5.5 + (i % 2) * 3.2;
       const x = Math.cos(a) * dist;
@@ -62,7 +62,7 @@ export class ArenaManager extends Component {
       [-5.5, -3.0, 0.0, 1.0, 6.5],
       [5.5, -3.0, 0.0, -1.0, 6.5],
     ];
-    for (let i = 0; i < Math.min(this.sentinelCount, lanes.length); i++) {
+    for (let i = 0; i < Math.min(this.sentinelCount, lanes.length); i += 1) {
       const [ox, oz, ax, az, range] = lanes[i];
       this.scene.spawn({
         name: `Sentinel_${i}`,

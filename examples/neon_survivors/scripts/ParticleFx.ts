@@ -57,7 +57,7 @@ export function spawnBurst(
     ],
   });
 
-  for (let i = 0; i < shardCount; i++) {
+  for (let i = 0; i < shardCount; i += 1) {
     const angle = (i / Math.max(1, shardCount)) * Math.PI * 2 + (x + y) * 0.37;
     const speed = 4.5 + (i % 3) * 2.6;
     scene.spawn({
