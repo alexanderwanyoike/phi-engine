@@ -1,6 +1,6 @@
 use taffy::prelude::{length, AlignItems, FlexDirection, FlexWrap, Rect, Size, Style};
 
-use crate::{Align, ContainerProps, ElementProps};
+use crate::{Align, ContainerProps, ElementProps, Spacer};
 
 /// The taffy style of an element, with all lengths in physical pixels.
 /// Bevy also gives taffy physical pixels, so that taffy rounds each edge to a whole pixel.
@@ -17,6 +17,19 @@ pub(crate) fn style_of(props: &ElementProps, scale: f32) -> Style {
             flex_shrink: 0.0,
             ..Style::default()
         },
+        ElementProps::Icon(icon) => Style {
+            size: Size {
+                width: length(icon.size * scale),
+                height: length(icon.size * scale),
+            },
+            flex_shrink: 0.0,
+            ..Style::default()
+        },
+        ElementProps::Spacer(Spacer::Fixed(size)) => Style {
+            flex_basis: length(size * scale),
+            flex_shrink: 0.0,
+            ..Style::default()
+        },
         _ => Style::default(),
     }
 }
@@ -25,6 +38,7 @@ pub(crate) fn style_of(props: &ElementProps, scale: f32) -> Style {
 pub(crate) fn layer_style() -> Style {
     Style {
         flex_direction: FlexDirection::Column,
+        align_items: AlignItems::START,
         ..Style::default()
     }
 }
