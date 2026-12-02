@@ -1,11 +1,8 @@
 use rquickjs::CatchResultExt;
 
 use crate::bridge::{RuntimeCommand, StepPayload};
-use crate::protocol::{SCRIPT_PROTOCOL_VERSION, STEP_GLOBAL};
+use crate::protocol::{check_version, PROTOCOL_GLOBAL, STEP_GLOBAL};
 use crate::ScriptError;
-
-/// The global that the runtime sets to its script protocol version when its bundle loads.
-const PROTOCOL_GLOBAL: &str = "__phiProtocolVersion";
 
 const CJS_SHIM: &str =
     "globalThis.module = { exports: {} }; globalThis.exports = globalThis.module.exports;";
@@ -16,8 +13,7 @@ pub struct QuickJsHost {
 }
 
 impl QuickJsHost {
-    /// Loads a script bundle. A bundle with another script protocol gives an error before its
-    /// first step, because its step can fail on the step data of this protocol.
+    /// Loads a script bundle, and checks its script protocol version.
     pub fn new(bundled_js: &str) -> Result<Self, ScriptError> {
         let runtime = rquickjs::Runtime::new().map_err(|e| ScriptError::Runtime(e.to_string()))?;
         let context =
@@ -37,11 +33,7 @@ impl QuickJsHost {
                 .globals()
                 .get(PROTOCOL_GLOBAL)
                 .map_err(|e| ScriptError::Runtime(e.to_string()))?;
-            let found = version.as_int().and_then(|v| u32::try_from(v).ok());
-            if found != Some(SCRIPT_PROTOCOL_VERSION) {
-                return Err(ScriptError::ProtocolMismatch { found });
-            }
-            Ok(())
+            check_version(version.as_int().and_then(|v| u32::try_from(v).ok()))
         })?;
 
         Ok(Self {

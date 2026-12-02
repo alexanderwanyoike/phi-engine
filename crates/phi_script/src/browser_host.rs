@@ -2,7 +2,7 @@ use js_sys::{Function, Reflect};
 use wasm_bindgen::{JsCast, JsValue};
 
 use crate::bridge::{RuntimeCommand, StepPayload};
-use crate::protocol::STEP_GLOBAL;
+use crate::protocol::{check_version, PROTOCOL_GLOBAL, STEP_GLOBAL};
 use crate::ScriptError;
 
 /// Runs the scripts in the JavaScript engine of the page, through the step function that
@@ -13,14 +13,16 @@ pub struct BrowserHost {
 }
 
 impl BrowserHost {
+    /// Finds the step function of the bundle that the page loaded, and checks the script
+    /// protocol version that the bundle set.
     pub fn new() -> Result<Self, ScriptError> {
-        let value = Reflect::get(&js_sys::global(), &JsValue::from_str(STEP_GLOBAL))
-            .map_err(|error| ScriptError::Runtime(exception_message(&error)))?;
-        let step = value.dyn_into::<Function>().map_err(|_| {
+        let step = global(STEP_GLOBAL)?.dyn_into::<Function>().map_err(|_| {
             ScriptError::Runtime(format!(
                 "missing {STEP_GLOBAL} runtime bridge (the page must load the script bundle before the game starts)"
             ))
         })?;
+        let version = global(PROTOCOL_GLOBAL)?.as_f64();
+        check_version(version.and_then(protocol_number))?;
         Ok(Self { step })
     }
 
@@ -44,6 +46,18 @@ impl BrowserHost {
         serde_json::from_str(&out_json)
             .map_err(|e| ScriptError::Runtime(format!("invalid runtime command payload: {e}")))
     }
+}
+
+fn global(name: &str) -> Result<JsValue, ScriptError> {
+    Reflect::get(&js_sys::global(), &JsValue::from_str(name))
+        .map_err(|error| ScriptError::Runtime(exception_message(&error)))
+}
+
+/// A JavaScript number that is a whole `u32`, as a version must be.
+fn protocol_number(value: f64) -> Option<u32> {
+    let whole = value.fract() == 0.0 && (0.0..=f64::from(u32::MAX)).contains(&value);
+    // The check above makes the cast exact.
+    whole.then_some(value as u32)
 }
 
 /// The text of a thrown value. For an `Error`, it is the name and the message.
