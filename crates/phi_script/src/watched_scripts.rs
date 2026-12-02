@@ -3,7 +3,7 @@ use std::time::SystemTime;
 
 use crate::quickjs_host::QuickJsHost;
 use crate::transpile::{bundle_script, latest_script_mtime};
-use crate::{ScriptError, ScriptSource};
+use crate::{BundleStyle, ScriptError, ScriptSource};
 
 /// The scripts of a project folder. They load again after each change to a script file.
 pub(crate) struct WatchedScripts {
@@ -30,7 +30,8 @@ impl WatchedScripts {
             return None;
         }
         self.last_modified = Some(modified);
-        let host = bundle_script(&self.entry_path).and_then(|js| QuickJsHost::new(&js));
+        let host = bundle_script(&self.entry_path, BundleStyle::Readable)
+            .and_then(|js| QuickJsHost::new(&js));
         if host.is_ok() {
             tracing::info!(path = %self.entry_path.display(), "Loaded the scripts");
         }

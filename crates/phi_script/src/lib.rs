@@ -6,9 +6,11 @@
 //! JavaScript engine of the page. Each target compiles one script host.
 
 mod bridge;
-mod commonjs_shim;
 #[cfg(target_arch = "wasm32")]
 mod browser_host;
+#[cfg(not(target_arch = "wasm32"))]
+mod bundle_style;
+mod commonjs_shim;
 #[cfg(target_arch = "wasm32")]
 mod page_scripts;
 mod protocol;
@@ -28,13 +30,17 @@ use thiserror::Error;
 
 #[cfg(target_arch = "wasm32")]
 use crate::browser_host::BrowserHost as ScriptHost;
+#[cfg(not(target_arch = "wasm32"))]
+pub use crate::bundle_style::BundleStyle;
+pub use crate::commonjs_shim::COMMONJS_SHIM;
 #[cfg(target_arch = "wasm32")]
 use crate::page_scripts::PageScripts as ScriptLoader;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::quickjs_host::QuickJsHost as ScriptHost;
-pub use crate::commonjs_shim::COMMONJS_SHIM;
 pub use crate::script_source::ScriptSource;
 use crate::session::ScriptSession;
+#[cfg(not(target_arch = "wasm32"))]
+pub use crate::transpile::bundle_script;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::watched_scripts::WatchedScripts as ScriptLoader;
 
