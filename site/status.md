@@ -26,7 +26,7 @@ Phi is in early development. This page compares the planned engine with the curr
 - We did not test gamepad input with a gamepad.
 - We did not test sound with speakers or headphones.
 - We did not test Phi on Windows or macOS.
-- Script reload does not have an automatic test.
+- Script reload has only one automatic test. It checks that the scripts receive all the entities again.
 
 ## Known limits
 
