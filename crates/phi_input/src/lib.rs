@@ -31,31 +31,19 @@ impl Plugin for InputPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(InputState::with_map(self.map.clone()));
 
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            app.insert_resource(gamepad::GamepadBackend::new());
-            app.add_system(Stage::PreUpdate, |world| {
-                let mut backend = world.remove_resource::<gamepad::GamepadBackend>();
-                if let (Some(b), Some(input)) =
-                    (backend.as_mut(), world.get_resource_mut::<InputState>())
-                {
-                    b.poll(input);
-                    input.evaluate_frame();
-                }
-                if let Some(b) = backend {
-                    world.insert_resource(b);
-                }
-            });
-        }
-
-        #[cfg(target_arch = "wasm32")]
-        {
-            app.add_system(Stage::PreUpdate, |world| {
-                if let Some(input) = world.get_resource_mut::<InputState>() {
-                    input.evaluate_frame();
-                }
-            });
-        }
+        app.insert_resource(gamepad::GamepadBackend::new());
+        app.add_system(Stage::PreUpdate, |world| {
+            let mut backend = world.remove_resource::<gamepad::GamepadBackend>();
+            if let (Some(b), Some(input)) =
+                (backend.as_mut(), world.get_resource_mut::<InputState>())
+            {
+                b.poll(input);
+                input.evaluate_frame();
+            }
+            if let Some(b) = backend {
+                world.insert_resource(b);
+            }
+        });
 
         app.add_system(Stage::PostUpdate, |world| {
             if let Some(input) = world.get_resource_mut::<InputState>() {

@@ -1,17 +1,12 @@
-#[cfg(not(target_arch = "wasm32"))]
 use std::collections::{HashMap, HashSet};
 
-#[cfg(not(target_arch = "wasm32"))]
 use crate::devices::{GamepadAxis, GamepadButton};
-#[cfg(not(target_arch = "wasm32"))]
 use crate::state::InputState;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub struct GamepadBackend {
     gilrs: Option<gilrs::Gilrs>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl GamepadBackend {
     pub fn new() -> Self {
         match gilrs::Gilrs::new() {
