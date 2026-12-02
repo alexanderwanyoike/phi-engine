@@ -5,6 +5,7 @@ mod focus_modal;
 mod focus_mouse;
 mod focus_order;
 mod focus_repeat;
+mod focus_ring;
 mod focus_support;
 mod fonts;
 mod layout;
