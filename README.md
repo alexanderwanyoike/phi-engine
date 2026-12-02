@@ -4,12 +4,15 @@ A minimal, plugin-based **2D and 3D game engine** written in **Rust** targeting 
 
 Game projects live in clean directories (`phi.toml`, `scenes/*.scene.json`, and object-oriented TypeScript `Component` classes) and run directly through the unified `phi` CLI with zero Rust boilerplate.
 
-![Crystal Runner 3D](site/assets/crystal_runner_3d.png)
+![A Gloom beside the warden in Lampwarden, a game made with Phi](site/public/lampwarden/chase.webp)
 
 ## Quick Start
 
 ```bash
-# Run all tests (ECS, data-driven InputMap, UDP netcode, TCP RPC, 2D+3D Vulkan HDR, and both example games)
+# Link the phi-engine SDK package that the example scripts import (once, and after a change to a package.json)
+yarn install
+
+# Run all tests (ECS, data-driven InputMap, UDP netcode, TCP RPC, 2D+3D Vulkan HDR, and the examples)
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 
@@ -18,6 +21,9 @@ cargo run -p phi_cli -- run examples/neon_survivors
 
 # Play Example #2: Crystal Runner 3D (3D hovercraft game, PBR + dynamic point lights)
 cargo run -p phi_cli -- run examples/crystal_runner_3d
+
+# Play Lampwarden (light all five lamps before your oil runs out)
+cargo run -p phi_cli -- run examples/lampwarden
 
 # Scaffold a brand-new 2D or 3D game project
 cargo run -p phi_cli -- new my_game
@@ -43,16 +49,18 @@ examples/crystal_runner_3d/
 
 ## Live RPC, CLI, and MCP
 
-Every running `phi run` window exposes a local TCP JSON-RPC 2.0 server at `127.0.0.1:7742`:
+A normal `phi run` window does not open a port. To control a game from other tools, start it with `--rpc`. The game then opens a JSON-RPC 2.0 port on `127.0.0.1` and saves its address and a new secret token in `<project>/.phi/rpc.json`. On Linux and macOS, only you can read that file. Git ignores the folder. While the game runs, it holds a lock on `.phi/rpc.lock`, and `phi rpc` connects only when a game holds that lock. See [ADR 0003](docs/adr/0003-opt-in-authenticated-rpc.md).
 
 ```bash
-cargo run -p phi_cli -- rpc state
-cargo run -p phi_cli -- rpc bloom 0.65
-cargo run -p phi_cli -- rpc saturation 1.30
-cargo run -p phi_cli -- rpc capture live_frame.png
+cargo run -p phi_cli -- run examples/neon_survivors --rpc
+
+# In a second terminal. The commands read the session file of the project.
+cargo run -p phi_cli -- rpc --project examples/neon_survivors state
+cargo run -p phi_cli -- rpc --project examples/neon_survivors bloom 0.65
+cargo run -p phi_cli -- rpc --project examples/neon_survivors capture live_frame.png
 
 # Attach an MCP host directly to a running game window
-cargo run -p phi_cli -- rpc mcp-bridge
+cargo run -p phi_cli -- rpc --project examples/neon_survivors mcp-bridge
 
 # Or run a project headlessly as an embedded MCP stdio server
 cargo run -p phi_cli -- run examples/neon_survivors --mcp
@@ -77,7 +85,8 @@ phi-engine/
 │   └── phi_cli/          # Unified `phi` CLI (`phi run`, `phi new`, `phi rpc`)
 ├── examples/
 │   ├── neon_survivors/   # Playable 2D arcade game (pure phi.toml + JSON scene + TypeScript)
-│   └── crystal_runner_3d/# Playable 3D hovercraft game (pure phi.toml + JSON scene + TypeScript)
+│   ├── crystal_runner_3d/# Playable 3D hovercraft game (pure phi.toml + JSON scene + TypeScript)
+│   └── lampwarden/       # Playable 3D game with three nights, lamps and Glooms
 ├── docs/                 # Architecture, rendering, scripting, RPC/MCP, netcode, ADRs
 └── site/                 # Documentation site (https://alexanderwanyoike.github.io/phi-engine/)
 ```
@@ -85,6 +94,6 @@ phi-engine/
 ## Documentation
 
 - **Website & Game Creation Guide**: https://alexanderwanyoike.github.io/phi-engine/
-- [Game Guide](https://alexanderwanyoike.github.io/phi-engine/guide.html)
-- [SDK Reference](https://alexanderwanyoike.github.io/phi-engine/sdk.html)
+- [Game Guide](https://alexanderwanyoike.github.io/phi-engine/guide)
+- [SDK Reference](https://alexanderwanyoike.github.io/phi-engine/sdk)
 - [AGENTS.md](AGENTS.md)

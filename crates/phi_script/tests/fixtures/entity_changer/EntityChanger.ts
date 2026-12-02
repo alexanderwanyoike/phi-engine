@@ -1,0 +1,39 @@
+import { Component, Time } from "../../../../../sdk";
+
+/** Changes one field in each frame, starting with frame 2. */
+export class EntityChanger extends Component {
+  private readonly changes: Array<() => void> = [];
+
+  override onStart(): void {
+    const { transform2d, sprite2d, transform3d, mesh3d, pointLight } = this;
+    if (!sprite2d || !mesh3d || !pointLight) throw new Error("The entity needs all its data");
+
+    const numbers: Array<[object, string[]]> = [
+      [transform2d, ["x", "y", "rotation", "scaleX", "scaleY", "z"]],
+      [sprite2d.color, ["r", "g", "b", "a"]],
+      [sprite2d, ["emissive"]],
+      [transform3d, ["x", "y", "z", "rotX", "rotY", "rotZ", "scaleX", "scaleY", "scaleZ"]],
+      [mesh3d.albedo, ["r", "g", "b", "a"]],
+      [mesh3d, ["metallic", "roughness"]],
+      [mesh3d.emissive, ["r", "g", "b", "a"]],
+      [mesh3d, ["emissiveStrength"]],
+      [pointLight.color, ["r", "g", "b", "a"]],
+      [pointLight, ["intensity", "radius"]],
+    ];
+    for (const [data, fields] of numbers) {
+      for (const field of fields) {
+        this.changes.push(() => Object.assign(data, { [field]: 0.375 }));
+      }
+    }
+    this.changes.push(
+      () => { sprite2d.shape = "ring"; },
+      () => { sprite2d.visible = false; },
+      () => { mesh3d.shape = "sphere"; },
+      () => { mesh3d.visible = false; }
+    );
+  }
+
+  override onUpdate(_dt: number): void {
+    this.changes[Time.frame - 2]?.();
+  }
+}

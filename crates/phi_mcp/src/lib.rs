@@ -3,13 +3,13 @@
 //! Can run either:
 //! - **Embedded** against a headless `phi_core::App` (`McpServer::new(...)`), or
 //! - **Attached** to an already-running windowed Phi Engine instance over local TCP
-//!   (`McpProxy::connect("127.0.0.1:7742")`).
+//!   (`McpProxy::connect(&session)`).
 
 use std::io::{self, BufRead, Write};
 
 use phi_core::App;
-use phi_rpc::{RpcClient, RpcClientError, RpcDispatcher};
-use serde_json::{Value, json};
+use phi_rpc::{ProjectFolder, RpcClient, RpcClientError, RpcDispatcher, RpcSession};
+use serde_json::{json, Value};
 
 /// Maps an MCP tool name cleanly to Phi Engine's native `phi_rpc` method name.
 pub fn map_tool_to_rpc_method(tool_name: &str) -> Option<&'static str> {
@@ -51,7 +51,10 @@ where
         "tools/list" => Ok(json!({ "tools": tool_definitions() })),
         "tools/call" => {
             let tool_name = params.get("name").and_then(|n| n.as_str()).unwrap_or("");
-            let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+            let args = params
+                .get("arguments")
+                .cloned()
+                .unwrap_or_else(|| json!({}));
             let outcome = match map_tool_to_rpc_method(tool_name) {
                 Some(rpc_method) => call_rpc(rpc_method, args),
                 None => Err(format!("unknown MCP tool: {tool_name}")),
@@ -121,16 +124,10 @@ pub struct McpServer {
     dispatcher: RpcDispatcher,
 }
 
-impl Default for McpServer {
-    fn default() -> Self {
-        Self::new(1280, 720)
-    }
-}
-
 impl McpServer {
-    pub fn new(render_width: u32, render_height: u32) -> Self {
+    pub fn new(render_width: u32, render_height: u32, project: ProjectFolder) -> Self {
         Self {
-            dispatcher: RpcDispatcher::new(render_width, render_height),
+            dispatcher: RpcDispatcher::new(render_width, render_height, project),
         }
     }
 
@@ -151,15 +148,17 @@ pub struct McpProxy {
 }
 
 impl McpProxy {
-    pub fn connect(rpc_addr: &str) -> Result<Self, RpcClientError> {
+    pub fn connect(session: &RpcSession) -> Result<Self, RpcClientError> {
         Ok(Self {
-            client: RpcClient::connect(rpc_addr)?,
+            client: RpcClient::connect(session)?,
         })
     }
 
     pub fn handle_message(&mut self, msg: Value) -> Option<Value> {
         handle_protocol_envelope(msg, |rpc_method, args| {
-            self.client.call(rpc_method, args).map_err(|e| e.to_string())
+            self.client
+                .call(rpc_method, args)
+                .map_err(|e| e.to_string())
         })
     }
 
@@ -273,12 +272,13 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "render_capture_viewport",
-            "description": "Render the live 2D/3D scene through the wgpu HDR + Bloom + Color Grading pipeline to a PNG file.",
+            "description": "Render the live 2D/3D scene through the wgpu HDR + Bloom + Color Grading pipeline to a PNG file in the .phi/captures folder of the project.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "output_path": { "type": "string" }
-                }
+                    "file_name": { "type": "string", "pattern": "^[A-Za-z0-9_-]+\\.png$", "default": "viewport.png" }
+                },
+                "additionalProperties": false
             }
         },
         {
@@ -318,10 +318,13 @@ mod tests {
         let mut app = App::new();
         app.add_plugin(ScenePlugin)
             .add_plugin(InputPlugin::default());
-        let mut mcp = McpServer::new(320, 180);
+        let mut mcp = McpServer::new(320, 180, ProjectFolder::new(std::env::temp_dir()));
 
         let init = mcp
-            .handle_message(&mut app, json!({"jsonrpc":"2.0","id":1,"method":"initialize"}))
+            .handle_message(
+                &mut app,
+                json!({"jsonrpc":"2.0","id":1,"method":"initialize"}),
+            )
             .unwrap();
         assert_eq!(init["result"]["serverInfo"]["name"], "phi-engine-mcp");
 

@@ -1,0 +1,41 @@
+//! The GPU adapter that all headless renderers in the process share.
+
+/// Gives the headless adapter of the process, or `None` if it has no adapter.
+///
+/// The process chooses it once, and each renderer makes its own device from
+/// it. Separate instances on separate threads crash the Vulkan loader
+/// 1.4.341 in `vkSetDebugUtilsObjectNameEXT`, and adapter requests on
+/// separate threads at the same time fail in the wgpu 23 EGL back end with
+/// `BadAccess` (see `tests/parallel_renderers.rs`). If the process finds
+/// no adapter, it does not try again.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn headless_adapter() -> Option<&'static wgpu::Adapter> {
+    static ADAPTER: std::sync::OnceLock<Option<wgpu::Adapter>> = std::sync::OnceLock::new();
+    ADAPTER.get_or_init(choose_headless_adapter).as_ref()
+}
+
+/// A browser page has one thread, and `wgpu` types are not `Sync` there.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn headless_adapter() -> Option<&'static wgpu::Adapter> {
+    thread_local! {
+        static ADAPTER: &'static Option<wgpu::Adapter> =
+            Box::leak(Box::new(choose_headless_adapter()));
+    }
+    ADAPTER.with(|adapter| adapter.as_ref())
+}
+
+fn choose_headless_adapter() -> Option<wgpu::Adapter> {
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::default());
+    pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+        power_preference: wgpu::PowerPreference::HighPerformance,
+        compatible_surface: None,
+        force_fallback_adapter: false,
+    }))
+    .or_else(|| {
+        pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::LowPower,
+            compatible_surface: None,
+            force_fallback_adapter: true,
+        }))
+    })
+}

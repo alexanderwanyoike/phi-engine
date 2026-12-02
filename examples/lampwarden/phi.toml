@@ -1,0 +1,28 @@
+[project]
+name = "Lampwarden"
+entry_scene = "scenes/main.scene.json"
+scripts_entry = "scripts/index.ts"
+
+[window]
+width = 1280
+height = 800
+
+[input.actions]
+light = [
+  { device = "key", code = "Space" },
+  { device = "gamepad", code = "South" },
+]
+sprint = [
+  { device = "key", code = "Shift" },
+  { device = "gamepad", code = "East" },
+]
+
+[input.axes.move_x]
+positive = [{ device = "key", code = "D" }, { device = "key", code = "Right" }]
+negative = [{ device = "key", code = "A" }, { device = "key", code = "Left" }]
+gamepad_axis = "LeftStickX"
+
+[input.axes.move_forward]
+positive = [{ device = "key", code = "W" }, { device = "key", code = "Up" }]
+negative = [{ device = "key", code = "S" }, { device = "key", code = "Down" }]
+gamepad_axis = "LeftStickY"

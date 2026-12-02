@@ -17,7 +17,7 @@ pub struct WindowConfig {
     pub title: String,
     pub width: u32,
     pub height: u32,
-    pub rpc_addr: Option<String>,
+    pub rpc_server: Option<RpcTcpServer>,
 }
 
 fn map_winit_key(code: WinitKey) -> Option<KeyCode> {
@@ -81,29 +81,18 @@ struct WindowedHost {
     config: WindowConfig,
     window: Option<Arc<Window>>,
     renderer: Option<WindowedRenderer>,
-    rpc_server: Option<RpcTcpServer>,
     last_frame: Instant,
     window_size: (f32, f32),
 }
 
 impl WindowedHost {
     fn new(app: App, config: WindowConfig) -> Self {
-        let rpc_server = config.rpc_addr.as_deref().and_then(|addr| {
-            match RpcTcpServer::bind(addr) {
-                Ok(srv) => Some(srv),
-                Err(err) => {
-                    tracing::warn!(%err, addr, "Live RPC port busy; running without TCP RPC");
-                    None
-                }
-            }
-        });
         let size = (config.width as f32, config.height as f32);
         Self {
             app,
             config,
             window: None,
             renderer: None,
-            rpc_server,
             last_frame: Instant::now(),
             window_size: size,
         }
@@ -188,7 +177,7 @@ impl ApplicationHandler for WindowedHost {
                 let dt = (now - self.last_frame).as_secs_f32().clamp(0.001, 0.05);
                 self.last_frame = now;
 
-                if let Some(rpc) = self.rpc_server.as_mut() {
+                if let Some(rpc) = self.config.rpc_server.as_mut() {
                     rpc.poll(&mut self.app);
                 }
                 self.app.tick(dt);

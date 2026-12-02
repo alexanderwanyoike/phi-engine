@@ -16,7 +16,9 @@ use phi_core::{App, Entity, Plugin, Stage, Time, World};
 use phi_input::InputState;
 use thiserror::Error;
 
-use crate::bridge::{StepPayload, apply_runtime_commands, serialize_world_entities};
+use crate::bridge::{
+    apply_runtime_commands, live_script_ids, serialize_world_entities, StepPayload,
+};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::quickjs_host::QuickJsHost;
 use crate::transpile::{bundle_script, latest_script_mtime};
@@ -45,6 +47,9 @@ pub struct ScriptRuntime {
     world_to_js: HashMap<Entity, i64>,
     script_spawned: Vec<Entity>,
     next_world_js_id: i64,
+    /// The scripts have accepted the world entities with IDs up to this one.
+    last_accepted_id: i64,
+    last_step_failed: bool,
     pub reload_count: u32,
     pub last_error: Option<String>,
 }
@@ -60,6 +65,8 @@ impl ScriptRuntime {
             world_to_js: HashMap::new(),
             script_spawned: Vec::new(),
             next_world_js_id: 1,
+            last_accepted_id: 0,
+            last_step_failed: false,
             reload_count: 0,
             last_error: None,
         }
@@ -87,6 +94,8 @@ impl ScriptRuntime {
                         self.js_to_world.clear();
                         self.world_to_js.clear();
                         self.next_world_js_id = 1;
+                        self.last_accepted_id = 0;
+                        self.last_step_failed = false;
                         self.host = Some(host);
                         self.last_modified = Some(modified);
                         self.reload_count += 1;
@@ -127,11 +136,12 @@ impl ScriptRuntime {
                 .unwrap_or_default();
 
             let cmds_result = {
-                let world_entities = serialize_world_entities(
+                let new_entities = serialize_world_entities(
                     world,
                     &mut self.world_to_js,
                     &mut self.js_to_world,
                     &mut self.next_world_js_id,
+                    self.last_accepted_id,
                 );
                 let payload = StepPayload {
                     phase,
@@ -140,11 +150,17 @@ impl ScriptRuntime {
                     elapsed: time.elapsed,
                     frame: time.frame,
                     input,
-                    world_entities,
+                    new_entities,
+                    live_ids: live_script_ids(world, &self.world_to_js),
+                    last_step_failed: self.last_step_failed,
                 };
                 host.step(&payload)
             };
 
+            self.last_step_failed = cmds_result.is_err();
+            if cmds_result.is_ok() {
+                self.last_accepted_id = self.next_world_js_id - 1;
+            }
             match cmds_result {
                 Ok(cmds) => apply_runtime_commands(
                     world,

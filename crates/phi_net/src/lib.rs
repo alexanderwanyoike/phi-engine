@@ -5,7 +5,7 @@ mod protocol;
 mod session;
 mod transport;
 
-pub use protocol::{NetMessage, PROTOCOL_VERSION, ReplicatedEntity};
+pub use protocol::{NetMessage, ReplicatedEntity, PROTOCOL_VERSION};
 pub use session::{ConnectedClient, NetClient, NetServer};
 #[cfg(not(target_arch = "wasm32"))]
 pub use transport::UdpTransport;
@@ -34,7 +34,10 @@ impl Plugin for NetServerPlugin {
                 tracing::info!(addr = %self.bind_addr, "Phi UDP dedicated server listening");
                 app.insert_resource(server);
                 app.add_system(Stage::FixedUpdate, |world| {
-                    let dt = world.get_resource::<Time>().map(|t| t.fixed_dt).unwrap_or(1.0 / 60.0);
+                    let dt = world
+                        .get_resource::<Time>()
+                        .map(|t| t.fixed_dt)
+                        .unwrap_or(1.0 / 60.0);
                     if let Some(server) = world.get_resource_mut::<NetServer<UdpTransport>>() {
                         if let Err(err) = server.step(dt) {
                             tracing::warn!(%err, "NetServer step error");
@@ -61,7 +64,9 @@ mod tests {
 
         // LAN discovery probe
         let probe = UdpTransport::bind("127.0.0.1:0").unwrap();
-        probe.send_to(&NetMessage::LanDiscover, server_addr).unwrap();
+        probe
+            .send_to(&NetMessage::LanDiscover, server_addr)
+            .unwrap();
         server.step(1.0 / 60.0).unwrap();
         let (reply, _) = probe.try_recv().unwrap().expect("LAN announce reply");
         assert!(matches!(
@@ -101,6 +106,10 @@ mod tests {
             .iter()
             .find(|e| e.owner_client == c1.client_id)
             .unwrap();
-        assert!(alice.x > 5.0, "expected authoritative x movement, got {}", alice.x);
+        assert!(
+            alice.x > 5.0,
+            "expected authoritative x movement, got {}",
+            alice.x
+        );
     }
 }

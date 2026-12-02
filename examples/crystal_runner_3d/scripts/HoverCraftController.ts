@@ -1,4 +1,4 @@
-import { Audio, Camera, Color, Component, Hud, Input, Time, Vector3 } from "../../../sdk";
+import { Audio, Camera, Color, Component, Hud, Input, Time, Vector3 } from "phi-engine";
 
 export class HoverCraftController extends Component {
   public maxSpeed = 13.0;

@@ -2,8 +2,8 @@ use std::path::Path;
 
 use phi_core::World;
 
-use crate::RenderError;
 use crate::pipeline_hdr::HdrPipeline;
+use crate::RenderError;
 
 /// Offscreen GPU renderer for RPC/MCP `render_capture_viewport`, headless CI, and visual verification.
 pub struct HeadlessRenderer {
@@ -20,20 +20,7 @@ impl HeadlessRenderer {
     pub fn new(width: u32, height: u32) -> Result<Self, RenderError> {
         let w = width.max(16);
         let h = height.max(16);
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::default());
-        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            compatible_surface: None,
-            force_fallback_adapter: false,
-        }))
-        .or_else(|| {
-            pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-                power_preference: wgpu::PowerPreference::LowPower,
-                compatible_surface: None,
-                force_fallback_adapter: true,
-            }))
-        })
-        .ok_or(RenderError::NoAdapter)?;
+        let adapter = crate::gpu::headless_adapter().ok_or(RenderError::NoAdapter)?;
 
         let info = adapter.get_info();
         tracing::info!(
@@ -153,11 +140,23 @@ impl HeadlessRenderer {
         Ok(pixels)
     }
 
-    pub fn render_to_png(&self, world: &World, path: impl AsRef<Path>) -> Result<(), RenderError> {
+    fn render_image(&self, world: &World) -> Result<image::RgbaImage, RenderError> {
         let pixels = self.render_to_rgba8(world)?;
-        let img = image::RgbaImage::from_raw(self.width, self.height, pixels)
-            .ok_or(RenderError::ReadbackFailed)?;
-        img.save(path)?;
+        image::RgbaImage::from_raw(self.width, self.height, pixels)
+            .ok_or(RenderError::ReadbackFailed)
+    }
+
+    /// Saves the frame in the format of the file name. Phi can encode only PNG files.
+    pub fn render_to_png(&self, world: &World, path: impl AsRef<Path>) -> Result<(), RenderError> {
+        self.render_image(world)?.save(path)?;
         Ok(())
+    }
+
+    /// Renders a frame and returns it as a PNG file in memory.
+    pub fn render_to_png_bytes(&self, world: &World) -> Result<Vec<u8>, RenderError> {
+        let img = self.render_image(world)?;
+        let mut png = std::io::Cursor::new(Vec::new());
+        img.write_to(&mut png, image::ImageFormat::Png)?;
+        Ok(png.into_inner())
     }
 }

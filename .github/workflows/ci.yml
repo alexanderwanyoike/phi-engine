@@ -1,26 +1,136 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
+    branches: [dev, main]
+    # The edited event runs the checks again when the base branch changes.
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
+  # A path filter on the whole workflow would leave its required check pending for documentation PRs.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Find code changes
+        id: diff
+        # The checkout is the PR merge commit. Its first parent is the current base branch.
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- . ':(exclude)docs/**' ':(exclude,glob)*.md' ':(exclude).github/pull_request_template.md'; then
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  release-source:
+    if: github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Accept release PRs only from dev
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [ "$HEAD_REPO:$HEAD_REF" != "$GITHUB_REPOSITORY:dev" ]; then
+            echo "::error::Only the dev branch of this repository can merge into main."
+            exit 1
+          fi
+
   check-and-test:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - name: Rust format
+        run: cargo fmt --all -- --check
       - name: Install Linux audio/input/Vulkan dev libraries
         run: |
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libudev-dev pkg-config mesa-vulkan-drivers
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
       - name: Install Bun
         uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+          cache-dependency-path: yarn.lock
+      # The example scripts import phi-engine from the root node_modules.
+      - name: Install the workspace packages
+        run: yarn install --frozen-lockfile
       - name: Clippy (strict)
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Run workspace tests
-        run: cargo test --workspace
+        run: cargo test --workspace --locked
+
+  release-build:
+    needs: changes
+    if: github.base_ref == 'main' && needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux audio and input libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libudev-dev pkg-config
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --workspace --release --locked
+
+  # GitHub counts a skipped required check as passed, so this job must check each result.
+  ci-result:
+    # Each branch requires its own check, so a result for dev cannot approve a merge into main.
+    name: ci-result-${{ github.base_ref }}
+    if: always()
+    needs: [changes, release-source, check-and-test, release-build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check all results
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          CODE: ${{ needs.changes.outputs.code }}
+          CHANGES: ${{ needs.changes.result }}
+          SOURCE: ${{ needs.release-source.result }}
+          TESTS: ${{ needs.check-and-test.result }}
+          BUILD: ${{ needs.release-build.result }}
+          ALL_RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          # This also finds a failure in a job that does not have an expected result below.
+          case " $ALL_RESULTS " in
+            *" failure "* | *" cancelled "*) echo "::error::Results: $ALL_RESULTS"; exit 1 ;;
+          esac
+
+          expect() {
+            echo "$1: $2 (expected $3)"
+            [ "$2" = "$3" ] || exit 1
+          }
+
+          expect changes "$CHANGES" success
+          case "$CODE" in
+            true) code_job=success ;;
+            false) code_job=skipped ;;
+            *) echo "::error::The code change result is missing."; exit 1 ;;
+          esac
+          expect check-and-test "$TESTS" "$code_job"
+
+          if [ "$BASE_REF" = main ]; then
+            expect release-source "$SOURCE" success
+            expect release-build "$BUILD" "$code_job"
+          else
+            expect release-source "$SOURCE" skipped
+            expect release-build "$BUILD" skipped
+          fi

@@ -17,7 +17,7 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. `phi_mcp` expose
 | `scene_despawn_entity` | Removes an entity from the world by ID. |
 | `scene_export_json` | Exports the entire active scene as a clean JSON document. |
 | `render_set_post_process` | Live-tunes `bloom_enabled`, `bloom_threshold`, `bloom_intensity`, `saturation`, `vibrance`, `exposure`, and `contrast`. |
-| `render_capture_viewport` | Renders the live scene through the real `wgpu` HDR + Bloom + Color Grading pipeline to a PNG file and returns its path and dimensions so the agent can visually inspect it. |
+| `render_capture_viewport` | Renders the live scene through the real `wgpu` HDR + Bloom + Color Grading pipeline to a PNG file and returns its path and dimensions so the agent can visually inspect it. The optional `file_name` (letters, digits, `-` and `_`, then `.png`; default `viewport.png`) names a file in `<project>/.phi/captures/`. Other paths are not permitted. The result gives the absolute path. |
 | `playtest_inject_input` | Injects synthetic movement (`move_x`, `move_y`), `fire`, `dash`, and `aim` inputs for automated playtesting. |
 | `playtest_step_frames` | Steps the engine simulation deterministically by `N` frames at a fixed `dt` (default `1/60s`). |
 
@@ -30,12 +30,24 @@ Agent                          Phi Engine (MCP Server)
   ├─ render_set_post_process (bloom) ───▶│ Adjusts bloom_intensity = 0.65
   ├─ playtest_step_frames (count: 30) ──▶│ Advances simulation 0.5s
   ├─ render_capture_viewport ───────────▶│ Renders HDR + Bloom PNG via wgpu
-  │◀── returns /tmp/phi_frame.png ───────┤
+  │◀── returns .phi/captures/viewport.png┤
   │  (Agent inspects PNG visually!)      │
   ├─ render_set_post_process (tune) ────▶│ Refines saturation & bloom
 ```
 
+## Error Codes of the TCP Port
+
+These codes come from the port of `phi run --rpc`. The stdio MCP server keeps the connection open after an error.
+
+| Code | Meaning |
+| :--- | :--- |
+| `-32700` | A line is not JSON. The server closes the connection. |
+| `-32600` | A line is JSON, but it is not a JSON-RPC 2.0 request. The server closes the connection. |
+| `-32001` | The first line is not `session.authenticate` with the token of the session. The server closes the connection. A first line that is too long or too slow gets no reply. |
+| `-32002` | Too many clients wait for their first line. The server closes the connection. |
+| `-32000` | A method failed. The message gives the reason. |
+
 ## Transport
 
 * **`stdio` mode (`--mcp`)**: Newline-delimited JSON-RPC 2.0 on stdin/stdout (logs go strictly to `stderr` so stdout stays clean MCP protocol traffic). Works directly with any MCP-compatible host (Antigravity, Claude Desktop, Cursor, etc.).
-* **Future (Milestone 2)**: Local TCP/WebSocket sidecar mode so an MCP agent can attach live to a running windowed editor session!
+* **Live game (`phi rpc --project <dir> mcp-bridge`)**: Attaches to a game that was started with `phi run <dir> --rpc`. The bridge connects only while a game holds the lock on `<dir>/.phi/rpc.lock`. It reads the address and token from `<dir>/.phi/rpc.json` and authenticates. A normal game window does not open a port. See [ADR 0003](adr/0003-opt-in-authenticated-rpc.md).

@@ -1,6 +1,6 @@
 # ADR 0002: RPC-First Wire Protocol with Thin MCP & CLI Adapters
 
-- **Status**: Accepted
+- **Status**: Accepted. [ADR 0003](0003-opt-in-authenticated-rpc.md) replaces the default port and adds authentication.
 - **Date**: 2026-12-01
 
 ## Context

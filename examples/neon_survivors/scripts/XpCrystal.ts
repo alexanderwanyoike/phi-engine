@@ -1,4 +1,4 @@
-import { Audio, Component, Time } from "../../../sdk";
+import { Audio, Component, Time } from "phi-engine";
 import { PlayerController } from "./PlayerController";
 
 export class XpCrystal extends Component {

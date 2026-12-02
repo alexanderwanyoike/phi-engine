@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::net::SocketAddr;
 
-use crate::protocol::{NetMessage, PROTOCOL_VERSION, ReplicatedEntity};
+use crate::protocol::{NetMessage, ReplicatedEntity, PROTOCOL_VERSION};
 use crate::transport::{NetError, NetTransport};
 
 #[derive(Debug, Clone)]

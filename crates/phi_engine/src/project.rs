@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use phi_audio::AudioPlugin;
 use phi_core::App;
 use phi_input::{InputMap, InputPlugin};
-use phi_scene::{PostProcessSettings, SceneLoadError, ScenePlugin, load_scene_from_file};
+use phi_scene::{load_scene_from_file, PostProcessSettings, SceneLoadError, ScenePlugin};
 use phi_script::ScriptPlugin;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -24,6 +24,8 @@ pub enum ProjectError {
     },
     #[error("failed to load entry scene: {0}")]
     Scene(#[from] SceneLoadError),
+    #[error("failed to start the RPC server: {0}")]
+    Rpc(#[source] std::io::Error),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -7,7 +7,7 @@ import {
   Input,
   Time,
   Vector2,
-} from "../../../sdk";
+} from "phi-engine";
 import { spawnBurst } from "./ParticleFx";
 import { Projectile } from "./Projectile";
 

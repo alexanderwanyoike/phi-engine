@@ -136,9 +136,7 @@ impl World {
 
     pub fn is_alive(&self, entity: Entity) -> bool {
         let idx = entity.index as usize;
-        idx < self.alive.len()
-            && self.alive[idx]
-            && self.generations[idx] == entity.generation
+        idx < self.alive.len() && self.alive[idx] && self.generations[idx] == entity.generation
     }
 
     pub fn entity_count(&self) -> usize {

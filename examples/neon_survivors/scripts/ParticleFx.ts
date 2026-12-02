@@ -1,4 +1,4 @@
-import { Color, Component, type SceneAccessor } from "../../../sdk";
+import { Color, Component, type SceneAccessor } from "phi-engine";
 
 export class ParticleFx extends Component {
   public vx = 0;

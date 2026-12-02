@@ -1,13 +1,26 @@
-use std::io::{BufRead, BufReader, Write};
-use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::io::{self, BufRead, BufReader, Write};
+use std::net::{Ipv4Addr, TcpListener, TcpStream};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::Arc;
 use std::thread;
+use std::time::{Duration, Instant};
 
 use phi_core::App;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use crate::dispatch::RpcDispatcher;
-use crate::protocol::{RpcRequest, RpcResponse};
+use crate::line_reader::read_line_before;
+use crate::protocol::{RpcRequest, RpcResponse, AUTHENTICATE_METHOD};
+use crate::session::RpcSession;
+use crate::token::RpcToken;
+
+/// These limits prevent a client without the token from using much memory or time.
+const MAX_AUTHENTICATION_BYTES: u64 = 1024;
+const AUTHENTICATION_TIMEOUT: Duration = Duration::from_secs(5);
+const MAX_WAITING_CLIENTS: usize = 16;
+/// The wait after an error such as too many open files, so that the loop does not use all the CPU.
+const ACCEPT_RETRY_DELAY: Duration = Duration::from_millis(50);
 
 struct PendingCall {
     request: RpcRequest,
@@ -19,64 +32,138 @@ struct PendingCall {
 /// Incoming requests are received on lightweight I/O threads and drained synchronously on the
 /// engine's main loop via `poll(&mut app)` so `World` never needs coarse locking.
 pub struct RpcTcpServer {
-    local_addr: SocketAddr,
+    session: RpcSession,
     rx: Receiver<PendingCall>,
     dispatcher: RpcDispatcher,
 }
 
 impl RpcTcpServer {
-    pub fn bind(addr: &str) -> std::io::Result<Self> {
-        let listener = TcpListener::bind(addr)?;
-        let local_addr = listener.local_addr()?;
+    /// Starts a server on a free port that only this computer can use.
+    pub fn start(dispatcher: RpcDispatcher) -> io::Result<Self> {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
+        let session = RpcSession {
+            addr: listener.local_addr()?,
+            token: RpcToken::generate()?,
+        };
+        let token = session.token.clone();
         let (tx, rx) = mpsc::channel::<PendingCall>();
+        let waiting = Arc::new(AtomicUsize::new(0));
 
         thread::Builder::new()
             .name("phi-rpc-accept".to_string())
             .spawn(move || {
                 for stream in listener.incoming() {
-                    let Ok(stream) = stream else {
-                        break;
+                    let stream = match stream {
+                        Ok(stream) => stream,
+                        Err(err) => {
+                            tracing::warn!(%err, "The RPC server could not accept a connection");
+                            thread::sleep(ACCEPT_RETRY_DELAY);
+                            continue;
+                        }
                     };
+                    if waiting.fetch_add(1, Ordering::SeqCst) >= MAX_WAITING_CLIENTS {
+                        waiting.fetch_sub(1, Ordering::SeqCst);
+                        let busy = RpcResponse::err(Value::Null, -32002, "the server is busy");
+                        let mut stream = stream;
+                        let _ = send(&mut stream, &busy);
+                        continue;
+                    }
                     let conn_tx = tx.clone();
-                    let _ = thread::Builder::new()
+                    let token = token.clone();
+                    let place = Arc::clone(&waiting);
+                    let started = thread::Builder::new()
                         .name("phi-rpc-client".to_string())
-                        .spawn(move || handle_client(stream, conn_tx));
+                        .spawn(move || handle_client(stream, &token, &place, conn_tx));
+                    if let Err(err) = started {
+                        waiting.fetch_sub(1, Ordering::SeqCst);
+                        tracing::warn!(%err, "The RPC server could not start a client thread");
+                    }
                 }
             })?;
 
-        tracing::info!(%local_addr, "Phi live JSON-RPC server listening");
+        tracing::info!(addr = %session.addr, "Phi live JSON-RPC server listening");
         Ok(Self {
-            local_addr,
+            session,
             rx,
-            dispatcher: RpcDispatcher::default(),
+            dispatcher,
         })
     }
 
-    pub fn local_addr(&self) -> SocketAddr {
-        self.local_addr
+    pub fn session(&self) -> &RpcSession {
+        &self.session
     }
 
     /// Drains all pending RPC calls and executes them directly against `app`.
     pub fn poll(&mut self, app: &mut App) {
         while let Ok(call) = self.rx.try_recv() {
             let id = call.request.id.unwrap_or(Value::Null);
-            let resp = match self
-                .dispatcher
-                .dispatch(app, &call.request.method, call.request.params)
-            {
-                Ok(val) => RpcResponse::ok(id, val),
-                Err(msg) => RpcResponse::err(id, -32000, msg),
-            };
+            let resp =
+                match self
+                    .dispatcher
+                    .dispatch(app, &call.request.method, call.request.params)
+                {
+                    Ok(val) => RpcResponse::ok(id, val),
+                    Err(msg) => RpcResponse::err(id, -32000, msg),
+                };
             let _ = call.reply_tx.send(resp);
         }
     }
 }
 
-fn handle_client(stream: TcpStream, tx: Sender<PendingCall>) {
-    let Ok(mut writer) = stream.try_clone() else {
-        return;
+fn send(writer: &mut TcpStream, response: &RpcResponse) -> io::Result<()> {
+    writeln!(writer, "{}", serde_json::to_string(response)?)
+}
+
+/// Reads the first request, and returns true only if it has the correct token.
+fn authenticate(
+    reader: &mut BufReader<TcpStream>,
+    writer: &mut TcpStream,
+    token: &RpcToken,
+) -> io::Result<bool> {
+    let deadline = Instant::now() + AUTHENTICATION_TIMEOUT;
+    let line = read_line_before(reader, deadline, MAX_AUTHENTICATION_BYTES)?;
+    reader.get_ref().set_read_timeout(None)?;
+
+    let request = serde_json::from_slice::<RpcRequest>(&line).ok();
+    let accepted = request.filter(|request| {
+        request.jsonrpc == "2.0"
+            && request.method == AUTHENTICATE_METHOD
+            && request.params["token"]
+                .as_str()
+                .is_some_and(|candidate| token.matches(candidate))
+    });
+    let Some(request) = accepted else {
+        let message = "the first request must authenticate with the token of this session";
+        send(writer, &RpcResponse::err(Value::Null, -32001, message))?;
+        return Ok(false);
     };
-    let reader = BufReader::new(stream);
+    let id = request.id.unwrap_or(Value::Null);
+    send(
+        writer,
+        &RpcResponse::ok(id, json!({ "authenticated": true })),
+    )?;
+    Ok(true)
+}
+
+fn handle_client(
+    stream: TcpStream,
+    token: &RpcToken,
+    waiting: &AtomicUsize,
+    tx: Sender<PendingCall>,
+) {
+    let authenticated = stream.try_clone().and_then(|mut writer| {
+        let mut reader = BufReader::new(stream);
+        authenticate(&mut reader, &mut writer, token).map(|ok| ok.then_some((reader, writer)))
+    });
+    waiting.fetch_sub(1, Ordering::SeqCst);
+    let (reader, mut writer) = match authenticated {
+        Ok(Some(connection)) => connection,
+        Ok(None) => return,
+        Err(err) => {
+            tracing::debug!(%err, "An RPC client did not authenticate");
+            return;
+        }
+    };
     for line in reader.lines() {
         let Ok(line) = line else {
             break;
@@ -85,13 +172,24 @@ fn handle_client(stream: TcpStream, tx: Sender<PendingCall>) {
         if trimmed.is_empty() {
             continue;
         }
-        let req: RpcRequest = match serde_json::from_str(trimmed) {
-            Ok(r) => r,
+        let req: RpcRequest = match serde_json::from_str::<RpcRequest>(trimmed) {
+            Ok(r) if r.jsonrpc == "2.0" => r,
+            Ok(_) => {
+                let resp =
+                    RpcResponse::err(Value::Null, -32600, "the request must use JSON-RPC 2.0");
+                let _ = send(&mut writer, &resp);
+                break;
+            }
             Err(err) => {
-                let resp = RpcResponse::err(Value::Null, -32700, format!("parse error: {err}"));
-                let _ = writeln!(writer, "{}", serde_json::to_string(&resp).unwrap_or_default());
-                let _ = writer.flush();
-                continue;
+                let code = if err.classify() == serde_json::error::Category::Data {
+                    -32600
+                } else {
+                    -32700
+                };
+                let resp = RpcResponse::err(Value::Null, code, format!("invalid request: {err}"));
+                let _ = send(&mut writer, &resp);
+                // An HTTP request contains invalid lines before its body. Do not read the body.
+                break;
             }
         };
 
@@ -107,11 +205,8 @@ fn handle_client(stream: TcpStream, tx: Sender<PendingCall>) {
         }
 
         if let Ok(resp) = reply_rx.recv() {
-            if let Ok(json_line) = serde_json::to_string(&resp) {
-                if writeln!(writer, "{json_line}").is_err() {
-                    break;
-                }
-                let _ = writer.flush();
+            if send(&mut writer, &resp).is_err() {
+                break;
             }
         }
     }

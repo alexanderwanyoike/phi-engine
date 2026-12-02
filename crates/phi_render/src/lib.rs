@@ -2,6 +2,7 @@
 //! mip-chain bloom, ACES filmic tonemapping, vibrance/saturation grading, HUD overlays,
 //! and headless PNG capture.
 
+mod gpu;
 mod headless;
 mod mesh_gen;
 mod pass_3d;
@@ -66,6 +67,17 @@ mod tests {
     }
 
     #[test]
+    fn a_screenshot_is_not_png_data_in_a_file_with_a_different_type() {
+        let mut world = World::new();
+        world.insert_resource(Camera2D::default());
+        world.insert_resource(PostProcessSettings::default());
+        let renderer = HeadlessRenderer::new(32, 32).expect("headless wgpu init");
+        let path = std::env::temp_dir().join(format!("phi-screenshot-{}.jpg", std::process::id()));
+        assert!(renderer.render_to_png(&world, &path).is_err());
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
     fn headless_3d_pbr_bloom_render_produces_lit_scene() {
         let mut world = World::new();
         world.insert_resource(Camera3D {
@@ -77,10 +89,16 @@ mod tests {
         world.insert_resource(PostProcessSettings::default());
 
         let orb = world.spawn();
-        world.insert_component(orb, Transform3D::from_xyz(0.0, 0.5, 0.0).with_uniform_scale(2.0));
         world.insert_component(
             orb,
-            Mesh3D::new(MeshShape3D::Sphere, Material3D::emissive(Color::NEON_MAGENTA, 3.2)),
+            Transform3D::from_xyz(0.0, 0.5, 0.0).with_uniform_scale(2.0),
+        );
+        world.insert_component(
+            orb,
+            Mesh3D::new(
+                MeshShape3D::Sphere,
+                Material3D::emissive(Color::NEON_MAGENTA, 3.2),
+            ),
         );
         world.insert_component(orb, PointLight::new(Color::NEON_MAGENTA, 8.0, 14.0));
 
