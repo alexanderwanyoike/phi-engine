@@ -120,6 +120,11 @@ impl ScriptRuntime {
     }
 
     pub fn step_phase(&mut self, world: &mut World, phase: &'static str) {
+        // Scripts that cannot reload stop at their first error, because no change can fix
+        // them. Scripts that reload go on, so the developer sees each error until a fix.
+        if !ScriptLoader::RELOADS && self.first_error.is_some() {
+            return;
+        }
         if let Some(session) = &mut self.session {
             if let Err(err) = session.step(world, phase) {
                 tracing::error!(%err, phase, "Component script step failed");

@@ -12,6 +12,8 @@ pub(crate) struct WatchedScripts {
 }
 
 impl WatchedScripts {
+    pub(crate) const RELOADS: bool = true;
+
     pub(crate) fn new(source: ScriptSource) -> Self {
         let ScriptSource::Watched(entry_path) = source;
         Self {

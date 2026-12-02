@@ -7,6 +7,8 @@ pub(crate) struct PageScripts {
 }
 
 impl PageScripts {
+    pub(crate) const RELOADS: bool = false;
+
     pub(crate) fn new(source: ScriptSource) -> Self {
         match source {
             ScriptSource::Page => Self { has_loaded: false },
