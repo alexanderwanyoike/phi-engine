@@ -223,3 +223,34 @@ fn a_new_project_has_no_path_from_the_computer_that_built_phi() {
         );
     }
 }
+
+#[test]
+fn phi_new_dot_uses_the_name_of_the_current_folder() {
+    let work = work_folder("dot").join("dot-game");
+    fs::create_dir_all(&work).expect("an empty folder");
+    let output = phi_new(&work, &[".", "--template", "2d"]);
+    assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+    assert_eq!(read_json(&work.join("package.json"))["name"], "dot-game");
+}
+
+#[test]
+fn list_with_a_folder_is_an_error() {
+    let work = work_folder("list_and_folder");
+    let output = phi_new(&work, &["my-game", "--list"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(!work.join("my-game").exists());
+}
+
+#[test]
+fn a_file_as_the_target_gives_a_clear_error() {
+    let work = work_folder("file_target");
+    fs::write(work.join("my-game"), "keep").expect("a file");
+    let output = phi_new(&work, &["my-game"]);
+    assert_eq!(output.status.code(), Some(1));
+    let stderr = text(&output.stderr);
+    assert!(stderr.contains("already exists"), "{stderr}");
+    assert_eq!(
+        fs::read_to_string(work.join("my-game")).expect("the file"),
+        "keep"
+    );
+}
