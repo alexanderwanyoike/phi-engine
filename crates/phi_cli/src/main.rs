@@ -100,15 +100,19 @@ fn handle_new(args: &[String]) {
 
 /// Separates `--project <dir>` from the other arguments of `phi rpc`.
 fn split_project(args: &[String]) -> Result<(&Path, Vec<&str>), String> {
-    let mut project_dir = Path::new(".");
     let mut rest: Vec<&str> = args.iter().map(String::as_str).collect();
-    if let Some(index) = rest.iter().position(|&arg| arg == "--project") {
-        if let Some(&dir) = rest.get(index + 1) {
-            project_dir = Path::new(dir);
-            rest.drain(index..=index + 1);
-        }
+    let Some(index) = rest.iter().position(|&arg| arg == "--project") else {
+        return Ok((Path::new("."), rest));
+    };
+    let dir = match rest.get(index + 1) {
+        Some(&dir) if !dir.starts_with("--") => dir,
+        _ => return Err("--project needs a folder".to_string()),
+    };
+    rest.drain(index..=index + 1);
+    if rest.contains(&"--project") {
+        return Err("give --project only one time".to_string());
     }
-    Ok((project_dir, rest))
+    Ok((Path::new(dir), rest))
 }
 
 fn handle_rpc(args: &[String]) {
