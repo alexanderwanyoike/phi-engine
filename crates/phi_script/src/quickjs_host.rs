@@ -1,11 +1,9 @@
 use rquickjs::CatchResultExt;
 
 use crate::bridge::{RuntimeCommand, StepPayload};
+use crate::commonjs_shim::COMMONJS_SHIM;
 use crate::protocol::{check_version, decode_commands, encode_step, PROTOCOL_GLOBAL, STEP_GLOBAL};
 use crate::ScriptError;
-
-const CJS_SHIM: &str =
-    "globalThis.module = { exports: {} }; globalThis.exports = globalThis.module.exports;";
 
 pub struct QuickJsHost {
     _runtime: rquickjs::Runtime,
@@ -20,7 +18,7 @@ impl QuickJsHost {
             rquickjs::Context::full(&runtime).map_err(|e| ScriptError::Runtime(e.to_string()))?;
 
         context.with(|ctx| -> Result<(), ScriptError> {
-            ctx.eval::<(), _>(CJS_SHIM)
+            ctx.eval::<(), _>(COMMONJS_SHIM)
                 .map_err(|e| ScriptError::Runtime(format!("CommonJS shim failed: {e}")))?;
             ctx.eval::<(), _>(bundled_js).map_err(|e| {
                 ScriptError::Runtime(format!("script bundle evaluation failed: {e}"))

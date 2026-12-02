@@ -20,14 +20,10 @@
   </head>
   <body>
     <canvas id="game"></canvas>
-    <!-- The script bundle is CommonJS, so it needs these globals. -->
-    <script>
-      globalThis.module = { exports: {} };
-      globalThis.exports = globalThis.module.exports;
-    </script>
-    <script src="build/lampwarden/scripts.js"></script>
+    <script src="build/game/shim.js"></script>
+    <script src="build/game/scripts.js"></script>
     <script type="module">
-      import init, { start } from './build/pkg/phi_web.js';
+      import init, { start } from './build/phi_web.js';
 
       const text = async (path) => {
         const response = await fetch(path);
@@ -37,7 +33,6 @@
         return response.text();
       };
 
-      // The loader page of the web build must also prevent the default action of these keys only.
       const startGame = async (canvas, files, callbacks) => {
         const game = await start(canvas, files, callbacks);
         const keys = new Set(game.capturedKeys());
@@ -54,9 +49,9 @@
         start: startGame,
         canvas: document.getElementById('game'),
         lampwarden: async () => ({
-          manifest: await text('build/lampwarden/phi.toml'),
+          manifest: await text('build/game/phi.toml'),
           scenes: {
-            'scenes/main.scene.json': await text('build/lampwarden/scenes/main.scene.json'),
+            'scenes/main.scene.json': await text('build/game/scenes/main.scene.json'),
           },
         }),
       };

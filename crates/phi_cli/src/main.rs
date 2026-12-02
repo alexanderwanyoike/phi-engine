@@ -2,11 +2,13 @@
 //!   phi run <project_dir> [--screenshot out.png] [--frames N] [--size WxH] [--mcp] [--rpc]
 //!   phi new <dir> [--template <name>] | phi new --list
 //!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|capture|step|mcp-bridge>
+//!   phi build --web <project_dir> --out <dir>
 
 mod new_project_error;
 mod package_name;
 mod screenshot_size;
 mod templates;
+mod web_build;
 
 use std::path::{Path, PathBuf};
 
@@ -25,6 +27,7 @@ fn print_usage() {
          \tphi new <dir> [--template <name>]   Make a project from a template (default: 2d)\n\
          \tphi new --list                      List the templates\n\
          \tphi rpc [--project <dir>] <cmd>     Control a game that uses --rpc (default: this directory)\n\
+         \tphi build --web <dir> --out <out>   Make the static files of a web game in <out>\n\
          \n\
          Run Options:\n\
          \t--screenshot <path.png>             Render a headless GPU frame and exit\n\
@@ -267,6 +270,17 @@ fn handle_rpc(args: &[String]) {
     }
 }
 
+fn handle_build(args: &[String]) {
+    let args = web_build::WebBuildArgs::parse(args).unwrap_or_else(|message| {
+        eprintln!("{message}\nUsage: phi build --web <project_dir> --out <dir>");
+        std::process::exit(1);
+    });
+    if let Err(err) = web_build::build(&args) {
+        eprintln!("The web build failed: {err}");
+        std::process::exit(1);
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(sub) = args.first().map(String::as_str) else {
@@ -278,6 +292,7 @@ fn main() {
         "run" => handle_run(&args[1..]),
         "new" => handle_new(&args[1..]),
         "rpc" => handle_rpc(&args[1..]),
+        "build" => handle_build(&args[1..]),
         _ => {
             print_usage();
             std::process::exit(1);
