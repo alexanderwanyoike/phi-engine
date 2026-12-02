@@ -222,3 +222,10 @@ fn a_capture_does_not_write_through_a_link_that_appears_during_the_capture() {
     attacker.join().unwrap();
     assert_eq!(fs::read(&victim).unwrap(), b"keep");
 }
+
+#[test]
+fn a_capture_needs_no_parameters() {
+    let project = project("capture_no_parameters");
+    let result = capture(&project, Value::Null).unwrap();
+    assert!(result["saved_path"].as_str().unwrap().ends_with("viewport.png"));
+}
