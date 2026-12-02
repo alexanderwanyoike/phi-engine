@@ -1,4 +1,5 @@
 import { Element } from './Element';
+import { finiteNumber } from './finiteNumber';
 import { Theme } from './Theme';
 import type { Color } from '../math/Color';
 import type { WireValue } from './WireValue';
@@ -30,9 +31,9 @@ export class Bar extends Element {
 
   constructor(options: BarOptions = {}) {
     super('bar');
-    this.level = options.value ?? 1;
-    this.widthValue = options.width ?? Theme.barWidth;
-    this.heightValue = options.height ?? Theme.barHeight;
+    this.level = finiteNumber('Bar.value', options.value ?? 1);
+    this.widthValue = finiteNumber('Bar.width', options.width ?? Theme.barWidth);
+    this.heightValue = finiteNumber('Bar.height', options.height ?? Theme.barHeight);
     this.fillValue = (options.fill ?? Theme.barFill).clone();
     this.trackValue = (options.track ?? Theme.barTrack).clone();
   }
@@ -43,7 +44,7 @@ export class Bar extends Element {
   }
 
   set value(value: number) {
-    this.level = value;
+    this.level = finiteNumber('Bar.value', value);
     this.changed();
   }
 
@@ -52,7 +53,7 @@ export class Bar extends Element {
   }
 
   set width(value: number) {
-    this.widthValue = value;
+    this.widthValue = finiteNumber('Bar.width', value);
     this.changed();
   }
 
@@ -61,7 +62,7 @@ export class Bar extends Element {
   }
 
   set height(value: number) {
-    this.heightValue = value;
+    this.heightValue = finiteNumber('Bar.height', value);
     this.changed();
   }
 

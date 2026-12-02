@@ -1,4 +1,5 @@
 import { Element } from './Element';
+import { finiteNumber } from './finiteNumber';
 import { Theme } from './Theme';
 import type { Color } from '../math/Color';
 import type { IconShape } from './IconShape';
@@ -22,7 +23,7 @@ export class Icon extends Element {
   constructor(shape: IconShape, options: IconOptions = {}) {
     super('icon');
     this.shapeValue = shape;
-    this.sizeValue = options.size ?? Theme.iconSize;
+    this.sizeValue = finiteNumber('Icon.size', options.size ?? Theme.iconSize);
     this.colorValue = (options.color ?? Theme.text).clone();
   }
 
@@ -40,7 +41,7 @@ export class Icon extends Element {
   }
 
   set size(value: number) {
-    this.sizeValue = value;
+    this.sizeValue = finiteNumber('Icon.size', value);
     this.changed();
   }
 

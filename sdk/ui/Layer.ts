@@ -1,4 +1,5 @@
 import { Container } from './Container';
+import { finiteNumber } from './finiteNumber';
 import type { Anchor } from './Anchor';
 import type { Element } from './Element';
 import type { WireValue } from './WireValue';
@@ -31,8 +32,8 @@ export class Layer extends Container {
   constructor(options: LayerOptions = {}, children: readonly Element[] = []) {
     super('layer', children);
     this.anchorValue = options.anchor ?? 'top-left';
-    this.offsetValue = options.offset ? [...options.offset] : [0, 0];
-    this.orderValue = options.order ?? 0;
+    this.offsetValue = Layer.finiteOffset(options.offset ?? [0, 0]);
+    this.orderValue = finiteNumber('Layer.order', options.order ?? 0);
     this.modalValue = options.modal ?? false;
     this.visibleValue = options.visible ?? true;
   }
@@ -52,7 +53,7 @@ export class Layer extends Container {
   }
 
   set offset(value: [number, number]) {
-    this.offsetValue = [...value];
+    this.offsetValue = Layer.finiteOffset(value);
     this.changed();
   }
 
@@ -61,7 +62,7 @@ export class Layer extends Container {
   }
 
   set order(value: number) {
-    this.orderValue = value;
+    this.orderValue = finiteNumber('Layer.order', value);
     this.changed();
   }
 
@@ -81,6 +82,10 @@ export class Layer extends Container {
   set visible(value: boolean) {
     this.visibleValue = value;
     this.changed();
+  }
+
+  private static finiteOffset([x, y]: [number, number]): [number, number] {
+    return [finiteNumber('Layer.offset x', x), finiteNumber('Layer.offset y', y)];
   }
 
   /** @internal */

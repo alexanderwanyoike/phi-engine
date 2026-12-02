@@ -1,5 +1,6 @@
 import { Container } from './Container';
 import { Theme } from './Theme';
+import { finiteNumber } from './finiteNumber';
 import type { Color } from '../math/Color';
 import type { Align } from './Align';
 import type { ContainerOptions } from './ContainerOptions';
@@ -26,12 +27,15 @@ export abstract class Group extends Container {
     children: readonly Element[],
   ) {
     super(kind, children);
-    this.gapValue = options.gap ?? Theme.gap;
-    this.paddingValue = options.padding ?? 0;
+    this.gapValue = finiteNumber('gap', options.gap ?? Theme.gap);
+    this.paddingValue = finiteNumber('padding', options.padding ?? 0);
     this.alignValue = options.align ?? 'start';
     this.wrapValue = options.wrap ?? false;
     this.backgroundValue = options.background?.clone() ?? null;
-    this.cornerRadiusValue = options.cornerRadius ?? Theme.cornerRadius;
+    this.cornerRadiusValue = finiteNumber(
+      'cornerRadius',
+      options.cornerRadius ?? Theme.cornerRadius,
+    );
   }
 
   get gap(): number {
@@ -39,7 +43,7 @@ export abstract class Group extends Container {
   }
 
   set gap(value: number) {
-    this.gapValue = value;
+    this.gapValue = finiteNumber('gap', value);
     this.changed();
   }
 
@@ -48,7 +52,7 @@ export abstract class Group extends Container {
   }
 
   set padding(value: number) {
-    this.paddingValue = value;
+    this.paddingValue = finiteNumber('padding', value);
     this.changed();
   }
 
@@ -85,7 +89,7 @@ export abstract class Group extends Container {
   }
 
   set cornerRadius(value: number) {
-    this.cornerRadiusValue = value;
+    this.cornerRadiusValue = finiteNumber('cornerRadius', value);
     this.changed();
   }
 

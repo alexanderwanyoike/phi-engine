@@ -1,4 +1,5 @@
 import { Element } from './Element';
+import { finiteNumber } from './finiteNumber';
 import type { WireValue } from './WireValue';
 
 export interface SpacerOptions {
@@ -16,7 +17,7 @@ export class Spacer extends Element {
 
   constructor(options: SpacerOptions = {}) {
     super('spacer');
-    this.sizeValue = options.size ?? 0;
+    this.sizeValue = finiteNumber('Spacer.size', options.size ?? 0);
     this.growValue = options.grow ?? false;
   }
 
@@ -25,7 +26,7 @@ export class Spacer extends Element {
   }
 
   set size(value: number) {
-    this.sizeValue = value;
+    this.sizeValue = finiteNumber('Spacer.size', value);
     this.changed();
   }
 
