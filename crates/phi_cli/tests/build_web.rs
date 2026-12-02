@@ -159,6 +159,11 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
             "no gzip size for {path}: {stdout}"
         );
     }
+    // The page downloads the file list too.
+    assert!(
+        stdout.contains("files.json"),
+        "no gzip size for files.json: {stdout}"
+    );
     assert!(stdout.contains("Total"), "no total gzip size: {stdout}");
 }
 
