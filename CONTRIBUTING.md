@@ -40,6 +40,10 @@ Because some commits contain a test that must fail, use `git bisect skip` for th
 
 Documentation and format changes do not need new tests.
 
+### Change a template
+
+The starter games for `phi new` are real projects in `templates/<name>/`. Change a template as a game: run it with `cargo run -p phi_cli -- run templates/<name>`. Each template has its own ESLint, Prettier and TypeScript setup, because it must work alone after `phi new` copies it. In the template folder, run `yarn format:check`, `yarn typecheck` and `yarn lint`. The `description` in its `package.json` is the text that `phi new --list` shows.
+
 ## Meet the quality rules
 
 - Correct the cause of a problem. Do not add a workaround.
