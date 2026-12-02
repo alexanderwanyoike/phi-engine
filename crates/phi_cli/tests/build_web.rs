@@ -22,6 +22,20 @@ fn work_folder(name: &str) -> PathBuf {
     folder
 }
 
+/// A copy of a fixture outside the repository, so that it cannot find the repository
+/// node_modules.
+fn project_outside_repository(fixture_name: &str, name: &str) -> PathBuf {
+    let project = std::env::temp_dir().join(format!("phi-build-web-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&project);
+    let source = fixture(fixture_name);
+    for file in files_in(&source) {
+        let target = project.join(&file);
+        fs::create_dir_all(target.parent().expect("a folder")).expect("the project folder");
+        fs::copy(source.join(&file), &target).expect("a copy of the fixture file");
+    }
+    project
+}
+
 fn build_web(project: &Path, out: &Path) -> Output {
     Command::new(env!("CARGO_BIN_EXE_phi"))
         .args(["build", "--web"])
@@ -111,4 +125,20 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
         );
     }
     assert!(stdout.contains("Total"), "no total gzip size: {stdout}");
+}
+
+#[test]
+fn a_project_without_the_phi_engine_package_gives_an_error_that_says_what_to_install() {
+    let project = project_outside_repository("web_two_scenes", "no_package");
+    let out = work_folder("no_package").join("web");
+
+    let output = build_web(&project, &out);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "stderr: {stderr}");
+    assert!(
+        stderr.contains("phi-engine") && stderr.contains("yarn install"),
+        "no clear error: {stderr}"
+    );
+    assert!(!out.exists(), "the failed build made the output folder");
+    fs::remove_dir_all(&project).expect("the project copy goes away");
 }
