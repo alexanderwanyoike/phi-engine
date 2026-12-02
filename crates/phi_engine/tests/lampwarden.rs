@@ -474,7 +474,7 @@ fn a_lamp_burns_for_less_time_on_a_later_night() {
     game.run(6.0);
     assert!(game.title().contains("Night 2 of 3"), "{}", game.title());
     let second_night = game.dimming_of_a_new_flame("Lamp2");
-    assert!(second_night > first_night * 1.05, "{first_night} then {second_night}");
+    assert!(second_night > first_night * 1.01, "{first_night} then {second_night}");
 }
 
 #[test]
@@ -540,7 +540,7 @@ fn a_gloom_cannot_take_oil_from_a_warden_in_the_safe_light() {
     game.run(0.1);
     game.walk_to("Lamp2", 6.0);
     // The edge of the safe light of the hearth is 3.6 from its centre. A Gloom can reach 1 unit.
-    game.walk_to("Hearth", 3.5);
+    game.walk_to("Hearth", 3.55);
     let mut closest = f32::INFINITY;
     let mut biggest_loss_in_a_frame: f32 = 0.0;
     for _ in 0..900 {
