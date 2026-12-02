@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use phi_core::{Entity, Time, World};
 use phi_input::InputState;
+use phi_ui::UiTree;
 
 use crate::bridge::{
     apply_runtime_commands, live_script_ids, serialize_world_entities, StepPayload,
@@ -30,7 +31,7 @@ impl ScriptSession {
             js_to_world: HashMap::new(),
             world_to_js: HashMap::new(),
             script_spawned: Vec::new(),
-            ui: ScriptUi,
+            ui: ScriptUi::default(),
             next_world_js_id: 1,
             last_accepted_id: 0,
             last_step_failed: false,
@@ -41,6 +42,9 @@ impl ScriptSession {
     pub fn stop(self, world: &mut World) {
         for entity in self.script_spawned {
             world.despawn(entity);
+        }
+        if let Some(tree) = world.get_resource_mut::<UiTree>() {
+            self.ui.remove_all(tree);
         }
     }
 

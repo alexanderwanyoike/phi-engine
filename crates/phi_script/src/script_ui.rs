@@ -1,12 +1,17 @@
+use std::collections::HashSet;
+
 use phi_ui::{Element, ElementId, ElementProps, UiTree, UiTreeError};
 use serde_json::{json, Map, Value};
 
 use crate::ui_command_error::UiCommandError;
 use crate::wire_ui_create::WireUiCreate;
 
-/// Applies the interface commands of the scripts of one session to the tree.
+/// Applies the interface commands of the scripts of one session to the tree, and keeps the
+/// elements that they made.
 #[derive(Debug, Default)]
-pub struct ScriptUi;
+pub struct ScriptUi {
+    made: HashSet<ElementId>,
+}
 
 impl ScriptUi {
     pub fn create(
@@ -31,6 +36,7 @@ impl ScriptUi {
                 props,
             },
         )?;
+        self.made.insert(id);
         Ok(())
     }
 
@@ -51,7 +57,19 @@ impl ScriptUi {
     /// Removes an element and its children.
     pub fn remove(&mut self, tree: &mut UiTree, id: ElementId) -> Result<(), UiCommandError> {
         tree.remove(id)?;
+        // The children went with the element.
+        self.made.retain(|&made| tree.get(made).is_some());
         Ok(())
+    }
+
+    /// Removes all the elements that the scripts made.
+    pub fn remove_all(self, tree: &mut UiTree) {
+        for id in self.made {
+            // An element is gone already when its parent went first.
+            if tree.get(id).is_some() {
+                tree.remove(id).expect("the element exists");
+            }
+        }
     }
 }
 
