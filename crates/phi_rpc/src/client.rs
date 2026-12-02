@@ -50,7 +50,18 @@ impl RpcClient {
         };
         client.send(AUTHENTICATE_METHOD, json!({ "token": session.token }))?;
         let deadline = Instant::now() + AUTHENTICATION_TIMEOUT;
-        let line = read_line_before(&mut client.reader, deadline, MAX_LOGIN_REPLY_BYTES)?;
+        let line = read_line_before(&mut client.reader, deadline, MAX_LOGIN_REPLY_BYTES)
+            .map_err(|err| match err.kind() {
+                std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut => std::io::Error::new(
+                    std::io::ErrorKind::TimedOut,
+                    "the game did not answer the login in time",
+                ),
+                std::io::ErrorKind::InvalidData => std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    "the login reply is longer than the limit",
+                ),
+                _ => err,
+            })?;
         parse_response(&line)?;
         client.writer.set_read_timeout(None)?;
         Ok(client)
