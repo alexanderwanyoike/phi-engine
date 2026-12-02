@@ -62,8 +62,7 @@ impl<L: HostListener> WindowedHost<L> {
         }
     }
 
-    /// Lets the RPC server answer its requests before each frame. A lost focus does not pause
-    /// the game then.
+    /// Lets the RPC server answer its requests before each frame, with no focus pause.
     #[cfg(feature = "live_tools")]
     pub(crate) fn control_remotely(&mut self, rpc_server: RpcTcpServer) {
         self.rpc_server = Some(rpc_server);

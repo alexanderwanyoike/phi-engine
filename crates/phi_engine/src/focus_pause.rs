@@ -3,7 +3,7 @@ use phi_input::InputState;
 
 /// Pauses the game while its window is hidden or has lost the focus, and resumes the game when
 /// the window is visible and has the focus again. It resumes only its own pause, so a game
-/// pause stays until a script resumes it.
+/// pause stays until a script resumes it. Under remote control, it only releases the input.
 pub(crate) struct FocusPause {
     /// winit sends `Focused(false)` for a new window without the focus, as in Xvfb without a
     /// window manager. Such a window did not lose the focus, so the game runs in it.
