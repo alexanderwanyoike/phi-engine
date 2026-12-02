@@ -69,10 +69,10 @@ The release workflow cannot publish the first version. You can add a trusted pub
 
    The tag starts the release workflow. The workflow cannot publish yet, so it fails at the last step. This is expected.
 
-3. Install Node 22.14 or later and npm 11.15.0 or later. The workflow uses npm 11.21.3:
+3. Install Node 22.14 or later. Then install the npm version that the "Install npm" step of `.github/workflows/release.yml` installs, for example:
 
    ```bash
-   npm install --global npm@11.21.3
+   npm install --global npm@<version>
    ```
 
 4. Log in to npm:
