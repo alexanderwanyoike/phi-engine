@@ -90,6 +90,7 @@ pub struct StepPayload<'a> {
     pub fixed_dt: f32,
     pub elapsed: f64,
     pub frame: u64,
+    pub paused: bool,
     pub input: InputSnapshot,
     /// The current data of the entities that the scripts have not accepted, in ID order.
     pub new_entities: Vec<WireEntity<'a>>,

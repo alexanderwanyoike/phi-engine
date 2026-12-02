@@ -62,6 +62,7 @@ impl ScriptSession {
                 fixed_dt: time.fixed_dt,
                 elapsed: time.elapsed,
                 frame: time.frame,
+                paused: time.paused.is_some(),
                 input,
                 new_entities,
                 live_ids: live_script_ids(world, &self.world_to_js),

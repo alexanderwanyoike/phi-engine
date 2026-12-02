@@ -67,6 +67,7 @@ interface StepInputWire {
   fixed_dt: number;
   elapsed: number;
   frame: number;
+  paused: boolean;
   input: InputSnapshotWire;
   /** The current data of the entities that the scripts have not accepted, in ID order. */
   new_entities: WireEntity[];
@@ -457,7 +458,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
         if (!ent.isAlive) break;
         if (payload.phase === 'fixed_update') {
           comp.onFixedUpdate?.(payload.fixed_dt);
-        } else {
+        } else if (!payload.paused || (comp.constructor as typeof Component).runsWhenPaused) {
           comp.onUpdate?.(payload.dt);
         }
       }
