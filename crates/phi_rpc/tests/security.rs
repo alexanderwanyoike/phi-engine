@@ -7,7 +7,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use phi_core::App;
-use phi_rpc::{ProjectFolder, RpcDispatcher, RpcSession, RpcTcpServer};
+use phi_rpc::{ProjectFolder, RpcClient, RpcDispatcher, RpcSession, RpcTcpServer};
 use phi_scene::ScenePlugin;
 
 /// Sends the text to a new server, and returns the app after the server closes the connection or
@@ -140,4 +140,12 @@ fn a_login_with_a_different_protocol_version_has_no_effect() {
         format!("{login}\n{SPAWN}\n")
     });
     assert_eq!(app.world.entity_count(), 0);
+}
+
+#[test]
+fn a_client_connects_only_to_this_computer() {
+    let session: RpcSession =
+        serde_json::from_str(r#"{"addr":"0.0.0.0:9","token":"test"}"#).unwrap();
+    let error = RpcClient::connect(&session).err().expect("the client connected");
+    assert!(error.to_string().contains("loopback"), "{error}");
 }
