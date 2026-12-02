@@ -1,16 +1,18 @@
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpStream;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use thiserror::Error;
 
 use crate::protocol::{AUTHENTICATE_METHOD, RpcRequest, RpcResponse};
+use crate::line_reader::read_line_before;
 use crate::session::RpcSession;
 
 /// A different program can use the port of an old session, and it may never answer.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(1);
 const AUTHENTICATION_TIMEOUT: Duration = Duration::from_secs(2);
+const MAX_LOGIN_REPLY_BYTES: u64 = 1024;
 
 #[derive(Debug, Error)]
 pub enum RpcClientError {
@@ -40,19 +42,28 @@ impl RpcClient {
             return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, message).into());
         }
         let stream = TcpStream::connect_timeout(&session.addr, CONNECT_TIMEOUT)?;
-        stream.set_read_timeout(Some(AUTHENTICATION_TIMEOUT))?;
         let writer = stream.try_clone()?;
         let mut client = Self {
             reader: BufReader::new(stream),
             writer,
             next_id: 1,
         };
-        client.call(AUTHENTICATE_METHOD, json!({ "token": session.token }))?;
+        client.send(AUTHENTICATE_METHOD, json!({ "token": session.token }))?;
+        let deadline = Instant::now() + AUTHENTICATION_TIMEOUT;
+        let line = read_line_before(&mut client.reader, deadline, MAX_LOGIN_REPLY_BYTES)?;
+        parse_response(&line)?;
         client.writer.set_read_timeout(None)?;
         Ok(client)
     }
 
     pub fn call(&mut self, method: &str, params: Value) -> Result<Value, RpcClientError> {
+        self.send(method, params)?;
+        let mut line = Vec::new();
+        self.reader.read_until(b'\n', &mut line)?;
+        parse_response(&line)
+    }
+
+    fn send(&mut self, method: &str, params: Value) -> Result<(), RpcClientError> {
         let id = self.next_id;
         self.next_id += 1;
 
@@ -65,19 +76,20 @@ impl RpcClient {
         let encoded = serde_json::to_string(&req)?;
         writeln!(self.writer, "{encoded}")?;
         self.writer.flush()?;
-
-        let mut line = String::new();
-        let bytes = self.reader.read_line(&mut line)?;
-        if bytes == 0 {
-            return Err(RpcClientError::Closed);
-        }
-        let resp: RpcResponse = serde_json::from_str(&line)?;
-        if let Some(err) = resp.error {
-            return Err(RpcClientError::Remote {
-                code: err.code,
-                message: err.message,
-            });
-        }
-        Ok(resp.result.unwrap_or(Value::Null))
+        Ok(())
     }
+}
+
+fn parse_response(line: &[u8]) -> Result<Value, RpcClientError> {
+    if line.is_empty() {
+        return Err(RpcClientError::Closed);
+    }
+    let resp: RpcResponse = serde_json::from_slice(line)?;
+    if let Some(err) = resp.error {
+        return Err(RpcClientError::Remote {
+            code: err.code,
+            message: err.message,
+        });
+    }
+    Ok(resp.result.unwrap_or(Value::Null))
 }
