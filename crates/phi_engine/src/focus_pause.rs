@@ -138,6 +138,27 @@ mod tests {
         assert!(!input.is_action_pressed("light"));
     }
 
+    #[cfg(feature = "live_tools")]
+    #[test]
+    fn a_remote_controlled_window_releases_the_input_but_does_not_pause() {
+        let mut world = world();
+        world
+            .get_resource_mut::<InputState>()
+            .unwrap()
+            .set_key(KeyCode::D, true);
+        let mut focus = FocusPause::remote_controlled();
+        focus.set_focused(&mut world, true);
+
+        focus.set_focused(&mut world, false);
+        focus.set_visible(&mut world, false);
+
+        assert!(!world
+            .get_resource::<InputState>()
+            .unwrap()
+            .is_key_down(KeyCode::D));
+        assert_eq!(paused(&world), None);
+    }
+
     #[test]
     fn the_focus_resumes_a_focus_pause() {
         let mut world = world();
