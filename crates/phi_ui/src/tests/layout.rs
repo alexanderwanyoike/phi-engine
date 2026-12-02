@@ -227,3 +227,25 @@ fn a_hidden_layer_has_no_layout() {
     assert_eq!(layout.rect(ElementId(1)), None);
     assert_eq!(layout.rect(ElementId(2)), None);
 }
+
+#[test]
+fn layout_runs_for_a_new_tree_with_the_same_number_of_changes() {
+    let first = tree_of(vec![
+        layer(LayerProps::default()),
+        child(1, bar(200.0, 40.0)),
+    ]);
+    let second = tree_of(vec![
+        layer(LayerProps::default()),
+        child(1, bar(300.0, 40.0)),
+    ]);
+    let mut layout = UiLayout::default();
+    let window = UiViewport::default();
+
+    layout.update(&first, &window);
+
+    assert!(
+        layout.update(&second, &window),
+        "the tree is a different tree"
+    );
+    assert_eq!(rect_of(&layout, 2).width, 300.0);
+}
