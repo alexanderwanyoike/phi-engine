@@ -63,7 +63,7 @@ Use `this.entity` to get the entity. Use `this.scene` to find, add and remove en
 
 ## Interface elements
 
-Make a HUD or a menu from the elements in `phi-engine/ui`. Add a layer with `this.ui.add()`. Phi sends a property to the engine only when its value changes. Lengths are in UI units. A UI unit is one pixel on a 1920 by 1080 screen.
+Make a HUD from the elements in `phi-engine/ui`. Add a layer with `this.ui.add()`. Phi sends a property to the engine only when its value changes. Lengths are in UI units. A UI unit is one pixel on a 1920 by 1080 screen.
 
 | Element                                                                                 | Use                                                    |
 | --------------------------------------------------------------------------------------- | ------------------------------------------------------ |

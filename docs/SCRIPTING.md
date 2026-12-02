@@ -92,7 +92,7 @@ Register all component classes in `scripts/index.ts` via `registerComponents({ .
 
 ## Interface Elements
 
-`phi-engine/ui` makes HUDs and menus from elements. A `Layer` is the root of a tree. `Row` and `Column` hold other elements. `Text`, `Bar`, `Icon` and `Spacer` are the leaves.
+`phi-engine/ui` makes HUDs from elements. Menus need focus and buttons, which come in a later version. A `Layer` is the root of a tree. `Row` and `Column` hold other elements. `Text`, `Bar`, `Icon` and `Spacer` are the leaves.
 
 ```ts
 import { Color } from "phi-engine/math";
@@ -100,6 +100,7 @@ import { Component } from "phi-engine/scene";
 import { Bar, Column, Layer, Text, Theme } from "phi-engine/ui";
 
 export class StatusDisplay extends Component {
+  public lanternLevel = 1;
   private oil!: Bar;
   private night!: Text;
 
@@ -111,7 +112,7 @@ export class StatusDisplay extends Component {
   }
 
   override onUpdate(_dt: number): void {
-    this.oil.value = this.lanternLevel(); // Phi sends the value only when it changes.
+    this.oil.value = this.lanternLevel; // Phi sends the value only when it changes.
   }
 }
 ```
@@ -120,6 +121,7 @@ export class StatusDisplay extends Component {
 - `add()` returns the element that it adds, with its type. `remove()` removes an element and its children.
 - Phi sends an element to Rust only after it is in a layer that `this.ui` holds. After that, Phi sends a property only when its value changes. All the changes to one element in one step go in one command. A value that changes and then changes back in the same step sends nothing.
 - Lengths are in UI units. A UI unit is one pixel on a 1920 by 1080 window. `this.ui.viewport` gives the window size in UI units, the scale and the text scale of the player.
+- A number property must be finite. A setter gives an error for `NaN` or `Infinity`, so the error points to the script line.
 - Colours are sRGB, as in CSS. A colour property gives a copy, so set a new `Color` to change it.
 - `Theme` gives the default colours and sizes of new elements. Change it at the start of the game.
 - When the scripts reload, Rust removes all the elements that the scripts made.
@@ -135,7 +137,7 @@ export class StatusDisplay extends Component {
 
 The scripts give positive element IDs from a counter. They are separate from entity IDs. The owner is a number for each component interface. The `props` names are the snake_case names of the properties, such as `corner_radius`. A colour is `[r, g, b, a]` and an offset is `[x, y]`.
 
-Rust checks each interface command. A wrong kind, a property that does not exist, a missing property, a wrong value, an unknown parent and the limit of 4,096 elements each give an error. Rust puts the error in the script error and in the log. The other commands of the step still apply.
+Rust checks each interface command. A wrong kind, a property that does not exist, a missing property, a wrong value, an unknown parent, a parent of another owner and the limit of 4,096 elements each give an error. Rust puts the error in the script error and in the log. The other commands of the step still apply.
 
 ## Desktop vs. WebAssembly Execution
 

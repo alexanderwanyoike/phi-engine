@@ -11,7 +11,7 @@ export interface LayerOptions {
   offset?: [number, number];
   /** Layers with a higher order draw over layers with a lower order. The default is 0. */
   order?: number;
-  /** A visible modal layer keeps the focus. The default is false. */
+  /** A visible modal layer will keep the focus. Focus comes in a later version. The default is false. */
   modal?: boolean;
   /** The default is true. */
   visible?: boolean;
