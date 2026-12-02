@@ -178,6 +178,43 @@ impl Game {
         self.run(FRAME);
     }
 
+    /// Lets the Glooms hunt the warden, and returns the fastest speed of a Gloom in units each
+    /// second.
+    fn fastest_hunting_gloom(&mut self, seconds: f32) -> f32 {
+        self.walk_to("Lamp2", 3.0);
+        let mut fastest: f32 = 0.0;
+        for _ in 0..(seconds / FRAME).round() as u32 {
+            let before = self.glooms();
+            self.run(FRAME);
+            for (old, new) in before.iter().zip(self.glooms()) {
+                let moved = Vec2::new(new.x - old.x, new.z - old.z).length();
+                fastest = fastest.max(moved / FRAME);
+            }
+        }
+        fastest
+    }
+
+    /// Lights the lamp and returns how much of its light it loses each second.
+    fn dimming_of_a_new_flame(&mut self, lamp: &str) -> f32 {
+        self.walk_to(lamp, 1.4);
+        self.hold("light", true);
+        self.run(1.5);
+        self.hold("light", false);
+        let start = self.brightness(lamp);
+        self.run(3.0);
+        (start - self.brightness(lamp)) / 3.0
+    }
+
+    /// Releases the light action, and then holds it, as a player does to start again.
+    fn start_again(&mut self) {
+        self.walk(0.0, 0.0);
+        self.hold("light", false);
+        self.run(1.2);
+        self.hold("light", true);
+        self.run(0.2);
+        self.hold("light", false);
+    }
+
     fn brightness(&self, name: &str) -> f32 {
         self.app
             .world
@@ -394,6 +431,7 @@ fn an_empty_lantern_ends_the_night_until_the_player_starts_again() {
 fn dawn_starts_a_harder_night_after_all_five_lamps_burn() {
     let mut game = Game::start();
     let first_night = game.glooms().len();
+    let first_speed = game.fastest_hunting_gloom(2.0);
     let mut is_refilling = false;
     for _ in 0..60 * 120 {
         game.play_a_frame(&mut is_refilling);
@@ -411,20 +449,111 @@ fn dawn_starts_a_harder_night_after_all_five_lamps_burn() {
     assert!(game.title().contains("Night 2 of 3"), "{}", game.title());
     assert!(LAMPS.iter().all(|lamp| game.brightness(lamp) == 0.0));
     assert!(game.glooms().len() > first_night);
+    let second_speed = game.fastest_hunting_gloom(2.0);
+    assert!(second_speed > first_speed + 0.1, "{first_speed} then {second_speed}");
+}
+
+#[test]
+fn a_lamp_burns_for_less_time_on_a_later_night() {
+    let mut game = Game::start_without_glooms();
+    let first_night = game.dimming_of_a_new_flame("Lamp2");
+    game.walk_to("Hearth", 2.0);
+    for lamp in LAMPS.into_iter().filter(|lamp| *lamp != "Lamp2") {
+        game.walk_to(lamp, 1.4);
+        game.hold("light", true);
+        game.run(1.5);
+        game.hold("light", false);
+        game.walk_to("Hearth", 2.0);
+        game.run(2.0);
+    }
+    game.run(6.0);
+    assert!(game.title().contains("Night 2 of 3"), "{}", game.title());
+    let second_night = game.dimming_of_a_new_flame("Lamp2");
+    assert!(second_night > first_night * 1.05, "{first_night} then {second_night}");
+}
+
+#[test]
+fn losing_a_later_night_starts_that_night_again() {
+    let mut game = Game::start_without_glooms();
+    for lamp in LAMPS {
+        game.walk_to(lamp, 1.4);
+        game.hold("light", true);
+        game.run(1.5);
+        game.hold("light", false);
+        game.walk_to("Hearth", 2.0);
+        game.run(2.0);
+    }
+    game.run(6.0);
+    assert!(game.title().contains("Night 2 of 3"), "{}", game.title());
+
+    game.walk_to("Lamp2", 3.0);
+    game.hold("light", true);
+    game.run(45.0);
+    assert!(game.title().contains("went out"), "{}", game.title());
+    game.start_again();
+    assert!(game.title().contains("Night 2 of 3"), "{}", game.title());
+    assert!(game.oil() > 0.95);
+    assert!(LAMPS.iter().all(|lamp| game.brightness(lamp) == 0.0));
+}
+
+#[test]
+fn dawn_needs_all_five_lamps_to_burn_at_the_same_time() {
+    let mut game = Game::start_with(|app| {
+        set_property(app, "Night", "glooms", 0.into());
+        set_property(app, "Night", "extraGloomsEachNight", 0.into());
+        set_property(app, "Night", "burnSeconds", 5.into());
+    });
+    for lamp in LAMPS {
+        game.walk_to(lamp, 1.4);
+        game.hold("light", true);
+        game.run(1.5);
+        game.hold("light", false);
+        assert!(game.brightness(lamp) > 0.0, "{lamp} did not light");
+        assert!(!game.title().contains("Dawn"), "dawn came after {lamp}");
+        game.walk_to("Hearth", 2.0);
+    }
+    game.run(1.0);
+    assert!(LAMPS.iter().any(|lamp| game.brightness(lamp) == 0.0));
+    assert!(game.title().contains("Night 1 of 3"), "{}", game.title());
+}
+
+#[test]
+fn a_gloom_cannot_take_oil_from_a_warden_in_the_safe_light() {
+    let mut game = Game::start();
+    game.run(0.1);
+    game.walk_to("Lamp2", 6.0);
+    // The edge of the safe light of the hearth is 3.6 from its centre. A Gloom can reach 1 unit.
+    game.walk_to("Hearth", 3.5);
+    let mut closest = f32::INFINITY;
+    let mut biggest_loss_in_a_frame: f32 = 0.0;
+    for _ in 0..900 {
+        let before = game.oil();
+        game.run(FRAME);
+        closest = closest.min(game.nearest_gloom_to("Warden"));
+        biggest_loss_in_a_frame = biggest_loss_in_a_frame.max(before - game.oil());
+    }
+    let hearth = game.position("Hearth");
+    let warden = game.position("Warden");
+    assert!(Vec2::new(warden.x - hearth.x, warden.z - hearth.z).length() < 3.6);
+    assert!(closest < 1.0, "no gloom came within reach: {closest}");
+    assert!(biggest_loss_in_a_frame < 0.05, "a gloom took oil");
 }
 
 #[test]
 fn a_careful_player_can_win_all_three_nights_and_play_again() {
     let mut game = Game::start();
     let mut is_refilling = false;
+    let mut has_played_night_3 = false;
     for _ in 0..60 * 420 {
         game.play_a_frame(&mut is_refilling);
         assert!(!game.title().contains("went out"), "the player lost");
+        has_played_night_3 |= game.title().contains("Night 3 of 3");
         if game.title().contains("You kept the light") {
             break;
         }
     }
     assert!(game.title().contains("You kept the light"), "{}", game.title());
+    assert!(has_played_night_3, "the player won before night 3");
 
     game.walk(0.0, 0.0);
     game.hold("light", false);
