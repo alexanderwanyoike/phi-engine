@@ -10,6 +10,7 @@ use phi_scene::{
     load_scene_into_world, PostProcessSettings, SceneDocument, SceneLoadError, ScenePlugin,
 };
 use phi_script::{ScriptPlugin, ScriptSource};
+use phi_ui::{UiFontError, UiFonts, UiPlugin};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -41,11 +42,15 @@ pub enum ProjectError {
     Scene(#[from] SceneLoadError),
     #[error("the project has no scene file {0}")]
     MissingScene(String),
+    #[error("the project has no font file {0}, which phi.toml lists")]
+    MissingFont(String),
     #[cfg(feature = "live_tools")]
     #[error("failed to start the RPC server: {0}")]
     Rpc(#[source] std::io::Error),
     #[error("a script failed: {0}")]
     Script(String),
+    #[error(transparent)]
+    Font(#[from] UiFontError),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -90,6 +95,15 @@ fn default_height() -> u32 {
     720
 }
 
+/// The `[ui]` table of `phi.toml`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct UiMeta {
+    /// Font files that the interface adds to its bundled fonts, as paths in the project with `/`
+    /// between the parts.
+    #[serde(default)]
+    pub fonts: Vec<String>,
+}
+
 /// Declarative game project manifest loaded from `<game_dir>/phi.toml`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProjectManifest {
@@ -101,14 +115,18 @@ pub struct ProjectManifest {
     #[serde(default)]
     pub input: InputMap,
     #[serde(default)]
+    pub ui: UiMeta,
+    #[serde(default)]
     pub web: WebMeta,
 }
 
-/// A project in memory: its manifest, its scenes by path, and the place of its scripts.
+/// A project in memory: its manifest, its scenes and font files by path, and the place of its scripts.
 #[derive(Debug, Clone)]
 pub struct LoadedProject {
     pub manifest: ProjectManifest,
     scenes: BTreeMap<String, SceneDocument>,
+    /// The font files by path, in the order of `phi.toml`.
+    fonts: Vec<(String, Vec<u8>)>,
     scripts: ScriptSource,
 }
 
@@ -120,14 +138,21 @@ impl LoadedProject {
         let sources = ProjectSources::read(project_dir)?;
         let scripts =
             ScriptSource::Watched(project_dir.join(&sources.manifest.project.scripts_entry));
-        Self::from_sources(&sources.manifest_text, sources.scenes, scripts)
+        Self::from_sources(
+            &sources.manifest_text,
+            sources.scenes,
+            sources.fonts,
+            scripts,
+        )
     }
 
-    /// Makes a project from the text of `phi.toml` and of its scenes by project path.
-    /// The scenes must include the entry scene.
+    /// Makes a project from the text of `phi.toml`, the text of its scenes and the bytes of its
+    /// font files, by project path. The scenes must include the entry scene, and the fonts must
+    /// include each font that `phi.toml` lists.
     pub fn from_sources(
         manifest: &str,
         scenes: BTreeMap<String, String>,
+        mut fonts: BTreeMap<String, Vec<u8>>,
         scripts: ScriptSource,
     ) -> Result<Self, ProjectError> {
         let manifest = parse_manifest(manifest)?;
@@ -141,9 +166,19 @@ impl LoadedProject {
                 }),
             })
             .collect::<Result<_, _>>()?;
+        let fonts = manifest
+            .ui
+            .fonts
+            .iter()
+            .map(|path| match fonts.remove(path) {
+                Some(data) => Ok((path.clone(), data)),
+                None => Err(ProjectError::MissingFont(path.clone())),
+            })
+            .collect::<Result<_, _>>()?;
         let project = Self {
             manifest,
             scenes,
+            fonts,
             scripts,
         };
         project.entry_scene()?;
@@ -168,8 +203,14 @@ impl LoadedProject {
 
     /// Instantiates a configured `phi_core::App` from this project manifest and loads its entry scene.
     pub fn build_app(&self, headless_audio: bool) -> Result<App, ProjectError> {
+        let fonts = self
+            .fonts
+            .iter()
+            .map(|(path, data)| (path.as_str(), data.as_slice()));
         let mut app = App::new();
-        app.add_plugin(ScenePlugin)
+        app.insert_resource(UiFonts::with_fonts(fonts)?)
+            .add_plugin(UiPlugin)
+            .add_plugin(ScenePlugin)
             .add_plugin(InputPlugin::with_map(self.manifest.input.clone()))
             .add_plugin(AudioPlugin {
                 headless: headless_audio,

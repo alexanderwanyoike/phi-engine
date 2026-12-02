@@ -180,7 +180,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 }
 
                 if let Some(renderer) = self.renderer.as_mut() {
-                    if let Err(err) = renderer.render(&self.app.world) {
+                    if let Err(err) = renderer.render(&mut self.app.world) {
                         tracing::warn!(%err, "Frame render error");
                     }
                 }

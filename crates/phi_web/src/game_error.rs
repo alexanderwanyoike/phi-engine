@@ -28,7 +28,7 @@ impl GameError {
 impl From<ProjectError> for GameError {
     fn from(error: ProjectError) -> Self {
         let kind = match error {
-            ProjectError::MissingScene(_) => ErrorKind::MissingFile,
+            ProjectError::MissingScene(_) | ProjectError::MissingFont(_) => ErrorKind::MissingFile,
             _ => ErrorKind::Engine,
         };
         Self::new(kind, error.to_string())
@@ -74,6 +74,14 @@ mod tests {
             error.message.contains("scenes/main.scene.json"),
             "{error:?}"
         );
+    }
+
+    #[test]
+    fn a_missing_font_is_a_missing_file_with_its_path() {
+        let error = GameError::from(ProjectError::MissingFont("fonts/Extra.ttf".to_owned()));
+
+        assert_eq!(error.kind, ErrorKind::MissingFile);
+        assert!(error.message.contains("fonts/Extra.ttf"), "{error:?}");
     }
 
     #[test]

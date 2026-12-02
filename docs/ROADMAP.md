@@ -24,7 +24,8 @@ We harden Phi Engine by **building real games** at every milestone.
 - [ ] HUD / text rendering overlay (score, wave, HP bar) + enemy collision damage / game-over restart loop
   - [x] `phi_ui`: interface tree, `taffy` layout of rows and columns, scale rule, draw list, overflow and contrast reports
   - [x] Interface pass in `phi_render` for the shapes of each layer, and `phi run --screenshot --size`
-  - [ ] Text with `glyphon`, script bridge, focus and menus
+  - [x] Text with `glyphon`: bundled Hanken Grotesk fonts, fonts from `phi.toml`, size tokens, text measuring in the layout
+  - [ ] Script bridge, focus and menus
 - [ ] Texture & spritesheet support alongside analytical SDF shapes
 
 ## Milestone 2 — Dogfood Game #2: *Stylized 3D Arena* + Visual Editor
@@ -35,6 +36,7 @@ We harden Phi Engine by **building real games** at every milestone.
 - [x] Browser JS bridge: `phi_web` runs Lampwarden and its scripts in a page through WebGL2, and Playwright checks it in CI
 - [x] `phi build --web` makes the static files of a web game, and CI checks the gzip size of Lampwarden
 - [ ] Loader page with Play, progress, errors and the content security policy
+- [ ] Give the font files of `phi.toml` and `OFL.txt` to a web game
 
 ## Milestone 3 — Dogfood Game #3: *LAN & Dedicated Server Multiplayer*
 - [ ] `phi_net`: UDP socket transport + LAN discovery + WebSocket/WebTransport bridge for WASM

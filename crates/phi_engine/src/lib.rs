@@ -5,6 +5,8 @@
 mod desktop_listener;
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop_start;
+#[cfg(not(target_arch = "wasm32"))]
+mod font_files;
 #[cfg(target_arch = "wasm32")]
 mod game_control;
 mod host_error;
@@ -48,7 +50,7 @@ pub use game_control::GameControl;
 pub use host_error::HostError;
 pub use host_listener::HostListener;
 pub use project::{
-    LoadedProject, ProjectError, ProjectManifest, ProjectMeta, WindowMeta, MANIFEST_FILE,
+    LoadedProject, ProjectError, ProjectManifest, ProjectMeta, UiMeta, WindowMeta, MANIFEST_FILE,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use project_sources::ProjectSources;
