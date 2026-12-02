@@ -24,13 +24,14 @@ fn run_screenshot(project: &str) -> (Output, PathBuf) {
     (output, picture)
 }
 
+/// The first error is usually the cause, and the later errors are often only its effects.
 #[test]
-fn a_script_error_makes_the_screenshot_run_fail() {
+fn a_script_error_makes_the_screenshot_run_fail_with_the_first_error() {
     let (output, _) = run_screenshot("screenshot_script_error");
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "stderr: {stderr}");
     assert!(
-        stderr.contains("This error is part of the screenshot test"),
+        stderr.contains("a script failed: JavaScript runtime error: component step error: Error: This error is part of the screenshot test"),
         "stderr: {stderr}"
     );
 }
