@@ -136,6 +136,24 @@ jobs:
           -p phi_core -p phi_scene -p phi_input -p phi_audio -p phi_render -p phi_script -p phi_engine
       - name: Clippy for WebAssembly (strict, with the web rules)
         run: scripts/clippy-web.sh
+      - name: Install the wasm-bindgen CLI
+        uses: taiki-e/install-action@v2
+        with:
+          # The same version as the wasm-bindgen crate in Cargo.lock.
+          tool: wasm-bindgen@0.2.130
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+          cache-dependency-path: yarn.lock
+      - name: Install the workspace packages
+        run: yarn install --frozen-lockfile
+      - name: Install Chromium for Playwright
+        run: yarn playwright install --with-deps chromium
+      - name: Run the browser tests
+        run: yarn test:web
 
   release-build:
     needs: changes
