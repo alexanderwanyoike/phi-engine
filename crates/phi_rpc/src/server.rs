@@ -176,7 +176,8 @@ fn handle_client(
                 break;
             }
             Err(err) => {
-                let resp = RpcResponse::err(Value::Null, -32700, format!("parse error: {err}"));
+                let code = if err.classify() == serde_json::error::Category::Data { -32600 } else { -32700 };
+                let resp = RpcResponse::err(Value::Null, code, format!("invalid request: {err}"));
                 let _ = send(&mut writer, &resp);
                 // An HTTP request contains invalid lines before its body. Do not read the body.
                 break;
