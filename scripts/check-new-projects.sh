@@ -8,7 +8,8 @@ set -euo pipefail
 
 phi="$(realpath "$1")"
 work="$(realpath -m "$2")"
-repository="$(cd "$(dirname "$0")/.." && pwd)"
+# Physical paths, so that a symbolic link cannot hide a work folder inside the repository.
+repository="$(cd "$(dirname "$0")/.." && pwd -P)"
 
 case "$work/" in
   "$repository"/*)
@@ -23,7 +24,12 @@ if [ -n "$(ls -A "$work")" ]; then
 fi
 
 (cd "$repository/sdk" && npm pack --pack-destination "$work" >/dev/null)
+shopt -s nullglob
 package=("$work"/phi-engine-*.tgz)
+if [ "${#package[@]}" -ne 1 ]; then
+  echo "npm pack did not make one phi-engine package in $work." >&2
+  exit 1
+fi
 
 # A failed `phi new --list` stops the script here, because set -e covers an assignment.
 listing="$("$phi" new --list)"
@@ -45,10 +51,20 @@ for template in "${templates[@]}"; do
     yarn lint
   )
   # The trailing slash keeps a work folder whose name starts with the repository path apart.
-  if grep -rl --exclude-dir=node_modules "$repository/" "$project"; then
-    echo "The $template project contains a path to the repository." >&2
-    exit 1
-  fi
+  # grep gives 1 for no match and 2 for an error, and an error must also fail.
+  found=0
+  grep -rlF --exclude-dir=node_modules "$repository/" "$project" || found=$?
+  case "$found" in
+    0)
+      echo "The $template project contains a path to the repository." >&2
+      exit 1
+      ;;
+    1) ;;
+    *)
+      echo "Could not search the $template project for a repository path." >&2
+      exit 1
+      ;;
+  esac
   "$phi" run "$project" --screenshot "$work/$template.png" --frames 60
 
   moved="$work/$template/moved"
