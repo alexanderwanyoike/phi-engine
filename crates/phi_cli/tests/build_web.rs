@@ -142,3 +142,16 @@ fn a_project_without_the_phi_engine_package_gives_an_error_that_says_what_to_ins
     assert!(!out.exists(), "the failed build made the output folder");
     fs::remove_dir_all(&project).expect("the project copy goes away");
 }
+
+#[test]
+fn a_package_of_another_script_protocol_gives_an_error_that_says_what_to_install() {
+    let out = work_folder("other_protocol").join("web");
+
+    let output = build_web(&fixture("web_other_protocol"), &out);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "stderr: {stderr}");
+    assert!(
+        stderr.contains("script protocol 999") && stderr.contains("yarn add phi-engine@"),
+        "no clear error: {stderr}"
+    );
+}
