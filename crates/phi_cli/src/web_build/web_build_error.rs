@@ -5,6 +5,8 @@ use phi_engine::script::ScriptError;
 use phi_engine::ProjectError;
 use thiserror::Error;
 
+use super::gzip_report::kilobytes;
+
 #[derive(Debug, Error)]
 pub enum WebBuildError {
     #[error("{0}")]
@@ -50,9 +52,10 @@ pub enum WebBuildError {
     #[error("{} is not a path in the output folder", .0.display())]
     PathOutsideOutput(PathBuf),
     #[error(
-        "the download with gzip is {total}, above the limit of {max_gzip_kb} kB. Make the game smaller, or change max_gzip_kb in the [web] table of phi.toml"
+        "the download with gzip is {}, above the limit of {max_gzip_kb} kB. Make the game smaller, or change max_gzip_kb in the [web] table of phi.toml",
+        kilobytes(*total_bytes)
     )]
-    AboveSizeLimit { total: String, max_gzip_kb: u64 },
+    AboveSizeLimit { total_bytes: u64, max_gzip_kb: u64 },
     #[error("could not use {}: {source}", path.display())]
     Io {
         path: PathBuf,

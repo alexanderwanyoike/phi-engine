@@ -35,7 +35,7 @@ impl GzipReport {
     pub fn check_limit(&self, max_gzip_kb: u64) -> Result<(), WebBuildError> {
         if self.total() > max_gzip_kb.saturating_mul(1000) {
             Err(WebBuildError::AboveSizeLimit {
-                total: kilobytes(self.total()),
+                total_bytes: self.total(),
                 max_gzip_kb,
             })
         } else {
@@ -51,7 +51,7 @@ fn gzip_size(bytes: &[u8]) -> std::io::Result<u64> {
     Ok(encoder.finish()?.len() as u64)
 }
 
-fn kilobytes(bytes: u64) -> String {
+pub fn kilobytes(bytes: u64) -> String {
     format!("{:.1} kB", bytes as f64 / 1000.0)
 }
 
