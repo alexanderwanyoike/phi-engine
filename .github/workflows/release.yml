@@ -4,7 +4,7 @@ on:
   push:
     tags: ['v*']
 
-# Trusted publishing gets a short-lived npm credential from the OIDC token, so the repository has no npm token.
+# docs/RELEASING.md explains the trusted publishing and the approval of the staged version.
 permissions:
   contents: read
   id-token: write
@@ -46,7 +46,6 @@ jobs:
         run: yarn typecheck
       - name: Lint
         run: yarn lint
-      # A staged version is not public. The owner approves it with 2FA on npmjs.com or with npm stage approve.
       - name: Stage the package on npm
         working-directory: sdk
         run: npm stage publish
