@@ -6,6 +6,21 @@ title: TypeScript SDK
 
 The SDK connects your TypeScript code to the engine. Each time we build this website, we make the [full reference](./reference/) from the SDK source.
 
+## Modules
+
+Import each name from its module, for example `import { Component } from 'phi-engine/scene'`. The package root `phi-engine` exports nothing.
+
+| Module                                     | Exports                                                                                                       |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| [`phi-engine/scene`](./reference/scene/)   | `Component`, `Entity`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight` |
+| [`phi-engine/math`](./reference/math/)     | `Vector2`, `Vector3`, `Color`                                                                                 |
+| [`phi-engine/game`](./reference/game/)     | `Time`                                                                                                        |
+| [`phi-engine/input`](./reference/input/)   | `Input`                                                                                                       |
+| [`phi-engine/audio`](./reference/audio/)   | `Audio`, `SoundName`                                                                                          |
+| [`phi-engine/render`](./reference/render/) | `Camera`, `PostProcess`, `Hud`                                                                                |
+
+The version of the package must agree with the version of `phi`. If they do not agree, `phi` stops the scripts. The error tells you to run `yarn add phi-engine@<phi version>` or to update `phi`.
+
 ## Component methods
 
 Extend [`Component`](./reference/scene/classes/Component.md) and add the methods that you need.
