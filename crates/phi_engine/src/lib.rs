@@ -14,6 +14,8 @@ mod key_map;
 #[cfg(feature = "live_tools")]
 mod live_tools;
 mod project;
+#[cfg(not(target_arch = "wasm32"))]
+mod project_sources;
 mod renderer_start;
 #[cfg(not(target_arch = "wasm32"))]
 mod runner;
@@ -45,6 +47,8 @@ pub use game_control::GameControl;
 pub use host_error::HostError;
 pub use host_listener::HostListener;
 pub use project::{LoadedProject, ProjectError, ProjectManifest, ProjectMeta, WindowMeta};
+#[cfg(not(target_arch = "wasm32"))]
+pub use project_sources::ProjectSources;
 #[cfg(not(target_arch = "wasm32"))]
 pub use runner::{init_logging, run_project, RunMode};
 #[cfg(target_arch = "wasm32")]
