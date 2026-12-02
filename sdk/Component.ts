@@ -34,9 +34,6 @@ export abstract class Component {
   /** Active scene query & spawning interface. */
   public scene!: SceneAccessor;
 
-  /** @internal */
-  public _started = false;
-
   get transform2d(): Transform2D {
     return this.entity.transform2d;
   }

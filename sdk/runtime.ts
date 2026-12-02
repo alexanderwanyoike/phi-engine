@@ -89,6 +89,9 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   private nextLocalId = -1;
 
+  /** The components whose onStart() has run. It is weak, so removed components do not stay. */
+  private readonly startedComponents = new WeakSet<Component>();
+
   constructor() {
     Audio.attach(this);
     Camera.attach(this);
@@ -433,8 +436,8 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
     for (const ent of Array.from(this.entities.values())) {
       if (!ent.isAlive) continue;
       for (const comp of ent.components) {
-        if (!comp._started) {
-          comp._started = true;
+        if (!this.startedComponents.has(comp)) {
+          this.startedComponents.add(comp);
           comp.onStart();
         }
       }
