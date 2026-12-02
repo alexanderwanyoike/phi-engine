@@ -11,6 +11,11 @@ pub enum WebBuildError {
     Project(#[from] ProjectError),
     #[error("{0}")]
     Script(#[from] ScriptError),
+    #[error(
+        "{} has no phi-engine package in node_modules. Run `yarn install` in the project folder",
+        .0.display()
+    )]
+    MissingSdkPackage(PathBuf),
     #[error("the web build needs {tool}, and it is not on PATH. {install}")]
     MissingTool { tool: &'static str, install: String },
     #[error("could not start {tool}: {source}")]

@@ -4,6 +4,7 @@ mod engine_source;
 mod file_list;
 mod gzip_report;
 mod output_folder;
+mod sdk_package;
 mod tool;
 mod toolchain;
 mod web_build_args;
@@ -16,6 +17,7 @@ use engine_source::EngineSource;
 use file_list::FileList;
 pub use gzip_report::GzipReport;
 use output_folder::OutputFolder;
+use sdk_package::require_sdk_package;
 use toolchain::Toolchain;
 pub use web_build_args::WebBuildArgs;
 pub use web_build_error::WebBuildError;
@@ -29,6 +31,7 @@ pub fn build(args: &WebBuildArgs) -> Result<GzipReport, WebBuildError> {
     let engine = EngineSource::of_this_phi()?;
     let tools = Toolchain::new(&engine.wasm_bindgen_version()?);
     let project = ProjectSources::read(&args.project)?;
+    require_sdk_package(&args.project)?;
     let scripts_entry = args.project.join(&project.manifest.project.scripts_entry);
     let scripts = bundle_script(&scripts_entry, BundleStyle::Minified)?;
 
