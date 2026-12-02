@@ -6,8 +6,8 @@ use thiserror::Error;
 pub enum NewProjectError {
     #[error("{} is not empty. Choose a new folder", .0.display())]
     TargetNotEmpty(PathBuf),
-    #[error("give the folder of the new project a name, for example: phi new my-game")]
-    MissingName,
+    #[error("{} has no folder name. Give a folder such as my-game", .0.display())]
+    MissingName(PathBuf),
     #[error("there is no template \"{name}\". The templates are: {}", available.join(", "))]
     UnknownTemplate {
         name: String,

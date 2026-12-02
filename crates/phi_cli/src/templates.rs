@@ -2,7 +2,7 @@
 
 use std::fs::{self, OpenOptions};
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use rust_embed::RustEmbed;
 use serde_json::Value;
@@ -61,10 +61,11 @@ pub fn create(target: &Path, template: &str) -> Result<(), NewProjectError> {
             available,
         });
     }
-    let project_name = target
+    let folder = resolved_folder(target)?;
+    let project_name = folder
         .file_name()
         .and_then(|name| name.to_str())
-        .ok_or(NewProjectError::MissingName)?;
+        .ok_or_else(|| NewProjectError::MissingName(target.to_path_buf()))?;
     let npm_name = package_name(project_name).map_err(|reason| NewProjectError::InvalidName {
         name: project_name.to_owned(),
         reason,
@@ -86,6 +87,19 @@ pub fn create(target: &Path, template: &str) -> Result<(), NewProjectError> {
         write_new_file(&target.join(relative), &content)?;
     }
     Ok(())
+}
+
+/// Gives the full path of the target, so that `.` and `..` give the name of a real folder.
+fn resolved_folder(target: &Path) -> Result<PathBuf, NewProjectError> {
+    let io_error = |source| NewProjectError::Io {
+        path: target.to_path_buf(),
+        source,
+    };
+    if target.exists() {
+        fs::canonicalize(target).map_err(io_error)
+    } else {
+        std::path::absolute(target).map_err(io_error)
+    }
 }
 
 fn is_empty_or_missing(target: &Path) -> Result<bool, NewProjectError> {
