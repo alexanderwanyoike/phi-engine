@@ -8,7 +8,7 @@ use phi_core::{App, Entity, Transform2D};
 use phi_input::{InputPlugin, InputState};
 use phi_scene::{ScenePlugin, ScriptAttachment, ScriptComponents};
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
-use phi_ui::{ElementProps, UiPlugin, UiTree};
+use phi_ui::{ElementProps, UiPlugin, UiTree, UiViewport};
 
 const FRAME: f32 = 1.0 / 60.0;
 
@@ -160,4 +160,22 @@ fn a_reload_removes_the_elements_that_the_scripts_made() {
         ["oil 0"],
         "only the elements of the new scripts stay"
     );
+}
+
+#[test]
+fn the_scripts_get_the_viewport_in_ui_units() {
+    let mut app = start("ui_viewport");
+    let entity = add(&mut app, "ViewportReader", serde_json::json!({}));
+    let viewport = app.world.get_resource_mut::<UiViewport>().unwrap();
+    *viewport = UiViewport {
+        text_scale: 1.5,
+        ..UiViewport::new(1280, 720, 1.0)
+    };
+    run(&mut app, 1);
+
+    let transform = app.world.get_component::<Transform2D>(entity).unwrap();
+    assert_eq!(transform.position.x, 1280.0 / 0.75);
+    assert_eq!(transform.position.y, 720.0 / 0.75);
+    assert_eq!(transform.rotation, 0.75);
+    assert_eq!(transform.z, 1.5);
 }
