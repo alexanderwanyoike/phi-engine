@@ -108,7 +108,7 @@ The release workflow cannot publish the first version. You can add a trusted pub
 
 ### Add the trusted publisher before the next release
 
-npm removes a new trusted publisher if it does not publish in 2 days. Thus do these steps only when the next release is ready, just before you push its tag.
+A new trusted publisher expires if it does not publish in 2 days. Then you cannot use it or edit it. Thus do these steps only when the next release is ready, immediately before you push its tag.
 
 1. On npmjs.com, open the settings of `phi-engine`.
 2. Add a trusted publisher for GitHub Actions:
