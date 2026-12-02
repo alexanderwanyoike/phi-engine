@@ -11,7 +11,7 @@ mod web_build_args;
 mod web_build_error;
 
 use phi_engine::script::{bundle_script, check_bundle, BundleStyle, COMMONJS_SHIM};
-use phi_engine::ProjectSources;
+use phi_engine::{ProjectSources, MANIFEST_FILE};
 
 use engine_source::EngineSource;
 use file_list::FileList;
@@ -38,7 +38,10 @@ pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
     check_bundle(&scripts)?;
 
     let out = OutputFolder::prepare(&args.out)?;
-    out.write(&format!("{GAME_FOLDER}/phi.toml"), &project.manifest_text)?;
+    out.write(
+        &format!("{GAME_FOLDER}/{MANIFEST_FILE}"),
+        &project.manifest_text,
+    )?;
     for (path, text) in &project.scenes {
         out.write(&format!("{GAME_FOLDER}/{path}"), text)?;
     }

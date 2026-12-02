@@ -47,7 +47,9 @@ pub use desktop_start::run_windowed;
 pub use game_control::GameControl;
 pub use host_error::HostError;
 pub use host_listener::HostListener;
-pub use project::{LoadedProject, ProjectError, ProjectManifest, ProjectMeta, WindowMeta};
+pub use project::{
+    LoadedProject, ProjectError, ProjectManifest, ProjectMeta, WindowMeta, MANIFEST_FILE,
+};
 #[cfg(not(target_arch = "wasm32"))]
 pub use project_sources::ProjectSources;
 #[cfg(not(target_arch = "wasm32"))]

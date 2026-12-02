@@ -18,7 +18,8 @@ use crate::project_sources::ProjectSources;
 use crate::web_meta::WebMeta;
 use crate::window::WindowConfig;
 
-pub(crate) const MANIFEST_FILE: &str = "phi.toml";
+/// The name of the manifest file of a project.
+pub const MANIFEST_FILE: &str = "phi.toml";
 
 #[derive(Debug, Error)]
 // The live_tools feature adds variants.
