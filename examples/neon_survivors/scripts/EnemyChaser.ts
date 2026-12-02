@@ -1,4 +1,4 @@
-import { Audio, Color, Component } from "../../../sdk";
+import { Audio, Color, Component } from "phi-engine";
 import { spawnBurst } from "./ParticleFx";
 import { PlayerController } from "./PlayerController";
 import { XpCrystal } from "./XpCrystal";

@@ -1,4 +1,4 @@
-import { Component, PostProcess } from "../../../sdk";
+import { Component, PostProcess } from "phi-engine";
 import { findComponent } from "./findComponent";
 import { Night, type NightPhase } from "./Night";
 

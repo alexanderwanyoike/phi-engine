@@ -1,4 +1,4 @@
-import { Audio, Component, Input } from "../../../sdk";
+import { Audio, Component, Input } from "phi-engine";
 import { groundDistance } from "./distance";
 import { findComponent } from "./findComponent";
 import { Lantern } from "./Lantern";

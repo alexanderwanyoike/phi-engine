@@ -1,4 +1,4 @@
-import { Component } from "../../../sdk";
+import { Component } from "phi-engine";
 import { findComponent } from "./findComponent";
 import { PlayState } from "./PlayState";
 

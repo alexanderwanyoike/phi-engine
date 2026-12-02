@@ -1,4 +1,4 @@
-import { Component, Time } from "../../../sdk";
+import { Component, Time } from "phi-engine";
 import { groundDistance } from "./distance";
 import { findComponent } from "./findComponent";
 import { Lantern } from "./Lantern";

@@ -1,4 +1,4 @@
-import { Color, Component, type Entity, type EntityBlueprint } from "../../../sdk";
+import { Color, Component, type Entity, type EntityBlueprint } from "phi-engine";
 import { AttachedPart } from "./AttachedPart";
 import { GLOOM_HEIGHT, Gloom } from "./Gloom";
 

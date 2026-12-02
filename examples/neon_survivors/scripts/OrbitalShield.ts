@@ -1,4 +1,4 @@
-import { Component, Time } from "../../../sdk";
+import { Component, Time } from "phi-engine";
 
 export class OrbitalShield extends Component {
   public targetName = "Player";

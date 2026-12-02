@@ -1,4 +1,4 @@
-import { Component, type Entity, Vector2 } from "../../../sdk";
+import { Component, type Entity, Vector2 } from "phi-engine";
 import { BoxObstacle } from "./BoxObstacle";
 import type { Obstacle } from "./Obstacle";
 import { RoundObstacle } from "./RoundObstacle";

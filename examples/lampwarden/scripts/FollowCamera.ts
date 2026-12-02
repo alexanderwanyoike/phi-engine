@@ -1,4 +1,4 @@
-import { Camera, Component, Vector3 } from "../../../sdk";
+import { Camera, Component, Vector3 } from "phi-engine";
 import { findComponent } from "./findComponent";
 import { Warden } from "./Warden";
 

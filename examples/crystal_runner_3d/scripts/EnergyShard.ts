@@ -1,4 +1,4 @@
-import { Component, Time } from "../../../sdk";
+import { Component, Time } from "phi-engine";
 import { HoverCraftController } from "./HoverCraftController";
 
 export class EnergyShard extends Component {

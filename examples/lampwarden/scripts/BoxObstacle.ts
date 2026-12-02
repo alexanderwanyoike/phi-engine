@@ -1,4 +1,4 @@
-import type { Transform3D, Vector2 } from "../../../sdk";
+import type { Transform3D, Vector2 } from "phi-engine";
 import type { Obstacle } from "./Obstacle";
 
 /** A box that follows the world axes. Its entity must not be rotated. */
