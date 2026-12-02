@@ -74,7 +74,9 @@ pub fn create(target: &Path, template: &str) -> Result<(), NewProjectError> {
         return Err(NewProjectError::TargetNotEmpty(target.to_path_buf()));
     }
 
+    // An error in a template is found before the first write, so it leaves no files.
     let prefix = format!("{template}/");
+    let mut files = Vec::new();
     for path in TemplateFiles::iter() {
         let Some(relative) = path.strip_prefix(&prefix) else {
             continue;
@@ -84,7 +86,10 @@ pub fn create(target: &Path, template: &str) -> Result<(), NewProjectError> {
             "package.json" => set_package_name(template, &npm_name)?,
             _ => embedded(&path).into_owned(),
         };
-        write_new_file(&target.join(relative), &content)?;
+        files.push((target.join(relative), content));
+    }
+    for (path, content) in files {
+        write_new_file(&path, &content)?;
     }
     Ok(())
 }
