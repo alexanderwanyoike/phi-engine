@@ -47,34 +47,23 @@ pub fn bundle_script(entry_path: &Path) -> Result<String, ScriptError> {
         });
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let output = std::process::Command::new("bun")
-            .arg("build")
-            .arg(entry_path)
-            .arg("--target=browser")
-            .arg("--format=cjs")
-            .output()
-            .map_err(|err| {
-                ScriptError::Transpile(format!(
-                    "failed to invoke `bun build` for {}: {err}",
-                    entry_path.display()
-                ))
-            })?;
+    let output = std::process::Command::new("bun")
+        .arg("build")
+        .arg(entry_path)
+        .arg("--target=browser")
+        .arg("--format=cjs")
+        .output()
+        .map_err(|err| {
+            ScriptError::Transpile(format!(
+                "failed to invoke `bun build` for {}: {err}",
+                entry_path.display()
+            ))
+        })?;
 
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr).to_string();
-            return Err(ScriptError::Transpile(stderr));
-        }
-
-        Ok(String::from_utf8_lossy(&output.stdout).to_string())
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+        return Err(ScriptError::Transpile(stderr));
     }
 
-    #[cfg(target_arch = "wasm32")]
-    {
-        std::fs::read_to_string(entry_path).map_err(|source| ScriptError::Io {
-            path: entry_path.to_path_buf(),
-            source,
-        })
-    }
+    Ok(String::from_utf8_lossy(&output.stdout).to_string())
 }

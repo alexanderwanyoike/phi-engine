@@ -1,0 +1,59 @@
+use std::collections::BTreeSet;
+
+use phi_engine::input::{InputBinding, InputMap};
+
+use crate::dom_key_codes::dom_key_codes;
+
+/// The `KeyboardEvent.code` values of the keys in the input map of a game, in order.
+pub(crate) fn captured_keys(map: &InputMap) -> Vec<String> {
+    let bindings = map.actions.values().flatten().chain(
+        map.axes
+            .values()
+            .flat_map(|axis| axis.positive.iter().chain(&axis.negative)),
+    );
+    let codes: BTreeSet<&str> = bindings
+        .filter_map(|binding| match binding {
+            InputBinding::Key(key) => Some(dom_key_codes(*key)),
+            InputBinding::Mouse(_) | InputBinding::Gamepad(_) => None,
+        })
+        .flatten()
+        .copied()
+        .collect();
+    codes.into_iter().map(str::to_owned).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use phi_engine::input::{AxisConfig, GamepadButton, KeyCode};
+
+    use super::*;
+
+    #[test]
+    fn the_keys_of_actions_and_axes_are_captured_once_and_gamepads_are_not() {
+        let mut map = InputMap::default();
+        map.bind_action(
+            "light",
+            vec![
+                InputBinding::Key(KeyCode::Space),
+                InputBinding::Gamepad(GamepadButton::South),
+            ],
+        );
+        map.bind_action("sprint", vec![InputBinding::Key(KeyCode::Shift)]);
+        map.axes.insert(
+            "move_x".to_owned(),
+            AxisConfig {
+                positive: vec![InputBinding::Key(KeyCode::D)],
+                negative: vec![
+                    InputBinding::Key(KeyCode::A),
+                    InputBinding::Key(KeyCode::Space),
+                ],
+                ..AxisConfig::default()
+            },
+        );
+
+        assert_eq!(
+            captured_keys(&map),
+            ["KeyA", "KeyD", "ShiftLeft", "ShiftRight", "Space"]
+        );
+    }
+}

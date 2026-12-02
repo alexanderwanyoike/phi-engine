@@ -11,9 +11,12 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
-    "typecheck": "tsc"
+    "typecheck": "tsc && tsc -p tests/web",
+    "test:web": "scripts/build-web-test.sh && playwright test --config tests/web/playwright.config.ts"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "22.20.7",
     "eslint": "9.39.5",
     "eslint-config-airbnb-extended": "3.3.0",
     "eslint-config-prettier": "10.1.9",

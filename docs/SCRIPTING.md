@@ -92,7 +92,9 @@ Register all component classes in `scripts/index.ts` via `registerComponents({ .
 ## Desktop vs. WebAssembly Execution
 
 - **Desktop**: `phi_script` bundles `scripts/index.ts` and the `phi-engine` modules via `bun build --target=browser --format=cjs` into an embedded QuickJS host (`rquickjs`), watching the `scripts/` directory for automatic hot-reload.
-- **WebAssembly**: Not done yet. The web build has no script host, so it does not run scripts. The browser script host of the Browser games HLDD (delivery item 3) will run the same TypeScript SDK in the JavaScript engine of the browser.
+- **WebAssembly**: the page loads the same bundle with a `<script>` tag, after a small script that sets the CommonJS globals `module` and `exports`. The browser script host (`browser_host.rs`) calls `globalThis.__phiStep` with the same JSON as the desktop, in the same update order. Rust evaluates no code from text, so the page does not need `unsafe-eval`. The scripts load once and do not reload. A JavaScript exception becomes a script error with its message, and the game stops.
+
+Each target compiles one script host, so `phi_script` has no host trait. `ScriptSource` names where the scripts come from: `Watched(path)` on the desktop, with hot-reload, and `Page` on the web.
 
 ## How Data Moves Between Rust and the Scripts
 
@@ -107,6 +109,8 @@ Register all component classes in `scripts/index.ts` via `registerComponents({ .
 When the script bundle loads, the runtime in the package sets the global `__phiProtocolVersion` to its script protocol version. Rust reads this global after the bundle loads. It reads it before the first step, because a runtime of another protocol can fail on the step data. Such a runtime can also send commands that Rust cannot read.
 
 If the versions are different, or if the package sets no version, Rust stops the scripts. A reload with another version also stops the scripts of the old bundle. After a failed load, Rust waits for a script change before it loads the scripts again. The error gives both versions. It tells the developer to run `yarn add phi-engine@<engine version>` or to update phi. Then the developer starts the game again.
+
+In a browser, the page loads the bundle before `start`. The browser script host reads the same global before the first step. A different version gives the `script` error kind, and the game stops.
 
 Change `SCRIPT_PROTOCOL_VERSION` in `crates/phi_script/src/protocol.rs` and `PROTOCOL_VERSION` in `sdk/runtime/protocol.ts` together. Change them when one side can no longer read the data of the other side.
 

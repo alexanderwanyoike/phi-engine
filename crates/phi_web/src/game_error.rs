@@ -1,0 +1,101 @@
+use phi_engine::{HostError, ProjectError};
+
+use crate::error_kind::ErrorKind;
+
+/// An error that stops a game in a page, with the text for the player.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct GameError {
+    pub(crate) kind: ErrorKind,
+    pub(crate) message: String,
+}
+
+impl GameError {
+    pub(crate) fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
+        Self {
+            kind,
+            message: message.into(),
+        }
+    }
+
+    pub(crate) fn missing_file(path: &str) -> Self {
+        Self::new(
+            ErrorKind::MissingFile,
+            format!("the game has no file {path}"),
+        )
+    }
+}
+
+impl From<ProjectError> for GameError {
+    fn from(error: ProjectError) -> Self {
+        let kind = match error {
+            ProjectError::MissingScene(_) => ErrorKind::MissingFile,
+            _ => ErrorKind::Engine,
+        };
+        Self::new(kind, error.to_string())
+    }
+}
+
+impl From<HostError> for GameError {
+    fn from(error: HostError) -> Self {
+        let kind = match error {
+            HostError::Graphics(_) => ErrorKind::NoGraphics,
+            HostError::Script(_) => ErrorKind::Script,
+            HostError::EventLoop(_) => ErrorKind::Engine,
+        };
+        Self::new(kind, error.to_string())
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+impl From<GameError> for wasm_bindgen::JsValue {
+    /// A JavaScript `Error` with the message, and the kind in its `kind` property.
+    fn from(error: GameError) -> Self {
+        let value = js_sys::Error::new(&error.message);
+        js_sys::Reflect::set(&value, &"kind".into(), &error.kind.name().into())
+            .expect("Reflect.set fails only on a frozen object, and a new Error is not frozen");
+        value.into()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use phi_engine::render::RenderError;
+
+    use super::*;
+
+    #[test]
+    fn a_missing_scene_is_a_missing_file_with_its_path() {
+        let error = GameError::from(ProjectError::MissingScene(
+            "scenes/main.scene.json".to_owned(),
+        ));
+
+        assert_eq!(error.kind, ErrorKind::MissingFile);
+        assert!(
+            error.message.contains("scenes/main.scene.json"),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn a_missing_manifest_is_a_missing_file() {
+        let error = GameError::missing_file("phi.toml");
+
+        assert_eq!(error.kind, ErrorKind::MissingFile);
+        assert!(error.message.contains("phi.toml"), "{error:?}");
+    }
+
+    #[test]
+    fn a_script_error_keeps_the_message_of_the_script() {
+        let error = GameError::from(HostError::Script("Error: the lamp broke".to_owned()));
+
+        assert_eq!(error.kind, ErrorKind::Script);
+        assert!(error.message.contains("Error: the lamp broke"), "{error:?}");
+    }
+
+    #[test]
+    fn no_graphics_adapter_is_no_graphics() {
+        let error = GameError::from(HostError::Graphics(RenderError::NoAdapter));
+
+        assert_eq!(error.kind, ErrorKind::NoGraphics);
+    }
+}

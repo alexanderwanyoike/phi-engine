@@ -10,7 +10,7 @@ use phi_scene::{
     Material3D, Mesh3D, MeshShape3D, PointLight, ScenePlugin, ScriptAttachment, ScriptComponents,
     Sprite2D,
 };
-use phi_script::{ScriptPlugin, ScriptRuntime};
+use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
 fn start() -> (App, Entity) {
     start_with("item_counter", "ItemCounter")
@@ -32,7 +32,9 @@ fn start_with_file(entry_file: &Path, component: &str) -> (App, Entity) {
     let mut app = App::new();
     app.add_plugin(ScenePlugin)
         .add_plugin(InputPlugin::default())
-        .add_plugin(ScriptPlugin::new(entry_file));
+        .add_plugin(ScriptPlugin::new(ScriptSource::Watched(
+            entry_file.to_path_buf(),
+        )));
 
     let entity = app.world.spawn();
     app.world.insert_component(entity, Transform2D::default());

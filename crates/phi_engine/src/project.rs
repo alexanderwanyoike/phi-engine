@@ -1,18 +1,29 @@
-use std::path::{Path, PathBuf};
+use std::collections::BTreeMap;
+#[cfg(not(target_arch = "wasm32"))]
+use std::path::Path;
+use std::path::PathBuf;
 
 use phi_audio::AudioPlugin;
 use phi_core::App;
 use phi_input::{InputMap, InputPlugin};
-use phi_scene::{load_scene_from_file, PostProcessSettings, SceneLoadError, ScenePlugin};
-use phi_script::ScriptPlugin;
+use phi_scene::{
+    load_scene_into_world, PostProcessSettings, SceneDocument, SceneLoadError, ScenePlugin,
+};
+use phi_script::{ScriptPlugin, ScriptSource};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+
+#[cfg(not(target_arch = "wasm32"))]
+use crate::scene_files::read_scene_files;
+use crate::window::WindowConfig;
+
+const MANIFEST_FILE: &str = "phi.toml";
 
 #[derive(Debug, Error)]
 // The live_tools feature adds variants.
 #[non_exhaustive]
 pub enum ProjectError {
-    #[error("failed to read project manifest {path}: {source}")]
+    #[error("failed to read the project file {path}: {source}")]
     Io {
         path: PathBuf,
         #[source]
@@ -26,6 +37,8 @@ pub enum ProjectError {
     },
     #[error("failed to load entry scene: {0}")]
     Scene(#[from] SceneLoadError),
+    #[error("the project has no scene file {0}")]
+    MissingScene(String),
     #[cfg(feature = "live_tools")]
     #[error("failed to start the RPC server: {0}")]
     Rpc(#[source] std::io::Error),
@@ -87,35 +100,76 @@ pub struct ProjectManifest {
     pub input: InputMap,
 }
 
-/// Loaded project root + parsed manifest.
+/// A project in memory: its manifest, its scenes by path, and the place of its scripts.
 #[derive(Debug, Clone)]
 pub struct LoadedProject {
-    pub root_dir: PathBuf,
     pub manifest: ProjectManifest,
+    scenes: BTreeMap<String, SceneDocument>,
+    scripts: ScriptSource,
 }
 
 impl LoadedProject {
+    /// Reads the project files of a folder, and watches its scripts for changes.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn load(project_dir: impl AsRef<Path>) -> Result<Self, ProjectError> {
-        let root_dir = project_dir.as_ref().to_path_buf();
-        let manifest_path = root_dir.join("phi.toml");
-        let raw = std::fs::read_to_string(&manifest_path).map_err(|source| ProjectError::Io {
-            path: manifest_path.clone(),
-            source,
-        })?;
-        let manifest: ProjectManifest =
-            toml::from_str(&raw).map_err(|source| ProjectError::Toml {
+        let project_dir = project_dir.as_ref();
+        let manifest_path = project_dir.join(MANIFEST_FILE);
+        let manifest =
+            std::fs::read_to_string(&manifest_path).map_err(|source| ProjectError::Io {
                 path: manifest_path,
                 source,
             })?;
-        Ok(Self { root_dir, manifest })
+        let ProjectMeta {
+            entry_scene,
+            scripts_entry,
+            ..
+        } = parse_manifest(&manifest)?.project;
+        let scenes = read_scene_files(project_dir, &entry_scene)?;
+        let scripts = ScriptSource::Watched(project_dir.join(scripts_entry));
+        Self::from_sources(&manifest, scenes, scripts)
     }
 
-    pub fn entry_scene_path(&self) -> PathBuf {
-        self.root_dir.join(&self.manifest.project.entry_scene)
+    /// Makes a project from the text of `phi.toml` and of its scenes by project path.
+    /// The scenes must include the entry scene.
+    pub fn from_sources(
+        manifest: &str,
+        scenes: BTreeMap<String, String>,
+        scripts: ScriptSource,
+    ) -> Result<Self, ProjectError> {
+        let manifest = parse_manifest(manifest)?;
+        let scenes = scenes
+            .into_iter()
+            .map(|(path, text)| match serde_json::from_str(&text) {
+                Ok(scene) => Ok((path, scene)),
+                Err(source) => Err(SceneLoadError::Json {
+                    path: PathBuf::from(path),
+                    source,
+                }),
+            })
+            .collect::<Result<_, _>>()?;
+        let project = Self {
+            manifest,
+            scenes,
+            scripts,
+        };
+        project.entry_scene()?;
+        Ok(project)
     }
 
-    pub fn scripts_entry_path(&self) -> PathBuf {
-        self.root_dir.join(&self.manifest.project.scripts_entry)
+    fn entry_scene(&self) -> Result<&SceneDocument, ProjectError> {
+        let path = &self.manifest.project.entry_scene;
+        self.scenes
+            .get(path)
+            .ok_or_else(|| ProjectError::MissingScene(path.clone()))
+    }
+
+    /// The window of the game, with the project name as its title.
+    pub fn window_config(&self) -> WindowConfig {
+        WindowConfig {
+            title: self.manifest.project.name.clone(),
+            width: self.manifest.window.width,
+            height: self.manifest.window.height,
+        }
     }
 
     /// Instantiates a configured `phi_core::App` from this project manifest and loads its entry scene.
@@ -126,12 +180,8 @@ impl LoadedProject {
             .add_plugin(AudioPlugin {
                 headless: headless_audio,
             })
-            .add_plugin(ScriptPlugin::new(self.scripts_entry_path()));
-
-        let scene_path = self.entry_scene_path();
-        if scene_path.exists() {
-            load_scene_from_file(&mut app.world, &scene_path)?;
-        }
+            .add_plugin(ScriptPlugin::new(self.scripts.clone()));
+        load_scene_into_world(&mut app.world, self.entry_scene()?);
 
         if let Some(pp) = self.manifest.post_process {
             app.world.insert_resource(pp);
@@ -139,4 +189,11 @@ impl LoadedProject {
 
         Ok(app)
     }
+}
+
+fn parse_manifest(text: &str) -> Result<ProjectManifest, ProjectError> {
+    toml::from_str(text).map_err(|source| ProjectError::Toml {
+        path: PathBuf::from(MANIFEST_FILE),
+        source,
+    })
 }

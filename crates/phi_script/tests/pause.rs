@@ -5,7 +5,7 @@ use std::path::Path;
 use phi_core::{App, Entity, PauseReason, Time, Transform2D, Vec2};
 use phi_input::{InputPlugin, InputState};
 use phi_scene::{ScenePlugin, ScriptAttachment, ScriptComponents};
-use phi_script::{ScriptPlugin, ScriptRuntime};
+use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
 const FRAME: f32 = 1.0 / 60.0;
 
@@ -17,7 +17,7 @@ fn start(fixture: &str) -> App {
     let mut app = App::new();
     app.add_plugin(ScenePlugin)
         .add_plugin(InputPlugin::default())
-        .add_plugin(ScriptPlugin::new(entry_file));
+        .add_plugin(ScriptPlugin::new(ScriptSource::Watched(entry_file)));
     app
 }
 

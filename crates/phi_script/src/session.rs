@@ -6,12 +6,11 @@ use phi_input::InputState;
 use crate::bridge::{
     apply_runtime_commands, live_script_ids, serialize_world_entities, StepPayload,
 };
-use crate::quickjs_host::QuickJsHost;
-use crate::ScriptError;
+use crate::{ScriptError, ScriptHost};
 
 /// One loaded script bundle and the entity IDs that its scripts know.
 pub struct ScriptSession {
-    host: QuickJsHost,
+    host: ScriptHost,
     js_to_world: HashMap<i64, Entity>,
     world_to_js: HashMap<Entity, i64>,
     script_spawned: Vec<Entity>,
@@ -22,7 +21,7 @@ pub struct ScriptSession {
 }
 
 impl ScriptSession {
-    pub fn new(host: QuickJsHost) -> Self {
+    pub fn new(host: ScriptHost) -> Self {
         Self {
             host,
             js_to_world: HashMap::new(),

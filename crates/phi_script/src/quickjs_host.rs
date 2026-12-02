@@ -1,14 +1,8 @@
 use rquickjs::CatchResultExt;
 
 use crate::bridge::{RuntimeCommand, StepPayload};
-use crate::protocol::SCRIPT_PROTOCOL_VERSION;
+use crate::protocol::{check_version, decode_commands, encode_step, PROTOCOL_GLOBAL, STEP_GLOBAL};
 use crate::ScriptError;
-
-/// The global that the runtime sets to its script protocol version when its bundle loads.
-const PROTOCOL_GLOBAL: &str = "__phiProtocolVersion";
-
-/// The global step function of the runtime.
-const STEP_GLOBAL: &str = "__phiStep";
 
 const CJS_SHIM: &str =
     "globalThis.module = { exports: {} }; globalThis.exports = globalThis.module.exports;";
@@ -19,8 +13,7 @@ pub struct QuickJsHost {
 }
 
 impl QuickJsHost {
-    /// Loads a script bundle. A bundle with another script protocol gives an error before its
-    /// first step, because its step can fail on the step data of this protocol.
+    /// Loads a script bundle, and checks its script protocol version.
     pub fn new(bundled_js: &str) -> Result<Self, ScriptError> {
         let runtime = rquickjs::Runtime::new().map_err(|e| ScriptError::Runtime(e.to_string()))?;
         let context =
@@ -40,11 +33,7 @@ impl QuickJsHost {
                 .globals()
                 .get(PROTOCOL_GLOBAL)
                 .map_err(|e| ScriptError::Runtime(e.to_string()))?;
-            let found = version.as_int().and_then(|v| u32::try_from(v).ok());
-            if found != Some(SCRIPT_PROTOCOL_VERSION) {
-                return Err(ScriptError::ProtocolMismatch { found });
-            }
-            Ok(())
+            check_version(version.as_int().and_then(|v| u32::try_from(v).ok()))
         })?;
 
         Ok(Self {
@@ -54,8 +43,7 @@ impl QuickJsHost {
     }
 
     pub fn step(&self, payload: &StepPayload<'_>) -> Result<Vec<RuntimeCommand>, ScriptError> {
-        let payload_json =
-            serde_json::to_string(payload).map_err(|e| ScriptError::Runtime(e.to_string()))?;
+        let payload_json = encode_step(payload)?;
 
         let out_json: String = self.context.with(|ctx| -> Result<String, ScriptError> {
             let step_fn: rquickjs::Function = ctx
@@ -68,8 +56,7 @@ impl QuickJsHost {
                 .map_err(|e| ScriptError::Runtime(format!("component step error: {e}")))
         })?;
 
-        serde_json::from_str(&out_json)
-            .map_err(|e| ScriptError::Runtime(format!("invalid runtime command payload: {e}")))
+        decode_commands(&out_json)
     }
 }
 
