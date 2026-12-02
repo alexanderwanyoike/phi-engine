@@ -2,9 +2,8 @@ use js_sys::{Function, Reflect};
 use wasm_bindgen::{JsCast, JsValue};
 
 use crate::bridge::{RuntimeCommand, StepPayload};
+use crate::protocol::STEP_GLOBAL;
 use crate::ScriptError;
-
-const STEP_FUNCTION: &str = "__phiStep";
 
 /// Runs the scripts in the JavaScript engine of the page, through the step function that
 /// their bundle sets. The page loads the bundle with a script tag, so Rust evaluates no code
@@ -15,11 +14,11 @@ pub struct BrowserHost {
 
 impl BrowserHost {
     pub fn new() -> Result<Self, ScriptError> {
-        let value = Reflect::get(&js_sys::global(), &JsValue::from_str(STEP_FUNCTION))
+        let value = Reflect::get(&js_sys::global(), &JsValue::from_str(STEP_GLOBAL))
             .map_err(|error| ScriptError::Runtime(exception_message(&error)))?;
         let step = value.dyn_into::<Function>().map_err(|_| {
             ScriptError::Runtime(format!(
-                "missing {STEP_FUNCTION} runtime bridge (the page must load the script bundle before the game starts)"
+                "missing {STEP_GLOBAL} runtime bridge (the page must load the script bundle before the game starts)"
             ))
         })?;
         Ok(Self { step })
@@ -39,7 +38,7 @@ impl BrowserHost {
                 ))
             })?;
         let out_json = out.as_string().ok_or_else(|| {
-            ScriptError::Runtime(format!("{STEP_FUNCTION} did not give the commands as text"))
+            ScriptError::Runtime(format!("{STEP_GLOBAL} did not give the commands as text"))
         })?;
 
         serde_json::from_str(&out_json)

@@ -1,3 +1,6 @@
+/// The global step function of the runtime.
+pub(crate) const STEP_GLOBAL: &str = "__phiStep";
+
 /// The version of the step data and the commands between Rust and the runtime in the
 /// `phi-engine` package. Change it together with `PROTOCOL_VERSION` in
 /// `sdk/runtime/protocol.ts` when one side can no longer read the data of the other side.
