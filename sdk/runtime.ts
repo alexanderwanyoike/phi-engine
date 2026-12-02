@@ -3,7 +3,7 @@ import { PointLight } from './PointLight';
 import { Sprite2D } from './Sprite2D';
 import { Transform2D } from './Transform2D';
 import { Transform3D } from './Transform3D';
-import type { Component, ComponentConstructor } from './Component';
+import type { Component, ComponentClass, ComponentConstructor } from './Component';
 import { Entity } from './Entity';
 import type { EntityBlueprint, SceneAccessor } from './SceneAccessor';
 import { EntityValues } from './EntityValues';
@@ -234,7 +234,7 @@ class PhiRuntime implements SceneAccessor, EngineOutputBus {
     return out;
   }
 
-  findAllWith<T extends Component>(ctor: ComponentConstructor<T>): T[] {
+  findAllWith<T extends Component>(ctor: ComponentClass<T>): T[] {
     const out: T[] = [];
     for (const e of this.entities.values()) {
       const comp = e.isAlive ? e.getComponent(ctor) : null;

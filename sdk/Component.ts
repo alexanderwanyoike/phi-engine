@@ -8,6 +8,9 @@ import type { Transform3D } from './Transform3D';
 
 export type ComponentConstructor<T extends Component = Component> = new () => T;
 
+/** A component class, also an abstract one. Lookups need only `instanceof`, not `new`. */
+export type ComponentClass<T extends Component = Component> = abstract new () => T;
+
 export interface ComponentSpec<T extends Component = Component> {
   type: ComponentConstructor<T>;
   /** NoInfer makes `type` alone set T, so the props must agree with that component. */
@@ -54,7 +57,7 @@ export abstract class Component {
     return this.entity.pointLight;
   }
 
-  protected getComponent<T extends Component>(ctor: ComponentConstructor<T>): T | null {
+  protected getComponent<T extends Component>(ctor: ComponentClass<T>): T | null {
     return this.entity.getComponent(ctor);
   }
 

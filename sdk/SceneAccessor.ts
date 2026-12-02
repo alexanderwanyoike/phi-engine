@@ -1,5 +1,5 @@
 import type { Color } from './Color';
-import type { Component, ComponentConstructor, ComponentSpec } from './Component';
+import type { Component, ComponentClass, ComponentSpec } from './Component';
 import type { Entity } from './Entity';
 import type { MeshShape3D } from './Mesh3D';
 import type { Shape2D } from './Sprite2D';
@@ -40,6 +40,6 @@ export interface SceneAccessor {
   destroy(entity: Entity): void;
   findByName(name: string): Entity | null;
   findByTag(tag: string): Entity[];
-  findAllWith<T extends Component>(ctor: ComponentConstructor<T>): T[];
+  findAllWith<T extends Component>(ctor: ComponentClass<T>): T[];
   entityCount(): number;
 }

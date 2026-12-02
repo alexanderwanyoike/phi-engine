@@ -6,7 +6,12 @@ export { PointLight } from './PointLight';
 export { Sprite2D, type Shape2D } from './Sprite2D';
 export { Transform2D } from './Transform2D';
 export { Transform3D } from './Transform3D';
-export { Component, type ComponentConstructor, type ComponentSpec } from './Component';
+export {
+  Component,
+  type ComponentClass,
+  type ComponentConstructor,
+  type ComponentSpec,
+} from './Component';
 export { Entity } from './Entity';
 export type { EntityBlueprint, SceneAccessor } from './SceneAccessor';
 export type { AudioService } from './AudioService';

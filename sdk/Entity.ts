@@ -1,4 +1,4 @@
-import type { Component, ComponentConstructor } from './Component';
+import type { Component, ComponentClass, ComponentConstructor } from './Component';
 import type { Mesh3D } from './Mesh3D';
 import type { PointLight } from './PointLight';
 import type { SceneAccessor } from './SceneAccessor';
@@ -76,7 +76,7 @@ export class Entity {
     return instance;
   }
 
-  getComponent<T extends Component>(ctor: ComponentConstructor<T>): T | null {
+  getComponent<T extends Component>(ctor: ComponentClass<T>): T | null {
     for (const c of this.components) {
       if (c instanceof ctor) {
         return c;
