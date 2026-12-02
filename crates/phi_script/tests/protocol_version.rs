@@ -115,3 +115,17 @@ fn a_first_step_that_json_cannot_hold_does_not_stop_the_scripts() {
         last_error(&app)
     );
 }
+
+#[test]
+fn rust_checks_the_protocol_version_before_the_first_step() {
+    let app = run_fixture("throwing_step");
+    let version = env!("CARGO_PKG_VERSION");
+    assert_eq!(
+        last_error(&app),
+        format!(
+            "The phi-engine package uses script protocol 999, but this phi ({version}) uses \
+             script protocol 1. Run `yarn add phi-engine@{version}` in the game folder, or \
+             update phi to the version of the package. Then start the game again."
+        )
+    );
+}
