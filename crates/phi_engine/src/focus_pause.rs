@@ -46,7 +46,6 @@ impl FocusPause {
         if time.paused.is_none() {
             time.paused = Some(PauseReason::Focus);
         }
-        // A window without the focus gets no key or button release.
         if let Some(input) = world.get_resource_mut::<InputState>() {
             input.release_all();
         }
@@ -154,8 +153,6 @@ mod tests {
         let mut world = world();
         let mut focus = FocusPause::default();
 
-        // winit sends this for a new window that has no focus, as in Xvfb without a window
-        // manager. The window did not lose the focus.
         focus.set_focused(&mut world, false);
 
         assert_eq!(paused(&world), None);

@@ -37,8 +37,7 @@
         return response.text();
       };
 
-      // The engine lets each key keep its default action. The page prevents it only for the
-      // keys of the game, so they do not scroll the page, and Tab still leaves the canvas.
+      // The loader page of the web build must also prevent the default action of these keys only.
       const startGame = async (canvas, files, callbacks) => {
         const game = await start(canvas, files, callbacks);
         const keys = new Set(game.capturedKeys());
