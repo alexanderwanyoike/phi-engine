@@ -127,3 +127,21 @@ fn the_interface_commands_of_a_step_that_rust_could_not_read_come_again() {
     let later = step(&host, 4, Vec::new());
     assert!(later.is_empty(), "{later:?}");
 }
+
+#[test]
+fn a_child_of_a_moved_container_comes_after_its_parent() {
+    let host = host("ui_moves");
+    let props = Map::new();
+    step(&host, 1, vec![entity_with("MovingRow", &props)]);
+
+    let moved = step(&host, 2, Vec::new());
+    let ops: Vec<String> = moved
+        .iter()
+        .map(|command| match command {
+            RuntimeCommand::UiCreate(create) => format!("create {}", create.kind),
+            RuntimeCommand::UiRemove { .. } => "remove".to_owned(),
+            other => format!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(ops, ["remove", "create row", "create text"]);
+}
