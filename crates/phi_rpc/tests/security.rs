@@ -18,6 +18,11 @@ fn send_to_server(text: String) -> App {
 
 /// Like `send_to_server`, but the text can use the session of the server.
 fn send_to_server_with(text: impl FnOnce(&RpcSession) -> String) -> App {
+    exchange_with_server(text).0
+}
+
+/// Like `send_to_server_with`, and also returns the replies of the server.
+fn exchange_with_server(text: impl FnOnce(&RpcSession) -> String) -> (App, String) {
     let mut app = App::new();
     app.add_plugin(ScenePlugin);
     let project = ProjectFolder::new(env!("CARGO_TARGET_TMPDIR"));
@@ -32,14 +37,16 @@ fn send_to_server_with(text: impl FnOnce(&RpcSession) -> String) -> App {
             .unwrap();
         stream.write_all(text.as_bytes()).unwrap();
         // The server can close the connection before it reads all the text. That is not an error.
-        let _ = stream.read_to_end(&mut Vec::new());
+        let mut replies = String::new();
+        let _ = stream.read_to_string(&mut replies);
+        replies
     });
     while !sender.is_finished() {
         server.poll(&mut app);
         thread::sleep(Duration::from_millis(2));
     }
-    sender.join().unwrap();
-    app
+    let replies = sender.join().unwrap();
+    (app, replies)
 }
 
 #[test]
