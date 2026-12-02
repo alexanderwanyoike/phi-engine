@@ -36,7 +36,6 @@ fn the_sdk_package_has_the_engine_version() {
     assert_eq!(sdk["version"], env!("CARGO_PKG_VERSION"));
 }
 
-/// Gives the paths that `npm pack` puts in the package, sorted.
 fn packed_files(folder: &Path) -> Vec<String> {
     let output = Command::new("npm")
         .args(["pack", "--dry-run", "--json"])
@@ -59,25 +58,33 @@ fn packed_files(folder: &Path) -> Vec<String> {
     paths
 }
 
+/// Lists the `.ts` files in all subfolders, so a module in a subfolder that the `files`
+/// list leaves out makes the package test fail.
+fn source_files(root: &Path, folder: &Path, paths: &mut Vec<String>) {
+    for entry in fs::read_dir(folder).expect("an sdk folder") {
+        let path = entry.expect("an sdk entry").path();
+        if path.is_dir() {
+            if path.file_name().is_some_and(|name| name != "node_modules") {
+                source_files(root, &path, paths);
+            }
+        } else if path.extension().is_some_and(|extension| extension == "ts") {
+            let relative = path.strip_prefix(root).expect("a path in the sdk folder");
+            paths.push(relative.to_string_lossy().replace('\\', "/"));
+        }
+    }
+}
+
+fn expected_package_files(sdk: &Path) -> Vec<String> {
+    let mut paths = vec!["README.md".to_owned(), "package.json".to_owned()];
+    source_files(sdk, sdk, &mut paths);
+    paths.sort();
+    paths
+}
+
 #[test]
 fn the_sdk_package_has_only_the_sources_the_readme_and_the_manifest() {
     let sdk = repository().join("sdk");
-    let mut expected: Vec<String> = fs::read_dir(&sdk)
-        .expect("the sdk folder")
-        .map(|entry| entry.expect("an sdk entry").path())
-        .filter(|path| {
-            path.is_file() && path.extension().is_some_and(|extension| extension == "ts")
-        })
-        .map(|path| {
-            path.file_name()
-                .expect("a file name")
-                .to_string_lossy()
-                .into_owned()
-        })
-        .chain(["README.md".to_owned(), "package.json".to_owned()])
-        .collect();
-    expected.sort();
-    assert_eq!(packed_files(&sdk), expected);
+    assert_eq!(packed_files(&sdk), expected_package_files(&sdk));
 }
 
 #[test]
