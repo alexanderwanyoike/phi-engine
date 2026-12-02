@@ -123,3 +123,34 @@ fn phi_does_not_write_through_a_link_in_the_data_folder() {
     assert_eq!(fs::read_to_string(&target).unwrap(), "keep");
     assert_eq!(fs::read_to_string(project.join(".phi/.gitignore")).unwrap(), "*\n");
 }
+
+fn load_scene(project: &Path, path: &Path) -> Result<Value, String> {
+    let mut app = App::new();
+    app.add_plugin(ScenePlugin);
+    let mut dispatcher = RpcDispatcher::new(64, 64, ProjectFolder::new(project));
+    dispatcher.dispatch(&mut app, "scene.load", json!({ "path": path }))
+}
+
+#[test]
+fn scene_load_does_not_read_a_file_outside_the_project() {
+    let secret = project("scene_target").join("secret.json");
+    fs::write(&secret, r#"{"version":"SECRET-VALUE"}"#).unwrap();
+    let project = project("scene_outside");
+    let error = load_scene(&project, &secret).unwrap_err();
+    assert!(!error.contains("SECRET-VALUE"), "{error}");
+}
+
+#[cfg(unix)]
+#[test]
+fn scene_load_does_not_wait_for_a_special_file() {
+    let project = project("scene_fifo");
+    let fifo = project.join("scene.json");
+    let made = std::process::Command::new("mkfifo").arg(&fifo).status().unwrap();
+    assert!(made.success());
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || sender.send(load_scene(&project, &fifo)));
+    let result = receiver
+        .recv_timeout(std::time::Duration::from_secs(2))
+        .expect("scene.load waited for the special file");
+    assert!(result.is_err());
+}
