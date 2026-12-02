@@ -1,4 +1,5 @@
-//! Tests that Rust stops the scripts of a `phi-engine` package with another script protocol.
+//! Tests that Rust stops the scripts of a `phi-engine` package with another script protocol,
+//! and only then.
 
 use std::path::Path;
 
@@ -26,9 +27,8 @@ fn last_error(app: &App) -> &str {
         .expect("the scripts did not stop with an error")
 }
 
-fn expect_stopped(app: &App) {
-    let spawned = app
-        .world
+fn spawned_while_running(app: &App) -> usize {
+    app.world
         .entities()
         .into_iter()
         .filter(|&entity| {
@@ -36,8 +36,15 @@ fn expect_stopped(app: &App) {
                 .get_component::<Name>(entity)
                 .is_some_and(|name| name.0 == "still running")
         })
-        .count();
-    assert_eq!(spawned, 0, "the scripts continued after the error");
+        .count()
+}
+
+fn expect_stopped(app: &App) {
+    assert_eq!(
+        spawned_while_running(app),
+        0,
+        "the scripts continued after the error"
+    );
 }
 
 #[test]
@@ -68,4 +75,18 @@ fn a_package_without_a_protocol_version_stops_the_scripts() {
         )
     );
     expect_stopped(&app);
+}
+
+#[test]
+fn a_command_that_rust_cannot_read_in_the_first_step_does_not_stop_the_scripts() {
+    let app = run_fixture("unreadable_first_step");
+    assert!(
+        last_error(&app).starts_with("JavaScript runtime error: invalid runtime command payload"),
+        "the first step did not fail on the command: {}",
+        last_error(&app)
+    );
+    assert!(
+        spawned_while_running(&app) > 0,
+        "the scripts stopped after the first step"
+    );
 }
