@@ -1,6 +1,6 @@
 import { Component } from "phi-engine";
 
-/** Causes an error in each frame update. The first error is the cause, and the later errors differ. */
+/** Causes an error in each frame update. Each later error differs from the first. */
 export class ThrowInUpdate extends Component {
   private failedBefore = false;
 
