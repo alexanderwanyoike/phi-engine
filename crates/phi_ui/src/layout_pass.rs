@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use cosmic_text::{Buffer, Shaping, Wrap};
+use cosmic_text::Buffer;
 use phi_core::Vec2;
 use taffy::prelude::{AvailableSpace, NodeId, Size, Style, TaffyTree};
 
@@ -58,12 +58,7 @@ impl LayerPass<'_> {
     fn add(&mut self, id: ElementId, style: Style) -> NodeId {
         let tree = self.tree;
         if let Some(ElementProps::Text(text)) = tree.get(id).map(|element| &element.props) {
-            let metrics = self.fonts.metrics(text.size, self.viewport);
-            let attrs = UiFonts::attrs(text.size);
-            let system = self.fonts.system_mut();
-            let mut buffer = Buffer::new(system, metrics);
-            buffer.set_wrap(system, Wrap::Word);
-            buffer.set_text(system, &text.content, attrs, Shaping::Advanced);
+            let buffer = self.fonts.text_buffer(text, self.viewport);
             self.texts.insert(id, buffer);
             let node = self
                 .taffy

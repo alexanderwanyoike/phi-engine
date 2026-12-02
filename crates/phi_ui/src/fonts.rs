@@ -1,9 +1,11 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use cosmic_text::{fontdb, ttf_parser, Attrs, Family, FontSystem, Metrics, Weight};
+use cosmic_text::{
+    fontdb, ttf_parser, Attrs, Buffer, Family, FontSystem, Metrics, Shaping, Weight, Wrap,
+};
 
-use crate::{TextSize, UiFontError, UiViewport};
+use crate::{TextProps, TextSize, UiFontError, UiViewport};
 
 const REGULAR: &[u8] = include_bytes!("../fonts/HankenGrotesk-Regular.ttf");
 const SEMI_BOLD: &[u8] = include_bytes!("../fonts/HankenGrotesk-SemiBold.ttf");
@@ -70,19 +72,30 @@ impl UiFonts {
         Metrics::new(font_size, font_size * self.line_spacing)
     }
 
-    /// The font and weight of a text size token.
-    pub fn attrs(size: TextSize) -> Attrs<'static> {
-        let weight = match size {
-            TextSize::Body => Weight::NORMAL,
-            TextSize::Heading | TextSize::Title => Weight::SEMIBOLD,
-        };
-        Attrs::new().family(Family::Name(FAMILY)).weight(weight)
+    /// The text of a text element in the fonts and metrics of its size token. It wraps at words.
+    /// The layout shapes it in the width that it gives the element.
+    pub fn text_buffer(&mut self, text: &TextProps, viewport: &UiViewport) -> Buffer {
+        let metrics = self.metrics(text.size, viewport);
+        let system = &mut self.system;
+        let mut buffer = Buffer::new(system, metrics);
+        buffer.set_wrap(system, Wrap::Word);
+        buffer.set_text(system, &text.content, attrs(text.size), Shaping::Advanced);
+        buffer
     }
 
     /// The font system that shapes and draws all interface text.
     pub fn system_mut(&mut self) -> &mut FontSystem {
         &mut self.system
     }
+}
+
+/// The font and weight of a text size token.
+fn attrs(size: TextSize) -> Attrs<'static> {
+    let weight = match size {
+        TextSize::Body => Weight::NORMAL,
+        TextSize::Heading | TextSize::Title => Weight::SEMIBOLD,
+    };
+    Attrs::new().family(Family::Name(FAMILY)).weight(weight)
 }
 
 fn bundled_fonts() -> fontdb::Database {
