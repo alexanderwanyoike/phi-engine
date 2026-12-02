@@ -1,8 +1,8 @@
-use std::io::{self, BufRead, BufReader, Read, Write};
+use std::io::{self, BufRead, BufReader, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use phi_core::App;
 use serde_json::{Value, json};
@@ -89,23 +89,44 @@ fn send(writer: &mut TcpStream, response: &RpcResponse) -> io::Result<()> {
     writeln!(writer, "{}", serde_json::to_string(response)?)
 }
 
+/// Reads one line before the time limit. A time limit for each read is not sufficient, because
+/// a client can send one byte at a time.
+fn read_first_line(reader: &mut BufReader<TcpStream>) -> io::Result<Vec<u8>> {
+    let deadline = Instant::now() + AUTHENTICATION_TIMEOUT;
+    let mut line = Vec::new();
+    loop {
+        let time_left = deadline
+            .checked_duration_since(Instant::now())
+            .filter(|left| !left.is_zero())
+            .ok_or(io::ErrorKind::TimedOut)?;
+        reader.get_ref().set_read_timeout(Some(time_left))?;
+        let available = reader.fill_buf()?;
+        if available.is_empty() {
+            return Ok(line);
+        }
+        let end = available.iter().position(|&byte| byte == b'\n');
+        let used = end.map_or(available.len(), |index| index + 1);
+        line.extend_from_slice(&available[..used]);
+        reader.consume(used);
+        if end.is_some() {
+            return Ok(line);
+        }
+        if line.len() as u64 > MAX_AUTHENTICATION_BYTES {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+    }
+}
+
 /// Reads the first request, and returns true only if it has the correct token.
 fn authenticate(
     reader: &mut BufReader<TcpStream>,
     writer: &mut TcpStream,
     token: &RpcToken,
 ) -> io::Result<bool> {
-    reader
-        .get_ref()
-        .set_read_timeout(Some(AUTHENTICATION_TIMEOUT))?;
-    let mut line = String::new();
-    reader
-        .by_ref()
-        .take(MAX_AUTHENTICATION_BYTES)
-        .read_line(&mut line)?;
+    let line = read_first_line(reader)?;
     reader.get_ref().set_read_timeout(None)?;
 
-    let request = serde_json::from_str::<RpcRequest>(&line).ok();
+    let request = serde_json::from_slice::<RpcRequest>(&line).ok();
     let accepted = request.filter(|request| {
         request.method == AUTHENTICATE_METHOD
             && request.params["token"]
