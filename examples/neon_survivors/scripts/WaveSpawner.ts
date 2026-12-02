@@ -13,7 +13,8 @@ export class WaveSpawner extends Component {
   private rng = 133742;
 
   private rand(): number {
-    this.rng = (this.rng * 1664525 + 1013904223) >>> 0;
+    // The product stays below 2 ** 53, so the remainder is exact.
+    this.rng = (this.rng * 1664525 + 1013904223) % 4294967296;
     return this.rng / 4294967296;
   }
 

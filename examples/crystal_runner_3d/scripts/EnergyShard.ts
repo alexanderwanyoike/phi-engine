@@ -13,7 +13,8 @@ export class EnergyShard extends Component {
   private seed = 91823;
 
   private rand(): number {
-    this.seed = (this.seed * 1664525 + 1013904223) >>> 0;
+    // The product stays below 2 ** 53, so the remainder is exact.
+    this.seed = (this.seed * 1664525 + 1013904223) % 4294967296;
     return this.seed / 4294967296;
   }
 
@@ -21,7 +22,7 @@ export class EnergyShard extends Component {
     this.seed =
       Math.floor(
         (Math.abs(this.transform3d.x) * 97 + Math.abs(this.transform3d.z) * 131 + 17) * 100,
-      ) >>> 0;
+      ) % 4294967296;
   }
 
   override onFixedUpdate(_dt: number): void {
