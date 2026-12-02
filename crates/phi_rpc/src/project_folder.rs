@@ -26,7 +26,9 @@ impl ProjectFolder {
                 "'{file_name}' is not a capture name. Use letters, digits, '-' and '_', then '.png'."
             )));
         }
-        let folder = create_data_folder(&self.project_dir)?.join("captures");
+        // An MCP client can run in a different folder, so give it an absolute path.
+        let project_dir = std::path::absolute(&self.project_dir)?;
+        let folder = create_data_folder(&project_dir)?.join("captures");
         create_real_folder(&folder)?;
         let path = folder.join(file_name);
         // The image must not go through an old link to a different place.
