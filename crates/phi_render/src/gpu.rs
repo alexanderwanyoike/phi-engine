@@ -44,3 +44,31 @@ fn choose_headless_adapter() -> Option<wgpu::Adapter> {
 pub(crate) fn required_limits(_adapter_limits: wgpu::Limits) -> wgpu::Limits {
     wgpu::Limits::downlevel_defaults()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::required_limits;
+
+    #[test]
+    fn the_texture_size_limits_come_from_the_adapter() {
+        let adapter = wgpu::Limits {
+            max_texture_dimension_1d: 16384,
+            max_texture_dimension_2d: 16384,
+            max_texture_dimension_3d: 4096,
+            ..wgpu::Limits::downlevel_webgl2_defaults()
+        };
+
+        let limits = required_limits(adapter);
+
+        assert_eq!(limits.max_texture_dimension_1d, 16384);
+        assert_eq!(limits.max_texture_dimension_2d, 16384);
+        assert_eq!(limits.max_texture_dimension_3d, 4096);
+    }
+
+    #[test]
+    fn a_webgl2_adapter_can_give_the_required_limits() {
+        let webgl2 = wgpu::Limits::downlevel_webgl2_defaults();
+
+        assert!(required_limits(webgl2.clone()).check_limits(&webgl2));
+    }
+}
