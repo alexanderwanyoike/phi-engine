@@ -1,12 +1,15 @@
 use phi_core::World;
-use phi_scene::HudOverlay;
+use phi_script::QuitControl;
 
 use crate::host_request::HostRequest;
 
-/// What the window host must do after a frame of the game.
+/// What the window host must do after a frame of the game. The host never changes the window
+/// title during a game, because the interface shows the state of the game.
 pub(crate) fn after_frame(world: &World) -> Option<HostRequest> {
-    let hud = world.get_resource::<HudOverlay>()?;
-    (!hud.status_title.is_empty()).then(|| HostRequest::SetTitle(hud.status_title.clone()))
+    world
+        .get_resource::<QuitControl>()
+        .is_some_and(QuitControl::is_requested)
+        .then_some(HostRequest::Exit)
 }
 
 #[cfg(test)]

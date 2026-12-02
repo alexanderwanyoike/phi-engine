@@ -2,5 +2,4 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum HostRequest {
     Exit,
-    SetTitle(String),
 }

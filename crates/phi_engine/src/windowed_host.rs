@@ -26,7 +26,6 @@ use crate::window::WindowConfig;
 /// Runs a game in a window. The start function of each target makes the window attributes.
 pub(crate) struct WindowedHost<L: HostListener> {
     app: App,
-    config: WindowConfig,
     attributes: WindowAttributes,
     proxy: EventLoopProxy<HostEvent>,
     listener: L,
@@ -50,7 +49,6 @@ impl<L: HostListener> WindowedHost<L> {
         let size = (config.width as f32, config.height as f32);
         Self {
             app,
-            config,
             attributes,
             proxy,
             listener,
@@ -194,11 +192,6 @@ impl<L: HostListener> WindowedHost<L> {
     fn handle(&self, event_loop: &ActiveEventLoop, request: Option<HostRequest>) {
         match request {
             Some(HostRequest::Exit) => event_loop.exit(),
-            Some(HostRequest::SetTitle(status)) => {
-                if let Some(window) = self.window.as_ref() {
-                    window.set_title(&format!("{}: {}", self.config.title, status));
-                }
-            }
             None => {}
         }
     }
