@@ -7,7 +7,7 @@ use phi_rpc::{GameLock, ProjectFolder, RpcDispatcher, RpcTcpServer};
 use phi_script::ScriptRuntime;
 
 use crate::project::{LoadedProject, ProjectError};
-use crate::window::{run_windowed, WindowConfig};
+use crate::window::{run_windowed, run_windowed_with_rpc, WindowConfig};
 
 #[derive(Debug, Clone, Default)]
 pub enum RunMode {
@@ -94,7 +94,6 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
                     title,
                     width,
                     height,
-                    rpc_server: None,
                 },
             );
         }
@@ -102,14 +101,14 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
             let app = project.build_app(false)?;
             let (rpc_server, _lock) = start_rpc_server(&project.root_dir, width, height)?;
             let session = rpc_server.session().clone();
-            run_windowed(
+            run_windowed_with_rpc(
                 app,
                 WindowConfig {
                     title,
                     width,
                     height,
-                    rpc_server: Some(rpc_server),
                 },
+                rpc_server,
             );
             // The game has closed, so this is not an error of the game.
             if let Err(err) = session.remove_from(&project.root_dir) {

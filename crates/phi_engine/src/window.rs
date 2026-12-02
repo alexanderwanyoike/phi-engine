@@ -17,7 +17,6 @@ pub struct WindowConfig {
     pub title: String,
     pub width: u32,
     pub height: u32,
-    pub rpc_server: Option<RpcTcpServer>,
 }
 
 fn map_winit_key(code: WinitKey) -> Option<KeyCode> {
@@ -83,10 +82,11 @@ struct WindowedHost {
     renderer: Option<WindowedRenderer>,
     last_frame: Instant,
     window_size: (f32, f32),
+    rpc_server: Option<RpcTcpServer>,
 }
 
 impl WindowedHost {
-    fn new(app: App, config: WindowConfig) -> Self {
+    fn new(app: App, config: WindowConfig, rpc_server: Option<RpcTcpServer>) -> Self {
         let size = (config.width as f32, config.height as f32);
         Self {
             app,
@@ -95,6 +95,7 @@ impl WindowedHost {
             renderer: None,
             last_frame: Instant::now(),
             window_size: size,
+            rpc_server,
         }
     }
 }
@@ -177,7 +178,7 @@ impl ApplicationHandler for WindowedHost {
                 let dt = (now - self.last_frame).as_secs_f32().clamp(0.001, 0.05);
                 self.last_frame = now;
 
-                if let Some(rpc) = self.config.rpc_server.as_mut() {
+                if let Some(rpc) = self.rpc_server.as_mut() {
                     rpc.poll(&mut self.app);
                 }
                 self.app.tick(dt);
@@ -206,8 +207,16 @@ impl ApplicationHandler for WindowedHost {
 }
 
 pub fn run_windowed(app: App, config: WindowConfig) {
+    run_host(WindowedHost::new(app, config, None));
+}
+
+/// Opens the window, and answers the requests of the server before each frame.
+pub(crate) fn run_windowed_with_rpc(app: App, config: WindowConfig, rpc_server: RpcTcpServer) {
+    run_host(WindowedHost::new(app, config, Some(rpc_server)));
+}
+
+fn run_host(mut host: WindowedHost) {
     let event_loop = EventLoop::new().expect("failed to create event loop");
     event_loop.set_control_flow(ControlFlow::Poll);
-    let mut host = WindowedHost::new(app, config);
     event_loop.run_app(&mut host).expect("event loop failed");
 }
