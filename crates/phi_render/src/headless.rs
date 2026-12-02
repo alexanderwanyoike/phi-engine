@@ -20,20 +20,7 @@ impl HeadlessRenderer {
     pub fn new(width: u32, height: u32) -> Result<Self, RenderError> {
         let w = width.max(16);
         let h = height.max(16);
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::default());
-        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            compatible_surface: None,
-            force_fallback_adapter: false,
-        }))
-        .or_else(|| {
-            pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-                power_preference: wgpu::PowerPreference::LowPower,
-                compatible_surface: None,
-                force_fallback_adapter: true,
-            }))
-        })
-        .ok_or(RenderError::NoAdapter)?;
+        let adapter = &crate::gpu::headless_gpu().ok_or(RenderError::NoAdapter)?.adapter;
 
         let info = adapter.get_info();
         tracing::info!(

@@ -2,6 +2,7 @@
 //! mip-chain bloom, ACES filmic tonemapping, vibrance/saturation grading, HUD overlays,
 //! and headless PNG capture.
 
+mod gpu;
 mod headless;
 mod mesh_gen;
 mod pass_3d;
