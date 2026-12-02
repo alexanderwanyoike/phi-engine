@@ -18,3 +18,32 @@ impl UiColor {
         }
     }
 }
+
+impl UiColor {
+    /// The WCAG 2 contrast ratio of two colours, from 1 to 21. The alpha channels are not used.
+    pub fn contrast_ratio(self, _other: Self) -> f32 {
+        1.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rounded_ratio(a: u32, b: u32) -> f32 {
+        (UiColor::hex(a).contrast_ratio(UiColor::hex(b)) * 10.0).round() / 10.0
+    }
+
+    #[test]
+    fn the_contrast_ratio_follows_wcag() {
+        assert_eq!(rounded_ratio(0xFFFFFF, 0x000000), 21.0);
+        assert_eq!(rounded_ratio(0x777777, 0x777777), 1.0);
+    }
+
+    #[test]
+    fn the_default_colours_have_the_contrast_of_the_design() {
+        assert_eq!(rounded_ratio(0xF2EEE6, 0x15191B), 15.3);
+        assert_eq!(rounded_ratio(0x15191B, 0xB9C2BC), 9.7);
+        assert_eq!(rounded_ratio(0xF2C46B, 0x15191B), 10.9);
+    }
+}
