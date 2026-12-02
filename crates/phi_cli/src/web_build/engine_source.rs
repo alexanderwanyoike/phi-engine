@@ -10,7 +10,7 @@ use super::web_build_error::WebBuildError;
 const ENGINE_CRATE: &str = "phi_web";
 const WASM_TARGET: &str = "wasm32-unknown-unknown";
 /// The name that wasm-bindgen gives the engine file.
-pub const ENGINE_FILE: &str = "phi_web_bg.wasm";
+const ENGINE_FILE: &str = "phi_web_bg.wasm";
 
 /// The Phi Engine repository that this phi was built from. Until Phi has prebuilt engine
 /// files, the web build compiles them from this source, so that they match this phi.

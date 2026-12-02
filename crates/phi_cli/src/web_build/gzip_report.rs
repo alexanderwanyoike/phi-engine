@@ -28,7 +28,7 @@ impl GzipReport {
         Ok(Self { sizes })
     }
 
-    pub fn total(&self) -> u64 {
+    fn total(&self) -> u64 {
         self.sizes.iter().map(|(_, size)| size).sum()
     }
 
