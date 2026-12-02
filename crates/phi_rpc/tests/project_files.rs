@@ -229,3 +229,16 @@ fn a_capture_needs_no_parameters() {
     let result = capture(&project, Value::Null).unwrap();
     assert!(result["saved_path"].as_str().unwrap().ends_with("viewport.png"));
 }
+
+#[cfg(unix)]
+#[test]
+fn scene_load_gives_one_error_for_links_to_outside_files() {
+    let outside = project("scene_link_target");
+    fs::write(outside.join("exists.json"), "{}").unwrap();
+    let project = project("scene_link");
+    std::os::unix::fs::symlink(outside.join("exists.json"), project.join("a.json")).unwrap();
+    std::os::unix::fs::symlink(outside.join("missing.json"), project.join("b.json")).unwrap();
+    let existing = load_scene(&project, Path::new("a.json")).unwrap_err();
+    let missing = load_scene(&project, Path::new("b.json")).unwrap_err();
+    assert_eq!(existing.replace("a.json", "x"), missing.replace("b.json", "x"));
+}
