@@ -17,12 +17,22 @@ impl UiColor {
             a: 1.0,
         }
     }
-}
 
-impl UiColor {
     /// The WCAG 2 contrast ratio of two colours, from 1 to 21. The alpha channels are not used.
-    pub fn contrast_ratio(self, _other: Self) -> f32 {
-        1.0
+    pub fn contrast_ratio(self, other: Self) -> f32 {
+        let (a, b) = (self.relative_luminance(), other.relative_luminance());
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    fn relative_luminance(self) -> f32 {
+        let linear = |channel: f32| {
+            if channel <= 0.04045 {
+                channel / 12.92
+            } else {
+                ((channel + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * linear(self.r) + 0.7152 * linear(self.g) + 0.0722 * linear(self.b)
     }
 }
 
