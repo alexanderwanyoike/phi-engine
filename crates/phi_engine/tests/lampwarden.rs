@@ -480,7 +480,7 @@ fn a_lamp_burns_for_less_time_on_a_later_night() {
 fn a_loss_starts_the_night_again_from_the_beginning() {
     let mut game = Game::start();
     let start = game.position("Warden");
-    let glooms = game.glooms().len();
+    let homes = game.glooms();
     game.light("Lamp2");
     game.walk_to("Lamp1", 3.0);
     for _ in 0..60 * 60 {
@@ -496,7 +496,12 @@ fn a_loss_starts_the_night_again_from_the_beginning() {
     assert!(game.title().contains("Night 1 of 3"), "{}", game.title());
     assert!(game.brightness("Lamp2") == 0.0, "a lamp still burns");
     assert!(game.position("Warden").distance(start) < 0.5, "the warden did not go back");
-    assert_eq!(game.glooms().len(), glooms);
+    let glooms = game.glooms();
+    assert_eq!(glooms.len(), homes.len());
+    for gloom in glooms {
+        let at_a_gate = homes.iter().any(|home| home.distance(gloom) < 1.0);
+        assert!(at_a_gate, "a gloom at {gloom} did not go back to a gate");
+    }
     assert!(game.oil() > 0.95);
 }
 
