@@ -1,5 +1,8 @@
 //! Headless pictures of interface text at each size token, read back pixel by pixel.
 
+mod common;
+
+use common::Picture;
 use phi_core::App;
 use phi_render::HeadlessRenderer;
 use phi_ui::{
@@ -9,18 +12,6 @@ use phi_ui::{
 
 const CHALK: u32 = 0xF2EEE6;
 const TOKENS: [TextSize; 3] = [TextSize::Body, TextSize::Heading, TextSize::Title];
-
-struct Picture {
-    width: u32,
-    pixels: Vec<u8>,
-}
-
-impl Picture {
-    fn rgb(&self, x: u32, y: u32) -> [u8; 3] {
-        let i = ((y * self.width + x) * 4) as usize;
-        [self.pixels[i], self.pixels[i + 1], self.pixels[i + 2]]
-    }
-}
 
 /// An app with one layer at the top left that holds the text "HH" at each size token, laid out in a window of this size.
 fn text_app(width: u32, height: u32, tokens: &[TextSize]) -> App {
