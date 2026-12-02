@@ -159,3 +159,25 @@ fn an_icon_and_a_fixed_spacer_take_their_size() {
     assert_eq!(rect_of(&layout, 2), UiRect::new(32.0, 32.0, 24.0, 24.0));
     assert_eq!(rect_of(&layout, 4), UiRect::new(32.0, 72.0, 100.0, 20.0));
 }
+
+#[test]
+fn a_growing_spacer_takes_the_free_space_of_its_row() {
+    let tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(
+            1,
+            ElementProps::Column(ContainerProps {
+                align: Align::Stretch,
+                ..ContainerProps::default()
+            }),
+        ),
+        child(2, bar(400.0, 20.0)),
+        child(2, ElementProps::Row(ContainerProps::default())),
+        child(4, icon(20.0)),
+        child(4, ElementProps::Spacer(Spacer::Grow)),
+        child(4, icon(20.0)),
+    ]);
+    let layout = layout_of(&tree, 1920, 1080);
+
+    assert_eq!(rect_of(&layout, 7), UiRect::new(412.0, 52.0, 20.0, 20.0));
+}
