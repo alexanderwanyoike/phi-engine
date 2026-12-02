@@ -25,9 +25,10 @@ fn start(fixture: &str) -> App {
 
 fn start_with_file(entry_file: PathBuf) -> App {
     let mut app = App::new();
-    app.add_plugin(UiPlugin)
+    // The interface binds its actions in the input map, so the input plugin comes first.
+    app.add_plugin(InputPlugin::default())
+        .add_plugin(UiPlugin)
         .add_plugin(ScenePlugin)
-        .add_plugin(InputPlugin::default())
         .add_plugin(ScriptPlugin::new(ScriptSource::Watched(entry_file)));
     app
 }
@@ -107,6 +108,30 @@ fn two_components_own_separate_elements_and_a_change_to_one_does_not_change_the_
         ["lamps 0"],
         "the elements of a removed component go"
     );
+}
+
+#[test]
+fn a_press_event_reaches_only_the_component_that_owns_the_button() {
+    let mut app = start("ui_buttons");
+    add(
+        &mut app,
+        "MenuButton",
+        serde_json::json!({ "label": "resume", "top": 0 }),
+    );
+    add(
+        &mut app,
+        "MenuButton",
+        serde_json::json!({ "label": "quit", "top": 200 }),
+    );
+    run(&mut app, 2);
+
+    press(&mut app, "ui_down");
+    press(&mut app, "ui_accept");
+    assert_eq!(texts(&app), ["resume 1", "quit 0"]);
+
+    press(&mut app, "ui_down");
+    press(&mut app, "ui_accept");
+    assert_eq!(texts(&app), ["resume 1", "quit 1"]);
 }
 
 #[test]
