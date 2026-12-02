@@ -231,4 +231,12 @@ mod tests {
         assert_eq!(project_dir, Path::new("game"));
         assert_eq!(rest, ["state"]);
     }
+
+    #[test]
+    fn the_project_option_needs_one_value() {
+        let without_value: Vec<String> = ["state", "--project"].map(String::from).to_vec();
+        assert!(split_project(&without_value).is_err());
+        let twice: Vec<String> = ["--project", "a", "state", "--project", "b"].map(String::from).to_vec();
+        assert!(split_project(&twice).is_err());
+    }
 }
