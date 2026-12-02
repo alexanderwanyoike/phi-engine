@@ -38,7 +38,7 @@ Phi is in early development. This page compares the planned engine with the curr
 - After the scripts add an entity, they do not see changes that other tools make to its data. When a script changes that entity, it replaces those changes. If a script sets its own old value again and changes nothing else in the entity, the engine does not receive the value. The [scripting notes](https://github.com/alexanderwanyoike/phi-engine/blob/main/docs/SCRIPTING.md#changes-from-other-tools) give an example.
 - If a script step fails, its spawn, destroy, camera, screen display, image and sound commands are lost.
 - We measured script speed with Lampwarden, which has 174 entities at the start and about 200 during play. We did not measure larger games.
-- Projects from `phi new` contain a path to your copy of the repository.
+- The `phi-engine` package is not on npm yet, so a new project must link the SDK from a copy of the repository. The [guide](./guide#make-a-new-project) gives the command.
 
 ## Not built
 

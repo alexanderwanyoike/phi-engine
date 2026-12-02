@@ -103,13 +103,23 @@ The limit for a window is also 2048 physical pixels. The display scale changes t
 
 ## Make a new project
 
-This command makes a 3D project. Remove `--3d` to make a 2D project.
+See the templates, then make a project from one of them. The default template is `2d`.
 
 ```bash
-cargo run -p phi_cli -- new my_game --3d
-cargo run -p phi_cli -- run my_game
+cargo run -p phi_cli -- new --list
+cargo run -p phi_cli -- new my-game --template 3d
 ```
 
-::: warning Keep the repository in the same place
-The new project uses the SDK in your copy of the repository. If you move the repository or the project to a different computer, you must change the SDK imports.
+The new project is a normal project with its own lint, format and type checks. It does not depend on the place of the repository.
+
+::: warning The SDK package is not on npm yet
+The project asks for the `phi-engine` package. Until that package is on npm, link the SDK from your copy of the repository, then run the game:
+
+```bash
+cd my-game
+yarn add phi-engine@file:../phi-engine/sdk
+cargo run --manifest-path ../phi-engine/Cargo.toml -p phi_cli -- run .
+```
+
+Change `../phi-engine` to the place of your copy.
 :::
