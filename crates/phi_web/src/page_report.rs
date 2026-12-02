@@ -12,6 +12,8 @@ use crate::game_handle::GameHandle;
 /// After the start, `onError` gets each error.
 pub(crate) struct PageReport {
     start: RefCell<Option<(Function, Function)>>,
+    /// The start sets it after `start_in_canvas`. The event loop runs later, so it is here
+    /// when the renderer is ready.
     handle: RefCell<Option<GameHandle>>,
     callbacks: GameCallbacks,
 }
