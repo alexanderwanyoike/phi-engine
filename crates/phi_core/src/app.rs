@@ -97,7 +97,9 @@ impl App {
             time.delta = clamped_dt;
             time.elapsed += clamped_dt as f64;
             time.frame += 1;
-            time.accumulator += clamped_dt;
+            if time.paused.is_none() {
+                time.accumulator += clamped_dt;
+            }
             let mut steps = 0u32;
             while time.accumulator >= time.fixed_dt && steps < 8 {
                 time.accumulator -= time.fixed_dt;
