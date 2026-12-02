@@ -49,31 +49,65 @@ fn each_example_asks_for_the_sdk_of_this_engine_version() {
     }
 }
 
-/// Gives the module names after `from "` in a TypeScript file.
-fn imported_modules(source: &str) -> Vec<&str> {
-    source
-        .split("from \"")
-        .skip(1)
-        .filter_map(|rest| rest.split('"').next())
-        .collect()
+/// Gives the line numbers of relative paths to the SDK folder, such as `../../sdk` or
+/// `./sdk/index`. It reads the text and not the imports, so no import form or quote style
+/// can hide a path.
+fn relative_sdk_paths(source: &str) -> Vec<usize> {
+    let mut lines = Vec::new();
+    for (number, line) in source.lines().enumerate() {
+        let found = line.match_indices("sdk").any(|(index, _)| {
+            let before = &line[..index];
+            let after = line[index + 3..].chars().next();
+            (before.ends_with("./") || before.ends_with("../"))
+                && !after.is_some_and(|next| next.is_alphanumeric() || next == '_' || next == '-')
+        });
+        if found {
+            lines.push(number + 1);
+        }
+    }
+    lines
+}
+
+fn script_files(folder: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    for entry in fs::read_dir(folder).expect("a scripts folder") {
+        let path = entry.expect("a scripts entry").path();
+        if path.is_dir() {
+            files.extend(script_files(&path));
+        } else if path.extension().is_some_and(|extension| {
+            ["ts", "tsx", "js", "mjs"].contains(&extension.to_string_lossy().as_ref())
+        }) {
+            files.push(path);
+        }
+    }
+    files
+}
+
+#[test]
+fn relative_sdk_paths_finds_each_import_form() {
+    let source = [
+        r#"import a from "../sdk";"#,
+        "import '../../sdk/index';",
+        "const b = import(`./sdk`);",
+        r#"export * from"phi-engine";"#,
+        "import { c } from './sdkHelper';",
+        r#"import d from "../../../sdk";"#,
+    ]
+    .join("\n");
+    assert_eq!(relative_sdk_paths(&source), [1, 2, 3, 6]);
 }
 
 #[test]
 fn example_scripts_import_the_sdk_by_its_package_name() {
     for folder in example_folders() {
-        for entry in fs::read_dir(folder.join("scripts")).expect("a scripts folder") {
-            let path = entry.expect("a scripts entry").path();
-            if path.extension().is_none_or(|extension| extension != "ts") {
-                continue;
-            }
+        for path in script_files(&folder.join("scripts")) {
             let source = fs::read_to_string(&path).expect("a script");
-            for module in imported_modules(&source) {
-                assert!(
-                    !(module.starts_with('.') && module.split('/').any(|part| part == "sdk")),
-                    "{} imports the SDK as {module:?}. Use \"phi-engine\".",
-                    path.display()
-                );
-            }
+            assert_eq!(
+                relative_sdk_paths(&source),
+                Vec::<usize>::new(),
+                "{} imports the SDK with a relative path on these lines. Use \"phi-engine\".",
+                path.display()
+            );
         }
     }
 }
