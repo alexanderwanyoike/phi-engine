@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 
 use phi_audio::{PlaySoundEvent, SoundEffect};
-use phi_core::{Color, Entity, Name, Quat, Tag, Transform2D, Transform3D, Vec2, Vec3, World};
+use phi_core::{
+    Color, Entity, Name, PauseReason, Quat, Tag, Time, Transform2D, Transform3D, Vec2, Vec3, World,
+};
 use phi_input::InputSnapshot;
 use phi_scene::{
     apply_scene_command, Camera2D, Camera3D, HudBar, HudOverlay, Material3D, Mesh3D, MeshShape3D,
@@ -91,6 +93,7 @@ pub struct StepPayload<'a> {
     pub elapsed: f64,
     pub frame: u64,
     pub paused: bool,
+    pub pause_reason: Option<PauseReason>,
     pub input: InputSnapshot,
     /// The current data of the entities that the scripts have not accepted, in ID order.
     pub new_entities: Vec<WireEntity<'a>>,
@@ -181,6 +184,9 @@ pub enum RuntimeCommand {
     },
     PlaySound {
         sound: String,
+    },
+    SetPaused {
+        paused: bool,
     },
     Log {
         message: String,
@@ -421,6 +427,9 @@ pub fn apply_runtime_commands(
                 if let Some(sfx) = SoundEffect::from_name(&sound) {
                     world.send_event(PlaySoundEvent(sfx));
                 }
+            }
+            RuntimeCommand::SetPaused { paused } => {
+                world.resource_or_default::<Time>().paused = paused.then_some(PauseReason::Game);
             }
             RuntimeCommand::Log { message } => {
                 tracing::info!(target: "phi_script", "{message}");

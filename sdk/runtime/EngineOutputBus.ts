@@ -11,5 +11,6 @@ export interface EngineOutputBus {
   ): void;
   setHud(bars: HudBarDef[], statusTitle?: string): void;
   setPostProcess(patch: { bloomIntensity?: number; saturation?: number; exposure?: number }): void;
+  setPaused(paused: boolean): void;
   log(message: string): void;
 }

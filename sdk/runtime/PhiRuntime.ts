@@ -17,6 +17,8 @@ import { Camera } from '../render/Camera';
 import { Hud } from '../render/Hud';
 import { Input } from '../input/Input';
 import { PostProcess } from '../render/PostProcess';
+import { Game } from '../game/Game';
+import type { PauseReason } from '../game/PauseReason';
 import { Time } from '../game/Time';
 
 interface WireEntity {
@@ -68,6 +70,7 @@ interface StepInputWire {
   elapsed: number;
   frame: number;
   paused: boolean;
+  pause_reason: PauseReason | null;
   input: InputSnapshotWire;
   /** The current data of the entities that the scripts have not accepted, in ID order. */
   new_entities: WireEntity[];
@@ -167,6 +170,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
   constructor() {
     Audio.attach(this);
     Camera.attach(this);
+    Game.attach(this);
     Hud.attach(this);
     PostProcess.attach(this);
   }
@@ -303,6 +307,10 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     });
   }
 
+  setPaused(paused: boolean): void {
+    this.pendingCommands.push({ op: 'set_paused', paused });
+  }
+
   log(message: string): void {
     this.pendingCommands.push({ op: 'log', message: String(message) });
   }
@@ -433,6 +441,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     const payload = JSON.parse(payloadJson) as StepInputWire;
     this.pendingCommands = [];
     Time.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
+    Game.sync(payload.pause_reason);
     Input.sync(payload.input);
     if (payload.last_step_failed) this.forgetLastSentValues();
     // A script error can end this step before the flush, so clear the list here.
