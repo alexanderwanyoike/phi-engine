@@ -191,3 +191,37 @@ fn a_wasm_bindgen_of_another_version_gives_an_error_that_says_what_to_install() 
     );
     assert!(!out.exists(), "the failed build made the output folder");
 }
+
+/// The file of a program on PATH.
+fn on_path(program: &str) -> PathBuf {
+    std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
+        .map(|folder| folder.join(program))
+        .find(|file| file.is_file())
+        .unwrap_or_else(|| panic!("{program} is not on PATH"))
+}
+
+#[test]
+fn a_missing_tool_gives_an_error_that_says_what_to_install() {
+    let tools = ["bun", "wasm-bindgen", "wasm-opt"];
+    for (missing, install) in [("bun", "https://bun.sh"), ("wasm-opt", "binaryen")] {
+        let work = work_folder(&format!("missing_{missing}"));
+        let bin = work.join("bin");
+        fs::create_dir_all(&bin).expect("the tools folder");
+        for tool in tools.iter().filter(|&&tool| tool != missing) {
+            std::os::unix::fs::symlink(on_path(tool), bin.join(tool)).expect("a tool link");
+        }
+        let out = work.join("web");
+
+        let output = build_web_with_path(&fixture("web_two_scenes"), &out, bin.into_os_string());
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "stderr: {stderr}");
+        assert!(
+            stderr.contains(&format!("needs {missing}")) && stderr.contains(install),
+            "no clear error for {missing}: {stderr}"
+        );
+        assert!(
+            !out.exists(),
+            "the build without {missing} made the output folder"
+        );
+    }
+}
