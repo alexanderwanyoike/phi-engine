@@ -35,8 +35,8 @@ git push origin v0.3.0
 
 The tag must be `v` and the version in `sdk/package.json`. The release workflow stops before it publishes if:
 
-- the tagged commit is not on `main`, or
-- the tag does not agree with the version in `sdk/package.json`.
+- the tag does not agree with the version in `sdk/package.json`, or
+- the tagged commit is not on `main`.
 
 Then the workflow runs the SDK checks (`yarn format:check`, `yarn typecheck` and `yarn lint`) and runs `npm stage publish` in `sdk/`. It uses trusted publishing (OIDC), so the repository has no npm token.
 
