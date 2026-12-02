@@ -13,6 +13,10 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # The wasm-bindgen CLI must have the version of the wasm-bindgen crate in Cargo.lock.
+  WASM_BINDGEN_VERSION: 0.2.130
+
 jobs:
   # A path filter on the whole workflow would leave its required check pending for documentation PRs.
   changes:
@@ -70,8 +74,7 @@ jobs:
       - name: Install the wasm-bindgen CLI
         uses: taiki-e/install-action@v2
         with:
-          # The same version as the wasm-bindgen crate in Cargo.lock.
-          tool: wasm-bindgen@0.2.130
+          tool: wasm-bindgen@${{ env.WASM_BINDGEN_VERSION }}
       - name: Install wasm-opt
         run: |
           scripts/install-binaryen.sh "$RUNNER_TEMP/binaryen"
@@ -150,8 +153,7 @@ jobs:
       - name: Install the wasm-bindgen CLI
         uses: taiki-e/install-action@v2
         with:
-          # The same version as the wasm-bindgen crate in Cargo.lock.
-          tool: wasm-bindgen@0.2.130
+          tool: wasm-bindgen@${{ env.WASM_BINDGEN_VERSION }}
       - name: Install wasm-opt
         run: |
           scripts/install-binaryen.sh "$RUNNER_TEMP/binaryen"
