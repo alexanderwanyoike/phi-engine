@@ -4,7 +4,9 @@ This website uses VitePress. TypeDoc makes the SDK reference from `../sdk`. Code
 
 ## Commands
 
-Run these commands in `site/`:
+First run `yarn install` at the repository root. The type check and TypeDoc read the Lampwarden scripts, which import the `phi-engine` package from the root `node_modules`.
+
+Then run these commands in `site/`:
 
 ```bash
 yarn install
