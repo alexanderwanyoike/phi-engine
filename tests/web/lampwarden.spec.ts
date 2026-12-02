@@ -159,3 +159,37 @@ test('a script that throws gives the script error with its message, and stops th
   expect(error.message).toContain('the test script failed');
   expect(steps.later, 'no step after the error').toBe(steps.atError);
 });
+
+test('a script bundle of another protocol gives the script error before its first step', async ({
+  page,
+}) => {
+  await openTestPage(page);
+  const result = await page.evaluate(async () => {
+    const { phi } = window;
+    const globals = globalThis as unknown as {
+      __phiStep: (payload: string) => string;
+      __phiProtocolVersion: number;
+    };
+    globals.__phiProtocolVersion = 999;
+    const step = globals.__phiStep;
+    let steps = 0;
+    globals.__phiStep = (payload) => {
+      steps += 1;
+      return step(payload);
+    };
+    const failed = new Promise<GameError | null>((resolve, reject) => {
+      phi
+        .lampwarden()
+        .then((files) => phi.start(phi.canvas, files, { onError: resolve }))
+        .catch(reject);
+      // A game that runs gives no error, so the test stops waiting.
+      setTimeout(() => resolve(null), 10_000);
+    });
+    const error = await failed;
+    return { kind: error?.kind, message: error?.message, steps };
+  });
+
+  expect(result.kind).toBe('script');
+  expect(result.message).toContain('uses script protocol 999');
+  expect(result.steps).toBe(0);
+});
