@@ -167,8 +167,16 @@ test('a script that throws gives the script error with its message, and stops th
     });
     const { kind, message } = await failed;
     const stepsAtError = count;
-    await new Promise((resolve) => {
-      setTimeout(resolve, 500);
+    // The game steps once in each animation frame, so ten frames show that it stopped.
+    await new Promise<void>((resolve) => {
+      const waitFrames = (left: number) => {
+        if (left === 0) {
+          resolve();
+        } else {
+          requestAnimationFrame(() => waitFrames(left - 1));
+        }
+      };
+      waitFrames(10);
     });
     return { error: { kind, message }, steps: { atError: stepsAtError, later: count } };
   });
