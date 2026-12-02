@@ -18,6 +18,8 @@ pub enum WebBuildError {
     MissingSdkPackage(PathBuf),
     #[error("the web build needs {tool}, and it is not on PATH. {install}")]
     MissingTool { tool: &'static str, install: String },
+    #[error("the web build needs the wasm-bindgen of the engine, but PATH has {found}. {install}")]
+    WrongWasmBindgen { found: String, install: String },
     #[error("could not start {tool}: {source}")]
     ToolStart {
         tool: &'static str,

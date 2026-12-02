@@ -30,6 +30,7 @@ const PLACEHOLDER_PAGE: &str = include_str!("../web/index.html");
 pub fn build(args: &WebBuildArgs) -> Result<GzipReport, WebBuildError> {
     let engine = EngineSource::of_this_phi()?;
     let tools = Toolchain::new(&engine.wasm_bindgen_version()?);
+    tools.check()?;
     let project = ProjectSources::read(&args.project)?;
     require_sdk_package(&args.project)?;
     let scripts_entry = args.project.join(&project.manifest.project.scripts_entry);
