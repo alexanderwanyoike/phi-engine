@@ -106,7 +106,7 @@ impl Game {
         panic!("the warden did not reach {goal} in 10 seconds");
     }
 
-    /// All the visible interface elements.
+    /// The texts, bars and icons of all the visible layers.
     fn screen(&self) -> Screen {
         Screen::read(&self.app, None)
     }
