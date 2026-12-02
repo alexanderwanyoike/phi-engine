@@ -33,6 +33,9 @@ pub struct InputState {
     gamepad_buttons_down: HashSet<GamepadButton>,
     gamepad_buttons_prev: HashSet<GamepadButton>,
     gamepad_axes: HashMap<GamepadAxis, f32>,
+    /// gilrs reads the gamepads also while the window has no focus, and such a window must
+    /// get no input.
+    unfocused: bool,
 
     /// Synthetic overrides injected by automated playtests or RPC/MCP agents (game-agnostic!).
     synthetic_actions: HashMap<String, bool>,
@@ -69,13 +72,16 @@ impl InputState {
         }
     }
 
-    /// Releases all keys and buttons, and centers the gamepad sticks, for example when the
-    /// window loses the focus and cannot get their release.
-    pub fn release_all(&mut self) {
-        self.keys_down.clear();
-        self.mouse_down.clear();
-        self.gamepad_buttons_down.clear();
-        self.gamepad_axes.clear();
+    /// Without the focus, the window gets no key or button release, so this releases all
+    /// keys and buttons, and the gamepad state stays empty until the focus comes back.
+    pub fn set_focused(&mut self, focused: bool) {
+        self.unfocused = !focused;
+        if self.unfocused {
+            self.keys_down.clear();
+            self.mouse_down.clear();
+            self.gamepad_buttons_down.clear();
+            self.gamepad_axes.clear();
+        }
     }
 
     pub fn set_gamepad_state(
@@ -83,6 +89,9 @@ impl InputState {
         buttons: HashSet<GamepadButton>,
         axes: HashMap<GamepadAxis, f32>,
     ) {
+        if self.unfocused {
+            return;
+        }
         self.gamepad_buttons_down = buttons;
         self.gamepad_axes = axes;
     }

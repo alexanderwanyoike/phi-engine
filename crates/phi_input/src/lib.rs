@@ -10,7 +10,7 @@ pub use action_map::{AxisConfig, InputBinding, InputMap};
 pub use devices::{GamepadAxis, GamepadButton, KeyCode, MouseButton};
 pub use state::{InputSnapshot, InputState};
 
-use phi_core::{App, PauseReason, Plugin, Stage, Time};
+use phi_core::{App, Plugin, Stage};
 
 #[derive(Default)]
 pub struct InputPlugin {
@@ -33,18 +33,11 @@ impl Plugin for InputPlugin {
 
         app.insert_resource(gamepad::GamepadBackend::new());
         app.add_system(Stage::PreUpdate, |world| {
-            // gilrs reads the gamepads also while the window has no focus, and such a window
-            // gets no input.
-            let focus_paused = world
-                .get_resource::<Time>()
-                .is_some_and(|time| time.paused == Some(PauseReason::Focus));
             let mut backend = world.remove_resource::<gamepad::GamepadBackend>();
             if let (Some(b), Some(input)) =
                 (backend.as_mut(), world.get_resource_mut::<InputState>())
             {
-                if !focus_paused {
-                    b.poll(input);
-                }
+                b.poll(input);
                 input.evaluate_frame();
             }
             if let Some(b) = backend {

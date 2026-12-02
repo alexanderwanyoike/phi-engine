@@ -35,19 +35,17 @@ impl FocusPause {
     }
 
     fn apply(&self, world: &mut World) {
-        let lost_focus = self.had_focus && !self.focused;
+        let has_focus = self.visible && (self.focused || !self.had_focus);
+        if let Some(input) = world.get_resource_mut::<InputState>() {
+            input.set_focused(has_focus);
+        }
         let time = world.resource_or_default::<Time>();
-        if self.visible && !lost_focus {
+        if has_focus {
             if time.paused == Some(PauseReason::Focus) {
                 time.paused = None;
             }
-            return;
-        }
-        if time.paused.is_none() {
+        } else if time.paused.is_none() {
             time.paused = Some(PauseReason::Focus);
-        }
-        if let Some(input) = world.get_resource_mut::<InputState>() {
-            input.release_all();
         }
     }
 }
