@@ -49,7 +49,7 @@ export class StatusDisplay extends Component {
       fill: index < this.night.number ? 1 : 0,
       color: NIGHT,
     }));
-    Hud.setBars([oil, ...lamps, ...nights], `Lampwarden: ${this.message()}`);
+    Hud.setBars([oil, ...lamps, ...nights], this.message());
   }
 
   private message(): string {
