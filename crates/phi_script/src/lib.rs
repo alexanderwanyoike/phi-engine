@@ -51,9 +51,9 @@ pub struct ScriptRuntime {
     last_accepted_id: i64,
     last_step_failed: bool,
     pub reload_count: u32,
-    pub last_error: Option<String>,
+    last_error: Option<String>,
     /// The first error since the last successful load. It is usually the cause of the later errors.
-    pub first_error: Option<String>,
+    first_error: Option<String>,
 }
 
 impl ScriptRuntime {
@@ -73,6 +73,14 @@ impl ScriptRuntime {
             last_error: None,
             first_error: None,
         }
+    }
+
+    pub fn last_error(&self) -> Option<&str> {
+        self.last_error.as_deref()
+    }
+
+    pub fn first_error(&self) -> Option<&str> {
+        self.first_error.as_deref()
     }
 
     fn record_error(&mut self, error: String) {

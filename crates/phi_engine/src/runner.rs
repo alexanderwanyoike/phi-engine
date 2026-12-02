@@ -66,7 +66,7 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
             if let Some(error) = app
                 .world
                 .get_resource::<ScriptRuntime>()
-                .and_then(|scripts| scripts.first_error.clone())
+                .and_then(|scripts| scripts.first_error().map(str::to_owned))
             {
                 return Err(ProjectError::Script(error));
             }

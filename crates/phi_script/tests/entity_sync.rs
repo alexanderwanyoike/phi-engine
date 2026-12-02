@@ -61,7 +61,7 @@ fn run(app: &mut App) {
 
 fn last_error(app: &App) -> Option<&str> {
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
-    runtime.last_error.as_deref()
+    runtime.last_error()
 }
 
 fn expect_no_error(app: &App) {
