@@ -24,9 +24,13 @@ impl OutputFolder {
             }
         }
         fs::create_dir_all(root).map_err(WebBuildError::io(root))?;
-        Ok(Self {
+        let folder = Self {
             root: root.to_path_buf(),
-        })
+        };
+        // An empty list marks the folder at once, so that a build that fails later does not
+        // stop the next build.
+        folder.write(FILE_LIST, r#"{"files":[]}"#)?;
+        Ok(folder)
     }
 
     pub fn root(&self) -> &Path {
@@ -92,7 +96,7 @@ mod tests {
             );
         }
         folder.write("game/inside.txt", "x").unwrap();
-        assert_eq!(folder.files().unwrap(), ["game/inside.txt"]);
+        assert_eq!(folder.files().unwrap(), [FILE_LIST, "game/inside.txt"]);
         fs::remove_dir_all(&root).unwrap();
     }
 }
