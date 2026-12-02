@@ -1,16 +1,5 @@
-import type { Color } from './Color';
-
-export type SoundName = 'shoot' | 'hit' | 'explosion' | 'pickup' | 'dash' | 'level_up' | 'jump';
-
-export interface HudBarDef {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  fill: number;
-  color: Color;
-  bgColor?: Color;
-}
+import type { HudBarDef } from './HudBarDef';
+import type { SoundName } from './SoundName';
 
 export interface EngineOutputBus {
   playSound(sound: SoundName): void;
