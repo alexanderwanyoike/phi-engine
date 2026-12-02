@@ -2,8 +2,9 @@
 //! that use it ask for.
 
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 use serde_json::Value;
 
@@ -132,6 +133,78 @@ fn the_sdk_package_root_exports_nothing() {
             error.contains("Cannot find module 'phi-engine'"),
             "the package root import failed for another reason: {error}"
         ),
+    }
+}
+
+/// Lints a source text as the file `file` in `folder`, with the ESLint config of that folder.
+/// Gives the lines that `no-restricted-imports` refuses.
+fn refused_import_lines(folder: &Path, file: &str, source: &str) -> Vec<u64> {
+    let mut eslint = Command::new("node")
+        .arg(repository().join("node_modules/eslint/bin/eslint.js"))
+        .args(["--stdin", "--stdin-filename", file, "--format", "json"])
+        .current_dir(folder)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("node and the root node_modules must be installed to run ESLint");
+    eslint
+        .stdin
+        .take()
+        .expect("an ESLint input")
+        .write_all(source.as_bytes())
+        .expect("the source written to ESLint");
+    let output = eslint.wait_with_output().expect("an ESLint result");
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap_or_else(|err| {
+        panic!(
+            "ESLint gave no JSON report ({err}): {}",
+            String::from_utf8_lossy(&output.stderr)
+        )
+    });
+    let messages = report[0]["messages"]
+        .as_array()
+        .expect("a list of messages");
+    assert!(
+        messages.iter().all(|message| message["fatal"] != true),
+        "ESLint could not read the source: {messages:?}"
+    );
+    messages
+        .iter()
+        .filter(|message| message["ruleId"] == "no-restricted-imports")
+        .map(|message| message["line"].as_u64().expect("a line number"))
+        .collect()
+}
+
+/// The first three imports reach the SDK by the package root or by a relative path.
+const SDK_IMPORTS: &str = "import { Component } from 'phi-engine';
+import { Vector2 } from '../../../sdk/math';
+import { registerComponents } from '../../../sdk';
+import { Time } from 'phi-engine/game';
+
+export const values = [Component, Vector2, registerComponents, Time];
+";
+
+#[test]
+fn the_examples_lint_refuses_the_package_root_and_relative_sdk_imports() {
+    assert_eq!(
+        refused_import_lines(
+            &repository(),
+            "examples/lampwarden/scripts/index.ts",
+            SDK_IMPORTS
+        ),
+        [1, 2, 3]
+    );
+}
+
+#[test]
+fn the_template_lint_refuses_the_package_root_and_relative_sdk_imports() {
+    for folder in template_folders() {
+        assert_eq!(
+            refused_import_lines(&folder, "scripts/index.ts", SDK_IMPORTS),
+            [1, 2, 3],
+            "{} lets an import through",
+            folder.display()
+        );
     }
 }
 
