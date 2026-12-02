@@ -4,6 +4,7 @@ import tseslint from 'typescript-eslint';
 
 const typescriptFiles = ['sdk/**/*.ts', 'examples/*/scripts/**/*.ts'];
 
+const [underscoreLevel, underscoreOptions] = rules.base.style.rules['no-underscore-dangle'];
 const [restrictedSyntaxLevel, ...restrictedSyntax] = rules.base.style.rules['no-restricted-syntax'];
 
 export default [
@@ -32,6 +33,8 @@ export default [
         restrictedSyntaxLevel,
         ...restrictedSyntax.filter(({ selector }) => selector !== 'ForOfStatement'),
       ],
+      // The Rust host calls the runtime with this global name.
+      'no-underscore-dangle': [underscoreLevel, { ...underscoreOptions, allow: ['__phiStep'] }],
       // Named exports keep one name for each class in each import. The scenes and
       // registerComponents() find a component by that class name.
       'import-x/prefer-default-export': 'off',
