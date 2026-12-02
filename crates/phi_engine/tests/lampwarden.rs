@@ -1,10 +1,11 @@
 //! Plays Lampwarden without a window, through the actions and axes in its `phi.toml`.
 
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use phi_core::{App, Entity, Name, Tag, Transform3D, Vec2, Vec3};
 use phi_engine::LoadedProject;
-use phi_input::InputState;
+use phi_input::{GamepadAxis, InputState, KeyCode};
 use phi_scene::{Camera3D, HudOverlay, PointLight, ScriptComponents};
 use phi_script::ScriptRuntime;
 use serde_json::Value;
@@ -468,4 +469,40 @@ fn the_camera_follows_the_warden() {
     game.walk(1.0, 0.0);
     game.run(1.5);
     assert!(target_x(&game) > start + 1.0);
+}
+
+/// Returns the value of each axis in the controls of the game.
+fn axes_with(change: impl FnOnce(&mut InputState)) -> Vec<(String, f32)> {
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden");
+    let map = LoadedProject::load(project).unwrap().manifest.input;
+    let mut names: Vec<String> = map.axes.keys().cloned().collect();
+    names.sort();
+    let mut input = InputState::with_map(map);
+    change(&mut input);
+    input.evaluate_frame();
+    names.into_iter().map(|name| (name.clone(), input.axis(&name))).collect()
+}
+
+fn stick(axis: GamepadAxis, value: f32) -> impl FnOnce(&mut InputState) {
+    move |input| input.set_gamepad_state(HashSet::new(), HashMap::from([(axis, value)]))
+}
+
+fn key(key: KeyCode) -> impl FnOnce(&mut InputState) {
+    move |input| input.set_key(key, true)
+}
+
+#[test]
+fn the_down_key_moves_the_warden_down_the_screen() {
+    let mut game = Game::start_without_glooms();
+    let start = game.position("Warden");
+    game.input().set_key(KeyCode::S, true);
+    game.run(0.5);
+    assert!(game.position("Warden").z > start.z + 1.0);
+}
+
+#[test]
+fn a_gamepad_stick_moves_the_warden_like_the_keys() {
+    // gilrs gives a positive Y value when the player pushes the stick up.
+    assert_eq!(axes_with(stick(GamepadAxis::LeftStickY, 1.0)), axes_with(key(KeyCode::W)));
+    assert_eq!(axes_with(stick(GamepadAxis::LeftStickX, 1.0)), axes_with(key(KeyCode::D)));
 }
