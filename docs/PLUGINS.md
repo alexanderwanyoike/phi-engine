@@ -38,12 +38,12 @@ Games can either register individual plugins or use a preset bundle from `phi_en
 * **`EditorPlugins`** *(Milestone 2)*: Adds `egui` docked viewport, hierarchy, inspector, and live post-processing sliders.
 * **`RayTracingPlugin`** *(Future Extension)*: Plugs hardware (`wgpu` ray queries / Vulkan RT / DXR / Metal RT) or software SDF ray-traced lighting/reflections directly into the shared HDR render target before Bloom & Color Grading.
 
-The `live_tools` feature of `phi_engine` is on by default. It adds the RPC server, MCP and netcode (`phi_rpc`, `phi_mcp`, `phi_net`). A web build turns it off with `default-features = false`. See [ARCHITECTURE.md](ARCHITECTURE.md#phi_engine-features).
+The `live_tools` feature of `phi_engine` is on by default. It adds the RPC server, MCP and netcode (`phi_rpc`, `phi_mcp`, `phi_net`). The web crate (`phi_web`, a later card) will turn it off with `default-features = false`. See [ARCHITECTURE.md](ARCHITECTURE.md#phi_engine-features).
 
 ## Rules for Authoring a Plugin
 
 1. **Idempotent & Self-Contained**: Declare required resources in `build()`. Don't assume another optional plugin is installed — use `world.get_resource::<T>()` gracefully.
 2. **Headless-Safe**: Never panic if no GPU window or audio output device is present.
 3. **WASM-Aware**: Isolate OS-native crates behind `#[cfg(not(target_arch = "wasm32"))]`.
-   A crate that lets other programs control a running game is a live tool. `phi_engine` adds it only with the `live_tools` feature, so it is not in the web build.
+   A crate that opens network ports, or lets other programs control a running game, is a live tool. `phi_engine` adds it only with the `live_tools` feature, so it is not in the web build.
 4. **Agent-Discoverable**: If a plugin introduces tunable runtime settings (like bloom, gravity, audio volume, or network lag simulation), expose them through serializable structs so `phi_mcp` can inspect and modify them live.

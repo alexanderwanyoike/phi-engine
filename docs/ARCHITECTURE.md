@@ -65,5 +65,5 @@ flow through **`phi_scene::SceneCommand`**. This guarantees 100% parity between 
 `phi_engine` has one default feature, `live_tools`. It adds `phi_rpc`, `phi_mcp` and `phi_net`, the RPC server of the game window (`phi run --rpc`) and the MCP mode (`phi run --mcp`). These tools open network ports or let other programs control a running game, so a game in a browser must not contain them.
 
 * `phi_cli` uses the default features, so the desktop CLI has all the live tools.
-* The web build uses `phi_engine` with `default-features = false`.
+* The web crate (`phi_web`, a later card) will use `phi_engine` with `default-features = false`.
 * The `web` CI job checks that `cargo tree -p phi_engine --no-default-features --target wasm32-unknown-unknown -e normal` does not list `phi_rpc`, `phi_mcp`, `phi_net`, `rquickjs` or `rodio` (`scripts/check-web-dependencies.sh`). Then it builds the web crates for `wasm32-unknown-unknown` and runs Clippy on them.
