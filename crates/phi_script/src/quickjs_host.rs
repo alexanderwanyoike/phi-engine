@@ -5,6 +5,9 @@ const CJS_SHIM: &str =
     "globalThis.module = { exports: {} }; globalThis.exports = globalThis.module.exports;";
 
 #[cfg(not(target_arch = "wasm32"))]
+use rquickjs::CatchResultExt;
+
+#[cfg(not(target_arch = "wasm32"))]
 pub struct QuickJsHost {
     _runtime: rquickjs::Runtime,
     context: rquickjs::Context,
@@ -44,6 +47,7 @@ impl QuickJsHost {
             })?;
             step_fn
                 .call((payload_json,))
+                .catch(&ctx)
                 .map_err(|e| ScriptError::Runtime(format!("component step error: {e}")))
         })?;
 
