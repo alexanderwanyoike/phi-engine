@@ -1,4 +1,3 @@
-#[cfg(not(target_arch = "wasm32"))]
 use rquickjs::CatchResultExt;
 
 use crate::bridge::{RuntimeCommand, StepPayload};
@@ -7,13 +6,11 @@ use crate::ScriptError;
 const CJS_SHIM: &str =
     "globalThis.module = { exports: {} }; globalThis.exports = globalThis.module.exports;";
 
-#[cfg(not(target_arch = "wasm32"))]
 pub struct QuickJsHost {
     _runtime: rquickjs::Runtime,
     context: rquickjs::Context,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl QuickJsHost {
     pub fn new(bundled_js: &str) -> Result<Self, ScriptError> {
         let runtime = rquickjs::Runtime::new().map_err(|e| ScriptError::Runtime(e.to_string()))?;
