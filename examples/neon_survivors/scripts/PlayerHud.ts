@@ -3,7 +3,6 @@ import { Component } from 'phi-engine/scene';
 import { Bar, Column, Layer, Row, Text, Theme } from 'phi-engine/ui';
 import { PlayerController } from './PlayerController';
 
-// Interface colours are sRGB, as in CSS.
 const HEALTHY = new Color(0.18, 0.88, 0.65);
 const LOW_HEALTH = new Color(1.0, 0.33, 0.38);
 const EXPERIENCE = new Color(0.45, 0.95, 0.4);

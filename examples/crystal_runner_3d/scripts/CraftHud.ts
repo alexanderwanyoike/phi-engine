@@ -3,7 +3,6 @@ import { Component } from 'phi-engine/scene';
 import { Bar, Column, Layer, Row, Text, Theme } from 'phi-engine/ui';
 import { HoverCraftController } from './HoverCraftController';
 
-// Interface colours are sRGB, as in CSS.
 const HEALTHY = new Color(0.18, 0.88, 0.65);
 const LOW_HULL = new Color(1.0, 0.33, 0.38);
 const BOOST = new Color(0.3, 0.86, 1.0);

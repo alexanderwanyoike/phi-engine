@@ -6,7 +6,6 @@ import { Lamp } from './Lamp';
 import { Lantern } from './Lantern';
 import { Night } from './Night';
 
-// Interface colours are sRGB, as in CSS.
 const LOW_OIL = new Color(0.85, 0.34, 0.24);
 const LIT_LAMP = new Color(0.96, 0.8, 0.45);
 const DARK_LAMP = new Color(0.42, 0.46, 0.47);
