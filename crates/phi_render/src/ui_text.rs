@@ -33,7 +33,8 @@ impl UiText {
     }
 
     /// Shapes and uploads the glyphs of each layer. A layer whose glyphs do not fit in the
-    /// atlas draws no text, and the other layers still draw.
+    /// atlas draws no text, and the other layers still draw. A text area that has no shaped
+    /// text in the layout does not draw, and the other text areas still draw.
     pub(crate) fn prepare(
         &mut self,
         device: &wgpu::Device,
@@ -61,36 +62,32 @@ impl UiText {
         };
         let mut result = Ok(());
         for (layer, renderer) in draw_list.layers.iter().zip(&mut self.renderers) {
-            let areas: Result<Vec<TextArea>, UiTextError> = layer
-                .texts
-                .iter()
-                .map(|text| {
-                    Ok(TextArea {
-                        buffer: layout
-                            .text(text.element)
-                            .ok_or(UiTextError::MissingText(text.element))?,
+            let mut areas = Vec::with_capacity(layer.texts.len());
+            for text in &layer.texts {
+                match layout.text(text.element) {
+                    Some(buffer) => areas.push(TextArea {
+                        buffer,
                         left: text.rect.x,
                         top: text.rect.y,
                         scale: 1.0,
                         bounds,
                         default_color: glyph_color(text.color),
                         custom_glyphs: &[],
-                    })
-                })
-                .collect();
-            let prepared = areas.and_then(|areas| {
-                renderer
-                    .prepare(
-                        device,
-                        queue,
-                        fonts.system_mut(),
-                        &mut self.atlas,
-                        &self.viewport,
-                        areas,
-                        &mut self.swash,
-                    )
-                    .map_err(UiTextError::from)
-            });
+                    }),
+                    None => result = result.and(Err(UiTextError::MissingText(text.element))),
+                }
+            }
+            let prepared = renderer
+                .prepare(
+                    device,
+                    queue,
+                    fonts.system_mut(),
+                    &mut self.atlas,
+                    &self.viewport,
+                    areas,
+                    &mut self.swash,
+                )
+                .map_err(UiTextError::from);
             self.ready.push(prepared.is_ok());
             result = result.and(prepared);
         }
