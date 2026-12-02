@@ -117,11 +117,6 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    env:
-      # The engine crates that build for the browser, without the live tools of phi_engine.
-      WEB_BUILD_ARGS: >-
-        --no-default-features
-        -p phi_core -p phi_scene -p phi_input -p phi_audio -p phi_render -p phi_script -p phi_engine
     steps:
       - uses: actions/checkout@v4
       - name: Install Rust toolchain
@@ -132,9 +127,12 @@ jobs:
       - name: Check that the web engine has no live tools
         run: scripts/check-web-dependencies.sh
       - name: Build for WebAssembly
-        run: cargo build --locked --target wasm32-unknown-unknown $WEB_BUILD_ARGS
-      - name: Clippy for WebAssembly (strict)
-        run: cargo clippy --locked --target wasm32-unknown-unknown $WEB_BUILD_ARGS -- -D warnings
+        # The engine crates that build for the browser, without the live tools of phi_engine.
+        run: >-
+          cargo build --locked --target wasm32-unknown-unknown --no-default-features
+          -p phi_core -p phi_scene -p phi_input -p phi_audio -p phi_render -p phi_script -p phi_engine
+      - name: Clippy for WebAssembly (strict, with the web rules)
+        run: scripts/clippy-web.sh
 
   release-build:
     needs: changes
