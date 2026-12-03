@@ -1,7 +1,7 @@
 //! The hooks of the browser tests. `phi build --web` leaves them out, and a test page builds
 //! the engine with the `test_hooks` feature (`scripts/build-web-test-hooks.sh`).
 
-use js_sys::{Promise, JSON};
+use js_sys::{Promise, Uint8Array, JSON};
 use phi_engine::core::App;
 use phi_engine::render::WindowedRenderer;
 use phi_engine::script::ScriptRuntime;
@@ -82,6 +82,18 @@ impl GameHandle {
             let text = serde_json::to_string(&GameState::of(&app.world))
                 .expect("a GameState has only text keys, numbers and text");
             settle.resolve(&JSON::parse(&text).expect("serde_json writes valid JSON"));
+        })
+    }
+
+    /// Draws a frame and reads it back from the GPU, as a PNG file. The promise settles at the
+    /// submit of a later frame, when the GPU has copied the frame.
+    #[wasm_bindgen(unchecked_return_type = "Promise<Uint8Array>")]
+    pub fn capture(&self) -> Promise {
+        self.run_hook(|app, renderer, settle| {
+            renderer.capture(&mut app.world, move |png| match png {
+                Ok(png) => settle.resolve(&Uint8Array::from(png.as_slice())),
+                Err(error) => settle.reject(GameError::new(ErrorKind::Engine, error.to_string())),
+            });
         })
     }
 
