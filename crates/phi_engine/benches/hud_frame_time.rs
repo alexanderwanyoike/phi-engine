@@ -1,4 +1,4 @@
-//! Measures the CPU time of the interface work for the Lampwarden HUD in each frame: the layout,
+//! Measures the CPU time of the largest interface work of a Lampwarden HUD frame: the layout,
 //! the text shaping and the draw list. The glyph preparation of the renderer needs a GPU, so it
 //! is not part of the measurement. It fails when the median frame is above the limit.
 //!
@@ -107,8 +107,9 @@ fn step(app: &mut App, controls: &mut ReplayInput) {
 }
 
 /// The time of a full layout and draw list of the interface of this frame. A new layout does
-/// all the work, as the UI plugin does in each frame where an element changed. In Lampwarden
-/// that is each frame, because the oil bar moves.
+/// all the work, as the UI plugin does in each frame where the size or place of an element can
+/// change, for example when the text of the lamp count changes. A frame where only the oil bar
+/// moves makes only a new draw list, so this is the largest interface work of a frame.
 fn interface_work(world: &mut World) -> Duration {
     let mut fonts = world.remove_resource::<UiFonts>().unwrap();
     let tree = world.get_resource::<UiTree>().unwrap();
