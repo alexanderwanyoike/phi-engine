@@ -132,9 +132,17 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
             "game/scripts.js",
             "game/shim.js",
             "index.html",
+            "loader.css",
+            "loader.js",
             "phi_web.js",
             "phi_web_bg.wasm",
+            "screenshot.webp",
         ]
+    );
+    assert_eq!(
+        fs::read(out.join("screenshot.webp")).ok(),
+        fs::read(project.join("screenshot.webp")).ok(),
+        "screenshot.webp is missing or is not the screenshot of the project"
     );
     assert_eq!(
         fs::read_to_string(out.join("game/phi.toml")).expect("phi.toml"),
@@ -396,4 +404,61 @@ fn a_missing_font_in_phi_toml_stops_the_web_build_with_its_path() {
         "no font path: {stderr}"
     );
     assert!(!out.exists(), "the failed build made the output folder");
+}
+
+#[test]
+fn a_project_without_a_screenshot_stops_the_web_build_and_says_how_to_make_one() {
+    let work = work_folder("no_screenshot");
+    let project = work.join("game");
+    copy_fixture("web_two_scenes", &project);
+    fs::remove_file(project.join("screenshot.webp")).expect("no screenshot in the project");
+    let out = work.join("web");
+
+    let output = build_web(&project, &out);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "stderr: {stderr}");
+    assert!(
+        stderr.contains("screenshot.webp") && stderr.contains("phi run"),
+        "no clear error: {stderr}"
+    );
+    assert!(!out.exists(), "the failed build made the output folder");
+}
+
+#[test]
+fn the_loader_page_shows_the_name_and_the_controls_of_the_project_as_html_text() {
+    let work = work_folder("loader_page");
+    let project = work.join("game");
+    copy_fixture("web_two_scenes", &project);
+    let manifest = fs::read_to_string(project.join("phi.toml"))
+        .expect("phi.toml")
+        .replace("name = \"web_two_scenes\"", "name = \"Lamps & <Glooms>\"");
+    let input = r#"
+[input.actions]
+light = [{ device = "key", code = "Space" }, { device = "gamepad", code = "South" }]
+
+[input.axes.move_x]
+positive = [{ device = "key", code = "D" }, { device = "key", code = "Right" }]
+negative = [{ device = "key", code = "A" }, { device = "key", code = "Left" }]
+gamepad_axis = "LeftStickX"
+"#;
+    fs::write(project.join("phi.toml"), manifest + input).expect("the project phi.toml");
+    let out = work.join("web");
+
+    let output = build_web(&project, &out);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
+
+    let page = fs::read_to_string(out.join("index.html")).expect("index.html");
+    for expected in [
+        "<title>Lamps &amp; &lt;Glooms&gt;</title>",
+        "<h1>Lamps &amp; &lt;Glooms&gt;</h1>",
+        "<th scope=\"row\">Light</th><td>Space</td><td>South button</td>",
+        "<th scope=\"row\">Move x</th><td>A, Left arrow, D, Right arrow</td><td>Left stick, left and right</td>",
+    ] {
+        assert!(page.contains(expected), "no {expected} in index.html:\n{page}");
+    }
+    assert!(
+        !page.contains("{{"),
+        "a placeholder is left in index.html:\n{page}"
+    );
 }
