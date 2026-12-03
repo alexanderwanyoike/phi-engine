@@ -159,7 +159,9 @@ impl ScriptRuntime {
         self.record_step(phase, result);
     }
 
-    /// Changes the scene after the update step, if a script asked for it in this frame.
+    /// Changes the scene if a script asked for it in the last frame. The change waits for the
+    /// next frame, so the last frame of the old scene and the first frame of the new scene
+    /// each show all their components and elements.
     fn finish_scene_change(&mut self, world: &mut World) {
         let Some(SceneChange(scene)) = world.remove_resource::<SceneChange>() else {
             return;
@@ -211,6 +213,7 @@ impl Plugin for ScriptPlugin {
             let Some(mut rt) = world.remove_resource::<ScriptRuntime>() else {
                 return;
             };
+            rt.finish_scene_change(world);
             rt.check_hot_reload(world);
             world.insert_resource(rt);
         });
@@ -228,7 +231,6 @@ impl Plugin for ScriptPlugin {
                 return;
             };
             rt.step_phase(world, "update");
-            rt.finish_scene_change(world);
             world.insert_resource(rt);
         });
     }
