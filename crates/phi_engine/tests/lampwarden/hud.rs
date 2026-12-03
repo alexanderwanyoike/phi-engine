@@ -82,3 +82,32 @@ fn the_control_help_names_the_controls_of_the_device_that_the_player_used_last()
     game.run(FRAME);
     assert!(shows_all(&game, &keyboard), "{}", game.control_help());
 }
+
+#[test]
+fn the_control_help_and_the_prompt_hide_while_a_menu_is_on_the_screen() {
+    let mut game = Game::start_without_glooms();
+    game.walk_to("Lamp2", 1.4);
+    assert!(!game.prompt().texts.is_empty(), "{}", game.prompt());
+
+    game.tap_key(KeyCode::Escape);
+    assert!(
+        game.control_help().texts.is_empty(),
+        "{}",
+        game.control_help()
+    );
+    assert!(game.prompt().texts.is_empty(), "{}", game.prompt());
+
+    game.tap_key(KeyCode::Escape);
+    game.run(FRAME);
+    assert!(!game.control_help().texts.is_empty(), "after the pause");
+    assert!(!game.prompt().texts.is_empty(), "after the pause");
+
+    game.hold("light", true);
+    game.run(45.0);
+    assert!(game.message().contains("went out"), "{}", game.message());
+    assert!(
+        game.control_help().texts.is_empty(),
+        "{}",
+        game.control_help()
+    );
+}
