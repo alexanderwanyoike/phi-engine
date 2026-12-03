@@ -10,6 +10,7 @@ mod bridge;
 mod browser_host;
 #[cfg(not(target_arch = "wasm32"))]
 mod bundle_style;
+mod command_error;
 mod commonjs_shim;
 #[cfg(target_arch = "wasm32")]
 mod page_scripts;
@@ -152,9 +153,9 @@ impl ScriptRuntime {
             return;
         };
         match session.step(world, phase) {
-            Ok(ui_errors) => {
-                for error in ui_errors {
-                    tracing::error!(%error, phase, "Interface command failed");
+            Ok(command_errors) => {
+                for error in command_errors {
+                    tracing::error!(%error, phase, "Script command failed");
                     self.record_error(error.to_string());
                 }
             }

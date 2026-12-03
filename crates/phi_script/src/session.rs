@@ -7,9 +7,9 @@ use phi_ui::{UiEvents, UiTree, UiViewport};
 use crate::bridge::{
     apply_runtime_commands, live_script_ids, serialize_world_entities, StepPayload,
 };
+use crate::command_error::CommandError;
 use crate::quit_control::QuitControl;
 use crate::script_ui::ScriptUi;
-use crate::ui_command_error::UiCommandError;
 use crate::wire_viewport::WireViewport;
 use crate::{ScriptError, ScriptHost};
 
@@ -51,12 +51,12 @@ impl ScriptSession {
     }
 
     /// Runs one phase of the scripts, and applies their commands. Gives the errors of the
-    /// interface commands that Rust refused.
+    /// commands that Rust refused.
     pub fn step(
         &mut self,
         world: &mut World,
         phase: &'static str,
-    ) -> Result<Vec<UiCommandError>, ScriptError> {
+    ) -> Result<Vec<CommandError>, ScriptError> {
         let time = world.get_resource::<Time>().copied().unwrap_or_default();
         let input = world
             .get_resource::<InputState>()

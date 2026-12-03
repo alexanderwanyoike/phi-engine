@@ -13,9 +13,9 @@ use phi_ui::{ElementId, UiEvent, UiTree};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::command_error::CommandError;
 use crate::quit_control::QuitControl;
 use crate::script_ui::ScriptUi;
-use crate::ui_command_error::UiCommandError;
 use crate::wire_ui_create::WireUiCreate;
 use crate::wire_viewport::WireViewport;
 
@@ -301,8 +301,8 @@ pub fn live_script_ids(world: &World, world_to_js: &HashMap<Entity, i64>) -> Vec
         .collect()
 }
 
-/// Applies the commands in order. Gives the errors of the interface commands that Rust
-/// refused. The other commands still apply.
+/// Applies the commands in order. Gives the errors of the commands that Rust refused. The other
+/// commands still apply.
 pub fn apply_runtime_commands(
     world: &mut World,
     js_to_world: &mut HashMap<i64, Entity>,
@@ -310,8 +310,8 @@ pub fn apply_runtime_commands(
     script_spawned: &mut Vec<Entity>,
     ui: &mut ScriptUi,
     cmds: Vec<RuntimeCommand>,
-) -> Vec<UiCommandError> {
-    let mut ui_errors = Vec::new();
+) -> Vec<CommandError> {
+    let mut errors = Vec::new();
     for cmd in cmds {
         match cmd {
             RuntimeCommand::Spawn {
@@ -417,22 +417,22 @@ pub fn apply_runtime_commands(
             RuntimeCommand::Quit => world.resource_or_default::<QuitControl>().request(),
             RuntimeCommand::UiCreate(create) => {
                 let tree = world.resource_or_default::<UiTree>();
-                ui_errors.extend(ui.create(tree, create).err());
+                errors.extend(ui.create(tree, create).err().map(CommandError::from));
             }
             RuntimeCommand::UiUpdate { id, props } => {
                 let tree = world.resource_or_default::<UiTree>();
-                ui_errors.extend(ui.update(tree, id, props).err());
+                errors.extend(ui.update(tree, id, props).err().map(CommandError::from));
             }
             RuntimeCommand::UiRemove { id } => {
                 let tree = world.resource_or_default::<UiTree>();
-                ui_errors.extend(ui.remove(tree, id).err());
+                errors.extend(ui.remove(tree, id).err().map(CommandError::from));
             }
             RuntimeCommand::Log { message } => {
                 tracing::info!(target: "phi_script", "{message}");
             }
         }
     }
-    ui_errors
+    errors
 }
 
 fn apply_entity_components(
