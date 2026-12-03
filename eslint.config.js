@@ -10,7 +10,16 @@ const [restrictedSyntaxLevel, ...restrictedSyntax] = rules.base.style.rules['no-
 export default [
   // The site and each template have their own config. The crate test fixtures are not part of
   // the SDK or the examples.
-  { ignores: ['site/', 'templates/', 'crates/', 'target/', 'tests/web/page/build/'] },
+  {
+    ignores: [
+      'site/',
+      'templates/',
+      'crates/',
+      'target/',
+      'tests/web/page/build/',
+      'tests/web/page/hooks/',
+    ],
+  },
   plugins.stylistic,
   plugins.importX,
   ...configs.base.recommended,

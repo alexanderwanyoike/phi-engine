@@ -1987,6 +1987,7 @@ version = "0.2.0"
 dependencies = [
  "js-sys",
  "phi_engine",
+ "serde_json",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
