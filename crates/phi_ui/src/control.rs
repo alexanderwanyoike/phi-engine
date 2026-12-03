@@ -5,9 +5,15 @@ use crate::{ControlPart, ElementProps, NavDirection, SliderProps, UiEventKind, U
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Control {
     Button,
-    Toggle { value: bool },
+    Toggle {
+        value: bool,
+    },
     Slider(SliderProps),
-    Choice { selected: usize, options: usize },
+    /// The selected option, and the number of options.
+    Choice {
+        selected: usize,
+        count: usize,
+    },
 }
 
 impl Control {
@@ -21,7 +27,7 @@ impl Control {
             ElementProps::Slider(slider) => Some(Self::Slider(*slider)),
             ElementProps::Choice(choice) => Some(Self::Choice {
                 selected: choice.selected,
-                options: choice.options.len(),
+                count: choice.options.len(),
             }),
             _ => None,
         }
@@ -54,9 +60,9 @@ impl Control {
                 let steps = if forward { 1.0 } else { -1.0 };
                 changed_number(&slider, slider.stepped(steps))
             }
-            Self::Choice { selected, options } => {
+            Self::Choice { selected, count } => {
                 let next = if forward {
-                    (selected + 1).min(options - 1)
+                    (selected + 1).min(count - 1)
                 } else {
                     selected.saturating_sub(1)
                 };
