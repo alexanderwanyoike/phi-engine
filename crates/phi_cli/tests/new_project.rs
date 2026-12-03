@@ -47,10 +47,16 @@ fn phi_new_with_path(work: &Path, tools: &Path, args: &[&str]) -> Output {
         .expect("the phi binary runs")
 }
 
-/// Makes a folder with a program `yarn` that does nothing.
-fn folder_with_yarn(work: &Path) -> PathBuf {
+/// Makes an empty folder for the programs on PATH.
+fn tools_folder(work: &Path) -> PathBuf {
     let tools = work.join("tools");
     fs::create_dir_all(&tools).expect("a tools folder");
+    tools
+}
+
+/// Makes a folder with a program `yarn` that does nothing.
+fn folder_with_yarn(work: &Path) -> PathBuf {
+    let tools = tools_folder(work);
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -294,8 +300,7 @@ fn a_file_as_the_target_gives_a_clear_error() {
 #[test]
 fn phi_new_says_how_to_install_yarn_when_yarn_is_not_on_path() {
     let work = work_folder("no_yarn");
-    let tools = work.join("tools");
-    fs::create_dir_all(&tools).expect("an empty tools folder");
+    let tools = tools_folder(&work);
     let output = phi_new_with_path(&work, &tools, &["my-game"]);
     assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
     let stdout = text(&output.stdout);
