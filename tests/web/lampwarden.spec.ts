@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, openTestPage, test } from './fixtures';
+import { startLampwarden } from './lampwardenSteps';
 import type { GameError, GameFiles } from './testPage';
 
 /** The share of the pixels that differ between two PNG pictures of the same size. */
@@ -33,16 +34,7 @@ const changedShare = (page: Page, before: Buffer, after: Buffer): Promise<number
 test('Lampwarden draws through WebGL2, and its scripts move the warden after a key press', async ({
   page,
 }) => {
-  await openTestPage(page);
-  const capturedKeys = await page.evaluate(async () => {
-    const { phi } = window;
-    const game = await phi.start(phi.canvas, await phi.lampwarden(), {
-      onError: (error) => {
-        throw error;
-      },
-    });
-    return game.capturedKeys();
-  });
+  const capturedKeys = await startLampwarden(page);
   expect(capturedKeys).toEqual(expect.arrayContaining(['KeyD', 'ArrowLeft', 'Space']));
 
   const canvas = page.locator('canvas');
@@ -56,19 +48,6 @@ test('Lampwarden draws through WebGL2, and its scripts move the warden after a k
   });
   expect(graphics, 'the game draws through WebGL2').not.toBeNull();
   test.info().annotations.push({ type: 'graphics', description: String(graphics) });
-
-  // The game starts at the title. Enter presses Start, and the game scene shows the courtyard
-  // from above, so most of the picture changes.
-  const title = await canvas.screenshot();
-  await canvas.focus();
-  await page.keyboard.down('Enter');
-  await expect
-    .poll(async () => changedShare(page, title, await canvas.screenshot()), {
-      timeout: 30_000,
-      intervals: [1000],
-    })
-    .toBeGreaterThan(0.2);
-  await page.keyboard.up('Enter');
 
   // The sky gets lighter at the start, so the test waits until the picture is still.
   let still = await canvas.screenshot();

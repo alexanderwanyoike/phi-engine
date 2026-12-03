@@ -21,11 +21,12 @@ interface StepGlobals {
 
 /**
  * Starts Lampwarden, and keeps the data of each script step in `lastStep` on the page. Then
- * Enter presses Start, the first button of the title, and the game scene starts.
+ * Enter presses Start, the first button of the title, and the game scene starts. Gives the keys
+ * that the game captures.
  */
-export const startLampwarden = async (page: Page): Promise<void> => {
+export const startLampwarden = async (page: Page): Promise<string[]> => {
   await openTestPage(page);
-  await page.evaluate(async () => {
+  const capturedKeys = await page.evaluate(async () => {
     const { phi } = window;
     const globals = globalThis as unknown as StepGlobals;
     const step = globals.__phiStep;
@@ -35,11 +36,12 @@ export const startLampwarden = async (page: Page): Promise<void> => {
       globals.titleEnded ||= globals.lastStep.phase === 'end_scene';
       return step(payload);
     };
-    await phi.start(phi.canvas, await phi.lampwarden(), {
+    const game = await phi.start(phi.canvas, await phi.lampwarden(), {
       onError: (error) => {
         throw error;
       },
     });
+    return game.capturedKeys();
   });
   await page.locator('canvas').focus();
   // A key must stay down for a frame, so the test releases it after the scene change.
@@ -48,6 +50,7 @@ export const startLampwarden = async (page: Page): Promise<void> => {
     .poll(() => page.evaluate(() => (globalThis as unknown as StepGlobals).titleEnded))
     .toBe(true);
   await page.keyboard.up('Enter');
+  return capturedKeys;
 };
 
 /** The data of the last script step. */
