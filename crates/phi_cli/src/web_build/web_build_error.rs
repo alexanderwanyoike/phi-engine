@@ -78,3 +78,20 @@ impl WebBuildError {
         move |source| Self::Io { path, source }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_phi_without_engine_files_or_source_says_to_use_a_release_phi() {
+        let message = WebBuildError::NoEngineSource {
+            root: PathBuf::from("/moved"),
+        }
+        .to_string();
+        assert!(
+            message.contains("release") && message.contains("repository"),
+            "no clear error: {message}"
+        );
+    }
+}
