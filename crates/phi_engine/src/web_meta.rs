@@ -9,8 +9,8 @@ pub struct WebMeta {
 }
 
 impl Default for WebMeta {
-    /// The limit that the browser games design sets for Lampwarden. The engine is most of
-    /// the download, so this limit also suits a small game.
+    /// The engine is most of the download, so this limit suits a small game. A game with
+    /// more content sets its own limit in `phi.toml`.
     fn default() -> Self {
         Self { max_gzip_kb: 1500 }
     }
