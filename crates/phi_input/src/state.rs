@@ -264,41 +264,22 @@ impl InputState {
             self.axes_curr.entry(name.clone()).or_insert(val);
         }
 
-        let actions = &mut self.actions_curr;
-        self.held_back_actions
-            .retain(|name| match actions.get_mut(name) {
-                Some(down) if *down => {
-                    *down = false;
-                    true
-                }
-                _ => false,
-            });
-        let axes = &mut self.axes_curr;
-        self.held_back_axes.retain(|name| match axes.get_mut(name) {
-            Some(value) if *value != 0.0 => {
-                *value = 0.0;
-                true
-            }
-            _ => false,
-        });
+        keep_held_back(&mut self.held_back_actions, &mut self.actions_curr, false);
+        keep_held_back(&mut self.held_back_axes, &mut self.axes_curr, 0.0);
     }
 
     /// Hides each action and axis of this frame that the player holds, except the named
     /// actions. A hidden action reads as released until the player releases it, so the press
     /// that closes a menu does not also act in the game. Call it after `evaluate_frame`.
     pub fn hold_back_actions(&mut self, except: &[&str]) {
-        for (name, down) in &mut self.actions_curr {
-            if *down && !except.contains(&name.as_str()) {
-                *down = false;
-                self.held_back_actions.insert(name.clone());
-            }
-        }
-        for (name, value) in &mut self.axes_curr {
-            if *value != 0.0 {
-                *value = 0.0;
-                self.held_back_axes.insert(name.clone());
-            }
-        }
+        let held = |name: &str| !except.contains(&name);
+        hold_back(
+            &mut self.held_back_actions,
+            &mut self.actions_curr,
+            false,
+            held,
+        );
+        hold_back(&mut self.held_back_axes, &mut self.axes_curr, 0.0, |_| true);
     }
 
     /// Commits current raw hardware states to previous-frame buffers at end of frame (`PostUpdate`).
@@ -325,4 +306,34 @@ impl InputState {
             last_device: self.last_device,
         }
     }
+}
+
+/// Hides each named value that is not released and that `held` accepts.
+fn hold_back<T: Copy + PartialEq>(
+    held_back: &mut HashSet<String>,
+    values: &mut HashMap<String, T>,
+    released: T,
+    held: impl Fn(&str) -> bool,
+) {
+    for (name, value) in values.iter_mut() {
+        if *value != released && held(name) {
+            *value = released;
+            held_back.insert(name.clone());
+        }
+    }
+}
+
+/// Keeps each held back value hidden while it is not released, and forgets the released ones.
+fn keep_held_back<T: Copy + PartialEq>(
+    held_back: &mut HashSet<String>,
+    values: &mut HashMap<String, T>,
+    released: T,
+) {
+    held_back.retain(|name| match values.get_mut(name) {
+        Some(value) if *value != released => {
+            *value = released;
+            true
+        }
+        _ => false,
+    });
 }
