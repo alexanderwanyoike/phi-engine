@@ -171,7 +171,7 @@ impl ScriptRuntime {
         let Some(SceneChange(scene)) = world.remove_resource::<SceneChange>() else {
             return;
         };
-        let Some(session) = &mut self.session else {
+        let Some(session) = self.running_session() else {
             return;
         };
         let result = session.change_scene(world, &scene);
