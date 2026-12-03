@@ -70,6 +70,11 @@ impl Game {
         Self::start_app(app)
     }
 
+    /// Starts in the entry scene of `phi.toml`, as a player does.
+    pub fn from_entry_scene() -> Self {
+        Self::start_app(app_in(None))
+    }
+
     fn start_app(mut app: App) -> Self {
         app.startup();
         let mut game = Self {
