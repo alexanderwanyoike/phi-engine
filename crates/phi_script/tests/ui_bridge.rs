@@ -324,3 +324,21 @@ fn the_text_scale_stays_after_a_reload_of_the_scripts() {
     let transform = app.world.get_component::<Transform2D>(entity).unwrap();
     assert_eq!(transform.z, 1.5, "the new scripts read the text scale");
 }
+
+#[test]
+fn a_change_that_a_new_range_refuses_does_not_stop_the_scripts() {
+    for focus_moves in [0, 1] {
+        let mut app = start("ui_stale_change");
+        let entity = add(&mut app, "RangeChanger", serde_json::json!({}));
+        run(&mut app, 3);
+        for _ in 0..focus_moves {
+            press(&mut app, "ui_down");
+        }
+
+        press(&mut app, "ui_right");
+
+        let transform = app.world.get_component::<Transform2D>(entity).unwrap();
+        assert_eq!(transform.position.x, 90.0, "the slider keeps its value");
+        assert_eq!(transform.position.y, 1.0, "the choice keeps its selection");
+    }
+}
