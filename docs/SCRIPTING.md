@@ -190,6 +190,7 @@ export class StatusDisplay extends Component {
 
 - The direction actions move the focus to the nearest control in that direction. At the last control, the focus stays. The first press of a direction gives the focus to the first control. On a focused slider or choice, left and right change the value and do not move the focus.
 - A held key or a held stick moves the focus again after 0.4 s, and then each 0.12 s.
+- A tap that goes down and up inside one frame is not lost. In that frame the action is pressed and `Input.actionJustPressed()` is true, and in the next frame `Input.actionJustReleased()` is true. Thus a quick tap moves the focus and presses a button. In a browser, a gamepad tap must last until the next frame, because the browser reads the gamepads once in each frame.
 - Tab and Shift+Tab are never UI keys. In a browser they move the focus out of the canvas, so the canvas is not a keyboard trap. The desktop uses the same keys.
 - When the mouse moves over a control, that control gets the focus. A mouse that does not move does not change the focus.
 - While a modal layer is visible, only the controls of the top modal layer can take the focus, and the first one gets it. The scripts do not see the game actions and axes. An action that the player holds while the modal layer is visible stays hidden until the player releases it, so the press that selects Resume does not also act in the game. The UI actions and `pause` stay visible.

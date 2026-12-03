@@ -8,6 +8,7 @@ mod focus_order;
 mod focus_repeat;
 mod focus_ring;
 mod focus_support;
+mod focus_tap;
 mod fonts;
 mod layout;
 mod overflow;

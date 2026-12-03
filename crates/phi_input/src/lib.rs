@@ -2,6 +2,7 @@
 //! per-game `InputMap` action/axis bindings (Godot/Unity style), and synthetic playtest overrides.
 
 mod action_map;
+mod button_states;
 mod devices;
 mod gamepad;
 mod input_device;
