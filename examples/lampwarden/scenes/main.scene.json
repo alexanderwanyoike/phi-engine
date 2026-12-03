@@ -3473,6 +3473,10 @@
         {
           "component": "NightResult",
           "props": {}
+        },
+        {
+          "component": "PauseMenu",
+          "props": {}
         }
       ]
     }
