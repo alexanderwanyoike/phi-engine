@@ -4,7 +4,7 @@ use phi_engine::prelude::{ProjectFolder, RpcDispatcher};
 use phi_engine::ui::UiFocus;
 use serde_json::{json, Value};
 
-use crate::game::{Game, FRAME, SCENE_CHANGE};
+use crate::game::{frames, Game, FRAME, SCENE_CHANGE};
 use crate::project::project_dir;
 
 /// Sends the playtest methods of RPC to the game.
@@ -26,8 +26,13 @@ impl Agent {
     }
 
     fn step(&mut self, game: &mut Game, seconds: f32) {
-        let count = (seconds / FRAME).round() as u32;
-        self.call(game, "playtest.step", json!({ "count": count }));
+        let count = frames(seconds);
+        self.call(
+            game,
+            "playtest.step",
+            json!({ "count": count, "dt": FRAME }),
+        );
+        game.assert_no_script_error();
     }
 
     /// Holds the action for one frame, and then releases it for one frame.
