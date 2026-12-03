@@ -43,7 +43,7 @@ We harden Phi Engine by **building real games** at every milestone.
 - [x] `phi build --web` makes the static files of a web game, and CI checks the gzip size of Lampwarden
 - [x] Loader page with Play, progress, errors and the content security policy
 - [x] Test hooks (`stepFixed`, `state`, `capture`): CI plays the recorded desktop input of Lampwarden in a browser until the win and compares each state with the desktop
-- [x] The website plays Lampwarden in a frame after Play. The site build makes the web build of the game, and a Playwright test plays it on the built site before each deployment
+- [x] The home page opens Lampwarden in a frame after Play. The site build makes the web build of the game, and a Playwright test plays it on the built site before each deployment
 - [ ] Give the font files of `phi.toml` to a web game at its start (`phi build --web` already copies them and `OFL.txt`)
 
 ## Milestone 3 — Dogfood Game #3: *LAN & Dedicated Server Multiplayer*
