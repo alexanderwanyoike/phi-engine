@@ -48,3 +48,44 @@ fn check_version(text: &str) -> Result<(), ScriptError> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_minimum_version_and_later_versions_pass() {
+        for version in ["1.1.30", "1.2.0", "2.0.0-canary.1+abc"] {
+            assert!(check_version(version).is_ok(), "{version}");
+        }
+    }
+
+    #[test]
+    fn an_older_version_gives_both_versions_and_the_upgrade_command() {
+        let message = check_version("1.1.29").unwrap_err().to_string();
+        for text in ["1.1.30", "gives 1.1.29", "bun upgrade"] {
+            assert!(message.contains(text), "{message}");
+        }
+    }
+
+    #[test]
+    fn text_that_is_not_a_version_gives_the_text() {
+        let error = check_version("not a version").unwrap_err();
+        assert!(
+            matches!(&error, ScriptError::BunVersionUnknown(text) if text == "not a version"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_missing_program_gives_the_install_commands() {
+        let message = start_error(std::io::ErrorKind::NotFound.into()).to_string();
+        for text in [
+            "curl -fsSL https://bun.com/install | bash",
+            "powershell -c \"irm bun.sh/install.ps1|iex\"",
+            "open a new terminal",
+        ] {
+            assert!(message.contains(text), "{message}");
+        }
+    }
+}
