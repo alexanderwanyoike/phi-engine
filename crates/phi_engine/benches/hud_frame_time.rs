@@ -96,7 +96,9 @@ fn lampwarden_without_glooms() -> App {
             .unwrap();
         for night in scripts.0.iter_mut().filter(|s| s.component == "Night") {
             night.props.insert("glooms".to_owned(), 0.into());
-            night.props.insert("extraGloomsEachNight".to_owned(), 0.into());
+            night
+                .props
+                .insert("extraGloomsEachNight".to_owned(), 0.into());
         }
     }
     app.startup();
@@ -112,7 +114,9 @@ fn step(app: &mut App, controls: &mut ReplayInput) {
         Vec3::ZERO
     };
     controls.axes.insert("move_x".to_owned(), direction.x);
-    controls.axes.insert("move_forward".to_owned(), -direction.z);
+    controls
+        .axes
+        .insert("move_forward".to_owned(), -direction.z);
     controls.step_fixed(app);
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
     assert!(runtime.last_error().is_none(), "{:?}", runtime.last_error());
