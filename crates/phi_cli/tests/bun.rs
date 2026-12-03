@@ -31,8 +31,12 @@ fn work_folder(name: &str) -> PathBuf {
 
 /// Writes a Bun that gives only a version.
 fn fake_bun(work: &Path, version: &str) {
+    fake_bun_script(work, &format!("echo {version}"));
+}
+
+fn fake_bun_script(work: &Path, script: &str) {
     let bun = work.join("bin/bun");
-    fs::write(&bun, format!("#!/bin/sh\necho {version}\n")).expect("the fake Bun");
+    fs::write(&bun, format!("#!/bin/sh\n{script}\n")).expect("the fake Bun");
     fs::set_permissions(&bun, fs::Permissions::from_mode(0o755)).expect("an executable");
 }
 
@@ -144,5 +148,18 @@ fn a_web_build_with_an_old_bun_says_to_upgrade_it() {
     assert!(
         !work.join("web").exists(),
         "the build made the output folder"
+    );
+}
+
+#[test]
+fn a_bun_that_fails_without_a_message_gives_its_exit_code() {
+    let work = work_folder("run_failing");
+    fake_bun_script(&work, "exit 3");
+    let output = run(&work);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    assert!(
+        stderr.contains("`bun --version`") && stderr.contains("exit status: 3"),
+        "{stderr}"
     );
 }
