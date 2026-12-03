@@ -15,7 +15,7 @@ export class TitleMenu extends Component {
   override onStart(): void {
     const items = [
       new Text('Lampwarden', { size: 'title' }),
-      new Text('Light the five lamps before your oil runs out.'),
+      new Text('Light the lamps before your oil runs out.'),
       new Button('Start', () => Scene.change(GAME_SCENE)),
       new Button('Settings', () => this.settings.open()),
     ];
