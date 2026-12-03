@@ -114,6 +114,19 @@ test('before Play, the page shows the screenshot, Play and the controls, and loa
   ]);
 });
 
+test('with ?play in the URL, the game starts with no Play selection and the focus on the canvas', async ({
+  page,
+}) => {
+  await countSteps(page);
+
+  await page.goto(`${LOADER}?play`);
+
+  await expectGameRuns(page);
+  await expect(playButton(page)).toHaveCount(0);
+  await expect(page.getByRole('alert')).toBeHidden();
+  await expect(page.locator('canvas')).toBeFocused();
+});
+
 test('Play shows the progress in bytes, and then the game starts with the focus on the canvas', async ({
   page,
   request,
@@ -348,5 +361,18 @@ test.describe('on a phone', () => {
     await expect(page.getByText('This game needs a keyboard or a gamepad.')).toBeVisible();
     await expect(playButton(page)).toHaveCount(0);
     await expectNoSideScroll(page);
+  });
+
+  test('with ?play in the URL, the page still says that the game needs a keyboard or a gamepad, and loads no engine file', async ({
+    page,
+  }) => {
+    const requested: string[] = [];
+    page.on('request', (request) => requested.push(new URL(request.url()).pathname));
+
+    await page.goto(`${LOADER}?play`);
+
+    await expect(page.getByText('This game needs a keyboard or a gamepad.')).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    expect(requested.filter((path) => path.includes('phi_web'))).toEqual([]);
   });
 });
