@@ -19,6 +19,8 @@ export interface GameHandle {
 export interface SteppedGame extends GameHandle {
   stepFixed(input: ReplayInput): Promise<void>;
   state(): Promise<GameState>;
+  /** A PNG file of the frame, read back from the GPU. */
+  capture(): Promise<Uint8Array>;
 }
 
 /** What `page/index.html` gives the tests on `window.phi`. */
