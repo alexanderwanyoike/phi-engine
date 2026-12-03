@@ -10,6 +10,7 @@ use crate::bridge::{
 };
 use crate::command_error::CommandError;
 use crate::quit_control::QuitControl;
+use crate::scene_change::SceneChange;
 use crate::script_ui::ScriptUi;
 use crate::wire_viewport::WireViewport;
 use crate::{ScriptError, ScriptHost};
@@ -61,6 +62,9 @@ impl ScriptSession {
         scene: &SceneDocument,
     ) -> Result<Vec<CommandError>, ScriptError> {
         let ended = self.step(world, "end_scene");
+        // An onDestroy() cannot know that the scene ends, so its request for a scene, such as
+        // the next level when a boss goes, must not replace the scene that loads now.
+        world.remove_resource::<SceneChange>();
         if let Some(tree) = world.get_resource_mut::<UiTree>() {
             std::mem::take(&mut self.ui).remove_all(tree);
         }
