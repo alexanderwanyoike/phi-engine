@@ -96,6 +96,8 @@ pub struct HdrPipeline {
     ui_pass: UiPass,
 
     targets: RenderTargets,
+    /// SPIKE: the GPU time of each pass, from timestamp queries.
+    profiler: wgpu_profiler::GpuProfiler,
 }
 
 impl HdrPipeline {
@@ -293,7 +295,7 @@ impl HdrPipeline {
             depth_stencil: None,
             multisample: wgpu::MultisampleState::default(),
             multiview: None,
-            cache: None,
+            cache: crate::spike::pipeline_cache(),
         });
 
         let sprite_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -327,7 +329,7 @@ impl HdrPipeline {
             depth_stencil: None,
             multisample: wgpu::MultisampleState::default(),
             multiview: None,
-            cache: None,
+            cache: crate::spike::pipeline_cache(),
         });
 
         let bloom_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -376,7 +378,7 @@ impl HdrPipeline {
                 depth_stencil: None,
                 multisample: wgpu::MultisampleState::default(),
                 multiview: None,
-                cache: None,
+                cache: crate::spike::pipeline_cache(),
             })
         };
 
@@ -413,7 +415,7 @@ impl HdrPipeline {
             depth_stencil: None,
             multisample: wgpu::MultisampleState::default(),
             multiview: None,
-            cache: None,
+            cache: crate::spike::pipeline_cache(),
         });
 
         let ui_pass = UiPass::new(device, queue, output_format);
@@ -446,6 +448,12 @@ impl HdrPipeline {
             post_pipeline,
             ui_pass,
             targets,
+            profiler: wgpu_profiler::GpuProfiler::new(wgpu_profiler::GpuProfilerSettings {
+                enable_debug_groups: false,
+                max_num_pending_frames: 4,
+                ..Default::default()
+            })
+            .expect("spike profiler settings"),
         }
     }
 
@@ -730,9 +738,11 @@ impl HdrPipeline {
         });
 
         let has_3d = Pass3D::has_3d_content(world);
+        let frame_query = self.profiler.begin_query("frame", &mut encoder, device);
 
         // Stage 1A: Optional 3D Forward+ PBR Pass into HDR target + depth buffer
         if has_3d {
+            let query = self.profiler.begin_query("3d", &mut encoder, device);
             self.pass_3d.render(
                 &mut encoder,
                 queue,
@@ -741,10 +751,12 @@ impl HdrPipeline {
                 &self.targets.depth_view,
                 aspect,
             );
+            self.profiler.end_query(&mut encoder, query);
         }
 
         // Stage 1B: 2D Grid + Instanced Analytical SDF/Sprite Pass (blends over 3D if both active)
         if !has_3d || !instances.is_empty() {
+            let query = self.profiler.begin_query("2d", &mut encoder, device);
             let load_op = if has_3d {
                 wgpu::LoadOp::Load
             } else {
@@ -782,10 +794,13 @@ impl HdrPipeline {
                 rpass.set_vertex_buffer(0, self.instance_buf.slice(..));
                 rpass.draw(0..6, 0..instances.len() as u32);
             }
+            drop(rpass);
+            self.profiler.end_query(&mut encoder, query);
         }
 
         // Stage 2 & 3: Physically-based 5-level Mip-Chain Bloom
         if pp.bloom_enabled {
+            let query = self.profiler.begin_query("bloom", &mut encoder, device);
             {
                 let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("phi_bloom_prefilter_pass"),
@@ -848,9 +863,11 @@ impl HdrPipeline {
                 rpass.set_bind_group(0, bg, &[]);
                 rpass.draw(0..3, 0..1);
             }
+            self.profiler.end_query(&mut encoder, query);
         }
 
         // Stage 4: Composite + ACES Filmic Tonemapping + Vibrance/Saturation
+        let query = self.profiler.begin_query("tonemap", &mut encoder, device);
         {
             let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("phi_postprocess_pass"),
@@ -871,7 +888,10 @@ impl HdrPipeline {
             rpass.draw(0..3, 0..1);
         }
 
+        self.profiler.end_query(&mut encoder, query);
+
         // Stage 5: Interface shapes and text in sRGB colours, over the tonemapped picture
+        let query = self.profiler.begin_query("ui", &mut encoder, device);
         let size = (self.targets.width, self.targets.height);
         match self
             .ui_pass
@@ -893,6 +913,19 @@ impl HdrPipeline {
             }
         }
 
+        self.profiler.end_query(&mut encoder, query);
+        self.profiler.end_query(&mut encoder, frame_query);
+        self.profiler.resolve_queries(&mut encoder);
         queue.submit(Some(encoder.finish()));
+        if let Err(error) = self.profiler.end_frame() {
+            tracing::debug!(target: "phi_spike", %error, "spike: profiler frame dropped");
+        }
+    }
+
+    /// SPIKE: the GPU pass times of the oldest finished frame.
+    pub fn spike_pass_times(&mut self, queue: &wgpu::Queue) -> Option<crate::spike::PassTimes> {
+        self.profiler
+            .process_finished_frame(queue.get_timestamp_period())
+            .map(|results| crate::spike::PassTimes::from_results(&results))
     }
 }

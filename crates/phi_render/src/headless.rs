@@ -37,12 +37,13 @@ impl HeadlessRenderer {
         let (device, queue) = pollster::block_on(adapter.request_device(
             &wgpu::DeviceDescriptor {
                 label: Some("phi_headless_device"),
-                required_features: wgpu::Features::empty(),
+                required_features: crate::spike::features(adapter),
                 required_limits: crate::gpu::required_limits(adapter.limits()),
                 memory_hints: wgpu::MemoryHints::Performance,
             },
             None,
         ))?;
+        crate::spike::load_pipeline_cache(&device);
 
         let format = wgpu::TextureFormat::Rgba8UnormSrgb;
         let pipeline = HdrPipeline::new(&device, &queue, format, w, h);
@@ -72,6 +73,27 @@ impl HeadlessRenderer {
             width: w,
             height: h,
         })
+    }
+
+    /// SPIKE: draws one frame into the output texture with no readback, and gives the
+    /// submission so that the caller can limit the frames in flight.
+    pub fn spike_render_frame(&mut self, world: &mut World) -> wgpu::SubmissionIndex {
+        self.pipeline
+            .render_world(&self.device, &self.queue, world, &self.output_view);
+        // An empty submit gives the index of the frame submit, which render_world made.
+        self.queue.submit(std::iter::empty())
+    }
+
+    /// SPIKE: waits until the GPU has done the submission.
+    pub fn spike_wait(&self, submission: wgpu::SubmissionIndex) {
+        self.device
+            .poll(wgpu::Maintain::WaitForSubmissionIndex(submission));
+    }
+
+    /// SPIKE: the GPU pass times of the oldest finished frame.
+    pub fn spike_pass_times(&mut self) -> Option<crate::spike::PassTimes> {
+        self.device.poll(wgpu::Maintain::Poll);
+        self.pipeline.spike_pass_times(&self.queue)
     }
 
     pub fn dimensions(&self) -> (u32, u32) {

@@ -2,10 +2,15 @@
 //! window host, headless runner, and re-exports of the core kernel and official plugins.
 
 #[cfg(not(target_arch = "wasm32"))]
+mod bench;
+#[cfg(not(target_arch = "wasm32"))]
 mod desktop_listener;
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop_start;
+#[cfg(feature = "basic")]
+mod cpu_window;
 mod focus_pause;
+mod host_renderer;
 #[cfg(not(target_arch = "wasm32"))]
 mod font_files;
 #[cfg(target_arch = "wasm32")]
@@ -96,6 +101,7 @@ pub mod prelude {
     pub use phi_net::{NetClient, NetMessage, NetServer, ReplicatedEntity};
     #[cfg(all(feature = "live_tools", not(target_arch = "wasm32")))]
     pub use phi_net::{NetServerPlugin, UdpTransport};
+    #[cfg(feature = "gpu")]
     pub use phi_render::{HeadlessRenderer, WindowedRenderer};
     #[cfg(feature = "live_tools")]
     pub use phi_rpc::{ProjectFolder, RpcClient, RpcDispatcher, RpcSession, RpcTcpServer};

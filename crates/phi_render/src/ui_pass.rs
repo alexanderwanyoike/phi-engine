@@ -87,7 +87,7 @@ impl UiPass {
             depth_stencil: None,
             multisample: wgpu::MultisampleState::default(),
             multiview: None,
-            cache: None,
+            cache: crate::spike::pipeline_cache(),
         });
 
         Self {
@@ -153,7 +153,7 @@ impl UiPass {
         draw_list: &UiDrawList,
         output_view: &wgpu::TextureView,
         size: (u32, u32),
-    ) -> Result<(), glyphon::RenderError> {
+    ) -> Result<(), crate::ui_text::TextRenderError> {
         let mut shapes = Vec::new();
         let mut layer_ranges = Vec::with_capacity(draw_list.layers.len());
         for layer in &draw_list.layers {

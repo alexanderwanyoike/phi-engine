@@ -8,7 +8,11 @@ license.workspace = true
 phi_core.workspace = true
 phi_scene.workspace = true
 phi_ui.workspace = true
-glyphon.workspace = true
+glyphon = { workspace = true, optional = true }
+wgpu-profiler = { workspace = true, optional = true }
+# SPIKE: the CPU renderer draws text with swash.
+cosmic-text = { workspace = true, features = ["swash"] }
+web-time.workspace = true
 glam.workspace = true
 bytemuck.workspace = true
 winit.workspace = true
@@ -18,8 +22,16 @@ thiserror.workspace = true
 tracing.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-wgpu = { workspace = true, features = ["default"] }
+wgpu = { workspace = true, features = ["default"], optional = true }
 
 # docs/adr/0004-webgl2-first-on-the-web.md gives the reason for WebGL2 in place of WebGPU.
+# SPIKE: scripts/spike/web-variant.sh changes "webgl" to "webgpu" for the Full web build.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-wgpu = { workspace = true, features = ["webgl"] }
+wgpu = { workspace = true, features = ["webgl"], optional = true }
+
+[features]
+default = ["gpu_text"]
+# SPIKE: without gpu, phi_render has only the CPU renderer (the Basic level). gpu without
+# gpu_text draws no interface text, to measure the wasm size of glyphon.
+gpu = ["dep:wgpu", "dep:wgpu-profiler"]
+gpu_text = ["gpu", "dep:glyphon"]

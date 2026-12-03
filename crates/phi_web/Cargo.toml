@@ -18,8 +18,21 @@ wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
 web-sys = { workspace = true, features = ["HtmlCanvasElement", "console"] }
 serde_json = { workspace = true, optional = true }
+# SPIKE: size probes. Each one adds a library that the engine may use, to measure its cost.
+naga_oil = { version = "0.16", optional = true, default-features = false }
+vello_cpu = { version = "0.4", optional = true }
+vello = { version = "0.4.1", optional = true }
+wgpu = { workspace = true, optional = true }
 
 [features]
+default = ["gpu_text"]
+# SPIKE: the Standard and Full levels (wgpu), or the Basic level (CPU renderer, no wgpu).
+gpu = ["phi_engine/gpu"]
+gpu_text = ["phi_engine/gpu_text"]
+basic = ["phi_engine/basic"]
+probe_naga_oil = ["dep:naga_oil"]
+probe_vello_cpu = ["dep:vello_cpu"]
+probe_vello = ["dep:vello", "dep:wgpu"]
 # stepFixed, state and capture for the browser tests (scripts/build-web-test-hooks.sh).
 # phi build --web leaves them out.
 test_hooks = ["phi_engine/test_hooks", "dep:serde_json"]

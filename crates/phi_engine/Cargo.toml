@@ -26,13 +26,23 @@ tracing-subscriber.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 pollster.workspace = true
+# SPIKE: the Basic level window.
+softbuffer = { version = "0.4", optional = true }
+image.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen-futures.workspace = true
-web-sys = { workspace = true, features = ["HtmlCanvasElement"] }
+web-sys = { workspace = true, features = ["HtmlCanvasElement", "CanvasRenderingContext2d", "ImageData"] }
+wasm-bindgen.workspace = true
+js-sys.workspace = true
 
 [features]
-default = ["live_tools"]
+default = ["live_tools", "gpu_text"]
+# SPIKE: the wgpu renderer. The Basic web build leaves it out.
+gpu = ["phi_render/gpu"]
+gpu_text = ["gpu", "phi_render/gpu_text"]
+# SPIKE: the window draws with the CPU renderer (Basic level).
+basic = ["dep:softbuffer"]
 # The RPC server, MCP and netcode. The web build turns this off.
 live_tools = ["dep:phi_net", "dep:phi_rpc", "dep:phi_mcp"]
 # The hooks that the browser tests use to step a game in a page. A shipped web build does

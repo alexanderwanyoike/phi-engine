@@ -1,6 +1,6 @@
 //! Minimal non-plugin ECS kernel, math types, scheduling stages, and plugin trait for Phi Engine.
 
-mod app;
+pub mod app;
 mod entity;
 mod math;
 mod world;

@@ -5,6 +5,8 @@ use phi_ui::{UiColor, UiDrawList, UiFonts, UiLayout};
 
 use crate::ui_text_error::UiTextError;
 
+pub(crate) type TextRenderError = glyphon::RenderError;
+
 /// Draws the text of the interface layers with `glyphon`. Each layer has its own text renderer,
 /// so that the shapes of a later layer draw over the text of an earlier layer.
 pub(crate) struct UiText {
@@ -99,7 +101,7 @@ impl UiText {
         &self,
         layer: usize,
         rpass: &mut wgpu::RenderPass<'_>,
-    ) -> Result<(), glyphon::RenderError> {
+    ) -> Result<(), TextRenderError> {
         match self.renderers.get(layer) {
             Some(renderer) if self.ready.get(layer) == Some(&true) => {
                 renderer.render(&self.atlas, &self.viewport, rpass)

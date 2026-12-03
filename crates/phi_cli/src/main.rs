@@ -60,7 +60,21 @@ fn handle_run(args: &[String]) {
 }
 
 fn run_mode(args: &[String]) -> Result<RunMode, String> {
-    Ok(if args.iter().any(|a| a == "--mcp") {
+    let value_of = |name: &str| {
+        args.iter()
+            .position(|a| a == name)
+            .and_then(|i| args.get(i + 1))
+    };
+    Ok(if let Some(seconds) = value_of("--bench") {
+        RunMode::Bench {
+            seconds: seconds.parse().map_err(|_| "--bench needs seconds".to_owned())?,
+            size: value_of("--size")
+                .map(|s| parse_screenshot_size(s))
+                .transpose()?,
+            window: args.iter().any(|a| a == "--window"),
+            screenshot: value_of("--bench-screenshot").map(PathBuf::from),
+        }
+    } else if args.iter().any(|a| a == "--mcp") {
         RunMode::McpStdio
     } else if let Some(pos) = args.iter().position(|a| a == "--screenshot") {
         let output_path = args

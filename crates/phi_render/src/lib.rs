@@ -2,23 +2,44 @@
 //! mip-chain bloom, ACES filmic tonemapping, vibrance/saturation grading, interface elements,
 //! and headless PNG capture.
 
+#[cfg(feature = "gpu")]
 mod gpu;
+#[cfg(feature = "gpu")]
 mod headless;
 mod mesh_gen;
+#[cfg(feature = "gpu")]
 mod pass_3d;
+#[cfg(feature = "gpu")]
 mod pipeline_hdr;
+#[cfg(feature = "gpu")]
 mod png_file;
+#[cfg(feature = "gpu")]
 mod readback;
+pub mod spike;
+pub mod spike_cpu;
+#[cfg(feature = "gpu")]
 mod surface_formats;
+#[cfg(feature = "gpu")]
 mod ui_pass;
+#[cfg(feature = "gpu")]
 mod ui_screen_uniform;
+#[cfg(feature = "gpu")]
 mod ui_shape_instance;
+#[cfg(feature = "gpu_text")]
 mod ui_text;
+#[cfg(all(feature = "gpu", not(feature = "gpu_text")))]
+#[path = "ui_text_stub.rs"]
+mod ui_text;
+#[cfg(feature = "gpu")]
 mod ui_text_error;
+#[cfg(feature = "gpu")]
 mod windowed;
 
+#[cfg(feature = "gpu")]
 pub use headless::HeadlessRenderer;
+#[cfg(feature = "gpu")]
 pub use pipeline_hdr::HdrPipeline;
+#[cfg(feature = "gpu")]
 pub use windowed::WindowedRenderer;
 
 use thiserror::Error;
@@ -27,23 +48,29 @@ use thiserror::Error;
 pub enum RenderError {
     #[error("no compatible GPU adapter found")]
     NoAdapter,
+    #[cfg(feature = "gpu")]
     #[error("failed to request GPU device: {0}")]
     RequestDevice(#[from] wgpu::RequestDeviceError),
+    #[cfg(feature = "gpu")]
     #[error("surface error: {0}")]
     Surface(#[from] wgpu::SurfaceError),
+    #[cfg(feature = "gpu")]
     #[error("failed to create surface: {0}")]
     CreateSurface(#[from] wgpu::CreateSurfaceError),
+    #[error("the CPU renderer cannot draw to the window: {0}")]
+    CpuPresent(String),
     #[error("the GPU adapter cannot draw to the window surface")]
     UnsupportedSurface,
     #[error("failed to save image: {0}")]
     Image(#[from] image::ImageError),
     #[error("GPU readback failed")]
     ReadbackFailed,
+    #[cfg(feature = "gpu")]
     #[error("the GPU readback needs a frame with 8-bit RGBA or BGRA pixels, not {0:?}")]
     ReadbackFormat(wgpu::TextureFormat),
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "gpu"))]
 mod tests {
     use super::*;
     use phi_core::{Color, Transform2D, Transform3D, Vec3, World};

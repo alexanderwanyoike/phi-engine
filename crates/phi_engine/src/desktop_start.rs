@@ -26,6 +26,19 @@ pub(crate) fn run_windowed_with_rpc(app: App, config: WindowConfig, rpc_server: 
     run_host(event_loop, host);
 }
 
+/// SPIKE: opens the window and records each frame, see `bench.rs`.
+pub(crate) fn run_windowed_bench(
+    app: App,
+    config: WindowConfig,
+    launch: std::time::Instant,
+    seconds: f64,
+) {
+    let event_loop = new_event_loop();
+    let mut host = new_host(app, config, &event_loop);
+    host.start_bench(crate::bench::BenchRecorder::new(launch, seconds));
+    run_host(event_loop, host);
+}
+
 fn new_event_loop() -> EventLoop<HostEvent> {
     EventLoop::with_user_event()
         .build()

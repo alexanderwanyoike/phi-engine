@@ -73,6 +73,16 @@ impl App {
     where
         F: FnMut(&mut World) + 'static,
     {
+        #[cfg(not(target_arch = "wasm32"))]
+        let system = {
+            let name = std::any::type_name::<F>();
+            let mut system = system;
+            move |world: &mut World| {
+                let start = std::time::Instant::now();
+                system(world);
+                spike_system_times::record(name, start.elapsed().as_secs_f64() * 1000.0);
+            }
+        };
         self.stages.entry(stage).or_default().push(Box::new(system));
         self
     }
@@ -129,11 +139,54 @@ impl App {
     }
 
     fn run_stage(&mut self, stage: Stage) {
+        #[cfg(not(target_arch = "wasm32"))]
+        let _stage_timer = spike_system_times::StageTimer::new(match stage {
+            Stage::Startup => "stage Startup",
+            Stage::PreUpdate => "stage PreUpdate",
+            Stage::FixedUpdate => "stage FixedUpdate (all steps)",
+            Stage::Update => "stage Update",
+            Stage::PostUpdate => "stage PostUpdate",
+            Stage::Render => "stage Render",
+        });
         if let Some(mut systems) = self.stages.remove(&stage) {
             for sys in &mut systems {
                 sys(&mut self.world);
             }
             self.stages.insert(stage, systems);
         }
+    }
+}
+
+/// SPIKE (renderer choice spike, never merged): the time of each system in the last ticks.
+#[cfg(not(target_arch = "wasm32"))]
+pub mod spike_system_times {
+    use std::cell::RefCell;
+
+    thread_local! {
+        static TIMES: RefCell<Vec<(&'static str, f64)>> = const { RefCell::new(Vec::new()) };
+    }
+
+    pub(crate) fn record(name: &'static str, ms: f64) {
+        TIMES.with(|times| times.borrow_mut().push((name, ms)));
+    }
+
+    /// Records the time of a stage when it drops.
+    pub(crate) struct StageTimer(&'static str, std::time::Instant);
+
+    impl StageTimer {
+        pub(crate) fn new(name: &'static str) -> Self {
+            Self(name, std::time::Instant::now())
+        }
+    }
+
+    impl Drop for StageTimer {
+        fn drop(&mut self) {
+            record(self.0, self.1.elapsed().as_secs_f64() * 1000.0);
+        }
+    }
+
+    /// Takes the times since the last call.
+    pub fn take() -> Vec<(&'static str, f64)> {
+        TIMES.with(|times| std::mem::take(&mut *times.borrow_mut()))
     }
 }

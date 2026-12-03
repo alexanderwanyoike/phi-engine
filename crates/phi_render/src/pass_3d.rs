@@ -142,7 +142,7 @@ impl Pass3D {
             }),
             multisample: wgpu::MultisampleState::default(),
             multiview: None,
-            cache: None,
+            cache: crate::spike::pipeline_cache(),
         });
 
         let scene_buf = device.create_buffer(&wgpu::BufferDescriptor {
@@ -241,7 +241,7 @@ impl Pass3D {
             }),
             multisample: wgpu::MultisampleState::default(),
             multiview: None,
-            cache: None,
+            cache: crate::spike::pipeline_cache(),
         });
 
         let instance_buf = device.create_buffer(&wgpu::BufferDescriptor {

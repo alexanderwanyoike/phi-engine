@@ -29,6 +29,13 @@ pub enum RunMode {
     },
     #[cfg(feature = "live_tools")]
     McpStdio,
+    /// SPIKE: `--bench <seconds>`, see `bench.rs`.
+    Bench {
+        seconds: f64,
+        size: Option<(u32, u32)>,
+        window: bool,
+        screenshot: Option<PathBuf>,
+    },
 }
 
 /// Initializes clean stderr logging (keeping stdout 100% pure for `--mcp`).
@@ -44,6 +51,7 @@ pub fn init_logging() {
 
 /// Loads and runs a Phi game project directory (`phi.toml` + `scenes/` + `scripts/`).
 pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), ProjectError> {
+    let launch = std::time::Instant::now();
     init_logging();
     let project_dir = project_dir.as_ref();
     let project = LoadedProject::load(project_dir)?;
@@ -96,6 +104,27 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
                 sounds_triggered = audio.total_played,
                 "Rendered headless screenshot"
             );
+        }
+        RunMode::Bench {
+            seconds,
+            size,
+            window,
+            screenshot,
+        } => {
+            let config = project.window_config();
+            let size = size.unwrap_or((config.width, config.height));
+            if window {
+                let app = project.build_app(true)?;
+                let config = WindowConfig {
+                    width: size.0,
+                    height: size.1,
+                    ..config
+                };
+                crate::desktop_start::run_windowed_bench(app, config, launch, seconds);
+            } else {
+                let app = project.build_app(true)?;
+                crate::bench::run_offscreen(app, launch, seconds, size, screenshot.as_deref());
+            }
         }
         RunMode::Windowed => {
             let app = project.build_app(false)?;

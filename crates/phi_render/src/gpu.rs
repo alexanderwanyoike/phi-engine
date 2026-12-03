@@ -25,8 +25,14 @@ pub(crate) fn headless_adapter() -> Option<&'static wgpu::Adapter> {
 }
 
 fn choose_headless_adapter() -> Option<wgpu::Adapter> {
-    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::default());
-    pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+    let instance = crate::spike::instance();
+    #[cfg(not(target_arch = "wasm32"))]
+    crate::spike::log_adapters(&instance);
+    if let Some(adapter) = crate::spike::named_adapter(&instance, None) {
+        crate::spike::log_chosen(&adapter, "PHI_SPIKE_ADAPTER");
+        return Some(adapter);
+    }
+    let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
         power_preference: wgpu::PowerPreference::HighPerformance,
         compatible_surface: None,
         force_fallback_adapter: false,
@@ -37,7 +43,11 @@ fn choose_headless_adapter() -> Option<wgpu::Adapter> {
             compatible_surface: None,
             force_fallback_adapter: true,
         }))
-    })
+    });
+    if let Some(adapter) = adapter.as_ref() {
+        crate::spike::log_chosen(adapter, "request_adapter HighPerformance");
+    }
+    adapter
 }
 
 /// The device limits that a renderer asks for on an adapter with these limits.

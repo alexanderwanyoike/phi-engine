@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use phi_core::{App, Vec2};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
-use phi_render::WindowedRenderer;
+use crate::host_renderer::HostRenderer;
 #[cfg(feature = "live_tools")]
 use phi_rpc::RpcTcpServer;
 use phi_ui::UiViewport;
@@ -29,7 +29,7 @@ pub(crate) struct WindowedHost<L: HostListener> {
     proxy: EventLoopProxy<HostEvent>,
     listener: L,
     window: Option<Arc<Window>>,
-    renderer: Option<WindowedRenderer>,
+    renderer: Option<HostRenderer>,
     last_frame: Instant,
     window_size: (f32, f32),
     focus: FocusPause,
@@ -38,6 +38,18 @@ pub(crate) struct WindowedHost<L: HostListener> {
     /// False when only the test hooks step the game.
     #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
     takes_own_steps: bool,
+    /// SPIKE: records each frame for `phi run --bench --window`.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) bench: Option<crate::bench::BenchRecorder>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl<L: HostListener> WindowedHost<L> {
+    /// SPIKE: records each frame, with no focus pause, for `phi run --bench --window`.
+    pub(crate) fn start_bench(&mut self, recorder: crate::bench::BenchRecorder) {
+        self.bench = Some(recorder);
+        self.focus = FocusPause::remote_controlled();
+    }
 }
 
 impl<L: HostListener> WindowedHost<L> {
@@ -63,6 +75,8 @@ impl<L: HostListener> WindowedHost<L> {
             rpc_server: None,
             #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
             takes_own_steps: true,
+            #[cfg(not(target_arch = "wasm32"))]
+            bench: None,
         }
     }
 
@@ -96,6 +110,25 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             HostEvent::RendererReady(Ok(mut renderer)) => {
                 // The window can change size while the GPU device starts.
                 renderer.resize(self.window_size.0 as u32, self.window_size.1 as u32);
+                #[cfg(not(target_arch = "wasm32"))]
+                if let Some(bench) = self.bench.as_mut() {
+                    bench.renderer_init_ms = bench.now_s() * 1000.0;
+                    bench.note("mode", serde_json::json!("window"));
+                    bench.note(
+                        "present_mode",
+                        serde_json::json!(format!("{:?}", renderer.spike_present_mode())),
+                    );
+                    bench.note(
+                        "size",
+                        serde_json::json!([self.window_size.0, self.window_size.1]),
+                    );
+                }
+                #[cfg(all(target_arch = "wasm32", not(feature = "basic")))]
+                let _ = js_sys::Reflect::set(
+                    &js_sys::global(),
+                    &"__phiSpikeAdapter".into(),
+                    &renderer.spike_adapter.clone().into(),
+                );
                 self.renderer = Some(*renderer);
                 self.last_frame = Instant::now();
                 if let Some(window) = self.window.as_ref() {
@@ -163,6 +196,10 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 }
             }
             // The game starts when its renderer is ready.
+            #[cfg(not(target_arch = "wasm32"))]
+            WindowEvent::RedrawRequested if self.renderer.is_some() && self.bench.is_some() => {
+                self.bench_frame(event_loop);
+            }
             WindowEvent::RedrawRequested if self.renderer.is_some() => {
                 let now = Instant::now();
                 let dt = (now - self.last_frame).as_secs_f32().clamp(0.001, 0.05);
@@ -193,12 +230,64 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     if let Err(err) = renderer.render(&mut self.app.world) {
                         tracing::warn!(%err, "Frame render error");
                     }
+                    // SPIKE: gives the page the GPU pass times, if the backend has timestamps.
+                    #[cfg(target_arch = "wasm32")]
+                    if let Some(times) = renderer.spike_pass_times() {
+                        let list = js_sys::Array::new();
+                        for (label, ms) in times.passes {
+                            list.push(&label.into());
+                            list.push(&ms.into());
+                        }
+                        let _ = js_sys::Reflect::set(
+                            &js_sys::global(),
+                            &"__phiPassTimes".into(),
+                            &list,
+                        );
+                    }
                 }
                 if let Some(win) = self.window.as_ref() {
                     win.request_redraw();
                 }
             }
             _ => {}
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl<L: HostListener> WindowedHost<L> {
+    /// SPIKE: one frame of `phi run --bench --window`, with the times of each part.
+    fn bench_frame(&mut self, event_loop: &ActiveEventLoop) {
+        let (Some(bench), Some(renderer)) = (self.bench.as_mut(), self.renderer.as_mut()) else {
+            return;
+        };
+        let start = std::time::Instant::now();
+        let dt = (start - self.last_frame).as_secs_f32().clamp(0.001, 0.05);
+        self.last_frame = start;
+        bench.play_input(&mut self.app);
+        self.app.tick(dt);
+        let ticked = std::time::Instant::now();
+        if let Err(err) = renderer.render(&mut self.app.world) {
+            tracing::warn!(%err, "Frame render error");
+        }
+        let rendered = std::time::Instant::now();
+        // The wait for the surface texture is the display, not frame work.
+        bench.frame(
+            start,
+            (ticked - start).as_secs_f64() * 1000.0,
+            (rendered - ticked).as_secs_f64() * 1000.0 - renderer.spike_acquire_ms,
+        );
+        while let Some(times) = renderer.spike_pass_times() {
+            bench.pass_times(times);
+        }
+        if bench.done() {
+            phi_render::spike::save_pipeline_cache();
+            crate::bench::write_result(&bench.summary());
+            event_loop.exit();
+            return;
+        }
+        if let Some(win) = self.window.as_ref() {
+            win.request_redraw();
         }
     }
 }

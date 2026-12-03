@@ -8,7 +8,7 @@ license.workspace = true
 phi_core.workspace = true
 phi_scene.workspace = true
 phi_input.workspace = true
-phi_render.workspace = true
+phi_render = { workspace = true, features = ["gpu_text"] }
 serde.workspace = true
 serde_json.workspace = true
 getrandom.workspace = true

@@ -35,3 +35,6 @@ mod test_hooks;
 pub use start::start;
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
 pub use test_hooks::start_stepped;
+
+#[cfg(target_arch = "wasm32")]
+mod spike_probe;
