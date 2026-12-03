@@ -1,6 +1,7 @@
 //! Plays Lampwarden without a window, through the actions and axes in its `phi.toml`.
 
 mod game;
+mod hud;
 mod replay;
 #[path = "../support/mod.rs"]
 mod support;

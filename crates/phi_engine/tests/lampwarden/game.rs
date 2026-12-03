@@ -250,6 +250,11 @@ impl Game {
             .expect("the screen shows the oil")
     }
 
+    /// The prompt at the bottom of the screen, such as the prompt to light a lamp.
+    pub fn prompt(&self) -> Screen {
+        Screen::read(&self.app, Some(Anchor::Bottom))
+    }
+
     /// The status message in the center of the screen, such as the result of a night.
     pub fn message(&self) -> String {
         Screen::read(&self.app, Some(Anchor::Center))

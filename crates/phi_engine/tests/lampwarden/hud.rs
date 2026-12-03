@@ -1,0 +1,53 @@
+//! The HUD of the game scene, which tells the player what to do.
+
+use phi_input::{GamepadButton, KeyCode};
+
+use crate::game::{Game, FRAME};
+
+#[test]
+fn in_reach_of_a_dark_lamp_the_prompt_says_hold_space_and_its_bar_fills_while_the_player_holds() {
+    let mut game = Game::start_without_glooms();
+    assert!(game.prompt().texts.is_empty(), "{}", game.prompt());
+
+    game.walk_to("Lamp2", 1.4);
+    let prompt = game.prompt();
+    assert_eq!(prompt.texts, ["Hold Space to light the lamp"], "{prompt}");
+    assert_eq!(prompt.bars, [0.0], "{prompt}");
+
+    game.hold("light", true);
+    game.run(0.5);
+    let fill = game.prompt().bars[0];
+    assert!((0.3..0.7).contains(&fill), "{}", game.prompt());
+
+    game.run(1.0);
+    game.hold("light", false);
+    game.run(FRAME);
+    assert!(game.brightness("Lamp2") > 0.0);
+    assert!(
+        game.prompt().texts.is_empty(),
+        "a lamp that just got its oil takes no more: {}",
+        game.prompt()
+    );
+}
+
+#[test]
+fn the_prompt_says_fill_at_a_burning_lamp_that_can_take_more_oil() {
+    let mut game = Game::start_without_glooms();
+    game.light("Lamp2");
+    // A lamp can take oil again when it has less than 90% of its time left.
+    game.run(8.0);
+
+    assert_eq!(game.prompt().texts, ["Hold Space to fill the lamp"]);
+}
+
+#[test]
+fn the_prompt_names_the_button_of_the_device_that_the_player_used_last() {
+    let mut game = Game::start_without_glooms();
+    game.walk_to("Lamp2", 1.4);
+
+    game.tap_gamepad(GamepadButton::East);
+    assert_eq!(game.prompt().texts, ["Hold A to light the lamp"]);
+
+    game.tap_key(KeyCode::Shift);
+    assert_eq!(game.prompt().texts, ["Hold Space to light the lamp"]);
+}
