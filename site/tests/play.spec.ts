@@ -20,7 +20,9 @@ const test = base.extend<{ pageErrors: string[] }>({
 
 const GAME_PATH = '/phi-engine/play/lampwarden/';
 
-const playButton = (page: Page) => page.getByRole('button', { name: 'Play' });
+/** The frame has a Play button too, so the button on the home page names the game. */
+const playButton = (page: Page) =>
+  page.getByRole('button', { name: 'Play Lampwarden', exact: true });
 const gameFrame = (page: Page) => page.getByTitle('Lampwarden');
 
 /**
