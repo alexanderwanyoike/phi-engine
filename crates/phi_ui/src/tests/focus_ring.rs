@@ -1,8 +1,11 @@
-use phi_core::App;
+use phi_core::{App, Stage};
 use phi_input::KeyCode;
 
 use super::focus_support::{app_with, menu, tap_key, FRAME};
-use crate::{ElementId, ShapeKind, UiColor, UiDrawList, UiLayout, UiRect, UiShape, UiViewport};
+use super::support::button;
+use crate::{
+    ElementId, ShapeKind, UiColor, UiDrawList, UiLayout, UiRect, UiShape, UiTree, UiViewport,
+};
 
 /// The last shape of the top layer, where the focus ring draws.
 fn last_shape(app: &App) -> UiShape {
@@ -68,4 +71,28 @@ fn no_button_has_a_ring_without_the_focus() {
         .filter(|shape| matches!(shape.kind, ShapeKind::Outline { .. }))
         .count();
     assert_eq!(outlines, 0);
+}
+
+#[test]
+fn a_button_that_a_script_disables_loses_its_ring_in_the_same_frame() {
+    let mut app = app_with(menu(true, 2));
+    app.tick(FRAME);
+    assert_eq!(last_shape(&app).kind, ShapeKind::Outline { width: 3.0 });
+
+    // The scripts change the tree in Update, after the focus moved in PreUpdate.
+    app.add_system(Stage::Update, |world| {
+        let tree = world.get_resource_mut::<UiTree>().unwrap();
+        tree.update(ElementId(3), button(true))
+            .expect("button 3 exists");
+    });
+    app.tick(FRAME);
+
+    let draw_list = app.world.get_resource::<UiDrawList>().unwrap();
+    let rings = draw_list
+        .layers
+        .iter()
+        .flat_map(|layer| &layer.shapes)
+        .filter(|shape| matches!(shape.kind, ShapeKind::Outline { .. }))
+        .count();
+    assert_eq!(rings, 0);
 }
