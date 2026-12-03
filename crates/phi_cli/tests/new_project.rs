@@ -303,16 +303,10 @@ fn phi_new_says_how_to_install_yarn_when_yarn_is_not_on_path() {
     let tools = tools_folder(&work);
     let output = phi_new_with_path(&work, &tools, &["my-game"]);
     assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
-    let stdout = text(&output.stdout);
-    assert!(
-        stdout.contains("Yarn is not on PATH")
-            && stdout.contains("Node.js")
-            && stdout.contains("npm install --global yarn"),
-        "{stdout}"
+    assert_eq!(
+        text(&output.stdout),
+        "Made my-game from the 2d template.\nYarn is not on PATH.\nNext steps:\n  Install Node.js from https://nodejs.org\n  npm install --global yarn\n  cd my-game\n  yarn install\n  phi run .\n"
     );
-    let install_yarn = stdout.find("npm install --global yarn").expect("the hint");
-    let install_packages = stdout.find("yarn install").expect("a next step");
-    assert!(install_yarn < install_packages, "{stdout}");
 }
 
 #[test]
