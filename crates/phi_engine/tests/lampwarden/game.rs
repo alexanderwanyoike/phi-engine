@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 use phi_core::{App, Entity, Name, Tag, Transform3D, Vec2, Vec3};
 use phi_engine::ui::{Anchor, ElementId, ElementProps, UiFocus, UiLayout, UiRect, UiTree};
 use phi_engine::{LoadedProject, ReplayInput};
-use phi_input::{GamepadButton, InputState, KeyCode, MouseButton};
+use phi_input::{GamepadBackend, GamepadButton, InputState, KeyCode, MouseButton};
 use phi_scene::{PointLight, ScriptComponents};
 use phi_script::ScriptRuntime;
 use phi_ui::UiViewport;
@@ -414,13 +414,16 @@ pub fn set_property(app: &mut App, component: &str, property: &str, value: Value
     }
 }
 
-/// An app of the project that starts in this scene, or in the entry scene of `phi.toml`.
+/// An app of the project that starts in this scene, or in the entry scene of `phi.toml`. It
+/// reads no gamepad of the computer, so the gamepad state is the state that a test gives.
 fn app_in(scene: Option<&str>) -> App {
     let mut project = LoadedProject::load(project_dir()).expect("the project loads");
     if let Some(scene) = scene {
         project.manifest.project.entry_scene = scene.to_owned();
     }
-    project.build_app(true).expect("the scene loads")
+    let mut app = project.build_app(true).expect("the scene loads");
+    app.world.remove_resource::<GamepadBackend>();
+    app
 }
 
 pub fn project_dir() -> PathBuf {
