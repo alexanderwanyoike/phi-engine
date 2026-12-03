@@ -98,7 +98,7 @@ impl Game {
 
     pub fn assert_no_script_error(&self) {
         let runtime = self.app.world.get_resource::<ScriptRuntime>().unwrap();
-        assert!(runtime.last_error().is_none(), "{:?}", runtime.last_error());
+        assert!(runtime.last_error().is_none(), "{:?}", runtime.first_error());
     }
 
     pub fn controls(&self) -> &ReplayInput {
