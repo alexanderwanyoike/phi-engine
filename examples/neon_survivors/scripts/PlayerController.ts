@@ -2,12 +2,14 @@ import { Audio } from 'phi-engine/audio';
 import { Time } from 'phi-engine/game';
 import { Input } from 'phi-engine/input';
 import { Color, Vector2 } from 'phi-engine/math';
-import { Camera, Hud } from 'phi-engine/render';
+import { Camera } from 'phi-engine/render';
 import { Component } from 'phi-engine/scene';
 import { spawnBurst } from './ParticleFx';
 import { Projectile } from './Projectile';
 
 const ARENA_RADIUS = 17.2;
+
+const DASH_COOLDOWN = 1.1;
 
 export class PlayerController extends Component {
   public speed = 7.8;
@@ -40,6 +42,16 @@ export class PlayerController extends Component {
 
   private shake = 0;
 
+  /** The experience that the player needs for the next level. */
+  get xpToNextLevel(): number {
+    return this.level * 5;
+  }
+
+  /** How ready the dash is, from 0 just after a dash to 1 when the player can dash again. */
+  get dashCharge(): number {
+    return 1.0 - Math.min(1.0, this.dashCooldown / DASH_COOLDOWN);
+  }
+
   override onStart(): void {
     this.hp = this.maxHp;
     this.log('Neon Survivors PlayerController initialized');
@@ -56,7 +68,7 @@ export class PlayerController extends Component {
   public grantXp(amount: number): void {
     this.xp += amount;
     this.score += 5;
-    if (this.xp >= this.level * 5) {
+    if (this.xp >= this.xpToNextLevel) {
       this.xp = 0;
       this.level += 1;
       this.hp = Math.min(this.maxHp, this.hp + 1);
@@ -87,7 +99,7 @@ export class PlayerController extends Component {
 
     const move = Input.vector('move_x', 'move_y');
     if (Input.actionJustPressed('dash') && this.dashCooldown <= 0) {
-      this.dashCooldown = 1.1;
+      this.dashCooldown = DASH_COOLDOWN;
       this.dashTimer = 0.16;
       this.dashDir =
         move.lengthSquared() > 0.04
@@ -180,39 +192,5 @@ export class PlayerController extends Component {
     const sx = Math.sin(Time.elapsed * 73.0) * this.shake * 0.4;
     const sy = Math.cos(Time.elapsed * 91.0) * this.shake * 0.4;
     Camera.set2D(this.camX + sx, this.camY + sy, 11.5);
-
-    // Update HUD bars
-    const hpFill = this.hp / Math.max(1, this.maxHp);
-    const xpFill = this.xp / Math.max(1, this.level * 5);
-    const dashFill = 1.0 - Math.min(1.0, this.dashCooldown / 1.1);
-    Hud.setBars(
-      [
-        {
-          x: -0.95,
-          y: 0.88,
-          width: 0.34,
-          height: 0.042,
-          fill: hpFill,
-          color: hpFill > 0.35 ? new Color(0.18, 0.88, 0.65, 0.95) : Color.DANGER_RED,
-        },
-        {
-          x: -0.95,
-          y: 0.82,
-          width: 0.34,
-          height: 0.026,
-          fill: xpFill,
-          color: Color.NEON_LIME,
-        },
-        {
-          x: -0.95,
-          y: 0.77,
-          width: 0.22,
-          height: 0.02,
-          fill: dashFill,
-          color: Color.NEON_CYAN,
-        },
-      ],
-      `Lv ${this.level} | Score ${this.score} | HP ${this.hp}/${this.maxHp}`,
-    );
   }
 }

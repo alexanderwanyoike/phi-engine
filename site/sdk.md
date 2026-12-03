@@ -17,7 +17,7 @@ Import each name from its module, for example `import { Component } from 'phi-en
 | [`phi-engine/game`](./reference/game/)     | `Game`, `Time`                                                                                                |
 | [`phi-engine/input`](./reference/input/)   | `Input`                                                                                                       |
 | [`phi-engine/audio`](./reference/audio/)   | `Audio`, `SoundName`                                                                                          |
-| [`phi-engine/render`](./reference/render/) | `Camera`, `PostProcess`, `Hud`                                                                                |
+| [`phi-engine/render`](./reference/render/) | `Camera`, `PostProcess`                                                                                       |
 | [`phi-engine/ui`](./reference/ui/)         | `Layer`, `Row`, `Column`, `Text`, `Bar`, `Icon`, `Spacer`, `Theme`                                            |
 
 Use the version of the package that is the same as the version of `phi`. The package and `phi` must use the same script protocol. If the protocols are different, `phi` stops the scripts. The error tells you to run `yarn add phi-engine@<phi version>` or to update `phi`, and then to start the game again.
@@ -48,7 +48,6 @@ Use `this.entity` to get the entity. Use `this.scene` to find, add and remove en
 | [`Time`](./reference/game/interfaces/TimeService.md)                 | Read the elapsed time and frame number          |
 | [`Camera`](./reference/render/interfaces/CameraService.md)           | Move the 2D or 3D camera                        |
 | [`Audio`](./reference/audio/interfaces/AudioService.md)              | Play one of the built-in sounds                 |
-| [`Hud`](./reference/render/interfaces/HudService.md)                 | Show bars on the screen                         |
 | [`PostProcess`](./reference/render/interfaces/PostProcessService.md) | Change bloom, saturation and exposure           |
 
 ## Scene objects
