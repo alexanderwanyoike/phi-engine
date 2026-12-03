@@ -17,6 +17,8 @@ const FRAME: f32 = 1.0 / 60.0;
 /// without a switch, and one on the entity that the switch spawns.
 const FIRST_SCENE_COMPONENTS: f32 = 4.0;
 
+const FIRST_SCENE: [&str; 5] = ["Plain", "Spawned", "Static", "Switch", "Thrower"];
+
 const SECOND_SCENE: [&str; 2] = ["Report", "Watcher"];
 
 fn start() -> App {
@@ -112,7 +114,7 @@ fn report(app: &App) -> Vec2 {
 #[test]
 fn a_scene_change_removes_the_old_scene_and_starts_the_new_scene() {
     let mut app = start();
-    assert_eq!(names(&app), ["Plain", "Spawned", "Static", "Switch"]);
+    assert_eq!(names(&app), FIRST_SCENE);
     assert_eq!(layers(&app), 1);
 
     press_next(&mut app);
@@ -152,6 +154,26 @@ fn the_first_frame_of_the_new_scene_shows_its_interface() {
         assert_eq!(layers(&app), 1, "the old scene shows its interface");
     }
     panic!("the second scene did not start");
+}
+
+#[test]
+fn an_on_destroy_that_throws_does_not_stop_the_other_on_destroy_calls() {
+    // The thrower is the first entity, so its onDestroy() runs first.
+    let mut app = start_with(|app| set_property(app, "Thrower", "Thrower", "throws", true.into()));
+
+    press_next(&mut app);
+    for _ in 0..3 {
+        app.tick(FRAME);
+    }
+
+    let error = script_error(&app).expect("the scene end gives the error");
+    assert!(error.contains("Thrower onDestroy failed"), "{error}");
+    assert_eq!(names(&app), SECOND_SCENE);
+    assert_eq!(
+        report(&app),
+        Vec2::new(FIRST_SCENE_COMPONENTS, FIRST_SCENE_COMPONENTS + 1.0),
+        "each other component of the first scene got onDestroy() once"
+    );
 }
 
 #[test]
@@ -223,7 +245,7 @@ fn a_path_outside_the_project_gives_an_error_and_keeps_the_scene() {
 
         let error = script_error(&app).expect("the scene change gives an error");
         assert!(error.contains("is not a path in the project"), "{error}");
-        assert_eq!(names(&app), ["Plain", "Spawned", "Static", "Switch"]);
+        assert_eq!(names(&app), FIRST_SCENE);
         assert_eq!(layers(&app), 1);
     }
 }
@@ -239,5 +261,5 @@ fn a_path_without_a_scene_gives_an_error_and_keeps_the_scene() {
         error.contains("the project has no scene file scenes/missing.scene.json"),
         "{error}"
     );
-    assert_eq!(names(&app), ["Plain", "Spawned", "Static", "Switch"]);
+    assert_eq!(names(&app), FIRST_SCENE);
 }
