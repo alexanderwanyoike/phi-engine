@@ -97,7 +97,6 @@ const showError = (error) => {
 /** @param {number} bytes */
 const megabytes = (bytes) => `${(bytes / 1_000_000).toFixed(1)} MB`;
 
-/** Shows the bytes that the page has loaded, of all the bytes from files.json. */
 class Progress {
   /** @param {number} total */
   constructor(total) {
@@ -120,8 +119,6 @@ class Progress {
 }
 
 /**
- * The response for a file of the build, or a missing-file error.
- *
  * @param {string} path
  * @returns {Promise<Response>}
  */
@@ -139,8 +136,6 @@ const request = async (path) => {
 };
 
 /**
- * The bytes of a file. The progress grows with each part of the download.
- *
  * @param {string} path
  * @param {Progress} progress
  * @returns {Promise<ArrayBuffer>}
@@ -252,7 +247,6 @@ const isListedFile = (value) =>
   'size' in value &&
   typeof value.size === 'number';
 
-/** The path and size of each file of the build, from files.json. */
 const listedFiles = async () => {
   const response = await request('files.json');
   // A host can send an HTML page for a missing file, and that is not a list of files either.
