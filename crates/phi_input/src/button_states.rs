@@ -3,7 +3,7 @@ use std::hash::Hash;
 
 /// One tap can wait for each button. More taps before one frame update are one tap, so the
 /// taps of a long frame do not act later, for example in a menu that opens after a load.
-const MAX_WAITING: usize = 2;
+const MAX_WAITING_CHANGES: usize = 2;
 
 /// The buttons of one device that are down in this frame and in the last frame.
 ///
@@ -40,7 +40,7 @@ impl<T: Copy + Eq + Hash> ButtonStates<T> {
         if changed_this_frame {
             let changes = self.waiting.entry(button).or_default();
             // The new change undoes the last waiting change, so the latest state stays right.
-            if changes.len() == MAX_WAITING {
+            if changes.len() == MAX_WAITING_CHANGES {
                 changes.pop_back();
             } else {
                 changes.push_back(pressed);
