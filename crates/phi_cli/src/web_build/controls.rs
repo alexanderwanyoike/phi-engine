@@ -1,5 +1,6 @@
 use phi_engine::input::{
     AxisConfig, GamepadAxis, GamepadButton, InputBinding, InputMap, KeyCode, MouseButton,
+    StickDirection,
 };
 
 /// One action or axis of the input map, with the names of its inputs for a player.
@@ -200,6 +201,27 @@ mod tests {
                     gamepad: vec!["D-pad down", "Left stick, up and down"],
                 },
             ]
+        );
+    }
+
+    #[test]
+    fn a_stick_direction_binding_is_named_in_the_gamepad_column() {
+        let mut map = InputMap::default();
+        map.bind_action(
+            "ui_up",
+            vec![
+                InputBinding::Key(KeyCode::Up),
+                InputBinding::GamepadStick(StickDirection::LeftStickUp),
+            ],
+        );
+
+        assert_eq!(
+            controls(&map),
+            [Control {
+                name: "Ui up".to_owned(),
+                keyboard_and_mouse: vec!["Up arrow"],
+                gamepad: vec!["Left stick up"],
+            }]
         );
     }
 }
