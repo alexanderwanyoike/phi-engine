@@ -1,6 +1,8 @@
 //! `phi build --web`: the folder of static files of a web game.
 
 mod controls;
+mod embedded_engine;
+mod engine_files;
 mod engine_source;
 mod file_list;
 mod gzip_report;
@@ -14,17 +16,17 @@ mod web_build_error;
 
 use std::path::Path;
 
-use phi_engine::script::{bundle_script, check_bundle, BundleStyle, COMMONJS_SHIM};
+use phi_engine::script::{bundle_script, check_bundle, require_bun, BundleStyle, COMMONJS_SHIM};
 use phi_engine::ui::BUNDLED_FONT_LICENSE;
 use phi_engine::{ProjectSources, MANIFEST_FILE};
 
+use engine_files::EngineFiles;
 use engine_source::EngineSource;
 use file_list::FileList;
 use gzip_report::GzipReport;
 use loader_page::write_loader_page;
 use output_folder::OutputFolder;
 use sdk_package::require_sdk_package;
-use toolchain::Toolchain;
 pub use web_build_args::WebBuildArgs;
 pub use web_build_error::WebBuildError;
 
@@ -35,9 +37,9 @@ const SCREENSHOT: &str = "screenshot.webp";
 
 /// Makes the web build, shows the gzip size of each file, and checks the size limit.
 pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
-    let engine = EngineSource::of_this_phi()?;
-    let tools = Toolchain::new(&engine.wasm_bindgen_version()?);
-    tools.check()?;
+    let engine = EngineFiles::of_this_phi()?;
+    require_bun()?;
+    engine.check_tools()?;
     let project = ProjectSources::read(&args.project)?;
     require_sdk_package(&args.project)?;
     let scripts_entry = args.project.join(&project.manifest.project.scripts_entry);
@@ -64,13 +66,21 @@ pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
     out.write(&format!("{GAME_FOLDER}/shim.js"), COMMONJS_SHIM)?;
     out.write(SCREENSHOT, screenshot)?;
     write_loader_page(&out, &project.manifest)?;
-    engine.build(&tools, &out)?;
+    engine.write(&out)?;
 
     let files = FileList::of(&out)?;
     files.write(&out)?;
     let report = GzipReport::measure(&out)?;
     println!("{report}");
     report.check_limit(project.manifest.web.max_gzip_kb)
+}
+
+/// Compiles the engine files from the source of this phi into the folder, with the same code
+/// as a web build. A release build puts these files in phi.
+pub fn build_engine_files(out: &Path) -> Result<(), WebBuildError> {
+    let source = EngineSource::of_this_phi()?;
+    source.check_tools()?;
+    source.build(out)
 }
 
 fn read_screenshot(project: &Path) -> Result<Vec<u8>, WebBuildError> {

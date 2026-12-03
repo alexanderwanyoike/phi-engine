@@ -39,7 +39,7 @@ pub enum WebBuildError {
         status: ExitStatus,
     },
     #[error(
-        "the web build compiles the engine from the Phi Engine source, but {} has no crates/phi_web. Use a phi that you built from the repository",
+        "phi compiles the engine from the Phi Engine source, but {} has no crates/phi_web. For phi build --web, use a release phi. Else use a phi that you built from the repository",
         root.display()
     )]
     NoEngineSource { root: PathBuf },
@@ -76,5 +76,24 @@ impl WebBuildError {
     pub fn io(path: impl Into<PathBuf>) -> impl FnOnce(std::io::Error) -> Self {
         let path = path.into();
         move |source| Self::Io { path, source }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_phi_without_engine_files_or_source_says_to_use_a_release_phi() {
+        let message = WebBuildError::NoEngineSource {
+            root: PathBuf::from("/moved"),
+        }
+        .to_string();
+        assert!(
+            message.contains("phi compiles the engine")
+                && message.contains("For phi build --web, use a release phi")
+                && message.contains("repository"),
+            "no clear error: {message}"
+        );
     }
 }

@@ -85,6 +85,13 @@ jobs:
           done
       - name: Make and check a new project from each template
         run: scripts/check-new-projects.sh target/debug/phi "$RUNNER_TEMP/new-projects"
+      # The prebuilt-web-engine feature needs engine files. Small fixture files are enough here.
+      - name: Clippy and tests of phi with the engine files (strict)
+        run: |
+          mkdir -p crates/phi_cli/web-engine
+          cp crates/phi_cli/tests/fixtures/web_engine/* crates/phi_cli/web-engine/
+          cargo clippy -p phi_cli --all-targets --locked --features prebuilt-web-engine -- -D warnings
+          cargo test -p phi_cli --locked --features prebuilt-web-engine
 
   typescript:
     needs: changes
@@ -189,12 +196,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install Linux audio and input libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libasound2-dev libudev-dev pkg-config
-      - uses: dtolnay/rust-toolchain@stable
-      - run: cargo build --workspace --release --locked
+      - uses: ./.github/actions/web-build-tools
+      - name: Build the web engine files
+        run: scripts/build-web-engine.sh crates/phi_cli/web-engine
+      - run: cargo build --workspace --release --locked --features phi_cli/prebuilt-web-engine
 
   # The release tag publishes the SDK, so a release PR must have an SDK version that npm does not have yet.
   # The dry run needs no npm login.

@@ -1,9 +1,7 @@
-use phi_engine::script::require_bun;
-
 use super::tool::Tool;
 use super::web_build_error::WebBuildError;
 
-/// The programs that the web build runs.
+/// The programs that compile the engine from its source.
 pub struct Toolchain {
     pub cargo: Tool,
     pub wasm_bindgen: Tool,
@@ -35,8 +33,6 @@ impl Toolchain {
 
     /// Fails before the build starts if a tool is missing or has the wrong version.
     pub fn check(&self) -> Result<(), WebBuildError> {
-        // `bundle_script` runs Bun, and phi_script has the Bun message of `phi run` too.
-        require_bun()?;
         self.wasm_opt.run(["--version"])?;
         // wasm-bindgen writes the bindings for the crate, so the versions must be equal.
         let output = self.wasm_bindgen.run(["--version"])?;

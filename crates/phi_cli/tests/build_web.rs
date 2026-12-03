@@ -1,12 +1,12 @@
 //! Tests `phi build --web`, which makes the folder of static files of a web game.
-//! These tests need Bun, the wasm32 target, the pinned wasm-bindgen CLI and wasm-opt.
+//! These tests need Bun. A phi without the prebuilt-web-engine feature compiles the engine,
+//! so its tests also need the wasm32 target, the pinned wasm-bindgen CLI and wasm-opt.
 // The tests make fake tools as shell scripts.
 #![cfg(unix)]
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -53,23 +53,6 @@ fn project_outside_repository(fixture_name: &str, name: &str) -> PathBuf {
     remove_old(&project);
     copy_fixture(fixture_name, &project);
     project
-}
-
-/// Writes a shell script as a program in the folder.
-fn fake_tool(folder: &Path, name: &str, script: &str) {
-    fs::create_dir_all(folder).expect("the tools folder");
-    let file = folder.join(name);
-    fs::write(&file, format!("#!/bin/sh\n{script}\n")).expect("the fake tool");
-    fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).expect("an executable");
-}
-
-/// PATH with the folder first, so that its programs come before the real ones.
-fn path_with_first(folder: PathBuf) -> OsString {
-    let mut folders = vec![folder];
-    folders.extend(std::env::split_paths(
-        &std::env::var_os("PATH").unwrap_or_default(),
-    ));
-    std::env::join_paths(folders).expect("a PATH")
 }
 
 fn build_web(project: &Path, out: &Path) -> Output {
@@ -180,12 +163,6 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
         .collect();
     assert_eq!(sizes, expected);
 
-    // Cargo names the profile of each build on stderr.
-    assert!(
-        stderr.contains("`web-release` profile"),
-        "the engine was not built with the web profile: {stderr}"
-    );
-
     let stdout = String::from_utf8_lossy(&output.stdout);
     for path in expected.keys() {
         assert!(
@@ -230,54 +207,12 @@ fn a_package_of_another_script_protocol_gives_an_error_that_says_what_to_install
     );
 }
 
-#[test]
-fn a_wasm_bindgen_of_another_version_gives_an_error_that_says_what_to_install() {
-    let work = work_folder("wasm_bindgen_version");
-    let tools = work.join("bin");
-    fake_tool(&tools, "wasm-bindgen", "echo 'wasm-bindgen 0.2.1'");
-    let out = work.join("web");
-
-    let output = build_web_with_path(&fixture("web_two_scenes"), &out, path_with_first(tools));
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert_eq!(output.status.code(), Some(1), "stderr: {stderr}");
-    assert!(
-        stderr.contains("wasm-bindgen 0.2.1")
-            && stderr.contains("cargo install wasm-bindgen-cli --version"),
-        "no clear error: {stderr}"
-    );
-    assert!(!out.exists(), "the failed build made the output folder");
-}
-
 /// The file of a program on PATH.
 fn on_path(program: &str) -> PathBuf {
     std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
         .map(|folder| folder.join(program))
         .find(|file| file.is_file())
         .unwrap_or_else(|| panic!("{program} is not on PATH"))
-}
-
-#[test]
-fn a_missing_wasm_opt_gives_an_error_that_says_what_to_install() {
-    // tests/bun.rs checks the message for Bun.
-    let work = work_folder("missing_wasm_opt");
-    let bin = work.join("bin");
-    fs::create_dir_all(&bin).expect("the tools folder");
-    for tool in ["bun", "wasm-bindgen"] {
-        std::os::unix::fs::symlink(on_path(tool), bin.join(tool)).expect("a tool link");
-    }
-    let out = work.join("web");
-
-    let output = build_web_with_path(&fixture("web_two_scenes"), &out, bin.into_os_string());
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert_eq!(output.status.code(), Some(1), "stderr: {stderr}");
-    assert!(
-        stderr.contains("needs wasm-opt") && stderr.contains("binaryen"),
-        "no clear error for wasm-opt: {stderr}"
-    );
-    assert!(
-        !out.exists(),
-        "the build without wasm-opt made the output folder"
-    );
 }
 
 #[test]
@@ -325,44 +260,6 @@ fn a_build_does_not_remove_a_folder_with_a_files_json_of_another_program() {
     assert_eq!(output.status.code(), Some(1), "stderr: {stderr}");
     assert!(stderr.contains("not empty"), "no clear error: {stderr}");
     assert_eq!(files_in(&out), ["files.json", "notes.txt"]);
-}
-
-#[test]
-fn a_build_can_use_the_folder_of_a_build_that_failed() {
-    let work = work_folder("after_failure");
-    let bin = work.join("bin");
-    // This wasm-opt gives its version, and then fails after the build wrote the game files.
-    fake_tool(
-        &bin,
-        "wasm-opt",
-        "[ \"$1\" = --version ] && echo 'wasm-opt version 0' && exit 0\nexit 1",
-    );
-    let out = work.join("web");
-    let project = fixture("web_two_scenes");
-
-    let failed = build_web_with_path(&project, &out, path_with_first(bin));
-    assert_eq!(
-        failed.status.code(),
-        Some(1),
-        "the fake wasm-opt did not fail"
-    );
-    let output = build_web(&project, &out);
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
-}
-
-#[test]
-fn the_cargo_settings_of_the_current_folder_do_not_change_the_engine_build() {
-    let work = work_folder("cargo_settings");
-    fs::create_dir_all(work.join(".cargo")).expect("the cargo settings folder");
-    fs::write(work.join(".cargo/config.toml"), "this is not TOML").expect("bad cargo settings");
-
-    let output = build_web_command(&fixture("web_two_scenes"), &work.join("web"))
-        .current_dir(&work)
-        .output()
-        .expect("the phi binary runs");
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
 }
 
 #[test]
@@ -459,4 +356,178 @@ gamepad_axis = "LeftStickX"
         !page.contains("{{"),
         "a placeholder is left in index.html:\n{page}"
     );
+}
+
+/// Tests of a phi that compiles the engine from the repository, as a contributor builds it.
+#[cfg(not(feature = "prebuilt-web-engine"))]
+mod engine_from_source {
+    use std::os::unix::fs::PermissionsExt;
+
+    use super::*;
+
+    /// Writes a shell script as a program in the folder.
+    fn fake_tool(folder: &Path, name: &str, script: &str) {
+        fs::create_dir_all(folder).expect("the tools folder");
+        let file = folder.join(name);
+        fs::write(&file, format!("#!/bin/sh\n{script}\n")).expect("the fake tool");
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).expect("an executable");
+    }
+
+    /// PATH with the folder first, so that its programs come before the real ones.
+    fn path_with_first(folder: PathBuf) -> OsString {
+        let mut folders = vec![folder];
+        folders.extend(std::env::split_paths(
+            &std::env::var_os("PATH").unwrap_or_default(),
+        ));
+        std::env::join_paths(folders).expect("a PATH")
+    }
+
+    #[test]
+    fn the_engine_is_compiled_with_the_web_profile() {
+        let output = build_web(
+            &fixture("web_two_scenes"),
+            &work_folder("web_profile").join("web"),
+        );
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
+        // Cargo names the profile of each build on stderr.
+        assert!(
+            stderr.contains("`web-release` profile"),
+            "the engine was not built with the web profile: {stderr}"
+        );
+    }
+
+    /// scripts/build-web-engine.sh runs this command for the engine files of a release phi.
+    #[test]
+    fn the_engine_command_writes_only_the_engine_files_of_the_web_build() {
+        let work = work_folder("engine_command");
+        let engine = work.join("engine");
+        let output = Command::new(env!("CARGO_BIN_EXE_phi"))
+            .arg("build-web-engine")
+            .arg(&engine)
+            .output()
+            .expect("the phi binary runs");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
+        assert_eq!(files_in(&engine), ["phi_web.js", "phi_web_bg.wasm"]);
+
+        let web = work.join("web");
+        let output = build_web(&fixture("web_two_scenes"), &web);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
+        for file in ["phi_web.js", "phi_web_bg.wasm"] {
+            assert!(
+                fs::read(engine.join(file)).expect("an engine file")
+                    == fs::read(web.join(file)).expect("an engine file of the web build"),
+                "{file} of the engine command is not {file} of phi build --web"
+            );
+        }
+    }
+
+    #[test]
+    fn a_wasm_bindgen_of_another_version_gives_an_error_that_says_what_to_install() {
+        let work = work_folder("wasm_bindgen_version");
+        let tools = work.join("bin");
+        fake_tool(&tools, "wasm-bindgen", "echo 'wasm-bindgen 0.2.1'");
+        let out = work.join("web");
+
+        let output = build_web_with_path(&fixture("web_two_scenes"), &out, path_with_first(tools));
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "stderr: {stderr}");
+        assert!(
+            stderr.contains("wasm-bindgen 0.2.1")
+                && stderr.contains("cargo install wasm-bindgen-cli --version"),
+            "no clear error: {stderr}"
+        );
+        assert!(!out.exists(), "the failed build made the output folder");
+    }
+
+    #[test]
+    fn a_missing_wasm_opt_gives_an_error_that_says_what_to_install() {
+        let work = work_folder("missing_wasm_opt");
+        let bin = work.join("bin");
+        fs::create_dir_all(&bin).expect("the tools folder");
+        for tool in ["bun", "wasm-bindgen"] {
+            std::os::unix::fs::symlink(on_path(tool), bin.join(tool)).expect("a tool link");
+        }
+        let out = work.join("web");
+
+        let output = build_web_with_path(&fixture("web_two_scenes"), &out, bin.into_os_string());
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "stderr: {stderr}");
+        assert!(
+            stderr.contains("needs wasm-opt") && stderr.contains("binaryen"),
+            "no clear error: {stderr}"
+        );
+        assert!(
+            !out.exists(),
+            "the build without wasm-opt made the output folder"
+        );
+    }
+
+    #[test]
+    fn a_build_can_use_the_folder_of_a_build_that_failed() {
+        let work = work_folder("after_failure");
+        let bin = work.join("bin");
+        // This wasm-opt gives its version, and then fails after the build wrote the game files.
+        fake_tool(
+            &bin,
+            "wasm-opt",
+            "[ \"$1\" = --version ] && echo 'wasm-opt version 0' && exit 0\nexit 1",
+        );
+        let out = work.join("web");
+        let project = fixture("web_two_scenes");
+
+        let failed = build_web_with_path(&project, &out, path_with_first(bin));
+        assert_eq!(
+            failed.status.code(),
+            Some(1),
+            "the fake wasm-opt did not fail"
+        );
+        let output = build_web(&project, &out);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
+    }
+
+    #[test]
+    fn the_cargo_settings_of_the_current_folder_do_not_change_the_engine_build() {
+        let work = work_folder("cargo_settings");
+        fs::create_dir_all(work.join(".cargo")).expect("the cargo settings folder");
+        fs::write(work.join(".cargo/config.toml"), "this is not TOML").expect("bad cargo settings");
+
+        let output = build_web_command(&fixture("web_two_scenes"), &work.join("web"))
+            .current_dir(&work)
+            .output()
+            .expect("the phi binary runs");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
+    }
+}
+
+/// Tests of a phi with the engine files in it, as a release builds it. Copy the files of
+/// tests/fixtures/web_engine to web-engine/ before you build phi with the feature.
+#[cfg(feature = "prebuilt-web-engine")]
+mod engine_files_in_phi {
+    use super::*;
+
+    #[test]
+    fn the_web_build_writes_the_engine_files_of_phi_and_needs_only_bun() {
+        let work = work_folder("engine_files_in_phi");
+        let bin = work.join("bin");
+        fs::create_dir_all(&bin).expect("the tools folder");
+        std::os::unix::fs::symlink(on_path("bun"), bin.join("bun")).expect("a link to bun");
+        let out = work.join("web");
+
+        let output = build_web_with_path(&fixture("web_two_scenes"), &out, bin.into_os_string());
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
+        let engine_files = Path::new(env!("CARGO_MANIFEST_DIR")).join("web-engine");
+        for file in ["phi_web_bg.wasm", "phi_web.js"] {
+            let in_phi = fs::read(engine_files.join(file)).expect("an engine file of phi");
+            assert!(
+                fs::read(out.join(file)).ok() == Some(in_phi),
+                "{file} is missing or is not the engine file of phi"
+            );
+        }
+    }
 }
