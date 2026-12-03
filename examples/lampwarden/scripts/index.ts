@@ -7,6 +7,7 @@ import { GloomGates } from './GloomGates';
 import { Hearth } from './Hearth';
 import { Lamp } from './Lamp';
 import { Lantern } from './Lantern';
+import { LightPrompt } from './LightPrompt';
 import { Night } from './Night';
 import { PlayState } from './PlayState';
 import { SafeLights } from './SafeLights';
@@ -24,6 +25,7 @@ registerComponents({
   Hearth,
   Lamp,
   Lantern,
+  LightPrompt,
   Night,
   PlayState,
   SafeLights,

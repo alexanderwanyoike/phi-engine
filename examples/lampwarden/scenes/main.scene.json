@@ -3451,6 +3451,10 @@
         {
           "component": "StatusDisplay",
           "props": {}
+        },
+        {
+          "component": "LightPrompt",
+          "props": {}
         }
       ]
     }
