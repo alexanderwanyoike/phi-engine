@@ -227,8 +227,11 @@ try {
     `${JSON.stringify(
       {
         build: root,
+        chrome: browser.version(),
         graphics,
         canvas: canvasSize,
+        devicePixelRatio: await page.evaluate(() => window.devicePixelRatio),
+        keys: { press: values.press ?? null, hold: values.hold ?? null },
         frames: samples.cpu.length,
         cpuMs: spread(samples.cpu),
         gpuMs: spread(samples.gpu),
