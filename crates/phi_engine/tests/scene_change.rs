@@ -17,7 +17,7 @@ const FRAME: f32 = 1.0 / 60.0;
 /// without a switch, and one on the entity that the switch spawns.
 const FIRST_SCENE_COMPONENTS: f32 = 4.0;
 
-const FIRST_SCENE: [&str; 5] = ["Plain", "Spawned", "Static", "Switch", "Thrower"];
+const FIRST_SCENE: [&str; 6] = ["Keeper", "Plain", "Spawned", "Static", "Switch", "Thrower"];
 
 const SECOND_SCENE: [&str; 2] = ["Report", "Watcher"];
 
@@ -173,6 +173,22 @@ fn an_on_destroy_that_throws_does_not_stop_the_other_on_destroy_calls() {
         report(&app),
         Vec2::new(FIRST_SCENE_COMPONENTS, FIRST_SCENE_COMPONENTS + 1.0),
         "each other component of the first scene got onDestroy() once"
+    );
+}
+
+#[test]
+fn an_entity_that_an_on_destroy_destroys_at_the_end_of_a_scene_gets_on_destroy_once() {
+    // The keeper comes before the entity that it destroys.
+    let mut app =
+        start_with(|app| set_property(app, "Keeper", "MinionKeeper", "active", true.into()));
+
+    press_next(&mut app);
+    run(&mut app, 3);
+
+    assert_eq!(names(&app), SECOND_SCENE);
+    assert_eq!(
+        report(&app),
+        Vec2::new(FIRST_SCENE_COMPONENTS, FIRST_SCENE_COMPONENTS + 1.0)
     );
 }
 
