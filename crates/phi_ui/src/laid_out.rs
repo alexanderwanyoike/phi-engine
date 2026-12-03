@@ -4,8 +4,11 @@ use cosmic_text::Buffer;
 
 use crate::{ElementId, UiRect};
 
-/// The result of a layout: the rectangle of each element in physical pixels, and the shaped text of each text element.
+/// The result of a layout: the rectangle of each element and of the value part of each control
+/// in physical pixels, and the shaped text of each text element.
+#[derive(Default)]
 pub(crate) struct LaidOut {
     pub(crate) rects: HashMap<ElementId, UiRect>,
+    pub(crate) parts: HashMap<ElementId, UiRect>,
     pub(crate) texts: HashMap<ElementId, Buffer>,
 }

@@ -1,12 +1,19 @@
 use phi_core::Vec2;
 
-use crate::{ElementId, ElementProps, NavDirection, UiLayout, UiRect, UiTree};
+use crate::{Control, ElementId, NavDirection, UiLayout, UiRect, UiTree};
 
-/// The elements that can take the focus in this frame, with their rectangles: each enabled
-/// button of the visible layers, in draw order and then in tree order. While a modal layer is
-/// visible, only the buttons of the top modal layer.
+/// One element that can take the focus in this frame.
+struct Target {
+    id: ElementId,
+    rect: UiRect,
+    control: Control,
+}
+
+/// The elements that can take the focus in this frame, with their rectangles and controls:
+/// each enabled button and each other control of the visible layers, in draw order and then
+/// in tree order. While a modal layer is visible, only the controls of the top modal layer.
 pub(crate) struct FocusScope {
-    targets: Vec<(ElementId, UiRect)>,
+    targets: Vec<Target>,
     modal: bool,
 }
 
@@ -36,11 +43,20 @@ impl FocusScope {
     }
 
     pub(crate) fn contains(&self, id: ElementId) -> bool {
-        self.targets.iter().any(|&(target, _)| target == id)
+        self.target(id).is_some()
     }
 
     pub(crate) fn first(&self) -> Option<ElementId> {
-        self.targets.first().map(|&(id, _)| id)
+        self.targets.first().map(|target| target.id)
+    }
+
+    /// The control of an element that can take the focus.
+    pub(crate) fn control(&self, id: ElementId) -> Option<Control> {
+        self.target(id).map(|target| target.control)
+    }
+
+    fn target(&self, id: ElementId) -> Option<&Target> {
+        self.targets.iter().find(|target| target.id == id)
     }
 
     /// The element at a point in physical pixels. A layer that draws later is on top.
@@ -48,25 +64,24 @@ impl FocusScope {
         self.targets
             .iter()
             .rev()
-            .find(|(_, rect)| rect.contains_point(point))
-            .map(|&(id, _)| id)
+            .find(|target| target.rect.contains_point(point))
+            .map(|target| target.id)
     }
 
     /// The nearest element in the direction from an element. An element straight in the
     /// direction is nearer than one at the side at the same distance.
     pub(crate) fn next(&self, from: ElementId, direction: NavDirection) -> Option<ElementId> {
-        let (_, from_rect) = self.targets.iter().find(|&&(id, _)| id == from)?;
-        let start = centre(from_rect);
+        let start = centre(&self.target(from)?.rect);
         let along_direction = direction.vector();
         self.targets
             .iter()
-            .filter_map(|(id, rect)| {
-                let offset = centre(rect) - start;
+            .filter_map(|target| {
+                let offset = centre(&target.rect) - start;
                 let along = offset.dot(along_direction);
                 // Half a pixel, so that an element on the same line is not in the direction.
                 (along > 0.5).then(|| {
                     let across = (offset - along_direction * along).length();
-                    (along + 2.0 * across, *id)
+                    (along + 2.0 * across, target.id)
                 })
             })
             .min_by(|(a, _), (b, _)| a.total_cmp(b))
@@ -78,19 +93,12 @@ fn centre(rect: &UiRect) -> Vec2 {
     Vec2::new(rect.x + rect.width / 2.0, rect.y + rect.height / 2.0)
 }
 
-fn add_targets(
-    tree: &UiTree,
-    layout: &UiLayout,
-    id: ElementId,
-    targets: &mut Vec<(ElementId, UiRect)>,
-) {
+fn add_targets(tree: &UiTree, layout: &UiLayout, id: ElementId, targets: &mut Vec<Target>) {
     let Some(element) = tree.get(id) else {
         return;
     };
-    if let ElementProps::Button(button) = &element.props {
-        if let (false, Some(rect)) = (button.disabled, layout.rect(id)) {
-            targets.push((id, rect));
-        }
+    if let (Some(control), Some(rect)) = (Control::of(&element.props), layout.rect(id)) {
+        targets.push(Target { id, rect, control });
     }
     for &child in tree.children(id) {
         add_targets(tree, layout, child, targets);

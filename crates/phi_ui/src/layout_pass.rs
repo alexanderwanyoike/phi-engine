@@ -4,8 +4,9 @@ use cosmic_text::Buffer;
 use phi_core::Vec2;
 use taffy::prelude::{AvailableSpace, NodeId, Size, Style, TaffyTree};
 
+use crate::control_parts::part_size;
 use crate::laid_out::LaidOut;
-use crate::taffy_style::{layer_style, style_of};
+use crate::taffy_style::{fixed_size, layer_style, style_of};
 use crate::text_measure::{measure_text, shape};
 use crate::{ElementId, ElementProps, LayerProps, UiFonts, UiRect, UiTree, UiViewport};
 
@@ -22,10 +23,7 @@ pub(crate) fn lay_out(tree: &UiTree, viewport: &UiViewport, fonts: &mut UiFonts)
     let screen = Vec2::new(viewport.width as f32, viewport.height as f32);
     let area = (screen - 2.0 * margin).max(Vec2::ZERO);
 
-    let mut laid_out = LaidOut {
-        rects: HashMap::new(),
-        texts: HashMap::new(),
-    };
+    let mut laid_out = LaidOut::default();
     for (id, props) in tree.layers().filter(|(_, props)| props.visible) {
         let mut pass = LayerPass {
             tree,
@@ -33,12 +31,13 @@ pub(crate) fn lay_out(tree: &UiTree, viewport: &UiViewport, fonts: &mut UiFonts)
             fonts: &mut *fonts,
             taffy: TaffyTree::new(),
             nodes: HashMap::new(),
+            parts: HashMap::new(),
             texts: HashMap::new(),
         };
         let root = pass.add(id, layer_style());
         pass.compute(root, area);
         let origin = pass.layer_origin(root, props, margin, area);
-        pass.place(id, origin, &mut laid_out.rects);
+        pass.place(id, origin, &mut laid_out);
         laid_out.texts.extend(pass.finish_texts());
     }
     laid_out
@@ -51,6 +50,8 @@ struct LayerPass<'a> {
     /// The context of a text node is its element, so that the measure function finds its text.
     taffy: TaffyTree<ElementId>,
     nodes: HashMap<ElementId, NodeId>,
+    /// The value part of each control, after the children of the control.
+    parts: HashMap<ElementId, NodeId>,
     texts: HashMap<ElementId, Buffer>,
 }
 
@@ -68,7 +69,7 @@ impl LayerPass<'_> {
             return node;
         }
         let scale = self.viewport.scale();
-        let children: Vec<NodeId> = tree
+        let mut children: Vec<NodeId> = tree
             .children(id)
             .iter()
             .filter_map(|&child| {
@@ -76,6 +77,17 @@ impl LayerPass<'_> {
                 Some(self.add(child, style))
             })
             .collect();
+        let part_size = tree
+            .get(id)
+            .and_then(|element| part_size(&element.props, scale));
+        if let Some(size) = part_size {
+            let part = self
+                .taffy
+                .new_leaf(fixed_size(size.x, size.y))
+                .expect(TAFFY_NODE);
+            self.parts.insert(id, part);
+            children.push(part);
+        }
         let node = self
             .taffy
             .new_with_children(style, &children)
@@ -126,23 +138,29 @@ impl LayerPass<'_> {
         (margin + at_anchor + props.offset * self.viewport.scale()).round()
     }
 
-    fn place(&self, id: ElementId, origin: Vec2, rects: &mut HashMap<ElementId, UiRect>) {
+    fn place(&self, id: ElementId, origin: Vec2, laid_out: &mut LaidOut) {
         let Some(&node) = self.nodes.get(&id) else {
             return;
         };
-        let layout = self.taffy.layout(node).expect(TAFFY_NODE);
-        let position = origin + Vec2::new(layout.location.x, layout.location.y);
-        rects.insert(
-            id,
-            UiRect::new(
-                position.x,
-                position.y,
-                layout.size.width,
-                layout.size.height,
-            ),
-        );
-        for &child in self.tree.children(id) {
-            self.place(child, position, rects);
+        let rect = self.rect_of(node, origin);
+        laid_out.rects.insert(id, rect);
+        let position = Vec2::new(rect.x, rect.y);
+        if let Some(&part) = self.parts.get(&id) {
+            laid_out.parts.insert(id, self.rect_of(part, position));
         }
+        for &child in self.tree.children(id) {
+            self.place(child, position, laid_out);
+        }
+    }
+
+    /// The rectangle of a node in the node that starts at `origin`.
+    fn rect_of(&self, node: NodeId, origin: Vec2) -> UiRect {
+        let layout = self.taffy.layout(node).expect(TAFFY_NODE);
+        UiRect::new(
+            origin.x + layout.location.x,
+            origin.y + layout.location.y,
+            layout.size.width,
+            layout.size.height,
+        )
     }
 }

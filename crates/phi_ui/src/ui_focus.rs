@@ -1,10 +1,7 @@
 use phi_core::Vec2;
 use phi_input::{InputState, MouseButton};
 
-use crate::{
-    DirectionRepeat, ElementId, FocusScope, NavDirection, UiAction, UiEvent, UiEventKind,
-    UiViewport,
-};
+use crate::{DirectionRepeat, ElementId, FocusScope, NavDirection, UiAction, UiEvent, UiViewport};
 
 /// The resource that keeps the element with the focus, which the UI actions move and press.
 #[derive(Debug, Default)]
@@ -48,7 +45,7 @@ impl UiFocus {
         }
         let mut events = Vec::new();
         if input.is_action_just_pressed(UiAction::Accept.name()) {
-            events.extend(self.focused.map(press));
+            events.extend(self.focused.and_then(|id| activate(scope, id)));
         }
         events.extend(self.follow_mouse(input, scope, viewport));
         if scope.is_modal() {
@@ -57,8 +54,8 @@ impl UiFocus {
         events
     }
 
-    /// Moves the focus to the element under a moving mouse. Gives a press when the player
-    /// presses and releases the left button on the same element.
+    /// Moves the focus to the element under a moving mouse. Activates an element when the
+    /// player presses and releases the left button on it.
     fn follow_mouse(
         &mut self,
         input: &InputState,
@@ -85,7 +82,9 @@ impl UiFocus {
         }
         if input.is_mouse_just_released(MouseButton::Left) {
             let target = self.press_target.take();
-            return under.filter(|&id| target == Some(id)).map(press);
+            return under
+                .filter(|&id| target == Some(id))
+                .and_then(|id| activate(scope, id));
         }
         None
     }
@@ -99,9 +98,10 @@ impl UiFocus {
     }
 }
 
-fn press(id: ElementId) -> UiEvent {
-    UiEvent {
+/// The event of the accept action or of a click on an element.
+fn activate(scope: &FocusScope, id: ElementId) -> Option<UiEvent> {
+    scope.control(id).map(|control| UiEvent {
         id,
-        kind: UiEventKind::Press,
-    }
+        kind: control.activate(),
+    })
 }

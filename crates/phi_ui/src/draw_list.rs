@@ -1,3 +1,4 @@
+use crate::control_parts::{check_mark, BOX_EDGE};
 use crate::{
     DrawLayer, ElementId, ElementProps, IconShape, ShapeKind, UiColor, UiLayout, UiRect, UiShape,
     UiTextArea, UiTree,
@@ -68,6 +69,31 @@ fn add_element(tree: &UiTree, layout: &UiLayout, id: ElementId, scale: f32, laye
             color: button.background,
             corner_radius: button.corner_radius * scale,
         }),
+        ElementProps::Toggle(toggle) => {
+            shapes.push(UiShape {
+                kind: ShapeKind::Rect,
+                rect,
+                color: toggle.background,
+                corner_radius: toggle.corner_radius * scale,
+            });
+            if let Some(part) = layout.part(id) {
+                shapes.push(UiShape {
+                    kind: ShapeKind::Outline {
+                        width: BOX_EDGE * scale,
+                    },
+                    rect: part,
+                    color: toggle.color,
+                    corner_radius: BOX_EDGE * scale,
+                });
+                if toggle.value {
+                    shapes.push(flat(
+                        ShapeKind::Check,
+                        check_mark(part, scale),
+                        toggle.color,
+                    ));
+                }
+            }
+        }
         ElementProps::Bar(bar) => {
             let value = if bar.value.is_nan() {
                 0.0
@@ -101,6 +127,7 @@ fn focus_ring(tree: &UiTree, layout: &UiLayout, id: ElementId, scale: f32) -> Op
         // A script can disable the focused button after the focus moved in this frame.
         ElementProps::Button(button) if button.disabled => return None,
         ElementProps::Button(button) => button.corner_radius,
+        ElementProps::Toggle(toggle) => toggle.corner_radius,
         _ => 0.0,
     };
     let grow = (RING_GAP + RING_WIDTH) * scale;

@@ -9,6 +9,7 @@ use crate::{ElementId, Overflow, UiFonts, UiRect, UiTree, UiViewport};
 #[derive(Debug, Default)]
 pub struct UiLayout {
     rects: HashMap<ElementId, UiRect>,
+    parts: HashMap<ElementId, UiRect>,
     texts: HashMap<ElementId, Buffer>,
     /// The tree revision and the viewport of the last layout.
     laid_out: Option<(u64, UiViewport)>,
@@ -24,6 +25,7 @@ impl UiLayout {
         }
         let laid_out = lay_out(tree, viewport, fonts);
         self.rects = laid_out.rects;
+        self.parts = laid_out.parts;
         self.texts = laid_out.texts;
         self.laid_out = inputs;
         true
@@ -52,6 +54,11 @@ impl UiLayout {
 
     pub fn rect(&self, id: ElementId) -> Option<UiRect> {
         self.rects.get(&id).copied()
+    }
+
+    /// The value part of a control, such as the box of a toggle.
+    pub fn part(&self, id: ElementId) -> Option<UiRect> {
+        self.parts.get(&id).copied()
     }
 
     /// The shaped text of a visible text element, which the renderer draws in the rectangle of the element.
