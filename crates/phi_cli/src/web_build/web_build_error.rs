@@ -39,7 +39,7 @@ pub enum WebBuildError {
         status: ExitStatus,
     },
     #[error(
-        "the engine compiles from the Phi Engine source, but {} has no crates/phi_web. Use a release phi, or a phi that you built from the repository",
+        "phi compiles the engine from the Phi Engine source, but {} has no crates/phi_web. For phi build --web, use a release phi. Else use a phi that you built from the repository",
         root.display()
     )]
     NoEngineSource { root: PathBuf },
