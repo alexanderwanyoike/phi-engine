@@ -38,3 +38,9 @@ live_tools = ["dep:phi_net", "dep:phi_rpc", "dep:phi_mcp"]
 # The hooks that the browser tests use to step a game in a page. A shipped web build does
 # not have them.
 test_hooks = []
+
+# The HUD frame time check in CI. It prints the times and fails above the limit, which the
+# criterion and divan harnesses do not do.
+[[bench]]
+name = "hud_frame_time"
+harness = false
