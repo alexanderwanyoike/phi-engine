@@ -66,7 +66,9 @@ export class Choice extends Control {
 
   /** @internal */
   change(value: boolean | number): void {
-    if (typeof value !== 'number') return;
+    // Rust made the event from the options of the last frame, and a script can change the
+    // options before the event arrives.
+    if (typeof value !== 'number' || value >= this.optionList.length) return;
     this.selected = value;
     this.onChange(value);
   }

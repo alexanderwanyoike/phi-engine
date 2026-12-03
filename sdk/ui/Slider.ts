@@ -131,7 +131,9 @@ export class Slider extends Control {
 
   /** @internal */
   change(value: boolean | number): void {
-    if (typeof value !== 'number') return;
+    // Rust made the event from the range of the last frame, and a script can change the
+    // range before the event arrives.
+    if (typeof value !== 'number' || value < this.range.min || value > this.range.max) return;
     this.value = value;
     this.onChange(value);
   }
