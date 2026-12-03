@@ -42,6 +42,7 @@ We harden Phi Engine by **building real games** at every milestone.
 - [x] Browser JS bridge: `phi_web` runs Lampwarden and its scripts in a page through WebGL2, and Playwright checks it in CI
 - [x] Browser keys, focus and gamepads: Tab leaves the canvas, the game keys do not scroll the page, `gilrs` reads browser gamepads, and a lost focus pauses the game on the web and the desktop, but not under `phi run --rpc`
 - [x] `phi build --web` makes the static files of a web game, and CI checks the gzip size of Lampwarden
+- [x] `yarn measure:web-frame` measures the CPU and GPU time of each frame of a web build on the GPU of the computer. [RENDERING.md](RENDERING.md) (Frame Work on the Web) gives the results of Lampwarden
 - [x] Loader page with Play, progress, errors and the content security policy
 - [x] Test hooks (`stepFixed`, `state`, `capture`): CI plays the recorded desktop input of Lampwarden in a browser until the win and compares each state with the desktop
 - [x] The home page opens Lampwarden in a frame after Play. The site build makes the web build of the game, and a Playwright test starts it on the built site before each deployment
