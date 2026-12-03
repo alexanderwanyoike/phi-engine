@@ -78,3 +78,36 @@ impl Readback {
         pixels
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use wgpu::TextureFormat;
+
+    use super::rgba_pixels;
+    use crate::RenderError;
+
+    #[test]
+    fn rgba_pixels_stay_as_they_are() {
+        let pixels = rgba_pixels(TextureFormat::Rgba8UnormSrgb, vec![1, 2, 3, 4]).unwrap();
+
+        assert_eq!(pixels, [1, 2, 3, 4]);
+    }
+
+    #[test]
+    fn bgra_pixels_become_rgba_pixels() {
+        let pixels =
+            rgba_pixels(TextureFormat::Bgra8UnormSrgb, vec![1, 2, 3, 4, 5, 6, 7, 8]).unwrap();
+
+        assert_eq!(pixels, [3, 2, 1, 4, 7, 6, 5, 8]);
+    }
+
+    #[test]
+    fn a_format_without_8_bit_colour_channels_gives_an_error() {
+        let result = rgba_pixels(TextureFormat::Rgba16Float, vec![0; 8]);
+
+        assert!(matches!(
+            result,
+            Err(RenderError::ReadbackFormat(TextureFormat::Rgba16Float))
+        ));
+    }
+}
