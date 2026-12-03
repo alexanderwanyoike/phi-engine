@@ -48,7 +48,8 @@ export class PauseMenu extends Component {
     if (this.menu.visible && (Input.actionJustPressed("ui_back") || Input.actionJustPressed("pause"))) {
       Game.resume();
     }
-    this.menu.visible = Game.paused;
+    // The window host ends a focus pause by itself, so the menu shows only in a pause of the game.
+    this.menu.visible = Game.pauseReason === "game";
   }
 }
 ```
@@ -95,7 +96,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/input` | `Input` and the type `InputDevice` |
 | `phi-engine/audio` | `Audio`, `SoundName` |
 | `phi-engine/render` | `Camera`, `PostProcess` |
-| `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Bar`, `Icon`, `Spacer`, `Theme` and their types, such as `LayerOptions` and `Viewport` |
+| `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
 
 The package root `phi-engine` exports nothing. ESLint refuses an import of the package root and a relative import of the `sdk/` folder. Each module has its own folder in `sdk/`, with one class in each file. The `exports` map in `sdk/package.json` lists only the `index.ts` file of each module, so the runtime in `sdk/runtime/` and the wire types stay internal.
 
@@ -131,7 +132,7 @@ export class HoverCraftController extends Component {
 }
 ```
 
-Each module also exports the type of its service, such as `InputService` and `CameraService`. Use them as TypeScript types.
+Each module except `phi-engine/math` also exports the type of its service, such as `InputService` and `CameraService`. Use them as TypeScript types.
 
 `getComponent()` and `scene.findAllWith()` also accept an abstract base class, typed as `ComponentClass`. They find the components that are instances of that class. For example, Neon Survivors finds each `Hittable`.
 
@@ -253,6 +254,8 @@ export class SettingsMenu extends Component {
 | Rust to script | `viewport` in the step data | `width` and `height` in UI units, `scale` and `text_scale` |
 | Rust to script | `ui_events` in the step data of the update phase | A list of `{ id, kind: "press" }` and `{ id, kind: "change", value }`. The value is a boolean for a toggle, a number for a slider and an option index for a choice |
 | Script to Rust | `set_text_scale` | `scale`, from 1 to 2 |
+| Script to Rust | `set_paused` | `paused`, true or false |
+| Rust to script | `paused` and `pause_reason` in the step data | True while the game is paused, and `"game"`, `"focus"` or null |
 | Script to Rust | `quit` | Nothing. Rust ignores it where the host cannot close the game |
 | Rust to script | `can_quit` in the step data | True where `Game.quit()` closes the game |
 | Script to Rust | `change_scene` | `path`, a path in the project |

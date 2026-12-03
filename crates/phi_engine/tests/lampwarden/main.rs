@@ -4,6 +4,7 @@ mod game;
 mod hud;
 mod journey;
 mod pause;
+mod project;
 mod replay;
 mod screens;
 #[path = "../support/mod.rs"]
@@ -17,7 +18,8 @@ use phi_engine::LoadedProject;
 use phi_input::{GamepadAxis, GamepadButton, InputState, KeyCode};
 use phi_scene::Camera3D;
 
-use game::{project_dir, set_property, Device, Game, FRAME, LAMPS, SCENE_CHANGE};
+use game::{Device, Game, FRAME, LAMPS, SCENE_CHANGE};
+use project::{project_dir, set_property};
 
 #[test]
 fn the_warden_walks_until_a_wall_stops_it() {

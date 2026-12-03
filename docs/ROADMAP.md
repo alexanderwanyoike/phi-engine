@@ -17,11 +17,11 @@ We harden Phi Engine by **building real games** at every milestone.
 
 ## Milestone 1 — Dogfood Game #1: *Neon Survivors* (2D Arcade) (Initial Playable Vertical Slice Complete)
 - [x] Playable windowed 2D top-down neon arena shooter/survivors in `examples/neon_survivors`
-- [x] Gameplay written in hot-reloading TypeScript (`scripts/game.ts`)
+- [x] Gameplay written in hot-reloading TypeScript components (`scripts/`)
 - [x] Neon bloom + vibrant color saturation verified visually via headless `wgpu` Vulkan screenshot
 - [x] Keyboard + Gamepad (`gilrs`) controls + procedural neon SFX (shoot, hit, explosion, pickup, dash, level_up)
 - [x] Live `--mcp` stdio mode + automated headless MCP render & scene mutation tests
-- [ ] HUD / text rendering overlay (score, wave, HP bar) + enemy collision damage / game-over restart loop
+- [ ] HUD and text (score, wave, HP bar) + enemy collision damage / game-over restart loop
   - [x] `phi_ui`: interface tree, `taffy` layout of rows and columns, scale rule, draw list, overflow and contrast reports
   - [x] Interface pass in `phi_render` for the shapes of each layer, and `phi run --screenshot --size`
   - [x] Text with `glyphon`: bundled Hanken Grotesk fonts, fonts from `phi.toml`, size tokens, text measuring in the layout
@@ -31,11 +31,12 @@ We harden Phi Engine by **building real games** at every milestone.
   - [x] `Toggle`, `Slider`, `Choice` and `Settings.textScale` from 1 to 2
   - [x] Menu scenes: `Scene.change()` ends the scene at the start of the next frame and loads another scene of the project. The Lampwarden title scene (delivery item 10) is the first game that uses it
   - [x] Lampwarden starts at a title scene with Start, Settings and Quit on the desktop. It has a pause menu, the text size setting, dawn, win and loss screens, control help for the last device and a prompt with a bar to light a lamp. The `[input.labels]` table of `phi.toml` names the controls on the page of a web build
+  - [x] CI fails when the interface work of the Lampwarden HUD uses more than 0.5 ms in the median frame (`cargo bench -p phi_engine --bench hud_frame_time`). The website guide shows a HUD, a pause menu and a menu scene with the code of Lampwarden
 - [ ] Texture & spritesheet support alongside analytical SDF shapes
 
 ## Milestone 2 — Dogfood Game #2: *Stylized 3D Arena* + Visual Editor
-- [ ] 3D Forward+ PBR pass in `phi_render` (sharing the existing HDR bloom & color-grading pipeline!)
-- [ ] glTF 2.0 mesh & texture loader, directional shadows, point lights, stylized hemisphere ambient
+- [x] 3D PBR pass in `phi_render` for the built-in meshes, with a directional light, point lights and a hemisphere ambient light. It uses the same HDR bloom and color grading passes as 2D
+- [ ] glTF 2.0 mesh & texture loader, directional shadows, clustered point and spot lights
 - [ ] `phi_physics`: Optional `rapier2d` and `rapier3d` plugins
 - [ ] `phi_editor`: Docked `egui` visual editor plugin (live viewport, hierarchy, inspector, bloom/saturation sliders, live TCP MCP attach)
 - [x] Browser JS bridge: `phi_web` runs Lampwarden and its scripts in a page through WebGL2, and Playwright checks it in CI

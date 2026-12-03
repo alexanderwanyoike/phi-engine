@@ -10,7 +10,8 @@ use phi_core::World;
 use phi_engine::{GameState, LoadedProject, ReplayInput};
 use serde::{Deserialize, Serialize};
 
-use crate::game::{project_dir, Game};
+use crate::game::Game;
+use crate::project::project_dir;
 
 const POSITIONS: [&str; 6] = ["Warden", "Gloom1", "Gloom2", "Gloom3", "Gloom4", "Gloom5"];
 const LIGHTS: [&str; 6] = ["Lantern", "Lamp1", "Lamp2", "Lamp3", "Lamp4", "Lamp5"];
