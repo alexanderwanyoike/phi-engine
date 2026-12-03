@@ -146,3 +146,13 @@ pub fn part_of(app: &App, id: u32) -> crate::UiRect {
         .part(ElementId(id))
         .unwrap_or_else(|| panic!("control {id} has a value part"))
 }
+
+/// Holds a key for one frame, and gives the events of that frame.
+pub fn events_of_key(app: &mut App, key: KeyCode) -> Vec<UiEvent> {
+    input(app).set_key(key, true);
+    app.tick(FRAME);
+    let events = events(app);
+    input(app).set_key(key, false);
+    app.tick(FRAME);
+    events
+}

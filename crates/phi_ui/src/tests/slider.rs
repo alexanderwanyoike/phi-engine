@@ -2,7 +2,8 @@ use phi_core::{App, Stage, World};
 use phi_input::{GamepadAxis, GamepadButton, KeyCode, MouseButton};
 
 use super::focus_support::{
-    app_with, centre_of, events, focused, input, ndc_of, part_of, set_pad, tap_key, FRAME,
+    app_with, centre_of, events, events_of_key, focused, input, ndc_of, part_of, set_pad, tap_key,
+    FRAME,
 };
 use super::support::{
     bar, button, child, layer, layout_of, rect_of, slider, slider_props, stretched_column, text,
@@ -44,16 +45,6 @@ fn focused_menu(value: f32) -> App {
     app.tick(FRAME);
     assert_eq!(focused(&app), Some(3));
     app
-}
-
-/// Holds a key for one frame, and gives the events of that frame.
-fn events_of_key(app: &mut App, key: KeyCode) -> Vec<UiEvent> {
-    input(app).set_key(key, true);
-    app.tick(FRAME);
-    let events = events(app);
-    input(app).set_key(key, false);
-    app.tick(FRAME);
-    events
 }
 
 /// The point on the line of the thumb at this part of the track, in physical pixels.

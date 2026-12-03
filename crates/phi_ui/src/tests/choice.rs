@@ -2,7 +2,8 @@ use phi_core::App;
 use phi_input::{GamepadAxis, GamepadButton, KeyCode, MouseButton};
 
 use super::focus_support::{
-    app_with, centre_of, events, focused, input, ndc_of, part_of, set_pad, tap_key, FRAME,
+    app_with, centre_of, events, events_of_key, focused, input, ndc_of, part_of, set_pad, tap_key,
+    FRAME,
 };
 use super::support::{
     bar, button, child, choice, choice_props, layer, layout_of, rect_of, stretched_column, text,
@@ -45,16 +46,6 @@ fn focused_menu(selected: usize) -> App {
     app.tick(FRAME);
     assert_eq!(focused(&app), Some(3));
     app
-}
-
-/// Holds a key for one frame, and gives the events of that frame.
-fn events_of_key(app: &mut App, key: KeyCode) -> Vec<UiEvent> {
-    input(app).set_key(key, true);
-    app.tick(FRAME);
-    let events = events(app);
-    input(app).set_key(key, false);
-    app.tick(FRAME);
-    events
 }
 
 /// The arrow shapes in the value part of the choice.
