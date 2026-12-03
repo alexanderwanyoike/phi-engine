@@ -15,7 +15,7 @@ Each hook is optional. `Component` has no body for the hooks, so a class that ex
 
 ### Pause
 
-The `pause` action pauses a running game and resumes a game that the game paused. Its keys are Escape and Start on a gamepad, unless the game binds `pause` in `phi.toml`. Escape does not close the window. A game closes with `Game.quit()` or with the close button of the window.
+The `pause` action pauses a running game and resumes a game that the game paused. Its keys are Escape and Start on a gamepad, unless the game binds `pause` in `phi.toml`. While a modal layer is visible, the `pause` action does not change the pause. Escape is also `ui_back`, so the menu decides what Escape does. Escape does not close the window. A game closes with `Game.quit()` or with the close button of the window.
 
 `Game.pause()` and `Game.resume()` in `phi-engine/game` send a `set_paused` command. Rust applies it after the step, so `Game.paused` changes on the next step. If `onFixedUpdate()` pauses the game, the other fixed steps of that frame do not run. `Game.pauseReason` tells why the game is paused. It is `'game'` after `Game.pause()`, and `null` while the game runs.
 
@@ -25,6 +25,7 @@ While the game is paused, Rust runs no `FixedUpdate` and the game time (`Time.el
 
 ```ts
 import { Game } from "phi-engine/game";
+import { Input } from "phi-engine/input";
 import { Component } from "phi-engine/scene";
 import { Button, Column, Layer, Text, Theme } from "phi-engine/ui";
 
@@ -43,6 +44,10 @@ export class PauseMenu extends Component {
   }
 
   override onUpdate(_dt: number): void {
+    // While the menu is visible, it handles Escape, B and Start.
+    if (this.menu.visible && (Input.actionJustPressed("ui_back") || Input.actionJustPressed("pause"))) {
+      Game.resume();
+    }
     this.menu.visible = Game.paused;
   }
 }
@@ -158,9 +163,9 @@ export class StatusDisplay extends Component {
 - Tab and Shift+Tab are never UI keys. In a browser they move the focus out of the canvas, so the canvas is not a keyboard trap. The desktop uses the same keys.
 - When the mouse moves over a button, that button gets the focus. A mouse that does not move does not change the focus.
 - While a modal layer is visible, only the buttons of the top modal layer can take the focus, and the first one gets it. The scripts do not see the game actions and axes. An action that the player holds while the modal layer is visible stays hidden until the player releases it, so the press that selects Resume does not also act in the game. The UI actions and `pause` stay visible.
-- The focused button has a ring: a 3-unit outline with a 3-unit gap, in `#F2C46B`. The shape shows the focus, so the player does not need to see its colour.
+- The focused button has a ring with a width of 3 units and a gap of 3 units, in `#F2C46B`. The shape shows the focus, so the player does not need to see its colour.
 - An action can use a direction of a stick in `phi.toml`, as in `{ device = "gamepad_stick", code = "LeftStickUp" }`.
-- `Input.lastDevice` is `keyboard`, `mouse` or `gamepad`: the device of the last press or move of the player. It is `keyboard` before any input. Use it to show the control help of that device.
+- `Input.lastDevice` is `keyboard`, `mouse` or `gamepad`. It is the device of the last press or move of the player. It is `keyboard` before any input. Use it to show the control help of that device.
 
 ### Interface Commands
 
