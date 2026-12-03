@@ -15,20 +15,20 @@ export class Toggle extends Control {
   /** Phi calls it with the new value when the player changes the toggle. */
   onChange: (value: boolean) => void;
 
-  private valueOf: boolean;
+  private isOn: boolean;
 
   constructor(label: string, onChange: (value: boolean) => void, options: ToggleOptions = {}) {
     super('toggle', 'Toggle', label, options);
     this.onChange = onChange;
-    this.valueOf = options.value ?? false;
+    this.isOn = options.value ?? false;
   }
 
   get value(): boolean {
-    return this.valueOf;
+    return this.isOn;
   }
 
   set value(value: boolean) {
-    this.valueOf = value;
+    this.isOn = value;
     this.changed();
   }
 
@@ -41,6 +41,6 @@ export class Toggle extends Control {
 
   /** @internal */
   wireProps(): Record<string, WireValue> {
-    return { value: this.valueOf, ...this.lookProps() };
+    return { value: this.isOn, ...this.lookProps() };
   }
 }
