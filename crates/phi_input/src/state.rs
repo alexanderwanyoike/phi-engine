@@ -106,7 +106,7 @@ impl InputState {
         }
         let new_press = buttons
             .iter()
-            .any(|button| !self.gamepad_buttons.latest(*button));
+            .any(|button| !self.gamepad_buttons.latest(button));
         let new_tilt = axes.iter().any(|(axis, value)| {
             value.abs() >= STICK_PRESS && self.gamepad_axis(*axis).abs() < STICK_PRESS
         });
@@ -136,27 +136,27 @@ impl InputState {
     // --- Raw queries ---
 
     pub fn is_key_down(&self, key: KeyCode) -> bool {
-        self.keys.is_down(key)
+        self.keys.is_down(&key)
     }
 
     pub fn is_key_just_pressed(&self, key: KeyCode) -> bool {
-        self.keys.is_just_pressed(key)
+        self.keys.is_just_pressed(&key)
     }
 
     pub fn is_key_just_released(&self, key: KeyCode) -> bool {
-        self.keys.is_just_released(key)
+        self.keys.is_just_released(&key)
     }
 
     pub fn is_mouse_down(&self, btn: MouseButton) -> bool {
-        self.mouse_buttons.is_down(btn)
+        self.mouse_buttons.is_down(&btn)
     }
 
     pub fn is_mouse_just_pressed(&self, btn: MouseButton) -> bool {
-        self.mouse_buttons.is_just_pressed(btn)
+        self.mouse_buttons.is_just_pressed(&btn)
     }
 
     pub fn is_mouse_just_released(&self, btn: MouseButton) -> bool {
-        self.mouse_buttons.is_just_released(btn)
+        self.mouse_buttons.is_just_released(&btn)
     }
 
     pub fn mouse_ndc(&self) -> Vec2 {
@@ -196,9 +196,9 @@ impl InputState {
 
     fn is_binding_down(&self, binding: &InputBinding) -> bool {
         match binding {
-            InputBinding::Key(k) => self.keys.is_down(*k),
-            InputBinding::Mouse(m) => self.mouse_buttons.is_down(*m),
-            InputBinding::Gamepad(g) => self.gamepad_buttons.is_down(*g),
+            InputBinding::Key(k) => self.keys.is_down(k),
+            InputBinding::Mouse(m) => self.mouse_buttons.is_down(m),
+            InputBinding::Gamepad(g) => self.gamepad_buttons.is_down(g),
             InputBinding::GamepadStick(direction) => {
                 // A diagonal stick presses only the direction of its larger axis, so that one
                 // move of the stick moves a menu focus one way.
