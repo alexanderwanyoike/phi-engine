@@ -237,7 +237,7 @@ export class SettingsMenu extends Component {
 
 ### Text Size
 
-`Settings.textScale` is the text size that the player selects, from 1 to 2. All text in the interface grows by this scale, and the layout makes the elements larger for it. A setter with a value outside 1 to 2 gives an error. Rust keeps the scale in `UiViewport`, so it stays when the scripts reload. After a script sets it, `Settings.textScale` gives the new value at once, and `this.ui.viewport.textScale` gives it from the next step.
+`Settings.textScale` is the text size that the player selects, from 1 to 2. All text in the interface grows by this scale, and the layout makes the elements larger for it. A setter with a value outside 1 to 2 gives an error. Rust keeps the scale in `UiViewport`, so it stays when the scripts reload or the scene changes. After a script sets it, `Settings.textScale` gives the new value at once, and `this.ui.viewport.textScale` gives it from the next step.
 
 ### Interface Commands
 
