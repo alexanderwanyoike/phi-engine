@@ -143,3 +143,15 @@ fn the_space_press_that_selects_resume_does_not_light_the_lamp_in_reach() {
     assert_eq!(game.brightness("Lamp2"), 0.0, "the press lit the lamp");
     game.input().set_key(KeyCode::Space, false);
 }
+
+#[test]
+fn a_pause_for_the_focus_shows_no_pause_menu() {
+    let mut game = Game::start_without_glooms();
+
+    // The window host does this when the window loses the focus.
+    game.app.world.get_resource_mut::<Time>().unwrap().paused = Some(PauseReason::Focus);
+    game.run(0.2);
+
+    assert!(game.button("Resume").is_none(), "{}", game.screen());
+    assert_eq!(pause_reason(&game), Some(PauseReason::Focus));
+}
