@@ -126,8 +126,16 @@ fn handle_new(args: &[String]) {
     } else {
         folder.clone()
     };
+    let (yarn_hint, install_yarn) = if which::which("yarn").is_ok() {
+        ("", "")
+    } else {
+        (
+            "Yarn is not on PATH.\n",
+            "  Install Node.js from https://nodejs.org\n  npm install --global yarn\n",
+        )
+    };
     println!(
-        "Made {folder} from the {template} template.\nNext steps:\n  cd {cd_folder}\n  yarn install\n  phi run ."
+        "Made {folder} from the {template} template.\n{yarn_hint}Next steps:\n{install_yarn}  cd {cd_folder}\n  yarn install\n  phi run ."
     );
 }
 
