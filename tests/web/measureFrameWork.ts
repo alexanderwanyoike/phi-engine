@@ -9,11 +9,11 @@
 //
 // docs/RENDERING.md (Frame Work on the Web) gives the method and the results.
 import { readFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { extname, join, normalize, resolve, sep } from 'node:path';
+import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
+import { serveFolder } from './serve.ts';
 
 /** The median, the 95th percentile and the slowest value, in milliseconds. */
 interface Spread {
@@ -35,16 +35,6 @@ interface FrameSamples {
   /** Frames whose GPU time is not valid, because the GPU changed its clock or was reset. */
   disjoint: number;
 }
-
-const TYPES: Record<string, string> = {
-  '.css': 'text/css',
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.json': 'application/json',
-  '.toml': 'text/plain',
-  '.wasm': 'application/wasm',
-  '.webp': 'image/webp',
-};
 
 /**
  * The time that the game gets after the start and after each key, so that its scripts are
@@ -164,26 +154,7 @@ const spread = (samples: number[]): Spread | null => {
   };
 };
 
-const server = createServer((request, response) => {
-  const path = new URL(request.url ?? '/', 'http://localhost').pathname;
-  const file = normalize(join(root, path === '/' ? 'index.html' : path));
-  if (!file.startsWith(root + sep)) {
-    response.writeHead(403).end();
-    return;
-  }
-  readFile(file).then(
-    (body) => {
-      response.writeHead(200, {
-        'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
-      });
-      response.end(body);
-    },
-    () => response.writeHead(404).end(),
-  );
-});
-await new Promise<void>((listening) => {
-  server.listen(0, '127.0.0.1', listening);
-});
+const server = await serveFolder(root, 0);
 const { port } = server.address() as AddressInfo;
 
 // On Linux, ANGLE on OpenGL gives the hardware GPU also to a Chrome with no window.

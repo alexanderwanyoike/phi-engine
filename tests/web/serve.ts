@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
+import { createServer, type Server } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 
 export const PORT = 4410;
@@ -16,12 +16,15 @@ const TYPES: Record<string, string> = {
   '.webp': 'image/webp',
 };
 
-/** Serves the test page folder while the tests run, and gives the function that stops it. */
-export default async function serve(): Promise<() => Promise<void>> {
+/**
+ * Serves the files of the folder on 127.0.0.1 at the port, or at a free port if the port is 0,
+ * and gives the server when it listens.
+ */
+export const serveFolder = async (root: string, port: number): Promise<Server> => {
   const server = createServer((request, response) => {
     const path = new URL(request.url ?? '/', 'http://localhost').pathname;
-    const file = normalize(join(ROOT, path === '/' ? 'index.html' : path));
-    if (!file.startsWith(ROOT + sep)) {
+    const file = normalize(join(root, path === '/' ? 'index.html' : path));
+    if (!file.startsWith(root + sep)) {
       response.writeHead(403).end();
       return;
     }
@@ -36,8 +39,14 @@ export default async function serve(): Promise<() => Promise<void>> {
     );
   });
   await new Promise<void>((resolve) => {
-    server.listen(PORT, '127.0.0.1', resolve);
+    server.listen(port, '127.0.0.1', resolve);
   });
+  return server;
+};
+
+/** Serves the test page folder while the tests run, and gives the function that stops it. */
+export default async function serve(): Promise<() => Promise<void>> {
+  const server = await serveFolder(ROOT, PORT);
   return () =>
     new Promise((resolve, reject) => {
       server.close((error) => (error ? reject(error) : resolve()));
