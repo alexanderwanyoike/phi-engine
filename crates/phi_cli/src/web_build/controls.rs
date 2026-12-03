@@ -219,6 +219,31 @@ mod tests {
     }
 
     #[test]
+    fn a_label_in_the_input_map_is_the_name_of_its_action_or_axis_for_a_player() {
+        let map: InputMap = toml::from_str(
+            r#"
+            [actions]
+            light = [{ device = "key", code = "Space" }]
+            sprint = [{ device = "key", code = "Shift" }]
+
+            [axes.move_x]
+            positive = [{ device = "key", code = "D" }]
+
+            [labels]
+            light = "Hold to light a lamp"
+            move_x = "Move left and right"
+            "#,
+        )
+        .expect("the input map");
+
+        let names: Vec<String> = controls(&map).into_iter().map(|c| c.name).collect();
+        assert_eq!(
+            names,
+            ["Hold to light a lamp", "Move left and right", "Sprint"]
+        );
+    }
+
+    #[test]
     fn a_stick_direction_binding_is_named_in_the_gamepad_column() {
         let mut map = InputMap::default();
         map.bind_action(
