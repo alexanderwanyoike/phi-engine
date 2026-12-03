@@ -94,6 +94,7 @@ The frame work is the CPU time and the GPU time of one frame. The interval betwe
 - **CPU time**: the time of each `requestAnimationFrame` callback, which holds all the engine work of a frame in the page: the systems, the scripts, the interface and the commands of the render passes.
 - **GPU time**: an `EXT_disjoint_timer_query_webgl2` query around the WebGL2 commands of each callback. It holds all the render passes and the copy to the canvas. It does not hold the compositor of the browser.
 - **Options**: `--size 1920x863` sets the page size in CSS pixels, at a device pixel ratio of 1. `--press Enter` presses a key after the start, such as Start in the Lampwarden title menu. `--hold KeyS` holds a key during the measurement. The script waits 3 s after the start and after each key.
+- **Node**: the script needs Node 22.18 or later, which runs a TypeScript file with no build.
 - **Noise**: the result gives the load average of the computer. Builds on the same computer make the CPU time longer, so compare builds in turns, with the same load.
 
 On Linux, Chrome with `--use-angle=gl --enable-gpu --ignore-gpu-blocklist` uses the hardware GPU also with no window. This is the same GPU and the same ANGLE back end that a Chrome window uses.
@@ -104,8 +105,8 @@ Measured in December 2026 on an i5-11400H with its Intel UHD Graphics (TGL GT1),
 
 | Measurement | Result |
 | :--- | :--- |
-| CPU time, warden walks and the oil burns | 1.8 to 2.2 ms before the layout change below, 1.4 to 1.7 ms after it |
-| GPU time, canvas 1920 x 863 | 15.5 to 16.5 ms (a Chrome window: 17.8 ms) |
+| CPU time, warden walks and the oil burns | 1.8 to 2.2 ms when each new oil value made a new layout, 1.4 to 1.7 ms now (see `UiLayout` in [ARCHITECTURE.md](ARCHITECTURE.md)) |
+| GPU time, canvas 1920 x 863 | 13.8 to 16.5 ms (a Chrome window: 17.8 ms) |
 | GPU time, canvas 1280 x 800 | 10.0 to 10.9 ms |
 | GPU time, canvas 1152 x 720 (a Chrome window) | 8.7 ms |
 
@@ -120,7 +121,7 @@ The GPU time increases with the number of pixels, by about 10 ms for each millio
 | The meshes in front of the ground | about 1.5 ms |
 | The interface pass | less than the noise (0.5 ms) |
 
-Thus the PBR shading of each pixel of the 3D pass is the largest part, and the CPU is a small part. `opt-level` changes only the CPU time: "z" 1.5 ms, "s", 2 and 3 1.2 ms (with the GPU time the same), for a gzip size of 1497, 1627, 1918 and 1988 kB.
+Thus the PBR shading of each pixel of the 3D pass is the largest part, and the CPU is a small part. `opt-level` changes only the CPU time: "z" 1.5 ms, "s", 2 and 3 1.2 ms (with a GPU time of 15.8 to 16.6 ms for each, which is in the noise), for a gzip size of 1497, 1627, 1918 and 1988 kB.
 
 ### The Web Game Spike
 
