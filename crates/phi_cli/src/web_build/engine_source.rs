@@ -12,8 +12,8 @@ const WASM_TARGET: &str = "wasm32-unknown-unknown";
 /// The Cargo profile in the root Cargo.toml for the engine of a web build.
 const WEB_PROFILE: &str = "web-release";
 
-/// The Phi Engine repository that this phi was built from. A phi without the engine files
-/// compiles them from this source, so that they match this phi.
+/// The Phi Engine repository that this phi was built from, and the tools that compile the
+/// engine from it.
 pub struct EngineSource {
     root: PathBuf,
     tools: Toolchain,

@@ -76,7 +76,7 @@ pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
 }
 
 /// Compiles the engine files from the source of this phi into the folder, with the same code
-/// as a web build. The release workflow puts these files in phi.
+/// as a web build. A release build puts these files in phi.
 pub fn build_engine_files(out: &Path) -> Result<(), WebBuildError> {
     let source = EngineSource::of_this_phi()?;
     source.check_tools()?;

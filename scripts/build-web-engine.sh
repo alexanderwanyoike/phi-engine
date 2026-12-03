@@ -1,11 +1,6 @@
 #!/usr/bin/env bash
 # Builds the engine files of a release phi, phi_web_bg.wasm and phi_web.js, into a folder.
-# It runs `phi build-web-engine`, which compiles the engine with the code of
-# `phi build --web`, so that the two cannot use different arguments. Then build phi
-# with the files in it:
-#
-#   scripts/build-web-engine.sh crates/phi_cli/web-engine
-#   cargo build --release -p phi_cli --features prebuilt-web-engine
+# docs/ARCHITECTURE.md ("Engine files") tells why and how to build phi with them.
 #
 # Usage: scripts/build-web-engine.sh <output folder>
 set -euo pipefail

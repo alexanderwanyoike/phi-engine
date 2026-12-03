@@ -9,8 +9,8 @@ name = "phi"
 path = "src/main.rs"
 
 [features]
-# Puts the engine files in web-engine/ into phi, so that phi build --web needs only Bun.
-# scripts/build-web-engine.sh makes the files. A release phi has this feature.
+# Puts the engine files in web-engine/ into phi. A release phi has this feature.
+# docs/ARCHITECTURE.md ("Engine files") tells how to make the files.
 prebuilt-web-engine = []
 
 [dependencies]
