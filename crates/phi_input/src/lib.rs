@@ -39,10 +39,10 @@ impl Plugin for InputPlugin {
         app.insert_resource(GamepadBackend::new());
         app.add_system(Stage::PreUpdate, |world| {
             let mut backend = world.remove_resource::<GamepadBackend>();
-            if let (Some(b), Some(input)) =
-                (backend.as_mut(), world.get_resource_mut::<InputState>())
-            {
-                b.poll(input);
+            if let Some(input) = world.get_resource_mut::<InputState>() {
+                if let Some(b) = backend.as_mut() {
+                    b.poll(input);
+                }
                 input.evaluate_frame();
             }
             if let Some(b) = backend {

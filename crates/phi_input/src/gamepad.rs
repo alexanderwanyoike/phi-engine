@@ -3,7 +3,8 @@ use std::collections::{HashMap, HashSet};
 use crate::devices::{GamepadAxis, GamepadButton};
 use crate::state::InputState;
 
-/// The resource that reads the gamepads of the computer with gilrs in each frame.
+/// The resource that reads the gamepads of the computer with gilrs in each frame. An app
+/// without it reads no gamepad, so a test can give the gamepad state itself.
 pub struct GamepadBackend {
     gilrs: Option<gilrs::Gilrs>,
 }
