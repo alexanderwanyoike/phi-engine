@@ -29,7 +29,6 @@ impl SyntheticActions {
             .map(|name| (name, self.states.is_down(name)))
     }
 
-    /// Removes all overrides at once, also the changes that wait for the next frames.
     pub(crate) fn clear(&mut self) {
         *self = Self::default();
     }

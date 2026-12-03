@@ -40,7 +40,6 @@ pub struct InputState {
     unfocused: bool,
     last_device: InputDevice,
 
-    /// Synthetic overrides injected by automated playtests or RPC/MCP agents (game-agnostic!).
     synthetic_actions: SyntheticActions,
     synthetic_axes: HashMap<String, f32>,
 
