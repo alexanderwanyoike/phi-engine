@@ -10,6 +10,7 @@ mod focus_pause;
 mod font_files;
 #[cfg(target_arch = "wasm32")]
 mod game_control;
+mod game_state;
 mod host_error;
 mod host_event;
 mod host_listener;
@@ -48,6 +49,7 @@ pub use phi_ui as ui;
 pub use desktop_start::run_windowed;
 #[cfg(target_arch = "wasm32")]
 pub use game_control::GameControl;
+pub use game_state::GameState;
 pub use host_error::HostError;
 pub use host_listener::HostListener;
 pub use project::{
