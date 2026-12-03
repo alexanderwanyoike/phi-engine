@@ -111,7 +111,6 @@ test('Play shows the progress in bytes, and then the game starts with the focus 
 
   const progress = page.getByRole('progressbar', { name: 'Loading the game' });
   await expect(progress).toBeVisible();
-  // The Play button is gone, so a screen reader moves to the progress.
   await expect(progress).toBeFocused();
   await expect(progress).toHaveAttribute('max', String(totalBytes));
   await expect(page.getByText(/^Loaded \d+(\.\d)? MB of \d+(\.\d)? MB$/)).toBeVisible();
