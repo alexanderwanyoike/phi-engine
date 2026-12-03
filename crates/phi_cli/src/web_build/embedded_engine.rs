@@ -3,7 +3,6 @@ use super::output_folder::OutputFolder;
 use super::web_build_error::WebBuildError;
 
 /// The engine files in this phi.
-#[derive(Clone, Copy)]
 pub struct EmbeddedEngine {
     engine: &'static [u8],
     bindings: &'static [u8],
