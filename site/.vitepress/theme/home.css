@@ -124,6 +124,27 @@
   aspect-ratio: 1600 / 1000;
 }
 
+/* The frame has the size of the picture that it replaces. */
+.home .game-frame {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1600 / 1000;
+  border: 0;
+  background: var(--phi-charcoal-deep);
+}
+
+.home .game-poster {
+  display: grid;
+  gap: 20px;
+}
+
+.home .vp-doc .game-poster .action-primary {
+  justify-self: start;
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+}
+
 .home .frames {
   display: grid;
   grid-template-columns: 1fr 1fr;
