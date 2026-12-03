@@ -1,0 +1,66 @@
+import { expect, openTestPage, test } from './fixtures';
+import { compareReplay, describeDifference, LIMITS, type Measured } from './replayComparison';
+import { readLampwardenRecording, type GameState } from './replayRecording';
+
+test('Lampwarden in a browser gives the desktop state for each recorded input until the win', async ({
+  page,
+}) => {
+  const recording = await readLampwardenRecording();
+  await openTestPage(page, { hooks: true });
+  // About 6000 fixed updates, each with a state, on software graphics.
+  test.setTimeout(600_000);
+
+  const started = Date.now();
+  const played = await page.evaluate(
+    async ({ inputs, names }) => {
+      const { phi } = window;
+      if (!phi.startStepped) {
+        throw new Error('the page has no engine with the test hooks');
+      }
+      const game = await phi.startStepped(phi.canvas, await phi.lampwarden(), {
+        onError: (error) => {
+          throw error;
+        },
+      });
+      const keep = <T>(values: Record<string, T>, kept: string[]) =>
+        Object.fromEntries(Object.entries(values).filter(([name]) => kept.includes(name)));
+      const states: GameState[] = [];
+      // Each update must wait for the one before it.
+      await inputs.reduce(async (before, input) => {
+        await before;
+        await game.stepFixed(input);
+        const state = await game.state();
+        states.push({
+          ...state,
+          positions: keep(state.positions, names.positions),
+          lights: keep(state.lights, names.lights),
+        });
+      }, Promise.resolve());
+      return states;
+    },
+    { inputs: recording.inputs, names: recording.names },
+  );
+  const seconds = (Date.now() - started) / 1000;
+
+  const comparison = compareReplay(recording.states, played);
+  const kinds = Object.keys(LIMITS) as Measured[];
+  const report = [
+    `${played.length} fixed updates in ${seconds.toFixed(1)} s, ${comparison.compared} values`,
+    ...kinds.map(
+      (kind) => `largest ${kind} difference: ${describeDifference(comparison.worst[kind])}`,
+    ),
+  ];
+  // The CI log shows the measured values also when the test passes.
+  process.stdout.write(`${report.join('\n')}\n`);
+  test.info().annotations.push(...report.map((description) => ({ type: 'replay', description })));
+
+  expect(
+    comparison.unequal.slice(0, 5).map(describeDifference),
+    'values that must be equal',
+  ).toEqual([]);
+  kinds.forEach((kind) => {
+    expect
+      .soft(comparison.worst[kind]?.size ?? 0, describeDifference(comparison.worst[kind]))
+      .toBeLessThanOrEqual(LIMITS[kind]);
+  });
+});
