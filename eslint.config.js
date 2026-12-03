@@ -97,5 +97,13 @@ export default [
       'import-x/no-unresolved': ['error', { ignore: ['^\\./phi_web\\.js$'] }],
     },
   },
+  {
+    // Node runs the frame measurement with its type stripping, which needs the extension of
+    // each relative import.
+    files: ['tests/web/measureFrameWork.ts'],
+    rules: {
+      'import-x/extensions': ['error', 'always', { ignorePackages: true }],
+    },
+  },
   prettier,
 ];

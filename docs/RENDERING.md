@@ -85,6 +85,49 @@ Phi Engine solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `
 
 `WindowedRenderer::capture` draws the world into a texture of the window size, and reads the texture back from the GPU as a PNG file, as `HeadlessRenderer::render_to_png_bytes` does. A browser screenshot of a GPU canvas is not reliable, so the `capture()` test hook of `phi_web` uses it. In a browser, the GPU copy is ready at the submit of a later frame, so the function gives the file to a callback. The readback (`readback.rs`) takes 8-bit RGBA and BGRA frames, and gives RGBA pixels.
 
+## Frame Work on the Web
+
+The frame work is the CPU time and the GPU time of one frame. The interval between two frames is not the frame work, because the display limits it. On a 144 Hz display, each interval is a multiple of 6.94 ms. Thus a frame with 14 ms of work shows for 20.8 ms (3 refreshes).
+
+`yarn measure:web-frame <build folder>` measures the frame work of a web build in Chrome on the GPU of the computer, with no window (`--headed` opens one). It serves the folder, starts the game with `?play`, and times the next frames (600, or the number that `--frames` gives):
+
+- **CPU time**: the time of each `requestAnimationFrame` callback, which holds all the engine work of a frame in the page: the systems, the scripts, the interface and the commands of the render passes.
+- **GPU time**: an `EXT_disjoint_timer_query_webgl2` query around the WebGL2 commands of each callback. It holds all the render passes and the copy to the canvas. It does not hold the compositor of the browser.
+- **Options**: `--size 1920x863` sets the page size in CSS pixels, at a device pixel ratio of 1. `--press Enter` presses a key after the start, such as Start in the Lampwarden title menu. `--hold KeyS` holds a key during the measurement. The script waits 3 s after the start and after each key.
+- **Node**: the script needs Node 22.18 or later, which runs a TypeScript file with no build.
+- **Noise**: the result gives the load average of the computer. Builds on the same computer make the CPU time longer, so compare builds in turns, with the same load.
+
+On Linux, Chrome with `--use-angle=gl --enable-gpu --ignore-gpu-blocklist` uses the hardware GPU also with no window. This is the same GPU and the same ANGLE back end that a Chrome window uses.
+
+### Lampwarden on an Intel UHD (TGL GT1) GPU
+
+Measured in December 2026 on an i5-11400H with its Intel UHD Graphics (TGL GT1), Chrome 158, ANGLE on OpenGL, in the first night with the HUD, `opt-level = "z"`. Each value is the median of 200 to 600 frames, at a load average of 3 to 5.
+
+| Measurement | Result |
+| :--- | :--- |
+| CPU time, warden walks and the oil burns | 1.8 to 2.2 ms when each new oil value made a new layout, 1.4 to 1.7 ms after the `UiLayout` change (see `UiLayout` in [ARCHITECTURE.md](ARCHITECTURE.md)) |
+| GPU time, canvas 1920 x 863 | 13.8 to 16.5 ms (a Chrome window: 17.8 ms) |
+| GPU time, canvas 1280 x 800 | 10.0 to 10.9 ms |
+| GPU time, canvas 1152 x 720 (a Chrome window) | 8.7 ms |
+
+The GPU time increases with the number of pixels, by about 10 ms for each million pixels. Changes to the scene in copies of the build show the parts of the GPU time at 1920 x 863:
+
+| Part | GPU time |
+| :--- | :--- |
+| All passes with no meshes and no bloom: sky, tonemap, interface and the copy to the canvas | 3.7 ms |
+| Bloom | 2 to 4 ms |
+| The ground alone with the PBR shader, which covers almost all of the picture | about 9 ms |
+| The point light loop of the PBR shader (7 lights) | about 3.8 ms |
+| The meshes in front of the ground | about 1.5 ms |
+| The unlit lamps (intensity 0) in the point light loop | about 1 ms |
+| The interface pass | less than the noise (0.5 ms) |
+
+Thus the PBR shading of each pixel of the 3D pass is the largest part, and the CPU is a small part. `opt-level` changes only the CPU time: "z" 1.5 ms, "s", 2 and 3 1.2 ms (with a GPU time of 15.8 to 16.6 ms for each, which is in the noise), for a gzip size of 1497, 1627, 1918 and 1988 kB.
+
+### The Web Game Spike
+
+The web game spike of 2026-12-02 drew a frame in 8.94 ms on the same GPU, and Lampwarden from `dev` drew a frame in a median of 20.7 ms in a Chrome window. The two values are not of the same work. The canvas of the spike was 1280 x 800 (1.02 million pixels), and the canvas of a web build fills the window (1920 x 863, 1.66 million pixels). The spike value is a mean of the frame intervals, and the 20.7 ms is a median of 3 refreshes of the 144 Hz display. With the same measurement at 1280 x 800, the spike takes 11.6 to 12.9 ms for each frame, and Lampwarden takes 10.2 ms.
+
 ## Graphics Start
 
 `WindowedRenderer::new` is `async`. A browser page must not block while it waits for the GPU adapter and device. The desktop window host waits for the renderer with `pollster::block_on`.
