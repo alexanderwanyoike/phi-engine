@@ -1,5 +1,6 @@
 use phi_engine::input::{
     AxisConfig, GamepadAxis, GamepadButton, InputBinding, InputMap, KeyCode, MouseButton,
+    StickDirection,
 };
 
 /// One action or axis of the input map, with the names of its inputs for a player.
@@ -43,6 +44,7 @@ fn control<'a>(
             InputBinding::Key(key) => keyboard_and_mouse.push(key_name(*key)),
             InputBinding::Mouse(button) => keyboard_and_mouse.push(mouse_name(*button)),
             InputBinding::Gamepad(button) => gamepad.push(button_name(*button)),
+            InputBinding::GamepadStick(direction) => gamepad.push(stick_direction_name(*direction)),
         }
     }
     gamepad.extend(stick.map(stick_name));
@@ -153,6 +155,19 @@ fn stick_name(axis: GamepadAxis) -> &'static str {
     }
 }
 
+fn stick_direction_name(direction: StickDirection) -> &'static str {
+    match direction {
+        StickDirection::LeftStickUp => "Left stick up",
+        StickDirection::LeftStickDown => "Left stick down",
+        StickDirection::LeftStickLeft => "Left stick left",
+        StickDirection::LeftStickRight => "Left stick right",
+        StickDirection::RightStickUp => "Right stick up",
+        StickDirection::RightStickDown => "Right stick down",
+        StickDirection::RightStickLeft => "Right stick left",
+        StickDirection::RightStickRight => "Right stick right",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -200,6 +215,27 @@ mod tests {
                     gamepad: vec!["D-pad down", "Left stick, up and down"],
                 },
             ]
+        );
+    }
+
+    #[test]
+    fn a_stick_direction_binding_is_named_in_the_gamepad_column() {
+        let mut map = InputMap::default();
+        map.bind_action(
+            "ui_up",
+            vec![
+                InputBinding::Key(KeyCode::Up),
+                InputBinding::GamepadStick(StickDirection::LeftStickUp),
+            ],
+        );
+
+        assert_eq!(
+            controls(&map),
+            [Control {
+                name: "Ui up".to_owned(),
+                keyboard_and_mouse: vec!["Up arrow"],
+                gamepad: vec!["Left stick up"],
+            }]
         );
     }
 }
