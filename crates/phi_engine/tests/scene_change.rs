@@ -1,0 +1,196 @@
+//! Tests that a script changes the scene: the old scene goes, the new scene starts, and the
+//! settings of the player stay.
+
+use std::path::Path;
+
+use phi_core::{App, Entity, Name, PauseReason, Time, Transform2D, Vec2};
+use phi_engine::LoadedProject;
+use phi_input::InputState;
+use phi_scene::ScriptComponents;
+use phi_script::ScriptRuntime;
+use phi_ui::{UiTree, UiViewport};
+use serde_json::Value;
+
+const FRAME: f32 = 1.0 / 60.0;
+
+/// Four components start in the first scene: two in the scene file, one on an entity without a
+/// switch, and one on the entity that the switch spawns.
+const FIRST_SCENE_COMPONENTS: f32 = 4.0;
+
+fn start() -> App {
+    start_with_next(None)
+}
+
+/// Starts the first scene. `next` replaces the path of the scene that the switch changes to.
+fn start_with_next(next: Option<&str>) -> App {
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/scene_change");
+    let mut app = LoadedProject::load(project)
+        .expect("the project loads")
+        .build_app(true)
+        .expect("the scene loads");
+    if let Some(next) = next {
+        set_next(&mut app, next);
+    }
+    app.startup();
+    run(&mut app, 2);
+    app
+}
+
+fn set_next(app: &mut App, next: &str) {
+    let switch = entity(app, "Switch").expect("the first scene has a switch");
+    let scripts = app
+        .world
+        .get_component_mut::<ScriptComponents>(switch)
+        .unwrap();
+    for script in &mut scripts.0 {
+        if script.component == "SceneSwitch" {
+            script.props.insert("next".into(), Value::from(next));
+        }
+    }
+}
+
+/// Runs the frames and fails on a script error.
+fn run(app: &mut App, frames: u32) {
+    for _ in 0..frames {
+        app.tick(FRAME);
+        let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+        assert_eq!(runtime.last_error(), None);
+    }
+}
+
+/// Presses the action of the switch for one frame.
+fn press_next(app: &mut App) {
+    for held in [true, false] {
+        let input = app.world.get_resource_mut::<InputState>().unwrap();
+        input.set_synthetic_action("next", held);
+        app.tick(FRAME);
+    }
+}
+
+fn entity(app: &App, name: &str) -> Option<Entity> {
+    app.world
+        .query::<Name>()
+        .into_iter()
+        .find_map(|(entity, found)| (found.0 == name).then_some(entity))
+}
+
+fn names(app: &App) -> Vec<String> {
+    let mut names: Vec<String> = app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .map(|(_, name)| name.0.clone())
+        .collect();
+    names.sort();
+    names
+}
+
+fn layers(app: &App) -> usize {
+    app.world.get_resource::<UiTree>().unwrap().layers().count()
+}
+
+fn script_error(app: &App) -> Option<String> {
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    runtime.last_error().map(str::to_owned)
+}
+
+/// The onDestroy() count in x and the onStart() count in y, as the second scene saw them.
+fn report(app: &App) -> Vec2 {
+    let report = entity(app, "Report").expect("the second scene started");
+    app.world
+        .get_component::<Transform2D>(report)
+        .unwrap()
+        .position
+}
+
+#[test]
+fn a_scene_change_removes_the_old_scene_and_starts_the_new_scene() {
+    let mut app = start();
+    assert_eq!(names(&app), ["Plain", "Spawned", "Static", "Switch"]);
+    assert_eq!(layers(&app), 1);
+
+    press_next(&mut app);
+    run(&mut app, 2);
+
+    assert_eq!(names(&app), ["Report"]);
+    assert_eq!(app.world.entities().len(), 1);
+    assert_eq!(layers(&app), 0, "the elements of the first scene went");
+    assert_eq!(
+        report(&app),
+        Vec2::new(FIRST_SCENE_COMPONENTS, FIRST_SCENE_COMPONENTS),
+        "each component of the first scene got onDestroy() once"
+    );
+}
+
+#[test]
+fn a_scene_change_keeps_the_settings_and_the_input_map() {
+    let mut app = start();
+    app.world
+        .get_resource_mut::<UiViewport>()
+        .unwrap()
+        .text_scale = 2.0;
+    let input_map = serde_json::to_value(&app.world.get_resource::<InputState>().unwrap().map)
+        .expect("the input map serializes");
+
+    press_next(&mut app);
+    run(&mut app, 2);
+
+    assert_eq!(names(&app), ["Report"]);
+    let viewport = app.world.get_resource::<UiViewport>().unwrap();
+    assert_eq!(viewport.text_scale, 2.0);
+    let input = app.world.get_resource::<InputState>().unwrap();
+    assert_eq!(serde_json::to_value(&input.map).unwrap(), input_map);
+}
+
+#[test]
+fn a_scene_change_ends_a_pause_of_the_game() {
+    let mut app = start();
+    app.world.get_resource_mut::<Time>().unwrap().paused = Some(PauseReason::Game);
+
+    press_next(&mut app);
+
+    assert_eq!(names(&app), ["Report"]);
+    assert_eq!(app.world.get_resource::<Time>().unwrap().paused, None);
+}
+
+#[test]
+fn a_scene_change_keeps_the_focus_pause_of_the_window() {
+    let mut app = start();
+    app.world.get_resource_mut::<Time>().unwrap().paused = Some(PauseReason::Focus);
+
+    press_next(&mut app);
+
+    assert_eq!(names(&app), ["Report"]);
+    assert_eq!(
+        app.world.get_resource::<Time>().unwrap().paused,
+        Some(PauseReason::Focus)
+    );
+}
+
+#[test]
+fn a_path_outside_the_project_gives_an_error_and_keeps_the_scene() {
+    for path in ["../scene_change/scenes/second.scene.json", "/etc/hostname"] {
+        let mut app = start_with_next(Some(path));
+
+        press_next(&mut app);
+
+        let error = script_error(&app).expect("the scene change gives an error");
+        assert!(error.contains("is not a path in the project"), "{error}");
+        assert_eq!(names(&app), ["Plain", "Spawned", "Static", "Switch"]);
+        assert_eq!(layers(&app), 1);
+    }
+}
+
+#[test]
+fn a_path_without_a_scene_gives_an_error_and_keeps_the_scene() {
+    let mut app = start_with_next(Some("scenes/missing.scene.json"));
+
+    press_next(&mut app);
+
+    let error = script_error(&app).expect("the scene change gives an error");
+    assert!(
+        error.contains("the project has no scene file scenes/missing.scene.json"),
+        "{error}"
+    );
+    assert_eq!(names(&app), ["Plain", "Spawned", "Static", "Switch"]);
+}

@@ -1,0 +1,21 @@
+{
+  "entities": [
+    {
+      "name": "Switch",
+      "transform2d": { "position": [0.0, 0.0], "rotation": 0.0, "scale": [1.0, 1.0], "z": 0.0 },
+      "scripts": [
+        { "component": "SceneSwitch", "props": { "next": "scenes/second.scene.json" } },
+        { "component": "Counted", "props": {} }
+      ]
+    },
+    {
+      "name": "Plain",
+      "transform2d": { "position": [0.0, 0.0], "rotation": 0.0, "scale": [1.0, 1.0], "z": 0.0 },
+      "scripts": [{ "component": "Counted", "props": {} }]
+    },
+    {
+      "name": "Static",
+      "transform2d": { "position": [0.0, 0.0], "rotation": 0.0, "scale": [1.0, 1.0], "z": 0.0 }
+    }
+  ]
+}
