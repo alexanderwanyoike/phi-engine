@@ -22,6 +22,11 @@ pub const SCENE_CHANGE: f32 = 0.1;
 const ACCEPT: &str = "ui_accept";
 pub const TITLE_SCENE: &str = "scenes/title.scene.json";
 
+/// The number of frames in this time.
+pub fn frames(seconds: f32) -> u32 {
+    (seconds / FRAME).round() as u32
+}
+
 /// The device that a test uses to press a button of a menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Device {
@@ -85,11 +90,15 @@ impl Game {
 
     /// Advances the game and fails on the first script error.
     pub fn run(&mut self, seconds: f32) {
-        for _ in 0..(seconds / FRAME).round() as u32 {
+        for _ in 0..frames(seconds) {
             self.controls.step_fixed(&mut self.app);
-            let runtime = self.app.world.get_resource::<ScriptRuntime>().unwrap();
-            assert!(runtime.last_error().is_none(), "{:?}", runtime.last_error());
+            self.assert_no_script_error();
         }
+    }
+
+    pub fn assert_no_script_error(&self) {
+        let runtime = self.app.world.get_resource::<ScriptRuntime>().unwrap();
+        assert!(runtime.last_error().is_none(), "{:?}", runtime.last_error());
     }
 
     pub fn controls(&self) -> &ReplayInput {
