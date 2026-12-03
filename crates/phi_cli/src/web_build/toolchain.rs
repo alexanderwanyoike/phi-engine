@@ -1,14 +1,6 @@
 use super::tool::Tool;
 use super::web_build_error::WebBuildError;
 
-/// Bun. `bundle_script` runs it, so the web build only checks it.
-pub fn bun() -> Tool {
-    Tool {
-        name: "bun",
-        install: "Install Bun from https://bun.sh/docs/installation".to_owned(),
-    }
-}
-
 /// The programs that compile the engine from its source.
 pub struct Toolchain {
     pub cargo: Tool,

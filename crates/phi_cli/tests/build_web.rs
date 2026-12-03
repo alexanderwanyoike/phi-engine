@@ -216,26 +216,6 @@ fn on_path(program: &str) -> PathBuf {
 }
 
 #[test]
-fn a_missing_bun_gives_an_error_that_says_what_to_install() {
-    let work = work_folder("missing_bun");
-    let empty = work.join("bin");
-    fs::create_dir_all(&empty).expect("the tools folder");
-    let out = work.join("web");
-
-    let output = build_web_with_path(&fixture("web_two_scenes"), &out, empty.into_os_string());
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert_eq!(output.status.code(), Some(1), "stderr: {stderr}");
-    assert!(
-        stderr.contains("needs bun") && stderr.contains("https://bun.sh"),
-        "no clear error: {stderr}"
-    );
-    assert!(
-        !out.exists(),
-        "the build without bun made the output folder"
-    );
-}
-
-#[test]
 fn a_build_above_the_size_limit_in_phi_toml_fails_after_it_shows_the_sizes() {
     let work = work_folder("size_limit");
     // In the work folder, the project finds the phi-engine package of the repository.

@@ -16,7 +16,7 @@ mod web_build_error;
 
 use std::path::Path;
 
-use phi_engine::script::{bundle_script, check_bundle, BundleStyle, COMMONJS_SHIM};
+use phi_engine::script::{bundle_script, check_bundle, require_bun, BundleStyle, COMMONJS_SHIM};
 use phi_engine::ui::BUNDLED_FONT_LICENSE;
 use phi_engine::{ProjectSources, MANIFEST_FILE};
 
@@ -38,7 +38,7 @@ const SCREENSHOT: &str = "screenshot.webp";
 /// Makes the web build, shows the gzip size of each file, and checks the size limit.
 pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
     let engine = EngineFiles::of_this_phi()?;
-    toolchain::bun().run(["--version"])?;
+    require_bun()?;
     engine.check_tools()?;
     let project = ProjectSources::read(&args.project)?;
     require_sdk_package(&args.project)?;
