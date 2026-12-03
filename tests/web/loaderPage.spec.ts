@@ -205,6 +205,24 @@ test('a script that throws shows its message and a Reload button over the last f
   await expect(page.locator('canvas')).toBeVisible();
 });
 
+test('a script that throws when it loads shows the script error', async ({ page, pageErrors }) => {
+  await page.route('**/game/scripts.js', async (route) => {
+    const response = await route.fetch();
+    const body = `${await response.text()}\nthrow new Error('the test script failed to load');`;
+    await route.fulfill({ response, body });
+  });
+  await page.goto(LOADER);
+
+  await playButton(page).click();
+
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('A game script stopped');
+  await expect(alert).toContainText('the test script failed to load');
+  await expect(reloadButton(page)).toBeFocused();
+  expect(pageErrors).toEqual([expect.stringContaining('the test script failed to load')]);
+  pageErrors.splice(0);
+});
+
 test('a browser without WebGL2 says why, and shows the screenshot and Reload but not Play', async ({
   page,
 }) => {
