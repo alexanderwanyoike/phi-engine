@@ -18,6 +18,11 @@ pub enum WebBuildError {
         .0.display()
     )]
     MissingSdkPackage(PathBuf),
+    #[error(
+        "the project has no {}. The loader page shows this picture before Play. Make a picture with `phi run <project> --screenshot screenshot.png --frames <n>`, and save it as WebP, for example with `cwebp -q 80 screenshot.png -o screenshot.webp`",
+        .0.display()
+    )]
+    NoScreenshot(PathBuf),
     #[error("the web build needs {tool}, and it is not on PATH. {install}")]
     MissingTool { tool: &'static str, install: String },
     #[error("the web build needs the wasm-bindgen of the engine, but PATH has {found}. {install}")]
