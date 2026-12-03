@@ -7,7 +7,7 @@ on:
       - "!site/README.md"
       - "sdk/**"
       - "examples/lampwarden/**"
-      # The site has the web build of Lampwarden, so a change to the engine changes the site.
+      # The build job puts the web build of Lampwarden in the site, so it needs the engine files.
       - "crates/**"
       - "Cargo.toml"
       - "Cargo.lock"
@@ -23,7 +23,7 @@ on:
       - "!site/README.md"
       - "sdk/**"
       - "examples/lampwarden/**"
-      # The site has the web build of Lampwarden, so a change to the engine changes the site.
+      # The build job puts the web build of Lampwarden in the site, so it needs the engine files.
       - "crates/**"
       - "Cargo.toml"
       - "Cargo.lock"
