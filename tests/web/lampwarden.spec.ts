@@ -33,7 +33,7 @@ test('Lampwarden draws through WebGL2, and its scripts move the warden after a k
   await waitForGameTime(page, 0.25);
   await page.keyboard.up('KeyD');
   const [walkedX] = (await gameState(page)).positions.Warden;
-  expect(walkedX, 'the warden walks to the right').toBeGreaterThan(startX);
+  expect(walkedX, 'the warden walks to the right').toBeGreaterThan(startX + 0.25);
 
   // A stopped game draws no more frames, so the canvas keeps the last frame. On software graphics,
   // a screenshot of a running game waits for slow frames.
