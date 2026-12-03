@@ -41,7 +41,7 @@ Your lantern uses oil all the time. Go back to the fire to fill it. Glooms take 
 </div>
 
 <div class="frames">
-<GameFrame src="/play/lampwarden/?play" title="Lampwarden">
+<GameFrame src="/play/lampwarden/" title="Lampwarden">
 <figure>
 <img src="/lampwarden/three.webp" width="1600" height="1000" loading="lazy" alt="The warden stands beside a burning lamp with a Gloom near it. At the top left, three of the five lamp bars are lit." />
 <figcaption>The bars at the top left show the oil and the lamps. Here, three lamps are burning.</figcaption>
