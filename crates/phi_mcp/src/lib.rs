@@ -289,7 +289,7 @@ fn tool_definitions() -> Value {
                 "properties": {
                     "clear": { "type": "boolean", "description": "First remove all synthetic input, so that the devices control the game again." },
                     "actions": { "type": "object", "additionalProperties": { "type": "boolean" }, "description": "Action name to pressed (true) or released (false)." },
-                    "axes": { "type": "object", "additionalProperties": { "type": "number", "minimum": -1, "maximum": 1 }, "description": "Axis name to a value from -1 to 1." }
+                    "axes": { "type": "object", "additionalProperties": { "type": "number" }, "description": "Axis name to a value. Phi clamps the value to -1 to 1." }
                 }
             }
         },
