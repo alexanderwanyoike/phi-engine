@@ -135,7 +135,8 @@ pub struct LoadedProject {
 }
 
 impl LoadedProject {
-    /// Reads the project files of a folder, and watches its scripts for changes.
+    /// Reads the project files of a folder, and watches its scripts for changes. It fails when
+    /// a program that the scripts need, such as Bun, is missing or too old.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn load(project_dir: impl AsRef<Path>) -> Result<Self, ProjectError> {
         let project_dir = project_dir.as_ref();
