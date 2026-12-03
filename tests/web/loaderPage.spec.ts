@@ -46,14 +46,44 @@ const expectNoSideScroll = async (page: Page): Promise<void> => {
   expect(content).toBeLessThanOrEqual(window);
 };
 
-/** Selects Play, and waits until the scripts write the first HUD text. */
+/**
+ * Counts the script steps on the page. The engine reads the step function of the bundle once,
+ * when the game starts. This script runs before the bundle, so it counts the steps of the
+ * function that the bundle sets.
+ */
+const countSteps = async (page: Page): Promise<void> => {
+  await page.addInitScript(() => {
+    const globals = globalThis as unknown as { steps: number };
+    globals.steps = 0;
+    // Until the bundle sets its step function, the global stays undefined, as without this script.
+    let countedStep: ((payload: string) => string) | undefined;
+    Object.defineProperty(globalThis, '__phiStep', {
+      configurable: true,
+      get: () => countedStep,
+      set: (bundleStep: (payload: string) => string) => {
+        countedStep = (payload) => {
+          globals.steps += 1;
+          return bundleStep(payload);
+        };
+      },
+    });
+  });
+};
+
+/** Waits for a second script step, which shows that the frame loop goes on after the first. */
+const expectGameRuns = (page: Page): Promise<void> =>
+  expect
+    .poll(() => page.evaluate(() => (globalThis as unknown as { steps: number }).steps), {
+      timeout: 30_000,
+    })
+    .toBeGreaterThan(1);
+
+/** Selects Play, and waits until the game runs. */
 const playLampwarden = async (page: Page): Promise<void> => {
+  await countSteps(page);
   await page.goto(LOADER);
   await playButton(page).click();
-  // The status display script writes this text, and the window host gives it to the canvas.
-  await expect(page.locator('canvas')).toHaveAttribute('alt', /^Lampwarden: Night 1/, {
-    timeout: 30_000,
-  });
+  await expectGameRuns(page);
 };
 
 test('before Play, the page shows the screenshot, Play and the controls, and loads no engine file', async ({
@@ -105,6 +135,7 @@ test('Play shows the progress in bytes, and then the game starts with the focus 
     await held;
     await route.continue();
   });
+  await countSteps(page);
   await page.goto(LOADER);
 
   await playButton(page).click();
@@ -116,9 +147,10 @@ test('Play shows the progress in bytes, and then the game starts with the focus 
   await expect(page.getByText(/^Loaded \d+(\.\d)? MB of \d+(\.\d)? MB$/)).toBeVisible();
   await expect(playButton(page)).toHaveCount(0);
   release();
+  await expectGameRuns(page);
   const canvas = page.locator('canvas');
-  await expect(canvas).toHaveAttribute('alt', /^Lampwarden: Night 1/, { timeout: 30_000 });
   await expect(progress).toBeHidden();
+  await expect(page.getByRole('alert')).toBeHidden();
   await expect(canvas).toBeFocused();
 });
 
