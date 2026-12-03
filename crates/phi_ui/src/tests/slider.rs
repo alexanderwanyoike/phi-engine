@@ -279,3 +279,17 @@ fn the_contrast_report_checks_the_fill_of_a_slider_against_its_track_and_its_bac
         .iter()
         .all(|issue| issue.element.0 == 3 && issue.minimum == 3.0));
 }
+
+#[test]
+fn left_and_right_go_to_the_next_step_from_min_without_rounding_errors() {
+    let tenths = slider_props(0.0, 1.0, 0.1, 0.6);
+    assert_eq!(tenths.stepped(1.0), 0.7);
+    let at = |value| SliderProps {
+        value,
+        ..slider_props(0.0, 100.0, 30.0, 0.0)
+    };
+    assert_eq!(at(100.0).stepped(-1.0), 90.0, "the last step before max");
+    assert_eq!(at(90.0).stepped(1.0), 100.0, "max after the last step");
+    assert_eq!(at(45.0).stepped(1.0), 60.0, "a value between two steps");
+    assert_eq!(at(45.0).stepped(-1.0), 30.0, "a value between two steps");
+}
