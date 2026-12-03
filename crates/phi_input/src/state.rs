@@ -278,7 +278,8 @@ impl InputState {
         hold_back(&mut self.held_back_axes, &mut self.axes_curr, 0.0, |_| true);
     }
 
-    /// Commits current raw hardware states to previous-frame buffers at end of frame (`PostUpdate`).
+    /// Keeps this frame as the last frame, and shows the next waiting change of each button.
+    /// Call it at the end of each frame (`PostUpdate`).
     pub fn end_frame(&mut self) {
         self.keys.end_frame();
         self.mouse_buttons.end_frame();
