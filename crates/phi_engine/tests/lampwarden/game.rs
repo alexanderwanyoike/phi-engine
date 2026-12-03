@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use std::collections::{HashMap, HashSet};
 
-use phi_core::{App, Entity, Name, Tag, Transform3D, Vec2, Vec3};
+use phi_core::{App, Entity, Name, PauseReason, Tag, Time, Transform3D, Vec2, Vec3};
 use phi_engine::ui::{Anchor, ElementId, ElementProps, UiFocus, UiLayout, UiRect, UiTree};
 use phi_engine::{LoadedProject, ReplayInput};
 use phi_input::{GamepadBackend, GamepadButton, InputState, KeyCode, MouseButton};
@@ -18,6 +18,8 @@ use crate::support::Screen;
 /// The length of a frame of the tests. Each frame is one fixed update of the game.
 pub const FRAME: f32 = 1.0 / 60.0;
 pub const LAMPS: [&str; 5] = ["Lamp1", "Lamp2", "Lamp3", "Lamp4", "Lamp5"];
+/// The time that a scene change and the start of the new scene take.
+pub const SCENE_CHANGE: f32 = 0.1;
 /// The UI action that presses the focused button.
 const ACCEPT: &str = "ui_accept";
 /// The scene of the courtyard, where the player plays the nights.
@@ -413,21 +415,34 @@ impl Game {
 
     /// Presses Play again on the result of a loss or a win.
     pub fn start_again(&mut self) {
-        self.continue_with("Play again");
+        self.continue_with("Play again", Device::Keyboard);
     }
 
     /// Presses Next night on the dawn screen.
     pub fn next_night(&mut self) {
-        self.continue_with("Next night");
+        self.continue_with("Next night", Device::Keyboard);
     }
 
     /// Stops, and presses the button of a result screen. The night starts in the next fixed update.
-    fn continue_with(&mut self, button: &str) {
+    pub fn continue_with(&mut self, button: &str, device: Device) {
         self.walk(0.0, 0.0);
         self.hold("light", false);
         self.hold("sprint", false);
-        self.press(button, Device::Keyboard);
+        self.press(button, device);
         self.run(FRAME);
+    }
+
+    pub fn pause_reason(&self) -> Option<PauseReason> {
+        self.app.world.get_resource::<Time>().unwrap().paused
+    }
+
+    /// The text scale that the player selected.
+    pub fn text_scale(&self) -> f32 {
+        self.app
+            .world
+            .get_resource::<UiViewport>()
+            .unwrap()
+            .text_scale
     }
 
     pub fn brightness(&self, name: &str) -> f32 {

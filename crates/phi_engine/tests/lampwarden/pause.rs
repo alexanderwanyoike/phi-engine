@@ -2,21 +2,16 @@
 
 use phi_core::{PauseReason, Time};
 use phi_input::{GamepadButton, KeyCode};
-use phi_ui::UiViewport;
 
-use crate::game::{Device, Game, FRAME};
+use crate::game::{Device, Game, FRAME, SCENE_CHANGE};
 
 const PAUSE_MENU: [&str; 4] = ["Resume", "Settings", "Restart", "Title"];
-
-fn pause_reason(game: &Game) -> Option<PauseReason> {
-    game.app.world.get_resource::<Time>().unwrap().paused
-}
 
 /// Starts a night with no Glooms, and pauses it with Escape.
 fn paused_game() -> Game {
     let mut game = Game::start_without_glooms();
     game.tap_key(KeyCode::Escape);
-    assert_eq!(pause_reason(&game), Some(PauseReason::Game));
+    assert_eq!(game.pause_reason(), Some(PauseReason::Game));
     game
 }
 
@@ -58,7 +53,7 @@ fn resume_escape_and_the_start_button_resume_the_game() {
         resume(&mut game);
         game.run(FRAME);
 
-        assert_eq!(pause_reason(&game), None, "resume {index}");
+        assert_eq!(game.pause_reason(), None, "resume {index}");
         assert!(
             game.is_playing_night(1),
             "resume {index}: {}",
@@ -78,25 +73,19 @@ fn the_settings_of_the_pause_menu_change_the_text_size_and_escape_goes_back() {
     game.press("Settings", Device::Keyboard);
     assert!(game.screen().shows("Text size"), "{}", game.screen());
     game.tap_key(KeyCode::Right);
-    let text_scale = game
-        .app
-        .world
-        .get_resource::<UiViewport>()
-        .unwrap()
-        .text_scale;
-    assert_eq!(text_scale, 1.5);
+    assert_eq!(game.text_scale(), 1.5);
 
     game.tap_key(KeyCode::Escape);
     assert!(game.button("Resume").is_some(), "{}", game.screen());
     assert_eq!(
-        pause_reason(&game),
+        game.pause_reason(),
         Some(PauseReason::Game),
         "back is not resume"
     );
 
     game.press("Resume", Device::Gamepad);
     game.run(FRAME);
-    assert_eq!(pause_reason(&game), None);
+    assert_eq!(game.pause_reason(), None);
 }
 
 #[test]
@@ -110,7 +99,7 @@ fn restart_starts_the_night_again() {
     game.press("Restart", Device::Gamepad);
     game.run(FRAME);
 
-    assert_eq!(pause_reason(&game), None);
+    assert_eq!(game.pause_reason(), None);
     assert!(game.is_playing_night(1), "{}", game.screen());
     assert_eq!(game.brightness("Lamp2"), 0.0, "a lamp still burns");
     assert!(game.position("Warden").distance(start) < 0.1);
@@ -122,9 +111,9 @@ fn title_in_the_pause_menu_ends_the_pause_and_goes_to_the_title_scene() {
     let mut game = paused_game();
 
     game.press("Title", Device::Keyboard);
-    game.run(0.1);
+    game.run(SCENE_CHANGE);
 
-    assert_eq!(pause_reason(&game), None);
+    assert_eq!(game.pause_reason(), None);
     assert!(game.button("Start").is_some(), "{}", game.screen());
 }
 
@@ -139,9 +128,8 @@ fn the_space_press_that_selects_resume_does_not_light_the_lamp_in_reach() {
     game.input().set_key(KeyCode::Space, true);
     game.run(1.5);
 
-    assert_eq!(pause_reason(&game), None);
+    assert_eq!(game.pause_reason(), None);
     assert_eq!(game.brightness("Lamp2"), 0.0, "the press lit the lamp");
-    game.input().set_key(KeyCode::Space, false);
 }
 
 #[test]
@@ -153,5 +141,5 @@ fn a_pause_for_the_focus_shows_no_pause_menu() {
     game.run(0.2);
 
     assert!(game.button("Resume").is_none(), "{}", game.screen());
-    assert_eq!(pause_reason(&game), Some(PauseReason::Focus));
+    assert_eq!(game.pause_reason(), Some(PauseReason::Focus));
 }

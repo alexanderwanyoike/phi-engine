@@ -2,20 +2,8 @@
 
 use phi_input::{GamepadButton, KeyCode};
 use phi_script::QuitControl;
-use phi_ui::UiViewport;
 
-use crate::game::{Device, Game};
-
-/// The time that a scene change and the start of the new scene take.
-const SCENE_CHANGE: f32 = 0.1;
-
-fn text_scale(game: &Game) -> f32 {
-    game.app
-        .world
-        .get_resource::<UiViewport>()
-        .unwrap()
-        .text_scale
-}
+use crate::game::{Device, Game, SCENE_CHANGE};
 
 #[test]
 fn the_title_shows_the_name_start_and_settings_and_no_quit_where_the_game_cannot_close() {
@@ -64,16 +52,16 @@ fn the_text_size_in_the_settings_stays_after_the_start_of_the_game() {
 
     // The text size has the focus first, and right selects the next size.
     game.tap_key(KeyCode::Right);
-    assert_eq!(text_scale(&game), 1.5);
+    assert_eq!(game.text_scale(), 1.5);
     game.tap_gamepad(GamepadButton::DPadRight);
-    assert_eq!(text_scale(&game), 2.0);
+    assert_eq!(game.text_scale(), 2.0);
 
     game.press("Back", Device::Mouse);
     assert!(game.button("Start").is_some(), "{}", game.screen());
     game.press("Start", Device::Gamepad);
     game.run(SCENE_CHANGE);
     assert!(game.is_playing_night(1), "{}", game.screen());
-    assert_eq!(text_scale(&game), 2.0);
+    assert_eq!(game.text_scale(), 2.0);
 }
 
 #[test]

@@ -17,7 +17,7 @@ use phi_engine::LoadedProject;
 use phi_input::{GamepadAxis, GamepadButton, InputState, KeyCode};
 use phi_scene::Camera3D;
 
-use game::{project_dir, set_property, Device, Game, FRAME, LAMPS};
+use game::{project_dir, set_property, Device, Game, FRAME, LAMPS, SCENE_CHANGE};
 
 #[test]
 fn the_warden_walks_until_a_wall_stops_it() {
@@ -205,7 +205,7 @@ fn title_on_a_result_screen_goes_to_the_title_scene() {
     assert!(game.message().contains("went out"), "{}", game.message());
 
     game.press("Title", Device::Mouse);
-    game.run(0.1);
+    game.run(SCENE_CHANGE);
 
     assert!(game.button("Start").is_some(), "{}", game.screen());
 }
