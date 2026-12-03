@@ -15,6 +15,8 @@ use crate::support::Screen;
 /// The length of a frame of the tests. Each frame is one fixed update of the game.
 pub const FRAME: f32 = 1.0 / 60.0;
 pub const LAMPS: [&str; 5] = ["Lamp1", "Lamp2", "Lamp3", "Lamp4", "Lamp5"];
+/// The scene of the courtyard, where the player plays the nights.
+pub const GAME_SCENE: &str = "scenes/main.scene.json";
 
 pub struct Game {
     pub app: App,
@@ -35,12 +37,14 @@ impl Game {
         })
     }
 
+    /// Starts in the game scene, so that the change gets the scene before the scripts start.
     pub fn start_with(change_scene: impl FnOnce(&mut App)) -> Self {
-        let mut app = LoadedProject::load(project_dir())
-            .expect("the project loads")
-            .build_app(true)
-            .expect("the scene loads");
+        let mut app = app_in(Some(GAME_SCENE));
         change_scene(&mut app);
+        Self::start_app(app)
+    }
+
+    fn start_app(mut app: App) -> Self {
         app.startup();
         let mut game = Self {
             app,
@@ -295,6 +299,15 @@ pub fn set_property(app: &mut App, component: &str, property: &str, value: Value
             script.props.insert(property.to_string(), value.clone());
         }
     }
+}
+
+/// An app of the project that starts in this scene, or in the entry scene of `phi.toml`.
+fn app_in(scene: Option<&str>) -> App {
+    let mut project = LoadedProject::load(project_dir()).expect("the project loads");
+    if let Some(scene) = scene {
+        project.manifest.project.entry_scene = scene.to_owned();
+    }
+    project.build_app(true).expect("the scene loads")
 }
 
 pub fn project_dir() -> PathBuf {
