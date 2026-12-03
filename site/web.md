@@ -57,7 +57,7 @@ cargo run -p phi_cli -- run templates/2d --screenshot screenshot.png --frames 60
 cwebp -q 50 -m 6 screenshot.png -o templates/2d/screenshot.webp
 ```
 
-The template pictures use a lower quality than the Lampwarden picture. A new project is near the size limit, and the developer replaces the picture. Each picture is about 18 kB. A `phi_cli` test fails if a template has no `screenshot.webp`, or if the file is not a lossy WebP.
+At `-q 80`, a template picture is about 27 kB, and a new project is then only 3 kB below the size limit. At `-q 50 -m 6`, each picture is about 18 kB. The developer replaces the picture, so the lower quality is satisfactory. A `phi_cli` test fails if a template has no `screenshot.webp`, or if the file is not a simple lossy WebP.
 
 ## Build the example
 
