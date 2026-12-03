@@ -1,18 +1,17 @@
 //! The Lampwarden game of the tests, and a careful player.
 
-use std::path::{Path, PathBuf};
-
 use std::collections::{HashMap, HashSet};
 
-use phi_core::{App, Entity, Name, PauseReason, Tag, Time, Transform3D, Vec2, Vec3};
+use phi_core::{App, Entity, PauseReason, Tag, Time, Transform3D, Vec2, Vec3};
 use phi_engine::ui::{Anchor, ElementId, ElementProps, UiFocus, UiLayout, UiRect, UiTree};
-use phi_engine::{LoadedProject, ReplayInput};
-use phi_input::{GamepadBackend, GamepadButton, InputState, KeyCode, MouseButton};
-use phi_scene::{PointLight, ScriptComponents};
+use phi_engine::ReplayInput;
+use phi_input::{GamepadButton, InputState, KeyCode, MouseButton};
+use phi_scene::PointLight;
 use phi_script::ScriptRuntime;
 use phi_ui::UiViewport;
-use serde_json::Value;
 
+use crate::project::{self, app_in, GAME_SCENE};
+pub use crate::project::{project_dir, set_property};
 use crate::support::Screen;
 
 /// The length of a frame of the tests. Each frame is one fixed update of the game.
@@ -22,8 +21,6 @@ pub const LAMPS: [&str; 5] = ["Lamp1", "Lamp2", "Lamp3", "Lamp4", "Lamp5"];
 pub const SCENE_CHANGE: f32 = 0.1;
 /// The UI action that presses the focused button.
 const ACCEPT: &str = "ui_accept";
-/// The scene of the courtyard, where the player plays the nights.
-pub const GAME_SCENE: &str = "scenes/main.scene.json";
 pub const TITLE_SCENE: &str = "scenes/title.scene.json";
 
 /// The device that a test uses to press a button of a menu.
@@ -210,20 +207,11 @@ impl Game {
     }
 
     pub fn entity(&self, name: &str) -> Entity {
-        self.app
-            .world
-            .query::<Name>()
-            .into_iter()
-            .find_map(|(entity, found)| (found.0 == name).then_some(entity))
-            .unwrap_or_else(|| panic!("the scene has no entity named {name}"))
+        project::entity(&self.app.world, name)
     }
 
     pub fn position(&self, name: &str) -> Vec3 {
-        self.app
-            .world
-            .get_component::<Transform3D>(self.entity(name))
-            .unwrap()
-            .position
+        project::position(&self.app.world, name)
     }
 
     /// Walks in a straight line until the warden is this close to the target.
@@ -466,40 +454,4 @@ fn around_hearth(direction: Vec2, to_hearth: Vec2) -> Vec2 {
     } else {
         side
     }
-}
-
-/// Changes a script property in the loaded scene before the scripts start.
-pub fn set_property(app: &mut App, component: &str, property: &str, value: Value) {
-    let entities: Vec<Entity> = app
-        .world
-        .query::<ScriptComponents>()
-        .into_iter()
-        .filter(|(_, scripts)| scripts.0.iter().any(|s| s.component == component))
-        .map(|(entity, _)| entity)
-        .collect();
-    for entity in entities {
-        let scripts = app
-            .world
-            .get_component_mut::<ScriptComponents>(entity)
-            .unwrap();
-        for script in scripts.0.iter_mut().filter(|s| s.component == component) {
-            script.props.insert(property.to_string(), value.clone());
-        }
-    }
-}
-
-/// An app of the project that starts in this scene, or in the entry scene of `phi.toml`. It
-/// reads no gamepad of the computer, so the gamepad state is the state that a test gives.
-fn app_in(scene: Option<&str>) -> App {
-    let mut project = LoadedProject::load(project_dir()).expect("the project loads");
-    if let Some(scene) = scene {
-        project.manifest.project.entry_scene = scene.to_owned();
-    }
-    let mut app = project.build_app(true).expect("the scene loads");
-    app.world.remove_resource::<GamepadBackend>();
-    app
-}
-
-pub fn project_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden")
 }

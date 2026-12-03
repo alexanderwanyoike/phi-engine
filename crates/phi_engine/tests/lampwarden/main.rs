@@ -4,6 +4,7 @@ mod game;
 mod hud;
 mod journey;
 mod pause;
+mod project;
 mod replay;
 mod screens;
 #[path = "../support/mod.rs"]
