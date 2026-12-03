@@ -242,6 +242,23 @@ fn a_scene_change_keeps_the_settings_and_the_input_map() {
 }
 
 #[test]
+fn a_text_scale_that_a_script_sets_stays_after_its_scene_change() {
+    let mut app = start_with(|app| {
+        set_property(app, "Switch", "SceneSwitch", "textScale", Value::from(1.5));
+    });
+
+    press_next(&mut app);
+    run(&mut app, 2);
+
+    assert_eq!(names(&app), SECOND_SCENE);
+    let viewport = app.world.get_resource::<UiViewport>().unwrap();
+    assert_eq!(viewport.text_scale, 1.5);
+    let report = entity(&app, "Report").unwrap();
+    let transform = app.world.get_component::<Transform2D>(report).unwrap();
+    assert_eq!(transform.z, 1.5, "Settings.textScale in the new scene");
+}
+
+#[test]
 fn a_scene_change_keeps_the_post_process_of_phi_toml() {
     let mut app = start();
     let project_post_process = *app.world.get_resource::<PostProcessSettings>().unwrap();
