@@ -1,13 +1,8 @@
 import { writeFile } from 'node:fs/promises';
 import { expect, openTestPage, test } from './fixtures';
+import { FEWEST_COLOURS } from './lampwardenSteps';
 import { colourCount, decodePng } from './pngPixels';
-import type { SteppedGame } from './testPage';
-
-/**
- * An empty frame has one colour, such as the clear colour. The title scene of Lampwarden has the
- * courtyard, light, shadow and the menu with its text, so it has many colours.
- */
-const FEWEST_COLOURS = 500;
+import type { HookedGame } from './testPage';
 
 test('capture() reads a frame of Lampwarden back from the GPU, and the frame is not empty', async ({
   page,
@@ -15,7 +10,7 @@ test('capture() reads a frame of Lampwarden back from the GPU, and the frame is 
   await openTestPage(page, { hooks: true });
   await page.evaluate(async () => {
     const game = await window.phi.steppedLampwarden();
-    (globalThis as unknown as { game: SteppedGame }).game = game;
+    (globalThis as unknown as { game: HookedGame }).game = game;
   });
   // winit gives the canvas its size, and the renderer its size, after a resize event.
   await page.waitForFunction(() => {
@@ -23,7 +18,7 @@ test('capture() reads a frame of Lampwarden back from the GPU, and the frame is 
     return canvas.width === canvas.clientWidth * window.devicePixelRatio;
   });
   const png = await page.evaluate(async () => {
-    const { game } = globalThis as unknown as { game: SteppedGame };
+    const { game } = globalThis as unknown as { game: HookedGame };
     // One second of the game lets the scripts set the scene, the lights and the menu.
     await Array.from({ length: 60 }).reduce<Promise<void>>(async (before) => {
       await before;
