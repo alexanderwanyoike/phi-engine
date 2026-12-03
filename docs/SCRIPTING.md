@@ -150,7 +150,7 @@ Rust checks each interface command. A wrong kind, a property that does not exist
 
 ### The Same Game on Both Targets
 
-A replay gives the same input to the desktop and to a browser. Then it compares the states. CI does this with Lampwarden (`tests/web/replay.spec.ts`). Each of its 145,262 values is equal on both targets. These rules keep the two targets equal:
+A replay gives the same input to the desktop and to a browser. Then it compares the states. CI does this with Lampwarden (`tests/web/replay.spec.ts`). Each of its 139,260 values is equal on both targets. These rules keep the two targets equal:
 
 - **Fixed updates from the first update.** A replay gives the input of each fixed update (`ReplayInput::step_fixed`). It starts at the first update of the game. The frame time is different in each browser, so a replay never gives input for each frame.
 - **No other steps.** `Time.elapsed` counts the time of all the steps. If a page frame steps the game outside the replay, each value that reads `Time.elapsed` changes. An example is the height of a Gloom (`Math.sin(Time.elapsed * 3 + home.x)`). Thus a test page starts the game with `startStepped`, and the frames of the page do not step it.
