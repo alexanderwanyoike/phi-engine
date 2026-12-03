@@ -1,4 +1,4 @@
-use phi_ui::{ElementId, UiTreeError};
+use phi_ui::{ElementId, TextScaleError, UiTreeError};
 use thiserror::Error;
 
 /// An interface command of the scripts that Rust refuses. The other commands of the step still apply.
@@ -18,4 +18,6 @@ pub enum UiCommandError {
     },
     #[error(transparent)]
     Tree(#[from] UiTreeError),
+    #[error(transparent)]
+    TextScale(#[from] TextScaleError),
 }

@@ -26,13 +26,19 @@ export class ThemeValues {
   /** The empty part of a bar. */
   barTrack = hex(0x2b3134);
 
-  /** The background of a button. `text` has a contrast of 11.4:1 on it. */
+  /**
+   * The background of a button, a toggle, a slider and a choice. `text` has a contrast of
+   * 11.4:1 on it.
+   */
   buttonBackground = hex(0x2b3134);
+
+  /** The empty part of the track of a slider. `text` has a contrast of 15.3:1 on it. */
+  sliderTrack = hex(0x15191b);
 
   /** The label of a disabled button. It has a contrast of 5:1 on `buttonBackground`. */
   disabledText = hex(0x9aa29d);
 
-  /** The space between the edge of a button and its label. */
+  /** The space between the edge of a button or another control and its label. */
   buttonPadding = 12;
 
   /** The space between the children of a row or a column. */
@@ -44,6 +50,9 @@ export class ThemeValues {
   barWidth = 240;
 
   barHeight = 16;
+
+  /** The width of the track of a slider. */
+  sliderWidth = 240;
 
   iconSize = 24;
 }

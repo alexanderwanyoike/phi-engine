@@ -9,7 +9,7 @@ use phi_scene::{
     apply_scene_command, Camera2D, Camera3D, Material3D, Mesh3D, MeshShape3D, PointLight,
     PostProcessPatch, SceneCommand, ScriptComponents, Shape2D, Sprite2D,
 };
-use phi_ui::{ElementId, UiEvent, UiTree};
+use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -180,6 +180,9 @@ pub enum RuntimeCommand {
     },
     SetPaused {
         paused: bool,
+    },
+    SetTextScale {
+        scale: f32,
     },
     Quit,
     UiCreate(WireUiCreate),
@@ -413,6 +416,15 @@ pub fn apply_runtime_commands(
             }
             RuntimeCommand::SetPaused { paused } => {
                 world.resource_or_default::<Time>().paused = paused.then_some(PauseReason::Game);
+            }
+            RuntimeCommand::SetTextScale { scale } => {
+                let viewport = world.resource_or_default::<UiViewport>();
+                ui_errors.extend(
+                    viewport
+                        .set_text_scale(scale)
+                        .err()
+                        .map(UiCommandError::from),
+                );
             }
             RuntimeCommand::Quit => world.resource_or_default::<QuitControl>().request(),
             RuntimeCommand::UiCreate(create) => {

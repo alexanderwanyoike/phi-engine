@@ -1,4 +1,5 @@
 import { Button } from '../ui/Button';
+import { Control } from '../ui/Control';
 import type { Element } from '../ui/Element';
 import type { UiEventWire } from './UiEventWire';
 import type { WireValue } from '../ui/WireValue';
@@ -108,6 +109,8 @@ export class UiBridge {
       const element = [...this.sent.keys()].find((candidate) => candidate.id === event.id);
       if (element instanceof Button && event.kind === 'press') {
         element.press();
+      } else if (element instanceof Control && event.kind === 'change') {
+        element.change(event.value);
       }
     });
   }

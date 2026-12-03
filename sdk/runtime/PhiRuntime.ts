@@ -19,6 +19,7 @@ import { Game } from '../game/Game';
 import type { PauseReason } from '../game/PauseReason';
 import { Time } from '../game/Time';
 import { interfaceBridge } from './interfaceBridge';
+import { Settings } from '../ui/Settings';
 import type { ViewportWire } from './ViewportWire';
 import type { UiEventWire } from './UiEventWire';
 
@@ -177,6 +178,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     Camera.attach(this);
     Game.attach(this);
     PostProcess.attach(this);
+    Settings.attach(this);
   }
 
   register(components: Record<string, ComponentConstructor>): void {
@@ -297,6 +299,10 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   setPaused(paused: boolean): void {
     this.pendingCommands.push({ op: 'set_paused', paused });
+  }
+
+  setTextScale(scale: number): void {
+    this.pendingCommands.push({ op: 'set_text_scale', scale });
   }
 
   quit(): void {
@@ -436,6 +442,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     Game.sync(payload.pause_reason, payload.can_quit);
     Input.sync(payload.input);
     interfaceBridge.sync(payload.viewport);
+    Settings.sync(payload.viewport.text_scale);
     interfaceBridge.begin(payload.last_step_failed);
     if (payload.last_step_failed) this.forgetLastSentValues();
     // A script error can end this step before the flush, so clear the list here.
