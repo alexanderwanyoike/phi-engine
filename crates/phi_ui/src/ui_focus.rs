@@ -11,7 +11,8 @@ pub struct UiFocus {
     focused: Option<ElementId>,
     /// The repeat of each direction, in the order of `NavDirection::ALL`.
     repeats: [KeyRepeat; 4],
-    /// The mouse position of the last frame in physical pixels.
+    /// The mouse position of the last frame in normalized device coordinates, which a new
+    /// window size does not change.
     mouse: Option<Vec2>,
     /// The element under the mouse when the player pressed the left button.
     press_target: Option<ElementId>,
@@ -70,8 +71,8 @@ impl UiFocus {
         );
         let under = scope.at(point);
         // The first position is where the mouse was before the game, not a move.
-        let moved = self.mouse.is_some_and(|last| last != point);
-        self.mouse = Some(point);
+        let moved = self.mouse.is_some_and(|last| last != ndc);
+        self.mouse = Some(ndc);
         if moved && under.is_some() {
             self.focused = under;
         }
