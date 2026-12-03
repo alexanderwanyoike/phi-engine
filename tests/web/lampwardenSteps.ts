@@ -29,7 +29,7 @@ interface StepGlobals {
   /** The game time of the last script step, in seconds. */
   time: number;
   titleEnded: boolean;
-  game: GameHandle;
+  game: GameHandle | HookedGame;
 }
 
 /**
@@ -95,7 +95,7 @@ export const gameState = (page: Page): Promise<GameState> =>
     if (!('state' in game)) {
       throw new Error('the game has no test hooks, so start Lampwarden with hooks');
     }
-    return (game as HookedGame).state();
+    return game.state();
   });
 
 /** Stops the game that `startLampwarden` started. */
