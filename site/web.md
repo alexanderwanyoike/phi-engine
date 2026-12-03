@@ -109,6 +109,16 @@ The page has a strict content security policy in a `meta` tag. It runs only the 
 
 Copy all the files in the output folder to a static web host. Keep the folder structure. The host must send `.wasm` files with the `application/wasm` type, and `.css` files with the `text/css` type. GitHub Pages and most other hosts do this.
 
+## Show the game in a frame on another page
+
+To show the game in a frame, add `?play` to the address of the loader page. The loader page then starts the game immediately, with no Play button. On a phone, or without WebGL2, it shows the same message as without `?play`.
+
+Put the frame on your page only after the player selects your own Play button, and then give the focus to the frame. Because of this, your page downloads no game file before Play, and the keys go to the game. We tested this only with the frame and the page on the same site:
+
+```html
+<iframe src="lampwarden/?play" title="Lampwarden" allow="gamepad"></iframe>
+```
+
 ## Build your own game
 
 Make the project and link the SDK package as in [Make a new project](/guide#make-a-new-project). [Add a screenshot](#add-a-screenshot). Then, in the project folder, build the game:

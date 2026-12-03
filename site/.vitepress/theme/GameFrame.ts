@@ -30,7 +30,8 @@ export default defineComponent({
         ? h('iframe', {
             ref: frame,
             class: 'game-frame',
-            src: withBase(props.src),
+            // The player selected Play here, so ?play tells the loader not to ask again.
+            src: withBase(`${props.src}?play`),
             title: props.title,
             allow: 'gamepad',
           })
