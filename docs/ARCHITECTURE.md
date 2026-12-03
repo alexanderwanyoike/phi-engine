@@ -59,7 +59,7 @@ Because `App::tick(dt)` is completely decoupled from OS windowing, the exact sam
 
 ## Core Concepts (`phi_core`)
 
-* **`Entity`**: Lightweight generational ID (`index: u32, generation: u32`) preventing stale-handle bugs.
+* **`Entity`**: A small generational ID (`index: u32, generation: u32`). It prevents stale handles.
 * **`World`**: Stores typed component maps (`TypeId -> Storage`), singleton **`Resources`** (e.g., `Time`, `InputState`, `PostProcessSettings`), and typed frame **`Events`**.
 * **`System`**: Any `FnMut(&mut World) + 'static` function registered into a `Stage`.
 * **`Plugin`**: Trait with `fn name(&self) -> &'static str` and `fn build(&self, app: &mut App)`.

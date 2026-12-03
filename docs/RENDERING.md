@@ -113,7 +113,7 @@ All parameters live in `PostProcessSettings`. AI agents can change them while th
 Because `phi_render` separates **Scene Passes** (which write linear HDR light into the shared `Rgba16Float` buffer) from **Post-Processing Passes** (Bloom + Filmic Tonemapping + Saturation/Vibrance), higher-tier rendering plugins slot in cleanly without breaking potato-tier games:
 
 1. **Built now**: One `wgpu` adapter for all headless renderers in a process (each renderer has its own device), `Rgba16Float` HDR target, multi-pass mip-chain bloom, ACES filmic tonemapping + saturation/vibrance grading, world-space neon grid, instanced 2D SDF/sprite renderer, and the interface pass with `glyphon` text. The 3D PBR pass (`pass_3d.rs`) draws the built-in meshes into Stage 1, with the same `Rgba16Float` HDR target and a `Depth32Float` buffer. It has one directional light, at most 16 point lights and a hemisphere ambient light. It is a forward pass with no light clusters.
-2. **Milestone 2, more 3D**: Slots directly into Stage 1:
+2. **Milestone 2, more 3D**: It adds these parts to Stage 1:
    * glTF 2.0 mesh & material loading (albedo, metallic/roughness, normal, emissive maps)
    * Directional sunlight with PCF soft shadows + clustered point/spot lights
 3. **Future — Optional `RayTracingPlugin`**:
