@@ -3,12 +3,13 @@ use std::collections::{HashMap, HashSet};
 use crate::devices::{GamepadAxis, GamepadButton};
 use crate::state::InputState;
 
+/// The resource that reads the gamepads of the computer with gilrs in each frame.
 pub struct GamepadBackend {
     gilrs: Option<gilrs::Gilrs>,
 }
 
 impl GamepadBackend {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         match gilrs::Gilrs::new() {
             Ok(g) => {
                 tracing::info!("Gamepad backend (gilrs) initialized");
@@ -21,7 +22,7 @@ impl GamepadBackend {
         }
     }
 
-    pub fn poll(&mut self, input: &mut InputState) {
+    pub(crate) fn poll(&mut self, input: &mut InputState) {
         let Some(gilrs) = self.gilrs.as_mut() else {
             return;
         };

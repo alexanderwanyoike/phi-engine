@@ -10,6 +10,7 @@ mod stick_direction;
 
 pub use action_map::{AxisConfig, InputBinding, InputMap};
 pub use devices::{GamepadAxis, GamepadButton, KeyCode, MouseButton};
+pub use gamepad::GamepadBackend;
 pub use input_device::InputDevice;
 pub use state::{InputSnapshot, InputState};
 pub use stick_direction::StickDirection;
@@ -35,9 +36,9 @@ impl Plugin for InputPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(InputState::with_map(self.map.clone()));
 
-        app.insert_resource(gamepad::GamepadBackend::new());
+        app.insert_resource(GamepadBackend::new());
         app.add_system(Stage::PreUpdate, |world| {
-            let mut backend = world.remove_resource::<gamepad::GamepadBackend>();
+            let mut backend = world.remove_resource::<GamepadBackend>();
             if let (Some(b), Some(input)) =
                 (backend.as_mut(), world.get_resource_mut::<InputState>())
             {
