@@ -189,7 +189,6 @@ impl RpcDispatcher {
                         }
                     }
                 }
-                input.evaluate_frame();
                 Ok(json!({ "input": input.snapshot() }))
             }
             "playtest.step" => {
