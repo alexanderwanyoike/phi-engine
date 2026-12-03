@@ -290,7 +290,7 @@ const loadAndStart = async () => {
 const play = () => {
   page.start.hidden = true;
   page.loading.hidden = false;
-  // Play had the focus and is now hidden.
+  // The start panel is now hidden, so the progress takes the focus.
   page.progress.focus();
   loadAndStart().catch((error) => showError(asGameError(error)));
 };
@@ -308,8 +308,7 @@ if (!window.matchMedia('(any-pointer: fine)').matches) {
 } else if (!browserHasWebgl2()) {
   showError(gameError('no-graphics', 'The browser gave no WebGL2 context.'));
 } else if (new URLSearchParams(window.location.search).has('play')) {
-  // A page that shows the game in a frame adds the frame after its own Play, so the player
-  // already selected Play once.
+  // ?play tells the loader that the player already selected Play on the page around the frame.
   play();
 } else {
   page.play.hidden = false;
