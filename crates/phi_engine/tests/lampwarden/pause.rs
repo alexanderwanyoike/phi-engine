@@ -127,3 +127,19 @@ fn title_in_the_pause_menu_ends_the_pause_and_goes_to_the_title_scene() {
     assert_eq!(pause_reason(&game), None);
     assert!(game.button("Start").is_some(), "{}", game.screen());
 }
+
+#[test]
+fn the_space_press_that_selects_resume_does_not_light_the_lamp_in_reach() {
+    let mut game = Game::start_without_glooms();
+    game.walk_to("Lamp2", 1.4);
+    assert!(!game.prompt().texts.is_empty(), "the lamp is in reach");
+    game.tap_key(KeyCode::Escape);
+
+    // Space is also the accept key, and Resume has the focus first.
+    game.input().set_key(KeyCode::Space, true);
+    game.run(1.5);
+
+    assert_eq!(pause_reason(&game), None);
+    assert_eq!(game.brightness("Lamp2"), 0.0, "the press lit the lamp");
+    game.input().set_key(KeyCode::Space, false);
+}
