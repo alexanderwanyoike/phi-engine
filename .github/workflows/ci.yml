@@ -178,6 +178,31 @@ jobs:
       - name: Build Lampwarden for the web, check its size, and run the browser tests
         run: yarn test:web
 
+  hud-frame-time:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    # A job of its own, so that no other build uses the processor during the measurement.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux audio and input libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libudev-dev pkg-config
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+          cache-dependency-path: yarn.lock
+      # The Lampwarden scripts import phi-engine from the root node_modules.
+      - name: Install the workspace packages
+        run: yarn install --frozen-lockfile
+      - name: Check the frame time of the Lampwarden HUD
+        run: cargo bench --locked -p phi_engine --bench hud_frame_time
+
   release-build:
     needs: changes
     if: github.base_ref == 'main' && needs.changes.outputs.code == 'true'
@@ -196,7 +221,7 @@ jobs:
     # Each branch requires its own check, so a result for dev cannot approve a merge into main.
     name: ci-result-${{ github.base_ref }}
     if: always()
-    needs: [changes, release-source, check-and-test, typescript, web, release-build]
+    needs: [changes, release-source, check-and-test, typescript, web, hud-frame-time, release-build]
     runs-on: ubuntu-latest
     steps:
       - name: Check all results
@@ -208,6 +233,7 @@ jobs:
           TESTS: ${{ needs.check-and-test.result }}
           TYPESCRIPT: ${{ needs.typescript.result }}
           WEB: ${{ needs.web.result }}
+          HUD_FRAME_TIME: ${{ needs.hud-frame-time.result }}
           BUILD: ${{ needs.release-build.result }}
           ALL_RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
@@ -230,6 +256,7 @@ jobs:
           expect check-and-test "$TESTS" "$code_job"
           expect typescript "$TYPESCRIPT" "$code_job"
           expect web "$WEB" "$code_job"
+          expect hud-frame-time "$HUD_FRAME_TIME" "$code_job"
 
           if [ "$BASE_REF" = main ]; then
             expect release-source "$SOURCE" success
