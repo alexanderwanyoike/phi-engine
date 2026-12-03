@@ -1,3 +1,47 @@
+use std::collections::BTreeMap;
+
+use phi_core::{Name, Transform3D, World};
+use phi_scene::{HudOverlay, PointLight};
+use serde::{Deserialize, Serialize};
+
+/// The values of a game that a replay compares between the desktop and a browser. An entity
+/// is in the state by its name, so the names that a replay compares must be unique.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GameState {
+    /// The position of each named entity that has a 3D transform.
+    pub positions: BTreeMap<String, [f32; 3]>,
+    /// The intensity of each named point light.
+    pub lights: BTreeMap<String, f32>,
+    /// The fill of each HUD bar, in order.
+    pub bars: Vec<f32>,
+    /// The status text of the HUD.
+    pub status: String,
+}
+
+impl GameState {
+    pub fn of(world: &World) -> Self {
+        let mut positions = BTreeMap::new();
+        let mut lights = BTreeMap::new();
+        for (entity, Name(name)) in world.query::<Name>() {
+            if let Some(transform) = world.get_component::<Transform3D>(entity) {
+                positions.insert(name.clone(), transform.position.to_array());
+            }
+            if let Some(light) = world.get_component::<PointLight>(entity) {
+                lights.insert(name.clone(), light.intensity);
+            }
+        }
+        let hud = world.get_resource::<HudOverlay>();
+        Self {
+            positions,
+            lights,
+            bars: hud
+                .map(|hud| hud.bars.iter().map(|bar| bar.fill).collect())
+                .unwrap_or_default(),
+            status: hud.map(|hud| hud.status_title.clone()).unwrap_or_default(),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use phi_core::{Color, Name, Transform3D, World};
