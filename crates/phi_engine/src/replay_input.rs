@@ -18,14 +18,16 @@ impl ReplayInput {
     /// Gives the app only this synthetic input, and advances it by one frame of `fixed_dt`. In
     /// a game that only these steps advance, each step is one fixed update, except in a pause.
     pub fn step_fixed(&self, app: &mut App) {
-        if let Some(input) = app.world.get_resource_mut::<InputState>() {
-            input.clear_synthetic();
-            for (name, &value) in &self.axes {
-                input.set_synthetic_axis(name.as_str(), value);
-            }
-            for (name, &pressed) in &self.actions {
-                input.set_synthetic_action(name.as_str(), pressed);
-            }
+        let input = app
+            .world
+            .get_resource_mut::<InputState>()
+            .expect("a replay steps an app with the InputPlugin");
+        input.clear_synthetic();
+        for (name, &value) in &self.axes {
+            input.set_synthetic_axis(name.as_str(), value);
+        }
+        for (name, &pressed) in &self.actions {
+            input.set_synthetic_action(name.as_str(), pressed);
         }
         let fixed_dt = app.world.resource_or_default::<Time>().fixed_dt;
         app.tick(fixed_dt);
