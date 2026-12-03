@@ -2,7 +2,7 @@ use phi_core::{App, Vec2};
 use phi_input::{InputDevice, KeyCode, MouseButton};
 
 use super::focus_support::{app_with, centre_of, events, focused, input, menu, tap_key, FRAME};
-use crate::{ElementId, UiEvent, UiEventKind};
+use crate::{ElementId, UiEvent, UiEventKind, UiViewport};
 
 fn move_mouse_to(app: &mut App, id: u32) {
     let point = centre_of(app, id);
@@ -89,6 +89,19 @@ fn a_click_outside_the_buttons_presses_nothing() {
     set_left(&mut app, false);
     assert!(events(&app).is_empty());
     assert_eq!(focused(&app), None);
+}
+
+#[test]
+fn a_new_window_size_under_a_mouse_that_does_not_move_keeps_the_focus() {
+    let mut app = app_with(menu(false, 3));
+    move_mouse_to(&mut app, 3);
+    tap_key(&mut app, KeyCode::Down);
+    assert_eq!(focused(&app), Some(5));
+
+    app.world.insert_resource(UiViewport::new(1280, 720, 1.0));
+    app.tick(FRAME);
+    app.tick(FRAME);
+    assert_eq!(focused(&app), Some(5));
 }
 
 #[test]
