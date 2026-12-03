@@ -4,7 +4,7 @@ on:
   push:
     tags: ['v*']
 
-# docs/RELEASING.md explains the trusted publishing. Only the publish job can get an OIDC token.
+# docs/RELEASING.md explains the trusted publishing.
 permissions:
   contents: read
 
@@ -52,13 +52,13 @@ jobs:
       - uses: actions/checkout@v4
       # No registry-url. With it, setup-node v4 sets a placeholder NODE_AUTH_TOKEN, and npm sends
       # that token if the OIDC exchange fails. Without it, the OIDC token is the only credential.
-      # No dependency install, because the SDK has no build step.
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       # Trusted publishing needs npm 11.5.1 or later. Node 24 can come with an older npm.
       - name: Install npm
         run: npm install --global npm@11.21.3
+      # No dependency install, because the SDK has no build step.
       - name: Publish the package to npm
         working-directory: sdk
         run: npm publish
