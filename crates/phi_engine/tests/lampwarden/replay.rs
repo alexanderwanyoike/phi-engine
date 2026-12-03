@@ -52,14 +52,21 @@ fn names() -> RecordedNames {
     }
 }
 
-/// Plays as the careful player until the win, from the first fixed update of the game.
+/// Plays as the careful player until the win, from the first fixed update of the game. The
+/// player presses Start on the title first.
 fn record() -> Vec<Update> {
-    let mut game = Game::start();
+    let mut game = Game::from_entry_scene();
     let update = |game: &Game| Update {
         input: game.controls().clone(),
         state: recorded_state(&game.app.world),
     };
     let mut updates = vec![update(&game)];
+    // The title has no bar. The game scene starts when its HUD shows the oil.
+    while game.screen().bars.is_empty() {
+        assert!(updates.len() < 60, "the game did not start");
+        game.press_first_button();
+        updates.push(update(&game));
+    }
     let mut is_refilling = false;
     while !game.message().contains(WON) {
         assert!(

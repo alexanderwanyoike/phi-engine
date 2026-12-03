@@ -27,6 +27,9 @@ const waitFrames = (page: Page, frames: number): Promise<void> =>
 
 const playButton = (page: Page) => page.getByRole('button', { name: 'Play' });
 const reloadButton = (page: Page) => page.getByRole('button', { name: 'Reload' });
+/** The row of the light action in the controls table, with its label from phi.toml. */
+const lightRow = (page: Page) =>
+  page.getByRole('row', { name: 'Hold to light a lamp Space South button' });
 const screenshot = (page: Page) => page.getByRole('img', { name: 'A picture from Lampwarden' });
 
 /** Fails if the screenshot did not load, because a broken image is also visible. */
@@ -97,7 +100,7 @@ test('before Play, the page shows the screenshot, Play and the controls, and loa
   await expect(page.getByRole('heading', { name: 'Lampwarden' })).toBeVisible();
   await expectScreenshot(page);
   await expect(playButton(page)).toBeVisible();
-  await expect(page.getByRole('row', { name: 'Light Space South button' })).toBeVisible();
+  await expect(lightRow(page)).toBeVisible();
   await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveAttribute(
     'content',
     POLICY,
@@ -300,8 +303,9 @@ test('a browser without WebGL2 says why, and shows the screenshot and Reload but
   await page.goto(LOADER);
 
   const alert = page.getByRole('alert');
-  await expect(alert).toContainText('This browser cannot show the game');
-  await expect(alert).toContainText('WebGL2');
+  await expect(alert).toContainText('This browser could not start WebGL2 graphics');
+  // Graphics acceleration can be on, and the browser can still give no WebGL2 context.
+  await expect(alert).toContainText('If it is on, update the browser or use a different browser.');
   await expect(reloadButton(page)).toBeVisible();
   await expectScreenshot(page);
   await expect(playButton(page)).toHaveCount(0);
@@ -327,7 +331,7 @@ test('a narrow page with a mouse shows the screenshot, Play and the controls', a
 
   await expectScreenshot(page);
   await expect(playButton(page)).toBeVisible();
-  await expect(page.getByRole('row', { name: 'Light Space South button' })).toBeVisible();
+  await expect(lightRow(page)).toBeVisible();
   await expectNoSideScroll(page);
 });
 

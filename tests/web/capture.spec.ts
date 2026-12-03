@@ -4,8 +4,8 @@ import { colourCount, decodePng } from './pngPixels';
 import type { SteppedGame } from './testPage';
 
 /**
- * An empty frame has one colour, such as the clear colour. The night courtyard of Lampwarden has
- * light, shadow, the HUD and its text, so it has many colours.
+ * An empty frame has one colour, such as the clear colour. The title scene of Lampwarden has the
+ * courtyard, light, shadow and the menu with its text, so it has many colours.
  */
 const FEWEST_COLOURS = 500;
 
@@ -24,7 +24,7 @@ test('capture() reads a frame of Lampwarden back from the GPU, and the frame is 
   });
   const png = await page.evaluate(async () => {
     const { game } = globalThis as unknown as { game: SteppedGame };
-    // One second of the game lets the scripts set the scene, the lights and the HUD.
+    // One second of the game lets the scripts set the scene, the lights and the menu.
     await Array.from({ length: 60 }).reduce<Promise<void>>(async (before) => {
       await before;
       await game.stepFixed({});

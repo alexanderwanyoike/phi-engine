@@ -2,12 +2,15 @@
 
 use std::path::{Path, PathBuf};
 
-use phi_core::{App, Entity, Name, Tag, Transform3D, Vec2, Vec3};
-use phi_engine::ui::Anchor;
+use std::collections::{HashMap, HashSet};
+
+use phi_core::{App, Entity, Name, PauseReason, Tag, Time, Transform3D, Vec2, Vec3};
+use phi_engine::ui::{Anchor, ElementId, ElementProps, UiFocus, UiLayout, UiRect, UiTree};
 use phi_engine::{LoadedProject, ReplayInput};
-use phi_input::InputState;
+use phi_input::{GamepadBackend, GamepadButton, InputState, KeyCode, MouseButton};
 use phi_scene::{PointLight, ScriptComponents};
 use phi_script::ScriptRuntime;
+use phi_ui::UiViewport;
 use serde_json::Value;
 
 use crate::support::Screen;
@@ -15,6 +18,21 @@ use crate::support::Screen;
 /// The length of a frame of the tests. Each frame is one fixed update of the game.
 pub const FRAME: f32 = 1.0 / 60.0;
 pub const LAMPS: [&str; 5] = ["Lamp1", "Lamp2", "Lamp3", "Lamp4", "Lamp5"];
+/// The time that a scene change and the start of the new scene take.
+pub const SCENE_CHANGE: f32 = 0.1;
+/// The UI action that presses the focused button.
+const ACCEPT: &str = "ui_accept";
+/// The scene of the courtyard, where the player plays the nights.
+pub const GAME_SCENE: &str = "scenes/main.scene.json";
+pub const TITLE_SCENE: &str = "scenes/title.scene.json";
+
+/// The device that a test uses to press a button of a menu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Device {
+    Keyboard,
+    Mouse,
+    Gamepad,
+}
 
 pub struct Game {
     pub app: App,
@@ -35,12 +53,31 @@ impl Game {
         })
     }
 
+    /// Starts in the game scene, so that the change gets the scene before the scripts start.
     pub fn start_with(change_scene: impl FnOnce(&mut App)) -> Self {
-        let mut app = LoadedProject::load(project_dir())
-            .expect("the project loads")
-            .build_app(true)
-            .expect("the scene loads");
+        let mut app = app_in(Some(GAME_SCENE));
         change_scene(&mut app);
+        Self::start_app(app)
+    }
+
+    /// Starts in the title scene.
+    pub fn from_title() -> Self {
+        Self::from_title_with(|_| {})
+    }
+
+    /// Starts in the title scene after the change, such as a host that can close the game.
+    pub fn from_title_with(change: impl FnOnce(&mut App)) -> Self {
+        let mut app = app_in(Some(TITLE_SCENE));
+        change(&mut app);
+        Self::start_app(app)
+    }
+
+    /// Starts in the entry scene of `phi.toml`, as a player does.
+    pub fn from_entry_scene() -> Self {
+        Self::start_app(app_in(None))
+    }
+
+    fn start_app(mut app: App) -> Self {
         app.startup();
         let mut game = Self {
             app,
@@ -65,6 +102,102 @@ impl Game {
 
     pub fn input(&mut self) -> &mut InputState {
         self.app.world.get_resource_mut::<InputState>().unwrap()
+    }
+
+    /// Holds the key for one frame, and then releases it for one frame.
+    pub fn tap_key(&mut self, key: KeyCode) {
+        self.input().set_key(key, true);
+        self.run(FRAME);
+        self.input().set_key(key, false);
+        self.run(FRAME);
+    }
+
+    /// Holds the gamepad button for one frame, and then releases it for one frame.
+    pub fn tap_gamepad(&mut self, button: GamepadButton) {
+        self.input()
+            .set_gamepad_state(HashSet::from([button]), HashMap::new());
+        self.run(FRAME);
+        self.input()
+            .set_gamepad_state(HashSet::new(), HashMap::new());
+        self.run(FRAME);
+    }
+
+    /// Presses the button with this label on the screen: with the arrow keys and Enter, with
+    /// a click, or with the D-pad and the south button.
+    pub fn press(&mut self, label: &str, device: Device) {
+        let target = self
+            .button(label)
+            .unwrap_or_else(|| panic!("no {label:?} button in {}", self.screen()));
+        if device == Device::Mouse {
+            self.click(self.rect(target));
+            return;
+        }
+        for _ in 0..8 {
+            let focused = self.app.world.get_resource::<UiFocus>().unwrap().focused();
+            if focused == Some(target) {
+                break;
+            }
+            // The focus can be on an element of a layer that the scripts just hid.
+            let focused_rect = focused.and_then(|id| self.layout().rect(id));
+            let is_below = focused_rect.is_none_or(|rect| self.rect(target).y > rect.y);
+            match (device, is_below) {
+                (Device::Gamepad, true) => self.tap_gamepad(GamepadButton::DPadDown),
+                (Device::Gamepad, false) => self.tap_gamepad(GamepadButton::DPadUp),
+                (_, true) => self.tap_key(KeyCode::Down),
+                (_, false) => self.tap_key(KeyCode::Up),
+            }
+        }
+        let focused = self.app.world.get_resource::<UiFocus>().unwrap().focused();
+        assert_eq!(focused, Some(target), "the focus did not get to {label:?}");
+        match device {
+            Device::Gamepad => self.tap_gamepad(GamepadButton::South),
+            _ => self.tap_key(KeyCode::Enter),
+        }
+    }
+
+    /// Moves the mouse to the centre of the rectangle, and presses and releases the left button.
+    pub fn click(&mut self, rect: UiRect) {
+        let viewport = *self.app.world.get_resource::<UiViewport>().unwrap();
+        let x = (rect.x + rect.width / 2.0) / viewport.width as f32 * 2.0 - 1.0;
+        let y = 1.0 - (rect.y + rect.height / 2.0) / viewport.height as f32 * 2.0;
+        self.input().set_mouse_ndc(Vec2::new(x, y));
+        self.input().set_mouse_button(MouseButton::Left, true);
+        self.run(FRAME);
+        self.input().set_mouse_button(MouseButton::Left, false);
+        self.run(FRAME);
+    }
+
+    /// The button with this label in the visible layers.
+    pub fn button(&self, label: &str) -> Option<ElementId> {
+        let tree = self.app.world.get_resource::<UiTree>().unwrap();
+        let has_label = |id: ElementId| {
+            tree.children(id).iter().any(|&child| {
+                matches!(&tree.get(child).unwrap().props, ElementProps::Text(text) if text.content == label)
+            })
+        };
+        let mut open: Vec<ElementId> = tree
+            .layers()
+            .filter(|(_, layer)| layer.visible)
+            .map(|(id, _)| id)
+            .collect();
+        while let Some(id) = open.pop() {
+            if matches!(tree.get(id).unwrap().props, ElementProps::Button(_)) && has_label(id) {
+                return Some(id);
+            }
+            open.extend(tree.children(id));
+        }
+        None
+    }
+
+    /// The rectangle of an element in the last layout, in physical pixels.
+    pub fn rect(&self, id: ElementId) -> UiRect {
+        self.layout()
+            .rect(id)
+            .unwrap_or_else(|| panic!("element {id:?} has no layout"))
+    }
+
+    pub fn layout(&self) -> &UiLayout {
+        self.app.world.get_resource::<UiLayout>().unwrap()
     }
 
     pub fn walk(&mut self, x: f32, z: f32) {
@@ -128,6 +261,16 @@ impl Game {
             .expect("the screen shows the oil")
     }
 
+    /// The prompt at the bottom of the screen, such as the prompt to light a lamp.
+    pub fn prompt(&self) -> Screen {
+        Screen::read(&self.app, Some(Anchor::Bottom))
+    }
+
+    /// The help in the top-right corner, which names the controls.
+    pub fn control_help(&self) -> Screen {
+        Screen::read(&self.app, Some(Anchor::TopRight))
+    }
+
     /// The status message in the center of the screen, such as the result of a night.
     pub fn message(&self) -> String {
         Screen::read(&self.app, Some(Anchor::Center))
@@ -166,7 +309,18 @@ impl Game {
 
     /// Plays one frame in the way that a careful player would.
     /// It refills the lantern early, lights the nearest dark lamp and sprints away from Glooms.
+    /// On a menu, such as the dawn, it presses the first button.
     pub fn play_a_frame(&mut self, is_refilling: &mut bool) {
+        if self
+            .app
+            .world
+            .get_resource::<UiTree>()
+            .unwrap()
+            .has_visible_modal()
+        {
+            self.press_first_button();
+            return;
+        }
         let warden = self.position("Warden");
         let ground_distance = |target: Vec3| Vec2::new(target.x - warden.x, target.z - warden.z);
 
@@ -203,6 +357,18 @@ impl Game {
         self.run(FRAME);
     }
 
+    /// Presses the accept action on one frame and releases it on the next, through the
+    /// recorded input. A menu gives the focus to its first button, such as Next night.
+    pub fn press_first_button(&mut self) {
+        self.walk(0.0, 0.0);
+        self.hold("light", false);
+        self.hold("sprint", false);
+        if self.controls.actions.remove(ACCEPT).is_none() {
+            self.hold(ACCEPT, true);
+        }
+        self.run(FRAME);
+    }
+
     /// Lets the Glooms hunt the warden, and returns the fastest speed of a Gloom in units each
     /// second.
     pub fn fastest_hunting_gloom(&mut self, seconds: f32) -> f32 {
@@ -227,10 +393,13 @@ impl Game {
         self.hold("light", false);
     }
 
-    /// Lights each lamp, and goes back to the hearth after each one.
+    /// Lights each lamp, and goes back to the hearth after each one until the end of the night.
     pub fn light_every_lamp(&mut self) {
         for lamp in LAMPS {
             self.light(lamp);
+            if !self.message().is_empty() {
+                return;
+            }
             self.walk_to("Hearth", 2.0);
             self.run(2.0);
         }
@@ -244,14 +413,36 @@ impl Game {
         (start - self.brightness(lamp)) / 3.0
     }
 
-    /// Releases the light action, and then holds it, as a player does to start again.
+    /// Presses Play again on the result of a loss or a win.
     pub fn start_again(&mut self) {
+        self.continue_with("Play again", Device::Keyboard);
+    }
+
+    /// Presses Next night on the dawn screen.
+    pub fn next_night(&mut self) {
+        self.continue_with("Next night", Device::Keyboard);
+    }
+
+    /// Stops, and presses the button of a result screen. The night starts in the next fixed update.
+    pub fn continue_with(&mut self, button: &str, device: Device) {
         self.walk(0.0, 0.0);
         self.hold("light", false);
-        self.run(1.2);
-        self.hold("light", true);
-        self.run(0.2);
-        self.hold("light", false);
+        self.hold("sprint", false);
+        self.press(button, device);
+        self.run(FRAME);
+    }
+
+    pub fn pause_reason(&self) -> Option<PauseReason> {
+        self.app.world.get_resource::<Time>().unwrap().paused
+    }
+
+    /// The text scale that the player selected.
+    pub fn text_scale(&self) -> f32 {
+        self.app
+            .world
+            .get_resource::<UiViewport>()
+            .unwrap()
+            .text_scale
     }
 
     pub fn brightness(&self, name: &str) -> f32 {
@@ -295,6 +486,18 @@ pub fn set_property(app: &mut App, component: &str, property: &str, value: Value
             script.props.insert(property.to_string(), value.clone());
         }
     }
+}
+
+/// An app of the project that starts in this scene, or in the entry scene of `phi.toml`. It
+/// reads no gamepad of the computer, so the gamepad state is the state that a test gives.
+fn app_in(scene: Option<&str>) -> App {
+    let mut project = LoadedProject::load(project_dir()).expect("the project loads");
+    if let Some(scene) = scene {
+        project.manifest.project.entry_scene = scene.to_owned();
+    }
+    let mut app = project.build_app(true).expect("the scene loads");
+    app.world.remove_resource::<GamepadBackend>();
+    app
 }
 
 pub fn project_dir() -> PathBuf {

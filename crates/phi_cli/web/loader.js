@@ -20,8 +20,8 @@ const ERROR_TEXT = {
     help: `The game cannot load this file. ${RELOAD_HELP}`,
   },
   'no-graphics': {
-    title: 'This browser cannot show the game',
-    help: 'The game needs WebGL2 graphics. Turn on graphics acceleration in the browser settings, or use a different browser.',
+    title: 'This browser could not start WebGL2 graphics',
+    help: 'The game needs WebGL2. Check that graphics acceleration is on in the browser settings. If it is on, update the browser or use a different browser.',
   },
   script: { title: 'A game script stopped with an error', help: RELOAD_HELP },
   engine: { title: 'The engine stopped with an error', help: RELOAD_HELP },

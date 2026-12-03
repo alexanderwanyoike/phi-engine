@@ -30,6 +30,7 @@ We harden Phi Engine by **building real games** at every milestone.
   - [x] Focus, `Button`, UI actions, mouse, key repeat, modal layers, the focus ring, the pause action, `Game.quit()` and `Input.lastDevice`
   - [x] `Toggle`, `Slider`, `Choice` and `Settings.textScale` from 1 to 2
   - [x] Menu scenes: `Scene.change()` ends the scene at the start of the next frame and loads another scene of the project. The Lampwarden title scene (delivery item 10) is the first game that uses it
+  - [x] Lampwarden starts at a title scene with Start, Settings and Quit on the desktop. It has a pause menu, the text size setting, dawn, win and loss screens, control help for the last device and a prompt with a bar to light a lamp. The `[input.labels]` table of `phi.toml` names the controls on the page of a web build
 - [ ] Texture & spritesheet support alongside analytical SDF shapes
 
 ## Milestone 2 — Dogfood Game #2: *Stylized 3D Arena* + Visual Editor

@@ -42,6 +42,10 @@ pub struct InputMap {
     pub actions: HashMap<String, Vec<InputBinding>>,
     #[serde(default)]
     pub axes: HashMap<String, AxisConfig>,
+    /// The names of actions and axes for a player, such as "Move left and right" for
+    /// `move_x`. Tools that show the controls use them. The game does not read them.
+    #[serde(default)]
+    pub labels: HashMap<String, String>,
 }
 
 impl InputMap {

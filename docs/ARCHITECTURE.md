@@ -78,6 +78,8 @@ flow through **`phi_scene::SceneCommand`**. This guarantees 100% parity between 
 | Netcode | UDP sockets (LAN & dedicated servers) | Not in the web build (`live_tools` is off). Later: WebTransport / WebSocket bridge to same server |
 | RPC and MCP Server | Embedded stdio / opt-in, authenticated local TCP JSON-RPC 2.0 | Not in the web build (`live_tools` is off) |
 
+`GamepadBackend` in `phi_input` is the resource that reads the gamepads with `gilrs` in `PreUpdate`. Tests remove it to give their own gamepad state.
+
 ## `phi_engine` Features
 
 `phi_engine` has one default feature, `live_tools`. It adds `phi_rpc`, `phi_mcp` and `phi_net`, the RPC server of the game window (`phi run --rpc`) and the MCP mode (`phi run --mcp`). These tools open network ports or let other programs control a running game, so a game in a browser must not contain them. See [ADR 0005](adr/0005-live-tools-feature.md).
@@ -136,7 +138,7 @@ The `test_hooks` feature of `phi_web` (and of `phi_engine`) adds functions for t
 
 Each hook runs in the event loop of the page (`GameControl::run_test_hook`), so each hook gives a promise.
 
-`crates/phi_engine/tests/lampwarden/replay.rs` records a careful player who wins Lampwarden: the input and the `GameState` of each fixed update, in `tests/replay/lampwarden.jsonl`. The desktop test plays the recorded input and requires the same text for each state. `PHI_RECORD_REPLAY=1` records again, for example after a change to the rules of the game. `tests/web/replay.spec.ts` plays the same input with `stepFixed` and compares each state with the limits in `replayComparison.ts`. [SCRIPTING.md](SCRIPTING.md#the-same-game-on-both-targets) gives the rules that keep the two targets equal.
+`crates/phi_engine/tests/lampwarden/replay.rs` records a careful player who starts Lampwarden at the title and wins it: the input and the `GameState` of each fixed update, in `tests/replay/lampwarden.jsonl`. The player presses the buttons of the menus with the synthetic `ui_accept` action. The desktop test plays the recorded input and requires the same text for each state. `PHI_RECORD_REPLAY=1` records again, for example after a change to the rules of the game. `tests/web/replay.spec.ts` plays the same input with `stepFixed` and compares each state with the limits in `replayComparison.ts`. [SCRIPTING.md](SCRIPTING.md#the-same-game-on-both-targets) gives the rules that keep the two targets equal.
 
 ## Web Build (`phi build --web`)
 
@@ -147,7 +149,7 @@ Each hook runs in the event loop of the page (`GameControl::run_test_hook`), so 
 * `game/fonts/OFL.txt`: `BUNDLED_FONT_LICENSE` of `phi_ui`, because the engine file has the bundled fonts.
 * `game/scripts.js`: the minified Bun bundle, with the same options as the desktop. The command loads it in QuickJS first, so a `phi-engine` package of another script protocol stops the build.
 * `game/shim.js`: `COMMONJS_SHIM`, the same CommonJS globals that QuickJS gets.
-* `index.html`, `loader.js` and `loader.css`: the loader page (see below). The command writes the name of the game and a table of its controls from the input map into `index.html`.
+* `index.html`, `loader.js` and `loader.css`: the loader page (see below). The command writes the name of the game and a table of its controls from the input map into `index.html`. The name of each action and axis is its label in the `[input.labels]` table of `phi.toml`, such as "Hold to light a lamp" for `light`. An action or axis without a label shows its name, with `move_x` as "Move x".
 * `screenshot.webp`: the picture that the loader page shows before Play. The project gives it in its root folder, and the build stops if it is missing. The developer chooses a frame that shows the game. A frame at a fixed time can show a title or a dark start. The build also needs no graphics device, and a lossy WebP is much smaller than the lossless WebP that the `image` crate can write. The picture counts in the size limit.
 * `files.json`: the path and size of each other file. It also marks the folder as a web build, so a later build can replace it. The command does not write to a folder with other files.
 

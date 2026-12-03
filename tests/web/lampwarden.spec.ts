@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, openTestPage, test } from './fixtures';
+import { startLampwarden } from './lampwardenSteps';
 import type { GameError, GameFiles } from './testPage';
 
 /** The share of the pixels that differ between two PNG pictures of the same size. */
@@ -33,16 +34,7 @@ const changedShare = (page: Page, before: Buffer, after: Buffer): Promise<number
 test('Lampwarden draws through WebGL2, and its scripts move the warden after a key press', async ({
   page,
 }) => {
-  await openTestPage(page);
-  const capturedKeys = await page.evaluate(async () => {
-    const { phi } = window;
-    const game = await phi.start(phi.canvas, await phi.lampwarden(), {
-      onError: (error) => {
-        throw error;
-      },
-    });
-    return game.capturedKeys();
-  });
+  const capturedKeys = await startLampwarden(page);
   expect(capturedKeys).toEqual(expect.arrayContaining(['KeyD', 'ArrowLeft', 'Space']));
 
   const canvas = page.locator('canvas');
@@ -71,7 +63,6 @@ test('Lampwarden draws through WebGL2, and its scripts move the warden after a k
     )
     .toBeLessThan(0.01);
 
-  await canvas.focus();
   await page.keyboard.down('KeyD');
   // The camera follows the warden, so the walk moves the whole picture.
   await expect
@@ -102,7 +93,7 @@ test('a missing scene gives the missing-file error with its path', async ({ page
   });
 
   expect(error?.kind).toBe('missing-file');
-  expect(error?.message).toContain('scenes/main.scene.json');
+  expect(error?.message).toContain('scenes/title.scene.json');
 });
 
 test('a font in phi.toml gives the missing-file error with its path', async ({ page }) => {
@@ -128,7 +119,7 @@ test('scenes that are not an object give an error that says so', async ({ page }
   await openTestPage(page);
   const error = await page.evaluate(async () => {
     const { phi } = window;
-    const files = { ...(await phi.lampwarden()), scenes: 'scenes/main.scene.json' };
+    const files = { ...(await phi.lampwarden()), scenes: 'scenes/title.scene.json' };
     try {
       await phi.start(phi.canvas, files as unknown as GameFiles, { onError: () => {} });
       return null;

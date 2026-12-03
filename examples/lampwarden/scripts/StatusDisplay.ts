@@ -12,7 +12,7 @@ const DARK_LAMP = new Color(0.42, 0.46, 0.47);
 /** A row of a bar or icons with its label. */
 const LINE: ContainerOptions = { align: 'center', gap: 12 };
 
-/** Shows the oil, the lamps that burn and the night, and a message at the end of a night. */
+/** Shows the oil, the lamps that burn and the night. */
 export class StatusDisplay extends Component {
   public lowOil = 0.3;
 
@@ -30,10 +30,6 @@ export class StatusDisplay extends Component {
 
   private nightText!: Text;
 
-  private messageLayer!: Layer;
-
-  private messageText!: Text;
-
   override onStart(): void {
     this.lantern = findComponent(this.scene, Lantern);
     this.lamps = this.scene.findAllWith(Lamp);
@@ -50,13 +46,6 @@ export class StatusDisplay extends Component {
           new Row(LINE, [new Text('Oil'), this.oil]),
           new Row(LINE, [new Row({ gap: 6 }, this.lampIcons), this.burningLampsText]),
         ]),
-      ]),
-    );
-
-    this.messageText = new Text('', { size: 'heading' });
-    this.messageLayer = this.ui.add(
-      new Layer({ anchor: 'center', visible: false }, [
-        new Column({ padding: 24, background: Theme.panel }, [this.messageText]),
       ]),
     );
     this.show();
@@ -77,22 +66,5 @@ export class StatusDisplay extends Component {
     const burning = this.lamps.filter((lamp) => lamp.isBurning).length;
     this.burningLampsText.text = `${burning} of ${this.lamps.length} lamps`;
     this.nightText.text = `Night ${this.night.number} of ${this.night.nights}`;
-
-    const message = this.currentMessage();
-    this.messageText.text = message;
-    this.messageLayer.visible = message !== '';
-  }
-
-  private currentMessage(): string {
-    switch (this.night.phase) {
-      case 'play':
-        return '';
-      case 'dawn':
-        return 'Dawn';
-      case 'lost':
-        return 'The lantern went out. Press Space, or A on a gamepad, to try again';
-      case 'won':
-        return 'You kept the light. Press Space, or A on a gamepad, to play again';
-    }
   }
 }

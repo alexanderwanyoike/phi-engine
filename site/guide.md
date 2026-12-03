@@ -33,16 +33,16 @@ yarn install
 cargo run -p phi_cli -- run examples/lampwarden
 ```
 
-The first build takes longer than later builds. When the window opens, use these controls:
+The first build takes longer than later builds. The game starts at the title. Select Start with the arrow keys and Enter, or click it. Settings has the text size. In the game, use these controls:
 
-| Control                                          | What it does                                          |
-| ------------------------------------------------ | ----------------------------------------------------- |
-| WASD or arrow keys                               | Move                                                  |
-| Hold Shift                                       | Sprint. This uses more oil.                           |
-| Hold Space near a lamp                           | Light the lamp. This also uses oil.                   |
-| Release Space, then press it again after the end | Start the night again, or start a new game if you won |
+| Control                        | What it does                                          |
+| ------------------------------ | ----------------------------------------------------- |
+| WASD or arrow keys, left stick | Move                                                  |
+| Hold Shift, or hold B          | Sprint. This uses more oil.                           |
+| Hold Space, or hold A          | Light the lamp in reach. This also uses oil.          |
+| Escape, or Start               | Pause the game. Select Resume, or press Escape again. |
 
-Light all five lamps at the same time to bring the dawn. Go back to the fire to fill your lantern. The HUD in the top-left corner shows the night, your oil and the lamps that burn. A message in the center of the screen tells you when the night ends. Press Escape to pause the game, and press it again to continue.
+Light all five lamps at the same time to bring the dawn. Go back to the fire to fill your lantern. The HUD in the top-left corner shows the night, your oil and the lamps that burn. The HUD in the top-right corner shows the controls of the keyboard or the gamepad that you used last. Near a lamp that you can light, a prompt at the bottom of the screen tells you which button to hold, and its bar fills while you hold it. At the end of a night, a screen shows the result. Select Next night, Play again or Title. The pause menu also has Settings, Restart and Title.
 
 ## Set up the project
 

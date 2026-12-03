@@ -37,11 +37,14 @@
       };
 
       const canvas = document.getElementById('game');
+      const scenePaths = ['scenes/title.scene.json', 'scenes/main.scene.json'];
       const lampwarden = async () => ({
         manifest: await text('build/game/phi.toml'),
-        scenes: {
-          'scenes/main.scene.json': await text('build/game/scenes/main.scene.json'),
-        },
+        scenes: Object.fromEntries(
+          await Promise.all(
+            scenePaths.map(async (path) => [path, await text(`build/game/${path}`)]),
+          ),
+        ),
       });
 
       const steppedLampwarden = async () => {
