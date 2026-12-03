@@ -10,6 +10,7 @@ import { Lamp } from './Lamp';
 import { Lantern } from './Lantern';
 import { LightPrompt } from './LightPrompt';
 import { Night } from './Night';
+import { NightResult } from './NightResult';
 import { PlayState } from './PlayState';
 import { SafeLights } from './SafeLights';
 import { Sky } from './Sky';
@@ -29,6 +30,7 @@ registerComponents({
   Lantern,
   LightPrompt,
   Night,
+  NightResult,
   PlayState,
   SafeLights,
   Sky,

@@ -1,5 +1,4 @@
 import { Audio } from 'phi-engine/audio';
-import { Input } from 'phi-engine/input';
 import { Component } from 'phi-engine/scene';
 import { findComponent } from './findComponent';
 import { GloomGates } from './GloomGates';
@@ -26,19 +25,12 @@ export class Night extends Component {
 
   public fewerBurnSecondsEachNight = 6;
 
-  public secondsOfDawn = 4;
-
-  public secondsBeforeRestart = 1;
-
   private currentNight = 1;
 
   private currentPhase: NightPhase = 'play';
 
-  private secondsInPhase = 0;
-
-  private hasStarted = false;
-
-  private hasReleasedLight = false;
+  /** The night that starts in the next fixed update. The first night starts in the first one. */
+  private nextNight: number | null = 1;
 
   private playState!: PlayState;
 
@@ -66,29 +58,19 @@ export class Night extends Component {
     this.lamps = this.scene.findAllWith(Lamp);
   }
 
-  override onFixedUpdate(dt: number): void {
-    // The first Glooms are added here, not in onStart(). An entity that onStart() adds can get an
-    // update before its own onStart(), and the Glooms need their onStart() first.
-    if (!this.hasStarted) {
-      this.hasStarted = true;
-      this.startNight(1);
-    }
-    this.secondsInPhase += dt;
+  /** Starts the night, such as the same night after a loss, in the next fixed update. */
+  start(number: number): void {
+    this.nextNight = number;
+  }
 
-    switch (this.currentPhase) {
-      case 'play':
-        this.checkResult();
-        break;
-      case 'dawn':
-        if (this.secondsInPhase >= this.secondsOfDawn) this.startNight(this.currentNight + 1);
-        break;
-      case 'lost':
-        if (this.playerStartsAgain()) this.startNight(this.currentNight);
-        break;
-      case 'won':
-        if (this.playerStartsAgain()) this.startNight(1);
-        break;
+  override onFixedUpdate(): void {
+    // A night adds its Glooms here, not in onStart() or a button callback. An entity that those
+    // add can get an update before its own onStart(), and the Glooms need their onStart() first.
+    if (this.nextNight !== null) {
+      this.startNight(this.nextNight);
+      this.nextNight = null;
     }
+    if (this.currentPhase === 'play') this.checkResult();
   }
 
   private startNight(number: number): void {
@@ -120,15 +102,6 @@ export class Night extends Component {
 
   private enter(phase: NightPhase): void {
     this.currentPhase = phase;
-    this.secondsInPhase = 0;
-    this.hasReleasedLight = false;
     this.playState.isActive = phase === 'play';
-  }
-
-  /** The player must release the action first, because they can hold it when the night ends. */
-  private playerStartsAgain(): boolean {
-    const isHeld = Input.action('light');
-    if (!isHeld) this.hasReleasedLight = true;
-    return isHeld && this.hasReleasedLight && this.secondsInPhase >= this.secondsBeforeRestart;
   }
 }
