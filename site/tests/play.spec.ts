@@ -67,7 +67,7 @@ test('the home page loads no game file before Play', async ({ page }) => {
   expect(requested.filter((path) => path.startsWith(GAME_PATH))).toEqual([]);
 });
 
-test('Play opens Lampwarden in a frame with the focus, and the game starts in it', async ({
+test('one Play opens Lampwarden in a frame with the focus, and the game starts in it', async ({
   page,
 }) => {
   await countSteps(page);
@@ -78,12 +78,13 @@ test('Play opens Lampwarden in a frame with the focus, and the game starts in it
   const frame = gameFrame(page);
   await expect(frame).toBeFocused();
   await expect(frame).toHaveAttribute('allow', 'gamepad');
-  await expect(frame).toHaveAttribute('src', GAME_PATH);
+  // The flag starts the game in the frame with no second Play.
+  await expect(frame).toHaveAttribute('src', `${GAME_PATH}?play`);
   await expect(playButton(page)).toHaveCount(0);
 
   const game = frame.contentFrame();
-  await game.getByRole('button', { name: 'Play' }).click();
   await expect.poll(() => gameSteps(page), { timeout: 30_000 }).toBeGreaterThan(1);
+  await expect(game.getByRole('button', { name: 'Play' })).toHaveCount(0);
   await expect(game.locator('canvas')).toBeFocused();
   await expect(game.getByRole('alert')).toBeHidden();
 
