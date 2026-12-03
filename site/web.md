@@ -100,7 +100,7 @@ The game needs a browser with WebGL2. We tested the web build in Chromium.
 
 - On a phone or a tablet with no mouse, the page shows the picture and says that the game needs a keyboard or a gamepad. It does not show Play.
 - If the browser cannot give WebGL2 graphics, the page says so and shows the picture.
-- If a file is missing, a script stops with an error, or the engine stops, the page shows the error over the last frame of the game. A Reload button opens the page again.
+- If a file is missing, a script stops with an error, or the engine stops, the page shows the error over the last frame of the game, or over the picture before the game starts. A Reload button opens the page again.
 - Nothing on the page moves before Play.
 
 The page has a strict content security policy in a `meta` tag. It runs only the scripts in the folder, and no inline scripts or styles.

@@ -30,8 +30,7 @@ pub use web_build_error::WebBuildError;
 
 /// The folder in the build for the project files, other than the engine and page files.
 const GAME_FOLDER: &str = "game";
-/// The picture that the loader page shows before Play. The project gives it, so that its
-/// developer chooses a frame that shows the game.
+/// The picture in the project folder that the loader page shows before Play.
 const SCREENSHOT: &str = "screenshot.webp";
 
 /// Makes the web build, shows the gzip size of each file, and checks the size limit.
