@@ -13,10 +13,6 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  # The wasm-bindgen CLI must have the version of the wasm-bindgen crate in Cargo.lock.
-  WASM_BINDGEN_VERSION: 0.2.130
-
 jobs:
   # A path filter on the whole workflow would leave its required check pending for documentation PRs.
   changes:
@@ -57,28 +53,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+      # The phi build --web tests compile the engine for the web.
+      - uses: ./.github/actions/web-build-tools
         with:
-          # The phi build --web tests compile the engine for the web.
-          targets: wasm32-unknown-unknown
           components: clippy, rustfmt
       - name: Rust format
         run: cargo fmt --all -- --check
-      - name: Install Linux audio/input/Vulkan dev libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libasound2-dev libudev-dev pkg-config mesa-vulkan-drivers
-      - name: Install Bun
-        uses: oven-sh/setup-bun@v2
-      - name: Install the wasm-bindgen CLI
-        uses: taiki-e/install-action@v2
-        with:
-          tool: wasm-bindgen@${{ env.WASM_BINDGEN_VERSION }}
-      - name: Install wasm-opt
-        run: |
-          scripts/install-binaryen.sh "$RUNNER_TEMP/binaryen"
-          echo "$RUNNER_TEMP/binaryen/bin" >> "$GITHUB_PATH"
+      - name: Install the Vulkan software driver
+        run: sudo apt-get install -y mesa-vulkan-drivers
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -136,10 +118,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+      - uses: ./.github/actions/web-build-tools
         with:
-          targets: wasm32-unknown-unknown
           components: clippy
       - name: Check that the web engine has no live tools
         run: scripts/check-web-dependencies.sh
@@ -150,21 +130,6 @@ jobs:
           -p phi_core -p phi_scene -p phi_input -p phi_audio -p phi_render -p phi_script -p phi_engine
       - name: Clippy for WebAssembly (strict, with the web rules)
         run: scripts/clippy-web.sh
-      - name: Install the wasm-bindgen CLI
-        uses: taiki-e/install-action@v2
-        with:
-          tool: wasm-bindgen@${{ env.WASM_BINDGEN_VERSION }}
-      - name: Install wasm-opt
-        run: |
-          scripts/install-binaryen.sh "$RUNNER_TEMP/binaryen"
-          echo "$RUNNER_TEMP/binaryen/bin" >> "$GITHUB_PATH"
-      # phi build --web runs in the phi CLI, which is a desktop program.
-      - name: Install Linux audio and input libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libasound2-dev libudev-dev pkg-config
-      - name: Install Bun
-        uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
