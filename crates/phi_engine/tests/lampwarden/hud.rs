@@ -1,5 +1,6 @@
 //! The HUD of the game scene, which tells the player what to do.
 
+use phi_core::Vec2;
 use phi_input::{GamepadButton, KeyCode};
 
 use crate::game::{Game, FRAME};
@@ -50,4 +51,34 @@ fn the_prompt_names_the_button_of_the_device_that_the_player_used_last() {
 
     game.tap_key(KeyCode::Shift);
     assert_eq!(game.prompt().texts, ["Hold Space to light the lamp"]);
+}
+
+#[test]
+fn the_control_help_names_the_controls_of_the_device_that_the_player_used_last() {
+    let keyboard = [
+        "Move: WASD or arrow keys",
+        "Sprint: hold Shift",
+        "Light a lamp: hold Space",
+        "Pause: Esc",
+    ];
+    let gamepad = [
+        "Move: left stick",
+        "Sprint: hold B",
+        "Light a lamp: hold A",
+        "Pause: Start",
+    ];
+    let shows_all = |game: &Game, parts: &[&str]| {
+        let help = game.control_help();
+        parts.iter().all(|part| help.shows(part))
+    };
+    let mut game = Game::start_without_glooms();
+    assert!(shows_all(&game, &keyboard), "{}", game.control_help());
+
+    game.tap_gamepad(GamepadButton::DPadUp);
+    assert!(shows_all(&game, &gamepad), "{}", game.control_help());
+
+    // The mouse cannot move the warden, so the help names the keys.
+    game.input().set_mouse_ndc(Vec2::new(0.5, 0.5));
+    game.run(FRAME);
+    assert!(shows_all(&game, &keyboard), "{}", game.control_help());
 }
