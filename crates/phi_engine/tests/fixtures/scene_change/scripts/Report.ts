@@ -1,10 +1,23 @@
 import { Component } from 'phi-engine/scene';
-import { lifecycle } from './lifecycle';
+import { Layer, Text } from 'phi-engine/ui';
+import { destroyCounts } from './lifecycle';
 
-/** Puts the onDestroy() count of the scenes before it in x, and their onStart() count in y. */
+/**
+ * Shows a text. Puts the number of counted components that got onDestroy() exactly once in x,
+ * and the number of counted components that started in y.
+ */
 export class Report extends Component {
   override onStart(): void {
-    this.transform2d.x = lifecycle.destroys;
-    this.transform2d.y = lifecycle.starts;
+    this.ui.add(new Layer({}, [new Text('Second scene')]));
+    this.report();
+  }
+
+  override onUpdate(_dt: number): void {
+    this.report();
+  }
+
+  private report(): void {
+    this.transform2d.x = [...destroyCounts.values()].filter((count) => count === 1).length;
+    this.transform2d.y = destroyCounts.size;
   }
 }

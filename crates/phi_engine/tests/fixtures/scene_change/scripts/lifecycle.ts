@@ -1,2 +1,4 @@
-/** The hook calls of all scenes. A scene change keeps the module state of the scripts. */
-export const lifecycle = { starts: 0, destroys: 0 };
+import type { Component } from 'phi-engine/scene';
+
+/** The onDestroy() count of each counted component that started, in all scenes. */
+export const destroyCounts = new Map<Component, number>();

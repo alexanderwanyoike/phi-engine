@@ -1,13 +1,13 @@
 import { Component } from 'phi-engine/scene';
-import { lifecycle } from './lifecycle';
+import { destroyCounts } from './lifecycle';
 
-/** Counts its onStart() and onDestroy() calls. */
+/** Counts its onDestroy() calls. */
 export class Counted extends Component {
   override onStart(): void {
-    lifecycle.starts += 1;
+    destroyCounts.set(this, 0);
   }
 
   override onDestroy(): void {
-    lifecycle.destroys += 1;
+    destroyCounts.set(this, (destroyCounts.get(this) ?? 0) + 1);
   }
 }

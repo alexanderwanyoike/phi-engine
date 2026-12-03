@@ -1,5 +1,5 @@
-//! Tests that a script changes the scene: the old scene goes, the new scene starts, and the
-//! settings of the player stay.
+//! Tests that a scene change removes the old scene, starts the new scene and keeps the settings
+//! of the player.
 
 use std::path::Path;
 
@@ -13,9 +13,11 @@ use serde_json::Value;
 
 const FRAME: f32 = 1.0 / 60.0;
 
-/// Four components start in the first scene: two in the scene file, one on an entity without a
-/// switch, and one on the entity that the switch spawns.
+/// Four counted components start in the first scene: two on the switch, one on an entity
+/// without a switch, and one on the entity that the switch spawns.
 const FIRST_SCENE_COMPONENTS: f32 = 4.0;
+
+const SECOND_SCENE: [&str; 2] = ["Report", "Watcher"];
 
 fn start() -> App {
     start_with_next(None)
@@ -94,7 +96,8 @@ fn script_error(app: &App) -> Option<String> {
     runtime.last_error().map(str::to_owned)
 }
 
-/// The onDestroy() count in x and the onStart() count in y, as the second scene saw them.
+/// The number of counted components that got onDestroy() exactly once in x, and the number of
+/// counted components that started in y.
 fn report(app: &App) -> Vec2 {
     let report = entity(app, "Report").expect("the second scene started");
     app.world
@@ -112,13 +115,18 @@ fn a_scene_change_removes_the_old_scene_and_starts_the_new_scene() {
     press_next(&mut app);
     run(&mut app, 2);
 
-    assert_eq!(names(&app), ["Report"]);
-    assert_eq!(app.world.entities().len(), 1);
-    assert_eq!(layers(&app), 0, "the elements of the first scene went");
+    assert_eq!(names(&app), SECOND_SCENE);
+    assert_eq!(app.world.entities().len(), 2);
+    assert_eq!(
+        layers(&app),
+        1,
+        "only the layer of the second scene is on the screen"
+    );
+    run(&mut app, 3);
     assert_eq!(
         report(&app),
-        Vec2::new(FIRST_SCENE_COMPONENTS, FIRST_SCENE_COMPONENTS),
-        "each component of the first scene got onDestroy() once"
+        Vec2::new(FIRST_SCENE_COMPONENTS, FIRST_SCENE_COMPONENTS + 1.0),
+        "each component of the first scene got onDestroy() once, and the new component got none"
     );
 }
 
@@ -135,7 +143,7 @@ fn a_scene_change_keeps_the_settings_and_the_input_map() {
     press_next(&mut app);
     run(&mut app, 2);
 
-    assert_eq!(names(&app), ["Report"]);
+    assert_eq!(names(&app), SECOND_SCENE);
     let viewport = app.world.get_resource::<UiViewport>().unwrap();
     assert_eq!(viewport.text_scale, 2.0);
     let input = app.world.get_resource::<InputState>().unwrap();
@@ -150,7 +158,7 @@ fn a_scene_change_keeps_the_post_process_of_phi_toml() {
 
     press_next(&mut app);
 
-    assert_eq!(names(&app), ["Report"]);
+    assert_eq!(names(&app), SECOND_SCENE);
     assert_eq!(
         *app.world.get_resource::<PostProcessSettings>().unwrap(),
         project_post_process
@@ -164,7 +172,7 @@ fn a_scene_change_ends_a_pause_of_the_game() {
 
     press_next(&mut app);
 
-    assert_eq!(names(&app), ["Report"]);
+    assert_eq!(names(&app), SECOND_SCENE);
     assert_eq!(app.world.get_resource::<Time>().unwrap().paused, None);
 }
 
@@ -175,7 +183,7 @@ fn a_scene_change_keeps_the_focus_pause_of_the_window() {
 
     press_next(&mut app);
 
-    assert_eq!(names(&app), ["Report"]);
+    assert_eq!(names(&app), SECOND_SCENE);
     assert_eq!(
         app.world.get_resource::<Time>().unwrap().paused,
         Some(PauseReason::Focus)
