@@ -142,7 +142,7 @@ The source of the loader page is in `crates/phi_cli/web`. `phi build --web` puts
 * On a device with no fine pointer (`any-pointer: fine` is false), the page shows the screenshot and says that the game needs a keyboard or a gamepad. It does not show Play.
 * If the browser gives no WebGL2 context, the page shows the `no-graphics` error over the screenshot.
 * After Play, the progress gets the focus, because Play is hidden. The page reads `files.json`. It downloads the engine, `phi.toml` and the scenes, and runs `shim.js` and `scripts.js` with `<script>` elements. The progress shows the bytes from `files.json`, with no animation. Then the page starts the game and gives the focus to the canvas.
-* A file that does not load, and a `files.json` that does not list the files, give a `missing-file` error. A script that throws when it loads gives a `script` error. The browser still sends the `load` event for that script, so the page reads the exception from the `error` event of the window.
+* A file that does not load, and a `files.json` that does not list the files, give a `missing-file` error. A script that throws when it loads gives a `script` error.
 * An error shows its kind, its message and a Reload button over the last frame of the game, or over the screenshot before the start. The Reload button gets the focus.
 * A `meta` tag sets the content security policy of the Browser games HLDD. So the page has no inline script or style, and the browser runs no code from text.
 * `loader.js` is JavaScript with JSDoc types. The shipped file is the checked file, so the build needs no TypeScript compiler. `tsc -p crates/phi_cli/web` checks it with `phi_web.d.ts`, the types of the engine bindings, and the root ESLint and Prettier check it too.
