@@ -329,3 +329,24 @@ fn a_held_key_repeats_the_steps_of_a_slider_after_0_4_s_and_then_each_0_12_s() {
     }
     assert_eq!(slider_value(&app), 30.0, "the next repeat after 0.12 s");
 }
+
+#[test]
+fn a_move_in_the_frame_of_the_release_sets_the_value_and_ends_the_drag() {
+    let mut app = focused_menu(50.0);
+    let point = track_point(&app, 0.5);
+    move_mouse(&mut app, point);
+    app.tick(FRAME);
+    input(&mut app).set_mouse_button(MouseButton::Left, true);
+    app.tick(FRAME);
+
+    let point = track_point(&app, 0.2);
+    move_mouse(&mut app, point);
+    input(&mut app).set_mouse_button(MouseButton::Left, false);
+    app.tick(FRAME);
+    assert_eq!(events(&app), [change(20.0)]);
+
+    let point = track_point(&app, 0.8);
+    move_mouse(&mut app, point);
+    app.tick(FRAME);
+    assert!(events(&app).is_empty(), "the drag ended at the release");
+}
