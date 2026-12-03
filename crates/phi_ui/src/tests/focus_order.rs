@@ -117,3 +117,23 @@ fn tab_does_not_move_the_focus() {
     tap_key(&mut app, KeyCode::Tab);
     assert_eq!(focused(&app), None);
 }
+
+#[test]
+fn a_focused_button_that_is_disabled_or_removed_loses_the_focus_and_cannot_be_pressed() {
+    let mut app = app_with(menu(false, 2));
+    tap_key(&mut app, KeyCode::Down);
+    assert_eq!(focused(&app), Some(3));
+
+    let tree = app.world.get_resource_mut::<crate::UiTree>().unwrap();
+    tree.update(ElementId(3), button(true)).unwrap();
+    tap_key(&mut app, KeyCode::Enter);
+    assert_eq!(focused(&app), None);
+    assert!(events(&app).is_empty());
+
+    tap_key(&mut app, KeyCode::Down);
+    assert_eq!(focused(&app), Some(5));
+    let tree = app.world.get_resource_mut::<crate::UiTree>().unwrap();
+    tree.remove(ElementId(5)).unwrap();
+    app.tick(FRAME);
+    assert_eq!(focused(&app), None);
+}
