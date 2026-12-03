@@ -125,7 +125,7 @@ The `test_hooks` feature of `phi_web` (and of `phi_engine`) adds functions for t
 
 * `startStepped(canvas, files, callbacks)` starts a game as `start` does, but the game takes no steps of its own. The host still draws each frame. A stepped game never takes a focus pause.
 * `stepFixed(input)` gives the game only this synthetic input (`ReplayInput`) and steps one fixed update. A script error rejects the promise.
-* `state()` gives `GameState`: the position of each named entity, the intensity of each named point light, the HUD bars and the status text.
+* `state()` gives `GameState`: the position of each named entity, the intensity of each named point light, and the texts and bar values of the visible interface layers.
 * `capture()` draws a frame into a texture and reads it back from the GPU as a PNG file. A browser screenshot of a GPU canvas is not reliable.
 
 Each hook runs in the event loop of the page (`GameControl::run_test_hook`), so each hook gives a promise.

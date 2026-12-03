@@ -2,9 +2,11 @@ import type { GameState } from './replayRecording';
 
 /**
  * The largest differences that the replay permits between the desktop and a browser, as the
- * Browser games design proposes. Lamps lit, the night number and the phase must be equal.
+ * Browser games design proposes. The interface shows the oil as a bar, so a bar has the limit of
+ * the oil. Each visible text must be equal, so the texts of the night, the burning lamps and the
+ * phase must be equal.
  */
-export const LIMITS = { position: 0.01, oil: 0.01, light: 0.01 } as const;
+export const LIMITS = { position: 0.01, light: 0.01, bar: 0.01 } as const;
 
 export type Measured = keyof typeof LIMITS;
 
@@ -26,29 +28,11 @@ export interface Comparison {
   unequal: Difference[];
 }
 
-const PHASES: [string, string][] = [
-  ['Night ', 'play'],
-  ['Dawn', 'dawn'],
-  ['The lantern went out', 'lost'],
-  ['You kept the light', 'won'],
-];
-
-/**
- * The Lampwarden values in a state. The status display shows the oil, then one block for each
- * lamp, then one block for each night, and a full block is a lit lamp or a night that started.
- */
-const lampwarden = ({ bars, status }: GameState) => ({
-  oil: bars.at(0),
-  lampsLit: bars.slice(1, 6).filter((fill) => fill === 1).length,
-  night: bars.slice(6).filter((fill) => fill === 1).length,
-  phase: PHASES.find(([start]) => status.startsWith(start))?.[1] ?? status,
-});
-
 /** Compares the state of each update in the browser with the desktop state. */
 export const compareReplay = (desktop: GameState[], browser: GameState[]): Comparison => {
   const comparison: Comparison = {
     compared: 0,
-    worst: { position: null, oil: null, light: null },
+    worst: { position: null, light: null, bar: null },
     unequal: [],
   };
   const measure = (kind: Measured, difference: Omit<Difference, 'size'>) => {
@@ -110,12 +94,21 @@ export const compareReplay = (desktop: GameState[], browser: GameState[]): Compa
         browser: played.lights[name],
       });
     });
-    const a = lampwarden(expected);
-    const b = lampwarden(played);
-    measure('oil', { update, value: 'oil', desktop: a.oil, browser: b.oil });
-    requireEqual({ update, value: 'lamps lit', desktop: a.lampsLit, browser: b.lampsLit });
-    requireEqual({ update, value: 'night', desktop: a.night, browser: b.night });
-    requireEqual({ update, value: 'phase', desktop: a.phase, browser: b.phase });
+    requireEqual({
+      update,
+      value: 'texts',
+      desktop: JSON.stringify(expected.texts),
+      browser: JSON.stringify(played.texts),
+    });
+    requireEqual({
+      update,
+      value: 'number of bars',
+      desktop: expected.bars.length,
+      browser: played.bars.length,
+    });
+    expected.bars.forEach((bar, index) => {
+      measure('bar', { update, value: `bar ${index}`, desktop: bar, browser: played.bars[index] });
+    });
   });
   if (browser.length > desktop.length) {
     requireEqual({

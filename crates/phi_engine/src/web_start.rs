@@ -56,7 +56,13 @@ fn spawn_host<L: HostListener + 'static>(
         .with_canvas(Some(canvas))
         .with_prevent_default(false);
     let control = GameControl::new(event_loop.create_proxy());
-    let mut host = WindowedHost::new(app, config, attributes, event_loop.create_proxy(), listener);
+    let mut host = WindowedHost::new(
+        app,
+        &config,
+        attributes,
+        event_loop.create_proxy(),
+        listener,
+    );
     prepare(&mut host);
     event_loop.spawn_app(host);
     Ok(control)

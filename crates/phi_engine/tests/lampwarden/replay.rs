@@ -61,12 +61,12 @@ fn record() -> Vec<Update> {
     };
     let mut updates = vec![update(&game)];
     let mut is_refilling = false;
-    while !game.title().contains(WON) {
+    while !game.message().contains(WON) {
         assert!(
             updates.len() < 60 * 420,
             "the player did not win in 420 seconds"
         );
-        assert!(!game.title().contains("went out"), "the player lost");
+        assert!(!game.message().contains("went out"), "the player lost");
         game.play_a_frame(&mut is_refilling);
         updates.push(update(&game));
     }
@@ -97,7 +97,7 @@ fn the_desktop_gives_the_recorded_state_for_each_recorded_input_until_the_win() 
         .unwrap()
         .build_app(true)
         .unwrap();
-    let mut last_status = String::new();
+    let mut last_texts = Vec::new();
     for (number, line) in lines.enumerate() {
         let recorded: Update = serde_json::from_str(line).unwrap();
         recorded.input.step_fixed(&mut app);
@@ -110,7 +110,10 @@ fn the_desktop_gives_the_recorded_state_for_each_recorded_input_until_the_win() 
             line,
             "update {number}"
         );
-        last_status = played.state.status;
+        last_texts = played.state.texts;
     }
-    assert!(last_status.starts_with(WON), "{last_status}");
+    assert!(
+        last_texts.iter().any(|text| text.starts_with(WON)),
+        "{last_texts:?}"
+    );
 }

@@ -64,7 +64,6 @@ Phi Engine solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `
 - **Text**: `ui_text.rs` draws text with `glyphon` 0.7 (MIT, Apache 2.0 or Zlib). Each layer has its own `glyphon` `TextRenderer`, because one renderer keeps the glyphs of only one `prepare` call. The pass does not shape text. It takes the shaped `cosmic_text::Buffer` of each text element from `UiLayout::text` and the `FontSystem` from `UiFonts` (see "Interface Text" below).
 - **Text colors**: the text color is an sRGB value, as for the shapes. `glyphon` changes it to a linear value for the sRGB output.
 - **WebGL2**: the pass uses one uniform buffer and one instance vertex buffer. It uses no storage buffers. On GLES and WebGL2, `wgpu` gives the first instance of each layer through the vertex buffer offset.
-- **Old HUD**: the `HudOverlay` bars still draw in the composite pass with `hud.wgsl`, until the examples use the interface.
 
 ### Interface Text
 

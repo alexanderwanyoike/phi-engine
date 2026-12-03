@@ -3,11 +3,14 @@
 use std::path::{Path, PathBuf};
 
 use phi_core::{App, Entity, Name, Tag, Transform3D, Vec2, Vec3};
+use phi_engine::ui::Anchor;
 use phi_engine::{LoadedProject, ReplayInput};
 use phi_input::InputState;
-use phi_scene::{HudOverlay, PointLight, ScriptComponents};
+use phi_scene::{PointLight, ScriptComponents};
 use phi_script::ScriptRuntime;
 use serde_json::Value;
+
+use crate::support::Screen;
 
 /// The length of a frame of the tests. Each frame is one fixed update of the game.
 pub const FRAME: f32 = 1.0 / 60.0;
@@ -111,16 +114,30 @@ impl Game {
         panic!("the warden did not reach {goal} in 10 seconds");
     }
 
-    /// The first bar on the screen shows the lantern oil, from 0 to 1.
-    pub fn oil(&self) -> f32 {
-        let hud = self.app.world.get_resource::<HudOverlay>().unwrap();
-        hud.bars.first().expect("the screen shows the oil").fill
+    /// The texts, bars and icons of all the visible layers.
+    pub fn screen(&self) -> Screen {
+        Screen::read(&self.app, None)
     }
 
-    /// The window title gives the state of the game.
-    pub fn title(&self) -> &str {
-        let hud = self.app.world.get_resource::<HudOverlay>().unwrap();
-        &hud.status_title
+    /// The first bar on the screen shows the lantern oil, from 0 to 1.
+    pub fn oil(&self) -> f32 {
+        *self
+            .screen()
+            .bars
+            .first()
+            .expect("the screen shows the oil")
+    }
+
+    /// The status message in the center of the screen, such as the result of a night.
+    pub fn message(&self) -> String {
+        Screen::read(&self.app, Some(Anchor::Center))
+            .texts
+            .join(" ")
+    }
+
+    /// True while the player plays this night, with no message on the screen.
+    pub fn is_playing_night(&self, night: usize) -> bool {
+        self.message().is_empty() && self.screen().shows(&format!("Night {night} of 3"))
     }
 
     pub fn glooms(&self) -> Vec<Vec3> {

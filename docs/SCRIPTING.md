@@ -49,7 +49,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/game` | `Game`, `Time` and the type `PauseReason` |
 | `phi-engine/input` | `Input` |
 | `phi-engine/audio` | `Audio`, `SoundName` |
-| `phi-engine/render` | `Camera`, `PostProcess`, and `Hud` until the interface elements replace it |
+| `phi-engine/render` | `Camera`, `PostProcess` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Bar`, `Icon`, `Spacer`, `Theme` and their types, such as `LayerOptions` and `Viewport` |
 
 The package root `phi-engine` exports nothing. ESLint refuses an import of the package root and a relative import of the `sdk/` folder. Each module has its own folder in `sdk/`, with one class in each file. The `exports` map in `sdk/package.json` lists only the `index.ts` file of each module, so the runtime in `sdk/runtime/` and the wire types stay internal.
@@ -127,6 +127,8 @@ export class StatusDisplay extends Component {
 - Colours are sRGB, as in CSS. A colour property gives a copy, so set a new `Color` to change it.
 - `Theme` gives the default colours and sizes of new elements. Change it at the start of the game.
 - When the scripts reload, Rust removes all the elements that the scripts made.
+- The window title is the project name, and it does not change during a game. Show messages with `Text` elements.
+- The examples show their HUDs with these elements. See `StatusDisplay.ts` in Lampwarden, `PlayerHud.ts` in Neon Survivors and `CraftHud.ts` in Crystal Runner.
 
 ### Interface Commands
 
@@ -162,7 +164,7 @@ Each target compiles one script host, so `phi_script` has no host trait. `Script
 2. The scripts add a new entity once and keep that copy. If a later error makes the step fail, Rust sends the entity again, but the scripts ignore the new data. If an error occurs while the scripts add an entity, they try to add it again in the next step.
 3. The scripts use the IDs only to find the entities that Rust added and that are now gone. If another tool removes an entity that a script added, the scripts still keep it.
 4. The scripts send an entity back only when one of its values changed. `sdk/runtime/EntityValues.ts` finds these changes. There is one exception. When a script adds an entity, the scripts send its full data in the spawn command, and then again in the next update.
-5. If a step fails, the scripts send the current values of the entities that they sent in that step. They also send its interface commands again. They do not repeat its other commands, such as spawn, destroy, camera, HUD, post-process, pause and sound commands.
+5. If a step fails, the scripts send the current values of the entities that they sent in that step. They also send its interface commands again. They do not repeat its other commands, such as spawn, destroy, camera, post-process, pause and sound commands.
 
 ### Script Protocol Version
 

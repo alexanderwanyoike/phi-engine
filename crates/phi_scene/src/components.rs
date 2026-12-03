@@ -242,25 +242,6 @@ impl Default for PostProcessSettings {
     }
 }
 
-/// Screen-space progress bar (HP, XP, dash cooldown) rendered crisply in NDC space.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct HudBar {
-    pub x: f32,
-    pub y: f32,
-    pub width: f32,
-    pub height: f32,
-    pub fill: f32,
-    pub color: Color,
-    pub bg_color: Color,
-}
-
-/// Screen-space HUD overlay state driven by gameplay scripts or Rust systems.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct HudOverlay {
-    pub bars: Vec<HudBar>,
-    pub status_title: String,
-}
-
 /// Declarative script component attachment stored on an entity (analogous to a Unity
 /// `MonoBehaviour` or Godot attached script with exported inspector properties).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

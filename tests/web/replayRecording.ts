@@ -11,8 +11,10 @@ export interface ReplayInput {
 export interface GameState {
   positions: Record<string, [number, number, number]>;
   lights: Record<string, number>;
+  /** The texts of the visible interface layers, in the order of the interface tree. */
+  texts: string[];
+  /** The values of the bars of the visible interface layers. */
   bars: number[];
-  status: string;
 }
 
 /** The entities that the recording keeps of each state. */

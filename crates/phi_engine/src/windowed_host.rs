@@ -5,7 +5,7 @@ use phi_input::{InputState, MouseButton as PhiMouseButton};
 use phi_render::WindowedRenderer;
 #[cfg(feature = "live_tools")]
 use phi_rpc::RpcTcpServer;
-use phi_scene::{HudOverlay, PostProcessSettings};
+use phi_scene::PostProcessSettings;
 use phi_ui::UiViewport;
 use web_time::Instant;
 use winit::application::ApplicationHandler;
@@ -25,7 +25,6 @@ use crate::window::WindowConfig;
 /// Runs a game in a window. The start function of each target makes the window attributes.
 pub(crate) struct WindowedHost<L: HostListener> {
     app: App,
-    config: WindowConfig,
     attributes: WindowAttributes,
     proxy: EventLoopProxy<HostEvent>,
     listener: L,
@@ -44,7 +43,7 @@ pub(crate) struct WindowedHost<L: HostListener> {
 impl<L: HostListener> WindowedHost<L> {
     pub(crate) fn new(
         app: App,
-        config: WindowConfig,
+        config: &WindowConfig,
         attributes: WindowAttributes,
         proxy: EventLoopProxy<HostEvent>,
         listener: L,
@@ -52,7 +51,6 @@ impl<L: HostListener> WindowedHost<L> {
         let size = (config.width as f32, config.height as f32);
         Self {
             app,
-            config,
             attributes,
             proxy,
             listener,
@@ -200,15 +198,6 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                         self.listener.failed(HostError::Script(error));
                         event_loop.exit();
                         return;
-                    }
-                }
-
-                if let (Some(win), Some(hud)) = (
-                    self.window.as_ref(),
-                    self.app.world.get_resource::<HudOverlay>(),
-                ) {
-                    if !hud.status_title.is_empty() {
-                        win.set_title(&format!("{}: {}", self.config.title, hud.status_title));
                     }
                 }
 

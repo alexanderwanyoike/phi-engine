@@ -1,5 +1,5 @@
 //! Cross-platform `wgpu` 2D + 3D HDR rendering pipeline with physically-based 5-level
-//! mip-chain bloom, ACES filmic tonemapping, vibrance/saturation grading, HUD overlays,
+//! mip-chain bloom, ACES filmic tonemapping, vibrance/saturation grading, interface elements,
 //! and headless PNG capture.
 
 mod gpu;
