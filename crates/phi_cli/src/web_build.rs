@@ -1,6 +1,8 @@
 //! `phi build --web`: the folder of static files of a web game.
 
 mod controls;
+mod embedded_engine;
+mod engine_files;
 mod engine_source;
 mod file_list;
 mod gzip_report;
@@ -18,7 +20,7 @@ use phi_engine::script::{bundle_script, check_bundle, BundleStyle, COMMONJS_SHIM
 use phi_engine::ui::BUNDLED_FONT_LICENSE;
 use phi_engine::{ProjectSources, MANIFEST_FILE};
 
-use engine_source::EngineSource;
+use engine_files::EngineFiles;
 use file_list::FileList;
 use gzip_report::GzipReport;
 use loader_page::write_loader_page;
@@ -34,7 +36,7 @@ const SCREENSHOT: &str = "screenshot.webp";
 
 /// Makes the web build, shows the gzip size of each file, and checks the size limit.
 pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
-    let engine = EngineSource::of_this_phi()?;
+    let engine = EngineFiles::of_this_phi()?;
     toolchain::bun().run(["--version"])?;
     engine.check_tools()?;
     let project = ProjectSources::read(&args.project)?;
@@ -63,7 +65,7 @@ pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
     out.write(&format!("{GAME_FOLDER}/shim.js"), COMMONJS_SHIM)?;
     out.write(SCREENSHOT, screenshot)?;
     write_loader_page(&out, &project.manifest)?;
-    engine.build(out.root())?;
+    engine.write(&out)?;
 
     let files = FileList::of(&out)?;
     files.write(&out)?;

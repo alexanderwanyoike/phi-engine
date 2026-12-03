@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
+use super::engine_files::ENGINE_FILE;
 use super::toolchain::Toolchain;
 use super::web_build_error::WebBuildError;
 
@@ -10,11 +11,9 @@ const ENGINE_CRATE: &str = "phi_web";
 const WASM_TARGET: &str = "wasm32-unknown-unknown";
 /// The Cargo profile in the root Cargo.toml for the engine of a web build.
 const WEB_PROFILE: &str = "web-release";
-/// The name that wasm-bindgen gives the engine file.
-const ENGINE_FILE: &str = "phi_web_bg.wasm";
 
-/// The Phi Engine repository that this phi was built from. Until Phi has prebuilt engine
-/// files, the web build compiles them from this source, so that they match this phi.
+/// The Phi Engine repository that this phi was built from. A phi without the engine files
+/// compiles them from this source, so that they match this phi.
 pub struct EngineSource {
     root: PathBuf,
     tools: Toolchain,
