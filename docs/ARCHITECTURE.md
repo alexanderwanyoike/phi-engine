@@ -78,7 +78,7 @@ flow through **`phi_scene::SceneCommand`**. This guarantees 100% parity between 
 | Netcode | UDP sockets (LAN & dedicated servers) | Not in the web build (`live_tools` is off). Later: WebTransport / WebSocket bridge to same server |
 | RPC and MCP Server | Embedded stdio / opt-in, authenticated local TCP JSON-RPC 2.0 | Not in the web build (`live_tools` is off) |
 
-`GamepadBackend` in `phi_input` is the resource that reads the gamepads with `gilrs` in `PreUpdate`. A test that gives its own gamepad state removes it, so that the gamepads of the computer do not replace that state. The input of each frame still updates without it.
+`GamepadBackend` in `phi_input` is the resource that reads the gamepads with `gilrs` in `PreUpdate`. The Lampwarden tests remove it and give their own gamepad state.
 
 ## `phi_engine` Features
 
