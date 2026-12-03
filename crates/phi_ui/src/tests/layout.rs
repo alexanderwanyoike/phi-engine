@@ -268,12 +268,14 @@ fn layout_does_not_run_after_a_change_that_keeps_the_size_and_the_place_of_each_
     if let ElementProps::Text(props) = &mut dim_text {
         props.color = low_oil;
     }
-    tree.update(ElementId(3), dim_text).expect("the text exists");
+    tree.update(ElementId(3), dim_text)
+        .expect("the text exists");
     let mut lit_icon = icon(20.0);
     if let ElementProps::Icon(props) = &mut lit_icon {
         props.color = low_oil;
     }
-    tree.update(ElementId(4), lit_icon).expect("the icon exists");
+    tree.update(ElementId(4), lit_icon)
+        .expect("the icon exists");
     tree.update(
         ElementId(1),
         ElementProps::Layer(LayerProps {

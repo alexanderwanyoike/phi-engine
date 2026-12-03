@@ -2,8 +2,7 @@ use phi_core::App;
 
 use super::support::{bar, child, layer};
 use crate::{
-    ElementId, ElementProps, LayerProps, UiDrawList, UiPlugin, UiRect, UiShape, UiTree,
-    UiViewport,
+    ElementId, ElementProps, LayerProps, UiDrawList, UiPlugin, UiRect, UiShape, UiTree, UiViewport,
 };
 
 fn first_shape(app: &App) -> Option<UiShape> {
