@@ -115,3 +115,21 @@ fn a_second_tap_in_the_frame_after_a_tap_waits_for_its_own_frame() {
     assert_eq!(next_frame(&mut input), (false, false, true));
     assert_eq!(next_frame(&mut input), (false, false, false));
 }
+
+#[test]
+fn many_taps_before_one_update_give_one_tap_and_do_not_act_later() {
+    let mut input = input_with(InputBinding::Key(KeyCode::Enter));
+    for _ in 0..8 {
+        input.set_key(KeyCode::Enter, true);
+        input.set_key(KeyCode::Enter, false);
+    }
+    assert_eq!(next_frame(&mut input), (true, true, false));
+    assert_eq!(next_frame(&mut input), (false, false, true));
+    for _ in 0..4 {
+        assert_eq!(
+            next_frame(&mut input),
+            (false, false, false),
+            "the taps of a long frame do not press a menu that opens later"
+        );
+    }
+}
