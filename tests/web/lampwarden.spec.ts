@@ -46,8 +46,6 @@ test('Lampwarden draws through WebGL2, and its scripts move the warden after a k
   expect(capturedKeys).toEqual(expect.arrayContaining(['KeyD', 'ArrowLeft', 'Space']));
 
   const canvas = page.locator('canvas');
-  // The status display script writes this text to the HUD, and the window host gives it to the canvas.
-  await expect(canvas).toHaveAttribute('alt', 'Lampwarden: Night 1 of 3, 0 of 5 lamps');
 
   const graphics = await page.evaluate(() => {
     const gl = window.phi.canvas.getContext('webgl2');
@@ -82,6 +80,9 @@ test('Lampwarden draws through WebGL2, and its scripts move the warden after a k
     .toBeGreaterThan(0.2);
   await page.keyboard.up('KeyD');
   await canvas.screenshot({ path: test.info().outputPath('lampwarden-walked.png') });
+  // The window host gives the window title to the canvas. After many frames, it is still the
+  // name of the game, because the game shows its messages on the screen.
+  expect(await canvas.getAttribute('alt')).toBe('Lampwarden');
 });
 
 test('a missing scene gives the missing-file error with its path', async ({ page }) => {

@@ -42,7 +42,7 @@ The first build takes longer than later builds. When the window opens, use these
 | Hold Space near a lamp                           | Light the lamp. This also uses oil.                   |
 | Release Space, then press it again after the end | Start the night again, or start a new game if you won |
 
-Light all five lamps at the same time to bring the dawn. Go back to the fire to fill your lantern. The window title gives the messages of the game, because Phi cannot show text on the screen yet.
+Light all five lamps at the same time to bring the dawn. Go back to the fire to fill your lantern. The HUD in the top-left corner shows the night, your oil and the lamps that burn. A message in the center of the screen tells you when the night ends.
 
 ## Set up the project
 

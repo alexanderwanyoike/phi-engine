@@ -9,12 +9,10 @@ import type { EntityBlueprint, SceneAccessor } from '../scene/SceneAccessor';
 import { EntityValues } from './EntityValues';
 import { Color } from '../math/Color';
 import type { EngineOutputBus } from './EngineOutputBus';
-import type { HudBarDef } from '../render/HudBarDef';
 import type { SoundName } from '../audio/SoundName';
 import type { InputSnapshotWire } from '../input/InputService';
 import { Audio } from '../audio/Audio';
 import { Camera } from '../render/Camera';
-import { Hud } from '../render/Hud';
 import { Input } from '../input/Input';
 import { PostProcess } from '../render/PostProcess';
 import { Game } from '../game/Game';
@@ -174,7 +172,6 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     Audio.attach(this);
     Camera.attach(this);
     Game.attach(this);
-    Hud.attach(this);
     PostProcess.attach(this);
   }
 
@@ -282,22 +279,6 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
       position: pos,
       target,
       fov_y_degrees: fovDegrees ?? null,
-    });
-  }
-
-  setHud(bars: HudBarDef[], statusTitle?: string): void {
-    this.pendingCommands.push({
-      op: 'set_hud',
-      bars: bars.map((b) => ({
-        x: b.x,
-        y: b.y,
-        width: b.width,
-        height: b.height,
-        fill: b.fill,
-        color: b.color.toArray(),
-        bg_color: b.bgColor ? b.bgColor.toArray() : [0.06, 0.07, 0.08, 0.82],
-      })),
-      status_title: statusTitle ?? null,
     });
   }
 

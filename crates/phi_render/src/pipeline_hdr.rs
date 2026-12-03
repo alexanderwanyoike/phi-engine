@@ -1,6 +1,6 @@
 use bytemuck::{Pod, Zeroable};
 use phi_core::{Time, Transform2D, World};
-use phi_scene::{Camera2D, HudOverlay, PostProcessSettings, Sprite2D};
+use phi_scene::{Camera2D, PostProcessSettings, Sprite2D};
 use phi_ui::UiStatus;
 use wgpu::util::DeviceExt;
 
@@ -10,7 +10,6 @@ use crate::ui_pass::UiPass;
 pub const HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const BLOOM_MIP_COUNT: usize = 5;
 const MAX_SPRITES: usize = 16_384;
-const MAX_HUD_RECTS: usize = 256;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -26,13 +25,6 @@ struct Camera2DUniform {
 struct SpriteInstance {
     pos_rot_z: [f32; 4],
     scale_shape_em: [f32; 4],
-    color: [f32; 4],
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-struct HudRectInstance {
-    rect: [f32; 4],
     color: [f32; 4],
 }
 
@@ -80,7 +72,7 @@ struct RenderTargets {
     post_bg: wgpu::BindGroup,
 }
 
-/// Unified HDR + 3D PBR + 2D SDF + Mip-Chain Bloom + ACES/Saturation + HUD pipeline.
+/// Unified HDR + 3D PBR + 2D SDF + Mip-Chain Bloom + ACES/Saturation + interface pipeline.
 pub struct HdrPipeline {
     output_format: wgpu::TextureFormat,
     sampler: wgpu::Sampler,
@@ -90,7 +82,6 @@ pub struct HdrPipeline {
     cam_buf: wgpu::Buffer,
     cam_bg: wgpu::BindGroup,
     instance_buf: wgpu::Buffer,
-    hud_buf: wgpu::Buffer,
     pp_buf: wgpu::Buffer,
 
     bloom_bgl: wgpu::BindGroupLayout,
@@ -102,7 +93,6 @@ pub struct HdrPipeline {
     downsample_pipeline: wgpu::RenderPipeline,
     upsample_pipeline: wgpu::RenderPipeline,
     post_pipeline: wgpu::RenderPipeline,
-    hud_pipeline: wgpu::RenderPipeline,
     ui_pass: UiPass,
 
     targets: RenderTargets,
@@ -166,13 +156,6 @@ impl HdrPipeline {
         let instance_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("phi_sprite_instances"),
             size: (MAX_SPRITES * std::mem::size_of::<SpriteInstance>()) as u64,
-            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-
-        let hud_buf = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("phi_hud_rects"),
-            size: (MAX_HUD_RECTS * std::mem::size_of::<HudRectInstance>()) as u64,
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -281,11 +264,6 @@ impl HdrPipeline {
             label: Some("phi_post_shader"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders/postprocess.wgsl").into()),
         });
-        let hud_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("phi_hud_shader"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/hud.wgsl").into()),
-        });
-
         let scene_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_scene_layout"),
             bind_group_layouts: &[&cam_bgl],
@@ -438,45 +416,6 @@ impl HdrPipeline {
             cache: None,
         });
 
-        let hud_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("phi_hud_layout"),
-            bind_group_layouts: &[],
-            push_constant_ranges: &[],
-        });
-
-        let hud_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("phi_hud_pipeline"),
-            layout: Some(&hud_layout),
-            vertex: wgpu::VertexState {
-                module: &hud_shader,
-                entry_point: Some("vs_main"),
-                buffers: &[wgpu::VertexBufferLayout {
-                    array_stride: std::mem::size_of::<HudRectInstance>() as wgpu::BufferAddress,
-                    step_mode: wgpu::VertexStepMode::Instance,
-                    attributes: &wgpu::vertex_attr_array![
-                        0 => Float32x4,
-                        1 => Float32x4,
-                    ],
-                }],
-                compilation_options: Default::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &hud_shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: output_format,
-                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            multiview: None,
-            cache: None,
-        });
-
         let ui_pass = UiPass::new(device, queue, output_format);
 
         let targets = Self::create_targets(
@@ -496,7 +435,6 @@ impl HdrPipeline {
             cam_buf,
             cam_bg,
             instance_buf,
-            hud_buf,
             pp_buf,
             bloom_bgl,
             post_bgl,
@@ -506,7 +444,6 @@ impl HdrPipeline {
             downsample_pipeline,
             upsample_pipeline,
             post_pipeline,
-            hud_pipeline,
             ui_pass,
             targets,
         }
@@ -694,7 +631,7 @@ impl HdrPipeline {
     }
 
     /// Renders active 3D PBR meshes and/or 2D sprites through HDR + Mip-Chain Bloom +
-    /// ACES/Saturation color grading + HUD overlay into `output_view`.
+    /// ACES/Saturation color grading + the interface into `output_view`.
     pub fn render_world(
         &mut self,
         device: &wgpu::Device,
@@ -786,34 +723,6 @@ impl HdrPipeline {
         instances.truncate(MAX_SPRITES);
         if !instances.is_empty() {
             queue.write_buffer(&self.instance_buf, 0, bytemuck::cast_slice(&instances));
-        }
-
-        // Gather crisp screen-space HUD bars
-        let mut hud_rects: Vec<HudRectInstance> = Vec::new();
-        if let Some(hud) = world.get_resource::<HudOverlay>() {
-            for bar in &hud.bars {
-                hud_rects.push(HudRectInstance {
-                    rect: [bar.x, bar.y, bar.width, bar.height],
-                    color: bar.bg_color.to_array(),
-                });
-                let fill_w = bar.width * bar.fill.clamp(0.0, 1.0);
-                if fill_w > 0.001 {
-                    let pad = 0.004;
-                    hud_rects.push(HudRectInstance {
-                        rect: [
-                            bar.x + pad,
-                            bar.y + pad,
-                            (fill_w - pad * 2.0).max(0.0),
-                            (bar.height - pad * 2.0).max(0.004),
-                        ],
-                        color: bar.color.to_array(),
-                    });
-                }
-            }
-        }
-        hud_rects.truncate(MAX_HUD_RECTS);
-        if !hud_rects.is_empty() {
-            queue.write_buffer(&self.hud_buf, 0, bytemuck::cast_slice(&hud_rects));
         }
 
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -941,7 +850,7 @@ impl HdrPipeline {
             }
         }
 
-        // Stage 4: Composite + ACES Filmic Tonemapping + Vibrance/Saturation + Crisp HUD Overlay
+        // Stage 4: Composite + ACES Filmic Tonemapping + Vibrance/Saturation
         {
             let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("phi_postprocess_pass"),
@@ -960,12 +869,6 @@ impl HdrPipeline {
             rpass.set_pipeline(&self.post_pipeline);
             rpass.set_bind_group(0, &self.targets.post_bg, &[]);
             rpass.draw(0..3, 0..1);
-
-            if !hud_rects.is_empty() {
-                rpass.set_pipeline(&self.hud_pipeline);
-                rpass.set_vertex_buffer(0, self.hud_buf.slice(..));
-                rpass.draw(0..6, 0..hud_rects.len() as u32);
-            }
         }
 
         // Stage 5: Interface shapes and text in sRGB colours, over the tonemapped picture

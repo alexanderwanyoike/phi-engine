@@ -28,7 +28,13 @@ pub fn start_in_canvas(
         .with_canvas(Some(canvas))
         .with_prevent_default(false);
     let control = GameControl::new(event_loop.create_proxy());
-    let host = WindowedHost::new(app, config, attributes, event_loop.create_proxy(), listener);
+    let host = WindowedHost::new(
+        app,
+        &config,
+        attributes,
+        event_loop.create_proxy(),
+        listener,
+    );
     event_loop.spawn_app(host);
     Ok(control)
 }

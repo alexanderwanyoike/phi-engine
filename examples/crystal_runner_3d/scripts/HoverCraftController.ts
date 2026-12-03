@@ -2,8 +2,10 @@ import { Audio } from 'phi-engine/audio';
 import { Time } from 'phi-engine/game';
 import { Input } from 'phi-engine/input';
 import { Color, Vector3 } from 'phi-engine/math';
-import { Camera, Hud } from 'phi-engine/render';
+import { Camera } from 'phi-engine/render';
 import { Component } from 'phi-engine/scene';
+
+const BOOST_COST = 0.45;
 
 export class HoverCraftController extends Component {
   public maxSpeed = 13.0;
@@ -41,6 +43,11 @@ export class HoverCraftController extends Component {
   private invulnTimer = 0;
 
   private camPos = new Vector3(0, 7.2, 13.5);
+
+  /** The boost energy, from 0 to 1. A boost needs `BOOST_COST`. */
+  get boostCharge(): number {
+    return this.boostEnergy;
+  }
 
   override onStart(): void {
     this.hp = this.maxHp;
@@ -86,8 +93,8 @@ export class HoverCraftController extends Component {
     const nx = inputLen > 1 ? ix / inputLen : ix;
     const nz = inputLen > 1 ? iz / inputLen : iz;
 
-    if (Input.actionJustPressed('boost') && this.boostEnergy >= 0.45) {
-      this.boostEnergy -= 0.45;
+    if (Input.actionJustPressed('boost') && this.boostEnergy >= BOOST_COST) {
+      this.boostEnergy -= BOOST_COST;
       this.boostTimer = 0.28;
       const bx = inputLen > 0.1 ? nx : Math.sin(this.transform3d.rotY);
       const bz = inputLen > 0.1 ? nz : -Math.cos(this.transform3d.rotY);
@@ -162,29 +169,5 @@ export class HoverCraftController extends Component {
     const desiredCam = new Vector3(p.x * 0.72, p.y + 6.4, p.z + 11.2);
     this.camPos = this.camPos.lerp(desiredCam, Math.min(1, dt * 6.0));
     Camera.set3D(this.camPos, new Vector3(p.x * 0.85, p.y + 0.6, p.z - 1.5), 50.0);
-
-    // HUD bars: Hull HP + Boost Energy
-    const hpFill = this.hp / Math.max(1, this.maxHp);
-    Hud.setBars(
-      [
-        {
-          x: -0.95,
-          y: 0.88,
-          width: 0.34,
-          height: 0.042,
-          fill: hpFill,
-          color: hpFill > 0.35 ? new Color(0.18, 0.88, 0.65, 0.95) : Color.DANGER_RED,
-        },
-        {
-          x: -0.95,
-          y: 0.82,
-          width: 0.26,
-          height: 0.026,
-          fill: this.boostEnergy,
-          color: Color.NEON_CYAN,
-        },
-      ],
-      `Lv ${this.level} | Score ${this.score} | Hull ${this.hp}/${this.maxHp}`,
-    );
   }
 }
