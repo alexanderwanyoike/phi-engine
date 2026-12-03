@@ -1878,6 +1878,7 @@ dependencies = [
  "glam",
  "phi_core",
  "serde",
+ "serde_json",
  "tracing",
 ]
 
@@ -1976,6 +1977,7 @@ version = "0.2.0"
 dependencies = [
  "cosmic-text",
  "phi_core",
+ "phi_input",
  "serde",
  "taffy",
  "thiserror 2.0.21",

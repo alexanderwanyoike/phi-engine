@@ -1,12 +1,16 @@
 use std::collections::BTreeSet;
 
 use phi_engine::input::{InputBinding, InputMap, KeyCode};
+use phi_engine::ui::UiAction;
 
 use crate::dom_key_codes::dom_key_codes;
 
-/// The `KeyboardEvent.code` values of the keys in the input map of a game, in order. Tab is
-/// never one of them, so that the player can always move the focus out of the canvas.
-pub(crate) fn captured_keys(map: &InputMap) -> Vec<String> {
+/// The `KeyboardEvent.code` values of the keys in the input map of a game and of the UI
+/// actions that the game does not bind, in order. Tab is never one of them, so that the
+/// player can always move the focus out of the canvas.
+pub(crate) fn captured_keys(game_map: &InputMap) -> Vec<String> {
+    let mut map = game_map.clone();
+    UiAction::bind_missing(&mut map);
     let bindings = map.actions.values().flatten().chain(
         map.axes
             .values()
@@ -16,7 +20,9 @@ pub(crate) fn captured_keys(map: &InputMap) -> Vec<String> {
         .filter_map(|binding| match binding {
             InputBinding::Key(KeyCode::Tab) => None,
             InputBinding::Key(key) => Some(dom_key_codes(*key)),
-            InputBinding::Mouse(_) | InputBinding::Gamepad(_) => None,
+            InputBinding::Mouse(_) | InputBinding::Gamepad(_) | InputBinding::GamepadStick(_) => {
+                None
+            }
         })
         .flatten()
         .copied()
@@ -55,7 +61,19 @@ mod tests {
 
         assert_eq!(
             captured_keys(&map),
-            ["KeyA", "KeyD", "ShiftLeft", "ShiftRight", "Space"]
+            [
+                "ArrowDown",
+                "ArrowLeft",
+                "ArrowRight",
+                "ArrowUp",
+                "Enter",
+                "Escape",
+                "KeyA",
+                "KeyD",
+                "ShiftLeft",
+                "ShiftRight",
+                "Space"
+            ]
         );
     }
 
@@ -70,6 +88,22 @@ mod tests {
             ],
         );
 
-        assert_eq!(captured_keys(&map), ["Enter"]);
+        assert!(!captured_keys(&map).contains(&"Tab".to_owned()));
+    }
+
+    #[test]
+    fn the_keys_of_the_ui_actions_are_captured_so_that_a_menu_does_not_scroll_the_page() {
+        assert_eq!(
+            captured_keys(&InputMap::default()),
+            [
+                "ArrowDown",
+                "ArrowLeft",
+                "ArrowRight",
+                "ArrowUp",
+                "Enter",
+                "Escape",
+                "Space"
+            ]
+        );
     }
 }

@@ -1,6 +1,7 @@
 use phi_core::App;
 #[cfg(feature = "live_tools")]
 use phi_rpc::RpcTcpServer;
+use phi_script::QuitControl;
 use winit::dpi::LogicalSize;
 use winit::event_loop::{ControlFlow, EventLoop};
 use winit::window::{Window, WindowAttributes};
@@ -32,10 +33,12 @@ fn new_event_loop() -> EventLoop<HostEvent> {
 }
 
 fn new_host(
-    app: App,
+    mut app: App,
     config: WindowConfig,
     event_loop: &EventLoop<HostEvent>,
 ) -> WindowedHost<DesktopListener> {
+    // A desktop window can close, so the scripts can quit the game.
+    app.world.insert_resource(QuitControl::allowed());
     let attributes = desktop_window(&config);
     WindowedHost::new(
         app,

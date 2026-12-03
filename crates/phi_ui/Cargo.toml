@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 phi_core.workspace = true
+phi_input.workspace = true
 taffy.workspace = true
 cosmic-text.workspace = true
 serde.workspace = true

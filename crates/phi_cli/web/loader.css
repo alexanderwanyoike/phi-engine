@@ -1,0 +1,181 @@
+/* Nothing on this page moves, so a player who prefers less motion sees no motion before Play. */
+:root {
+  color-scheme: dark;
+  --page: #0b0c10;
+  --panel: #15171d;
+  --line: #3b404c;
+  --text: #f3efe7;
+  --quiet: #c8c1b4;
+  --button: #f2c879;
+  --button-hover: #f8dca6;
+  --button-text: #1c1407;
+  --focus: #ffffff;
+  --bar: #262a33;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: var(--page);
+  color: var(--text);
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+}
+
+[hidden] {
+  display: none;
+}
+
+.stage {
+  position: relative;
+  height: 100%;
+}
+
+.screenshot,
+canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.screenshot {
+  object-fit: cover;
+}
+
+canvas:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+
+.panel {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  width: min(30rem, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
+  padding: 20px 24px 24px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+h1,
+h2,
+p {
+  margin: 0 0 12px;
+}
+
+h1 {
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+h2 {
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+button {
+  min-height: 44px;
+  padding: 8px 32px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--button);
+  color: var(--button-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--button-hover);
+}
+
+button:focus-visible,
+progress:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+table {
+  width: 100%;
+  margin-top: 20px;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+caption {
+  margin-bottom: 4px;
+  font-weight: 600;
+  text-align: left;
+}
+
+th,
+td {
+  padding: 6px 12px 6px 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+thead th {
+  border-top: 0;
+  color: var(--quiet);
+  font-weight: 400;
+}
+
+label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+progress {
+  display: block;
+  width: 100%;
+  height: 12px;
+  margin-bottom: 12px;
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--bar);
+}
+
+progress::-webkit-progress-bar {
+  background: var(--bar);
+}
+
+progress::-webkit-progress-value {
+  background: var(--button);
+}
+
+progress::-moz-progress-bar {
+  background: var(--button);
+}
+
+#bytes {
+  margin: 0;
+  color: var(--quiet);
+  font-variant-numeric: tabular-nums;
+}
+
+#error-message {
+  color: var(--quiet);
+  font-family: ui-monospace, monospace;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}

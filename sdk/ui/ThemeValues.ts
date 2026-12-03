@@ -26,6 +26,15 @@ export class ThemeValues {
   /** The empty part of a bar. */
   barTrack = hex(0x2b3134);
 
+  /** The background of a button. `text` has a contrast of 11.4:1 on it. */
+  buttonBackground = hex(0x2b3134);
+
+  /** The label of a disabled button. It has a contrast of 5:1 on `buttonBackground`. */
+  disabledText = hex(0x9aa29d);
+
+  /** The space between the edge of a button and its label. */
+  buttonPadding = 12;
+
   /** The space between the children of a row or a column. */
   gap = 8;
 

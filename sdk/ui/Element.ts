@@ -1,5 +1,4 @@
 import type { ComponentUi } from './ComponentUi';
-import type { Container } from './Container';
 import type { ElementKind } from './ElementKind';
 import type { WireValue } from './WireValue';
 
@@ -17,7 +16,10 @@ export abstract class Element {
   /** @internal */
   readonly kind: ElementKind;
 
-  private parentElement: Container | null = null;
+  /** The elements in this element, in order. */
+  protected readonly items: Element[] = [];
+
+  private parentElement: Element | null = null;
 
   private ownerUi: ComponentUi | null = null;
 
@@ -27,9 +29,14 @@ export abstract class Element {
     this.kind = kind;
   }
 
-  /** The row, column or layer that holds this element, or null. */
-  get parent(): Container | null {
+  /** The element that holds this element, such as a row, or null. */
+  get parent(): Element | null {
     return this.parentElement;
+  }
+
+  /** The elements in this element, in order. Phi sends them after this element. */
+  get children(): readonly Element[] {
+    return this.items;
   }
 
   /** The component interface that holds the tree of this element. @internal */
@@ -38,13 +45,14 @@ export abstract class Element {
   }
 
   /** @internal */
-  setParent(parent: Container | null): void {
+  setParent(parent: Element | null): void {
     this.parentElement = parent;
   }
 
   /** Gives this element and its descendants to a component interface. @internal */
   setOwner(owner: ComponentUi | null): void {
     this.ownerUi = owner;
+    this.children.forEach((child) => child.setOwner(owner));
   }
 
   /** All the properties as Rust gets them. @internal */

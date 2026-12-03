@@ -5,20 +5,20 @@ use phi_input::{InputState, MouseButton as PhiMouseButton};
 use phi_render::WindowedRenderer;
 #[cfg(feature = "live_tools")]
 use phi_rpc::RpcTcpServer;
-use phi_scene::PostProcessSettings;
 use phi_ui::UiViewport;
 use web_time::Instant;
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, MouseButton, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
-use winit::keyboard::{KeyCode as WinitKey, PhysicalKey};
+use winit::keyboard::PhysicalKey;
 use winit::window::{Window, WindowAttributes, WindowId};
 
 use crate::focus_pause::FocusPause;
 use crate::host_error::HostError;
 use crate::host_event::HostEvent;
 use crate::host_listener::HostListener;
-use crate::key_map::map_winit_key;
+use crate::key_input::key_input;
+use crate::quit_requested::quit_requested;
 use crate::renderer_start::start_renderer;
 use crate::window::WindowConfig;
 
@@ -138,24 +138,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             WindowEvent::KeyboardInput { event, .. } => {
                 if let PhysicalKey::Code(code) = event.physical_key {
                     let pressed = event.state == ElementState::Pressed;
-                    // Escape closes a desktop window. A page has no window to close.
-                    #[cfg(not(target_arch = "wasm32"))]
-                    if code == WinitKey::Escape && pressed {
-                        event_loop.exit();
-                        return;
-                    }
-                    if pressed && (code == WinitKey::Equal || code == WinitKey::Minus) {
-                        if let Some(pp) = self.app.world.get_resource_mut::<PostProcessSettings>() {
-                            let delta = if code == WinitKey::Equal { 0.1 } else { -0.1 };
-                            pp.bloom_intensity = (pp.bloom_intensity + delta).clamp(0.0, 2.0);
-                            tracing::info!(bloom = pp.bloom_intensity, "Adjusted bloom intensity");
-                        }
-                    }
-                    if let Some(mapped) = map_winit_key(code) {
-                        if let Some(input) = self.app.world.get_resource_mut::<InputState>() {
-                            input.set_key(mapped, pressed);
-                        }
-                    }
+                    key_input(&mut self.app.world, code, pressed);
                 }
             }
             WindowEvent::MouseInput { state, button, .. } => {
@@ -176,7 +159,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 if let Some(input) = self.app.world.get_resource_mut::<InputState>() {
                     let nx = (position.x as f32 / self.window_size.0.max(1.0)) * 2.0 - 1.0;
                     let ny = 1.0 - (position.y as f32 / self.window_size.1.max(1.0)) * 2.0;
-                    input.mouse_ndc = Vec2::new(nx, ny);
+                    input.set_mouse_ndc(Vec2::new(nx, ny));
                 }
             }
             // The game starts when its renderer is ready.
@@ -199,6 +182,11 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                         event_loop.exit();
                         return;
                     }
+                }
+
+                if quit_requested(&self.app.world) {
+                    event_loop.exit();
+                    return;
                 }
 
                 if let Some(renderer) = self.renderer.as_mut() {

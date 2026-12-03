@@ -7,11 +7,13 @@ export const PORT = 4410;
 const ROOT = join(import.meta.dirname, 'page');
 
 const TYPES: Record<string, string> = {
+  '.css': 'text/css',
   '.html': 'text/html',
   '.js': 'text/javascript',
   '.json': 'application/json',
   '.toml': 'text/plain',
   '.wasm': 'application/wasm',
+  '.webp': 'image/webp',
 };
 
 /** Serves the test page folder while the tests run, and gives the function that stops it. */

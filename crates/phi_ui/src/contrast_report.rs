@@ -31,6 +31,10 @@ impl UiTree {
                 background = container.background.or(background);
                 None
             }
+            ElementProps::Button(button) => {
+                background = Some(button.background);
+                None
+            }
             ElementProps::Text(text) => {
                 background.map(|back| (text.color, back, text_minimum(text.size)))
             }

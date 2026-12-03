@@ -6,7 +6,7 @@ title: Build a web game
 
 `phi build --web` makes a folder of static files. A player opens the game from this folder in a web browser. You can put the folder on a static web host, for example GitHub Pages.
 
-The page in the folder only starts the game. A loader page with a Play button and a progress bar comes later.
+The folder has a loader page. Before Play, it shows a picture of the game, a Play button and the controls. It does not download the game until the player selects Play. Then it shows the progress in bytes, and starts the game.
 
 ## Install the tools
 
@@ -34,6 +34,19 @@ On other systems, get binaryen from its releases page, and add its `bin` folder 
 
 If a tool is missing or has the wrong version, `phi build --web` stops. The message tells you what to install.
 
+## Add a screenshot
+
+The loader page shows `screenshot.webp` from the root folder of the project before Play. The build stops if this file is missing. Choose a frame that shows the game well.
+
+To make a picture, run the game headless, and save the frame as WebP. For example, with `cwebp` from the WebP tools:
+
+```bash
+phi run . --screenshot screenshot.png --frames 120
+cwebp -q 80 screenshot.png -o screenshot.webp
+```
+
+The picture counts in the size limit, so use a lossy WebP. The Lampwarden picture is 22 kB.
+
 ## Build the example
 
 In the repository, link the SDK package and build Lampwarden:
@@ -49,7 +62,9 @@ The first build compiles the engine for the web, so it takes longer than later b
 
 | File                              | Content                                                  |
 | --------------------------------- | -------------------------------------------------------- |
-| `index.html`                      | The page that starts the game                            |
+| `index.html`                      | The loader page, with the name and controls of the game  |
+| `loader.js`, `loader.css`         | The script and style of the loader page                  |
+| `screenshot.webp`                 | The picture of the game that the page shows before Play  |
 | `phi_web_bg.wasm`, `phi_web.js`   | The engine and its JavaScript bindings                   |
 | `game/phi.toml`, `game/scenes/`   | The project file and all the scenes                      |
 | `game/scripts.js`, `game/shim.js` | The script bundle and the CommonJS globals that it needs |
@@ -77,17 +92,26 @@ A browser does not start the game from a file on the disk. Serve the folder with
 python3 -m http.server 8080 --bind 127.0.0.1 --directory dist/lampwarden
 ```
 
-Open `http://127.0.0.1:8080/` in your browser. Click the game, and then use the controls of the game. To stop the server, press Ctrl+C.
+Open `http://127.0.0.1:8080/` in your browser, and select Play. When the game starts, it has the keyboard focus. Use the controls of the game. Tab moves the focus out of the game, and the game pauses. To stop the server, press Ctrl+C.
 
 The game needs a browser with WebGL2. We tested the web build in Chromium.
 
+## What the player sees
+
+- On a phone or a tablet with no mouse, the page shows the picture and says that the game needs a keyboard or a gamepad. It does not show Play.
+- If the browser cannot give WebGL2 graphics, the page says so and shows the picture.
+- If a file is missing, a script stops with an error, or the engine stops, the page shows the error over the last frame of the game, or over the picture before the game starts. A Reload button opens the page again.
+- Nothing on the page moves before Play.
+
+The page has a strict content security policy in a `meta` tag. It runs only the scripts in the folder, and no inline scripts or styles.
+
 ## Put the game on a web host
 
-Copy all the files in the output folder to a static web host. Keep the folder structure. The host must send `.wasm` files with the `application/wasm` type. GitHub Pages and most other hosts do this.
+Copy all the files in the output folder to a static web host. Keep the folder structure. The host must send `.wasm` files with the `application/wasm` type, and `.css` files with the `text/css` type. GitHub Pages and most other hosts do this.
 
 ## Build your own game
 
-Make the project and link the SDK package as in [Make a new project](/guide#make-a-new-project). Then, in the project folder, build the game:
+Make the project and link the SDK package as in [Make a new project](/guide#make-a-new-project). [Add a screenshot](#add-a-screenshot). Then, in the project folder, build the game:
 
 ```bash
 phi build --web . --out dist/web

@@ -15,28 +15,45 @@ Each hook is optional. `Component` has no body for the hooks, so a class that ex
 
 ### Pause
 
+The `pause` action pauses a running game and resumes a game that the game paused. Its keys are Escape and Start on a gamepad, unless the game binds `pause` in `phi.toml`. While a modal layer is visible, the `pause` action does not change the pause. Escape is also `ui_back`, so the menu decides what Escape does. Escape does not close the window. A game closes with `Game.quit()` or with the close button of the window.
+
 `Game.pause()` and `Game.resume()` in `phi-engine/game` send a `set_paused` command. Rust applies it after the step, so `Game.paused` changes on the next step. If `onFixedUpdate()` pauses the game, the other fixed steps of that frame do not run. `Game.pauseReason` tells why the game is paused. It is `'game'` after `Game.pause()`, and `null` while the game runs.
 
 The window host pauses the game with the reason `'focus'` when the window or the page loses the focus, or when the player cannot see it. It also releases all keys, mouse buttons and gamepad input, because the window gets no release after it loses the focus. When the window is visible and has the focus again, the host resumes the game. It resumes only its own pause. A game that `Game.pause()` paused stays paused. If a script calls `Game.pause()` during a focus pause, the reason becomes `'game'`, and the game stays paused when the focus comes back. `Game.resume()` ends a pause of each reason. A game that runs with `phi run --rpc` does not pause for focus, so `phi rpc step` and agents can run it while the window is in the background.
 
-While the game is paused, Rust runs no `FixedUpdate` and the game time (`Time.elapsed`) does not increase. `Time.delta` still gives the frame time. `onStart()` and `onDestroy()` still run on all components. Only the components with `static runsWhenPaused = true` get `onUpdate()`, so a pause menu must set it, as this example shows.
+While the game is paused, Rust runs no `FixedUpdate` and the game time (`Time.elapsed`) does not increase. `Time.delta` still gives the frame time. `onStart()` and `onDestroy()` still run on all components. Only the components with `static runsWhenPaused = true` get `onUpdate()`, so a pause menu must set it, as this example shows. Button callbacks run on all components, also while the game is paused.
 
 ```ts
 import { Game } from "phi-engine/game";
 import { Input } from "phi-engine/input";
 import { Component } from "phi-engine/scene";
+import { Button, Column, Layer, Text, Theme } from "phi-engine/ui";
 
 export class PauseMenu extends Component {
   static runsWhenPaused = true;
 
+  private menu!: Layer;
+
+  override onStart(): void {
+    const column = new Column({ gap: 12, padding: 32, align: "stretch", background: Theme.panel }, [
+      new Text("Paused", { size: "title" }),
+      new Button("Resume", () => Game.resume()),
+    ]);
+    if (Game.canQuit) column.add(new Button("Quit", () => Game.quit()));
+    this.menu = this.ui.add(new Layer({ anchor: "center", modal: true, visible: false }, [column]));
+  }
+
   override onUpdate(_dt: number): void {
-    if (Input.actionJustPressed("pause")) {
-      if (Game.paused) Game.resume();
-      else Game.pause();
+    // While the menu is visible, it handles Escape, B and Start.
+    if (this.menu.visible && (Input.actionJustPressed("ui_back") || Input.actionJustPressed("pause"))) {
+      Game.resume();
     }
+    this.menu.visible = Game.paused;
   }
 }
 ```
+
+`Game.quit()` sends a `quit` command, and the window closes after the frame. `Game.canQuit` is true only where the host can close the game, as in a desktop window. A page cannot close its tab, so on the web `Game.canQuit` is false, and `Game.quit()` does nothing there. Show a Quit button only when `Game.canQuit` is true.
 
 ## Writing a Component
 
@@ -47,10 +64,10 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/scene` | `Component`, `Entity`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight` and their types, such as `EntityBlueprint` and `SceneAccessor` |
 | `phi-engine/math` | `Vector2`, `Vector3`, `Color` |
 | `phi-engine/game` | `Game`, `Time` and the type `PauseReason` |
-| `phi-engine/input` | `Input` |
+| `phi-engine/input` | `Input` and the type `InputDevice` |
 | `phi-engine/audio` | `Audio`, `SoundName` |
 | `phi-engine/render` | `Camera`, `PostProcess` |
-| `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Bar`, `Icon`, `Spacer`, `Theme` and their types, such as `LayerOptions` and `Viewport` |
+| `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Bar`, `Icon`, `Spacer`, `Theme` and their types, such as `LayerOptions` and `Viewport` |
 
 The package root `phi-engine` exports nothing. ESLint refuses an import of the package root and a relative import of the `sdk/` folder. Each module has its own folder in `sdk/`, with one class in each file. The `exports` map in `sdk/package.json` lists only the `index.ts` file of each module, so the runtime in `sdk/runtime/` and the wire types stay internal.
 
@@ -94,7 +111,7 @@ Register all component classes in `scripts/index.ts` via `registerComponents({ .
 
 ## Interface Elements
 
-`phi-engine/ui` makes HUDs from elements. Menus need focus and buttons, which come in a later version. A `Layer` is the root of a tree. `Row` and `Column` hold other elements. `Text`, `Bar`, `Icon` and `Spacer` are the leaves.
+`phi-engine/ui` makes HUDs and menus from elements. A `Layer` is the root of a tree. `Row` and `Column` hold other elements. `Button` holds its label. `Text`, `Bar`, `Icon` and `Spacer` are the leaves.
 
 ```ts
 import { Color } from "phi-engine/math";
@@ -130,6 +147,28 @@ export class StatusDisplay extends Component {
 - The window title is the project name, and it does not change during a game. Show messages with `Text` elements.
 - The examples show their HUDs with these elements. See `StatusDisplay.ts` in Lampwarden, `PlayerHud.ts` in Neon Survivors and `CraftHud.ts` in Crystal Runner.
 
+### Buttons and Focus
+
+`new Button(label, onPress, { disabled })` makes a button. The player presses the button that has the focus with the `ui_accept` action, or clicks it. A click presses a button only when the press and the release of the left mouse button are both on that button. Phi calls `onPress` in the next update step, before `onUpdate()`, and only on the button that the player pressed. A disabled button cannot take the focus and cannot be pressed. `label`, `disabled`, `background` and `onPress` can change at any time.
+
+`phi_ui` adds these actions to the input map when the game does not bind them in `phi.toml`:
+
+| Action | Keyboard | Gamepad |
+| :--- | :--- | :--- |
+| `ui_up`, `ui_down`, `ui_left`, `ui_right` | Arrow keys | D-pad and left stick |
+| `ui_accept` | Enter, Space | South (A) |
+| `ui_back` | Escape | East (B) |
+| `pause` | Escape | Start |
+
+- The direction actions move the focus to the nearest enabled button in that direction. At the last button, the focus stays. The first press of a direction gives the focus to the first button.
+- A held key or a held stick moves the focus again after 0.4 s, and then each 0.12 s.
+- Tab and Shift+Tab are never UI keys. In a browser they move the focus out of the canvas, so the canvas is not a keyboard trap. The desktop uses the same keys.
+- When the mouse moves over a button, that button gets the focus. A mouse that does not move does not change the focus.
+- While a modal layer is visible, only the buttons of the top modal layer can take the focus, and the first one gets it. The scripts do not see the game actions and axes. An action that the player holds while the modal layer is visible stays hidden until the player releases it, so the press that selects Resume does not also act in the game. The UI actions and `pause` stay visible.
+- The focused button has a ring with a width of 3 units and a gap of 3 units, in `#F2C46B`. The shape shows the focus, so the player does not need to see its colour.
+- An action can use a direction of a stick in `phi.toml`, as in `{ device = "gamepad_stick", code = "LeftStickUp" }`.
+- `Input.lastDevice` is `keyboard`, `mouse` or `gamepad`. It is the device of the last press or move of the player. It is `keyboard` before any input. Use it to show the control help of that device.
+
 ### Interface Commands
 
 | Direction | Message | Content |
@@ -138,6 +177,10 @@ export class StatusDisplay extends Component {
 | Script to Rust | `ui_update` | `id` and only the `props` that changed |
 | Script to Rust | `ui_remove` | `id`. Rust also removes the children |
 | Rust to script | `viewport` in the step data | `width` and `height` in UI units, `scale` and `text_scale` |
+| Rust to script | `ui_events` in the step data of the update phase | A list of `{ id, kind: "press" }` |
+| Script to Rust | `quit` | Nothing. Rust ignores it where the host cannot close the game |
+| Rust to script | `can_quit` in the step data | True where `Game.quit()` closes the game |
+| Rust to script | `last_device` in the input snapshot | `keyboard`, `mouse` or `gamepad` |
 
 The scripts give positive element IDs from a counter. They are separate from entity IDs. The owner is a number for each component interface. The `props` names are the snake_case names of the properties, such as `corner_radius`. A colour is `[r, g, b, a]` and an offset is `[x, y]`.
 

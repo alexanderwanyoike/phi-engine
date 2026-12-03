@@ -27,7 +27,8 @@ We harden Phi Engine by **building real games** at every milestone.
   - [x] Text with `glyphon`: bundled Hanken Grotesk fonts, fonts from `phi.toml`, size tokens, text measuring in the layout
   - [x] Script bridge: `phi-engine/ui` with `Layer`, `Row`, `Column`, `Text`, `Bar`, `Icon`, `Spacer` and `Theme`, change-only updates, and the viewport from the window and `--size`
   - [x] Lampwarden, Neon Survivors and Crystal Runner show their HUD with `phi-engine/ui`. `HudOverlay`, `Hud.setBars()`, `hud.wgsl` and the status in the window title are removed
-  - [ ] Focus and menus
+  - [x] Focus, `Button`, UI actions, mouse, key repeat, modal layers, the focus ring, the pause action, `Game.quit()` and `Input.lastDevice`
+  - [ ] `Toggle`, `Slider`, `Choice`, `Settings` and menu scenes
 - [ ] Texture & spritesheet support alongside analytical SDF shapes
 
 ## Milestone 2 — Dogfood Game #2: *Stylized 3D Arena* + Visual Editor
@@ -38,8 +39,8 @@ We harden Phi Engine by **building real games** at every milestone.
 - [x] Browser JS bridge: `phi_web` runs Lampwarden and its scripts in a page through WebGL2, and Playwright checks it in CI
 - [x] Browser keys, focus and gamepads: Tab leaves the canvas, the game keys do not scroll the page, `gilrs` reads browser gamepads, and a lost focus pauses the game on the web and the desktop, but not under `phi run --rpc`
 - [x] `phi build --web` makes the static files of a web game, and CI checks the gzip size of Lampwarden
+- [x] Loader page with Play, progress, errors and the content security policy
 - [x] Test hooks (`stepFixed`, `state`, `capture`): CI plays the recorded desktop input of Lampwarden in a browser until the win and compares each state with the desktop
-- [ ] Loader page with Play, progress, errors and the content security policy
 - [ ] Give the font files of `phi.toml` to a web game at its start (`phi build --web` already copies them and `OFL.txt`)
 
 ## Milestone 3 — Dogfood Game #3: *LAN & Dedicated Server Multiplayer*

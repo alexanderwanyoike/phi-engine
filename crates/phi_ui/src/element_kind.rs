@@ -7,6 +7,7 @@ pub enum ElementKind {
     Row,
     Column,
     Text,
+    Button,
     Bar,
     Icon,
     Spacer,
@@ -14,7 +15,7 @@ pub enum ElementKind {
 
 impl ElementKind {
     pub fn can_have_children(self) -> bool {
-        matches!(self, Self::Layer | Self::Row | Self::Column)
+        matches!(self, Self::Layer | Self::Row | Self::Column | Self::Button)
     }
 }
 
@@ -25,6 +26,7 @@ impl fmt::Display for ElementKind {
             Self::Row => "row",
             Self::Column => "column",
             Self::Text => "text",
+            Self::Button => "button",
             Self::Bar => "bar",
             Self::Icon => "icon",
             Self::Spacer => "spacer",

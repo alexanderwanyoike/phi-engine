@@ -1,6 +1,6 @@
 use crate::{
-    BarProps, Element, ElementId, ElementProps, IconProps, IconShape, LayerProps, OwnerId,
-    TextProps, TextSize, UiColor, UiFonts, UiLayout, UiRect, UiTree, UiViewport,
+    BarProps, ButtonProps, Element, ElementId, ElementProps, IconProps, IconShape, LayerProps,
+    OwnerId, TextProps, TextSize, UiColor, UiFonts, UiLayout, UiRect, UiTree, UiViewport,
 };
 
 pub const OWNER: OwnerId = OwnerId(1);
@@ -71,5 +71,16 @@ pub fn text(content: &str, size: TextSize) -> ElementProps {
         content: content.to_owned(),
         size,
         color: UiColor::hex(0xF2EEE6),
+    })
+}
+
+pub const BUTTON_BACKGROUND: UiColor = UiColor::hex(0x2B3134);
+
+pub fn button(disabled: bool) -> ElementProps {
+    ElementProps::Button(ButtonProps {
+        disabled,
+        background: BUTTON_BACKGROUND,
+        corner_radius: 8.0,
+        padding: 10.0,
     })
 }

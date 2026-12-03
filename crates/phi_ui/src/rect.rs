@@ -1,3 +1,5 @@
+use phi_core::Vec2;
+
 /// A rectangle on the screen in physical pixels, from the top-left corner of the window.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct UiRect {
@@ -15,6 +17,13 @@ impl UiRect {
             width,
             height,
         }
+    }
+
+    pub fn contains_point(&self, point: Vec2) -> bool {
+        point.x >= self.x
+            && point.y >= self.y
+            && point.x < self.x + self.width
+            && point.y < self.y + self.height
     }
 
     pub fn contains(&self, other: &UiRect) -> bool {

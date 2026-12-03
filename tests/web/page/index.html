@@ -36,17 +36,6 @@
         return response.text();
       };
 
-      const startGame = async (canvas, files, callbacks) => {
-        const game = await engine.start(canvas, files, callbacks);
-        const keys = new Set(game.capturedKeys());
-        canvas.addEventListener('keydown', (event) => {
-          if (keys.has(event.code)) {
-            event.preventDefault();
-          }
-        });
-        return game;
-      };
-
       const canvas = document.getElementById('game');
       const lampwarden = async () => ({
         manifest: await text('build/game/phi.toml'),
@@ -67,7 +56,7 @@
       };
 
       await engine.default();
-      window.phi = { start: startGame, steppedLampwarden, canvas, lampwarden };
+      window.phi = { start: engine.start, steppedLampwarden, canvas, lampwarden };
     </script>
   </body>
 </html>
