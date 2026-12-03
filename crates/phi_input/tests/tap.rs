@@ -71,6 +71,15 @@ fn a_gamepad_tap_inside_one_frame_gives_a_press_frame_then_a_release_frame() {
 }
 
 #[test]
+fn a_synthetic_tap_inside_one_frame_gives_a_press_frame_then_a_release_frame() {
+    let input = input_with(InputBinding::Key(KeyCode::Enter));
+    assert_tap_is_kept(input, |input| {
+        input.set_synthetic_action("accept", true);
+        input.set_synthetic_action("accept", false);
+    });
+}
+
+#[test]
 fn the_raw_key_and_mouse_queries_also_keep_a_tap() {
     let mut input = InputState::default();
     input.set_key(KeyCode::Space, true);
