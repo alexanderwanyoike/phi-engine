@@ -153,14 +153,14 @@ All parameters live in `PostProcessSettings`. AI agents can change them while th
 | `vibrance` | `0.22` | Smart saturation that boosts muted colors without clipping neon |
 | `contrast` | `1.06` | S-curve contrast around mid-gray |
 
-## Extensibility: 3D (Milestone 2) & Future Ray Tracing
+## Extensibility: More 3D (M2 and M3) & Future Ray Tracing
 
 Because `phi_render` separates **Scene Passes** (which write linear HDR light into the shared `Rgba16Float` buffer) from **Post-Processing Passes** (Bloom + Filmic Tonemapping + Saturation/Vibrance), higher-tier rendering plugins slot in cleanly without breaking potato-tier games:
 
 1. **Built now**: One `wgpu` adapter for all headless renderers in a process (each renderer has its own device), `Rgba16Float` HDR target, multi-pass mip-chain bloom, ACES filmic tonemapping + saturation/vibrance grading, world-space neon grid, instanced 2D SDF/sprite renderer, and the interface pass with `glyphon` text. The 3D PBR pass (`pass_3d.rs`) draws the built-in meshes into Stage 1, with the same `Rgba16Float` HDR target and a `Depth32Float` buffer. It has one directional light, at most 16 point lights and a hemisphere ambient light. It is a forward pass with no light clusters.
-2. **Milestone 2, more 3D**: It adds these parts to Stage 1:
-   * glTF 2.0 mesh & material loading (albedo, metallic/roughness, normal, emissive maps)
-   * Directional sunlight with PCF soft shadows + clustered point/spot lights
+2. **More 3D (M2 and M3)**: It adds these parts to Stage 1:
+   * glTF 2.0 mesh & material loading (albedo, metallic/roughness, normal, emissive maps), in Game assets (M2)
+   * Directional sunlight with PCF soft shadows + clustered point/spot lights, in UE4-level visuals (M3)
 3. **Future — Optional `RayTracingPlugin`**:
    * `wgpu` is actively expanding hardware ray-tracing support (BLAS/TLAS acceleration structures + WGSL ray queries across Vulkan `VK_KHR_ray_query`, DXR, and Metal RT).
    * A future `RayTracingPlugin` can run a ray-traced shadows/reflections/GI pass (or a cross-platform compute SDF raymarcher for WebGPU/potato GPUs) and write directly into the same `Rgba16Float` HDR target — so ray-traced bounce light and reflections automatically feed into our existing bloom and color-grading passes!
