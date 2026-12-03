@@ -76,11 +76,20 @@ impl UiFocus {
         // The first position is where the mouse was before the game, not a move.
         let moved = self.mouse.is_some_and(|last| last != ndc);
         self.mouse = Some(ndc);
+        // The release ends a drag, but the mouse can also move in the frame of the release.
+        let released = input.is_mouse_just_released(MouseButton::Left);
         let dragged = match self.press_target {
-            Some((id, ControlPart::Track)) if input.is_mouse_down(MouseButton::Left) => Some(id),
+            Some((id, ControlPart::Track))
+                if released || input.is_mouse_down(MouseButton::Left) =>
+            {
+                Some(id)
+            }
             _ => None,
         };
         if let Some(id) = dragged {
+            if released {
+                self.press_target = None;
+            }
             return if moved {
                 slide(scope, id, point.x)
             } else {
@@ -101,7 +110,7 @@ impl UiFocus {
                 ControlPart::Body | ControlPart::Previous | ControlPart::Next => None,
             };
         }
-        if input.is_mouse_just_released(MouseButton::Left) {
+        if released {
             let target = self.press_target.take();
             let (id, part) = under.filter(|&hit| target == Some(hit))?;
             return event(id, scope.control(id)?.click(part));
