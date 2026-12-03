@@ -146,13 +146,18 @@ impl ScriptRuntime {
         }
     }
 
-    pub fn step_phase(&mut self, world: &mut World, phase: &'static str) {
+    /// The session, while its scripts can run.
+    fn running_session(&mut self) -> Option<&mut ScriptSession> {
         // Scripts that cannot reload stop at their first error, because no change can fix
         // them. Scripts that reload go on, so the developer sees each error until a fix.
         if !ScriptLoader::RELOADS && self.first_error.is_some() {
-            return;
+            return None;
         }
-        let Some(session) = &mut self.session else {
+        self.session.as_mut()
+    }
+
+    pub fn step_phase(&mut self, world: &mut World, phase: &'static str) {
+        let Some(session) = self.running_session() else {
             return;
         };
         let result = session.step(world, phase);
