@@ -93,15 +93,22 @@ export class Entity {
 
   /**
    * Marks the entity as removed, runs the onDestroy() hook of each component and removes its
-   * interface elements.
+   * interface elements. An error in one component does not stop the other components, and
+   * the first error is thrown after all of them.
    * @internal
    */
   markDestroyed(): void {
     this.alive = false;
+    const errors: unknown[] = [];
     for (const comp of this.components) {
-      comp.onDestroy?.();
+      try {
+        comp.onDestroy?.();
+      } catch (error) {
+        errors.push(error);
+      }
       comp.removeUi();
     }
+    if (errors.length > 0) throw errors[0];
   }
 
   /** @internal */
