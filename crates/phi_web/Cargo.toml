@@ -17,3 +17,9 @@ js-sys.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
 web-sys = { workspace = true, features = ["HtmlCanvasElement", "console"] }
+serde_json = { workspace = true, optional = true }
+
+[features]
+# stepFixed, state and capture for the browser tests (scripts/build-web-test-hooks.sh).
+# phi build --web leaves them out.
+test_hooks = ["phi_engine/test_hooks", "dep:serde_json"]

@@ -23,7 +23,10 @@
     <script src="build/game/shim.js"></script>
     <script src="build/game/scripts.js"></script>
     <script type="module">
-      import init, { start } from './build/phi_web.js';
+      // With ?hooks, the page loads the engine with the test hooks, which the replay tests use.
+      // phi build --web makes only the engine without them.
+      const hooks = new URLSearchParams(window.location.search).has('hooks');
+      const engine = await import(hooks ? './hooks/phi_web.js' : './build/phi_web.js');
 
       const text = async (path) => {
         const response = await fetch(path);
@@ -33,17 +36,27 @@
         return response.text();
       };
 
-      await init();
-      window.phi = {
-        start,
-        canvas: document.getElementById('game'),
-        lampwarden: async () => ({
-          manifest: await text('build/game/phi.toml'),
-          scenes: {
-            'scenes/main.scene.json': await text('build/game/scenes/main.scene.json'),
+      const canvas = document.getElementById('game');
+      const lampwarden = async () => ({
+        manifest: await text('build/game/phi.toml'),
+        scenes: {
+          'scenes/main.scene.json': await text('build/game/scenes/main.scene.json'),
+        },
+      });
+
+      const steppedLampwarden = async () => {
+        if (!engine.startStepped) {
+          throw new Error('the page has no engine with the test hooks');
+        }
+        return engine.startStepped(canvas, await lampwarden(), {
+          onError: (error) => {
+            throw error;
           },
-        }),
+        });
       };
+
+      await engine.default();
+      window.phi = { start: engine.start, steppedLampwarden, canvas, lampwarden };
     </script>
   </body>
 </html>

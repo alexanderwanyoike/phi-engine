@@ -12,11 +12,39 @@ use crate::windowed_host::WindowedHost;
 
 /// Starts the game in the canvas of a page, and returns at once. The listener gets the start
 /// when the GPU device is ready. A page can start one game, because winit makes one event loop.
-pub fn start_in_canvas(
+pub fn start_in_canvas<L: HostListener + 'static>(
     app: App,
     config: WindowConfig,
     canvas: HtmlCanvasElement,
-    listener: impl HostListener + 'static,
+    listener: L,
+) -> Result<GameControl, HostError> {
+    spawn_host(app, config, canvas, listener, |_| {})
+}
+
+/// Starts the game as `start_in_canvas` does, but the game takes no steps of its own. Only the
+/// test hooks step it, so that a replay gives each fixed update its input.
+#[cfg(feature = "test_hooks")]
+pub fn start_stepped_in_canvas<L: HostListener + 'static>(
+    app: App,
+    config: WindowConfig,
+    canvas: HtmlCanvasElement,
+    listener: L,
+) -> Result<GameControl, HostError> {
+    spawn_host(
+        app,
+        config,
+        canvas,
+        listener,
+        WindowedHost::step_only_by_test_hooks,
+    )
+}
+
+fn spawn_host<L: HostListener + 'static>(
+    app: App,
+    config: WindowConfig,
+    canvas: HtmlCanvasElement,
+    listener: L,
+    prepare: impl FnOnce(&mut WindowedHost<L>),
 ) -> Result<GameControl, HostError> {
     let event_loop = EventLoop::with_user_event().build()?;
     // The page gives each frame through requestAnimationFrame, so a poll only uses the CPU.
@@ -28,13 +56,14 @@ pub fn start_in_canvas(
         .with_canvas(Some(canvas))
         .with_prevent_default(false);
     let control = GameControl::new(event_loop.create_proxy());
-    let host = WindowedHost::new(
+    let mut host = WindowedHost::new(
         app,
         &config,
         attributes,
         event_loop.create_proxy(),
         listener,
     );
+    prepare(&mut host);
     event_loop.spawn_app(host);
     Ok(control)
 }

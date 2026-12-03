@@ -35,6 +35,9 @@ pub(crate) struct WindowedHost<L: HostListener> {
     focus: FocusPause,
     #[cfg(feature = "live_tools")]
     rpc_server: Option<RpcTcpServer>,
+    /// False when only the test hooks step the game.
+    #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
+    takes_own_steps: bool,
 }
 
 impl<L: HostListener> WindowedHost<L> {
@@ -58,6 +61,8 @@ impl<L: HostListener> WindowedHost<L> {
             focus: FocusPause::default(),
             #[cfg(feature = "live_tools")]
             rpc_server: None,
+            #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
+            takes_own_steps: true,
         }
     }
 
@@ -104,6 +109,14 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             }
             #[cfg(target_arch = "wasm32")]
             HostEvent::Stop => event_loop.exit(),
+            #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
+            HostEvent::RunTestHook(hook) => {
+                let renderer = self
+                    .renderer
+                    .as_mut()
+                    .expect("a page gets the game handle when the renderer is ready");
+                hook(&mut self.app, renderer);
+            }
         }
     }
 
@@ -159,14 +172,16 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 if let Some(rpc) = self.rpc_server.as_mut() {
                     rpc.poll(&mut self.app);
                 }
-                self.app.tick(dt);
-                #[cfg(target_arch = "wasm32")]
-                if let Some(error) = self.script_error() {
-                    // A page has no script reload and no console for the player, so a script
-                    // error stops the game.
-                    self.listener.failed(HostError::Script(error));
-                    event_loop.exit();
-                    return;
+                if self.takes_own_steps() {
+                    self.app.tick(dt);
+                    #[cfg(target_arch = "wasm32")]
+                    if let Some(error) = self.script_error() {
+                        // A page has no script reload and no console for the player, so a
+                        // script error stops the game.
+                        self.listener.failed(HostError::Script(error));
+                        event_loop.exit();
+                        return;
+                    }
                 }
 
                 if quit_requested(&self.app.world) {
@@ -189,6 +204,16 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
 }
 
 impl<L: HostListener> WindowedHost<L> {
+    #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
+    fn takes_own_steps(&self) -> bool {
+        self.takes_own_steps
+    }
+
+    #[cfg(not(all(target_arch = "wasm32", feature = "test_hooks")))]
+    fn takes_own_steps(&self) -> bool {
+        true
+    }
+
     /// Gives the interface the size of the window in physical pixels and the display scale.
     fn update_viewport(&mut self) {
         if let Some(window) = self.window.as_ref() {
@@ -209,5 +234,15 @@ impl<L: HostListener> WindowedHost<L> {
             .world
             .get_resource::<phi_script::ScriptRuntime>()
             .and_then(|scripts| scripts.first_error().map(str::to_owned))
+    }
+}
+
+#[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
+impl<L: HostListener> WindowedHost<L> {
+    /// Lets only the test hooks step the game, with no focus pause. The host still draws each
+    /// frame.
+    pub(crate) fn step_only_by_test_hooks(&mut self) {
+        self.takes_own_steps = false;
+        self.focus = FocusPause::remote_controlled();
     }
 }

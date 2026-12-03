@@ -15,6 +15,11 @@ impl GameHandle {
             captured_keys,
         }
     }
+
+    #[cfg(feature = "test_hooks")]
+    pub(crate) fn control(&self) -> &GameControl {
+        &self.control
+    }
 }
 
 #[wasm_bindgen]

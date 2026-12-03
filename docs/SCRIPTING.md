@@ -237,6 +237,14 @@ Rust checks each interface command. A wrong kind, a property that does not exist
 - **Desktop**: `phi_script` bundles `scripts/index.ts` and the `phi-engine` modules via `bun build --target=browser --format=cjs` into an embedded QuickJS host (`rquickjs`), watching the `scripts/` directory for automatic hot-reload.
 - **WebAssembly**: the page loads the same bundle with a `<script>` tag, after a small script that sets the CommonJS globals `module` and `exports`. The browser script host (`browser_host.rs`) calls `globalThis.__phiStep` with the same JSON as the desktop, in the same update order. Rust evaluates no code from text, so the page does not need `unsafe-eval`. The scripts load once and do not reload. A JavaScript exception becomes a script error with its message, and the game stops.
 
+### The Same Game on Both Targets
+
+A replay gives the same input to the desktop and to a browser. Then it compares the states. CI does this with Lampwarden (`tests/web/replay.spec.ts`). Each of its 139,260 values is equal on both targets. These rules keep the two targets equal:
+
+- **Fixed updates from the first update.** A replay gives the input of each fixed update (`ReplayInput::step_fixed`). It starts at the first update of the game. The frame time is different in each browser, so a replay never gives input for each frame.
+- **No other steps.** `Time.elapsed` counts the time of all the steps. If a page frame steps the game outside the replay, each value that reads `Time.elapsed` changes. An example is the height of a Gloom (`Math.sin(Time.elapsed * 3 + home.x)`). Thus a test page starts the game with `startStepped`, and the frames of the page do not step it.
+- **Math functions can give a different last bit.** QuickJS uses the C library (glibc on Linux) for `Math.sin`, `Math.exp`, `Math.atan2` and `Math.hypot`. V8 uses its own functions. In 100,000 calls, V8 and glibc gave a different last bit in 36% of the `Math.hypot` calls and in 3% of the `Math.sin` calls. Such a difference is about 1e-16 of the value. Rust keeps the values of the scripts as 32-bit numbers, with about 1e-7 of precision. Thus these differences did not change a value in the Lampwarden replay. A game can still get a different result if it adds a very small difference many times. It can also get one if it compares two numbers that are almost equal. `+`, `-`, `*`, `/` and `Math.sqrt` give the same result on both targets.
+
 Each target compiles one script host, so `phi_script` has no host trait. `ScriptSource` names where the scripts come from: `Watched(path)` on the desktop, with hot-reload, and `Page` on the web.
 
 ## How Data Moves Between Rust and the Scripts
