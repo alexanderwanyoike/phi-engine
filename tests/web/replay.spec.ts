@@ -1,6 +1,6 @@
 import { expect, openTestPage, test } from './fixtures';
 import { compareReplay, describeDifference, LIMITS, type Measured } from './replayComparison';
-import { readLampwardenRecording, type GameState } from './replayRecording';
+import { readLampwardenRecording, type GameState, type ReplayInput } from './replayRecording';
 
 test('Lampwarden in a browser gives the desktop state for each recorded input until the win', async ({
   page,
@@ -74,4 +74,23 @@ test('the frames of the page do not step a game that the test hooks step', async
   });
 
   expect(after).toEqual(before);
+});
+
+test('stepFixed rejects an input that is not JSON, with the error that JSON.stringify threw', async ({
+  page,
+}) => {
+  await openTestPage(page, { hooks: true });
+  const message = await page.evaluate(async () => {
+    const game = await window.phi.steppedLampwarden();
+    const input = { axes: { move_x: 1n } } as unknown as ReplayInput;
+    try {
+      await game.stepFixed(input);
+      return null;
+    } catch (thrown) {
+      return (thrown as Error).message;
+    }
+  });
+
+  expect(message).toContain('not a ReplayInput');
+  expect(message).toContain('BigInt');
 });
