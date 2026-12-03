@@ -88,14 +88,13 @@ fn update_layout(world: &mut World, drawn: &mut Option<(u64, Option<ElementId>)>
             (Some(tree), Some(viewport)) => {
                 let laid_out = layout.update(tree, viewport, &mut fonts);
                 let inputs = Some((tree.revision(), focus));
-                (laid_out || inputs != *drawn).then(|| {
-                    *drawn = inputs;
-                    UiDrawList::build(tree, &layout, focus)
-                })
+                (laid_out || inputs != *drawn)
+                    .then(|| (inputs, UiDrawList::build(tree, &layout, focus)))
             }
             _ => None,
         };
-        if let Some(draw_list) = draw_list {
+        if let Some((inputs, draw_list)) = draw_list {
+            *drawn = inputs;
             world.insert_resource(draw_list);
         }
         world.insert_resource(layout);
