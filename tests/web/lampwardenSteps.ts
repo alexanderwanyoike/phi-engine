@@ -89,7 +89,13 @@ export const lastStep = (page: Page): Promise<LastStep> =>
 
 /** The state of the game that `startLampwarden` started with `hooks`. */
 export const gameState = (page: Page): Promise<GameState> =>
-  page.evaluate(() => ((globalThis as unknown as StepGlobals).game as HookedGame).state());
+  page.evaluate(() => {
+    const { game } = globalThis as unknown as StepGlobals;
+    if (!('state' in game)) {
+      throw new Error('the game has no test hooks, so start Lampwarden with hooks');
+    }
+    return (game as HookedGame).state();
+  });
 
 /** Stops the game that `startLampwarden` started. */
 export const stopLampwarden = (page: Page): Promise<void> =>
