@@ -56,11 +56,7 @@ impl GameHandle {
     ) -> Promise {
         let input = match read_input(input) {
             Ok(input) => input,
-            Err(error) => {
-                let (settle, promise) = Settle::new();
-                settle.reject(error);
-                return promise;
-            }
+            Err(error) => return Promise::reject(&error.into()),
         };
         self.run_hook(move |app, _, settle| {
             input.step_fixed(app);
