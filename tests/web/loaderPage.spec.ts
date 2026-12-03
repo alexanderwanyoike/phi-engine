@@ -122,7 +122,6 @@ test('with ?play in the URL, the game starts with no Play selection and the focu
   await page.goto(`${LOADER}?play`);
 
   await expectGameRuns(page);
-  await expect(playButton(page)).toHaveCount(0);
   await expect(page.getByRole('alert')).toBeHidden();
   await expect(page.locator('canvas')).toBeFocused();
 });

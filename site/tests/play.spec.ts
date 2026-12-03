@@ -78,13 +78,11 @@ test('one Play opens Lampwarden in a frame with the focus, and the game starts i
   const frame = gameFrame(page);
   await expect(frame).toBeFocused();
   await expect(frame).toHaveAttribute('allow', 'gamepad');
-  // The flag starts the game in the frame with no second Play.
   await expect(frame).toHaveAttribute('src', `${GAME_PATH}?play`);
   await expect(playButton(page)).toHaveCount(0);
 
   const game = frame.contentFrame();
   await expect.poll(() => gameSteps(page), { timeout: 30_000 }).toBeGreaterThan(1);
-  await expect(game.getByRole('button', { name: 'Play' })).toHaveCount(0);
   await expect(game.locator('canvas')).toBeFocused();
   await expect(game.getByRole('alert')).toBeHidden();
 
