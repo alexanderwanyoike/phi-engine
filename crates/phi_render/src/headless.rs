@@ -3,6 +3,7 @@ use std::path::Path;
 use phi_core::World;
 
 use crate::pipeline_hdr::HdrPipeline;
+use crate::png_file::png_file;
 use crate::readback::Readback;
 use crate::RenderError;
 
@@ -118,9 +119,6 @@ impl HeadlessRenderer {
 
     /// Renders a frame and returns it as a PNG file in memory.
     pub fn render_to_png_bytes(&mut self, world: &mut World) -> Result<Vec<u8>, RenderError> {
-        let img = self.render_image(world)?;
-        let mut png = std::io::Cursor::new(Vec::new());
-        img.write_to(&mut png, image::ImageFormat::Png)?;
-        Ok(png.into_inner())
+        png_file(&self.render_image(world)?)
     }
 }

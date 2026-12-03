@@ -7,6 +7,7 @@ mod headless;
 mod mesh_gen;
 mod pass_3d;
 mod pipeline_hdr;
+mod png_file;
 mod readback;
 mod surface_formats;
 mod ui_pass;
