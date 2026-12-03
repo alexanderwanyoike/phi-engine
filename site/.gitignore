@@ -2,3 +2,5 @@ node_modules/
 reference/
 .vitepress/cache/
 .vitepress/dist/
+# yarn build:game makes the web build of Lampwarden here.
+public/play/

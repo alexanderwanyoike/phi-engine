@@ -4,3 +4,4 @@ reference
 .vitepress/dist
 yarn.lock
 README.md
+public/play

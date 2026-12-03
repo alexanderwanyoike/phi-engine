@@ -6,6 +6,7 @@
   "scripts": {
     "reference": "typedoc",
     "dev": "yarn reference && vitepress dev",
+    "build:game": "cargo run --locked -q -p phi_cli -- build --web ../examples/lampwarden --out public/play/lampwarden",
     "build": "yarn reference && vitepress build",
     "preview": "vitepress preview",
     "format": "prettier --write .",

@@ -5,7 +5,15 @@ import tseslint from 'typescript-eslint';
 const typescriptFiles = ['.vitepress/**/*.ts'];
 
 export default [
-  { ignores: ['node_modules/', 'reference/', '.vitepress/cache/', '.vitepress/dist/'] },
+  {
+    ignores: [
+      'node_modules/',
+      'reference/',
+      '.vitepress/cache/',
+      '.vitepress/dist/',
+      'public/play/',
+    ],
+  },
   plugins.stylistic,
   plugins.importX,
   ...configs.base.recommended,
