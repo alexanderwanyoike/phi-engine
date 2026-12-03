@@ -1,6 +1,9 @@
 import type { InputDevice } from 'phi-engine/input';
 
-/** The names of the controls of Lampwarden on one device, for the player. */
+/**
+ * The names of the controls of Lampwarden on one device, for the player. The scripts cannot
+ * read the bindings of phi.toml, so these names must match them.
+ */
 export interface DeviceControls {
   move: string;
   sprint: string;
