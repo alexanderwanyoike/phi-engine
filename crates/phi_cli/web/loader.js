@@ -307,6 +307,10 @@ if (!window.matchMedia('(any-pointer: fine)').matches) {
   page.noPointer.hidden = false;
 } else if (!browserHasWebgl2()) {
   showError(gameError('no-graphics', 'The browser gave no WebGL2 context.'));
+} else if (new URLSearchParams(window.location.search).has('play')) {
+  // A page that shows the game in a frame adds the frame after its own Play, so the player
+  // already selected Play once.
+  play();
 } else {
   page.play.hidden = false;
   page.play.addEventListener('click', play, { once: true });
