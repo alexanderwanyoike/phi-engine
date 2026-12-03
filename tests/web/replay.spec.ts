@@ -61,8 +61,16 @@ test('the frames of the page do not step a game that the test hooks step', async
   await openTestPage(page, { hooks: true });
   const [before, after] = await page.evaluate(async () => {
     const game = await window.phi.steppedLampwarden();
+    // The title menu is on the screen after the first update. Then the accept action presses
+    // Start, and the Glooms come in the first update of the game scene.
+    await game.stepFixed({});
+    await game.stepFixed({ actions: { ui_accept: true } });
+    await game.stepFixed({});
     await game.stepFixed({});
     const first = await game.state();
+    if (!Object.keys(first.positions).some((name) => name.startsWith('Gloom'))) {
+      throw new Error(`no Gloom in the game scene: ${JSON.stringify(first)}`);
+    }
     // A Gloom gets its height from the game time, so a frame that steps the game moves it.
     await Array.from({ length: 10 }).reduce<Promise<void>>(async (frames) => {
       await frames;

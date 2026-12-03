@@ -57,6 +57,19 @@ test('Lampwarden draws through WebGL2, and its scripts move the warden after a k
   expect(graphics, 'the game draws through WebGL2').not.toBeNull();
   test.info().annotations.push({ type: 'graphics', description: String(graphics) });
 
+  // The game starts at the title. Enter presses Start, and the game scene shows the courtyard
+  // from above, so most of the picture changes.
+  const title = await canvas.screenshot();
+  await canvas.focus();
+  await page.keyboard.down('Enter');
+  await expect
+    .poll(async () => changedShare(page, title, await canvas.screenshot()), {
+      timeout: 30_000,
+      intervals: [1000],
+    })
+    .toBeGreaterThan(0.2);
+  await page.keyboard.up('Enter');
+
   // The sky gets lighter at the start, so the test waits until the picture is still.
   let still = await canvas.screenshot();
   await expect
@@ -71,7 +84,6 @@ test('Lampwarden draws through WebGL2, and its scripts move the warden after a k
     )
     .toBeLessThan(0.01);
 
-  await canvas.focus();
   await page.keyboard.down('KeyD');
   // The camera follows the warden, so the walk moves the whole picture.
   await expect
@@ -102,7 +114,7 @@ test('a missing scene gives the missing-file error with its path', async ({ page
   });
 
   expect(error?.kind).toBe('missing-file');
-  expect(error?.message).toContain('scenes/main.scene.json');
+  expect(error?.message).toContain('scenes/title.scene.json');
 });
 
 test('a font in phi.toml gives the missing-file error with its path', async ({ page }) => {
@@ -128,7 +140,7 @@ test('scenes that are not an object give an error that says so', async ({ page }
   await openTestPage(page);
   const error = await page.evaluate(async () => {
     const { phi } = window;
-    const files = { ...(await phi.lampwarden()), scenes: 'scenes/main.scene.json' };
+    const files = { ...(await phi.lampwarden()), scenes: 'scenes/title.scene.json' };
     try {
       await phi.start(phi.canvas, files as unknown as GameFiles, { onError: () => {} });
       return null;
