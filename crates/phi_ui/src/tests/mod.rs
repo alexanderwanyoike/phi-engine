@@ -1,4 +1,5 @@
 mod button;
+mod choice;
 mod contrast;
 mod draw_list;
 mod focus_modal;

@@ -1,7 +1,7 @@
 use crate::{
-    Align, BarProps, ButtonProps, ContainerProps, Element, ElementId, ElementProps, IconProps,
-    IconShape, LayerProps, OwnerId, SliderProps, TextProps, TextSize, ToggleProps, UiColor,
-    UiFonts, UiLayout, UiRect, UiTree, UiViewport,
+    Align, BarProps, ButtonProps, ChoiceProps, ContainerProps, Element, ElementId, ElementProps,
+    IconProps, IconShape, LayerProps, OwnerId, SliderProps, TextProps, TextSize, ToggleProps,
+    UiColor, UiFonts, UiLayout, UiRect, UiTree, UiViewport,
 };
 
 pub const OWNER: OwnerId = OwnerId(1);
@@ -130,4 +130,19 @@ pub fn slider_props(min: f32, max: f32, step: f32, value: f32) -> SliderProps {
 
 pub fn slider(min: f32, max: f32, step: f32, value: f32) -> ElementProps {
     ElementProps::Slider(slider_props(min, max, step, value))
+}
+
+pub fn choice_props(options: &[&str], selected: usize) -> ChoiceProps {
+    ChoiceProps {
+        options: options.iter().map(|&option| option.to_owned()).collect(),
+        selected,
+        background: BUTTON_BACKGROUND,
+        color: MARK,
+        corner_radius: 8.0,
+        padding: 10.0,
+    }
+}
+
+pub fn choice(options: &[&str], selected: usize) -> ElementProps {
+    ElementProps::Choice(choice_props(options, selected))
 }
