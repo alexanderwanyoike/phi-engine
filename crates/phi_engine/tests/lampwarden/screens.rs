@@ -6,7 +6,8 @@ use phi_input::KeyCode;
 use phi_script::QuitControl;
 use phi_ui::UiViewport;
 
-use crate::game::{set_property, Device, Game, FRAME};
+use crate::game::{Device, Game, FRAME};
+use crate::project::set_property;
 
 const SIZES: [(u32, u32); 3] = [(1280, 720), (1920, 1080), (2560, 1440)];
 const TEXT_SCALES: [f32; 2] = [1.0, 2.0];
