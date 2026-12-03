@@ -410,27 +410,23 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
   }
 
   /**
-   * Destroys all entities of the scene, also the entities that an onDestroy() spawns, so each
-   * component gets onDestroy() once. An error in one entity does not stop the other entities,
-   * and the step then gives the first error. Rust removes the entities and the elements after
-   * this step.
+   * Gives onDestroy() to each entity of the scene. An error in one entity does not stop the
+   * other entities, and the step then gives the first error. An entity that an onDestroy()
+   * spawns now never starts. Rust removes all entities and elements after this step.
    */
   private endScene(): void {
     const errors: unknown[] = [];
-    while (this.entities.size > 0) {
-      const ending = Array.from(this.entities.values());
-      this.entities.clear();
-      this.sharedValues.clear();
-      ending.forEach((entity) => {
-        // An earlier onDestroy() can destroy an entity of this list.
-        if (!entity.isAlive) return;
-        try {
-          entity.markDestroyed();
-        } catch (error) {
-          errors.push(error);
-        }
-      });
-    }
+    Array.from(this.entities.values()).forEach((entity) => {
+      // An earlier onDestroy() can destroy an entity of this list.
+      if (!entity.isAlive) return;
+      try {
+        entity.markDestroyed();
+      } catch (error) {
+        errors.push(error);
+      }
+    });
+    this.entities.clear();
+    this.sharedValues.clear();
     interfaceBridge.clear();
     if (errors.length > 0) throw errors[0];
   }
