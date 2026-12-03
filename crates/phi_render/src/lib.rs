@@ -7,6 +7,8 @@ mod headless;
 mod mesh_gen;
 mod pass_3d;
 mod pipeline_hdr;
+mod png_file;
+mod readback;
 mod surface_formats;
 mod ui_pass;
 mod ui_screen_uniform;
@@ -37,6 +39,8 @@ pub enum RenderError {
     Image(#[from] image::ImageError),
     #[error("GPU readback failed")]
     ReadbackFailed,
+    #[error("the GPU readback needs a frame with 8-bit RGBA or BGRA pixels, not {0:?}")]
+    ReadbackFormat(wgpu::TextureFormat),
 }
 
 #[cfg(test)]

@@ -26,6 +26,7 @@ export default [
       '!crates/phi_cli/web/',
       'target/',
       'tests/web/page/build/',
+      'tests/web/page/hooks/',
     ],
   },
   plugins.stylistic,

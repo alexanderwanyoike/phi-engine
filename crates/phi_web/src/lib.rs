@@ -24,8 +24,14 @@ mod page_listener;
 mod page_report;
 #[cfg(target_arch = "wasm32")]
 mod panic_report;
+#[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
+mod settle;
 #[cfg(target_arch = "wasm32")]
 mod start;
+#[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
+mod test_hooks;
 
 #[cfg(target_arch = "wasm32")]
 pub use start::start;
+#[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
+pub use test_hooks::start_stepped;

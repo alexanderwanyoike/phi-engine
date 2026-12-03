@@ -120,7 +120,20 @@ start(canvas: HTMLCanvasElement, files: GameFiles, callbacks: GameCallbacks): Pr
 * The promise gives a `GameHandle` with `stop()` and `capturedKeys()` when the graphics are ready. `capturedKeys()` gives the `KeyboardEvent.code` of each key in the input map, but never Tab.
 * The promise rejects with an `Error` that has a `kind`: `missing-file` (with the path), `no-graphics`, `script` or `engine`. After the start, `callbacks.onError` gets each error that stops the game. A Rust panic goes to the console and has the `engine` kind. Before the start, it rejects the promise. After the start, it goes to `onError`.
 
-`tests/web` has a test page and Playwright tests that start Lampwarden in Chromium through WebGL2. `phi build --web` makes the page files.
+`tests/web` has a test page and Playwright tests that start Lampwarden in Chromium through WebGL2. `phi build --web` makes the page files, and `scripts/build-web-test-hooks.sh` makes the engine with the test hooks.
+
+### Test Hooks (`test_hooks`)
+
+The `test_hooks` feature of `phi_web` (and of `phi_engine`) adds functions for the browser tests. `phi build --web` does not turn it on, so the shipped engine does not have them. `scripts/build-web-test-hooks.sh` builds the engine with the hooks, and the test page loads it with `?hooks`. A browser test checks that the shipped `phi_web.js` and `phi_web_bg.wasm` do not contain the names of the hooks.
+
+* `startStepped(canvas, files, callbacks)` starts a game as `start` does, but the game takes no steps of its own. The host still draws each frame. A stepped game never takes a focus pause.
+* `stepFixed(input)` gives the game only this synthetic input (`ReplayInput`) and steps one fixed update. A script error rejects the promise.
+* `state()` gives `GameState`: the position of each named entity, the intensity of each named point light, and the texts and bar values of the visible interface layers.
+* `capture()` draws a frame into a texture and reads it back from the GPU as a PNG file. A browser screenshot of a GPU canvas is not reliable.
+
+Each hook runs in the event loop of the page (`GameControl::run_test_hook`), so each hook gives a promise.
+
+`crates/phi_engine/tests/lampwarden/replay.rs` records a careful player who wins Lampwarden: the input and the `GameState` of each fixed update, in `tests/replay/lampwarden.jsonl`. The desktop test plays the recorded input and requires the same text for each state. `PHI_RECORD_REPLAY=1` records again, for example after a change to the rules of the game. `tests/web/replay.spec.ts` plays the same input with `stepFixed` and compares each state with the limits in `replayComparison.ts`. [SCRIPTING.md](SCRIPTING.md#the-same-game-on-both-targets) gives the rules that keep the two targets equal.
 
 ## Web Build (`phi build --web`)
 
