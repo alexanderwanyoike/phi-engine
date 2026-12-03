@@ -157,7 +157,7 @@ impl LoadedProject {
         scripts: ScriptSource,
     ) -> Result<Self, ProjectError> {
         let manifest = parse_manifest(manifest)?;
-        let scenes = scenes
+        let mut scenes: BTreeMap<String, SceneDocument> = scenes
             .into_iter()
             .map(|(path, text)| match serde_json::from_str(&text) {
                 Ok(scene) => Ok((path, scene)),
@@ -167,6 +167,13 @@ impl LoadedProject {
                 }),
             })
             .collect::<Result<_, _>>()?;
+        // The post-process of phi.toml is for the project, so it replaces the post-process of
+        // each scene.
+        if let Some(post_process) = manifest.post_process {
+            for scene in scenes.values_mut() {
+                scene.post_process = post_process;
+            }
+        }
         let fonts = manifest
             .ui
             .fonts
@@ -219,11 +226,6 @@ impl LoadedProject {
             .add_plugin(ScriptPlugin::new(self.scripts.clone()))
             .insert_resource(SceneLibrary::new(self.scenes.clone()));
         load_scene_into_world(&mut app.world, self.entry_scene()?);
-
-        if let Some(pp) = self.manifest.post_process {
-            app.world.insert_resource(pp);
-        }
-
         Ok(app)
     }
 }
