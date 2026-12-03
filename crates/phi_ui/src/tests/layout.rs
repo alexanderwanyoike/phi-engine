@@ -1,6 +1,6 @@
 use phi_core::Vec2;
 
-use super::support::{bar, child, icon, layer, layout_of, rect_of, text, tree_of};
+use super::support::{bar, child, choice, icon, layer, layout_of, rect_of, text, tree_of};
 use crate::{
     Align, Anchor, ContainerProps, ElementId, ElementProps, LayerProps, SpacerProps, TextSize,
     UiColor, UiFonts, UiLayout, UiRect, UiViewport,
@@ -293,6 +293,39 @@ fn layout_does_not_run_after_a_change_that_keeps_the_size_and_the_place_of_each_
         layout.update(&tree, &window, &mut fonts),
         "a new text can change the size of its element"
     );
+}
+
+#[test]
+fn layout_runs_after_a_choice_selects_another_option_or_a_layer_hides() {
+    let mut tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(1, choice(&["Low", "High"], 0)),
+    ]);
+    let mut layout = UiLayout::default();
+    let window = UiViewport::default();
+    let mut fonts = UiFonts::new();
+    layout.update(&tree, &window, &mut fonts);
+
+    tree.update(ElementId(2), choice(&["Low", "High"], 1))
+        .expect("the choice exists");
+    assert!(
+        layout.update(&tree, &window, &mut fonts),
+        "the layout shapes the selected option"
+    );
+
+    tree.update(
+        ElementId(1),
+        ElementProps::Layer(LayerProps {
+            visible: false,
+            ..LayerProps::default()
+        }),
+    )
+    .expect("the layer exists");
+    assert!(
+        layout.update(&tree, &window, &mut fonts),
+        "a hidden layer has no layout"
+    );
+    assert_eq!(layout.rect(ElementId(2)), None);
 }
 
 #[test]
