@@ -90,3 +90,16 @@ fn a_click_outside_the_buttons_presses_nothing() {
     assert!(events(&app).is_empty());
     assert_eq!(focused(&app), None);
 }
+
+#[test]
+fn a_click_on_a_disabled_button_presses_nothing() {
+    let mut elements = menu(false, 2);
+    elements[2] = super::support::child(2, super::support::button(true));
+    let mut app = app_with(elements);
+    move_mouse_to(&mut app, 3);
+
+    set_left(&mut app, true);
+    set_left(&mut app, false);
+    assert!(events(&app).is_empty());
+    assert_eq!(focused(&app), None);
+}
