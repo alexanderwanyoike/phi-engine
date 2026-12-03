@@ -12,6 +12,7 @@ import { PlayState } from './PlayState';
 import { SafeLights } from './SafeLights';
 import { Sky } from './Sky';
 import { StatusDisplay } from './StatusDisplay';
+import { TitleMenu } from './TitleMenu';
 import { Warden } from './Warden';
 
 registerComponents({
@@ -28,5 +29,6 @@ registerComponents({
   SafeLights,
   Sky,
   StatusDisplay,
+  TitleMenu,
   Warden,
 });
