@@ -355,7 +355,7 @@ impl Game {
 
     /// Presses the accept action on one frame and releases it on the next, through the
     /// recorded input. A menu gives the focus to its first button, such as Next night.
-    fn press_first_button(&mut self) {
+    pub fn press_first_button(&mut self) {
         self.walk(0.0, 0.0);
         self.hold("light", false);
         self.hold("sprint", false);
