@@ -23,7 +23,8 @@ use project::{app_in, position, set_property, GAME_SCENE};
 
 /// The approved limit for the median frame on the CI computer.
 const LIMIT: Duration = Duration::from_micros(500);
-const WARM_UP_FRAMES: usize = 120;
+/// The warden needs about 3 seconds to walk to the lamp.
+const WARM_UP_FRAMES: usize = 240;
 const ROUNDS: usize = 5;
 const FRAMES_IN_A_ROUND: usize = 240;
 /// The warden stops this near the lamp, so the prompt of the lamp is on the screen.
@@ -81,6 +82,9 @@ fn lampwarden_without_glooms() -> App {
     let mut app = app_in(Some(GAME_SCENE));
     set_property(&mut app, "Night", "glooms", 0.into());
     set_property(&mut app, "Night", "extraGloomsEachNight", 0.into());
+    // A lamp that takes a minute to light keeps its prompt and the moving bar on the screen
+    // for all the measurement.
+    set_property(&mut app, "Lamp", "secondsToLight", 60.into());
     app.startup();
     app
 }
