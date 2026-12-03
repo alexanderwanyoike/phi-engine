@@ -60,7 +60,9 @@ jobs:
       - name: Rust format
         run: cargo fmt --all -- --check
       - name: Install the Vulkan software driver
-        run: sudo apt-get install -y mesa-vulkan-drivers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mesa-vulkan-drivers
       - uses: actions/setup-node@v4
         with:
           node-version: 22
