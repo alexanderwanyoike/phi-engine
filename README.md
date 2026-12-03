@@ -28,6 +28,7 @@ cargo run -p phi_cli -- run examples/lampwarden
 # Install the phi command, then make a new project outside the repository
 # (2d by default; --list shows the templates)
 cargo install --locked --path crates/phi_cli
+phi --version
 cd .. && phi new my-game --template 3d
 ```
 
@@ -83,7 +84,7 @@ phi-engine/
 │   ├── phi_rpc/          # Local TCP JSON-RPC 2.0 server & client
 │   ├── phi_mcp/          # Thin MCP adapter over phi_rpc
 │   ├── phi_engine/       # phi.toml project loader, window host, headless runner
-│   └── phi_cli/          # Unified `phi` CLI (`phi run`, `phi new`, `phi rpc`, `phi build --web`)
+│   └── phi_cli/          # Unified `phi` CLI (`phi run`, `phi new`, `phi rpc`, `phi build --web`, `phi --version`)
 ├── examples/
 │   ├── neon_survivors/   # Playable 2D arcade game (pure phi.toml + JSON scene + TypeScript)
 │   ├── crystal_runner_3d/# Playable 3D hovercraft game (pure phi.toml + JSON scene + TypeScript)

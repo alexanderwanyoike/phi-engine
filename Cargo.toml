@@ -29,6 +29,7 @@ toml = "0.8"
 thiserror = "2"
 semver = "1"
 toml_edit = "0.22"
+which = "8"
 flate2 = "1.1"
 rust-embed = { version = "8.14", features = ["debug-embed", "include-exclude"] }
 tracing = "0.1"

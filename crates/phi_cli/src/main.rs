@@ -3,6 +3,7 @@
 //!   phi new <dir> [--template <name>] | phi new --list
 //!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|capture|step|mcp-bridge>
 //!   phi build --web <project_dir> --out <dir>
+//!   phi --version | phi -V
 
 mod new_project_error;
 mod package_name;
@@ -28,6 +29,7 @@ fn print_usage() {
          \tphi new --list                      List the templates\n\
          \tphi rpc [--project <dir>] <cmd>     Control a game that uses --rpc (default: this directory)\n\
          \tphi build --web <dir> --out <out>   Make the static files of a web game in <out>\n\
+         \tphi --version | phi -V              Show the version of phi\n\
          \n\
          Run Options:\n\
          \t--screenshot <path.png>             Render a headless GPU frame and exit\n\
@@ -124,8 +126,16 @@ fn handle_new(args: &[String]) {
     } else {
         folder.clone()
     };
+    let (yarn_hint, install_yarn) = if which::which("yarn").is_ok() {
+        ("", "")
+    } else {
+        (
+            "Yarn is not on PATH.\n",
+            "  Install Node.js from https://nodejs.org\n  npm install --global yarn\n",
+        )
+    };
     println!(
-        "Made {folder} from the {template} template.\nNext steps:\n  cd {cd_folder}\n  yarn install\n  phi run ."
+        "Made {folder} from the {template} template.\n{yarn_hint}Next steps:\n{install_yarn}  cd {cd_folder}\n  yarn install\n  phi run ."
     );
 }
 
@@ -293,6 +303,7 @@ fn main() {
         "new" => handle_new(&args[1..]),
         "rpc" => handle_rpc(&args[1..]),
         "build" => handle_build(&args[1..]),
+        "--version" | "-V" => println!("phi {}", env!("CARGO_PKG_VERSION")),
         _ => {
             print_usage();
             std::process::exit(1);
