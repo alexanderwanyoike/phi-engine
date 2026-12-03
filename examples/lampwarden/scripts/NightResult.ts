@@ -1,6 +1,7 @@
 import { Component, Scene } from 'phi-engine/scene';
 import { Button, type Layer, Text } from 'phi-engine/ui';
 import { findComponent } from './findComponent';
+import { Lamp } from './Lamp';
 import { menuLayer } from './menuLayer';
 import { Night, type NightPhase } from './Night';
 import { TITLE_SCENE } from './scenePaths';
@@ -8,7 +9,7 @@ import { TITLE_SCENE } from './scenePaths';
 /** The texts and the next night of the screen at the end of a night. */
 interface ResultScreen {
   heading: string;
-  detail: (night: Night) => string;
+  detail: (night: Night, lamps: number) => string;
   /** The label of the button that starts the next night. */
   next: string;
   nextNight: (night: Night) => number;
@@ -17,7 +18,8 @@ interface ResultScreen {
 const SCREENS: Record<Exclude<NightPhase, 'play'>, ResultScreen> = {
   dawn: {
     heading: 'Dawn',
-    detail: ({ number }) => `All five lamps burned until dawn. Night ${number + 1} is harder.`,
+    detail: ({ number }, lamps) =>
+      `All ${lamps} lamps burned until dawn. Night ${number + 1} is harder.`,
     next: 'Next night',
     nextNight: ({ number }) => number + 1,
   },
@@ -29,7 +31,7 @@ const SCREENS: Record<Exclude<NightPhase, 'play'>, ResultScreen> = {
   },
   won: {
     heading: 'You kept the light',
-    detail: () => 'The lamps burned through all three nights.',
+    detail: ({ nights }) => `The lamps burned through all ${nights} nights.`,
     next: 'Play again',
     nextNight: () => 1,
   },
@@ -38,6 +40,8 @@ const SCREENS: Record<Exclude<NightPhase, 'play'>, ResultScreen> = {
 /** Shows the result at the end of a night, and lets the player choose what comes next. */
 export class NightResult extends Component {
   private night!: Night;
+
+  private lamps = 0;
 
   private layer!: Layer;
 
@@ -49,6 +53,7 @@ export class NightResult extends Component {
 
   override onStart(): void {
     this.night = findComponent(this.scene, Night);
+    this.lamps = this.scene.findAllWith(Lamp).length;
     this.heading = new Text('', { size: 'heading' });
     this.detail = new Text('');
     this.next = new Button('', () => this.startNext());
@@ -72,7 +77,7 @@ export class NightResult extends Component {
 
     const screen = SCREENS[phase];
     this.heading.text = screen.heading;
-    this.detail.text = screen.detail(this.night);
+    this.detail.text = screen.detail(this.night, this.lamps);
     this.next.label = screen.next;
   }
 
