@@ -1,0 +1,37 @@
+name: Install the web build tools
+description: >-
+  Installs Rust with the WebAssembly target, the Linux libraries of the phi CLI, Bun, the
+  wasm-bindgen CLI and wasm-opt, at the versions that phi build --web needs.
+
+inputs:
+  components:
+    description: Extra Rust components, such as clippy
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Install Rust with the WebAssembly target
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        targets: wasm32-unknown-unknown
+        components: ${{ inputs.components }}
+    # phi build --web runs in the phi CLI, which is a desktop program.
+    - name: Install Linux audio and input libraries
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libasound2-dev libudev-dev pkg-config
+    - name: Install Bun
+      uses: oven-sh/setup-bun@v2
+    - name: Install the wasm-bindgen CLI
+      uses: taiki-e/install-action@v2
+      with:
+        # This must be the version of the wasm-bindgen crate in Cargo.lock.
+        tool: wasm-bindgen@0.2.130
+    - name: Install wasm-opt
+      shell: bash
+      run: |
+        "$GITHUB_WORKSPACE/scripts/install-binaryen.sh" "$RUNNER_TEMP/binaryen"
+        echo "$RUNNER_TEMP/binaryen/bin" >> "$GITHUB_PATH"

@@ -2,10 +2,19 @@ import { configs, plugins } from 'eslint-config-airbnb-extended';
 import prettier from 'eslint-config-prettier';
 import tseslint from 'typescript-eslint';
 
-const typescriptFiles = ['.vitepress/**/*.ts'];
+const typescriptFiles = ['.vitepress/**/*.ts', 'playwright.config.ts', 'tests/*.ts'];
 
 export default [
-  { ignores: ['node_modules/', 'reference/', '.vitepress/cache/', '.vitepress/dist/'] },
+  {
+    ignores: [
+      'node_modules/',
+      'reference/',
+      '.vitepress/cache/',
+      '.vitepress/dist/',
+      'public/play/',
+      'test-results/',
+    ],
+  },
   plugins.stylistic,
   plugins.importX,
   ...configs.base.recommended,
