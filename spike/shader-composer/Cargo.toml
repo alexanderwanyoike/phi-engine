@@ -1,0 +1,39 @@
+[package]
+name = "shader_composer_trial"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+# A separate workspace, so the trial does not change the engine workspace or its wgpu version.
+[workspace]
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[features]
+default = []
+oil = ["dep:naga_oil"]
+wesl = ["dep:wesl"]
+
+[dependencies]
+naga = { version = "30", features = ["wgsl-in", "wgsl-out", "glsl-out"] }
+naga_oil = { version = "0.23", default-features = false, optional = true }
+wesl = { version = "0.6", optional = true }
+
+[build-dependencies]
+naga = { version = "30", features = ["wgsl-in", "wgsl-out"] }
+naga_oil = { version = "0.23", default-features = false }
+wesl = "0.6"
+
+[profile.wasm]
+inherits = "release"
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[[bin]]
+name = "trial"
+path = "src/main.rs"
+required-features = ["oil", "wesl"]
