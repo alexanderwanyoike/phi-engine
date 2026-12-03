@@ -1,31 +1,34 @@
 use std::path::{Path, PathBuf};
 
 use phi_audio::AudioStats;
-use phi_mcp::McpServer;
 use phi_render::HeadlessRenderer;
-use phi_rpc::{GameLock, ProjectFolder, RpcDispatcher, RpcTcpServer};
 use phi_script::ScriptRuntime;
+use phi_ui::UiViewport;
 
+use crate::desktop_start::run_windowed;
+#[cfg(feature = "live_tools")]
+use crate::live_tools;
 use crate::project::{LoadedProject, ProjectError};
-use crate::window::{run_windowed, WindowConfig};
+use crate::window::WindowConfig;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
+// The live_tools feature adds variants.
+#[non_exhaustive]
 pub enum RunMode {
-    /// Opens a game window. Other programs can control the game only if `rpc` is true.
-    Windowed {
-        rpc: bool,
-    },
+    /// Opens a game window that only the player controls.
+    #[default]
+    Windowed,
+    /// Opens a game window that other programs can control through `phi rpc`.
+    #[cfg(feature = "live_tools")]
+    WindowedWithRpc,
     Screenshot {
         output_path: PathBuf,
         frames: u32,
+        /// The width and height of the picture. `None` uses the window size of the project.
+        size: Option<(u32, u32)>,
     },
+    #[cfg(feature = "live_tools")]
     McpStdio,
-}
-
-impl Default for RunMode {
-    fn default() -> Self {
-        Self::Windowed { rpc: false }
-    }
 }
 
 /// Initializes clean stderr logging (keeping stdout 100% pure for `--mcp`).
@@ -42,25 +45,28 @@ pub fn init_logging() {
 /// Loads and runs a Phi game project directory (`phi.toml` + `scenes/` + `scripts/`).
 pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), ProjectError> {
     init_logging();
+    let project_dir = project_dir.as_ref();
     let project = LoadedProject::load(project_dir)?;
-    let width = project.manifest.window.width;
-    let height = project.manifest.window.height;
-    let title = project.manifest.project.name.clone();
 
     match mode {
-        RunMode::McpStdio => {
-            let mut app = project.build_app(true)?;
-            app.startup();
-            let project_folder = ProjectFolder::new(&project.root_dir);
-            let mut mcp = McpServer::new(width, height, project_folder);
-            tracing::info!(project = %title, "Running project in headless MCP stdio mode");
-            mcp.run_stdio(&mut app).expect("MCP stdio loop failed");
-        }
+        #[cfg(feature = "live_tools")]
+        RunMode::McpStdio => live_tools::run_mcp_stdio(&project, project_dir)?,
         RunMode::Screenshot {
             output_path,
             frames,
+            size,
         } => {
+            let WindowConfig {
+                title,
+                width,
+                height,
+            } = project.window_config();
+            let (width, height) = size.unwrap_or((width, height));
             let mut app = project.build_app(true)?;
+            // The scripts lay out their interface for the size of the picture.
+            app.world
+                .resource_or_default::<UiViewport>()
+                .resize(width, height, 1.0);
             app.startup();
             app.step_frames(frames, 1.0 / 60.0);
             if let Some(error) = app
@@ -71,10 +77,10 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
                 return Err(ProjectError::Script(error));
             }
 
-            let renderer = HeadlessRenderer::new(width, height)
+            let mut renderer = HeadlessRenderer::new(width, height)
                 .expect("failed to initialize headless renderer");
             renderer
-                .render_to_png(&app.world, &output_path)
+                .render_to_png(&mut app.world, &output_path)
                 .expect("failed to render headless screenshot");
             let audio = app
                 .world
@@ -91,100 +97,15 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
                 "Rendered headless screenshot"
             );
         }
-        RunMode::Windowed { rpc } => {
+        RunMode::Windowed => {
             let app = project.build_app(false)?;
-            let remote_control = rpc
-                .then(|| start_rpc_server(&project.root_dir, width, height))
-                .transpose()?;
-            let session = remote_control
-                .as_ref()
-                .map(|(server, _)| server.session().clone());
-            let (rpc_server, _lock) = remote_control.unzip();
-            run_windowed(
-                app,
-                WindowConfig {
-                    title,
-                    width,
-                    height,
-                    rpc_server,
-                },
-            );
-            if let Some(session) = session {
-                // The game has closed, so this is not an error of the game.
-                if let Err(err) = session.remove_from(&project.root_dir) {
-                    tracing::warn!(%err, "Could not remove the RPC session file");
-                }
-            }
+            run_windowed(app, project.window_config());
+        }
+        #[cfg(feature = "live_tools")]
+        RunMode::WindowedWithRpc => {
+            live_tools::run_rpc_window(&project, project_dir, project.window_config())?;
         }
     }
 
     Ok(())
-}
-
-/// Starts the server, and returns it with the lock that the game must hold while it runs.
-fn start_rpc_server(
-    project_dir: &Path,
-    width: u32,
-    height: u32,
-) -> Result<(RpcTcpServer, GameLock), ProjectError> {
-    let lock = GameLock::acquire(project_dir).map_err(ProjectError::Rpc)?;
-    // A client must not use the session of a game that stopped while this game starts.
-    phi_rpc::RpcSession::remove_old(project_dir).map_err(ProjectError::Rpc)?;
-    let dispatcher = RpcDispatcher::new(width, height, ProjectFolder::new(project_dir));
-    let server = RpcTcpServer::start(dispatcher).map_err(ProjectError::Rpc)?;
-    server
-        .session()
-        .save(project_dir)
-        .map_err(ProjectError::Rpc)?;
-    Ok((server, lock))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_second_game_does_not_replace_a_running_session() {
-        let project = std::env::temp_dir().join(format!("phi-second-game-{}", std::process::id()));
-        std::fs::create_dir_all(&project).unwrap();
-        let first = start_rpc_server(&project, 64, 64).unwrap();
-        let second = start_rpc_server(&project, 64, 64);
-        assert!(second.is_err(), "the second game replaced the session");
-        let saved = phi_rpc::RpcSession::load(&project).unwrap();
-        assert_eq!(saved.addr, first.0.session().addr);
-        let _ = std::fs::remove_dir_all(&project);
-    }
-
-    #[test]
-    fn a_second_game_finds_a_busy_game() {
-        let project = std::env::temp_dir().join(format!("phi-busy-game-{}", std::process::id()));
-        std::fs::create_dir_all(&project).unwrap();
-        let first = start_rpc_server(&project, 64, 64).unwrap();
-        let addr = phi_rpc::RpcSession::load(&project).unwrap().addr;
-        let _waiting: Vec<std::net::TcpStream> = (0..20)
-            .map(|_| std::net::TcpStream::connect(addr).unwrap())
-            .collect();
-        std::thread::sleep(std::time::Duration::from_millis(200));
-        assert!(
-            start_rpc_server(&project, 64, 64).is_err(),
-            "the second game replaced the session"
-        );
-        drop(first);
-        let _ = std::fs::remove_dir_all(&project);
-    }
-
-    #[test]
-    fn an_old_session_file_does_not_stop_a_new_game() {
-        let project = std::env::temp_dir().join(format!("phi-old-session-{}", std::process::id()));
-        std::fs::create_dir_all(&project).unwrap();
-        // A different program now uses the port of the old session.
-        let other = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let old = phi_rpc::RpcSession {
-            addr: other.local_addr().unwrap(),
-            token: phi_rpc::RpcToken::generate().unwrap(),
-        };
-        old.save(&project).unwrap();
-        assert!(start_rpc_server(&project, 64, 64).is_ok());
-        let _ = std::fs::remove_dir_all(&project);
-    }
 }

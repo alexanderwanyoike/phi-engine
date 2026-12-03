@@ -1,4 +1,5 @@
-import { Component, Time } from 'phi-engine';
+import { Time } from 'phi-engine/game';
+import { Component } from 'phi-engine/scene';
 import { HoverCraftController } from './HoverCraftController';
 
 export class PatrolSentinel extends Component {

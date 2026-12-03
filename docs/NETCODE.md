@@ -7,6 +7,8 @@
 * **Headless Dedicated Servers**: The exact same Rust game binary runs as a dedicated server by omitting `RenderPlugin` and `AudioPlugin`.
 * **Cross-Play Between Native & WASM**: Desktop clients and browser (WASM) clients can play in the exact same match.
 
+The web build does not have `phi_net` now, because the `live_tools` feature of `phi_engine` is off there (see [ARCHITECTURE.md](ARCHITECTURE.md#phi_engine-features)). A later card adds the browser transport below.
+
 ## Transport Layer
 
 ```text

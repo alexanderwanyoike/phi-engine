@@ -7,6 +7,12 @@ const sdkSidebar = [
   { text: 'SDK overview', link: '/sdk' },
   { text: 'Reference', items: referenceSidebar },
 ];
+const guideSidebar = [
+  { text: 'Run and change a game', link: '/guide' },
+  { text: 'Show a HUD', link: '/guide/hud' },
+  { text: 'Add a pause menu', link: '/guide/pause-menu' },
+  { text: 'Make a menu scene', link: '/guide/menu-scene' },
+];
 
 export default defineConfig({
   title: 'Phi Engine',
@@ -29,12 +35,13 @@ export default defineConfig({
   themeConfig: {
     siteTitle: 'Phi Engine',
     nav: [
-      { text: 'Guide', link: '/guide' },
+      { text: 'Guide', link: '/guide', activeMatch: '^/guide(/|$)' },
+      { text: 'Web', link: '/web' },
       { text: 'SDK', link: '/sdk', activeMatch: '^/(sdk|reference/)' },
       { text: 'Status', link: '/status' },
       { text: 'GitHub', link: repository },
     ],
-    sidebar: { '/reference/': sdkSidebar, '/sdk': sdkSidebar },
+    sidebar: { '/guide': guideSidebar, '/reference/': sdkSidebar, '/sdk': sdkSidebar },
     outline: { level: [2, 3] },
     search: { provider: 'local' },
   },

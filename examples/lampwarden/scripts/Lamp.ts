@@ -1,4 +1,6 @@
-import { Audio, Component, Input } from 'phi-engine';
+import { Audio } from 'phi-engine/audio';
+import { Input } from 'phi-engine/input';
+import { Component } from 'phi-engine/scene';
 import { groundDistance } from './distance';
 import { findComponent } from './findComponent';
 import { Lantern } from './Lantern';
@@ -36,6 +38,21 @@ export class Lamp extends Component {
     return this.secondsLeft > 0;
   }
 
+  /** True while the warden can give the lamp oil. It can also refill a lamp that burns. */
+  get canBeLit(): boolean {
+    return (
+      this.playState.isActive &&
+      this.lantern.level > 0 &&
+      this.secondsLeft < this.burnSeconds * 0.9 &&
+      groundDistance(this, this.warden) <= this.reach
+    );
+  }
+
+  /** How much of the light action the player held, from 0 to 1. */
+  get lightingProgress(): number {
+    return this.lightingSeconds / this.secondsToLight;
+  }
+
   /** Puts the lamp out and sets how long it can burn. */
   reset(burnSeconds: number): void {
     this.burnSeconds = burnSeconds;
@@ -53,7 +70,7 @@ export class Lamp extends Component {
     if (!this.playState.isActive) return;
 
     this.burn(dt);
-    if (this.canBeLit() && Input.action('light')) {
+    if (this.canBeLit && Input.action('light')) {
       this.addOil(dt);
     } else {
       this.lightingSeconds = 0;
@@ -70,15 +87,6 @@ export class Lamp extends Component {
     if (!this.isBurning) return;
     this.secondsLeft = Math.max(0, this.secondsLeft - dt);
     if (!this.isBurning) Audio.play('dash');
-  }
-
-  /** The warden can also refill a lamp that is already burning. */
-  private canBeLit(): boolean {
-    return (
-      this.lantern.level > 0 &&
-      this.secondsLeft < this.burnSeconds * 0.9 &&
-      groundDistance(this, this.warden) <= this.reach
-    );
   }
 
   private addOil(dt: number): void {

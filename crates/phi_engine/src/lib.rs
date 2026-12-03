@@ -1,28 +1,86 @@
 //! Umbrella facade crate for Phi Engine: declarative project loader (`phi.toml`),
 //! window host, headless runner, and re-exports of the core kernel and official plugins.
 
+#[cfg(not(target_arch = "wasm32"))]
+mod desktop_listener;
+#[cfg(not(target_arch = "wasm32"))]
+mod desktop_start;
+mod focus_pause;
+#[cfg(not(target_arch = "wasm32"))]
+mod font_files;
+#[cfg(target_arch = "wasm32")]
+mod game_control;
+mod game_state;
+mod host_error;
+mod host_event;
+mod host_listener;
+mod key_input;
+mod key_map;
+#[cfg(feature = "live_tools")]
+mod live_tools;
 mod project;
+#[cfg(not(target_arch = "wasm32"))]
+mod project_sources;
+mod quit_requested;
+mod renderer_start;
+mod replay_input;
+#[cfg(not(target_arch = "wasm32"))]
 mod runner;
+#[cfg(not(target_arch = "wasm32"))]
+mod scene_files;
+#[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
+mod test_hook;
+mod web_meta;
+#[cfg(target_arch = "wasm32")]
+mod web_start;
 mod window;
+mod windowed_host;
 
 pub use phi_audio as audio;
 pub use phi_core as core;
 pub use phi_input as input;
+#[cfg(feature = "live_tools")]
 pub use phi_mcp as mcp;
+#[cfg(feature = "live_tools")]
 pub use phi_net as net;
 pub use phi_render as render;
+#[cfg(feature = "live_tools")]
 pub use phi_rpc as rpc;
 pub use phi_scene as scene;
 pub use phi_script as script;
+pub use phi_ui as ui;
 
-pub use project::{LoadedProject, ProjectError, ProjectManifest, ProjectMeta, WindowMeta};
+#[cfg(not(target_arch = "wasm32"))]
+pub use desktop_start::run_windowed;
+#[cfg(target_arch = "wasm32")]
+pub use game_control::GameControl;
+pub use game_state::GameState;
+pub use host_error::HostError;
+pub use host_listener::HostListener;
+pub use project::{
+    LoadedProject, ProjectError, ProjectManifest, ProjectMeta, UiMeta, WindowMeta, MANIFEST_FILE,
+};
+#[cfg(not(target_arch = "wasm32"))]
+pub use project_sources::ProjectSources;
+pub use replay_input::ReplayInput;
+#[cfg(not(target_arch = "wasm32"))]
 pub use runner::{init_logging, run_project, RunMode};
-pub use window::{run_windowed, WindowConfig};
+#[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
+pub use test_hook::{GameStopped, TestHook};
+pub use web_meta::WebMeta;
+#[cfg(target_arch = "wasm32")]
+pub use web_start::start_in_canvas;
+#[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
+pub use web_start::start_stepped_in_canvas;
+pub use window::WindowConfig;
 
 pub mod prelude {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub use crate::desktop_start::run_windowed;
     pub use crate::project::{LoadedProject, ProjectManifest};
+    #[cfg(not(target_arch = "wasm32"))]
     pub use crate::runner::{run_project, RunMode};
-    pub use crate::window::{run_windowed, WindowConfig};
+    pub use crate::window::WindowConfig;
     pub use phi_audio::{AudioPlugin, AudioStats, PlaySoundEvent, SoundEffect};
     pub use phi_core::{
         App, Color, Entity, Mat4, Name, Plugin, Quat, Stage, Tag, Time, Transform2D, Transform3D,
@@ -32,18 +90,21 @@ pub mod prelude {
         AxisConfig, GamepadAxis, GamepadButton, InputBinding, InputMap, InputPlugin, InputSnapshot,
         InputState, KeyCode, MouseButton,
     };
+    #[cfg(feature = "live_tools")]
     pub use phi_mcp::{McpProxy, McpServer};
+    #[cfg(feature = "live_tools")]
     pub use phi_net::{NetClient, NetMessage, NetServer, ReplicatedEntity};
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(feature = "live_tools", not(target_arch = "wasm32")))]
     pub use phi_net::{NetServerPlugin, UdpTransport};
     pub use phi_render::{HeadlessRenderer, WindowedRenderer};
+    #[cfg(feature = "live_tools")]
     pub use phi_rpc::{ProjectFolder, RpcClient, RpcDispatcher, RpcSession, RpcTcpServer};
     pub use phi_scene::{
-        Camera2D, Camera3D, DirectionalLight, HudBar, HudOverlay, Material3D, Mesh3D, MeshShape3D,
-        PointLight, PostProcessPatch, PostProcessSettings, SceneCommand, SceneDocument,
-        ScenePlugin, ScriptAttachment, ScriptComponents, Shape2D, Sprite2D,
+        Camera2D, Camera3D, DirectionalLight, Material3D, Mesh3D, MeshShape3D, PointLight,
+        PostProcessPatch, PostProcessSettings, SceneCommand, SceneDocument, ScenePlugin,
+        ScriptAttachment, ScriptComponents, Shape2D, Sprite2D,
     };
-    pub use phi_script::{ScriptPlugin, ScriptRuntime};
+    pub use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 }
 
 #[cfg(test)]

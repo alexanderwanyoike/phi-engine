@@ -1,4 +1,7 @@
-import { Audio, Camera, Component, Input } from 'phi-engine';
+import { Audio } from 'phi-engine/audio';
+import { Input } from 'phi-engine/input';
+import { Camera } from 'phi-engine/render';
+import { Component } from 'phi-engine/scene';
 
 export class PlayerController extends Component {
   public speed = 8.0;

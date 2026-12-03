@@ -71,19 +71,19 @@ cargo run -p phi_cli -- run examples/neon_survivors --mcp
 
 ```text
 phi-engine/
-├── sdk/                  # Object-oriented TypeScript SDK (Component, Entity, Input, Audio, Camera, Hud)
+├── sdk/                  # TypeScript SDK modules: scene, math, game, input, audio and render
 ├── crates/
 │   ├── phi_core/         # Non-plugin ECS kernel, resources, events, deterministic stages, Plugin trait
 │   ├── phi_scene/        # Declarative 2D/3D .scene.json loader/exporter + unified SceneCommand bus
 │   ├── phi_input/        # Raw keyboard/mouse/gamepad state + data-driven InputMap actions & axes
 │   ├── phi_audio/        # Procedural synth SFX over rodio with headless fallback
-│   ├── phi_render/       # wgpu 2D SDF + 3D Forward+ PBR + 5-level HDR bloom + ACES grading + HUD
+│   ├── phi_render/       # wgpu 2D SDF + 3D Forward+ PBR + 5-level HDR bloom + ACES grading + interface
 │   ├── phi_script/       # Multi-file TypeScript bundling (bun build) + QuickJS OOP Component runtime
 │   ├── phi_net/          # Authoritative UDP dedicated server/client + LAN discovery
 │   ├── phi_rpc/          # Local TCP JSON-RPC 2.0 server & client
 │   ├── phi_mcp/          # Thin MCP adapter over phi_rpc
 │   ├── phi_engine/       # phi.toml project loader, window host, headless runner
-│   └── phi_cli/          # Unified `phi` CLI (`phi run`, `phi new`, `phi rpc`)
+│   └── phi_cli/          # Unified `phi` CLI (`phi run`, `phi new`, `phi rpc`, `phi build --web`)
 ├── examples/
 │   ├── neon_survivors/   # Playable 2D arcade game (pure phi.toml + JSON scene + TypeScript)
 │   ├── crystal_runner_3d/# Playable 3D hovercraft game (pure phi.toml + JSON scene + TypeScript)

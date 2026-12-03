@@ -2,13 +2,19 @@
 //! per-game `InputMap` action/axis bindings (Godot/Unity style), and synthetic playtest overrides.
 
 mod action_map;
+mod button_states;
 mod devices;
 mod gamepad;
+mod input_device;
 mod state;
+mod stick_direction;
 
 pub use action_map::{AxisConfig, InputBinding, InputMap};
 pub use devices::{GamepadAxis, GamepadButton, KeyCode, MouseButton};
+pub use gamepad::GamepadBackend;
+pub use input_device::InputDevice;
 pub use state::{InputSnapshot, InputState};
+pub use stick_direction::StickDirection;
 
 use phi_core::{App, Plugin, Stage};
 
@@ -31,31 +37,19 @@ impl Plugin for InputPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(InputState::with_map(self.map.clone()));
 
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            app.insert_resource(gamepad::GamepadBackend::new());
-            app.add_system(Stage::PreUpdate, |world| {
-                let mut backend = world.remove_resource::<gamepad::GamepadBackend>();
-                if let (Some(b), Some(input)) =
-                    (backend.as_mut(), world.get_resource_mut::<InputState>())
-                {
+        app.insert_resource(GamepadBackend::new());
+        app.add_system(Stage::PreUpdate, |world| {
+            let mut backend = world.remove_resource::<GamepadBackend>();
+            if let Some(input) = world.get_resource_mut::<InputState>() {
+                if let Some(b) = backend.as_mut() {
                     b.poll(input);
-                    input.evaluate_frame();
                 }
-                if let Some(b) = backend {
-                    world.insert_resource(b);
-                }
-            });
-        }
-
-        #[cfg(target_arch = "wasm32")]
-        {
-            app.add_system(Stage::PreUpdate, |world| {
-                if let Some(input) = world.get_resource_mut::<InputState>() {
-                    input.evaluate_frame();
-                }
-            });
-        }
+                input.evaluate_frame();
+            }
+            if let Some(b) = backend {
+                world.insert_resource(b);
+            }
+        });
 
         app.add_system(Stage::PostUpdate, |world| {
             if let Some(input) = world.get_resource_mut::<InputState>() {
@@ -67,6 +61,8 @@ impl Plugin for InputPlugin {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::{HashMap, HashSet};
+
     use super::*;
 
     #[test]
@@ -103,5 +99,28 @@ mod tests {
         input.evaluate_frame();
         assert!(!input.is_action_pressed("jump"));
         assert!(input.is_action_just_released("jump"));
+    }
+
+    #[test]
+    fn an_input_without_the_focus_releases_all_and_ignores_the_gamepad() {
+        let mut map = InputMap::default();
+        map.bind_action("jump", vec![InputBinding::Key(KeyCode::Space)]);
+        map.bind_action("light", vec![InputBinding::Gamepad(GamepadButton::South)]);
+        let mut input = InputState::with_map(map);
+        let south = || (HashSet::from([GamepadButton::South]), HashMap::new());
+        input.set_key(KeyCode::Space, true);
+
+        input.set_focused(false);
+        let (buttons, axes) = south();
+        input.set_gamepad_state(buttons, axes);
+        input.evaluate_frame();
+        assert!(!input.is_action_pressed("jump"));
+        assert!(!input.is_action_pressed("light"));
+
+        input.set_focused(true);
+        let (buttons, axes) = south();
+        input.set_gamepad_state(buttons, axes);
+        input.evaluate_frame();
+        assert!(input.is_action_pressed("light"));
     }
 }

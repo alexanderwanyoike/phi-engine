@@ -10,7 +10,12 @@ fn fixture(name: &str) -> PathBuf {
 }
 
 fn run_screenshot(project: &str) -> (Output, PathBuf) {
-    let picture = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{project}.png"));
+    run_screenshot_with(project, project, &[])
+}
+
+/// `name` keeps the pictures of tests that run at the same time apart.
+fn run_screenshot_with(project: &str, name: &str, options: &[&str]) -> (Output, PathBuf) {
+    let picture = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}.png"));
     let _ = std::fs::remove_file(&picture);
     let output = Command::new(env!("CARGO_BIN_EXE_phi"))
         .arg("run")
@@ -19,9 +24,17 @@ fn run_screenshot(project: &str) -> (Output, PathBuf) {
         .arg(&picture)
         .arg("--frames")
         .arg("10")
+        .args(options)
         .output()
         .expect("the phi binary runs");
     (output, picture)
+}
+
+/// The width and height in the IHDR chunk, which is first in each PNG file.
+fn png_size(picture: &Path) -> (u32, u32) {
+    let bytes = std::fs::read(picture).expect("the picture");
+    let number = |at: usize| u32::from_be_bytes(bytes[at..at + 4].try_into().expect("4 bytes"));
+    (number(16), number(20))
 }
 
 #[test]
@@ -46,4 +59,98 @@ fn a_run_with_no_script_error_saves_the_picture() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
     assert!(picture.is_file(), "no picture at {}", picture.display());
+}
+
+#[test]
+fn the_size_option_sets_the_size_of_the_picture() {
+    let (output, picture) =
+        run_screenshot_with("screenshot_ok", "size_option", &["--size", "96x48"]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
+    assert_eq!(png_size(&picture), (96, 48));
+}
+
+#[test]
+fn a_wrong_size_stops_the_run_with_a_clear_error() {
+    // The headless renderer makes no picture smaller than 16 pixels on a side.
+    for size in ["96", "96x", "0x48", "8x48", "wide"] {
+        let (output, picture) =
+            run_screenshot_with("screenshot_ok", "wrong_size", &["--size", size]);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "--size {size}, stderr: {stderr}"
+        );
+        assert!(
+            stderr.contains("WIDTHxHEIGHT"),
+            "--size {size} gave no clear error: {stderr}"
+        );
+        assert!(!picture.exists(), "--size {size} made a picture");
+    }
+}
+
+#[test]
+fn a_missing_font_in_the_project_stops_the_run_with_its_path_and_the_cause() {
+    let (output, picture) = run_screenshot("missing_font");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "stderr: {stderr}");
+    let font = fixture("missing_font").join("fonts/Missing.ttf");
+    assert!(
+        stderr.contains(&font.display().to_string()),
+        "no font path in stderr: {stderr}"
+    );
+    // The operating system gives the cause, and its words differ on each system, but not its number.
+    assert!(
+        stderr.contains("(os error 2)"),
+        "no cause in stderr: {stderr}"
+    );
+    assert!(!picture.exists(), "the run made a picture");
+}
+
+/// The colour of the oil bar fill and the default text colour of the HUD fixture, as sRGB bytes.
+const OIL: [u8; 3] = [217, 138, 79];
+const TEXT: [u8; 3] = [242, 238, 230];
+
+fn is_near(pixel: &image::Rgba<u8>, color: [u8; 3]) -> bool {
+    pixel.0[..3]
+        .iter()
+        .zip(color)
+        .all(|(&channel, wanted)| channel.abs_diff(wanted) <= 3)
+}
+
+/// The number of pixels of the colour in each row of the picture.
+fn row_counts(picture: &image::RgbaImage, color: [u8; 3]) -> Vec<usize> {
+    picture
+        .rows()
+        .map(|row| row.filter(|pixel| is_near(pixel, color)).count())
+        .collect()
+}
+
+#[test]
+fn a_hud_from_a_script_shows_its_text_and_bars_at_the_scale_of_the_size_option() {
+    // The bar is 400 UI units wide and half full.
+    for (size, scale) in [
+        ("1280x720", 0.75),
+        ("1920x1080", 1.0),
+        ("2560x1440", 2560.0 / 1920.0),
+    ] {
+        let (output, path) =
+            run_screenshot_with("ui_hud", &format!("ui_hud_{size}"), &["--size", size]);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(0), "{size}, stderr: {stderr}");
+        let picture = image::open(&path).expect("a PNG picture").to_rgba8();
+
+        let oil = row_counts(&picture, OIL);
+        let filled = *oil.iter().max().unwrap();
+        let expected = 200.0 * scale;
+        assert!(
+            (filled as f32 - expected).abs() <= 2.0,
+            "{size}: the filled part is {filled} pixels and not {expected}"
+        );
+
+        let bar_top = oil.iter().position(|&count| count == filled).unwrap();
+        let text: usize = row_counts(&picture, TEXT)[..bar_top].iter().sum();
+        assert!(text > 100, "{size}: no text above the bar");
+    }
 }

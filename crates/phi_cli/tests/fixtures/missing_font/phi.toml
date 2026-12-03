@@ -1,0 +1,11 @@
+[project]
+name = "missing_font"
+entry_scene = "scenes/main.scene.json"
+scripts_entry = "scripts/index.ts"
+
+[window]
+width = 64
+height = 64
+
+[ui]
+fonts = ["fonts/Missing.ttf"]

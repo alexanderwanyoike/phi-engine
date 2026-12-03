@@ -1,13 +1,25 @@
 use std::collections::HashMap;
 
 use phi_audio::{PlaySoundEvent, SoundEffect};
-use phi_core::{Color, Entity, Name, Quat, Tag, Transform2D, Transform3D, Vec2, Vec3, World};
+use phi_core::{
+    Color, Entity, Name, PauseReason, Quat, Tag, Time, Transform2D, Transform3D, Vec2, Vec3, World,
+};
 use phi_input::InputSnapshot;
 use phi_scene::{
-    apply_scene_command, Camera2D, Camera3D, HudBar, HudOverlay, Material3D, Mesh3D, MeshShape3D,
-    PointLight, PostProcessPatch, SceneCommand, ScriptComponents, Shape2D, Sprite2D,
+    apply_scene_command, Camera2D, Camera3D, Material3D, Mesh3D, MeshShape3D, PointLight,
+    PostProcessPatch, SceneCommand, SceneLibrary, ScriptComponents, Shape2D, Sprite2D,
 };
+use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+use crate::command_error::CommandError;
+use crate::quit_control::QuitControl;
+use crate::scene_change::SceneChange;
+use crate::script_ui::ScriptUi;
+use crate::ui_command_error::UiCommandError;
+use crate::wire_ui_create::WireUiCreate;
+use crate::wire_viewport::WireViewport;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct WireTransform2D {
@@ -90,29 +102,21 @@ pub struct StepPayload<'a> {
     pub fixed_dt: f32,
     pub elapsed: f64,
     pub frame: u64,
+    pub paused: bool,
+    pub pause_reason: Option<PauseReason>,
     pub input: InputSnapshot,
+    pub viewport: WireViewport,
+    /// The element events of this frame. Only the update phase gets them, so that each
+    /// event reaches the scripts once, also while the game is paused.
+    pub ui_events: Vec<UiEvent>,
+    /// The host can close the game, so `Game.quit()` works.
+    pub can_quit: bool,
     /// The current data of the entities that the scripts have not accepted, in ID order.
     pub new_entities: Vec<WireEntity<'a>>,
     /// All the entities in the world, so that the scripts can find the removed ones.
     pub live_ids: Vec<i64>,
     /// The last step failed, so the world may not have its changes.
     pub last_step_failed: bool,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct WireHudBar {
-    pub x: f32,
-    pub y: f32,
-    pub width: f32,
-    pub height: f32,
-    pub fill: f32,
-    pub color: [f32; 4],
-    #[serde(default = "default_hud_bg")]
-    pub bg_color: [f32; 4],
-}
-
-fn default_hud_bg() -> [f32; 4] {
-    [0.06, 0.07, 0.08, 0.82]
 }
 
 #[derive(Debug, Deserialize)]
@@ -173,13 +177,26 @@ pub enum RuntimeCommand {
         #[serde(default)]
         exposure: Option<f32>,
     },
-    SetHud {
-        bars: Vec<WireHudBar>,
-        #[serde(default)]
-        status_title: Option<String>,
-    },
     PlaySound {
         sound: String,
+    },
+    SetPaused {
+        paused: bool,
+    },
+    SetTextScale {
+        scale: f32,
+    },
+    Quit,
+    ChangeScene {
+        path: String,
+    },
+    UiCreate(WireUiCreate),
+    UiUpdate {
+        id: ElementId,
+        props: Map<String, Value>,
+    },
+    UiRemove {
+        id: ElementId,
     },
     Log {
         message: String,
@@ -292,13 +309,17 @@ pub fn live_script_ids(world: &World, world_to_js: &HashMap<Entity, i64>) -> Vec
         .collect()
 }
 
+/// Applies the commands in order. Gives the errors of the commands that Rust refused. The other
+/// commands still apply.
 pub fn apply_runtime_commands(
     world: &mut World,
     js_to_world: &mut HashMap<i64, Entity>,
     world_to_js: &mut HashMap<Entity, i64>,
     script_spawned: &mut Vec<Entity>,
+    ui: &mut ScriptUi,
     cmds: Vec<RuntimeCommand>,
-) {
+) -> Vec<CommandError> {
+    let mut errors = Vec::new();
     for cmd in cmds {
         match cmd {
             RuntimeCommand::Spawn {
@@ -393,39 +414,47 @@ pub fn apply_runtime_commands(
                     }),
                 );
             }
-            RuntimeCommand::SetHud { bars, status_title } => {
-                let hud = world.resource_or_default::<HudOverlay>();
-                hud.bars = bars
-                    .into_iter()
-                    .map(|b| HudBar {
-                        x: b.x,
-                        y: b.y,
-                        width: b.width,
-                        height: b.height,
-                        fill: b.fill,
-                        color: Color::rgba(b.color[0], b.color[1], b.color[2], b.color[3]),
-                        bg_color: Color::rgba(
-                            b.bg_color[0],
-                            b.bg_color[1],
-                            b.bg_color[2],
-                            b.bg_color[3],
-                        ),
-                    })
-                    .collect();
-                if let Some(title) = status_title {
-                    hud.status_title = title;
-                }
-            }
             RuntimeCommand::PlaySound { sound } => {
                 if let Some(sfx) = SoundEffect::from_name(&sound) {
                     world.send_event(PlaySoundEvent(sfx));
                 }
+            }
+            RuntimeCommand::SetPaused { paused } => {
+                world.resource_or_default::<Time>().paused = paused.then_some(PauseReason::Game);
+            }
+            RuntimeCommand::SetTextScale { scale } => {
+                let viewport = world.resource_or_default::<UiViewport>();
+                let error = viewport.set_text_scale(scale).err();
+                errors.extend(error.map(|error| UiCommandError::from(error).into()));
+            }
+            RuntimeCommand::Quit => world.resource_or_default::<QuitControl>().request(),
+            RuntimeCommand::ChangeScene { path } => {
+                match world.resource_or_default::<SceneLibrary>().get(&path) {
+                    Ok(scene) => {
+                        let scene = SceneChange(scene.clone());
+                        world.insert_resource(scene);
+                    }
+                    Err(error) => errors.push(error.into()),
+                }
+            }
+            RuntimeCommand::UiCreate(create) => {
+                let tree = world.resource_or_default::<UiTree>();
+                errors.extend(ui.create(tree, create).err().map(CommandError::from));
+            }
+            RuntimeCommand::UiUpdate { id, props } => {
+                let tree = world.resource_or_default::<UiTree>();
+                errors.extend(ui.update(tree, id, props).err().map(CommandError::from));
+            }
+            RuntimeCommand::UiRemove { id } => {
+                let tree = world.resource_or_default::<UiTree>();
+                errors.extend(ui.remove(tree, id).err().map(CommandError::from));
             }
             RuntimeCommand::Log { message } => {
                 tracing::info!(target: "phi_script", "{message}");
             }
         }
     }
+    errors
 }
 
 fn apply_entity_components(

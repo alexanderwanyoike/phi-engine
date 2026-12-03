@@ -1,0 +1,16 @@
+[project]
+name = "Scene Change"
+entry_scene = "scenes/first.scene.json"
+
+[post_process]
+bloom_enabled = false
+bloom_threshold = 1.0
+bloom_intensity = 0.7
+bloom_knee = 0.3
+exposure = 1.4
+saturation = 0.5
+vibrance = 0.0
+contrast = 1.0
+
+[input.actions]
+next = [{ device = "key", code = "N" }]

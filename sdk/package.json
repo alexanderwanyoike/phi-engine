@@ -1,6 +1,6 @@
 {
   "name": "phi-engine",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "TypeScript SDK for games made with Phi Engine",
   "license": "MIT OR Apache-2.0",
   "repository": {
@@ -10,10 +10,16 @@
   },
   "type": "module",
   "files": [
-    "*.ts",
+    "**/*.ts",
     "README.md"
   ],
   "exports": {
-    ".": "./index.ts"
+    "./audio": "./audio/index.ts",
+    "./game": "./game/index.ts",
+    "./input": "./input/index.ts",
+    "./math": "./math/index.ts",
+    "./render": "./render/index.ts",
+    "./scene": "./scene/index.ts",
+    "./ui": "./ui/index.ts"
   }
 }

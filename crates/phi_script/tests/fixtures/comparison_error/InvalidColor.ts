@@ -1,4 +1,6 @@
-import { Color, Component, Time } from "../../../../../sdk";
+import { Time } from "phi-engine/game";
+import { Color } from "phi-engine/math";
+import { Component } from "phi-engine/scene";
 
 /** Moves and has no colour in frame 2, and has a colour again from frame 3. */
 export class InvalidColor extends Component {

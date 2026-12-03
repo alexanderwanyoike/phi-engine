@@ -33,16 +33,16 @@ yarn install
 cargo run -p phi_cli -- run examples/lampwarden
 ```
 
-The first build takes longer than later builds. When the window opens, use these controls:
+The first build takes longer than later builds. The game starts at the title. Select Start with the arrow keys and Enter, or click it. Settings has the text size. In the game, use these controls:
 
-| Control                                          | What it does                                          |
-| ------------------------------------------------ | ----------------------------------------------------- |
-| WASD or arrow keys                               | Move                                                  |
-| Hold Shift                                       | Sprint. This uses more oil.                           |
-| Hold Space near a lamp                           | Light the lamp. This also uses oil.                   |
-| Release Space, then press it again after the end | Start the night again, or start a new game if you won |
+| Control                        | What it does                                          |
+| ------------------------------ | ----------------------------------------------------- |
+| WASD or arrow keys, left stick | Move                                                  |
+| Hold Shift, or hold B          | Sprint. This uses more oil.                           |
+| Hold Space, or hold A          | Light the lamp in reach. This also uses oil.          |
+| Escape, or Start               | Pause the game. Select Resume, or press Escape again. |
 
-Light all five lamps at the same time to bring the dawn. Go back to the fire to fill your lantern. The window title gives the messages of the game, because Phi cannot show text on the screen yet.
+Light all five lamps at the same time to bring the dawn. Go back to the fire to fill your lantern. The HUD in the top-left corner shows the night, your oil and the lamps that burn. The HUD in the top-right corner shows the controls of the keyboard or the gamepad that you used last. Near a lamp that you can light, a prompt at the bottom of the screen tells you which button to hold, and its bar fills while you hold it. At the end of a night, a screen shows the result. Select Next night, Play again or Title. The pause menu also has Settings, Restart and Title.
 
 ## Set up the project
 
@@ -95,7 +95,7 @@ This command runs 60 frames without a window and saves the last one:
 cargo run -p phi_cli -- run examples/lampwarden --screenshot lampwarden.png --frames 60
 ```
 
-The image uses the window size in `phi.toml`. The width and height cannot be more than 2048 pixels.
+The image uses the window size in `phi.toml`. Add `--size 1920x1080` to save the image at a different size.
 
 ::: warning Check the display scale
 The limit for a window is also 2048 physical pixels. The display scale changes the number of physical pixels. At 200% scale, a 1280 by 800 window needs 2560 by 1600 physical pixels. Phi can stop if the window is larger than the limit.

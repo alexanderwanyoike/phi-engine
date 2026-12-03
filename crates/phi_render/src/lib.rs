@@ -1,5 +1,5 @@
 //! Cross-platform `wgpu` 2D + 3D HDR rendering pipeline with physically-based 5-level
-//! mip-chain bloom, ACES filmic tonemapping, vibrance/saturation grading, HUD overlays,
+//! mip-chain bloom, ACES filmic tonemapping, vibrance/saturation grading, interface elements,
 //! and headless PNG capture.
 
 mod gpu;
@@ -7,6 +7,14 @@ mod headless;
 mod mesh_gen;
 mod pass_3d;
 mod pipeline_hdr;
+mod png_file;
+mod readback;
+mod surface_formats;
+mod ui_pass;
+mod ui_screen_uniform;
+mod ui_shape_instance;
+mod ui_text;
+mod ui_text_error;
 mod windowed;
 
 pub use headless::HeadlessRenderer;
@@ -25,10 +33,14 @@ pub enum RenderError {
     Surface(#[from] wgpu::SurfaceError),
     #[error("failed to create surface: {0}")]
     CreateSurface(#[from] wgpu::CreateSurfaceError),
+    #[error("the GPU adapter cannot draw to the window surface")]
+    UnsupportedSurface,
     #[error("failed to save image: {0}")]
     Image(#[from] image::ImageError),
     #[error("GPU readback failed")]
     ReadbackFailed,
+    #[error("the GPU readback needs a frame with 8-bit RGBA or BGRA pixels, not {0:?}")]
+    ReadbackFormat(wgpu::TextureFormat),
 }
 
 #[cfg(test)]
@@ -50,8 +62,10 @@ mod tests {
         world.insert_component(e, Transform2D::from_xy(0.0, 0.0).with_scale(2.5, 2.5));
         world.insert_component(e, Sprite2D::neon(Color::NEON_CYAN, 3.2, Shape2D::Circle));
 
-        let renderer = HeadlessRenderer::new(320, 180).expect("headless wgpu init");
-        let pixels = renderer.render_to_rgba8(&world).expect("render 2d frame");
+        let mut renderer = HeadlessRenderer::new(320, 180).expect("headless wgpu init");
+        let pixels = renderer
+            .render_to_rgba8(&mut world)
+            .expect("render 2d frame");
         assert_eq!(pixels.len(), 320 * 180 * 4);
 
         let center_idx = ((90 * 320) + 160) * 4;
@@ -71,9 +85,9 @@ mod tests {
         let mut world = World::new();
         world.insert_resource(Camera2D::default());
         world.insert_resource(PostProcessSettings::default());
-        let renderer = HeadlessRenderer::new(32, 32).expect("headless wgpu init");
+        let mut renderer = HeadlessRenderer::new(32, 32).expect("headless wgpu init");
         let path = std::env::temp_dir().join(format!("phi-screenshot-{}.jpg", std::process::id()));
-        assert!(renderer.render_to_png(&world, &path).is_err());
+        assert!(renderer.render_to_png(&mut world, &path).is_err());
         let _ = std::fs::remove_file(&path);
     }
 
@@ -102,8 +116,10 @@ mod tests {
         );
         world.insert_component(orb, PointLight::new(Color::NEON_MAGENTA, 8.0, 14.0));
 
-        let renderer = HeadlessRenderer::new(320, 180).expect("headless wgpu init");
-        let pixels = renderer.render_to_rgba8(&world).expect("render 3d frame");
+        let mut renderer = HeadlessRenderer::new(320, 180).expect("headless wgpu init");
+        let pixels = renderer
+            .render_to_rgba8(&mut world)
+            .expect("render 3d frame");
         let center_idx = ((90 * 320) + 160) * 4;
         let (r, g, b) = (
             pixels[center_idx],

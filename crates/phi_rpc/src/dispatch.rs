@@ -3,7 +3,7 @@ use phi_input::InputState;
 use phi_render::HeadlessRenderer;
 use phi_scene::{
     apply_scene_command, export_scene, load_scene_into_world, snapshot_entities, Camera2D,
-    Camera3D, PostProcessPatch, PostProcessSettings, SceneCommand, SpawnEntityArgs,
+    Camera3D, PostProcessPatch, PostProcessSettings, ProjectPath, SceneCommand, SpawnEntityArgs,
     SpawnMesh3DArgs, UpdateEntityArgs,
 };
 use serde::Deserialize;
@@ -40,13 +40,13 @@ impl RpcDispatcher {
         }
     }
 
-    fn ensure_renderer(&mut self) -> Result<&HeadlessRenderer, String> {
+    fn ensure_renderer(&mut self) -> Result<&mut HeadlessRenderer, String> {
         if self.renderer.is_none() {
             let r = HeadlessRenderer::new(self.capture_width, self.capture_height)
                 .map_err(|e| e.to_string())?;
             self.renderer = Some(r);
         }
-        Ok(self.renderer.as_ref().expect("renderer just initialized"))
+        Ok(self.renderer.as_mut().expect("renderer just initialized"))
     }
 
     pub fn dispatch(
@@ -130,9 +130,11 @@ impl RpcDispatcher {
                     .get("path")
                     .and_then(|v| v.as_str())
                     .ok_or_else(|| "missing string field 'path'".to_string())?;
+                // Check the path before Phi uses it, so that a client cannot test for files outside.
+                let project_path = ProjectPath::new(path).map_err(|e| e.to_string())?;
                 let document = self
                     .project
-                    .read_scene(std::path::Path::new(path))
+                    .read_scene(&project_path)
                     .map_err(|e| e.to_string())?;
                 let entities = load_scene_into_world(&mut app.world, &document);
                 Ok(json!({ "loaded_entities": entities.len(), "path": path }))
@@ -150,7 +152,7 @@ impl RpcDispatcher {
                     .map_err(|e| format!("invalid capture args: {e}"))?;
                 let renderer = self.ensure_renderer()?;
                 let png = renderer
-                    .render_to_png_bytes(&app.world)
+                    .render_to_png_bytes(&mut app.world)
                     .map_err(|e| e.to_string())?;
                 let (width, height) = renderer.dimensions();
                 let out_path = self

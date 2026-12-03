@@ -41,16 +41,18 @@ Your lantern uses oil all the time. Go back to the fire to fill it. Glooms take 
 </div>
 
 <div class="frames">
+<GameFrame src="/play/lampwarden/" title="Lampwarden">
 <figure>
-<img src="/lampwarden/three.webp" width="1600" height="1000" loading="lazy" alt="The warden stands beside a burning lamp with a Gloom near it. Three of the five lamp markers are on." />
+<img src="/lampwarden/three.webp" width="1600" height="1000" loading="lazy" alt="The warden stands beside a burning lamp with a Gloom near it. At the top left, three of the five lamp bars are lit." />
 <figcaption>The bars at the top left show the oil and the lamps. Here, three lamps are burning.</figcaption>
 </figure>
+</GameFrame>
 <figure>
 <img src="/lampwarden/start.webp" width="1200" height="750" loading="lazy" alt="The warden stands beside the fire in a dark courtyard. No lamps are burning." />
 <figcaption>The start of the first night</figcaption>
 </figure>
 <figure>
-<img src="/lampwarden/dawn.webp" width="1200" height="750" loading="lazy" alt="The courtyard is bright. All five lamp markers are on." />
+<img src="/lampwarden/dawn.webp" width="1200" height="750" loading="lazy" alt="The courtyard is bright. At the top left, all five lamp bars are lit." />
 <figcaption>The first dawn</figcaption>
 </figure>
 
@@ -108,6 +110,8 @@ You can read all the project files as text and compare their changes in Git. You
 - Bloom, exposure and colour controls
 - Keyboard and mouse controls
 - Image capture without a window
+- Text, menus and a HUD
+- Browser builds with WebGL2
 
 </div>
 
@@ -118,9 +122,7 @@ You can read all the project files as text and compare their changes in Git. You
 - Textures and model files
 - Shadows and 3D anti-aliasing
 - Physics
-- Text on the screen
 - A visual editor
-- Browser builds
 
 </div>
 </section>
@@ -132,7 +134,7 @@ You can read all the project files as text and compare their changes in Git. You
 
 Install Rust, Bun, Node.js and Yarn first. The [guide](./guide) lists the packages that Ubuntu and Debian need.
 
-Move with WASD or the arrow keys. Hold Shift to sprint, and hold Space near a lamp to light it. You cannot play the game in a browser yet.
+Move with WASD or the arrow keys. Hold Shift to sprint, and hold Space near a lamp to light it.
 
 </div>
 

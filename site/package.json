@@ -6,16 +6,19 @@
   "scripts": {
     "reference": "typedoc",
     "dev": "yarn reference && vitepress dev",
+    "build:game": "cargo run --locked -q -p phi_cli -- build --web ../examples/lampwarden --out public/play/lampwarden",
     "build": "yarn reference && vitepress build",
     "preview": "vitepress preview",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "yarn reference && eslint .",
-    "typecheck": "yarn reference && tsc --noEmit && tsc -p tsconfig.scripts.json"
+    "typecheck": "yarn reference && tsc --noEmit && tsc -p tsconfig.scripts.json",
+    "test": "playwright test"
   },
   "devDependencies": {
     "@fontsource-variable/hanken-grotesk": "5.3.0",
     "@fontsource/ibm-plex-mono": "5.3.0",
+    "@playwright/test": "1.65.1",
     "@shikijs/themes": "2.5.0",
     "@types/node": "22.20.7",
     "eslint": "9.39.5",

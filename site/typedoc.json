@@ -1,6 +1,14 @@
 {
   "$schema": "https://typedoc.org/schema.json",
-  "entryPoints": ["../sdk/index.ts"],
+  "entryPoints": [
+    "../sdk/audio/index.ts",
+    "../sdk/game/index.ts",
+    "../sdk/input/index.ts",
+    "../sdk/math/index.ts",
+    "../sdk/render/index.ts",
+    "../sdk/scene/index.ts",
+    "../sdk/ui/index.ts"
+  ],
   "tsconfig": "./tsconfig.scripts.json",
   "plugin": ["typedoc-plugin-markdown", "typedoc-vitepress-theme"],
   "out": "./reference",

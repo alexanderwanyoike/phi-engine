@@ -1,17 +1,21 @@
 //! Unified `phi` CLI & game runner:
-//!   phi run <project_dir> [--screenshot out.png] [--frames N] [--mcp] [--rpc]
+//!   phi run <project_dir> [--screenshot out.png] [--frames N] [--size WxH] [--mcp] [--rpc]
 //!   phi new <dir> [--template <name>] | phi new --list
 //!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|capture|step|mcp-bridge>
+//!   phi build --web <project_dir> --out <dir>
 
 mod new_project_error;
 mod package_name;
+mod screenshot_size;
 mod templates;
+mod web_build;
 
 use std::path::{Path, PathBuf};
 
 use phi_engine::{run_project, RunMode};
 use phi_mcp::McpProxy;
 use phi_rpc::{GameLock, RpcClient, RpcSession};
+use screenshot_size::parse_screenshot_size;
 use serde_json::json;
 
 fn print_usage() {
@@ -23,10 +27,12 @@ fn print_usage() {
          \tphi new <dir> [--template <name>]   Make a project from a template (default: 2d)\n\
          \tphi new --list                      List the templates\n\
          \tphi rpc [--project <dir>] <cmd>     Control a game that uses --rpc (default: this directory)\n\
+         \tphi build --web <dir> --out <out>   Make the static files of a web game in <out>\n\
          \n\
          Run Options:\n\
          \t--screenshot <path.png>             Render a headless GPU frame and exit\n\
          \t--frames <N>                        Simulation frames before screenshot (default: 100)\n\
+         \t--size <WIDTHxHEIGHT>               Screenshot size (default: the window size in phi.toml)\n\
          \t--mcp                               Run as embedded headless MCP server over stdio\n\
          \t--rpc                               Let `phi rpc` control the game (off by default)\n\
          \n\
@@ -41,14 +47,18 @@ fn handle_run(args: &[String]) {
         std::process::exit(1);
     };
 
-    if let Err(err) = run_project(project_dir, run_mode(&args[1..])) {
+    let mode = run_mode(&args[1..]).unwrap_or_else(|err| {
+        eprintln!("{err}");
+        std::process::exit(1);
+    });
+    if let Err(err) = run_project(project_dir, mode) {
         eprintln!("Error running project '{project_dir}': {err}");
         std::process::exit(1);
     }
 }
 
-fn run_mode(args: &[String]) -> RunMode {
-    if args.iter().any(|a| a == "--mcp") {
+fn run_mode(args: &[String]) -> Result<RunMode, String> {
+    Ok(if args.iter().any(|a| a == "--mcp") {
         RunMode::McpStdio
     } else if let Some(pos) = args.iter().position(|a| a == "--screenshot") {
         let output_path = args
@@ -61,15 +71,21 @@ fn run_mode(args: &[String]) -> RunMode {
             .and_then(|i| args.get(i + 1))
             .and_then(|s| s.parse().ok())
             .unwrap_or(100);
+        let size = args
+            .iter()
+            .position(|a| a == "--size")
+            .map(|i| parse_screenshot_size(args.get(i + 1).map_or("", String::as_str)))
+            .transpose()?;
         RunMode::Screenshot {
             output_path,
             frames,
+            size,
         }
+    } else if args.iter().any(|a| a == "--rpc") {
+        RunMode::WindowedWithRpc
     } else {
-        RunMode::Windowed {
-            rpc: args.iter().any(|a| a == "--rpc"),
-        }
-    }
+        RunMode::Windowed
+    })
 }
 
 fn handle_new(args: &[String]) {
@@ -254,6 +270,17 @@ fn handle_rpc(args: &[String]) {
     }
 }
 
+fn handle_build(args: &[String]) {
+    let args = web_build::WebBuildArgs::parse(args).unwrap_or_else(|message| {
+        eprintln!("{message}\nUsage: phi build --web <project_dir> --out <dir>");
+        std::process::exit(1);
+    });
+    if let Err(err) = web_build::build(&args) {
+        eprintln!("The web build failed: {err}");
+        std::process::exit(1);
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(sub) = args.first().map(String::as_str) else {
@@ -265,6 +292,7 @@ fn main() {
         "run" => handle_run(&args[1..]),
         "new" => handle_new(&args[1..]),
         "rpc" => handle_rpc(&args[1..]),
+        "build" => handle_build(&args[1..]),
         _ => {
             print_usage();
             std::process::exit(1);
@@ -278,10 +306,16 @@ mod tests {
 
     #[test]
     fn a_normal_run_does_not_open_a_port() {
-        let mode = run_mode(&[]);
-        assert!(matches!(mode, RunMode::Windowed { rpc: false }), "{mode:?}");
+        let mode = run_mode(&[]).unwrap();
+        assert!(matches!(mode, RunMode::Windowed), "{mode:?}");
         let mode = RunMode::default();
-        assert!(matches!(mode, RunMode::Windowed { rpc: false }), "{mode:?}");
+        assert!(matches!(mode, RunMode::Windowed), "{mode:?}");
+    }
+
+    #[test]
+    fn the_rpc_option_opens_a_window_that_phi_rpc_can_control() {
+        let mode = run_mode(&["--rpc".to_owned()]).unwrap();
+        assert!(matches!(mode, RunMode::WindowedWithRpc), "{mode:?}");
     }
 
     #[test]

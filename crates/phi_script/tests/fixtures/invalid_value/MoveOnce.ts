@@ -1,4 +1,5 @@
-import { Component, Time } from "../../../../../sdk";
+import { Time } from "phi-engine/game";
+import { Component } from "phi-engine/scene";
 
 /** Moves only in frame 2, at the same time as the invalid number. */
 export class MoveOnce extends Component {

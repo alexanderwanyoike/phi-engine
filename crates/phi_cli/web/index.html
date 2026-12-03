@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{name}}</title>
+    <!-- Without an icon, the browser asks for /favicon.ico and logs the 404 as an error. -->
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="loader.css" />
+    <script type="module" src="loader.js"></script>
+  </head>
+  <body>
+    <main class="stage">
+      <img class="screenshot" src="screenshot.webp" alt="A picture from {{name}}" />
+      <canvas id="game" tabindex="0" hidden></canvas>
+      <section class="panel" id="start">
+        <h1>{{name}}</h1>
+        <noscript><p>The game needs JavaScript. Turn on JavaScript in the browser.</p></noscript>
+        <p id="no-pointer" hidden>
+          This game needs a keyboard or a gamepad. Open this page on a computer.
+        </p>
+        <button type="button" id="play" hidden>Play</button>
+        <table id="controls">
+          <caption>
+            Controls
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Control</th>
+              <th scope="col">Keyboard and mouse</th>
+              <th scope="col">Gamepad</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{controls}}
+          </tbody>
+        </table>
+      </section>
+      <section class="panel" id="loading" hidden>
+        <label for="progress">Loading the game</label>
+        <progress id="progress" value="0" tabindex="-1"></progress>
+        <p id="bytes"></p>
+      </section>
+      <section class="panel" id="error" role="alert" hidden>
+        <h2 id="error-title"></h2>
+        <p id="error-help"></p>
+        <p id="error-message"></p>
+        <button type="button" id="reload">Reload</button>
+      </section>
+    </main>
+  </body>
+</html>

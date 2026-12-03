@@ -1,0 +1,8 @@
+[project]
+name = "ui_hud"
+entry_scene = "scenes/main.scene.json"
+scripts_entry = "scripts/index.ts"
+
+[window]
+width = 1920
+height = 1080

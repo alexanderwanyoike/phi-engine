@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 
 use crate::devices::{GamepadAxis, GamepadButton, KeyCode, MouseButton};
+use crate::stick_direction::StickDirection;
 
 /// A single digital input source that can trigger a named game action or axis direction.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -11,6 +12,7 @@ pub enum InputBinding {
     Key(KeyCode),
     Mouse(MouseButton),
     Gamepad(GamepadButton),
+    GamepadStick(StickDirection),
 }
 
 /// Configuration for a continuous 1D input axis (e.g., `"move_x"`, `"turn"`, `"throttle"`).
@@ -40,6 +42,10 @@ pub struct InputMap {
     pub actions: HashMap<String, Vec<InputBinding>>,
     #[serde(default)]
     pub axes: HashMap<String, AxisConfig>,
+    /// The names of actions and axes for a player, such as "Move left and right" for
+    /// `move_x`. Tools that show the controls use them. The game does not read them.
+    #[serde(default)]
+    pub labels: HashMap<String, String>,
 }
 
 impl InputMap {

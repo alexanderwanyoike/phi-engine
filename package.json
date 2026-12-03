@@ -11,9 +11,12 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
-    "typecheck": "tsc"
+    "typecheck": "tsc && tsc -p tests/web && tsc -p crates/phi_cli/web",
+    "test:web": "cargo run --locked -q -p phi_cli -- build --web examples/lampwarden --out tests/web/page/build && scripts/build-web-test-hooks.sh tests/web/page/hooks && playwright test --config tests/web/playwright.config.ts"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "22.20.7",
     "eslint": "9.39.5",
     "eslint-config-airbnb-extended": "3.3.0",
     "eslint-config-prettier": "10.1.9",

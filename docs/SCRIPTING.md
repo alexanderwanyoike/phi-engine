@@ -7,18 +7,105 @@ Phi Engine uses an **object-oriented Component model** similar to Unity (`MonoBe
 | Stage | Frequency | Component Hook | Typical Responsibility |
 | :--- | :--- | :--- | :--- |
 | `Startup` / spawn | Once per component | `onStart()` | Initial state, spawning starting entities |
-| `FixedUpdate` | Fixed 60 Hz (`dt = 1/60`) | `onFixedUpdate(dt)` | Movement, gravity, collisions, physics |
-| `Update` | Every rendered frame | `onUpdate(dt)` | Camera smoothing, animations, hit-flash, HUD |
-| Despawn | Once before removal | `onDestroy()` | Death bursts, dropping loot, cleanup |
+| `FixedUpdate` | Fixed 60 Hz (`dt = 1/60`), never while paused | `onFixedUpdate(dt)` | Movement, gravity, collisions, physics |
+| `Update` | Every rendered frame. While paused, only on components with `runsWhenPaused` | `onUpdate(dt)` | Camera smoothing, animations, hit-flash, HUD, menus |
+| Despawn | Once before removal, also at the end of a scene | `onDestroy()` | Death bursts, dropping loot, cleanup |
 
 Each hook is optional. `Component` has no body for the hooks, so a class that extends `Component` directly must not call a hook on `super`.
 
-## Writing a Component
+### Pause
 
-Import classes and services from the `phi-engine` package. In this repository, `yarn install` at the root links it to `sdk/`:
+The `pause` action pauses a running game and resumes a game that the game paused. Its keys are Escape and Start on a gamepad, unless the game binds `pause` in `phi.toml`. While a modal layer is visible, the `pause` action does not change the pause. Escape is also `ui_back`, so the menu decides what Escape does. Escape does not close the window. A game closes with `Game.quit()` or with the close button of the window.
+
+`Game.pause()` and `Game.resume()` in `phi-engine/game` send a `set_paused` command. Rust applies it after the step, so `Game.paused` changes on the next step. If `onFixedUpdate()` pauses the game, the other fixed steps of that frame do not run. `Game.pauseReason` tells why the game is paused. It is `'game'` after `Game.pause()`, and `null` while the game runs.
+
+The window host pauses the game with the reason `'focus'` when the window or the page loses the focus, or when the player cannot see it. It also releases all keys, mouse buttons and gamepad input, because the window gets no release after it loses the focus. When the window is visible and has the focus again, the host resumes the game. It resumes only its own pause. A game that `Game.pause()` paused stays paused. If a script calls `Game.pause()` during a focus pause, the reason becomes `'game'`, and the game stays paused when the focus comes back. `Game.resume()` ends a pause of each reason. A game that runs with `phi run --rpc` does not pause for focus, so `phi rpc step` and agents can run it while the window is in the background.
+
+While the game is paused, Rust runs no `FixedUpdate` and the game time (`Time.elapsed`) does not increase. `Time.delta` still gives the frame time. `onStart()` and `onDestroy()` still run on all components. Only the components with `static runsWhenPaused = true` get `onUpdate()`, so a pause menu must set it, as this example shows. Button callbacks run on all components, also while the game is paused.
 
 ```ts
-import { Audio, Camera, Component, Input, Vector3 } from "phi-engine";
+import { Game } from "phi-engine/game";
+import { Input } from "phi-engine/input";
+import { Component } from "phi-engine/scene";
+import { Button, Column, Layer, Text, Theme } from "phi-engine/ui";
+
+export class PauseMenu extends Component {
+  static runsWhenPaused = true;
+
+  private menu!: Layer;
+
+  override onStart(): void {
+    const column = new Column({ gap: 12, padding: 32, align: "stretch", background: Theme.panel }, [
+      new Text("Paused", { size: "title" }),
+      new Button("Resume", () => Game.resume()),
+    ]);
+    if (Game.canQuit) column.add(new Button("Quit", () => Game.quit()));
+    this.menu = this.ui.add(new Layer({ anchor: "center", modal: true, visible: false }, [column]));
+  }
+
+  override onUpdate(_dt: number): void {
+    // While the menu is visible, it handles Escape, B and Start.
+    if (this.menu.visible && (Input.actionJustPressed("ui_back") || Input.actionJustPressed("pause"))) {
+      Game.resume();
+    }
+    // The window host ends a focus pause by itself, so the menu shows only in a pause of the game.
+    this.menu.visible = Game.pauseReason === "game";
+  }
+}
+```
+
+Lampwarden has a full pause menu in `PauseMenu.ts`, with Resume, Settings, Restart and Title.
+
+`Game.quit()` sends a `quit` command, and the window closes after the frame. `Game.canQuit` is true only where the host can close the game, as in a desktop window. A page cannot close its tab, so on the web `Game.canQuit` is false, and `Game.quit()` does nothing there. Show a Quit button only when `Game.canQuit` is true.
+
+### Scene Changes
+
+`Scene.change(path)` in `phi-engine/scene` changes the scene. Thus a game can have a title menu scene, a game scene and other menu scenes. A menu scene is a normal scene. Its components make the menu with `phi-engine/ui`, and a 2D or 3D background is optional.
+
+```ts
+import { Component, Scene } from "phi-engine/scene";
+import { Button, Column, Layer, Theme } from "phi-engine/ui";
+
+export class TitleMenu extends Component {
+  override onStart(): void {
+    const column = new Column({ gap: 12, padding: 32, align: "stretch", background: Theme.panel }, [
+      new Button("Start", () => Scene.change("scenes/courtyard.scene.json")),
+    ]);
+    this.ui.add(new Layer({ anchor: "center" }, [column]));
+  }
+}
+```
+
+- `Scene.change()` sends a `change_scene` command. Rust changes the scene at the start of the next frame, so all components finish the frame, and the player sees the full old scene in that frame. If the scripts ask for more than one scene in a frame, the last valid scene loads.
+- Each component of the old scene gets `onDestroy()` once. An entity that an `onDestroy()` spawns at this time never starts. If an `onDestroy()` throws, the other components still get `onDestroy()`, and the script error gives the first error. A `Scene.change()` in `onDestroy()` at this time does nothing, because the scene already changes. Then Rust removes all entities, also the entities that scripts spawned, and all interface elements. Rust loads the new scene, and the scripts get its entities in the first step of the same frame, as at the start of the game. Thus the first frame of the new scene shows the elements that its `onStart()` makes.
+- A pause of the game ends. A focus pause stays, because the window host ends it when the window has the focus again.
+- The path must be a relative path in the project, without `..`. Rust checks it with the same rule as `scene.load` in RPC. A path outside the project, or a path that has no scene, gives a script error, and the scene does not change.
+- The scenes of a project are the `.scene.json` files in the folder of the entry scene. `phi build --web` puts the same files in the web build.
+- The text scale of the player, the input map and the post-process of `phi.toml` stay. The state of the components goes. The scripts do not load again, so the values of module variables stay.
+- Lampwarden starts at `scenes/title.scene.json`. Its `TitleMenu` starts the game scene, and the `PauseMenu` and the dawn, win and loss screens of `NightResult` go back to the title.
+
+## Writing a Component
+
+Import each name from its module of the `phi-engine` package. In this repository, `yarn install` at the root links the package to `sdk/`:
+
+| Module | Exports |
+| :--- | :--- |
+| `phi-engine/scene` | `Component`, `Entity`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight` and their types, such as `EntityBlueprint`, `SceneAccessor` and `SceneService` |
+| `phi-engine/math` | `Vector2`, `Vector3`, `Color` |
+| `phi-engine/game` | `Game`, `Time` and the type `PauseReason` |
+| `phi-engine/input` | `Input` and the type `InputDevice` |
+| `phi-engine/audio` | `Audio`, `SoundName` |
+| `phi-engine/render` | `Camera`, `PostProcess` |
+| `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
+
+The package root `phi-engine` exports nothing. ESLint refuses an import of the package root and a relative import of the `sdk/` folder. Each module has its own folder in `sdk/`, with one class in each file. The `exports` map in `sdk/package.json` lists only the `index.ts` file of each module, so the runtime in `sdk/runtime/` and the wire types stay internal.
+
+```ts
+import { Audio } from "phi-engine/audio";
+import { Input } from "phi-engine/input";
+import { Vector3 } from "phi-engine/math";
+import { Camera } from "phi-engine/render";
+import { Component } from "phi-engine/scene";
 
 export class HoverCraftController extends Component {
   public maxSpeed = 13.0;
@@ -45,24 +132,172 @@ export class HoverCraftController extends Component {
 }
 ```
 
-The SDK also exports service types such as `InputService` and `CameraService`. Use them as TypeScript types.
+Each module except `phi-engine/math` also exports the type of its service, such as `InputService` and `CameraService`. Use them as TypeScript types.
 
 `getComponent()` and `scene.findAllWith()` also accept an abstract base class, typed as `ComponentClass`. They find the components that are instances of that class. For example, Neon Survivors finds each `Hittable`.
 
 Register all component classes in `scripts/index.ts` via `registerComponents({ ... })`, then attach them to entities in `scenes/main.scene.json` with exported `props` or spawn them at runtime via `this.scene.spawn({ ..., components: [{ type: MyComponent, props: { ... } }] })`.
 
+## Interface Elements
+
+`phi-engine/ui` makes HUDs and menus from elements. A `Layer` is the root of a tree. `Row` and `Column` hold other elements. The controls `Button`, `Toggle`, `Slider` and `Choice` hold their label. `Text`, `Bar`, `Icon` and `Spacer` are the leaves.
+
+```ts
+import { Color } from "phi-engine/math";
+import { Component } from "phi-engine/scene";
+import { Bar, Column, Layer, Text, Theme } from "phi-engine/ui";
+
+export class StatusDisplay extends Component {
+  public lanternLevel = 1;
+  private oil!: Bar;
+  private night!: Text;
+
+  override onStart(): void {
+    const panel = new Column({ gap: 8, padding: 16, background: Theme.panel });
+    this.night = panel.add(new Text("Night 1 of 3", { size: "heading" }));
+    this.oil = panel.add(new Bar({ value: 1, width: 320, fill: new Color(0.85, 0.54, 0.31) }));
+    this.ui.add(new Layer({ anchor: "top-left" }, [panel]));
+  }
+
+  override onUpdate(_dt: number): void {
+    this.oil.value = this.lanternLevel; // Phi sends the value only when it changes.
+  }
+}
+```
+
+- `this.ui` belongs to the component. The component owns the layers that it adds with `this.ui.add()`. Phi removes them when the component is destroyed, after `onDestroy()`. A component cannot add an element that is in the tree of another component.
+- `add()` returns the element that it adds, with its type. `remove()` removes an element and its children.
+- Phi sends an element to Rust only after it is in a layer that `this.ui` holds. After that, Phi sends a property only when its value changes. All the changes to one element in one step go in one command. A value that changes and then changes back in the same step sends nothing.
+- Lengths are in UI units. A UI unit is one pixel on a 1920 by 1080 window. `this.ui.viewport` gives the window size in UI units, the scale and the text scale of the player.
+- A number property must be finite. A setter gives an error for `NaN` or `Infinity`, so the error points to the script line.
+- Colours are sRGB, as in CSS. A colour property gives a copy, so set a new `Color` to change it.
+- `Theme` gives the default colours and sizes of new elements. Change it at the start of the game.
+- When the scripts reload, Rust removes all the elements that the scripts made.
+- The window title is the project name, and it does not change during a game. Show messages with `Text` elements.
+- The examples show their HUDs with these elements. See `StatusDisplay.ts` in Lampwarden, `PlayerHud.ts` in Neon Survivors and `CraftHud.ts` in Crystal Runner. Lampwarden also names the controls of `Input.lastDevice` in `ControlHelp.ts`, and shows a prompt with a bar that fills while the player holds the light button in `LightPrompt.ts`.
+
+### Buttons and Focus
+
+`new Button(label, onPress, { disabled })` makes a button. The player presses the button that has the focus with the `ui_accept` action, or clicks it. A click presses a button only when the press and the release of the left mouse button are both on that button. Phi calls `onPress` in the next update step, before `onUpdate()`, and only on the button that the player pressed. A disabled button cannot take the focus and cannot be pressed. `label`, `disabled`, `background` and `onPress` can change at any time.
+
+`phi_ui` adds these actions to the input map when the game does not bind them in `phi.toml`:
+
+| Action | Keyboard | Gamepad |
+| :--- | :--- | :--- |
+| `ui_up`, `ui_down`, `ui_left`, `ui_right` | Arrow keys | D-pad and left stick |
+| `ui_accept` | Enter, Space | South (A) |
+| `ui_back` | Escape | East (B) |
+| `pause` | Escape | Start |
+
+- The direction actions move the focus to the nearest control in that direction. At the last control, the focus stays. The first press of a direction gives the focus to the first control. On a focused slider or choice, left and right change the value and do not move the focus.
+- A held key or a held stick moves the focus again after 0.4 s, and then each 0.12 s.
+- A tap that goes down and up inside one frame is not lost. In that frame the action is pressed and `Input.actionJustPressed()` is true, and in the next frame `Input.actionJustReleased()` is true. Thus a quick tap moves the focus and presses a button. In a browser, a gamepad tap must last until the next frame, because the browser reads the gamepads once in each frame.
+- Tab and Shift+Tab are never UI keys. In a browser they move the focus out of the canvas, so the canvas is not a keyboard trap. The desktop uses the same keys.
+- When the mouse moves over a control, that control gets the focus. A mouse that does not move does not change the focus.
+- While a modal layer is visible, only the controls of the top modal layer can take the focus, and the first one gets it. The scripts do not see the game actions and axes. An action that the player holds while the modal layer is visible stays hidden until the player releases it, so the press that selects Resume does not also act in the game. The UI actions and `pause` stay visible.
+- The focused control has a ring with a width of 3 units and a gap of 3 units, in `#F2C46B`. The shape shows the focus, so the player does not need to see its colour.
+- An action can use a direction of a stick in `phi.toml`, as in `{ device = "gamepad_stick", code = "LeftStickUp" }`.
+- `Input.lastDevice` is `keyboard`, `mouse` or `gamepad`. It is the device of the last press or move of the player. It is `keyboard` before any input. Use it to show the control help of that device.
+
+### Toggles, Sliders and Choices
+
+```ts
+import { Component } from "phi-engine/scene";
+import { Button, Choice, Column, Layer, Settings, Slider, Toggle } from "phi-engine/ui";
+
+const TEXT_SCALES = [1, 1.5, 2];
+
+export class SettingsMenu extends Component {
+  static runsWhenPaused = true;
+
+  override onStart(): void {
+    this.ui.add(
+      new Layer({ anchor: "center", modal: true }, [
+        new Column({ gap: 12, padding: 32, align: "stretch" }, [
+          new Toggle("Subtitles", (on) => this.showSubtitles(on), { value: true }),
+          new Slider("Music volume", (volume) => this.setVolume(volume), {
+            min: 0,
+            max: 100,
+            step: 10,
+            value: 80,
+          }),
+          new Choice("Text size", ["100%", "150%", "200%"], (selected) => {
+            Settings.textScale = TEXT_SCALES[selected] ?? 1;
+          }),
+          new Button("Back", () => this.close()),
+        ]),
+      ]),
+    );
+  }
+}
+```
+
+- `new Toggle(label, onChange, { value })` is on or off. A check mark in its box shows that it is on, so the player does not need to see a colour. Accept or a click changes it.
+- `new Slider(label, onChange, { min, max, step, value, width })` has a value from `min` to `max`. Left and right change the value by `step`, and stop at the ends. A press on the track sets the value at the nearest step, and each move of the mouse until the release sets it again. The thumb on the track shows the value.
+- `new Choice(label, options, onChange, { selected })` selects one option of a list. It shows the selected option between two arrows, and it is as wide as its widest option. Left and right select the option before or after it. A click on an arrow does the same. The list does not wrap, and an end has no arrow.
+- When the player changes a control, Rust sends a change event with the new value. Phi sets the new value on the control and calls `onChange` in the next update step, before `onUpdate()`. Until then, the control keeps its old value. A script can also set `value` or `selected`. This sends a change to Rust, but it does not call `onChange`.
+- A slider needs `min` less than `max`, `step` more than 0, and a `value` from `min` to `max`. A choice needs at least one option and a `selected` index of an option. A setter gives an error for other values, and Rust also refuses them.
+- `label`, `background`, `color` (the marks that show the value), `onChange` and the values can change at any time. A slider also has `track` for the empty part of its track. `Theme.buttonBackground`, `Theme.sliderTrack` and `Theme.sliderWidth` give the defaults.
+- `contrast_report()` checks the box of a toggle and the thumb of a slider against their background, and the fill of a slider against its track, at 3:1. It checks the option and the arrows of a choice at 4.5:1, as body text.
+
+### Text Size
+
+`Settings.textScale` is the text size that the player selects, from 1 to 2. All text in the interface grows by this scale, and the layout makes the elements larger for it. A setter with a value outside 1 to 2 gives an error. Rust keeps the scale in `UiViewport`, so it stays when the scripts reload or the scene changes. After a script sets it, `Settings.textScale` gives the new value at once, and `this.ui.viewport.textScale` gives it from the next step.
+
+### Interface Commands
+
+| Direction | Message | Content |
+| :--- | :--- | :--- |
+| Script to Rust | `ui_create` | `id`, `parent` (null for a layer), `owner`, `kind` and all the `props` of the kind |
+| Script to Rust | `ui_update` | `id` and only the `props` that changed |
+| Script to Rust | `ui_remove` | `id`. Rust also removes the children |
+| Rust to script | `viewport` in the step data | `width` and `height` in UI units, `scale` and `text_scale` |
+| Rust to script | `ui_events` in the step data of the update phase | A list of `{ id, kind: "press" }` and `{ id, kind: "change", value }`. The value is a boolean for a toggle, a number for a slider and an option index for a choice |
+| Script to Rust | `set_text_scale` | `scale`, from 1 to 2 |
+| Script to Rust | `set_paused` | `paused`, true or false |
+| Rust to script | `paused` and `pause_reason` in the step data | True while the game is paused, and `"game"`, `"focus"` or null |
+| Script to Rust | `quit` | Nothing. Rust ignores it where the host cannot close the game |
+| Rust to script | `can_quit` in the step data | True where `Game.quit()` closes the game |
+| Script to Rust | `change_scene` | `path`, a path in the project |
+| Rust to script | The `end_scene` phase | The first step of the frame after a frame with a `change_scene` command. The scripts destroy all entities and run no other hook |
+| Rust to script | `last_device` in the input snapshot | `keyboard`, `mouse` or `gamepad` |
+
+The scripts give positive element IDs from a counter. They are separate from entity IDs. The owner is a number for each component interface. The `props` names are the snake_case names of the properties, such as `corner_radius`. A colour is `[r, g, b, a]`, an offset is `[x, y]` and the options of a choice are a list of strings.
+
+Rust checks each interface command. A wrong kind, a property that does not exist, a missing property, a wrong value, a slider with a wrong range or value, a choice with no options or a wrong selection, an unknown parent, a parent of another owner, the limit of 4,096 elements and a text scale outside 1 to 2 each give an error. Rust puts the error in the script error and in the log. The other commands of the step still apply.
+
 ## Desktop vs. WebAssembly Execution
 
-- **Desktop**: `phi_script` bundles `scripts/index.ts` and `sdk/` cleanly via `bun build --target=browser --format=cjs` into an embedded QuickJS host (`rquickjs`), watching the `scripts/` directory for automatic hot-reload.
-- **WebAssembly**: The exact same TypeScript SDK runs directly inside the browser's native JS engine with zero embedded JS VM overhead.
+- **Desktop**: `phi_script` bundles `scripts/index.ts` and the `phi-engine` modules via `bun build --target=browser --format=cjs` into an embedded QuickJS host (`rquickjs`), watching the `scripts/` directory for automatic hot-reload.
+- **WebAssembly**: the page loads the same bundle with a `<script>` tag, after a small script that sets the CommonJS globals `module` and `exports`. The browser script host (`browser_host.rs`) calls `globalThis.__phiStep` with the same JSON as the desktop, in the same update order. Rust evaluates no code from text, so the page does not need `unsafe-eval`. The scripts load once and do not reload. A JavaScript exception becomes a script error with its message, and the game stops.
+
+### The Same Game on Both Targets
+
+A replay gives the same input to the desktop and to a browser. Then it compares the states. CI does this with Lampwarden (`tests/web/replay.spec.ts`). Each of its 134,693 values is equal on both targets. These rules keep the two targets equal:
+
+- **Fixed updates from the first update.** A replay gives the input of each fixed update (`ReplayInput::step_fixed`). It starts at the first update of the game. The frame time is different in each browser, so a replay never gives input for each frame.
+- **No other steps.** `Time.elapsed` counts the time of all the steps. If a page frame steps the game outside the replay, each value that reads `Time.elapsed` changes. An example is the height of a Gloom (`Math.sin(Time.elapsed * 3 + home.x)`). Thus a test page starts the game with `startStepped`, and the frames of the page do not step it.
+- **Math functions can give a different last bit.** QuickJS uses the C library (glibc on Linux) for `Math.sin`, `Math.exp`, `Math.atan2` and `Math.hypot`. V8 uses its own functions. In 100,000 calls, V8 and glibc gave a different last bit in 36% of the `Math.hypot` calls and in 3% of the `Math.sin` calls. Such a difference is about 1e-16 of the value. Rust keeps the values of the scripts as 32-bit numbers, with about 1e-7 of precision. Thus these differences did not change a value in the Lampwarden replay. A game can still get a different result if it adds a very small difference many times. It can also get one if it compares two numbers that are almost equal. `+`, `-`, `*`, `/` and `Math.sqrt` give the same result on both targets.
+
+Each target compiles one script host, so `phi_script` has no host trait. `ScriptSource` names where the scripts come from: `Watched(path)` on the desktop, with hot-reload, and `Page` on the web.
 
 ## How Data Moves Between Rust and the Scripts
 
 1. Rust sends the full, current data of each new entity in each step until a step has no error. Rust then knows that the scripts accepted the entity. After that, Rust sends only the entity ID in each step.
 2. The scripts add a new entity once and keep that copy. If a later error makes the step fail, Rust sends the entity again, but the scripts ignore the new data. If an error occurs while the scripts add an entity, they try to add it again in the next step.
 3. The scripts use the IDs only to find the entities that Rust added and that are now gone. If another tool removes an entity that a script added, the scripts still keep it.
-4. The scripts send an entity back only when one of its values changed. `sdk/EntityValues.ts` finds these changes. There is one exception. When a script adds an entity, the scripts send its full data in the spawn command, and then again in the next update.
-5. If a step fails, the scripts send the current values of the entities that they sent in that step. They do not repeat its other commands, such as spawn, destroy, camera, HUD, post-process and sound commands.
+4. The scripts send an entity back only when one of its values changed. `sdk/runtime/EntityValues.ts` finds these changes. There is one exception. When a script adds an entity, the scripts send its full data in the spawn command, and then again in the next update.
+5. If a step fails, the scripts send the current values of the entities that they sent in that step. They also send its interface commands again. They do not repeat its other commands, such as spawn, destroy, camera, post-process, pause and sound commands.
+
+### Script Protocol Version
+
+When the script bundle loads, the runtime in the package sets the global `__phiProtocolVersion` to its script protocol version. Rust reads this global after the bundle loads. It reads it before the first step, because a runtime of another protocol can fail on the step data. Such a runtime can also send commands that Rust cannot read.
+
+If the versions are different, or if the package sets no version, Rust stops the scripts. A reload with another version also stops the scripts of the old bundle. After a failed load, Rust waits for a script change before it loads the scripts again. The error gives both versions. It tells the developer to run `yarn add phi-engine@<engine version>` or to update phi. Then the developer starts the game again.
+
+In a browser, the page loads the bundle before `start`. The browser script host reads the same global before the first step. A different version gives the `script` error kind, and the game stops.
+
+Change `SCRIPT_PROTOCOL_VERSION` in `crates/phi_script/src/protocol.rs` and `PROTOCOL_VERSION` in `sdk/runtime/protocol.ts` together. Change them when one side can no longer read the data of the other side.
 
 ### Changes from Other Tools
 
@@ -75,6 +310,6 @@ If a script changes any value of the entity, the scripts send all its data. This
 
 ### Add a Field That Scripts Can Change
 
-1. Add the field to the data types, `addWorldEntity()` and `serializeEntity()` in `sdk/`, and to `bridge.rs`. If a blueprint can set the field, make sure that `spawn()` copies it.
-2. Add the field to `sdk/EntityValues.ts`.
+1. Add the field to the data types, `addWorldEntity()` and `serializeEntity()` in `sdk/runtime/PhiRuntime.ts`, and to `bridge.rs`. If a blueprint can set the field, make sure that `spawn()` copies it.
+2. Add the field to `sdk/runtime/EntityValues.ts`.
 3. Add it to `EntityChanger.ts` and to `fields()` in `entity_sync.rs`. Use the same order in both files. The test changes each field separately. It checks only the data from the scripts to Rust, so also test the data from Rust to the scripts.

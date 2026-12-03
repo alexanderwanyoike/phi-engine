@@ -1,4 +1,4 @@
-//! The GPU adapter that all headless renderers in the process share.
+//! The GPU adapter that all headless renderers in the process share, and the device limits of all renderers.
 
 /// Gives the headless adapter of the process, or `None` if it has no adapter.
 ///
@@ -38,4 +38,70 @@ fn choose_headless_adapter() -> Option<wgpu::Adapter> {
             force_fallback_adapter: true,
         }))
     })
+}
+
+/// The device limits that a renderer asks for on an adapter with these limits.
+///
+/// docs/adr/0004-webgl2-first-on-the-web.md gives the reason for the WebGL2 base.
+pub(crate) fn required_limits(adapter_limits: wgpu::Limits) -> wgpu::Limits {
+    wgpu::Limits {
+        // The renderer draws to one target in each pass. WebGL2 guarantees four, but the
+        // wgpu 23 WebGL2 defaults ask for eight, which some browsers do not have.
+        max_color_attachments: 4,
+        ..wgpu::Limits::downlevel_webgl2_defaults()
+    }
+    .using_resolution(adapter_limits)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::required_limits;
+
+    #[test]
+    fn the_texture_size_limits_come_from_the_adapter() {
+        let adapter = wgpu::Limits {
+            max_texture_dimension_1d: 16384,
+            max_texture_dimension_2d: 16384,
+            max_texture_dimension_3d: 4096,
+            ..wgpu::Limits::downlevel_webgl2_defaults()
+        };
+
+        let limits = required_limits(adapter);
+
+        assert_eq!(limits.max_texture_dimension_1d, 16384);
+        assert_eq!(limits.max_texture_dimension_2d, 16384);
+        assert_eq!(limits.max_texture_dimension_3d, 4096);
+    }
+
+    #[test]
+    fn a_stronger_adapter_still_gets_only_the_webgl2_limits() {
+        let adapter = wgpu::Limits {
+            max_storage_buffers_per_shader_stage: 8,
+            max_compute_invocations_per_workgroup: 256,
+            ..wgpu::Limits::default()
+        };
+
+        let limits = required_limits(adapter);
+
+        assert_eq!(limits.max_storage_buffers_per_shader_stage, 0);
+        assert_eq!(limits.max_compute_invocations_per_workgroup, 0);
+    }
+
+    #[test]
+    fn a_webgl2_adapter_with_four_color_attachments_can_give_the_required_limits() {
+        // WebGL2 guarantees four. Chromium with SwiftShader gives six.
+        let webgl2 = wgpu::Limits {
+            max_color_attachments: 4,
+            ..wgpu::Limits::downlevel_webgl2_defaults()
+        };
+
+        assert!(required_limits(webgl2.clone()).check_limits(&webgl2));
+    }
+
+    #[test]
+    fn a_webgl2_adapter_can_give_the_required_limits() {
+        let webgl2 = wgpu::Limits::downlevel_webgl2_defaults();
+
+        assert!(required_limits(webgl2.clone()).check_limits(&webgl2));
+    }
 }

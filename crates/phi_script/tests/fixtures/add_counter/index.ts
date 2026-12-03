@@ -1,4 +1,4 @@
-import { registerComponents } from "../../../../../sdk";
+import { registerComponents } from "phi-engine/scene";
 import { StrictSpeed } from "../rejected_entity/StrictSpeed";
 import { AddCounter } from "./AddCounter";
 import { ThrowOnce } from "./ThrowOnce";

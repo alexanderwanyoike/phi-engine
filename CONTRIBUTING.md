@@ -61,6 +61,15 @@ scripts/check-new-projects.sh target/debug/phi "$(mktemp -d)"
 
 ## Check and review the change
 
+The workspace tests also test `phi build --web`. They need the WebAssembly target of Rust, `wasm-opt`, and the `wasm-bindgen` CLI at the version of the `wasm-bindgen` crate in `Cargo.lock`. On Linux x86_64, install them with these commands. On other systems, get binaryen from its [releases page](https://github.com/WebAssembly/binaryen/releases).
+
+```bash
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.130 --locked
+scripts/install-binaryen.sh ~/.local/binaryen
+export PATH="$HOME/.local/binaryen/bin:$PATH"
+```
+
 Run these commands before you push:
 
 ```bash
@@ -71,6 +80,19 @@ yarn lint
 cargo build --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
+```
+
+If the change affects the web build, also run the browser tests. They need the tools above, Bun, and Chromium for Playwright:
+
+```bash
+yarn playwright install chromium
+yarn test:web
+```
+
+If the change affects the game interface or the scripts, also check the frame time of the Lampwarden HUD, as CI does. It builds the engine with optimisations, and fails if the median frame is above the limit:
+
+```bash
+cargo bench --locked -p phi_engine --bench hud_frame_time
 ```
 
 Also complete the checks in [AGENTS.md](AGENTS.md) that apply to the change. Use the feature as a user would. For a visual change, put screenshots of the result in the **Tested** section of the PR. Use image URLs that all reviewers can open.

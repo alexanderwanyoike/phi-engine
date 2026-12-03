@@ -55,7 +55,8 @@
         "radius": 15.0
       },
       "scripts": [
-        { "component": "HoverCraftController", "props": { "maxSpeed": 13.0, "jumpForce": 10.5, "maxHp": 4 } }
+        { "component": "HoverCraftController", "props": { "maxSpeed": 13.0, "jumpForce": 10.5, "maxHp": 4 } },
+        { "component": "CraftHud", "props": {} }
       ]
     },
     {

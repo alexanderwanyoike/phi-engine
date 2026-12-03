@@ -4,6 +4,7 @@ members = [
     "crates/phi_core",
     "crates/phi_scene",
     "crates/phi_input",
+    "crates/phi_ui",
     "crates/phi_audio",
     "crates/phi_render",
     "crates/phi_script",
@@ -12,10 +13,11 @@ members = [
     "crates/phi_mcp",
     "crates/phi_engine",
     "crates/phi_cli",
+    "crates/phi_web",
 ]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 
@@ -26,13 +28,21 @@ serde_json = "1"
 toml = "0.8"
 thiserror = "2"
 toml_edit = "0.22"
+flate2 = "1.1"
 rust-embed = { version = "8.14", features = ["debug-embed", "include-exclude"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 bytemuck = { version = "1", features = ["derive"] }
-wgpu = "23"
+# No default features, so that the web build can leave out webgpu. A crate that uses wgpu on the desktop must add features = ["default"].
+wgpu = { version = "23", default-features = false, features = ["wgsl"] }
 winit = "0.30"
 pollster = "0.4"
+web-time = "1.1"
+# The wasm-bindgen CLI must have the same version, so this version has a pin.
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = "0.3"
 image = { version = "0.25", default-features = false, features = ["png"] }
 gilrs = "0.11"
 rodio = { version = "0.19", default-features = false }
@@ -40,10 +50,15 @@ rquickjs = "0.9"
 getrandom = { version = "0.4", features = ["std"] }
 subtle = "2.6"
 libc = "0.2"
+taffy = { version = "0.16", default-features = false, features = ["std", "taffy_tree", "flexbox"] }
+# docs/adr/0006-one-cosmic-text-version.md gives the reason for one version.
+cosmic-text = { version = "0.12", default-features = false, features = ["std"] }
+glyphon = "0.7"
 
 phi_core = { path = "crates/phi_core" }
 phi_scene = { path = "crates/phi_scene" }
 phi_input = { path = "crates/phi_input" }
+phi_ui = { path = "crates/phi_ui" }
 phi_audio = { path = "crates/phi_audio" }
 phi_render = { path = "crates/phi_render" }
 phi_script = { path = "crates/phi_script" }
@@ -55,3 +70,14 @@ phi_engine = { path = "crates/phi_engine" }
 # QuickJS runs all the game scripts. Without optimisation, scripts use about three times as much time.
 [profile.dev.package.rquickjs-sys]
 opt-level = 3
+
+# phi build --web compiles the engine with this profile, because a player downloads it.
+# panic = "abort" states the strategy that the wasm32 target uses already. The panic hook of
+# phi_web reports a panic before the abort. No strip = "symbols": wasm-opt finds the Wasm
+# features in the target_features section, and wasm-opt removes the names itself.
+[profile.web-release]
+inherits = "release"
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"

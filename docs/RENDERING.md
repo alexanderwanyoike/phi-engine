@@ -11,7 +11,7 @@ Phi Engine targets **clean, vibrant, UE4-era graphics** that run smoothly on int
 
 Normally, colors on your monitor go from `0.0` (black) to `1.0` (full brightness). If we draw directly to the screen, a "glowing neon laser" and a "white paper sheet" both top out at `1.0` — the GPU can't tell which one should glow!
 
-Phi Engine solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `phi_render`:
+Phi Engine solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `phi_render`, and then draws the game interface over the result:
 
 ```text
 ┌────────────────────────────────────────────────────────────────┐
@@ -22,7 +22,7 @@ Phi Engine solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `
                                 │
                                 ▼
 ┌────────────────────────────────────────────────────────────────┐
-│ Stage 2: Bloom Prefilter + Downsample Mip Chain (4–5 levels)   │
+│ Stage 2: Bloom Prefilter + Downsample Mip Chain (5 levels)     │
 │   Extract pixels brighter than `bloom_threshold` (soft knee)   │
 │   and smoothly blur down through half-res mip levels.          │
 └───────────────────────────────┬────────────────────────────────┘
@@ -42,33 +42,80 @@ Phi Engine solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `
 │   3. Map HDR (>1.0) gracefully to [0..1] via ACES Filmic curve │
 │   4. Boost `saturation`, `vibrance`, and `contrast`            │
 │   5. Output to swapchain surface OR headless PNG capture!      │
+└───────────────────────────────┬────────────────────────────────┘
+                                │
+                                ▼
+┌────────────────────────────────────────────────────────────────┐
+│ Stage 5: Interface Pass (sRGB output, no tonemap, no bloom)    │
+│   Draws the shapes and then the text of each `UiDrawList`      │
+│   layer over the picture                                       │
 └────────────────────────────────────────────────────────────────┘
 ```
 
+## Interface Pass
+
+`ui_pass.rs` draws the `UiDrawList` resource of `phi_ui` after the composite pass. The windowed and the headless renderers use the same pass, so `phi run --screenshot` and `render.capture` show the interface.
+
+- **Load, not clear**: the pass loads the output picture and draws over it. If the draw list has no shapes and no text, the pass does not start.
+- **Layers**: the pass draws the layers in the order of the draw list. Each layer is one instanced draw of its shapes, and then the text of that layer. Thus a later layer covers the shapes and the text of an earlier layer.
+- **Shapes**: `shaders/ui_shapes.wgsl` draws rounded rectangles, outlines, circles, diamonds, triangles, check marks and the left and right arrows of a choice with signed distance functions. The distances are in physical pixels, so each edge is soft for one pixel at each window size.
+- **Buffer**: all the shapes of a frame go into one instance vertex buffer. When a frame has more shapes than the buffer holds, the pass makes a larger buffer with the next power of two. The pass has no shape limit. `phi_ui` limits the number of elements.
+- **Colors**: interface colors are sRGB values, as in CSS. `UiColor::to_linear` changes them to linear values, and the sRGB output changes them back. Thus `#D98A4E` in the draw list is `#D98A4E` in the picture. The GPU blends in linear values, so a color that is not opaque and the soft edges of a shape blend in linear light. CSS blends in sRGB values, so these pixels are a little different from a browser.
+- **Text**: `ui_text.rs` draws text with `glyphon` 0.7 (MIT, Apache 2.0 or Zlib). Each layer has its own `glyphon` `TextRenderer`, because one renderer keeps the glyphs of only one `prepare` call. The pass does not shape text. It takes the shaped `cosmic_text::Buffer` of each text element from `UiLayout::text` and the `FontSystem` from `UiFonts` (see "Interface Text" below).
+- **Text colors**: the text color is an sRGB value, as for the shapes. `glyphon` changes it to a linear value for the sRGB output.
+- **WebGL2**: the pass uses one uniform buffer and one instance vertex buffer. It uses no storage buffers. On GLES and WebGL2, `wgpu` gives the first instance of each layer through the vertex buffer offset.
+
+### Interface Text
+
+- **Fonts**: `UiFonts` holds one `cosmic_text::FontSystem`. It starts with an empty font database and adds Hanken Grotesk Regular and SemiBold, which are in `crates/phi_ui/fonts`. Then it adds the font files in the `[ui]` table of `phi.toml`, such as `fonts = ["fonts/NotoSansJP-Regular.ttf"]`. It never reads the fonts of the computer, so the text is the same on each system. `cosmic-text` uses the project fonts for letters that Hanken Grotesk does not have.
+- **Font errors**: `phi_ui` reads no files. `LoadedProject::from_sources` takes the bytes of the font files by their paths in the project, as it takes the scene text. On the desktop, `LoadedProject::load` reads the fonts of `phi.toml` from files. If a font file is missing or cannot be read, the project does not start, and the error gives the path and the cause. If a file has no font in it, the error gives its path. The web start gives no font files yet, so a font in `phi.toml` stops a web game with the `missing-file` error. Until the web build adds the font files, web games use only Hanken Grotesk.
+- **Sizes**: text has three size tokens. `body` letters are 18 UI units high, `heading` letters are 1.35 times that, and `title` letters are 1.8 times that. The letter height is the cap height in the font file, so the font size is the letter height divided by the cap height. Thus `body` letters are 18 pixels high at 1920x1080 and 36 pixels high at 3840x2160. The text scale of the player multiplies all three sizes. `body` uses Regular, and `heading` and `title` use SemiBold.
+- **Layout**: a taffy measure function shapes each text element with `cosmic-text` and gives taffy its size. Text wraps at words in the width that the layout gives it, and a line break starts a new line.
+- **Atlas errors**: `glyphon` makes the glyph atlas larger when it is full, up to the largest texture of the GPU. If the atlas cannot become larger, the text of that layer does not draw, and the other layers still draw. The renderer logs the error once and keeps it in the `UiStatus` resource of `phi_ui`. After a frame that draws all its text, `UiStatus` has no text error, and the renderer logs the next error again.
+- **Other text errors**: a text area with no shaped text in `UiLayout` does not draw, and the other text areas still draw. Text in the draw list when the world has no `UiFonts` or no `UiLayout` does not draw. Each one is a text error in `UiStatus`.
+- **One version**: `phi_ui` and `glyphon` must use the same `cosmic-text` version. [ADR 0006](adr/0006-one-cosmic-text-version.md) gives the reason.
+- **Font license**: Hanken Grotesk uses the SIL Open Font License 1.1. `crates/phi_ui/fonts/OFL.txt` is next to the font files. A game can include the fonts, but the fonts must not be sold alone.
+- **`&mut World`**: `glyphon` needs `&mut FontSystem` to prepare text. Thus `HeadlessRenderer::render_to_rgba8`, `render_to_png`, `render_to_png_bytes`, `WindowedRenderer::render` and `HdrPipeline::render_world` take `&mut World`.
+
+### Screenshots at a Size
+
+`phi run <project> --screenshot out.png --size 1920x1080` makes the picture at that size. Without `--size`, the picture has the window size in `phi.toml`. Each side must be 16 pixels or more, because the headless renderer makes no smaller picture.
+
+### Frames from a Window
+
+`WindowedRenderer::capture` draws the world into a texture of the window size, and reads the texture back from the GPU as a PNG file, as `HeadlessRenderer::render_to_png_bytes` does. A browser screenshot of a GPU canvas is not reliable, so the `capture()` test hook of `phi_web` uses it. In a browser, the GPU copy is ready at the submit of a later frame, so the function gives the file to a callback. The readback (`readback.rs`) takes 8-bit RGBA and BGRA frames, and gives RGBA pixels.
+
+## Graphics Start
+
+`WindowedRenderer::new` is `async`. A browser page must not block while it waits for the GPU adapter and device. The desktop window host waits for the renderer with `pollster::block_on`.
+
+- **Limits**: each renderer asks for `Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits())`, with four color attachments. WebGL2 guarantees four, and Chromium with SwiftShader gives six. [ADR 0004](adr/0004-webgl2-first-on-the-web.md) gives the reason for the WebGL2 base. The texture sizes come from the adapter, so a large window or canvas is not limited to 2048 pixels.
+- **sRGB output**: the renderer uses an sRGB surface format when the surface has one. If the surface has no sRGB format (a WebGPU canvas), the renderer adds the sRGB form of the format to `view_formats` and draws through an sRGB view. Without this view, the picture is too dark.
+- **Web back end**: the web build uses the `wgpu` `webgl` feature and not `webgpu`. [ADR 0004](adr/0004-webgl2-first-on-the-web.md) gives the reason.
+
 ## Tunable Post-Process Parameters
 
-All parameters live in `PostProcessSettings` and can be tweaked live by the Visual Editor or by AI agents via `render_set_post_process`:
+All parameters live in `PostProcessSettings`. AI agents can change them while the game runs with `render_set_post_process`:
 
 | Parameter | Default | What it does |
 | :--- | :---: | :--- |
 | `bloom_enabled` | `true` | Toggle bloom pass on/off |
 | `bloom_threshold` | `0.85` | Minimum HDR brightness before a pixel starts glowing |
-| `bloom_intensity` | `0.45` | Strength of the glow halo added back onto the scene |
+| `bloom_intensity` | `0.55` | Strength of the glow halo added back onto the scene |
 | `bloom_knee` | `0.35` | Soft transition curve around threshold (prevents harsh flicker) |
-| `exposure` | `1.10` | Overall scene brightness multiplier before tonemapping |
-| `saturation` | `1.25` | Global color saturation multiplier (>1.0 = punchier colors) |
-| `vibrance` | `0.20` | Smart saturation that boosts muted colors without clipping neon |
+| `exposure` | `1.12` | Overall scene brightness multiplier before tonemapping |
+| `saturation` | `1.28` | Global color saturation multiplier (>1.0 = punchier colors) |
+| `vibrance` | `0.22` | Smart saturation that boosts muted colors without clipping neon |
 | `contrast` | `1.06` | S-curve contrast around mid-gray |
 
-## Extensibility: 3D PBR (Milestone 2) & Future Ray Tracing
+## Extensibility: 3D (Milestone 2) & Future Ray Tracing
 
 Because `phi_render` separates **Scene Passes** (which write linear HDR light into the shared `Rgba16Float` buffer) from **Post-Processing Passes** (Bloom + Filmic Tonemapping + Saturation/Vibrance), higher-tier rendering plugins slot in cleanly without breaking potato-tier games:
 
-1. **Milestone 1 (Built Now)**: One `wgpu` adapter for all headless renderers in a process (each renderer has its own device), `Rgba16Float` HDR target, multi-pass mip-chain bloom, ACES filmic tonemapping + saturation/vibrance grading, world-space neon grid, and instanced 2D SDF/sprite renderer.
-2. **Milestone 2 — 3D Forward+ PBR Pass**: Slots directly into Stage 1 (rendering into the same `Rgba16Float` HDR target + `Depth32Float` buffer):
+1. **Built now**: One `wgpu` adapter for all headless renderers in a process (each renderer has its own device), `Rgba16Float` HDR target, multi-pass mip-chain bloom, ACES filmic tonemapping + saturation/vibrance grading, world-space neon grid, instanced 2D SDF/sprite renderer, and the interface pass with `glyphon` text. The 3D PBR pass (`pass_3d.rs`) draws the built-in meshes into Stage 1, with the same `Rgba16Float` HDR target and a `Depth32Float` buffer. It has one directional light, at most 16 point lights and a hemisphere ambient light. It is a forward pass with no light clusters.
+2. **Milestone 2, more 3D**: It adds these parts to Stage 1:
    * glTF 2.0 mesh & material loading (albedo, metallic/roughness, normal, emissive maps)
    * Directional sunlight with PCF soft shadows + clustered point/spot lights
-   * Stylized hemisphere ambient lighting (fast on potatoes, rich color)
 3. **Future — Optional `RayTracingPlugin`**:
    * `wgpu` is actively expanding hardware ray-tracing support (BLAS/TLAS acceleration structures + WGSL ray queries across Vulkan `VK_KHR_ray_query`, DXR, and Metal RT).
    * A future `RayTracingPlugin` can run a ray-traced shadows/reflections/GI pass (or a cross-platform compute SDF raymarcher for WebGPU/potato GPUs) and write directly into the same `Rgba16Float` HDR target — so ray-traced bounce light and reflections automatically feed into our existing bloom and color-grading passes!

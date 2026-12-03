@@ -1,4 +1,6 @@
-import { Component, Input, Vector2 } from 'phi-engine';
+import { Input } from 'phi-engine/input';
+import { Vector2 } from 'phi-engine/math';
+import { Component } from 'phi-engine/scene';
 import { Courtyard } from './Courtyard';
 import { findComponent } from './findComponent';
 import { Lantern } from './Lantern';

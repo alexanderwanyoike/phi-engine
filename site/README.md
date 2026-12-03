@@ -16,6 +16,21 @@ yarn format:check && yarn typecheck && yarn lint && yarn build
 
 Restart `yarn preview` after each build. It lists the files only when it starts.
 
+## Play Lampwarden on the site
+
+The home page opens the web build of Lampwarden in a frame after Play. Git does not keep this build. To make it in `public/play/lampwarden/`, install the tools in [Build a web game](./web.md), and then run this command:
+
+```bash
+yarn build:game
+```
+
+The browser test starts Lampwarden on the built site. It starts its own preview server. Run it after `yarn build:game` and `yarn build`:
+
+```bash
+yarn playwright install chromium
+yarn test
+```
+
 ## Update the game images
 
 The images in `public/lampwarden/` must come from a real game. Do not change the scene or the images.

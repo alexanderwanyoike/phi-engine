@@ -8,18 +8,39 @@ license.workspace = true
 phi_core.workspace = true
 phi_scene.workspace = true
 phi_input.workspace = true
+phi_ui.workspace = true
 phi_audio.workspace = true
 phi_render.workspace = true
 phi_script.workspace = true
-phi_net.workspace = true
-phi_rpc.workspace = true
-phi_mcp.workspace = true
+phi_net = { workspace = true, optional = true }
+phi_rpc = { workspace = true, optional = true }
+phi_mcp = { workspace = true, optional = true }
 serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
 toml.workspace = true
 winit.workspace = true
+web-time.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 
-[dev-dependencies]
-serde_json.workspace = true
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+pollster.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen-futures.workspace = true
+web-sys = { workspace = true, features = ["HtmlCanvasElement"] }
+
+[features]
+default = ["live_tools"]
+# The RPC server, MCP and netcode. The web build turns this off.
+live_tools = ["dep:phi_net", "dep:phi_rpc", "dep:phi_mcp"]
+# The hooks that the browser tests use to step a game in a page. A shipped web build does
+# not have them.
+test_hooks = []
+
+# The HUD frame time check in CI. It prints the times and fails above the limit, which the
+# criterion and divan harnesses do not do.
+[[bench]]
+name = "hud_frame_time"
+harness = false
