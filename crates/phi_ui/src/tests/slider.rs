@@ -1,4 +1,4 @@
-use phi_core::App;
+use phi_core::{App, Stage, World};
 use phi_input::{GamepadAxis, GamepadButton, KeyCode, MouseButton};
 
 use super::focus_support::{
@@ -10,7 +10,7 @@ use super::support::{
 };
 use crate::{
     Element, ElementId, ElementProps, LayerProps, ShapeKind, SliderProps, TextSize, UiColor,
-    UiDrawList, UiEvent, UiEventKind, UiRect, UiTree, UiTreeError, UiValue,
+    UiDrawList, UiEvent, UiEventKind, UiEvents, UiRect, UiTree, UiTreeError, UiValue,
 };
 
 /// A modal layer with a volume slider from 0 to 100 in steps of 10 (ID 3) and a button
@@ -292,4 +292,49 @@ fn left_and_right_go_to_the_next_step_from_min_without_rounding_errors() {
     assert_eq!(at(90.0).stepped(1.0), 100.0, "max after the last step");
     assert_eq!(at(45.0).stepped(1.0), 60.0, "a value between two steps");
     assert_eq!(at(45.0).stepped(-1.0), 30.0, "a value between two steps");
+}
+
+/// Sets the value of each change event on its slider, as the scripts do in `Update`.
+fn apply_changes(world: &mut World) {
+    let events = world.get_resource::<UiEvents>().unwrap().events().to_vec();
+    let tree = world.get_resource_mut::<UiTree>().unwrap();
+    for event in events {
+        let UiEventKind::Change {
+            value: UiValue::Number(value),
+        } = event.kind
+        else {
+            continue;
+        };
+        if let Some(ElementProps::Slider(slider)) = tree.get(event.id).map(|e| e.props.clone()) {
+            let changed = ElementProps::Slider(SliderProps { value, ..slider });
+            tree.update(event.id, changed)
+                .expect("the new value is valid");
+        }
+    }
+}
+
+fn slider_value(app: &App) -> f32 {
+    let tree = app.world.get_resource::<UiTree>().unwrap();
+    match &tree.get(ElementId(3)).unwrap().props {
+        ElementProps::Slider(slider) => slider.value,
+        _ => unreachable!("element 3 is the slider"),
+    }
+}
+
+#[test]
+fn a_held_key_repeats_the_steps_of_a_slider_after_0_4_s_and_then_each_0_12_s() {
+    let mut app = focused_menu(0.0);
+    app.add_system(Stage::Update, apply_changes);
+    input(&mut app).set_key(KeyCode::Right, true);
+
+    app.tick(FRAME);
+    assert_eq!(slider_value(&app), 10.0, "the press");
+    for _ in 0..24 {
+        app.tick(FRAME);
+    }
+    assert_eq!(slider_value(&app), 20.0, "the first repeat after 0.4 s");
+    for _ in 0..8 {
+        app.tick(FRAME);
+    }
+    assert_eq!(slider_value(&app), 30.0, "the next repeat after 0.12 s");
 }

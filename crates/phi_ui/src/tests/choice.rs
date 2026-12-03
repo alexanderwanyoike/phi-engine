@@ -1,5 +1,5 @@
 use phi_core::App;
-use phi_input::{GamepadButton, KeyCode, MouseButton};
+use phi_input::{GamepadAxis, GamepadButton, KeyCode, MouseButton};
 
 use super::focus_support::{
     app_with, centre_of, events, focused, input, ndc_of, part_of, set_pad, tap_key, FRAME,
@@ -169,11 +169,18 @@ fn left_and_right_select_the_next_option_and_stop_at_the_ends() {
 }
 
 #[test]
-fn the_d_pad_selects_the_next_option() {
+fn the_d_pad_and_the_left_stick_select_the_next_option() {
     let mut app = focused_menu(0);
     set_pad(&mut app, &[GamepadButton::DPadRight], &[]);
     app.tick(FRAME);
     assert_eq!(events(&app), [change(1)]);
+    set_pad(&mut app, &[], &[]);
+    app.tick(FRAME);
+
+    let mut app = focused_menu(1);
+    set_pad(&mut app, &[], &[(GamepadAxis::LeftStickX, -0.9)]);
+    app.tick(FRAME);
+    assert_eq!(events(&app), [change(0)]);
 }
 
 #[test]
