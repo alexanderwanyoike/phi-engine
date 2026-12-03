@@ -12,6 +12,7 @@ mod layout;
 mod overflow;
 mod pause_action;
 mod plugin;
+mod slider;
 mod support;
 mod text_layout;
 mod toggle;

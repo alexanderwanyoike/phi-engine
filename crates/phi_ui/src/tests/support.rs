@@ -1,7 +1,7 @@
 use crate::{
     Align, BarProps, ButtonProps, ContainerProps, Element, ElementId, ElementProps, IconProps,
-    IconShape, LayerProps, OwnerId, TextProps, TextSize, ToggleProps, UiColor, UiFonts, UiLayout,
-    UiRect, UiTree, UiViewport,
+    IconShape, LayerProps, OwnerId, SliderProps, TextProps, TextSize, ToggleProps, UiColor,
+    UiFonts, UiLayout, UiRect, UiTree, UiViewport,
 };
 
 pub const OWNER: OwnerId = OwnerId(1);
@@ -109,4 +109,25 @@ pub fn stretched_column() -> ElementProps {
         align: Align::Stretch,
         ..ContainerProps::default()
     })
+}
+
+pub const TRACK: UiColor = UiColor::hex(0x15191B);
+
+pub fn slider_props(min: f32, max: f32, step: f32, value: f32) -> SliderProps {
+    SliderProps {
+        min,
+        max,
+        step,
+        value,
+        track_width: 240.0,
+        background: BUTTON_BACKGROUND,
+        color: MARK,
+        track: TRACK,
+        corner_radius: 8.0,
+        padding: 10.0,
+    }
+}
+
+pub fn slider(min: f32, max: f32, step: f32, value: f32) -> ElementProps {
+    ElementProps::Slider(slider_props(min, max, step, value))
 }

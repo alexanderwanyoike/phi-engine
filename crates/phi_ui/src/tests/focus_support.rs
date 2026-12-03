@@ -129,3 +129,20 @@ pub fn centre_of(app: &App, id: u32) -> Vec2 {
         1.0 - y / viewport.height as f32 * 2.0,
     )
 }
+
+/// A point in physical pixels in normalized device coordinates, where the host puts the mouse.
+pub fn ndc_of(app: &App, x: f32, y: f32) -> Vec2 {
+    let viewport = app.world.get_resource::<crate::UiViewport>().unwrap();
+    Vec2::new(
+        x / viewport.width as f32 * 2.0 - 1.0,
+        1.0 - y / viewport.height as f32 * 2.0,
+    )
+}
+
+/// The value part of a control in the layout of the last frame.
+pub fn part_of(app: &App, id: u32) -> crate::UiRect {
+    let layout = app.world.get_resource::<UiLayout>().unwrap();
+    layout
+        .part(ElementId(id))
+        .unwrap_or_else(|| panic!("control {id} has a value part"))
+}
