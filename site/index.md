@@ -110,6 +110,7 @@ You can read all the project files as text and compare their changes in Git. You
 - Bloom, exposure and colour controls
 - Keyboard and mouse controls
 - Image capture without a window
+- Browser builds with WebGL2
 
 </div>
 
@@ -122,7 +123,6 @@ You can read all the project files as text and compare their changes in Git. You
 - Physics
 - Text on the screen
 - A visual editor
-- Browser builds
 
 </div>
 </section>
@@ -134,7 +134,7 @@ You can read all the project files as text and compare their changes in Git. You
 
 Install Rust, Bun, Node.js and Yarn first. The [guide](./guide) lists the packages that Ubuntu and Debian need.
 
-Move with WASD or the arrow keys. Hold Shift to sprint, and hold Space near a lamp to light it. You cannot play the game in a browser yet.
+Move with WASD or the arrow keys. Hold Shift to sprint, and hold Space near a lamp to light it.
 
 </div>
 
