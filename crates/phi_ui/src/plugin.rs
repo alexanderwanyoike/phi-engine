@@ -81,7 +81,7 @@ fn update_layout(world: &mut World, drawn: &mut Option<(u64, Option<ElementId>)>
         return;
     };
     if let Some(mut layout) = world.remove_resource::<UiLayout>() {
-        let draw_list = match (
+        let rebuilt = match (
             world.get_resource::<UiTree>(),
             world.get_resource::<UiViewport>(),
         ) {
@@ -93,7 +93,7 @@ fn update_layout(world: &mut World, drawn: &mut Option<(u64, Option<ElementId>)>
             }
             _ => None,
         };
-        if let Some((inputs, draw_list)) = draw_list {
+        if let Some((inputs, draw_list)) = rebuilt {
             *drawn = inputs;
             world.insert_resource(draw_list);
         }
