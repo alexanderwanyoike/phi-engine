@@ -122,8 +122,8 @@ fn read_input(value: &JsValue) -> Result<ReplayInput, GameError> {
         )
     };
     let text = JSON::stringify(value)
-        .ok()
-        .and_then(|text| text.as_string())
-        .ok_or_else(|| invalid("it is not JSON".to_owned()))?;
+        .map_err(|thrown| invalid(format!("JSON.stringify threw {thrown:?}")))?
+        .as_string()
+        .ok_or_else(|| invalid("it has no JSON text".to_owned()))?;
     serde_json::from_str(&text).map_err(|error| invalid(error.to_string()))
 }
