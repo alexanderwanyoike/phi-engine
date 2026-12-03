@@ -1,5 +1,11 @@
 use crate::RenderError;
 
+// The wgpu types are Send only on native targets, so a readback is shared with an Rc on the web.
+#[cfg(target_arch = "wasm32")]
+type Shared<T> = std::rc::Rc<T>;
+#[cfg(not(target_arch = "wasm32"))]
+type Shared<T> = std::sync::Arc<T>;
+
 /// A copy of a texture with 4 bytes for each pixel, in a buffer that the CPU can map.
 pub(crate) struct Readback {
     buffer: wgpu::Buffer,
@@ -57,18 +63,28 @@ impl Readback {
         }
     }
 
-    /// Maps the buffer. The callback gets the result when the GPU has done the copy.
-    pub(crate) fn map(
-        &self,
-        callback: impl FnOnce(Result<(), wgpu::BufferAsyncError>) + wgpu::WasmNotSend + 'static,
+    /// Maps the buffer, and gives `done` the RGBA pixels, row by row, when the GPU has done the
+    /// copy. The device gives the result when a poll or a submit finds the copy done.
+    pub(crate) fn read(
+        self,
+        done: impl FnOnce(Result<Vec<u8>, RenderError>) + wgpu::WasmNotSend + 'static,
     ) {
-        self.buffer
+        let readback = Shared::new(self);
+        let mapped = Shared::clone(&readback);
+        readback
+            .buffer
             .slice(..)
-            .map_async(wgpu::MapMode::Read, callback);
+            .map_async(wgpu::MapMode::Read, move |result| {
+                done(
+                    result
+                        .map_err(|_| RenderError::ReadbackFailed)
+                        .and_then(|()| mapped.pixels()),
+                );
+            });
     }
 
     /// The RGBA pixels, row by row, without the padding of the rows. The buffer must be mapped.
-    pub(crate) fn pixels(&self) -> Result<Vec<u8>, RenderError> {
+    fn pixels(&self) -> Result<Vec<u8>, RenderError> {
         let row_bytes = (self.width * Self::BYTES_PER_PIXEL) as usize;
         let mapped = self.buffer.slice(..).get_mapped_range();
         let pixels = mapped

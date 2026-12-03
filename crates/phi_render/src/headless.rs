@@ -91,14 +91,11 @@ impl HeadlessRenderer {
         self.queue.submit(Some(encoder.finish()));
 
         let (tx, rx) = std::sync::mpsc::channel();
-        readback.map(move |res| {
-            let _ = tx.send(res);
+        readback.read(move |pixels| {
+            let _ = tx.send(pixels);
         });
         self.device.poll(wgpu::Maintain::Wait);
-        rx.recv()
-            .map_err(|_| RenderError::ReadbackFailed)?
-            .map_err(|_| RenderError::ReadbackFailed)?;
-        readback.pixels()
+        rx.recv().map_err(|_| RenderError::ReadbackFailed)?
     }
 
     fn render_image(&mut self, world: &mut World) -> Result<image::RgbaImage, RenderError> {
