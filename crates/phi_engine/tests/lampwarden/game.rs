@@ -376,14 +376,23 @@ impl Game {
         (start - self.brightness(lamp)) / 3.0
     }
 
-    /// Releases the light action, and then holds it, as a player does to start again.
+    /// Presses Play again on the result of a loss or a win.
     pub fn start_again(&mut self) {
+        self.continue_with("Play again");
+    }
+
+    /// Presses Next night on the dawn screen.
+    pub fn next_night(&mut self) {
+        self.continue_with("Next night");
+    }
+
+    /// Stops, and presses the button of a result screen. The night starts in the next fixed update.
+    fn continue_with(&mut self, button: &str) {
         self.walk(0.0, 0.0);
         self.hold("light", false);
-        self.run(1.2);
-        self.hold("light", true);
-        self.run(0.2);
-        self.hold("light", false);
+        self.hold("sprint", false);
+        self.press(button, Device::Keyboard);
+        self.run(FRAME);
     }
 
     pub fn brightness(&self, name: &str) -> f32 {

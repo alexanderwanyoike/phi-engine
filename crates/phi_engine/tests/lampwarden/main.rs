@@ -14,7 +14,7 @@ use phi_engine::LoadedProject;
 use phi_input::{GamepadAxis, GamepadButton, InputState, KeyCode};
 use phi_scene::Camera3D;
 
-use game::{project_dir, set_property, Game, FRAME, LAMPS};
+use game::{project_dir, set_property, Device, Game, FRAME, LAMPS};
 
 #[test]
 fn the_warden_walks_until_a_wall_stops_it() {
@@ -161,29 +161,50 @@ fn glooms_do_not_enter_the_light_of_the_hearth_or_a_burning_lamp() {
 }
 
 #[test]
-fn an_empty_lantern_ends_the_night_until_the_player_starts_again() {
+fn an_empty_lantern_ends_the_night_until_the_player_selects_play_again() {
+    let mut game = Game::start_without_glooms();
+    game.walk_to("Lamp2", 3.0);
+    game.hold("light", true);
+    game.run(45.0);
+    assert!(game.message().contains("went out"), "{}", game.message());
+    for button in ["Play again", "Title"] {
+        assert!(
+            game.button(button).is_some(),
+            "no {button:?}: {}",
+            game.screen()
+        );
+    }
+
+    let position = game.position("Warden");
+    game.walk(1.0, 0.0);
+    game.hold("light", false);
+    game.run(1.0);
+    game.hold("light", true);
+    game.run(1.0);
+    assert!(game.position("Warden").distance(position) < 0.01);
+    assert!(
+        game.message().contains("went out"),
+        "only the button starts again: {}",
+        game.message()
+    );
+
+    game.start_again();
+    assert!(game.is_playing_night(1), "{}", game.screen());
+    assert!(game.oil() > 0.95);
+}
+
+#[test]
+fn title_on_a_result_screen_goes_to_the_title_scene() {
     let mut game = Game::start_without_glooms();
     game.walk_to("Lamp2", 3.0);
     game.hold("light", true);
     game.run(45.0);
     assert!(game.message().contains("went out"), "{}", game.message());
 
-    let position = game.position("Warden");
-    game.walk(1.0, 0.0);
-    game.run(2.0);
-    assert!(game.position("Warden").distance(position) < 0.01);
-    assert!(
-        game.message().contains("went out"),
-        "the player must release the action first"
-    );
+    game.press("Title", Device::Mouse);
+    game.run(0.1);
 
-    game.walk(0.0, 0.0);
-    game.hold("light", false);
-    game.run(0.2);
-    game.hold("light", true);
-    game.run(0.2);
-    assert!(game.is_playing_night(1), "{}", game.screen());
-    assert!(game.oil() > 0.95);
+    assert!(game.button("Start").is_some(), "{}", game.screen());
 }
 
 #[test]
@@ -205,6 +226,11 @@ fn dawn_starts_a_harder_night_after_all_five_lamps_burn() {
     game.walk(0.0, 0.0);
     game.hold("light", false);
     game.run(6.0);
+    assert!(
+        game.message().contains("Dawn"),
+        "the dawn waits for the player"
+    );
+    game.next_night();
     assert!(game.is_playing_night(2), "{}", game.screen());
     assert!(LAMPS.iter().all(|lamp| game.brightness(lamp) == 0.0));
     assert!(game.glooms().len() > first_night);
@@ -225,7 +251,7 @@ fn a_lamp_burns_for_less_time_on_a_later_night() {
         game.walk_to("Hearth", 2.0);
         game.run(2.0);
     }
-    game.run(6.0);
+    game.next_night();
     assert!(game.is_playing_night(2), "{}", game.screen());
     let second_night = game.dimming_of_a_new_flame("Lamp2");
     assert!(
@@ -289,7 +315,7 @@ fn the_warden_can_refill_a_burning_lamp() {
 fn losing_a_later_night_starts_that_night_again() {
     let mut game = Game::start_without_glooms();
     game.light_every_lamp();
-    game.run(6.0);
+    game.next_night();
     assert!(game.is_playing_night(2), "{}", game.screen());
 
     game.walk_to("Lamp2", 3.0);
