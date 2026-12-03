@@ -18,6 +18,7 @@ mod protocol;
 #[cfg(not(target_arch = "wasm32"))]
 mod quickjs_host;
 mod quit_control;
+mod scene_change;
 mod script_source;
 mod script_ui;
 mod session;
@@ -46,6 +47,7 @@ use crate::page_scripts::PageScripts as ScriptLoader;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::quickjs_host::QuickJsHost as ScriptHost;
 pub use crate::quit_control::QuitControl;
+use crate::scene_change::SceneChange;
 pub use crate::script_source::ScriptSource;
 use crate::session::ScriptSession;
 #[cfg(not(target_arch = "wasm32"))]
@@ -165,6 +167,28 @@ impl ScriptRuntime {
             }
         }
     }
+
+    /// Changes the scene after the update step, if a script asked for it in this frame.
+    fn finish_scene_change(&mut self, world: &mut World) {
+        let Some(SceneChange(scene)) = world.remove_resource::<SceneChange>() else {
+            return;
+        };
+        let Some(session) = &mut self.session else {
+            return;
+        };
+        match session.change_scene(world, &scene) {
+            Ok(command_errors) => {
+                for error in command_errors {
+                    tracing::error!(%error, phase = "end_scene", "Script command failed");
+                    self.record_error(error.to_string());
+                }
+            }
+            Err(err) => {
+                tracing::error!(%err, phase = "end_scene", "Component script step failed");
+                self.record_error(err.to_string());
+            }
+        }
+    }
 }
 
 /// Plugin executing OOP TypeScript `Component` classes across `FixedUpdate` and `Update`.
@@ -208,6 +232,7 @@ impl Plugin for ScriptPlugin {
                 return;
             };
             rt.step_phase(world, "update");
+            rt.finish_scene_change(world);
             world.insert_resource(rt);
         });
     }

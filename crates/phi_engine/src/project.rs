@@ -7,7 +7,8 @@ use phi_audio::AudioPlugin;
 use phi_core::App;
 use phi_input::{InputMap, InputPlugin};
 use phi_scene::{
-    load_scene_into_world, PostProcessSettings, SceneDocument, SceneLoadError, ScenePlugin,
+    load_scene_into_world, PostProcessSettings, SceneDocument, SceneLibrary, SceneLoadError,
+    ScenePlugin,
 };
 use phi_script::{ScriptPlugin, ScriptSource};
 use phi_ui::{UiFontError, UiFonts, UiPlugin};
@@ -215,7 +216,8 @@ impl LoadedProject {
             .add_plugin(AudioPlugin {
                 headless: headless_audio,
             })
-            .add_plugin(ScriptPlugin::new(self.scripts.clone()));
+            .add_plugin(ScriptPlugin::new(self.scripts.clone()))
+            .insert_resource(SceneLibrary::new(self.scenes.clone()));
         load_scene_into_world(&mut app.world, self.entry_scene()?);
 
         if let Some(pp) = self.manifest.post_process {

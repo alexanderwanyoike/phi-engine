@@ -1,3 +1,4 @@
+use phi_scene::SceneLibraryError;
 use thiserror::Error;
 
 use crate::ui_command_error::UiCommandError;
@@ -7,4 +8,6 @@ use crate::ui_command_error::UiCommandError;
 pub enum CommandError {
     #[error(transparent)]
     Ui(#[from] UiCommandError),
+    #[error("the scripts cannot change the scene: {0}")]
+    Scene(#[from] SceneLibraryError),
 }

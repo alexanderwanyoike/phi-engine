@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 
-use phi_core::{Entity, Time, World};
+use phi_core::{Entity, PauseReason, Time, World};
 use phi_input::InputState;
+use phi_scene::{load_scene_into_world, SceneDocument};
 use phi_ui::{UiEvents, UiTree, UiViewport};
 
 use crate::bridge::{
@@ -48,6 +49,30 @@ impl ScriptSession {
         if let Some(tree) = world.get_resource_mut::<UiTree>() {
             self.ui.remove_all(tree);
         }
+    }
+
+    /// Ends the scene and loads another. Each component gets `onDestroy()`, and all entities
+    /// and the elements of the scripts go. The scripts get the entities of the new scene in the
+    /// next step, as at the start. A pause of the game ends, but a focus pause stays, because
+    /// the window host ends it.
+    pub fn change_scene(
+        &mut self,
+        world: &mut World,
+        scene: &SceneDocument,
+    ) -> Result<Vec<CommandError>, ScriptError> {
+        let ended = self.step(world, "end_scene");
+        if let Some(tree) = world.get_resource_mut::<UiTree>() {
+            std::mem::take(&mut self.ui).remove_all(tree);
+        }
+        load_scene_into_world(world, scene);
+        self.js_to_world.clear();
+        self.world_to_js.clear();
+        self.script_spawned.clear();
+        let time = world.resource_or_default::<Time>();
+        if time.paused == Some(PauseReason::Game) {
+            time.paused = None;
+        }
+        ended
     }
 
     /// Runs one phase of the scripts, and applies their commands. Gives the errors of the

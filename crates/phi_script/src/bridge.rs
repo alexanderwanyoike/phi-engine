@@ -7,7 +7,7 @@ use phi_core::{
 use phi_input::InputSnapshot;
 use phi_scene::{
     apply_scene_command, Camera2D, Camera3D, Material3D, Mesh3D, MeshShape3D, PointLight,
-    PostProcessPatch, SceneCommand, ScriptComponents, Shape2D, Sprite2D,
+    PostProcessPatch, SceneCommand, SceneLibrary, ScriptComponents, Shape2D, Sprite2D,
 };
 use phi_ui::{ElementId, UiEvent, UiTree};
 use serde::{Deserialize, Serialize};
@@ -15,6 +15,7 @@ use serde_json::{Map, Value};
 
 use crate::command_error::CommandError;
 use crate::quit_control::QuitControl;
+use crate::scene_change::SceneChange;
 use crate::script_ui::ScriptUi;
 use crate::wire_ui_create::WireUiCreate;
 use crate::wire_viewport::WireViewport;
@@ -182,6 +183,9 @@ pub enum RuntimeCommand {
         paused: bool,
     },
     Quit,
+    ChangeScene {
+        path: String,
+    },
     UiCreate(WireUiCreate),
     UiUpdate {
         id: ElementId,
@@ -415,6 +419,15 @@ pub fn apply_runtime_commands(
                 world.resource_or_default::<Time>().paused = paused.then_some(PauseReason::Game);
             }
             RuntimeCommand::Quit => world.resource_or_default::<QuitControl>().request(),
+            RuntimeCommand::ChangeScene { path } => {
+                match world.resource_or_default::<SceneLibrary>().get(&path) {
+                    Ok(scene) => {
+                        let scene = SceneChange(scene.clone());
+                        world.insert_resource(scene);
+                    }
+                    Err(error) => errors.push(error.into()),
+                }
+            }
             RuntimeCommand::UiCreate(create) => {
                 let tree = world.resource_or_default::<UiTree>();
                 errors.extend(ui.create(tree, create).err().map(CommandError::from));
