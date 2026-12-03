@@ -281,6 +281,17 @@ fn handle_build(args: &[String]) {
     }
 }
 
+fn handle_build_web_engine(args: &[String]) {
+    let [out] = args else {
+        eprintln!("Usage: phi build-web-engine <dir>");
+        std::process::exit(1);
+    };
+    if let Err(err) = web_build::build_engine_files(Path::new(out)) {
+        eprintln!("The engine build failed: {err}");
+        std::process::exit(1);
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(sub) = args.first().map(String::as_str) else {
@@ -293,6 +304,8 @@ fn main() {
         "new" => handle_new(&args[1..]),
         "rpc" => handle_rpc(&args[1..]),
         "build" => handle_build(&args[1..]),
+        // Not in the usage text, because only scripts/build-web-engine.sh runs it.
+        "build-web-engine" => handle_build_web_engine(&args[1..]),
         _ => {
             print_usage();
             std::process::exit(1);

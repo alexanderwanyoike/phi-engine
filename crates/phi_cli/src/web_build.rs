@@ -21,6 +21,7 @@ use phi_engine::ui::BUNDLED_FONT_LICENSE;
 use phi_engine::{ProjectSources, MANIFEST_FILE};
 
 use engine_files::EngineFiles;
+use engine_source::EngineSource;
 use file_list::FileList;
 use gzip_report::GzipReport;
 use loader_page::write_loader_page;
@@ -72,6 +73,14 @@ pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
     let report = GzipReport::measure(&out)?;
     println!("{report}");
     report.check_limit(project.manifest.web.max_gzip_kb)
+}
+
+/// Compiles the engine files from the source of this phi into the folder, with the same code
+/// as a web build. The release workflow puts these files in phi.
+pub fn build_engine_files(out: &Path) -> Result<(), WebBuildError> {
+    let source = EngineSource::of_this_phi()?;
+    source.check_tools()?;
+    source.build(out)
 }
 
 fn read_screenshot(project: &Path) -> Result<Vec<u8>, WebBuildError> {
