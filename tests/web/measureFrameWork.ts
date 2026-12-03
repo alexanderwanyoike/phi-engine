@@ -85,13 +85,15 @@ const measureInPage = async (count: number): Promise<FrameSamples> => {
   const samples: FrameSamples = { cpu: [], gpu: [], intervals: [], disjoint: 0 };
   const pending: WebGLQuery[] = [];
   const readQueries = () => {
+    // A disjoint event makes all queries in flight not valid, and the read clears the event.
+    if (timer && gl.getParameter(timer.GPU_DISJOINT_EXT)) {
+      samples.disjoint += pending.length;
+      pending.splice(0).forEach((query) => gl.deleteQuery(query));
+      return;
+    }
     while (pending.length > 0 && gl.getQueryParameter(pending[0], gl.QUERY_RESULT_AVAILABLE)) {
       const query = pending.shift() as WebGLQuery;
-      if (timer && gl.getParameter(timer.GPU_DISJOINT_EXT)) {
-        samples.disjoint += 1;
-      } else {
-        samples.gpu.push(Number(gl.getQueryParameter(query, gl.QUERY_RESULT)) / 1e6);
-      }
+      samples.gpu.push(Number(gl.getQueryParameter(query, gl.QUERY_RESULT)) / 1e6);
       gl.deleteQuery(query);
     }
   };
