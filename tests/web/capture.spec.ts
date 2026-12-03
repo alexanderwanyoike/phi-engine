@@ -1,13 +1,8 @@
 import { writeFile } from 'node:fs/promises';
 import { expect, openTestPage, test } from './fixtures';
+import { FEWEST_COLOURS } from './lampwardenSteps';
 import { colourCount, decodePng } from './pngPixels';
 import type { HookedGame } from './testPage';
-
-/**
- * An empty frame has one colour, such as the clear colour. The title scene of Lampwarden has the
- * courtyard, light, shadow and the menu with its text, so it has many colours.
- */
-const FEWEST_COLOURS = 500;
 
 test('capture() reads a frame of Lampwarden back from the GPU, and the frame is not empty', async ({
   page,

@@ -2,6 +2,12 @@ import type { Page } from '@playwright/test';
 import type { PauseReason } from 'phi-engine/game';
 import { expect, openTestPage } from './fixtures';
 
+/**
+ * An empty frame has one colour, such as the clear colour. A frame of Lampwarden has the
+ * courtyard, light, shadow and the text of the interface, so it has many colours.
+ */
+export const FEWEST_COLOURS = 500;
+
 /** The part of the step data that the tests read. */
 export interface LastStep {
   phase: 'fixed_update' | 'update' | 'end_scene';
