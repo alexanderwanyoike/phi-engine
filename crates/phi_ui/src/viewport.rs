@@ -1,3 +1,7 @@
+use std::ops::RangeInclusive;
+
+use crate::TextScaleError;
+
 /// The window that the interface fills, in physical pixels.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct UiViewport {
@@ -5,11 +9,15 @@ pub struct UiViewport {
     pub height: u32,
     /// The display scale of the operating system or the browser, such as 2 on a high-density screen.
     pub display_scale: f32,
-    /// The text size that the player selects, from 1 to 2.
+    /// The text size that the player selects, from 1 to 2. It stays when the scripts reload,
+    /// because the scripts do not own it.
     pub text_scale: f32,
 }
 
 impl UiViewport {
+    /// The text scales that the player can select.
+    pub const TEXT_SCALES: RangeInclusive<f32> = 1.0..=2.0;
+
     pub fn new(width: u32, height: u32, display_scale: f32) -> Self {
         Self {
             width,
@@ -24,6 +32,16 @@ impl UiViewport {
         self.width = width;
         self.height = height;
         self.display_scale = display_scale;
+    }
+
+    /// Sets the text scale that the player selects. A scale outside `TEXT_SCALES` changes
+    /// nothing and gives an error.
+    pub fn set_text_scale(&mut self, scale: f32) -> Result<(), TextScaleError> {
+        if !Self::TEXT_SCALES.contains(&scale) {
+            return Err(TextScaleError(scale));
+        }
+        self.text_scale = scale;
+        Ok(())
     }
 
     /// Physical pixels for each UI unit. A UI unit is one pixel on a 1920 by 1080 window.
