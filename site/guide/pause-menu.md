@@ -30,7 +30,7 @@ A modal layer keeps the focus in its buttons. While it is visible, the scripts d
 
 <<< ../../examples/lampwarden/scripts/PauseMenu.ts
 
-- The menu starts hidden, with `visible: false`. `onUpdate()` shows it in a pause of the player.
+- The menu starts hidden, with `visible: false`. `onUpdate()` shows it when `Game.pauseReason` is `'game'`.
 - The press that pauses the game must not also close the menu. Thus a press of `ui_back` or `pause` goes back only while the menu is already on the screen.
 - `Game.resume()` ends the pause. `Game.paused` changes on the next step.
 - Title changes the scene. See [Make a menu scene](./menu-scene).
