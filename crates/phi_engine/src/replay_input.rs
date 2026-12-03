@@ -82,4 +82,10 @@ mod tests {
             &[(0.5, true), (0.0, false)]
         );
     }
+
+    #[test]
+    #[should_panic(expected = "InputPlugin")]
+    fn a_step_needs_the_input_of_the_app() {
+        lit_and_moving().step_fixed(&mut App::new());
+    }
 }
