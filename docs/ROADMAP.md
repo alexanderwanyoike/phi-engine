@@ -28,7 +28,8 @@ We harden Phi Engine by **building real games** at every milestone.
   - [x] Script bridge: `phi-engine/ui` with `Layer`, `Row`, `Column`, `Text`, `Bar`, `Icon`, `Spacer` and `Theme`, change-only updates, and the viewport from the window and `--size`
   - [x] Lampwarden, Neon Survivors and Crystal Runner show their HUD with `phi-engine/ui`. `HudOverlay`, `Hud.setBars()`, `hud.wgsl` and the status in the window title are removed
   - [x] Focus, `Button`, UI actions, mouse, key repeat, modal layers, the focus ring, the pause action, `Game.quit()` and `Input.lastDevice`
-  - [ ] `Toggle`, `Slider`, `Choice`, `Settings` and menu scenes
+  - [x] `Toggle`, `Slider`, `Choice` and `Settings.textScale` from 1 to 2
+  - [ ] Menu scenes
 - [ ] Texture & spritesheet support alongside analytical SDF shapes
 
 ## Milestone 2 — Dogfood Game #2: *Stylized 3D Arena* + Visual Editor
