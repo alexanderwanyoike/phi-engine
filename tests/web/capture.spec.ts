@@ -14,15 +14,7 @@ test('capture() reads a frame of Lampwarden back from the GPU, and the frame is 
 }) => {
   await openTestPage(page, { hooks: true });
   await page.evaluate(async () => {
-    const { phi } = window;
-    if (!phi.startStepped) {
-      throw new Error('the page has no engine with the test hooks');
-    }
-    const game = await phi.startStepped(phi.canvas, await phi.lampwarden(), {
-      onError: (error) => {
-        throw error;
-      },
-    });
+    const game = await window.phi.steppedLampwarden();
     (globalThis as unknown as { game: SteppedGame }).game = game;
   });
   // winit gives the canvas its size, and the renderer its size, after a resize event.

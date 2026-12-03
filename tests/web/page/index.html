@@ -47,18 +47,27 @@
         return game;
       };
 
-      await engine.default();
-      window.phi = {
-        start: startGame,
-        startStepped: engine.startStepped,
-        canvas: document.getElementById('game'),
-        lampwarden: async () => ({
-          manifest: await text('build/game/phi.toml'),
-          scenes: {
-            'scenes/main.scene.json': await text('build/game/scenes/main.scene.json'),
+      const canvas = document.getElementById('game');
+      const lampwarden = async () => ({
+        manifest: await text('build/game/phi.toml'),
+        scenes: {
+          'scenes/main.scene.json': await text('build/game/scenes/main.scene.json'),
+        },
+      });
+
+      const steppedLampwarden = async () => {
+        if (!engine.startStepped) {
+          throw new Error('the page has no engine with the test hooks');
+        }
+        return engine.startStepped(canvas, await lampwarden(), {
+          onError: (error) => {
+            throw error;
           },
-        }),
+        });
       };
+
+      await engine.default();
+      window.phi = { start: startGame, steppedLampwarden, canvas, lampwarden };
     </script>
   </body>
 </html>

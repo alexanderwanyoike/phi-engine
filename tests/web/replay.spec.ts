@@ -13,15 +13,7 @@ test('Lampwarden in a browser gives the desktop state for each recorded input un
   const started = Date.now();
   const played = await page.evaluate(
     async ({ inputs, names }) => {
-      const { phi } = window;
-      if (!phi.startStepped) {
-        throw new Error('the page has no engine with the test hooks');
-      }
-      const game = await phi.startStepped(phi.canvas, await phi.lampwarden(), {
-        onError: (error) => {
-          throw error;
-        },
-      });
+      const game = await window.phi.steppedLampwarden();
       const keep = <T>(values: Record<string, T>, kept: string[]) =>
         Object.fromEntries(Object.entries(values).filter(([name]) => kept.includes(name)));
       const states: GameState[] = [];
@@ -68,15 +60,7 @@ test('Lampwarden in a browser gives the desktop state for each recorded input un
 test('the frames of the page do not step a game that the test hooks step', async ({ page }) => {
   await openTestPage(page, { hooks: true });
   const [before, after] = await page.evaluate(async () => {
-    const { phi } = window;
-    if (!phi.startStepped) {
-      throw new Error('the page has no engine with the test hooks');
-    }
-    const game = await phi.startStepped(phi.canvas, await phi.lampwarden(), {
-      onError: (error) => {
-        throw error;
-      },
-    });
+    const game = await window.phi.steppedLampwarden();
     await game.stepFixed({});
     const first = await game.state();
     // A Gloom gets its height from the game time, so a frame that steps the game moves it.

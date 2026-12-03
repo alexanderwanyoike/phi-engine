@@ -30,12 +30,11 @@ export interface TestPage {
     files: GameFiles,
     callbacks: { onError(error: GameError): void },
   ): Promise<GameHandle>;
-  /** Only the page with `?hooks` has it. */
-  startStepped?(
-    canvas: HTMLCanvasElement,
-    files: GameFiles,
-    callbacks: { onError(error: GameError): void },
-  ): Promise<SteppedGame>;
+  /**
+   * Starts Lampwarden with `startStepped`, which only the engine of the page with `?hooks` has.
+   * A script error throws.
+   */
+  steppedLampwarden(): Promise<SteppedGame>;
   canvas: HTMLCanvasElement;
   lampwarden(): Promise<GameFiles>;
 }
