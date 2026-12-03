@@ -38,3 +38,31 @@ fn phi_toml_gives_a_stick_direction_as_a_gamepad_stick_device() {
         InputBinding::GamepadStick(StickDirection::RightStickLeft)
     );
 }
+
+#[test]
+fn a_diagonal_stick_presses_only_the_direction_of_its_larger_axis() {
+    let mut map = InputMap::default();
+    map.bind_action(
+        "down",
+        vec![InputBinding::GamepadStick(StickDirection::LeftStickDown)],
+    );
+    map.bind_action(
+        "right",
+        vec![InputBinding::GamepadStick(StickDirection::LeftStickRight)],
+    );
+    let mut input = InputState::with_map(map);
+    input.set_gamepad_state(
+        HashSet::new(),
+        HashMap::from([
+            (GamepadAxis::LeftStickX, 0.6),
+            (GamepadAxis::LeftStickY, -0.8),
+        ]),
+    );
+    input.evaluate_frame();
+
+    assert!(input.is_action_pressed("down"));
+    assert!(
+        !input.is_action_pressed("right"),
+        "a move goes one way only"
+    );
+}
