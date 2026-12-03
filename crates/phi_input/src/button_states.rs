@@ -1,6 +1,10 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::Hash;
 
+/// One tap can wait for each button. More taps before one frame update are one tap, so the
+/// taps of a long frame do not act later, for example in a menu that opens after a load.
+const MAX_WAITING: usize = 2;
+
 /// The buttons of one device that are down in this frame and in the last frame.
 ///
 /// Each frame shows at most one change of a button, and a later change of the same button
@@ -32,7 +36,13 @@ impl<T: Copy + Eq + Hash> ButtonStates<T> {
         }
         let changed_this_frame = self.down.contains(&button) != self.prev.contains(&button);
         if changed_this_frame || self.waiting.contains_key(&button) {
-            self.waiting.entry(button).or_default().push_back(pressed);
+            let changes = self.waiting.entry(button).or_default();
+            // The new change undoes the last waiting change, so the latest state stays right.
+            if changes.len() == MAX_WAITING {
+                changes.pop_back();
+            } else {
+                changes.push_back(pressed);
+            }
         } else {
             self.show(button, pressed);
         }
