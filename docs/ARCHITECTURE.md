@@ -170,7 +170,7 @@ Each hook runs in the event loop of the page (`GameControl::run_test_hook`), so 
 
 `phi build --web <project> --out <dir>` in `phi_cli` makes a folder of static files:
 
-* `phi_web_bg.wasm` and `phi_web.js`: the engine and its bindings. Until Phi has prebuilt engine files, the command compiles `phi_web` from the repository that `phi` was built from. It uses `cargo build --profile web-release`, the `wasm-bindgen` CLI at the version of the crate in `Cargo.lock`, and `wasm-opt -Oz`. The `web-release` profile in the root `Cargo.toml` has `opt-level = "z"`, fat LTO and one codegen unit. These settings make the engine file much smaller than the `release` profile does. The desktop release build does not use it.
+* `phi_web_bg.wasm` and `phi_web.js`: the engine and its bindings (see "Engine files" below).
 * `game/phi.toml`, `game/scenes/*.scene.json` and the font files in the `[ui]` table: the project files, read by `ProjectSources` as the desktop reads them. The web start cannot give the fonts to the engine yet.
 * `game/fonts/OFL.txt`: `BUNDLED_FONT_LICENSE` of `phi_ui`, because the engine file has the bundled fonts.
 * `game/scripts.js`: the minified Bun bundle, with the same options as the desktop. The command loads it in QuickJS first, so a `phi-engine` package of another script protocol stops the build.
@@ -179,7 +179,23 @@ Each hook runs in the event loop of the page (`GameControl::run_test_hook`), so 
 * `screenshot.webp`: the picture that the loader page shows before Play. The project gives it in its root folder, and the build stops if it is missing. The developer chooses a frame that shows the game. A frame at a fixed time can show a title or a dark start. The build also needs no graphics device, and a lossy WebP is much smaller than the lossless WebP that the `image` crate can write. The picture counts in the size limit.
 * `files.json`: the path and size of each other file. It also marks the folder as a web build, so a later build can replace it. The command does not write to a folder with other files.
 
-Before the build, the command checks for Bun, `wasm-opt`, the `wasm-bindgen` version and the `phi-engine` package, and says what to install. After the build, it shows the gzip size of each file. It fails if the total is above `max_gzip_kb` in the `[web]` table of `phi.toml` (default 1500 kB).
+Before the build, the command checks for Bun and the `phi-engine` package, and says what to install. A `phi` that compiles the engine also checks for `wasm-opt` and the `wasm-bindgen` version. After the build, it shows the gzip size of each file. It fails if the total is above `max_gzip_kb` in the `[web]` table of `phi.toml` (default 1500 kB).
+
+### Engine files
+
+`EngineFiles` in `phi_cli` gives the engine files that match this `phi`. It has two values:
+
+* `Embedded`: a release `phi` has the `prebuilt-web-engine` Cargo feature. `include_bytes!` puts `crates/phi_cli/web-engine/phi_web_bg.wasm` and `phi_web.js` into the binary, and the command writes them. Thus a release `phi` needs only Bun, and it needs no repository.
+* `Source`: a `phi` without the feature compiles `phi_web` from the repository that `phi` was built from, so that a change to the engine source is in the next build. It uses `cargo build --profile web-release`, the `wasm-bindgen` CLI at the version of the crate in `Cargo.lock`, and `wasm-opt -Oz`. The `web-release` profile in the root `Cargo.toml` has `opt-level = "z"`, fat LTO and one codegen unit. These settings make the engine file much smaller than the `release` profile does. The desktop release build does not use it.
+
+`scripts/build-web-engine.sh <folder>` makes the engine files of a release `phi`. It runs `phi build-web-engine <folder>`, a command that is not in the usage text. That command compiles the engine with the same code as `Source`, so the script and `phi build --web` cannot use different arguments. Git ignores `crates/phi_cli/web-engine/`. To build a release `phi`:
+
+```bash
+scripts/build-web-engine.sh crates/phi_cli/web-engine
+cargo build --release -p phi_cli --features prebuilt-web-engine
+```
+
+The tests of the feature use the small fixture files in `crates/phi_cli/tests/fixtures/web_engine`. Copy them to `crates/phi_cli/web-engine/` before you run `cargo test -p phi_cli --features prebuilt-web-engine`.
 
 ### Loader page
 
