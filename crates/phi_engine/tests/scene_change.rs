@@ -20,33 +20,36 @@ const FIRST_SCENE_COMPONENTS: f32 = 4.0;
 const SECOND_SCENE: [&str; 2] = ["Report", "Watcher"];
 
 fn start() -> App {
-    start_with_next(None)
+    start_with(|_| {})
 }
 
-/// Starts the first scene. `next` replaces the path of the scene that the switch changes to.
-fn start_with_next(next: Option<&str>) -> App {
+/// Starts the first scene after `change` changes it.
+fn start_with(change: impl FnOnce(&mut App)) -> App {
     let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/scene_change");
     let mut app = LoadedProject::load(project)
         .expect("the project loads")
         .build_app(true)
         .expect("the scene loads");
-    if let Some(next) = next {
-        set_next(&mut app, next);
-    }
+    change(&mut app);
     app.startup();
     run(&mut app, 2);
     app
 }
 
-fn set_next(app: &mut App, next: &str) {
-    let switch = entity(app, "Switch").expect("the first scene has a switch");
+/// Starts the first scene with another path for the scene that the switch changes to.
+fn start_with_next(next: &str) -> App {
+    start_with(|app| set_property(app, "Switch", "SceneSwitch", "next", Value::from(next)))
+}
+
+fn set_property(app: &mut App, name: &str, component: &str, property: &str, value: Value) {
+    let found = entity(app, name).expect("the first scene has the entity");
     let scripts = app
         .world
-        .get_component_mut::<ScriptComponents>(switch)
+        .get_component_mut::<ScriptComponents>(found)
         .unwrap();
     for script in &mut scripts.0 {
-        if script.component == "SceneSwitch" {
-            script.props.insert("next".into(), Value::from(next));
+        if script.component == component {
+            script.props.insert(property.into(), value.clone());
         }
     }
 }
@@ -214,7 +217,7 @@ fn a_scene_change_keeps_the_focus_pause_of_the_window() {
 #[test]
 fn a_path_outside_the_project_gives_an_error_and_keeps_the_scene() {
     for path in ["../scene_change/scenes/second.scene.json", "/etc/hostname"] {
-        let mut app = start_with_next(Some(path));
+        let mut app = start_with_next(path);
 
         press_next(&mut app);
 
@@ -227,7 +230,7 @@ fn a_path_outside_the_project_gives_an_error_and_keeps_the_scene() {
 
 #[test]
 fn a_path_without_a_scene_gives_an_error_and_keeps_the_scene() {
-    let mut app = start_with_next(Some("scenes/missing.scene.json"));
+    let mut app = start_with_next("scenes/missing.scene.json");
 
     press_next(&mut app);
 
