@@ -11,7 +11,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
-    "typecheck": "tsc && tsc -p tests/web",
+    "typecheck": "tsc && tsc -p tests/web && tsc -p crates/phi_cli/web",
     "test:web": "cargo run --locked -q -p phi_cli -- build --web examples/lampwarden --out tests/web/page/build && playwright test --config tests/web/playwright.config.ts"
   },
   "devDependencies": {

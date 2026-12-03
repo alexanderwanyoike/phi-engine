@@ -1,0 +1,348 @@
+import type { Page } from '@playwright/test';
+import { devices } from '@playwright/test';
+import { expect, test } from './fixtures';
+
+const LOADER = '/build/index.html';
+
+/** The content security policy of the Browser games HLDD. */
+const POLICY =
+  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
+
+/** Waits for this number of animation frames. */
+const waitFrames = (page: Page, frames: number): Promise<void> =>
+  page.evaluate(
+    (count) =>
+      new Promise<void>((resolve) => {
+        const next = (left: number) => {
+          if (left === 0) {
+            resolve();
+          } else {
+            requestAnimationFrame(() => next(left - 1));
+          }
+        };
+        next(count);
+      }),
+    frames,
+  );
+
+const playButton = (page: Page) => page.getByRole('button', { name: 'Play' });
+const reloadButton = (page: Page) => page.getByRole('button', { name: 'Reload' });
+const screenshot = (page: Page) => page.getByRole('img', { name: 'A picture from Lampwarden' });
+
+/** Fails if the screenshot did not load, because a broken image is also visible. */
+const expectScreenshot = async (page: Page): Promise<void> => {
+  await expect(screenshot(page)).toBeVisible();
+  await expect
+    .poll(() => screenshot(page).evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
+};
+
+/** Fails if the page is wider than the window, so that the player must scroll to the side. */
+const expectNoSideScroll = async (page: Page): Promise<void> => {
+  const [content, window] = await page.evaluate(() => [
+    document.documentElement.scrollWidth,
+    document.documentElement.clientWidth,
+  ]);
+  expect(content).toBeLessThanOrEqual(window);
+};
+
+/**
+ * Counts the script steps on the page. The engine reads the step function of the bundle once,
+ * when the game starts. This script runs before the bundle, so it counts the steps of the
+ * function that the bundle sets.
+ */
+const countSteps = async (page: Page): Promise<void> => {
+  await page.addInitScript(() => {
+    const globals = globalThis as unknown as { steps: number };
+    globals.steps = 0;
+    // Until the bundle sets its step function, the global stays undefined, as without this script.
+    let countedStep: ((payload: string) => string) | undefined;
+    Object.defineProperty(globalThis, '__phiStep', {
+      configurable: true,
+      get: () => countedStep,
+      set: (bundleStep: (payload: string) => string) => {
+        countedStep = (payload) => {
+          globals.steps += 1;
+          return bundleStep(payload);
+        };
+      },
+    });
+  });
+};
+
+/** Waits for a second script step, which shows that the frame loop goes on after the first. */
+const expectGameRuns = (page: Page): Promise<void> =>
+  expect
+    .poll(() => page.evaluate(() => (globalThis as unknown as { steps: number }).steps), {
+      timeout: 30_000,
+    })
+    .toBeGreaterThan(1);
+
+/** Selects Play, and waits until the game runs. */
+const playLampwarden = async (page: Page): Promise<void> => {
+  await countSteps(page);
+  await page.goto(LOADER);
+  await playButton(page).click();
+  await expectGameRuns(page);
+};
+
+test('before Play, the page shows the screenshot, Play and the controls, and loads no engine file', async ({
+  page,
+}) => {
+  const requested: string[] = [];
+  page.on('request', (request) => requested.push(new URL(request.url()).pathname));
+
+  await page.goto(LOADER);
+
+  await expect(page.getByRole('heading', { name: 'Lampwarden' })).toBeVisible();
+  await expectScreenshot(page);
+  await expect(playButton(page)).toBeVisible();
+  await expect(page.getByRole('row', { name: 'Light Space South button' })).toBeVisible();
+  await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveAttribute(
+    'content',
+    POLICY,
+  );
+  await page.waitForLoadState('networkidle');
+  expect(requested.sort()).toEqual([
+    '/build/index.html',
+    '/build/loader.css',
+    '/build/loader.js',
+    '/build/screenshot.webp',
+  ]);
+});
+
+test('Play shows the progress in bytes, and then the game starts with the focus on the canvas', async ({
+  page,
+  request,
+}) => {
+  const { files } = (await (await request.get('/build/files.json')).json()) as {
+    files: { path: string; size: number }[];
+  };
+  // The loader downloads the engine, the scripts, phi.toml and the scenes.
+  const loaded = files.filter(
+    ({ path }) =>
+      path.startsWith('phi_web') ||
+      ['game/phi.toml', 'game/shim.js', 'game/scripts.js'].includes(path) ||
+      (path.startsWith('game/') && path.endsWith('.scene.json')),
+  );
+  const totalBytes = loaded.reduce((total, { size }) => total + size, 0);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  // The engine file waits, so that the test can see the progress.
+  await page.route('**/phi_web_bg.wasm', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await countSteps(page);
+  await page.goto(LOADER);
+
+  await playButton(page).click();
+
+  const progress = page.getByRole('progressbar', { name: 'Loading the game' });
+  await expect(progress).toBeVisible();
+  await expect(progress).toBeFocused();
+  await expect(progress).toHaveAttribute('max', String(totalBytes));
+  await expect(page.getByText(/^Loaded \d+(\.\d)? MB of \d+(\.\d)? MB$/)).toBeVisible();
+  await expect(playButton(page)).toHaveCount(0);
+  release();
+  await expectGameRuns(page);
+  const canvas = page.locator('canvas');
+  await expect(progress).toBeHidden();
+  await expect(page.getByRole('alert')).toBeHidden();
+  await expect(canvas).toBeFocused();
+});
+
+test('after Play, only the game keys lose their default action, and Tab keeps it', async ({
+  page,
+}) => {
+  await playLampwarden(page);
+  await page.evaluate(() => {
+    const globals = globalThis as unknown as { prevented: Record<string, boolean> };
+    globals.prevented = {};
+    // The window gets each key after the canvas and its listeners.
+    window.addEventListener('keydown', (event) => {
+      globals.prevented[event.code] = event.defaultPrevented;
+    });
+  });
+
+  const canvas = page.locator('canvas');
+  await canvas.focus();
+  // Lampwarden moves with the arrow keys and lights a lamp with Space.
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Space');
+  await page.keyboard.press('PageDown');
+  await page.keyboard.press('Tab');
+
+  const prevented = await page.evaluate(
+    () => (globalThis as unknown as { prevented: Record<string, boolean> }).prevented,
+  );
+  expect(prevented).toEqual({ ArrowDown: true, Space: true, PageDown: false, Tab: false });
+  await expect(canvas).not.toBeFocused();
+});
+
+test('a missing file shows its path and a Reload button, and Reload opens the page again', async ({
+  page,
+  pageErrors,
+}) => {
+  await page.route('**/game/scenes/main.scene.json', (route) => route.fulfill({ status: 404 }));
+  await page.goto(LOADER);
+
+  await playButton(page).click();
+
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('A game file is missing');
+  await expect(alert).toContainText('game/scenes/main.scene.json');
+  await expect(reloadButton(page)).toBeFocused();
+  await expectScreenshot(page);
+  // The browser writes each failed download to the console.
+  expect(pageErrors).toEqual([expect.stringContaining('404')]);
+  pageErrors.splice(0);
+
+  await page.unroute('**/game/scenes/main.scene.json');
+  await reloadButton(page).click();
+  await expect(playButton(page)).toBeVisible();
+});
+
+test('a script that throws shows its message and a Reload button over the last frame', async ({
+  page,
+}) => {
+  await page.route('**/game/scripts.js', async (route) => {
+    const response = await route.fetch();
+    // The game runs for some steps before the error, so that it has a last frame.
+    const throwLater = `
+      {
+        const step = globalThis.__phiStep;
+        let steps = 0;
+        globalThis.__phiStep = (payload) => {
+          steps += 1;
+          if (steps > 30) {
+            throw new Error('the test script failed');
+          }
+          return step(payload);
+        };
+      }`;
+    await route.fulfill({ response, body: `${await response.text()}\n${throwLater}` });
+  });
+  await page.goto(LOADER);
+
+  await playButton(page).click();
+
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('A game script stopped', { timeout: 30_000 });
+  await expect(alert).toContainText('the test script failed');
+  await expect(reloadButton(page)).toBeVisible();
+  await expect(page.locator('canvas')).toBeVisible();
+});
+
+test('a script that throws when it loads shows the script error', async ({ page, pageErrors }) => {
+  await page.route('**/game/scripts.js', async (route) => {
+    const response = await route.fetch();
+    const body = `${await response.text()}\nthrow new Error('the test script failed to load');`;
+    await route.fulfill({ response, body });
+  });
+  await page.goto(LOADER);
+
+  await playButton(page).click();
+
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('A game script stopped');
+  await expect(alert).toContainText('the test script failed to load');
+  await expect(reloadButton(page)).toBeFocused();
+  expect(pageErrors).toEqual([expect.stringContaining('the test script failed to load')]);
+  pageErrors.splice(0);
+});
+
+test('a files.json without the list of files shows the missing-file error', async ({ page }) => {
+  await page.route('**/files.json', (route) => route.fulfill({ json: {} }));
+  await page.goto(LOADER);
+
+  await playButton(page).click();
+
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('A game file is missing');
+  await expect(alert).toContainText('files.json');
+});
+
+test('a files.json that is not JSON shows the missing-file error', async ({ page }) => {
+  await page.route('**/files.json', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<html></html>' }),
+  );
+  await page.goto(LOADER);
+
+  await playButton(page).click();
+
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('A game file is missing');
+  await expect(alert).toContainText('files.json');
+});
+
+test('a browser without WebGL2 says why, and shows the screenshot and Reload but not Play', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const { prototype } = HTMLCanvasElement;
+    const getContext = Reflect.get(prototype, 'getContext') as (
+      this: HTMLCanvasElement,
+      type: string,
+      options?: unknown,
+    ) => RenderingContext | null;
+    Reflect.set(
+      prototype,
+      'getContext',
+      function getContextWithoutWebgl2(this: HTMLCanvasElement, type: string, options?: unknown) {
+        return type === 'webgl2' ? null : getContext.call(this, type, options);
+      },
+    );
+  });
+
+  await page.goto(LOADER);
+
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('This browser cannot show the game');
+  await expect(alert).toContainText('WebGL2');
+  await expect(reloadButton(page)).toBeVisible();
+  await expectScreenshot(page);
+  await expect(playButton(page)).toHaveCount(0);
+});
+
+test('with reduced motion, nothing on the page moves before Play', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(LOADER);
+  await expect(playButton(page)).toBeVisible();
+  await expectScreenshot(page);
+
+  const before = await page.screenshot();
+  await waitFrames(page, 30);
+  const after = await page.screenshot();
+
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  expect(after.equals(before), 'the page changed before Play').toBe(true);
+});
+
+test('a narrow page with a mouse shows the screenshot, Play and the controls', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto(LOADER);
+
+  await expectScreenshot(page);
+  await expect(playButton(page)).toBeVisible();
+  await expect(page.getByRole('row', { name: 'Light Space South button' })).toBeVisible();
+  await expectNoSideScroll(page);
+});
+
+test.describe('on a phone', () => {
+  const phone = devices['Pixel 7'];
+  test.use({ viewport: phone.viewport, hasTouch: true, isMobile: true });
+
+  test('the page shows the screenshot, says that the game needs a keyboard or a gamepad, and has no Play', async ({
+    page,
+  }) => {
+    await page.goto(LOADER);
+
+    await expectScreenshot(page);
+    await expect(page.getByText('This game needs a keyboard or a gamepad.')).toBeVisible();
+    await expect(playButton(page)).toHaveCount(0);
+    await expectNoSideScroll(page);
+  });
+});

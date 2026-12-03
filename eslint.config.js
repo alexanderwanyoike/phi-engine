@@ -2,15 +2,32 @@ import { configs, plugins, rules } from 'eslint-config-airbnb-extended';
 import prettier from 'eslint-config-prettier';
 import tseslint from 'typescript-eslint';
 
-const typescriptFiles = ['sdk/**/*.ts', 'examples/*/scripts/**/*.ts', 'tests/web/*.ts'];
+const typescriptFiles = [
+  'sdk/**/*.ts',
+  'examples/*/scripts/**/*.ts',
+  'tests/web/*.ts',
+  // The loader page has JSDoc types, and its tsconfig.json checks them.
+  'crates/phi_cli/web/*.{js,d.ts}',
+];
 
 const [underscoreLevel, underscoreOptions] = rules.base.style.rules['no-underscore-dangle'];
 const [restrictedSyntaxLevel, ...restrictedSyntax] = rules.base.style.rules['no-restricted-syntax'];
 
 export default [
   // The site and each template have their own config. The crate test fixtures are not part of
-  // the SDK or the examples.
-  { ignores: ['site/', 'templates/', 'crates/', 'target/', 'tests/web/page/build/'] },
+  // the SDK or the examples. The loader page of the web build is the only script in crates/.
+  {
+    ignores: [
+      'site/',
+      'templates/',
+      'crates/*',
+      '!crates/phi_cli/',
+      'crates/phi_cli/*',
+      '!crates/phi_cli/web/',
+      'target/',
+      'tests/web/page/build/',
+    ],
+  },
   plugins.stylistic,
   plugins.importX,
   ...configs.base.recommended,
@@ -67,6 +84,16 @@ export default [
       ],
       // noImplicitReturns in tsconfig.json checks the return paths with the types.
       'consistent-return': 'off',
+    },
+  },
+  {
+    // The browser loads each module by its URL, so an import names the file with its
+    // extension. The web build writes phi_web.js next to loader.js, and phi_web.d.ts gives its
+    // types.
+    files: ['crates/phi_cli/web/*.js'],
+    rules: {
+      'import-x/extensions': ['error', 'always'],
+      'import-x/no-unresolved': ['error', { ignore: ['^\\./phi_web\\.js$'] }],
     },
   },
   prettier,
