@@ -248,6 +248,9 @@ fn a_lamp_burns_for_less_time_on_a_later_night() {
     game.walk_to("Hearth", 2.0);
     for lamp in LAMPS.into_iter().filter(|lamp| *lamp != "Lamp2") {
         game.light(lamp);
+        if game.message().contains("Dawn") {
+            break;
+        }
         game.walk_to("Hearth", 2.0);
         game.run(2.0);
     }

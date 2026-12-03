@@ -18,6 +18,8 @@ use crate::support::Screen;
 /// The length of a frame of the tests. Each frame is one fixed update of the game.
 pub const FRAME: f32 = 1.0 / 60.0;
 pub const LAMPS: [&str; 5] = ["Lamp1", "Lamp2", "Lamp3", "Lamp4", "Lamp5"];
+/// The UI action that presses the focused button.
+const ACCEPT: &str = "ui_accept";
 /// The scene of the courtyard, where the player plays the nights.
 pub const GAME_SCENE: &str = "scenes/main.scene.json";
 pub const TITLE_SCENE: &str = "scenes/title.scene.json";
@@ -298,7 +300,18 @@ impl Game {
 
     /// Plays one frame in the way that a careful player would.
     /// It refills the lantern early, lights the nearest dark lamp and sprints away from Glooms.
+    /// On a menu, such as the dawn, it presses the first button.
     pub fn play_a_frame(&mut self, is_refilling: &mut bool) {
+        if self
+            .app
+            .world
+            .get_resource::<UiTree>()
+            .unwrap()
+            .has_visible_modal()
+        {
+            self.press_first_button();
+            return;
+        }
         let warden = self.position("Warden");
         let ground_distance = |target: Vec3| Vec2::new(target.x - warden.x, target.z - warden.z);
 
@@ -335,6 +348,18 @@ impl Game {
         self.run(FRAME);
     }
 
+    /// Presses the accept action on one frame and releases it on the next, through the
+    /// recorded input. A menu gives the focus to its first button, such as Next night.
+    fn press_first_button(&mut self) {
+        self.walk(0.0, 0.0);
+        self.hold("light", false);
+        self.hold("sprint", false);
+        if self.controls.actions.remove(ACCEPT).is_none() {
+            self.hold(ACCEPT, true);
+        }
+        self.run(FRAME);
+    }
+
     /// Lets the Glooms hunt the warden, and returns the fastest speed of a Gloom in units each
     /// second.
     pub fn fastest_hunting_gloom(&mut self, seconds: f32) -> f32 {
@@ -359,10 +384,13 @@ impl Game {
         self.hold("light", false);
     }
 
-    /// Lights each lamp, and goes back to the hearth after each one.
+    /// Lights each lamp, and goes back to the hearth after each one until the dawn.
     pub fn light_every_lamp(&mut self) {
         for lamp in LAMPS {
             self.light(lamp);
+            if self.message().contains("Dawn") {
+                return;
+            }
             self.walk_to("Hearth", 2.0);
             self.run(2.0);
         }
