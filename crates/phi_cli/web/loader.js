@@ -267,7 +267,7 @@ const listedFiles = async () => {
   const list = await (await request('files.json')).json();
   const files = typeof list === 'object' && list !== null && 'files' in list ? list.files : null;
   if (!Array.isArray(files) || !files.every(isListedFile)) {
-    throw gameError('engine', 'files.json does not list the files of the game');
+    throw gameError('missing-file', 'files.json does not list the files of the game');
   }
   return files;
 };
