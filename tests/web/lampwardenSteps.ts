@@ -26,7 +26,7 @@ export interface LastStep {
 interface StepGlobals {
   __phiStep: (payload: string) => string;
   lastStep: LastStep;
-  /** The game time of the last script step, in seconds. */
+  /** The game time of the last script step, in seconds. It is 0 before the first step. */
   time: number;
   titleEnded: boolean;
   game: GameHandle | HookedGame;
