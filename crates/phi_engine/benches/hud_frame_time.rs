@@ -36,10 +36,7 @@ fn main() -> ExitCode {
     for _ in 0..WARM_UP_FRAMES {
         step(&mut app, &mut controls);
     }
-    assert!(
-        shows_text(app.world.get_resource::<UiTree>().unwrap(), "Night 1 of 3"),
-        "the HUD is not on the screen"
-    );
+    check_hud_and_prompt(&app);
 
     let mut frames = Vec::with_capacity(ROUNDS * FRAMES_IN_A_ROUND);
     let mut round_medians = Vec::with_capacity(ROUNDS);
@@ -53,6 +50,8 @@ fn main() -> ExitCode {
         round.sort_unstable();
         round_medians.push(percentile(&round, 0.5));
     }
+
+    check_hud_and_prompt(&app);
 
     frames.sort_unstable();
     let median_frame = percentile(&frames, 0.5);
@@ -123,14 +122,29 @@ fn interface_work(world: &mut World) -> Duration {
     elapsed
 }
 
-fn shows_text(tree: &UiTree, content: &str) -> bool {
+/// The measurement is of the full HUD: the status, the control help and the prompt of the lamp.
+/// The prompt names the button of the last device, so only its start is checked.
+fn check_hud_and_prompt(app: &App) {
+    let tree = app.world.get_resource::<UiTree>().unwrap();
+    assert!(
+        shows_text(tree, "Night 1 of 3"),
+        "the HUD is not on the screen"
+    );
+    assert!(
+        shows_text(tree, "Hold "),
+        "the prompt of the lamp is not on the screen"
+    );
+}
+
+/// True if a visible text starts with `start`.
+fn shows_text(tree: &UiTree, start: &str) -> bool {
     let mut open: Vec<_> = tree
         .layers()
         .filter(|(_, layer)| layer.visible)
         .map(|(id, _)| id)
         .collect();
     while let Some(id) = open.pop() {
-        if matches!(&tree.get(id).unwrap().props, ElementProps::Text(text) if text.content == content)
+        if matches!(&tree.get(id).unwrap().props, ElementProps::Text(text) if text.content.starts_with(start))
         {
             return true;
         }
