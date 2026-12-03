@@ -106,7 +106,8 @@ button:hover {
   background: var(--button-hover);
 }
 
-button:focus-visible {
+button:focus-visible,
+progress:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
 }

@@ -303,6 +303,8 @@ const loadAndStart = async () => {
 const play = () => {
   page.start.hidden = true;
   page.loading.hidden = false;
+  // The focused Play button is now hidden, so the focus goes to the progress.
+  page.progress.focus();
   loadAndStart().catch((error) => showError(asGameError(error)));
 };
 
