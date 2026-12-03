@@ -1,3 +1,4 @@
+import { Game } from 'phi-engine/game';
 import { Input } from 'phi-engine/input';
 import { Component } from 'phi-engine/scene';
 import { Bar, Column, Layer, Text, Theme } from 'phi-engine/ui';
@@ -6,6 +7,9 @@ import { Lamp } from './Lamp';
 
 /** Tells the player how to light the lamp in reach, and fills a bar while they hold the button. */
 export class LightPrompt extends Component {
+  /** It hides while the game is paused, so it needs updates in the pause. */
+  static override runsWhenPaused = true;
+
   private lamps: Lamp[] = [];
 
   private layer!: Layer;
@@ -29,7 +33,7 @@ export class LightPrompt extends Component {
   }
 
   override onUpdate(): void {
-    const lamp = this.lamps.find((candidate) => candidate.canBeLit);
+    const lamp = Game.paused ? undefined : this.lamps.find((candidate) => candidate.canBeLit);
     this.layer.visible = lamp !== undefined;
     if (!lamp) return;
 
