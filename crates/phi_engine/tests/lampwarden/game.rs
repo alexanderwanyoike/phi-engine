@@ -145,6 +145,8 @@ impl Game {
                 (_, false) => self.tap_key(KeyCode::Up),
             }
         }
+        let focused = self.app.world.get_resource::<UiFocus>().unwrap().focused();
+        assert_eq!(focused, Some(target), "the focus did not get to {label:?}");
         match device {
             Device::Gamepad => self.tap_gamepad(GamepadButton::South),
             _ => self.tap_key(KeyCode::Enter),
