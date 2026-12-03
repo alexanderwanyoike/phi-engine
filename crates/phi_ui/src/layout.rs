@@ -61,7 +61,8 @@ impl UiLayout {
         self.parts.get(&id).copied()
     }
 
-    /// The shaped text of a visible text element, which the renderer draws in the rectangle of the element.
+    /// The shaped text of a visible text element, which the renderer draws in the rectangle of
+    /// the element, or the shaped selected option of a visible choice.
     pub fn text(&self, id: ElementId) -> Option<&Buffer> {
         self.texts.get(&id)
     }

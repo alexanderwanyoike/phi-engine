@@ -57,8 +57,8 @@ impl SliderProps {
         (self.min + (start + steps) * self.step).clamp(self.min, self.max)
     }
 
-    /// The value at a part of the track from 0 to 1: the nearest step from min, or max when
-    /// max is nearer.
+    /// The value at a part of the track from 0 to 1. It is the nearest step from min, or max
+    /// when max is nearer.
     pub(crate) fn value_at(&self, fraction: f32) -> f32 {
         let exact = self.min + fraction.clamp(0.0, 1.0) * (self.max - self.min);
         let on_step = self.min + ((exact - self.min) / self.step).round() * self.step;

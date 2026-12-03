@@ -20,8 +20,8 @@ const ARROW_HEIGHT: f32 = 20.0;
 /// The space between an arrow of a choice and its option, in UI units.
 const ARROW_GAP: f32 = 12.0;
 
-/// The size in physical pixels of the value part of a control: the part after its label
-/// that shows its value. Other elements have no value part. The layout gives the size of the
+/// The size in physical pixels of the value part of a control. The value part comes after the
+/// label and shows the value. Other elements have no value part. The layout gives the size of the
 /// value part of a choice with `choice_part_size`, because it needs the size of its options.
 pub(crate) fn part_size(props: &ElementProps, scale: f32) -> Option<Vec2> {
     match props {
@@ -42,8 +42,8 @@ pub(crate) fn check_mark(part: UiRect, scale: f32) -> UiRect {
     )
 }
 
-/// The line that the centre of the thumb of a slider moves on: its start and its length in
-/// physical pixels. The thumb stays in the value part at each end.
+/// The start and the length in physical pixels of the line that the centre of the thumb of a
+/// slider moves on. The thumb stays in the value part at each end.
 pub(crate) fn slider_line(part: UiRect) -> (f32, f32) {
     let thumb = part.height;
     (part.x + thumb / 2.0, (part.width - thumb).max(0.0))
@@ -63,8 +63,8 @@ pub(crate) fn slider_shapes(part: UiRect, fraction: f32, scale: f32) -> [UiRect;
     ]
 }
 
-/// The value part of a choice: its widest option, in physical pixels, with an arrow and a gap
-/// on each side.
+/// The size of the value part of a choice. It holds the widest option, in physical pixels,
+/// with an arrow and a gap on each side.
 pub(crate) fn choice_part_size(widest: f32, line_height: f32, scale: f32) -> Vec2 {
     Vec2::new(
         widest.ceil() + 2.0 * arrow_zone(scale),
