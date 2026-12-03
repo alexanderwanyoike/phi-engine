@@ -17,23 +17,6 @@ use crate::game_handle::GameHandle;
 use crate::settle::Settle;
 use crate::start::start_with;
 
-#[wasm_bindgen(typescript_custom_section)]
-const TYPES: &str = r#"
-/** The synthetic input of one fixed update, as ReplayInput in phi_engine. */
-export interface ReplayInput {
-  axes?: Record<string, number>;
-  actions?: Record<string, boolean>;
-}
-
-/** The values that a replay compares, as GameState in phi_engine. */
-export interface GameState {
-  positions: Record<string, [number, number, number]>;
-  lights: Record<string, number>;
-  bars: number[];
-  status: string;
-}
-"#;
-
 /// Starts a game as `start` does, but the game takes no steps of its own. Only `stepFixed`
 /// steps it, so that each fixed update gets the input of a replay.
 #[wasm_bindgen(js_name = startStepped, unchecked_return_type = "Promise<GameHandle>")]
@@ -50,10 +33,7 @@ impl GameHandle {
     /// Gives the game only this synthetic input, and steps one fixed update. The promise
     /// rejects with the script error when a script fails.
     #[wasm_bindgen(js_name = stepFixed, unchecked_return_type = "Promise<void>")]
-    pub fn step_fixed(
-        &self,
-        #[wasm_bindgen(unchecked_param_type = "ReplayInput")] input: &JsValue,
-    ) -> Promise {
+    pub fn step_fixed(&self, input: &JsValue) -> Promise {
         let input = match read_input(input) {
             Ok(input) => input,
             Err(error) => return Promise::reject(&error.into()),
@@ -72,7 +52,7 @@ impl GameHandle {
     }
 
     /// The values of the game that a replay compares.
-    #[wasm_bindgen(unchecked_return_type = "Promise<GameState>")]
+    #[wasm_bindgen(unchecked_return_type = "Promise<object>")]
     pub fn state(&self) -> Promise {
         self.run_hook(|app, _, settle| {
             let text = serde_json::to_string(&GameState::of(&app.world))
