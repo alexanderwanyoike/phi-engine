@@ -131,6 +131,27 @@ fn a_scene_change_removes_the_old_scene_and_starts_the_new_scene() {
 }
 
 #[test]
+fn the_first_frame_of_the_new_scene_shows_its_interface() {
+    let mut app = start();
+    let input = app.world.get_resource_mut::<InputState>().unwrap();
+    input.set_synthetic_action("next", true);
+
+    for _ in 0..3 {
+        app.tick(FRAME);
+        if entity(&app, "Report").is_some() {
+            assert_eq!(
+                layers(&app),
+                1,
+                "the components of the new scene started in the frame that shows it"
+            );
+            return;
+        }
+        assert_eq!(layers(&app), 1, "the old scene shows its interface");
+    }
+    panic!("the second scene did not start");
+}
+
+#[test]
 fn a_scene_change_keeps_the_settings_and_the_input_map() {
     let mut app = start();
     app.world
