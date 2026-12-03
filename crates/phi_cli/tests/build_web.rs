@@ -417,6 +417,33 @@ mod engine_from_source {
         );
     }
 
+    /// scripts/build-web-engine.sh runs this command for the engine files of a release phi.
+    #[test]
+    fn the_engine_command_writes_only_the_engine_files_of_the_web_build() {
+        let work = work_folder("engine_command");
+        let engine = work.join("engine");
+        let output = Command::new(env!("CARGO_BIN_EXE_phi"))
+            .arg("build-web-engine")
+            .arg(&engine)
+            .output()
+            .expect("the phi binary runs");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
+        assert_eq!(files_in(&engine), ["phi_web.js", "phi_web_bg.wasm"]);
+
+        let web = work.join("web");
+        let output = build_web(&fixture("web_two_scenes"), &web);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
+        for file in ["phi_web.js", "phi_web_bg.wasm"] {
+            assert!(
+                fs::read(engine.join(file)).expect("an engine file")
+                    == fs::read(web.join(file)).expect("an engine file of the web build"),
+                "{file} of the engine command is not {file} of phi build --web"
+            );
+        }
+    }
+
     #[test]
     fn a_wasm_bindgen_of_another_version_gives_an_error_that_says_what_to_install() {
         let work = work_folder("wasm_bindgen_version");
