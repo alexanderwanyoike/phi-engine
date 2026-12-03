@@ -145,6 +145,19 @@ jobs:
       - name: Build Lampwarden for the web, check its size, and run the browser tests
         run: yarn test:web
 
+  # The release workflow runs only on a tag, so this job is its only check before a release tag.
+  workflows:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The image also has shellcheck, so actionlint checks the run scripts too.
+      - name: Check the workflows
+        uses: docker://rhysd/actionlint:1.7.12
+        with:
+          args: -color
+
   hud-frame-time:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -203,7 +216,7 @@ jobs:
     # Each branch requires its own check, so a result for dev cannot approve a merge into main.
     name: ci-result-${{ github.base_ref }}
     if: always()
-    needs: [changes, release-source, check-and-test, typescript, web, hud-frame-time, release-build, npm-package]
+    needs: [changes, release-source, check-and-test, typescript, web, workflows, hud-frame-time, release-build, npm-package]
     runs-on: ubuntu-latest
     steps:
       - name: Check all results
@@ -215,6 +228,7 @@ jobs:
           TESTS: ${{ needs.check-and-test.result }}
           TYPESCRIPT: ${{ needs.typescript.result }}
           WEB: ${{ needs.web.result }}
+          WORKFLOWS: ${{ needs.workflows.result }}
           HUD_FRAME_TIME: ${{ needs.hud-frame-time.result }}
           BUILD: ${{ needs.release-build.result }}
           NPM_PACKAGE: ${{ needs.npm-package.result }}
@@ -239,6 +253,7 @@ jobs:
           expect check-and-test "$TESTS" "$code_job"
           expect typescript "$TYPESCRIPT" "$code_job"
           expect web "$WEB" "$code_job"
+          expect workflows "$WORKFLOWS" "$code_job"
           expect hud-frame-time "$HUD_FRAME_TIME" "$code_job"
 
           if [ "$BASE_REF" = main ]; then
