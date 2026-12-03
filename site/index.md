@@ -110,6 +110,7 @@ You can read all the project files as text and compare their changes in Git. You
 - Bloom, exposure and colour controls
 - Keyboard and mouse controls
 - Image capture without a window
+- Text, menus and a HUD
 - Browser builds with WebGL2
 
 </div>
@@ -121,7 +122,6 @@ You can read all the project files as text and compare their changes in Git. You
 - Textures and model files
 - Shadows and 3D anti-aliasing
 - Physics
-- Text on the screen
 - A visual editor
 
 </div>
