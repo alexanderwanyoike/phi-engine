@@ -80,6 +80,22 @@ fn a_synthetic_tap_inside_one_frame_gives_a_press_frame_then_a_release_frame() {
 }
 
 #[test]
+fn clearing_the_synthetic_input_drops_a_waiting_release() {
+    let mut input = input_with(InputBinding::Key(KeyCode::Enter));
+    input.set_synthetic_action("accept", true);
+    input.set_synthetic_action("accept", false);
+    input.clear_synthetic();
+    input.set_synthetic_action("accept", true);
+
+    assert_eq!(next_frame(&mut input), (true, true, false));
+    assert_eq!(
+        next_frame(&mut input),
+        (true, false, false),
+        "the release of the cleared tap does not show"
+    );
+}
+
+#[test]
 fn the_raw_key_and_mouse_queries_also_keep_a_tap() {
     let mut input = InputState::default();
     input.set_key(KeyCode::Space, true);
