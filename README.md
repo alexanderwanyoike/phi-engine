@@ -83,7 +83,7 @@ phi-engine/
 │   ├── phi_rpc/          # Local TCP JSON-RPC 2.0 server & client
 │   ├── phi_mcp/          # Thin MCP adapter over phi_rpc
 │   ├── phi_engine/       # phi.toml project loader, window host, headless runner
-│   └── phi_cli/          # Unified `phi` CLI (`phi run`, `phi new`, `phi rpc`)
+│   └── phi_cli/          # Unified `phi` CLI (`phi run`, `phi new`, `phi rpc`, `phi build --web`)
 ├── examples/
 │   ├── neon_survivors/   # Playable 2D arcade game (pure phi.toml + JSON scene + TypeScript)
 │   ├── crystal_runner_3d/# Playable 3D hovercraft game (pure phi.toml + JSON scene + TypeScript)

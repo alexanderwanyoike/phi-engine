@@ -17,11 +17,14 @@ mod key_map;
 #[cfg(feature = "live_tools")]
 mod live_tools;
 mod project;
+#[cfg(not(target_arch = "wasm32"))]
+mod project_sources;
 mod renderer_start;
 #[cfg(not(target_arch = "wasm32"))]
 mod runner;
 #[cfg(not(target_arch = "wasm32"))]
 mod scene_files;
+mod web_meta;
 #[cfg(target_arch = "wasm32")]
 mod web_start;
 mod window;
@@ -47,9 +50,14 @@ pub use desktop_start::run_windowed;
 pub use game_control::GameControl;
 pub use host_error::HostError;
 pub use host_listener::HostListener;
-pub use project::{LoadedProject, ProjectError, ProjectManifest, ProjectMeta, UiMeta, WindowMeta};
+pub use project::{
+    LoadedProject, ProjectError, ProjectManifest, ProjectMeta, UiMeta, WindowMeta, MANIFEST_FILE,
+};
+#[cfg(not(target_arch = "wasm32"))]
+pub use project_sources::ProjectSources;
 #[cfg(not(target_arch = "wasm32"))]
 pub use runner::{init_logging, run_project, RunMode};
+pub use web_meta::WebMeta;
 #[cfg(target_arch = "wasm32")]
 pub use web_start::start_in_canvas;
 pub use window::WindowConfig;

@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::time::SystemTime;
 
-use crate::ScriptError;
+use crate::{BundleStyle, ScriptError};
 
 /// Computes the newest modification timestamp across a script entry file and any sibling
 /// `.ts`/`.js` modules in the same directory so multi-file edits trigger clean hot-reload.
@@ -33,7 +33,7 @@ pub fn latest_script_mtime(entry_path: &Path) -> Option<SystemTime> {
 
 /// Compiles and bundles a TypeScript (or multi-file JS) entry module into standard CommonJS
 /// (`module.exports.onInit` / `module.exports.onUpdate`) via `bun build --target=browser --format=cjs`.
-pub fn bundle_script(entry_path: &Path) -> Result<String, ScriptError> {
+pub fn bundle_script(entry_path: &Path, style: BundleStyle) -> Result<String, ScriptError> {
     let is_ts = entry_path
         .extension()
         .and_then(|e| e.to_str())
@@ -52,6 +52,7 @@ pub fn bundle_script(entry_path: &Path) -> Result<String, ScriptError> {
         .arg(entry_path)
         .arg("--target=browser")
         .arg("--format=cjs")
+        .args((style == BundleStyle::Minified).then_some("--minify"))
         .output()
         .map_err(|err| {
             ScriptError::Transpile(format!(

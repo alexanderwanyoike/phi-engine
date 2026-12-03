@@ -15,12 +15,12 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 #[cfg(not(target_arch = "wasm32"))]
-use crate::font_files::read_font_files;
-#[cfg(not(target_arch = "wasm32"))]
-use crate::scene_files::read_scene_files;
+use crate::project_sources::ProjectSources;
+use crate::web_meta::WebMeta;
 use crate::window::WindowConfig;
 
-const MANIFEST_FILE: &str = "phi.toml";
+/// The name of the manifest file of a project.
+pub const MANIFEST_FILE: &str = "phi.toml";
 
 #[derive(Debug, Error)]
 // The live_tools feature adds variants.
@@ -116,6 +116,8 @@ pub struct ProjectManifest {
     pub input: InputMap,
     #[serde(default)]
     pub ui: UiMeta,
+    #[serde(default)]
+    pub web: WebMeta,
 }
 
 /// A project in memory: its manifest, its scenes and font files by path, and the place of its scripts.
@@ -133,17 +135,15 @@ impl LoadedProject {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn load(project_dir: impl AsRef<Path>) -> Result<Self, ProjectError> {
         let project_dir = project_dir.as_ref();
-        let manifest_path = project_dir.join(MANIFEST_FILE);
-        let manifest =
-            std::fs::read_to_string(&manifest_path).map_err(|source| ProjectError::Io {
-                path: manifest_path,
-                source,
-            })?;
-        let ProjectManifest { project, ui, .. } = parse_manifest(&manifest)?;
-        let scenes = read_scene_files(project_dir, &project.entry_scene)?;
-        let fonts = read_font_files(project_dir, &ui.fonts)?;
-        let scripts = ScriptSource::Watched(project_dir.join(project.scripts_entry));
-        Self::from_sources(&manifest, scenes, fonts, scripts)
+        let sources = ProjectSources::read(project_dir)?;
+        let scripts =
+            ScriptSource::Watched(project_dir.join(&sources.manifest.project.scripts_entry));
+        Self::from_sources(
+            &sources.manifest_text,
+            sources.scenes,
+            sources.fonts,
+            scripts,
+        )
     }
 
     /// Makes a project from the text of `phi.toml`, the text of its scenes and the bytes of its
@@ -226,7 +226,7 @@ impl LoadedProject {
     }
 }
 
-fn parse_manifest(text: &str) -> Result<ProjectManifest, ProjectError> {
+pub(crate) fn parse_manifest(text: &str) -> Result<ProjectManifest, ProjectError> {
     toml::from_str(text).map_err(|source| ProjectError::Toml {
         path: PathBuf::from(MANIFEST_FILE),
         source,

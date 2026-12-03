@@ -30,6 +30,7 @@ export default defineConfig({
     siteTitle: 'Phi Engine',
     nav: [
       { text: 'Guide', link: '/guide' },
+      { text: 'Web', link: '/web' },
       { text: 'SDK', link: '/sdk', activeMatch: '^/(sdk|reference/)' },
       { text: 'Status', link: '/status' },
       { text: 'GitHub', link: repository },

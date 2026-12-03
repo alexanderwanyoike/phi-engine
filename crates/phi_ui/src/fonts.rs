@@ -8,6 +8,8 @@ use crate::{TextProps, TextSize, UiFontError, UiViewport};
 
 pub(crate) const REGULAR: &[u8] = include_bytes!("../fonts/HankenGrotesk-Regular.ttf");
 const SEMI_BOLD: &[u8] = include_bytes!("../fonts/HankenGrotesk-SemiBold.ttf");
+/// The license of the bundled font files. A copy of the engine with the fonts must include it.
+pub const BUNDLED_FONT_LICENSE: &str = include_str!("../fonts/OFL.txt");
 
 /// The family of both bundled font files.
 const FAMILY: &str = "Hanken Grotesk";
