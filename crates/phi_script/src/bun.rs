@@ -22,7 +22,11 @@ pub fn require_bun() -> Result<(), ScriptError> {
             .map_err(start_error)?;
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr).trim().to_owned();
-            return Err(ScriptError::BunVersionUnknown(stderr));
+            return Err(ScriptError::BunVersionUnknown(if stderr.is_empty() {
+                output.status.to_string()
+            } else {
+                stderr
+            }));
         }
         check_version(String::from_utf8_lossy(&output.stdout).trim())?;
         FOUND.get_or_init(|| ());
