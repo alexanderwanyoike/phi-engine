@@ -10,7 +10,7 @@ pub const BINDINGS_FILE: &str = "phi_web.js";
 
 /// Where the web build gets the engine files that match this phi.
 pub enum EngineFiles {
-    /// The files in this phi, from the `prebuilt-web-engine` feature. A release phi has them.
+    /// The files in this phi, from the `prebuilt-web-engine` feature.
     Embedded(EmbeddedEngine),
     /// The repository that this phi was built from. The build compiles the engine from it,
     /// so that a change to the engine source is in the next web build.

@@ -10,8 +10,6 @@ pub struct EmbeddedEngine {
 }
 
 impl EmbeddedEngine {
-    /// scripts/build-web-engine.sh writes the files to web-engine/ before the release
-    /// workflow builds phi with the feature.
     #[cfg(feature = "prebuilt-web-engine")]
     pub const IN_THIS_PHI: Option<Self> = Some(Self {
         engine: include_bytes!(concat!(

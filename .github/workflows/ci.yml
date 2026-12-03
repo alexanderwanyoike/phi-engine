@@ -85,7 +85,7 @@ jobs:
           done
       - name: Make and check a new project from each template
         run: scripts/check-new-projects.sh target/debug/phi "$RUNNER_TEMP/new-projects"
-      # A release phi has the engine files inside it. These checks use small fixture files.
+      # The prebuilt-web-engine feature needs engine files. Small fixture files are enough here.
       - name: Clippy and tests of phi with the engine files (strict)
         run: |
           mkdir -p crates/phi_cli/web-engine
@@ -196,7 +196,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # A release phi has the engine files inside it, so the job builds them first.
       - uses: ./.github/actions/web-build-tools
       - name: Build the web engine files
         run: scripts/build-web-engine.sh crates/phi_cli/web-engine
