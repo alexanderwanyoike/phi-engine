@@ -64,3 +64,30 @@ test('Lampwarden in a browser gives the desktop state for each recorded input un
       .toBeLessThanOrEqual(LIMITS[kind]);
   });
 });
+
+test('the frames of the page do not step a game that the test hooks step', async ({ page }) => {
+  await openTestPage(page, { hooks: true });
+  const [before, after] = await page.evaluate(async () => {
+    const { phi } = window;
+    if (!phi.startStepped) {
+      throw new Error('the page has no engine with the test hooks');
+    }
+    const game = await phi.startStepped(phi.canvas, await phi.lampwarden(), {
+      onError: (error) => {
+        throw error;
+      },
+    });
+    await game.stepFixed({});
+    const first = await game.state();
+    // A Gloom gets its height from the game time, so a frame that steps the game moves it.
+    await Array.from({ length: 10 }).reduce<Promise<void>>(async (frames) => {
+      await frames;
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => resolve());
+      });
+    }, Promise.resolve());
+    return [first, await game.state()];
+  });
+
+  expect(after).toEqual(before);
+});
