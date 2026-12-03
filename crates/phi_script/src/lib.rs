@@ -48,7 +48,7 @@ use crate::page_scripts::PageScripts as ScriptLoader;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::quickjs_host::QuickJsHost as ScriptHost;
 pub use crate::quit_control::QuitControl;
-use crate::scene_change::SceneChange;
+use crate::scene_change::{SceneChange, END_SCENE_PHASE};
 pub use crate::script_source::ScriptSource;
 use crate::session::ScriptSession;
 #[cfg(not(target_arch = "wasm32"))]
@@ -164,9 +164,7 @@ impl ScriptRuntime {
         self.record_step(phase, result);
     }
 
-    /// Changes the scene if a script asked for it in the last frame. The change waits for the
-    /// next frame, so the last frame of the old scene and the first frame of the new scene
-    /// each show all their components and elements.
+    /// Changes the scene if a script asked for it in the last frame.
     fn finish_scene_change(&mut self, world: &mut World) {
         let Some(SceneChange(scene)) = world.remove_resource::<SceneChange>() else {
             return;
@@ -175,7 +173,7 @@ impl ScriptRuntime {
             return;
         };
         let result = session.change_scene(world, &scene);
-        self.record_step("end_scene", result);
+        self.record_step(END_SCENE_PHASE, result);
     }
 
     fn record_step(&mut self, phase: &'static str, result: Result<Vec<CommandError>, ScriptError>) {
