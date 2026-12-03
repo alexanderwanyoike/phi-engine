@@ -207,9 +207,10 @@ mod tests {
     }
 
     /// `phi build --web` stops without `screenshot.webp`, so a new project needs one from its
-    /// template. A lossless picture is too large for the web size limit.
+    /// template. A lossless picture is too large for the web size limit, and the simple lossy
+    /// format (one `VP8 ` chunk) is the smallest.
     #[test]
-    fn each_template_has_a_lossy_webp_start_screenshot() {
+    fn each_template_has_a_simple_lossy_webp_start_screenshot() {
         for template in template_names() {
             let path = format!("{template}/screenshot.webp");
             let picture = TemplateFiles::get(&path)
@@ -219,7 +220,11 @@ mod tests {
                 picture.len() > 16 && &picture[..4] == b"RIFF" && &picture[8..12] == b"WEBP",
                 "{path} is not a WebP file"
             );
-            assert_eq!(&picture[12..16], b"VP8 ", "{path} is not a lossy WebP");
+            assert_eq!(
+                &picture[12..16],
+                b"VP8 ",
+                "{path} is not a simple lossy WebP (VP8 chunk)"
+            );
         }
     }
 }
