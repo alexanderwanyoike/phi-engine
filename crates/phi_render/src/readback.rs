@@ -1,0 +1,80 @@
+/// A copy of a texture with 4 bytes for each pixel, in a buffer that the CPU can map.
+pub(crate) struct Readback {
+    buffer: wgpu::Buffer,
+    width: u32,
+    height: u32,
+    padded_bytes_per_row: u32,
+}
+
+impl Readback {
+    const BYTES_PER_PIXEL: u32 = 4;
+
+    /// Adds the copy of the whole texture to the encoder.
+    pub(crate) fn copy(
+        device: &wgpu::Device,
+        encoder: &mut wgpu::CommandEncoder,
+        texture: &wgpu::Texture,
+    ) -> Self {
+        let (width, height) = (texture.width(), texture.height());
+        let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+        let padded_bytes_per_row = (width * Self::BYTES_PER_PIXEL).div_ceil(align) * align;
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("phi_readback_staging"),
+            size: u64::from(padded_bytes_per_row * height),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        encoder.copy_texture_to_buffer(
+            wgpu::ImageCopyTexture {
+                texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::ImageCopyBuffer {
+                buffer: &buffer,
+                layout: wgpu::ImageDataLayout {
+                    offset: 0,
+                    bytes_per_row: Some(padded_bytes_per_row),
+                    rows_per_image: Some(height),
+                },
+            },
+            wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+        );
+        Self {
+            buffer,
+            width,
+            height,
+            padded_bytes_per_row,
+        }
+    }
+
+    /// Maps the buffer. The callback gets the result when the GPU has done the copy.
+    pub(crate) fn map(
+        &self,
+        callback: impl FnOnce(Result<(), wgpu::BufferAsyncError>) + wgpu::WasmNotSend + 'static,
+    ) {
+        self.buffer
+            .slice(..)
+            .map_async(wgpu::MapMode::Read, callback);
+    }
+
+    /// The pixels, row by row, without the padding of the rows. The buffer must be mapped.
+    pub(crate) fn pixels(&self) -> Vec<u8> {
+        let row_bytes = (self.width * Self::BYTES_PER_PIXEL) as usize;
+        let mapped = self.buffer.slice(..).get_mapped_range();
+        let pixels = mapped
+            .chunks(self.padded_bytes_per_row as usize)
+            .take(self.height as usize)
+            .flat_map(|row| &row[..row_bytes])
+            .copied()
+            .collect();
+        drop(mapped);
+        self.buffer.unmap();
+        pixels
+    }
+}
