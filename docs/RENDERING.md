@@ -105,7 +105,7 @@ Measured in December 2026 on an i5-11400H with its Intel UHD Graphics (TGL GT1),
 
 | Measurement | Result |
 | :--- | :--- |
-| CPU time, warden walks and the oil burns | 1.8 to 2.2 ms when each new oil value made a new layout, 1.4 to 1.7 ms now (see `UiLayout` in [ARCHITECTURE.md](ARCHITECTURE.md)) |
+| CPU time, warden walks and the oil burns | 1.8 to 2.2 ms when each new oil value made a new layout, 1.4 to 1.7 ms after the `UiLayout` change (see `UiLayout` in [ARCHITECTURE.md](ARCHITECTURE.md)) |
 | GPU time, canvas 1920 x 863 | 13.8 to 16.5 ms (a Chrome window: 17.8 ms) |
 | GPU time, canvas 1280 x 800 | 10.0 to 10.9 ms |
 | GPU time, canvas 1152 x 720 (a Chrome window) | 8.7 ms |
@@ -119,6 +119,7 @@ The GPU time increases with the number of pixels, by about 10 ms for each millio
 | The ground alone with the PBR shader, which covers almost all of the picture | about 9 ms |
 | The point light loop of the PBR shader (7 lights) | about 3.8 ms |
 | The meshes in front of the ground | about 1.5 ms |
+| The unlit lamps (intensity 0) in the point light loop | about 1 ms |
 | The interface pass | less than the noise (0.5 ms) |
 
 Thus the PBR shading of each pixel of the 3D pass is the largest part, and the CPU is a small part. `opt-level` changes only the CPU time: "z" 1.5 ms, "s", 2 and 3 1.2 ms (with a GPU time of 15.8 to 16.6 ms for each, which is in the noise), for a gzip size of 1497, 1627, 1918 and 1988 kB.
