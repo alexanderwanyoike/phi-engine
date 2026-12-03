@@ -128,7 +128,9 @@ impl Game {
             if focused == Some(target) {
                 break;
             }
-            let is_below = focused.is_none_or(|id| self.rect(target).y > self.rect(id).y);
+            // The focus can be on an element of a layer that the scripts just hid.
+            let focused_rect = focused.and_then(|id| self.layout().rect(id));
+            let is_below = focused_rect.is_none_or(|rect| self.rect(target).y > rect.y);
             match (device, is_below) {
                 (Device::Gamepad, true) => self.tap_gamepad(GamepadButton::DPadDown),
                 (Device::Gamepad, false) => self.tap_gamepad(GamepadButton::DPadUp),
@@ -178,10 +180,13 @@ impl Game {
 
     /// The rectangle of an element in the last layout, in physical pixels.
     pub fn rect(&self, id: ElementId) -> UiRect {
-        let layout = self.app.world.get_resource::<UiLayout>().unwrap();
-        layout
+        self.layout()
             .rect(id)
             .unwrap_or_else(|| panic!("element {id:?} has no layout"))
+    }
+
+    pub fn layout(&self) -> &UiLayout {
+        self.app.world.get_resource::<UiLayout>().unwrap()
     }
 
     pub fn walk(&mut self, x: f32, z: f32) {
