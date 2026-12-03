@@ -9,8 +9,8 @@ pub use command::{
     SceneError, SpawnEntityArgs, SpawnMesh3DArgs, UpdateEntityArgs,
 };
 pub use components::{
-    Camera2D, Camera3D, DirectionalLight, HudBar, HudOverlay, Material3D, Mesh3D, MeshShape3D,
-    PointLight, PostProcessSettings, ScriptAttachment, ScriptComponents, Shape2D, Sprite2D,
+    Camera2D, Camera3D, DirectionalLight, Material3D, Mesh3D, MeshShape3D, PointLight,
+    PostProcessSettings, ScriptAttachment, ScriptComponents, Shape2D, Sprite2D,
 };
 pub use snapshot::{
     export_scene, load_scene_from_file, load_scene_into_world, snapshot_entities, EntitySnapshot,
@@ -19,7 +19,7 @@ pub use snapshot::{
 
 use phi_core::{App, Plugin, Stage};
 
-/// Core scene plugin registering 2D/3D cameras, lighting, HUD, post-process settings,
+/// Core scene plugin registering 2D/3D cameras, lighting, post-process settings,
 /// and draining queued `SceneCommand` mutations each `PreUpdate`.
 pub struct ScenePlugin;
 
@@ -33,7 +33,6 @@ impl Plugin for ScenePlugin {
         app.insert_resource(Camera3D::default());
         app.insert_resource(DirectionalLight::default());
         app.insert_resource(PostProcessSettings::default());
-        app.insert_resource(HudOverlay::default());
         app.insert_resource(CommandQueue::default());
         app.add_system(Stage::PreUpdate, |world| {
             let commands = {

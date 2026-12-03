@@ -40,7 +40,7 @@ pub(crate) struct WindowedHost<L: HostListener> {
 impl<L: HostListener> WindowedHost<L> {
     pub(crate) fn new(
         app: App,
-        config: WindowConfig,
+        config: &WindowConfig,
         attributes: WindowAttributes,
         proxy: EventLoopProxy<HostEvent>,
         listener: L,

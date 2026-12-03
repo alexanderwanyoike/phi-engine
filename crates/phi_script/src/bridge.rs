@@ -6,8 +6,8 @@ use phi_core::{
 };
 use phi_input::InputSnapshot;
 use phi_scene::{
-    apply_scene_command, Camera2D, Camera3D, HudBar, HudOverlay, Material3D, Mesh3D, MeshShape3D,
-    PointLight, PostProcessPatch, SceneCommand, ScriptComponents, Shape2D, Sprite2D,
+    apply_scene_command, Camera2D, Camera3D, Material3D, Mesh3D, MeshShape3D, PointLight,
+    PostProcessPatch, SceneCommand, ScriptComponents, Shape2D, Sprite2D,
 };
 use phi_ui::{ElementId, UiEvent, UiTree};
 use serde::{Deserialize, Serialize};
@@ -118,22 +118,6 @@ pub struct StepPayload<'a> {
 }
 
 #[derive(Debug, Deserialize)]
-pub struct WireHudBar {
-    pub x: f32,
-    pub y: f32,
-    pub width: f32,
-    pub height: f32,
-    pub fill: f32,
-    pub color: [f32; 4],
-    #[serde(default = "default_hud_bg")]
-    pub bg_color: [f32; 4],
-}
-
-fn default_hud_bg() -> [f32; 4] {
-    [0.06, 0.07, 0.08, 0.82]
-}
-
-#[derive(Debug, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum RuntimeCommand {
     Spawn {
@@ -190,11 +174,6 @@ pub enum RuntimeCommand {
         saturation: Option<f32>,
         #[serde(default)]
         exposure: Option<f32>,
-    },
-    SetHud {
-        bars: Vec<WireHudBar>,
-        #[serde(default)]
-        status_title: Option<String>,
     },
     PlaySound {
         sound: String,
@@ -426,29 +405,6 @@ pub fn apply_runtime_commands(
                         ..Default::default()
                     }),
                 );
-            }
-            RuntimeCommand::SetHud { bars, status_title } => {
-                let hud = world.resource_or_default::<HudOverlay>();
-                hud.bars = bars
-                    .into_iter()
-                    .map(|b| HudBar {
-                        x: b.x,
-                        y: b.y,
-                        width: b.width,
-                        height: b.height,
-                        fill: b.fill,
-                        color: Color::rgba(b.color[0], b.color[1], b.color[2], b.color[3]),
-                        bg_color: Color::rgba(
-                            b.bg_color[0],
-                            b.bg_color[1],
-                            b.bg_color[2],
-                            b.bg_color[3],
-                        ),
-                    })
-                    .collect();
-                if let Some(title) = status_title {
-                    hud.status_title = title;
-                }
             }
             RuntimeCommand::PlaySound { sound } => {
                 if let Some(sfx) = SoundEffect::from_name(&sound) {

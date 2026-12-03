@@ -42,7 +42,7 @@ fn new_host(
     let attributes = desktop_window(&config);
     WindowedHost::new(
         app,
-        config,
+        &config,
         attributes,
         event_loop.create_proxy(),
         DesktopListener,

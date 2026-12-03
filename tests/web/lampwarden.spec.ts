@@ -82,6 +82,9 @@ test('Lampwarden draws through WebGL2, and its scripts move the warden after a k
     .toBeGreaterThan(0.2);
   await page.keyboard.up('KeyD');
   await canvas.screenshot({ path: test.info().outputPath('lampwarden-walked.png') });
+  // The window host gives the window title to the canvas. After many frames, it is still the
+  // name of the game, because the game shows its messages on the screen.
+  expect(await canvas.getAttribute('alt')).toBe('Lampwarden');
 });
 
 test('a missing scene gives the missing-file error with its path', async ({ page }) => {
