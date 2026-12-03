@@ -254,8 +254,10 @@ const isListedFile = (value) =>
 
 /** The path and size of each file of the build, from files.json. */
 const listedFiles = async () => {
+  const response = await request('files.json');
+  // A host can send an HTML page for a missing file, and that is not a list of files either.
   /** @type {unknown} */
-  const list = await (await request('files.json')).json();
+  const list = await response.json().catch(() => null);
   const files = typeof list === 'object' && list !== null && 'files' in list ? list.files : null;
   if (!Array.isArray(files) || !files.every(isListedFile)) {
     throw gameError('missing-file', 'files.json does not list the files of the game');
