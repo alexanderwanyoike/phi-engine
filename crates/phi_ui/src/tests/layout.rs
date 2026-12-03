@@ -343,6 +343,7 @@ fn layout_runs_after_each_change_that_can_move_or_resize_an_element() {
         child(1, ElementProps::Column(column.clone())),
         child(2, text("Oil", TextSize::Body)),
         child(2, ElementProps::Slider(slider_props(0.0, 1.0, 0.1, 0.5))),
+        child(2, choice(&["Low", "High"], 0)),
     ]);
     let mut layout = UiLayout::default();
     let window = UiViewport::default();
@@ -380,6 +381,8 @@ fn layout_runs_after_each_change_that_can_move_or_resize_an_element() {
                 ..slider_props(0.0, 1.0, 0.1, 0.5)
             }),
         ),
+        // A choice has the width of its widest option, also when that option is not selected.
+        (5, choice(&["Low", "Very high"], 0)),
     ];
     for (id, props) in changes {
         let changed = format!("{props:?}");
