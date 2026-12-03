@@ -5,7 +5,7 @@ import type { GameState } from './replayRecording';
 import type { GameHandle, HookedGame } from './testPage';
 
 /**
- * An empty frame has one colour, such as the clear colour. A frame of Lampwarden has the
+ * An empty frame has a few colours, such as the clear colour. A frame of Lampwarden has the
  * courtyard, light, shadow and the text of the interface, so it has many colours.
  */
 export const FEWEST_COLOURS = 500;
@@ -34,7 +34,8 @@ interface StepGlobals {
 
 /**
  * Waits until the game time is `seconds` later than now. The game time goes forward only in the
- * frames of the game, so a slow computer waits longer, but the game gets to the same state.
+ * frames of the game, and not while the game is paused. A slow computer waits longer, but the
+ * game gets to the same state.
  */
 export const waitForGameTime = async (page: Page, seconds: number): Promise<void> => {
   const now = await page.evaluate(() => (globalThis as unknown as StepGlobals).time);
