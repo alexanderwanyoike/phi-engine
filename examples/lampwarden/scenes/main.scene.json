@@ -3453,6 +3453,10 @@
           "props": {}
         },
         {
+          "component": "ControlHelp",
+          "props": {}
+        },
+        {
           "component": "LightPrompt",
           "props": {}
         }
