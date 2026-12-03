@@ -1,9 +1,9 @@
 import type { GameState } from './replayRecording';
 
 /**
- * The largest differences that the replay permits between the desktop and a browser. The
- * Browser games design gives these limits. Lamps lit, the night number and the phase must be
- * equal.
+ * The largest differences that the replay permits between the desktop and a browser. These are
+ * the limits that the Browser games design proposes, and the owner decides them. Lamps lit, the
+ * night number and the phase must be equal.
  */
 export const LIMITS = { position: 0.01, oil: 0.01, light: 0.01 } as const;
 
