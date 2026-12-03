@@ -25,7 +25,6 @@ fn start(fixture: &str) -> App {
 
 fn start_with_file(entry_file: PathBuf) -> App {
     let mut app = App::new();
-    // The interface binds its actions in the input map, so the input plugin comes first.
     app.add_plugin(InputPlugin::default())
         .add_plugin(UiPlugin)
         .add_plugin(ScenePlugin)

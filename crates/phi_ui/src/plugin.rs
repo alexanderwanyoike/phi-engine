@@ -10,7 +10,7 @@ use crate::{
 /// Adds the interface tree, its layout, its draw list and its focus to an app.
 /// The window host keeps `UiViewport` up to date. An app that has no `UiFonts`
 /// before it adds the plugin gets the bundled fonts. Add it after the input plugin, so that
-/// it binds the UI actions in the input map and reads the input of each frame.
+/// its focus reads the input of each frame after the input plugin reads the devices.
 pub struct UiPlugin;
 
 impl Plugin for UiPlugin {
@@ -27,15 +27,20 @@ impl Plugin for UiPlugin {
             .insert_resource(UiStatus::default())
             .insert_resource(UiFocus::default())
             .insert_resource(UiEvents::default())
+            .add_system(Stage::Startup, bind_ui_actions)
             .add_system(Stage::PreUpdate, update_focus)
             .add_system(Stage::PreUpdate, toggle_pause)
             .add_system(Stage::PostUpdate, {
                 let mut drawn_focus = None;
                 move |world| update_layout(world, &mut drawn_focus)
             });
-        if let Some(input) = app.world.get_resource_mut::<InputState>() {
-            UiAction::bind_missing(&mut input.map);
-        }
+    }
+}
+
+/// Runs at the start, after all plugins added their resources.
+fn bind_ui_actions(world: &mut World) {
+    if let Some(input) = world.get_resource_mut::<InputState>() {
+        UiAction::bind_missing(&mut input.map);
     }
 }
 

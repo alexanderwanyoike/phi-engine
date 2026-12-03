@@ -208,7 +208,6 @@ impl LoadedProject {
             .iter()
             .map(|(path, data)| (path.as_str(), data.as_slice()));
         let mut app = App::new();
-        // The interface binds its actions in the input map, so the input plugin comes first.
         app.insert_resource(UiFonts::with_fonts(fonts)?)
             .add_plugin(InputPlugin::with_map(self.manifest.input.clone()))
             .add_plugin(UiPlugin)
