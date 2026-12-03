@@ -2,7 +2,8 @@ use phi_core::Vec2;
 use phi_input::{InputState, MouseButton};
 
 use crate::{
-    ElementId, FocusScope, KeyRepeat, NavDirection, UiAction, UiEvent, UiEventKind, UiViewport,
+    DirectionRepeat, ElementId, FocusScope, NavDirection, UiAction, UiEvent, UiEventKind,
+    UiViewport,
 };
 
 /// The resource that keeps the element with the focus, which the UI actions move and press.
@@ -10,7 +11,7 @@ use crate::{
 pub struct UiFocus {
     focused: Option<ElementId>,
     /// The repeat of each direction, in the order of `NavDirection::ALL`.
-    repeats: [KeyRepeat; 4],
+    repeats: [DirectionRepeat; 4],
     /// The mouse position of the last frame in normalized device coordinates, which a new
     /// window size does not change.
     mouse: Option<Vec2>,

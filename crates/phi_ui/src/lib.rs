@@ -9,6 +9,7 @@ mod color;
 mod container_props;
 mod contrast_issue;
 mod contrast_report;
+mod direction_repeat;
 mod draw_layer;
 mod draw_list;
 mod element;
@@ -20,7 +21,6 @@ mod font_error;
 mod fonts;
 mod icon_props;
 mod icon_shape;
-mod key_repeat;
 mod laid_out;
 mod layer_props;
 mod layout;
@@ -88,8 +88,8 @@ pub use ui_events::UiEvents;
 pub use ui_focus::UiFocus;
 pub use viewport::UiViewport;
 
+use direction_repeat::DirectionRepeat;
 use focus_scope::FocusScope;
-use key_repeat::KeyRepeat;
 use nav_direction::NavDirection;
 
 #[cfg(test)]
