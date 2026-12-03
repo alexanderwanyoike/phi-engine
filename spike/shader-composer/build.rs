@@ -29,10 +29,18 @@ fn main() {
         let wesl_wgsl = wesl_composer::compose_dir(&wesl_dir, full)
             .unwrap_or_else(|e| panic!("wesl {name}:\n{e}"))
             .to_string();
+        // WESL does not validate with naga, so the build script must do it to give the same check.
+        let module = naga::front::wgsl::parse_str(&wesl_wgsl).expect("naga parses the WESL output");
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .expect("naga validates the WESL output");
         let wesl_us = start.elapsed().as_micros();
         writeln!(code, "pub const OIL_{name}: &str = {oil_wgsl:?};").unwrap();
         writeln!(code, "pub const WESL_{name}: &str = {wesl_wgsl:?};").unwrap();
-        writeln!(timing, "{name} naga_oil {oil_us} us, wesl {wesl_us} us").unwrap();
+        writeln!(timing, "{name} naga_oil (compose, validate, write WGSL) {oil_us} us, wesl (compose, naga parse, validate) {wesl_us} us").unwrap();
     }
     fs::write(Path::new(&out).join("built.rs"), code).expect("write");
     fs::write(Path::new(&out).join("build_timing.txt"), timing).expect("write");

@@ -56,19 +56,28 @@ fn main() {
     }
 
     println!("\n== Run-time composition (sources in memory), median of 21");
+    println!("  naga_oil: compose to a naga module (naga_oil validates each module and the result)");
+    println!("  WESL: compose to WGSL text, then naga parses and validates it");
     for full in [false, true] {
         let (l, p) = oil_sources(OIL_LIGHTING, OIL_PBR);
         let oil_us = median_us(|| {
             oil::compose_module(&l, &p, full).unwrap();
         });
-        let wesl_us = median_us(|| {
+        let wesl_only_us = median_us(|| {
             wesl_composer::compose_virtual(WESL_LIGHTING, WESL_PBR, full).unwrap();
         });
-        let plain_us = median_us(|| {
-            parse(built::OIL_STANDARD).unwrap();
+        let wesl_us = median_us(|| {
+            let wgsl = wesl_composer::compose_virtual(WESL_LIGHTING, WESL_PBR, full).unwrap();
+            let module = parse(&wgsl).unwrap();
+            naga::valid::Validator::new(
+                naga::valid::ValidationFlags::all(),
+                naga::valid::Capabilities::all(),
+            )
+            .validate(&module)
+            .unwrap();
         });
         println!(
-            "  full={full}: naga_oil {oil_us} us to a naga module, WESL {wesl_us} us to WGSL text, naga parse of the composed WGSL {plain_us} us"
+            "  full={full}: naga_oil {oil_us} us, WESL with naga {wesl_us} us (WESL alone {wesl_only_us} us)"
         );
     }
 
@@ -148,7 +157,22 @@ fn main() {
         Ok(_) => println!("(no error)"),
         Err(e) => println!("{e}"),
     }
-    println!("--- import of an item that the module does not have, and a call to it: WESL");
+    println!("--- import of an item that the module does not have, and a call to it: WESL (files on disk)");
+    let dir = out.join("broken_import_wesl");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("lighting.wesl"), WESL_LIGHTING).unwrap();
+    fs::write(
+        dir.join("pbr3d.wesl"),
+        WESL_PBR
+            .replace("fresnel_schlick}", "fresnel_schlick, missing_fn}")
+            .replace(main_bad, "let n = normalize(in.world_normal) * missing_fn();"),
+    )
+    .unwrap();
+    match wesl_composer::compose_dir(&dir, false) {
+        Ok(_) => println!("(no error)"),
+        Err(e) => println!("{e}"),
+    }
+    println!("--- import of an item that the module does not have, and a call to it: WESL (sources in memory)");
     let bad_pbr = WESL_PBR
         .replace("fresnel_schlick}", "fresnel_schlick, missing_fn}")
         .replace(main_bad, "let n = normalize(in.world_normal) * missing_fn();");
