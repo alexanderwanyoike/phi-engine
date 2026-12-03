@@ -10,6 +10,7 @@ mod bridge;
 mod browser_host;
 #[cfg(not(target_arch = "wasm32"))]
 mod bundle_style;
+mod command_error;
 mod commonjs_shim;
 #[cfg(target_arch = "wasm32")]
 mod page_scripts;
@@ -17,6 +18,7 @@ mod protocol;
 #[cfg(not(target_arch = "wasm32"))]
 mod quickjs_host;
 mod quit_control;
+mod scene_change;
 mod script_source;
 mod script_ui;
 mod session;
@@ -39,12 +41,14 @@ use thiserror::Error;
 use crate::browser_host::BrowserHost as ScriptHost;
 #[cfg(not(target_arch = "wasm32"))]
 pub use crate::bundle_style::BundleStyle;
+use crate::command_error::CommandError;
 pub use crate::commonjs_shim::COMMONJS_SHIM;
 #[cfg(target_arch = "wasm32")]
 use crate::page_scripts::PageScripts as ScriptLoader;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::quickjs_host::QuickJsHost as ScriptHost;
 pub use crate::quit_control::QuitControl;
+use crate::scene_change::{SceneChange, END_SCENE_PHASE};
 pub use crate::script_source::ScriptSource;
 use crate::session::ScriptSession;
 #[cfg(not(target_arch = "wasm32"))]
@@ -142,19 +146,41 @@ impl ScriptRuntime {
         }
     }
 
-    pub fn step_phase(&mut self, world: &mut World, phase: &'static str) {
+    /// The session, while its scripts can run.
+    fn running_session(&mut self) -> Option<&mut ScriptSession> {
         // Scripts that cannot reload stop at their first error, because no change can fix
         // them. Scripts that reload go on, so the developer sees each error until a fix.
         if !ScriptLoader::RELOADS && self.first_error.is_some() {
-            return;
+            return None;
         }
-        let Some(session) = &mut self.session else {
+        self.session.as_mut()
+    }
+
+    pub fn step_phase(&mut self, world: &mut World, phase: &'static str) {
+        let Some(session) = self.running_session() else {
             return;
         };
-        match session.step(world, phase) {
-            Ok(ui_errors) => {
-                for error in ui_errors {
-                    tracing::error!(%error, phase, "Interface command failed");
+        let result = session.step(world, phase);
+        self.record_step(phase, result);
+    }
+
+    /// Changes the scene if a script asked for it in the last frame.
+    fn finish_scene_change(&mut self, world: &mut World) {
+        let Some(SceneChange(scene)) = world.remove_resource::<SceneChange>() else {
+            return;
+        };
+        let Some(session) = self.running_session() else {
+            return;
+        };
+        let result = session.change_scene(world, &scene);
+        self.record_step(END_SCENE_PHASE, result);
+    }
+
+    fn record_step(&mut self, phase: &'static str, result: Result<Vec<CommandError>, ScriptError>) {
+        match result {
+            Ok(command_errors) => {
+                for error in command_errors {
+                    tracing::error!(%error, phase, "Script command failed");
                     self.record_error(error.to_string());
                 }
             }
@@ -190,6 +216,7 @@ impl Plugin for ScriptPlugin {
             let Some(mut rt) = world.remove_resource::<ScriptRuntime>() else {
                 return;
             };
+            rt.finish_scene_change(world);
             rt.check_hot_reload(world);
             world.insert_resource(rt);
         });

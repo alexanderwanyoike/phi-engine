@@ -1,15 +1,17 @@
 use std::collections::HashMap;
 
-use phi_core::{Entity, Time, World};
+use phi_core::{Entity, PauseReason, Time, World};
 use phi_input::InputState;
+use phi_scene::{load_scene_into_world, SceneDocument};
 use phi_ui::{UiEvents, UiTree, UiViewport};
 
 use crate::bridge::{
     apply_runtime_commands, live_script_ids, serialize_world_entities, StepPayload,
 };
+use crate::command_error::CommandError;
 use crate::quit_control::QuitControl;
+use crate::scene_change::{SceneChange, END_SCENE_PHASE};
 use crate::script_ui::ScriptUi;
-use crate::ui_command_error::UiCommandError;
 use crate::wire_viewport::WireViewport;
 use crate::{ScriptError, ScriptHost};
 
@@ -50,13 +52,40 @@ impl ScriptSession {
         }
     }
 
+    /// Ends the scene and loads another. Each component gets `onDestroy()`, and all entities
+    /// and the elements of the scripts go. The scripts get the entities of the new scene in the
+    /// next step, as at the start. A pause of the game ends, but a focus pause stays, because
+    /// the window host ends it.
+    pub fn change_scene(
+        &mut self,
+        world: &mut World,
+        scene: &SceneDocument,
+    ) -> Result<Vec<CommandError>, ScriptError> {
+        let ended = self.step(world, END_SCENE_PHASE);
+        // An onDestroy() cannot know that the scene ends, so its request for a scene, such as
+        // the next level when a boss goes, must not replace the scene that loads now.
+        world.remove_resource::<SceneChange>();
+        if let Some(tree) = world.get_resource_mut::<UiTree>() {
+            std::mem::take(&mut self.ui).remove_all(tree);
+        }
+        load_scene_into_world(world, scene);
+        self.js_to_world.clear();
+        self.world_to_js.clear();
+        self.script_spawned.clear();
+        let time = world.resource_or_default::<Time>();
+        if time.paused == Some(PauseReason::Game) {
+            time.paused = None;
+        }
+        ended
+    }
+
     /// Runs one phase of the scripts, and applies their commands. Gives the errors of the
-    /// interface commands that Rust refused.
+    /// commands that Rust refused.
     pub fn step(
         &mut self,
         world: &mut World,
         phase: &'static str,
-    ) -> Result<Vec<UiCommandError>, ScriptError> {
+    ) -> Result<Vec<CommandError>, ScriptError> {
         let time = world.get_resource::<Time>().copied().unwrap_or_default();
         let input = world
             .get_resource::<InputState>()

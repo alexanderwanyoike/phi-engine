@@ -7,7 +7,8 @@ use phi_audio::AudioPlugin;
 use phi_core::App;
 use phi_input::{InputMap, InputPlugin};
 use phi_scene::{
-    load_scene_into_world, PostProcessSettings, SceneDocument, SceneLoadError, ScenePlugin,
+    load_scene_into_world, PostProcessSettings, SceneDocument, SceneLibrary, SceneLoadError,
+    ScenePlugin,
 };
 use phi_script::{ScriptPlugin, ScriptSource};
 use phi_ui::{UiFontError, UiFonts, UiPlugin};
@@ -156,7 +157,7 @@ impl LoadedProject {
         scripts: ScriptSource,
     ) -> Result<Self, ProjectError> {
         let manifest = parse_manifest(manifest)?;
-        let scenes = scenes
+        let mut scenes: BTreeMap<String, SceneDocument> = scenes
             .into_iter()
             .map(|(path, text)| match serde_json::from_str(&text) {
                 Ok(scene) => Ok((path, scene)),
@@ -166,6 +167,11 @@ impl LoadedProject {
                 }),
             })
             .collect::<Result<_, _>>()?;
+        if let Some(post_process) = manifest.post_process {
+            for scene in scenes.values_mut() {
+                scene.post_process = post_process;
+            }
+        }
         let fonts = manifest
             .ui
             .fonts
@@ -215,13 +221,9 @@ impl LoadedProject {
             .add_plugin(AudioPlugin {
                 headless: headless_audio,
             })
-            .add_plugin(ScriptPlugin::new(self.scripts.clone()));
+            .add_plugin(ScriptPlugin::new(self.scripts.clone()))
+            .insert_resource(SceneLibrary::new(self.scenes.clone()));
         load_scene_into_world(&mut app.world, self.entry_scene()?);
-
-        if let Some(pp) = self.manifest.post_process {
-            app.world.insert_resource(pp);
-        }
-
         Ok(app)
     }
 }

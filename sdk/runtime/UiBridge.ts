@@ -112,6 +112,16 @@ export class UiBridge {
     });
   }
 
+  /** Forgets all elements, because Rust removes all of them at the end of the scene. */
+  clear(): void {
+    this.created = [];
+    this.changedElements.clear();
+    this.removedIds = [];
+    this.sent.clear();
+    this.lastFlush = new Map();
+    this.lastRemovedIds = [];
+  }
+
   /** Gives the commands for the changes since the last call. Removes come first, so an ID can come back. */
   flush(): UiCommand[] {
     const commands: UiCommand[] = this.removedIds.map((id) => ({ op: 'ui_remove', id }));
