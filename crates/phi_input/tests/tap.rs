@@ -133,3 +133,21 @@ fn many_taps_before_one_update_give_one_tap_and_do_not_act_later() {
         );
     }
 }
+
+#[test]
+fn a_lost_focus_drops_a_waiting_press() {
+    let mut input = input_with(InputBinding::Key(KeyCode::Enter));
+    input.set_key(KeyCode::Enter, true);
+    input.set_key(KeyCode::Enter, false);
+    assert_eq!(next_frame(&mut input), (true, true, false));
+
+    // This press waits behind the release of the tap.
+    input.set_key(KeyCode::Enter, true);
+    input.set_focused(false);
+    assert_eq!(next_frame(&mut input), (false, false, true));
+    assert_eq!(
+        next_frame(&mut input),
+        (false, false, false),
+        "a window without the focus presses nothing"
+    );
+}
