@@ -1,29 +1,31 @@
 //! Measures the CPU time of the interface work for the Lampwarden HUD in each frame: the layout,
-//! the text shaping and the draw list. It fails when the median frame is above the limit.
+//! the text shaping and the draw list. The glyph preparation of the renderer needs a GPU, so it
+//! is not part of the measurement. It fails when the median frame is above the limit.
 //!
 //! Run it with `cargo bench -p phi_engine --bench hud_frame_time`. The bench profile is an
 //! optimised build, as a shipped game is. A median of many frames after a warm-up ignores the
 //! frames that the operating system interrupts, so one slow frame on a shared CI computer
 //! cannot fail the check. The time of each round shows the noise between rounds.
 
+#[path = "../tests/lampwarden/project.rs"]
+mod project;
+
 use std::hint::black_box;
-use std::path::Path;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
-use phi_engine::core::{App, Entity, Name, Transform3D, Vec3, World};
-use phi_engine::input::GamepadBackend;
-use phi_engine::scene::ScriptComponents;
+use phi_engine::core::{App, Vec3, World};
 use phi_engine::script::ScriptRuntime;
 use phi_engine::ui::{ElementProps, UiDrawList, UiFocus, UiFonts, UiLayout, UiTree, UiViewport};
-use phi_engine::{LoadedProject, ReplayInput};
+use phi_engine::ReplayInput;
+
+use project::{app_in, position, set_property, GAME_SCENE};
 
 /// The approved limit for the median frame on the CI computer.
 const LIMIT: Duration = Duration::from_micros(500);
 const WARM_UP_FRAMES: usize = 120;
 const ROUNDS: usize = 5;
 const FRAMES_IN_A_ROUND: usize = 240;
-const GAME_SCENE: &str = "scenes/main.scene.json";
 /// The warden stops this near the lamp, so the prompt of the lamp is on the screen.
 const LAMP_REACH: f32 = 1.4;
 
@@ -77,30 +79,9 @@ fn main() -> ExitCode {
 /// Lampwarden in the game scene with no Glooms, so that no loss replaces the HUD with a result
 /// screen during the measurement.
 fn lampwarden_without_glooms() -> App {
-    let project_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden");
-    let mut project = LoadedProject::load(project_dir).expect("the project loads");
-    project.manifest.project.entry_scene = GAME_SCENE.to_owned();
-    let mut app = project.build_app(true).expect("the scene loads");
-    // The gamepads of the computer must not move the warden.
-    app.world.remove_resource::<GamepadBackend>();
-    let entities: Vec<Entity> = app
-        .world
-        .query::<ScriptComponents>()
-        .into_iter()
-        .map(|(entity, _)| entity)
-        .collect();
-    for entity in entities {
-        let scripts = app
-            .world
-            .get_component_mut::<ScriptComponents>(entity)
-            .unwrap();
-        for night in scripts.0.iter_mut().filter(|s| s.component == "Night") {
-            night.props.insert("glooms".to_owned(), 0.into());
-            night
-                .props
-                .insert("extraGloomsEachNight".to_owned(), 0.into());
-        }
-    }
+    let mut app = app_in(Some(GAME_SCENE));
+    set_property(&mut app, "Night", "glooms", 0.into());
+    set_property(&mut app, "Night", "extraGloomsEachNight", 0.into());
     app.startup();
     app
 }
@@ -120,15 +101,6 @@ fn step(app: &mut App, controls: &mut ReplayInput) {
     controls.step_fixed(app);
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
     assert!(runtime.last_error().is_none(), "{:?}", runtime.last_error());
-}
-
-fn position(world: &World, name: &str) -> Vec3 {
-    let entity = world
-        .query::<Name>()
-        .into_iter()
-        .find_map(|(entity, found)| (found.0 == name).then_some(entity))
-        .unwrap_or_else(|| panic!("the scene has no entity named {name}"));
-    world.get_component::<Transform3D>(entity).unwrap().position
 }
 
 /// The time of a full layout and draw list of the interface of this frame. A new layout does
