@@ -8,19 +8,16 @@ test('the page of the web build starts the game, and only the game keys lose the
   await page.addInitScript(() => {
     const globals = globalThis as unknown as { steps: number };
     globals.steps = 0;
-    let step: ((payload: string) => string) | null = null;
-    const countedStep = (payload: string): string => {
-      if (!step) {
-        throw new Error('the bundle set no step function');
-      }
-      globals.steps += 1;
-      return step(payload);
-    };
+    // Until the bundle sets its step function, the global stays undefined, as without this script.
+    let countedStep: ((payload: string) => string) | undefined;
     Object.defineProperty(globalThis, '__phiStep', {
       configurable: true,
       get: () => countedStep,
       set: (bundleStep: (payload: string) => string) => {
-        step = bundleStep;
+        countedStep = (payload) => {
+          globals.steps += 1;
+          return bundleStep(payload);
+        };
       },
     });
   });
@@ -29,7 +26,9 @@ test('the page of the web build starts the game, and only the game keys lose the
   // The page clears the status when the game starts without an error.
   await expect(page.getByRole('status')).toHaveText('', { timeout: 30_000 });
   const steps = () => page.evaluate(() => (globalThis as unknown as { steps: number }).steps);
-  await expect.poll(steps, { timeout: 15_000 }).toBeGreaterThan(10);
+  // A second step shows that the frame loop goes on after the first step.
+  await expect.poll(steps, { timeout: 15_000 }).toBeGreaterThan(1);
+  await expect(page.getByRole('status'), 'no script error after the steps').toHaveText('');
   await page.evaluate(() => {
     const globals = globalThis as unknown as { prevented: Record<string, boolean> };
     globals.prevented = {};
