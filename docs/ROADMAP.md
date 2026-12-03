@@ -29,7 +29,7 @@ We harden Phi Engine by **building real games** at every milestone.
   - [x] Lampwarden, Neon Survivors and Crystal Runner show their HUD with `phi-engine/ui`. `HudOverlay`, `Hud.setBars()`, `hud.wgsl` and the status in the window title are removed
   - [x] Focus, `Button`, UI actions, mouse, key repeat, modal layers, the focus ring, the pause action, `Game.quit()` and `Input.lastDevice`
   - [ ] `Toggle`, `Slider`, `Choice` and `Settings`
-  - [x] Menu scenes: `Scene.change()` ends the scene at the start of the next frame and loads another scene of the project
+  - [x] Menu scenes: `Scene.change()` ends the scene at the start of the next frame and loads another scene of the project. The Lampwarden title scene (delivery item 10) is the first game that uses it
 - [ ] Texture & spritesheet support alongside analytical SDF shapes
 
 ## Milestone 2 — Dogfood Game #2: *Stylized 3D Arena* + Visual Editor
