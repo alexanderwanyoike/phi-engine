@@ -36,7 +36,7 @@ If a tool is missing or has the wrong version, `phi build --web` stops. The mess
 
 ## Add a screenshot
 
-The loader page shows `screenshot.webp` from the root folder of the project before Play. The build stops if this file is missing. Choose a frame that shows the game well.
+The loader page shows `screenshot.webp` from the root folder of the project before Play. The build stops if this file is missing. A new project has the screenshot of its template, so its first web build works. Replace the screenshot with a frame that shows your game well.
 
 To make a picture, run the game headless, and save the frame as WebP. For example, with `cwebp` from the WebP tools:
 
@@ -46,6 +46,18 @@ cwebp -q 80 screenshot.png -o screenshot.webp
 ```
 
 The picture counts in the size limit, so use a lossy WebP. The Lampwarden picture is 15 kB.
+
+### Make a new template screenshot
+
+Each template in `templates/` has a `screenshot.webp`, and `phi new` copies it. When you change a template, make its screenshot again. In the repository, run the template headless and save the frame as a lossy WebP. For the `2d` template:
+
+```bash
+yarn install
+cargo run -p phi_cli -- run templates/2d --screenshot screenshot.png --frames 60
+cwebp -q 50 -m 6 screenshot.png -o templates/2d/screenshot.webp
+```
+
+At `-q 80`, a template picture is about 27 kB, and a new project is then only 3 kB below the size limit. At `-q 50 -m 6`, each picture is about 18 kB. The developer replaces the picture, so the lower quality is satisfactory. A `phi_cli` test fails if a template has no `screenshot.webp`, or if the file is not a simple lossy WebP.
 
 ## Build the example
 
@@ -121,7 +133,7 @@ Put the frame on your page only after the player selects your own Play button, a
 
 ## Build your own game
 
-Make the project and link the SDK package as in [Make a new project](/guide#make-a-new-project). [Add a screenshot](#add-a-screenshot). Then, in the project folder, build the game:
+Make the project and link the SDK package as in [Make a new project](/guide#make-a-new-project). The project has the screenshot of its template. Replace it with a frame of your game, as in [Add a screenshot](#add-a-screenshot). Then, in the project folder, build the game:
 
 ```bash
 phi build --web . --out dist/web
