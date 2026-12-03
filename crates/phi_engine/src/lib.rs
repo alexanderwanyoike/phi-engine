@@ -21,6 +21,7 @@ mod project;
 #[cfg(not(target_arch = "wasm32"))]
 mod project_sources;
 mod renderer_start;
+mod replay_input;
 #[cfg(not(target_arch = "wasm32"))]
 mod runner;
 #[cfg(not(target_arch = "wasm32"))]
@@ -57,6 +58,7 @@ pub use project::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use project_sources::ProjectSources;
+pub use replay_input::ReplayInput;
 #[cfg(not(target_arch = "wasm32"))]
 pub use runner::{init_logging, run_project, RunMode};
 pub use web_meta::WebMeta;
