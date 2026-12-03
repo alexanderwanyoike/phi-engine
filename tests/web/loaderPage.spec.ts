@@ -303,8 +303,9 @@ test('a browser without WebGL2 says why, and shows the screenshot and Reload but
   await page.goto(LOADER);
 
   const alert = page.getByRole('alert');
-  await expect(alert).toContainText('This browser cannot show the game');
-  await expect(alert).toContainText('WebGL2');
+  await expect(alert).toContainText('This browser could not start WebGL2 graphics');
+  // Graphics acceleration can be on, and the browser can still give no WebGL2 context.
+  await expect(alert).toContainText('If it is on, update the browser or use a different browser.');
   await expect(reloadButton(page)).toBeVisible();
   await expectScreenshot(page);
   await expect(playButton(page)).toHaveCount(0);
