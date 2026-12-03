@@ -177,6 +177,16 @@ fn an_on_destroy_that_throws_does_not_stop_the_other_on_destroy_calls() {
 }
 
 #[test]
+fn a_scene_change_in_on_destroy_at_the_end_of_a_scene_does_nothing() {
+    let mut app = start();
+
+    press_next(&mut app);
+    run(&mut app, 3);
+
+    assert_eq!(names(&app), SECOND_SCENE);
+}
+
+#[test]
 fn a_scene_change_keeps_the_settings_and_the_input_map() {
     let mut app = start();
     app.world
