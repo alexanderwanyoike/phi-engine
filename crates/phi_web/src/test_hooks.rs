@@ -5,7 +5,7 @@ use js_sys::{Promise, JSON};
 use phi_engine::core::App;
 use phi_engine::render::WindowedRenderer;
 use phi_engine::script::ScriptRuntime;
-use phi_engine::{start_in_canvas, GameState, ReplayInput};
+use phi_engine::{start_stepped_in_canvas, GameState, ReplayInput};
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 
@@ -34,14 +34,15 @@ export interface GameState {
 }
 "#;
 
-/// Starts a game for the test hooks.
+/// Starts a game as `start` does, but the game takes no steps of its own. Only `stepFixed`
+/// steps it, so that each fixed update gets the input of a replay.
 #[wasm_bindgen(js_name = startStepped, unchecked_return_type = "Promise<GameHandle>")]
 pub fn start_stepped(
     canvas: HtmlCanvasElement,
     files: GameFiles,
     callbacks: GameCallbacks,
 ) -> Promise {
-    start_with(start_in_canvas, canvas, files, callbacks)
+    start_with(start_stepped_in_canvas, canvas, files, callbacks)
 }
 
 #[wasm_bindgen]

@@ -25,9 +25,12 @@ impl Default for FocusPause {
 }
 
 impl FocusPause {
-    /// For a game that an RPC client controls with `phi run --rpc`. The client steps the game
-    /// from another window, so a lost focus only releases the input.
-    #[cfg(feature = "live_tools")]
+    /// For a game that another program steps: an RPC client with `phi run --rpc`, or the hooks
+    /// of a browser test. A lost focus only releases the input.
+    #[cfg(any(
+        feature = "live_tools",
+        all(target_arch = "wasm32", feature = "test_hooks")
+    ))]
     pub(crate) fn remote_controlled() -> Self {
         Self {
             pauses_game: false,

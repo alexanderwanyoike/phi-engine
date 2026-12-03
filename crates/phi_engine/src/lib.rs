@@ -68,6 +68,8 @@ pub use test_hook::{GameStopped, TestHook};
 pub use web_meta::WebMeta;
 #[cfg(target_arch = "wasm32")]
 pub use web_start::start_in_canvas;
+#[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
+pub use web_start::start_stepped_in_canvas;
 pub use window::WindowConfig;
 
 pub mod prelude {
