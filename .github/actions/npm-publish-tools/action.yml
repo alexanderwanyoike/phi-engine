@@ -1,0 +1,17 @@
+name: Install the npm publish tools
+description: >-
+  Installs Node and the npm version that the release workflow publishes the SDK with. It gives npm
+  no token.
+
+runs:
+  using: composite
+  steps:
+    # No registry-url. With it, setup-node v4 sets a placeholder NODE_AUTH_TOKEN, and npm sends
+    # that token if the OIDC exchange fails. Without it, the OIDC token is the only credential.
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24
+    # Trusted publishing needs npm 11.5.1 or later. Node 24 can come with an older npm.
+    - name: Install npm
+      shell: bash
+      run: npm install --global npm@11.21.3
