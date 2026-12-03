@@ -91,11 +91,18 @@ export const compareReplay = (desktop: GameState[], browser: GameState[]): Compa
         });
       });
     });
-    Object.keys(played.positions)
-      .filter((name) => !(name in expected.positions))
-      .forEach((name) => {
-        requireEqual({ update, value: `${name} position`, desktop: undefined, browser: 'there' });
-      });
+    (['positions', 'lights'] as const).forEach((values) => {
+      Object.keys(played[values])
+        .filter((name) => !(name in expected[values]))
+        .forEach((name) => {
+          requireEqual({
+            update,
+            value: `${name} ${values}`,
+            desktop: undefined,
+            browser: 'there',
+          });
+        });
+    });
     Object.entries(expected.lights).forEach(([name, light]) => {
       measure('light', {
         update,

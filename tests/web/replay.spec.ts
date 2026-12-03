@@ -51,9 +51,9 @@ test('Lampwarden in a browser gives the desktop state for each recorded input un
     'values that must be equal',
   ).toEqual([]);
   kinds.forEach((kind) => {
-    expect
-      .soft(comparison.worst[kind]?.size ?? 0, describeDifference(comparison.worst[kind]))
-      .toBeLessThanOrEqual(LIMITS[kind]);
+    const worst = comparison.worst[kind];
+    expect.soft(worst, `the replay measured no ${kind} value`).not.toBeNull();
+    expect.soft(worst?.size, describeDifference(worst)).toBeLessThanOrEqual(LIMITS[kind]);
   });
 });
 
