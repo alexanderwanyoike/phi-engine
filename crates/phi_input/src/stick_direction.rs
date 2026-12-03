@@ -31,4 +31,14 @@ impl StickDirection {
             Self::RightStickRight => (GamepadAxis::RightStickX, 1.0),
         }
     }
+
+    /// The other axis of the same stick.
+    pub fn cross_axis(self) -> GamepadAxis {
+        match self.axis().0 {
+            GamepadAxis::LeftStickX => GamepadAxis::LeftStickY,
+            GamepadAxis::LeftStickY => GamepadAxis::LeftStickX,
+            GamepadAxis::RightStickX => GamepadAxis::RightStickY,
+            GamepadAxis::RightStickY => GamepadAxis::RightStickX,
+        }
+    }
 }

@@ -208,8 +208,12 @@ impl InputState {
             InputBinding::Mouse(m) => self.mouse_down.contains(m),
             InputBinding::Gamepad(g) => self.gamepad_buttons_down.contains(g),
             InputBinding::GamepadStick(direction) => {
+                // A diagonal stick presses only the direction of its larger axis, so that one
+                // move of the stick moves a menu focus one way.
                 let (axis, sign) = direction.axis();
-                self.gamepad_axis(axis) * sign >= STICK_PRESS
+                let value = self.gamepad_axis(axis);
+                value * sign >= STICK_PRESS
+                    && value.abs() >= self.gamepad_axis(direction.cross_axis()).abs()
             }
         }
     }
