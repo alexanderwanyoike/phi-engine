@@ -22,7 +22,7 @@ Phi Engine solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `
                                 │
                                 ▼
 ┌────────────────────────────────────────────────────────────────┐
-│ Stage 2: Bloom Prefilter + Downsample Mip Chain (4–5 levels)   │
+│ Stage 2: Bloom Prefilter + Downsample Mip Chain (5 levels)     │
 │   Extract pixels brighter than `bloom_threshold` (soft knee)   │
 │   and smoothly blur down through half-res mip levels.          │
 └───────────────────────────────┬────────────────────────────────┘
@@ -95,28 +95,27 @@ Phi Engine solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `
 
 ## Tunable Post-Process Parameters
 
-All parameters live in `PostProcessSettings` and can be tweaked live by the Visual Editor or by AI agents via `render_set_post_process`:
+All parameters live in `PostProcessSettings`. AI agents can change them while the game runs with `render_set_post_process`:
 
 | Parameter | Default | What it does |
 | :--- | :---: | :--- |
 | `bloom_enabled` | `true` | Toggle bloom pass on/off |
 | `bloom_threshold` | `0.85` | Minimum HDR brightness before a pixel starts glowing |
-| `bloom_intensity` | `0.45` | Strength of the glow halo added back onto the scene |
+| `bloom_intensity` | `0.55` | Strength of the glow halo added back onto the scene |
 | `bloom_knee` | `0.35` | Soft transition curve around threshold (prevents harsh flicker) |
-| `exposure` | `1.10` | Overall scene brightness multiplier before tonemapping |
-| `saturation` | `1.25` | Global color saturation multiplier (>1.0 = punchier colors) |
-| `vibrance` | `0.20` | Smart saturation that boosts muted colors without clipping neon |
+| `exposure` | `1.12` | Overall scene brightness multiplier before tonemapping |
+| `saturation` | `1.28` | Global color saturation multiplier (>1.0 = punchier colors) |
+| `vibrance` | `0.22` | Smart saturation that boosts muted colors without clipping neon |
 | `contrast` | `1.06` | S-curve contrast around mid-gray |
 
-## Extensibility: 3D PBR (Milestone 2) & Future Ray Tracing
+## Extensibility: 3D (Milestone 2) & Future Ray Tracing
 
 Because `phi_render` separates **Scene Passes** (which write linear HDR light into the shared `Rgba16Float` buffer) from **Post-Processing Passes** (Bloom + Filmic Tonemapping + Saturation/Vibrance), higher-tier rendering plugins slot in cleanly without breaking potato-tier games:
 
-1. **Milestone 1 (Built Now)**: One `wgpu` adapter for all headless renderers in a process (each renderer has its own device), `Rgba16Float` HDR target, multi-pass mip-chain bloom, ACES filmic tonemapping + saturation/vibrance grading, world-space neon grid, and instanced 2D SDF/sprite renderer.
-2. **Milestone 2 — 3D Forward+ PBR Pass**: Slots directly into Stage 1 (rendering into the same `Rgba16Float` HDR target + `Depth32Float` buffer):
+1. **Built now**: One `wgpu` adapter for all headless renderers in a process (each renderer has its own device), `Rgba16Float` HDR target, multi-pass mip-chain bloom, ACES filmic tonemapping + saturation/vibrance grading, world-space neon grid, instanced 2D SDF/sprite renderer, and the interface pass with `glyphon` text. The 3D PBR pass (`pass_3d.rs`) draws the built-in meshes into Stage 1, with the same `Rgba16Float` HDR target and a `Depth32Float` buffer. It has one directional light, at most 16 point lights and a hemisphere ambient light. It is a forward pass with no light clusters.
+2. **Milestone 2 — more 3D**: Slots directly into Stage 1:
    * glTF 2.0 mesh & material loading (albedo, metallic/roughness, normal, emissive maps)
    * Directional sunlight with PCF soft shadows + clustered point/spot lights
-   * Stylized hemisphere ambient lighting (fast on potatoes, rich color)
 3. **Future — Optional `RayTracingPlugin`**:
    * `wgpu` is actively expanding hardware ray-tracing support (BLAS/TLAS acceleration structures + WGSL ray queries across Vulkan `VK_KHR_ray_query`, DXR, and Metal RT).
    * A future `RayTracingPlugin` can run a ray-traced shadows/reflections/GI pass (or a cross-platform compute SDF raymarcher for WebGPU/potato GPUs) and write directly into the same `Rgba16Float` HDR target — so ray-traced bounce light and reflections automatically feed into our existing bloom and color-grading passes!
