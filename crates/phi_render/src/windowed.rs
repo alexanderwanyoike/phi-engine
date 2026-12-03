@@ -27,27 +27,30 @@ impl WindowedRenderer {
         let width = size.width.max(1);
         let height = size.height.max(1);
 
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::default());
+        // EGL on Wayland needs the display handle when the instance starts.
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_with_display_handle(
+            Box::new(Arc::clone(&window)),
+        ));
         let surface = instance.create_surface(window)?;
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions {
                 power_preference: wgpu::PowerPreference::HighPerformance,
                 compatible_surface: Some(&surface),
                 force_fallback_adapter: false,
+                apply_limit_buckets: false,
             })
             .await
-            .ok_or(RenderError::NoAdapter)?;
+            .map_err(|_| RenderError::NoAdapter)?;
 
         let (device, queue) = adapter
-            .request_device(
-                &wgpu::DeviceDescriptor {
-                    label: Some("phi_window_device"),
-                    required_features: wgpu::Features::empty(),
-                    required_limits: crate::gpu::required_limits(adapter.limits()),
-                    memory_hints: wgpu::MemoryHints::Performance,
-                },
-                None,
-            )
+            .request_device(&wgpu::DeviceDescriptor {
+                label: Some("phi_window_device"),
+                required_features: wgpu::Features::empty(),
+                required_limits: crate::gpu::required_limits(adapter.limits()),
+                experimental_features: wgpu::ExperimentalFeatures::disabled(),
+                memory_hints: wgpu::MemoryHints::Performance,
+                trace: wgpu::Trace::Off,
+            })
             .await?;
 
         let caps = surface.get_capabilities(&adapter);
@@ -57,6 +60,7 @@ impl WindowedRenderer {
         let config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             format: formats.surface,
+            color_space: wgpu::SurfaceColorSpace::Auto,
             width,
             height,
             present_mode: wgpu::PresentMode::AutoVsync,
@@ -88,14 +92,18 @@ impl WindowedRenderer {
     }
 
     pub fn render(&mut self, world: &mut World) -> Result<(), RenderError> {
-        let frame = self.surface.get_current_texture()?;
+        let frame = match self.surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(frame)
+            | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
+            other => return Err(RenderError::NoSurfaceFrame(other)),
+        };
         let view = frame.texture.create_view(&wgpu::TextureViewDescriptor {
             format: Some(self.formats.view),
             ..Default::default()
         });
         self.pipeline
             .render_world(&self.device, &self.queue, world, &view);
-        frame.present();
+        self.queue.present(frame);
         Ok(())
     }
 

@@ -34,15 +34,15 @@ impl HeadlessRenderer {
             "Initialized Phi headless wgpu renderer"
         );
 
-        let (device, queue) = pollster::block_on(adapter.request_device(
-            &wgpu::DeviceDescriptor {
+        let (device, queue) =
+            pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
                 label: Some("phi_headless_device"),
                 required_features: wgpu::Features::empty(),
                 required_limits: crate::gpu::required_limits(adapter.limits()),
+                experimental_features: wgpu::ExperimentalFeatures::disabled(),
                 memory_hints: wgpu::MemoryHints::Performance,
-            },
-            None,
-        ))?;
+                trace: wgpu::Trace::Off,
+            }))?;
 
         let format = wgpu::TextureFormat::Rgba8UnormSrgb;
         let pipeline = HdrPipeline::new(&device, &queue, format, w, h);
@@ -94,7 +94,7 @@ impl HeadlessRenderer {
         readback.read(move |pixels| {
             let _ = tx.send(pixels);
         });
-        self.device.poll(wgpu::Maintain::Wait);
+        self.device.poll(wgpu::PollType::wait_indefinitely())?;
         rx.recv().map_err(|_| RenderError::ReadbackFailed)?
     }
 

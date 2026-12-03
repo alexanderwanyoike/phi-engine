@@ -57,8 +57,8 @@ impl UiPass {
         });
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_ui_layout"),
-            bind_group_layouts: &[&screen_bgl],
-            push_constant_ranges: &[],
+            bind_group_layouts: &[Some(&screen_bgl)],
+            immediate_size: 0,
         });
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("phi_ui_shapes_pipeline"),
@@ -66,11 +66,11 @@ impl UiPass {
             vertex: wgpu::VertexState {
                 module: &shader,
                 entry_point: Some("vs_main"),
-                buffers: &[wgpu::VertexBufferLayout {
+                buffers: &[Some(wgpu::VertexBufferLayout {
                     array_stride: std::mem::size_of::<UiShapeInstance>() as wgpu::BufferAddress,
                     step_mode: wgpu::VertexStepMode::Instance,
                     attributes: &UiShapeInstance::ATTRIBUTES,
-                }],
+                })],
                 compilation_options: Default::default(),
             },
             fragment: Some(wgpu::FragmentState {
@@ -86,7 +86,7 @@ impl UiPass {
             primitive: wgpu::PrimitiveState::default(),
             depth_stencil: None,
             multisample: wgpu::MultisampleState::default(),
-            multiview: None,
+            multiview_mask: None,
             cache: None,
         });
 
@@ -180,6 +180,7 @@ impl UiPass {
             label: Some("phi_ui_pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: output_view,
+                depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
                     load: wgpu::LoadOp::Load,
@@ -189,6 +190,7 @@ impl UiPass {
             depth_stencil_attachment: None,
             timestamp_writes: None,
             occlusion_query_set: None,
+            multiview_mask: None,
         });
         let mut result = Ok(());
         for (layer, range) in layer_ranges.into_iter().enumerate() {

@@ -25,19 +25,22 @@ pub(crate) fn headless_adapter() -> Option<&'static wgpu::Adapter> {
 }
 
 fn choose_headless_adapter() -> Option<wgpu::Adapter> {
-    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::default());
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
     pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
         power_preference: wgpu::PowerPreference::HighPerformance,
         compatible_surface: None,
         force_fallback_adapter: false,
+        apply_limit_buckets: false,
     }))
-    .or_else(|| {
+    .or_else(|_| {
         pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::LowPower,
             compatible_surface: None,
             force_fallback_adapter: true,
+            apply_limit_buckets: false,
         }))
     })
+    .ok()
 }
 
 /// The device limits that a renderer asks for on an adapter with these limits.

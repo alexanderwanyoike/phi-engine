@@ -29,8 +29,8 @@ pub enum RenderError {
     NoAdapter,
     #[error("failed to request GPU device: {0}")]
     RequestDevice(#[from] wgpu::RequestDeviceError),
-    #[error("surface error: {0}")]
-    Surface(#[from] wgpu::SurfaceError),
+    #[error("the window surface gave no frame: {0:?}")]
+    NoSurfaceFrame(wgpu::CurrentSurfaceTexture),
     #[error("failed to create surface: {0}")]
     CreateSurface(#[from] wgpu::CreateSurfaceError),
     #[error("the GPU adapter cannot draw to the window surface")]
@@ -39,6 +39,10 @@ pub enum RenderError {
     Image(#[from] image::ImageError),
     #[error("GPU readback failed")]
     ReadbackFailed,
+    #[error("the GPU did not finish the work: {0}")]
+    Poll(#[from] wgpu::PollError),
+    #[error("cannot read the mapped GPU buffer: {0}")]
+    MapRange(#[from] wgpu::MapRangeError),
     #[error("the GPU readback needs a frame with 8-bit RGBA or BGRA pixels, not {0:?}")]
     ReadbackFormat(wgpu::TextureFormat),
 }
