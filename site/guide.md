@@ -103,10 +103,11 @@ The limit for a window is also 2048 physical pixels. The display scale changes t
 
 ## Make a new project
 
-Install the `phi` command from your copy of the repository. Do this again after you update the repository.
+Install the `phi` command from your copy of the repository. Do this again after you update the repository. Then `phi --version` shows the version that you installed.
 
 ```bash
 cargo install --locked --path crates/phi_cli
+phi --version
 ```
 
 Go to the folder where you keep your games. See the templates, then make a project from one of them. The default template is `2d`.
