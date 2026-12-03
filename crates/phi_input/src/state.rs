@@ -7,6 +7,7 @@ use crate::action_map::{InputBinding, InputMap};
 use crate::button_states::ButtonStates;
 use crate::devices::{GamepadAxis, GamepadButton, KeyCode, MouseButton};
 use crate::input_device::InputDevice;
+use crate::synthetic_actions::SyntheticActions;
 
 /// A stick that moves this far from the centre counts as a press.
 const STICK_PRESS: f32 = 0.5;
@@ -40,10 +41,7 @@ pub struct InputState {
     last_device: InputDevice,
 
     /// Synthetic overrides injected by automated playtests or RPC/MCP agents (game-agnostic!).
-    /// The names are the overridden actions, and `synthetic_actions` keeps their states as the
-    /// button states of a device, so that a synthetic tap also gets its press frame.
-    synthetic_action_names: HashSet<String>,
-    synthetic_actions: ButtonStates<String>,
+    synthetic_actions: SyntheticActions,
     synthetic_axes: HashMap<String, f32>,
 
     actions_curr: HashMap<String, bool>,
@@ -123,9 +121,7 @@ impl InputState {
     // --- Synthetic playtest overrides (works with any game's custom action/axis names) ---
 
     pub fn set_synthetic_action(&mut self, name: impl Into<String>, pressed: bool) {
-        let name = name.into();
-        self.synthetic_action_names.insert(name.clone());
-        self.synthetic_actions.set(name, pressed);
+        self.synthetic_actions.set(name.into(), pressed);
     }
 
     pub fn set_synthetic_axis(&mut self, name: impl Into<String>, value: f32) {
@@ -135,8 +131,7 @@ impl InputState {
 
     /// Removes all synthetic overrides at once, also the changes that wait for the next frames.
     pub fn clear_synthetic(&mut self) {
-        self.synthetic_action_names.clear();
-        self.synthetic_actions = ButtonStates::default();
+        self.synthetic_actions.clear();
         self.synthetic_axes.clear();
     }
 
@@ -224,16 +219,14 @@ impl InputState {
         self.actions_curr.clear();
 
         for (name, bindings) in &self.map.actions {
-            let down = if self.synthetic_action_names.contains(name) {
-                self.synthetic_actions.is_down(name)
-            } else {
-                bindings.iter().any(|b| self.is_binding_down(b))
-            };
+            let down = self
+                .synthetic_actions
+                .get(name)
+                .unwrap_or_else(|| bindings.iter().any(|b| self.is_binding_down(b)));
             self.actions_curr.insert(name.clone(), down);
         }
         // Also expose synthetic actions even if not pre-declared in map
-        for name in &self.synthetic_action_names {
-            let down = self.synthetic_actions.is_down(name);
+        for (name, down) in self.synthetic_actions.iter() {
             self.actions_curr.entry(name.clone()).or_insert(down);
         }
 
