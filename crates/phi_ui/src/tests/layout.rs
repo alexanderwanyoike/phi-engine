@@ -1,9 +1,9 @@
 use phi_core::Vec2;
 
-use super::support::{bar, child, icon, layer, layout_of, rect_of, tree_of};
+use super::support::{bar, child, icon, layer, layout_of, rect_of, text, tree_of};
 use crate::{
-    Align, Anchor, ContainerProps, ElementId, ElementProps, LayerProps, SpacerProps, UiFonts,
-    UiLayout, UiRect, UiViewport,
+    Align, Anchor, ContainerProps, ElementId, ElementProps, LayerProps, SpacerProps, TextSize,
+    UiColor, UiFonts, UiLayout, UiRect, UiViewport,
 };
 
 fn bar_at_anchor(anchor: Anchor, width: u32, height: u32) -> UiRect {
@@ -241,6 +241,57 @@ fn layout_runs_only_after_an_element_the_window_or_the_text_scale_changed() {
     assert!(
         !layout.update(&tree, &larger_text, &mut fonts),
         "nothing changed"
+    );
+}
+
+#[test]
+fn layout_does_not_run_after_a_change_that_keeps_the_size_and_the_place_of_each_element() {
+    let mut tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(1, bar(200.0, 40.0)),
+        child(1, text("Night 1 of 3", TextSize::Heading)),
+        child(1, icon(20.0)),
+    ]);
+    let mut layout = UiLayout::default();
+    let window = UiViewport::default();
+    let mut fonts = UiFonts::new();
+    assert!(layout.update(&tree, &window, &mut fonts), "the first frame");
+
+    let low_oil = UiColor::hex(0xD9573D);
+    let mut emptier = bar(200.0, 40.0);
+    if let ElementProps::Bar(props) = &mut emptier {
+        props.value = 0.1;
+        props.fill = low_oil;
+    }
+    tree.update(ElementId(2), emptier).expect("the bar exists");
+    let mut dim_text = text("Night 1 of 3", TextSize::Heading);
+    if let ElementProps::Text(props) = &mut dim_text {
+        props.color = low_oil;
+    }
+    tree.update(ElementId(3), dim_text).expect("the text exists");
+    let mut lit_icon = icon(20.0);
+    if let ElementProps::Icon(props) = &mut lit_icon {
+        props.color = low_oil;
+    }
+    tree.update(ElementId(4), lit_icon).expect("the icon exists");
+    tree.update(
+        ElementId(1),
+        ElementProps::Layer(LayerProps {
+            order: 3,
+            ..LayerProps::default()
+        }),
+    )
+    .expect("the layer exists");
+    assert!(
+        !layout.update(&tree, &window, &mut fonts),
+        "a value, a colour and a draw order change only the draw list"
+    );
+
+    tree.update(ElementId(3), text("Night 2 of 3", TextSize::Heading))
+        .expect("the text exists");
+    assert!(
+        layout.update(&tree, &window, &mut fonts),
+        "a new text can change the size of its element"
     );
 }
 
