@@ -16,5 +16,6 @@ mod plugin;
 mod slider;
 mod support;
 mod text_layout;
+mod text_scale;
 mod toggle;
 mod tree;
