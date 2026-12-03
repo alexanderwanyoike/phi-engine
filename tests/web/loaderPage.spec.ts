@@ -223,6 +223,17 @@ test('a script that throws when it loads shows the script error', async ({ page,
   pageErrors.splice(0);
 });
 
+test('a files.json without the list of files shows the missing-file error', async ({ page }) => {
+  await page.route('**/files.json', (route) => route.fulfill({ json: {} }));
+  await page.goto(LOADER);
+
+  await playButton(page).click();
+
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('A game file is missing');
+  await expect(alert).toContainText('files.json');
+});
+
 test('a browser without WebGL2 says why, and shows the screenshot and Reload but not Play', async ({
   page,
 }) => {
