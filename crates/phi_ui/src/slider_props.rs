@@ -2,6 +2,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::UiColor;
 
+/// A value this part of a step from a step is on that step, so that a rounding error does not
+/// make a key skip a step.
+const STEP_TOLERANCE: f32 = 1e-3;
+
 /// The properties of a slider, such as a volume from 0 to 100. Its children are its label.
 /// The position of its thumb on its track shows its value. Lengths are in UI units.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -40,9 +44,17 @@ impl SliderProps {
         }
     }
 
-    /// The value after a number of steps, from min to max.
+    /// The value a number of steps from the value, on the steps from min or at max. From a
+    /// value between two steps, the first step goes to the next step in the direction.
     pub(crate) fn stepped(&self, steps: f32) -> f32 {
-        (self.value + steps * self.step).clamp(self.min, self.max)
+        let from_min = (self.value - self.min) / self.step;
+        let start = if steps > 0.0 {
+            (from_min + STEP_TOLERANCE).floor()
+        } else {
+            (from_min - STEP_TOLERANCE).ceil()
+        };
+        // A multiple of the step has one rounding error, and a sum of steps has one for each step.
+        (self.min + (start + steps) * self.step).clamp(self.min, self.max)
     }
 
     /// The value at a part of the track from 0 to 1: the nearest step from min, or max when
