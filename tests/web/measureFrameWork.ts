@@ -105,6 +105,12 @@ const measureInPage = async (count: number): Promise<FrameSamples> => {
         if (timer && query) {
           gl.beginQuery(timer.TIME_ELAPSED_EXT, query);
         }
+        // The game asks for its next frame in the callback, so the last frame puts back the
+        // original function before the callback.
+        const last = samples.cpu.length + 1 >= count;
+        if (last) {
+          window.requestAnimationFrame = original;
+        }
         const start = performance.now();
         try {
           callback(time);
@@ -118,8 +124,7 @@ const measureInPage = async (count: number): Promise<FrameSamples> => {
             gl.endQuery(timer.TIME_ELAPSED_EXT);
             pending.push(query);
           }
-          if (samples.cpu.length >= count) {
-            window.requestAnimationFrame = original;
+          if (last) {
             done();
           }
         }
