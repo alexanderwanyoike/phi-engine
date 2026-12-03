@@ -10,6 +10,9 @@ const ENGINE_FILE = 'phi_web_bg.wasm';
 /** The page runs these in order, before the start, because the policy forbids eval. */
 const SCRIPT_FILES = [`${GAME_FOLDER}shim.js`, `${GAME_FOLDER}scripts.js`];
 
+const RELOAD_HELP =
+  'Reload the page to start the game again. If the error stays, tell the developer of the game.';
+
 /** @type {Record<ErrorKind, { title: string, help: string }>} */
 const ERROR_TEXT = {
   'missing-file': {
@@ -20,19 +23,11 @@ const ERROR_TEXT = {
     title: 'This browser cannot show the game',
     help: 'The game needs WebGL2 graphics. Turn on graphics acceleration in the browser settings, or use a different browser.',
   },
-  script: {
-    title: 'A game script stopped with an error',
-    help: 'Reload the page to start the game again. If the error stays, tell the developer of the game.',
-  },
-  engine: {
-    title: 'The engine stopped with an error',
-    help: 'Reload the page to start the game again. If the error stays, tell the developer of the game.',
-  },
+  script: { title: 'A game script stopped with an error', help: RELOAD_HELP },
+  engine: { title: 'The engine stopped with an error', help: RELOAD_HELP },
 };
 
 /**
- * The element of index.html with this id.
- *
  * @template {HTMLElement} T
  * @param {string} id
  * @param {new () => T} type
@@ -63,8 +58,6 @@ const page = {
 };
 
 /**
- * An error with a kind, as the engine gives.
- *
  * @param {ErrorKind} kind
  * @param {string} message
  * @returns {GameError}
@@ -177,8 +170,6 @@ const downloadText = async (path, progress) =>
   new TextDecoder().decode(await download(path, progress));
 
 /**
- * Runs the script files in order with script elements.
- *
  * @param {Map<string, number>} sizes
  * @param {Progress} progress
  */
