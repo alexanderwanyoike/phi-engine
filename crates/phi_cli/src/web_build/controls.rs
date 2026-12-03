@@ -16,15 +16,18 @@ pub fn controls(map: &InputMap) -> Vec<Control> {
     let actions = map
         .actions
         .iter()
-        .map(|(name, bindings)| control(name, bindings.iter(), None));
-    let axes = map.axes.iter().map(|(name, axis)| axis_control(name, axis));
+        .map(|(name, bindings)| control(player_name(map, name), bindings.iter(), None));
+    let axes = map
+        .axes
+        .iter()
+        .map(|(name, axis)| axis_control(player_name(map, name), axis));
     let mut controls: Vec<Control> = actions.chain(axes).collect();
     controls.sort_by(|a, b| a.name.cmp(&b.name));
     controls
 }
 
 /// The negative inputs come first, as in "A, D" for left and right.
-fn axis_control(name: &str, axis: &AxisConfig) -> Control {
+fn axis_control(name: String, axis: &AxisConfig) -> Control {
     control(
         name,
         axis.negative.iter().chain(&axis.positive),
@@ -33,7 +36,7 @@ fn axis_control(name: &str, axis: &AxisConfig) -> Control {
 }
 
 fn control<'a>(
-    name: &str,
+    name: String,
     bindings: impl Iterator<Item = &'a InputBinding>,
     stick: Option<GamepadAxis>,
 ) -> Control {
@@ -49,14 +52,17 @@ fn control<'a>(
     }
     gamepad.extend(stick.map(stick_name));
     Control {
-        name: player_name(name),
+        name,
         keyboard_and_mouse,
         gamepad,
     }
 }
 
-/// `move_x` becomes "Move x".
-fn player_name(name: &str) -> String {
+/// The label of the action or axis in the map. Without a label, `move_x` becomes "Move x".
+fn player_name(map: &InputMap, name: &str) -> String {
+    if let Some(label) = map.labels.get(name) {
+        return label.clone();
+    }
     let words = name.replace('_', " ");
     let mut chars = words.chars();
     chars.next().map_or_else(String::new, |first| {
