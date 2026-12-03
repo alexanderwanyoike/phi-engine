@@ -128,8 +128,8 @@ fn handle_new(args: &[String]) {
         ("", "")
     } else {
         (
-            "Yarn is not on PATH. Install Node.js from https://nodejs.org first.\n",
-            "  npm install --global yarn\n",
+            "Yarn is not on PATH.\n",
+            "  Install Node.js from https://nodejs.org\n  npm install --global yarn\n",
         )
     };
     println!(
