@@ -191,11 +191,28 @@ const runScripts = (sizes, progress) =>
           script.src = path;
           // A script element that the page adds runs at once, unless async is false.
           script.async = false;
+          // A script that throws as it runs still gets the load event, so only the error event
+          // of the window gives its exception.
+          /** @type {string | null} */
+          let thrown = null;
+          /** @param {ErrorEvent} event */
+          const keepThrown = (event) => {
+            if (event.filename === script.src) {
+              thrown = event.message;
+            }
+          };
+          window.addEventListener('error', keepThrown);
           script.addEventListener('load', () => {
-            progress.add(sizes.get(path) ?? 0);
-            resolve(undefined);
+            window.removeEventListener('error', keepThrown);
+            if (thrown === null) {
+              progress.add(sizes.get(path) ?? 0);
+              resolve(undefined);
+            } else {
+              reject(gameError('script', `${path}: ${thrown}`));
+            }
           });
           script.addEventListener('error', () => {
+            window.removeEventListener('error', keepThrown);
             reject(gameError('missing-file', `${path} did not load`));
           });
           document.head.append(script);
