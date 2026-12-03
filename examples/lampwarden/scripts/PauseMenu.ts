@@ -8,7 +8,10 @@ import { Night } from './Night';
 import { TITLE_SCENE } from './scenePaths';
 import { SettingsMenu } from './SettingsMenu';
 
-/** The menu of a paused game. Escape or the Start button goes back, and then resumes. */
+/**
+ * The menu of a game that the player paused. Escape or the Start button goes back, and then
+ * resumes.
+ */
 export class PauseMenu extends Component {
   static override runsWhenPaused = true;
 
@@ -37,7 +40,9 @@ export class PauseMenu extends Component {
   }
 
   override onUpdate(): void {
-    if (!Game.paused) {
+    // The window host ends a pause for the focus by itself, so a menu would close with no
+    // choice of the player.
+    if (Game.pauseReason !== 'game') {
       this.menu.visible = false;
       this.settings.close();
       return;
