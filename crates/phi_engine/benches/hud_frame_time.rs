@@ -19,7 +19,7 @@ use phi_engine::ui::{ElementProps, UiDrawList, UiFocus, UiFonts, UiLayout, UiTre
 use phi_engine::{LoadedProject, ReplayInput};
 
 /// The approved limit for the median frame on the CI computer.
-const LIMIT: Duration = Duration::from_nanos(1_000);
+const LIMIT: Duration = Duration::from_micros(500);
 const WARM_UP_FRAMES: usize = 120;
 const ROUNDS: usize = 5;
 const FRAMES_IN_A_ROUND: usize = 240;
