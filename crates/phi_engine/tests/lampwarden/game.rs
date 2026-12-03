@@ -3,17 +3,20 @@
 use std::path::{Path, PathBuf};
 
 use phi_core::{App, Entity, Name, Tag, Transform3D, Vec2, Vec3};
-use phi_engine::LoadedProject;
+use phi_engine::{LoadedProject, ReplayInput};
 use phi_input::InputState;
 use phi_scene::{HudOverlay, PointLight, ScriptComponents};
 use phi_script::ScriptRuntime;
 use serde_json::Value;
 
+/// The length of a frame of the tests. Each frame is one fixed update of the game.
 pub const FRAME: f32 = 1.0 / 60.0;
 pub const LAMPS: [&str; 5] = ["Lamp1", "Lamp2", "Lamp3", "Lamp4", "Lamp5"];
 
 pub struct Game {
     pub app: App,
+    /// The synthetic input that the player holds, which each frame gives to the game.
+    controls: ReplayInput,
 }
 
 impl Game {
@@ -36,7 +39,10 @@ impl Game {
             .expect("the scene loads");
         change_scene(&mut app);
         app.startup();
-        let mut game = Self { app };
+        let mut game = Self {
+            app,
+            controls: ReplayInput::default(),
+        };
         game.run(FRAME);
         game
     }
@@ -44,7 +50,7 @@ impl Game {
     /// Advances the game and fails on the first script error.
     pub fn run(&mut self, seconds: f32) {
         for _ in 0..(seconds / FRAME).round() as u32 {
-            self.app.tick(FRAME);
+            self.controls.step_fixed(&mut self.app);
             let runtime = self.app.world.get_resource::<ScriptRuntime>().unwrap();
             assert!(runtime.last_error().is_none(), "{:?}", runtime.last_error());
         }
@@ -55,12 +61,12 @@ impl Game {
     }
 
     pub fn walk(&mut self, x: f32, z: f32) {
-        self.input().set_synthetic_axis("move_x", x);
-        self.input().set_synthetic_axis("move_forward", -z);
+        self.controls.axes.insert("move_x".to_owned(), x);
+        self.controls.axes.insert("move_forward".to_owned(), -z);
     }
 
     pub fn hold(&mut self, action: &str, held: bool) {
-        self.input().set_synthetic_action(action, held);
+        self.controls.actions.insert(action.to_owned(), held);
     }
 
     pub fn entity(&self, name: &str) -> Entity {
