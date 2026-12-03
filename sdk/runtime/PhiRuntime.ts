@@ -16,6 +16,7 @@ import { Camera } from '../render/Camera';
 import { Input } from '../input/Input';
 import { PostProcess } from '../render/PostProcess';
 import { Game } from '../game/Game';
+import { Scene } from '../scene/Scene';
 import type { PauseReason } from '../game/PauseReason';
 import { Time } from '../game/Time';
 import { interfaceBridge } from './interfaceBridge';
@@ -66,7 +67,7 @@ interface WireEntity {
 }
 
 interface StepInputWire {
-  phase: 'fixed_update' | 'update';
+  phase: 'fixed_update' | 'update' | 'end_scene';
   dt: number;
   fixed_dt: number;
   elapsed: number;
@@ -178,6 +179,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     Camera.attach(this);
     Game.attach(this);
     PostProcess.attach(this);
+    Scene.attach(this);
     Settings.attach(this);
   }
 
@@ -309,6 +311,10 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     this.pendingCommands.push({ op: 'quit' });
   }
 
+  changeScene(path: string): void {
+    this.pendingCommands.push({ op: 'change_scene', path });
+  }
+
   log(message: string): void {
     this.pendingCommands.push({ op: 'log', message: String(message) });
   }
@@ -409,6 +415,28 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     }
   }
 
+  /**
+   * Gives onDestroy() to each entity of the scene. An error in one entity does not stop the
+   * other entities, and the step then gives the first error. An entity that an onDestroy()
+   * spawns now never starts. Rust removes all entities and elements after this step.
+   */
+  private endScene(): void {
+    const errors: unknown[] = [];
+    Array.from(this.entities.values()).forEach((entity) => {
+      // An earlier onDestroy() can destroy an entity of this list.
+      if (!entity.isAlive) return;
+      try {
+        entity.markDestroyed();
+      } catch (error) {
+        errors.push(error);
+      }
+    });
+    this.entities.clear();
+    this.sharedValues.clear();
+    interfaceBridge.clear();
+    if (errors.length > 0) throw errors[0];
+  }
+
   /** Sends each entity that a script changed. */
   private flushEntityStateUpdates(): void {
     for (const e of this.entities.values()) {
@@ -447,6 +475,10 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     if (payload.last_step_failed) this.forgetLastSentValues();
     // A script error can end this step before the flush, so clear the list here.
     this.lastSentIds = [];
+    if (payload.phase === 'end_scene') {
+      this.endScene();
+      return JSON.stringify(this.pendingCommands);
+    }
     this.addNewEntities(payload.new_entities);
     this.removeMissingEntities(new Set(payload.live_ids));
 

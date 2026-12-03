@@ -91,6 +91,8 @@ flow through **`phi_scene::SceneCommand`**. This guarantees 100% parity between 
 `LoadedProject::from_sources(manifest, scenes, fonts, scripts)` makes a project from the text of `phi.toml`, the text of each scene by project path, the bytes of each font file by project path, and a `ScriptSource`. The scenes must include the entry scene, or the result is `ProjectError::MissingScene` with its path. The fonts must include each font in the `[ui]` table of `phi.toml`, or the result is `ProjectError::MissingFont` with its path.
 
 * On the desktop, `LoadedProject::load(folder)` reads `phi.toml`, each `.scene.json` file in the folder of the entry scene, and each font file in the `[ui]` table. Each of these scenes must be valid JSON, and the entry scene must be there. A font file that cannot be read gives `ProjectError::Io` with the full path and the cause. Then it calls `from_sources` with `ScriptSource::Watched`, so the desktop and the web use one code path.
+* `build_app` puts all the scenes in the `SceneLibrary` resource of `phi_scene`. `SceneLibrary::get` finds a scene by its path in the project. It checks the path with `ProjectPath`, which is also the path rule of `scene.load` in RPC. `Scene.change()` of the scripts uses the library, so a scene change is the same on the desktop and on the web.
+* The post-process of `phi.toml` replaces the post-process of each scene, so it stays after a scene change.
 * In a browser, `phi_web` gets the text from the page and uses `ScriptSource::Page`. A page gives no font files yet, so a font in `phi.toml` stops a web game with the `missing-file` error.
 
 ## Window Host

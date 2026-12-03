@@ -9,7 +9,7 @@ Phi Engine uses an **object-oriented Component model** similar to Unity (`MonoBe
 | `Startup` / spawn | Once per component | `onStart()` | Initial state, spawning starting entities |
 | `FixedUpdate` | Fixed 60 Hz (`dt = 1/60`), never while paused | `onFixedUpdate(dt)` | Movement, gravity, collisions, physics |
 | `Update` | Every rendered frame. While paused, only on components with `runsWhenPaused` | `onUpdate(dt)` | Camera smoothing, animations, hit-flash, HUD, menus |
-| Despawn | Once before removal | `onDestroy()` | Death bursts, dropping loot, cleanup |
+| Despawn | Once before removal, also at the end of a scene | `onDestroy()` | Death bursts, dropping loot, cleanup |
 
 Each hook is optional. `Component` has no body for the hooks, so a class that extends `Component` directly must not call a hook on `super`.
 
@@ -55,13 +55,38 @@ export class PauseMenu extends Component {
 
 `Game.quit()` sends a `quit` command, and the window closes after the frame. `Game.canQuit` is true only where the host can close the game, as in a desktop window. A page cannot close its tab, so on the web `Game.canQuit` is false, and `Game.quit()` does nothing there. Show a Quit button only when `Game.canQuit` is true.
 
+### Scene Changes
+
+`Scene.change(path)` in `phi-engine/scene` changes the scene. Thus a game can have a title menu scene, a game scene and other menu scenes. A menu scene is a normal scene. Its components make the menu with `phi-engine/ui`, and a 2D or 3D background is optional.
+
+```ts
+import { Component, Scene } from "phi-engine/scene";
+import { Button, Column, Layer, Theme } from "phi-engine/ui";
+
+export class TitleMenu extends Component {
+  override onStart(): void {
+    const column = new Column({ gap: 12, padding: 32, align: "stretch", background: Theme.panel }, [
+      new Button("Start", () => Scene.change("scenes/courtyard.scene.json")),
+    ]);
+    this.ui.add(new Layer({ anchor: "center" }, [column]));
+  }
+}
+```
+
+- `Scene.change()` sends a `change_scene` command. Rust changes the scene at the start of the next frame, so all components finish the frame, and the player sees the full old scene in that frame. If the scripts ask for more than one scene in a frame, the last valid scene loads.
+- Each component of the old scene gets `onDestroy()` once. An entity that an `onDestroy()` spawns at this time never starts. If an `onDestroy()` throws, the other components still get `onDestroy()`, and the script error gives the first error. A `Scene.change()` in `onDestroy()` at this time does nothing, because the scene already changes. Then Rust removes all entities, also the entities that scripts spawned, and all interface elements. Rust loads the new scene, and the scripts get its entities in the first step of the same frame, as at the start of the game. Thus the first frame of the new scene shows the elements that its `onStart()` makes.
+- A pause of the game ends. A focus pause stays, because the window host ends it when the window has the focus again.
+- The path must be a relative path in the project, without `..`. Rust checks it with the same rule as `scene.load` in RPC. A path outside the project, or a path that has no scene, gives a script error, and the scene does not change.
+- The scenes of a project are the `.scene.json` files in the folder of the entry scene. `phi build --web` puts the same files in the web build.
+- The text scale of the player, the input map and the post-process of `phi.toml` stay. The state of the components goes. The scripts do not load again, so the values of module variables stay.
+
 ## Writing a Component
 
 Import each name from its module of the `phi-engine` package. In this repository, `yarn install` at the root links the package to `sdk/`:
 
 | Module | Exports |
 | :--- | :--- |
-| `phi-engine/scene` | `Component`, `Entity`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight` and their types, such as `EntityBlueprint` and `SceneAccessor` |
+| `phi-engine/scene` | `Component`, `Entity`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight` and their types, such as `EntityBlueprint`, `SceneAccessor` and `SceneService` |
 | `phi-engine/math` | `Vector2`, `Vector3`, `Color` |
 | `phi-engine/game` | `Game`, `Time` and the type `PauseReason` |
 | `phi-engine/input` | `Input` and the type `InputDevice` |
@@ -226,6 +251,8 @@ export class SettingsMenu extends Component {
 | Script to Rust | `set_text_scale` | `scale`, from 1 to 2 |
 | Script to Rust | `quit` | Nothing. Rust ignores it where the host cannot close the game |
 | Rust to script | `can_quit` in the step data | True where `Game.quit()` closes the game |
+| Script to Rust | `change_scene` | `path`, a path in the project |
+| Rust to script | The `end_scene` phase | The first step of the frame after a frame with a `change_scene` command. The scripts destroy all entities and run no other hook |
 | Rust to script | `last_device` in the input snapshot | `keyboard`, `mouse` or `gamepad` |
 
 The scripts give positive element IDs from a counter. They are separate from entity IDs. The owner is a number for each component interface. The `props` names are the snake_case names of the properties, such as `corner_radius`. A colour is `[r, g, b, a]`, an offset is `[x, y]` and the options of a choice are a list of strings.

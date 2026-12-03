@@ -3,7 +3,7 @@ use phi_input::InputState;
 use phi_render::HeadlessRenderer;
 use phi_scene::{
     apply_scene_command, export_scene, load_scene_into_world, snapshot_entities, Camera2D,
-    Camera3D, PostProcessPatch, PostProcessSettings, SceneCommand, SpawnEntityArgs,
+    Camera3D, PostProcessPatch, PostProcessSettings, ProjectPath, SceneCommand, SpawnEntityArgs,
     SpawnMesh3DArgs, UpdateEntityArgs,
 };
 use serde::Deserialize;
@@ -130,9 +130,11 @@ impl RpcDispatcher {
                     .get("path")
                     .and_then(|v| v.as_str())
                     .ok_or_else(|| "missing string field 'path'".to_string())?;
+                // Check the path before Phi uses it, so that a client cannot test for files outside.
+                let project_path = ProjectPath::new(path).map_err(|e| e.to_string())?;
                 let document = self
                     .project
-                    .read_scene(std::path::Path::new(path))
+                    .read_scene(&project_path)
                     .map_err(|e| e.to_string())?;
                 let entities = load_scene_into_world(&mut app.world, &document);
                 Ok(json!({ "loaded_entities": entities.len(), "path": path }))

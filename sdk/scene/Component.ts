@@ -30,8 +30,8 @@ export interface ComponentSpec<T extends Component = Component> {
  * 2. `onFixedUpdate(dt)`: called 60 times for each second of game time.
  * 3. `onUpdate(dt)`: called once per rendered frame. While the game is paused, only on the
  *    components with `runsWhenPaused`.
- * 4. `onDestroy()`: called before a script removes the owning entity, or after another tool
- *    removes it. After it, Phi removes the layers of `this.ui`.
+ * 4. `onDestroy()`: called before a script removes the owning entity, after another tool
+ *    removes it, or at the end of the scene. After it, Phi removes the layers of `this.ui`.
  */
 export abstract class Component {
   /**

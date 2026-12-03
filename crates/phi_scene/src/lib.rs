@@ -2,6 +2,8 @@
 
 mod command;
 mod components;
+mod project_path;
+mod scene_library;
 mod snapshot;
 
 pub use command::{
@@ -12,6 +14,8 @@ pub use components::{
     Camera2D, Camera3D, DirectionalLight, Material3D, Mesh3D, MeshShape3D, PointLight,
     PostProcessSettings, ScriptAttachment, ScriptComponents, Shape2D, Sprite2D,
 };
+pub use project_path::{ProjectPath, ProjectPathError};
+pub use scene_library::{SceneLibrary, SceneLibraryError};
 pub use snapshot::{
     export_scene, load_scene_from_file, load_scene_into_world, snapshot_entities, EntitySnapshot,
     SceneDocument, SceneLoadError,

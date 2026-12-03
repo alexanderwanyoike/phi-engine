@@ -1,0 +1,310 @@
+//! Tests that a scene change removes the old scene, starts the new scene and keeps the settings
+//! of the player.
+
+use std::path::Path;
+
+use phi_core::{App, Entity, Name, PauseReason, Time, Transform2D, Vec2};
+use phi_engine::LoadedProject;
+use phi_input::InputState;
+use phi_scene::{PostProcessSettings, ScriptComponents};
+use phi_script::ScriptRuntime;
+use phi_ui::{UiTree, UiViewport};
+use serde_json::Value;
+
+const FRAME: f32 = 1.0 / 60.0;
+
+/// Five counted components start in the first scene: two on the switch, one after the
+/// thrower on its entity, one on an entity without a switch, and one on the entity that the
+/// switch spawns.
+const FIRST_SCENE_COMPONENTS: f32 = 5.0;
+
+const FIRST_SCENE: [&str; 7] = [
+    "Dropper", "Keeper", "Plain", "Spawned", "Static", "Switch", "Thrower",
+];
+
+const SECOND_SCENE: [&str; 2] = ["Report", "Watcher"];
+
+fn start() -> App {
+    start_with(|_| {})
+}
+
+/// Starts the first scene after `change` changes it.
+fn start_with(change: impl FnOnce(&mut App)) -> App {
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/scene_change");
+    let mut app = LoadedProject::load(project)
+        .expect("the project loads")
+        .build_app(true)
+        .expect("the scene loads");
+    change(&mut app);
+    app.startup();
+    run(&mut app, 2);
+    app
+}
+
+/// Starts the first scene with another path for the scene that the switch changes to.
+fn start_with_next(next: &str) -> App {
+    start_with(|app| set_property(app, "Switch", "SceneSwitch", "next", Value::from(next)))
+}
+
+fn set_property(app: &mut App, name: &str, component: &str, property: &str, value: Value) {
+    let found = entity(app, name).expect("the first scene has the entity");
+    let scripts = app
+        .world
+        .get_component_mut::<ScriptComponents>(found)
+        .unwrap();
+    for script in &mut scripts.0 {
+        if script.component == component {
+            script.props.insert(property.into(), value.clone());
+        }
+    }
+}
+
+/// Runs the frames and fails on a script error.
+fn run(app: &mut App, frames: u32) {
+    for _ in 0..frames {
+        app.tick(FRAME);
+        let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+        assert_eq!(runtime.last_error(), None);
+    }
+}
+
+/// Presses the action of the switch for one frame.
+fn press_next(app: &mut App) {
+    for held in [true, false] {
+        let input = app.world.get_resource_mut::<InputState>().unwrap();
+        input.set_synthetic_action("next", held);
+        app.tick(FRAME);
+    }
+}
+
+fn entity(app: &App, name: &str) -> Option<Entity> {
+    app.world
+        .query::<Name>()
+        .into_iter()
+        .find_map(|(entity, found)| (found.0 == name).then_some(entity))
+}
+
+fn names(app: &App) -> Vec<String> {
+    let mut names: Vec<String> = app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .map(|(_, name)| name.0.clone())
+        .collect();
+    names.sort();
+    names
+}
+
+fn layers(app: &App) -> usize {
+    app.world.get_resource::<UiTree>().unwrap().layers().count()
+}
+
+fn script_error(app: &App) -> Option<String> {
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    runtime.last_error().map(str::to_owned)
+}
+
+/// The number of counted components that got onDestroy() exactly once in x, and the number of
+/// counted components that started in y.
+fn report(app: &App) -> Vec2 {
+    let report = entity(app, "Report").expect("the second scene started");
+    app.world
+        .get_component::<Transform2D>(report)
+        .unwrap()
+        .position
+}
+
+#[test]
+fn a_scene_change_removes_the_old_scene_and_starts_the_new_scene() {
+    let mut app = start();
+    assert_eq!(names(&app), FIRST_SCENE);
+    assert_eq!(layers(&app), 1);
+
+    press_next(&mut app);
+    run(&mut app, 2);
+
+    assert_eq!(names(&app), SECOND_SCENE);
+    assert_eq!(app.world.entities().len(), 2);
+    assert_eq!(
+        layers(&app),
+        1,
+        "only the layer of the second scene is on the screen"
+    );
+    run(&mut app, 3);
+    assert_eq!(
+        report(&app),
+        Vec2::new(FIRST_SCENE_COMPONENTS, FIRST_SCENE_COMPONENTS + 1.0),
+        "each component of the first scene got onDestroy() once, and the new component got none"
+    );
+}
+
+#[test]
+fn the_first_frame_of_the_new_scene_shows_its_interface() {
+    let mut app = start();
+    let input = app.world.get_resource_mut::<InputState>().unwrap();
+    input.set_synthetic_action("next", true);
+
+    for _ in 0..3 {
+        app.tick(FRAME);
+        if entity(&app, "Report").is_some() {
+            assert_eq!(
+                layers(&app),
+                1,
+                "the components of the new scene started in the frame that shows it"
+            );
+            return;
+        }
+        assert_eq!(layers(&app), 1, "the old scene shows its interface");
+    }
+    panic!("the second scene did not start");
+}
+
+#[test]
+fn an_on_destroy_that_throws_does_not_stop_the_other_on_destroy_calls() {
+    // The thrower is the first entity, and a counted component comes after it on its entity.
+    let mut app = start_with(|app| set_property(app, "Thrower", "Thrower", "throws", true.into()));
+
+    press_next(&mut app);
+    for _ in 0..3 {
+        app.tick(FRAME);
+    }
+
+    let error = script_error(&app).expect("the scene end gives the error");
+    assert!(error.contains("Thrower onDestroy failed"), "{error}");
+    assert_eq!(names(&app), SECOND_SCENE);
+    assert_eq!(
+        report(&app),
+        Vec2::new(FIRST_SCENE_COMPONENTS, FIRST_SCENE_COMPONENTS + 1.0),
+        "each other component of the first scene got onDestroy() once"
+    );
+}
+
+#[test]
+fn an_entity_that_an_on_destroy_destroys_at_the_end_of_a_scene_gets_on_destroy_once() {
+    // The keeper comes before the entity that it destroys.
+    let mut app =
+        start_with(|app| set_property(app, "Keeper", "MinionKeeper", "active", true.into()));
+
+    press_next(&mut app);
+    run(&mut app, 3);
+
+    assert_eq!(names(&app), SECOND_SCENE);
+    assert_eq!(
+        report(&app),
+        Vec2::new(FIRST_SCENE_COMPONENTS, FIRST_SCENE_COMPONENTS + 1.0)
+    );
+}
+
+#[test]
+fn an_entity_that_an_on_destroy_spawns_at_the_end_of_a_scene_never_starts() {
+    let mut app =
+        start_with(|app| set_property(app, "Dropper", "LootDropper", "active", true.into()));
+
+    press_next(&mut app);
+    run(&mut app, 3);
+
+    assert_eq!(names(&app), SECOND_SCENE);
+    assert_eq!(
+        report(&app),
+        Vec2::new(FIRST_SCENE_COMPONENTS, FIRST_SCENE_COMPONENTS + 1.0),
+        "the counted component of the loot got no onDestroy()"
+    );
+}
+
+#[test]
+fn a_scene_change_in_on_destroy_at_the_end_of_a_scene_does_nothing() {
+    let mut app = start();
+
+    press_next(&mut app);
+    run(&mut app, 3);
+
+    assert_eq!(names(&app), SECOND_SCENE);
+}
+
+#[test]
+fn a_scene_change_keeps_the_settings_and_the_input_map() {
+    let mut app = start();
+    app.world
+        .get_resource_mut::<UiViewport>()
+        .unwrap()
+        .text_scale = 2.0;
+    let input_map = serde_json::to_value(&app.world.get_resource::<InputState>().unwrap().map)
+        .expect("the input map serializes");
+
+    press_next(&mut app);
+    run(&mut app, 2);
+
+    assert_eq!(names(&app), SECOND_SCENE);
+    let viewport = app.world.get_resource::<UiViewport>().unwrap();
+    assert_eq!(viewport.text_scale, 2.0);
+    let input = app.world.get_resource::<InputState>().unwrap();
+    assert_eq!(serde_json::to_value(&input.map).unwrap(), input_map);
+}
+
+#[test]
+fn a_scene_change_keeps_the_post_process_of_phi_toml() {
+    let mut app = start();
+    let project_post_process = *app.world.get_resource::<PostProcessSettings>().unwrap();
+    assert_eq!(project_post_process.saturation, 0.5);
+
+    press_next(&mut app);
+
+    assert_eq!(names(&app), SECOND_SCENE);
+    assert_eq!(
+        *app.world.get_resource::<PostProcessSettings>().unwrap(),
+        project_post_process
+    );
+}
+
+#[test]
+fn a_scene_change_ends_a_pause_of_the_game() {
+    let mut app = start();
+    app.world.get_resource_mut::<Time>().unwrap().paused = Some(PauseReason::Game);
+
+    press_next(&mut app);
+
+    assert_eq!(names(&app), SECOND_SCENE);
+    assert_eq!(app.world.get_resource::<Time>().unwrap().paused, None);
+}
+
+#[test]
+fn a_scene_change_keeps_the_focus_pause_of_the_window() {
+    let mut app = start();
+    app.world.get_resource_mut::<Time>().unwrap().paused = Some(PauseReason::Focus);
+
+    press_next(&mut app);
+
+    assert_eq!(names(&app), SECOND_SCENE);
+    assert_eq!(
+        app.world.get_resource::<Time>().unwrap().paused,
+        Some(PauseReason::Focus)
+    );
+}
+
+#[test]
+fn a_path_outside_the_project_gives_an_error_and_keeps_the_scene() {
+    for path in ["../scene_change/scenes/second.scene.json", "/etc/hostname"] {
+        let mut app = start_with_next(path);
+
+        press_next(&mut app);
+
+        let error = script_error(&app).expect("the scene change gives an error");
+        assert!(error.contains("is not a path in the project"), "{error}");
+        assert_eq!(names(&app), FIRST_SCENE);
+        assert_eq!(layers(&app), 1);
+    }
+}
+
+#[test]
+fn a_path_without_a_scene_gives_an_error_and_keeps_the_scene() {
+    let mut app = start_with_next("scenes/missing.scene.json");
+
+    press_next(&mut app);
+
+    let error = script_error(&app).expect("the scene change gives an error");
+    assert!(
+        error.contains("the project has no scene file scenes/missing.scene.json"),
+        "{error}"
+    );
+    assert_eq!(names(&app), FIRST_SCENE);
+}

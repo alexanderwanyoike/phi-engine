@@ -12,5 +12,6 @@ export interface EngineOutputBus {
   setPaused(paused: boolean): void;
   setTextScale(scale: number): void;
   quit(): void;
+  changeScene(path: string): void;
   log(message: string): void;
 }
