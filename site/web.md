@@ -45,7 +45,7 @@ phi run . --screenshot screenshot.png --frames 120
 cwebp -q 80 screenshot.png -o screenshot.webp
 ```
 
-The picture counts in the size limit, so use a lossy WebP. The Lampwarden picture is 18 kB.
+The picture counts in the size limit, so use a lossy WebP. The Lampwarden picture is 15 kB.
 
 ## Build the example
 
