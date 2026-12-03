@@ -11,8 +11,8 @@ if [ "$#" -ne 1 ]; then
 fi
 # An absolute path, because cargo runs in the repository. realpath -m is only in GNU.
 mkdir -p "$1"
-out="$(cd "$1" && pwd -P)"
+out="$(CDPATH='' cd -- "$1" && pwd -P)"
 
-repository="$(cd "$(dirname "$0")/.." && pwd -P)"
+repository="$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd -P)"
 cd "$repository"
 cargo run --locked -q -p phi_cli -- build-web-engine "$out"
