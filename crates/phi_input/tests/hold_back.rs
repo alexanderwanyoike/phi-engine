@@ -56,12 +56,15 @@ fn a_held_back_axis_reads_zero_until_the_player_releases_it() {
     input.hold_back_actions(MENU);
     assert_eq!(input.axis("move_x"), 0.0);
     assert_eq!(input.snapshot().axes.get("move_x"), Some(&0.0));
+    input.end_frame();
 
     input.evaluate_frame();
     assert_eq!(input.axis("move_x"), 0.0);
+    input.end_frame();
 
     input.set_key(KeyCode::D, false);
     input.evaluate_frame();
+    input.end_frame();
     input.set_key(KeyCode::D, true);
     input.evaluate_frame();
     assert_eq!(input.axis("move_x"), 1.0);

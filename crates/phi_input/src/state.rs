@@ -4,6 +4,7 @@ use phi_core::Vec2;
 use serde::{Deserialize, Serialize};
 
 use crate::action_map::{InputBinding, InputMap};
+use crate::button_states::ButtonStates;
 use crate::devices::{GamepadAxis, GamepadButton, KeyCode, MouseButton};
 use crate::input_device::InputDevice;
 
@@ -28,15 +29,10 @@ pub struct InputSnapshot {
 pub struct InputState {
     pub map: InputMap,
 
-    keys_down: HashSet<KeyCode>,
-    keys_prev: HashSet<KeyCode>,
-
-    mouse_down: HashSet<MouseButton>,
-    mouse_prev: HashSet<MouseButton>,
+    keys: ButtonStates<KeyCode>,
+    mouse_buttons: ButtonStates<MouseButton>,
     mouse_ndc: Vec2,
-
-    gamepad_buttons_down: HashSet<GamepadButton>,
-    gamepad_buttons_prev: HashSet<GamepadButton>,
+    gamepad_buttons: ButtonStates<GamepadButton>,
     gamepad_axes: HashMap<GamepadAxis, f32>,
     /// gilrs reads the gamepads also while the window has no focus, and such a window must
     /// get no input.
@@ -68,20 +64,16 @@ impl InputState {
 
     pub fn set_key(&mut self, key: KeyCode, pressed: bool) {
         if pressed {
-            self.keys_down.insert(key);
             self.last_device = InputDevice::Keyboard;
-        } else {
-            self.keys_down.remove(&key);
         }
+        self.keys.set(key, pressed);
     }
 
     pub fn set_mouse_button(&mut self, button: MouseButton, pressed: bool) {
         if pressed {
-            self.mouse_down.insert(button);
             self.last_device = InputDevice::Mouse;
-        } else {
-            self.mouse_down.remove(&button);
         }
+        self.mouse_buttons.set(button, pressed);
     }
 
     /// The mouse position in normalized device coordinates: -1 to 1, with +y up.
@@ -97,9 +89,9 @@ impl InputState {
     pub fn set_focused(&mut self, focused: bool) {
         self.unfocused = !focused;
         if self.unfocused {
-            self.keys_down.clear();
-            self.mouse_down.clear();
-            self.gamepad_buttons_down.clear();
+            self.keys.release_all();
+            self.mouse_buttons.release_all();
+            self.gamepad_buttons.release_all();
             self.gamepad_axes.clear();
         }
     }
@@ -114,14 +106,14 @@ impl InputState {
         }
         let new_press = buttons
             .iter()
-            .any(|button| !self.gamepad_buttons_down.contains(button));
+            .any(|button| !self.gamepad_buttons.latest(*button));
         let new_tilt = axes.iter().any(|(axis, value)| {
             value.abs() >= STICK_PRESS && self.gamepad_axis(*axis).abs() < STICK_PRESS
         });
         if new_press || new_tilt {
             self.last_device = InputDevice::Gamepad;
         }
-        self.gamepad_buttons_down = buttons;
+        self.gamepad_buttons.set_all(&buttons);
         self.gamepad_axes = axes;
     }
 
@@ -144,27 +136,27 @@ impl InputState {
     // --- Raw queries ---
 
     pub fn is_key_down(&self, key: KeyCode) -> bool {
-        self.keys_down.contains(&key)
+        self.keys.is_down(key)
     }
 
     pub fn is_key_just_pressed(&self, key: KeyCode) -> bool {
-        self.keys_down.contains(&key) && !self.keys_prev.contains(&key)
+        self.keys.is_just_pressed(key)
     }
 
     pub fn is_key_just_released(&self, key: KeyCode) -> bool {
-        !self.keys_down.contains(&key) && self.keys_prev.contains(&key)
+        self.keys.is_just_released(key)
     }
 
     pub fn is_mouse_down(&self, btn: MouseButton) -> bool {
-        self.mouse_down.contains(&btn)
+        self.mouse_buttons.is_down(btn)
     }
 
     pub fn is_mouse_just_pressed(&self, btn: MouseButton) -> bool {
-        self.mouse_down.contains(&btn) && !self.mouse_prev.contains(&btn)
+        self.mouse_buttons.is_just_pressed(btn)
     }
 
     pub fn is_mouse_just_released(&self, btn: MouseButton) -> bool {
-        !self.mouse_down.contains(&btn) && self.mouse_prev.contains(&btn)
+        self.mouse_buttons.is_just_released(btn)
     }
 
     pub fn mouse_ndc(&self) -> Vec2 {
@@ -204,9 +196,9 @@ impl InputState {
 
     fn is_binding_down(&self, binding: &InputBinding) -> bool {
         match binding {
-            InputBinding::Key(k) => self.keys_down.contains(k),
-            InputBinding::Mouse(m) => self.mouse_down.contains(m),
-            InputBinding::Gamepad(g) => self.gamepad_buttons_down.contains(g),
+            InputBinding::Key(k) => self.keys.is_down(*k),
+            InputBinding::Mouse(m) => self.mouse_buttons.is_down(*m),
+            InputBinding::Gamepad(g) => self.gamepad_buttons.is_down(*g),
             InputBinding::GamepadStick(direction) => {
                 // A diagonal stick presses only the direction of its larger axis, so that one
                 // move of the stick moves a menu focus one way.
@@ -286,11 +278,12 @@ impl InputState {
         hold_back(&mut self.held_back_axes, &mut self.axes_curr, 0.0, |_| true);
     }
 
-    /// Commits current raw hardware states to previous-frame buffers at end of frame (`PostUpdate`).
+    /// Keeps this frame as the last frame, and shows the next waiting change of each button.
+    /// Call it at the end of each frame (`PostUpdate`).
     pub fn end_frame(&mut self) {
-        self.keys_prev = self.keys_down.clone();
-        self.mouse_prev = self.mouse_down.clone();
-        self.gamepad_buttons_prev = self.gamepad_buttons_down.clone();
+        self.keys.end_frame();
+        self.mouse_buttons.end_frame();
+        self.gamepad_buttons.end_frame();
     }
 
     pub fn snapshot(&self) -> InputSnapshot {
@@ -305,7 +298,7 @@ impl InputState {
             actions_just_pressed,
             actions_just_released,
             axes: self.axes_curr.clone(),
-            keys_down: self.keys_down.iter().copied().collect(),
+            keys_down: self.keys.down().copied().collect(),
             mouse_ndc: [self.mouse_ndc.x, self.mouse_ndc.y],
             last_device: self.last_device,
         }
