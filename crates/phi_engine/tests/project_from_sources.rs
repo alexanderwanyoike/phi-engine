@@ -10,7 +10,8 @@ use phi_engine::{LoadedProject, ProjectError};
 use phi_scene::export_scene;
 use phi_script::{ScriptRuntime, ScriptSource};
 
-const ENTRY_SCENE: &str = "scenes/main.scene.json";
+const ENTRY_SCENE: &str = "scenes/title.scene.json";
+const GAME_SCENE: &str = "scenes/main.scene.json";
 
 fn lampwarden() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden")
@@ -36,9 +37,9 @@ fn run_one_second(project: &LoadedProject) -> serde_json::Value {
 
 #[test]
 fn a_project_from_text_builds_the_same_app_as_the_project_folder() {
-    let scenes = BTreeMap::from([(ENTRY_SCENE.to_owned(), read(ENTRY_SCENE))]);
     let from_text =
-        LoadedProject::from_sources(&read("phi.toml"), scenes, BTreeMap::new(), scripts()).unwrap();
+        LoadedProject::from_sources(&read("phi.toml"), scenes(), BTreeMap::new(), scripts())
+            .unwrap();
     let from_folder = LoadedProject::load(lampwarden()).unwrap();
 
     assert_eq!(run_one_second(&from_text), run_one_second(&from_folder));
@@ -64,14 +65,16 @@ fn with_font(manifest: &str, font: &str) -> String {
     format!("{manifest}\n[ui]\nfonts = [\"{font}\"]\n")
 }
 
-fn entry_scene() -> BTreeMap<String, String> {
-    BTreeMap::from([(ENTRY_SCENE.to_owned(), read(ENTRY_SCENE))])
+fn scenes() -> BTreeMap<String, String> {
+    [ENTRY_SCENE, GAME_SCENE]
+        .map(|path| (path.to_owned(), read(path)))
+        .into()
 }
 
 #[test]
 fn a_font_in_phi_toml_without_its_bytes_names_the_missing_file() {
     let manifest = with_font(&read("phi.toml"), "fonts/Extra.ttf");
-    let error = LoadedProject::from_sources(&manifest, entry_scene(), BTreeMap::new(), scripts())
+    let error = LoadedProject::from_sources(&manifest, scenes(), BTreeMap::new(), scripts())
         .expect_err("the font is missing");
 
     assert!(
@@ -84,7 +87,7 @@ fn a_font_in_phi_toml_without_its_bytes_names_the_missing_file() {
 fn font_bytes_that_are_not_a_font_stop_the_app_with_the_font_path() {
     let manifest = with_font(&read("phi.toml"), "fonts/Extra.ttf");
     let fonts = BTreeMap::from([("fonts/Extra.ttf".to_owned(), b"not a font".to_vec())]);
-    let project = LoadedProject::from_sources(&manifest, entry_scene(), fonts, scripts())
+    let project = LoadedProject::from_sources(&manifest, scenes(), fonts, scripts())
         .expect("the project has its font file");
 
     let Err(error) = project.build_app(true) else {
@@ -105,7 +108,7 @@ fn the_project_fonts_load_in_the_order_of_phi_toml() {
         ("fonts/a.ttf".to_owned(), font("HankenGrotesk-SemiBold.ttf")),
         ("fonts/b.ttf".to_owned(), font("HankenGrotesk-Regular.ttf")),
     ]);
-    let project = LoadedProject::from_sources(&manifest, entry_scene(), fonts, scripts()).unwrap();
+    let project = LoadedProject::from_sources(&manifest, scenes(), fonts, scripts()).unwrap();
     let mut app = project.build_app(true).unwrap();
 
     let fonts = app.world.get_resource_mut::<UiFonts>().unwrap();
