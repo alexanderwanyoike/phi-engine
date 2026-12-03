@@ -11,7 +11,7 @@ This guide uses Lampwarden, the game in `examples/lampwarden`. You will run the 
 You need these tools:
 
 - [Rust](https://www.rust-lang.org/tools/install) to build the engine
-- [Bun](https://bun.sh/docs/installation) to bundle the TypeScript files
+- [Bun](https://bun.com/docs/installation) 1.1.30 or later to bundle the TypeScript files
 - [Node.js](https://nodejs.org/) and [Yarn 1](https://classic.yarnpkg.com/en/docs/install) to link the `phi-engine` SDK package
 
 On Ubuntu or Debian, also install the C compiler and the sound, input and graphics packages:
