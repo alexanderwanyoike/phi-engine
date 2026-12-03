@@ -50,6 +50,11 @@ export class Night extends Component {
     return this.currentPhase;
   }
 
+  /** The number of lamps that must burn for the dawn. */
+  get lampCount(): number {
+    return this.lamps.length;
+  }
+
   override onStart(): void {
     this.playState = findComponent(this.scene, PlayState);
     this.gates = findComponent(this.scene, GloomGates);
