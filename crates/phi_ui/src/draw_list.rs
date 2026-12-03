@@ -98,6 +98,8 @@ fn add_element(tree: &UiTree, layout: &UiLayout, id: ElementId, scale: f32, laye
 fn focus_ring(tree: &UiTree, layout: &UiLayout, id: ElementId, scale: f32) -> Option<UiShape> {
     let rect = layout.rect(id)?;
     let corner_radius = match &tree.get(id)?.props {
+        // A script can disable the focused button after the focus moved in this frame.
+        ElementProps::Button(button) if button.disabled => return None,
         ElementProps::Button(button) => button.corner_radius,
         _ => 0.0,
     };
