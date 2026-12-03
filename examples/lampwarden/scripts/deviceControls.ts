@@ -2,7 +2,8 @@ import type { InputDevice } from 'phi-engine/input';
 
 /**
  * The names of the controls of Lampwarden on one device, for the player. The scripts cannot
- * read the bindings of phi.toml, so these names must match them.
+ * read the bindings, so these names must match phi.toml and, for pause, the default pause
+ * action of the engine.
  */
 export interface DeviceControls {
   move: string;
