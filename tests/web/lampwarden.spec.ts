@@ -10,6 +10,12 @@ import {
 import { colourCount, decodePng } from './pngPixels';
 import type { GameError, GameFiles } from './testPage';
 
+/** The game time of the walk, in seconds. */
+const WALK_SECONDS = 0.25;
+
+/** The shortest walk to the right. In the tests, a walk of WALK_SECONDS goes about 1.1. */
+const SHORTEST_WALK = 0.25;
+
 test('Lampwarden draws through WebGL2, and its scripts move the warden after a key press', async ({
   page,
 }) => {
@@ -30,10 +36,10 @@ test('Lampwarden draws through WebGL2, and its scripts move the warden after a k
 
   const [startX] = (await gameState(page)).positions.Warden;
   await page.keyboard.down('KeyD');
-  await waitForGameTime(page, 0.25);
+  await waitForGameTime(page, WALK_SECONDS);
   await page.keyboard.up('KeyD');
   const [walkedX] = (await gameState(page)).positions.Warden;
-  expect(walkedX, 'the warden walks to the right').toBeGreaterThan(startX + 0.25);
+  expect(walkedX, 'the warden walks to the right').toBeGreaterThan(startX + SHORTEST_WALK);
 
   // A stopped game draws no more frames, so the canvas keeps the last frame. On software graphics,
   // a screenshot of a running game waits for slow frames.
