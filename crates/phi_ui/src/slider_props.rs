@@ -2,8 +2,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::UiColor;
 
-/// A value this part of a step from a step is on that step, so that a rounding error does not
-/// make a key skip a step.
+/// A value nearer to a step than this part of a step counts as on that step, so that a rounding
+/// error does not make a key skip a step.
 const STEP_TOLERANCE: f32 = 1e-3;
 
 /// The properties of a slider, such as a volume from 0 to 100. Its children are its label.

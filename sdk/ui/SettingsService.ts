@@ -1,7 +1,8 @@
 import type { EngineOutputBus } from '../runtime/EngineOutputBus';
 
-/** The smallest and the largest text scale that the player can select. */
+/** The smallest text scale that the player can select. Rust makes the same check. */
 const MIN_TEXT_SCALE = 1;
+/** The largest text scale that the player can select. Rust makes the same check. */
 const MAX_TEXT_SCALE = 2;
 
 /**
