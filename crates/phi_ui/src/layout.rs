@@ -11,15 +11,15 @@ pub struct UiLayout {
     rects: HashMap<ElementId, UiRect>,
     parts: HashMap<ElementId, UiRect>,
     texts: HashMap<ElementId, Buffer>,
-    /// The tree revision and the viewport of the last layout.
+    /// The layout revision of the tree and the viewport of the last layout.
     laid_out: Option<(u64, UiViewport)>,
 }
 
 impl UiLayout {
-    /// Lays out all visible layers if an element, the window or the text scale changed
-    /// after the last layout. Returns true if a layout ran.
+    /// Lays out all visible layers if the window, the text scale or the size or place of an
+    /// element can have changed after the last layout. Returns true if a layout ran.
     pub fn update(&mut self, tree: &UiTree, viewport: &UiViewport, fonts: &mut UiFonts) -> bool {
-        let inputs = Some((tree.revision(), *viewport));
+        let inputs = Some((tree.layout_revision(), *viewport));
         if self.laid_out == inputs {
             return false;
         }
