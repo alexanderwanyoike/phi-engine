@@ -84,17 +84,20 @@ const measureInPage = async (count: number): Promise<FrameSamples> => {
   const samples: FrameSamples = { cpu: [], gpu: [], intervals: [], disjoint: 0 };
   const pending: WebGLQuery[] = [];
   const readQueries = () => {
-    // A disjoint event makes all queries in flight not valid, and the read clears the event.
+    const results: number[] = [];
+    while (pending.length > 0 && gl.getQueryParameter(pending[0], gl.QUERY_RESULT_AVAILABLE)) {
+      const query = pending.shift() as WebGLQuery;
+      results.push(Number(gl.getQueryParameter(query, gl.QUERY_RESULT)) / 1e6);
+      gl.deleteQuery(query);
+    }
+    // The extension tells of a disjoint event after the results are read. The event makes the
+    // results of this read and all queries in flight not valid, and the read clears it.
     if (timer && gl.getParameter(timer.GPU_DISJOINT_EXT)) {
-      samples.disjoint += pending.length;
+      samples.disjoint += results.length + pending.length;
       pending.splice(0).forEach((query) => gl.deleteQuery(query));
       return;
     }
-    while (pending.length > 0 && gl.getQueryParameter(pending[0], gl.QUERY_RESULT_AVAILABLE)) {
-      const query = pending.shift() as WebGLQuery;
-      samples.gpu.push(Number(gl.getQueryParameter(query, gl.QUERY_RESULT)) / 1e6);
-      gl.deleteQuery(query);
-    }
+    samples.gpu.push(...results);
   };
   const original = window.requestAnimationFrame.bind(window);
   let lastStart: number | null = null;
@@ -204,6 +207,7 @@ try {
         devicePixelRatio: await page.evaluate(() => window.devicePixelRatio),
         keys: { press: values.press ?? null, hold: values.hold ?? null },
         frames: samples.cpu.length,
+        gpuFrames: samples.gpu.length,
         cpuMs: spread(samples.cpu),
         gpuMs: spread(samples.gpu),
         intervalMs: spread(samples.intervals),
