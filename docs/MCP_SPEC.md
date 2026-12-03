@@ -18,7 +18,7 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. `phi_mcp` expose
 | `scene_export_json` | Exports the entire active scene as a clean JSON document. |
 | `render_set_post_process` | Live-tunes `bloom_enabled`, `bloom_threshold`, `bloom_intensity`, `saturation`, `vibrance`, `exposure`, and `contrast`. |
 | `render_capture_viewport` | Renders the live scene through the real `wgpu` HDR + Bloom + Color Grading pipeline to a PNG file and returns its path and dimensions so the agent can visually inspect it. The optional `file_name` (letters, digits, `-` and `_`, then `.png`; default `viewport.png`) names a file in `<project>/.phi/captures/`. Other paths are not permitted. The result gives the absolute path. |
-| `playtest_inject_input` | Injects synthetic movement (`move_x`, `move_y`), `fire`, `dash`, and `aim` inputs for automated playtesting. |
+| `playtest_inject_input` | Sets synthetic input for the actions and axes of the game. `actions` maps an action name to `true` (pressed) or `false` (released). `axes` maps an axis name to a value from -1 to 1. `clear: true` first removes all synthetic input, so that the devices control the game again. The names are those of `[input]` in `phi.toml` and the UI actions `ui_up`, `ui_down`, `ui_left`, `ui_right`, `ui_accept`, `ui_back` and `pause`. A synthetic value replaces the devices for its action or axis until `clear`. The game reads the input in the next frame, so the result gives the input of the last frame. |
 | `playtest_step_frames` | Steps the engine simulation deterministically by `N` frames at a fixed `dt` (default `1/60s`). |
 
 ## Example Agent Visual Feedback Loop
@@ -34,6 +34,20 @@ Agent                          Phi Engine (MCP Server)
   │  (Agent inspects PNG visually!)      │
   ├─ render_set_post_process (tune) ────▶│ Refines saturation & bloom
 ```
+
+## Press a Menu Button
+
+The game reads synthetic input in the same way as the input of a key or a gamepad button. Thus an agent presses a button of a menu as a player does. The focused button activates in the frame where `ui_accept` is just pressed:
+
+```text
+playtest_inject_input { "actions": { "ui_accept": true } }    the next frame shows the press
+playtest_step_frames  { "count": 1 }
+playtest_inject_input { "actions": { "ui_accept": false } }   the next frame shows the release
+playtest_step_frames  { "count": 1 }
+playtest_inject_input { "clear": true }                       the devices control the actions again
+```
+
+Each frame shows at most one change of an action. If the press and the release both come before one frame, the game shows the press in one frame and the release in the next frame, as for a quick tap of a key. Do not send `clear` between the press and the release, because `clear` also removes the changes that wait for the next frames. `ui_up`, `ui_down`, `ui_left` and `ui_right` move the focus. A modal menu, such as the Lampwarden title, gives the focus to its first button. A game of `phi run --rpc` also steps itself in its window, so its frames continue between the calls.
 
 ## Error Codes of the TCP Port
 
