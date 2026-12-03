@@ -127,6 +127,11 @@ impl UiTree {
         self.elements.get(&id)
     }
 
+    /// A visible modal layer keeps the focus.
+    pub fn has_visible_modal(&self) -> bool {
+        self.layers().any(|(_, props)| props.modal && props.visible)
+    }
+
     /// The layer at the root of the tree of an element.
     pub(crate) fn layer_of(&self, mut id: ElementId) -> Option<ElementId> {
         while let Some(parent) = self.get(id)?.parent {
