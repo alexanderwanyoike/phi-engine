@@ -36,7 +36,11 @@ export default defineComponent({
           })
         : h('div', { class: 'game-poster' }, [
             slots.default?.(),
-            h('button', { type: 'button', class: 'action-primary', onClick: play }, 'Play'),
+            h(
+              'button',
+              { type: 'button', class: 'action-primary', onClick: play },
+              `Play ${props.title}`,
+            ),
           ]);
   },
 });
