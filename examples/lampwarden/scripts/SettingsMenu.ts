@@ -4,11 +4,14 @@ import { menuLayer } from './menuLayer';
 /** The text scale of each option of the text size. */
 const TEXT_SCALES = [1, 1.5, 2];
 
-/** The settings of the player, over the menu that opens them. */
+/** The settings of the player. They replace the menu that opens them, until Back. */
 export class SettingsMenu {
   readonly layer: Layer;
 
-  constructor(onBack: () => void, anchor: Anchor = 'center') {
+  private readonly menu: Layer;
+
+  constructor(menu: Layer, anchor: Anchor = 'center') {
+    this.menu = menu;
     const selected = Math.max(0, TEXT_SCALES.indexOf(Settings.textScale));
     this.layer = menuLayer(
       [
@@ -21,7 +24,7 @@ export class SettingsMenu {
           },
           { selected },
         ),
-        new Button('Back', onBack),
+        new Button('Back', () => this.close()),
       ],
       { anchor, order: 2, visible: false },
     );
@@ -32,10 +35,12 @@ export class SettingsMenu {
   }
 
   open(): void {
+    this.menu.visible = false;
     this.layer.visible = true;
   }
 
   close(): void {
     this.layer.visible = false;
+    this.menu.visible = true;
   }
 }

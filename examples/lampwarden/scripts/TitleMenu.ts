@@ -17,29 +17,19 @@ export class TitleMenu extends Component {
       new Text('Lampwarden', { size: 'title' }),
       new Text('Light the five lamps before your oil runs out.'),
       new Button('Start', () => Scene.change(GAME_SCENE)),
-      new Button('Settings', () => this.openSettings()),
+      new Button('Settings', () => this.settings.open()),
     ];
     if (Game.canQuit) {
       items.push(new Button('Quit', () => Game.quit()));
     }
     this.menu = this.ui.add(menuLayer(items, { anchor: 'left' }));
-    this.settings = new SettingsMenu(() => this.closeSettings(), 'left');
+    this.settings = new SettingsMenu(this.menu, 'left');
     this.ui.add(this.settings.layer);
   }
 
   override onUpdate(): void {
     if (this.settings.isOpen && Input.actionJustPressed('ui_back')) {
-      this.closeSettings();
+      this.settings.close();
     }
-  }
-
-  private openSettings(): void {
-    this.menu.visible = false;
-    this.settings.open();
-  }
-
-  private closeSettings(): void {
-    this.settings.close();
-    this.menu.visible = true;
   }
 }

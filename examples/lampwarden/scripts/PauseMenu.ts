@@ -28,14 +28,14 @@ export class PauseMenu extends Component {
         [
           new Text('Paused', { size: 'title' }),
           new Button('Resume', () => Game.resume()),
-          new Button('Settings', () => this.openSettings()),
+          new Button('Settings', () => this.settings.open()),
           new Button('Restart', () => this.restart()),
           new Button('Title', () => Scene.change(TITLE_SCENE)),
         ],
         { visible: false },
       ),
     );
-    this.settings = new SettingsMenu(() => this.closeSettings());
+    this.settings = new SettingsMenu(this.menu);
     this.ui.add(this.settings.layer);
   }
 
@@ -43,8 +43,8 @@ export class PauseMenu extends Component {
     // The window host ends a pause for the focus by itself, so a menu would close with no
     // choice of the player.
     if (Game.pauseReason !== 'game') {
-      this.menu.visible = false;
       this.settings.close();
+      this.menu.visible = false;
       return;
     }
     // The press that paused the game must not also close the menu, so a press goes back
@@ -59,7 +59,7 @@ export class PauseMenu extends Component {
 
   private back(): void {
     if (this.settings.isOpen) {
-      this.closeSettings();
+      this.settings.close();
     } else {
       Game.resume();
     }
@@ -68,15 +68,5 @@ export class PauseMenu extends Component {
   private restart(): void {
     this.night.start(this.night.number);
     Game.resume();
-  }
-
-  private openSettings(): void {
-    this.menu.visible = false;
-    this.settings.open();
-  }
-
-  private closeSettings(): void {
-    this.settings.close();
-    this.menu.visible = true;
   }
 }
