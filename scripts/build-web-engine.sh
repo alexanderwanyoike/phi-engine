@@ -14,8 +14,9 @@ if [ "$#" -ne 1 ]; then
   echo "Usage: $0 <output folder>" >&2
   exit 2
 fi
-# An absolute path, because cargo runs in the repository.
-out="$(realpath -m "$1")"
+# An absolute path, because cargo runs in the repository. realpath -m is only in GNU.
+mkdir -p "$1"
+out="$(cd "$1" && pwd -P)"
 
 repository="$(cd "$(dirname "$0")/.." && pwd -P)"
 cd "$repository"
