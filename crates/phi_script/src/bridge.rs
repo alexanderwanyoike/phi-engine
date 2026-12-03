@@ -9,7 +9,7 @@ use phi_scene::{
     apply_scene_command, Camera2D, Camera3D, Material3D, Mesh3D, MeshShape3D, PointLight,
     PostProcessPatch, SceneCommand, SceneLibrary, ScriptComponents, Shape2D, Sprite2D,
 };
-use phi_ui::{ElementId, UiEvent, UiTree};
+use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -17,6 +17,7 @@ use crate::command_error::CommandError;
 use crate::quit_control::QuitControl;
 use crate::scene_change::SceneChange;
 use crate::script_ui::ScriptUi;
+use crate::ui_command_error::UiCommandError;
 use crate::wire_ui_create::WireUiCreate;
 use crate::wire_viewport::WireViewport;
 
@@ -181,6 +182,9 @@ pub enum RuntimeCommand {
     },
     SetPaused {
         paused: bool,
+    },
+    SetTextScale {
+        scale: f32,
     },
     Quit,
     ChangeScene {
@@ -417,6 +421,11 @@ pub fn apply_runtime_commands(
             }
             RuntimeCommand::SetPaused { paused } => {
                 world.resource_or_default::<Time>().paused = paused.then_some(PauseReason::Game);
+            }
+            RuntimeCommand::SetTextScale { scale } => {
+                let viewport = world.resource_or_default::<UiViewport>();
+                let error = viewport.set_text_scale(scale).err();
+                errors.extend(error.map(|error| UiCommandError::from(error).into()));
             }
             RuntimeCommand::Quit => world.resource_or_default::<QuitControl>().request(),
             RuntimeCommand::ChangeScene { path } => {

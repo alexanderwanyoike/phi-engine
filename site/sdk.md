@@ -18,7 +18,7 @@ Import each name from its module, for example `import { Component } from 'phi-en
 | [`phi-engine/input`](./reference/input/)   | `Input`                                                                                                                |
 | [`phi-engine/audio`](./reference/audio/)   | `Audio`, `SoundName`                                                                                                   |
 | [`phi-engine/render`](./reference/render/) | `Camera`, `PostProcess`                                                                                                |
-| [`phi-engine/ui`](./reference/ui/)         | `Layer`, `Row`, `Column`, `Text`, `Bar`, `Icon`, `Spacer`, `Theme`                                                     |
+| [`phi-engine/ui`](./reference/ui/)         | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings` |
 
 Use the version of the package that is the same as the version of `phi`. The package and `phi` must use the same script protocol. If the protocols are different, `phi` stops the scripts. The error tells you to run `yarn add phi-engine@<phi version>` or to update `phi`, and then to start the game again.
 
@@ -62,14 +62,19 @@ Use `this.entity` to get the entity. Use `this.scene` to find, add and remove en
 
 ## Interface elements
 
-Make a HUD from the elements in `phi-engine/ui`. Add a layer with `this.ui.add()`. Phi sends a property to the engine only when its value changes. Lengths are in UI units. A UI unit is one pixel on a 1920 by 1080 screen.
+Make a HUD or a menu from the elements in `phi-engine/ui`. Add a layer with `this.ui.add()`. Phi sends a property to the engine only when its value changes. Lengths are in UI units. A UI unit is one pixel on a 1920 by 1080 screen.
 
 | Element                                                                                 | Use                                                    |
 | --------------------------------------------------------------------------------------- | ------------------------------------------------------ |
 | [`Layer`](./reference/ui/classes/Layer.md)                                              | The root of a tree, at an anchor of the screen         |
 | [`Row`](./reference/ui/classes/Row.md) and [`Column`](./reference/ui/classes/Column.md) | Put elements from left to right, or from top to bottom |
 | [`Text`](./reference/ui/classes/Text.md)                                                | Show text in the `body`, `heading` or `title` size     |
+| [`Button`](./reference/ui/classes/Button.md)                                            | Do an action when the player presses it                |
+| [`Toggle`](./reference/ui/classes/Toggle.md)                                            | Turn a setting on or off, such as subtitles            |
+| [`Slider`](./reference/ui/classes/Slider.md)                                            | Set a number in steps, such as a volume                |
+| [`Choice`](./reference/ui/classes/Choice.md)                                            | Select one option of a list, such as a text size       |
 | [`Bar`](./reference/ui/classes/Bar.md)                                                  | Show a value from 0 to 1, such as health               |
 | [`Icon`](./reference/ui/classes/Icon.md)                                                | Show a circle, square, diamond, triangle or check mark |
 | [`Spacer`](./reference/ui/classes/Spacer.md)                                            | Add empty space                                        |
 | [`Theme`](./reference/ui/interfaces/ThemeValues.md)                                     | Set the default colours and sizes of new elements      |
+| [`Settings`](./reference/ui/interfaces/SettingsService.md)                              | Set the text size of the player, from 1 to 2           |

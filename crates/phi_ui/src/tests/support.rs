@@ -1,6 +1,7 @@
 use crate::{
-    BarProps, ButtonProps, Element, ElementId, ElementProps, IconProps, IconShape, LayerProps,
-    OwnerId, TextProps, TextSize, UiColor, UiFonts, UiLayout, UiRect, UiTree, UiViewport,
+    Align, BarProps, ButtonProps, ChoiceProps, ContainerProps, Element, ElementId, ElementProps,
+    IconProps, IconShape, LayerProps, OwnerId, SliderProps, TextProps, TextSize, ToggleProps,
+    UiColor, UiFonts, UiLayout, UiRect, UiTree, UiViewport,
 };
 
 pub const OWNER: OwnerId = OwnerId(1);
@@ -83,4 +84,65 @@ pub fn button(disabled: bool) -> ElementProps {
         corner_radius: 8.0,
         padding: 10.0,
     })
+}
+
+pub const MARK: UiColor = UiColor::hex(0xF2EEE6);
+
+pub fn toggle_props(value: bool) -> ToggleProps {
+    ToggleProps {
+        value,
+        background: BUTTON_BACKGROUND,
+        color: MARK,
+        corner_radius: 8.0,
+        padding: 10.0,
+    }
+}
+
+pub fn toggle(value: bool) -> ElementProps {
+    ElementProps::Toggle(toggle_props(value))
+}
+
+/// A column that makes its children as wide as its widest child, as a settings menu does.
+pub fn stretched_column() -> ElementProps {
+    ElementProps::Column(ContainerProps {
+        gap: 12.0,
+        align: Align::Stretch,
+        ..ContainerProps::default()
+    })
+}
+
+pub const TRACK: UiColor = UiColor::hex(0x15191B);
+
+pub fn slider_props(min: f32, max: f32, step: f32, value: f32) -> SliderProps {
+    SliderProps {
+        min,
+        max,
+        step,
+        value,
+        track_width: 240.0,
+        background: BUTTON_BACKGROUND,
+        color: MARK,
+        track: TRACK,
+        corner_radius: 8.0,
+        padding: 10.0,
+    }
+}
+
+pub fn slider(min: f32, max: f32, step: f32, value: f32) -> ElementProps {
+    ElementProps::Slider(slider_props(min, max, step, value))
+}
+
+pub fn choice_props(options: &[&str], selected: usize) -> ChoiceProps {
+    ChoiceProps {
+        options: options.iter().map(|&option| option.to_owned()).collect(),
+        selected,
+        background: BUTTON_BACKGROUND,
+        color: MARK,
+        corner_radius: 8.0,
+        padding: 10.0,
+    }
+}
+
+pub fn choice(options: &[&str], selected: usize) -> ElementProps {
+    ElementProps::Choice(choice_props(options, selected))
 }

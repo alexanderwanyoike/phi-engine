@@ -33,6 +33,8 @@ pub enum UiTreeError {
         from: ElementKind,
         to: ElementKind,
     },
+    #[error("element {id} has wrong properties: {reason}")]
+    InvalidProps { id: ElementId, reason: &'static str },
     #[error("element {0} must have a parent, because only a layer can be the root of a tree")]
     MissingParent(ElementId),
 }

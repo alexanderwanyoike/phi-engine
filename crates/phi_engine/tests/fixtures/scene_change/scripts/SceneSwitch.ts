@@ -1,16 +1,19 @@
 import { Input } from 'phi-engine/input';
 import { Scene } from 'phi-engine/scene';
-import { Layer, Text } from 'phi-engine/ui';
+import { Layer, Settings, Text } from 'phi-engine/ui';
 import { Counted } from './Counted';
 
 /**
  * Shows a text, spawns an entity with a counted component, and changes to the scene at `next`
- * on the next action, also while the game is paused.
+ * on the next action, also while the game is paused. Sets `textScale` as the text scale before
+ * the change when it is not 0.
  */
 export class SceneSwitch extends Counted {
   static runsWhenPaused = true;
 
   next = '';
+
+  textScale = 0;
 
   override onStart(): void {
     super.onStart();
@@ -19,6 +22,8 @@ export class SceneSwitch extends Counted {
   }
 
   override onUpdate(_dt: number): void {
-    if (Input.actionJustPressed('next')) Scene.change(this.next);
+    if (!Input.actionJustPressed('next')) return;
+    if (this.textScale !== 0) Settings.textScale = this.textScale;
+    Scene.change(this.next);
   }
 }

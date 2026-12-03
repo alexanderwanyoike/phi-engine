@@ -10,4 +10,7 @@ pub enum ShapeKind {
     Diamond,
     Triangle,
     Check,
+    /// A triangle that points left, as on the left of a choice.
+    ArrowLeft,
+    ArrowRight,
 }

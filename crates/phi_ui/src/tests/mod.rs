@@ -1,4 +1,5 @@
 mod button;
+mod choice;
 mod contrast;
 mod draw_list;
 mod focus_modal;
@@ -12,6 +13,9 @@ mod layout;
 mod overflow;
 mod pause_action;
 mod plugin;
+mod slider;
 mod support;
 mod text_layout;
+mod text_scale;
+mod toggle;
 mod tree;

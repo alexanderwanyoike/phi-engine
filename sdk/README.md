@@ -18,7 +18,7 @@ Import each name from its module. The package root `phi-engine` exports nothing.
 | `phi-engine/input`  | `Input`                                                                                                                |
 | `phi-engine/audio`  | `Audio`, `SoundName`                                                                                                   |
 | `phi-engine/render` | `Camera`, `PostProcess`                                                                                                |
-| `phi-engine/ui`     | `Layer`, `Row`, `Column`, `Text`, `Bar`, `Icon`, `Spacer`, `Theme`                                                     |
+| `phi-engine/ui`     | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings` |
 
 Use the version of the package that is the same as the version of `phi`. The package and `phi` must use the same script protocol. If the protocols are different, `phi` stops the scripts. The error tells you to run `yarn add phi-engine@<phi version>` or to update `phi`, and then to start the game again.
 

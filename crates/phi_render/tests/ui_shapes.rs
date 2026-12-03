@@ -228,3 +228,39 @@ fn an_outline_with_no_corner_radius_has_square_corners() {
         "the bottom-right corner of the outline",
     );
 }
+
+#[test]
+fn the_arrows_of_a_choice_point_left_and_right() {
+    let left = UiRect::new(100.0, 60.0, 40.0, 40.0);
+    let right = UiRect::new(180.0, 60.0, 40.0, 40.0);
+    let scene = render(None);
+    let picture = render(Some(UiDrawList {
+        layers: vec![layer(
+            1,
+            vec![
+                shape(ShapeKind::ArrowLeft, left, CHALK, 0.0),
+                shape(ShapeKind::ArrowRight, right, CHALK, 0.0),
+            ],
+        )],
+    }));
+
+    assert_color(&picture, 103, 80, CHALK, "the point of the left arrow");
+    assert_color(&picture, 137, 63, CHALK, "the top of the left arrow base");
+    assert_unchanged(
+        &picture,
+        &scene,
+        103,
+        63,
+        "the top-left corner of the left arrow",
+    );
+
+    assert_color(&picture, 216, 80, CHALK, "the point of the right arrow");
+    assert_color(&picture, 182, 63, CHALK, "the top of the right arrow base");
+    assert_unchanged(
+        &picture,
+        &scene,
+        216,
+        63,
+        "the top-right corner of the right arrow",
+    );
+}

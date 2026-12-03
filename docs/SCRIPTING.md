@@ -136,7 +136,7 @@ Register all component classes in `scripts/index.ts` via `registerComponents({ .
 
 ## Interface Elements
 
-`phi-engine/ui` makes HUDs and menus from elements. A `Layer` is the root of a tree. `Row` and `Column` hold other elements. `Button` holds its label. `Text`, `Bar`, `Icon` and `Spacer` are the leaves.
+`phi-engine/ui` makes HUDs and menus from elements. A `Layer` is the root of a tree. `Row` and `Column` hold other elements. The controls `Button`, `Toggle`, `Slider` and `Choice` hold their label. `Text`, `Bar`, `Icon` and `Spacer` are the leaves.
 
 ```ts
 import { Color } from "phi-engine/math";
@@ -185,14 +185,59 @@ export class StatusDisplay extends Component {
 | `ui_back` | Escape | East (B) |
 | `pause` | Escape | Start |
 
-- The direction actions move the focus to the nearest enabled button in that direction. At the last button, the focus stays. The first press of a direction gives the focus to the first button.
+- The direction actions move the focus to the nearest control in that direction. At the last control, the focus stays. The first press of a direction gives the focus to the first control. On a focused slider or choice, left and right change the value and do not move the focus.
 - A held key or a held stick moves the focus again after 0.4 s, and then each 0.12 s.
 - Tab and Shift+Tab are never UI keys. In a browser they move the focus out of the canvas, so the canvas is not a keyboard trap. The desktop uses the same keys.
-- When the mouse moves over a button, that button gets the focus. A mouse that does not move does not change the focus.
-- While a modal layer is visible, only the buttons of the top modal layer can take the focus, and the first one gets it. The scripts do not see the game actions and axes. An action that the player holds while the modal layer is visible stays hidden until the player releases it, so the press that selects Resume does not also act in the game. The UI actions and `pause` stay visible.
-- The focused button has a ring with a width of 3 units and a gap of 3 units, in `#F2C46B`. The shape shows the focus, so the player does not need to see its colour.
+- When the mouse moves over a control, that control gets the focus. A mouse that does not move does not change the focus.
+- While a modal layer is visible, only the controls of the top modal layer can take the focus, and the first one gets it. The scripts do not see the game actions and axes. An action that the player holds while the modal layer is visible stays hidden until the player releases it, so the press that selects Resume does not also act in the game. The UI actions and `pause` stay visible.
+- The focused control has a ring with a width of 3 units and a gap of 3 units, in `#F2C46B`. The shape shows the focus, so the player does not need to see its colour.
 - An action can use a direction of a stick in `phi.toml`, as in `{ device = "gamepad_stick", code = "LeftStickUp" }`.
 - `Input.lastDevice` is `keyboard`, `mouse` or `gamepad`. It is the device of the last press or move of the player. It is `keyboard` before any input. Use it to show the control help of that device.
+
+### Toggles, Sliders and Choices
+
+```ts
+import { Component } from "phi-engine/scene";
+import { Button, Choice, Column, Layer, Settings, Slider, Toggle } from "phi-engine/ui";
+
+const TEXT_SCALES = [1, 1.5, 2];
+
+export class SettingsMenu extends Component {
+  static runsWhenPaused = true;
+
+  override onStart(): void {
+    this.ui.add(
+      new Layer({ anchor: "center", modal: true }, [
+        new Column({ gap: 12, padding: 32, align: "stretch" }, [
+          new Toggle("Subtitles", (on) => this.showSubtitles(on), { value: true }),
+          new Slider("Music volume", (volume) => this.setVolume(volume), {
+            min: 0,
+            max: 100,
+            step: 10,
+            value: 80,
+          }),
+          new Choice("Text size", ["100%", "150%", "200%"], (selected) => {
+            Settings.textScale = TEXT_SCALES[selected] ?? 1;
+          }),
+          new Button("Back", () => this.close()),
+        ]),
+      ]),
+    );
+  }
+}
+```
+
+- `new Toggle(label, onChange, { value })` is on or off. A check mark in its box shows that it is on, so the player does not need to see a colour. Accept or a click changes it.
+- `new Slider(label, onChange, { min, max, step, value, width })` has a value from `min` to `max`. Left and right change the value by `step`, and stop at the ends. A press on the track sets the value at the nearest step, and each move of the mouse until the release sets it again. The thumb on the track shows the value.
+- `new Choice(label, options, onChange, { selected })` selects one option of a list. It shows the selected option between two arrows, and it is as wide as its widest option. Left and right select the option before or after it. A click on an arrow does the same. The list does not wrap, and an end has no arrow.
+- When the player changes a control, Rust sends a change event with the new value. Phi sets the new value on the control and calls `onChange` in the next update step, before `onUpdate()`. Until then, the control keeps its old value. A script can also set `value` or `selected`. This sends a change to Rust, but it does not call `onChange`.
+- A slider needs `min` less than `max`, `step` more than 0, and a `value` from `min` to `max`. A choice needs at least one option and a `selected` index of an option. A setter gives an error for other values, and Rust also refuses them.
+- `label`, `background`, `color` (the marks that show the value), `onChange` and the values can change at any time. A slider also has `track` for the empty part of its track. `Theme.buttonBackground`, `Theme.sliderTrack` and `Theme.sliderWidth` give the defaults.
+- `contrast_report()` checks the box of a toggle and the thumb of a slider against their background, and the fill of a slider against its track, at 3:1. It checks the option and the arrows of a choice at 4.5:1, as body text.
+
+### Text Size
+
+`Settings.textScale` is the text size that the player selects, from 1 to 2. All text in the interface grows by this scale, and the layout makes the elements larger for it. A setter with a value outside 1 to 2 gives an error. Rust keeps the scale in `UiViewport`, so it stays when the scripts reload or the scene changes. After a script sets it, `Settings.textScale` gives the new value at once, and `this.ui.viewport.textScale` gives it from the next step.
 
 ### Interface Commands
 
@@ -202,16 +247,17 @@ export class StatusDisplay extends Component {
 | Script to Rust | `ui_update` | `id` and only the `props` that changed |
 | Script to Rust | `ui_remove` | `id`. Rust also removes the children |
 | Rust to script | `viewport` in the step data | `width` and `height` in UI units, `scale` and `text_scale` |
-| Rust to script | `ui_events` in the step data of the update phase | A list of `{ id, kind: "press" }` |
+| Rust to script | `ui_events` in the step data of the update phase | A list of `{ id, kind: "press" }` and `{ id, kind: "change", value }`. The value is a boolean for a toggle, a number for a slider and an option index for a choice |
+| Script to Rust | `set_text_scale` | `scale`, from 1 to 2 |
 | Script to Rust | `quit` | Nothing. Rust ignores it where the host cannot close the game |
 | Rust to script | `can_quit` in the step data | True where `Game.quit()` closes the game |
 | Script to Rust | `change_scene` | `path`, a path in the project |
 | Rust to script | The `end_scene` phase | The first step of the frame after a frame with a `change_scene` command. The scripts destroy all entities and run no other hook |
 | Rust to script | `last_device` in the input snapshot | `keyboard`, `mouse` or `gamepad` |
 
-The scripts give positive element IDs from a counter. They are separate from entity IDs. The owner is a number for each component interface. The `props` names are the snake_case names of the properties, such as `corner_radius`. A colour is `[r, g, b, a]` and an offset is `[x, y]`.
+The scripts give positive element IDs from a counter. They are separate from entity IDs. The owner is a number for each component interface. The `props` names are the snake_case names of the properties, such as `corner_radius`. A colour is `[r, g, b, a]`, an offset is `[x, y]` and the options of a choice are a list of strings.
 
-Rust checks each interface command. A wrong kind, a property that does not exist, a missing property, a wrong value, an unknown parent, a parent of another owner and the limit of 4,096 elements each give an error. Rust puts the error in the script error and in the log. The other commands of the step still apply.
+Rust checks each interface command. A wrong kind, a property that does not exist, a missing property, a wrong value, a slider with a wrong range or value, a choice with no options or a wrong selection, an unknown parent, a parent of another owner, the limit of 4,096 elements and a text scale outside 1 to 2 each give an error. Rust puts the error in the script error and in the log. The other commands of the step still apply.
 
 ## Desktop vs. WebAssembly Execution
 

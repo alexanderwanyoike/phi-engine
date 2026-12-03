@@ -1,3 +1,5 @@
+use crate::control_parts::{check_mark, choice_arrows, choice_option, slider_shapes, BOX_EDGE};
+use crate::text_measure::shaped_size;
 use crate::{
     DrawLayer, ElementId, ElementProps, IconShape, ShapeKind, UiColor, UiLayout, UiRect, UiShape,
     UiTextArea, UiTree,
@@ -54,20 +56,73 @@ fn add_element(tree: &UiTree, layout: &UiLayout, id: ElementId, scale: f32, laye
     match &element.props {
         ElementProps::Row(container) | ElementProps::Column(container) => {
             if let Some(color) = container.background {
+                shapes.push(rounded(rect, color, container.corner_radius * scale));
+            }
+        }
+        ElementProps::Button(button) => shapes.push(rounded(
+            rect,
+            button.background,
+            button.corner_radius * scale,
+        )),
+        ElementProps::Toggle(toggle) => {
+            shapes.push(rounded(
+                rect,
+                toggle.background,
+                toggle.corner_radius * scale,
+            ));
+            if let Some(part) = layout.part(id) {
                 shapes.push(UiShape {
-                    kind: ShapeKind::Rect,
-                    rect,
-                    color,
-                    corner_radius: container.corner_radius * scale,
+                    kind: ShapeKind::Outline {
+                        width: BOX_EDGE * scale,
+                    },
+                    rect: part,
+                    color: toggle.color,
+                    corner_radius: BOX_EDGE * scale,
+                });
+                if toggle.value {
+                    shapes.push(flat(
+                        ShapeKind::Check,
+                        check_mark(part, scale),
+                        toggle.color,
+                    ));
+                }
+            }
+        }
+        ElementProps::Slider(slider) => {
+            shapes.push(rounded(
+                rect,
+                slider.background,
+                slider.corner_radius * scale,
+            ));
+            if let Some(part) = layout.part(id) {
+                let [track, fill, thumb] = slider_shapes(part, slider.fraction(), scale);
+                shapes.push(rounded(track, slider.track, track.height / 2.0));
+                shapes.push(rounded(fill, slider.color, fill.height / 2.0));
+                shapes.push(flat(ShapeKind::Circle, thumb, slider.color));
+            }
+        }
+        ElementProps::Choice(choice) => {
+            shapes.push(rounded(
+                rect,
+                choice.background,
+                choice.corner_radius * scale,
+            ));
+            if let (Some(part), Some(option)) = (layout.part(id), layout.text(id)) {
+                let [left, right] = choice_arrows(part, scale);
+                if choice.has_previous() {
+                    shapes.push(flat(ShapeKind::ArrowLeft, left, choice.color));
+                }
+                if choice.has_next() {
+                    shapes.push(flat(ShapeKind::ArrowRight, right, choice.color));
+                }
+                let (width, height) = shaped_size(option);
+                layer.texts.push(UiTextArea {
+                    element: id,
+                    rect: choice_option(part, width, height),
+                    color: choice.color,
                 });
             }
         }
-        ElementProps::Button(button) => shapes.push(UiShape {
-            kind: ShapeKind::Rect,
-            rect,
-            color: button.background,
-            corner_radius: button.corner_radius * scale,
-        }),
         ElementProps::Bar(bar) => {
             let value = if bar.value.is_nan() {
                 0.0
@@ -101,6 +156,9 @@ fn focus_ring(tree: &UiTree, layout: &UiLayout, id: ElementId, scale: f32) -> Op
         // A script can disable the focused button after the focus moved in this frame.
         ElementProps::Button(button) if button.disabled => return None,
         ElementProps::Button(button) => button.corner_radius,
+        ElementProps::Toggle(toggle) => toggle.corner_radius,
+        ElementProps::Slider(slider) => slider.corner_radius,
+        ElementProps::Choice(choice) => choice.corner_radius,
         _ => 0.0,
     };
     let grow = (RING_GAP + RING_WIDTH) * scale;
@@ -117,6 +175,15 @@ fn focus_ring(tree: &UiTree, layout: &UiLayout, id: ElementId, scale: f32) -> Op
         color: FOCUS_RING,
         corner_radius: corner_radius * scale + grow,
     })
+}
+
+fn rounded(rect: UiRect, color: UiColor, corner_radius: f32) -> UiShape {
+    UiShape {
+        kind: ShapeKind::Rect,
+        rect,
+        color,
+        corner_radius,
+    }
 }
 
 fn flat(kind: ShapeKind, rect: UiRect, color: UiColor) -> UiShape {

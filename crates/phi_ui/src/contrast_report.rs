@@ -1,12 +1,13 @@
 use crate::{ContrastIssue, ElementId, ElementProps, TextSize, UiColor, UiTree};
 
-/// WCAG 1.4.3 for body text.
+/// WCAG 1.4.3 for body text, such as the option of a choice.
 const TEXT_MINIMUM: f32 = 4.5;
 /// WCAG 1.4.3 for large text and WCAG 1.4.11 for the parts of bars and controls.
 const LARGE_MINIMUM: f32 = 3.0;
 
 impl UiTree {
-    /// The text and bars of all layers, also hidden layers, with less contrast than WCAG requires.
+    /// The text, bars and controls of all layers, also hidden layers, with less contrast than
+    /// WCAG requires.
     /// Text is checked against the nearest background of a row or a column. Text with no such
     /// background is on the game picture, which the interface does not know, so it is not checked.
     pub fn contrast_report(&self) -> Vec<ContrastIssue> {
@@ -26,22 +27,38 @@ impl UiTree {
         let Some(element) = self.get(id) else {
             return;
         };
-        let pair = match &element.props {
+        let pairs = match &element.props {
             ElementProps::Row(container) | ElementProps::Column(container) => {
                 background = container.background.or(background);
-                None
+                Vec::new()
             }
             ElementProps::Button(button) => {
                 background = Some(button.background);
-                None
+                Vec::new()
             }
-            ElementProps::Text(text) => {
-                background.map(|back| (text.color, back, text_minimum(text.size)))
+            ElementProps::Toggle(toggle) => {
+                background = Some(toggle.background);
+                vec![(toggle.color, toggle.background, LARGE_MINIMUM)]
             }
-            ElementProps::Bar(bar) => Some((bar.fill, bar.track, LARGE_MINIMUM)),
-            ElementProps::Layer(_) | ElementProps::Icon(_) | ElementProps::Spacer(_) => None,
+            ElementProps::Slider(slider) => {
+                background = Some(slider.background);
+                vec![
+                    (slider.color, slider.track, LARGE_MINIMUM),
+                    (slider.color, slider.background, LARGE_MINIMUM),
+                ]
+            }
+            ElementProps::Choice(choice) => {
+                background = Some(choice.background);
+                vec![(choice.color, choice.background, TEXT_MINIMUM)]
+            }
+            ElementProps::Text(text) => background
+                .map(|back| (text.color, back, text_minimum(text.size)))
+                .into_iter()
+                .collect(),
+            ElementProps::Bar(bar) => vec![(bar.fill, bar.track, LARGE_MINIMUM)],
+            ElementProps::Layer(_) | ElementProps::Icon(_) | ElementProps::Spacer(_) => Vec::new(),
         };
-        if let Some((front, back, minimum)) = pair {
+        for (front, back, minimum) in pairs {
             let ratio = front.contrast_ratio(back);
             if ratio < minimum {
                 report.push(ContrastIssue {
