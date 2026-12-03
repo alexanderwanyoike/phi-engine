@@ -256,10 +256,12 @@ fn a_new_project_has_no_path_from_the_computer_that_built_phi() {
     let output = phi_new(&work, &["my-game", "--template", "3d"]);
     assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
     let repository = repository().display().to_string();
+    // A template can have binary files, for example its start screenshot.
+    let needle = repository.as_bytes();
     for file in files_in(&work.join("my-game")) {
-        let content = fs::read_to_string(&file).expect("a text file");
+        let content = fs::read(&file).expect("a file");
         assert!(
-            !content.contains(&repository),
+            !content.windows(needle.len()).any(|bytes| bytes == needle),
             "{} contains {repository}",
             file.display()
         );
