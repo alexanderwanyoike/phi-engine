@@ -17,7 +17,7 @@ const RELOAD_HELP =
 const ERROR_TEXT = {
   'missing-file': {
     title: 'A game file is missing',
-    help: 'The game cannot load this file. Reload the page. If the error stays, tell the developer of the game.',
+    help: `The game cannot load this file. ${RELOAD_HELP}`,
   },
   'no-graphics': {
     title: 'This browser cannot show the game',
