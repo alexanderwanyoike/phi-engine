@@ -4,13 +4,12 @@ on:
   push:
     tags: ['v*']
 
-# docs/RELEASING.md explains the trusted publishing and the approval of the staged version.
+# docs/RELEASING.md explains the trusted publishing. Only the publish job can get an OIDC token.
 permissions:
   contents: read
-  id-token: write
 
 jobs:
-  stage:
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,14 +29,10 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME is not on main. Tag a merge commit of a release PR."
             exit 1
           fi
-      # No dependency cache, so a cache from another workflow cannot change what this job publishes.
+      # No dependency cache, so a cache from another workflow cannot change what the release checks.
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
-      # Staged publishing needs npm 11.15.0 or later. Node 24 can come with an older npm.
-      - name: Install npm
-        run: npm install --global npm@11.21.3
       - name: Install the workspace packages
         run: yarn install --frozen-lockfile
       - name: Format check
@@ -46,6 +41,24 @@ jobs:
         run: yarn typecheck
       - name: Lint
         run: yarn lint
-      - name: Stage the package on npm
+
+  publish:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      # No registry-url. With it, setup-node v4 sets a placeholder NODE_AUTH_TOKEN, and npm sends
+      # that token if the OIDC exchange fails. Without it, the OIDC token is the only credential.
+      # No dependency install, because the SDK has no build step.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Trusted publishing needs npm 11.5.1 or later. Node 24 can come with an older npm.
+      - name: Install npm
+        run: npm install --global npm@11.21.3
+      - name: Publish the package to npm
         working-directory: sdk
-        run: npm stage publish
+        run: npm publish
