@@ -2,3 +2,7 @@ node_modules/
 reference/
 .vitepress/cache/
 .vitepress/dist/
+# yarn build:game makes the web build of Lampwarden here.
+public/play/
+# The browser tests write their results here.
+test-results/

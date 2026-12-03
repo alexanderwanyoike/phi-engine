@@ -7,8 +7,14 @@ on:
       - "!site/README.md"
       - "sdk/**"
       - "examples/lampwarden/**"
+      # The build job puts the web build of Lampwarden in the site, so it needs the engine files.
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "scripts/install-binaryen.sh"
       - "package.json"
       - "yarn.lock"
+      - ".github/actions/web-build-tools/**"
       - ".github/workflows/pages.yml"
   push:
     branches: [main]
@@ -17,8 +23,14 @@ on:
       - "!site/README.md"
       - "sdk/**"
       - "examples/lampwarden/**"
+      # The build job puts the web build of Lampwarden in the site, so it needs the engine files.
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "scripts/install-binaryen.sh"
       - "package.json"
       - "yarn.lock"
+      - ".github/actions/web-build-tools/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -52,9 +64,38 @@ jobs:
       - run: yarn format:check
       - run: yarn typecheck
       - run: yarn lint
+
+  # The full build runs only for releases and deployments.
+  build:
+    needs: check
+    if: github.event_name != 'pull_request' || github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/web-build-tools
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+          cache-dependency-path: |
+            yarn.lock
+            site/yarn.lock
+      # phi build --web bundles the Lampwarden scripts with phi-engine from the root node_modules.
+      - name: Install the workspace packages
+        working-directory: .
+        run: yarn install --frozen-lockfile
+      - run: yarn install --frozen-lockfile
+      - name: Build Lampwarden for the web
+        run: yarn build:game
       # The build fails if a Markdown path or code sample is missing.
-      - if: github.event_name != 'pull_request' || github.base_ref == 'main'
-        run: yarn build
+      - run: yarn build
+      - name: Install Chromium for Playwright
+        run: yarn playwright install --with-deps chromium
+      - name: Play Lampwarden on the built site
+        run: yarn test
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v4
         with:
@@ -62,7 +103,7 @@ jobs:
 
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: check
+    needs: build
     permissions:
       pages: write
       id-token: write
