@@ -26,6 +26,8 @@ mod replay_input;
 mod runner;
 #[cfg(not(target_arch = "wasm32"))]
 mod scene_files;
+#[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
+mod test_hook;
 mod web_meta;
 #[cfg(target_arch = "wasm32")]
 mod web_start;
@@ -61,6 +63,8 @@ pub use project_sources::ProjectSources;
 pub use replay_input::ReplayInput;
 #[cfg(not(target_arch = "wasm32"))]
 pub use runner::{init_logging, run_project, RunMode};
+#[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
+pub use test_hook::{GameStopped, TestHook};
 pub use web_meta::WebMeta;
 #[cfg(target_arch = "wasm32")]
 pub use web_start::start_in_canvas;

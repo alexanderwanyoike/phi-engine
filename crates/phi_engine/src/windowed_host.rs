@@ -106,6 +106,14 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             }
             #[cfg(target_arch = "wasm32")]
             HostEvent::Stop => event_loop.exit(),
+            #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
+            HostEvent::RunTestHook(hook) => {
+                let renderer = self
+                    .renderer
+                    .as_mut()
+                    .expect("a page gets the game handle when the renderer is ready");
+                hook(&mut self.app, renderer);
+            }
         }
     }
 
