@@ -183,12 +183,27 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo build --workspace --release --locked
 
+  # The release tag publishes the SDK, so a release PR must have an SDK version that npm does not have yet.
+  # The dry run needs no npm login.
+  npm-package:
+    needs: changes
+    if: github.base_ref == 'main' && needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Publish the SDK as a dry run
+        working-directory: sdk
+        run: npm publish --dry-run
+
   # GitHub counts a skipped required check as passed, so this job must check each result.
   ci-result:
     # Each branch requires its own check, so a result for dev cannot approve a merge into main.
     name: ci-result-${{ github.base_ref }}
     if: always()
-    needs: [changes, release-source, check-and-test, typescript, web, hud-frame-time, release-build]
+    needs: [changes, release-source, check-and-test, typescript, web, hud-frame-time, release-build, npm-package]
     runs-on: ubuntu-latest
     steps:
       - name: Check all results
@@ -202,6 +217,7 @@ jobs:
           WEB: ${{ needs.web.result }}
           HUD_FRAME_TIME: ${{ needs.hud-frame-time.result }}
           BUILD: ${{ needs.release-build.result }}
+          NPM_PACKAGE: ${{ needs.npm-package.result }}
           ALL_RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           # This also finds a failure in a job that does not have an expected result below.
@@ -228,7 +244,9 @@ jobs:
           if [ "$BASE_REF" = main ]; then
             expect release-source "$SOURCE" success
             expect release-build "$BUILD" "$code_job"
+            expect npm-package "$NPM_PACKAGE" "$code_job"
           else
             expect release-source "$SOURCE" skipped
             expect release-build "$BUILD" skipped
+            expect npm-package "$NPM_PACKAGE" skipped
           fi
