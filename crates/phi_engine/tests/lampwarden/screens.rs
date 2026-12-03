@@ -3,6 +3,7 @@
 
 use phi_engine::ui::{UiLayout, UiTree};
 use phi_input::KeyCode;
+use phi_script::QuitControl;
 use phi_ui::UiViewport;
 
 use crate::game::{set_property, Device, Game, FRAME};
@@ -31,7 +32,11 @@ fn check_each_size(game: &mut Game, screen: &str) {
 
 #[test]
 fn the_title_and_its_settings_fit_at_each_size() {
-    let mut game = Game::from_title();
+    // A host that can close the game adds Quit, so the title menu is at its tallest.
+    let mut game = Game::from_title_with(|app| {
+        app.insert_resource(QuitControl::allowed());
+    });
+    assert!(game.button("Quit").is_some(), "{}", game.screen());
     check_each_size(&mut game, "the title");
 
     game.press("Settings", Device::Keyboard);
