@@ -6,7 +6,7 @@ use std::path::Path;
 use phi_core::{App, Entity, Name, PauseReason, Time, Transform2D, Vec2};
 use phi_engine::LoadedProject;
 use phi_input::InputState;
-use phi_scene::ScriptComponents;
+use phi_scene::{PostProcessSettings, ScriptComponents};
 use phi_script::ScriptRuntime;
 use phi_ui::{UiTree, UiViewport};
 use serde_json::Value;
@@ -140,6 +140,21 @@ fn a_scene_change_keeps_the_settings_and_the_input_map() {
     assert_eq!(viewport.text_scale, 2.0);
     let input = app.world.get_resource::<InputState>().unwrap();
     assert_eq!(serde_json::to_value(&input.map).unwrap(), input_map);
+}
+
+#[test]
+fn a_scene_change_keeps_the_post_process_of_phi_toml() {
+    let mut app = start();
+    let project_post_process = *app.world.get_resource::<PostProcessSettings>().unwrap();
+    assert_eq!(project_post_process.saturation, 0.5);
+
+    press_next(&mut app);
+
+    assert_eq!(names(&app), ["Report"]);
+    assert_eq!(
+        *app.world.get_resource::<PostProcessSettings>().unwrap(),
+        project_post_process
+    );
 }
 
 #[test]
