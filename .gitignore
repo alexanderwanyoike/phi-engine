@@ -12,3 +12,6 @@ dist/
 /tests/web/page/build/
 /tests/web/page/hooks/
 /tests/web/test-results/
+
+# scripts/build-web-engine.sh writes the engine files of a release phi here.
+/crates/phi_cli/web-engine/

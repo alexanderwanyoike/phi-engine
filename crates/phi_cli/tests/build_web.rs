@@ -462,3 +462,31 @@ gamepad_axis = "LeftStickX"
         "a placeholder is left in index.html:\n{page}"
     );
 }
+
+/// Tests of a phi with the engine files in it, as a release builds it. Copy the files of
+/// tests/fixtures/web_engine to web-engine/ before you build phi with the feature.
+#[cfg(feature = "prebuilt-web-engine")]
+mod engine_files_in_phi {
+    use super::*;
+
+    #[test]
+    fn the_web_build_writes_the_engine_files_of_phi_and_needs_only_bun() {
+        let work = work_folder("engine_files_in_phi");
+        let bin = work.join("bin");
+        fs::create_dir_all(&bin).expect("the tools folder");
+        std::os::unix::fs::symlink(on_path("bun"), bin.join("bun")).expect("a link to bun");
+        let out = work.join("web");
+
+        let output = build_web_with_path(&fixture("web_two_scenes"), &out, bin.into_os_string());
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
+        let engine_files = Path::new(env!("CARGO_MANIFEST_DIR")).join("web-engine");
+        for file in ["phi_web_bg.wasm", "phi_web.js"] {
+            let in_phi = fs::read(engine_files.join(file)).expect("an engine file of phi");
+            assert!(
+                fs::read(out.join(file)).ok() == Some(in_phi),
+                "{file} is missing or is not the engine file of phi"
+            );
+        }
+    }
+}

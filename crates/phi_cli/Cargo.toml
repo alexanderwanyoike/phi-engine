@@ -8,6 +8,11 @@ license.workspace = true
 name = "phi"
 path = "src/main.rs"
 
+[features]
+# Puts the engine files in web-engine/ into phi, so that phi build --web needs only Bun.
+# scripts/build-web-engine.sh makes the files. A release phi has this feature.
+prebuilt-web-engine = []
+
 [dependencies]
 flate2.workspace = true
 phi_engine.workspace = true
