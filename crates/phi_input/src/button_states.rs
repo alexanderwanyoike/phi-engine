@@ -34,8 +34,10 @@ impl<T: Copy + Eq + Hash> ButtonStates<T> {
         if self.latest(button) == pressed {
             return;
         }
+        // A button with waiting changes always changed in this frame, because `end_frame`
+        // shows a waiting change.
         let changed_this_frame = self.down.contains(&button) != self.prev.contains(&button);
-        if changed_this_frame || self.waiting.contains_key(&button) {
+        if changed_this_frame {
             let changes = self.waiting.entry(button).or_default();
             // The new change undoes the last waiting change, so the latest state stays right.
             if changes.len() == MAX_WAITING {
