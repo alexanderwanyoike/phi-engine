@@ -195,7 +195,7 @@ scripts/build-web-engine.sh crates/phi_cli/web-engine
 cargo build --release -p phi_cli --features prebuilt-web-engine
 ```
 
-The tests of the feature use the small fixture files in `crates/phi_cli/tests/fixtures/web_engine`. Copy them to `crates/phi_cli/web-engine/` before you run `cargo test -p phi_cli --features prebuilt-web-engine`.
+The tests of the feature use the small fixture files in `crates/phi_cli/tests/fixtures/web_engine`. Copy them to `crates/phi_cli/web-engine/` before you run `cargo test -p phi_cli --features prebuilt-web-engine`. Then remove the folder, because a `phi` that you build with the feature after the tests has the fixture files in place of the engine.
 
 ### Loader page
 
