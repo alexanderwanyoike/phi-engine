@@ -1,7 +1,8 @@
 use phi_core::{App, PauseReason, Time};
 use phi_input::{GamepadButton, InputBinding, InputMap, KeyCode};
 
-use super::focus_support::{app_with, app_with_map, tap_button, tap_key};
+use super::focus_support::{app_with, app_with_map, menu, tap_button, tap_key};
+use crate::{ElementId, ElementProps, LayerProps, UiTree};
 
 fn paused(app: &App) -> Option<PauseReason> {
     app.world.get_resource::<Time>().unwrap().paused
@@ -42,5 +43,26 @@ fn a_game_that_binds_the_pause_action_keeps_its_own_keys() {
     tap_key(&mut app, KeyCode::Escape);
     assert_eq!(paused(&app), None);
     tap_key(&mut app, KeyCode::P);
+    assert_eq!(paused(&app), Some(PauseReason::Game));
+}
+
+#[test]
+fn the_pause_action_leaves_a_visible_modal_layer_to_its_menu() {
+    let mut app = app_with(menu(true, 2));
+
+    tap_key(&mut app, KeyCode::Escape);
+    assert_eq!(paused(&app), None, "a modal menu handles Escape as ui_back");
+
+    let tree = app.world.get_resource_mut::<UiTree>().unwrap();
+    tree.update(
+        ElementId(1),
+        ElementProps::Layer(LayerProps {
+            modal: true,
+            visible: false,
+            ..LayerProps::default()
+        }),
+    )
+    .unwrap();
+    tap_key(&mut app, KeyCode::Escape);
     assert_eq!(paused(&app), Some(PauseReason::Game));
 }
