@@ -1,8 +1,8 @@
 use std::fs;
 use std::io::{self, Read};
-use std::path::{Component, Path, PathBuf};
+use std::path::PathBuf;
 
-use phi_scene::SceneDocument;
+use phi_scene::{ProjectPath, SceneDocument};
 
 use crate::data_folder::{create_data_folder, create_real_folder, write_new_file};
 
@@ -41,18 +41,9 @@ impl ProjectFolder {
 const MAX_SCENE_BYTES: u64 = 16 * 1024 * 1024;
 
 impl ProjectFolder {
-    /// Reads a scene from a normal file in the project. `path` is relative to the project.
-    pub fn read_scene(&self, path: &Path) -> io::Result<SceneDocument> {
-        // Check the path before Phi uses it, so that a client cannot test for files outside.
-        if !path
-            .components()
-            .all(|part| matches!(part, Component::Normal(_)))
-        {
-            return Err(invalid_input(format!(
-                "'{}' is not a path in the project. Use a relative path without '..'.",
-                path.display()
-            )));
-        }
+    /// Reads a scene from a normal file in the project.
+    pub fn read_scene(&self, path: &ProjectPath) -> io::Result<SceneDocument> {
+        let path = path.as_path();
         let root = fs::canonicalize(&self.project_dir)?;
         // Give the same error for each failure here, so that a link does not show what is outside.
         let not_found = || {
