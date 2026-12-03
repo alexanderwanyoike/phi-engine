@@ -25,7 +25,17 @@ impl GamepadBackend {
         let Some(gilrs) = self.gilrs.as_mut() else {
             return;
         };
-        while let Some(_ev) = gilrs.next_event() {}
+        // gilrs changes the state of a gamepad when it gives the event, so the state after
+        // each button event keeps a tap that starts and ends before this frame.
+        while let Some(event) = gilrs.next_event() {
+            if matches!(
+                event.event,
+                gilrs::EventType::ButtonPressed(..) | gilrs::EventType::ButtonReleased(..)
+            ) {
+                let (buttons, axes) = read_state(gilrs);
+                input.set_gamepad_state(buttons, axes);
+            }
+        }
 
         let (buttons, axes) = read_state(gilrs);
         input.set_gamepad_state(buttons, axes);
