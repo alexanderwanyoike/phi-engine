@@ -28,12 +28,39 @@ fn work_folder(test: &str) -> PathBuf {
 }
 
 fn phi_new(work: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_phi"))
-        .arg("new")
-        .args(args)
-        .current_dir(work)
+    phi_new_command(work, args)
         .output()
         .expect("the phi binary runs")
+}
+
+fn phi_new_command(work: &Path, args: &[&str]) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_phi"));
+    command.arg("new").args(args).current_dir(work);
+    command
+}
+
+/// Runs `phi new` with only `tools` on PATH.
+fn phi_new_with_path(work: &Path, tools: &Path, args: &[&str]) -> Output {
+    phi_new_command(work, args)
+        .env("PATH", tools)
+        .output()
+        .expect("the phi binary runs")
+}
+
+/// Makes a folder with a program `yarn` that does nothing.
+fn folder_with_yarn(work: &Path) -> PathBuf {
+    let tools = work.join("tools");
+    fs::create_dir_all(&tools).expect("a tools folder");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let yarn = tools.join("yarn");
+        fs::write(&yarn, "#!/bin/sh\n").expect("a fake yarn");
+        fs::set_permissions(&yarn, fs::Permissions::from_mode(0o755)).expect("an executable");
+    }
+    #[cfg(windows)]
+    fs::write(tools.join("yarn.cmd"), "@echo off\r\n").expect("a fake yarn");
+    tools
 }
 
 fn text(bytes: &[u8]) -> String {
@@ -261,5 +288,36 @@ fn a_file_as_the_target_gives_a_clear_error() {
     assert_eq!(
         fs::read_to_string(work.join("my-game")).expect("the file"),
         "keep"
+    );
+}
+
+#[test]
+fn phi_new_says_how_to_install_yarn_when_yarn_is_not_on_path() {
+    let work = work_folder("no_yarn");
+    let tools = work.join("tools");
+    fs::create_dir_all(&tools).expect("an empty tools folder");
+    let output = phi_new_with_path(&work, &tools, &["my-game"]);
+    assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+    let stdout = text(&output.stdout);
+    assert!(
+        stdout.contains("Yarn is not on PATH")
+            && stdout.contains("Node.js")
+            && stdout.contains("npm install --global yarn"),
+        "{stdout}"
+    );
+    let install_yarn = stdout.find("npm install --global yarn").expect("the hint");
+    let install_packages = stdout.find("yarn install").expect("a next step");
+    assert!(install_yarn < install_packages, "{stdout}");
+}
+
+#[test]
+fn phi_new_gives_the_usual_next_steps_when_yarn_is_on_path() {
+    let work = work_folder("with_yarn");
+    let tools = folder_with_yarn(&work);
+    let output = phi_new_with_path(&work, &tools, &["my-game"]);
+    assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+    assert_eq!(
+        text(&output.stdout),
+        "Made my-game from the 2d template.\nNext steps:\n  cd my-game\n  yarn install\n  phi run .\n"
     );
 }
