@@ -35,6 +35,7 @@ impl UiTree {
 
     pub fn insert(&mut self, id: ElementId, element: Element) -> Result<(), UiTreeError> {
         self.check_place(id, &element)?;
+        check_props(id, &element.props)?;
         if self.elements.len() >= Self::MAX_ELEMENTS {
             return Err(UiTreeError::ElementLimit {
                 id,
@@ -56,6 +57,7 @@ impl UiTree {
             .elements
             .get_mut(&id)
             .ok_or(UiTreeError::UnknownElement(id))?;
+        check_props(id, &props)?;
         let (from, to) = (element.props.kind(), props.kind());
         if from != to {
             return Err(UiTreeError::KindChange { id, from, to });
@@ -154,6 +156,12 @@ impl UiTree {
                 _ => None,
             })
     }
+}
+
+fn check_props(id: ElementId, props: &ElementProps) -> Result<(), UiTreeError> {
+    props
+        .check()
+        .map_err(|reason| UiTreeError::InvalidProps { id, reason })
 }
 
 impl Default for UiTree {

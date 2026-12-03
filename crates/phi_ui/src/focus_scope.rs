@@ -1,11 +1,13 @@
 use phi_core::Vec2;
 
-use crate::{Control, ElementId, NavDirection, UiLayout, UiRect, UiTree};
+use crate::{Control, ControlPart, ElementId, NavDirection, UiLayout, UiRect, UiTree};
 
 /// One element that can take the focus in this frame.
 struct Target {
     id: ElementId,
     rect: UiRect,
+    /// The value part of a control, such as the track of a slider.
+    part: Option<UiRect>,
     control: Control,
 }
 
@@ -55,17 +57,22 @@ impl FocusScope {
         self.target(id).map(|target| target.control)
     }
 
+    /// The value part of an element that can take the focus.
+    pub(crate) fn part(&self, id: ElementId) -> Option<UiRect> {
+        self.target(id).and_then(|target| target.part)
+    }
+
     fn target(&self, id: ElementId) -> Option<&Target> {
         self.targets.iter().find(|target| target.id == id)
     }
 
-    /// The element at a point in physical pixels. A layer that draws later is on top.
-    pub(crate) fn at(&self, point: Vec2) -> Option<ElementId> {
+    /// The element and its part at a point in physical pixels. A layer that draws later is on top.
+    pub(crate) fn at(&self, point: Vec2) -> Option<(ElementId, ControlPart)> {
         self.targets
             .iter()
             .rev()
             .find(|target| target.rect.contains_point(point))
-            .map(|target| target.id)
+            .map(|target| (target.id, target.control.part_at(target.part, point.x)))
     }
 
     /// The nearest element in the direction from an element. An element straight in the
@@ -98,7 +105,12 @@ fn add_targets(tree: &UiTree, layout: &UiLayout, id: ElementId, targets: &mut Ve
         return;
     };
     if let (Some(control), Some(rect)) = (Control::of(&element.props), layout.rect(id)) {
-        targets.push(Target { id, rect, control });
+        targets.push(Target {
+            id,
+            rect,
+            part: layout.part(id),
+            control,
+        });
     }
     for &child in tree.children(id) {
         add_targets(tree, layout, child, targets);

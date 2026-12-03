@@ -238,7 +238,7 @@ fn the_tree_refuses_a_slider_with_a_wrong_range_step_or_value() {
         let mut tree = UiTree::new();
         tree.insert(ElementId(1), layer(LayerProps::default()))
             .unwrap();
-        let element = child(1, ElementProps::Slider(props.clone()));
+        let element = child(1, ElementProps::Slider(props));
         let error = tree
             .insert(ElementId(2), element)
             .expect_err("the slider is wrong");

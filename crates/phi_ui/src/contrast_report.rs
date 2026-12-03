@@ -40,6 +40,13 @@ impl UiTree {
                 background = Some(toggle.background);
                 vec![(toggle.color, toggle.background, LARGE_MINIMUM)]
             }
+            ElementProps::Slider(slider) => {
+                background = Some(slider.background);
+                vec![
+                    (slider.color, slider.track, LARGE_MINIMUM),
+                    (slider.color, slider.background, LARGE_MINIMUM),
+                ]
+            }
             ElementProps::Text(text) => background
                 .map(|back| (text.color, back, text_minimum(text.size)))
                 .into_iter()

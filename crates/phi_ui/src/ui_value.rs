@@ -6,4 +6,6 @@ use serde::{Deserialize, Serialize};
 pub enum UiValue {
     /// On or off, for a toggle.
     Bool(bool),
+    /// The value of a slider.
+    Number(f32),
 }

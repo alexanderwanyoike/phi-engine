@@ -1,4 +1,4 @@
-use crate::control_parts::{check_mark, BOX_EDGE};
+use crate::control_parts::{check_mark, slider_shapes, BOX_EDGE};
 use crate::{
     DrawLayer, ElementId, ElementProps, IconShape, ShapeKind, UiColor, UiLayout, UiRect, UiShape,
     UiTextArea, UiTree,
@@ -94,6 +94,26 @@ fn add_element(tree: &UiTree, layout: &UiLayout, id: ElementId, scale: f32, laye
                 }
             }
         }
+        ElementProps::Slider(slider) => {
+            shapes.push(UiShape {
+                kind: ShapeKind::Rect,
+                rect,
+                color: slider.background,
+                corner_radius: slider.corner_radius * scale,
+            });
+            if let Some(part) = layout.part(id) {
+                let [track, fill, thumb] = slider_shapes(part, slider.fraction(), scale);
+                let round = |rect: UiRect, color| UiShape {
+                    kind: ShapeKind::Rect,
+                    rect,
+                    color,
+                    corner_radius: rect.height / 2.0,
+                };
+                shapes.push(round(track, slider.track));
+                shapes.push(round(fill, slider.color));
+                shapes.push(flat(ShapeKind::Circle, thumb, slider.color));
+            }
+        }
         ElementProps::Bar(bar) => {
             let value = if bar.value.is_nan() {
                 0.0
@@ -128,6 +148,7 @@ fn focus_ring(tree: &UiTree, layout: &UiLayout, id: ElementId, scale: f32) -> Op
         ElementProps::Button(button) if button.disabled => return None,
         ElementProps::Button(button) => button.corner_radius,
         ElementProps::Toggle(toggle) => toggle.corner_radius,
+        ElementProps::Slider(slider) => slider.corner_radius,
         _ => 0.0,
     };
     let grow = (RING_GAP + RING_WIDTH) * scale;

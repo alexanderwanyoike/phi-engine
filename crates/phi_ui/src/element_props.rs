@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    BarProps, ButtonProps, ContainerProps, ElementKind, IconProps, LayerProps, SpacerProps,
-    TextProps, ToggleProps,
+    BarProps, ButtonProps, ContainerProps, ElementKind, IconProps, LayerProps, SliderProps,
+    SpacerProps, TextProps, ToggleProps,
 };
 
 /// The properties of an element. The variant gives the kind, so a kind cannot have the properties of another kind.
@@ -16,6 +16,7 @@ pub enum ElementProps {
     Text(TextProps),
     Button(ButtonProps),
     Toggle(ToggleProps),
+    Slider(SliderProps),
     Bar(BarProps),
     Icon(IconProps),
     Spacer(SpacerProps),
@@ -30,9 +31,18 @@ impl ElementProps {
             Self::Text(_) => ElementKind::Text,
             Self::Button(_) => ElementKind::Button,
             Self::Toggle(_) => ElementKind::Toggle,
+            Self::Slider(_) => ElementKind::Slider,
             Self::Bar(_) => ElementKind::Bar,
             Self::Icon(_) => ElementKind::Icon,
             Self::Spacer(_) => ElementKind::Spacer,
+        }
+    }
+
+    /// Gives the reason why the values do not make an element of the kind.
+    pub fn check(&self) -> Result<(), &'static str> {
+        match self {
+            Self::Slider(slider) => slider.check(),
+            _ => Ok(()),
         }
     }
 }
