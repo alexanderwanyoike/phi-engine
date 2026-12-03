@@ -167,8 +167,7 @@ impl LoadedProject {
                 }),
             })
             .collect::<Result<_, _>>()?;
-        // The post-process of phi.toml is for the project, so it replaces the post-process of
-        // each scene.
+        // The post-process of phi.toml stays after a scene change only if each scene has it.
         if let Some(post_process) = manifest.post_process {
             for scene in scenes.values_mut() {
                 scene.post_process = post_process;

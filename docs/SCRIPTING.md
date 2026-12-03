@@ -73,8 +73,8 @@ export class TitleMenu extends Component {
 }
 ```
 
-- `Scene.change()` sends a `change_scene` command. Rust changes the scene after the update step of the frame, so all components finish the frame. If the scripts ask for more than one scene in a frame, the last scene loads.
-- Each component of the old scene gets `onDestroy()` once. If `onDestroy()` spawns an entity, its components also get `onDestroy()`. Then Rust removes all entities, also the entities that scripts spawned, and all interface elements. Rust loads the new scene, and the scripts get its entities in the next step, as at the start of the game.
+- `Scene.change()` sends a `change_scene` command. Rust changes the scene at the start of the next frame, so all components finish the frame, and the player sees the full old scene in that frame. If the scripts ask for more than one scene in a frame, the last valid scene loads.
+- Each component of the old scene gets `onDestroy()` once. If `onDestroy()` spawns an entity, its components also get `onDestroy()`. If an `onDestroy()` throws, the other components still get `onDestroy()`, and the script error gives the first error. A `Scene.change()` in `onDestroy()` at this time does nothing, because the scene already changes. Then Rust removes all entities, also the entities that scripts spawned, and all interface elements. Rust loads the new scene, and the scripts get its entities in the first step of the same frame, as at the start of the game. Thus the first frame of the new scene shows the elements that its `onStart()` makes.
 - A pause of the game ends. A focus pause stays, because the window host ends it when the window has the focus again.
 - The path must be a relative path in the project, without `..`. Rust checks it with the same rule as `scene.load` in RPC. A path outside the project, or a path that has no scene, gives a script error, and the scene does not change.
 - The scenes of a project are the `.scene.json` files in the folder of the entry scene. `phi build --web` puts the same files in the web build.
@@ -206,7 +206,7 @@ export class StatusDisplay extends Component {
 | Script to Rust | `quit` | Nothing. Rust ignores it where the host cannot close the game |
 | Rust to script | `can_quit` in the step data | True where `Game.quit()` closes the game |
 | Script to Rust | `change_scene` | `path`, a path in the project |
-| Rust to script | The `end_scene` phase | The step after the update step of a frame with a `change_scene` command. The scripts destroy all entities and run no other hook |
+| Rust to script | The `end_scene` phase | The first step of the frame after a frame with a `change_scene` command. The scripts destroy all entities and run no other hook |
 | Rust to script | `last_device` in the input snapshot | `keyboard`, `mouse` or `gamepad` |
 
 The scripts give positive element IDs from a counter. They are separate from entity IDs. The owner is a number for each component interface. The `props` names are the snake_case names of the properties, such as `corner_radius`. A colour is `[r, g, b, a]` and an offset is `[x, y]`.
