@@ -422,6 +422,8 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
       this.entities.clear();
       this.sharedValues.clear();
       ending.forEach((entity) => {
+        // An earlier onDestroy() can destroy an entity of this list.
+        if (!entity.isAlive) return;
         try {
           entity.markDestroyed();
         } catch (error) {
