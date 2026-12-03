@@ -7,6 +7,8 @@ const KIND_CIRCLE: u32 = 2u;
 const KIND_DIAMOND: u32 = 3u;
 const KIND_TRIANGLE: u32 = 4u;
 const KIND_CHECK: u32 = 5u;
+const KIND_ARROW_LEFT: u32 = 6u;
+const KIND_ARROW_RIGHT: u32 = 7u;
 
 // One pixel on each side of the rect, so the soft edge of a shape is not cut.
 const EDGE_MARGIN: f32 = 1.0;
@@ -147,6 +149,18 @@ fn shape_distance(in: VertexOut) -> f32 {
         }
         case KIND_CHECK: {
             return sd_check(p, half_size);
+        }
+        case KIND_ARROW_LEFT: {
+            let tip = vec2<f32>(-half_size.x, 0.0);
+            let bottom = vec2<f32>(half_size.x, half_size.y);
+            let top = vec2<f32>(half_size.x, -half_size.y);
+            return sd_triangle(p, tip, bottom, top);
+        }
+        case KIND_ARROW_RIGHT: {
+            let tip = vec2<f32>(half_size.x, 0.0);
+            let top = vec2<f32>(-half_size.x, -half_size.y);
+            let bottom = vec2<f32>(-half_size.x, half_size.y);
+            return sd_triangle(p, tip, top, bottom);
         }
         case KIND_RECT, default: {
             return sd_round_rect(p, half_size, in.corner_radius);

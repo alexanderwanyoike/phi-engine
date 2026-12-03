@@ -32,6 +32,8 @@ impl From<&UiShape> for UiShapeInstance {
             ShapeKind::Diamond => (3, 0.0),
             ShapeKind::Triangle => (4, 0.0),
             ShapeKind::Check => (5, 0.0),
+            ShapeKind::ArrowLeft => (6, 0.0),
+            ShapeKind::ArrowRight => (7, 0.0),
         };
         Self {
             rect: [
