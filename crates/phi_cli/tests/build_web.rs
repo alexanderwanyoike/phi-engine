@@ -257,29 +257,27 @@ fn on_path(program: &str) -> PathBuf {
 }
 
 #[test]
-fn a_missing_tool_gives_an_error_that_says_what_to_install() {
-    let tools = ["bun", "wasm-bindgen", "wasm-opt"];
-    for (missing, install) in [("bun", "https://bun.sh"), ("wasm-opt", "binaryen")] {
-        let work = work_folder(&format!("missing_{missing}"));
-        let bin = work.join("bin");
-        fs::create_dir_all(&bin).expect("the tools folder");
-        for tool in tools.iter().filter(|&&tool| tool != missing) {
-            std::os::unix::fs::symlink(on_path(tool), bin.join(tool)).expect("a tool link");
-        }
-        let out = work.join("web");
-
-        let output = build_web_with_path(&fixture("web_two_scenes"), &out, bin.into_os_string());
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        assert_eq!(output.status.code(), Some(1), "stderr: {stderr}");
-        assert!(
-            stderr.contains(&format!("needs {missing}")) && stderr.contains(install),
-            "no clear error for {missing}: {stderr}"
-        );
-        assert!(
-            !out.exists(),
-            "the build without {missing} made the output folder"
-        );
+fn a_missing_wasm_opt_gives_an_error_that_says_what_to_install() {
+    // tests/bun.rs checks the message for Bun.
+    let work = work_folder("missing_wasm_opt");
+    let bin = work.join("bin");
+    fs::create_dir_all(&bin).expect("the tools folder");
+    for tool in ["bun", "wasm-bindgen"] {
+        std::os::unix::fs::symlink(on_path(tool), bin.join(tool)).expect("a tool link");
     }
+    let out = work.join("web");
+
+    let output = build_web_with_path(&fixture("web_two_scenes"), &out, bin.into_os_string());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "stderr: {stderr}");
+    assert!(
+        stderr.contains("needs wasm-opt") && stderr.contains("binaryen"),
+        "no clear error for wasm-opt: {stderr}"
+    );
+    assert!(
+        !out.exists(),
+        "the build without wasm-opt made the output folder"
+    );
 }
 
 #[test]
