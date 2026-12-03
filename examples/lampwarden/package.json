@@ -4,6 +4,6 @@
   "private": true,
   "license": "MIT OR Apache-2.0",
   "dependencies": {
-    "phi-engine": "^0.2.0"
+    "phi-engine": "^0.3.0"
   }
 }
