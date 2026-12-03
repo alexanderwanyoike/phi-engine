@@ -9,7 +9,7 @@ import { defineComponent, h, nextTick, ref } from 'vue';
 export default defineComponent({
   name: 'GameFrame',
   props: {
-    /** The site path of the folder that `phi build --web` made. */
+    /** The site path of the loader page of `phi build --web`, with `?play` to start at once. */
     src: { type: String, required: true },
     /** The name of the game, which is also the accessible name of the frame. */
     title: { type: String, required: true },
