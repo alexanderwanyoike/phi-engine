@@ -44,6 +44,7 @@ fn control<'a>(
             InputBinding::Key(key) => keyboard_and_mouse.push(key_name(*key)),
             InputBinding::Mouse(button) => keyboard_and_mouse.push(mouse_name(*button)),
             InputBinding::Gamepad(button) => gamepad.push(button_name(*button)),
+            InputBinding::GamepadStick(direction) => gamepad.push(stick_direction_name(*direction)),
         }
     }
     gamepad.extend(stick.map(stick_name));
@@ -151,6 +152,19 @@ fn stick_name(axis: GamepadAxis) -> &'static str {
         GamepadAxis::LeftStickY => "Left stick, up and down",
         GamepadAxis::RightStickX => "Right stick, left and right",
         GamepadAxis::RightStickY => "Right stick, up and down",
+    }
+}
+
+fn stick_direction_name(direction: StickDirection) -> &'static str {
+    match direction {
+        StickDirection::LeftStickUp => "Left stick up",
+        StickDirection::LeftStickDown => "Left stick down",
+        StickDirection::LeftStickLeft => "Left stick left",
+        StickDirection::LeftStickRight => "Left stick right",
+        StickDirection::RightStickUp => "Right stick up",
+        StickDirection::RightStickDown => "Right stick down",
+        StickDirection::RightStickLeft => "Right stick left",
+        StickDirection::RightStickRight => "Right stick right",
     }
 }
 
