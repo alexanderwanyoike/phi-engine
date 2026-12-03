@@ -11,6 +11,8 @@ export const FEWEST_COLOURS = 500;
 /** The part of the step data that the tests read. */
 export interface LastStep {
   phase: 'fixed_update' | 'update' | 'end_scene';
+  /** The game time, in seconds. */
+  elapsed: number;
   pause_reason: PauseReason | null;
   input: {
     keys_down: string[];
@@ -22,8 +24,22 @@ export interface LastStep {
 interface StepGlobals {
   __phiStep: (payload: string) => string;
   lastStep: LastStep;
+  /** The game time of the last script step, in seconds. */
+  time: number;
   titleEnded: boolean;
 }
+
+/**
+ * Waits until the game time is `seconds` later than now. The game time goes forward only in the
+ * frames of the game, so a slow computer waits longer, but the game gets to the same state.
+ */
+export const waitForGameTime = async (page: Page, seconds: number): Promise<void> => {
+  const now = await page.evaluate(() => (globalThis as unknown as StepGlobals).time);
+  await page.waitForFunction(
+    (end) => (globalThis as unknown as StepGlobals).time >= end,
+    now + seconds,
+  );
+};
 
 /**
  * Starts Lampwarden, and keeps the data of each script step in `lastStep` on the page. Then
@@ -36,9 +52,11 @@ export const startLampwarden = async (page: Page): Promise<string[]> => {
     const { phi } = window;
     const globals = globalThis as unknown as StepGlobals;
     const step = globals.__phiStep;
+    globals.time = 0;
     globals.titleEnded = false;
     globals.__phiStep = (payload) => {
       globals.lastStep = JSON.parse(payload) as LastStep;
+      globals.time = globals.lastStep.elapsed;
       globals.titleEnded ||= globals.lastStep.phase === 'end_scene';
       return step(payload);
     };
@@ -50,12 +68,14 @@ export const startLampwarden = async (page: Page): Promise<string[]> => {
     return game.capturedKeys();
   });
   await page.locator('canvas').focus();
-  // A key must stay down for a frame, so the test releases it after the scene change.
+  // A key must stay down for a frame, so the test releases it after some frames.
   await page.keyboard.down('Enter');
-  await expect
-    .poll(() => page.evaluate(() => (globalThis as unknown as StepGlobals).titleEnded))
-    .toBe(true);
+  await waitForGameTime(page, 0.25);
   await page.keyboard.up('Enter');
+  expect(
+    await page.evaluate(() => (globalThis as unknown as StepGlobals).titleEnded),
+    'the title ends after Enter',
+  ).toBe(true);
   return capturedKeys;
 };
 
