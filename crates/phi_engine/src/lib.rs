@@ -10,6 +10,7 @@ mod focus_pause;
 mod font_files;
 #[cfg(target_arch = "wasm32")]
 mod game_control;
+mod game_state;
 mod host_error;
 mod host_event;
 mod host_listener;
@@ -22,10 +23,13 @@ mod project;
 mod project_sources;
 mod quit_requested;
 mod renderer_start;
+mod replay_input;
 #[cfg(not(target_arch = "wasm32"))]
 mod runner;
 #[cfg(not(target_arch = "wasm32"))]
 mod scene_files;
+#[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
+mod test_hook;
 mod web_meta;
 #[cfg(target_arch = "wasm32")]
 mod web_start;
@@ -50,6 +54,7 @@ pub use phi_ui as ui;
 pub use desktop_start::run_windowed;
 #[cfg(target_arch = "wasm32")]
 pub use game_control::GameControl;
+pub use game_state::GameState;
 pub use host_error::HostError;
 pub use host_listener::HostListener;
 pub use project::{
@@ -57,11 +62,16 @@ pub use project::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use project_sources::ProjectSources;
+pub use replay_input::ReplayInput;
 #[cfg(not(target_arch = "wasm32"))]
 pub use runner::{init_logging, run_project, RunMode};
+#[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
+pub use test_hook::{GameStopped, TestHook};
 pub use web_meta::WebMeta;
 #[cfg(target_arch = "wasm32")]
 pub use web_start::start_in_canvas;
+#[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
+pub use web_start::start_stepped_in_canvas;
 pub use window::WindowConfig;
 
 pub mod prelude {

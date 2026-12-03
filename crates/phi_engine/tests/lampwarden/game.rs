@@ -1,0 +1,302 @@
+//! The Lampwarden game of the tests, and a careful player.
+
+use std::path::{Path, PathBuf};
+
+use phi_core::{App, Entity, Name, Tag, Transform3D, Vec2, Vec3};
+use phi_engine::ui::Anchor;
+use phi_engine::{LoadedProject, ReplayInput};
+use phi_input::InputState;
+use phi_scene::{PointLight, ScriptComponents};
+use phi_script::ScriptRuntime;
+use serde_json::Value;
+
+use crate::support::Screen;
+
+/// The length of a frame of the tests. Each frame is one fixed update of the game.
+pub const FRAME: f32 = 1.0 / 60.0;
+pub const LAMPS: [&str; 5] = ["Lamp1", "Lamp2", "Lamp3", "Lamp4", "Lamp5"];
+
+pub struct Game {
+    pub app: App,
+    /// The synthetic input that the player holds, which each frame gives to the game.
+    controls: ReplayInput,
+}
+
+impl Game {
+    pub fn start() -> Self {
+        Self::start_with(|_| {})
+    }
+
+    /// Starts with no Glooms, for tests of the other rules.
+    pub fn start_without_glooms() -> Self {
+        Self::start_with(|app| {
+            set_property(app, "Night", "glooms", 0.into());
+            set_property(app, "Night", "extraGloomsEachNight", 0.into());
+        })
+    }
+
+    pub fn start_with(change_scene: impl FnOnce(&mut App)) -> Self {
+        let mut app = LoadedProject::load(project_dir())
+            .expect("the project loads")
+            .build_app(true)
+            .expect("the scene loads");
+        change_scene(&mut app);
+        app.startup();
+        let mut game = Self {
+            app,
+            controls: ReplayInput::default(),
+        };
+        game.run(FRAME);
+        game
+    }
+
+    /// Advances the game and fails on the first script error.
+    pub fn run(&mut self, seconds: f32) {
+        for _ in 0..(seconds / FRAME).round() as u32 {
+            self.controls.step_fixed(&mut self.app);
+            let runtime = self.app.world.get_resource::<ScriptRuntime>().unwrap();
+            assert!(runtime.last_error().is_none(), "{:?}", runtime.last_error());
+        }
+    }
+
+    pub fn controls(&self) -> &ReplayInput {
+        &self.controls
+    }
+
+    pub fn input(&mut self) -> &mut InputState {
+        self.app.world.get_resource_mut::<InputState>().unwrap()
+    }
+
+    pub fn walk(&mut self, x: f32, z: f32) {
+        self.controls.axes.insert("move_x".to_owned(), x);
+        self.controls.axes.insert("move_forward".to_owned(), -z);
+    }
+
+    pub fn hold(&mut self, action: &str, held: bool) {
+        self.controls.actions.insert(action.to_owned(), held);
+    }
+
+    pub fn entity(&self, name: &str) -> Entity {
+        self.app
+            .world
+            .query::<Name>()
+            .into_iter()
+            .find_map(|(entity, found)| (found.0 == name).then_some(entity))
+            .unwrap_or_else(|| panic!("the scene has no entity named {name}"))
+    }
+
+    pub fn position(&self, name: &str) -> Vec3 {
+        self.app
+            .world
+            .get_component::<Transform3D>(self.entity(name))
+            .unwrap()
+            .position
+    }
+
+    /// Walks in a straight line until the warden is this close to the target.
+    pub fn walk_to(&mut self, target: &str, distance: f32) {
+        self.walk_to_point(self.position(target), distance);
+    }
+
+    pub fn walk_to_point(&mut self, goal: Vec3, distance: f32) {
+        for _ in 0..600 {
+            let mut offset = goal - self.position("Warden");
+            offset.y = 0.0;
+            if offset.length() <= distance {
+                self.walk(0.0, 0.0);
+                self.run(0.5);
+                return;
+            }
+            let direction = offset.normalize();
+            self.walk(direction.x, direction.z);
+            self.run(FRAME);
+        }
+        panic!("the warden did not reach {goal} in 10 seconds");
+    }
+
+    /// The texts, bars and icons of all the visible layers.
+    pub fn screen(&self) -> Screen {
+        Screen::read(&self.app, None)
+    }
+
+    /// The first bar on the screen shows the lantern oil, from 0 to 1.
+    pub fn oil(&self) -> f32 {
+        *self
+            .screen()
+            .bars
+            .first()
+            .expect("the screen shows the oil")
+    }
+
+    /// The status message in the center of the screen, such as the result of a night.
+    pub fn message(&self) -> String {
+        Screen::read(&self.app, Some(Anchor::Center))
+            .texts
+            .join(" ")
+    }
+
+    /// True while the player plays this night, with no message on the screen.
+    pub fn is_playing_night(&self, night: usize) -> bool {
+        self.message().is_empty() && self.screen().shows(&format!("Night {night} of 3"))
+    }
+
+    pub fn glooms(&self) -> Vec<Vec3> {
+        self.app
+            .world
+            .query::<Tag>()
+            .into_iter()
+            .filter(|(_, tag)| tag.0 == "gloom")
+            .map(|(entity, _)| {
+                self.app
+                    .world
+                    .get_component::<Transform3D>(entity)
+                    .unwrap()
+                    .position
+            })
+            .collect()
+    }
+
+    pub fn nearest_gloom_to(&self, name: &str) -> f32 {
+        let center = self.position(name);
+        self.glooms()
+            .into_iter()
+            .map(|gloom| Vec2::new(gloom.x - center.x, gloom.z - center.z).length())
+            .fold(f32::INFINITY, f32::min)
+    }
+
+    /// Plays one frame in the way that a careful player would.
+    /// It refills the lantern early, lights the nearest dark lamp and sprints away from Glooms.
+    pub fn play_a_frame(&mut self, is_refilling: &mut bool) {
+        let warden = self.position("Warden");
+        let ground_distance = |target: Vec3| Vec2::new(target.x - warden.x, target.z - warden.z);
+
+        if self.oil() < 0.45 {
+            *is_refilling = true;
+        } else if self.oil() > 0.98 {
+            *is_refilling = false;
+        }
+
+        let lamp = LAMPS
+            .into_iter()
+            .filter(|lamp| self.brightness(lamp) == 0.0)
+            .min_by(|a, b| {
+                let a = ground_distance(self.position(a)).length();
+                let b = ground_distance(self.position(b)).length();
+                a.total_cmp(&b)
+            });
+        let (goal, stop_distance) = match lamp {
+            Some(lamp) if !*is_refilling => (self.position(lamp), 1.5),
+            _ => (self.position("Hearth"), 2.2),
+        };
+
+        let offset = ground_distance(goal);
+        let has_arrived = offset.length() <= stop_distance;
+        let direction = if has_arrived {
+            Vec2::ZERO
+        } else {
+            around_hearth(offset.normalize(), ground_distance(self.position("Hearth")))
+        };
+        let gloom_is_near = self.nearest_gloom_to("Warden") < 3.0;
+        self.walk(direction.x, direction.y);
+        self.hold("light", has_arrived && !*is_refilling);
+        self.hold("sprint", gloom_is_near && !has_arrived);
+        self.run(FRAME);
+    }
+
+    /// Lets the Glooms hunt the warden, and returns the fastest speed of a Gloom in units each
+    /// second.
+    pub fn fastest_hunting_gloom(&mut self, seconds: f32) -> f32 {
+        self.walk_to("Lamp2", 3.0);
+        let mut fastest: f32 = 0.0;
+        for _ in 0..(seconds / FRAME).round() as u32 {
+            let before = self.glooms();
+            self.run(FRAME);
+            for (old, new) in before.iter().zip(self.glooms()) {
+                let moved = Vec2::new(new.x - old.x, new.z - old.z).length();
+                fastest = fastest.max(moved / FRAME);
+            }
+        }
+        fastest
+    }
+
+    /// Walks to the lamp and holds the light action until the lamp burns.
+    pub fn light(&mut self, lamp: &str) {
+        self.walk_to(lamp, 1.4);
+        self.hold("light", true);
+        self.run(1.5);
+        self.hold("light", false);
+    }
+
+    /// Lights each lamp, and goes back to the hearth after each one.
+    pub fn light_every_lamp(&mut self) {
+        for lamp in LAMPS {
+            self.light(lamp);
+            self.walk_to("Hearth", 2.0);
+            self.run(2.0);
+        }
+    }
+
+    /// Lights the lamp and returns how much of its light it loses each second.
+    pub fn dimming_of_a_new_flame(&mut self, lamp: &str) -> f32 {
+        self.light(lamp);
+        let start = self.brightness(lamp);
+        self.run(3.0);
+        (start - self.brightness(lamp)) / 3.0
+    }
+
+    /// Releases the light action, and then holds it, as a player does to start again.
+    pub fn start_again(&mut self) {
+        self.walk(0.0, 0.0);
+        self.hold("light", false);
+        self.run(1.2);
+        self.hold("light", true);
+        self.run(0.2);
+        self.hold("light", false);
+    }
+
+    pub fn brightness(&self, name: &str) -> f32 {
+        self.app
+            .world
+            .get_component::<PointLight>(self.entity(name))
+            .unwrap()
+            .intensity
+    }
+}
+
+/// Turns to one side when the hearth is directly in front of the warden.
+fn around_hearth(direction: Vec2, to_hearth: Vec2) -> Vec2 {
+    let is_in_front = direction.dot(to_hearth.normalize()) > 0.5;
+    if to_hearth.length() > 1.9 || !is_in_front {
+        return direction;
+    }
+    let side = to_hearth.perp().normalize();
+    if side.dot(direction) < 0.0 {
+        -side
+    } else {
+        side
+    }
+}
+
+/// Changes a script property in the loaded scene before the scripts start.
+pub fn set_property(app: &mut App, component: &str, property: &str, value: Value) {
+    let entities: Vec<Entity> = app
+        .world
+        .query::<ScriptComponents>()
+        .into_iter()
+        .filter(|(_, scripts)| scripts.0.iter().any(|s| s.component == component))
+        .map(|(entity, _)| entity)
+        .collect();
+    for entity in entities {
+        let scripts = app
+            .world
+            .get_component_mut::<ScriptComponents>(entity)
+            .unwrap();
+        for script in scripts.0.iter_mut().filter(|s| s.component == component) {
+            script.props.insert(property.to_string(), value.clone());
+        }
+    }
+}
+
+pub fn project_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden")
+}

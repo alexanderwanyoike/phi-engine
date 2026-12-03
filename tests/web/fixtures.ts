@@ -20,8 +20,11 @@ export const test = base.extend<{ pageErrors: string[] }>({
   ],
 });
 
-/** Opens the test page, and waits until its module has loaded the engine. */
-export const openTestPage = async (page: Page): Promise<void> => {
-  await page.goto('/');
+/**
+ * Opens the test page, and waits until its module has loaded the engine. The page loads the
+ * engine with the test hooks if `hooks` is true.
+ */
+export const openTestPage = async (page: Page, { hooks = false } = {}): Promise<void> => {
+  await page.goto(hooks ? '/?hooks' : '/');
   await page.waitForFunction(() => window.phi !== undefined);
 };

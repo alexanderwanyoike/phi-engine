@@ -8,6 +8,7 @@
 !/examples/*/scripts/
 !/tests/
 /tests/web/page/build/
+/tests/web/page/hooks/
 !/crates/
 /crates/*
 !/crates/phi_cli/

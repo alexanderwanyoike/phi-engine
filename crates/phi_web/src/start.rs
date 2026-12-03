@@ -2,8 +2,9 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use js_sys::Promise;
+use phi_engine::core::App;
 use phi_engine::script::ScriptSource;
-use phi_engine::{start_in_canvas, LoadedProject};
+use phi_engine::{start_in_canvas, GameControl, HostError, LoadedProject, WindowConfig};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
 use web_sys::HtmlCanvasElement;
@@ -43,11 +44,25 @@ export interface GameCallbacks {
 /// that stops the game.
 #[wasm_bindgen(unchecked_return_type = "Promise<GameHandle>")]
 pub fn start(canvas: HtmlCanvasElement, files: GameFiles, callbacks: GameCallbacks) -> Promise {
+    start_with(start_in_canvas, canvas, files, callbacks)
+}
+
+/// The function of `phi_engine` that starts the window host in the canvas.
+pub(crate) type StartIn =
+    fn(App, WindowConfig, HtmlCanvasElement, PageListener) -> Result<GameControl, HostError>;
+
+/// Starts a game as `start` does, with this start of the window host.
+pub(crate) fn start_with(
+    start_in: StartIn,
+    canvas: HtmlCanvasElement,
+    files: GameFiles,
+    callbacks: GameCallbacks,
+) -> Promise {
     let (report, started) = PageReport::new(callbacks);
     // The start runs after start() returns, so the page has the promise that a panic rejects.
     spawn_local(async move {
         let previous = report_panics_to(&report);
-        match start_game(canvas, &files, &report) {
+        match start_game(start_in, canvas, &files, &report) {
             Ok(handle) => report.set_handle(handle),
             Err(error) => {
                 restore_panic_report(previous);
@@ -59,6 +74,7 @@ pub fn start(canvas: HtmlCanvasElement, files: GameFiles, callbacks: GameCallbac
 }
 
 fn start_game(
+    start_in: StartIn,
     canvas: HtmlCanvasElement,
     files: &GameFiles,
     report: &Rc<PageReport>,
@@ -68,7 +84,7 @@ fn start_game(
         LoadedProject::from_sources(&manifest, scenes, BTreeMap::new(), ScriptSource::Page)?;
     let app = project.build_app(true)?;
     let listener = PageListener::new(Rc::clone(report));
-    let control = start_in_canvas(app, project.window_config(), canvas, listener)?;
+    let control = start_in(app, project.window_config(), canvas, listener)?;
     Ok(GameHandle::new(
         control,
         captured_keys(&project.manifest.input),

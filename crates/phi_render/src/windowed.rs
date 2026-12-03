@@ -3,6 +3,8 @@ use std::sync::Arc;
 use phi_core::World;
 
 use crate::pipeline_hdr::HdrPipeline;
+use crate::png_file::png_file;
+use crate::readback::Readback;
 use crate::surface_formats::SurfaceFormats;
 use crate::RenderError;
 
@@ -95,5 +97,47 @@ impl WindowedRenderer {
             .render_world(&self.device, &self.queue, world, &view);
         frame.present();
         Ok(())
+    }
+
+    /// Draws the world into a texture of the size of the window, reads the texture back from
+    /// the GPU, and gives `done` the frame as a PNG file. A browser screenshot of a GPU canvas
+    /// is not reliable. In a browser, the copy is ready at the submit of a later frame.
+    pub fn capture(
+        &mut self,
+        world: &mut World,
+        done: impl FnOnce(Result<Vec<u8>, RenderError>) + wgpu::WasmNotSend + 'static,
+    ) {
+        let (width, height) = (self.config.width, self.config.height);
+        let texture = self.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("phi_capture"),
+            size: wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: self.formats.view,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        self.pipeline
+            .render_world(&self.device, &self.queue, world, &view);
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("phi_capture_encoder"),
+            });
+        let readback = Readback::copy(&self.device, &mut encoder, &texture);
+        self.queue.submit(Some(encoder.finish()));
+        readback.read(move |pixels| {
+            done(pixels.and_then(|pixels| {
+                let image = image::RgbaImage::from_raw(width, height, pixels)
+                    .ok_or(RenderError::ReadbackFailed)?;
+                png_file(&image)
+            }));
+        });
     }
 }

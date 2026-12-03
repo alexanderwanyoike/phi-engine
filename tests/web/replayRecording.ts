@@ -1,0 +1,46 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+/** The synthetic input of one fixed update, as `ReplayInput` in `phi_engine` reads it. */
+export interface ReplayInput {
+  axes?: Record<string, number>;
+  actions?: Record<string, boolean>;
+}
+
+/** The values of a game, as `GameState` in `phi_engine` gives them. */
+export interface GameState {
+  positions: Record<string, [number, number, number]>;
+  lights: Record<string, number>;
+  /** The texts of the visible interface layers, in the order of the interface tree. */
+  texts: string[];
+  /** The values of the bars of the visible interface layers. */
+  bars: number[];
+}
+
+/** The entities that the recording keeps of each state. */
+export interface RecordedNames {
+  positions: string[];
+  lights: string[];
+}
+
+/** The input and the desktop state of each fixed update, from the first update to the win. */
+export interface Recording {
+  names: RecordedNames;
+  inputs: ReplayInput[];
+  states: GameState[];
+}
+
+/** The desktop test in `crates/phi_engine/tests/lampwarden/replay.rs` writes this file. */
+const LAMPWARDEN = join(import.meta.dirname, '../replay/lampwarden.jsonl');
+
+/** The first line has the names, and each other line has one update. */
+export const readLampwardenRecording = async (): Promise<Recording> => {
+  const [header, ...lines] = (await readFile(LAMPWARDEN, 'utf8')).trimEnd().split('\n');
+  const names = JSON.parse(header) as RecordedNames;
+  const updates = lines.map((line) => JSON.parse(line) as { input: ReplayInput; state: GameState });
+  return {
+    names,
+    inputs: updates.map(({ input }) => input),
+    states: updates.map(({ state }) => state),
+  };
+};
