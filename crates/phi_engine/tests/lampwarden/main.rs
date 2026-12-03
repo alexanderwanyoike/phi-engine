@@ -1,5 +1,7 @@
 //! Plays Lampwarden without a window, through the actions and axes in its `phi.toml`.
 
+#[cfg(feature = "live_tools")]
+mod agent;
 mod game;
 mod hud;
 mod journey;

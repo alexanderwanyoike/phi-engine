@@ -283,13 +283,13 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "playtest_inject_input",
-            "description": "Inject synthetic named action or axis overrides (matching the game's phi.toml InputMap) for automated playtesting.",
+            "description": "Set synthetic input for the actions and axes of phi.toml and the UI actions (ui_up, ui_down, ui_left, ui_right, ui_accept, ui_back, pause). The game reads it in the next frame, as the input of a device. To press the focused menu button, set ui_accept to true, step one frame, set it to false, step one frame, and then clear, so that the devices control the action again. The result gives the input of the last frame.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "clear": { "type": "boolean" },
-                    "actions": { "type": "object", "additionalProperties": { "type": "boolean" } },
-                    "axes": { "type": "object", "additionalProperties": { "type": "number" } }
+                    "clear": { "type": "boolean", "description": "First remove all synthetic input, so that the devices control the game again." },
+                    "actions": { "type": "object", "additionalProperties": { "type": "boolean" }, "description": "Action name to pressed (true) or released (false)." },
+                    "axes": { "type": "object", "additionalProperties": { "type": "number" }, "description": "Axis name to a value. Phi clamps the value to -1 to 1." }
                 }
             }
         },

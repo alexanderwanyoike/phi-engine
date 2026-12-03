@@ -8,6 +8,7 @@ mod gamepad;
 mod input_device;
 mod state;
 mod stick_direction;
+mod synthetic_actions;
 
 pub use action_map::{AxisConfig, InputBinding, InputMap};
 pub use devices::{GamepadAxis, GamepadButton, KeyCode, MouseButton};

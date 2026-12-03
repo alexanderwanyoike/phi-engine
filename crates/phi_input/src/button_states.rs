@@ -27,9 +27,9 @@ impl<T> Default for ButtonStates<T> {
     }
 }
 
-impl<T: Copy + Eq + Hash> ButtonStates<T> {
+impl<T: Clone + Eq + Hash> ButtonStates<T> {
     pub(crate) fn set(&mut self, button: T, pressed: bool) {
-        if self.latest(button) == pressed {
+        if self.latest(&button) == pressed {
             return;
         }
         // A button with waiting changes always changed in this frame, because `end_frame`
@@ -55,18 +55,19 @@ impl<T: Copy + Eq + Hash> ButtonStates<T> {
             .iter()
             .chain(self.waiting.keys())
             .chain(pressed)
-            .copied()
+            .cloned()
             .collect();
         for button in known {
-            self.set(button, pressed.contains(&button));
+            let down = pressed.contains(&button);
+            self.set(button, down);
         }
     }
 
     /// The state of the button after all its changes, also the waiting ones.
-    pub(crate) fn latest(&self, button: T) -> bool {
-        match self.waiting.get(&button).and_then(VecDeque::back) {
+    pub(crate) fn latest(&self, button: &T) -> bool {
+        match self.waiting.get(button).and_then(VecDeque::back) {
             Some(&pressed) => pressed,
-            None => self.down.contains(&button),
+            None => self.down.contains(button),
         }
     }
 
@@ -76,16 +77,16 @@ impl<T: Copy + Eq + Hash> ButtonStates<T> {
         self.waiting.clear();
     }
 
-    pub(crate) fn is_down(&self, button: T) -> bool {
-        self.down.contains(&button)
+    pub(crate) fn is_down(&self, button: &T) -> bool {
+        self.down.contains(button)
     }
 
-    pub(crate) fn is_just_pressed(&self, button: T) -> bool {
-        self.down.contains(&button) && !self.prev.contains(&button)
+    pub(crate) fn is_just_pressed(&self, button: &T) -> bool {
+        self.down.contains(button) && !self.prev.contains(button)
     }
 
-    pub(crate) fn is_just_released(&self, button: T) -> bool {
-        !self.down.contains(&button) && self.prev.contains(&button)
+    pub(crate) fn is_just_released(&self, button: &T) -> bool {
+        !self.down.contains(button) && self.prev.contains(button)
     }
 
     pub(crate) fn down(&self) -> impl Iterator<Item = &T> {
@@ -97,9 +98,9 @@ impl<T: Copy + Eq + Hash> ButtonStates<T> {
     pub(crate) fn end_frame(&mut self) {
         self.prev.clone_from(&self.down);
         let mut next = Vec::new();
-        self.waiting.retain(|&button, changes| {
+        self.waiting.retain(|button, changes| {
             if let Some(pressed) = changes.pop_front() {
-                next.push((button, pressed));
+                next.push((button.clone(), pressed));
             }
             !changes.is_empty()
         });
