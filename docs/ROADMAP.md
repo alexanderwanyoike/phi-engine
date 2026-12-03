@@ -47,6 +47,7 @@ We harden Phi Engine by **building real games** at every milestone.
 - [x] Test hooks (`stepFixed`, `state`, `capture`): CI plays the recorded desktop input of Lampwarden in a browser until the win and compares each state with the desktop
 - [x] The home page opens Lampwarden in a frame after Play. The site build makes the web build of the game, and a Playwright test starts it on the built site before each deployment
 - [ ] Give the font files of `phi.toml` to a web game at its start (`phi build --web` already copies them and `OFL.txt`)
+- [x] The engine uses `wgpu` 30, `glyphon` 0.12 and `cosmic-text` 0.19. Lampwarden, Neon Survivors, Crystal Runner and the templates look and play the same as before (step 1 of the Renderer foundation build order)
 
 ## Milestone 3 — Dogfood Game #3: *LAN & Dedicated Server Multiplayer*
 - [ ] `phi_net`: UDP socket transport + LAN discovery + WebSocket/WebTransport bridge for WASM
