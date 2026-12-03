@@ -41,6 +41,7 @@ use thiserror::Error;
 use crate::browser_host::BrowserHost as ScriptHost;
 #[cfg(not(target_arch = "wasm32"))]
 pub use crate::bundle_style::BundleStyle;
+use crate::command_error::CommandError;
 pub use crate::commonjs_shim::COMMONJS_SHIM;
 #[cfg(target_arch = "wasm32")]
 use crate::page_scripts::PageScripts as ScriptLoader;
@@ -154,18 +155,8 @@ impl ScriptRuntime {
         let Some(session) = &mut self.session else {
             return;
         };
-        match session.step(world, phase) {
-            Ok(command_errors) => {
-                for error in command_errors {
-                    tracing::error!(%error, phase, "Script command failed");
-                    self.record_error(error.to_string());
-                }
-            }
-            Err(err) => {
-                tracing::error!(%err, phase, "Component script step failed");
-                self.record_error(err.to_string());
-            }
-        }
+        let result = session.step(world, phase);
+        self.record_step(phase, result);
     }
 
     /// Changes the scene after the update step, if a script asked for it in this frame.
@@ -176,15 +167,20 @@ impl ScriptRuntime {
         let Some(session) = &mut self.session else {
             return;
         };
-        match session.change_scene(world, &scene) {
+        let result = session.change_scene(world, &scene);
+        self.record_step("end_scene", result);
+    }
+
+    fn record_step(&mut self, phase: &'static str, result: Result<Vec<CommandError>, ScriptError>) {
+        match result {
             Ok(command_errors) => {
                 for error in command_errors {
-                    tracing::error!(%error, phase = "end_scene", "Script command failed");
+                    tracing::error!(%error, phase, "Script command failed");
                     self.record_error(error.to_string());
                 }
             }
             Err(err) => {
-                tracing::error!(%err, phase = "end_scene", "Component script step failed");
+                tracing::error!(%err, phase, "Component script step failed");
                 self.record_error(err.to_string());
             }
         }
