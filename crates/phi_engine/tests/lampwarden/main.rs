@@ -575,3 +575,26 @@ fn the_screen_shows_the_oil_the_lamps_and_the_night() {
         .count();
     assert_eq!(changed, 1, "the icon of the lit lamp changes");
 }
+
+#[test]
+fn the_result_screens_count_the_lamps_and_the_nights_of_the_scene() {
+    let mut game = Game::start_with(|app| {
+        set_property(app, "Night", "glooms", 0.into());
+        set_property(app, "Night", "extraGloomsEachNight", 0.into());
+        set_property(app, "Night", "nights", 2.into());
+    });
+    game.light_every_lamp();
+    assert!(
+        game.message().contains("All 5 lamps burned until dawn"),
+        "{}",
+        game.message()
+    );
+
+    game.next_night();
+    game.light_every_lamp();
+    assert!(
+        game.message().contains("through all 2 nights"),
+        "{}",
+        game.message()
+    );
+}
