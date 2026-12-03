@@ -204,9 +204,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
+      # The same npm as the release workflow, because the version check of the dry run can change with npm.
+      - uses: ./.github/actions/npm-publish-tools
       - name: Publish the SDK as a dry run
         working-directory: sdk
         run: npm publish --dry-run
