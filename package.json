@@ -12,7 +12,7 @@
     "format:check": "prettier --check .",
     "lint": "eslint .",
     "typecheck": "tsc && tsc -p tests/web",
-    "test:web": "scripts/build-web-test.sh && playwright test --config tests/web/playwright.config.ts"
+    "test:web": "cargo run --locked -q -p phi_cli -- build --web examples/lampwarden --out tests/web/page/build && playwright test --config tests/web/playwright.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",

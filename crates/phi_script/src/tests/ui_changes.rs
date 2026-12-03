@@ -10,13 +10,14 @@ use crate::bridge::{RuntimeCommand, StepPayload, WireEntity, WireScriptAttachmen
 use crate::quickjs_host::QuickJsHost;
 use crate::transpile::bundle_script;
 use crate::wire_viewport::WireViewport;
+use crate::BundleStyle;
 
 fn host(fixture: &str) -> QuickJsHost {
     let entry_file = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures")
         .join(fixture)
         .join("index.ts");
-    let bundle = bundle_script(&entry_file).expect("the fixture bundles");
+    let bundle = bundle_script(&entry_file, BundleStyle::Readable).expect("the fixture bundles");
     QuickJsHost::new(&bundle).expect("the fixture loads")
 }
 

@@ -61,6 +61,15 @@ scripts/check-new-projects.sh target/debug/phi "$(mktemp -d)"
 
 ## Check and review the change
 
+The workspace tests also test `phi build --web`. They need the WebAssembly target of Rust, `wasm-opt`, and the `wasm-bindgen` CLI at the version of the `wasm-bindgen` crate in `Cargo.lock`. On Linux x86_64, install them with these commands. On other systems, get binaryen from its [releases page](https://github.com/WebAssembly/binaryen/releases).
+
+```bash
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.130 --locked
+scripts/install-binaryen.sh ~/.local/binaryen
+export PATH="$HOME/.local/binaryen/bin:$PATH"
+```
+
 Run these commands before you push:
 
 ```bash
@@ -73,10 +82,9 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 ```
 
-If the change affects the web build, also run the browser tests. They need `wasm-bindgen-cli` at the version of the `wasm-bindgen` crate in `Cargo.lock`, Bun, and Chromium for Playwright:
+If the change affects the web build, also run the browser tests. They need the tools above, Bun, and Chromium for Playwright:
 
 ```bash
-cargo install wasm-bindgen-cli --version 0.2.130 --locked
 yarn playwright install chromium
 yarn test:web
 ```

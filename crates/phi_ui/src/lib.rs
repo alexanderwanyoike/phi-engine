@@ -63,7 +63,7 @@ pub use element_id::ElementId;
 pub use element_kind::ElementKind;
 pub use element_props::ElementProps;
 pub use font_error::UiFontError;
-pub use fonts::UiFonts;
+pub use fonts::{UiFonts, BUNDLED_FONT_LICENSE};
 pub use icon_props::IconProps;
 pub use icon_shape::IconShape;
 pub use layer_props::LayerProps;

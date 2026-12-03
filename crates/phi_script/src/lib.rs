@@ -8,6 +8,9 @@
 mod bridge;
 #[cfg(target_arch = "wasm32")]
 mod browser_host;
+#[cfg(not(target_arch = "wasm32"))]
+mod bundle_style;
+mod commonjs_shim;
 #[cfg(target_arch = "wasm32")]
 mod page_scripts;
 mod protocol;
@@ -34,6 +37,9 @@ use thiserror::Error;
 
 #[cfg(target_arch = "wasm32")]
 use crate::browser_host::BrowserHost as ScriptHost;
+#[cfg(not(target_arch = "wasm32"))]
+pub use crate::bundle_style::BundleStyle;
+pub use crate::commonjs_shim::COMMONJS_SHIM;
 #[cfg(target_arch = "wasm32")]
 use crate::page_scripts::PageScripts as ScriptLoader;
 #[cfg(not(target_arch = "wasm32"))]
@@ -41,6 +47,8 @@ use crate::quickjs_host::QuickJsHost as ScriptHost;
 pub use crate::quit_control::QuitControl;
 pub use crate::script_source::ScriptSource;
 use crate::session::ScriptSession;
+#[cfg(not(target_arch = "wasm32"))]
+pub use crate::transpile::bundle_script;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::watched_scripts::WatchedScripts as ScriptLoader;
 
@@ -58,6 +66,13 @@ pub enum ScriptError {
     Runtime(String),
     #[error("{}", protocol::mismatch_message(*found))]
     ProtocolMismatch { found: Option<u32> },
+}
+
+/// Loads a script bundle as a desktop game start does, and gives the same error for a bundle
+/// that cannot load or that has another script protocol.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn check_bundle(bundled_js: &str) -> Result<(), ScriptError> {
+    ScriptHost::new(bundled_js).map(drop)
 }
 
 /// Live scripting runtime resource managed by `ScriptPlugin`.
