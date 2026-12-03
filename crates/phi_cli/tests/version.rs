@@ -1,4 +1,4 @@
-//! Tests `phi --version`, which the installers use to check the installed `phi`.
+//! Tests `phi --version`, which shows the version of the installed `phi`.
 
 use std::process::{Command, Output};
 
@@ -35,8 +35,5 @@ fn version_and_its_short_form_print_the_package_version() {
 fn the_help_lists_the_version_option() {
     let output = phi("--help");
     let help = text(&output.stderr);
-    assert!(
-        help.contains("phi --version") && help.contains("-V"),
-        "{help}"
-    );
+    assert!(help.contains("phi --version | phi -V"), "{help}");
 }
