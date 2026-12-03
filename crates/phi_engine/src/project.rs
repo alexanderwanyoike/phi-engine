@@ -52,6 +52,9 @@ pub enum ProjectError {
     Script(String),
     #[error(transparent)]
     Font(#[from] UiFontError),
+    #[cfg(not(target_arch = "wasm32"))]
+    #[error(transparent)]
+    ScriptTools(phi_script::ScriptError),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -132,13 +135,15 @@ pub struct LoadedProject {
 }
 
 impl LoadedProject {
-    /// Reads the project files of a folder, and watches its scripts for changes.
+    /// Reads the project files of a folder, and watches its scripts for changes. It fails when
+    /// a program that the scripts need, such as Bun, is missing or too old.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn load(project_dir: impl AsRef<Path>) -> Result<Self, ProjectError> {
         let project_dir = project_dir.as_ref();
         let sources = ProjectSources::read(project_dir)?;
         let scripts =
             ScriptSource::Watched(project_dir.join(&sources.manifest.project.scripts_entry));
+        scripts.require_tools().map_err(ProjectError::ScriptTools)?;
         Self::from_sources(
             &sources.manifest_text,
             sources.scenes,

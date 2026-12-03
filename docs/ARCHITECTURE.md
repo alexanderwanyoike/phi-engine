@@ -118,7 +118,7 @@ The scripts and the scene loader do not use `SceneCommand` for each change:
 
 `LoadedProject::from_sources(manifest, scenes, fonts, scripts)` makes a project from the text of `phi.toml`, the text of each scene by project path, the bytes of each font file by project path, and a `ScriptSource`. The scenes must include the entry scene, or the result is `ProjectError::MissingScene` with its path. The fonts must include each font in the `[ui]` table of `phi.toml`, or the result is `ProjectError::MissingFont` with its path.
 
-* On the desktop, `LoadedProject::load(folder)` reads `phi.toml`, each `.scene.json` file in the folder of the entry scene, and each font file in the `[ui]` table. Each of these scenes must be valid JSON, and the entry scene must be there. A font file that cannot be read gives `ProjectError::Io` with the full path and the cause. Then it calls `from_sources` with `ScriptSource::Watched`, so the desktop and the web use one code path.
+* On the desktop, `LoadedProject::load(folder)` reads `phi.toml`, each `.scene.json` file in the folder of the entry scene, and each font file in the `[ui]` table. Each of these scenes must be valid JSON, and the entry scene must be there. A font file that cannot be read gives `ProjectError::Io` with the full path and the cause. For a TypeScript entry file, `ScriptSource::require_tools` checks Bun first, so a game without Bun 1.1.30 or later stops with `ProjectError::ScriptTools` before its window opens. Then it calls `from_sources` with `ScriptSource::Watched`, so the desktop and the web use one code path.
 * `build_app` puts all the scenes in the `SceneLibrary` resource of `phi_scene`. `SceneLibrary::get` finds a scene by its path in the project. It checks the path with `ProjectPath`, which is also the path rule of `scene.load` in RPC. `Scene.change()` of the scripts uses the library, so a scene change is the same on the desktop and on the web.
 * The post-process of `phi.toml` replaces the post-process of each scene, so it stays after a scene change.
 * In a browser, `phi_web` gets the text from the page and uses `ScriptSource::Page`. A page gives no font files yet, so a font in `phi.toml` stops a web game with the `missing-file` error.
@@ -179,7 +179,7 @@ Each hook runs in the event loop of the page (`GameControl::run_test_hook`), so 
 * `screenshot.webp`: the picture that the loader page shows before Play. The project gives it in its root folder, and the build stops if it is missing. The developer chooses a frame that shows the game. A frame at a fixed time can show a title or a dark start. The build also needs no graphics device, and a lossy WebP is much smaller than the lossless WebP that the `image` crate can write. The picture counts in the size limit.
 * `files.json`: the path and size of each other file. It also marks the folder as a web build, so a later build can replace it. The command does not write to a folder with other files.
 
-Before the build, the command checks for Bun, `wasm-opt`, the `wasm-bindgen` version and the `phi-engine` package, and says what to install. After the build, it shows the gzip size of each file. It fails if the total is above `max_gzip_kb` in the `[web]` table of `phi.toml` (default 1500 kB).
+Before the build, the command checks for Bun 1.1.30 or later, `wasm-opt`, the `wasm-bindgen` version and the `phi-engine` package, and says what to install. After the build, it shows the gzip size of each file. It fails if the total is above `max_gzip_kb` in the `[web]` table of `phi.toml` (default 1500 kB).
 
 ### Loader page
 
