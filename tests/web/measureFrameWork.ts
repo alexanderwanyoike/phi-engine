@@ -46,7 +46,10 @@ const TYPES: Record<string, string> = {
   '.webp': 'image/webp',
 };
 
-/** The time that the game gets after the start, so that the scene and the GPU settle. */
+/**
+ * The time that the game gets after the start and after each key, so that its scripts are
+ * ready for the next key and the scene and the GPU settle before the measurement.
+ */
 const SETTLE_MS = 3000;
 
 const { values, positionals } = parseArgs({
@@ -180,13 +183,16 @@ try {
   await canvas.waitFor({ state: 'visible' });
   await page.locator('#loading').waitFor({ state: 'hidden', timeout: 120_000 });
   await canvas.focus();
+  await page.waitForTimeout(SETTLE_MS);
   if (values.press) {
     await page.keyboard.press(values.press);
+    // A key that the press makes, such as Start in a menu, can change the scene.
+    await page.waitForTimeout(SETTLE_MS);
   }
   if (values.hold) {
     await page.keyboard.down(values.hold);
+    await page.waitForTimeout(SETTLE_MS);
   }
-  await page.waitForTimeout(SETTLE_MS);
   const samples = await page.evaluate(measureInPage, frames);
   const graphics = await page.evaluate(() => {
     const gl = document.querySelector('canvas')?.getContext('webgl2');
