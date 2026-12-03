@@ -89,7 +89,7 @@ Phi Engine solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `
 
 The frame work is the CPU time and the GPU time of one frame. The interval between two frames is not the frame work, because the display limits it. On a 144 Hz display, each interval is a multiple of 6.94 ms. Thus a frame with 14 ms of work shows for 20.8 ms (3 refreshes).
 
-`yarn measure:web-frame <build folder>` measures the frame work of a web build in Chrome on the GPU of the computer, with no window (`--headed` opens one). It serves the folder, starts the game with `?play`, and times the next frames (600 if `--frames` does not give a number):
+`yarn measure:web-frame <build folder>` measures the frame work of a web build in Chrome on the GPU of the computer, with no window (`--headed` opens one). It serves the folder, starts the game with `?play`, and times the next frames (600, or the number that `--frames` gives):
 
 - **CPU time**: the time of each `requestAnimationFrame` callback, which holds all the engine work of a frame in the page: the systems, the scripts, the interface and the commands of the render passes.
 - **GPU time**: an `EXT_disjoint_timer_query_webgl2` query around the WebGL2 commands of each callback. It holds all the render passes and the copy to the canvas. It does not hold the compositor of the browser.

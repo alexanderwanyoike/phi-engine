@@ -67,8 +67,17 @@ if (folder === undefined) {
   throw new Error('Give the folder of a web build, which phi build --web writes.');
 }
 const root = resolve(folder);
+if (!/^[1-9]\d*$/.test(values.frames)) {
+  throw new Error(`--frames must be a whole number above 0, not ${values.frames}.`);
+}
 const frames = Number(values.frames);
-const [width, height] = values.size.split('x').map(Number);
+const size = /^([1-9]\d*)x([1-9]\d*)$/.exec(values.size);
+if (!size) {
+  throw new Error(
+    `--size must be a width and a height in pixels, such as 1920x863, not ${values.size}.`,
+  );
+}
+const [width, height] = [Number(size[1]), Number(size[2])];
 
 /**
  * Runs in the page: wraps requestAnimationFrame for the next frames, and times each callback
