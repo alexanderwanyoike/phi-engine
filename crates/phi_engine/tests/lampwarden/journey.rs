@@ -53,6 +53,9 @@ fn a_player_goes_from_the_title_through_a_pause_a_win_and_a_loss_and_back_to_the
 
     let mut is_refilling = false;
     for _ in 0..60 * 420 {
+        if game.message().contains("Dawn") {
+            choose(&mut game, "Next night", Device::Keyboard);
+        }
         game.play_a_frame(&mut is_refilling);
         assert!(!game.message().contains(LOST), "the player lost");
         if game.message().contains(WON) {
