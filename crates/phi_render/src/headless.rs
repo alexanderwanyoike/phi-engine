@@ -97,7 +97,7 @@ impl HeadlessRenderer {
         rx.recv()
             .map_err(|_| RenderError::ReadbackFailed)?
             .map_err(|_| RenderError::ReadbackFailed)?;
-        Ok(readback.pixels())
+        readback.pixels()
     }
 
     fn render_image(&mut self, world: &mut World) -> Result<image::RgbaImage, RenderError> {

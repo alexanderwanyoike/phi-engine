@@ -38,6 +38,8 @@ pub enum RenderError {
     Image(#[from] image::ImageError),
     #[error("GPU readback failed")]
     ReadbackFailed,
+    #[error("the GPU readback needs a frame with 8-bit RGBA or BGRA pixels, not {0:?}")]
+    ReadbackFormat(wgpu::TextureFormat),
 }
 
 #[cfg(test)]

@@ -1,6 +1,9 @@
+use crate::RenderError;
+
 /// A copy of a texture with 4 bytes for each pixel, in a buffer that the CPU can map.
 pub(crate) struct Readback {
     buffer: wgpu::Buffer,
+    format: wgpu::TextureFormat,
     width: u32,
     height: u32,
     padded_bytes_per_row: u32,
@@ -47,6 +50,7 @@ impl Readback {
         );
         Self {
             buffer,
+            format: texture.format(),
             width,
             height,
             padded_bytes_per_row,
@@ -63,8 +67,8 @@ impl Readback {
             .map_async(wgpu::MapMode::Read, callback);
     }
 
-    /// The pixels, row by row, without the padding of the rows. The buffer must be mapped.
-    pub(crate) fn pixels(&self) -> Vec<u8> {
+    /// The RGBA pixels, row by row, without the padding of the rows. The buffer must be mapped.
+    pub(crate) fn pixels(&self) -> Result<Vec<u8>, RenderError> {
         let row_bytes = (self.width * Self::BYTES_PER_PIXEL) as usize;
         let mapped = self.buffer.slice(..).get_mapped_range();
         let pixels = mapped
@@ -75,7 +79,26 @@ impl Readback {
             .collect();
         drop(mapped);
         self.buffer.unmap();
-        pixels
+        rgba_pixels(self.format, pixels)
+    }
+}
+
+/// The pixels in RGBA order. A readback copies 4 bytes for each pixel, so a frame must have
+/// 8-bit RGBA or BGRA pixels.
+pub(crate) fn rgba_pixels(
+    format: wgpu::TextureFormat,
+    mut pixels: Vec<u8>,
+) -> Result<Vec<u8>, RenderError> {
+    use wgpu::TextureFormat::{Bgra8Unorm, Bgra8UnormSrgb, Rgba8Unorm, Rgba8UnormSrgb};
+    match format {
+        Rgba8Unorm | Rgba8UnormSrgb => Ok(pixels),
+        Bgra8Unorm | Bgra8UnormSrgb => {
+            for pixel in pixels.chunks_exact_mut(4) {
+                pixel.swap(0, 2);
+            }
+            Ok(pixels)
+        }
+        other => Err(RenderError::ReadbackFormat(other)),
     }
 }
 
