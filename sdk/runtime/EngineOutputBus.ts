@@ -10,5 +10,6 @@ export interface EngineOutputBus {
   ): void;
   setPostProcess(patch: { bloomIntensity?: number; saturation?: number; exposure?: number }): void;
   setPaused(paused: boolean): void;
+  quit(): void;
   log(message: string): void;
 }

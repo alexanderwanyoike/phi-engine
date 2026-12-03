@@ -67,7 +67,7 @@ fn the_draw_list_has_the_shapes_of_each_visible_layer_in_physical_pixels_and_dra
     ]);
     let layout = layout_of(&tree, 3840, 2160);
 
-    let draw_list = UiDrawList::build(&tree, &layout);
+    let draw_list = UiDrawList::build(&tree, &layout, None);
 
     assert_eq!(
         draw_list.layers,
@@ -133,7 +133,7 @@ fn fill_width(value: f32) -> f32 {
         ),
     ]);
     let layout = layout_of(&tree, 1920, 1080);
-    let draw_list = UiDrawList::build(&tree, &layout);
+    let draw_list = UiDrawList::build(&tree, &layout, None);
     draw_list.layers[0].shapes[1].rect.width
 }
 
@@ -152,7 +152,7 @@ fn the_draw_list_has_the_text_area_of_each_text_element_with_its_shaped_text() {
     ]);
     let layout = layout_of(&tree, 1920, 1080);
 
-    let draw_list = UiDrawList::build(&tree, &layout);
+    let draw_list = UiDrawList::build(&tree, &layout, None);
 
     let rect = layout.rect(ElementId(2)).expect("the text has a layout");
     assert_eq!(

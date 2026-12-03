@@ -20,6 +20,7 @@ import type { PauseReason } from '../game/PauseReason';
 import { Time } from '../game/Time';
 import { interfaceBridge } from './interfaceBridge';
 import type { ViewportWire } from './ViewportWire';
+import type { UiEventWire } from './UiEventWire';
 
 interface WireEntity {
   id: number;
@@ -73,6 +74,9 @@ interface StepInputWire {
   pause_reason: PauseReason | null;
   input: InputSnapshotWire;
   viewport: ViewportWire;
+  /** The element events of this frame, in the update phase only. */
+  ui_events: UiEventWire[];
+  can_quit: boolean;
   /** The current data of the entities that the scripts have not accepted, in ID order. */
   new_entities: WireEntity[];
   /** All the entities in the world. */
@@ -295,6 +299,10 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     this.pendingCommands.push({ op: 'set_paused', paused });
   }
 
+  quit(): void {
+    this.pendingCommands.push({ op: 'quit' });
+  }
+
   log(message: string): void {
     this.pendingCommands.push({ op: 'log', message: String(message) });
   }
@@ -425,7 +433,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     const payload = JSON.parse(payloadJson) as StepInputWire;
     this.pendingCommands = [];
     Time.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
-    Game.sync(payload.pause_reason);
+    Game.sync(payload.pause_reason, payload.can_quit);
     Input.sync(payload.input);
     interfaceBridge.sync(payload.viewport);
     interfaceBridge.begin(payload.last_step_failed);
@@ -446,6 +454,9 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
         }
       }
     }
+
+    // The callbacks of the interface run also while the game is paused, as a pause menu needs.
+    interfaceBridge.dispatch(payload.ui_events);
 
     // 2. Execute phase lifecycle hook on all active components
     for (const ent of Array.from(this.entities.values())) {

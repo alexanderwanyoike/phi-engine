@@ -9,10 +9,11 @@ use phi_scene::{
     apply_scene_command, Camera2D, Camera3D, Material3D, Mesh3D, MeshShape3D, PointLight,
     PostProcessPatch, SceneCommand, ScriptComponents, Shape2D, Sprite2D,
 };
-use phi_ui::{ElementId, UiTree};
+use phi_ui::{ElementId, UiEvent, UiTree};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::quit_control::QuitControl;
 use crate::script_ui::ScriptUi;
 use crate::ui_command_error::UiCommandError;
 use crate::wire_ui_create::WireUiCreate;
@@ -103,6 +104,11 @@ pub struct StepPayload<'a> {
     pub pause_reason: Option<PauseReason>,
     pub input: InputSnapshot,
     pub viewport: WireViewport,
+    /// The element events of this frame. Only the update phase gets them, so that each
+    /// event reaches the scripts once, also while the game is paused.
+    pub ui_events: Vec<UiEvent>,
+    /// The host can close the game, so `Game.quit()` works.
+    pub can_quit: bool,
     /// The current data of the entities that the scripts have not accepted, in ID order.
     pub new_entities: Vec<WireEntity<'a>>,
     /// All the entities in the world, so that the scripts can find the removed ones.
@@ -175,6 +181,7 @@ pub enum RuntimeCommand {
     SetPaused {
         paused: bool,
     },
+    Quit,
     UiCreate(WireUiCreate),
     UiUpdate {
         id: ElementId,
@@ -407,6 +414,7 @@ pub fn apply_runtime_commands(
             RuntimeCommand::SetPaused { paused } => {
                 world.resource_or_default::<Time>().paused = paused.then_some(PauseReason::Game);
             }
+            RuntimeCommand::Quit => world.resource_or_default::<QuitControl>().request(),
             RuntimeCommand::UiCreate(create) => {
                 let tree = world.resource_or_default::<UiTree>();
                 ui_errors.extend(ui.create(tree, create).err());

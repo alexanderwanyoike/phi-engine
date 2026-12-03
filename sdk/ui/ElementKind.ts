@@ -1,1 +1,2 @@
-export type ElementKind = 'layer' | 'row' | 'column' | 'text' | 'bar' | 'icon' | 'spacer';
+export type ElementKind =
+  'layer' | 'row' | 'column' | 'text' | 'button' | 'bar' | 'icon' | 'spacer';

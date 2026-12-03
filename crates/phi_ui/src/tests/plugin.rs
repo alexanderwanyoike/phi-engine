@@ -34,3 +34,16 @@ fn the_plugin_updates_the_draw_list_after_the_tree_or_the_window_changed() {
         Some(UiRect::new(64.0, 64.0, 400.0, 80.0))
     );
 }
+
+#[test]
+fn the_plugin_binds_the_ui_actions_also_when_the_input_comes_after_it() {
+    let mut app = App::new();
+    app.add_plugin(UiPlugin);
+    app.insert_resource(phi_input::InputState::default());
+    app.startup();
+
+    let input = app.world.get_resource::<phi_input::InputState>().unwrap();
+    for action in crate::UiAction::names() {
+        assert!(input.map.actions.contains_key(action), "{action}");
+    }
+}

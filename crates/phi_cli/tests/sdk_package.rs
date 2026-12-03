@@ -78,7 +78,7 @@ const MODULE_NAMES: [(&str, &[&str]); 7] = [
     (
         "phi-engine/ui",
         &[
-            "Bar", "Column", "Icon", "Layer", "Row", "Spacer", "Text", "Theme",
+            "Bar", "Button", "Column", "Icon", "Layer", "Row", "Spacer", "Text", "Theme",
         ],
     ),
 ];

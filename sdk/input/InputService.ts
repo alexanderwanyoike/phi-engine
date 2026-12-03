@@ -1,4 +1,5 @@
 import { Vector2 } from '../math/Vector2';
+import type { InputDevice } from './InputDevice';
 
 export interface InputSnapshotWire {
   actions_pressed: Record<string, boolean>;
@@ -7,6 +8,7 @@ export interface InputSnapshotWire {
   axes: Record<string, number>;
   keys_down: string[];
   mouse_ndc: [number, number];
+  last_device: InputDevice;
 }
 
 /**
@@ -21,6 +23,7 @@ export class InputService {
     axes: {},
     keys_down: [],
     mouse_ndc: [0, 0],
+    last_device: 'keyboard',
   };
 
   /** @internal */
@@ -52,6 +55,14 @@ export class InputService {
   keyDown(keyName: string): boolean {
     const target = keyName.toLowerCase();
     return this.snap.keys_down.some((k) => k.toLowerCase() === target);
+  }
+
+  /**
+   * The device of the last press or move of the player: `keyboard` before any input. Use it
+   * to show the control help of that device.
+   */
+  get lastDevice(): InputDevice {
+    return this.snap.last_device;
   }
 
   mouseNdc(): Vector2 {

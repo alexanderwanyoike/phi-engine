@@ -209,9 +209,9 @@ impl LoadedProject {
             .map(|(path, data)| (path.as_str(), data.as_slice()));
         let mut app = App::new();
         app.insert_resource(UiFonts::with_fonts(fonts)?)
+            .add_plugin(InputPlugin::with_map(self.manifest.input.clone()))
             .add_plugin(UiPlugin)
             .add_plugin(ScenePlugin)
-            .add_plugin(InputPlugin::with_map(self.manifest.input.clone()))
             .add_plugin(AudioPlugin {
                 headless: headless_audio,
             })

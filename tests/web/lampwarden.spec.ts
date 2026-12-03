@@ -46,6 +46,8 @@ test('Lampwarden draws through WebGL2, and its scripts move the warden after a k
   expect(capturedKeys).toEqual(expect.arrayContaining(['KeyD', 'ArrowLeft', 'Space']));
 
   const canvas = page.locator('canvas');
+  // winit gives the window title to the canvas, and the host never changes the title during a game.
+  await expect(canvas).toHaveAttribute('alt', 'Lampwarden');
 
   const graphics = await page.evaluate(() => {
     const gl = window.phi.canvas.getContext('webgl2');

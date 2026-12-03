@@ -13,12 +13,14 @@ mod game_control;
 mod host_error;
 mod host_event;
 mod host_listener;
+mod key_input;
 mod key_map;
 #[cfg(feature = "live_tools")]
 mod live_tools;
 mod project;
 #[cfg(not(target_arch = "wasm32"))]
 mod project_sources;
+mod quit_requested;
 mod renderer_start;
 #[cfg(not(target_arch = "wasm32"))]
 mod runner;
