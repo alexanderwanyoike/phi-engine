@@ -31,6 +31,11 @@ pub(crate) fn shape(
 ) -> (f32, f32) {
     buffer.set_size(system, width, None);
     buffer.shape_until_scroll(system, false);
+    shaped_size(buffer)
+}
+
+/// The width of the widest line and the height of a shaped text.
+pub(crate) fn shaped_size(buffer: &Buffer) -> (f32, f32) {
     let line_height = buffer.metrics().line_height;
     buffer
         .layout_runs()

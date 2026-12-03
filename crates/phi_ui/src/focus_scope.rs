@@ -17,6 +17,8 @@ struct Target {
 pub(crate) struct FocusScope {
     targets: Vec<Target>,
     modal: bool,
+    /// Physical pixels for each UI unit in the layout of the targets.
+    scale: f32,
 }
 
 impl FocusScope {
@@ -36,6 +38,7 @@ impl FocusScope {
         Self {
             targets,
             modal: top_modal.is_some(),
+            scale: layout.scale(),
         }
     }
 
@@ -72,7 +75,10 @@ impl FocusScope {
             .iter()
             .rev()
             .find(|target| target.rect.contains_point(point))
-            .map(|target| (target.id, target.control.part_at(target.part, point.x)))
+            .map(|target| {
+                let part = target.control.part_at(target.part, point.x, self.scale);
+                (target.id, part)
+            })
     }
 
     /// The nearest element in the direction from an element. An element straight in the

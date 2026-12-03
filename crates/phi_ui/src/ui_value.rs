@@ -8,4 +8,6 @@ pub enum UiValue {
     Bool(bool),
     /// The value of a slider.
     Number(f32),
+    /// The index of the selected option of a choice.
+    Index(usize),
 }

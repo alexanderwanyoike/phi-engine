@@ -4,11 +4,14 @@ use cosmic_text::Buffer;
 use phi_core::Vec2;
 use taffy::prelude::{AvailableSpace, NodeId, Size, Style, TaffyTree};
 
-use crate::control_parts::part_size;
+use crate::control_parts::{choice_part_size, part_size};
 use crate::laid_out::LaidOut;
 use crate::taffy_style::{fixed_size, layer_style, style_of};
 use crate::text_measure::{measure_text, shape};
-use crate::{ElementId, ElementProps, LayerProps, UiFonts, UiRect, UiTree, UiViewport};
+use crate::{
+    ChoiceProps, ElementId, ElementProps, LayerProps, TextProps, TextSize, UiFonts, UiRect, UiTree,
+    UiViewport,
+};
 
 /// The space between the layers and the edges of the screen, in UI units.
 const EDGE_MARGIN: f32 = 32.0;
@@ -33,6 +36,7 @@ pub(crate) fn lay_out(tree: &UiTree, viewport: &UiViewport, fonts: &mut UiFonts)
             nodes: HashMap::new(),
             parts: HashMap::new(),
             texts: HashMap::new(),
+            options: HashMap::new(),
         };
         let root = pass.add(id, layer_style());
         pass.compute(root, area);
@@ -53,6 +57,8 @@ struct LayerPass<'a> {
     /// The value part of each control, after the children of the control.
     parts: HashMap<ElementId, NodeId>,
     texts: HashMap<ElementId, Buffer>,
+    /// The selected option of each choice, which keeps the shape that it has on one line.
+    options: HashMap<ElementId, Buffer>,
 }
 
 impl LayerPass<'_> {
@@ -77,9 +83,10 @@ impl LayerPass<'_> {
                 Some(self.add(child, style))
             })
             .collect();
-        let part_size = tree
-            .get(id)
-            .and_then(|element| part_size(&element.props, scale));
+        let part_size = tree.get(id).and_then(|element| match &element.props {
+            ElementProps::Choice(choice) => Some(self.add_options(id, choice)),
+            props => part_size(props, scale),
+        });
         if let Some(size) = part_size {
             let part = self
                 .taffy
@@ -94,6 +101,29 @@ impl LayerPass<'_> {
             .expect(TAFFY_NODE);
         self.nodes.insert(id, node);
         node
+    }
+
+    /// Shapes the options of a choice, keeps the selected option, and gives the size of the
+    /// value part, which holds the widest option. Thus the choice does not change its size
+    /// when the player selects another option.
+    fn add_options(&mut self, id: ElementId, choice: &ChoiceProps) -> Vec2 {
+        let mut widest: f32 = 0.0;
+        let mut line_height: f32 = 0.0;
+        for (index, option) in choice.options.iter().enumerate() {
+            let text = TextProps {
+                content: option.clone(),
+                size: TextSize::Body,
+                color: choice.color,
+            };
+            let mut buffer = self.fonts.text_buffer(&text, self.viewport);
+            let (width, height) = shape(&mut buffer, self.fonts.system_mut(), None);
+            widest = widest.max(width);
+            line_height = line_height.max(height);
+            if index == choice.selected {
+                self.options.insert(id, buffer);
+            }
+        }
+        choice_part_size(widest, line_height, self.viewport.scale())
     }
 
     fn compute(&mut self, root: NodeId, area: Vec2) {
@@ -129,6 +159,7 @@ impl LayerPass<'_> {
                 .map(|&node| self.taffy.unrounded_layout(node).size.width);
             shape(buffer, system, width);
         }
+        texts.extend(self.options);
         texts
     }
 

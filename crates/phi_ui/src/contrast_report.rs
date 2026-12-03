@@ -1,6 +1,6 @@
 use crate::{ContrastIssue, ElementId, ElementProps, TextSize, UiColor, UiTree};
 
-/// WCAG 1.4.3 for body text.
+/// WCAG 1.4.3 for body text, such as the option of a choice.
 const TEXT_MINIMUM: f32 = 4.5;
 /// WCAG 1.4.3 for large text and WCAG 1.4.11 for the parts of bars and controls.
 const LARGE_MINIMUM: f32 = 3.0;
@@ -46,6 +46,10 @@ impl UiTree {
                     (slider.color, slider.track, LARGE_MINIMUM),
                     (slider.color, slider.background, LARGE_MINIMUM),
                 ]
+            }
+            ElementProps::Choice(choice) => {
+                background = Some(choice.background);
+                vec![(choice.color, choice.background, TEXT_MINIMUM)]
             }
             ElementProps::Text(text) => background
                 .map(|back| (text.color, back, text_minimum(text.size)))

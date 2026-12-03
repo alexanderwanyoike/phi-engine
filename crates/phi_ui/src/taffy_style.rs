@@ -13,6 +13,7 @@ pub(crate) fn style_of(props: &ElementProps, scale: f32) -> Style {
         ElementProps::Button(button) => button_style(button, scale),
         ElementProps::Toggle(toggle) => control_style(toggle.padding, scale),
         ElementProps::Slider(slider) => control_style(slider.padding, scale),
+        ElementProps::Choice(choice) => control_style(choice.padding, scale),
         ElementProps::Bar(bar) => fixed_size(bar.width * scale, bar.height * scale),
         ElementProps::Icon(icon) => fixed_size(icon.size * scale, icon.size * scale),
         ElementProps::Spacer(spacer) => Style {

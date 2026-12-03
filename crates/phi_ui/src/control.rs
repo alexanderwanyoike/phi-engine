@@ -1,4 +1,4 @@
-use crate::control_parts::slider_line;
+use crate::control_parts::{arrow_zone, slider_line};
 use crate::{ElementProps, NavDirection, SliderProps, UiEventKind, UiRect, UiValue};
 
 /// What the player can do with an element that can take the focus, with its value in this frame.
@@ -7,6 +7,7 @@ pub(crate) enum Control {
     Button,
     Toggle { value: bool },
     Slider(SliderProps),
+    Choice { selected: usize, options: usize },
 }
 
 /// The part of a control under the mouse.
@@ -16,6 +17,10 @@ pub(crate) enum ControlPart {
     Body,
     /// The track of a slider, where a press or a drag sets the value.
     Track,
+    /// The left arrow of a choice and its gap.
+    Previous,
+    /// The right arrow of a choice and its gap.
+    Next,
 }
 
 impl Control {
@@ -27,6 +32,10 @@ impl Control {
                 value: toggle.value,
             }),
             ElementProps::Slider(slider) => Some(Self::Slider(*slider)),
+            ElementProps::Choice(choice) => Some(Self::Choice {
+                selected: choice.selected,
+                options: choice.options.len(),
+            }),
             _ => None,
         }
     }
@@ -36,37 +45,65 @@ impl Control {
         match self {
             Self::Button => Some(UiEventKind::Press),
             Self::Toggle { value } => Some(change(UiValue::Bool(!value))),
-            Self::Slider(_) => None,
+            Self::Slider(_) | Self::Choice { .. } => None,
         }
     }
 
     /// A control that left and right change. They do not move the focus from it.
     pub(crate) fn takes(self, direction: NavDirection) -> bool {
-        matches!(self, Self::Slider(_))
+        matches!(self, Self::Slider(_) | Self::Choice { .. })
             && matches!(direction, NavDirection::Left | NavDirection::Right)
     }
 
     /// The change of a direction that the control takes, if its value changes.
     pub(crate) fn step(self, direction: NavDirection) -> Option<UiEventKind> {
-        let steps = match direction {
-            NavDirection::Left => -1.0,
-            NavDirection::Right => 1.0,
+        let forward = match direction {
+            NavDirection::Left => false,
+            NavDirection::Right => true,
             NavDirection::Up | NavDirection::Down => return None,
         };
         match self {
-            Self::Slider(slider) => changed_number(&slider, slider.stepped(steps)),
+            Self::Slider(slider) => {
+                let steps = if forward { 1.0 } else { -1.0 };
+                changed_number(&slider, slider.stepped(steps))
+            }
+            Self::Choice { selected, options } => {
+                let next = if forward {
+                    (selected + 1).min(options - 1)
+                } else {
+                    selected.saturating_sub(1)
+                };
+                (next != selected).then(|| change(UiValue::Index(next)))
+            }
             Self::Button | Self::Toggle { .. } => None,
         }
     }
 
-    /// The part of the control at `x` in physical pixels, for a point on the control. The track
-    /// of a slider is as high as the slider, so that it is easy to hit.
-    pub(crate) fn part_at(self, part: Option<UiRect>, x: f32) -> ControlPart {
-        match (self, part) {
-            (Self::Slider(_), Some(part)) if x >= part.x && x < part.x + part.width => {
-                ControlPart::Track
+    /// The part of the control at `x` in physical pixels, for a point on the control. The
+    /// track of a slider and the arrows of a choice are as high as the control, so that they
+    /// are easy to hit.
+    pub(crate) fn part_at(self, part: Option<UiRect>, x: f32, scale: f32) -> ControlPart {
+        let Some(part) = part else {
+            return ControlPart::Body;
+        };
+        let end = part.x + part.width;
+        match self {
+            Self::Slider(_) if x >= part.x && x < end => ControlPart::Track,
+            Self::Choice { .. } if x >= part.x && x < part.x + arrow_zone(scale) => {
+                ControlPart::Previous
             }
+            Self::Choice { .. } if x >= end - arrow_zone(scale) && x < end => ControlPart::Next,
             _ => ControlPart::Body,
+        }
+    }
+
+    /// The event of a press and a release on a part of the control.
+    pub(crate) fn click(self, part: ControlPart) -> Option<UiEventKind> {
+        match part {
+            ControlPart::Body => self.activate(),
+            ControlPart::Track => None,
+            ControlPart::Previous => self.step(NavDirection::Left),
+            ControlPart::Next => self.step(NavDirection::Right),
         }
     }
 

@@ -98,17 +98,13 @@ impl UiFocus {
             self.focused = Some(id);
             return match part {
                 ControlPart::Track => slide(scope, id, point.x),
-                ControlPart::Body => None,
+                ControlPart::Body | ControlPart::Previous | ControlPart::Next => None,
             };
         }
         if input.is_mouse_just_released(MouseButton::Left) {
             let target = self.press_target.take();
             let (id, part) = under.filter(|&hit| target == Some(hit))?;
-            let control = scope.control(id)?;
-            return match part {
-                ControlPart::Body => event(id, control.activate()),
-                ControlPart::Track => None,
-            };
+            return event(id, scope.control(id)?.click(part));
         }
         None
     }

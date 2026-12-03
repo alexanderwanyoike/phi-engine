@@ -1,4 +1,5 @@
-use crate::control_parts::{check_mark, slider_shapes, BOX_EDGE};
+use crate::control_parts::{check_mark, choice_arrows, choice_option, slider_shapes, BOX_EDGE};
+use crate::text_measure::shaped_size;
 use crate::{
     DrawLayer, ElementId, ElementProps, IconShape, ShapeKind, UiColor, UiLayout, UiRect, UiShape,
     UiTextArea, UiTree,
@@ -114,6 +115,29 @@ fn add_element(tree: &UiTree, layout: &UiLayout, id: ElementId, scale: f32, laye
                 shapes.push(flat(ShapeKind::Circle, thumb, slider.color));
             }
         }
+        ElementProps::Choice(choice) => {
+            shapes.push(UiShape {
+                kind: ShapeKind::Rect,
+                rect,
+                color: choice.background,
+                corner_radius: choice.corner_radius * scale,
+            });
+            if let (Some(part), Some(option)) = (layout.part(id), layout.text(id)) {
+                let [left, right] = choice_arrows(part, scale);
+                if choice.has_previous() {
+                    shapes.push(flat(ShapeKind::ArrowLeft, left, choice.color));
+                }
+                if choice.has_next() {
+                    shapes.push(flat(ShapeKind::ArrowRight, right, choice.color));
+                }
+                let (width, height) = shaped_size(option);
+                layer.texts.push(UiTextArea {
+                    element: id,
+                    rect: choice_option(part, width, height),
+                    color: choice.color,
+                });
+            }
+        }
         ElementProps::Bar(bar) => {
             let value = if bar.value.is_nan() {
                 0.0
@@ -149,6 +173,7 @@ fn focus_ring(tree: &UiTree, layout: &UiLayout, id: ElementId, scale: f32) -> Op
         ElementProps::Button(button) => button.corner_radius,
         ElementProps::Toggle(toggle) => toggle.corner_radius,
         ElementProps::Slider(slider) => slider.corner_radius,
+        ElementProps::Choice(choice) => choice.corner_radius,
         _ => 0.0,
     };
     let grow = (RING_GAP + RING_WIDTH) * scale;
