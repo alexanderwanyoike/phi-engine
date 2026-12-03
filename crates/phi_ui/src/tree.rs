@@ -50,7 +50,7 @@ impl UiTree {
             None => self.layers.push(id),
         }
         self.elements.insert(id, element);
-        self.changed_layout();
+        self.mark_layout_changed();
         Ok(())
     }
 
@@ -70,7 +70,7 @@ impl UiTree {
         if keeps_layout {
             self.revision = next_revision();
         } else {
-            self.changed_layout();
+            self.mark_layout_changed();
         }
         Ok(())
     }
@@ -94,7 +94,7 @@ impl UiTree {
             self.elements.remove(&next);
             doomed.extend(self.children.remove(&next).unwrap_or_default());
         }
-        self.changed_layout();
+        self.mark_layout_changed();
         Ok(())
     }
 
@@ -109,7 +109,7 @@ impl UiTree {
         self.layout_revision
     }
 
-    fn changed_layout(&mut self) {
+    fn mark_layout_changed(&mut self) {
         self.revision = next_revision();
         self.layout_revision = self.revision;
     }
