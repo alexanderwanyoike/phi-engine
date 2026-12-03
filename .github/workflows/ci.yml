@@ -196,12 +196,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install Linux audio and input libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libasound2-dev libudev-dev pkg-config
-      - uses: dtolnay/rust-toolchain@stable
-      - run: cargo build --workspace --release --locked
+      # A release phi has the engine files inside it, so the job builds them first.
+      - uses: ./.github/actions/web-build-tools
+      - name: Build the web engine files
+        run: scripts/build-web-engine.sh crates/phi_cli/web-engine
+      - run: cargo build --workspace --release --locked --features phi_cli/prebuilt-web-engine
 
   # The release tag publishes the SDK, so a release PR must have an SDK version that npm does not have yet.
   # The dry run needs no npm login.
