@@ -10,8 +10,7 @@ use phi_scene::PointLight;
 use phi_script::ScriptRuntime;
 use phi_ui::UiViewport;
 
-use crate::project::{self, app_in, GAME_SCENE};
-pub use crate::project::{project_dir, set_property};
+use crate::project::{self, app_in, set_property, GAME_SCENE};
 use crate::support::Screen;
 
 /// The length of a frame of the tests. Each frame is one fixed update of the game.
