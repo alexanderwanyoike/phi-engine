@@ -41,11 +41,11 @@ The loader page shows `screenshot.webp` from the root folder of the project befo
 To make a picture, run the game headless, and save the frame as WebP. For example, with `cwebp` from the WebP tools:
 
 ```bash
-phi run . --screenshot screenshot.png --frames 600
+phi run . --screenshot screenshot.png --frames 120
 cwebp -q 80 screenshot.png -o screenshot.webp
 ```
 
-The picture counts in the size limit, so use a lossy WebP. The Lampwarden picture is 19 kB.
+The picture counts in the size limit, so use a lossy WebP. The Lampwarden picture is 22 kB.
 
 ## Build the example
 
