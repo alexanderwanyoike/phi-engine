@@ -23,7 +23,7 @@ Merge the feature branch into `dev` with a PR, as for all changes to `dev`.
 
 ### 2. Merge `dev` into `main`
 
-Open a release PR from `dev` to `main`. CI also does a release build for this PR. Merge it with a merge commit.
+Open a release PR from `dev` to `main`. CI also does a release build for this PR, and runs `npm publish --dry-run` in `sdk/`. The dry run fails if npm already has the version in `sdk/package.json`. Merge the PR with a merge commit.
 
 ### 3. Tag the merge commit
 
