@@ -7,6 +7,8 @@ Phi Engine targets **clean, vibrant, UE4-era graphics** that run smoothly on int
 2. **Silky Bloom Lighting**: Emissive neon elements, projectiles, magic, and bright specular highlights glow smoothly without harsh boxy artifacts.
 3. **Unified 2D & 3D Post-Processing**: Both 2D games and 3D games render into the exact same HDR pipeline, so 2D sprites automatically get real bloom and filmic color grading.
 
+Phi grows its own renderer on `wgpu` and uses focused libraries, not a full renderer from another project. [ADR 0007](adr/0007-own-wgpu-renderer.md) gives the reason and the rules to copy code with credit.
+
 ## How the HDR Pipeline Works (Plain-English Guide)
 
 Normally, colors on your monitor go from `0.0` (black) to `1.0` (full brightness). If we draw directly to the screen, a "glowing neon laser" and a "white paper sheet" both top out at `1.0` — the GPU can't tell which one should glow!
