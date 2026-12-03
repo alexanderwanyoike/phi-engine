@@ -2,7 +2,24 @@
 
 ## Overview
 
-Phi Engine is built around a **tiny, dependency-light Entity Component System (ECS) core** (`phi_core`) and a **strict plugin architecture**. Nothing is hard-coded into the core — rendering, audio, input, scripting, physics, netcode, visual editing, and the MCP server are all plugins that register resources, systems, and events onto an `App`.
+Phi Engine is built around a **tiny, dependency-light Entity Component System (ECS) core** (`phi_core`) and a **strict plugin architecture**. Nothing is hard-coded into the core. Input, scenes, the game interface, audio, scripting and netcode are plugins that register resources, systems, and events onto an `App`. The renderer and the live tools (RPC and MCP) are not plugins. They read and change the `World` of an `App` between its frames.
+
+## Crates
+
+Each crate depends only on the crates in its row, so the graph has no cycles:
+
+| Crate | Engine crates that it uses |
+| :--- | :--- |
+| `phi_core` | None |
+| `phi_scene`, `phi_input`, `phi_audio`, `phi_net` | `phi_core` |
+| `phi_ui` | `phi_core`, `phi_input` |
+| `phi_render` | `phi_core`, `phi_scene`, `phi_ui` |
+| `phi_script` | `phi_core`, `phi_scene`, `phi_input`, `phi_ui`, `phi_audio` |
+| `phi_rpc` | `phi_core`, `phi_scene`, `phi_input`, `phi_render` |
+| `phi_mcp` | `phi_core`, `phi_rpc` |
+| `phi_engine` | All of the crates above. `phi_net`, `phi_rpc` and `phi_mcp` only with the `live_tools` feature |
+| `phi_cli` | `phi_engine`, `phi_rpc`, `phi_mcp` |
+| `phi_web` | `phi_engine` without its default features |
 
 ## Execution Lifecycle
 
@@ -12,43 +29,51 @@ Every `App` executes deterministic stages:
 Startup (runs once at boot)
    │
    ▼
-┌─────────────── Main Frame Loop ───────────────┐
-│  1. PreUpdate  — Poll input, network packets, │
-│                  hot-reload scripts, MCP cmds │
-│  2. FixedUpdate— Physics & deterministic sim  │
-│                  (fixed timestep, e.g. 60 Hz) │
-│  3. Update     — Gameplay logic & TypeScript  │
-│  4. PostUpdate — Transform propagation,       │
-│                  camera sync, audio update    │
-│  5. Render     — Submit 2D/3D draw lists to   │
-│                  wgpu HDR + Bloom pipeline    │
-└───────────────────────────────────────────────┘
+┌──────────────── Main Frame Loop ─────────────────┐
+│  1. PreUpdate:   Read the input, move the UI     │
+│                  focus, the pause action, scene  │
+│                  commands, the scene change and  │
+│                  the script reload               │
+│  2. FixedUpdate: Scripts onFixedUpdate, and the  │
+│                  netcode of NetServerPlugin      │
+│                  (fixed timestep, 60 Hz)         │
+│  3. Update:      Scripts onUpdate and UI events  │
+│  4. PostUpdate:  End the input frame, the UI     │
+│                  layout and draw list, audio     │
+│  5. Render:      No system of the engine yet     │
+└──────────────────────────────────────────────────┘
+   │
+   ▼
+After the frame, the host draws the World: the HDR scene, bloom, tonemap, and then the interface.
 ```
+
+The systems of a stage run in the order that the plugins add them. The project loader adds the plugins in this order: input, interface, scene, audio, scripts.
 
 While `Time::paused` is `Some`, a frame runs no `FixedUpdate` and the game time (`Time::elapsed`) does not increase. If a system pauses the game during the fixed steps of a frame, the other steps of that frame do not run. The fixed update time that is left stays for the frames after the pause. Thus a pause does not change the result of the fixed updates. The other stages still run, so menus and the interface work while the game is paused. The value of `paused` gives the `PauseReason`.
 
 Because `App::tick(dt)` is completely decoupled from OS windowing, the exact same engine runs in four modes:
 1. **Windowed Desktop Game** (`winit` + `wgpu` + QuickJS + `gilrs` + audio)
 2. **WebAssembly Browser Game** (`winit` web canvas + `wgpu` WebGL2 + native browser JS)
-3. **Headless Dedicated Server** (no renderer, no audio — pure simulation + sockets)
+3. **Headless Dedicated Server** (planned: no renderer, no audio, only the simulation and the sockets)
 4. **Headless Agentic / CI Mode** (offscreen `wgpu` Vulkan/lavapipe + `phi_mcp` stdio server for live inspection, screenshots, and automated playtesting)
 
 ## Core Concepts (`phi_core`)
 
-* **`Entity`**: Lightweight generational ID (`id: u32, generation: u32`) preventing stale-handle bugs.
+* **`Entity`**: A small generational ID (`index: u32, generation: u32`). It prevents stale handles.
 * **`World`**: Stores typed component maps (`TypeId -> Storage`), singleton **`Resources`** (e.g., `Time`, `InputState`, `PostProcessSettings`), and typed frame **`Events`**.
-* **`System`**: Any `FnMut(&mut World) + Send + 'static` function registered into a `Stage`.
+* **`System`**: Any `FnMut(&mut World) + 'static` function registered into a `Stage`.
 * **`Plugin`**: Trait with `fn name(&self) -> &'static str` and `fn build(&self, app: &mut App)`.
 
-## Unified Command Bus (`phi_scene`)
+## Scene Commands (`phi_scene`)
 
-All scene mutations — whether triggered by:
-* a human clicking in the visual editor,
-* an AI agent calling an MCP tool (`phi_mcp`),
-* a TypeScript game script (`phi_script`), or
-* loading a `.scene.json` file
+The RPC server (`phi_rpc`) changes the scene through **`phi_scene::SceneCommand`**, so `phi rpc`, MCP (`phi_mcp`) and agents have the same operations. A later visual editor must use the same commands.
 
-flow through **`phi_scene::SceneCommand`**. This guarantees 100% parity between human editing and agentic editing, and sets up clean undo/redo history for free.
+The scripts and the scene loader do not use `SceneCommand` for each change:
+
+* `load_scene_into_world` loads a `.scene.json` file into the `World`.
+* The bridge of `phi_script` spawns, changes and removes the entities of the scripts in the `World`. It sends `SceneCommand::SetPostProcess` for `PostProcess` changes.
+* The interface commands of the scripts change `UiTree` (see "Game Interface" below).
+* `Scene.change()` loads a scene from `SceneLibrary` at the start of the next frame (see "Projects in Memory" below).
 
 ## Game Interface (`phi_ui`)
 
@@ -63,6 +88,7 @@ flow through **`phi_scene::SceneCommand`**. This guarantees 100% parity between 
 * **`UiStatus`**: The last text error of the renderer, such as a glyph atlas that cannot become larger. A frame that draws all its text clears it.
 * **`UiFocus`**: In `PreUpdate`, after the input of the frame, it moves the focus with the UI actions and the mouse, and puts the press and change events in `UiEvents` for the scripts. Left and right change a focused slider or choice. A change event has the new value, and the element keeps its old value until the scripts set it. It uses the layout of the last frame, which is the picture that the player sees. A visible modal layer keeps the focus and holds back the game actions. At startup it binds each UI action that the game does not bind. Add `UiPlugin` after `InputPlugin`, because the systems of a stage run in the order that the plugins add them, and the focus must read the input after `InputPlugin` reads the devices. The `pause` action pauses and resumes the game while no modal layer is visible.
 * **Checks**: `UiLayout::overflow_report()` finds elements outside the screen. `UiTree::contrast_report()` finds text, bars and controls with less contrast than WCAG requires.
+* **Frame time**: CI measures the interface work of the Lampwarden HUD in each frame: a full layout with the text shaping, and the draw list. It fails if the median frame uses more than 0.5 ms. `crates/phi_engine/benches/hud_frame_time.rs` gives the method.
 * **`UiViewport`**: The window size in physical pixels, the display scale and the text scale. `set_text_scale()` accepts a scale from 1 to 2. A new window size keeps the text scale, and the scripts do not own it, so it stays when the scripts reload or the scene changes. The window host sets it from the window and its display scale. `phi run --screenshot` sets it from the picture size (`--size`), and the MCP mode sets it from the window size in `phi.toml`.
 * **Scripts**: `phi_script` depends on `phi_ui`. It applies the `ui_create`, `ui_update` and `ui_remove` commands of the scripts to `UiTree` and the `set_text_scale` command to `UiViewport`, gives the events of `UiEvents` to the scripts once, and checks each command (see [SCRIPTING.md](SCRIPTING.md), "Interface Elements"). The element properties derive `serde`, so a command and the tree use the same names.
 
@@ -74,8 +100,8 @@ flow through **`phi_scene::SceneCommand`**. This guarantees 100% parity between 
 | Windowing | `winit` | `winit` (`<canvas>`) |
 | Game Logic | TypeScript → JS in embedded QuickJS (`rquickjs`) | TypeScript → JS in browser's native JS engine (`wasm-bindgen`) |
 | Gamepads | `gilrs` | `gilrs`, which reads the browser Gamepad API. A browser shows a gamepad only after the player presses a button on it |
-| Audio | `cpal` / `rodio` (with headless fallback) | Web Audio API |
-| Netcode | UDP sockets (LAN & dedicated servers) | Not in the web build (`live_tools` is off). Later: WebTransport / WebSocket bridge to same server |
+| Audio | `cpal` / `rodio` (with headless fallback) | No sound yet. The audio plugin keeps only its stats |
+| Netcode | UDP sockets (LAN, and dedicated servers later) | Not in the web build (`live_tools` is off). Later: WebTransport / WebSocket bridge to same server |
 | RPC and MCP Server | Embedded stdio / opt-in, authenticated local TCP JSON-RPC 2.0 | Not in the web build (`live_tools` is off) |
 
 `GamepadBackend` in `phi_input` is the resource that reads the gamepads with `gilrs` in `PreUpdate`. Tests remove it to give their own gamepad state.
