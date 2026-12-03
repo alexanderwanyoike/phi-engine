@@ -1,5 +1,5 @@
 use crate::control_parts::{arrow_zone, slider_line};
-use crate::{ElementProps, NavDirection, SliderProps, UiEventKind, UiRect, UiValue};
+use crate::{ControlPart, ElementProps, NavDirection, SliderProps, UiEventKind, UiRect, UiValue};
 
 /// What the player can do with an element that can take the focus, with its value in this frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -8,19 +8,6 @@ pub(crate) enum Control {
     Toggle { value: bool },
     Slider(SliderProps),
     Choice { selected: usize, options: usize },
-}
-
-/// The part of a control under the mouse.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ControlPart {
-    /// Any part that has no action of its own, such as the label.
-    Body,
-    /// The track of a slider, where a press or a drag sets the value.
-    Track,
-    /// The left arrow of a choice and its gap.
-    Previous,
-    /// The right arrow of a choice and its gap.
-    Next,
 }
 
 impl Control {

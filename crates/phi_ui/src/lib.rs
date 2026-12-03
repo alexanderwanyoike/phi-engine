@@ -11,6 +11,7 @@ mod container_props;
 mod contrast_issue;
 mod contrast_report;
 mod control;
+mod control_part;
 mod control_parts;
 mod direction_repeat;
 mod draw_layer;
@@ -100,7 +101,8 @@ pub use ui_focus::UiFocus;
 pub use ui_value::UiValue;
 pub use viewport::UiViewport;
 
-use control::{Control, ControlPart};
+use control::Control;
+use control_part::ControlPart;
 use direction_repeat::DirectionRepeat;
 use focus_scope::FocusScope;
 use nav_direction::NavDirection;
