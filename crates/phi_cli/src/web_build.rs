@@ -24,7 +24,6 @@ use gzip_report::GzipReport;
 use loader_page::write_loader_page;
 use output_folder::OutputFolder;
 use sdk_package::require_sdk_package;
-use toolchain::Toolchain;
 pub use web_build_args::WebBuildArgs;
 pub use web_build_error::WebBuildError;
 
@@ -36,8 +35,8 @@ const SCREENSHOT: &str = "screenshot.webp";
 /// Makes the web build, shows the gzip size of each file, and checks the size limit.
 pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
     let engine = EngineSource::of_this_phi()?;
-    let tools = Toolchain::new(&engine.wasm_bindgen_version()?);
-    tools.check()?;
+    toolchain::bun().run(["--version"])?;
+    engine.check_tools()?;
     let project = ProjectSources::read(&args.project)?;
     require_sdk_package(&args.project)?;
     let scripts_entry = args.project.join(&project.manifest.project.scripts_entry);
@@ -64,7 +63,7 @@ pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
     out.write(&format!("{GAME_FOLDER}/shim.js"), COMMONJS_SHIM)?;
     out.write(SCREENSHOT, screenshot)?;
     write_loader_page(&out, &project.manifest)?;
-    engine.build(&tools, &out)?;
+    engine.build(out.root())?;
 
     let files = FileList::of(&out)?;
     files.write(&out)?;

@@ -1,10 +1,16 @@
 use super::tool::Tool;
 use super::web_build_error::WebBuildError;
 
-/// The programs that the web build runs.
+/// Bun. `bundle_script` runs it, so the web build only checks it.
+pub fn bun() -> Tool {
+    Tool {
+        name: "bun",
+        install: "Install Bun from https://bun.sh/docs/installation".to_owned(),
+    }
+}
+
+/// The programs that compile the engine from its source.
 pub struct Toolchain {
-    /// `bundle_script` runs Bun, so the web build only checks it.
-    bun: Tool,
     pub cargo: Tool,
     pub wasm_bindgen: Tool,
     pub wasm_opt: Tool,
@@ -15,10 +21,6 @@ pub struct Toolchain {
 impl Toolchain {
     pub fn new(wasm_bindgen_version: &str) -> Self {
         Self {
-            bun: Tool {
-                name: "bun",
-                install: "Install Bun from https://bun.sh/docs/installation".to_owned(),
-            },
             cargo: Tool {
                 name: "cargo",
                 install: "Install Rust from https://www.rust-lang.org/tools/install".to_owned(),
@@ -39,7 +41,6 @@ impl Toolchain {
 
     /// Fails before the build starts if a tool is missing or has the wrong version.
     pub fn check(&self) -> Result<(), WebBuildError> {
-        self.bun.run(["--version"])?;
         self.wasm_opt.run(["--version"])?;
         // wasm-bindgen writes the bindings for the crate, so the versions must be equal.
         let output = self.wasm_bindgen.run(["--version"])?;
