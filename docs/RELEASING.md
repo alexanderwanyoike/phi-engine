@@ -82,7 +82,7 @@ If the `publish` job fails with an authentication error, make sure that the trus
 
 ## History of the first npm release
 
-- Phi v0.1.0 was released on 2026-12-02 without npm.
-- Version 0.2.0 was never published to npm.
+- The owner released Phi v0.1.0 on 2026-12-02 without npm.
+- Nobody published 0.2.0 to npm.
 - The owner published 0.3.0 by hand from the `v0.3.0` tag on 2026-12-03. It is the first `phi-engine` version on npm. The placeholder version `0.0.0-stage` on npm is from that first publish.
 - From the next release, the release tag publishes the package from CI.
