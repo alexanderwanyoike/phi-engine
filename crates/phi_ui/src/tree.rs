@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::same_layout::same_layout;
 use crate::{Element, ElementId, ElementKind, ElementProps, LayerProps, UiTreeError};
 
 // One counter for all trees, so that a new tree never has the revision of an earlier tree,
@@ -18,6 +19,7 @@ pub struct UiTree {
     children: HashMap<ElementId, Vec<ElementId>>,
     layers: Vec<ElementId>,
     revision: u64,
+    layout_revision: u64,
 }
 
 impl UiTree {
@@ -30,6 +32,7 @@ impl UiTree {
             children: HashMap::new(),
             layers: Vec::new(),
             revision: next_revision(),
+            layout_revision: next_revision(),
         }
     }
 
@@ -47,7 +50,7 @@ impl UiTree {
             None => self.layers.push(id),
         }
         self.elements.insert(id, element);
-        self.revision = next_revision();
+        self.changed_layout();
         Ok(())
     }
 
@@ -62,8 +65,13 @@ impl UiTree {
         if from != to {
             return Err(UiTreeError::KindChange { id, from, to });
         }
+        let keeps_layout = same_layout(&element.props, &props);
         element.props = props;
-        self.revision = next_revision();
+        if keeps_layout {
+            self.revision = next_revision();
+        } else {
+            self.changed_layout();
+        }
         Ok(())
     }
 
@@ -86,13 +94,24 @@ impl UiTree {
             self.elements.remove(&next);
             doomed.extend(self.children.remove(&next).unwrap_or_default());
         }
-        self.revision = next_revision();
+        self.changed_layout();
         Ok(())
     }
 
     /// A number that changes with each change to the tree. No two trees have the same revision.
     pub fn revision(&self) -> u64 {
         self.revision
+    }
+
+    /// A number that changes with each change to the tree that can change the size or the
+    /// place of an element. No two trees have the same layout revision.
+    pub fn layout_revision(&self) -> u64 {
+        self.layout_revision
+    }
+
+    fn changed_layout(&mut self) {
+        self.revision = next_revision();
+        self.layout_revision = self.revision;
     }
 
     fn check_place(&self, id: ElementId, element: &Element) -> Result<(), UiTreeError> {

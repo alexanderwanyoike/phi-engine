@@ -31,8 +31,8 @@ impl Plugin for UiPlugin {
             .add_system(Stage::PreUpdate, update_focus)
             .add_system(Stage::PreUpdate, toggle_pause)
             .add_system(Stage::PostUpdate, {
-                let mut drawn_focus = None;
-                move |world| update_layout(world, &mut drawn_focus)
+                let mut drawn = None;
+                move |world| update_layout(world, &mut drawn)
             });
     }
 }
@@ -73,8 +73,9 @@ fn update_focus(world: &mut World) {
 }
 
 /// Runs after the scripts changed the tree in `Update`, so the renderer gets the layout of this frame.
-/// It makes the draw list again when the layout or the focus changed.
-fn update_layout(world: &mut World, drawn_focus: &mut Option<ElementId>) {
+/// It makes the draw list again when the layout, the tree or the focus changed. `drawn` holds the
+/// tree revision and the focus of the last draw list.
+fn update_layout(world: &mut World, drawn: &mut Option<(u64, Option<ElementId>)>) {
     let focus = world.get_resource::<UiFocus>().and_then(UiFocus::focused);
     let Some(mut fonts) = world.remove_resource::<UiFonts>() else {
         return;
@@ -86,12 +87,15 @@ fn update_layout(world: &mut World, drawn_focus: &mut Option<ElementId>) {
         ) {
             (Some(tree), Some(viewport)) => {
                 let laid_out = layout.update(tree, viewport, &mut fonts);
-                (laid_out || focus != *drawn_focus).then(|| UiDrawList::build(tree, &layout, focus))
+                let inputs = Some((tree.revision(), focus));
+                (laid_out || inputs != *drawn).then(|| {
+                    *drawn = inputs;
+                    UiDrawList::build(tree, &layout, focus)
+                })
             }
             _ => None,
         };
         if let Some(draw_list) = draw_list {
-            *drawn_focus = focus;
             world.insert_resource(draw_list);
         }
         world.insert_resource(layout);

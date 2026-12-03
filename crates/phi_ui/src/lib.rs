@@ -35,6 +35,7 @@ mod owner_id;
 mod pause_action;
 mod plugin;
 mod rect;
+mod same_layout;
 mod shape;
 mod shape_kind;
 mod slider_props;
