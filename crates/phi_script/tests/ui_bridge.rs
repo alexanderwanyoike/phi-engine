@@ -8,7 +8,7 @@ use phi_core::{App, Entity, Transform2D};
 use phi_input::{InputPlugin, InputState};
 use phi_scene::{ScenePlugin, ScriptAttachment, ScriptComponents};
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
-use phi_ui::{ElementProps, UiPlugin, UiTree, UiViewport};
+use phi_ui::{ElementId, ElementProps, UiPlugin, UiTree, UiViewport};
 
 const FRAME: f32 = 1.0 / 60.0;
 
@@ -223,6 +223,10 @@ fn an_order_that_is_not_whole_or_a_colour_that_is_not_finite_gives_an_error_wher
     for (value, expected) in [
         ("order", "Layer.order must be a whole number"),
         ("color", "Text.color.r must be a finite number, not NaN"),
+        (
+            "text_scale",
+            "Settings.textScale must be from 1 to 2, not 3",
+        ),
     ] {
         let mut app = start("ui_wrong_values");
         add(
@@ -235,4 +239,88 @@ fn an_order_that_is_not_whole_or_a_colour_that_is_not_finite_gives_an_error_wher
         let error = last_error(&app).expect("the value gives a script error");
         assert!(error.contains(expected), "{value}: {error}");
     }
+}
+
+/// The value of each control in the tree, in tree order.
+fn control_values(app: &App) -> Vec<String> {
+    let tree = app.world.get_resource::<UiTree>().unwrap();
+    let mut values = Vec::new();
+    let mut next: Vec<ElementId> = tree.layers().map(|(id, _)| id).collect();
+    while let Some(id) = next.pop() {
+        match &tree.get(id).unwrap().props {
+            ElementProps::Toggle(toggle) => values.push(format!("toggle {}", toggle.value)),
+            ElementProps::Slider(slider) => values.push(format!("slider {}", slider.value)),
+            ElementProps::Choice(choice) => values.push(format!("choice {}", choice.selected)),
+            _ => {}
+        }
+        next.extend(tree.children(id).iter().rev());
+    }
+    values
+}
+
+fn text_scale(app: &App) -> f32 {
+    app.world.get_resource::<UiViewport>().unwrap().text_scale
+}
+
+#[test]
+fn the_ui_actions_change_the_controls_and_the_callbacks_get_the_new_values() {
+    let mut app = start("ui_controls");
+    let entity = add(&mut app, "SettingsMenu", serde_json::json!({}));
+    run(&mut app, 3);
+    assert_eq!(
+        control_values(&app),
+        ["toggle false", "slider 50", "choice 0"]
+    );
+
+    press(&mut app, "ui_accept");
+    press(&mut app, "ui_down");
+    press(&mut app, "ui_right");
+    press(&mut app, "ui_down");
+    press(&mut app, "ui_right");
+    press(&mut app, "ui_right");
+
+    assert_eq!(
+        control_values(&app),
+        ["toggle true", "slider 60", "choice 2"]
+    );
+    let transform = app.world.get_component::<Transform2D>(entity).unwrap();
+    assert_eq!(transform.position.x, 60.0, "the volume");
+    assert_eq!(transform.position.y, 1.0, "the sound is on");
+    assert_eq!(transform.rotation, 2.0, "the text size");
+    assert_eq!(transform.z, 2.0, "Settings.textScale");
+    assert_eq!(text_scale(&app), 2.0);
+}
+
+#[test]
+fn the_text_scale_stays_after_a_reload_of_the_scripts() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("ui_text_scale_reload");
+    let entry_file = folder.join("index.ts");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(
+        &entry_file,
+        format!("import {:?};\n", fixture_file("ui_controls")),
+    )
+    .unwrap();
+    let mut app = start_with_file(entry_file.clone());
+    let entity = add(&mut app, "SettingsMenu", serde_json::json!({}));
+    run(&mut app, 3);
+    for action in ["ui_down", "ui_down", "ui_right"] {
+        press(&mut app, action);
+    }
+    assert_eq!(text_scale(&app), 1.5);
+
+    let later = SystemTime::now() + Duration::from_secs(10);
+    File::options()
+        .write(true)
+        .open(&entry_file)
+        .unwrap()
+        .set_modified(later)
+        .unwrap();
+    run(&mut app, 3);
+
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(runtime.reload_count, 2);
+    assert_eq!(text_scale(&app), 1.5);
+    let transform = app.world.get_component::<Transform2D>(entity).unwrap();
+    assert_eq!(transform.z, 1.5, "the new scripts read the text scale");
 }

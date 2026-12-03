@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use phi_core::{Entity, World};
 use phi_scene::Camera2D;
-use phi_ui::{ElementId, ElementProps, UiTree};
+use phi_ui::{ElementId, ElementProps, UiTree, UiViewport};
 use serde_json::{json, Value};
 
 use crate::bridge::apply_runtime_commands;
@@ -173,4 +173,18 @@ fn an_element_over_the_limit_gives_an_error_and_the_other_commands_apply() {
         errors[0]
     );
     assert_eq!(bridge.text(2), Some("Night 2 of 3"));
+}
+
+#[test]
+fn the_text_scale_command_sets_a_scale_from_1_to_2_and_refuses_other_scales() {
+    let mut bridge = Bridge::default();
+
+    let errors = bridge.apply(json!([
+        { "op": "set_text_scale", "scale": 1.5 },
+        { "op": "set_text_scale", "scale": 2.5 },
+    ]));
+
+    assert_eq!(errors, ["the text scale must be from 1 to 2, not 2.5"]);
+    let viewport = bridge.world.get_resource::<UiViewport>().unwrap();
+    assert_eq!(viewport.text_scale, 1.5);
 }
