@@ -13,13 +13,12 @@ use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
 use winit::keyboard::PhysicalKey;
 use winit::window::{Window, WindowAttributes, WindowId};
 
-use crate::after_frame::after_frame;
 use crate::focus_pause::FocusPause;
 use crate::host_error::HostError;
 use crate::host_event::HostEvent;
 use crate::host_listener::HostListener;
-use crate::host_request::HostRequest;
 use crate::key_input::key_input;
+use crate::quit_requested::quit_requested;
 use crate::renderer_start::start_renderer;
 use crate::window::WindowConfig;
 
@@ -170,8 +169,10 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     return;
                 }
 
-                let request = after_frame(&self.app.world);
-                self.handle(event_loop, request);
+                if quit_requested(&self.app.world) {
+                    event_loop.exit();
+                    return;
+                }
 
                 if let Some(renderer) = self.renderer.as_mut() {
                     if let Err(err) = renderer.render(&mut self.app.world) {
@@ -188,13 +189,6 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
 }
 
 impl<L: HostListener> WindowedHost<L> {
-    fn handle(&self, event_loop: &ActiveEventLoop, request: Option<HostRequest>) {
-        match request {
-            Some(HostRequest::Exit) => event_loop.exit(),
-            None => {}
-        }
-    }
-
     /// Gives the interface the size of the window in physical pixels and the display scale.
     fn update_viewport(&mut self) {
         if let Some(window) = self.window.as_ref() {
