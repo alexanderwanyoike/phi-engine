@@ -3,7 +3,10 @@
     {
       "name": "Thrower",
       "transform2d": { "position": [0.0, 0.0], "rotation": 0.0, "scale": [1.0, 1.0], "z": 0.0 },
-      "scripts": [{ "component": "Thrower", "props": {} }]
+      "scripts": [
+        { "component": "Thrower", "props": {} },
+        { "component": "Counted", "props": {} }
+      ]
     },
     {
       "name": "Keeper",

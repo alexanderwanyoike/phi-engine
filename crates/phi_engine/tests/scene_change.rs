@@ -13,9 +13,10 @@ use serde_json::Value;
 
 const FRAME: f32 = 1.0 / 60.0;
 
-/// Four counted components start in the first scene: two on the switch, one on an entity
-/// without a switch, and one on the entity that the switch spawns.
-const FIRST_SCENE_COMPONENTS: f32 = 4.0;
+/// Five counted components start in the first scene: two on the switch, one after the
+/// thrower on its entity, one on an entity without a switch, and one on the entity that the
+/// switch spawns.
+const FIRST_SCENE_COMPONENTS: f32 = 5.0;
 
 const FIRST_SCENE: [&str; 7] = [
     "Dropper", "Keeper", "Plain", "Spawned", "Static", "Switch", "Thrower",
@@ -160,7 +161,7 @@ fn the_first_frame_of_the_new_scene_shows_its_interface() {
 
 #[test]
 fn an_on_destroy_that_throws_does_not_stop_the_other_on_destroy_calls() {
-    // The thrower is the first entity, so its onDestroy() runs first.
+    // The thrower is the first entity, and a counted component comes after it on its entity.
     let mut app = start_with(|app| set_property(app, "Thrower", "Thrower", "throws", true.into()));
 
     press_next(&mut app);
