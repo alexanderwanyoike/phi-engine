@@ -78,7 +78,7 @@ const gameError = (kind, message) => Object.assign(new Error(message), { kind })
 const asGameError = (error) => {
   if (error instanceof Error && 'kind' in error && typeof error.kind === 'string') {
     const { kind } = error;
-    if (kind in ERROR_TEXT) {
+    if (Object.hasOwn(ERROR_TEXT, kind)) {
       return gameError(/** @type {ErrorKind} */ (kind), error.message);
     }
   }
