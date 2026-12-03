@@ -56,27 +56,20 @@ fn add_element(tree: &UiTree, layout: &UiLayout, id: ElementId, scale: f32, laye
     match &element.props {
         ElementProps::Row(container) | ElementProps::Column(container) => {
             if let Some(color) = container.background {
-                shapes.push(UiShape {
-                    kind: ShapeKind::Rect,
-                    rect,
-                    color,
-                    corner_radius: container.corner_radius * scale,
-                });
+                shapes.push(rounded(rect, color, container.corner_radius * scale));
             }
         }
-        ElementProps::Button(button) => shapes.push(UiShape {
-            kind: ShapeKind::Rect,
+        ElementProps::Button(button) => shapes.push(rounded(
             rect,
-            color: button.background,
-            corner_radius: button.corner_radius * scale,
-        }),
+            button.background,
+            button.corner_radius * scale,
+        )),
         ElementProps::Toggle(toggle) => {
-            shapes.push(UiShape {
-                kind: ShapeKind::Rect,
+            shapes.push(rounded(
                 rect,
-                color: toggle.background,
-                corner_radius: toggle.corner_radius * scale,
-            });
+                toggle.background,
+                toggle.corner_radius * scale,
+            ));
             if let Some(part) = layout.part(id) {
                 shapes.push(UiShape {
                     kind: ShapeKind::Outline {
@@ -96,32 +89,24 @@ fn add_element(tree: &UiTree, layout: &UiLayout, id: ElementId, scale: f32, laye
             }
         }
         ElementProps::Slider(slider) => {
-            shapes.push(UiShape {
-                kind: ShapeKind::Rect,
+            shapes.push(rounded(
                 rect,
-                color: slider.background,
-                corner_radius: slider.corner_radius * scale,
-            });
+                slider.background,
+                slider.corner_radius * scale,
+            ));
             if let Some(part) = layout.part(id) {
                 let [track, fill, thumb] = slider_shapes(part, slider.fraction(), scale);
-                let round = |rect: UiRect, color| UiShape {
-                    kind: ShapeKind::Rect,
-                    rect,
-                    color,
-                    corner_radius: rect.height / 2.0,
-                };
-                shapes.push(round(track, slider.track));
-                shapes.push(round(fill, slider.color));
+                shapes.push(rounded(track, slider.track, track.height / 2.0));
+                shapes.push(rounded(fill, slider.color, fill.height / 2.0));
                 shapes.push(flat(ShapeKind::Circle, thumb, slider.color));
             }
         }
         ElementProps::Choice(choice) => {
-            shapes.push(UiShape {
-                kind: ShapeKind::Rect,
+            shapes.push(rounded(
                 rect,
-                color: choice.background,
-                corner_radius: choice.corner_radius * scale,
-            });
+                choice.background,
+                choice.corner_radius * scale,
+            ));
             if let (Some(part), Some(option)) = (layout.part(id), layout.text(id)) {
                 let [left, right] = choice_arrows(part, scale);
                 if choice.has_previous() {
@@ -190,6 +175,15 @@ fn focus_ring(tree: &UiTree, layout: &UiLayout, id: ElementId, scale: f32) -> Op
         color: FOCUS_RING,
         corner_radius: corner_radius * scale + grow,
     })
+}
+
+fn rounded(rect: UiRect, color: UiColor, corner_radius: f32) -> UiShape {
+    UiShape {
+        kind: ShapeKind::Rect,
+        rect,
+        color,
+        corner_radius,
+    }
 }
 
 fn flat(kind: ShapeKind, rect: UiRect, color: UiColor) -> UiShape {
