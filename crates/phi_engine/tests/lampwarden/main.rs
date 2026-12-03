@@ -2,6 +2,7 @@
 
 mod game;
 mod hud;
+mod pause;
 mod replay;
 #[path = "../support/mod.rs"]
 mod support;
