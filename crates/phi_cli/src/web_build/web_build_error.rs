@@ -90,7 +90,9 @@ mod tests {
         }
         .to_string();
         assert!(
-            message.contains("release") && message.contains("repository"),
+            message.contains("phi compiles the engine")
+                && message.contains("For phi build --web, use a release phi")
+                && message.contains("repository"),
             "no clear error: {message}"
         );
     }
