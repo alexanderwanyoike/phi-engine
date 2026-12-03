@@ -1,40 +1,25 @@
-import type { Page } from '@playwright/test';
+import { writeFile } from 'node:fs/promises';
 import { expect, openTestPage, test } from './fixtures';
-import { startLampwarden } from './lampwardenSteps';
+import {
+  FEWEST_COLOURS,
+  gameState,
+  startLampwarden,
+  stopLampwarden,
+  waitForGameTime,
+} from './lampwardenSteps';
+import { colourCount, decodePng } from './pngPixels';
 import type { GameError, GameFiles } from './testPage';
 
-/** The share of the pixels that differ between two PNG pictures of the same size. */
-const changedShare = (page: Page, before: Buffer, after: Buffer): Promise<number> =>
-  page.evaluate(
-    async ([first, second]) => {
-      const pixels = async (base64: string) => {
-        const response = await fetch(`data:image/png;base64,${base64}`);
-        const bitmap = await createImageBitmap(await response.blob());
-        const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
-        if (!context) {
-          throw new Error('no 2D context');
-        }
-        context.drawImage(bitmap, 0, 0);
-        return context.getImageData(0, 0, bitmap.width, bitmap.height).data;
-      };
-      const [a, b] = await Promise.all([pixels(first), pixels(second)]);
-      let changed = 0;
-      for (let i = 0; i < a.length; i += 4) {
-        const difference =
-          Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
-        if (difference > 24) {
-          changed += 1;
-        }
-      }
-      return changed / (a.length / 4);
-    },
-    [before.toString('base64'), after.toString('base64')],
-  );
+/** The game time of the walk, in seconds. */
+const WALK_SECONDS = 0.25;
+
+/** The shortest walk to the right. In the tests, a walk of WALK_SECONDS goes about 1.1. */
+const SHORTEST_WALK = 0.25;
 
 test('Lampwarden draws through WebGL2, and its scripts move the warden after a key press', async ({
   page,
 }) => {
-  const capturedKeys = await startLampwarden(page);
+  const capturedKeys = await startLampwarden(page, { hooks: true });
   expect(capturedKeys).toEqual(expect.arrayContaining(['KeyD', 'ArrowLeft', 'Space']));
 
   const canvas = page.locator('canvas');
@@ -49,30 +34,22 @@ test('Lampwarden draws through WebGL2, and its scripts move the warden after a k
   expect(graphics, 'the game draws through WebGL2').not.toBeNull();
   test.info().annotations.push({ type: 'graphics', description: String(graphics) });
 
-  // The sky gets lighter at the start, so the test waits until the picture is still.
-  let still = await canvas.screenshot();
-  await expect
-    .poll(
-      async () => {
-        const next = await canvas.screenshot();
-        const change = await changedShare(page, still, next);
-        still = next;
-        return change;
-      },
-      { timeout: 30_000, intervals: [1000] },
-    )
-    .toBeLessThan(0.01);
-
+  const [startX] = (await gameState(page)).positions.Warden;
   await page.keyboard.down('KeyD');
-  // The camera follows the warden, so the walk moves the whole picture.
-  await expect
-    .poll(async () => changedShare(page, still, await canvas.screenshot()), {
-      timeout: 30_000,
-      intervals: [1000],
-    })
-    .toBeGreaterThan(0.2);
+  await waitForGameTime(page, WALK_SECONDS);
   await page.keyboard.up('KeyD');
-  await canvas.screenshot({ path: test.info().outputPath('lampwarden-walked.png') });
+  const [walkedX] = (await gameState(page)).positions.Warden;
+  expect(walkedX, 'the warden walks to the right').toBeGreaterThan(startX + SHORTEST_WALK);
+
+  // A stopped game draws no more frames, so the canvas keeps the last frame. On software graphics,
+  // a screenshot of a running game waits for slow frames.
+  await stopLampwarden(page);
+  const picture = await canvas.screenshot();
+  await writeFile(test.info().outputPath('lampwarden-walked.png'), picture);
+  expect(
+    colourCount(await decodePng(page, picture)),
+    'the canvas shows a frame of the game',
+  ).toBeGreaterThanOrEqual(FEWEST_COLOURS);
   // The window host gives the window title to the canvas. After many frames, it is still the
   // name of the game, because the game shows its messages on the screen.
   expect(await canvas.getAttribute('alt')).toBe('Lampwarden');

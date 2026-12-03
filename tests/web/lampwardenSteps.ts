@@ -1,10 +1,20 @@
 import type { Page } from '@playwright/test';
 import type { PauseReason } from 'phi-engine/game';
 import { expect, openTestPage } from './fixtures';
+import type { GameState } from './replayRecording';
+import type { GameHandle, HookedGame } from './testPage';
+
+/**
+ * An empty frame has a few colours, such as the clear colour. A frame of Lampwarden has the
+ * courtyard, light, shadow and the text of the interface, so it has many colours.
+ */
+export const FEWEST_COLOURS = 500;
 
 /** The part of the step data that the tests read. */
 export interface LastStep {
   phase: 'fixed_update' | 'update' | 'end_scene';
+  /** The game time, in seconds. */
+  elapsed: number;
   pause_reason: PauseReason | null;
   input: {
     keys_down: string[];
@@ -16,43 +26,78 @@ export interface LastStep {
 interface StepGlobals {
   __phiStep: (payload: string) => string;
   lastStep: LastStep;
+  /** The game time of the last script step, in seconds. It is 0 before the first step. */
+  time: number;
   titleEnded: boolean;
+  game: GameHandle | HookedGame;
 }
+
+/**
+ * Waits until the game time is `seconds` later than now. The game time goes forward only in the
+ * frames of the game, and not while the game is paused. A slow computer waits longer, but the
+ * game gets to the same state.
+ */
+export const waitForGameTime = async (page: Page, seconds: number): Promise<void> => {
+  const now = await page.evaluate(() => (globalThis as unknown as StepGlobals).time);
+  await page.waitForFunction(
+    (end) => (globalThis as unknown as StepGlobals).time >= end,
+    now + seconds,
+  );
+};
 
 /**
  * Starts Lampwarden, and keeps the data of each script step in `lastStep` on the page. Then
  * Enter presses Start, the first button of the title, and the game scene starts. Gives the keys
- * that the game captures.
+ * that the game captures. With `hooks`, the page has the engine with the test hooks, and
+ * `gameState` can read the game.
  */
-export const startLampwarden = async (page: Page): Promise<string[]> => {
-  await openTestPage(page);
+export const startLampwarden = async (page: Page, { hooks = false } = {}): Promise<string[]> => {
+  await openTestPage(page, { hooks });
   const capturedKeys = await page.evaluate(async () => {
     const { phi } = window;
     const globals = globalThis as unknown as StepGlobals;
     const step = globals.__phiStep;
+    globals.time = 0;
     globals.titleEnded = false;
     globals.__phiStep = (payload) => {
       globals.lastStep = JSON.parse(payload) as LastStep;
+      globals.time = globals.lastStep.elapsed;
       globals.titleEnded ||= globals.lastStep.phase === 'end_scene';
       return step(payload);
     };
-    const game = await phi.start(phi.canvas, await phi.lampwarden(), {
+    globals.game = await phi.start(phi.canvas, await phi.lampwarden(), {
       onError: (error) => {
         throw error;
       },
     });
-    return game.capturedKeys();
+    return globals.game.capturedKeys();
   });
   await page.locator('canvas').focus();
-  // A key must stay down for a frame, so the test releases it after the scene change.
+  // A key must stay down for a frame, so the test releases it after some frames.
   await page.keyboard.down('Enter');
-  await expect
-    .poll(() => page.evaluate(() => (globalThis as unknown as StepGlobals).titleEnded))
-    .toBe(true);
+  await waitForGameTime(page, 0.25);
   await page.keyboard.up('Enter');
+  expect(
+    await page.evaluate(() => (globalThis as unknown as StepGlobals).titleEnded),
+    'the title ends after Enter',
+  ).toBe(true);
   return capturedKeys;
 };
 
 /** The data of the last script step. */
 export const lastStep = (page: Page): Promise<LastStep> =>
   page.evaluate(() => (globalThis as unknown as StepGlobals).lastStep);
+
+/** The state of the game that `startLampwarden` started with `hooks`. */
+export const gameState = (page: Page): Promise<GameState> =>
+  page.evaluate(() => {
+    const { game } = globalThis as unknown as StepGlobals;
+    if (!('state' in game)) {
+      throw new Error('the game has no test hooks, so start Lampwarden with hooks');
+    }
+    return game.state();
+  });
+
+/** Stops the game that `startLampwarden` started. */
+export const stopLampwarden = (page: Page): Promise<void> =>
+  page.evaluate(() => (globalThis as unknown as StepGlobals).game.stop());
