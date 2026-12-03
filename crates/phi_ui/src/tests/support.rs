@@ -1,6 +1,7 @@
 use crate::{
-    BarProps, ButtonProps, Element, ElementId, ElementProps, IconProps, IconShape, LayerProps,
-    OwnerId, TextProps, TextSize, UiColor, UiFonts, UiLayout, UiRect, UiTree, UiViewport,
+    Align, BarProps, ButtonProps, ContainerProps, Element, ElementId, ElementProps, IconProps,
+    IconShape, LayerProps, OwnerId, TextProps, TextSize, ToggleProps, UiColor, UiFonts, UiLayout,
+    UiRect, UiTree, UiViewport,
 };
 
 pub const OWNER: OwnerId = OwnerId(1);
@@ -82,5 +83,30 @@ pub fn button(disabled: bool) -> ElementProps {
         background: BUTTON_BACKGROUND,
         corner_radius: 8.0,
         padding: 10.0,
+    })
+}
+
+pub const MARK: UiColor = UiColor::hex(0xF2EEE6);
+
+pub fn toggle_props(value: bool) -> ToggleProps {
+    ToggleProps {
+        value,
+        background: BUTTON_BACKGROUND,
+        color: MARK,
+        corner_radius: 8.0,
+        padding: 10.0,
+    }
+}
+
+pub fn toggle(value: bool) -> ElementProps {
+    ElementProps::Toggle(toggle_props(value))
+}
+
+/// A column that makes its children as wide as its widest child, as a settings menu does.
+pub fn stretched_column() -> ElementProps {
+    ElementProps::Column(ContainerProps {
+        gap: 12.0,
+        align: Align::Stretch,
+        ..ContainerProps::default()
     })
 }

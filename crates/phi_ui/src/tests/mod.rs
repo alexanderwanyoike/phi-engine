@@ -14,4 +14,5 @@ mod pause_action;
 mod plugin;
 mod support;
 mod text_layout;
+mod toggle;
 mod tree;
