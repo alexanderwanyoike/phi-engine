@@ -52,6 +52,9 @@ pub enum ProjectError {
     Script(String),
     #[error(transparent)]
     Font(#[from] UiFontError),
+    #[cfg(not(target_arch = "wasm32"))]
+    #[error(transparent)]
+    ScriptTools(phi_script::ScriptError),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -139,6 +142,7 @@ impl LoadedProject {
         let sources = ProjectSources::read(project_dir)?;
         let scripts =
             ScriptSource::Watched(project_dir.join(&sources.manifest.project.scripts_entry));
+        scripts.require_tools().map_err(ProjectError::ScriptTools)?;
         Self::from_sources(
             &sources.manifest_text,
             sources.scenes,

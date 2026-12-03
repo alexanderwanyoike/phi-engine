@@ -1,6 +1,7 @@
 use std::path::Path;
 use std::time::SystemTime;
 
+use crate::bun::{require_bun, start_error};
 use crate::{BundleStyle, ScriptError};
 
 /// Computes the newest modification timestamp across a script entry file and any sibling
@@ -31,22 +32,25 @@ pub fn latest_script_mtime(entry_path: &Path) -> Option<SystemTime> {
     Some(newest)
 }
 
+/// Bun bundles a TypeScript entry file. A JavaScript entry file loads as it is.
+pub(crate) fn is_typescript(entry_path: &Path) -> bool {
+    entry_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("ts"))
+}
+
 /// Compiles and bundles a TypeScript (or multi-file JS) entry module into standard CommonJS
 /// (`module.exports.onInit` / `module.exports.onUpdate`) via `bun build --target=browser --format=cjs`.
 pub fn bundle_script(entry_path: &Path, style: BundleStyle) -> Result<String, ScriptError> {
-    let is_ts = entry_path
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(|ext| ext.eq_ignore_ascii_case("ts"))
-        .unwrap_or(false);
-
-    if !is_ts {
+    if !is_typescript(entry_path) {
         return std::fs::read_to_string(entry_path).map_err(|source| ScriptError::Io {
             path: entry_path.to_path_buf(),
             source,
         });
     }
 
+    require_bun()?;
     let output = std::process::Command::new("bun")
         .arg("build")
         .arg(entry_path)
@@ -54,12 +58,7 @@ pub fn bundle_script(entry_path: &Path, style: BundleStyle) -> Result<String, Sc
         .arg("--format=cjs")
         .args((style == BundleStyle::Minified).then_some("--minify"))
         .output()
-        .map_err(|err| {
-            ScriptError::Transpile(format!(
-                "failed to invoke `bun build` for {}: {err}",
-                entry_path.display()
-            ))
-        })?;
+        .map_err(start_error)?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr).to_string();
