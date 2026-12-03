@@ -5,6 +5,7 @@ mod hud;
 mod journey;
 mod pause;
 mod replay;
+mod screens;
 #[path = "../support/mod.rs"]
 mod support;
 mod title;

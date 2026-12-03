@@ -389,11 +389,11 @@ impl Game {
         self.hold("light", false);
     }
 
-    /// Lights each lamp, and goes back to the hearth after each one until the dawn.
+    /// Lights each lamp, and goes back to the hearth after each one until the end of the night.
     pub fn light_every_lamp(&mut self) {
         for lamp in LAMPS {
             self.light(lamp);
-            if self.message().contains("Dawn") {
+            if !self.message().is_empty() {
                 return;
             }
             self.walk_to("Hearth", 2.0);
