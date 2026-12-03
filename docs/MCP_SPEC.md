@@ -44,6 +44,7 @@ playtest_inject_input { "actions": { "ui_accept": true } }    the next frame sho
 playtest_step_frames  { "count": 1 }
 playtest_inject_input { "actions": { "ui_accept": false } }   the next frame shows the release
 playtest_step_frames  { "count": 1 }
+playtest_inject_input { "clear": true }                       the devices control the actions again
 ```
 
 Each frame shows at most one change of an action. If the press and the release both come before one frame, the game shows the press in one frame and the release in the next frame, as for a quick tap of a key. Do not send `clear` between the press and the release, because `clear` also removes the changes that wait for the next frames. `ui_up`, `ui_down`, `ui_left` and `ui_right` move the focus. A modal menu, such as the Lampwarden title, gives the focus to its first button. A game of `phi run --rpc` also steps itself in its window, so its frames continue between the calls.
