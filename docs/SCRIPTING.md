@@ -53,6 +53,8 @@ export class PauseMenu extends Component {
 }
 ```
 
+Lampwarden has a full pause menu in `PauseMenu.ts`, with Resume, Settings, Restart and Title.
+
 `Game.quit()` sends a `quit` command, and the window closes after the frame. `Game.canQuit` is true only where the host can close the game, as in a desktop window. A page cannot close its tab, so on the web `Game.canQuit` is false, and `Game.quit()` does nothing there. Show a Quit button only when `Game.canQuit` is true.
 
 ### Scene Changes
@@ -79,6 +81,7 @@ export class TitleMenu extends Component {
 - The path must be a relative path in the project, without `..`. Rust checks it with the same rule as `scene.load` in RPC. A path outside the project, or a path that has no scene, gives a script error, and the scene does not change.
 - The scenes of a project are the `.scene.json` files in the folder of the entry scene. `phi build --web` puts the same files in the web build.
 - The text scale of the player, the input map and the post-process of `phi.toml` stay. The state of the components goes. The scripts do not load again, so the values of module variables stay.
+- Lampwarden starts at `scenes/title.scene.json`. Its `TitleMenu` starts the game scene, and the `PauseMenu` and the dawn, win and loss screens of `NightResult` go back to the title.
 
 ## Writing a Component
 
@@ -170,7 +173,7 @@ export class StatusDisplay extends Component {
 - `Theme` gives the default colours and sizes of new elements. Change it at the start of the game.
 - When the scripts reload, Rust removes all the elements that the scripts made.
 - The window title is the project name, and it does not change during a game. Show messages with `Text` elements.
-- The examples show their HUDs with these elements. See `StatusDisplay.ts` in Lampwarden, `PlayerHud.ts` in Neon Survivors and `CraftHud.ts` in Crystal Runner.
+- The examples show their HUDs with these elements. See `StatusDisplay.ts` in Lampwarden, `PlayerHud.ts` in Neon Survivors and `CraftHud.ts` in Crystal Runner. Lampwarden also names the controls of `Input.lastDevice` in `ControlHelp.ts`, and shows a prompt with a bar that fills while the player holds the light button in `LightPrompt.ts`.
 
 ### Buttons and Focus
 
@@ -266,7 +269,7 @@ Rust checks each interface command. A wrong kind, a property that does not exist
 
 ### The Same Game on Both Targets
 
-A replay gives the same input to the desktop and to a browser. Then it compares the states. CI does this with Lampwarden (`tests/web/replay.spec.ts`). Each of its 139,260 values is equal on both targets. These rules keep the two targets equal:
+A replay gives the same input to the desktop and to a browser. Then it compares the states. CI does this with Lampwarden (`tests/web/replay.spec.ts`). Each of its 134,693 values is equal on both targets. These rules keep the two targets equal:
 
 - **Fixed updates from the first update.** A replay gives the input of each fixed update (`ReplayInput::step_fixed`). It starts at the first update of the game. The frame time is different in each browser, so a replay never gives input for each frame.
 - **No other steps.** `Time.elapsed` counts the time of all the steps. If a page frame steps the game outside the replay, each value that reads `Time.elapsed` changes. An example is the height of a Gloom (`Math.sin(Time.elapsed * 3 + home.x)`). Thus a test page starts the game with `startStepped`, and the frames of the page do not step it.

@@ -45,7 +45,7 @@ phi run . --screenshot screenshot.png --frames 120
 cwebp -q 80 screenshot.png -o screenshot.webp
 ```
 
-The picture counts in the size limit, so use a lossy WebP. The Lampwarden picture is 22 kB.
+The picture counts in the size limit, so use a lossy WebP. The Lampwarden picture is 18 kB.
 
 ## Build the example
 
@@ -118,3 +118,13 @@ phi build --web . --out dist/web
 ```
 
 `phi build --web` compiles the engine from the copy of the repository that you installed `phi` from. So, keep that copy in the same place.
+
+The page shows a table of the controls from the input map in `phi.toml`. Give each action and axis a name for the player in an `[input.labels]` table. Without a label, the table shows the name from `phi.toml`, such as "Move x" for `move_x`. Lampwarden uses these labels:
+
+```toml
+[input.labels]
+light = "Hold to light a lamp"
+sprint = "Hold to sprint"
+move_x = "Move left and right"
+move_forward = "Move forward and back"
+```
