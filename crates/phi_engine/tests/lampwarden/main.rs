@@ -1,6 +1,7 @@
 //! Plays Lampwarden without a window, through the actions and axes in its `phi.toml`.
 
 mod game;
+mod replay;
 
 use std::collections::{HashMap, HashSet};
 

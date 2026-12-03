@@ -56,6 +56,10 @@ impl Game {
         }
     }
 
+    pub fn controls(&self) -> &ReplayInput {
+        &self.controls
+    }
+
     pub fn input(&mut self) -> &mut InputState {
         self.app.world.get_resource_mut::<InputState>().unwrap()
     }
