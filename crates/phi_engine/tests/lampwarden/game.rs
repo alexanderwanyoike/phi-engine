@@ -2,12 +2,15 @@
 
 use std::path::{Path, PathBuf};
 
+use std::collections::{HashMap, HashSet};
+
 use phi_core::{App, Entity, Name, Tag, Transform3D, Vec2, Vec3};
-use phi_engine::ui::Anchor;
+use phi_engine::ui::{Anchor, ElementId, ElementProps, UiFocus, UiLayout, UiRect, UiTree};
 use phi_engine::{LoadedProject, ReplayInput};
-use phi_input::InputState;
+use phi_input::{GamepadButton, InputState, KeyCode, MouseButton};
 use phi_scene::{PointLight, ScriptComponents};
 use phi_script::ScriptRuntime;
+use phi_ui::UiViewport;
 use serde_json::Value;
 
 use crate::support::Screen;
@@ -17,6 +20,15 @@ pub const FRAME: f32 = 1.0 / 60.0;
 pub const LAMPS: [&str; 5] = ["Lamp1", "Lamp2", "Lamp3", "Lamp4", "Lamp5"];
 /// The scene of the courtyard, where the player plays the nights.
 pub const GAME_SCENE: &str = "scenes/main.scene.json";
+pub const TITLE_SCENE: &str = "scenes/title.scene.json";
+
+/// The device that a test uses to press a button of a menu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Device {
+    Keyboard,
+    Mouse,
+    Gamepad,
+}
 
 pub struct Game {
     pub app: App,
@@ -41,6 +53,18 @@ impl Game {
     pub fn start_with(change_scene: impl FnOnce(&mut App)) -> Self {
         let mut app = app_in(Some(GAME_SCENE));
         change_scene(&mut app);
+        Self::start_app(app)
+    }
+
+    /// Starts in the title scene.
+    pub fn from_title() -> Self {
+        Self::from_title_with(|_| {})
+    }
+
+    /// Starts in the title scene after the change, such as a host that can close the game.
+    pub fn from_title_with(change: impl FnOnce(&mut App)) -> Self {
+        let mut app = app_in(Some(TITLE_SCENE));
+        change(&mut app);
         Self::start_app(app)
     }
 
@@ -69,6 +93,95 @@ impl Game {
 
     pub fn input(&mut self) -> &mut InputState {
         self.app.world.get_resource_mut::<InputState>().unwrap()
+    }
+
+    /// Holds the key for one frame, and then releases it for one frame.
+    pub fn tap_key(&mut self, key: KeyCode) {
+        self.input().set_key(key, true);
+        self.run(FRAME);
+        self.input().set_key(key, false);
+        self.run(FRAME);
+    }
+
+    /// Holds the gamepad button for one frame, and then releases it for one frame.
+    pub fn tap_gamepad(&mut self, button: GamepadButton) {
+        self.input()
+            .set_gamepad_state(HashSet::from([button]), HashMap::new());
+        self.run(FRAME);
+        self.input()
+            .set_gamepad_state(HashSet::new(), HashMap::new());
+        self.run(FRAME);
+    }
+
+    /// Presses the button with this label on the screen: with the arrow keys and Enter, with
+    /// a click, or with the D-pad and the south button.
+    pub fn press(&mut self, label: &str, device: Device) {
+        let target = self
+            .button(label)
+            .unwrap_or_else(|| panic!("no {label:?} button in {}", self.screen()));
+        if device == Device::Mouse {
+            self.click(self.rect(target));
+            return;
+        }
+        for _ in 0..8 {
+            let focused = self.app.world.get_resource::<UiFocus>().unwrap().focused();
+            if focused == Some(target) {
+                break;
+            }
+            let is_below = focused.is_none_or(|id| self.rect(target).y > self.rect(id).y);
+            match (device, is_below) {
+                (Device::Gamepad, true) => self.tap_gamepad(GamepadButton::DPadDown),
+                (Device::Gamepad, false) => self.tap_gamepad(GamepadButton::DPadUp),
+                (_, true) => self.tap_key(KeyCode::Down),
+                (_, false) => self.tap_key(KeyCode::Up),
+            }
+        }
+        match device {
+            Device::Gamepad => self.tap_gamepad(GamepadButton::South),
+            _ => self.tap_key(KeyCode::Enter),
+        }
+    }
+
+    /// Moves the mouse to the centre of the rectangle, and presses and releases the left button.
+    pub fn click(&mut self, rect: UiRect) {
+        let viewport = *self.app.world.get_resource::<UiViewport>().unwrap();
+        let x = (rect.x + rect.width / 2.0) / viewport.width as f32 * 2.0 - 1.0;
+        let y = 1.0 - (rect.y + rect.height / 2.0) / viewport.height as f32 * 2.0;
+        self.input().set_mouse_ndc(Vec2::new(x, y));
+        self.input().set_mouse_button(MouseButton::Left, true);
+        self.run(FRAME);
+        self.input().set_mouse_button(MouseButton::Left, false);
+        self.run(FRAME);
+    }
+
+    /// The button with this label in the visible layers.
+    pub fn button(&self, label: &str) -> Option<ElementId> {
+        let tree = self.app.world.get_resource::<UiTree>().unwrap();
+        let has_label = |id: ElementId| {
+            tree.children(id).iter().any(|&child| {
+                matches!(&tree.get(child).unwrap().props, ElementProps::Text(text) if text.content == label)
+            })
+        };
+        let mut open: Vec<ElementId> = tree
+            .layers()
+            .filter(|(_, layer)| layer.visible)
+            .map(|(id, _)| id)
+            .collect();
+        while let Some(id) = open.pop() {
+            if matches!(tree.get(id).unwrap().props, ElementProps::Button(_)) && has_label(id) {
+                return Some(id);
+            }
+            open.extend(tree.children(id));
+        }
+        None
+    }
+
+    /// The rectangle of an element in the last layout, in physical pixels.
+    pub fn rect(&self, id: ElementId) -> UiRect {
+        let layout = self.app.world.get_resource::<UiLayout>().unwrap();
+        layout
+            .rect(id)
+            .unwrap_or_else(|| panic!("element {id:?} has no layout"))
     }
 
     pub fn walk(&mut self, x: f32, z: f32) {

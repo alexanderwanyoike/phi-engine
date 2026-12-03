@@ -4,6 +4,7 @@ mod game;
 mod replay;
 #[path = "../support/mod.rs"]
 mod support;
+mod title;
 
 use std::collections::{HashMap, HashSet};
 
