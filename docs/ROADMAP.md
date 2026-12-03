@@ -35,7 +35,7 @@ We harden Phi Engine by **building real games** at every milestone.
 - [ ] Texture & spritesheet support alongside analytical SDF shapes
 
 ## Milestone 2 — Dogfood Game #2: *Stylized 3D Arena* + Visual Editor
-- [x] 3D PBR pass in `phi_render` for the built-in meshes, with a directional light, point lights and a hemisphere ambient light (sharing the existing HDR bloom & color-grading pipeline!)
+- [x] 3D PBR pass in `phi_render` for the built-in meshes, with a directional light, point lights and a hemisphere ambient light. It uses the same HDR bloom and color grading passes as 2D
 - [ ] glTF 2.0 mesh & texture loader, directional shadows, clustered point and spot lights
 - [ ] `phi_physics`: Optional `rapier2d` and `rapier3d` plugins
 - [ ] `phi_editor`: Docked `egui` visual editor plugin (live viewport, hierarchy, inspector, bloom/saturation sliders, live TCP MCP attach)
