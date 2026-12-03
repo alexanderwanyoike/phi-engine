@@ -12,7 +12,7 @@ mod title;
 
 use std::collections::{HashMap, HashSet};
 
-use phi_core::{Vec2, Vec3};
+use phi_core::{Name, Vec2, Vec3};
 use phi_engine::LoadedProject;
 use phi_input::{GamepadAxis, GamepadButton, InputState, KeyCode};
 use phi_scene::Camera3D;
@@ -582,10 +582,18 @@ fn the_result_screens_count_the_lamps_and_the_nights_of_the_scene() {
         set_property(app, "Night", "glooms", 0.into());
         set_property(app, "Night", "extraGloomsEachNight", 0.into());
         set_property(app, "Night", "nights", 2.into());
+        let lamp = app
+            .world
+            .query::<Name>()
+            .into_iter()
+            .find_map(|(entity, name)| (name.0 == "Lamp5").then_some(entity))
+            .unwrap();
+        app.world.despawn(lamp);
     });
+    // The dawn comes after the fourth lamp, which is the last lamp of this scene.
     game.light_every_lamp();
     assert!(
-        game.message().contains("All 5 lamps burned until dawn"),
+        game.message().contains("All 4 lamps burned until dawn"),
         "{}",
         game.message()
     );
