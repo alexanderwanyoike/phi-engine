@@ -86,7 +86,9 @@ fn screenshot_adapter() -> Option<wgpu::Adapter> {
     let info = adapter.get_info();
     if cfg!(target_os = "macos") {
         assert_eq!(info.backend, wgpu::Backend::Metal);
-        if let Err(error) = pollster::block_on(adapter.request_device(&Default::default())) {
+        if let Err(error) =
+            pollster::block_on(adapter.request_device(&metal_probe_descriptor(adapter.limits())))
+        {
             println!("Metal could not open a default device: {error}. Only Basic screenshot checks run on this host.");
             return None;
         }
@@ -105,6 +107,22 @@ fn screenshot_adapter() -> Option<wgpu::Adapter> {
         info.name, info.backend, info.device_type
     );
     Some(adapter)
+}
+
+fn metal_probe_descriptor(_adapter_limits: wgpu::Limits) -> wgpu::DeviceDescriptor<'static> {
+    wgpu::DeviceDescriptor::default()
+}
+
+#[test]
+fn the_metal_probe_accepts_the_standard_inter_stage_limit() {
+    let adapter_limits = wgpu::Limits {
+        max_inter_stage_shader_variables: wgpu::Limits::downlevel_webgl2_defaults()
+            .max_inter_stage_shader_variables,
+        ..wgpu::Limits::default()
+    };
+    assert!(metal_probe_descriptor(adapter_limits.clone())
+        .required_limits
+        .check_limits(&adapter_limits));
 }
 
 fn compare(level: &str, scene: &str, pixels: Vec<u8>, failures: &mut Vec<String>) {
