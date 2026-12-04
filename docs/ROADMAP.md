@@ -9,7 +9,7 @@ Milestones (M1 to M5) group the features. Each milestone has a goal, exit criter
 - **Released:** v0.1.0, v0.2.0 and v0.3.0 are on `main`. Lampwarden plays on the Phi website.
 - **In development:**
   - Core development experience (M1). The current work is Install Phi with one command. Its PRD and HLDD are approved. It adds `install.sh`, `install.ps1` and the release files for each system. Then a developer can use `phi` without Rust.
-  - Renderer foundation (M2). The PRD and the HLDD are approved. The engine uses `wgpu` 30 (the first card), and the renderer draws from one `FrameDesc` that the extract step makes (the second card). On the desktop, a player can turn vsync off, set a frame limit and use fullscreen, and the game draws at the physical pixels of high-DPI displays. The next card adds `FrameStats`, the GPU timings and `phi run --bench`. A one-day trial chooses the shader composer.
+  - Renderer foundation (M2). The PRD and the HLDD are approved. The engine uses `wgpu` 30 (the first card), and the renderer draws from one `FrameDesc` that the extract step makes (the second card). On the desktop, a player can turn vsync off, set a frame limit and use fullscreen, and the game draws at the physical pixels of high-DPI displays. Each scene sets its own sky, ambient light and fog in an `Environment`, and RPC can change it while the game runs. The next card adds `FrameStats`, the GPU timings and `phi run --bench`. A one-day trial chooses the shader composer.
   - Website and guide (M1).
 - **Next:** Materials and shaders, Game assets and Editor core (M2), and UE4-level visuals (M3).
 - **Parked:** Multiplayer (M5), until the owner changes its phase.

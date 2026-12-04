@@ -1,21 +1,26 @@
 {
-  "version": 1,
+  "version": 2,
   "camera3d": {
     "position": [0.0, 7.2, 13.5],
     "target": [0.0, 1.2, 0.0],
     "up": [0.0, 1.0, 0.0],
     "fov_y_degrees": 50.0,
     "near": 0.1,
-    "far": 220.0,
-    "sky_zenith": { "r": 0.028, "g": 0.04, "b": 0.095, "a": 1.0 },
-    "sky_horizon": { "r": 0.095, "g": 0.075, "b": 0.17, "a": 1.0 }
+    "far": 220.0
   },
   "directional_light": {
     "direction": [-0.45, -0.78, -0.42],
     "color": { "r": 1.0, "g": 0.90, "b": 0.78, "a": 1.0 },
-    "intensity": 2.6,
+    "intensity": 2.6
+  },
+  "environment": {
+    "sky_zenith": { "r": 0.028, "g": 0.04, "b": 0.095, "a": 1.0 },
+    "sky_horizon": { "r": 0.095, "g": 0.075, "b": 0.17, "a": 1.0 },
+    "sky_horizon_glow": { "r": 0.108, "g": 0.036, "b": 0.162, "a": 1.0 },
     "sky_ambient": { "r": 0.16, "g": 0.25, "b": 0.46, "a": 1.0 },
-    "ground_ambient": { "r": 0.08, "g": 0.05, "b": 0.12, "a": 1.0 }
+    "ground_ambient": { "r": 0.08, "g": 0.05, "b": 0.12, "a": 1.0 },
+    "fog_color": { "r": 0.06, "g": 0.05, "b": 0.14, "a": 0.55 },
+    "fog_density": 0.016
   },
   "entities": [
     {

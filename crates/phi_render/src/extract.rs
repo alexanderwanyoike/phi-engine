@@ -3,18 +3,19 @@ use std::sync::Arc;
 
 use phi_core::{Time, Transform2D, Transform3D, World};
 use phi_scene::{
-    Camera2D, Camera3D, DirectionalLight, Mesh3D, PointLight, PostProcessSettings, Sprite2D,
+    Camera2D, Camera3D, DirectionalLight, Environment, Mesh3D, PointLight, PostProcessSettings,
+    Sprite2D,
 };
 use phi_ui::{UiDrawList, UiLayout};
 
 use crate::{
-    Camera2DDesc, Camera3DDesc, EnvironmentDesc, FrameDesc, MeshInstanceDesc, PointLightDesc,
-    SpriteDesc, SunDesc, UiFrameDesc,
+    Camera2DDesc, Camera3DDesc, FrameDesc, MeshInstanceDesc, PointLightDesc, SpriteDesc, SunDesc,
+    UiFrameDesc,
 };
 
 impl FrameDesc {
-    /// Reads what the frame shows from the world. A world with no camera, no sun or no
-    /// post-process settings gets the default of the scene for each.
+    /// Reads what the frame shows from the world. A world with no camera, no sun, no
+    /// environment or no post-process settings gets the default of the scene for each.
     pub fn extract(world: &World) -> Self {
         let camera_2d = resource_or_default::<Camera2D>(world);
         let camera_3d = resource_or_default::<Camera3D>(world);
@@ -23,6 +24,7 @@ impl FrameDesc {
             camera_2d: Camera2DDesc {
                 position: camera_2d.position,
                 half_height: camera_2d.half_height,
+                clear_color: camera_2d.clear_color,
                 show_grid: camera_2d.show_grid,
             },
             camera_3d: Camera3DDesc {
@@ -33,13 +35,7 @@ impl FrameDesc {
                 near: camera_3d.near,
                 far: camera_3d.far,
             },
-            environment: EnvironmentDesc {
-                clear_color: camera_2d.clear_color,
-                sky_zenith: camera_3d.sky_zenith,
-                sky_horizon: camera_3d.sky_horizon,
-                sky_ambient: sun.sky_ambient,
-                ground_ambient: sun.ground_ambient,
-            },
+            environment: resource_or_default::<Environment>(world),
             sun: SunDesc {
                 direction: sun.direction,
                 color: sun.color,

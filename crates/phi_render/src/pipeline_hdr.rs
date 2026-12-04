@@ -754,7 +754,7 @@ impl HdrPipeline {
             let load_op = if has_3d {
                 wgpu::LoadOp::Load
             } else {
-                let clear = frame.environment.clear_color;
+                let clear = frame.camera_2d.clear_color;
                 wgpu::LoadOp::Clear(wgpu::Color {
                     r: clear.r as f64,
                     g: clear.g as f64,

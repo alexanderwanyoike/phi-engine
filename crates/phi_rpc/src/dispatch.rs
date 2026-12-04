@@ -3,8 +3,8 @@ use phi_input::InputState;
 use phi_render::{with_current_frame, DisplayPatch, DisplaySettings, HeadlessRenderer};
 use phi_scene::{
     apply_scene_command, export_scene, load_scene_into_world, snapshot_entities, Camera2D,
-    Camera3D, PostProcessPatch, PostProcessSettings, ProjectPath, SceneCommand, SpawnEntityArgs,
-    SpawnMesh3DArgs, UpdateEntityArgs,
+    Camera3D, Environment, EnvironmentPatch, PostProcessPatch, PostProcessSettings, ProjectPath,
+    SceneCommand, SpawnEntityArgs, SpawnMesh3DArgs, UpdateEntityArgs,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -86,6 +86,11 @@ impl RpcDispatcher {
                     .get_resource::<PostProcessSettings>()
                     .copied()
                     .unwrap_or_default();
+                let environment = app
+                    .world
+                    .get_resource::<Environment>()
+                    .copied()
+                    .unwrap_or_default();
                 Ok(json!({
                     "frame": time.frame,
                     "elapsed_seconds": time.elapsed,
@@ -94,6 +99,7 @@ impl RpcDispatcher {
                     "camera2d": camera2d,
                     "camera3d": camera3d,
                     "post_process": post_process,
+                    "environment": environment,
                 }))
             }
             "scene.list" => {
@@ -152,6 +158,13 @@ impl RpcDispatcher {
                 let patch: PostProcessPatch =
                     serde_json::from_value(params).map_err(|e| format!("invalid patch: {e}"))?;
                 let res = apply_scene_command(&mut app.world, SceneCommand::SetPostProcess(patch))
+                    .map_err(|e| e.to_string())?;
+                serde_json::to_value(res).map_err(|e| e.to_string())
+            }
+            "render.environment" => {
+                let patch: EnvironmentPatch = serde_json::from_value(object_params(params))
+                    .map_err(|e| format!("invalid environment: {e}"))?;
+                let res = apply_scene_command(&mut app.world, SceneCommand::SetEnvironment(patch))
                     .map_err(|e| e.to_string())?;
                 serde_json::to_value(res).map_err(|e| e.to_string())
             }

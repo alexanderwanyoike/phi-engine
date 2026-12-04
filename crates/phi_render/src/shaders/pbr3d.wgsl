@@ -10,6 +10,8 @@ struct Scene3DUniform {
     sun_color: vec4<f32>,
     sky_ambient: vec4<f32>,
     ground_ambient: vec4<f32>,
+    fog_color: vec4<f32>,
+    fog_params: vec4<f32>, // x: density
     point_light_count: u32,
     _pad0: u32,
     _pad1: u32,
@@ -179,11 +181,10 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
         color += vec3<f32>(0.12, 0.72, 1.15) * line * dist_fade * 0.65;
     }
 
-    // Subtle distance atmospheric fog into horizon color for depth
+    // Exponential distance fog, as the DistanceFog of Bevy (MIT or Apache 2.0). See Environment.
     let cam_dist = length(scene.camera_pos.xyz - in.world_pos);
-    let fog_t = 1.0 - exp(-cam_dist * 0.016);
-    let fog_color = vec3<f32>(0.06, 0.05, 0.14);
-    color = mix(color, fog_color, clamp(fog_t * 0.55, 0.0, 0.65));
+    let fog_t = 1.0 - exp(-cam_dist * scene.fog_params.x);
+    color = mix(color, scene.fog_color.rgb, clamp(fog_t * scene.fog_color.a, 0.0, 1.0));
 
     return vec4<f32>(max(color, vec3<f32>(0.0)), 1.0);
 }
