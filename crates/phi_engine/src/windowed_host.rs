@@ -193,7 +193,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     let drawn = with_frame(&mut self.app.world, |frame, fonts| {
                         renderer.render(frame, fonts)
                     });
-                    if let Some(Err(err)) = drawn {
+                    if let Err(err) = drawn {
                         tracing::warn!(%err, "Frame render error");
                     }
                 }

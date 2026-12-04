@@ -4,16 +4,17 @@ use phi_ui::UiFonts;
 use crate::FrameDesc;
 
 /// Gives `draw` the `FrameDesc` resource of the last extract step and the interface fonts of
-/// the world. The window host draws each frame with it. Returns `None` if the world has no
-/// `FrameDesc`.
+/// the world. Before the first tick the world has no `FrameDesc`, so `draw` gets the frame of
+/// the world as it is now.
 pub fn with_frame<T>(
     world: &mut World,
     draw: impl FnOnce(&FrameDesc, Option<&mut UiFonts>) -> T,
-) -> Option<T> {
+) -> T {
     lend_fonts(world, |world, fonts| {
-        world
-            .get_resource::<FrameDesc>()
-            .map(|frame| draw(frame, fonts))
+        match world.get_resource::<FrameDesc>() {
+            Some(frame) => draw(frame, fonts),
+            None => draw(&FrameDesc::extract(world), fonts),
+        }
     })
 }
 
