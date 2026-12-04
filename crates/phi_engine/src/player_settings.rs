@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use etcetera::base_strategy::BaseStrategy;
 use phi_core::World;
-use phi_render::{DisplayPatch, DisplaySettings};
+use phi_render::{DisplayPatch, DisplaySettings, RenderPreference, RenderSettings};
 use serde::Deserialize;
 
 use crate::project::ProjectError;
@@ -13,6 +13,14 @@ use crate::project::ProjectError;
 pub(crate) struct PlayerSettings {
     #[serde(default)]
     display: DisplayPatch,
+    #[serde(default)]
+    render: PlayerRenderSettings,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PlayerRenderSettings {
+    level: Option<RenderPreference>,
 }
 
 impl PlayerSettings {
@@ -38,6 +46,9 @@ impl PlayerSettings {
     pub(crate) fn apply(&self, world: &mut World) {
         self.display
             .apply(world.resource_or_default::<DisplaySettings>());
+        if let Some(level) = self.render.level {
+            world.resource_or_default::<RenderSettings>().level = level;
+        }
     }
 }
 

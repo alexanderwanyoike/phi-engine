@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use phi_audio::AudioStats;
-use phi_render::{with_current_frame, HeadlessRenderer};
+use phi_render::{with_current_frame, HeadlessRenderer, RenderPreference, RenderSettings};
 use phi_script::ScriptRuntime;
 use phi_ui::UiViewport;
 
@@ -44,13 +44,22 @@ pub fn init_logging() {
 
 /// Loads and runs a Phi game project directory (`phi.toml` + `scenes/` + `scripts/`).
 pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), ProjectError> {
+    run_project_with_level(project_dir, mode, None)
+}
+
+/// Runs a project with a level preference that takes precedence over its settings.
+pub fn run_project_with_level(
+    project_dir: impl AsRef<Path>,
+    mode: RunMode,
+    level: Option<RenderPreference>,
+) -> Result<(), ProjectError> {
     init_logging();
     let project_dir = project_dir.as_ref();
     let project = LoadedProject::load(project_dir)?;
 
     match mode {
         #[cfg(feature = "live_tools")]
-        RunMode::McpStdio => live_tools::run_mcp_stdio(&project, project_dir)?,
+        RunMode::McpStdio => live_tools::run_mcp_stdio(&project, project_dir, level)?,
         RunMode::Screenshot {
             output_path,
             frames,
@@ -62,7 +71,7 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
                 height,
             } = project.window_config();
             let (width, height) = size.unwrap_or((width, height));
-            let mut app = project.build_app(true)?;
+            let mut app = project.build_desktop_app(true, level)?;
             // The scripts lay out their interface for the size of the picture.
             app.world
                 .resource_or_default::<UiViewport>()
@@ -77,12 +86,15 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
                 return Err(ProjectError::Script(error));
             }
 
-            let mut renderer = HeadlessRenderer::new(width, height)
-                .expect("failed to initialize headless renderer");
+            let forced = app
+                .world
+                .resource_or_default::<RenderSettings>()
+                .level
+                .forced();
+            let mut renderer = HeadlessRenderer::new_with_level(width, height, forced)?;
             with_current_frame(&mut app.world, |frame, fonts| {
                 renderer.render_to_png(frame, fonts, &output_path)
-            })
-            .expect("failed to render headless screenshot");
+            })?;
             let audio = app
                 .world
                 .get_resource::<AudioStats>()
@@ -99,12 +111,12 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
             );
         }
         RunMode::Windowed => {
-            let app = project.build_window_app()?;
+            let app = project.build_desktop_app(false, level)?;
             run_windowed(app, project.window_config());
         }
         #[cfg(feature = "live_tools")]
         RunMode::WindowedWithRpc => {
-            live_tools::run_rpc_window(&project, project_dir, project.window_config())?;
+            live_tools::run_rpc_window(&project, project_dir, project.window_config(), level)?;
         }
     }
 

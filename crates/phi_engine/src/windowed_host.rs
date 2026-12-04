@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use phi_core::{App, Vec2};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
-use phi_render::{with_frame, FrameLimit, WindowedRenderer};
+use phi_render::{with_frame, FrameLimit, RenderSettings, WindowedRenderer};
 #[cfg(not(target_arch = "wasm32"))]
 use phi_render::{DisplaySettings, WindowMode};
 #[cfg(feature = "live_tools")]
@@ -122,7 +122,13 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
         );
         self.metrics.scale = window.scale_factor();
         let size = window.inner_size();
-        start_renderer(Arc::clone(&window), self.proxy.clone());
+        let forced = self
+            .app
+            .world
+            .resource_or_default::<RenderSettings>()
+            .level
+            .forced();
+        start_renderer(Arc::clone(&window), self.proxy.clone(), forced);
         self.window = Some(window);
         self.resize(size);
         #[cfg(not(target_arch = "wasm32"))]

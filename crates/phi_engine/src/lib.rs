@@ -77,7 +77,7 @@ pub use project::{
 pub use project_sources::ProjectSources;
 pub use replay_input::ReplayInput;
 #[cfg(not(target_arch = "wasm32"))]
-pub use runner::{init_logging, run_project, RunMode};
+pub use runner::{init_logging, run_project, run_project_with_level, RunMode};
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
 pub use test_hook::{GameStopped, TestHook};
 pub use web_meta::WebMeta;
