@@ -111,6 +111,14 @@ flowchart LR
     D --> E[wgpu shader modules]
 ```
 
+## Pipeline Warm-up
+
+`HdrPipeline` makes the pipelines of the active render level before the renderer returns from initialization. `PipelineCatalog` stores the engine pipelines by pass, render level and output format. This includes the sky, meshes, grid, sprites, bloom, post-process and interface shapes. These pipelines cover all scenes on that renderer, so a scene change or a change to bloom does not need a new pipeline.
+
+The text pass also makes its first `TextRenderer` during initialization. [Glyphon 0.12](https://docs.rs/crate/glyphon/0.12.0/source/src/cache.rs) (MIT, Apache 2.0 or Zlib) stores pipelines by format, multisample state and depth state. More interface layers can allocate their own text renderers during play, but they use the same glyphon pipeline. This lets the text pass count actual pipeline creations rather than text renderer allocations.
+
+`HeadlessRenderer::frame_stats()` and `WindowedRenderer::frame_stats()` return a `FrameStats` value with `pipelines_made_during_play`. This cumulative count starts at zero after warm-up and covers the lifetime of a renderer. It includes pipeline creations by the engine and by the text pass. There is no disk cache. The test in `crates/phi_engine/tests/pipeline_warmup.rs` checks the count after every frame of 60 seconds of Lampwarden game time.
+
 ## Light Lists
 
 The 3D pass gives each mesh a short list of the point lights that reach it. The shader loop of a mesh runs only for the lights in its list. Thus a scene with many lights stays fast when each light reaches only a few meshes. This design comes from the Compatibility renderer of Godot Engine 4 (MIT, see [THIRD_PARTY.md](../THIRD_PARTY.md)). It needs no compute shaders and no storage buffers, so it works on each level, also on WebGL2.
