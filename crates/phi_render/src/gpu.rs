@@ -106,6 +106,17 @@ mod tests {
     use crate::RenderLevel;
 
     #[test]
+    fn the_primary_adapter_request_prefers_the_high_performance_gpu() {
+        let options = super::preferred_adapter_options(None);
+        assert_eq!(
+            options.power_preference,
+            wgpu::PowerPreference::HighPerformance
+        );
+        assert!(!options.force_fallback_adapter);
+        assert!(!options.apply_limit_buckets);
+    }
+
+    #[test]
     fn the_texture_size_limits_come_from_the_adapter() {
         let adapter = wgpu::Limits {
             max_texture_dimension_1d: 16384,
