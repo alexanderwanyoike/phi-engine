@@ -1,4 +1,6 @@
-use phi_render::{CaptureCallback, FrameDesc, FrameRenderer, FrameStats, RenderLevel};
+use phi_render::{
+    CaptureCallback, FrameDesc, FramePresentation, FrameRenderer, FrameStats, RenderLevel,
+};
 use phi_ui::UiFonts;
 use wasm_bindgen::{Clamped, JsCast};
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement, ImageData};
@@ -62,7 +64,7 @@ impl FrameRenderer for CpuCanvasRenderer {
         &mut self,
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
-    ) -> Result<(), Self::Error> {
+    ) -> Result<FramePresentation, Self::Error> {
         self.renderer.render(frame, fonts)?;
         let (width, height) = self.renderer.dimensions();
         let picture = ImageData::new_with_u8_clamped_array_and_sh(
@@ -73,7 +75,8 @@ impl FrameRenderer for CpuCanvasRenderer {
         .map_err(|error| CpuRenderError::Present(format!("create canvas image: {error:?}")))?;
         self.context
             .put_image_data(&picture, 0.0, 0.0)
-            .map_err(|error| CpuRenderError::Present(format!("draw canvas image: {error:?}")))
+            .map_err(|error| CpuRenderError::Present(format!("draw canvas image: {error:?}")))?;
+        Ok(FramePresentation::Submitted)
     }
 
     fn capture(

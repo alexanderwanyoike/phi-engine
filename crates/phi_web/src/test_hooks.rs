@@ -1,6 +1,8 @@
 //! The hooks of the browser tests. `phi build --web` leaves them out, and a test page builds
 //! the engine with the `test_hooks` feature (`scripts/build-web-test-hooks.sh`).
 
+use std::io::Cursor;
+
 use js_sys::{Promise, Uint8Array, JSON};
 use phi_engine::core::App;
 use phi_engine::render::{with_current_frame, FrameRenderer};
@@ -69,10 +71,21 @@ impl GameHandle {
                 renderer.capture(
                     frame,
                     fonts,
-                    Box::new(move |png| match png {
-                        Ok(png) => settle.resolve(&Uint8Array::from(png.as_slice())),
-                        Err(error) => {
-                            settle.reject(GameError::new(ErrorKind::Engine, error.to_string()))
+                    Box::new(move |image| {
+                        let png = image
+                            .map_err(|error| GameError::new(ErrorKind::Engine, error.to_string()))
+                            .and_then(|image| {
+                                let mut bytes = Cursor::new(Vec::new());
+                                image
+                                    .write_to(&mut bytes, image::ImageFormat::Png)
+                                    .map_err(|error| {
+                                        GameError::new(ErrorKind::Engine, error.to_string())
+                                    })?;
+                                Ok(bytes.into_inner())
+                            });
+                        match png {
+                            Ok(bytes) => settle.resolve(&Uint8Array::from(bytes.as_slice())),
+                            Err(error) => settle.reject(error),
                         }
                     }),
                 );

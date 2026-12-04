@@ -9,7 +9,10 @@ use crate::present_mode::present_mode;
 use crate::readback::Readback;
 use crate::surface_formats::SurfaceFormats;
 use crate::surface_frame::surface_frame;
-use phi_render::{DisplaySettings, FrameDesc, FrameStats, RenderLevel};
+use phi_render::{
+    DisplaySettings, FrameDesc, FramePresentation, FrameRenderer, FrameStats, RenderLevel,
+    RgbaImage,
+};
 
 use crate::{RenderCaps, RenderError};
 
@@ -196,16 +199,34 @@ impl WindowedRenderer {
         Ok(())
     }
 
+    /// Draws a frame without reporting the presentation outcome.
+    ///
+    /// # Errors
+    /// Returns the same errors as [`Self::present_frame`].
     pub fn render(
         &mut self,
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
     ) -> Result<(), RenderError> {
+        self.present_frame(frame, fonts).map(|_| ())
+    }
+
+    /// Draws a frame and reports whether it was submitted for presentation.
+    ///
+    /// An occluded surface gives [`FramePresentation::Skipped`].
+    ///
+    /// # Errors
+    /// Returns [`RenderError`] if surface acquisition or GPU work fails.
+    pub fn present_frame(
+        &mut self,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
+    ) -> Result<FramePresentation, RenderError> {
         self.status.check()?;
         let acquired = surface_frame(self.surface.get_current_texture());
         self.status.check()?;
         let Some(surface_texture) = acquired? else {
-            return Ok(());
+            return Ok(FramePresentation::Skipped);
         };
         let view = surface_texture
             .texture
@@ -217,7 +238,8 @@ impl WindowedRenderer {
             .render(&self.device, &self.queue, frame, fonts, &view);
         self.status.check()?;
         self.queue.present(surface_texture);
-        self.status.check()
+        self.status.check()?;
+        Ok(FramePresentation::Submitted)
     }
 
     /// Draws the frame into a texture of the size of the window, reads the texture back from
@@ -228,6 +250,20 @@ impl WindowedRenderer {
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
         done: impl FnOnce(Result<Vec<u8>, RenderError>) + wgpu::WasmNotSend + 'static,
+    ) {
+        FrameRenderer::capture(
+            self,
+            frame,
+            fonts,
+            Box::new(move |result| done(result.and_then(|image| png_file(&image)))),
+        );
+    }
+
+    pub(crate) fn capture_rgba(
+        &mut self,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
+        done: impl FnOnce(Result<RgbaImage, RenderError>) + wgpu::WasmNotSend + 'static,
     ) {
         let (width, height) = (self.config.width, self.config.height);
         let texture = self.device.create_texture(&wgpu::TextureDescriptor {
@@ -256,9 +292,7 @@ impl WindowedRenderer {
         self.queue.submit(Some(encoder.finish()));
         readback.read(move |pixels| {
             done(pixels.and_then(|pixels| {
-                let image = image::RgbaImage::from_raw(width, height, pixels)
-                    .ok_or(RenderError::ReadbackFailed)?;
-                png_file(&image)
+                RgbaImage::from_raw(width, height, pixels).ok_or(RenderError::ReadbackFailed)
             }));
         });
     }

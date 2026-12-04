@@ -1,5 +1,5 @@
 use phi_core::{Color, Transform2D, World};
-use phi_render::{FrameDesc, FrameRenderer, RenderLevel};
+use phi_render::{FrameDesc, RenderLevel};
 use phi_render_cpu::CpuRenderer;
 use phi_scene::{Camera2D, PostProcessSettings, Shape2D, Sprite2D};
 

@@ -1,5 +1,4 @@
 use std::sync::Arc;
-use std::time::Duration;
 
 use phi_core::{App, Vec2};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
@@ -44,6 +43,7 @@ use crate::host_error::HostError;
 use crate::host_event::HostEvent;
 use crate::host_listener::HostListener;
 use crate::key_input::key_input;
+use crate::presentation_clock::PresentationClock;
 use crate::quit_requested::quit_requested;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::renderer_start::start_opengl_renderer;
@@ -64,7 +64,7 @@ pub(crate) struct WindowedHost<L: HostListener> {
     window: Option<Arc<Window>>,
     renderer: Option<ActiveRenderer>,
     last_frame: Instant,
-    last_cpu_time: Option<Duration>,
+    presentation_clock: PresentationClock,
     metrics: WindowMetrics,
     focus: FocusPause,
     frames: FrameRequests,
@@ -107,7 +107,7 @@ impl<L: HostListener> WindowedHost<L> {
             window: None,
             renderer: None,
             last_frame: Instant::now(),
-            last_cpu_time: None,
+            presentation_clock: PresentationClock::default(),
             metrics: WindowMetrics {
                 size: PhysicalSize::new(config.width, config.height),
                 scale: 1.0,
@@ -234,10 +234,20 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     self.frames.set_visible(!occluded, window.as_ref());
                 }
             }
-            WindowEvent::KeyboardInput { event, .. } => {
+            WindowEvent::KeyboardInput {
+                event,
+                is_synthetic,
+                ..
+            } => {
                 if let PhysicalKey::Code(code) = event.physical_key {
                     let pressed = event.state == ElementState::Pressed;
-                    key_input(&mut self.app.world, code, pressed, event.repeat);
+                    key_input(
+                        &mut self.app.world,
+                        code,
+                        pressed,
+                        event.repeat,
+                        is_synthetic,
+                    );
                 }
             }
             WindowEvent::MouseInput { state, button, .. } => {
@@ -276,13 +286,6 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     .as_secs_f32()
                     .clamp(0.001, FrameLimit::LONGEST_FRAME_SECONDS);
                 self.last_frame = now;
-                if let Some(renderer) = self.renderer.as_mut() {
-                    if let Some(cpu_time) = self.last_cpu_time {
-                        renderer.record_frame_timing(interval, cpu_time);
-                    }
-                    self.app.world.insert_resource(renderer.stats());
-                }
-
                 #[cfg(feature = "live_tools")]
                 if let Some(rpc) = self.rpc_server.as_mut() {
                     rpc.poll(&mut self.app);
@@ -312,29 +315,35 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     let drawn = with_frame(&mut self.app.world, |frame, fonts| {
                         FrameRenderer::render(renderer, frame, fonts)
                     });
-                    if drawn.is_ok() {
-                        self.last_cpu_time = Some(now.elapsed());
-                    }
-                    if let Err(err) = drawn {
-                        let fatal = match &err {
-                            #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
-                            HostError::Graphics(error) => matches!(
-                                error,
-                                RenderError::DeviceLost(_)
-                                    | RenderError::SurfaceConfiguration(_)
-                                    | RenderError::GpuValidation(_)
-                                    | RenderError::GpuInternal(_)
-                                    | RenderError::GpuOutOfMemory(_)
-                            ),
-                            #[cfg(any(not(target_arch = "wasm32"), feature = "basic"))]
-                            HostError::CpuGraphics(_) => true,
-                            _ => false,
-                        };
-                        if fatal {
-                            self.handle_graphics_failure(event_loop, err);
-                            return;
+                    match drawn {
+                        Ok(outcome) => {
+                            if let Some((interval, cpu_time)) =
+                                self.presentation_clock.sample(outcome, now, Instant::now())
+                            {
+                                renderer.record_frame_timing(interval, cpu_time);
+                                self.app.world.insert_resource(renderer.stats());
+                            }
                         }
-                        tracing::warn!(%err, "Frame render error");
+                        Err(err) => {
+                            let fatal = match &err {
+                                HostError::Graphics(error) => matches!(
+                                    error,
+                                    RenderError::DeviceLost(_)
+                                        | RenderError::SurfaceConfiguration(_)
+                                        | RenderError::GpuValidation(_)
+                                        | RenderError::GpuInternal(_)
+                                        | RenderError::GpuOutOfMemory(_)
+                                ),
+                                #[cfg(not(target_arch = "wasm32"))]
+                                HostError::CpuGraphics(_) => true,
+                                _ => false,
+                            };
+                            if fatal {
+                                self.handle_graphics_failure(event_loop, err);
+                                return;
+                            }
+                            tracing::warn!(%err, "Frame render error");
+                        }
                     }
                 }
                 if let Some(window) = self.window.as_ref() {
@@ -437,7 +446,7 @@ impl<L: HostListener> WindowedHost<L> {
             self.app.world.insert_resource(stats);
         }
         self.last_frame = Instant::now();
-        self.last_cpu_time = None;
+        self.presentation_clock = PresentationClock::default();
         if let Some(window) = self.window.as_ref() {
             self.frames.next_frame(window.as_ref());
         }

@@ -1,7 +1,9 @@
 //! The renderer's debug overlay is independent of the game's interface.
 
+use std::time::Duration;
+
 use phi_core::App;
-use phi_render::{FrameDesc, FrameStats, FrameStatsOverlay, RenderLevel, RenderPlugin};
+use phi_render::{FrameDesc, FrameStats, FrameStatsOverlay, RenderInfo, RenderLevel, RenderPlugin};
 use phi_ui::{
     Element, ElementId, ElementProps, LayerProps, OwnerId, TextProps, UiColor, UiPlugin, UiTree,
 };
@@ -10,13 +12,12 @@ use phi_ui::{
 fn the_stats_overlay_is_hidden_until_toggled_and_keeps_game_layers() {
     let mut app = App::new();
     app.add_plugin(UiPlugin).add_plugin(RenderPlugin);
-    app.world.insert_resource(FrameStats {
-        fps: 60.0,
-        cpu_frame_ms: 12.0,
+    let mut stats = FrameStats::new(RenderInfo {
         level: RenderLevel::Standard,
         adapter: "Test GPU".to_owned(),
-        pipelines_made_during_play: 0,
     });
+    stats.record_timing(Duration::from_nanos(16_666_667), Duration::from_millis(12));
+    app.world.insert_resource(stats);
     let tree = app
         .world
         .get_resource_mut::<UiTree>()
