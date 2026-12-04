@@ -68,11 +68,12 @@ flowchart LR
 ```
 
 - **Extract step**: `RenderPlugin` adds `FrameDesc::extract` to `PostUpdate`. The systems of a stage run in the order that the plugins add them, so add `RenderPlugin` after `UiPlugin`. Then the frame has the draw list of the same tick. The project loader adds it last.
-- **Contents**: the 2D camera, the 3D camera, the environment (the clear colour, the sky colours and the ambient light), the sun, the point lights, the visible meshes, the visible sprites, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun or no post-process settings gets the defaults of `phi_scene`. Meshes, sprites and point lights with no transform are not in the frame.
+- **Contents**: the 2D camera, the 3D camera, the environment (the clear colour, the sky colours and the ambient light), the sun, the point lights, the visible meshes, the visible sprites, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and point lights with no transform are not in the frame. A frame with no mesh does not start the 3D pass.
+- **Differences from the HLDD sketch**: all 2D shapes are `Sprite2D` shapes today, so one `sprites` list holds them. The frame has no viewport yet. The size comes from the render targets, as before, until the display settings and the render scale need it.
 - **Order**: the sprites are in draw order, from the lowest `z` to the highest. A stable sort keeps the order of the world for sprites with the same `z`. The meshes and the point lights are in the order of the world. The 3D pass uses the first 16 point lights.
 - **No GPU types**: `FrameDesc` holds plain values, `glam` matrices and `cosmic_text` buffers. The tests in `crates/phi_render/tests/frame_desc.rs` build small worlds and check the frame with no GPU.
-- **Shared text**: `UiLayout` keeps each shaped text in an `Arc`. The frame holds the same `Arc`, so the extract step copies no text.
-- **Fonts**: `glyphon` needs `&mut FontSystem` to add glyphs to its atlas, so the fonts are not part of the frame. The renderers take a `FrameDesc` and the `UiFonts` as two values. `with_frame` lends a renderer the `FrameDesc` resource and the fonts of the world. The window host uses it for each frame.
+- **Shared text**: the frame holds the same `Arc` of each shaped text as `UiLayout` (see `UiFrameDesc::texts`).
+- **Fonts**: the fonts are not part of the frame (see `&mut UiFonts` in "Interface Text" below). The renderers take a `FrameDesc` and the `UiFonts` as two values. `with_frame` gives a renderer the `FrameDesc` resource and the fonts of the world. The window host uses it for each frame. Before the first tick the world has no `FrameDesc`, so `with_frame` gives the frame of the world as it is now. Thus the web test hook mode, which does not tick on its own, draws the loaded scene before the first step.
 - **Captures**: `render.capture`, `phi run --screenshot` and the `capture()` test hook use `with_current_frame`. It extracts the frame of the world as it is now, because an RPC request, an MCP tool or a test hook can change the world between two ticks, and the MCP mode does not tick until a tool steps it.
 - **World access**: in `phi_render`, only `extract.rs` and `with_frame.rs` use `World`. The passes, `HdrPipeline`, `HeadlessRenderer` and `WindowedRenderer` do not.
 
@@ -99,7 +100,7 @@ flowchart LR
 - **Other text errors**: a text area with no shaped text in the frame does not draw, and the other text areas still draw. Text in the draw list when the renderer gets no `UiFonts` does not draw. Each one is a text error in the status of the renderer.
 - **One version**: `phi_ui` and `glyphon` must use the same `cosmic-text` version. [ADR 0006](adr/0006-one-cosmic-text-version.md) gives the reason.
 - **Font license**: Hanken Grotesk uses the SIL Open Font License 1.1. `crates/phi_ui/fonts/OFL.txt` is next to the font files. A game can include the fonts, but the fonts must not be sold alone.
-- **`&mut UiFonts`**: `glyphon` needs `&mut FontSystem` to prepare text. Thus `HeadlessRenderer::render_to_rgba8`, `render_to_png`, `render_to_png_bytes`, `WindowedRenderer::render`, `WindowedRenderer::capture` and `HdrPipeline::render` take `Option<&mut UiFonts>` next to the `FrameDesc`.
+- **`&mut UiFonts`**: `glyphon` needs `&mut FontSystem` to prepare text, so the fonts are not part of the `FrameDesc`. Thus `HeadlessRenderer::render_to_rgba8`, `render_to_png`, `render_to_png_bytes`, `WindowedRenderer::render`, `WindowedRenderer::capture` and `HdrPipeline::render` take `Option<&mut UiFonts>` next to the `FrameDesc`.
 
 ### Screenshots at a Size
 
