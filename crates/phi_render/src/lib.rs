@@ -21,6 +21,7 @@ mod png_file;
 mod point_light_desc;
 mod present_mode;
 mod readback;
+mod render_caps;
 mod render_level;
 mod render_plugin;
 mod sprite_desc;
@@ -51,6 +52,7 @@ pub use light_list::{LightList, MAX_FRAME_POINT_LIGHTS, MAX_MESH_POINT_LIGHTS};
 pub use mesh_instance_desc::MeshInstanceDesc;
 pub use pipeline_hdr::HdrPipeline;
 pub use point_light_desc::PointLightDesc;
+pub use render_caps::RenderCaps;
 pub use render_level::{choose_level, Platform, Probe, RenderLevel};
 pub use render_plugin::RenderPlugin;
 pub use sprite_desc::SpriteDesc;
@@ -65,6 +67,8 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum RenderError {
+    #[error("the Basic CPU renderer is not available yet")]
+    BasicNotAvailable,
     #[error("no compatible GPU adapter found")]
     NoAdapter,
     #[error("failed to request GPU device: {0}")]

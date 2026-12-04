@@ -9,10 +9,11 @@ use crate::present_mode::present_mode;
 use crate::readback::Readback;
 use crate::surface_formats::SurfaceFormats;
 use crate::surface_frame::surface_frame;
-use crate::{FrameDesc, RenderError};
+use crate::{FrameDesc, RenderCaps, RenderError, RenderLevel};
 
 /// Interactive windowed renderer backed by `winit` + `wgpu`.
 pub struct WindowedRenderer {
+    caps: RenderCaps,
     surface: wgpu::Surface<'static>,
     device: wgpu::Device,
     queue: wgpu::Queue,
@@ -26,6 +27,13 @@ impl WindowedRenderer {
     ///
     /// docs/RENDERING.md (Graphics Start) gives the reason that this is a future.
     pub async fn new(window: Arc<winit::window::Window>) -> Result<Self, RenderError> {
+        Self::new_with_level(window, None).await
+    }
+
+    pub async fn new_with_level(
+        window: Arc<winit::window::Window>,
+        forced: Option<RenderLevel>,
+    ) -> Result<Self, RenderError> {
         let size = window.inner_size();
         let width = size.width.max(1);
         let height = size.height.max(1);
@@ -46,12 +54,13 @@ impl WindowedRenderer {
             })
             .await
             .map_err(|_| RenderError::NoAdapter)?;
-        crate::gpu::log_adapter(&adapter, "window");
+        let render_caps = RenderCaps::from_adapter(&adapter, forced)?;
+        crate::gpu::log_adapter(&adapter, &render_caps, "window");
 
         let (device, queue) = adapter
             .request_device(&crate::gpu::device_descriptor(
                 "phi_window_device",
-                &adapter,
+                &render_caps,
             ))
             .await?;
 
@@ -74,6 +83,7 @@ impl WindowedRenderer {
 
         let pipeline = HdrPipeline::new(&device, &queue, formats.view, width, height);
         Ok(Self {
+            caps: render_caps,
             surface,
             device,
             queue,
@@ -81,6 +91,10 @@ impl WindowedRenderer {
             formats,
             pipeline,
         })
+    }
+
+    pub fn caps(&self) -> &RenderCaps {
+        &self.caps
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {

@@ -5,10 +5,11 @@ use phi_ui::{UiFonts, UiStatus};
 use crate::pipeline_hdr::HdrPipeline;
 use crate::png_file::png_file;
 use crate::readback::Readback;
-use crate::{FrameDesc, RenderError};
+use crate::{FrameDesc, RenderCaps, RenderError, RenderLevel};
 
 /// Offscreen GPU renderer for RPC/MCP `render_capture_viewport`, headless CI, and visual verification.
 pub struct HeadlessRenderer {
+    caps: RenderCaps,
     device: wgpu::Device,
     queue: wgpu::Queue,
     pipeline: HdrPipeline,
@@ -23,15 +24,24 @@ impl HeadlessRenderer {
     pub const MIN_SIDE: u32 = 16;
 
     pub fn new(width: u32, height: u32) -> Result<Self, RenderError> {
+        Self::new_with_level(width, height, None)
+    }
+
+    pub fn new_with_level(
+        width: u32,
+        height: u32,
+        forced: Option<RenderLevel>,
+    ) -> Result<Self, RenderError> {
         let w = width.max(Self::MIN_SIDE);
         let h = height.max(Self::MIN_SIDE);
         let adapter = crate::gpu::headless_adapter().ok_or(RenderError::NoAdapter)?;
 
-        crate::gpu::log_adapter(adapter, "headless");
+        let caps = RenderCaps::from_adapter(adapter, forced)?;
+        crate::gpu::log_adapter(adapter, &caps, "headless");
 
-        let (device, queue) = pollster::block_on(adapter.request_device(
-            &crate::gpu::device_descriptor("phi_headless_device", adapter),
-        ))?;
+        let (device, queue) = pollster::block_on(
+            adapter.request_device(&crate::gpu::device_descriptor("phi_headless_device", &caps)),
+        )?;
 
         let format = wgpu::TextureFormat::Rgba8UnormSrgb;
         let pipeline = HdrPipeline::new(&device, &queue, format, w, h);
@@ -53,6 +63,7 @@ impl HeadlessRenderer {
         let output_view = output_texture.create_view(&wgpu::TextureViewDescriptor::default());
 
         Ok(Self {
+            caps,
             device,
             queue,
             pipeline,
@@ -61,6 +72,10 @@ impl HeadlessRenderer {
             width: w,
             height: h,
         })
+    }
+
+    pub fn caps(&self) -> &RenderCaps {
+        &self.caps
     }
 
     /// The text error of the last frame, if the interface pass could not draw all its text.

@@ -1,5 +1,7 @@
 //! The GPU adapter that all headless renderers in the process share, and the device that each renderer asks for.
 
+use crate::{RenderCaps, RenderError, RenderLevel};
+
 /// Gives the headless adapter of the process, or `None` if it has no adapter.
 ///
 /// The process chooses it once, and each renderer makes its own device from
@@ -44,9 +46,10 @@ fn choose_headless_adapter() -> Option<wgpu::Adapter> {
 }
 
 /// Logs the GPU that a renderer uses.
-pub(crate) fn log_adapter(adapter: &wgpu::Adapter, renderer: &str) {
+pub(crate) fn log_adapter(adapter: &wgpu::Adapter, caps: &RenderCaps, renderer: &str) {
     let info = adapter.get_info();
     tracing::info!(
+        level = ?caps.level,
         adapter = %info.name,
         backend = ?info.backend,
         "Initialized Phi {renderer} wgpu renderer"
@@ -56,12 +59,12 @@ pub(crate) fn log_adapter(adapter: &wgpu::Adapter, renderer: &str) {
 /// The device that a renderer asks for on this adapter.
 pub(crate) fn device_descriptor(
     label: &'static str,
-    adapter: &wgpu::Adapter,
+    caps: &RenderCaps,
 ) -> wgpu::DeviceDescriptor<'static> {
     wgpu::DeviceDescriptor {
         label: Some(label),
         required_features: wgpu::Features::empty(),
-        required_limits: required_limits(adapter.limits()),
+        required_limits: caps.limits.clone(),
         experimental_features: wgpu::ExperimentalFeatures::disabled(),
         memory_hints: wgpu::MemoryHints::Performance,
         trace: wgpu::Trace::Off,
@@ -71,8 +74,17 @@ pub(crate) fn device_descriptor(
 /// The device limits that a renderer asks for on an adapter with these limits.
 ///
 /// docs/adr/0004-webgl2-first-on-the-web.md gives the reason for the WebGL2 base.
-pub(crate) fn required_limits(adapter_limits: wgpu::Limits) -> wgpu::Limits {
-    wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter_limits)
+pub(crate) fn required_limits(
+    level: RenderLevel,
+    adapter_limits: wgpu::Limits,
+) -> Result<wgpu::Limits, RenderError> {
+    match level {
+        RenderLevel::Full => Ok(adapter_limits),
+        RenderLevel::Standard => {
+            Ok(wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter_limits))
+        }
+        RenderLevel::Basic => Err(RenderError::BasicNotAvailable),
+    }
 }
 
 #[cfg(test)]
