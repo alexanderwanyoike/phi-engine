@@ -123,3 +123,14 @@ fn a_scene_from_a_later_version_of_phi_is_an_error() {
         "{error}"
     );
 }
+
+#[test]
+fn a_value_with_the_wrong_type_gives_its_path_in_the_scene() {
+    let error = serde_json::from_str::<SceneDocument>(
+        r#"{ "version": 2, "environment": { "fog_density": "thick" } }"#,
+    )
+    .unwrap_err()
+    .to_string();
+
+    assert!(error.contains("environment.fog_density"), "{error}");
+}
