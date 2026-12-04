@@ -4,7 +4,7 @@ mod common;
 
 use common::Picture;
 use phi_core::App;
-use phi_render::HeadlessRenderer;
+use phi_render::{with_current_frame, HeadlessRenderer};
 use phi_ui::{
     DrawLayer, Element, ElementId, ElementProps, LayerProps, OwnerId, TextProps, TextSize, UiColor,
     UiDrawList, UiFonts, UiLayout, UiPlugin, UiRect, UiTextArea, UiTree, UiViewport,
@@ -50,8 +50,16 @@ fn render(app: &mut App, width: u32, height: u32) -> Picture {
     let mut renderer = HeadlessRenderer::new(width, height).expect("headless renderer");
     Picture {
         width,
-        pixels: renderer.render_to_rgba8(&mut app.world).expect("a frame"),
+        pixels: draw(&mut renderer, app),
     }
+}
+
+/// Draws the world of the app as it is now, with its fonts.
+fn draw(renderer: &mut HeadlessRenderer, app: &mut App) -> Vec<u8> {
+    with_current_frame(&mut app.world, |frame, fonts| {
+        renderer.render_to_rgba8(frame, fonts)
+    })
+    .expect("a frame")
 }
 
 fn text_rect(app: &App, index: usize) -> UiRect {
@@ -152,14 +160,10 @@ fn a_frame_without_the_fonts_draws_no_text_of_an_earlier_frame() {
     let scene = render(&mut scene_app, width, height);
     let mut app = text_app(width, height, &TOKENS);
     let mut renderer = HeadlessRenderer::new(width, height).expect("headless renderer");
-    renderer
-        .render_to_rgba8(&mut app.world)
-        .expect("a frame with text");
+    draw(&mut renderer, &mut app);
 
     app.world.remove_resource::<UiFonts>();
-    let pixels = renderer
-        .render_to_rgba8(&mut app.world)
-        .expect("a frame without the fonts");
+    let pixels = draw(&mut renderer, &mut app);
 
     assert!(
         pixels == scene.pixels,
@@ -185,7 +189,7 @@ fn a_text_area_with_no_shaped_text_is_a_text_error_of_the_renderer() {
     });
 
     let mut renderer = HeadlessRenderer::new(width, height).expect("headless renderer");
-    renderer.render_to_rgba8(&mut app.world).expect("a frame");
+    draw(&mut renderer, &mut app);
 
     let error = text_error(&renderer).unwrap_or_default();
     assert!(
@@ -243,14 +247,14 @@ fn a_frame_that_draws_all_its_text_clears_the_text_error() {
     let mut renderer = HeadlessRenderer::new(width, height).expect("headless renderer");
 
     app.world.insert_resource(with_unknown_text(&app));
-    renderer.render_to_rgba8(&mut app.world).expect("a frame");
+    draw(&mut renderer, &mut app);
     assert!(
         text_error(&renderer).is_some(),
         "no error for the unknown text"
     );
 
     app.world.insert_resource(good);
-    renderer.render_to_rgba8(&mut app.world).expect("a frame");
+    draw(&mut renderer, &mut app);
     assert_eq!(text_error(&renderer), None);
 }
 
@@ -261,7 +265,7 @@ fn text_with_no_fonts_is_a_text_error_of_the_renderer() {
     app.world.remove_resource::<UiFonts>();
 
     let mut renderer = HeadlessRenderer::new(width, height).expect("headless renderer");
-    renderer.render_to_rgba8(&mut app.world).expect("a frame");
+    draw(&mut renderer, &mut app);
 
     assert!(
         text_error(&renderer).is_some_and(|error| error.contains("UiFonts")),

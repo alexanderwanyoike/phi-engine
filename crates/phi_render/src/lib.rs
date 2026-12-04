@@ -30,6 +30,7 @@ mod ui_target;
 mod ui_text;
 mod ui_text_error;
 mod windowed;
+mod with_frame;
 
 pub use camera_2d_desc::Camera2DDesc;
 pub use camera_3d_desc::Camera3DDesc;
@@ -45,6 +46,7 @@ pub use sun_desc::SunDesc;
 pub use surface_frame_error::SurfaceFrameError;
 pub use ui_frame_desc::UiFrameDesc;
 pub use windowed::WindowedRenderer;
+pub use with_frame::{with_current_frame, with_frame};
 
 use thiserror::Error;
 
@@ -93,7 +95,7 @@ mod tests {
 
         let mut renderer = HeadlessRenderer::new(320, 180).expect("headless wgpu init");
         let pixels = renderer
-            .render_to_rgba8(&mut world)
+            .render_to_rgba8(&FrameDesc::extract(&world), None)
             .expect("render 2d frame");
         assert_eq!(pixels.len(), 320 * 180 * 4);
 
@@ -116,7 +118,9 @@ mod tests {
         world.insert_resource(PostProcessSettings::default());
         let mut renderer = HeadlessRenderer::new(32, 32).expect("headless wgpu init");
         let path = std::env::temp_dir().join(format!("phi-screenshot-{}.jpg", std::process::id()));
-        assert!(renderer.render_to_png(&mut world, &path).is_err());
+        assert!(renderer
+            .render_to_png(&FrameDesc::extract(&world), None, &path)
+            .is_err());
         let _ = std::fs::remove_file(&path);
     }
 
@@ -147,7 +151,7 @@ mod tests {
 
         let mut renderer = HeadlessRenderer::new(320, 180).expect("headless wgpu init");
         let pixels = renderer
-            .render_to_rgba8(&mut world)
+            .render_to_rgba8(&FrameDesc::extract(&world), None)
             .expect("render 3d frame");
         let center_idx = ((90 * 320) + 160) * 4;
         let (r, g, b) = (

@@ -1,5 +1,4 @@
 use bytemuck::{Pod, Zeroable};
-use phi_core::World;
 use phi_ui::{UiFonts, UiStatus};
 use wgpu::util::DeviceExt;
 
@@ -652,16 +651,17 @@ impl HdrPipeline {
         }
     }
 
-    /// Renders active 3D PBR meshes and/or 2D sprites through HDR + Mip-Chain Bloom +
-    /// ACES/Saturation color grading + the interface into `output_view`.
-    pub fn render_world(
+    /// Renders the 3D PBR meshes and the 2D sprites of the frame through HDR + Mip-Chain Bloom +
+    /// ACES/Saturation color grading + the interface into `output_view`. The interface text
+    /// needs the fonts. Without them, the interface pass draws only the shapes.
+    pub fn render(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        world: &mut World,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
         output_view: &wgpu::TextureView,
     ) {
-        let frame = FrameDesc::extract(world);
         let camera = &frame.camera_2d;
         let pp = &frame.post;
 
@@ -742,7 +742,7 @@ impl HdrPipeline {
             self.pass_3d.render(
                 &mut encoder,
                 queue,
-                &frame,
+                frame,
                 &self.targets.hdr_view,
                 &self.targets.depth_view,
                 aspect,
@@ -893,19 +893,9 @@ impl HdrPipeline {
             view: output_view,
             size: (self.targets.width, self.targets.height),
         };
-        // glyphon needs the font system mutably while it reads the frame, so the fonts leave the world for the pass.
-        let mut fonts = world.remove_resource::<UiFonts>();
-        let drawn = self.ui_pass.render(
-            device,
-            queue,
-            &mut encoder,
-            &frame.ui,
-            fonts.as_mut(),
-            target,
-        );
-        if let Some(fonts) = fonts {
-            world.insert_resource(fonts);
-        }
+        let drawn = self
+            .ui_pass
+            .render(device, queue, &mut encoder, &frame.ui, fonts, target);
         self.keep_text_error(drawn);
 
         queue.submit(Some(encoder.finish()));

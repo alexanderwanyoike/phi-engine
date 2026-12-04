@@ -1,6 +1,6 @@
 use phi_core::{App, Time};
 use phi_input::InputState;
-use phi_render::HeadlessRenderer;
+use phi_render::{with_current_frame, HeadlessRenderer};
 use phi_scene::{
     apply_scene_command, export_scene, load_scene_into_world, snapshot_entities, Camera2D,
     Camera3D, PostProcessPatch, PostProcessSettings, ProjectPath, SceneCommand, SpawnEntityArgs,
@@ -151,9 +151,10 @@ impl RpcDispatcher {
                 let args: CaptureArgs = serde_json::from_value(params)
                     .map_err(|e| format!("invalid capture args: {e}"))?;
                 let renderer = self.ensure_renderer()?;
-                let png = renderer
-                    .render_to_png_bytes(&mut app.world)
-                    .map_err(|e| e.to_string())?;
+                let png = with_current_frame(&mut app.world, |frame, fonts| {
+                    renderer.render_to_png_bytes(frame, fonts)
+                })
+                .map_err(|e| e.to_string())?;
                 let (width, height) = renderer.dimensions();
                 let out_path = self
                     .project

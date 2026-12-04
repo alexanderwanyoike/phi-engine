@@ -1,12 +1,11 @@
 use std::path::Path;
 
-use phi_core::World;
-use phi_ui::UiStatus;
+use phi_ui::{UiFonts, UiStatus};
 
 use crate::pipeline_hdr::HdrPipeline;
 use crate::png_file::png_file;
 use crate::readback::Readback;
-use crate::RenderError;
+use crate::{FrameDesc, RenderError};
 
 /// Offscreen GPU renderer for RPC/MCP `render_capture_viewport`, headless CI, and visual verification.
 pub struct HeadlessRenderer {
@@ -73,9 +72,13 @@ impl HeadlessRenderer {
         (self.width, self.height)
     }
 
-    pub fn render_to_rgba8(&mut self, world: &mut World) -> Result<Vec<u8>, RenderError> {
+    pub fn render_to_rgba8(
+        &mut self,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
+    ) -> Result<Vec<u8>, RenderError> {
         self.pipeline
-            .render_world(&self.device, &self.queue, world, &self.output_view);
+            .render(&self.device, &self.queue, frame, fonts, &self.output_view);
 
         let mut encoder = self
             .device
@@ -93,8 +96,12 @@ impl HeadlessRenderer {
         rx.recv().map_err(|_| RenderError::ReadbackFailed)?
     }
 
-    fn render_image(&mut self, world: &mut World) -> Result<image::RgbaImage, RenderError> {
-        let pixels = self.render_to_rgba8(world)?;
+    fn render_image(
+        &mut self,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
+    ) -> Result<image::RgbaImage, RenderError> {
+        let pixels = self.render_to_rgba8(frame, fonts)?;
         image::RgbaImage::from_raw(self.width, self.height, pixels)
             .ok_or(RenderError::ReadbackFailed)
     }
@@ -102,15 +109,20 @@ impl HeadlessRenderer {
     /// Saves the frame in the format of the file name. Phi can encode only PNG files.
     pub fn render_to_png(
         &mut self,
-        world: &mut World,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
         path: impl AsRef<Path>,
     ) -> Result<(), RenderError> {
-        self.render_image(world)?.save(path)?;
+        self.render_image(frame, fonts)?.save(path)?;
         Ok(())
     }
 
     /// Renders a frame and returns it as a PNG file in memory.
-    pub fn render_to_png_bytes(&mut self, world: &mut World) -> Result<Vec<u8>, RenderError> {
-        png_file(&self.render_image(world)?)
+    pub fn render_to_png_bytes(
+        &mut self,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
+    ) -> Result<Vec<u8>, RenderError> {
+        png_file(&self.render_image(frame, fonts)?)
     }
 }

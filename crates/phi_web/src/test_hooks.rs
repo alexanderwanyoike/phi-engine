@@ -3,7 +3,7 @@
 
 use js_sys::{Promise, Uint8Array, JSON};
 use phi_engine::core::App;
-use phi_engine::render::WindowedRenderer;
+use phi_engine::render::{with_current_frame, WindowedRenderer};
 use phi_engine::script::ScriptRuntime;
 use phi_engine::{start_stepped_in_canvas, GameState, ReplayInput};
 use wasm_bindgen::prelude::*;
@@ -66,9 +66,13 @@ impl GameHandle {
     #[wasm_bindgen(unchecked_return_type = "Promise<Uint8Array>")]
     pub fn capture(&self) -> Promise {
         self.run_hook(|app, renderer, settle| {
-            renderer.capture(&mut app.world, move |png| match png {
-                Ok(png) => settle.resolve(&Uint8Array::from(png.as_slice())),
-                Err(error) => settle.reject(GameError::new(ErrorKind::Engine, error.to_string())),
+            with_current_frame(&mut app.world, |frame, fonts| {
+                renderer.capture(frame, fonts, move |png| match png {
+                    Ok(png) => settle.resolve(&Uint8Array::from(png.as_slice())),
+                    Err(error) => {
+                        settle.reject(GameError::new(ErrorKind::Engine, error.to_string()))
+                    }
+                });
             });
         })
     }
