@@ -3,6 +3,7 @@ use std::num::NonZeroU32;
 use serde::{Deserialize, Serialize};
 
 use crate::display_settings::DisplaySettings;
+use crate::window_mode::WindowMode;
 
 /// A change to some of the `DisplaySettings`. The settings file of the player and
 /// `render.set_display` of RPC give one. A missing value keeps its setting.
@@ -12,6 +13,7 @@ pub struct DisplayPatch {
     pub vsync: Option<bool>,
     /// `0` removes the frame limit.
     pub frame_limit: Option<u32>,
+    pub window_mode: Option<WindowMode>,
 }
 
 impl DisplayPatch {
@@ -31,11 +33,13 @@ mod tests {
 
     use super::DisplayPatch;
     use crate::display_settings::DisplaySettings;
+    use crate::window_mode::WindowMode;
 
     fn limited(vsync: bool, limit: u32) -> DisplaySettings {
         DisplaySettings {
             vsync,
             frame_limit: NonZeroU32::new(limit),
+            ..DisplaySettings::default()
         }
     }
 
@@ -45,7 +49,7 @@ mod tests {
 
         DisplayPatch {
             vsync: Some(false),
-            frame_limit: None,
+            ..DisplayPatch::default()
         }
         .apply(&mut settings);
 
@@ -57,8 +61,8 @@ mod tests {
         let mut settings = limited(true, 60);
 
         DisplayPatch {
-            vsync: None,
             frame_limit: Some(0),
+            ..DisplayPatch::default()
         }
         .apply(&mut settings);
 
@@ -71,14 +75,29 @@ mod tests {
         let mut settings = DisplaySettings {
             vsync: false,
             frame_limit: None,
+            ..DisplaySettings::default()
         };
 
         DisplayPatch {
-            vsync: None,
             frame_limit: Some(120),
+            ..DisplayPatch::default()
         }
         .apply(&mut settings);
 
         assert_eq!(settings, limited(false, 120));
+    }
+
+    #[test]
+    fn a_patch_changes_the_window_mode() {
+        let mut settings = limited(true, 60);
+
+        DisplayPatch {
+            window_mode: Some(WindowMode::Borderless),
+            ..DisplayPatch::default()
+        }
+        .apply(&mut settings);
+
+        assert_eq!(settings.window_mode, WindowMode::Borderless);
+        assert_eq!(settings.frame_limit, NonZeroU32::new(60));
     }
 }

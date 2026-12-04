@@ -149,6 +149,7 @@ mod tests {
         let game = DisplaySettings {
             vsync: false,
             frame_limit: NonZeroU32::new(90),
+            ..DisplaySettings::default()
         };
         let mut world = world_with(game);
 
@@ -166,6 +167,7 @@ mod tests {
         let mut world = world_with(DisplaySettings {
             vsync: false,
             frame_limit: NonZeroU32::new(90),
+            ..DisplaySettings::default()
         });
 
         read(

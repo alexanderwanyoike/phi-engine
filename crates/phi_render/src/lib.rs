@@ -20,6 +20,7 @@ mod ui_screen_uniform;
 mod ui_shape_instance;
 mod ui_text;
 mod ui_text_error;
+mod window_mode;
 mod windowed;
 
 pub use display_patch::DisplayPatch;
@@ -27,6 +28,7 @@ pub use display_settings::DisplaySettings;
 pub use headless::HeadlessRenderer;
 pub use pipeline_hdr::HdrPipeline;
 pub use surface_frame_error::SurfaceFrameError;
+pub use window_mode::WindowMode;
 pub use windowed::WindowedRenderer;
 
 use thiserror::Error;

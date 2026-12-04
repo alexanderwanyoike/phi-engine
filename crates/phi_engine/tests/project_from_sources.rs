@@ -141,6 +141,7 @@ fn the_display_table_of_phi_toml_gives_the_display_settings_of_the_game() {
     let settings = DisplaySettings {
         vsync: false,
         frame_limit: NonZeroU32::new(120),
+        ..DisplaySettings::default()
     };
     assert_eq!(app.world.get_resource::<DisplaySettings>(), Some(&settings));
 }
