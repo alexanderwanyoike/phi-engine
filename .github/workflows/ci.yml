@@ -148,9 +148,18 @@ jobs:
         run: yarn install --frozen-lockfile
       - name: Install Chromium for Playwright
         run: yarn playwright install --with-deps chromium
-      # This runs phi build --web examples/lampwarden, which fails above the size limit.
-      - name: Build Lampwarden for the web, check its size, and run the browser tests
-        run: yarn test:web
+      - name: Build Lampwarden for the web and report download sizes
+        shell: bash
+        run: |
+          {
+            echo '## Lampwarden web build'
+            echo
+            echo '```text'
+            yarn --silent test:web:build
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Run the browser tests
+        run: yarn test:web:browser
 
   # The release workflow runs only on a tag, so this job is its only check before a release tag.
   workflows:

@@ -12,7 +12,9 @@
     "format:check": "prettier --check .",
     "lint": "eslint .",
     "typecheck": "tsc && tsc -p tests/web && tsc -p crates/phi_cli/web",
-    "test:web": "cargo run --locked -q -p phi_cli -- build --web examples/lampwarden --out tests/web/page/build && scripts/build-web-test-hooks.sh tests/web/page/hooks && playwright test --config tests/web/playwright.config.ts",
+    "test:web": "yarn test:web:build && yarn test:web:browser",
+    "test:web:build": "cargo run --locked -q -p phi_cli -- build --web examples/lampwarden --out tests/web/page/build",
+    "test:web:browser": "scripts/build-web-test-hooks.sh tests/web/page/hooks && playwright test --config tests/web/playwright.config.ts",
     "measure:web-frame": "node tests/web/measureFrameWork.ts"
   },
   "devDependencies": {
