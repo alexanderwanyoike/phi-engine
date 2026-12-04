@@ -20,4 +20,5 @@ test('the engine of the web build has no test hooks', async () => {
   // The engine of the tests has the hooks, so the search can find them.
   expect(await hooksIn('hooks')).toEqual(HOOKS);
   expect(await hooksIn('build')).toEqual([]);
+  expect(await hooksIn('build/full')).toEqual([]);
 });
