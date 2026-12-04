@@ -54,12 +54,12 @@ impl UiFonts {
     }
 
     fn from_db(db: fontdb::Database) -> Self {
-        let face = FontRef::new(REGULAR)
+        let metrics = FontRef::new(REGULAR)
             .expect(BUNDLED)
             .metrics(Size::unscaled(), LocationRef::default());
-        let em = f32::from(face.units_per_em);
-        let cap_height = face.cap_height.expect(BUNDLED) / em;
-        let line_spacing = (face.ascent - face.descent + face.leading) / em;
+        let em = f32::from(metrics.units_per_em);
+        let cap_height = metrics.cap_height.expect(BUNDLED) / em;
+        let line_spacing = (metrics.ascent - metrics.descent + metrics.leading) / em;
 
         Self {
             system: FontSystem::new_with_locale_and_db(LOCALE.to_owned(), db),
