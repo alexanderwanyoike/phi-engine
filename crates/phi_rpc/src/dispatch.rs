@@ -1,6 +1,9 @@
 use phi_core::{App, Time};
 use phi_input::InputState;
-use phi_render::{with_current_frame, DisplayPatch, DisplaySettings, HeadlessRenderer};
+use phi_render::{
+    with_current_frame, DisplayPatch, DisplaySettings, HeadlessRenderer, RenderError, RenderInfo,
+    RenderPreference, RenderSettings,
+};
 use phi_scene::{
     apply_scene_command, export_scene, load_scene_into_world, snapshot_entities, Camera2D,
     Camera3D, Environment, EnvironmentPatch, PostProcessPatch, PostProcessSettings, ProjectPath,
@@ -16,6 +19,12 @@ use crate::project_folder::ProjectFolder;
 struct CaptureArgs {
     #[serde(default = "default_capture_name")]
     file_name: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RenderLevelArgs {
+    level: Option<RenderPreference>,
 }
 
 fn default_capture_name() -> String {
@@ -34,6 +43,8 @@ fn object_params(params: Value) -> Value {
 /// Stateful dispatcher executing Phi Engine's native JSON-RPC methods against an `App`.
 pub struct RpcDispatcher {
     renderer: Option<HeadlessRenderer>,
+    capture_preference: Option<RenderPreference>,
+    owns_render_info: bool,
     capture_width: u32,
     capture_height: u32,
     project: ProjectFolder,
@@ -43,19 +54,48 @@ impl RpcDispatcher {
     pub fn new(capture_width: u32, capture_height: u32, project: ProjectFolder) -> Self {
         Self {
             renderer: None,
+            capture_preference: None,
+            owns_render_info: false,
             capture_width,
             capture_height,
             project,
         }
     }
 
-    fn ensure_renderer(&mut self) -> Result<&mut HeadlessRenderer, String> {
-        if self.renderer.is_none() {
-            let r = HeadlessRenderer::new(self.capture_width, self.capture_height)
-                .map_err(|e| e.to_string())?;
+    fn ensure_renderer(
+        &mut self,
+        preference: RenderPreference,
+    ) -> Result<&mut HeadlessRenderer, String> {
+        if self.capture_preference != Some(preference) {
+            let r = HeadlessRenderer::new_with_level(
+                self.capture_width,
+                self.capture_height,
+                preference.forced(),
+            )
+            .map_err(|e| e.to_string())?;
             self.renderer = Some(r);
+            self.capture_preference = Some(preference);
         }
         Ok(self.renderer.as_mut().expect("renderer just initialized"))
+    }
+
+    fn render_level(&mut self, app: &mut App, args: RenderLevelArgs) -> Result<Value, String> {
+        let current = app.world.resource_or_default::<RenderSettings>().level;
+        let requested = args.level.unwrap_or(current);
+        if requested == RenderPreference::Basic {
+            return Err(RenderError::BasicNotAvailable.to_string());
+        }
+        let info = match app.world.get_resource::<RenderInfo>() {
+            Some(info) if !self.owns_render_info => info.clone(),
+            _ => {
+                let info = self.ensure_renderer(requested)?.caps().info();
+                app.world.insert_resource(info.clone());
+                self.owns_render_info = true;
+                info
+            }
+        };
+        app.world.resource_or_default::<RenderSettings>().level = requested;
+        Ok(json!({ "level": info.level, "adapter": info.adapter, "requested": requested }))
     }
 
     pub fn dispatch(
@@ -176,11 +216,24 @@ impl RpcDispatcher {
                 patch.apply(settings);
                 serde_json::to_value(*settings).map_err(|e| e.to_string())
             }
+            "render.level" => {
+                let args: RenderLevelArgs = serde_json::from_value(object_params(params))
+                    .map_err(|error| format!("invalid render level: {error}"))?;
+                self.render_level(app, args)
+            }
             "render.capture" => {
                 let params = object_params(params);
                 let args: CaptureArgs = serde_json::from_value(params)
                     .map_err(|e| format!("invalid capture args: {e}"))?;
-                let renderer = self.ensure_renderer()?;
+                let preference = app.world.resource_or_default::<RenderSettings>().level;
+                let is_headless =
+                    self.owns_render_info || app.world.get_resource::<RenderInfo>().is_none();
+                if is_headless {
+                    let info = self.ensure_renderer(preference)?.caps().info();
+                    app.world.insert_resource(info);
+                    self.owns_render_info = true;
+                }
+                let renderer = self.ensure_renderer(preference)?;
                 let png = with_current_frame(&mut app.world, |frame, fonts| {
                     renderer.render_to_png_bytes(frame, fonts)
                 })

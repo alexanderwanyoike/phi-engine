@@ -1,4 +1,4 @@
-use crate::{choose_level, Platform, Probe, RenderError, RenderLevel};
+use crate::{choose_level, Platform, Probe, RenderError, RenderInfo, RenderLevel};
 
 /// The GPU capabilities for the selected rendering level.
 #[derive(Debug, Clone)]
@@ -10,6 +10,13 @@ pub struct RenderCaps {
 }
 
 impl RenderCaps {
+    pub fn info(&self) -> RenderInfo {
+        RenderInfo {
+            level: self.level,
+            adapter: self.adapter.clone(),
+        }
+    }
+
     pub(crate) fn from_adapter(
         adapter: &wgpu::Adapter,
         forced: Option<RenderLevel>,

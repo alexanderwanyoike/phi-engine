@@ -2,6 +2,8 @@ use std::sync::Arc;
 
 use phi_core::{App, Vec2};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
+#[cfg(feature = "live_tools")]
+use phi_render::RenderPreference;
 use phi_render::{with_frame, FrameLimit, RenderSettings, WindowedRenderer};
 #[cfg(not(target_arch = "wasm32"))]
 use phi_render::{DisplaySettings, WindowMode};
@@ -53,6 +55,8 @@ pub(crate) struct WindowedHost<L: HostListener> {
     applied_window_mode: WindowMode,
     #[cfg(feature = "live_tools")]
     rpc_server: Option<RpcTcpServer>,
+    #[cfg(feature = "live_tools")]
+    applied_render_level: RenderPreference,
     /// False when only the test hooks step the game.
     #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
     takes_own_steps: bool,
@@ -66,6 +70,13 @@ impl<L: HostListener> WindowedHost<L> {
         proxy: EventLoopProxy<HostEvent>,
         listener: L,
     ) -> Self {
+        #[cfg(feature = "live_tools")]
+        let applied_render_level = app
+            .world
+            .get_resource::<RenderSettings>()
+            .copied()
+            .unwrap_or_default()
+            .level;
         Self {
             app,
             attributes,
@@ -86,6 +97,8 @@ impl<L: HostListener> WindowedHost<L> {
             applied_window_mode: WindowMode::Windowed,
             #[cfg(feature = "live_tools")]
             rpc_server: None,
+            #[cfg(feature = "live_tools")]
+            applied_render_level,
             #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
             takes_own_steps: true,
         }
@@ -140,6 +153,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             HostEvent::RendererReady(Ok(mut renderer)) => {
                 // The window can change size while the GPU device starts.
                 renderer.resize(self.metrics.size.width, self.metrics.size.height);
+                self.app.world.insert_resource(renderer.caps().info());
                 self.renderer = Some(*renderer);
                 self.last_frame = Instant::now();
                 if let Some(window) = self.window.as_ref() {
@@ -234,6 +248,10 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 if let Some(rpc) = self.rpc_server.as_mut() {
                     rpc.poll(&mut self.app);
                 }
+                #[cfg(feature = "live_tools")]
+                if self.apply_render_level() {
+                    return;
+                }
                 if self.takes_own_steps() {
                     self.app.tick(dt);
                     #[cfg(target_arch = "wasm32")]
@@ -309,7 +327,24 @@ impl<L: HostListener> WindowedHost<L> {
         }
         if quit_requested(&self.app.world) {
             event_loop.exit();
+        } else {
+            self.apply_render_level();
         }
+    }
+
+    /// A new level needs a new device with its own limits.
+    fn apply_render_level(&mut self) -> bool {
+        let requested = self.app.world.resource_or_default::<RenderSettings>().level;
+        if requested == self.applied_render_level {
+            return false;
+        }
+        let Some(window) = self.window.as_ref() else {
+            return false;
+        };
+        self.renderer.take();
+        self.applied_render_level = requested;
+        start_renderer(Arc::clone(window), self.proxy.clone(), requested.forced());
+        true
     }
 }
 
