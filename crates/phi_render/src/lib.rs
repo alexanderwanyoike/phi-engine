@@ -2,16 +2,26 @@
 //! mip-chain bloom, ACES filmic tonemapping, vibrance/saturation grading, interface elements,
 //! and headless PNG capture.
 
+mod camera_2d_desc;
+mod camera_3d_desc;
+mod environment_desc;
+mod extract;
+mod frame_desc;
 mod gpu;
 mod headless;
 mod mesh_gen;
+mod mesh_instance_desc;
 mod pass_3d;
 mod pipeline_hdr;
 mod png_file;
+mod point_light_desc;
 mod readback;
+mod sprite_desc;
+mod sun_desc;
 mod surface_formats;
 mod surface_frame;
 mod surface_frame_error;
+mod ui_frame_desc;
 mod ui_pass;
 mod ui_screen_uniform;
 mod ui_shape_instance;
@@ -19,9 +29,18 @@ mod ui_text;
 mod ui_text_error;
 mod windowed;
 
+pub use camera_2d_desc::Camera2DDesc;
+pub use camera_3d_desc::Camera3DDesc;
+pub use environment_desc::EnvironmentDesc;
+pub use frame_desc::FrameDesc;
 pub use headless::HeadlessRenderer;
+pub use mesh_instance_desc::MeshInstanceDesc;
 pub use pipeline_hdr::HdrPipeline;
+pub use point_light_desc::PointLightDesc;
+pub use sprite_desc::SpriteDesc;
+pub use sun_desc::SunDesc;
 pub use surface_frame_error::SurfaceFrameError;
+pub use ui_frame_desc::UiFrameDesc;
 pub use windowed::WindowedRenderer;
 
 use thiserror::Error;
