@@ -157,7 +157,7 @@ test('Play shows the progress in bytes, and then the game starts with the focus 
     await route.continue();
   });
   await countSteps(page);
-  await page.goto(LOADER);
+  await page.goto(`${LOADER}?level=standard`);
 
   await playButton(page).click();
 
