@@ -1,8 +1,7 @@
-use std::num::NonZeroU32;
-
 use serde::{Deserialize, Serialize};
 
 use crate::display_settings::DisplaySettings;
+use crate::frame_limit::FrameLimit;
 
 /// A change to some of the `DisplaySettings`. The settings file of the player and
 /// `render.set_display` of RPC give one. A missing value keeps its setting.
@@ -11,7 +10,7 @@ use crate::display_settings::DisplaySettings;
 pub struct DisplayPatch {
     pub vsync: Option<bool>,
     /// `0` removes the frame limit.
-    pub frame_limit: Option<u32>,
+    pub frame_limit: Option<FrameLimit>,
 }
 
 impl DisplayPatch {
@@ -20,22 +19,21 @@ impl DisplayPatch {
             settings.vsync = vsync;
         }
         if let Some(limit) = self.frame_limit {
-            settings.frame_limit = NonZeroU32::new(limit);
+            settings.frame_limit = limit;
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::num::NonZeroU32;
-
     use super::DisplayPatch;
     use crate::display_settings::DisplaySettings;
+    use crate::frame_limit::FrameLimit;
 
     fn limited(vsync: bool, limit: u32) -> DisplaySettings {
         DisplaySettings {
             vsync,
-            frame_limit: NonZeroU32::new(limit),
+            frame_limit: FrameLimit::from(limit),
         }
     }
 
@@ -58,11 +56,11 @@ mod tests {
 
         DisplayPatch {
             vsync: None,
-            frame_limit: Some(0),
+            frame_limit: Some(FrameLimit::NONE),
         }
         .apply(&mut settings);
 
-        assert_eq!(settings.frame_limit, None);
+        assert_eq!(settings.frame_limit, FrameLimit::NONE);
         assert!(settings.vsync);
     }
 
@@ -70,12 +68,12 @@ mod tests {
     fn a_patch_sets_a_new_frame_limit() {
         let mut settings = DisplaySettings {
             vsync: false,
-            frame_limit: None,
+            frame_limit: FrameLimit::NONE,
         };
 
         DisplayPatch {
             vsync: None,
-            frame_limit: Some(120),
+            frame_limit: Some(FrameLimit::from(120)),
         }
         .apply(&mut settings);
 

@@ -276,7 +276,7 @@ impl<L: HostListener> WindowedHost<L> {
             if let Some(renderer) = self.renderer.as_mut() {
                 renderer.set_vsync(settings.vsync);
             }
-            self.pacer.set_limit(settings.frame_limit);
+            self.pacer.set_limit(settings.frame_limit.per_second());
             self.display = settings;
         }
         self.pacer.wait();

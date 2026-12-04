@@ -235,10 +235,8 @@ impl RpcDispatcher {
 
 #[cfg(test)]
 mod tests {
-    use std::num::NonZeroU32;
-
     use phi_core::App;
-    use phi_render::DisplaySettings;
+    use phi_render::{DisplaySettings, FrameLimit};
     use serde_json::json;
 
     use super::RpcDispatcher;
@@ -264,7 +262,7 @@ mod tests {
 
         let settings = DisplaySettings {
             vsync: false,
-            frame_limit: NonZeroU32::new(120),
+            frame_limit: FrameLimit::from(120),
         };
         assert_eq!(app.world.get_resource::<DisplaySettings>(), Some(&settings));
         assert_eq!(result, serde_json::to_value(settings).unwrap());

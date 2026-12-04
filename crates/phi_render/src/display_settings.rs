@@ -1,6 +1,6 @@
-use std::num::NonZeroU32;
-
 use serde::{Deserialize, Serialize};
+
+use crate::frame_limit::FrameLimit;
 
 /// How the desktop window shows the frames of the game.
 ///
@@ -12,54 +12,31 @@ use serde::{Deserialize, Serialize};
 pub struct DisplaySettings {
     /// When true, each frame waits for a refresh of the display.
     pub vsync: bool,
-    /// The largest number of frames in each second. In a file, `0` means no limit.
-    #[serde(with = "frame_limit_number")]
-    pub frame_limit: Option<NonZeroU32>,
+    pub frame_limit: FrameLimit,
 }
 
 impl Default for DisplaySettings {
     fn default() -> Self {
         Self {
             vsync: true,
-            frame_limit: None,
+            frame_limit: FrameLimit::NONE,
         }
-    }
-}
-
-/// A TOML file has no null value, so `0` is no limit in files and in RPC.
-mod frame_limit_number {
-    use std::num::NonZeroU32;
-
-    use serde::{Deserialize, Deserializer, Serializer};
-
-    pub(super) fn serialize<S: Serializer>(
-        limit: &Option<NonZeroU32>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
-        serializer.serialize_u32(limit.map_or(0, NonZeroU32::get))
-    }
-
-    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
-        deserializer: D,
-    ) -> Result<Option<NonZeroU32>, D::Error> {
-        u32::deserialize(deserializer).map(NonZeroU32::new)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::num::NonZeroU32;
-
     use serde_json::json;
 
     use super::DisplaySettings;
+    use crate::frame_limit::FrameLimit;
 
     #[test]
     fn the_default_is_vsync_with_no_frame_limit() {
         let settings = DisplaySettings::default();
 
         assert!(settings.vsync);
-        assert_eq!(settings.frame_limit, None);
+        assert_eq!(settings.frame_limit, FrameLimit::NONE);
     }
 
     #[test]
@@ -68,7 +45,7 @@ mod tests {
             serde_json::from_value(json!({ "vsync": false, "frame_limit": 0 })).unwrap();
 
         assert!(!settings.vsync);
-        assert_eq!(settings.frame_limit, None);
+        assert_eq!(settings.frame_limit, FrameLimit::NONE);
         assert_eq!(serde_json::to_value(settings).unwrap()["frame_limit"], 0);
     }
 
@@ -78,7 +55,7 @@ mod tests {
             serde_json::from_value(json!({ "frame_limit": 120 })).unwrap();
 
         assert!(settings.vsync);
-        assert_eq!(settings.frame_limit, NonZeroU32::new(120));
+        assert_eq!(settings.frame_limit, FrameLimit::from(120));
     }
 
     #[test]

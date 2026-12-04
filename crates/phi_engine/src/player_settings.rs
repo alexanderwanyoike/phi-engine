@@ -91,11 +91,10 @@ fn folder_name(game_name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use std::num::NonZeroU32;
     use std::path::{Path, PathBuf};
 
     use phi_core::World;
-    use phi_render::DisplaySettings;
+    use phi_render::{DisplaySettings, FrameLimit};
 
     use super::{player_settings_file, PlayerSettings};
     use crate::project::ProjectError;
@@ -148,7 +147,7 @@ mod tests {
         let folder = folder("no-player-settings");
         let game = DisplaySettings {
             vsync: false,
-            frame_limit: NonZeroU32::new(90),
+            frame_limit: FrameLimit::from(90),
         };
         let mut world = world_with(game);
 
@@ -165,7 +164,7 @@ mod tests {
         let folder = folder("player-settings");
         let mut world = world_with(DisplaySettings {
             vsync: false,
-            frame_limit: NonZeroU32::new(90),
+            frame_limit: FrameLimit::from(90),
         });
 
         read(
@@ -177,7 +176,7 @@ mod tests {
 
         let settings = world.get_resource::<DisplaySettings>().unwrap();
         assert!(!settings.vsync);
-        assert_eq!(settings.frame_limit, None);
+        assert_eq!(settings.frame_limit, FrameLimit::NONE);
         let _ = std::fs::remove_dir_all(&folder);
     }
 
