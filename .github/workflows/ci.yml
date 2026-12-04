@@ -135,7 +135,7 @@ jobs:
         with:
           name: render-screenshots-${{ matrix.os }}
           path: ${{ runner.temp }}/render-screenshots
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   typescript:
     needs: changes
