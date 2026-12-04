@@ -136,7 +136,7 @@ The scripts and the scene loader do not use `SceneCommand` for each change:
 One window host (`windowed_host.rs`) runs the game on the desktop and in a browser. Only the start is different:
 
 * The desktop start (`desktop_start.rs`) opens an OS window and runs `EventLoop::run_app`.
-* The web start (`start_in_canvas` in `web_start.rs`) uses the canvas of the page and `EventLoop::spawn_app`, and returns at once. The page sets the size of the canvas. A page can start one game, because winit makes one event loop for each page.
+* The web start (`start_in_canvas` in `web_start.rs`) uses the canvas of the page and `EventLoop::spawn_app`, and returns at once. The page sets the size of the canvas. A page starts one game. Each engine attempt starts one event loop in its own WebAssembly instance.
 
 The renderer starts as a future (see [RENDERING.md](RENDERING.md#graphics-start)). An `EventLoopProxy` event gives it to the host when it is ready. On the desktop, the game starts then. On the web, the host submits a frame from the initial scene before it reports the start or steps the game's scripts. A `HostListener` gets the start and each error that stops the game. On the web, a script error stops the game, because a page has no script reload and a player has no console.
 

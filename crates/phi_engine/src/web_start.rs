@@ -11,8 +11,7 @@ use crate::window::WindowConfig;
 use crate::windowed_host::WindowedHost;
 
 /// Starts the game in the canvas of a page, and returns at once. The listener gets the start
-/// when the renderer submits its first frame. A page can start one game, because winit makes
-/// one event loop.
+/// when the renderer submits its first frame. Each engine instance can create one winit loop.
 pub fn start_in_canvas<L: HostListener + 'static>(
     app: App,
     config: WindowConfig,
