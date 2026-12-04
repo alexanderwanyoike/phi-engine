@@ -125,19 +125,16 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     self.frames.next_frame(window.as_ref());
                 }
                 self.listener.started();
+                #[cfg(feature = "live_tools")]
+                self.answer_rpc_requests(event_loop);
             }
             HostEvent::RendererReady(Err(err)) => {
                 self.listener.failed(HostError::Graphics(err));
                 event_loop.exit();
             }
             // A hidden window draws no frames, so the host answers each request when it comes.
-            // The game starts when its renderer is ready.
             #[cfg(feature = "live_tools")]
-            HostEvent::RpcRequest => {
-                if let (Some(rpc), Some(_)) = (self.rpc_server.as_mut(), self.renderer.as_ref()) {
-                    rpc.poll(&mut self.app);
-                }
-            }
+            HostEvent::RpcRequest => self.answer_rpc_requests(event_loop),
             #[cfg(target_arch = "wasm32")]
             HostEvent::Stop => event_loop.exit(),
             #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
@@ -263,6 +260,24 @@ impl<L: HostListener> WindowedHost<L> {
                 size.height,
                 window.scale_factor() as f32,
             );
+        }
+    }
+}
+
+#[cfg(feature = "live_tools")]
+impl<L: HostListener> WindowedHost<L> {
+    /// Answers the waiting RPC requests. The game starts when its renderer is ready, so the
+    /// requests wait until then. A request can quit the game, and a hidden window draws no
+    /// frame that would see the quit.
+    fn answer_rpc_requests(&mut self, event_loop: &ActiveEventLoop) {
+        if self.renderer.is_none() {
+            return;
+        }
+        if let Some(rpc) = self.rpc_server.as_mut() {
+            rpc.poll(&mut self.app);
+        }
+        if quit_requested(&self.app.world) {
+            event_loop.exit();
         }
     }
 }
