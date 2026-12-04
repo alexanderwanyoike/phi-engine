@@ -1,4 +1,4 @@
-use glam::{Vec2, Vec3};
+use glam::{DVec2, Vec2, Vec3};
 
 use crate::{
     clip::{clip_triangle, ClipVertex},
@@ -57,8 +57,25 @@ pub(crate) fn draw_triangle(
     }
 }
 
-fn edge(a: Vec2, b: Vec2, p: Vec2) -> f32 {
-    (b - a).perp_dot(p - a)
+struct EdgeEquation {
+    normal: DVec2,
+    constant: f64,
+}
+
+impl EdgeEquation {
+    fn new(a: Vec2, b: Vec2) -> Self {
+        let (a, b) = (a.as_dvec2(), b.as_dvec2());
+        // As in Mesa llvmpipe, shared endpoints give opposite coefficients when reversed.
+        // Double precision keeps cancellation small for thin triangles far from the origin.
+        Self {
+            normal: DVec2::new(a.y - b.y, b.x - a.x),
+            constant: a.perp_dot(b),
+        }
+    }
+
+    fn at(&self, point: DVec2) -> f64 {
+        self.normal.dot(point) + self.constant
+    }
 }
 
 fn draw_clipped_triangle(
@@ -71,8 +88,11 @@ fn draw_clipped_triangle(
     let [Some(a), Some(b), Some(c)] = triangle.map(|v| ScreenVertex::project(v, size)) else {
         return;
     };
-    let area = edge(a.screen, b.screen, c.screen);
-    if area.abs() < f32::EPSILON {
+    let ab = EdgeEquation::new(a.screen, b.screen);
+    let bc = EdgeEquation::new(b.screen, c.screen);
+    let ca = EdgeEquation::new(c.screen, a.screen);
+    let area = ab.at(c.screen.as_dvec2());
+    if area.abs() < f64::from(f32::EPSILON) {
         return;
     }
     let min = a.screen.min(b.screen).min(c.screen).floor().max(Vec2::ZERO);
@@ -82,13 +102,14 @@ fn draw_clipped_triangle(
     // Both windings are visible; the GPU pipeline has no back-face culling.
     for y in min.y as u32..max.y as u32 {
         for x in min.x as u32..max.x as u32 {
-            let point = Vec2::new(x as f32 + 0.5, y as f32 + 0.5);
-            let wa = edge(b.screen, c.screen, point) * inverse_area;
-            let wb = edge(c.screen, a.screen, point) * inverse_area;
-            let wc = edge(a.screen, b.screen, point) * inverse_area;
+            let point = DVec2::new(f64::from(x) + 0.5, f64::from(y) + 0.5);
+            let wa = bc.at(point) * inverse_area;
+            let wb = ca.at(point) * inverse_area;
+            let wc = ab.at(point) * inverse_area;
             if wa < 0.0 || wb < 0.0 || wc < 0.0 {
                 continue;
             }
+            let (wa, wb, wc) = (wa as f32, wb as f32, wc as f32);
             let z = a.depth * wa + b.depth * wb + c.depth * wc;
             let index = y as usize * scene.width as usize + x as usize;
             if !(0.0..=1.0).contains(&z) || z >= depth[index] {
