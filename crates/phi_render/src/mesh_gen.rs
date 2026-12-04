@@ -22,7 +22,7 @@ pub struct MeshData {
 }
 
 /// The smallest box that holds the primitive, as its lowest and its highest corner.
-pub fn primitive_bounds(shape: MeshShape3D) -> (Vec3, Vec3) {
+pub(crate) fn primitive_bounds(shape: MeshShape3D) -> (Vec3, Vec3) {
     match shape {
         MeshShape3D::Cube | MeshShape3D::Sphere | MeshShape3D::Cylinder => {
             (Vec3::splat(-0.5), Vec3::splat(0.5))
