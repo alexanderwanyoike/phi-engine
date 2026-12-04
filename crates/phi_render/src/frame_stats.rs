@@ -26,7 +26,11 @@ impl FrameStats {
             fps: 0.0,
             cpu_frame_ms: 0.0,
             level: info.level,
-            adapter: info.adapter,
+            adapter: if info.adapter.trim().is_empty() {
+                "Unavailable".to_owned()
+            } else {
+                info.adapter
+            },
             pipelines_made_during_play: 0,
         }
     }
