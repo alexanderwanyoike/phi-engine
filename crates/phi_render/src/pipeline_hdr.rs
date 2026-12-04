@@ -640,8 +640,7 @@ impl HdrPipeline {
     /// The number of pipelines made after warm-up.
     pub fn frame_stats(&self) -> FrameStats {
         FrameStats {
-            pipelines_made_during_play: self.catalog.pipelines_made_during_play()
-                + self.ui_pass.pipelines_made_during_play(),
+            pipelines_made_during_play: self.catalog.pipelines_made_during_play(),
         }
     }
 
