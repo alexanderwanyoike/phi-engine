@@ -121,4 +121,17 @@ mod tests {
         // The old limit holds the frame for 100 ms.
         assert!(start.elapsed() < Duration::from_millis(20));
     }
+
+    #[test]
+    fn the_same_limit_again_keeps_the_plan() {
+        // The window host gives the limit at each frame.
+        let mut pacer = FramePacer::new(NonZeroU32::new(10));
+        pacer.wait();
+        pacer.set_limit(NonZeroU32::new(10));
+        let start = Instant::now();
+
+        pacer.wait();
+
+        assert!(start.elapsed() >= Duration::from_millis(90));
+    }
 }
