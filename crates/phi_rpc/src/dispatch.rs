@@ -319,6 +319,21 @@ mod tests {
     }
 
     #[test]
+    fn render_stats_reports_the_active_level_and_adapter() {
+        use phi_render::{RenderInfo, RenderLevel};
+        let mut app = App::new();
+        app.world.insert_resource(RenderInfo {
+            level: RenderLevel::Full,
+            adapter: "Test GPU".to_owned(),
+        });
+        let result = dispatcher()
+            .dispatch(&mut app, "render.stats", json!({}))
+            .expect("render.stats returns the active renderer statistics");
+        assert_eq!(result["level"], "full");
+        assert_eq!(result["adapter"], "Test GPU");
+    }
+
+    #[test]
     fn render_level_reports_the_active_level_and_adapter() {
         use phi_render::{RenderInfo, RenderLevel};
         let mut app = App::new();
