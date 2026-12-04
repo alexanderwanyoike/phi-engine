@@ -80,6 +80,15 @@ impl SceneTargetConfig {
         Self { level, format }
     }
 
+    fn target_size(self, width: u32, height: u32) -> (u32, u32) {
+        let min = if self.level == RenderLevel::Full {
+            4
+        } else {
+            1
+        };
+        (width.max(min), height.max(min))
+    }
+
     fn bloom_levels(self) -> (u32, usize) {
         if self.level == RenderLevel::Full {
             (2, FULL_BLOOM_MIP_COUNT)
@@ -543,7 +552,7 @@ impl HdrPipeline {
             &bloom_bgl,
             &post_bgl,
             &pp_buf,
-            (width.max(4), height.max(4)),
+            target_config.target_size(width, height),
             target_config,
         );
 
@@ -594,8 +603,7 @@ impl HdrPipeline {
     }
 
     pub fn resize(&mut self, device: &wgpu::Device, width: u32, height: u32) {
-        let w = width.max(4);
-        let h = height.max(4);
+        let (w, h) = self.target_config.target_size(width, height);
         if self.targets.width == w && self.targets.height == h {
             return;
         }
