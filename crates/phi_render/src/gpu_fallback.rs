@@ -89,6 +89,19 @@ mod tests {
     }
 
     #[test]
+    fn a_surface_configuration_failure_tries_opengl() {
+        let result = pollster::block_on(try_backends(true, |backend| {
+            std::future::ready(match backend {
+                GpuBackend::Primary => Err(RenderError::SurfaceConfiguration(Box::new(
+                    RenderError::GpuValidation("unsupported queue family".to_string()),
+                ))),
+                GpuBackend::OpenGl => Ok(backend),
+            })
+        }));
+        assert_eq!(result.unwrap(), GpuBackend::OpenGl);
+    }
+
+    #[test]
     fn a_validation_error_is_not_a_backend_failure() {
         let mut attempts = Vec::new();
         let result = pollster::block_on(try_backends(true, |backend| {
