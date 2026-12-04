@@ -26,4 +26,12 @@ mod tests {
 
         assert_eq!(result.err(), Some(SurfaceFrameError::Lost));
     }
+
+    #[test]
+    fn a_window_that_cannot_be_seen_skips_the_frame_without_an_error() {
+        // wgpu 30 on Metal gives Occluded at once for a hidden window. wgpu 23 waited.
+        let result = surface_frame(wgpu::CurrentSurfaceTexture::Occluded);
+
+        assert!(result.is_ok(), "an error for each frame of a hidden window");
+    }
 }
