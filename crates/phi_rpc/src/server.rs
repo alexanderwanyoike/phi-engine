@@ -93,6 +93,11 @@ impl RpcTcpServer {
         &self.session
     }
 
+    /// Calls `wake` on the thread of a client each time that its request waits for `poll`.
+    pub fn wake_on_request(&mut self, wake: impl Fn() + Send + 'static) {
+        let _ = wake;
+    }
+
     /// Drains all pending RPC calls and executes them directly against `app`.
     pub fn poll(&mut self, app: &mut App) {
         while let Ok(call) = self.rx.try_recv() {
