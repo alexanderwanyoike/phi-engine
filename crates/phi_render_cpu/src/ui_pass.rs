@@ -46,6 +46,9 @@ pub(crate) fn draw(
 
 fn draw_shape(picture: &mut Pixmap, shape: &UiShape) {
     let r = shape.rect;
+    if r.width <= 0.0 || r.height <= 0.0 {
+        return;
+    }
     let Some(rect) = Rect::from_xywh(r.x, r.y, r.width, r.height) else {
         return;
     };
@@ -69,7 +72,9 @@ fn draw_shape(picture: &mut Pixmap, shape: &UiShape) {
                     rect.width() - 2.0 * width,
                     rect.height() - 2.0 * width,
                 ) {
-                    rounded_rect(&mut path, inner, (shape.corner_radius - width).max(0.0));
+                    if inner.width() > 0.0 && inner.height() > 0.0 {
+                        rounded_rect(&mut path, inner, (shape.corner_radius - width).max(0.0));
+                    }
                 }
             }
             path.finish()
