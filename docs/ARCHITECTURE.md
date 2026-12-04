@@ -58,7 +58,7 @@ While `Time::paused` is `Some`, a frame runs no `FixedUpdate` and the game time 
 
 Because `App::tick(dt)` is completely decoupled from OS windowing, the exact same engine runs in four modes:
 1. **Windowed Desktop Game** (`winit` + `wgpu` + QuickJS + `gilrs` + audio)
-2. **WebAssembly Browser Game** (`winit` web canvas + `wgpu` WebGL2 + native browser JS)
+2. **WebAssembly Browser Game** (`winit` canvas and native browser JS, with WebGL2 on Standard, WebGPU on Full or a 2D canvas on Basic)
 3. **Headless Dedicated Server** (planned: no renderer, no audio, only the simulation and the sockets)
 4. **Headless Agentic / CI Mode** (offscreen `wgpu` Vulkan/lavapipe + `phi_mcp` stdio server for live inspection, screenshots, and automated playtesting)
 
@@ -103,7 +103,7 @@ The scripts and the scene loader do not use `SceneCommand` for each change:
 
 | Subsystem | Desktop (Win / Mac / Linux) | WebAssembly (Browser) |
 | :--- | :--- | :--- |
-| Graphics | `wgpu` (Vulkan / DX12 / Metal, then OpenGL off macOS) | `wgpu` (WebGL2 first, WebGPU after tests on more devices) |
+| Graphics | `wgpu` (Vulkan / DX12 / Metal, then OpenGL off macOS), then Basic on the CPU | WebGL2 on Standard, WebGPU on Full or a CPU-rendered 2D canvas on Basic |
 | Windowing | `winit` | `winit` (`<canvas>`) |
 | Game Logic | TypeScript → JS in embedded QuickJS (`rquickjs`) | TypeScript → JS in browser's native JS engine (`wasm-bindgen`) |
 | Gamepads | `gilrs` | `gilrs`, which reads the browser Gamepad API. A browser shows a gamepad only after the player presses a button on it |
