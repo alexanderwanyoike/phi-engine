@@ -81,8 +81,12 @@ pub enum RenderError {
     },
     #[error("GPU device lost: {0}")]
     DeviceLost(String),
-    #[error("GPU device error: {0}")]
-    DeviceFailure(String),
+    #[error("GPU validation error: {0}")]
+    GpuValidation(String),
+    #[error("internal GPU error: {0}")]
+    GpuInternal(String),
+    #[error("GPU is out of memory: {0}")]
+    GpuOutOfMemory(String),
     #[error("the Basic CPU renderer is not available yet")]
     BasicNotAvailable,
     #[error("no compatible GPU adapter found")]
@@ -93,6 +97,8 @@ pub enum RenderError {
     NoSurfaceFrame(#[from] SurfaceFrameError),
     #[error("failed to create surface: {0}")]
     CreateSurface(#[from] wgpu::CreateSurfaceError),
+    #[error("failed to configure the window surface: {0}")]
+    SurfaceConfiguration(#[source] Box<RenderError>),
     #[error("the GPU adapter cannot draw to the window surface")]
     UnsupportedSurface,
     #[error("failed to save image: {0}")]
