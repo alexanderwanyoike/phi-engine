@@ -64,3 +64,39 @@ fn standard_draws_a_sprite_and_restores_the_picture_when_bloom_is_disabled() {
         "disabled bloom leaves no glow from the preceding frame"
     );
 }
+
+#[test]
+fn grading_the_black_background_does_not_create_bloom() {
+    let mut world = World::new();
+    world.insert_resource(Camera2D {
+        show_grid: false,
+        clear_color: Color::BLACK,
+        ..Default::default()
+    });
+    world.insert_resource(PostProcessSettings {
+        bloom_enabled: false,
+        bloom_intensity: 1.0,
+        bloom_threshold: 0.1,
+        bloom_knee: 0.0,
+        exposure: 1.0,
+        contrast: 0.5,
+        ..Default::default()
+    });
+    let mut frame = FrameDesc::extract(&world);
+    let mut renderer = HeadlessRenderer::new_with_level(160, 100, Some(RenderLevel::Standard))
+        .expect("Standard renderer");
+    let direct = renderer
+        .render_to_rgba8(&frame, None)
+        .expect("direct output");
+    frame.post.bloom_enabled = true;
+    let with_bloom = renderer
+        .render_to_rgba8(&frame, None)
+        .expect("bloom output");
+    assert!(
+        direct
+            .iter()
+            .zip(&with_bloom)
+            .all(|(&a, &b)| a.abs_diff(b) <= 1),
+        "bloom must not brighten a black background after grading"
+    );
+}
