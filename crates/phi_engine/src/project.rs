@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use phi_audio::AudioPlugin;
 use phi_core::App;
 use phi_input::{InputMap, InputPlugin};
+use phi_render::DisplaySettings;
 use phi_scene::{
     load_scene_into_world, PostProcessSettings, SceneDocument, SceneLibrary, SceneLoadError,
     ScenePlugin,
@@ -122,6 +123,8 @@ pub struct ProjectManifest {
     pub ui: UiMeta,
     #[serde(default)]
     pub web: WebMeta,
+    #[serde(default)]
+    pub display: DisplaySettings,
 }
 
 /// A project in memory: its manifest, its scenes and font files by path, and the place of its scripts.
@@ -227,7 +230,8 @@ impl LoadedProject {
                 headless: headless_audio,
             })
             .add_plugin(ScriptPlugin::new(self.scripts.clone()))
-            .insert_resource(SceneLibrary::new(self.scenes.clone()));
+            .insert_resource(SceneLibrary::new(self.scenes.clone()))
+            .insert_resource(self.manifest.display);
         load_scene_into_world(&mut app.world, self.entry_scene()?);
         Ok(app)
     }
