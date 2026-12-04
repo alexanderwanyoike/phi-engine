@@ -30,8 +30,12 @@ pub(crate) fn current_video_mode<M: VideoMode>(
     size: PhysicalSize<u32>,
     refresh_rate_millihertz: Option<u32>,
 ) -> Option<M> {
-    let _ = (modes, size, refresh_rate_millihertz);
-    todo!()
+    modes
+        .into_iter()
+        .filter(|mode| {
+            mode.size() == size && Some(mode.refresh_rate_millihertz()) == refresh_rate_millihertz
+        })
+        .max_by_key(VideoMode::bit_depth)
 }
 
 #[cfg(test)]
