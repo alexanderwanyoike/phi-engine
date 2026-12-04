@@ -2,7 +2,7 @@ use std::error::Error;
 
 use phi_ui::UiFonts;
 
-use crate::{FrameDesc, FrameStats, RenderLevel};
+use crate::{FrameDesc, FramePresentation, FrameStats, RenderLevel};
 
 /// Receives a PNG capture when the renderer has finished its readback.
 #[cfg(not(target_arch = "wasm32"))]
@@ -26,12 +26,15 @@ pub trait FrameRenderer {
     /// Returns the backend's error if the new size cannot be used.
     fn resize(&mut self, width: u32, height: u32) -> Result<(), Self::Error>;
 
-    /// Draws the frame using the supplied interface fonts.
+    /// Draws the frame using the supplied interface fonts and reports its presentation outcome.
     ///
     /// # Errors
     /// Returns the backend's error if it cannot draw the frame.
-    fn render(&mut self, frame: &FrameDesc, fonts: Option<&mut UiFonts>)
-        -> Result<(), Self::Error>;
+    fn render(
+        &mut self,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
+    ) -> Result<FramePresentation, Self::Error>;
 
     /// Draws the frame and gives `done` a PNG file or an error.
     /// A GPU readback in the browser can finish on a later frame.

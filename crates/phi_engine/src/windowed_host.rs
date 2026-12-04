@@ -1,5 +1,4 @@
 use std::sync::Arc;
-use std::time::Duration;
 
 use phi_core::{App, Vec2};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
@@ -32,6 +31,7 @@ use crate::host_error::HostError;
 use crate::host_event::HostEvent;
 use crate::host_listener::HostListener;
 use crate::key_input::key_input;
+use crate::presentation_clock::PresentationClock;
 use crate::quit_requested::quit_requested;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::renderer_start::start_opengl_renderer;
@@ -50,7 +50,7 @@ pub(crate) struct WindowedHost<L: HostListener> {
     window: Option<Arc<Window>>,
     renderer: Option<WindowedRenderer>,
     last_frame: Instant,
-    last_cpu_time: Option<Duration>,
+    presentation_clock: PresentationClock,
     metrics: WindowMetrics,
     focus: FocusPause,
     frames: FrameRequests,
@@ -90,7 +90,7 @@ impl<L: HostListener> WindowedHost<L> {
             window: None,
             renderer: None,
             last_frame: Instant::now(),
-            last_cpu_time: None,
+            presentation_clock: PresentationClock::default(),
             metrics: WindowMetrics {
                 size: PhysicalSize::new(config.width, config.height),
                 scale: 1.0,
@@ -154,21 +154,30 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             .forced();
         start_renderer(Arc::clone(&window), self.proxy.clone(), forced);
         self.window = Some(window);
-        self.resize(size);
+        let initialized = self.resize(size);
         #[cfg(not(target_arch = "wasm32"))]
-        self.apply_display_settings();
+        let initialized = initialized.and_then(|()| self.apply_display_settings());
+        if let Err(err) = initialized {
+            self.handle_graphics_failure(event_loop, err);
+        }
     }
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: HostEvent) {
         match event {
             HostEvent::RendererReady(Ok(mut renderer)) => {
                 // The window can change size while the GPU device starts.
-                renderer.resize(self.metrics.size.width, self.metrics.size.height);
-                self.app.world.insert_resource(renderer.caps().info());
-                self.app.world.insert_resource(renderer.frame_stats());
+                let resized = renderer.resize(self.metrics.size.width, self.metrics.size.height);
                 self.renderer = Some(*renderer);
+                if let Err(err) = resized {
+                    self.handle_graphics_failure(event_loop, err);
+                    return;
+                }
+                if let Some(renderer) = self.renderer.as_ref() {
+                    self.app.world.insert_resource(renderer.caps().info());
+                    self.app.world.insert_resource(renderer.frame_stats());
+                }
                 self.last_frame = Instant::now();
-                self.last_cpu_time = None;
+                self.presentation_clock = PresentationClock::default();
                 if let Some(window) = self.window.as_ref() {
                     self.frames.next_frame(window.as_ref());
                 }
@@ -202,7 +211,9 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             WindowEvent::Resized(new_size) => {
                 #[cfg(not(target_arch = "wasm32"))]
                 self.follow_window_mode();
-                self.resize(new_size);
+                if let Err(err) = self.resize(new_size) {
+                    self.handle_graphics_failure(event_loop, err);
+                }
             }
             // docs/RENDERING.md (High-Density Displays) gives the reason that the renderer waits
             // for the Resized event.
@@ -218,10 +229,20 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     self.frames.set_visible(!occluded, window.as_ref());
                 }
             }
-            WindowEvent::KeyboardInput { event, .. } => {
+            WindowEvent::KeyboardInput {
+                event,
+                is_synthetic,
+                ..
+            } => {
                 if let PhysicalKey::Code(code) = event.physical_key {
                     let pressed = event.state == ElementState::Pressed;
-                    key_input(&mut self.app.world, code, pressed, event.repeat);
+                    key_input(
+                        &mut self.app.world,
+                        code,
+                        pressed,
+                        event.repeat,
+                        is_synthetic,
+                    );
                 }
             }
             WindowEvent::MouseInput { state, button, .. } => {
@@ -250,20 +271,16 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             // The game starts when its renderer is ready.
             WindowEvent::RedrawRequested if self.renderer.is_some() => {
                 #[cfg(not(target_arch = "wasm32"))]
-                self.pace_frame();
+                if let Err(err) = self.pace_frame() {
+                    self.handle_graphics_failure(event_loop, err);
+                    return;
+                }
                 let now = Instant::now();
                 let interval = now - self.last_frame;
                 let dt = interval
                     .as_secs_f32()
                     .clamp(0.001, FrameLimit::LONGEST_FRAME_SECONDS);
                 self.last_frame = now;
-                if let Some(renderer) = self.renderer.as_mut() {
-                    if let Some(cpu_time) = self.last_cpu_time {
-                        renderer.record_frame_timing(interval, cpu_time);
-                    }
-                    self.app.world.insert_resource(renderer.frame_stats());
-                }
-
                 #[cfg(feature = "live_tools")]
                 if let Some(rpc) = self.rpc_server.as_mut() {
                     rpc.poll(&mut self.app);
@@ -293,30 +310,29 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     let drawn = with_frame(&mut self.app.world, |frame, fonts| {
                         FrameRenderer::render(renderer, frame, fonts)
                     });
-                    if drawn.is_ok() {
-                        self.last_cpu_time = Some(now.elapsed());
-                    }
-                    if let Err(err) = drawn {
-                        if matches!(err, RenderError::DeviceLost(_)) {
-                            #[cfg(not(target_arch = "wasm32"))]
-                            if renderer.can_fallback_after_device_loss() {
-                                if let Some(window) = self.window.as_ref() {
-                                    tracing::warn!(%err, "Primary device lost; trying OpenGL");
-                                    self.renderer.take();
-                                    start_opengl_renderer(Arc::clone(window), self.proxy.clone());
-                                    return;
-                                }
+                    match drawn {
+                        Ok(outcome) => {
+                            if let Some((interval, cpu_time)) =
+                                self.presentation_clock.sample(outcome, now, Instant::now())
+                            {
+                                renderer.record_frame_timing(interval, cpu_time);
+                                self.app.world.insert_resource(renderer.frame_stats());
                             }
-                            self.listener.failed(HostError::Graphics(err));
-                            event_loop.exit();
-                            return;
                         }
-                        if matches!(err, RenderError::DeviceFailure(_)) {
-                            self.listener.failed(HostError::Graphics(err));
-                            event_loop.exit();
-                            return;
+                        Err(err) => {
+                            if matches!(
+                                err,
+                                RenderError::DeviceLost(_)
+                                    | RenderError::SurfaceConfiguration(_)
+                                    | RenderError::GpuValidation(_)
+                                    | RenderError::GpuInternal(_)
+                                    | RenderError::GpuOutOfMemory(_)
+                            ) {
+                                self.handle_graphics_failure(event_loop, err);
+                                return;
+                            }
+                            tracing::warn!(%err, "Frame render error");
                         }
-                        tracing::warn!(%err, "Frame render error");
                     }
                 }
                 if let Some(window) = self.window.as_ref() {
@@ -341,17 +357,32 @@ impl<L: HostListener> WindowedHost<L> {
 
     /// Gives the renderer the size of the window in physical pixels, so that the picture is
     /// sharp at each display scale. Gives the interface the size and the display scale.
-    fn resize(&mut self, size: PhysicalSize<u32>) {
+    fn resize(&mut self, size: PhysicalSize<u32>) -> Result<(), RenderError> {
         if let Some(window) = self.window.as_ref() {
             self.frames
                 .set_size(size.width, size.height, window.as_ref());
         }
         self.metrics = self.metrics.with_size(size);
-        if let Some(renderer) = self.renderer.as_mut() {
-            renderer.resize(size.width, size.height);
-        }
         self.metrics
             .apply_to(self.app.world.resource_or_default::<UiViewport>());
+        if let Some(renderer) = self.renderer.as_mut() {
+            renderer.resize(size.width, size.height)?;
+        }
+        Ok(())
+    }
+
+    fn handle_graphics_failure(&mut self, event_loop: &ActiveEventLoop, error: RenderError) {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let (Some(renderer), Some(window)) = (self.renderer.as_ref(), self.window.as_ref()) {
+            if renderer.can_fallback_after_graphics_failure(&error) {
+                tracing::warn!(%error, "Primary rendering backend failed; trying OpenGL");
+                self.renderer.take();
+                start_opengl_renderer(Arc::clone(window), self.proxy.clone());
+                return;
+            }
+        }
+        self.listener.failed(HostError::Graphics(error));
+        event_loop.exit();
     }
 }
 
@@ -412,17 +443,18 @@ impl<L: HostListener> WindowedHost<L> {
             .unwrap_or_default()
     }
 
-    fn pace_frame(&mut self) {
-        self.apply_display_settings();
+    fn pace_frame(&mut self) -> Result<(), RenderError> {
+        self.apply_display_settings()?;
         self.pacer.wait();
+        Ok(())
     }
 
     /// Applies the display settings. The renderer and the pacer change only for a new value,
     /// so the host keeps a copy only of the window mode.
-    fn apply_display_settings(&mut self) {
+    fn apply_display_settings(&mut self) -> Result<(), RenderError> {
         let settings = self.display_settings();
         if let Some(renderer) = self.renderer.as_mut() {
-            renderer.set_vsync(settings.vsync);
+            renderer.set_vsync(settings.vsync)?;
         }
         self.pacer.set_limit(settings.frame_limit.per_second());
         if settings.window_mode != self.applied_window_mode {
@@ -431,6 +463,7 @@ impl<L: HostListener> WindowedHost<L> {
             }
             self.applied_window_mode = settings.window_mode;
         }
+        Ok(())
     }
 
     /// Puts a fullscreen change of the system or the player in the display settings, so that

@@ -18,7 +18,6 @@ use thiserror::Error;
 
 #[cfg(not(target_arch = "wasm32"))]
 use crate::project_sources::ProjectSources;
-use crate::web_meta::WebMeta;
 use crate::window::WindowConfig;
 
 /// The name of the manifest file of a project.
@@ -125,8 +124,6 @@ pub struct ProjectManifest {
     pub input: InputMap,
     #[serde(default)]
     pub ui: UiMeta,
-    #[serde(default)]
-    pub web: WebMeta,
     #[serde(default)]
     pub display: DisplaySettings,
     #[serde(default)]
@@ -278,6 +275,13 @@ mod tests {
     use super::*;
     use phi_render::RenderPreference;
     use phi_render_wgpu::RenderError;
+
+    #[test]
+    fn the_old_web_size_limit_does_not_stop_desktop_loading() {
+        let manifest = parse_manifest("[project]\nname = 'Test'\n[web]\nmax_gzip_kb = 2000\n")
+            .expect("the removed web setting does not affect game loading");
+        assert_eq!(manifest.project.name, "Test");
+    }
 
     #[test]
     fn asking_for_basic_before_the_cpu_renderer_exists_gives_a_project_error() {

@@ -79,7 +79,7 @@ The scripts and the scene loader do not use `SceneCommand` for each change:
 * The interface commands of the scripts change `UiTree` (see "Game Interface" below).
 * `Scene.change()` loads a scene from `SceneLibrary` at the start of the next frame (see "Projects in Memory" below).
 
-`render.set_display` of RPC changes the `DisplaySettings` resource of `phi_render` and uses no `SceneCommand`. The display settings belong to the window of the player, not to the scene, and `phi_scene` cannot use the types of `phi_render`. `render.level` reads `RenderInfo` and can change `RenderSettings`. The window host makes the GPU device for the new level and puts its active information in the world. The host also writes the `FrameStats` resource. `render.stats` reads it, and the extract step gives the renderer a separate debug layer in `FrameDesc` when the player enables the stats overlay.
+`render.set_display` of RPC changes the `DisplaySettings` resource of `phi_render` and uses no `SceneCommand`. The display settings belong to the window of the player, not to the scene, and `phi_scene` cannot use the types of `phi_render`. `render.level` reads `RenderInfo` and can change `RenderSettings`. The window host makes the GPU device for the new level and puts its active information in the world. The host also writes the `FrameStats` resource after it submits a frame for presentation. `render.stats` reads it, and the extract step gives the renderer a separate debug layer in `FrameDesc` when the player enables the stats overlay.
 
 ## Game Interface (`phi_ui`)
 
@@ -102,7 +102,7 @@ The scripts and the scene loader do not use `SceneCommand` for each change:
 
 | Subsystem | Desktop (Win / Mac / Linux) | WebAssembly (Browser) |
 | :--- | :--- | :--- |
-| Graphics | `wgpu` (Vulkan / DX12 / Metal) | `wgpu` (WebGL2 first, WebGPU after tests on more devices) |
+| Graphics | `wgpu` (Vulkan / DX12 / Metal, then OpenGL off macOS) | `wgpu` (WebGL2 first, WebGPU after tests on more devices) |
 | Windowing | `winit` | `winit` (`<canvas>`) |
 | Game Logic | TypeScript → JS in embedded QuickJS (`rquickjs`) | TypeScript → JS in browser's native JS engine (`wasm-bindgen`) |
 | Gamepads | `gilrs` | `gilrs`, which reads the browser Gamepad API. A browser shows a gamepad only after the player presses a button on it |
@@ -187,10 +187,10 @@ Each hook runs in the event loop of the page (`GameControl::run_test_hook`), so 
 * `game/scripts.js`: the minified Bun bundle, with the same options as the desktop. The command loads it in QuickJS first, so a `phi-engine` package of another script protocol stops the build.
 * `game/shim.js`: `COMMONJS_SHIM`, the same CommonJS globals that QuickJS gets.
 * `index.html`, `loader.js` and `loader.css`: the loader page (see below). The command writes the name of the game and a table of its controls from the input map into `index.html`. The name of each action and axis is its label in the `[input.labels]` table of `phi.toml`, such as "Hold to light a lamp" for `light`. An action or axis without a label shows its name, with `move_x` as "Move x".
-* `screenshot.webp`: the picture that the loader page shows before Play. The project gives it in its root folder, and the build stops if it is missing. The developer chooses a frame that shows the game. A frame at a fixed time can show a title or a dark start. The build also needs no graphics device, and a lossy WebP is much smaller than the lossless WebP that the `image` crate can write. The picture counts in the size limit.
+* `screenshot.webp`: the picture that the loader page shows before Play. The project gives it in its root folder, and the build stops if it is missing. The developer chooses a frame that shows the game. A frame at a fixed time can show a title or a dark start. The build also needs no graphics device, and a lossy WebP is much smaller than the lossless WebP that the `image` crate can write. The picture is part of the download.
 * `files.json`: the path and size of each other file. It also marks the folder as a web build, so a later build can replace it. The command does not write to a folder with other files.
 
-Before the build, the command checks for Bun 1.1.30 or later and the `phi-engine` package, and says what to install. A `phi` that compiles the engine also checks for `wasm-opt` and the `wasm-bindgen` version. After the build, it shows the gzip size of each file. It fails if the total is above `max_gzip_kb` in the `[web]` table of `phi.toml` (default 2000 kB).
+Before the build, the command checks for Bun 1.1.30 or later and the `phi-engine` package, and says what to install. A `phi` that compiles the engine also checks for `wasm-opt` and the `wasm-bindgen` version. After the build, it shows the gzip size of each file and the total. The build does not have a size limit. A web build of a project with the obsolete `max_gzip_kb` setting in the `[web]` table gives an error that tells the developer to remove the setting. Desktop game loading is unchanged. This removes the Rust `WebMeta` type and `ProjectManifest.web` field from the next engine release. Rust callers must remove references to them. CI puts the size report of the Lampwarden web build in the job summary of each PR, including the gzip size of the engine `.wasm` file and the total.
 
 ### Engine files
 

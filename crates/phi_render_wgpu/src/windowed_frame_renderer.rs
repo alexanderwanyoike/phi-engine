@@ -1,4 +1,6 @@
-use phi_render::{CaptureCallback, FrameDesc, FrameRenderer, FrameStats, RenderLevel};
+use phi_render::{
+    CaptureCallback, FrameDesc, FramePresentation, FrameRenderer, FrameStats, RenderLevel,
+};
 use phi_ui::UiFonts;
 
 use crate::{RenderError, WindowedRenderer};
@@ -11,16 +13,15 @@ impl FrameRenderer for WindowedRenderer {
     }
 
     fn resize(&mut self, width: u32, height: u32) -> Result<(), Self::Error> {
-        WindowedRenderer::resize(self, width, height);
-        Ok(())
+        WindowedRenderer::resize(self, width, height)
     }
 
     fn render(
         &mut self,
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
-    ) -> Result<(), Self::Error> {
-        WindowedRenderer::render(self, frame, fonts)
+    ) -> Result<FramePresentation, Self::Error> {
+        self.present_frame(frame, fonts)
     }
 
     fn capture(
