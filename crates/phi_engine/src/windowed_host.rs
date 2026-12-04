@@ -14,6 +14,8 @@ use winit::dpi::PhysicalSize;
 use winit::event::{ElementState, MouseButton, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
 use winit::keyboard::PhysicalKey;
+#[cfg(not(target_arch = "wasm32"))]
+use winit::window::Fullscreen;
 use winit::window::{Window, WindowAttributes, WindowId};
 
 use crate::focus_pause::FocusPause;
@@ -109,9 +111,13 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
         if self.window.is_some() {
             return;
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        let attributes = self.start_attributes();
+        #[cfg(target_arch = "wasm32")]
+        let attributes = self.attributes.clone();
         let window = Arc::new(
             event_loop
-                .create_window(self.attributes.clone())
+                .create_window(attributes)
                 .expect("failed to create OS window"),
         );
         self.scale_factor = window.scale_factor();
@@ -302,6 +308,27 @@ impl<L: HostListener> WindowedHost<L> {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl<L: HostListener> WindowedHost<L> {
+    /// A window for a fullscreen mode opens as borderless fullscreen, so the player sees no
+    /// window first. Exclusive fullscreen needs the display of the window, so it comes after
+    /// the window opens.
+    fn start_attributes(&mut self) -> WindowAttributes {
+        if self.display_settings().window_mode == WindowMode::Windowed {
+            return self.attributes.clone();
+        }
+        self.applied_window_mode = WindowMode::Borderless;
+        self.attributes
+            .clone()
+            .with_fullscreen(Some(Fullscreen::Borderless(None)))
+    }
+
+    fn display_settings(&self) -> DisplaySettings {
+        self.app
+            .world
+            .get_resource::<DisplaySettings>()
+            .copied()
+            .unwrap_or_default()
+    }
+
     fn pace_frame(&mut self) {
         self.apply_display_settings();
         self.pacer.wait();
@@ -310,12 +337,7 @@ impl<L: HostListener> WindowedHost<L> {
     /// Applies the display settings. The renderer and the pacer change only for a new value,
     /// so the host keeps a copy only of the window mode.
     fn apply_display_settings(&mut self) {
-        let settings = self
-            .app
-            .world
-            .get_resource::<DisplaySettings>()
-            .copied()
-            .unwrap_or_default();
+        let settings = self.display_settings();
         if let Some(renderer) = self.renderer.as_mut() {
             renderer.set_vsync(settings.vsync);
         }
