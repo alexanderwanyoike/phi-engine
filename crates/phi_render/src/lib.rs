@@ -12,6 +12,7 @@ mod frame_desc;
 mod frame_limit;
 mod frame_limit_error;
 mod gpu;
+mod gpu_fallback;
 mod headless;
 mod light_list;
 mod mesh_gen;
