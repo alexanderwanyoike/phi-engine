@@ -99,7 +99,7 @@ flowchart LR
 
 `phi_render` has the frame description, extraction, levels, display settings, statistics and the `FrameRenderer` trait. It builds without a GPU or window backend. `phi_render_wgpu` implements the Full and Standard levels. It contains `WindowedRenderer`, `HeadlessRenderer`, `HdrPipeline`, GPU errors and capabilities, render passes and the shader compiler.
 
-The window host uses the frame interface to draw the frame. The trait accepts shaped UI text and fonts without any GPU types. Captures use a callback that gives PNG data or an error, because a browser GPU readback can finish on a later frame. `phi_engine::render` continues to give access to both crates. `phi_engine::render_wgpu` identifies the GPU backend.
+The window host uses the frame interface to draw the frame. The trait accepts shaped UI text and fonts without any GPU types. Captures use a callback that gives RGBA pixels or an error, because a browser GPU readback can finish on a later frame. The existing screenshot entry points encode PNG. `phi_engine::render` continues to give access to both crates. `phi_engine::render_wgpu` identifies the GPU backend.
 
 CI builds `phi_render` alone and rejects GPU, glyphon, shader compiler and window dependencies in its dependency tree.
 
