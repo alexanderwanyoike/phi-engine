@@ -283,7 +283,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     if let Err(err) = drawn {
                         if matches!(err, RenderError::DeviceLost(_)) {
                             #[cfg(not(target_arch = "wasm32"))]
-                            if renderer.can_fallback_after_device_loss() {
+                            if renderer.can_fallback_after_device_loss(&err) {
                                 if let Some(window) = self.window.as_ref() {
                                     tracing::warn!(%err, "Primary device lost; trying OpenGL");
                                     self.renderer.take();
@@ -295,7 +295,12 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                             event_loop.exit();
                             return;
                         }
-                        if matches!(err, RenderError::DeviceFailure(_)) {
+                        if matches!(
+                            err,
+                            RenderError::GpuValidation(_)
+                                | RenderError::GpuInternal(_)
+                                | RenderError::GpuOutOfMemory(_)
+                        ) {
                             self.listener.failed(HostError::Graphics(err));
                             event_loop.exit();
                             return;

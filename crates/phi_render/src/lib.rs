@@ -82,8 +82,12 @@ pub enum RenderError {
     },
     #[error("GPU device lost: {0}")]
     DeviceLost(String),
-    #[error("GPU device error: {0}")]
-    DeviceFailure(String),
+    #[error("GPU validation error: {0}")]
+    GpuValidation(String),
+    #[error("internal GPU error: {0}")]
+    GpuInternal(String),
+    #[error("GPU is out of memory: {0}")]
+    GpuOutOfMemory(String),
     #[error("the Basic CPU renderer is not available yet")]
     BasicNotAvailable,
     #[error("no compatible GPU adapter found")]

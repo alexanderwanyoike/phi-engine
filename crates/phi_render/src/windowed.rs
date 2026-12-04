@@ -17,7 +17,7 @@ pub struct WindowedRenderer {
     caps: RenderCaps,
     status: DeviceStatus,
     #[cfg(not(target_arch = "wasm32"))]
-    primary_backend: bool,
+    backend: crate::gpu_fallback::GpuBackend,
     surface: wgpu::Surface<'static>,
     device: wgpu::Device,
     queue: wgpu::Queue,
@@ -65,8 +65,9 @@ impl WindowedRenderer {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn can_fallback_after_device_loss(&self) -> bool {
-        self.primary_backend && !cfg!(target_os = "macos")
+    pub fn can_fallback_after_device_loss(&self, error: &RenderError) -> bool {
+        self.backend
+            .can_fallback_after_loss(error, !cfg!(target_os = "macos"))
     }
 
     async fn new_on_backend(
@@ -119,6 +120,7 @@ impl WindowedRenderer {
             desired_maximum_frame_latency: 2,
         };
         surface.configure(&device, &config);
+        status.check()?;
 
         let pipeline = HdrPipeline::new_with_level(
             &device,
@@ -128,14 +130,17 @@ impl WindowedRenderer {
             height,
             render_caps.level,
         )?;
-        device.poll(wgpu::PollType::Poll)?;
         status.check()?;
         crate::gpu::log_adapter(&adapter, &render_caps, "window");
         Ok(Self {
             caps: render_caps,
             status,
             #[cfg(not(target_arch = "wasm32"))]
-            primary_backend: adapter.get_info().backend != wgpu::Backend::Gl,
+            backend: if adapter.get_info().backend == wgpu::Backend::Gl {
+                crate::gpu_fallback::GpuBackend::OpenGl
+            } else {
+                crate::gpu_fallback::GpuBackend::Primary
+            },
             surface,
             device,
             queue,
@@ -173,9 +178,10 @@ impl WindowedRenderer {
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
     ) -> Result<(), RenderError> {
-        self.device.poll(wgpu::PollType::Poll)?;
         self.status.check()?;
-        let Some(surface_texture) = surface_frame(self.surface.get_current_texture())? else {
+        let acquired = surface_frame(self.surface.get_current_texture());
+        self.status.check()?;
+        let Some(surface_texture) = acquired? else {
             return Ok(());
         };
         let view = surface_texture
@@ -186,8 +192,8 @@ impl WindowedRenderer {
             });
         self.pipeline
             .render(&self.device, &self.queue, frame, fonts, &view);
+        self.status.check()?;
         self.queue.present(surface_texture);
-        self.device.poll(wgpu::PollType::Poll)?;
         self.status.check()
     }
 

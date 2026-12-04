@@ -9,6 +9,10 @@ pub(crate) enum GpuBackend {
 }
 
 impl GpuBackend {
+    pub(crate) fn can_fallback_after_loss(self, error: &RenderError, allow_gl: bool) -> bool {
+        self == Self::Primary && allow_gl && matches!(error, RenderError::DeviceLost(_))
+    }
+
     pub(crate) fn mask(self) -> wgpu::Backends {
         let mask = match self {
             Self::Primary => wgpu::Backends::VULKAN | wgpu::Backends::METAL | wgpu::Backends::DX12,
@@ -27,7 +31,7 @@ where
 {
     match start(GpuBackend::Primary).await {
         Ok(renderer) => Ok(renderer),
-        Err(primary) if allow_gl => {
+        Err(primary) if allow_gl && !matches!(primary, RenderError::GpuValidation(_)) => {
             tracing::warn!(%primary, "Primary rendering backend failed; trying OpenGL");
             start(GpuBackend::OpenGl)
                 .await
