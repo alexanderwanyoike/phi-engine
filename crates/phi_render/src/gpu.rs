@@ -78,6 +78,7 @@ pub(crate) fn required_limits(adapter_limits: wgpu::Limits) -> wgpu::Limits {
 #[cfg(test)]
 mod tests {
     use super::required_limits;
+    use crate::RenderLevel;
 
     #[test]
     fn the_texture_size_limits_come_from_the_adapter() {
@@ -88,11 +89,24 @@ mod tests {
             ..wgpu::Limits::downlevel_webgl2_defaults()
         };
 
-        let limits = required_limits(adapter);
+        let limits = required_limits(RenderLevel::Standard, adapter).unwrap();
 
         assert_eq!(limits.max_texture_dimension_1d, 16384);
         assert_eq!(limits.max_texture_dimension_2d, 16384);
         assert_eq!(limits.max_texture_dimension_3d, 4096);
+    }
+
+    #[test]
+    fn full_uses_all_the_adapter_limits() {
+        let adapter = wgpu::Limits {
+            max_storage_buffers_per_shader_stage: 8,
+            max_compute_invocations_per_workgroup: 256,
+            ..wgpu::Limits::default()
+        };
+        assert_eq!(
+            required_limits(RenderLevel::Full, adapter.clone()).unwrap(),
+            adapter
+        );
     }
 
     #[test]
@@ -103,7 +117,7 @@ mod tests {
             ..wgpu::Limits::default()
         };
 
-        let limits = required_limits(adapter);
+        let limits = required_limits(RenderLevel::Standard, adapter).unwrap();
 
         assert_eq!(limits.max_storage_buffers_per_shader_stage, 0);
         assert_eq!(limits.max_compute_invocations_per_workgroup, 0);
@@ -117,13 +131,22 @@ mod tests {
             ..wgpu::Limits::downlevel_webgl2_defaults()
         };
 
-        assert!(required_limits(webgl2.clone()).check_limits(&webgl2));
+        assert!(required_limits(RenderLevel::Standard, webgl2.clone())
+            .unwrap()
+            .check_limits(&webgl2));
+    }
+
+    #[test]
+    fn basic_has_no_gpu_limits() {
+        assert!(required_limits(RenderLevel::Basic, wgpu::Limits::default()).is_err());
     }
 
     #[test]
     fn a_webgl2_adapter_can_give_the_required_limits() {
         let webgl2 = wgpu::Limits::downlevel_webgl2_defaults();
 
-        assert!(required_limits(webgl2.clone()).check_limits(&webgl2));
+        assert!(required_limits(RenderLevel::Standard, webgl2.clone())
+            .unwrap()
+            .check_limits(&webgl2));
     }
 }
