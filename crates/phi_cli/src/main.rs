@@ -343,6 +343,29 @@ mod tests {
     }
 
     #[test]
+    fn the_display_commands_change_the_display_settings() {
+        assert_eq!(
+            rpc_request("vsync", Some("off")),
+            Some(("render.set_display", json!({ "vsync": false })))
+        );
+        assert_eq!(
+            rpc_request("vsync", Some("on")),
+            Some(("render.set_display", json!({ "vsync": true })))
+        );
+        assert_eq!(
+            rpc_request("frame-limit", Some("120")),
+            Some(("render.set_display", json!({ "frame_limit": 120 })))
+        );
+    }
+
+    #[test]
+    fn a_display_command_without_a_correct_value_is_not_a_request() {
+        assert_eq!(rpc_request("vsync", Some("maybe")), None);
+        assert_eq!(rpc_request("vsync", None), None);
+        assert_eq!(rpc_request("frame-limit", Some("fast")), None);
+    }
+
+    #[test]
     fn the_project_option_can_come_after_the_command() {
         let args: Vec<String> = ["state", "--project", "game"].map(String::from).to_vec();
         let (project_dir, rest) = split_project(&args).unwrap();
