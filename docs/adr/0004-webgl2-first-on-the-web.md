@@ -1,6 +1,6 @@
 # ADR 0004: WebGL2 First on the Web
 
-- **Status**: Accepted
+- **Status**: Superseded by [ADR 0010](0010-select-the-browser-renderer-before-download.md)
 - **Date**: 2026-12-02
 
 ## Context

@@ -97,6 +97,11 @@ export default [
     },
   },
   {
+    // A recovered startup failure belongs in the console, not in the player's error panel.
+    files: ['crates/phi_cli/web/loader.js'],
+    rules: { 'no-console': ['error', { allow: ['warn'] }] },
+  },
+  {
     // Node runs the frame measurement with its type stripping, which needs the extension of
     // each relative import.
     files: ['tests/web/measureFrameWork.ts'],

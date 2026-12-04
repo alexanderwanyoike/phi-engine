@@ -130,6 +130,12 @@ test('Play shows the progress in bytes, and then the game starts with the focus 
   page,
   request,
 }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgent', { value: 'Test browser on Windows' });
+    Object.defineProperty(navigator, 'gpu', {
+      value: { requestAdapter: () => Promise.resolve({}) },
+    });
+  });
   const { files } = (await (await request.get('/build/files.json')).json()) as {
     files: { path: string; size: number }[];
   };
@@ -153,7 +159,7 @@ test('Play shows the progress in bytes, and then the game starts with the focus 
     await route.continue();
   });
   await countSteps(page);
-  await page.goto(LOADER);
+  await page.goto(`${LOADER}?level=standard`);
 
   await playButton(page).click();
 

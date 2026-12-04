@@ -6,6 +6,7 @@
 /** @typedef {typeof import('./phi_web.js')} WebEngine */
 /** @typedef {{ bindings: string, wasm: string }} EngineFiles */
 /** @typedef {{ path: string, size: number }} ListedFile */
+/** @typedef {Pick<Progress, 'add'>} DownloadProgress */
 
 /** The folder of the project files in the build. */
 const GAME_FOLDER = 'game/';
@@ -124,12 +125,13 @@ class Progress {
 
 /**
  * @param {string} path
+ * @param {AbortSignal} [signal]
  * @returns {Promise<Response>}
  */
-const request = async (path) => {
+const request = async (path, signal) => {
   let response;
   try {
-    response = await fetch(path);
+    response = await fetch(path, { signal });
   } catch (error) {
     throw gameError('missing-file', `${path}: ${asGameError(error).message}`);
   }
@@ -141,11 +143,12 @@ const request = async (path) => {
 
 /**
  * @param {string} path
- * @param {Progress} progress
+ * @param {DownloadProgress} progress
+ * @param {AbortSignal} [signal]
  * @returns {Promise<ArrayBuffer>}
  */
-const download = async (path, progress) => {
-  const response = await request(path);
+const download = async (path, progress, signal) => {
+  const response = await request(path, signal);
   if (!response.body) {
     const bytes = await response.arrayBuffer();
     progress.add(bytes.byteLength);
@@ -213,7 +216,7 @@ const runScripts = (sizes, progress) =>
 /**
  * @param {string} path
  * @param {Map<string, number>} sizes
- * @param {Progress} progress
+ * @param {DownloadProgress} progress
  * @returns {Promise<WebEngine>}
  */
 const importEngine = async (path, sizes, progress) => {
@@ -292,17 +295,24 @@ const engineFiles = (level) => {
  * @returns {Promise<{ engine: WebEngine } | { error: GameError }>}
  */
 const loadEngine = async (files, sizes, progress) => {
-  // Wait for both downloads before a retry so an old download cannot update the next progress.
-  const [engine, wasm] = await Promise.allSettled([
-    importEngine(files.bindings, sizes, progress),
-    download(files.wasm, progress),
-  ]);
-  if (engine.status === 'rejected') return { error: asGameError(engine.reason) };
-  if (wasm.status === 'rejected') return { error: asGameError(wasm.reason) };
+  const controller = new AbortController();
+  const { signal } = controller;
+  // A dynamic import can finish after the next attempt starts.
+  /** @type {DownloadProgress} */
+  const engineProgress = {
+    add(bytes) {
+      if (!signal.aborted) progress.add(bytes);
+    },
+  };
   try {
-    await engine.value.default({ module_or_path: wasm.value });
-    return { engine: engine.value };
+    const [engine, wasm] = await Promise.all([
+      importEngine(files.bindings, sizes, engineProgress),
+      download(files.wasm, engineProgress, signal),
+    ]);
+    await engine.default({ module_or_path: wasm });
+    return { engine };
   } catch (error) {
+    controller.abort();
     return { error: asGameError(error) };
   }
 };
@@ -372,6 +382,7 @@ const loadAndStart = async () => {
         replaceCanvas();
       }
     }
+    console.warn(`The ${level} renderer could not start. ${lastError.message}`);
   }
   throw lastError;
 };
