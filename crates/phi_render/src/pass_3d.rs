@@ -12,9 +12,10 @@ use crate::{FrameDesc, LightList, MAX_FRAME_POINT_LIGHTS, MAX_MESH_POINT_LIGHTS}
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const MAX_INSTANCES_3D: usize = 4_096;
 
+// The shader reads the light indices of a mesh from one vec4<u32>, and its light loop stops
+// at 16.
+const _: () = assert!(MAX_MESH_POINT_LIGHTS == 16);
 const LIGHT_INDEX_WORDS: usize = MAX_MESH_POINT_LIGHTS / 4;
-// The shader reads the light indices of a mesh from one vec4<u32>.
-const _: () = assert!(LIGHT_INDEX_WORDS == 4);
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
