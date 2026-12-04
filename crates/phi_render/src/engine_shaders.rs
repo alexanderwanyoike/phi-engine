@@ -1,6 +1,7 @@
 use crate::{RenderError, RenderLevel};
 
 pub(crate) struct EngineShaders {
+    pub(crate) level: RenderLevel,
     pub(crate) bloom: &'static str,
     pub(crate) grid: &'static str,
     pub(crate) pbr3d: &'static str,
@@ -12,6 +13,7 @@ pub(crate) struct EngineShaders {
 
 impl EngineShaders {
     const FULL: Self = Self {
+        level: RenderLevel::Full,
         bloom: include_str!(concat!(env!("OUT_DIR"), "/bloom-full.wgsl")),
         grid: include_str!(concat!(env!("OUT_DIR"), "/grid-full.wgsl")),
         pbr3d: include_str!(concat!(env!("OUT_DIR"), "/pbr3d-full.wgsl")),
@@ -21,6 +23,7 @@ impl EngineShaders {
         ui_shapes: include_str!(concat!(env!("OUT_DIR"), "/ui_shapes-full.wgsl")),
     };
     pub(crate) const STANDARD: Self = Self {
+        level: RenderLevel::Standard,
         bloom: include_str!(concat!(env!("OUT_DIR"), "/bloom-standard.wgsl")),
         grid: include_str!(concat!(env!("OUT_DIR"), "/grid-standard.wgsl")),
         pbr3d: include_str!(concat!(env!("OUT_DIR"), "/pbr3d-standard.wgsl")),

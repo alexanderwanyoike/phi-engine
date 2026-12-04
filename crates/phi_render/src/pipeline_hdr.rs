@@ -146,6 +146,7 @@ impl HdrPipeline {
         height: u32,
         shaders: EngineShaders,
     ) -> Self {
+        tracing::debug!(level = ?shaders.level, "Preparing engine shaders");
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("phi_linear_sampler"),
             address_mode_u: wgpu::AddressMode::ClampToEdge,
