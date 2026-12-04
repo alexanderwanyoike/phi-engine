@@ -4,8 +4,7 @@ use bytemuck::{Pod, Zeroable};
 use phi_core::Vec3;
 use phi_scene::MeshShape3D;
 
-/// Each primitive fits in a cube from -0.5 to 0.5 on each axis.
-pub const PRIMITIVE_HALF_SIZE: f32 = 0.5;
+const PYRAMID_TOP: f32 = 0.65;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -21,8 +20,13 @@ pub struct MeshData {
 
 /// The smallest box that holds the primitive, as its lowest and its highest corner.
 pub fn primitive_bounds(shape: MeshShape3D) -> (Vec3, Vec3) {
-    let _ = shape;
-    todo!()
+    match shape {
+        MeshShape3D::Cube | MeshShape3D::Sphere | MeshShape3D::Cylinder => {
+            (Vec3::splat(-0.5), Vec3::splat(0.5))
+        }
+        MeshShape3D::Plane => (Vec3::new(-0.5, 0.0, -0.5), Vec3::new(0.5, 0.0, 0.5)),
+        MeshShape3D::Pyramid => (Vec3::splat(-0.5), Vec3::new(0.5, PYRAMID_TOP, 0.5)),
+    }
 }
 
 pub fn generate_primitive(shape: MeshShape3D) -> MeshData {
@@ -210,7 +214,7 @@ fn gen_cylinder(segments: u16) -> MeshData {
 }
 
 fn gen_pyramid() -> MeshData {
-    let apex = Vec3::new(0.0, 0.65, 0.0);
+    let apex = Vec3::new(0.0, PYRAMID_TOP, 0.0);
     let b0 = Vec3::new(-0.5, -0.5, 0.5);
     let b1 = Vec3::new(0.5, -0.5, 0.5);
     let b2 = Vec3::new(0.5, -0.5, -0.5);

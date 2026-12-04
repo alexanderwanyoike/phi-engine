@@ -3,7 +3,7 @@
 
 use glam::{Mat3, Vec3};
 
-use crate::mesh_gen::PRIMITIVE_HALF_SIZE;
+use crate::mesh_gen::primitive_bounds;
 use crate::{MeshInstanceDesc, PointLightDesc};
 
 /// The 3D pass sends this many point lights of a frame to the GPU, so that an 8-bit index
@@ -50,11 +50,13 @@ impl LightList {
     }
 }
 
-/// The smallest box along the world axes that holds the mesh.
+/// The smallest box along the world axes that holds the box of the primitive after the
+/// transform of the mesh.
 fn world_box(mesh: &MeshInstanceDesc) -> (Vec3, Vec3) {
-    let centre = mesh.transform.w_axis.truncate();
+    let (min, max) = primitive_bounds(mesh.shape);
+    let centre = mesh.transform.transform_point3((min + max) * 0.5);
     let axes = Mat3::from_mat4(mesh.transform);
-    let half = (axes.x_axis.abs() + axes.y_axis.abs() + axes.z_axis.abs()) * PRIMITIVE_HALF_SIZE;
+    let half = axes.abs() * ((max - min) * 0.5);
     (centre - half, centre + half)
 }
 
