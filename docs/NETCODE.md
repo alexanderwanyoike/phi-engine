@@ -1,4 +1,4 @@
-# Netcode Architecture (`phi_net` — Milestone 3)
+# Netcode Architecture (`phi_net`, M5 Multiplayer)
 
 ## Requirements
 

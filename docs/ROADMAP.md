@@ -1,60 +1,135 @@
-# Phi Engine Roadmap & Dogfooding Plan
+# Phi Engine Roadmap
 
-We harden Phi Engine by **building real games** at every milestone.
+The [Phi Project in Notion](https://app.notion.com/p/429b86307d1c8172b171d280de39d656) is the record of the plan. This file gives the same milestones and the current state.
 
----
+Milestones (M1 to M5) group the features. Each milestone has a goal, exit criteria and a proof. A milestone ends when its last feature is released to `main` and the owner accepts the result. Milestone names do not use version numbers, because each feature release changes the version.
 
-## Milestone 0 — Core Foundation & Agentic Infrastructure (Completed)
-- [x] Workspace setup, `AGENTS.md`, `docs/` architecture bible, ADR 0001
-- [x] `phi_core`: Minimal non-plugin ECS kernel (`World`, generational `Entity`, resources, events, deterministic stages, `Plugin` trait, `App`, transforms/math)
-- [x] `phi_scene`: Text-first JSON scene representation + unified Editor/MCP `SceneCommand` bus
-- [x] `phi_input`: Unified keyboard/mouse/gamepad (`gilrs`) input + action map + synthetic playtest injection
-- [x] `phi_audio`: Procedural neon synth audio engine (`rodio`) + graceful headless fallback
-- [x] `phi_render`: `wgpu` HDR pipeline (`Rgba16Float`) + 5-level mip-chain Bloom + ACES/Vibrance/Saturation color grading + 2D instanced SDF/sprite renderer + headless PNG capture
-- [x] `phi_script`: TypeScript/JS scripting plugin (embedded QuickJS on desktop + `bun` TS transpilation + hot-reload)
-- [x] `phi_mcp`: Live MCP JSON-RPC 2.0 server (`engine_get_state`, `scene_*`, `render_set_post_process`, `render_capture_viewport`, `playtest_*`)
-- [x] Opt-in, authenticated RPC port: `phi run --rpc` and `phi rpc --project <dir>` (ADR 0003)
+## Current state (2026-12-03)
 
-## Milestone 1 — Dogfood Game #1: *Neon Survivors* (2D Arcade) (Initial Playable Vertical Slice Complete)
-- [x] Playable windowed 2D top-down neon arena shooter/survivors in `examples/neon_survivors`
-- [x] Gameplay written in hot-reloading TypeScript components (`scripts/`)
-- [x] Neon bloom + vibrant color saturation verified visually via headless `wgpu` Vulkan screenshot
-- [x] Keyboard + Gamepad (`gilrs`) controls + procedural neon SFX (shoot, hit, explosion, pickup, dash, level_up)
-- [x] Live `--mcp` stdio mode + automated headless MCP render & scene mutation tests
-- [ ] HUD and text (score, wave, HP bar) + enemy collision damage / game-over restart loop
-  - [x] `phi_ui`: interface tree, `taffy` layout of rows and columns, scale rule, draw list, overflow and contrast reports
-  - [x] Interface pass in `phi_render` for the shapes of each layer, and `phi run --screenshot --size`
-  - [x] Text with `glyphon`: bundled Hanken Grotesk fonts, fonts from `phi.toml`, size tokens, text measuring in the layout
-  - [x] Script bridge: `phi-engine/ui` with `Layer`, `Row`, `Column`, `Text`, `Bar`, `Icon`, `Spacer` and `Theme`, change-only updates, and the viewport from the window and `--size`
-  - [x] Lampwarden, Neon Survivors and Crystal Runner show their HUD with `phi-engine/ui`. `HudOverlay`, `Hud.setBars()`, `hud.wgsl` and the status in the window title are removed
-  - [x] Focus, `Button`, UI actions, mouse, key repeat, modal layers, the focus ring, the pause action, `Game.quit()` and `Input.lastDevice`
-  - [x] `Toggle`, `Slider`, `Choice` and `Settings.textScale` from 1 to 2
-  - [x] Menu scenes: `Scene.change()` ends the scene at the start of the next frame and loads another scene of the project. The Lampwarden title scene (delivery item 10) is the first game that uses it
-  - [x] Lampwarden starts at a title scene with Start, Settings and Quit on the desktop. It has a pause menu, the text size setting, dawn, win and loss screens, control help for the last device and a prompt with a bar to light a lamp. The `[input.labels]` table of `phi.toml` names the controls on the page of a web build
-  - [x] CI fails when the interface work of the Lampwarden HUD uses more than 0.5 ms in the median frame (`cargo bench -p phi_engine --bench hud_frame_time`). The website guide shows a HUD, a pause menu and a menu scene with the code of Lampwarden
-- [ ] Texture & spritesheet support alongside analytical SDF shapes
+- **Released:** v0.1.0, v0.2.0 and v0.3.0 are on `main`. Lampwarden plays on the Phi website.
+- **In development:**
+  - Core development experience (M1). The current work is Install Phi with one command. Its PRD and HLDD are approved. It adds `install.sh`, `install.ps1` and the release files for each system. Then a developer can use `phi` without Rust.
+  - Renderer foundation (M2). The PRD and the HLDD are approved. The first cards are the `wgpu` 23 to 30 upgrade, then `FrameDesc` and the extract step. A one-day trial chooses the shader composer.
+  - Website and guide (M1).
+- **Next:** Materials and shaders, Game assets and Editor core (M2), and UE4-level visuals (M3).
+- **Parked:** Multiplayer (M5), until the owner changes its phase.
 
-## Milestone 2 — Dogfood Game #2: *Stylized 3D Arena* + Visual Editor
-- [x] 3D PBR pass in `phi_render` for the built-in meshes, with a directional light, point lights and a hemisphere ambient light. It uses the same HDR bloom and color grading passes as 2D
-- [ ] glTF 2.0 mesh & texture loader, directional shadows, clustered point and spot lights
-- [ ] `phi_physics`: Optional `rapier2d` and `rapier3d` plugins
-- [ ] `phi_editor`: Docked `egui` visual editor plugin (live viewport, hierarchy, inspector, bloom/saturation sliders, live TCP MCP attach)
-- [x] Browser JS bridge: `phi_web` runs Lampwarden and its scripts in a page through WebGL2, and Playwright checks it in CI
-- [x] Browser keys, focus and gamepads: Tab leaves the canvas, the game keys do not scroll the page, `gilrs` reads browser gamepads, and a lost focus pauses the game on the web and the desktop, but not under `phi run --rpc`
-- [x] `phi build --web` makes the static files of a web game, and CI checks the gzip size of Lampwarden
-- [x] `yarn measure:web-frame` measures the CPU and GPU time of each frame of a web build on the GPU of the computer. [RENDERING.md](RENDERING.md) (Frame Work on the Web) gives the results of Lampwarden
-- [x] Loader page with Play, progress, errors and the content security policy
-- [x] Test hooks (`stepFixed`, `state`, `capture`): CI plays the recorded desktop input of Lampwarden in a browser until the win and compares each state with the desktop
-- [x] The home page opens Lampwarden in a frame after Play. The site build makes the web build of the game, and a Playwright test starts it on the built site before each deployment
-- [ ] Give the font files of `phi.toml` to a web game at its start (`phi build --web` already copies them and `OFL.txt`)
+## M1: Make and ship a web game (in progress)
 
-## Milestone 3 — Dogfood Game #3: *LAN & Dedicated Server Multiplayer*
-- [ ] `phi_net`: UDP socket transport + LAN discovery + WebSocket/WebTransport bridge for WASM
-- [ ] Headless dedicated server binary sharing 100% of game simulation code
-- [ ] Client-side prediction, snapshot interpolation, and automated multi-client soak tests
+**Goal:** A developer can make a small game with Phi and put it on the web.
 
-## Milestone 4 — Production Polish & Future Extensions
-- [ ] Asset pipeline (textures, spritesheets, audio banks, glTF hot-reload)
-- [ ] Cross-platform export templates (Windows `.exe`, macOS `.app`, Linux binary, WebAssembly bundle)
-- [ ] Built-in profiler overlay + MCP performance metrics
-- [ ] Optional `RayTracingPlugin` (hardware `wgpu` ray queries / compute SDF GI plugging into the shared HDR target)
+**Proof:** Lampwarden on the Phi website.
+
+| Feature | State |
+| --- | --- |
+| Browser games | Released (v0.3.0) |
+| Text and game interface | Released (v0.3.0) |
+| Project templates | Released (v0.2.0) |
+| Complete example game (Lampwarden) | Released (v0.1.0 to v0.3.0) |
+| Reliable project workflow | Released (v0.1.0 and v0.2.0) |
+| Safe live control | Released (v0.1.0) |
+| Website and guide | In development |
+| Core development experience | In development |
+
+Released work:
+
+- `phi_core` (the ECS kernel), `phi_scene` (JSON scenes and the command bus), `phi_input`, `phi_audio` and `phi_script` (TypeScript on QuickJS, with hot reload).
+- `phi_render`: the HDR pipeline with bloom and color grading, the 2D shapes, a 3D PBR pass and headless capture.
+- `phi_ui`: text with `glyphon`, a HUD, menus and the `phi-engine/ui` script API.
+- RPC and MCP that a developer must turn on, with authentication ([ADR 0003](adr/0003-opt-in-authenticated-rpc.md)).
+- `phi_web` and `phi build --web`: Lampwarden in a browser through WebGL2, with Playwright tests in CI.
+- `phi new` with project templates that CI checks.
+
+Exit criteria:
+
+- [ ] Lampwarden is playable on the Phi website in current Chrome, Edge, Firefox and Safari.
+- [x] The RPC security bug is closed (released in v0.1.0).
+- [ ] `phi new` makes a project from a template that CI checks, and the guide works from start to end.
+- [x] Text, a HUD and menus work on the desktop and in a browser (released in v0.3.0).
+- [ ] The owner accepts the core development experience.
+- [ ] The last feature of this milestone is released to `main`, and the owner accepts the result.
+
+## M2: Renderer foundation (in progress)
+
+**Goal:** Rendering works on all target platforms and browsers, it is fast, and games supply their own shaders and materials in 2D and 3D. The first editor lets the owner direct, review and tune agent work.
+
+**Proof:** Lampwarden on all three rendering levels, a 2D sprite scene and a 3D material scene, in all target browsers.
+
+| Feature | State |
+| --- | --- |
+| Renderer foundation | In development |
+| Materials and shaders | To do |
+| Game assets | To do |
+| Editor core | To do |
+
+Exit criteria:
+
+- [ ] One web release runs in Chrome, Edge, Firefox and Safari on Windows, macOS and Linux. The desktop build runs on all three systems.
+- [ ] On the desktop, the engine uses Vulkan, Metal or DirectX 12, then OpenGL, then a CPU level. In the browser, it uses WebGPU where it is safe, then WebGL2, then the CPU level. The game can show its level and its GPU.
+- [ ] On the desktop, a player can turn vsync off, set a frame rate limit and use fullscreen. A high refresh rate display is not capped at 60 Hz. No pipeline compiles during play.
+- [ ] Lampwarden on the desktop with Vulkan runs at 500 fps or more on the NVIDIA GPU of the owner's laptop. On the Intel GPU, it runs at about 330 fps or more.
+- [ ] The engine asks for the high-performance GPU on every level.
+- [ ] Lampwarden never misses a display refresh up to 144 Hz. In the browser on the Intel GPU of the owner's laptop, it runs at 144 fps or more.
+- [ ] Each web build shows its size.
+- [ ] A game supplies WGSL shaders and JSON material files, with hot reload. The engine shaders contain no game content.
+- [ ] A game loads PNG textures, sprite atlases and glTF static meshes, and sees changes without a restart.
+- [ ] CI runs tests on Windows, macOS and Linux, runs a mode with the WebGL2 limits, and compares screenshots for each level.
+- [ ] Each change from an agent or a person goes through the command bus as a named transaction with an author, and undo can reverse it. Undo covers scenes and assets, but not script files.
+- [ ] The editor shows a viewport, an outliner, an inspector, the change list with undo, and gizmos. Play mode runs in a separate process.
+- [ ] A user can select objects or an area, and the agent can read that selection and a marked screenshot through MCP.
+- [ ] The last feature of this milestone is released to `main`, and the owner accepts the result.
+
+## M3: Pro look (not started)
+
+**Goal:** 3D and 2D scenes look better than Godot 4 at the frame budget.
+
+**Proof:** The approved visual target scene and a lit 2D tilemap scene, at the frame budget on the reference machines.
+
+**Features:** UE4-level visuals, 2D lighting, Tilemaps.
+
+Exit criteria:
+
+- [ ] The owner approves the visual target scene, and Phi matches it.
+- [ ] 3D has many lights, sun shadows, a sky with image-based light, ambient occlusion, anti-aliasing and post-process materials.
+- [ ] The WebGL2 level keeps the same look with fewer costly extras.
+- [ ] 2D has lights, shadows, normal-mapped sprites and tilemaps from an external editor.
+- [ ] The target scenes keep the frame budget on the reference machines.
+- [ ] The editor has light and color handles, a before and after compare, and a live tuning panel with saved tuning sets.
+- [ ] The last feature of this milestone is released to `main`, and the owner accepts the result.
+
+## M4: Worlds and motion (not started)
+
+**Goal:** Games can have physics, large outdoor worlds, animated characters and effects.
+
+**Proof:** A small 3D game and a small 2D game that use all four features.
+
+**Features:** Physics and collisions, Landscapes, Skeletal animation, Particles.
+
+Exit criteria:
+
+- [ ] Rigid bodies, joints, a character controller and scene queries work in 2D and 3D, on the desktop and in the browser.
+- [ ] Landscapes have sculpted height, painted material layers, grass, levels of detail and a collider.
+- [ ] Skinned glTF characters play and blend animations with state machines. 2D games use sprite-sheet animation.
+- [ ] Particles make fire, smoke and sparks in 2D and 3D on all rendering levels.
+- [ ] The editor has terrain and foliage brushes on edit layers, a 2D tile brush, an animation frame strip and live particle tuning.
+- [ ] The last feature of this milestone is released to `main`, and the owner accepts the result.
+
+## M5: Multiplayer (not started, parked)
+
+**Goal:** Players play together over a network, on the desktop and in the browser.
+
+**Proof:** The M4 3D game with desktop clients, browser clients and a dedicated server.
+
+**Feature:** Multiplayer.
+
+Exit criteria:
+
+- [ ] A dedicated server runs the same game code as the clients.
+- [ ] Clients use prediction and interpolation, and the server uses lag compensation.
+- [ ] Desktop clients and browser clients play in the same match.
+- [ ] Automated tests run a match with many clients.
+- [ ] The last feature of this milestone is released to `main`, and the owner accepts the result.
+
+## Not in a milestone
+
+- Ray tracing (Later).
