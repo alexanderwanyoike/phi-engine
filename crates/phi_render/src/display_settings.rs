@@ -19,7 +19,10 @@ pub struct DisplaySettings {
 
 impl Default for DisplaySettings {
     fn default() -> Self {
-        todo!()
+        Self {
+            vsync: true,
+            frame_limit: None,
+        }
     }
 }
 

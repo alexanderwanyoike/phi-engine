@@ -1,3 +1,5 @@
+use std::num::NonZeroU32;
+
 use serde::{Deserialize, Serialize};
 
 use crate::display_settings::DisplaySettings;
@@ -14,8 +16,12 @@ pub struct DisplayPatch {
 
 impl DisplayPatch {
     pub fn apply(&self, settings: &mut DisplaySettings) {
-        let _ = settings;
-        todo!()
+        if let Some(vsync) = self.vsync {
+            settings.vsync = vsync;
+        }
+        if let Some(limit) = self.frame_limit {
+            settings.frame_limit = NonZeroU32::new(limit);
+        }
     }
 }
 
