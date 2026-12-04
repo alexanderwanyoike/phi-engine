@@ -51,8 +51,11 @@ export const waitForGameTime = async (page: Page, seconds: number): Promise<void
  * that the game captures. With `hooks`, the page has the engine with the test hooks, and
  * `gameState` can read the game.
  */
-export const startLampwarden = async (page: Page, { hooks = false } = {}): Promise<string[]> => {
-  await openTestPage(page, { hooks });
+export const startLampwarden = async (
+  page: Page,
+  { hooks = false, basic = false } = {},
+): Promise<string[]> => {
+  await openTestPage(page, { hooks, basic });
   const capturedKeys = await page.evaluate(async () => {
     const { phi } = window;
     const globals = globalThis as unknown as StepGlobals;
