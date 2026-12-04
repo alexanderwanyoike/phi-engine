@@ -11,7 +11,8 @@ use crate::ui_text_error::UiTextError;
 use crate::FrameDesc;
 
 pub const HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
-const BLOOM_MIP_COUNT: usize = 5;
+const FULL_BLOOM_MIP_COUNT: usize = 5;
+const STANDARD_BLOOM_MIP_COUNT: usize = 4;
 const MAX_SPRITES: usize = 16_384;
 
 #[repr(C)]
@@ -20,7 +21,9 @@ struct Camera2DUniform {
     view_pos: [f32; 2],
     half_size: [f32; 2],
     time: f32,
-    _pad: [f32; 3],
+    show_grid: f32,
+    _pad: [f32; 2],
+    clear_color: [f32; 4],
 }
 
 #[repr(C)]
@@ -38,7 +41,8 @@ struct BloomParams {
     threshold: f32,
     knee: f32,
     filter_radius: f32,
-    _pad: [f32; 3],
+    exposure: f32,
+    _pad: [f32; 2],
 }
 
 #[repr(C)]
@@ -50,7 +54,7 @@ struct PostProcessUniform {
     vibrance: f32,
     contrast: f32,
     bloom_enabled: f32,
-    _pad: [f32; 2],
+    target_size: [f32; 2],
 }
 
 struct BloomMip {
@@ -60,11 +64,47 @@ struct BloomMip {
     height: u32,
 }
 
+#[derive(Clone, Copy)]
+struct SceneTargetConfig {
+    level: RenderLevel,
+    format: wgpu::TextureFormat,
+}
+
+impl SceneTargetConfig {
+    fn new(level: RenderLevel, output_format: wgpu::TextureFormat) -> Self {
+        let format = if level == RenderLevel::Full {
+            HDR_FORMAT
+        } else {
+            output_format
+        };
+        Self { level, format }
+    }
+
+    fn bloom_levels(self) -> (u32, usize) {
+        if self.level == RenderLevel::Full {
+            (2, FULL_BLOOM_MIP_COUNT)
+        } else {
+            (4, STANDARD_BLOOM_MIP_COUNT)
+        }
+    }
+}
+
+pub(crate) fn scene_bind_groups<'a>(
+    scene: &'a wgpu::BindGroupLayout,
+    forward: Option<&'a wgpu::BindGroupLayout>,
+) -> Vec<Option<&'a wgpu::BindGroupLayout>> {
+    let mut groups = vec![Some(scene)];
+    if let Some(forward) = forward {
+        groups.push(Some(forward));
+    }
+    groups
+}
+
 struct RenderTargets {
     width: u32,
     height: u32,
-    _hdr_texture: wgpu::Texture,
-    hdr_view: wgpu::TextureView,
+    _scene_texture: wgpu::Texture,
+    scene_view: wgpu::TextureView,
     _depth_texture: wgpu::Texture,
     depth_view: wgpu::TextureView,
     bloom_mips: Vec<BloomMip>,
@@ -75,9 +115,10 @@ struct RenderTargets {
     post_bg: wgpu::BindGroup,
 }
 
-/// Unified HDR + 3D PBR + 2D SDF + Mip-Chain Bloom + ACES/Saturation + interface pipeline.
+/// GPU scene, bloom, color grading and interface pipeline for Full and Standard.
 pub struct HdrPipeline {
     output_format: wgpu::TextureFormat,
+    target_config: SceneTargetConfig,
     sampler: wgpu::Sampler,
 
     pass_3d: Pass3D,
@@ -86,6 +127,7 @@ pub struct HdrPipeline {
     cam_bg: wgpu::BindGroup,
     instance_buf: wgpu::Buffer,
     pp_buf: wgpu::Buffer,
+    forward_bg: Option<wgpu::BindGroup>,
 
     bloom_bgl: wgpu::BindGroupLayout,
     post_bgl: wgpu::BindGroupLayout,
@@ -158,7 +200,7 @@ impl HdrPipeline {
             ..Default::default()
         });
 
-        let pass_3d = Pass3D::new(device, &shaders);
+        let target_config = SceneTargetConfig::new(shaders.level, output_format);
 
         let cam_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("phi_camera_buf"),
@@ -166,7 +208,9 @@ impl HdrPipeline {
                 view_pos: [0.0, 0.0],
                 half_size: [16.0, 9.0],
                 time: 0.0,
-                _pad: [0.0; 3],
+                show_grid: 0.0,
+                _pad: [0.0; 2],
+                clear_color: [0.0; 4],
             }),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
@@ -210,10 +254,37 @@ impl HdrPipeline {
                 vibrance: 0.22,
                 contrast: 1.06,
                 bloom_enabled: 1.0,
-                _pad: [0.0; 2],
+                target_size: [width as f32, height as f32],
             }),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
+
+        let forward_bgl = (shaders.level == RenderLevel::Standard).then(|| {
+            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("phi_forward_color_bgl"),
+                entries: &[wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                }],
+            })
+        });
+        let forward_bg = forward_bgl.as_ref().map(|layout| {
+            device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("phi_forward_color_bg"),
+                layout,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: pp_buf.as_entire_binding(),
+                }],
+            })
+        });
+        let pass_3d = Pass3D::new(device, &shaders, target_config.format, forward_bgl.as_ref());
 
         let bloom_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("phi_bloom_bgl"),
@@ -307,10 +378,17 @@ impl HdrPipeline {
         });
         let scene_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_scene_layout"),
-            bind_group_layouts: &[Some(&cam_bgl)],
+            bind_group_layouts: &scene_bind_groups(&cam_bgl, forward_bgl.as_ref()),
             immediate_size: 0,
         });
 
+        let forward_2d_depth = forward_bgl.as_ref().map(|_| wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(wgpu::CompareFunction::Always),
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        });
         let grid_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("phi_grid_pipeline"),
             layout: Some(&scene_layout),
@@ -324,14 +402,14 @@ impl HdrPipeline {
                 module: &grid_shader,
                 entry_point: Some("fs_main"),
                 targets: &[Some(wgpu::ColorTargetState {
-                    format: HDR_FORMAT,
+                    format: target_config.format,
                     blend: None,
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
                 compilation_options: Default::default(),
             }),
             primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
+            depth_stencil: forward_2d_depth.clone(),
             multisample: wgpu::MultisampleState::default(),
             multiview_mask: None,
             cache: None,
@@ -358,14 +436,14 @@ impl HdrPipeline {
                 module: &sprite_shader,
                 entry_point: Some("fs_main"),
                 targets: &[Some(wgpu::ColorTargetState {
-                    format: HDR_FORMAT,
+                    format: target_config.format,
                     blend: Some(wgpu::BlendState::ALPHA_BLENDING),
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
                 compilation_options: Default::default(),
             }),
             primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
+            depth_stencil: forward_2d_depth,
             multisample: wgpu::MultisampleState::default(),
             multiview_mask: None,
             cache: None,
@@ -465,18 +543,20 @@ impl HdrPipeline {
             &bloom_bgl,
             &post_bgl,
             &pp_buf,
-            width.max(4),
-            height.max(4),
+            (width.max(4), height.max(4)),
+            target_config,
         );
 
         Self {
             output_format,
+            target_config,
             sampler,
             pass_3d,
             cam_buf,
             cam_bg,
             instance_buf,
             pp_buf,
+            forward_bg,
             bloom_bgl,
             post_bgl,
             grid_pipeline,
@@ -525,8 +605,8 @@ impl HdrPipeline {
             &self.bloom_bgl,
             &self.post_bgl,
             &self.pp_buf,
-            w,
-            h,
+            (w, h),
+            self.target_config,
         );
     }
 
@@ -536,10 +616,11 @@ impl HdrPipeline {
         bloom_bgl: &wgpu::BindGroupLayout,
         post_bgl: &wgpu::BindGroupLayout,
         pp_buf: &wgpu::Buffer,
-        width: u32,
-        height: u32,
+        size: (u32, u32),
+        config: SceneTargetConfig,
     ) -> RenderTargets {
-        let make_hdr_tex = |label: &str, w: u32, h: u32| {
+        let (width, height) = size;
+        let make_color_tex = |label: &str, w: u32, h: u32, format| {
             let tex = device.create_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
                 size: wgpu::Extent3d {
@@ -550,7 +631,7 @@ impl HdrPipeline {
                 mip_level_count: 1,
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
-                format: HDR_FORMAT,
+                format,
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT
                     | wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
@@ -559,7 +640,7 @@ impl HdrPipeline {
             (tex, view)
         };
 
-        let (hdr_texture, hdr_view) = make_hdr_tex("phi_hdr_scene", width, height);
+        let (scene_texture, scene_view) = make_color_tex("phi_scene", width, height, config.format);
 
         let depth_texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("phi_depth_3d"),
@@ -577,11 +658,12 @@ impl HdrPipeline {
         });
         let depth_view = depth_texture.create_view(&wgpu::TextureViewDescriptor::default());
 
-        let mut bloom_mips = Vec::with_capacity(BLOOM_MIP_COUNT);
-        let mut mw = (width / 2).max(1);
-        let mut mh = (height / 2).max(1);
-        for i in 0..BLOOM_MIP_COUNT {
-            let (tex, view) = make_hdr_tex(&format!("phi_bloom_mip_{i}"), mw, mh);
+        let (bloom_divisor, mip_count) = config.bloom_levels();
+        let mut bloom_mips = Vec::with_capacity(mip_count);
+        let mut mw = (width / bloom_divisor).max(1);
+        let mut mh = (height / bloom_divisor).max(1);
+        for i in 0..mip_count {
+            let (tex, view) = make_color_tex(&format!("phi_bloom_mip_{i}"), mw, mh, HDR_FORMAT);
             bloom_mips.push(BloomMip {
                 _texture: tex,
                 view,
@@ -601,7 +683,8 @@ impl HdrPipeline {
                         threshold: 0.85,
                         knee: 0.35,
                         filter_radius: 1.25,
-                        _pad: [0.0; 3],
+                        exposure: 1.0,
+                        _pad: [0.0; 2],
                     }),
                     usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 });
@@ -627,10 +710,10 @@ impl HdrPipeline {
             };
 
         let (prefilter_bg, prefilter_buf) =
-            make_bloom_step("phi_prefilter", &hdr_view, width, height);
+            make_bloom_step("phi_prefilter", &scene_view, width, height);
 
-        let mut downsample_bgs = Vec::with_capacity(BLOOM_MIP_COUNT - 1);
-        for i in 1..BLOOM_MIP_COUNT {
+        let mut downsample_bgs = Vec::with_capacity(mip_count - 1);
+        for i in 1..mip_count {
             let src = &bloom_mips[i - 1];
             downsample_bgs.push(make_bloom_step(
                 &format!("phi_down_{i}"),
@@ -640,8 +723,8 @@ impl HdrPipeline {
             ));
         }
 
-        let mut upsample_bgs = Vec::with_capacity(BLOOM_MIP_COUNT - 1);
-        for i in (1..BLOOM_MIP_COUNT).rev() {
+        let mut upsample_bgs = Vec::with_capacity(mip_count - 1);
+        for i in (1..mip_count).rev() {
             let src = &bloom_mips[i];
             upsample_bgs.push(make_bloom_step(
                 &format!("phi_up_{i}"),
@@ -657,7 +740,7 @@ impl HdrPipeline {
             entries: &[
                 wgpu::BindGroupEntry {
                     binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&hdr_view),
+                    resource: wgpu::BindingResource::TextureView(&scene_view),
                 },
                 wgpu::BindGroupEntry {
                     binding: 1,
@@ -677,8 +760,8 @@ impl HdrPipeline {
         RenderTargets {
             width,
             height,
-            _hdr_texture: hdr_texture,
-            hdr_view,
+            _scene_texture: scene_texture,
+            scene_view,
             _depth_texture: depth_texture,
             depth_view,
             bloom_mips,
@@ -690,9 +773,8 @@ impl HdrPipeline {
         }
     }
 
-    /// Renders the 3D PBR meshes and the 2D sprites of the frame through HDR + Mip-Chain Bloom +
-    /// ACES/Saturation color grading + the interface into `output_view`. The interface text
-    /// needs the fonts. Without them, the interface pass draws only the shapes.
+    /// Draws the frame with the selected GPU level and the interface into `output_view`.
+    /// The interface pass draws only shapes when the fonts are absent.
     pub fn render(
         &mut self,
         device: &wgpu::Device,
@@ -715,7 +797,9 @@ impl HdrPipeline {
                 view_pos: [camera.position.x, camera.position.y],
                 half_size: [half_w, half_h],
                 time: frame.time,
-                _pad: [0.0; 3],
+                show_grid: if camera.show_grid { 1.0 } else { 0.0 },
+                _pad: [0.0; 2],
+                clear_color: camera.clear_color.to_array(),
             }),
         );
 
@@ -730,7 +814,8 @@ impl HdrPipeline {
                 threshold: pp.bloom_threshold,
                 knee: pp.bloom_knee,
                 filter_radius: 1.25,
-                _pad: [0.0; 3],
+                exposure: pp.exposure,
+                _pad: [0.0; 2],
             }),
         );
 
@@ -744,7 +829,7 @@ impl HdrPipeline {
                 vibrance: pp.vibrance,
                 contrast: pp.contrast,
                 bloom_enabled: if pp.bloom_enabled { 1.0 } else { 0.0 },
-                _pad: [0.0; 2],
+                target_size: [self.targets.width as f32, self.targets.height as f32],
             }),
         );
 
@@ -774,65 +859,26 @@ impl HdrPipeline {
             label: Some("phi_frame_encoder"),
         });
 
-        let has_3d = !frame.meshes.is_empty();
-
-        // Stage 1A: Optional 3D Forward+ PBR Pass into HDR target + depth buffer
-        if has_3d {
-            self.pass_3d.render(
+        let standard = self.target_config.level == RenderLevel::Standard;
+        if standard {
+            let scene_view = if pp.bloom_enabled {
+                &self.targets.scene_view
+            } else {
+                output_view
+            };
+            self.render_standard_scene(
                 &mut encoder,
                 queue,
                 frame,
-                &self.targets.hdr_view,
-                &self.targets.depth_view,
+                scene_view,
                 aspect,
+                instances.len() as u32,
             );
+        } else {
+            self.render_full_scene(&mut encoder, queue, frame, aspect, instances.len() as u32);
         }
 
-        // Stage 1B: 2D Grid + Instanced Analytical SDF/Sprite Pass (blends over 3D if both active)
-        if !has_3d || !instances.is_empty() {
-            let load_op = if has_3d {
-                wgpu::LoadOp::Load
-            } else {
-                let clear = frame.camera_2d.clear_color;
-                wgpu::LoadOp::Clear(wgpu::Color {
-                    r: clear.r as f64,
-                    g: clear.g as f64,
-                    b: clear.b as f64,
-                    a: 1.0,
-                })
-            };
-            let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("phi_hdr_2d_pass"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &self.targets.hdr_view,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: load_op,
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                depth_stencil_attachment: None,
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
-
-            if !has_3d && camera.show_grid {
-                rpass.set_pipeline(&self.grid_pipeline);
-                rpass.set_bind_group(0, &self.cam_bg, &[]);
-                rpass.draw(0..3, 0..1);
-            }
-
-            if !instances.is_empty() {
-                rpass.set_pipeline(&self.sprite_pipeline);
-                rpass.set_bind_group(0, &self.cam_bg, &[]);
-                rpass.set_vertex_buffer(0, self.instance_buf.slice(..));
-                rpass.draw(0..6, 0..instances.len() as u32);
-            }
-        }
-
-        // Stage 2 & 3: Physically-based 5-level Mip-Chain Bloom
+        // Stage 2 & 3: Mip-chain bloom
         if pp.bloom_enabled {
             {
                 let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -880,7 +926,7 @@ impl HdrPipeline {
             }
 
             for (step, (bg, _)) in self.targets.upsample_bgs.iter().enumerate() {
-                let dst_idx = (BLOOM_MIP_COUNT - 2) - step;
+                let dst_idx = (self.targets.bloom_mips.len() - 2) - step;
                 let dst = &self.targets.bloom_mips[dst_idx];
                 let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("phi_bloom_upsample_pass"),
@@ -904,10 +950,14 @@ impl HdrPipeline {
             }
         }
 
-        // Stage 4: Composite + ACES Filmic Tonemapping + Vibrance/Saturation
-        {
+        // Standard already applied the tone map in its scene shaders.
+        if !standard || pp.bloom_enabled {
             let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("phi_postprocess_pass"),
+                label: Some(if standard {
+                    "phi_bloom_composite_pass"
+                } else {
+                    "phi_postprocess_pass"
+                }),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: output_view,
                     depth_slice: None,
@@ -938,6 +988,127 @@ impl HdrPipeline {
         self.keep_text_error(drawn);
 
         queue.submit(Some(encoder.finish()));
+    }
+
+    fn begin_3d_pass<'a>(
+        &self,
+        encoder: &'a mut wgpu::CommandEncoder,
+        scene_view: &wgpu::TextureView,
+    ) -> wgpu::RenderPass<'a> {
+        encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("phi_forward_scene_pass"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: scene_view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: &self.targets.depth_view,
+                depth_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(1.0),
+                    store: wgpu::StoreOp::Store,
+                }),
+                stencil_ops: None,
+            }),
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        })
+    }
+
+    fn render_standard_scene(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        queue: &wgpu::Queue,
+        frame: &FrameDesc,
+        scene_view: &wgpu::TextureView,
+        aspect: f32,
+        instance_count: u32,
+    ) {
+        let has_3d = !frame.meshes.is_empty();
+        let draw_ranges = has_3d.then(|| self.pass_3d.prepare(queue, frame, aspect));
+        // Godot Compatibility uses an 8-bit forward scene target with tonemapping
+        // in the scene fragments. See THIRD_PARTY.md.
+        let mut rpass = self.begin_3d_pass(encoder, scene_view);
+        if let Some(draw_ranges) = draw_ranges {
+            self.pass_3d
+                .draw(&mut rpass, draw_ranges, self.forward_bg.as_ref());
+        }
+        self.draw_2d(&mut rpass, !has_3d, instance_count);
+    }
+
+    fn render_full_scene(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        queue: &wgpu::Queue,
+        frame: &FrameDesc,
+        aspect: f32,
+        instance_count: u32,
+    ) {
+        let has_3d = !frame.meshes.is_empty();
+        let camera = &frame.camera_2d;
+        if has_3d {
+            let draw_ranges = self.pass_3d.prepare(queue, frame, aspect);
+            let mut rpass = self.begin_3d_pass(encoder, &self.targets.scene_view);
+            self.pass_3d.draw(&mut rpass, draw_ranges, None);
+        }
+
+        // Stage 1B: 2D Grid + Instanced Analytical SDF/Sprite Pass (blends over 3D if both active)
+        if !has_3d || instance_count != 0 {
+            let load_op = if has_3d {
+                wgpu::LoadOp::Load
+            } else {
+                let clear = frame.camera_2d.clear_color;
+                wgpu::LoadOp::Clear(wgpu::Color {
+                    r: clear.r as f64,
+                    g: clear.g as f64,
+                    b: clear.b as f64,
+                    a: 1.0,
+                })
+            };
+            let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("phi_hdr_2d_pass"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &self.targets.scene_view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: load_op,
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+
+            self.draw_2d(&mut rpass, !has_3d && camera.show_grid, instance_count);
+        }
+    }
+
+    fn draw_2d(&self, rpass: &mut wgpu::RenderPass<'_>, background: bool, instance_count: u32) {
+        if background {
+            rpass.set_pipeline(&self.grid_pipeline);
+            rpass.set_bind_group(0, &self.cam_bg, &[]);
+            if let Some(bg) = &self.forward_bg {
+                rpass.set_bind_group(1, bg, &[]);
+            }
+            rpass.draw(0..3, 0..1);
+        }
+        if instance_count != 0 {
+            rpass.set_pipeline(&self.sprite_pipeline);
+            rpass.set_bind_group(0, &self.cam_bg, &[]);
+            if let Some(bg) = &self.forward_bg {
+                rpass.set_bind_group(1, bg, &[]);
+            }
+            rpass.set_vertex_buffer(0, self.instance_buf.slice(..));
+            rpass.draw(0..6, 0..instance_count);
+        }
     }
 }
 
@@ -977,10 +1148,10 @@ mod tests {
         );
         assert!(standard.targets.bloom_mips.len() < full.targets.bloom_mips.len());
         assert_eq!(
-            standard.targets._hdr_texture.format(),
+            standard.targets._scene_texture.format(),
             wgpu::TextureFormat::Rgba8UnormSrgb,
             "Standard keeps the scene in an 8-bit target"
         );
-        assert_eq!(full.targets._hdr_texture.format(), HDR_FORMAT);
+        assert_eq!(full.targets._scene_texture.format(), HDR_FORMAT);
     }
 }
