@@ -343,6 +343,22 @@ mod tests {
     }
 
     #[test]
+    fn the_display_tool_gives_the_window_modes() {
+        let tools = tool_definitions();
+        let tool = tools
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == "render_set_display")
+            .unwrap();
+
+        assert_eq!(
+            tool["inputSchema"]["properties"]["window_mode"]["enum"],
+            json!(["windowed", "borderless", "fullscreen"])
+        );
+    }
+
+    #[test]
     fn mcp_adapter_delegates_cleanly_to_rpc_dispatcher() {
         let mut app = App::new();
         app.add_plugin(ScenePlugin)
