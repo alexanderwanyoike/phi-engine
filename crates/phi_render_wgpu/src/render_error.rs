@@ -68,6 +68,27 @@ mod tests {
     use super::*;
 
     #[test]
+    fn gpu_backends_below_standard_limits_can_fall_back_to_basic() {
+        let limits = wgpu::Limits {
+            max_color_attachments: 1,
+            ..wgpu::Limits::downlevel_webgl2_defaults()
+        };
+        let standard =
+            super::super::gpu::required_limits(phi_render::RenderLevel::Standard, limits.clone())
+                .unwrap();
+        assert!(!standard.check_limits(&limits));
+
+        let unsupported =
+            super::super::gpu::required_limits(phi_render::RenderLevel::Basic, limits).unwrap_err();
+        assert!(unsupported.can_fallback_to_cpu());
+        let both = RenderError::BackendFallback {
+            primary: Box::new(unsupported),
+            standard: Box::new(RenderError::NoAdapter),
+        };
+        assert!(both.can_fallback_to_cpu());
+    }
+
+    #[test]
     fn only_backend_failures_can_fall_back_to_basic() {
         let lost = RenderError::DeviceLost("lost device".to_owned());
         let unavailable = RenderError::NoAdapter;
