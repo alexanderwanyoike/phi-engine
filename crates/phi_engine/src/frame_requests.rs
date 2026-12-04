@@ -1,42 +1,40 @@
-/// A window that can draw a frame when the host asks for one.
-pub(crate) trait RequestFrame {
-    fn request_frame(&self);
-}
+use crate::request_frame::RequestFrame;
 
-impl RequestFrame for winit::window::Window {
-    fn request_frame(&self) {
-        self.request_redraw();
-    }
-}
-
-/// Asks the window for frames only while the player can see it.
-///
-/// wgpu 30 gives no frame at once for a hidden window, and does not wait. If the host still
-/// asked for each next frame, it would use a full CPU core while the window is hidden.
-#[derive(Debug)]
+/// Asks the window for frames only while the player can see it. docs/ARCHITECTURE.md (Window
+/// Host) gives the reason.
+#[derive(Debug, Default)]
 pub(crate) struct FrameRequests {
-    visible: bool,
-}
-
-impl Default for FrameRequests {
-    fn default() -> Self {
-        Self { visible: true }
-    }
+    occluded: bool,
+    no_size: bool,
 }
 
 impl FrameRequests {
-    /// Asks for the next frame, if the window is visible.
     pub(crate) fn next_frame(&self, window: &impl RequestFrame) {
-        if self.visible {
+        if self.visible() {
             window.request_frame();
         }
     }
 
-    /// Records whether the window is visible. A window that becomes visible again gets a frame,
-    /// because the frames stopped while it was hidden.
+    /// Records whether winit says that the window is visible (`Occluded`).
     pub(crate) fn set_visible(&mut self, visible: bool, window: &impl RequestFrame) {
-        let was_visible = std::mem::replace(&mut self.visible, visible);
-        if visible && !was_visible {
+        self.change(window, |frames| frames.occluded = !visible);
+    }
+
+    /// Records the size of the window in pixels. A minimized window can have no size.
+    pub(crate) fn set_size(&mut self, width: u32, height: u32, window: &impl RequestFrame) {
+        self.change(window, |frames| frames.no_size = width == 0 || height == 0);
+    }
+
+    fn visible(&self) -> bool {
+        !self.occluded && !self.no_size
+    }
+
+    /// A window that becomes visible again gets a frame, because the frames stopped while it
+    /// was hidden.
+    fn change(&mut self, window: &impl RequestFrame, change: impl FnOnce(&mut Self)) {
+        let was_visible = self.visible();
+        change(self);
+        if self.visible() && !was_visible {
             window.request_frame();
         }
     }
@@ -46,7 +44,8 @@ impl FrameRequests {
 mod tests {
     use std::cell::Cell;
 
-    use super::{FrameRequests, RequestFrame};
+    use super::FrameRequests;
+    use crate::request_frame::RequestFrame;
 
     #[derive(Default)]
     struct CountingWindow {
@@ -102,9 +101,48 @@ mod tests {
         let window = CountingWindow::default();
         let mut frames = FrameRequests::default();
 
+        frames.set_visible(false, &window);
         frames.set_visible(true, &window);
+        frames.set_visible(true, &window);
+
+        assert_eq!(window.requests.get(), 1);
+    }
+
+    #[test]
+    fn a_window_with_no_size_gets_no_frame_requests() {
+        // Windows gives a minimized window the size 0 x 0 and no Occluded event.
+        let window = CountingWindow::default();
+        let mut frames = FrameRequests::default();
+
+        frames.set_size(0, 0, &window);
+        for _ in 0..100 {
+            frames.next_frame(&window);
+        }
+
+        assert_eq!(window.requests.get(), 0);
+    }
+
+    #[test]
+    fn a_window_that_gets_a_size_again_gets_one_frame_request() {
+        let window = CountingWindow::default();
+        let mut frames = FrameRequests::default();
+        frames.set_size(0, 0, &window);
+
+        frames.set_size(1280, 800, &window);
+        frames.set_size(1280, 800, &window);
+
+        assert_eq!(window.requests.get(), 1);
+    }
+
+    #[test]
+    fn a_hidden_window_that_gets_a_size_stays_hidden() {
+        let window = CountingWindow::default();
+        let mut frames = FrameRequests::default();
         frames.set_visible(false, &window);
-        frames.set_visible(false, &window);
+        frames.set_size(0, 0, &window);
+
+        frames.set_size(1280, 800, &window);
+        frames.next_frame(&window);
 
         assert_eq!(window.requests.get(), 0);
     }

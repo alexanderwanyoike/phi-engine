@@ -45,7 +45,7 @@ pub(crate) struct WindowedHost<L: HostListener> {
     scale_factor: f64,
     focus: FocusPause,
     frames: FrameRequests,
-    /// The display settings that the window uses now.
+    /// The display settings that the host applied last.
     #[cfg(not(target_arch = "wasm32"))]
     display: DisplaySettings,
     #[cfg(not(target_arch = "wasm32"))]
@@ -134,19 +134,16 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     self.frames.next_frame(window.as_ref());
                 }
                 self.listener.started();
+                #[cfg(feature = "live_tools")]
+                self.answer_rpc_requests(event_loop);
             }
             HostEvent::RendererReady(Err(err)) => {
                 self.listener.failed(HostError::Graphics(err));
                 event_loop.exit();
             }
             // A hidden window draws no frames, so the host answers each request when it comes.
-            // The game starts when its renderer is ready.
             #[cfg(feature = "live_tools")]
-            HostEvent::RpcRequest => {
-                if let (Some(rpc), Some(_)) = (self.rpc_server.as_mut(), self.renderer.as_ref()) {
-                    rpc.poll(&mut self.app);
-                }
-            }
+            HostEvent::RpcRequest => self.answer_rpc_requests(event_loop),
             #[cfg(target_arch = "wasm32")]
             HostEvent::Stop => event_loop.exit(),
             #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
@@ -274,6 +271,10 @@ impl<L: HostListener> WindowedHost<L> {
     /// Gives the renderer the size of the window in physical pixels, so that the picture is
     /// sharp at each display scale. Gives the interface the size and the display scale.
     fn resize(&mut self, size: PhysicalSize<u32>) {
+        if let Some(window) = self.window.as_ref() {
+            self.frames
+                .set_size(size.width, size.height, window.as_ref());
+        }
         self.window_size = (size.width as f32, size.height as f32);
         if let Some(renderer) = self.renderer.as_mut() {
             renderer.resize(size.width, size.height);
@@ -297,9 +298,26 @@ impl<L: HostListener> WindowedHost<L> {
     }
 }
 
+#[cfg(feature = "live_tools")]
+impl<L: HostListener> WindowedHost<L> {
+    /// Answers the waiting RPC requests. The game starts when its renderer is ready, so the
+    /// requests wait until then. A request can quit the game, and a hidden window draws no
+    /// frame that would see the quit.
+    fn answer_rpc_requests(&mut self, event_loop: &ActiveEventLoop) {
+        if self.renderer.is_none() {
+            return;
+        }
+        if let Some(rpc) = self.rpc_server.as_mut() {
+            rpc.poll(&mut self.app);
+        }
+        if quit_requested(&self.app.world) {
+            event_loop.exit();
+        }
+    }
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 impl<L: HostListener> WindowedHost<L> {
-    /// Applies the display settings, and then waits for the frame limit.
     fn pace_frame(&mut self) {
         self.apply_display_settings();
         self.pacer.wait();
@@ -318,7 +336,7 @@ impl<L: HostListener> WindowedHost<L> {
             renderer.set_vsync(settings.vsync);
         }
         if settings.frame_limit != self.display.frame_limit {
-            self.pacer.set_limit(settings.frame_limit);
+            self.pacer.set_limit(settings.frame_limit.per_second());
         }
         if settings.window_mode != self.display.window_mode {
             if let Some(window) = self.window.as_ref() {

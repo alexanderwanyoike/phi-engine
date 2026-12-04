@@ -2,11 +2,10 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
 use phi_core::App;
-use phi_engine::render::DisplaySettings;
+use phi_engine::render::{DisplaySettings, FrameLimit};
 use phi_engine::ui::UiFonts;
 use phi_engine::{LoadedProject, ProjectError};
 use phi_scene::export_scene;
@@ -140,7 +139,7 @@ fn the_display_table_of_phi_toml_gives_the_display_settings_of_the_game() {
 
     let settings = DisplaySettings {
         vsync: false,
-        frame_limit: NonZeroU32::new(120),
+        frame_limit: FrameLimit::try_from(120).unwrap(),
         ..DisplaySettings::default()
     };
     assert_eq!(app.world.get_resource::<DisplaySettings>(), Some(&settings));

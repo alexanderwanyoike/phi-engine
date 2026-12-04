@@ -1,8 +1,7 @@
-use std::num::NonZeroU32;
-
 use serde::{Deserialize, Serialize};
 
 use crate::display_settings::DisplaySettings;
+use crate::frame_limit::FrameLimit;
 use crate::window_mode::WindowMode;
 
 /// A change to some of the `DisplaySettings`. The settings file of the player and
@@ -12,7 +11,7 @@ use crate::window_mode::WindowMode;
 pub struct DisplayPatch {
     pub vsync: Option<bool>,
     /// `0` removes the frame limit.
-    pub frame_limit: Option<u32>,
+    pub frame_limit: Option<FrameLimit>,
     pub window_mode: Option<WindowMode>,
 }
 
@@ -22,7 +21,7 @@ impl DisplayPatch {
             settings.vsync = vsync;
         }
         if let Some(limit) = self.frame_limit {
-            settings.frame_limit = NonZeroU32::new(limit);
+            settings.frame_limit = limit;
         }
         if let Some(mode) = self.window_mode {
             settings.window_mode = mode;
@@ -32,16 +31,15 @@ impl DisplayPatch {
 
 #[cfg(test)]
 mod tests {
-    use std::num::NonZeroU32;
-
     use super::DisplayPatch;
     use crate::display_settings::DisplaySettings;
+    use crate::frame_limit::FrameLimit;
     use crate::window_mode::WindowMode;
 
     fn limited(vsync: bool, limit: u32) -> DisplaySettings {
         DisplaySettings {
             vsync,
-            frame_limit: NonZeroU32::new(limit),
+            frame_limit: FrameLimit::try_from(limit).unwrap(),
             ..DisplaySettings::default()
         }
     }
@@ -64,12 +62,12 @@ mod tests {
         let mut settings = limited(true, 60);
 
         DisplayPatch {
-            frame_limit: Some(0),
+            frame_limit: Some(FrameLimit::NONE),
             ..DisplayPatch::default()
         }
         .apply(&mut settings);
 
-        assert_eq!(settings.frame_limit, None);
+        assert_eq!(settings.frame_limit, FrameLimit::NONE);
         assert!(settings.vsync);
     }
 
@@ -77,12 +75,12 @@ mod tests {
     fn a_patch_sets_a_new_frame_limit() {
         let mut settings = DisplaySettings {
             vsync: false,
-            frame_limit: None,
+            frame_limit: FrameLimit::NONE,
             ..DisplaySettings::default()
         };
 
         DisplayPatch {
-            frame_limit: Some(120),
+            frame_limit: Some(FrameLimit::try_from(120).unwrap()),
             ..DisplayPatch::default()
         }
         .apply(&mut settings);
@@ -101,6 +99,6 @@ mod tests {
         .apply(&mut settings);
 
         assert_eq!(settings.window_mode, WindowMode::Borderless);
-        assert_eq!(settings.frame_limit, NonZeroU32::new(60));
+        assert_eq!(settings.frame_limit, FrameLimit::try_from(60).unwrap());
     }
 }

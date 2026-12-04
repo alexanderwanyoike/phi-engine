@@ -8,7 +8,6 @@ use phi_ui::UiViewport;
 use crate::desktop_start::run_windowed;
 #[cfg(feature = "live_tools")]
 use crate::live_tools;
-use crate::player_settings::apply_player_settings;
 use crate::project::{LoadedProject, ProjectError};
 use crate::window::WindowConfig;
 
@@ -99,8 +98,7 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
             );
         }
         RunMode::Windowed => {
-            let mut app = project.build_app(false)?;
-            apply_player_settings(&mut app.world, &project.manifest.project.name)?;
+            let app = project.build_window_app()?;
             run_windowed(app, project.window_config());
         }
         #[cfg(feature = "live_tools")]

@@ -147,7 +147,7 @@ The `DisplaySettings` resource of `phi_render` sets how the desktop window shows
 | Setting | Default | What it does |
 | :--- | :---: | :--- |
 | `vsync` | `true` | `true` waits for each refresh of the display with `PresentMode::AutoVsync` (`FifoRelaxed` or `Fifo`). `false` uses `PresentMode::AutoNoVsync`: `Immediate` or `Mailbox` where the backend has them, and `Fifo` where it has neither. |
-| `frame_limit` | `0` | The largest number of frames in each second. `0` is no limit. |
+| `frame_limit` | `0` | The largest number of frames in each second. `0` is no limit. A limit must be 20 or more, because the window host makes one frame at most 0.05 s long, so a lower limit makes the game slower. |
 | `window_mode` | `"windowed"` | `"windowed"` is a window with a frame, of the size in `phi.toml`. `"borderless"` is a window with no frame that covers the display, at the video mode of the display. `"fullscreen"` is exclusive fullscreen at the video mode with the size and the refresh rate that the display uses now, so the display does not change its mode. |
 
 The default lets a 144 Hz display show 144 frames in each second.
