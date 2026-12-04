@@ -8,6 +8,7 @@ mod mesh_gen;
 mod pass_3d;
 mod pipeline_hdr;
 mod png_file;
+mod present_mode;
 mod readback;
 mod surface_formats;
 mod surface_frame;
