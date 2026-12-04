@@ -51,7 +51,7 @@ flowchart LR
 ## Consequences
 
 - Phi owns all renderer work. The spike estimates the M3 effects at about 4 to 6 months of work for one person. This estimate has no measured case study.
-- No renderer choice fixes the two problems of today: the Lampwarden frame time in WebGL2 and the small space under the web size limit. The Standard level measures of the Renderer foundation HLDD and the web build for each level are Phi's own work.
+- No renderer choice fixes the two problems of today: the Lampwarden frame time in WebGL2 and the small space under the web size limit at the time of this decision. The size limit was removed on 2026-12-04. The Standard level measures of the Renderer foundation HLDD and the web build for each level are Phi's own work.
 - The renderer reads a plain frame description (`FrameDesc`), not the ECS world. The Renderer foundation HLDD defines it. This removes the direct world access from the renderer and gives the editor and the tests one place to see a frame.
 - The spike did not measure Bevy (frame time and wasm size), `wgpu` 30, or the frame times in a browser. The first renderer cards measure the desktop speed. If the own renderer cannot reach the budgets of the PRD, the owner hears it then and can open this decision again.
 - A `wgpu` upgrade is its own card, at most once a quarter, because `wgpu` has a new major version about every quarter.
