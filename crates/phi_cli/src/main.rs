@@ -1,7 +1,7 @@
 //! Unified `phi` CLI & game runner:
 //!   phi run <project_dir> [--screenshot out.png] [--frames N] [--size WxH] [--mcp] [--rpc]
 //!   phi new <dir> [--template <name>] | phi new --list
-//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|capture|step|mcp-bridge>
+//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|vsync|frame-limit|capture|step|mcp-bridge>
 //!   phi build --web <project_dir> --out <dir>
 //!   phi --version | phi -V
 
@@ -39,7 +39,8 @@ fn print_usage() {
          \t--rpc                               Let `phi rpc` control the game (off by default)\n\
          \n\
          RPC Subcommands:\n\
-         \tstate | list | export | bloom <v> | saturation <v> | capture [name.png] | step <n> | mcp-bridge"
+         \tstate | list | export | bloom <v> | saturation <v> | vsync <on|off> | frame-limit <n>\n\
+         \tcapture [name.png] | step <n> | mcp-bridge"
     );
 }
 
@@ -200,6 +201,18 @@ fn rpc_request(cmd: &str, arg: Option<&str>) -> Option<(&'static str, serde_json
             "render.capture",
             arg.map_or(json!({}), |name| json!({ "file_name": name })),
         ),
+        "vsync" => {
+            let vsync = match arg? {
+                "on" => true,
+                "off" => false,
+                _ => return None,
+            };
+            ("render.set_display", json!({ "vsync": vsync }))
+        }
+        "frame-limit" => {
+            let limit: u32 = arg?.parse().ok()?;
+            ("render.set_display", json!({ "frame_limit": limit }))
+        }
         "step" => {
             let count: u32 = arg.and_then(|s| s.parse().ok()).unwrap_or(1);
             ("playtest.step", json!({ "count": count }))
