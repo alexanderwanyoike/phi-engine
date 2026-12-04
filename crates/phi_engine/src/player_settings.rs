@@ -1,0 +1,140 @@
+use std::path::{Path, PathBuf};
+
+use phi_core::World;
+use phi_render::{DisplayPatch, DisplaySettings};
+use serde::Deserialize;
+
+use crate::project::ProjectError;
+
+/// The settings file of a player. Its values replace the values of `phi.toml` for this player.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PlayerSettings {
+    #[serde(default)]
+    display: DisplayPatch,
+}
+
+impl PlayerSettings {
+    /// Reads the settings file of the player. A missing file changes no settings.
+    pub(crate) fn read(path: &Path) -> Result<Self, ProjectError> {
+        let _ = path;
+        todo!()
+    }
+
+    /// Changes the settings in the world, which come from `phi.toml`.
+    pub(crate) fn apply(&self, world: &mut World) {
+        let _ = world;
+        todo!()
+    }
+}
+
+/// The settings file of the player of a game, in the configuration folder of the user, as
+/// `phi/games/<game name>/settings.toml`.
+pub(crate) fn player_settings_file(config_dir: &Path, game_name: &str) -> PathBuf {
+    let _ = (config_dir, game_name);
+    todo!()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::num::NonZeroU32;
+    use std::path::{Path, PathBuf};
+
+    use phi_core::World;
+    use phi_render::DisplaySettings;
+
+    use super::{player_settings_file, PlayerSettings};
+    use crate::project::ProjectError;
+
+    /// A new empty folder for one test.
+    fn folder(test: &str) -> PathBuf {
+        let folder = std::env::temp_dir().join(format!("phi-{test}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        folder
+    }
+
+    fn world_with(settings: DisplaySettings) -> World {
+        let mut world = World::new();
+        world.insert_resource(settings);
+        world
+    }
+
+    fn read(file: &Path, text: &str) -> Result<PlayerSettings, ProjectError> {
+        std::fs::write(file, text).unwrap();
+        PlayerSettings::read(file)
+    }
+
+    #[test]
+    fn the_file_is_in_a_folder_with_the_name_of_the_game() {
+        let file = player_settings_file(Path::new("/home/a/.config"), "Neon Survivors");
+
+        assert_eq!(
+            file,
+            Path::new("/home/a/.config/phi/games/Neon Survivors/settings.toml")
+        );
+    }
+
+    #[test]
+    fn a_game_name_cannot_go_out_of_the_games_folder() {
+        let config = Path::new("/home/a/.config");
+
+        assert_eq!(
+            player_settings_file(config, "../a/b:c"),
+            Path::new("/home/a/.config/phi/games/___a_b_c/settings.toml")
+        );
+        assert_eq!(
+            player_settings_file(config, ""),
+            Path::new("/home/a/.config/phi/games/_/settings.toml")
+        );
+    }
+
+    #[test]
+    fn a_missing_file_keeps_the_settings_of_the_game() {
+        let folder = folder("no-player-settings");
+        let game = DisplaySettings {
+            vsync: false,
+            frame_limit: NonZeroU32::new(90),
+        };
+        let mut world = world_with(game);
+
+        PlayerSettings::read(&folder.join("settings.toml"))
+            .unwrap()
+            .apply(&mut world);
+
+        assert_eq!(world.get_resource::<DisplaySettings>(), Some(&game));
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn the_values_of_the_player_replace_only_those_values() {
+        let folder = folder("player-settings");
+        let mut world = world_with(DisplaySettings {
+            vsync: false,
+            frame_limit: NonZeroU32::new(90),
+        });
+
+        read(&folder.join("settings.toml"), "[display]\nframe_limit = 0\n")
+            .unwrap()
+            .apply(&mut world);
+
+        let settings = world.get_resource::<DisplaySettings>().unwrap();
+        assert!(!settings.vsync);
+        assert_eq!(settings.frame_limit, None);
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_wrong_file_gives_its_path() {
+        let folder = folder("wrong-player-settings");
+        let file = folder.join("settings.toml");
+
+        let error = read(&file, "[display]\nvsnyc = false\n").unwrap_err();
+
+        assert!(
+            error.to_string().contains(&file.display().to_string()),
+            "{error}"
+        );
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+}

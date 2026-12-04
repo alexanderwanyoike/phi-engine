@@ -21,6 +21,8 @@ mod key_input;
 mod key_map;
 #[cfg(feature = "live_tools")]
 mod live_tools;
+#[cfg(not(target_arch = "wasm32"))]
+mod player_settings;
 mod project;
 #[cfg(not(target_arch = "wasm32"))]
 mod project_sources;
