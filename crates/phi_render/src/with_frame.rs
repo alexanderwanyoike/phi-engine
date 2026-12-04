@@ -10,7 +10,7 @@ pub fn with_frame<T>(
     world: &mut World,
     draw: impl FnOnce(&FrameDesc, Option<&mut UiFonts>) -> T,
 ) -> T {
-    lend_fonts(world, |world, fonts| {
+    with_fonts(world, |world, fonts| {
         match world.get_resource::<FrameDesc>() {
             Some(frame) => draw(frame, fonts),
             None => draw(&FrameDesc::extract(world), fonts),
@@ -26,12 +26,12 @@ pub fn with_current_frame<T>(
     draw: impl FnOnce(&FrameDesc, Option<&mut UiFonts>) -> T,
 ) -> T {
     let frame = FrameDesc::extract(world);
-    lend_fonts(world, |_, fonts| draw(&frame, fonts))
+    with_fonts(world, |_, fonts| draw(&frame, fonts))
 }
 
 /// `glyphon` needs the font system mutably while the renderer reads the frame, so the fonts
 /// leave the world while `draw` runs.
-fn lend_fonts<T>(world: &mut World, draw: impl FnOnce(&World, Option<&mut UiFonts>) -> T) -> T {
+fn with_fonts<T>(world: &mut World, draw: impl FnOnce(&World, Option<&mut UiFonts>) -> T) -> T {
     let mut fonts = world.remove_resource::<UiFonts>();
     let drawn = draw(world, fonts.as_mut());
     if let Some(fonts) = fonts {
