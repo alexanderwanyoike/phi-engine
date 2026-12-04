@@ -1,5 +1,6 @@
-//! The light list design comes from the Compatibility renderer of Godot Engine (MIT). See
-//! THIRD_PARTY.md.
+//! The design of the light list for each object comes from the Compatibility renderer of
+//! Godot Engine 4.4-stable (`drivers/gles3/rasterizer_scene_gles3.cpp`), MIT license.
+//! THIRD_PARTY.md gives the entry, and docs/RENDERING.md gives the differences.
 
 use glam::{Mat3, Vec3};
 

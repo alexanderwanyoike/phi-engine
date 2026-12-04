@@ -70,12 +70,31 @@ flowchart LR
 - **Extract step**: `RenderPlugin` adds `FrameDesc::extract` to `PostUpdate`. The systems of a stage run in the order that the plugins add them, so add `RenderPlugin` after `UiPlugin`. Then the frame has the draw list of the same tick. The project loader adds it last.
 - **Contents**: the 2D camera, the 3D camera, the environment (the clear colour, the sky colours and the ambient light), the sun, the point lights, the visible meshes, the visible sprites, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and point lights with no transform are not in the frame. A frame with no mesh does not start the 3D pass.
 - **Differences from the HLDD sketch**: all 2D shapes are `Sprite2D` shapes today, so one `sprites` list holds them. The frame has no viewport yet. The size comes from the render targets, as before, until the display settings and the render scale need it.
-- **Order**: the sprites are in draw order, from the lowest `z` to the highest. Sprites with the same `z` keep the order of the world. The meshes and the point lights are in the order of the world. The 3D pass uses the first 16 point lights.
+- **Order**: the sprites are in draw order, from the lowest `z` to the highest. Sprites with the same `z` keep the order of the world. The meshes and the point lights are in the order of the world. The 3D pass uses the first 256 point lights (see "Light Lists" below).
 - **No GPU types**: `FrameDesc` holds plain values, `glam` matrices and `cosmic_text` buffers. The tests in `crates/phi_render/tests/frame_desc.rs` build small worlds and check the frame with no GPU.
 - **Shared text**: the frame holds the same `Arc` of each shaped text as `UiLayout` (see `UiFrameDesc::texts`).
 - **Fonts**: the fonts are not part of the frame (see `&mut UiFonts` in "Interface Text" below). The renderers take a `FrameDesc` and the `UiFonts` as two values. `with_frame` gives a renderer the `FrameDesc` resource and the fonts of the world. The window host uses it for each frame. Before the first tick the world has no `FrameDesc`, so `with_frame` gives the frame of the world as it is now. Thus the web test hook mode, which does not tick on its own, draws the loaded scene before the first step.
 - **Captures**: `render.capture`, `phi run --screenshot` and the `capture()` test hook use `with_current_frame`. It extracts the frame of the world as it is now, because an RPC request, an MCP tool or a test hook can change the world between two ticks, and the MCP mode does not tick until a tool steps it.
 - **World access**: in `phi_render`, outside the tests, only `extract.rs` and `with_frame.rs` use `World`. The passes, `HdrPipeline`, `HeadlessRenderer` and `WindowedRenderer` do not.
+
+## Light Lists
+
+The 3D pass gives each mesh a short list of the point lights that reach it. The shader loop of a mesh runs only for the lights in its list. Thus a scene with many lights stays cheap when each light reaches only a few meshes. This design comes from the Compatibility renderer of Godot Engine 4 (MIT, see [THIRD_PARTY.md](../THIRD_PARTY.md)). It needs no compute shaders and no storage buffers, so it works on each level, also on WebGL2.
+
+```mermaid
+flowchart LR
+    F[FrameDesc meshes and point lights] --> L[LightList::for_each_mesh on the CPU]
+    L --> I[Light indices in each mesh instance]
+    F --> U[Scene uniform with up to 256 point lights]
+    I --> S[Light loop in pbr3d.wgsl]
+    U --> S
+```
+
+- **Reach**: the CPU makes a box around each mesh from the box of its primitive (`mesh_gen::primitive_bounds`) and its transform. A light is in the list of a mesh when the distance from the light to the nearest point of that box is less than the range of the light. The range is the radius of the light, but at least 0.5 (`PointLightDesc::range`). The shader uses the same range. Godot tests the box of the light against the box of the object. Phi tests the sphere of the light, so fewer lights go into each list.
+- **Intensity 0**: a light with intensity 0 is in no list. Lampwarden sets the intensity of an unlit lamp to 0.
+- **Limits**: the 3D pass sends the first 256 point lights of the frame to the GPU (`MAX_FRAME_POINT_LIGHTS`). They use 8 KiB of the scene uniform buffer, and WebGL2 gives 16 KiB. A mesh gets the first 16 lights that reach it, in the order of the frame (`MAX_MESH_POINT_LIGHTS`). Godot also keeps the first lights of each object, 8 by default.
+- **GPU data**: each mesh instance has its light count and 16 light indices of 8 bits in one `vec4<u32>`. The fragment shader gets them as flat values with `either` sampling, because the GLSL back end of `naga` cannot use the first vertex.
+- **Look**: a scene in which each mesh gets 16 lights or fewer looks the same as before, because a light that does not reach a mesh gave it no light before. The tests in `crates/phi_render/tests/light_list.rs` check the lists with no GPU.
 
 ## Interface Pass
 
@@ -224,7 +243,7 @@ All parameters live in `PostProcessSettings`. AI agents can change them while th
 
 Because `phi_render` separates **Scene Passes** (which write linear HDR light into the shared `Rgba16Float` buffer) from **Post-Processing Passes** (Bloom + Filmic Tonemapping + Saturation/Vibrance), higher-tier rendering plugins slot in cleanly without breaking potato-tier games:
 
-1. **Built now**: One `wgpu` adapter for all headless renderers in a process (each renderer has its own device), `Rgba16Float` HDR target, multi-pass mip-chain bloom, ACES filmic tonemapping + saturation/vibrance grading, world-space neon grid, instanced 2D SDF/sprite renderer, and the interface pass with `glyphon` text. The 3D PBR pass (`pass_3d.rs`) draws the built-in meshes into Stage 1, with the same `Rgba16Float` HDR target and a `Depth32Float` buffer. It has one directional light, at most 16 point lights and a hemisphere ambient light. It is a forward pass with no light clusters.
+1. **Built now**: One `wgpu` adapter for all headless renderers in a process (each renderer has its own device), `Rgba16Float` HDR target, multi-pass mip-chain bloom, ACES filmic tonemapping + saturation/vibrance grading, world-space neon grid, instanced 2D SDF/sprite renderer, and the interface pass with `glyphon` text. The 3D PBR pass (`pass_3d.rs`) draws the built-in meshes into Stage 1, with the same `Rgba16Float` HDR target and a `Depth32Float` buffer. It has one directional light, at most 256 point lights and a hemisphere ambient light. It is a forward pass with a light list for each mesh (see "Light Lists" above) and no light clusters.
 2. **More 3D (M2 and M3)**: It adds these parts to Stage 1:
    * glTF 2.0 mesh & material loading (albedo, metallic/roughness, normal, emissive maps), in Game assets (M2)
    * Directional sunlight with PCF soft shadows + clustered point/spot lights, in UE4-level visuals (M3)
