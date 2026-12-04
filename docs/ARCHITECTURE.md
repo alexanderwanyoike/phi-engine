@@ -23,7 +23,7 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | `phi_cli` | `phi_engine`, `phi_rpc`, `phi_mcp` |
 | `phi_web` | `phi_engine` without its default features |
 
-The frame interface and extraction live in `phi_render`, which has no GPU dependency. The Full and Standard implementations, shader compiler, pipeline catalog and headless capture live in `phi_render_wgpu`. The Basic renderer in `phi_render_cpu` uses the same `FrameRenderer` interface without linking the GPU backend. The desktop window host selects it when the GPU is unavailable. The web engine does not link `phi_render_cpu` yet. [ADR 0009](adr/0009-renderer-crate-boundary.md) records the boundary.
+The frame interface, extraction, primitive geometry and per-mesh light selection live in `phi_render`, which has no GPU dependency. The Full and Standard implementations, shader compiler, pipeline catalog and headless capture live in `phi_render_wgpu`. The Basic renderer in `phi_render_cpu` draws 2D and 3D scenes through the same `FrameRenderer` interface without linking the GPU backend. The desktop window host selects it when the GPU is unavailable. The web engine does not link `phi_render_cpu` yet. [ADR 0009](adr/0009-renderer-crate-boundary.md) records the boundary.
 
 ## Execution Lifecycle
 
