@@ -189,7 +189,7 @@ Each hook runs in the event loop of the page (`GameControl::run_test_hook`), so 
 * `game/fonts/OFL.txt`: `BUNDLED_FONT_LICENSE` of `phi_ui`, because the engine file has the bundled fonts.
 * `game/scripts.js`: the minified Bun bundle, with the same options as the desktop. The command loads it in QuickJS first, so a `phi-engine` package of another script protocol stops the build.
 * `game/shim.js`: `COMMONJS_SHIM`, the same CommonJS globals that QuickJS gets.
-* `index.html`, `loader.js` and `loader.css`: the loader page (see below). The command writes the name of the game and a table of its controls from the input map into `index.html`. The name of each action and axis is its label in the `[input.labels]` table of `phi.toml`, such as "Hold to light a lamp" for `light`. An action or axis without a label shows its name, with `move_x` as "Move x".
+* `index.html`, `loader.js`, `render-level.js` and `loader.css`: the loader page (see below). The command writes the name of the game and a table of its controls from the input map into `index.html`. The name of each action and axis is its label in the `[input.labels]` table of `phi.toml`, such as "Hold to light a lamp" for `light`. An action or axis without a label shows its name, with `move_x` as "Move x".
 * `screenshot.webp`: the picture that the loader page shows before Play. The project gives it in its root folder, and the build stops if it is missing. The developer chooses a frame that shows the game. A frame at a fixed time can show a title or a dark start. The build also needs no graphics device, and a lossy WebP is much smaller than the lossless WebP that the `image` crate can write. The picture is part of the download.
 * `files.json`: the path and size of each other file. It also marks the folder as a web build, so a later build can replace it. The command does not write to a folder with other files.
 
@@ -213,14 +213,15 @@ The tests of the feature use the small fixture files in `crates/phi_cli/tests/fi
 
 ### Loader page
 
-The source of the loader page is in `crates/phi_cli/web`. `phi build --web` puts it in the build with `include_str!`. The loader still starts Standard only; the later level-choice work will select one of the three builds before download.
+The source of the loader page is in `crates/phi_cli/web`. `phi build --web` puts it in the build with `include_str!`. After Play, the loader chooses the engine before it downloads it.
 
 * Before Play, the page shows the screenshot, the name of the game, a Play button and the controls. It loads no engine or game file.
 * On a device with no fine pointer (`any-pointer: fine` is false), the page shows the screenshot and says that the game needs a keyboard or a gamepad. It does not show Play.
-* If the browser gives no WebGL2 context, the page shows the `no-graphics` error over the screenshot.
-* After Play, the progress gets the focus, because Play is hidden. The page reads `files.json`. It downloads the engine, `phi.toml` and the scenes, and runs `shim.js` and `scripts.js` with `<script>` elements. The progress shows the bytes from `files.json`, with no animation. Then the page starts the game and gives the focus to the canvas.
+* Outside Linux, the loader first asks for a WebGPU adapter with `powerPreference: "high-performance"`. On Linux it skips WebGPU unless the URL specifies `?level=full`. The loader next probes WebGL2, then uses Basic if no GPU level can start. `?level=standard` and `?level=basic` set a lower maximum.
+* After Play, the progress gets the focus, because Play is hidden. The page reads `files.json` and downloads only the selected engine pair, `phi.toml` and the scenes. It runs `shim.js` and `scripts.js` with `<script>` elements. The progress shows the bytes from `files.json`, with no animation. Then the page starts the game and gives the focus to the canvas.
+* If an engine pair cannot load, or its start reports `no-graphics`, the loader tries the next level. After a failed renderer start it replaces the canvas, because [a canvas cannot change its context kind](https://html.spec.whatwg.org/multipage/canvas.html#dom-canvas-getcontext). It keeps the common game files and does not run the scripts again. Game file and script errors stop the start.
 * A file that does not load, and a `files.json` that does not list the files, give a `missing-file` error. A script that throws when it loads gives a `script` error.
 * An error shows its kind, its message and a Reload button over the last frame of the game, or over the screenshot before the start. The Reload button gets the focus.
 * A `meta` tag sets the content security policy of the Browser games HLDD. So the page has no inline script or style, and the browser runs no code from text.
-* `loader.js` is JavaScript with JSDoc types. The shipped file is the checked file, so the build needs no TypeScript compiler. `tsc -p crates/phi_cli/web` checks it with `phi_web.d.ts`, the types of the engine bindings, and the root ESLint and Prettier check it too.
+* `loader.js` and `render-level.js` are JavaScript with JSDoc types. The shipped files are the checked files, so the build needs no TypeScript compiler. `tsc -p crates/phi_cli/web` checks them, and the root ESLint and Prettier check them too.
 

@@ -39,7 +39,7 @@ Released work:
 - `phi_render_cpu`: the Basic CPU renderer for desktop and browsers, with half-size 2D and 3D scenes, bloom and interface drawing.
 - `phi_ui`: text with `glyphon`, a HUD, menus and the `phi-engine/ui` script API.
 - RPC and MCP that a developer must turn on, with authentication ([ADR 0003](adr/0003-opt-in-authenticated-rpc.md)).
-- `phi_web` and `phi build --web`: Lampwarden browser builds for Full, Standard and Basic, with Playwright tests in CI. The loader still starts Standard.
+- `phi_web` and `phi build --web`: Lampwarden browser builds for Full, Standard and Basic, with Playwright tests in CI. The loader picks one level before download and retries a lower level if the renderer cannot start.
 - `phi new` with project templates that CI checks.
 
 Exit criteria:
