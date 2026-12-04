@@ -1,15 +1,14 @@
-use crate::engine_shaders::EngineShaders;
 use std::collections::HashMap;
 
 use bytemuck::{Pod, Zeroable};
 use phi_core::Mat4;
+use phi_render::{generate_primitive, FrameDesc, Vertex3D};
 use phi_scene::MeshShape3D;
 use wgpu::util::DeviceExt;
 
-use crate::mesh_gen::{generate_primitive, Vertex3D};
+use crate::engine_shaders::EngineShaders;
 use crate::pipeline_catalog::{PipelineCatalog, PipelinePass};
 use crate::pipeline_hdr::scene_bind_groups;
-use phi_render::FrameDesc;
 
 use crate::{LightList, MAX_FRAME_POINT_LIGHTS, MAX_MESH_POINT_LIGHTS};
 
