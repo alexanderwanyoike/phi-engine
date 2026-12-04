@@ -195,6 +195,10 @@ impl WindowedRenderer {
         Ok(())
     }
 
+    /// Draws a frame without reporting the presentation outcome.
+    ///
+    /// # Errors
+    /// Returns the same errors as [`Self::present_frame`].
     pub fn render(
         &mut self,
         frame: &FrameDesc,
@@ -204,6 +208,11 @@ impl WindowedRenderer {
     }
 
     /// Draws a frame and reports whether it was submitted for presentation.
+    ///
+    /// An occluded surface gives [`FramePresentation::Skipped`].
+    ///
+    /// # Errors
+    /// Returns [`RenderError`] if surface acquisition or GPU work fails.
     pub fn present_frame(
         &mut self,
         frame: &FrameDesc,
