@@ -33,6 +33,9 @@ mod tests {
         // wgpu 30 on Metal gives Occluded at once for a hidden window. wgpu 23 waited.
         let result = surface_frame(wgpu::CurrentSurfaceTexture::Occluded);
 
-        assert!(result.is_ok(), "an error for each frame of a hidden window");
+        assert!(
+            matches!(result, Ok(None)),
+            "an error or a frame for a hidden window"
+        );
     }
 }

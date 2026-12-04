@@ -242,10 +242,13 @@ fn a_project_of_each_template_builds_for_the_web_with_the_default_size_limit() {
     let templates = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../templates");
     for template in ["2d", "3d"] {
         let project = templates.join(template);
-        let manifest = fs::read_to_string(project.join("phi.toml")).expect("phi.toml");
+        let manifest: toml::Table = fs::read_to_string(project.join("phi.toml"))
+            .expect("phi.toml")
+            .parse()
+            .expect("a TOML file");
         assert!(
-            !manifest.contains("max_gzip_kb"),
-            "the {template} template sets its own limit"
+            manifest.get("web").is_none(),
+            "the {template} template has its own [web] settings"
         );
 
         let output = build_web(
