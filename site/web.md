@@ -68,17 +68,18 @@ yarn install
 cargo run -p phi_cli -- build --web examples/lampwarden --out dist/lampwarden
 ```
 
-The first build compiles the Full (WebGPU) and Standard (WebGL2) engines. The command reports the gzip size of each file and the separate download total for each engine. The page starts Standard until the browser level choice is available.
+The first build compiles the Full (WebGPU), Standard (WebGL2) and Basic (CPU) engines. The command reports the gzip size of each file and the download total for each engine. The page downloads only the engine that it selects.
 
 ## The output folder
 
 | File                                      | Content                                                  |
 | ----------------------------------------- | -------------------------------------------------------- |
 | `index.html`                              | The loader page, with the name and controls of the game  |
-| `loader.js`, `loader.css`                 | The script and style of the loader page                  |
+| `loader.js`, `render-level.js`, `loader.css` | The scripts and style of the loader page                 |
 | `screenshot.webp`                         | The picture of the game that the page shows before Play  |
 | `phi_web_bg.wasm`, `phi_web.js`           | The Standard engine and its JavaScript bindings          |
-| `full/phi_web_bg.wasm`, `full/phi_web.js` | The Full engine and its JavaScript bindings              |
+| `full/phi_web_bg.wasm`, `full/phi_web.js`   | The Full engine and its JavaScript bindings             |
+| `basic/phi_web_bg.wasm`, `basic/phi_web.js` | The Basic engine and its JavaScript bindings            |
 | `game/phi.toml`, `game/scenes/`           | The project file and all the scenes                      |
 | `game/scripts.js`, `game/shim.js`         | The script bundle and the CommonJS globals that it needs |
 | `game/fonts/OFL.txt`                      | The license of the fonts that are in the engine          |
@@ -90,7 +91,7 @@ The command replaces an earlier web build in the output folder. It does not writ
 
 ## Download size
 
-The build does not have a size limit. A larger game can take longer to load. If your project has `max_gzip_kb` in the `[web]` table of `phi.toml`, remove this setting before you build the game.
+The build does not have a size limit. A larger game can take longer to load. If your project has `max_gzip_kb` in the `[web]` table of `phi.toml`, remove this setting before you build the game for the web. The desktop game can still run with the old manifest.
 
 ## Test the game on your computer
 
@@ -102,12 +103,12 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory dist/lampwarden
 
 Open `http://127.0.0.1:8080/` in your browser, and select Play. When the game starts, it has the keyboard focus. Use the controls of the game. Tab moves the focus out of the game, and the game pauses. To stop the server, press Ctrl+C.
 
-The game needs a browser with WebGL2. We tested the web build in Chromium.
+On Linux the page starts with Standard when WebGL2 is available. Add `?level=full` to try Full on Linux. Use `?level=standard` to limit the choice to Standard or Basic. Use `?level=basic` to start Basic directly.
 
 ## What the player sees
 
 - On a phone or a tablet with no mouse, the page shows the picture and says that the game needs a keyboard or a gamepad. It does not show Play.
-- If the browser cannot give WebGL2 graphics, the page says so and shows the picture.
+- If the WebGPU and WebGL2 levels cannot start, the page tries Basic. Basic draws on the CPU and presents to a 2D canvas.
 - If a file is missing, a script stops with an error, or the engine stops, the page shows the error over the last frame of the game, or over the picture before the game starts. A Reload button opens the page again.
 - Nothing on the page moves before Play.
 
@@ -119,7 +120,7 @@ Copy all the files in the output folder to a static web host. Keep the folder st
 
 ## Show the game in a frame on another page
 
-To show the game in a frame, add `?play` to the address of the loader page. The loader page then starts the game immediately, with no Play button. On a phone, or without WebGL2, it shows the same message as without `?play`.
+To show the game in a frame, add `?play` to the address of the loader page. The loader page then starts the game immediately, with no Play button. On a phone with no mouse, it shows the same message as without `?play`.
 
 Put the frame on your page only after the player selects your own Play button, and then give the focus to the frame. Because of this, your page downloads no game file before Play, and the keys go to the game. We tested this only with the frame and the page on the same site:
 

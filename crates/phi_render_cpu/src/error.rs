@@ -10,6 +10,7 @@ pub enum CpuRenderError {
     NoFonts,
     #[error("the CPU renderer has no shaped text for interface element {0}")]
     MissingText(ElementId),
+    #[cfg(not(target_arch = "wasm32"))]
     #[error("the CPU renderer could not write a picture: {0}")]
     Image(#[from] image::ImageError),
     #[error("the CPU renderer could not present the frame: {0}")]

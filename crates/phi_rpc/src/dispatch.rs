@@ -241,7 +241,15 @@ impl RpcDispatcher {
                     .map_err(|error| format!("invalid render level: {error}"))?;
                 self.render_level(app, args)
             }
-            "render.stats" => self.render_stats(app),
+            "render.stats" => {
+                if !object_params(params)
+                    .as_object()
+                    .is_some_and(serde_json::Map::is_empty)
+                {
+                    return Err("render.stats expects no parameters".to_owned());
+                }
+                self.render_stats(app)
+            }
             "render.capture" => {
                 let params = object_params(params);
                 let args: CaptureArgs = serde_json::from_value(params)
@@ -358,6 +366,26 @@ mod tests {
             .expect("render.stats returns the active renderer statistics");
         assert_eq!(result["level"], "full");
         assert_eq!(result["adapter"], "Test GPU");
+    }
+
+    #[test]
+    fn render_stats_accepts_no_parameters() {
+        use phi_render::{RenderInfo, RenderLevel};
+        let mut app = App::new();
+        app.world.insert_resource(RenderInfo {
+            level: RenderLevel::Full,
+            adapter: "Test GPU".to_owned(),
+        });
+        let mut rpc = dispatcher();
+        assert!(rpc.dispatch(&mut app, "render.stats", json!(null)).is_ok());
+        assert!(rpc.dispatch(&mut app, "render.stats", json!({})).is_ok());
+        for params in [json!({"extra": true}), json!([]), json!(1)] {
+            assert!(
+                rpc.dispatch(&mut app, "render.stats", params.clone())
+                    .is_err(),
+                "render.stats accepted invalid params {params}"
+            );
+        }
     }
 
     #[test]

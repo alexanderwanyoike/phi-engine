@@ -1,4 +1,4 @@
-use phi_render::{FrameDesc, FrameRenderer, FrameStats, RenderInfo, RenderLevel, RenderPreference};
+use phi_render::{FrameDesc, FrameStats, RenderInfo, RenderLevel, RenderPreference};
 use phi_render_cpu::CpuRenderer;
 use phi_render_wgpu::HeadlessRenderer;
 use phi_ui::UiFonts;
