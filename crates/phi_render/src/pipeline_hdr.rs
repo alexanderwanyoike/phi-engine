@@ -1,10 +1,11 @@
 use bytemuck::{Pod, Zeroable};
 use phi_core::World;
-use phi_ui::UiStatus;
+use phi_ui::{UiFonts, UiStatus};
 use wgpu::util::DeviceExt;
 
 use crate::pass_3d::{Pass3D, DEPTH_FORMAT};
 use crate::ui_pass::UiPass;
+use crate::ui_target::UiTarget;
 use crate::FrameDesc;
 
 pub const HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
@@ -867,11 +868,24 @@ impl HdrPipeline {
         }
 
         // Stage 5: Interface shapes and text in sRGB colours, over the tonemapped picture
-        let size = (self.targets.width, self.targets.height);
-        match self
-            .ui_pass
-            .render(device, queue, &mut encoder, world, output_view, size)
-        {
+        let target = UiTarget {
+            view: output_view,
+            size: (self.targets.width, self.targets.height),
+        };
+        // glyphon needs the font system mutably while it reads the frame, so the fonts leave the world for the pass.
+        let mut fonts = world.remove_resource::<UiFonts>();
+        let drawn = self.ui_pass.render(
+            device,
+            queue,
+            &mut encoder,
+            &frame.ui,
+            fonts.as_mut(),
+            target,
+        );
+        if let Some(fonts) = fonts {
+            world.insert_resource(fonts);
+        }
+        match drawn {
             Ok(()) => {
                 if let Some(status) = world.get_resource_mut::<UiStatus>() {
                     status.clear_text_error();

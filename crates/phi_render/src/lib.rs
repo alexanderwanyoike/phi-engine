@@ -26,6 +26,7 @@ mod ui_frame_desc;
 mod ui_pass;
 mod ui_screen_uniform;
 mod ui_shape_instance;
+mod ui_target;
 mod ui_text;
 mod ui_text_error;
 mod windowed;
