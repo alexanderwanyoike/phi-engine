@@ -28,19 +28,15 @@ impl FramePacer {
             return;
         };
         if let Some(start) = self.next_start {
-            // The operating system can wake a sleeping thread more than 1 ms late, and on
-            // Windows up to 16 ms late. spin_sleep sleeps for most of the time and spins for
-            // the rest, so the frame starts at the planned time.
+            // docs/RENDERING.md (Display Settings) gives the reason for spin_sleep.
             spin_sleep::sleep_until(start);
         }
         self.next_start = Some(next_start(self.next_start, Instant::now(), interval));
     }
 }
 
-/// The start of the next frame after a frame that starts at `now`. A frame that starts late by
-/// less than one interval keeps the plan, so the next frame is shorter and the rate stays at
-/// the limit. A frame that starts later than that makes a new plan, so the frames after a
-/// long frame, such as a scene load, do not run at once to catch up.
+/// The start of the next frame after a frame that starts at `now`, with the plan rule of
+/// docs/RENDERING.md (Display Settings).
 fn next_start(planned: Option<Instant>, now: Instant, interval: Duration) -> Instant {
     match planned {
         Some(planned) if now.saturating_duration_since(planned) < interval => planned + interval,

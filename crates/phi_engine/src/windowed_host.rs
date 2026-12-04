@@ -265,7 +265,6 @@ impl<L: HostListener> WindowedHost<L> {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl<L: HostListener> WindowedHost<L> {
-    /// Applies the display settings if they changed, and then waits for the frame limit.
     fn pace_frame(&mut self) {
         let settings = self
             .app

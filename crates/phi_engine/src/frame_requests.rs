@@ -1,9 +1,7 @@
 use crate::request_frame::RequestFrame;
 
-/// Asks the window for frames only while the player can see it.
-///
-/// wgpu 30 gives no frame at once for a hidden window, and does not wait. If the host still
-/// asked for each next frame, it would use a full CPU core while the window is hidden.
+/// Asks the window for frames only while the player can see it. docs/ARCHITECTURE.md (Window
+/// Host) gives the reason.
 #[derive(Debug)]
 pub(crate) struct FrameRequests {
     visible: bool,
@@ -16,7 +14,6 @@ impl Default for FrameRequests {
 }
 
 impl FrameRequests {
-    /// Asks for the next frame, if the window is visible.
     pub(crate) fn next_frame(&self, window: &impl RequestFrame) {
         if self.visible {
             window.request_frame();
