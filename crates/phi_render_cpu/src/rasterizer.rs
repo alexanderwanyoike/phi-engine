@@ -76,6 +76,16 @@ impl EdgeEquation {
     fn at(&self, point: DVec2) -> f64 {
         self.normal.dot(point) + self.constant
     }
+
+    fn is_top_left(&self, winding: f64) -> bool {
+        let normal = self.normal * winding;
+        // In screen coordinates, a top edge runs right and a left edge runs up.
+        normal.x > 0.0 || (normal.x == 0.0 && normal.y > 0.0)
+    }
+}
+
+fn covers_sample(weight: f64, top_left: bool) -> bool {
+    weight > 0.0 || (weight == 0.0 && top_left)
 }
 
 fn draw_clipped_triangle(
@@ -98,6 +108,10 @@ fn draw_clipped_triangle(
     let min = a.screen.min(b.screen).min(c.screen).floor().max(Vec2::ZERO);
     let max = a.screen.max(b.screen).max(c.screen).ceil().min(size);
     let inverse_area = area.recip();
+    let winding = area.signum();
+    let ab_top_left = ab.is_top_left(winding);
+    let bc_top_left = bc.is_top_left(winding);
+    let ca_top_left = ca.is_top_left(winding);
 
     // Both windings are visible; the GPU pipeline has no back-face culling.
     for y in min.y as u32..max.y as u32 {
@@ -106,7 +120,10 @@ fn draw_clipped_triangle(
             let wa = bc.at(point) * inverse_area;
             let wb = ca.at(point) * inverse_area;
             let wc = ab.at(point) * inverse_area;
-            if wa < 0.0 || wb < 0.0 || wc < 0.0 {
+            if !covers_sample(wa, bc_top_left)
+                || !covers_sample(wb, ca_top_left)
+                || !covers_sample(wc, ab_top_left)
+            {
                 continue;
             }
             let (wa, wb, wc) = (wa as f32, wb as f32, wc as f32);
