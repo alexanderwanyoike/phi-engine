@@ -94,7 +94,7 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     use phi_core::World;
-    use phi_render::{DisplaySettings, FrameLimit};
+    use phi_render::{DisplaySettings, FrameLimit, WindowMode};
 
     use super::{player_settings_file, PlayerSettings};
     use crate::project::ProjectError;
@@ -148,6 +148,7 @@ mod tests {
         let game = DisplaySettings {
             vsync: false,
             frame_limit: FrameLimit::try_from(90).unwrap(),
+            ..DisplaySettings::default()
         };
         let mut world = world_with(game);
 
@@ -165,6 +166,7 @@ mod tests {
         let mut world = world_with(DisplaySettings {
             vsync: false,
             frame_limit: FrameLimit::try_from(90).unwrap(),
+            ..DisplaySettings::default()
         });
 
         read(
@@ -177,6 +179,23 @@ mod tests {
         let settings = world.get_resource::<DisplaySettings>().unwrap();
         assert!(!settings.vsync);
         assert_eq!(settings.frame_limit, FrameLimit::NONE);
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn the_file_can_give_the_window_mode() {
+        let folder = folder("player-window-mode");
+        let mut world = world_with(DisplaySettings::default());
+
+        read(
+            &folder.join("settings.toml"),
+            "[display]\nwindow_mode = \"fullscreen\"\n",
+        )
+        .unwrap()
+        .apply(&mut world);
+
+        let settings = world.get_resource::<DisplaySettings>().unwrap();
+        assert_eq!(settings.window_mode, WindowMode::Fullscreen);
         let _ = std::fs::remove_dir_all(&folder);
     }
 

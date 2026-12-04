@@ -34,6 +34,7 @@ mod ui_shape_instance;
 mod ui_target;
 mod ui_text;
 mod ui_text_error;
+mod window_mode;
 mod windowed;
 mod with_frame;
 
@@ -54,6 +55,7 @@ pub use sprite_desc::SpriteDesc;
 pub use sun_desc::SunDesc;
 pub use surface_frame_error::SurfaceFrameError;
 pub use ui_frame_desc::UiFrameDesc;
+pub use window_mode::WindowMode;
 pub use windowed::WindowedRenderer;
 pub use with_frame::{with_current_frame, with_frame};
 

@@ -11,6 +11,8 @@ mod font_files;
 #[cfg(not(target_arch = "wasm32"))]
 mod frame_pacer;
 mod frame_requests;
+#[cfg(not(target_arch = "wasm32"))]
+mod fullscreen;
 #[cfg(target_arch = "wasm32")]
 mod game_control;
 mod game_state;
@@ -36,10 +38,15 @@ mod runner;
 mod scene_files;
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
 mod test_hook;
+#[cfg(not(target_arch = "wasm32"))]
+mod video_mode;
 mod web_meta;
 #[cfg(target_arch = "wasm32")]
 mod web_start;
 mod window;
+mod window_metrics;
+#[cfg(not(target_arch = "wasm32"))]
+mod window_mode_now;
 mod windowed_host;
 
 pub use phi_audio as audio;

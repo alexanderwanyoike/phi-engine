@@ -237,7 +237,7 @@ impl RpcDispatcher {
 #[cfg(test)]
 mod tests {
     use phi_core::App;
-    use phi_render::{DisplaySettings, FrameLimit};
+    use phi_render::{DisplaySettings, FrameLimit, WindowMode};
     use serde_json::json;
 
     use super::RpcDispatcher;
@@ -264,9 +264,26 @@ mod tests {
         let settings = DisplaySettings {
             vsync: false,
             frame_limit: FrameLimit::try_from(120).unwrap(),
+            ..DisplaySettings::default()
         };
         assert_eq!(app.world.get_resource::<DisplaySettings>(), Some(&settings));
         assert_eq!(result, serde_json::to_value(settings).unwrap());
+    }
+
+    #[test]
+    fn set_display_changes_the_window_mode() {
+        let mut app = App::new();
+
+        dispatcher()
+            .dispatch(
+                &mut app,
+                "render.set_display",
+                json!({ "window_mode": "borderless" }),
+            )
+            .unwrap();
+
+        let settings = app.world.get_resource::<DisplaySettings>().unwrap();
+        assert_eq!(settings.window_mode, WindowMode::Borderless);
     }
 
     #[test]

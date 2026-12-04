@@ -2,23 +2,28 @@ use std::sync::Arc;
 
 use phi_core::{App, Vec2};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
-#[cfg(not(target_arch = "wasm32"))]
-use phi_render::DisplaySettings;
 use phi_render::{with_frame, FrameLimit, WindowedRenderer};
+#[cfg(not(target_arch = "wasm32"))]
+use phi_render::{DisplaySettings, WindowMode};
 #[cfg(feature = "live_tools")]
 use phi_rpc::RpcTcpServer;
 use phi_ui::UiViewport;
 use web_time::Instant;
 use winit::application::ApplicationHandler;
+use winit::dpi::PhysicalSize;
 use winit::event::{ElementState, MouseButton, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
 use winit::keyboard::PhysicalKey;
+#[cfg(not(target_arch = "wasm32"))]
+use winit::window::Fullscreen;
 use winit::window::{Window, WindowAttributes, WindowId};
 
 use crate::focus_pause::FocusPause;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::frame_pacer::FramePacer;
 use crate::frame_requests::FrameRequests;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::fullscreen::fullscreen;
 use crate::host_error::HostError;
 use crate::host_event::HostEvent;
 use crate::host_listener::HostListener;
@@ -26,6 +31,9 @@ use crate::key_input::key_input;
 use crate::quit_requested::quit_requested;
 use crate::renderer_start::start_renderer;
 use crate::window::WindowConfig;
+use crate::window_metrics::WindowMetrics;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::window_mode_now::window_mode_now;
 
 /// Runs a game in a window. The start function of each target makes the window attributes.
 pub(crate) struct WindowedHost<L: HostListener> {
@@ -36,11 +44,13 @@ pub(crate) struct WindowedHost<L: HostListener> {
     window: Option<Arc<Window>>,
     renderer: Option<WindowedRenderer>,
     last_frame: Instant,
-    window_size: (f32, f32),
+    metrics: WindowMetrics,
     focus: FocusPause,
     frames: FrameRequests,
     #[cfg(not(target_arch = "wasm32"))]
     pacer: FramePacer,
+    #[cfg(not(target_arch = "wasm32"))]
+    applied_window_mode: WindowMode,
     #[cfg(feature = "live_tools")]
     rpc_server: Option<RpcTcpServer>,
     /// False when only the test hooks step the game.
@@ -56,7 +66,6 @@ impl<L: HostListener> WindowedHost<L> {
         proxy: EventLoopProxy<HostEvent>,
         listener: L,
     ) -> Self {
-        let size = (config.width as f32, config.height as f32);
         Self {
             app,
             attributes,
@@ -65,11 +74,16 @@ impl<L: HostListener> WindowedHost<L> {
             window: None,
             renderer: None,
             last_frame: Instant::now(),
-            window_size: size,
+            metrics: WindowMetrics {
+                size: PhysicalSize::new(config.width, config.height),
+                scale: 1.0,
+            },
             focus: FocusPause::default(),
             frames: FrameRequests::default(),
             #[cfg(not(target_arch = "wasm32"))]
             pacer: FramePacer::new(None),
+            #[cfg(not(target_arch = "wasm32"))]
+            applied_window_mode: WindowMode::Windowed,
             #[cfg(feature = "live_tools")]
             rpc_server: None,
             #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
@@ -97,23 +111,29 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
         if self.window.is_some() {
             return;
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        let attributes = self.start_attributes();
+        #[cfg(target_arch = "wasm32")]
+        let attributes = self.attributes.clone();
         let window = Arc::new(
             event_loop
-                .create_window(self.attributes.clone())
+                .create_window(attributes)
                 .expect("failed to create OS window"),
         );
+        self.metrics.scale = window.scale_factor();
         let size = window.inner_size();
-        self.window_size = (size.width as f32, size.height as f32);
         start_renderer(Arc::clone(&window), self.proxy.clone());
         self.window = Some(window);
-        self.update_viewport();
+        self.resize(size);
+        #[cfg(not(target_arch = "wasm32"))]
+        self.apply_display_settings();
     }
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: HostEvent) {
         match event {
             HostEvent::RendererReady(Ok(mut renderer)) => {
                 // The window can change size while the GPU device starts.
-                renderer.resize(self.window_size.0 as u32, self.window_size.1 as u32);
+                renderer.resize(self.metrics.size.width, self.metrics.size.height);
                 self.renderer = Some(*renderer);
                 self.last_frame = Instant::now();
                 if let Some(window) = self.window.as_ref() {
@@ -147,17 +167,17 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(new_size) => {
-                if let Some(window) = self.window.as_ref() {
-                    self.frames
-                        .set_size(new_size.width, new_size.height, window.as_ref());
-                }
-                self.window_size = (new_size.width as f32, new_size.height as f32);
-                if let Some(renderer) = self.renderer.as_mut() {
-                    renderer.resize(new_size.width, new_size.height);
-                }
-                self.update_viewport();
+                #[cfg(not(target_arch = "wasm32"))]
+                self.follow_window_mode();
+                self.resize(new_size);
             }
-            WindowEvent::ScaleFactorChanged { .. } => self.update_viewport(),
+            // docs/RENDERING.md (High-Density Displays) gives the reason that the renderer waits
+            // for the Resized event.
+            WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
+                self.metrics = self.metrics.with_scale(scale_factor);
+                self.metrics
+                    .apply_to(self.app.world.resource_or_default::<UiViewport>());
+            }
             WindowEvent::Focused(focused) => self.focus.set_focused(&mut self.app.world, focused),
             WindowEvent::Occluded(occluded) => {
                 self.focus.set_visible(&mut self.app.world, !occluded);
@@ -187,8 +207,10 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             }
             WindowEvent::CursorMoved { position, .. } => {
                 if let Some(input) = self.app.world.get_resource_mut::<InputState>() {
-                    let nx = (position.x as f32 / self.window_size.0.max(1.0)) * 2.0 - 1.0;
-                    let ny = 1.0 - (position.y as f32 / self.window_size.1.max(1.0)) * 2.0;
+                    let width = self.metrics.size.width.max(1) as f32;
+                    let height = self.metrics.size.height.max(1) as f32;
+                    let nx = (position.x as f32 / width) * 2.0 - 1.0;
+                    let ny = 1.0 - (position.y as f32 / height) * 2.0;
                     input.set_mouse_ndc(Vec2::new(nx, ny));
                 }
             }
@@ -251,16 +273,19 @@ impl<L: HostListener> WindowedHost<L> {
         true
     }
 
-    /// Gives the interface the size of the window in physical pixels and the display scale.
-    fn update_viewport(&mut self) {
+    /// Gives the renderer the size of the window in physical pixels, so that the picture is
+    /// sharp at each display scale. Gives the interface the size and the display scale.
+    fn resize(&mut self, size: PhysicalSize<u32>) {
         if let Some(window) = self.window.as_ref() {
-            let size = window.inner_size();
-            self.app.world.resource_or_default::<UiViewport>().resize(
-                size.width,
-                size.height,
-                window.scale_factor() as f32,
-            );
+            self.frames
+                .set_size(size.width, size.height, window.as_ref());
         }
+        self.metrics = self.metrics.with_size(size);
+        if let Some(renderer) = self.renderer.as_mut() {
+            renderer.resize(size.width, size.height);
+        }
+        self.metrics
+            .apply_to(self.app.world.resource_or_default::<UiViewport>());
     }
 }
 
@@ -284,20 +309,61 @@ impl<L: HostListener> WindowedHost<L> {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl<L: HostListener> WindowedHost<L> {
-    fn pace_frame(&mut self) {
-        let settings = self
-            .app
+    /// The attributes of the new window, with the window mode of docs/RENDERING.md (Window mode
+    /// at start). Records borderless as the applied mode of a fullscreen window.
+    fn start_attributes(&mut self) -> WindowAttributes {
+        if self.display_settings().window_mode == WindowMode::Windowed {
+            return self.attributes.clone();
+        }
+        self.applied_window_mode = WindowMode::Borderless;
+        self.attributes
+            .clone()
+            .with_fullscreen(Some(Fullscreen::Borderless(None)))
+    }
+
+    fn display_settings(&self) -> DisplaySettings {
+        self.app
             .world
             .get_resource::<DisplaySettings>()
             .copied()
-            .unwrap_or_default();
-        // The renderer and the pacer change only for a new value, so the host keeps no copy of
-        // the settings.
+            .unwrap_or_default()
+    }
+
+    fn pace_frame(&mut self) {
+        self.apply_display_settings();
+        self.pacer.wait();
+    }
+
+    /// Applies the display settings. The renderer and the pacer change only for a new value,
+    /// so the host keeps a copy only of the window mode.
+    fn apply_display_settings(&mut self) {
+        let settings = self.display_settings();
         if let Some(renderer) = self.renderer.as_mut() {
             renderer.set_vsync(settings.vsync);
         }
         self.pacer.set_limit(settings.frame_limit.per_second());
-        self.pacer.wait();
+        if settings.window_mode != self.applied_window_mode {
+            if let Some(window) = self.window.as_ref() {
+                window.set_fullscreen(fullscreen(window, settings.window_mode));
+            }
+            self.applied_window_mode = settings.window_mode;
+        }
+    }
+
+    /// Puts a fullscreen change of the system or the player in the display settings, so that
+    /// RPC gives the real mode and a later change back works.
+    fn follow_window_mode(&mut self) {
+        let Some(window) = self.window.as_ref() else {
+            return;
+        };
+        let mode = window_mode_now(self.applied_window_mode, window.fullscreen().is_some());
+        if mode != self.applied_window_mode {
+            self.applied_window_mode = mode;
+            self.app
+                .world
+                .resource_or_default::<DisplaySettings>()
+                .window_mode = mode;
+        }
     }
 }
 

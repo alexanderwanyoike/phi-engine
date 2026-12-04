@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::frame_limit::FrameLimit;
+use crate::window_mode::WindowMode;
 
 /// How the desktop window shows the frames of the game.
 ///
@@ -13,6 +14,7 @@ pub struct DisplaySettings {
     /// When true, each frame waits for a refresh of the display.
     pub vsync: bool,
     pub frame_limit: FrameLimit,
+    pub window_mode: WindowMode,
 }
 
 impl Default for DisplaySettings {
@@ -20,6 +22,7 @@ impl Default for DisplaySettings {
         Self {
             vsync: true,
             frame_limit: FrameLimit::NONE,
+            window_mode: WindowMode::Windowed,
         }
     }
 }
@@ -30,6 +33,7 @@ mod tests {
 
     use super::DisplaySettings;
     use crate::frame_limit::FrameLimit;
+    use crate::window_mode::WindowMode;
 
     #[test]
     fn the_default_is_vsync_with_no_frame_limit() {
@@ -37,6 +41,33 @@ mod tests {
 
         assert!(settings.vsync);
         assert_eq!(settings.frame_limit, FrameLimit::NONE);
+    }
+
+    #[test]
+    fn the_default_window_mode_is_a_window() {
+        assert_eq!(DisplaySettings::default().window_mode, WindowMode::Windowed);
+    }
+
+    #[test]
+    fn the_window_modes_have_lower_case_names() {
+        for (name, mode) in [
+            ("windowed", WindowMode::Windowed),
+            ("borderless", WindowMode::Borderless),
+            ("fullscreen", WindowMode::Fullscreen),
+        ] {
+            let settings: DisplaySettings =
+                serde_json::from_value(json!({ "window_mode": name })).unwrap();
+
+            assert_eq!(settings.window_mode, mode);
+        }
+    }
+
+    #[test]
+    fn an_unknown_window_mode_is_an_error() {
+        let result =
+            serde_json::from_value::<DisplaySettings>(json!({ "window_mode": "maximized" }));
+
+        assert!(result.is_err(), "a wrong window mode was ignored");
     }
 
     #[test]

@@ -1,7 +1,7 @@
 //! Unified `phi` CLI & game runner:
 //!   phi run <project_dir> [--screenshot out.png] [--frames N] [--size WxH] [--mcp] [--rpc]
 //!   phi new <dir> [--template <name>] | phi new --list
-//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|vsync|frame-limit|capture|step|mcp-bridge>
+//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|vsync|frame-limit|window-mode|capture|step|mcp-bridge>
 //!   phi build --web <project_dir> --out <dir>
 //!   phi --version | phi -V
 
@@ -13,6 +13,7 @@ mod web_build;
 
 use std::path::{Path, PathBuf};
 
+use phi_engine::render::WindowMode;
 use phi_engine::{run_project, RunMode};
 use phi_mcp::McpProxy;
 use phi_rpc::{GameLock, RpcClient, RpcSession};
@@ -40,7 +41,7 @@ fn print_usage() {
          \n\
          RPC Subcommands:\n\
          \tstate | list | export | bloom <v> | saturation <v> | vsync <on|off> | frame-limit <n>\n\
-         \tcapture [name.png] | step <n> | mcp-bridge"
+         \twindow-mode <windowed|borderless|fullscreen> | capture [name.png] | step <n> | mcp-bridge"
     );
 }
 
@@ -209,6 +210,10 @@ fn rpc_request(cmd: &str, arg: Option<&str>) -> Option<(&'static str, serde_json
             };
             ("render.set_display", json!({ "vsync": vsync }))
         }
+        "window-mode" => {
+            let mode: WindowMode = serde_json::from_value(json!(arg?)).ok()?;
+            ("render.set_display", json!({ "window_mode": mode }))
+        }
         "frame-limit" => {
             let limit: u32 = arg?.parse().ok()?;
             ("render.set_display", json!({ "frame_limit": limit }))
@@ -369,6 +374,18 @@ mod tests {
             rpc_request("frame-limit", Some("120")),
             Some(("render.set_display", json!({ "frame_limit": 120 })))
         );
+    }
+
+    #[test]
+    fn the_window_mode_command_changes_the_window_mode() {
+        for mode in ["windowed", "borderless", "fullscreen"] {
+            assert_eq!(
+                rpc_request("window-mode", Some(mode)),
+                Some(("render.set_display", json!({ "window_mode": mode })))
+            );
+        }
+        assert_eq!(rpc_request("window-mode", Some("maximized")), None);
+        assert_eq!(rpc_request("window-mode", None), None);
     }
 
     #[test]
