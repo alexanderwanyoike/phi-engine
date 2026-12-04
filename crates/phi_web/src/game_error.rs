@@ -111,4 +111,13 @@ mod tests {
 
         assert_eq!(error.kind, ErrorKind::NoGraphics);
     }
+
+    #[test]
+    fn a_shader_validation_error_is_an_engine_error() {
+        let error = GameError::from(HostError::Graphics(RenderError::GpuValidation(
+            "invalid shader".to_owned(),
+        )));
+
+        assert_eq!(error.kind, ErrorKind::Engine);
+    }
 }
