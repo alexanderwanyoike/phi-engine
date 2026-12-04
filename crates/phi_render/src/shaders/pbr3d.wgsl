@@ -10,11 +10,7 @@ struct Scene3DUniform {
     sun_color: vec4<f32>,
     sky_ambient: vec4<f32>,
     ground_ambient: vec4<f32>,
-    point_light_count: u32,
-    _pad0: u32,
-    _pad1: u32,
-    _pad2: u32,
-    point_lights: array<PointLightGpu, 16>,
+    point_lights: array<PointLightGpu, 256>,
 };
 
 @group(0) @binding(0)
@@ -33,6 +29,8 @@ struct InstanceIn {
     @location(6) albedo: vec4<f32>,
     @location(7) emissive_str: vec4<f32>,  // rgb, emissive_strength
     @location(8) pbr_params: vec4<f32>,    // metallic, roughness, floor_grid_flag, pad
+    @location(9) light_indices: vec4<u32>, // four 8-bit point light indices in each word
+    @location(10) light_count: u32,
 };
 
 struct VertexOut {
@@ -42,6 +40,10 @@ struct VertexOut {
     @location(2) albedo: vec3<f32>,
     @location(3) emissive: vec3<f32>,
     @location(4) pbr: vec3<f32>, // metallic, roughness, grid_flag
+    // The GLSL back end of naga cannot use the first vertex, and all vertices of an instance
+    // have the same light list, so any vertex is correct.
+    @location(5) @interpolate(flat, either) light_indices: vec4<u32>,
+    @location(6) @interpolate(flat, either) light_count: u32,
 };
 
 @vertex
@@ -73,6 +75,8 @@ fn vs_main(v: VertexIn, inst: InstanceIn) -> VertexOut {
     out.albedo = inst.albedo.rgb;
     out.emissive = inst.emissive_str.rgb * inst.emissive_str.w;
     out.pbr = inst.pbr_params.xyz;
+    out.light_indices = inst.light_indices;
+    out.light_count = inst.light_count;
     return out;
 }
 
@@ -140,13 +144,13 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     let sun_radiance = scene.sun_color.rgb * scene.sun_dir_intensity.w;
     var lo = eval_pbr_light(n, v, sun_l, sun_radiance, in.albedo, metallic, roughness, f0);
 
-    // 2. Dynamic Point Lights
-    let count = min(scene.point_light_count, 16u);
-    for (var i = 0u; i < count; i = i + 1u) {
-        let pl = scene.point_lights[i];
+    // 2. The point lights of the light list of this mesh
+    for (var i = 0u; i < in.light_count; i = i + 1u) {
+        let index = (in.light_indices[i / 4u] >> ((i % 4u) * 8u)) & 0xffu;
+        let pl = scene.point_lights[index];
         let to_light = pl.pos_radius.xyz - in.world_pos;
         let dist = length(to_light);
-        let radius = max(pl.pos_radius.w, 0.5);
+        let radius = pl.pos_radius.w;
         if (dist < radius) {
             let l = to_light / max(dist, 0.001);
             let falloff = clamp(1.0 - (dist / radius) * (dist / radius), 0.0, 1.0);

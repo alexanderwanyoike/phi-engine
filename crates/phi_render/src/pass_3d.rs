@@ -7,7 +7,7 @@ use wgpu::util::DeviceExt;
 
 use crate::mesh_gen::{generate_primitive, Vertex3D};
 use crate::pipeline_hdr::HDR_FORMAT;
-use crate::FrameDesc;
+use crate::{FrameDesc, LightList, MAX_FRAME_POINT_LIGHTS};
 
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const MAX_INSTANCES_3D: usize = 4_096;
@@ -35,9 +35,7 @@ struct Scene3DUniform {
     sun_color: [f32; 4],
     sky_ambient: [f32; 4],
     ground_ambient: [f32; 4],
-    point_light_count: u32,
-    _pad: [u32; 3],
-    point_lights: [PointLightGpu; 16],
+    point_lights: [PointLightGpu; MAX_FRAME_POINT_LIGHTS],
 }
 
 #[repr(C)]
@@ -47,6 +45,9 @@ struct MeshInstance3D {
     albedo: [f32; 4],
     emissive_str: [f32; 4],
     pbr_params: [f32; 4],
+    /// The light list of the mesh, with four 8-bit light indices in each word.
+    light_indices: [u32; 4],
+    light_count: u32,
 }
 
 struct GpuMesh {
@@ -213,6 +214,8 @@ impl Pass3D {
                             6 => Float32x4,
                             7 => Float32x4,
                             8 => Float32x4,
+                            9 => Uint32x4,
+                            10 => Uint32,
                         ],
                     }),
                 ],
@@ -327,19 +330,18 @@ impl Pass3D {
         let mut point_lights = [PointLightGpu {
             pos_radius: [0.0; 4],
             color_intensity: [0.0; 4],
-        }; 16];
+        }; MAX_FRAME_POINT_LIGHTS];
         for (slot, light) in point_lights.iter_mut().zip(&frame.point_lights) {
             *slot = PointLightGpu {
                 pos_radius: [
                     light.position.x,
                     light.position.y,
                     light.position.z,
-                    light.radius,
+                    light.range(),
                 ],
                 color_intensity: [light.color.r, light.color.g, light.color.b, light.intensity],
             };
         }
-        let pl_count = frame.point_lights.len().min(point_lights.len()) as u32;
 
         let dir = sun.direction.normalize_or_zero();
         let uniform = Scene3DUniform {
@@ -349,15 +351,14 @@ impl Pass3D {
             sun_color: sun.color.to_array(),
             sky_ambient: environment.sky_ambient.to_array(),
             ground_ambient: environment.ground_ambient.to_array(),
-            point_light_count: pl_count,
-            _pad: [0; 3],
             point_lights,
         };
         queue.write_buffer(&self.scene_buf, 0, bytemuck::bytes_of(&uniform));
 
         // Batch 3D mesh instances by primitive shape
         let mut grouped: HashMap<MeshShape3D, Vec<MeshInstance3D>> = HashMap::new();
-        for mesh in &frame.meshes {
+        let light_lists = LightList::for_each_mesh(&frame.meshes, &frame.point_lights);
+        for (mesh, light_list) in frame.meshes.iter().zip(&light_lists) {
             let is_floor_plane = if mesh.shape == MeshShape3D::Plane {
                 1.0
             } else {
@@ -378,6 +379,8 @@ impl Pass3D {
                     is_floor_plane,
                     0.0,
                 ],
+                light_indices: packed_light_indices(light_list),
+                light_count: light_list.indices().len() as u32,
             });
         }
 
@@ -442,4 +445,12 @@ impl Pass3D {
             }
         }
     }
+}
+
+fn packed_light_indices(light_list: &LightList) -> [u32; 4] {
+    let mut words = [0; 4];
+    for (i, &index) in light_list.indices().iter().enumerate() {
+        words[i / 4] |= u32::from(index) << ((i % 4) * 8);
+    }
+    words
 }
