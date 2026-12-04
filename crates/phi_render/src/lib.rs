@@ -2,6 +2,8 @@
 //! mip-chain bloom, ACES filmic tonemapping, vibrance/saturation grading, interface elements,
 //! and headless PNG capture.
 
+mod display_patch;
+mod display_settings;
 mod gpu;
 mod headless;
 mod mesh_gen;
@@ -20,6 +22,8 @@ mod ui_text;
 mod ui_text_error;
 mod windowed;
 
+pub use display_patch::DisplayPatch;
+pub use display_settings::DisplaySettings;
 pub use headless::HeadlessRenderer;
 pub use pipeline_hdr::HdrPipeline;
 pub use surface_frame_error::SurfaceFrameError;

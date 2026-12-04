@@ -14,8 +14,12 @@ bytemuck.workspace = true
 winit.workspace = true
 pollster.workspace = true
 image.workspace = true
+serde.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 wgpu = { workspace = true, features = ["default"] }

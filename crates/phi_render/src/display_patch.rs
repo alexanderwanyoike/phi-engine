@@ -1,0 +1,78 @@
+use serde::{Deserialize, Serialize};
+
+use crate::display_settings::DisplaySettings;
+
+/// A change to some of the `DisplaySettings`. The settings file of the player and
+/// `render.set_display` of RPC give one. A missing value keeps its setting.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DisplayPatch {
+    pub vsync: Option<bool>,
+    /// `0` removes the frame limit.
+    pub frame_limit: Option<u32>,
+}
+
+impl DisplayPatch {
+    pub fn apply(&self, settings: &mut DisplaySettings) {
+        let _ = settings;
+        todo!()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::num::NonZeroU32;
+
+    use super::DisplayPatch;
+    use crate::display_settings::DisplaySettings;
+
+    fn limited(vsync: bool, limit: u32) -> DisplaySettings {
+        DisplaySettings {
+            vsync,
+            frame_limit: NonZeroU32::new(limit),
+        }
+    }
+
+    #[test]
+    fn a_patch_changes_only_its_values() {
+        let mut settings = limited(true, 60);
+
+        DisplayPatch {
+            vsync: Some(false),
+            frame_limit: None,
+        }
+        .apply(&mut settings);
+
+        assert_eq!(settings, limited(false, 60));
+    }
+
+    #[test]
+    fn a_frame_limit_of_zero_removes_the_limit() {
+        let mut settings = limited(true, 60);
+
+        DisplayPatch {
+            vsync: None,
+            frame_limit: Some(0),
+        }
+        .apply(&mut settings);
+
+        assert_eq!(settings.frame_limit, None);
+        assert!(settings.vsync);
+    }
+
+    #[test]
+    fn a_patch_sets_a_new_frame_limit() {
+        let mut settings = DisplaySettings {
+            vsync: false,
+            frame_limit: None,
+        };
+
+        DisplayPatch {
+            vsync: None,
+            frame_limit: Some(120),
+        }
+        .apply(&mut settings);
+
+        assert_eq!(settings, limited(false, 120));
+    }
+}
