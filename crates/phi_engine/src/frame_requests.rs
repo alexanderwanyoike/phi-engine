@@ -27,15 +27,18 @@ impl Default for FrameRequests {
 impl FrameRequests {
     /// Asks for the next frame, if the window is visible.
     pub(crate) fn next_frame(&self, window: &impl RequestFrame) {
-        let _ = window;
-        todo!()
+        if self.visible {
+            window.request_frame();
+        }
     }
 
     /// Records whether the window is visible. A window that becomes visible again gets a frame,
     /// because the frames stopped while it was hidden.
     pub(crate) fn set_visible(&mut self, visible: bool, window: &impl RequestFrame) {
-        let _ = (visible, window);
-        todo!()
+        let was_visible = std::mem::replace(&mut self.visible, visible);
+        if visible && !was_visible {
+            window.request_frame();
+        }
     }
 }
 
