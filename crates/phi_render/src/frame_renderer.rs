@@ -1,9 +1,8 @@
 use std::error::Error;
 
-use image::RgbaImage;
 use phi_ui::UiFonts;
 
-use crate::{FrameDesc, FramePresentation, FrameStats, RenderLevel};
+use crate::{FrameDesc, FramePresentation, FrameStats, RenderLevel, RgbaImage};
 
 /// Receives RGBA pixels when the renderer has finished its readback.
 #[cfg(not(target_arch = "wasm32"))]

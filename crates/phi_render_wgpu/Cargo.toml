@@ -15,7 +15,7 @@ glam.workspace = true
 bytemuck.workspace = true
 winit.workspace = true
 pollster.workspace = true
-image.workspace = true
+image = { workspace = true, features = ["png"] }
 thiserror.workspace = true
 tracing.workspace = true
 

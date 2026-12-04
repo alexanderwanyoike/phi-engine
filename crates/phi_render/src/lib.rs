@@ -36,6 +36,7 @@ pub use frame_presentation::FramePresentation;
 pub use frame_renderer::{CaptureCallback, FrameRenderer};
 pub use frame_stats::FrameStats;
 pub use frame_stats_overlay::FrameStatsOverlay;
+pub use image::RgbaImage;
 pub use mesh_instance_desc::MeshInstanceDesc;
 pub use point_light_desc::PointLightDesc;
 pub use render_info::RenderInfo;

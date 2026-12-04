@@ -9,7 +9,10 @@ use crate::present_mode::present_mode;
 use crate::readback::Readback;
 use crate::surface_formats::SurfaceFormats;
 use crate::surface_frame::surface_frame;
-use phi_render::{DisplaySettings, FrameDesc, FramePresentation, FrameStats, RenderLevel};
+use phi_render::{
+    DisplaySettings, FrameDesc, FramePresentation, FrameRenderer, FrameStats, RenderLevel,
+    RgbaImage,
+};
 
 use crate::{RenderCaps, RenderError};
 
@@ -248,16 +251,19 @@ impl WindowedRenderer {
         fonts: Option<&mut UiFonts>,
         done: impl FnOnce(Result<Vec<u8>, RenderError>) + wgpu::WasmNotSend + 'static,
     ) {
-        self.capture_rgba(frame, fonts, move |result| {
-            done(result.and_then(|image| png_file(&image)));
-        });
+        FrameRenderer::capture(
+            self,
+            frame,
+            fonts,
+            Box::new(move |result| done(result.and_then(|image| png_file(&image)))),
+        );
     }
 
     pub(crate) fn capture_rgba(
         &mut self,
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
-        done: impl FnOnce(Result<image::RgbaImage, RenderError>) + wgpu::WasmNotSend + 'static,
+        done: impl FnOnce(Result<RgbaImage, RenderError>) + wgpu::WasmNotSend + 'static,
     ) {
         let (width, height) = (self.config.width, self.config.height);
         let texture = self.device.create_texture(&wgpu::TextureDescriptor {
@@ -286,7 +292,7 @@ impl WindowedRenderer {
         self.queue.submit(Some(encoder.finish()));
         readback.read(move |pixels| {
             done(pixels.and_then(|pixels| {
-                image::RgbaImage::from_raw(width, height, pixels).ok_or(RenderError::ReadbackFailed)
+                RgbaImage::from_raw(width, height, pixels).ok_or(RenderError::ReadbackFailed)
             }));
         });
     }
