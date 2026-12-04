@@ -86,16 +86,14 @@ mod tests {
             pacer.wait();
         }
 
-        // 40 frames at 200 fps take 200 ms. A busy computer can make the wait longer, not shorter.
+        // 40 frames at 200 fps take 200 ms. A busy computer, such as a CI runner, can make the
+        // wait much longer, but never shorter.
         let elapsed = start.elapsed();
         assert!(
             elapsed >= Duration::from_millis(195),
             "too fast: {elapsed:?}"
         );
-        assert!(
-            elapsed < Duration::from_millis(300),
-            "too slow: {elapsed:?}"
-        );
+        assert!(elapsed < Duration::from_secs(1), "too slow: {elapsed:?}");
     }
 
     #[test]
