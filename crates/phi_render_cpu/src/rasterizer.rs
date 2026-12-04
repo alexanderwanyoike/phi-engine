@@ -289,6 +289,25 @@ mod tests {
     }
 
     #[test]
+    fn a_sample_inside_the_far_plane_keeps_its_coverage() {
+        let mut scene = HdrImage::new(64, 64).expect("64 by 64 scene must fit");
+        let mut depth = vec![f32::INFINITY; scene.pixels.len()];
+        let frame = FrameDesc::extract(&World::new());
+        let lights = LightList::default();
+        let material = Material3D::emissive(Color::WHITE, 1.0);
+        let lighting = Lighting::new(&frame, &lights, &material);
+        let triangle = [
+            vertex(-0.75, 0.5, 1.0),
+            vertex(0.75, 0.4375, 1.0),
+            vertex(-0.6875, 0.875, 1.0_f32.next_down()),
+        ];
+
+        draw_triangle(&mut scene, &mut depth, triangle, &lighting);
+
+        assert!(scene.at(26, 16).x > 0.0, "sample inside the far plane");
+    }
+
+    #[test]
     fn the_top_left_rule_assigns_the_shared_edge_in_both_windings() {
         let frame = FrameDesc::extract(&World::new());
         let lights = LightList::default();
