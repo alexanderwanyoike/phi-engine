@@ -68,7 +68,7 @@ yarn install
 cargo run -p phi_cli -- build --web examples/lampwarden --out dist/lampwarden
 ```
 
-The first build compiles the Full (WebGPU), Standard (WebGL2) and Basic (CPU) engines. The command reports the gzip size of each file and the download total for each engine. The page downloads only the engine that it selects.
+The first build compiles the Full (WebGPU), Standard (WebGL2) and Basic (CPU) engines. The command reports the gzip size of each file and the package total for each level. The page requests the selected engine. It may not request all packaged files.
 
 ## The output folder
 
