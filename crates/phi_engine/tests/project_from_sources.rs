@@ -2,9 +2,11 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
 use phi_core::App;
+use phi_engine::render::DisplaySettings;
 use phi_engine::ui::UiFonts;
 use phi_engine::{LoadedProject, ProjectError};
 use phi_scene::export_scene;
@@ -122,5 +124,37 @@ fn the_project_fonts_load_in_the_order_of_phi_toml() {
     assert_eq!(
         project_faces,
         ["HankenGrotesk-Regular", "HankenGrotesk-SemiBold"]
+    );
+}
+
+#[test]
+fn the_display_table_of_phi_toml_gives_the_display_settings_of_the_game() {
+    let manifest = format!(
+        "{}\n[display]\nvsync = false\nframe_limit = 120\n",
+        read("phi.toml")
+    );
+    let project = LoadedProject::from_sources(&manifest, scenes(), BTreeMap::new(), scripts())
+        .unwrap();
+
+    let app = project.build_app(true).unwrap();
+
+    let settings = DisplaySettings {
+        vsync: false,
+        frame_limit: NonZeroU32::new(120),
+    };
+    assert_eq!(app.world.get_resource::<DisplaySettings>(), Some(&settings));
+}
+
+#[test]
+fn a_project_without_a_display_table_uses_vsync_with_no_frame_limit() {
+    let project =
+        LoadedProject::from_sources(&read("phi.toml"), scenes(), BTreeMap::new(), scripts())
+            .unwrap();
+
+    let app = project.build_app(true).unwrap();
+
+    assert_eq!(
+        app.world.get_resource::<DisplaySettings>(),
+        Some(&DisplaySettings::default())
     );
 }
