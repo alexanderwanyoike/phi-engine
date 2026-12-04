@@ -4,7 +4,7 @@ use phi_core::{App, Vec2};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
 #[cfg(feature = "live_tools")]
 use phi_render::RenderPreference;
-use phi_render::{with_frame, FrameLimit, RenderSettings, WindowedRenderer};
+use phi_render::{with_frame, FrameLimit, RenderError, RenderSettings, WindowedRenderer};
 #[cfg(not(target_arch = "wasm32"))]
 use phi_render::{DisplaySettings, WindowMode};
 #[cfg(feature = "live_tools")]
@@ -31,6 +31,8 @@ use crate::host_event::HostEvent;
 use crate::host_listener::HostListener;
 use crate::key_input::key_input;
 use crate::quit_requested::quit_requested;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::renderer_start::start_opengl_renderer;
 use crate::renderer_start::start_renderer;
 use crate::window::WindowConfig;
 use crate::window_metrics::WindowMetrics;
@@ -279,6 +281,25 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                         renderer.render(frame, fonts)
                     });
                     if let Err(err) = drawn {
+                        if matches!(err, RenderError::DeviceLost(_)) {
+                            #[cfg(not(target_arch = "wasm32"))]
+                            if renderer.can_fallback_after_device_loss() {
+                                if let Some(window) = self.window.as_ref() {
+                                    tracing::warn!(%err, "Primary device lost; trying OpenGL");
+                                    self.renderer.take();
+                                    start_opengl_renderer(Arc::clone(window), self.proxy.clone());
+                                    return;
+                                }
+                            }
+                            self.listener.failed(HostError::Graphics(err));
+                            event_loop.exit();
+                            return;
+                        }
+                        if matches!(err, RenderError::DeviceFailure(_)) {
+                            self.listener.failed(HostError::Graphics(err));
+                            event_loop.exit();
+                            return;
+                        }
                         tracing::warn!(%err, "Frame render error");
                     }
                 }

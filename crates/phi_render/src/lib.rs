@@ -4,6 +4,7 @@
 
 mod camera_2d_desc;
 mod camera_3d_desc;
+mod device_status;
 mod display_patch;
 mod display_settings;
 mod engine_shaders;
@@ -12,6 +13,7 @@ mod frame_desc;
 mod frame_limit;
 mod frame_limit_error;
 mod gpu;
+#[cfg(not(target_arch = "wasm32"))]
 mod gpu_fallback;
 mod headless;
 mod light_list;
@@ -73,6 +75,15 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum RenderError {
+    #[error("primary GPU backend failed: {primary}; OpenGL failed: {standard}")]
+    BackendFallback {
+        primary: Box<RenderError>,
+        standard: Box<RenderError>,
+    },
+    #[error("GPU device lost: {0}")]
+    DeviceLost(String),
+    #[error("GPU device error: {0}")]
+    DeviceFailure(String),
     #[error("the Basic CPU renderer is not available yet")]
     BasicNotAvailable,
     #[error("no compatible GPU adapter found")]

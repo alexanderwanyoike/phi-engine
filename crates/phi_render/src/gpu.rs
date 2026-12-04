@@ -11,23 +11,36 @@ use crate::{RenderCaps, RenderError, RenderLevel};
 /// `BadAccess` (see `tests/parallel_renderers.rs`). If the process finds
 /// no adapter, it does not try again.
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn headless_adapter() -> Option<&'static wgpu::Adapter> {
-    static ADAPTER: std::sync::OnceLock<Option<wgpu::Adapter>> = std::sync::OnceLock::new();
-    ADAPTER.get_or_init(choose_headless_adapter).as_ref()
+pub(crate) fn headless_adapter(backends: wgpu::Backends) -> Option<&'static wgpu::Adapter> {
+    static PRIMARY: std::sync::OnceLock<Option<wgpu::Adapter>> = std::sync::OnceLock::new();
+    static GL: std::sync::OnceLock<Option<wgpu::Adapter>> = std::sync::OnceLock::new();
+    if backends.is_empty() {
+        return None;
+    }
+    let cache = if backends.contains(wgpu::Backends::GL) {
+        &GL
+    } else {
+        &PRIMARY
+    };
+    cache
+        .get_or_init(|| choose_headless_adapter(backends))
+        .as_ref()
 }
 
 /// A browser page has one thread, and `wgpu` types are not `Sync` there.
 #[cfg(target_arch = "wasm32")]
-pub(crate) fn headless_adapter() -> Option<&'static wgpu::Adapter> {
+pub(crate) fn headless_adapter(_backends: wgpu::Backends) -> Option<&'static wgpu::Adapter> {
     thread_local! {
         static ADAPTER: &'static Option<wgpu::Adapter> =
-            Box::leak(Box::new(choose_headless_adapter()));
+            Box::leak(Box::new(choose_headless_adapter(wgpu::Backends::all())));
     }
     ADAPTER.with(|adapter| adapter.as_ref())
 }
 
-fn choose_headless_adapter() -> Option<wgpu::Adapter> {
-    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+fn choose_headless_adapter(backends: wgpu::Backends) -> Option<wgpu::Adapter> {
+    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+    descriptor.backends = backends;
+    let instance = wgpu::Instance::new(descriptor);
     pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
         power_preference: wgpu::PowerPreference::HighPerformance,
         compatible_surface: None,

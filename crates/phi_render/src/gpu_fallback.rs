@@ -1,3 +1,45 @@
+use std::future::Future;
+
+use crate::RenderError;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum GpuBackend {
+    Primary,
+    OpenGl,
+}
+
+impl GpuBackend {
+    pub(crate) fn mask(self) -> wgpu::Backends {
+        let mask = match self {
+            Self::Primary => wgpu::Backends::VULKAN | wgpu::Backends::METAL | wgpu::Backends::DX12,
+            Self::OpenGl => wgpu::Backends::GL,
+        };
+        mask & wgpu::Backends::from_env().unwrap_or_else(wgpu::Backends::all)
+    }
+}
+
+// Godot 4.4 falls back from a RenderingDevice backend to its OpenGL Compatibility renderer.
+// See THIRD_PARTY.md.
+pub(crate) async fn try_backends<T, F, Fut>(allow_gl: bool, mut start: F) -> Result<T, RenderError>
+where
+    F: FnMut(GpuBackend) -> Fut,
+    Fut: Future<Output = Result<T, RenderError>>,
+{
+    match start(GpuBackend::Primary).await {
+        Ok(renderer) => Ok(renderer),
+        Err(primary) if allow_gl => {
+            tracing::warn!(%primary, "Primary rendering backend failed; trying OpenGL");
+            start(GpuBackend::OpenGl)
+                .await
+                .map_err(|standard| RenderError::BackendFallback {
+                    primary: Box::new(primary),
+                    standard: Box::new(standard),
+                })
+        }
+        Err(error) => Err(error),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
