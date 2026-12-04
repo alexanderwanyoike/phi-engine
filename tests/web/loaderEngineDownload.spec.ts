@@ -37,7 +37,7 @@ test('the loader cancels the Full WASM request when its bindings fail and starts
     await page.goto('/build/index.html?play&level=full');
 
     await standardWasm;
-    expect(fullWasmFailures).toEqual(['net::ERR_ABORTED']);
+    await expect.poll(() => fullWasmFailures).toEqual(['net::ERR_ABORTED']);
     await expect(page.locator('canvas')).toBeFocused({ timeout: 15_000 });
     await expect(page.getByRole('alert')).toBeHidden();
     expect(requested.filter((path) => path.endsWith('.wasm'))).toEqual([
