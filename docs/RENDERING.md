@@ -352,6 +352,16 @@ In headless Chrome on Linux, the first-frame check cleared an offscreen WebGPU t
 
 This experiment found an explicit canvas failure, not a silent black frame after successful presentation. A texture readback alone cannot show what the browser compositor presents. The loader does not use pixel brightness or a timer to infer a renderer failure.
 
+## Desktop Screenshot Checks
+
+CI draws a fixed 2D sprite scene and a fixed 3D mesh scene at 256 by 144 pixels. Full, Standard and Basic each have a reference PNG in `crates/phi_render_wgpu/tests/references`. Standard uses the WebGL2 limits on the same desktop adapter as Full.
+
+The comparison follows the reference image and changed-pixel ratio pattern of [Playwright visual comparisons](https://playwright.dev/docs/test-snapshots). The mean absolute RGB channel difference must be at most 2 on an 8-bit scale. At most 1 percent of pixels can have an RGB channel difference greater than 16. These two limits detect widespread color changes and large changes to individual pixels.
+
+The Linux job requires Vulkan lavapipe. On Windows the tests request DX12 WARP. The macOS job builds the desktop workspace and runs Basic on every runner. It runs Full and Standard when Metal can open a default device. The job log states the reason when Metal is unavailable.
+
+Run `cargo test --locked -p phi_render_wgpu --lib screenshot_tests -- --nocapture --test-threads=1` to compare the images locally. Set `PHI_SCREENSHOT_DIR` to save the actual PNGs for review. CI uploads them for all three systems.
+
 ## Tunable Post-Process Parameters
 
 All parameters live in `PostProcessSettings`. AI agents can change them while the game runs with `render_set_post_process`:
