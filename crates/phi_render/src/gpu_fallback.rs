@@ -125,6 +125,16 @@ mod tests {
     }
 
     #[test]
+    fn a_surface_failure_after_device_start_can_try_opengl() {
+        let surface = RenderError::SurfaceConfiguration(Box::new(RenderError::GpuValidation(
+            "unsupported queue family".to_string(),
+        )));
+        assert!(GpuBackend::Primary.can_fallback_after_loss(&surface, true));
+        assert!(!GpuBackend::Primary.can_fallback_after_loss(&surface, false));
+        assert!(!GpuBackend::OpenGl.can_fallback_after_loss(&surface, true));
+    }
+
+    #[test]
     fn macos_does_not_try_opengl() {
         let mut attempts = Vec::new();
         let result = pollster::block_on(try_backends(false, |backend| {
