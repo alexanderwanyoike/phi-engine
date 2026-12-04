@@ -31,6 +31,7 @@ use crate::key_input::key_input;
 use crate::quit_requested::quit_requested;
 use crate::renderer_start::start_renderer;
 use crate::window::WindowConfig;
+use crate::window_metrics::WindowMetrics;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::window_mode_now::window_mode_now;
 
@@ -43,9 +44,7 @@ pub(crate) struct WindowedHost<L: HostListener> {
     window: Option<Arc<Window>>,
     renderer: Option<WindowedRenderer>,
     last_frame: Instant,
-    window_size: (f32, f32),
-    /// The display scale of the window, such as 2 on a high-density screen.
-    scale_factor: f64,
+    metrics: WindowMetrics,
     focus: FocusPause,
     frames: FrameRequests,
     #[cfg(not(target_arch = "wasm32"))]
@@ -67,7 +66,6 @@ impl<L: HostListener> WindowedHost<L> {
         proxy: EventLoopProxy<HostEvent>,
         listener: L,
     ) -> Self {
-        let size = (config.width as f32, config.height as f32);
         Self {
             app,
             attributes,
@@ -76,8 +74,10 @@ impl<L: HostListener> WindowedHost<L> {
             window: None,
             renderer: None,
             last_frame: Instant::now(),
-            window_size: size,
-            scale_factor: 1.0,
+            metrics: WindowMetrics {
+                size: PhysicalSize::new(config.width, config.height),
+                scale: 1.0,
+            },
             focus: FocusPause::default(),
             frames: FrameRequests::default(),
             #[cfg(not(target_arch = "wasm32"))]
@@ -120,7 +120,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 .create_window(attributes)
                 .expect("failed to create OS window"),
         );
-        self.scale_factor = window.scale_factor();
+        self.metrics.scale = window.scale_factor();
         let size = window.inner_size();
         start_renderer(Arc::clone(&window), self.proxy.clone());
         self.window = Some(window);
@@ -133,7 +133,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
         match event {
             HostEvent::RendererReady(Ok(mut renderer)) => {
                 // The window can change size while the GPU device starts.
-                renderer.resize(self.window_size.0 as u32, self.window_size.1 as u32);
+                renderer.resize(self.metrics.size.width, self.metrics.size.height);
                 self.renderer = Some(*renderer);
                 self.last_frame = Instant::now();
                 if let Some(window) = self.window.as_ref() {
@@ -175,9 +175,8 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             // fullscreen or maximized window keeps its size. A new size comes in a Resized event,
             // so the interface gets the new scale now with the size of the window now.
             WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
-                self.scale_factor = scale_factor;
-                let size = PhysicalSize::new(self.window_size.0 as u32, self.window_size.1 as u32);
-                self.resize(size);
+                self.metrics = self.metrics.with_scale(scale_factor);
+                self.resize(self.metrics.size);
             }
             WindowEvent::Focused(focused) => self.focus.set_focused(&mut self.app.world, focused),
             WindowEvent::Occluded(occluded) => {
@@ -208,8 +207,10 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             }
             WindowEvent::CursorMoved { position, .. } => {
                 if let Some(input) = self.app.world.get_resource_mut::<InputState>() {
-                    let nx = (position.x as f32 / self.window_size.0.max(1.0)) * 2.0 - 1.0;
-                    let ny = 1.0 - (position.y as f32 / self.window_size.1.max(1.0)) * 2.0;
+                    let width = self.metrics.size.width.max(1) as f32;
+                    let height = self.metrics.size.height.max(1) as f32;
+                    let nx = (position.x as f32 / width) * 2.0 - 1.0;
+                    let ny = 1.0 - (position.y as f32 / height) * 2.0;
                     input.set_mouse_ndc(Vec2::new(nx, ny));
                 }
             }
@@ -276,15 +277,12 @@ impl<L: HostListener> WindowedHost<L> {
             self.frames
                 .set_size(size.width, size.height, window.as_ref());
         }
-        self.window_size = (size.width as f32, size.height as f32);
+        self.metrics = self.metrics.with_size(size);
         if let Some(renderer) = self.renderer.as_mut() {
             renderer.resize(size.width, size.height);
         }
-        self.app.world.resource_or_default::<UiViewport>().resize(
-            size.width,
-            size.height,
-            self.scale_factor as f32,
-        );
+        self.metrics
+            .apply_to(self.app.world.resource_or_default::<UiViewport>());
     }
 }
 
