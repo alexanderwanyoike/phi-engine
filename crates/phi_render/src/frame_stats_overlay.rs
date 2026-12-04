@@ -103,8 +103,8 @@ fn tree(labels: &[String; 5]) -> Result<UiTree, UiTreeError> {
         element(
             None,
             ElementProps::Layer(LayerProps {
-                anchor: Anchor::TopRight,
-                offset: Vec2::new(-16.0, 16.0),
+                anchor: Anchor::BottomRight,
+                offset: Vec2::new(-16.0, -16.0),
                 ..Default::default()
             }),
         ),
