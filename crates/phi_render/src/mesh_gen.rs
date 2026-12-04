@@ -4,6 +4,9 @@ use bytemuck::{Pod, Zeroable};
 use phi_core::Vec3;
 use phi_scene::MeshShape3D;
 
+/// Each primitive fits in a cube from -0.5 to 0.5 on each axis.
+pub const PRIMITIVE_HALF_SIZE: f32 = 0.5;
+
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub struct Vertex3D {

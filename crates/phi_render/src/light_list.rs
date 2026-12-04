@@ -3,6 +3,7 @@
 
 use glam::{Mat3, Vec3};
 
+use crate::mesh_gen::PRIMITIVE_HALF_SIZE;
 use crate::{MeshInstanceDesc, PointLightDesc};
 
 /// The 3D pass sends this many point lights of a frame to the GPU, so that an 8-bit index
@@ -11,9 +12,6 @@ pub const MAX_FRAME_POINT_LIGHTS: usize = 256;
 
 /// A mesh gets this many point lights at most.
 pub const MAX_MESH_POINT_LIGHTS: usize = 16;
-
-/// Each primitive of `mesh_gen` fits in a cube from -0.5 to 0.5 on each axis.
-const PRIMITIVE_HALF_SIZE: f32 = 0.5;
 
 /// The point lights that reach one mesh, as indices into the point lights of the frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
