@@ -148,6 +148,7 @@ The `DisplaySettings` resource of `phi_render` sets how the desktop window shows
 | :--- | :---: | :--- |
 | `vsync` | `true` | `true` waits for each refresh of the display with `PresentMode::AutoVsync` (`FifoRelaxed` or `Fifo`). `false` uses `PresentMode::AutoNoVsync`: `Immediate` or `Mailbox` where the backend has them, and `Fifo` where it has neither. |
 | `frame_limit` | `0` | The largest number of frames in each second. `0` is no limit. |
+| `window_mode` | `"windowed"` | `"windowed"` is a window with a frame, of the size in `phi.toml`. `"borderless"` is a window with no frame that covers the display, at the video mode of the display. `"fullscreen"` is exclusive fullscreen at the video mode with the size and the refresh rate that the display uses now, so the display does not change its mode. |
 
 The default lets a 144 Hz display show 144 frames in each second.
 
@@ -155,12 +156,20 @@ The default lets a 144 Hz display show 144 frames in each second.
 [display]
 vsync = false
 frame_limit = 120 # 0 means no limit
+window_mode = "borderless" # windowed, borderless or fullscreen
 ```
 
-- **Where the settings come from**: first the `[display]` table of `phi.toml`. Then the settings file of the player replaces each value that the file has. While the game runs, `render.set_display` of RPC (`render_set_display` in MCP, `phi rpc vsync <on|off>` and `phi rpc frame-limit <n>`) changes each value that it has. The window host applies a change at the start of the next frame.
+- **Where the settings come from**: first the `[display]` table of `phi.toml`. Then the settings file of the player replaces each value that the file has. While the game runs, `render.set_display` of RPC (`render_set_display` in MCP, `phi rpc vsync <on|off>` and `phi rpc frame-limit <n>`) changes each value that it has. `phi rpc window-mode <windowed|borderless|fullscreen>` changes the window mode. The window host applies a change at the start of the next frame, and the window mode also when the window opens.
 - **Settings file of the player**: `phi/games/<game name>/settings.toml` in the configuration folder of the user that `etcetera` (MIT or Apache 2.0) gives: `$XDG_CONFIG_HOME` or `~/.config` on Linux, `~/Library/Preferences` on macOS and `%APPDATA%` on Windows. The game logs the path when its window opens. The file has the same `[display]` table as `phi.toml`. A missing file changes no settings. An unknown name or a wrong value stops the game with the path of the file. In the folder name, each character of the game name other than a letter, a digit, a space, `-` and `_` becomes `_`.
 - **Frame limit**: before each frame, the window host waits until the planned start of the frame. The operating system can wake a sleeping thread more than 1 ms late, and up to 16 ms late on Windows. Thus `spin_sleep` (Apache 2.0) sleeps for most of the wait and spins for the last part. A frame that starts late by less than one interval keeps the plan, so the next frame is shorter and the rate stays at the limit. A frame that starts later than that makes a new plan, so the frames after a long frame, such as a scene load, do not run at once. With vsync on, the display rate is also a limit.
-- **Browser**: a page ignores the display settings, because the browser gives each frame (`requestAnimationFrame`).
+- **Exclusive fullscreen**: the mode of the display has the size and the refresh rate of the display now, and of those the mode with the most bits for each pixel. Bevy chooses the current video mode in the same way. If the display has no such mode, and on Wayland, where winit ignores exclusive fullscreen, the window uses borderless fullscreen and logs this.
+- **Browser**: a page ignores the display settings, because the browser gives each frame (`requestAnimationFrame`) and a page can go fullscreen only after an action of the player.
+
+## High-Density Displays
+
+The renderer draws at the physical pixels of the window, so the picture is sharp at each display scale. The window size in `phi.toml` is in logical pixels: a 1280 x 800 window on a display with a scale of 2 has 2560 x 1600 pixels. The interface gets the display scale in `UiViewport` (see "Units" in [ARCHITECTURE.md](ARCHITECTURE.md#game-interface-phi_ui)).
+
+When the display scale changes, for example when the player moves the window to a different display, winit sends `ScaleFactorChanged`. A window keeps its size in logical pixels, so its physical size changes with the scale. A borderless or fullscreen window keeps its physical size, because it covers the display. The host gives the new size to winit and to the renderer at once, so the next frame draws at the new size. On X11, `WINIT_X11_SCALE_FACTOR=2` sets the scale for a test, for example in Xvfb.
 
 ## Tunable Post-Process Parameters
 
