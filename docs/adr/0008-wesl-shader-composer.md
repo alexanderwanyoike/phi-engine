@@ -1,7 +1,7 @@
 # ADR 0008: WESL Composes the Engine Shaders
 
-- **Status**: Proposed
-- **Date**: 2026-12-03
+- **Status**: Accepted
+- **Date**: 2026-12-03 (accepted by the owner on 2026-12-04)
 
 ## Context
 
@@ -82,7 +82,7 @@ The `wesl-rs` issue 362 ("map output spans to source spans", open since 2026-11-
 4. **Errors.** Phi validates each composed engine variant with `naga` in `build.rs` and in CI, so an engine shader error stops the build. Before the Materials and shaders feature shows shader errors to game developers, the error locations must point to the `.wesl` files. The Materials and shaders HLDD plans this work, for example a change to `wesl-rs` for issue 362. Phi also reports the wrong source lines for errors in an imported module to `wesl-rs`. Phi sends a change or a bug report to `wesl-rs` only after the owner approves it.
 5. **Version.** The workspace sets one `wesl` version in `[workspace.dependencies]`. A `wesl` upgrade is its own card, because the API changes between minor versions before 1.0. The card that adds `wesl` also sets `rust-version` in the workspace to the minimum Rust of `wesl`.
 
-The owner approves this ADR before its status changes to Accepted. The cards for build-time shaders and shader variants wait for this approval.
+The owner accepted this ADR on 2026-12-04. The cards for build-time shaders and shader variants can start.
 
 ```mermaid
 flowchart LR
