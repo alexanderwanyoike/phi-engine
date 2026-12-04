@@ -1,12 +1,13 @@
 use std::collections::HashMap;
 
 use bytemuck::{Pod, Zeroable};
-use phi_core::{Mat4, Transform3D, World};
-use phi_scene::{Camera3D, DirectionalLight, Mesh3D, MeshShape3D, PointLight};
+use phi_core::Mat4;
+use phi_scene::MeshShape3D;
 use wgpu::util::DeviceExt;
 
 use crate::mesh_gen::{generate_primitive, Vertex3D};
 use crate::pipeline_hdr::HDR_FORMAT;
+use crate::FrameDesc;
 
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const MAX_INSTANCES_3D: usize = 4_096;
@@ -292,34 +293,25 @@ impl Pass3D {
         }
     }
 
-    pub fn has_3d_content(world: &World) -> bool {
-        world.query::<Mesh3D>().iter().any(|(_, m)| m.visible)
-    }
-
     pub fn render(
         &self,
         encoder: &mut wgpu::CommandEncoder,
         queue: &wgpu::Queue,
-        world: &World,
+        frame: &FrameDesc,
         hdr_view: &wgpu::TextureView,
         depth_view: &wgpu::TextureView,
         aspect: f32,
     ) {
-        let cam = world
-            .get_resource::<Camera3D>()
-            .copied()
-            .unwrap_or_default();
-        let sun = world
-            .get_resource::<DirectionalLight>()
-            .copied()
-            .unwrap_or_default();
+        let cam = &frame.camera_3d;
+        let sun = &frame.sun;
+        let environment = &frame.environment;
 
         queue.write_buffer(
             &self.sky_buf,
             0,
             bytemuck::bytes_of(&SkyUniform {
-                zenith: cam.sky_zenith.to_array(),
-                horizon: cam.sky_horizon.to_array(),
+                zenith: environment.sky_zenith.to_array(),
+                horizon: environment.sky_horizon.to_array(),
             }),
         );
 
@@ -337,17 +329,17 @@ impl Pass3D {
             color_intensity: [0.0; 4],
         }; 16];
         let mut pl_count = 0u32;
-        for (entity, pl) in world.query::<PointLight>() {
-            if pl_count >= 16 {
-                break;
-            }
-            if let Some(tr) = world.get_component::<Transform3D>(entity) {
-                point_lights[pl_count as usize] = PointLightGpu {
-                    pos_radius: [tr.position.x, tr.position.y, tr.position.z, pl.radius],
-                    color_intensity: [pl.color.r, pl.color.g, pl.color.b, pl.intensity],
-                };
-                pl_count += 1;
-            }
+        for (slot, light) in point_lights.iter_mut().zip(&frame.point_lights) {
+            *slot = PointLightGpu {
+                pos_radius: [
+                    light.position.x,
+                    light.position.y,
+                    light.position.z,
+                    light.radius,
+                ],
+                color_intensity: [light.color.r, light.color.g, light.color.b, light.intensity],
+            };
+            pl_count += 1;
         }
 
         let dir = sun.direction.normalize_or_zero();
@@ -356,8 +348,8 @@ impl Pass3D {
             camera_pos: [cam.position.x, cam.position.y, cam.position.z, 1.0],
             sun_dir_intensity: [dir.x, dir.y, dir.z, sun.intensity],
             sun_color: sun.color.to_array(),
-            sky_ambient: sun.sky_ambient.to_array(),
-            ground_ambient: sun.ground_ambient.to_array(),
+            sky_ambient: environment.sky_ambient.to_array(),
+            ground_ambient: environment.ground_ambient.to_array(),
             point_light_count: pl_count,
             _pad: [0; 3],
             point_lights,
@@ -366,20 +358,14 @@ impl Pass3D {
 
         // Batch 3D mesh instances by primitive shape
         let mut grouped: HashMap<MeshShape3D, Vec<MeshInstance3D>> = HashMap::new();
-        for (entity, mesh) in world.query::<Mesh3D>() {
-            if !mesh.visible {
-                continue;
-            }
-            let Some(tr) = world.get_component::<Transform3D>(entity) else {
-                continue;
-            };
+        for mesh in &frame.meshes {
             let is_floor_plane = if mesh.shape == MeshShape3D::Plane {
                 1.0
             } else {
                 0.0
             };
             grouped.entry(mesh.shape).or_default().push(MeshInstance3D {
-                model: tr.matrix().to_cols_array_2d(),
+                model: mesh.transform.to_cols_array_2d(),
                 albedo: mesh.material.albedo.to_array(),
                 emissive_str: [
                     mesh.material.emissive.r,

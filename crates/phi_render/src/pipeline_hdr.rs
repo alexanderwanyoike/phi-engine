@@ -713,14 +713,14 @@ impl HdrPipeline {
             label: Some("phi_frame_encoder"),
         });
 
-        let has_3d = Pass3D::has_3d_content(world);
+        let has_3d = !frame.meshes.is_empty();
 
         // Stage 1A: Optional 3D Forward+ PBR Pass into HDR target + depth buffer
         if has_3d {
             self.pass_3d.render(
                 &mut encoder,
                 queue,
-                world,
+                &frame,
                 &self.targets.hdr_view,
                 &self.targets.depth_view,
                 aspect,
