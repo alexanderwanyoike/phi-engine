@@ -91,10 +91,10 @@ mod tests {
         let window = CountingWindow::default();
         let mut frames = FrameRequests::default();
 
+        frames.set_visible(false, &window);
         frames.set_visible(true, &window);
-        frames.set_visible(false, &window);
-        frames.set_visible(false, &window);
+        frames.set_visible(true, &window);
 
-        assert_eq!(window.requests.get(), 0);
+        assert_eq!(window.requests.get(), 1);
     }
 }
