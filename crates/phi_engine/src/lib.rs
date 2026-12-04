@@ -37,6 +37,8 @@ mod scaled_size;
 mod scene_files;
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
 mod test_hook;
+#[cfg(not(target_arch = "wasm32"))]
+mod video_mode;
 mod web_meta;
 #[cfg(target_arch = "wasm32")]
 mod web_start;
