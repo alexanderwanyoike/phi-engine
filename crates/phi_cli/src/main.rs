@@ -1,7 +1,7 @@
 //! Unified `phi` CLI & game runner:
 //!   phi run <project_dir> [--screenshot out.png] [--frames N] [--size WxH] [--mcp] [--rpc]
 //!   phi new <dir> [--template <name>] | phi new --list
-//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|vsync|frame-limit|window-mode|capture|step|mcp-bridge>
+//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|fog|vsync|frame-limit|window-mode|capture|step|mcp-bridge>
 //!   phi build --web <project_dir> --out <dir>
 //!   phi --version | phi -V
 
@@ -40,8 +40,9 @@ fn print_usage() {
          \t--rpc                               Let `phi rpc` control the game (off by default)\n\
          \n\
          RPC Subcommands:\n\
-         \tstate | list | export | bloom <v> | saturation <v> | vsync <on|off> | frame-limit <n>\n\
-         \twindow-mode <windowed|borderless|fullscreen> | capture [name.png] | step <n> | mcp-bridge"
+         \tstate | list | export | bloom <v> | saturation <v> | fog <density> | vsync <on|off>\n\
+         \tframe-limit <n> | window-mode <windowed|borderless|fullscreen> | capture [name.png]\n\
+         \tstep <n> | mcp-bridge"
     );
 }
 
@@ -197,6 +198,10 @@ fn rpc_request(cmd: &str, arg: Option<&str>) -> Option<(&'static str, serde_json
             json!({ "bloom_intensity": number(0.55) }),
         ),
         "saturation" => ("render.post_process", json!({ "saturation": number(1.25) })),
+        "fog" => {
+            let density: f32 = arg?.parse().ok()?;
+            ("render.environment", json!({ "fog_density": density }))
+        }
         // Without a name, the server uses its default name.
         "capture" => (
             "render.capture",
