@@ -940,3 +940,47 @@ impl HdrPipeline {
         queue.submit(Some(encoder.finish()));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn standard_uses_an_eight_bit_scene_and_smaller_bloom_targets() {
+        let adapter =
+            crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("a headless GPU adapter");
+        let caps = crate::RenderCaps::from_adapter(adapter, Some(RenderLevel::Standard))
+            .expect("Standard capabilities");
+        let (device, queue) = pollster::block_on(
+            adapter.request_device(&crate::gpu::device_descriptor("forward_path_test", &caps)),
+        )
+        .expect("headless GPU device");
+        let pipeline = |level| {
+            HdrPipeline::new_with_level(
+                &device,
+                &queue,
+                wgpu::TextureFormat::Rgba8UnormSrgb,
+                160,
+                100,
+                level,
+            )
+            .expect("a GPU pipeline")
+        };
+        let full = pipeline(RenderLevel::Full);
+        let standard = pipeline(RenderLevel::Standard);
+        let full_mip = &full.targets.bloom_mips[0]._texture;
+        let standard_mip = &standard.targets.bloom_mips[0]._texture;
+        assert_eq!(
+            (standard_mip.width(), standard_mip.height()),
+            (full_mip.width() / 2, full_mip.height() / 2),
+            "Standard bloom starts at half the dimensions of Full"
+        );
+        assert!(standard.targets.bloom_mips.len() < full.targets.bloom_mips.len());
+        assert_eq!(
+            standard.targets._hdr_texture.format(),
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+            "Standard keeps the scene in an 8-bit target"
+        );
+        assert_eq!(full.targets._hdr_texture.format(), HDR_FORMAT);
+    }
+}
