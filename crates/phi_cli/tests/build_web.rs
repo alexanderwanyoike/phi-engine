@@ -238,6 +238,26 @@ fn a_build_above_the_size_limit_in_phi_toml_fails_after_it_shows_the_sizes() {
 }
 
 #[test]
+fn a_project_of_each_template_builds_for_the_web_with_the_default_size_limit() {
+    let templates = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../templates");
+    for template in ["2d", "3d"] {
+        let project = templates.join(template);
+        let manifest = fs::read_to_string(project.join("phi.toml")).expect("phi.toml");
+        assert!(
+            !manifest.contains("max_gzip_kb"),
+            "the {template} template sets its own limit"
+        );
+
+        let output = build_web(
+            &project,
+            &work_folder(&format!("template_{template}")).join("web"),
+        );
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "the {template} template: {stderr}");
+    }
+}
+
+#[test]
 fn a_build_does_not_write_to_a_folder_with_other_files() {
     let out = work_folder("other_files");
     fs::write(out.join("notes.txt"), "keep me").expect("a file of the developer");
