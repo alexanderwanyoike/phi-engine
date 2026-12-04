@@ -1,3 +1,31 @@
+use std::time::Duration;
+
+use phi_render::FramePresentation;
+use web_time::Instant;
+
+#[derive(Default)]
+pub(crate) struct PresentationClock {
+    last: Option<Instant>,
+}
+
+impl PresentationClock {
+    pub(crate) fn sample(
+        &mut self,
+        presentation: FramePresentation,
+        started: Instant,
+        finished: Instant,
+    ) -> Option<(Duration, Duration)> {
+        if presentation != FramePresentation::Submitted {
+            return None;
+        }
+        let interval = self
+            .last
+            .replace(finished)
+            .map_or(Duration::ZERO, |previous| finished - previous);
+        Some((interval, finished - started))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::Duration;

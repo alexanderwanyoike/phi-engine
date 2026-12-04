@@ -10,8 +10,7 @@ use crate::present_mode::present_mode;
 use crate::readback::Readback;
 use crate::surface_formats::SurfaceFormats;
 use crate::surface_frame::surface_frame;
-use crate::FrameStats;
-use crate::{FrameDesc, RenderCaps, RenderError, RenderLevel};
+use crate::{FrameDesc, FramePresentation, FrameStats, RenderCaps, RenderError, RenderLevel};
 
 /// Interactive windowed renderer backed by `winit` + `wgpu`.
 pub struct WindowedRenderer {
@@ -201,11 +200,20 @@ impl WindowedRenderer {
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
     ) -> Result<(), RenderError> {
+        self.present_frame(frame, fonts).map(|_| ())
+    }
+
+    /// Draws a frame and reports whether it was submitted for presentation.
+    pub fn present_frame(
+        &mut self,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
+    ) -> Result<FramePresentation, RenderError> {
         self.status.check()?;
         let acquired = surface_frame(self.surface.get_current_texture());
         self.status.check()?;
         let Some(surface_texture) = acquired? else {
-            return Ok(());
+            return Ok(FramePresentation::Skipped);
         };
         let view = surface_texture
             .texture
@@ -217,7 +225,8 @@ impl WindowedRenderer {
             .render(&self.device, &self.queue, frame, fonts, &view);
         self.status.check()?;
         self.queue.present(surface_texture);
-        self.status.check()
+        self.status.check()?;
+        Ok(FramePresentation::Submitted)
     }
 
     /// Draws the frame into a texture of the size of the window, reads the texture back from

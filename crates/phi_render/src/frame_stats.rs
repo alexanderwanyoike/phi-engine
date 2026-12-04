@@ -10,7 +10,7 @@ use crate::{RenderInfo, RenderLevel};
 pub struct FrameStats {
     /// Frames per second, or zero before a frame interval is available.
     pub fps: f32,
-    /// Wall time in milliseconds from the start of CPU frame work to submission and presentation.
+    /// Wall time in milliseconds from the start of CPU frame work to submission for presentation.
     /// The value excludes an explicit frame-limit wait, but can include driver waits.
     pub cpu_frame_ms: f32,
     pub level: RenderLevel,
