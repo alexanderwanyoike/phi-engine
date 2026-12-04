@@ -9,8 +9,13 @@ pub(crate) enum GpuBackend {
 }
 
 impl GpuBackend {
-    pub(crate) fn can_fallback_after_loss(self, error: &RenderError, allow_gl: bool) -> bool {
-        self == Self::Primary && allow_gl && matches!(error, RenderError::DeviceLost(_))
+    pub(crate) fn can_fallback_after_failure(self, error: &RenderError, allow_gl: bool) -> bool {
+        self == Self::Primary
+            && allow_gl
+            && matches!(
+                error,
+                RenderError::DeviceLost(_) | RenderError::SurfaceConfiguration(_)
+            )
     }
 
     pub(crate) fn mask(self) -> wgpu::Backends {
@@ -115,13 +120,15 @@ mod tests {
     }
 
     #[test]
-    fn only_a_lost_primary_device_can_try_opengl() {
+    fn a_lost_primary_device_can_try_opengl() {
         let lost = RenderError::DeviceLost("device reset".to_string());
-        assert!(GpuBackend::Primary.can_fallback_after_loss(&lost, true));
-        assert!(!GpuBackend::Primary.can_fallback_after_loss(&lost, false));
-        assert!(!GpuBackend::OpenGl.can_fallback_after_loss(&lost, true));
-        assert!(!GpuBackend::Primary
-            .can_fallback_after_loss(&RenderError::GpuValidation("bad shader".to_string()), true));
+        assert!(GpuBackend::Primary.can_fallback_after_failure(&lost, true));
+        assert!(!GpuBackend::Primary.can_fallback_after_failure(&lost, false));
+        assert!(!GpuBackend::OpenGl.can_fallback_after_failure(&lost, true));
+        assert!(!GpuBackend::Primary.can_fallback_after_failure(
+            &RenderError::GpuValidation("bad shader".to_string()),
+            true
+        ));
     }
 
     #[test]
@@ -129,9 +136,9 @@ mod tests {
         let surface = RenderError::SurfaceConfiguration(Box::new(RenderError::GpuValidation(
             "unsupported queue family".to_string(),
         )));
-        assert!(GpuBackend::Primary.can_fallback_after_loss(&surface, true));
-        assert!(!GpuBackend::Primary.can_fallback_after_loss(&surface, false));
-        assert!(!GpuBackend::OpenGl.can_fallback_after_loss(&surface, true));
+        assert!(GpuBackend::Primary.can_fallback_after_failure(&surface, true));
+        assert!(!GpuBackend::Primary.can_fallback_after_failure(&surface, false));
+        assert!(!GpuBackend::OpenGl.can_fallback_after_failure(&surface, true));
     }
 
     #[test]

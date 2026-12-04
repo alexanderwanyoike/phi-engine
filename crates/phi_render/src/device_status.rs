@@ -42,6 +42,16 @@ impl DeviceStatus {
         });
     }
 
+    pub(crate) fn configure_surface(&self, configure: impl FnOnce()) -> Result<(), RenderError> {
+        self.check()?;
+        configure();
+        self.check().map_err(|error| match error {
+            // wgpu also reports backend-specific surface failures as validation errors.
+            RenderError::GpuValidation(_) => RenderError::SurfaceConfiguration(Box::new(error)),
+            other => other,
+        })
+    }
+
     pub(crate) fn check(&self) -> Result<(), RenderError> {
         match &*self.0.lock().expect("GPU status lock poisoned") {
             None => Ok(()),

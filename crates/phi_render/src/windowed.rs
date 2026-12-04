@@ -65,9 +65,9 @@ impl WindowedRenderer {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn can_fallback_after_device_loss(&self, error: &RenderError) -> bool {
+    pub fn can_fallback_after_graphics_failure(&self, error: &RenderError) -> bool {
         self.backend
-            .can_fallback_after_loss(error, !cfg!(target_os = "macos"))
+            .can_fallback_after_failure(error, !cfg!(target_os = "macos"))
     }
 
     async fn new_on_backend(
@@ -119,12 +119,7 @@ impl WindowedRenderer {
             view_formats: formats.extra_view_formats(),
             desired_maximum_frame_latency: 2,
         };
-        surface.configure(&device, &config);
-        status.check().map_err(|error| match error {
-            // wgpu also reports backend-specific surface failures as validation errors.
-            RenderError::GpuValidation(_) => RenderError::SurfaceConfiguration(Box::new(error)),
-            other => other,
-        })?;
+        status.configure_surface(|| surface.configure(&device, &config))?;
 
         let pipeline = HdrPipeline::new_with_level(
             &device,
@@ -158,23 +153,27 @@ impl WindowedRenderer {
         &self.caps
     }
 
-    pub fn resize(&mut self, width: u32, height: u32) {
-        if width == 0 || height == 0 {
-            return;
+    pub fn resize(&mut self, width: u32, height: u32) -> Result<(), RenderError> {
+        if width == 0 || height == 0 || (width, height) == (self.config.width, self.config.height) {
+            return Ok(());
         }
         self.config.width = width;
         self.config.height = height;
-        self.surface.configure(&self.device, &self.config);
+        self.status
+            .configure_surface(|| self.surface.configure(&self.device, &self.config))?;
         self.pipeline.resize(&self.device, width, height);
+        self.status.check()
     }
 
     /// From the next frame, waits for each refresh of the display, or does not wait.
-    pub fn set_vsync(&mut self, vsync: bool) {
+    pub fn set_vsync(&mut self, vsync: bool) -> Result<(), RenderError> {
         let mode = present_mode(vsync);
         if self.config.present_mode != mode {
             self.config.present_mode = mode;
-            self.surface.configure(&self.device, &self.config);
+            self.status
+                .configure_surface(|| self.surface.configure(&self.device, &self.config))?;
         }
+        Ok(())
     }
 
     pub fn render(
