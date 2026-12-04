@@ -1117,6 +1117,54 @@ mod tests {
     use super::*;
 
     #[test]
+    fn standard_draws_directly_to_a_window_with_a_small_side() {
+        let adapter =
+            crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("a headless GPU adapter");
+        let caps = crate::RenderCaps::from_adapter(adapter, Some(RenderLevel::Standard))
+            .expect("Standard capabilities");
+        let (device, queue) = pollster::block_on(
+            adapter.request_device(&crate::gpu::device_descriptor("small_forward_test", &caps)),
+        )
+        .expect("headless GPU device");
+        let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+        let mut pipeline =
+            HdrPipeline::new_with_level(&device, &queue, format, 1, 3, RenderLevel::Standard)
+                .expect("a GPU pipeline");
+        let mut frame = FrameDesc::extract(&phi_core::World::new());
+        frame.post.bloom_enabled = false;
+        for (width, height) in [(1, 3), (3, 2)] {
+            let output = device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("small window output"),
+                size: wgpu::Extent3d {
+                    width,
+                    height,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                view_formats: &[],
+            });
+            pipeline.resize(&device, width, height);
+            let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
+            pipeline.render(
+                &device,
+                &queue,
+                &frame,
+                None,
+                &output.create_view(&Default::default()),
+            );
+            let error = pollster::block_on(scope.pop());
+            assert!(
+                error.is_none(),
+                "invalid direct render at {width} by {height}: {error:?}"
+            );
+        }
+    }
+
+    #[test]
     fn standard_uses_an_eight_bit_scene_and_smaller_bloom_targets() {
         let adapter =
             crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("a headless GPU adapter");
