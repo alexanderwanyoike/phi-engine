@@ -29,6 +29,8 @@ use crate::key_input::key_input;
 use crate::quit_requested::quit_requested;
 use crate::renderer_start::start_renderer;
 use crate::window::WindowConfig;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::window_mode_now::window_mode_now;
 
 /// Runs a game in a window. The start function of each target makes the window attributes.
 pub(crate) struct WindowedHost<L: HostListener> {
@@ -158,7 +160,11 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
-            WindowEvent::Resized(new_size) => self.resize(new_size),
+            WindowEvent::Resized(new_size) => {
+                #[cfg(not(target_arch = "wasm32"))]
+                self.follow_window_mode();
+                self.resize(new_size);
+            }
             // winit chooses the new size: a window keeps its size in logical pixels, and a
             // fullscreen or maximized window keeps its size. A new size comes in a Resized event,
             // so the interface gets the new scale now with the size of the window now.
@@ -319,6 +325,22 @@ impl<L: HostListener> WindowedHost<L> {
                 window.set_fullscreen(fullscreen(window, settings.window_mode));
             }
             self.applied_window_mode = settings.window_mode;
+        }
+    }
+
+    /// Puts a fullscreen change of the system or the player in the display settings, so that
+    /// RPC gives the real mode and a later change back works.
+    fn follow_window_mode(&mut self) {
+        let Some(window) = self.window.as_ref() else {
+            return;
+        };
+        let mode = window_mode_now(self.applied_window_mode, window.fullscreen().is_some());
+        if mode != self.applied_window_mode {
+            self.applied_window_mode = mode;
+            self.app
+                .world
+                .resource_or_default::<DisplaySettings>()
+                .window_mode = mode;
         }
     }
 }
