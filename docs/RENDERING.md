@@ -236,7 +236,7 @@ Version 1 scene files kept the sky colours in `camera3d` and the ambient light i
 
 ### Screenshots at a Size
 
-`phi run <project> --screenshot out.png --size 1920x1080` makes the picture at that size. Without `--size`, the picture has the window size in `phi.toml`. Each side must be 16 pixels or more, because the headless renderer makes no smaller picture.
+`phi run <project> --screenshot out.png --size 1920x1080` makes the picture at that size. Each side of an explicit `--size` must be at least 16 pixels. Without `--size`, the CLI uses the window size in `phi.toml`. CLI and RPC headless captures raise sides from project settings to 16 pixels if they are smaller.
 
 ### Frames from a Window
 
