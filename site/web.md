@@ -57,7 +57,7 @@ cargo run -p phi_cli -- run templates/2d --screenshot screenshot.png --frames 60
 cwebp -q 50 -m 6 screenshot.png -o templates/2d/screenshot.webp
 ```
 
-At `-q 80`, a template picture is about 27 kB, and a new project is then only 3 kB below the size limit. At `-q 50 -m 6`, each picture is about 18 kB. The developer replaces the picture, so the lower quality is satisfactory. A `phi_cli` test fails if a template has no `screenshot.webp`, or if the file is not a simple lossy WebP.
+At `-q 80`, a template picture is about 27 kB. At `-q 50 -m 6`, each picture is about 18 kB, so the download of a new project is smaller. The developer replaces the picture, so the lower quality is satisfactory. A `phi_cli` test fails if a template has no `screenshot.webp`, or if the file is not a simple lossy WebP.
 
 ## Build the example
 
@@ -89,11 +89,11 @@ The command replaces an earlier web build in the output folder. It does not writ
 
 ## Set the size limit
 
-The build fails if the total size with gzip is more than 1500 kB. The engine is most of this size. To change the limit for your game, add this table to `phi.toml`:
+The build fails if the total size with gzip is more than 2000 kB. The engine is most of this size. To change the limit for your game, add this table to `phi.toml`:
 
 ```toml
 [web]
-max_gzip_kb = 2000
+max_gzip_kb = 2500
 ```
 
 ## Test the game on your computer

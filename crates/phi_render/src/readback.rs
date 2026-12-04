@@ -34,15 +34,15 @@ impl Readback {
             mapped_at_creation: false,
         });
         encoder.copy_texture_to_buffer(
-            wgpu::ImageCopyTexture {
+            wgpu::TexelCopyTextureInfo {
                 texture,
                 mip_level: 0,
                 origin: wgpu::Origin3d::ZERO,
                 aspect: wgpu::TextureAspect::All,
             },
-            wgpu::ImageCopyBuffer {
+            wgpu::TexelCopyBufferInfo {
                 buffer: &buffer,
-                layout: wgpu::ImageDataLayout {
+                layout: wgpu::TexelCopyBufferLayout {
                     offset: 0,
                     bytes_per_row: Some(padded_bytes_per_row),
                     rows_per_image: Some(height),
@@ -86,7 +86,7 @@ impl Readback {
     /// The RGBA pixels, row by row, without the padding of the rows. The buffer must be mapped.
     fn pixels(&self) -> Result<Vec<u8>, RenderError> {
         let row_bytes = (self.width * Self::BYTES_PER_PIXEL) as usize;
-        let mapped = self.buffer.slice(..).get_mapped_range();
+        let mapped = self.buffer.slice(..).get_mapped_range()?;
         let pixels = mapped
             .chunks(self.padded_bytes_per_row as usize)
             .take(self.height as usize)

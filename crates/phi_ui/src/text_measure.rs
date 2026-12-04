@@ -29,7 +29,7 @@ pub(crate) fn shape(
     system: &mut FontSystem,
     width: Option<f32>,
 ) -> (f32, f32) {
-    buffer.set_size(system, width, None);
+    buffer.set_size(width, None);
     buffer.shape_until_scroll(system, false);
     shaped_size(buffer)
 }

@@ -1,16 +1,20 @@
-use cosmic_text::ttf_parser::Face;
+use cosmic_text::skrifa::prelude::{FontRef, LocationRef, MetadataProvider, Size};
 
 use crate::fonts::REGULAR;
 use crate::{TextSize, UiFonts, UiViewport};
 
 /// The height in pixels of the outline of the letter H at this font size.
 fn h_height(font_size: f32) -> f32 {
-    let face = Face::parse(REGULAR, 0).expect("the bundled font parses");
-    let glyph = face.glyph_index('H').expect("the font has an H");
+    let face = FontRef::new(REGULAR).expect("the bundled font parses");
+    let glyph = face.charmap().map('H').expect("the font has an H");
     let bounds = face
-        .glyph_bounding_box(glyph)
+        .glyph_metrics(Size::unscaled(), LocationRef::default())
+        .bounds(glyph)
         .expect("the H has an outline");
-    f32::from(bounds.y_max - bounds.y_min) * font_size / f32::from(face.units_per_em())
+    let units_per_em = face
+        .metrics(Size::unscaled(), LocationRef::default())
+        .units_per_em;
+    (bounds.y_max - bounds.y_min) * font_size / f32::from(units_per_em)
 }
 
 fn letter_height(size: TextSize, viewport: UiViewport) -> f32 {

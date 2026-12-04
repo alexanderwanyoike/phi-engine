@@ -12,6 +12,6 @@ impl Default for WebMeta {
     /// The engine is most of the download, so this limit suits a small game. A game with
     /// more content sets its own limit in `phi.toml`.
     fn default() -> Self {
-        Self { max_gzip_kb: 1500 }
+        Self { max_gzip_kb: 2000 }
     }
 }

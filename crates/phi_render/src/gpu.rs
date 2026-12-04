@@ -1,11 +1,11 @@
-//! The GPU adapter that all headless renderers in the process share, and the device limits of all renderers.
+//! The GPU adapter that all headless renderers in the process share, and the device that each renderer asks for.
 
 /// Gives the headless adapter of the process, or `None` if it has no adapter.
 ///
 /// The process chooses it once, and each renderer makes its own device from
 /// it. Separate instances on separate threads crash the Vulkan loader
 /// 1.4.341 in `vkSetDebugUtilsObjectNameEXT`, and adapter requests on
-/// separate threads at the same time fail in the wgpu 23 EGL back end with
+/// separate threads at the same time failed in the wgpu 23 EGL back end with
 /// `BadAccess` (see `tests/parallel_renderers.rs`). If the process finds
 /// no adapter, it does not try again.
 #[cfg(not(target_arch = "wasm32"))]
@@ -25,32 +25,54 @@ pub(crate) fn headless_adapter() -> Option<&'static wgpu::Adapter> {
 }
 
 fn choose_headless_adapter() -> Option<wgpu::Adapter> {
-    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::default());
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
     pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
         power_preference: wgpu::PowerPreference::HighPerformance,
         compatible_surface: None,
         force_fallback_adapter: false,
+        apply_limit_buckets: false,
     }))
-    .or_else(|| {
+    .or_else(|_| {
         pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::LowPower,
             compatible_surface: None,
             force_fallback_adapter: true,
+            apply_limit_buckets: false,
         }))
     })
+    .ok()
+}
+
+/// Logs the GPU that a renderer uses.
+pub(crate) fn log_adapter(adapter: &wgpu::Adapter, renderer: &str) {
+    let info = adapter.get_info();
+    tracing::info!(
+        adapter = %info.name,
+        backend = ?info.backend,
+        "Initialized Phi {renderer} wgpu renderer"
+    );
+}
+
+/// The device that a renderer asks for on this adapter.
+pub(crate) fn device_descriptor(
+    label: &'static str,
+    adapter: &wgpu::Adapter,
+) -> wgpu::DeviceDescriptor<'static> {
+    wgpu::DeviceDescriptor {
+        label: Some(label),
+        required_features: wgpu::Features::empty(),
+        required_limits: required_limits(adapter.limits()),
+        experimental_features: wgpu::ExperimentalFeatures::disabled(),
+        memory_hints: wgpu::MemoryHints::Performance,
+        trace: wgpu::Trace::Off,
+    }
 }
 
 /// The device limits that a renderer asks for on an adapter with these limits.
 ///
 /// docs/adr/0004-webgl2-first-on-the-web.md gives the reason for the WebGL2 base.
 pub(crate) fn required_limits(adapter_limits: wgpu::Limits) -> wgpu::Limits {
-    wgpu::Limits {
-        // The renderer draws to one target in each pass. WebGL2 guarantees four, but the
-        // wgpu 23 WebGL2 defaults ask for eight, which some browsers do not have.
-        max_color_attachments: 4,
-        ..wgpu::Limits::downlevel_webgl2_defaults()
-    }
-    .using_resolution(adapter_limits)
+    wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter_limits)
 }
 
 #[cfg(test)]

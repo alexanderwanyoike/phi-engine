@@ -179,7 +179,7 @@ Each hook runs in the event loop of the page (`GameControl::run_test_hook`), so 
 * `screenshot.webp`: the picture that the loader page shows before Play. The project gives it in its root folder, and the build stops if it is missing. The developer chooses a frame that shows the game. A frame at a fixed time can show a title or a dark start. The build also needs no graphics device, and a lossy WebP is much smaller than the lossless WebP that the `image` crate can write. The picture counts in the size limit.
 * `files.json`: the path and size of each other file. It also marks the folder as a web build, so a later build can replace it. The command does not write to a folder with other files.
 
-Before the build, the command checks for Bun 1.1.30 or later and the `phi-engine` package, and says what to install. A `phi` that compiles the engine also checks for `wasm-opt` and the `wasm-bindgen` version. After the build, it shows the gzip size of each file. It fails if the total is above `max_gzip_kb` in the `[web]` table of `phi.toml` (default 1500 kB).
+Before the build, the command checks for Bun 1.1.30 or later and the `phi-engine` package, and says what to install. A `phi` that compiles the engine also checks for `wasm-opt` and the `wasm-bindgen` version. After the build, it shows the gzip size of each file. It fails if the total is above `max_gzip_kb` in the `[web]` table of `phi.toml` (default 2000 kB).
 
 ### Engine files
 

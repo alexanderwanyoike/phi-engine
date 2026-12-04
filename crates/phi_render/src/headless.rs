@@ -27,21 +27,10 @@ impl HeadlessRenderer {
         let h = height.max(Self::MIN_SIDE);
         let adapter = crate::gpu::headless_adapter().ok_or(RenderError::NoAdapter)?;
 
-        let info = adapter.get_info();
-        tracing::info!(
-            adapter = %info.name,
-            backend = ?info.backend,
-            "Initialized Phi headless wgpu renderer"
-        );
+        crate::gpu::log_adapter(adapter, "headless");
 
         let (device, queue) = pollster::block_on(adapter.request_device(
-            &wgpu::DeviceDescriptor {
-                label: Some("phi_headless_device"),
-                required_features: wgpu::Features::empty(),
-                required_limits: crate::gpu::required_limits(adapter.limits()),
-                memory_hints: wgpu::MemoryHints::Performance,
-            },
-            None,
+            &crate::gpu::device_descriptor("phi_headless_device", adapter),
         ))?;
 
         let format = wgpu::TextureFormat::Rgba8UnormSrgb;
@@ -94,7 +83,7 @@ impl HeadlessRenderer {
         readback.read(move |pixels| {
             let _ = tx.send(pixels);
         });
-        self.device.poll(wgpu::Maintain::Wait);
+        self.device.poll(wgpu::PollType::wait_indefinitely())?;
         rx.recv().map_err(|_| RenderError::ReadbackFailed)?
     }
 

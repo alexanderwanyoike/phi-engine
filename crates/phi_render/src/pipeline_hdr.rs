@@ -113,7 +113,7 @@ impl HdrPipeline {
             address_mode_w: wgpu::AddressMode::ClampToEdge,
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
-            mipmap_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
             ..Default::default()
         });
 
@@ -266,8 +266,8 @@ impl HdrPipeline {
         });
         let scene_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_scene_layout"),
-            bind_group_layouts: &[&cam_bgl],
-            push_constant_ranges: &[],
+            bind_group_layouts: &[Some(&cam_bgl)],
+            immediate_size: 0,
         });
 
         let grid_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -292,7 +292,7 @@ impl HdrPipeline {
             primitive: wgpu::PrimitiveState::default(),
             depth_stencil: None,
             multisample: wgpu::MultisampleState::default(),
-            multiview: None,
+            multiview_mask: None,
             cache: None,
         });
 
@@ -302,7 +302,7 @@ impl HdrPipeline {
             vertex: wgpu::VertexState {
                 module: &sprite_shader,
                 entry_point: Some("vs_main"),
-                buffers: &[wgpu::VertexBufferLayout {
+                buffers: &[Some(wgpu::VertexBufferLayout {
                     array_stride: std::mem::size_of::<SpriteInstance>() as wgpu::BufferAddress,
                     step_mode: wgpu::VertexStepMode::Instance,
                     attributes: &wgpu::vertex_attr_array![
@@ -310,7 +310,7 @@ impl HdrPipeline {
                         1 => Float32x4,
                         2 => Float32x4,
                     ],
-                }],
+                })],
                 compilation_options: Default::default(),
             },
             fragment: Some(wgpu::FragmentState {
@@ -326,14 +326,14 @@ impl HdrPipeline {
             primitive: wgpu::PrimitiveState::default(),
             depth_stencil: None,
             multisample: wgpu::MultisampleState::default(),
-            multiview: None,
+            multiview_mask: None,
             cache: None,
         });
 
         let bloom_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_bloom_layout"),
-            bind_group_layouts: &[&bloom_bgl],
-            push_constant_ranges: &[],
+            bind_group_layouts: &[Some(&bloom_bgl)],
+            immediate_size: 0,
         });
 
         let make_bloom_pipe = |label: &str, entry: &str, additive: bool| {
@@ -375,7 +375,7 @@ impl HdrPipeline {
                 primitive: wgpu::PrimitiveState::default(),
                 depth_stencil: None,
                 multisample: wgpu::MultisampleState::default(),
-                multiview: None,
+                multiview_mask: None,
                 cache: None,
             })
         };
@@ -386,8 +386,8 @@ impl HdrPipeline {
 
         let post_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_post_layout"),
-            bind_group_layouts: &[&post_bgl],
-            push_constant_ranges: &[],
+            bind_group_layouts: &[Some(&post_bgl)],
+            immediate_size: 0,
         });
 
         let post_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -412,7 +412,7 @@ impl HdrPipeline {
             primitive: wgpu::PrimitiveState::default(),
             depth_stencil: None,
             multisample: wgpu::MultisampleState::default(),
-            multiview: None,
+            multiview_mask: None,
             cache: None,
         });
 
@@ -759,6 +759,7 @@ impl HdrPipeline {
                 label: Some("phi_hdr_2d_pass"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: &self.targets.hdr_view,
+                    depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
                         load: load_op,
@@ -768,6 +769,7 @@ impl HdrPipeline {
                 depth_stencil_attachment: None,
                 timestamp_writes: None,
                 occlusion_query_set: None,
+                multiview_mask: None,
             });
 
             if !has_3d && camera.show_grid {
@@ -791,6 +793,7 @@ impl HdrPipeline {
                     label: Some("phi_bloom_prefilter_pass"),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                         view: &self.targets.bloom_mips[0].view,
+                        depth_slice: None,
                         resolve_target: None,
                         ops: wgpu::Operations {
                             load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -800,6 +803,7 @@ impl HdrPipeline {
                     depth_stencil_attachment: None,
                     timestamp_writes: None,
                     occlusion_query_set: None,
+                    multiview_mask: None,
                 });
                 rpass.set_pipeline(&self.prefilter_pipeline);
                 rpass.set_bind_group(0, &self.targets.prefilter_bg, &[]);
@@ -812,6 +816,7 @@ impl HdrPipeline {
                     label: Some("phi_bloom_downsample_pass"),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                         view: &dst.view,
+                        depth_slice: None,
                         resolve_target: None,
                         ops: wgpu::Operations {
                             load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -821,6 +826,7 @@ impl HdrPipeline {
                     depth_stencil_attachment: None,
                     timestamp_writes: None,
                     occlusion_query_set: None,
+                    multiview_mask: None,
                 });
                 rpass.set_pipeline(&self.downsample_pipeline);
                 rpass.set_bind_group(0, bg, &[]);
@@ -834,6 +840,7 @@ impl HdrPipeline {
                     label: Some("phi_bloom_upsample_pass"),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                         view: &dst.view,
+                        depth_slice: None,
                         resolve_target: None,
                         ops: wgpu::Operations {
                             load: wgpu::LoadOp::Load,
@@ -843,6 +850,7 @@ impl HdrPipeline {
                     depth_stencil_attachment: None,
                     timestamp_writes: None,
                     occlusion_query_set: None,
+                    multiview_mask: None,
                 });
                 rpass.set_pipeline(&self.upsample_pipeline);
                 rpass.set_bind_group(0, bg, &[]);
@@ -856,6 +864,7 @@ impl HdrPipeline {
                 label: Some("phi_postprocess_pass"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: output_view,
+                    depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
                         load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -865,6 +874,7 @@ impl HdrPipeline {
                 depth_stencil_attachment: None,
                 timestamp_writes: None,
                 occlusion_query_set: None,
+                multiview_mask: None,
             });
             rpass.set_pipeline(&self.post_pipeline);
             rpass.set_bind_group(0, &self.targets.post_bg, &[]);

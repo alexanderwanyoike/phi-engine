@@ -109,8 +109,8 @@ impl Pass3D {
 
         let sky_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_sky3d_layout"),
-            bind_group_layouts: &[&sky_bgl],
-            push_constant_ranges: &[],
+            bind_group_layouts: &[Some(&sky_bgl)],
+            immediate_size: 0,
         });
 
         let sky_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -135,13 +135,13 @@ impl Pass3D {
             primitive: wgpu::PrimitiveState::default(),
             depth_stencil: Some(wgpu::DepthStencilState {
                 format: DEPTH_FORMAT,
-                depth_write_enabled: false,
-                depth_compare: wgpu::CompareFunction::LessEqual,
+                depth_write_enabled: Some(false),
+                depth_compare: Some(wgpu::CompareFunction::LessEqual),
                 stencil: wgpu::StencilState::default(),
                 bias: wgpu::DepthBiasState::default(),
             }),
             multisample: wgpu::MultisampleState::default(),
-            multiview: None,
+            multiview_mask: None,
             cache: None,
         });
 
@@ -182,8 +182,8 @@ impl Pass3D {
 
         let pbr_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_pbr3d_layout"),
-            bind_group_layouts: &[&scene_bgl],
-            push_constant_ranges: &[],
+            bind_group_layouts: &[Some(&scene_bgl)],
+            immediate_size: 0,
         });
 
         let pbr_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -193,15 +193,15 @@ impl Pass3D {
                 module: &pbr_shader,
                 entry_point: Some("vs_main"),
                 buffers: &[
-                    wgpu::VertexBufferLayout {
+                    Some(wgpu::VertexBufferLayout {
                         array_stride: std::mem::size_of::<Vertex3D>() as wgpu::BufferAddress,
                         step_mode: wgpu::VertexStepMode::Vertex,
                         attributes: &wgpu::vertex_attr_array![
                             0 => Float32x3,
                             1 => Float32x3,
                         ],
-                    },
-                    wgpu::VertexBufferLayout {
+                    }),
+                    Some(wgpu::VertexBufferLayout {
                         array_stride: std::mem::size_of::<MeshInstance3D>() as wgpu::BufferAddress,
                         step_mode: wgpu::VertexStepMode::Instance,
                         attributes: &wgpu::vertex_attr_array![
@@ -213,7 +213,7 @@ impl Pass3D {
                             7 => Float32x4,
                             8 => Float32x4,
                         ],
-                    },
+                    }),
                 ],
                 compilation_options: Default::default(),
             },
@@ -234,13 +234,13 @@ impl Pass3D {
             },
             depth_stencil: Some(wgpu::DepthStencilState {
                 format: DEPTH_FORMAT,
-                depth_write_enabled: true,
-                depth_compare: wgpu::CompareFunction::Less,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::Less),
                 stencil: wgpu::StencilState::default(),
                 bias: wgpu::DepthBiasState::default(),
             }),
             multisample: wgpu::MultisampleState::default(),
-            multiview: None,
+            multiview_mask: None,
             cache: None,
         });
 
@@ -420,6 +420,7 @@ impl Pass3D {
             label: Some("phi_3d_pbr_pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: hdr_view,
+                depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
                     load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -436,6 +437,7 @@ impl Pass3D {
             }),
             timestamp_writes: None,
             occlusion_query_set: None,
+            multiview_mask: None,
         });
 
         // Sky dome background

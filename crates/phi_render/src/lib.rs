@@ -10,6 +10,8 @@ mod pipeline_hdr;
 mod png_file;
 mod readback;
 mod surface_formats;
+mod surface_frame;
+mod surface_frame_error;
 mod ui_pass;
 mod ui_screen_uniform;
 mod ui_shape_instance;
@@ -19,6 +21,7 @@ mod windowed;
 
 pub use headless::HeadlessRenderer;
 pub use pipeline_hdr::HdrPipeline;
+pub use surface_frame_error::SurfaceFrameError;
 pub use windowed::WindowedRenderer;
 
 use thiserror::Error;
@@ -29,8 +32,8 @@ pub enum RenderError {
     NoAdapter,
     #[error("failed to request GPU device: {0}")]
     RequestDevice(#[from] wgpu::RequestDeviceError),
-    #[error("surface error: {0}")]
-    Surface(#[from] wgpu::SurfaceError),
+    #[error("the window surface gave no frame: {0}")]
+    NoSurfaceFrame(#[from] SurfaceFrameError),
     #[error("failed to create surface: {0}")]
     CreateSurface(#[from] wgpu::CreateSurfaceError),
     #[error("the GPU adapter cannot draw to the window surface")]
@@ -39,6 +42,10 @@ pub enum RenderError {
     Image(#[from] image::ImageError),
     #[error("GPU readback failed")]
     ReadbackFailed,
+    #[error("the GPU did not finish the work: {0}")]
+    Poll(#[from] wgpu::PollError),
+    #[error("cannot read the mapped GPU buffer: {0}")]
+    MapRange(#[from] wgpu::MapRangeError),
     #[error("the GPU readback needs a frame with 8-bit RGBA or BGRA pixels, not {0:?}")]
     ReadbackFormat(wgpu::TextureFormat),
 }
