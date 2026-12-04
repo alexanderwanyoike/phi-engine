@@ -41,21 +41,27 @@ fn choose_headless_adapter(backends: wgpu::Backends) -> Option<wgpu::Adapter> {
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
     descriptor.backends = backends;
     let instance = wgpu::Instance::new(descriptor);
-    pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+    pollster::block_on(instance.request_adapter(&preferred_adapter_options(None)))
+        .or_else(|_| {
+            pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference: wgpu::PowerPreference::LowPower,
+                compatible_surface: None,
+                force_fallback_adapter: true,
+                apply_limit_buckets: false,
+            }))
+        })
+        .ok()
+}
+
+pub(crate) fn preferred_adapter_options<'surface, 'window>(
+    compatible_surface: Option<&'surface wgpu::Surface<'window>>,
+) -> wgpu::RequestAdapterOptions<'surface, 'window> {
+    wgpu::RequestAdapterOptions {
         power_preference: wgpu::PowerPreference::HighPerformance,
-        compatible_surface: None,
+        compatible_surface,
         force_fallback_adapter: false,
         apply_limit_buckets: false,
-    }))
-    .or_else(|_| {
-        pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::LowPower,
-            compatible_surface: None,
-            force_fallback_adapter: true,
-            apply_limit_buckets: false,
-        }))
-    })
-    .ok()
+    }
 }
 
 /// Logs the GPU that a renderer uses.
@@ -74,6 +80,7 @@ pub(crate) fn device_descriptor(
     label: &'static str,
     caps: &RenderCaps,
 ) -> wgpu::DeviceDescriptor<'static> {
+    tracing::debug!(adapter = %caps.adapter, level = ?caps.level, "Requesting GPU device");
     wgpu::DeviceDescriptor {
         label: Some(label),
         required_features: wgpu::Features::empty(),

@@ -90,12 +90,7 @@ impl WindowedRenderer {
         let instance = wgpu::Instance::new(descriptor);
         let surface = instance.create_surface(window)?;
         let adapter = instance
-            .request_adapter(&wgpu::RequestAdapterOptions {
-                power_preference,
-                compatible_surface: Some(&surface),
-                force_fallback_adapter: false,
-                apply_limit_buckets: false,
-            })
+            .request_adapter(&crate::gpu::preferred_adapter_options(Some(&surface)))
             .await
             .map_err(|_| RenderError::NoAdapter)?;
         let render_caps = RenderCaps::from_adapter(&adapter, forced)?;
@@ -178,6 +173,7 @@ impl WindowedRenderer {
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
     ) -> Result<(), RenderError> {
+        self.device.poll(wgpu::PollType::Poll)?;
         self.status.check()?;
         let Some(surface_texture) = surface_frame(self.surface.get_current_texture())? else {
             return Ok(());
