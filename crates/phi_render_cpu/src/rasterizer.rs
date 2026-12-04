@@ -212,4 +212,40 @@ mod tests {
             "shared edges at the near and left planes"
         );
     }
+
+    #[test]
+    fn the_top_left_rule_assigns_the_shared_edge_in_both_windings() {
+        let frame = FrameDesc::extract(&World::new());
+        let lights = LightList::default();
+        let red = Material3D::emissive(Color::rgb(1.0, 0.0, 0.0), 1.0);
+        let green = Material3D::emissive(Color::rgb(0.0, 1.0, 0.0), 1.0);
+        let lighting = [
+            Lighting::new(&frame, &lights, &red),
+            Lighting::new(&frame, &lights, &green),
+        ];
+        let a = vertex(-0.75, 0.75, 0.5);
+        let b = vertex(0.25, -0.25, 0.5);
+        let c = vertex(0.25, 0.75, 0.5);
+        let d = vertex(-0.75, -0.25, 0.5);
+
+        for reverse_winding in [false, true] {
+            for order in [[0, 1], [1, 0]] {
+                let mut scene = HdrImage::new(4, 4).expect("4 by 4 scene must fit");
+                let mut depth = vec![f32::INFINITY; scene.pixels.len()];
+                let triangles = [[a, b, c], [b, a, d]];
+                for index in order {
+                    let mut triangle = triangles[index];
+                    if reverse_winding {
+                        triangle.swap(0, 1);
+                    }
+                    draw_triangle(&mut scene, &mut depth, triangle, &lighting[index]);
+                }
+                let pixel = scene.at(1, 1);
+                assert!(
+                    pixel.x > pixel.y,
+                    "red must own the edge with order {order:?} and reversed winding {reverse_winding}: {pixel:?}"
+                );
+            }
+        }
+    }
 }
