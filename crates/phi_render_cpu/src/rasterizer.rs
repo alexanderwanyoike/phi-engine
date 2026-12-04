@@ -231,6 +231,26 @@ mod tests {
     }
 
     #[test]
+    fn a_near_clip_edge_on_a_sample_row_keeps_its_coverage() {
+        let mut scene = HdrImage::new(100, 100).expect("100 by 100 scene must fit");
+        let mut depth = vec![f32::INFINITY; scene.pixels.len()];
+        let frame = FrameDesc::extract(&World::new());
+        let lights = LightList::default();
+        let material = Material3D::emissive(Color::WHITE, 1.0);
+        let lighting = Lighting::new(&frame, &lights, &material);
+        let triangle = [
+            vertex(-0.6, -0.01, 0.3),
+            vertex(0.6, -0.01, 0.3),
+            vertex(0.0, 0.09, -0.2),
+        ];
+
+        draw_triangle(&mut scene, &mut depth, triangle, &lighting);
+
+        assert!(scene.at(50, 48).x > 0.0, "sample inside the triangle");
+        assert!(scene.at(50, 47).x > 0.0, "sample on the near clip edge");
+    }
+
+    #[test]
     fn the_top_left_rule_assigns_the_shared_edge_in_both_windings() {
         let frame = FrameDesc::extract(&World::new());
         let lights = LightList::default();
