@@ -70,6 +70,46 @@ mod tests {
     use super::*;
 
     #[test]
+    fn surface_configuration_classifies_a_new_validation_error() {
+        let status = DeviceStatus::default();
+        let result = status.configure_surface(|| {
+            status.record_error(wgpu::Error::Validation {
+                source: "surface failure".into(),
+                description: "unsupported queue family".to_string(),
+            });
+        });
+        assert!(matches!(
+            result,
+            Err(RenderError::SurfaceConfiguration(error))
+            if matches!(error.as_ref(), RenderError::GpuValidation(message) if message == "unsupported queue family")
+        ));
+    }
+
+    #[test]
+    fn surface_configuration_preserves_an_earlier_shader_error() {
+        let status = DeviceStatus::default();
+        status.record_error(wgpu::Error::Validation {
+            source: "shader failure".into(),
+            description: "invalid shader".to_string(),
+        });
+        assert!(matches!(
+            status.configure_surface(|| panic!("do not configure a failed device")),
+            Err(RenderError::GpuValidation(message)) if message == "invalid shader"
+        ));
+    }
+
+    #[test]
+    fn surface_configuration_preserves_device_loss() {
+        let status = DeviceStatus::default();
+        let result = status.configure_surface(|| {
+            status.record_loss(wgpu::DeviceLostReason::Unknown, "device reset".to_string());
+        });
+        assert!(
+            matches!(result, Err(RenderError::DeviceLost(message)) if message == "device reset")
+        );
+    }
+
+    #[test]
     fn the_device_loss_callback_reports_a_lost_device() {
         let status = DeviceStatus::default();
         status.record_loss(wgpu::DeviceLostReason::Unknown, "device reset".to_string());
