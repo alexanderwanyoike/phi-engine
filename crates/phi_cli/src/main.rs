@@ -372,6 +372,18 @@ mod tests {
     }
 
     #[test]
+    fn the_window_mode_command_changes_the_window_mode() {
+        for mode in ["windowed", "borderless", "fullscreen"] {
+            assert_eq!(
+                rpc_request("window-mode", Some(mode)),
+                Some(("render.set_display", json!({ "window_mode": mode })))
+            );
+        }
+        assert_eq!(rpc_request("window-mode", Some("maximized")), None);
+        assert_eq!(rpc_request("window-mode", None), None);
+    }
+
+    #[test]
     fn a_display_command_without_a_correct_value_is_not_a_request() {
         assert_eq!(rpc_request("vsync", Some("maybe")), None);
         assert_eq!(rpc_request("vsync", None), None);
