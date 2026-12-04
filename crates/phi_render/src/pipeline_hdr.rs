@@ -793,6 +793,8 @@ impl HdrPipeline {
     ) {
         let camera = &frame.camera_2d;
         let pp = &frame.post;
+        let standard = self.target_config.level == RenderLevel::Standard;
+        let bloom_enabled = pp.bloom_enabled && (!standard || pp.bloom_intensity != 0.0);
 
         let aspect = self.targets.width as f32 / self.targets.height.max(1) as f32;
         let half_h = camera.half_height.max(0.5);
@@ -836,7 +838,7 @@ impl HdrPipeline {
                 saturation: pp.saturation,
                 vibrance: pp.vibrance,
                 contrast: pp.contrast,
-                bloom_enabled: if pp.bloom_enabled { 1.0 } else { 0.0 },
+                bloom_enabled: if bloom_enabled { 1.0 } else { 0.0 },
                 target_size: [self.targets.width as f32, self.targets.height as f32],
             }),
         );
@@ -867,9 +869,8 @@ impl HdrPipeline {
             label: Some("phi_frame_encoder"),
         });
 
-        let standard = self.target_config.level == RenderLevel::Standard;
         if standard {
-            let scene_view = if pp.bloom_enabled {
+            let scene_view = if bloom_enabled {
                 &self.targets.scene_view
             } else {
                 output_view
@@ -887,7 +888,7 @@ impl HdrPipeline {
         }
 
         // Stage 2 & 3: Mip-chain bloom
-        if pp.bloom_enabled {
+        if bloom_enabled {
             {
                 let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("phi_bloom_prefilter_pass"),
@@ -959,7 +960,7 @@ impl HdrPipeline {
         }
 
         // Standard already applied the tone map in its scene shaders.
-        if !standard || pp.bloom_enabled {
+        if !standard || bloom_enabled {
             let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some(if standard {
                     "phi_bloom_composite_pass"
