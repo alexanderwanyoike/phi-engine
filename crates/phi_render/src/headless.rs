@@ -27,22 +27,11 @@ impl HeadlessRenderer {
         let h = height.max(Self::MIN_SIDE);
         let adapter = crate::gpu::headless_adapter().ok_or(RenderError::NoAdapter)?;
 
-        let info = adapter.get_info();
-        tracing::info!(
-            adapter = %info.name,
-            backend = ?info.backend,
-            "Initialized Phi headless wgpu renderer"
-        );
+        crate::gpu::log_adapter(adapter, "headless");
 
-        let (device, queue) =
-            pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-                label: Some("phi_headless_device"),
-                required_features: wgpu::Features::empty(),
-                required_limits: crate::gpu::required_limits(adapter.limits()),
-                experimental_features: wgpu::ExperimentalFeatures::disabled(),
-                memory_hints: wgpu::MemoryHints::Performance,
-                trace: wgpu::Trace::Off,
-            }))?;
+        let (device, queue) = pollster::block_on(adapter.request_device(
+            &crate::gpu::device_descriptor("phi_headless_device", adapter),
+        ))?;
 
         let format = wgpu::TextureFormat::Rgba8UnormSrgb;
         let pipeline = HdrPipeline::new(&device, &queue, format, w, h);

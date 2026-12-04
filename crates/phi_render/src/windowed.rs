@@ -41,22 +41,13 @@ impl WindowedRenderer {
             })
             .await
             .map_err(|_| RenderError::NoAdapter)?;
-        let info = adapter.get_info();
-        tracing::info!(
-            adapter = %info.name,
-            backend = ?info.backend,
-            "Initialized Phi window wgpu renderer"
-        );
+        crate::gpu::log_adapter(&adapter, "window");
 
         let (device, queue) = adapter
-            .request_device(&wgpu::DeviceDescriptor {
-                label: Some("phi_window_device"),
-                required_features: wgpu::Features::empty(),
-                required_limits: crate::gpu::required_limits(adapter.limits()),
-                experimental_features: wgpu::ExperimentalFeatures::disabled(),
-                memory_hints: wgpu::MemoryHints::Performance,
-                trace: wgpu::Trace::Off,
-            })
+            .request_device(&crate::gpu::device_descriptor(
+                "phi_window_device",
+                &adapter,
+            ))
             .await?;
 
         let caps = surface.get_capabilities(&adapter);

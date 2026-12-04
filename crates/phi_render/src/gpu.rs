@@ -1,4 +1,4 @@
-//! The GPU adapter that all headless renderers in the process share, and the device limits of all renderers.
+//! The GPU adapter that all headless renderers in the process share, and the device that each renderer asks for.
 
 /// Gives the headless adapter of the process, or `None` if it has no adapter.
 ///
@@ -41,6 +41,31 @@ fn choose_headless_adapter() -> Option<wgpu::Adapter> {
         }))
     })
     .ok()
+}
+
+/// Logs the GPU that a renderer uses.
+pub(crate) fn log_adapter(adapter: &wgpu::Adapter, renderer: &str) {
+    let info = adapter.get_info();
+    tracing::info!(
+        adapter = %info.name,
+        backend = ?info.backend,
+        "Initialized Phi {renderer} wgpu renderer"
+    );
+}
+
+/// The device that a renderer asks for on this adapter.
+pub(crate) fn device_descriptor(
+    label: &'static str,
+    adapter: &wgpu::Adapter,
+) -> wgpu::DeviceDescriptor<'static> {
+    wgpu::DeviceDescriptor {
+        label: Some(label),
+        required_features: wgpu::Features::empty(),
+        required_limits: required_limits(adapter.limits()),
+        experimental_features: wgpu::ExperimentalFeatures::disabled(),
+        memory_hints: wgpu::MemoryHints::Performance,
+        trace: wgpu::Trace::Off,
+    }
 }
 
 /// The device limits that a renderer asks for on an adapter with these limits.
