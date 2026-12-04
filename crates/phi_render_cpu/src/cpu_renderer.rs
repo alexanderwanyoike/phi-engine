@@ -5,11 +5,14 @@ use phi_render::{CaptureCallback, FrameDesc, FrameRenderer, FrameStats, RenderIn
 use phi_ui::UiFonts;
 use tiny_skia::{FilterQuality, Pixmap, PixmapPaint, Transform};
 
-use crate::{hdr_image::HdrImage, post_process, scene_2d, ui_pass, CpuRenderError};
+use crate::{
+    hdr_image::HdrImage, post_process, scene_2d, scene_3d::Scene3d, ui_pass, CpuRenderError,
+};
 
 /// Draws the Basic level scene at half size and the interface at output size.
 pub struct CpuRenderer {
     scene: HdrImage,
+    scene_3d: Scene3d,
     picture: Pixmap,
     cache: SwashCache,
     stats: FrameStats,
@@ -22,6 +25,7 @@ impl CpuRenderer {
         Ok(Self {
             scene: HdrImage::new(width.div_ceil(2), height.div_ceil(2))?,
             picture: alloc_picture(width, height)?,
+            scene_3d: Scene3d::default(),
             cache: SwashCache::new(),
             stats: FrameStats::new(RenderInfo {
                 level: RenderLevel::Basic,
@@ -56,7 +60,12 @@ impl CpuRenderer {
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
     ) -> Result<(), CpuRenderError> {
-        scene_2d::draw(&mut self.scene, frame)?;
+        if frame.meshes.is_empty() {
+            scene_2d::draw(&mut self.scene, frame)?;
+        } else {
+            self.scene_3d.draw(&mut self.scene, frame)?;
+            scene_2d::draw_sprites(&mut self.scene, frame)?;
+        }
         let scene = post_process::picture(&self.scene, &frame.post)?;
         let (width, height) = self.dimensions();
         let scale = Transform::from_scale(

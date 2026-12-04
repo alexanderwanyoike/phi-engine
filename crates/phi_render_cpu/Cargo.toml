@@ -10,6 +10,7 @@ phi_core.workspace = true
 phi_scene.workspace = true
 phi_ui.workspace = true
 phi_render.workspace = true
+glam.workspace = true
 cosmic-text = { workspace = true, features = ["swash"] }
 tiny-skia = { version = "0.11", default-features = false, features = ["std", "simd"] }
 image.workspace = true
