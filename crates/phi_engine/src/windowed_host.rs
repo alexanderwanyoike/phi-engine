@@ -104,6 +104,11 @@ impl<L: HostListener> WindowedHost<L> {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn into_listener(self) -> L {
+        self.listener
+    }
+
     /// Lets the RPC server answer its requests when they come and before each frame, with no
     /// focus pause.
     #[cfg(feature = "live_tools")]

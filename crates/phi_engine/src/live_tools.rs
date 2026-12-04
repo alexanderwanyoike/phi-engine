@@ -39,11 +39,12 @@ pub(crate) fn run_rpc_window(
     let app = project.build_desktop_app(false, level)?;
     let (rpc_server, _lock) = start_rpc_server(project_dir, config.width, config.height)?;
     let session = rpc_server.session().clone();
-    run_windowed_with_rpc(app, config, rpc_server);
+    let result = run_windowed_with_rpc(app, config, rpc_server);
     // The game has closed, so this is not an error of the game.
     if let Err(err) = session.remove_from(project_dir) {
         tracing::warn!(%err, "Could not remove the RPC session file");
     }
+    result?;
     Ok(())
 }
 

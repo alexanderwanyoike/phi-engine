@@ -112,7 +112,7 @@ pub fn run_project_with_level(
         }
         RunMode::Windowed => {
             let app = project.build_desktop_app(false, level)?;
-            run_windowed(app, project.window_config());
+            run_windowed(app, project.window_config())?;
         }
         #[cfg(feature = "live_tools")]
         RunMode::WindowedWithRpc => {

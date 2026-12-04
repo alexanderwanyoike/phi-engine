@@ -51,6 +51,8 @@ pub enum ProjectError {
     Rpc(#[source] std::io::Error),
     #[error(transparent)]
     Render(#[from] phi_render::RenderError),
+    #[error(transparent)]
+    Host(#[from] crate::host_error::HostError),
     #[error("a script failed: {0}")]
     Script(String),
     #[error(transparent)]
