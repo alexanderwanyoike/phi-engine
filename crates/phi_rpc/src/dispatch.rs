@@ -397,6 +397,40 @@ mod tests {
     }
 
     #[test]
+    fn render_level_can_request_basic_for_the_window() {
+        use phi_render::{RenderInfo, RenderLevel, RenderPreference, RenderSettings};
+        let mut app = App::new();
+        app.world.insert_resource(RenderInfo {
+            level: RenderLevel::Full,
+            adapter: "Test GPU".to_owned(),
+        });
+        let result = dispatcher()
+            .dispatch(&mut app, "render.level", json!({"level": "basic"}))
+            .expect("the window can request Basic");
+        assert_eq!(result["requested"], "basic");
+        assert_eq!(
+            app.world.get_resource::<RenderSettings>().unwrap().level,
+            RenderPreference::Basic
+        );
+    }
+
+    #[test]
+    fn render_level_can_start_a_headless_basic_renderer() {
+        let mut app = App::new();
+        let mut dispatcher = dispatcher();
+        let result = dispatcher
+            .dispatch(&mut app, "render.level", json!({"level": "basic"}))
+            .expect("Basic needs no GPU adapter");
+        assert_eq!(result["level"], "basic");
+        assert_eq!(result["adapter"], "CPU");
+        let stats = dispatcher
+            .dispatch(&mut app, "render.stats", json!({}))
+            .expect("Basic stats");
+        assert_eq!(stats["level"], "basic");
+        assert_eq!(stats["pipelines_made_during_play"], 0);
+    }
+
+    #[test]
     fn render_level_requests_a_lower_level() {
         use phi_render::{RenderInfo, RenderLevel, RenderPreference, RenderSettings};
         let mut app = App::new();
