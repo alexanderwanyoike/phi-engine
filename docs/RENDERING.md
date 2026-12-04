@@ -68,7 +68,7 @@ flowchart LR
 ```
 
 - **Extract step**: `RenderPlugin` adds `FrameDesc::extract` to `PostUpdate`. The systems of a stage run in the order that the plugins add them, so add `RenderPlugin` after `UiPlugin`. Then the frame has the draw list of the same tick. The project loader adds it last.
-- **Contents**: the 2D camera, the 3D camera, the environment (the clear colour of the 2D camera, and the sky, the ambient light and the fog of the `Environment` resource), the sun, the point lights, the visible meshes, the visible sprites, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun, no environment or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and point lights with no transform are not in the frame. A frame with no mesh does not start the 3D pass.
+- **Contents**: the 2D camera with its clear colour, the 3D camera, the `Environment` of the scene (the sky, the ambient light and the fog), the sun, the point lights, the visible meshes, the visible sprites, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun, no environment or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and point lights with no transform are not in the frame. A frame with no mesh does not start the 3D pass.
 - **Differences from the HLDD sketch**: all 2D shapes are `Sprite2D` shapes today, so one `sprites` list holds them. The frame has no viewport yet. The size comes from the render targets, as before, until the display settings and the render scale need it.
 - **Order**: the sprites are in draw order, from the lowest `z` to the highest. Sprites with the same `z` keep the order of the world. The meshes and the point lights are in the order of the world. The 3D pass uses the first 16 point lights.
 - **No GPU types**: `FrameDesc` holds plain values, `glam` matrices and `cosmic_text` buffers. The tests in `crates/phi_render/tests/frame_desc.rs` build small worlds and check the frame with no GPU.
@@ -79,7 +79,7 @@ flowchart LR
 
 ## Scene Environment
 
-The `Environment` resource of `phi_scene` holds the sky, the ambient light and the fog of a 3D scene, as the `Environment` resource of Godot does. Each scene file has its own environment, so the engine shaders have no colours of a game.
+The `Environment` resource of `phi_scene` holds the sky, the ambient light and the fog of a 3D scene, as the `Environment` resource of Godot does. Each scene file has its own environment, so the engine shaders have no sky or fog colours of a game. (The 3D shader still has the neon floor grid. The card "The 3D shader has no neon grid and no fixed fog colour" removes it.)
 
 | Value | Default | What it does |
 | :--- | :--- | :--- |
@@ -91,7 +91,7 @@ The `Environment` resource of `phi_scene` holds the sky, the ambient light and t
 | `fog_color` | the horizon colour | The colour of the fog. The alpha is the part of the colour that the fog gives to a surface at a very large distance. |
 | `fog_density` | `0` | How fast the fog increases with the distance from the camera, for each world unit. `0` gives no fog. |
 
-The colours are linear RGBA values. The defaults give a plain day sky with no glow and no fog. A scene file can give only some values, and the other values get their defaults:
+The colours are linear RGBA values. The defaults give a plain day sky with no glow and no fog. A world that loads no scene file, for example a world that a test makes in code, gets these defaults, not the purple sky and fog of version 1. A scene file can give only some values, and the other values get their defaults:
 
 ```json
 "environment": {
@@ -111,7 +111,7 @@ flowchart LR
     S[Scene file environment] --> E[Environment resource]
     R[render.environment and SetEnvironment] --> E
     E --> X[Extract step]
-    X --> D[EnvironmentDesc in FrameDesc]
+    X --> D[Environment in FrameDesc]
     D --> SKY[sky3d.wgsl: sky and glow]
     D --> PBR[pbr3d.wgsl: ambient light and fog]
 ```

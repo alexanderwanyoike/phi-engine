@@ -10,7 +10,7 @@ struct Scene3DUniform {
     sun_color: vec4<f32>,
     sky_ambient: vec4<f32>,
     ground_ambient: vec4<f32>,
-    fog_color: vec4<f32>, // rgb, a: the part of the colour at a very large distance
+    fog_color: vec4<f32>,
     fog_params: vec4<f32>, // x: density
     point_light_count: u32,
     _pad0: u32,
@@ -181,7 +181,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
         color += vec3<f32>(0.12, 0.72, 1.15) * line * dist_fade * 0.65;
     }
 
-    // Exponential distance fog of the environment, as the DistanceFog of Bevy.
+    // Exponential distance fog, as the DistanceFog of Bevy (MIT or Apache 2.0). See Environment.
     let cam_dist = length(scene.camera_pos.xyz - in.world_pos);
     let fog_t = 1.0 - exp(-cam_dist * scene.fog_params.x);
     color = mix(color, scene.fog_color.rgb, clamp(fog_t * scene.fog_color.a, 0.0, 1.0));

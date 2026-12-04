@@ -2,7 +2,7 @@ use phi_core::Color;
 use serde::{Deserialize, Serialize};
 
 /// The sky, the ambient light and the fog of a 3D scene, as in the `Environment` resource of
-/// Godot. A value that a scene file does not give gets its default.
+/// Godot (MIT). A value that a scene file does not give gets its default.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Environment {
@@ -17,7 +17,7 @@ pub struct Environment {
     /// The ambient light from below.
     pub ground_ambient: Color,
     /// The colour of the fog. The alpha is the part of the colour that the fog gives to a surface
-    /// at a very large distance, as in `DistanceFog` of Bevy.
+    /// at a very large distance, as in `DistanceFog` of Bevy (MIT or Apache 2.0).
     pub fog_color: Color,
     /// How fast the fog increases with the distance from the camera, for each world unit.
     /// 0 gives no fog.

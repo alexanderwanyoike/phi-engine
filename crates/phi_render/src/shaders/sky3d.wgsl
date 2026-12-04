@@ -33,7 +33,6 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     let curve = pow(h, 0.65);
     var col = mix(sky.horizon.rgb, sky.zenith.rgb, curve);
 
-    // A band of light at the horizon. Its colour comes from the environment of the scene.
     let band = exp(-abs(in.uv.y - 0.52) * 7.5);
     col += sky.horizon_glow.rgb * band;
     return vec4<f32>(col, 1.0);

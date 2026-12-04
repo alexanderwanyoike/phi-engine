@@ -141,8 +141,8 @@ pub fn export_scene(world: &World) -> SceneDocument {
     }
 }
 
-/// Clears existing entities and instantiates every camera, light, the environment, each post-process setting,
-/// and entity from a declarative `SceneDocument` into `world`.
+/// Clears the existing entities, and puts the cameras, the sun, the environment, the
+/// post-process settings and the entities of a `SceneDocument` into `world`.
 pub fn load_scene_into_world(world: &mut World, doc: &SceneDocument) -> Vec<Entity> {
     for existing in world.entities() {
         world.despawn(existing);
