@@ -12,7 +12,7 @@ fn scene_color(rgb: vec3<f32>, alpha: f32, position: vec2<f32>) -> vec4<f32> {
     return vec4<f32>(rgb, alpha);
     @else {
         let color = aces_tonemap(rgb * forward_pp.exposure);
-        if (forward_pp.bloom_enabled > 0.5) {
+        if (forward_pp.grade_in_scene == 0u) {
             return vec4<f32>(color, alpha);
         }
         return vec4<f32>(grade_display_color(color, position / forward_pp.target_size, forward_pp), alpha);

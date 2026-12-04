@@ -31,7 +31,7 @@ fn vs_fullscreen(@builtin(vertex_index) idx: u32) -> VertexOut {
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     var color = textureSample(scene_tex, linear_sampler, in.uv).rgb;
-    if (pp.bloom_enabled > 0.5) {
+    if (pp.bloom_enabled != 0u) {
         let bloom = textureSample(bloom_tex, linear_sampler, in.uv).rgb;
         color += bloom * pp.bloom_intensity;
     }

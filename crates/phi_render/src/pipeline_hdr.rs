@@ -53,7 +53,9 @@ struct PostProcessUniform {
     saturation: f32,
     vibrance: f32,
     contrast: f32,
-    bloom_enabled: f32,
+    bloom_enabled: u32,
+    grade_in_scene: u32,
+    _pad: u32,
     target_size: [f32; 2],
 }
 
@@ -74,8 +76,16 @@ impl SceneTargetConfig {
     fn new(level: RenderLevel, output_format: wgpu::TextureFormat) -> Self {
         let format = if level == RenderLevel::Full {
             HDR_FORMAT
-        } else {
+        } else if matches!(
+            output_format,
+            wgpu::TextureFormat::Rgba8Unorm
+                | wgpu::TextureFormat::Rgba8UnormSrgb
+                | wgpu::TextureFormat::Bgra8Unorm
+                | wgpu::TextureFormat::Bgra8UnormSrgb
+        ) {
             output_format
+        } else {
+            wgpu::TextureFormat::Rgba8UnormSrgb
         };
         Self { level, format }
     }
@@ -262,7 +272,9 @@ impl HdrPipeline {
                 saturation: 1.28,
                 vibrance: 0.22,
                 contrast: 1.06,
-                bloom_enabled: 1.0,
+                bloom_enabled: 1,
+                grade_in_scene: 0,
+                _pad: 0,
                 target_size: [width as f32, height as f32],
             }),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
@@ -795,6 +807,7 @@ impl HdrPipeline {
         let pp = &frame.post;
         let standard = self.target_config.level == RenderLevel::Standard;
         let bloom_enabled = pp.bloom_enabled && (!standard || pp.bloom_intensity != 0.0);
+        let direct = standard && !bloom_enabled && self.target_config.format == self.output_format;
 
         let aspect = self.targets.width as f32 / self.targets.height.max(1) as f32;
         let half_h = camera.half_height.max(0.5);
@@ -838,7 +851,9 @@ impl HdrPipeline {
                 saturation: pp.saturation,
                 vibrance: pp.vibrance,
                 contrast: pp.contrast,
-                bloom_enabled: if bloom_enabled { 1.0 } else { 0.0 },
+                bloom_enabled: u32::from(bloom_enabled),
+                grade_in_scene: u32::from(direct),
+                _pad: 0,
                 target_size: [self.targets.width as f32, self.targets.height as f32],
             }),
         );
@@ -870,10 +885,10 @@ impl HdrPipeline {
         });
 
         if standard {
-            let scene_view = if bloom_enabled {
-                &self.targets.scene_view
-            } else {
+            let scene_view = if direct {
                 output_view
+            } else {
+                &self.targets.scene_view
             };
             self.render_standard_scene(
                 &mut encoder,
@@ -960,10 +975,10 @@ impl HdrPipeline {
         }
 
         // Standard already applied the tone map in its scene shaders.
-        if !standard || bloom_enabled {
+        if !direct {
             let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some(if standard {
-                    "phi_bloom_composite_pass"
+                    "phi_standard_composite_pass"
                 } else {
                     "phi_postprocess_pass"
                 }),

@@ -4,7 +4,9 @@ struct PostProcessUniform {
     saturation: f32,
     vibrance: f32,
     contrast: f32,
-    bloom_enabled: f32,
+    bloom_enabled: u32,
+    grade_in_scene: u32,
+    _pad: u32,
     target_size: vec2<f32>,
 };
 
