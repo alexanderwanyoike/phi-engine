@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use phi_audio::AudioStats;
-use phi_render::HeadlessRenderer;
+use phi_render::{with_current_frame, HeadlessRenderer};
 use phi_script::ScriptRuntime;
 use phi_ui::UiViewport;
 
@@ -79,9 +79,10 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
 
             let mut renderer = HeadlessRenderer::new(width, height)
                 .expect("failed to initialize headless renderer");
-            renderer
-                .render_to_png(&mut app.world, &output_path)
-                .expect("failed to render headless screenshot");
+            with_current_frame(&mut app.world, |frame, fonts| {
+                renderer.render_to_png(frame, fonts, &output_path)
+            })
+            .expect("failed to render headless screenshot");
             let audio = app
                 .world
                 .get_resource::<AudioStats>()

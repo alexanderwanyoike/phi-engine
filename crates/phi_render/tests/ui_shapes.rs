@@ -4,7 +4,7 @@ mod common;
 
 use common::Picture;
 use phi_core::World;
-use phi_render::HeadlessRenderer;
+use phi_render::{FrameDesc, HeadlessRenderer};
 use phi_ui::{DrawLayer, ElementId, ShapeKind, UiColor, UiDrawList, UiRect, UiShape};
 
 const WIDTH: u32 = 320;
@@ -43,7 +43,9 @@ fn render(draw_list: Option<UiDrawList>) -> Picture {
     let mut renderer = HeadlessRenderer::new(WIDTH, HEIGHT).expect("headless renderer");
     Picture {
         width: WIDTH,
-        pixels: renderer.render_to_rgba8(&mut world).expect("a frame"),
+        pixels: renderer
+            .render_to_rgba8(&FrameDesc::extract(&world), None)
+            .expect("a frame"),
     }
 }
 
