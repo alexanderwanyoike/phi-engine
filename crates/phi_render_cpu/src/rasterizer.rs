@@ -126,12 +126,18 @@ fn draw_clipped_triangle(
             {
                 continue;
             }
-            let (wa, wb, wc) = (wa as f32, wb as f32, wc as f32);
-            let z = a.depth * wa + b.depth * wb + c.depth * wc;
-            let index = y as usize * scene.width as usize + x as usize;
-            if !(0.0..=1.0).contains(&z) || z >= depth[index] {
+            // Rounded barycentric weights can sum above one at the far plane.
+            let z = (f64::from(a.depth) * wa + f64::from(b.depth) * wb + f64::from(c.depth) * wc)
+                / (wa + wb + wc);
+            if !(0.0..=1.0).contains(&z) {
                 continue;
             }
+            let z = z as f32;
+            let index = y as usize * scene.width as usize + x as usize;
+            if z >= depth[index] {
+                continue;
+            }
+            let (wa, wb, wc) = (wa as f32, wb as f32, wc as f32);
             // Interpolate world position and normal instead of light at the vertices.
             // Large ground triangles then receive small point lights without subdivision.
             let inverse_w = a.inverse_w * wa + b.inverse_w * wb + c.inverse_w * wc;
@@ -151,7 +157,7 @@ fn draw_clipped_triangle(
 
 #[cfg(test)]
 mod tests {
-    use glam::Vec4;
+    use glam::{Mat4, Vec4};
     use phi_core::{Color, World};
     use phi_render::{FrameDesc, LightList};
     use phi_scene::Material3D;
@@ -248,6 +254,63 @@ mod tests {
 
         assert!(scene.at(50, 48).x > 0.0, "sample inside the triangle");
         assert!(scene.at(50, 47).x > 0.0, "sample on the near clip edge");
+    }
+
+    #[test]
+    fn a_far_clip_edge_on_a_sample_row_keeps_its_coverage() {
+        let frame = FrameDesc::extract(&World::new());
+        let lights = LightList::default();
+        let material = Material3D::emissive(Color::WHITE, 1.0);
+        let lighting = Lighting::new(&frame, &lights, &material);
+        let unit_w = [
+            vertex(-0.6, -0.01, 0.0035),
+            vertex(0.6, -0.01, 0.0035),
+            vertex(0.0, 0.09, 1.6643333),
+        ];
+        let projection = Mat4::perspective_rh(std::f32::consts::FRAC_PI_2, 1.0, 0.1, 200.0);
+        let perspective = [
+            Vec3::new(-60.0, -1.0, -100.0),
+            Vec3::new(60.0, -1.0, -100.0),
+            Vec3::new(0.0, 14.720349, -242.9),
+        ]
+        .map(|position| ClipVertex {
+            clip: projection * position.extend(1.0),
+            position,
+            normal: Vec3::Y,
+        });
+
+        let covered = [unit_w, perspective].map(|triangle| {
+            let mut scene = HdrImage::new(100, 100).expect("100 by 100 scene must fit");
+            let mut depth = vec![f32::INFINITY; scene.pixels.len()];
+            draw_triangle(&mut scene, &mut depth, triangle, &lighting);
+            assert!(scene.at(50, 48).x > 0.0, "sample inside the triangle");
+            scene.at(50, 47).x > 0.0
+        });
+
+        assert_eq!(
+            covered,
+            [true, true],
+            "far clip edge at unit w and in perspective"
+        );
+    }
+
+    #[test]
+    fn a_sample_inside_the_far_plane_keeps_its_coverage() {
+        let mut scene = HdrImage::new(64, 64).expect("64 by 64 scene must fit");
+        let mut depth = vec![f32::INFINITY; scene.pixels.len()];
+        let frame = FrameDesc::extract(&World::new());
+        let lights = LightList::default();
+        let material = Material3D::emissive(Color::WHITE, 1.0);
+        let lighting = Lighting::new(&frame, &lights, &material);
+        let triangle = [
+            vertex(-0.75, 0.5, 1.0),
+            vertex(0.75, 0.4375, 1.0),
+            vertex(-0.6875, 0.875, 1.0_f32.next_down()),
+        ];
+
+        draw_triangle(&mut scene, &mut depth, triangle, &lighting);
+
+        assert!(scene.at(26, 16).x > 0.0, "sample inside the far plane");
     }
 
     #[test]
