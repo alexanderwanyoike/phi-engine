@@ -18,8 +18,11 @@ impl FramePacer {
     }
 
     pub(crate) fn set_limit(&mut self, limit: Option<NonZeroU32>) {
-        self.interval = limit.map(|limit| Duration::from_secs(1) / limit.get());
-        self.next_start = None;
+        let interval = limit.map(|limit| Duration::from_secs(1) / limit.get());
+        if interval != self.interval {
+            self.interval = interval;
+            self.next_start = None;
+        }
     }
 
     /// Waits until the next frame can start. With no limit, it does not wait.
