@@ -163,16 +163,16 @@ start(canvas: HTMLCanvasElement, files: GameFiles, callbacks: GameCallbacks): Pr
 * The promise gives a `GameHandle` with `stop()` and `capturedKeys()` when the graphics are ready. `capturedKeys()` gives the `KeyboardEvent.code` of each key in the input map, but never Tab.
 * The promise rejects with an `Error` that has a `kind`: `missing-file` (with the path), `no-graphics`, `script` or `engine`. After the start, `callbacks.onError` gets each error that stops the game. A Rust panic goes to the console and has the `engine` kind. Before the start, it rejects the promise. After the start, it goes to `onError`.
 
-`tests/web` has a test page and Playwright tests that start Lampwarden in Chromium through WebGL2. `phi build --web` makes the page files, and `scripts/build-web-test-hooks.sh` makes the engine with the test hooks.
+`tests/web` has a test page and Playwright tests that start Lampwarden in Chromium with Standard and Basic. `phi build --web` makes the page files. `scripts/build-web-test-hooks.sh` builds Standard with hooks by default. Use its `basic` argument to build Basic with hooks.
 
 ### Test Hooks (`test_hooks`)
 
-The `test_hooks` feature of `phi_web` (and of `phi_engine`) adds functions for the browser tests. `phi build --web` does not turn it on, so the shipped engine does not have them. `scripts/build-web-test-hooks.sh` builds the engine with the hooks, and the test page loads it with `?hooks`. A browser test checks that the shipped `phi_web.js` and `phi_web_bg.wasm` do not contain the names of the hooks.
+The `test_hooks` feature of `phi_web` (and of `phi_engine`) adds functions for the browser tests. The test page loads Standard with hooks at `?hooks` and Basic with hooks at `?basic&hooks`. A browser test checks that the shipped `phi_web.js` and `phi_web_bg.wasm` omit the hook names.
 
 * `startStepped(canvas, files, callbacks)` starts a game as `start` does, but the game takes no steps of its own. The host still draws each frame. A stepped game never takes a focus pause.
 * `stepFixed(input)` gives the game only this synthetic input (`ReplayInput`) and steps one fixed update. A script error rejects the promise.
 * `state()` gives `GameState`: the position of each named entity, the intensity of each named point light, and the texts and bar values of the visible interface layers.
-* `capture()` draws a frame into a texture and reads it back from the GPU as a PNG file. A browser screenshot of a GPU canvas is not reliable.
+* `capture()` draws a frame and gives it as a PNG file. Standard reads the frame back from a GPU texture. Basic encodes the pixels from the CPU renderer.
 
 Each hook runs in the event loop of the page (`GameControl::run_test_hook`), so each hook gives a promise.
 
@@ -200,7 +200,7 @@ Before the build, the command checks for Bun 1.1.30 or later and the `phi-engine
 `EngineFiles` in `phi_cli` gives the engine files that match this `phi`. It has two values:
 
 * `Embedded`: a release `phi` has the `prebuilt-web-engine` Cargo feature. `include_bytes!` puts all three engine pairs from `crates/phi_cli/web-engine/` (Standard at the root, Full in `full/` and Basic in `basic/`) into the binary, and the command writes them. Thus a release `phi` needs only Bun, and it needs no repository.
-* `Source`: a `phi` without the feature compiles `phi_web` from the repository that `phi` was built from, so that a change to the engine source is in the next build. It uses `cargo build --profile web-release --no-default-features` with exactly one renderer feature: `webgl` for Standard, `webgpu` for Full or `basic` for Basic. It also uses the `wasm-bindgen` CLI at the version of the crate in `Cargo.lock`, and `wasm-opt -Oz`. The `web-release` profile in the root `Cargo.toml` has `opt-level = "z"`, fat LTO and one codegen unit. These settings make the engine file much smaller than the `release` profile does. The desktop release build does not use it. Each web variant and the test-hook build use separate Cargo target directories. Builds of different variants cannot replace each other's raw engine while wasm-bindgen reads it.
+* `Source`: a `phi` without the feature compiles `phi_web` from the repository that `phi` was built from, so that a change to the engine source is in the next build. It uses `cargo build --profile web-release --no-default-features` with exactly one renderer feature: `webgl` for Standard, `webgpu` for Full or `basic` for Basic. It also uses the `wasm-bindgen` CLI at the version of the crate in `Cargo.lock`, and `wasm-opt -Oz`. The `web-release` profile in the root `Cargo.toml` has `opt-level = "z"`, fat LTO and one codegen unit. These settings make the engine file much smaller than the `release` profile does. The desktop release build does not use it. Each shipped build and each build with test hooks uses a separate Cargo target directory. Builds of different variants cannot replace each other's raw engine while wasm-bindgen reads it.
 
 `scripts/build-web-engine.sh <folder>` makes the engine files of a release `phi`. It runs `phi build-web-engine <folder>`, a command that is not in the usage text. That command compiles the engine with the same code as `Source`, so the script and `phi build --web` cannot use different arguments. Git ignores `crates/phi_cli/web-engine/`. To build a release `phi`:
 
