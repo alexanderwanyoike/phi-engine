@@ -12,7 +12,6 @@ use crate::game_handle::GameHandle;
 /// After the start, `onError` gets each error.
 pub(crate) struct PageReport {
     start: RefCell<Option<(Function, Function)>>,
-    // A CPU renderer can be ready before start_in_canvas returns its handle.
     ready: Cell<bool>,
     handle: RefCell<Option<GameHandle>>,
     callbacks: GameCallbacks,
@@ -32,13 +31,13 @@ impl PageReport {
         (Rc::new(report), promise)
     }
 
-    /// Keeps the handle that the start promise gives when the graphics are ready.
+    /// Keeps the handle that the start promise gives after the first frame submission.
     pub(crate) fn set_handle(&self, handle: GameHandle) {
         self.handle.replace(Some(handle));
         self.resolve_start();
     }
 
-    /// Records that the renderer is ready.
+    /// Records that the renderer submitted its first frame.
     pub(crate) fn started(&self) {
         self.ready.set(true);
         self.resolve_start();

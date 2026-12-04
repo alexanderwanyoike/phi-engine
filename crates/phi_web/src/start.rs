@@ -39,9 +39,9 @@ export interface GameCallbacks {
 
 /// Starts a game in the canvas. The page must load the script bundle of the game before.
 ///
-/// The promise gives the game when its graphics are ready. It rejects with a `GameError` when
-/// the game cannot start, also after a Rust panic. After the start, `onError` gets each error
-/// that stops the game.
+/// The promise gives the game when the renderer submits its first frame. It rejects with a
+/// `GameError` when the game cannot start, also after a Rust panic. After the start, `onError`
+/// gets each error that stops the game.
 #[wasm_bindgen(unchecked_return_type = "Promise<GameHandle>")]
 pub fn start(canvas: HtmlCanvasElement, files: GameFiles, callbacks: GameCallbacks) -> Promise {
     start_with(start_in_canvas, canvas, files, callbacks)

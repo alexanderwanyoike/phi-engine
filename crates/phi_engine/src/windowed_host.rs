@@ -2,6 +2,8 @@ use std::sync::Arc;
 
 use phi_core::{App, Vec2};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
+#[cfg(target_arch = "wasm32")]
+use phi_render::FramePresentation;
 #[cfg(feature = "live_tools")]
 use phi_render::RenderPreference;
 use phi_render::{with_frame, FrameLimit, FrameRenderer, RenderInfo};
@@ -15,6 +17,8 @@ use phi_render_cpu::CpuWindowRenderer;
 use phi_render_cpu::{CpuCanvasRenderer, CpuRenderError};
 #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
 use phi_render_wgpu::RenderError;
+#[cfg(all(target_arch = "wasm32", feature = "webgpu"))]
+use phi_render_wgpu::SurfaceFrameError;
 #[cfg(feature = "live_tools")]
 use phi_rpc::RpcTcpServer;
 use phi_ui::UiViewport;
@@ -63,6 +67,8 @@ pub(crate) struct WindowedHost<L: HostListener> {
     listener: L,
     window: Option<Arc<Window>>,
     renderer: Option<ActiveRenderer>,
+    #[cfg(target_arch = "wasm32")]
+    first_frame_submitted: bool,
     last_frame: Instant,
     presentation_clock: PresentationClock,
     metrics: WindowMetrics,
@@ -106,6 +112,8 @@ impl<L: HostListener> WindowedHost<L> {
             listener,
             window: None,
             renderer: None,
+            #[cfg(target_arch = "wasm32")]
+            first_frame_submitted: false,
             last_frame: Instant::now(),
             presentation_clock: PresentationClock::default(),
             metrics: WindowMetrics {
@@ -273,7 +281,6 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     input.set_mouse_ndc(Vec2::new(nx, ny));
                 }
             }
-            // The game starts when its renderer is ready.
             WindowEvent::RedrawRequested if self.renderer.is_some() => {
                 #[cfg(not(target_arch = "wasm32"))]
                 if let Err(err) = self.pace_frame() {
@@ -294,7 +301,11 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 if self.apply_render_level(event_loop) {
                     return;
                 }
-                if self.takes_own_steps() {
+                let takes_own_steps = self.takes_own_steps();
+                // The next renderer can reuse the page's script runtime only before it steps.
+                #[cfg(target_arch = "wasm32")]
+                let takes_own_steps = takes_own_steps && self.first_frame_submitted;
+                if takes_own_steps {
                     self.app.tick(dt);
                     #[cfg(target_arch = "wasm32")]
                     if let Some(error) = self.script_error() {
@@ -323,9 +334,22 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                                 renderer.record_frame_timing(interval, cpu_time);
                                 self.app.world.insert_resource(renderer.stats());
                             }
+                            #[cfg(target_arch = "wasm32")]
+                            if outcome == FramePresentation::Submitted
+                                && !self.first_frame_submitted
+                            {
+                                self.first_frame_submitted = true;
+                                self.listener.started();
+                            }
                         }
                         Err(err) => {
                             let fatal = match &err {
+                                // wgpu reports Lost after the WebGPU canvas rejects configuration.
+                                #[cfg(all(target_arch = "wasm32", feature = "webgpu"))]
+                                HostError::Graphics(RenderError::NoSurfaceFrame(
+                                    SurfaceFrameError::Lost,
+                                )) => !self.first_frame_submitted,
+                                #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
                                 HostError::Graphics(error) => matches!(
                                     error,
                                     RenderError::DeviceLost(_)
@@ -334,7 +358,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                                         | RenderError::GpuInternal(_)
                                         | RenderError::GpuOutOfMemory(_)
                                 ),
-                                #[cfg(not(target_arch = "wasm32"))]
+                                #[cfg(any(not(target_arch = "wasm32"), feature = "basic"))]
                                 HostError::CpuGraphics(_) => true,
                                 _ => false,
                             };
@@ -450,6 +474,7 @@ impl<L: HostListener> WindowedHost<L> {
         if let Some(window) = self.window.as_ref() {
             self.frames.next_frame(window.as_ref());
         }
+        #[cfg(not(target_arch = "wasm32"))]
         self.listener.started();
         #[cfg(feature = "live_tools")]
         self.answer_rpc_requests(_event_loop);
