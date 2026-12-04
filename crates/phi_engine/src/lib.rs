@@ -31,7 +31,6 @@ mod renderer_start;
 mod replay_input;
 #[cfg(not(target_arch = "wasm32"))]
 mod runner;
-#[cfg(not(target_arch = "wasm32"))]
 mod scaled_size;
 #[cfg(not(target_arch = "wasm32"))]
 mod scene_files;

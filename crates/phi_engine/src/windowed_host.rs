@@ -4,12 +4,13 @@ use phi_core::{App, Vec2};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
 #[cfg(not(target_arch = "wasm32"))]
 use phi_render::DisplaySettings;
-use phi_render::WindowedRenderer;
+use phi_render::{WindowMode, WindowedRenderer};
 #[cfg(feature = "live_tools")]
 use phi_rpc::RpcTcpServer;
 use phi_ui::UiViewport;
 use web_time::Instant;
 use winit::application::ApplicationHandler;
+use winit::dpi::PhysicalSize;
 use winit::event::{ElementState, MouseButton, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
 use winit::keyboard::PhysicalKey;
@@ -25,6 +26,7 @@ use crate::host_listener::HostListener;
 use crate::key_input::key_input;
 use crate::quit_requested::quit_requested;
 use crate::renderer_start::start_renderer;
+use crate::scaled_size::size_for_scale;
 use crate::window::WindowConfig;
 
 /// Runs a game in a window. The start function of each target makes the window attributes.
@@ -37,6 +39,8 @@ pub(crate) struct WindowedHost<L: HostListener> {
     renderer: Option<WindowedRenderer>,
     last_frame: Instant,
     window_size: (f32, f32),
+    /// The display scale of the window, such as 2 on a high-density screen.
+    scale_factor: f64,
     focus: FocusPause,
     frames: FrameRequests,
     /// The display settings that the window uses now.
@@ -69,6 +73,7 @@ impl<L: HostListener> WindowedHost<L> {
             renderer: None,
             last_frame: Instant::now(),
             window_size: size,
+            scale_factor: 1.0,
             focus: FocusPause::default(),
             frames: FrameRequests::default(),
             #[cfg(not(target_arch = "wasm32"))]
@@ -107,11 +112,11 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 .create_window(self.attributes.clone())
                 .expect("failed to create OS window"),
         );
+        self.scale_factor = window.scale_factor();
         let size = window.inner_size();
-        self.window_size = (size.width as f32, size.height as f32);
         start_renderer(Arc::clone(&window), self.proxy.clone());
         self.window = Some(window);
-        self.update_viewport();
+        self.resize(size);
     }
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: HostEvent) {
@@ -154,14 +159,26 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
-            WindowEvent::Resized(new_size) => {
-                self.window_size = (new_size.width as f32, new_size.height as f32);
-                if let Some(renderer) = self.renderer.as_mut() {
-                    renderer.resize(new_size.width, new_size.height);
+            WindowEvent::Resized(new_size) => self.resize(new_size),
+            WindowEvent::ScaleFactorChanged {
+                scale_factor,
+                mut inner_size_writer,
+            } => {
+                let old_size =
+                    PhysicalSize::new(self.window_size.0 as u32, self.window_size.1 as u32);
+                let size = size_for_scale(
+                    old_size,
+                    self.scale_factor,
+                    scale_factor,
+                    self.window_mode(),
+                );
+                self.scale_factor = scale_factor;
+                if let Err(err) = inner_size_writer.request_inner_size(size) {
+                    tracing::debug!(%err, "winit did not take the window size for the new scale");
                 }
-                self.update_viewport();
+                // The next frame draws at the new size, before winit gives the Resized event.
+                self.resize(size);
             }
-            WindowEvent::ScaleFactorChanged { .. } => self.update_viewport(),
             WindowEvent::Focused(focused) => self.focus.set_focused(&mut self.app.world, focused),
             WindowEvent::Occluded(occluded) => {
                 self.focus.set_visible(&mut self.app.world, !occluded);
@@ -250,16 +267,29 @@ impl<L: HostListener> WindowedHost<L> {
         true
     }
 
-    /// Gives the interface the size of the window in physical pixels and the display scale.
-    fn update_viewport(&mut self) {
-        if let Some(window) = self.window.as_ref() {
-            let size = window.inner_size();
-            self.app.world.resource_or_default::<UiViewport>().resize(
-                size.width,
-                size.height,
-                window.scale_factor() as f32,
-            );
+    /// Gives the renderer the size of the window in physical pixels, so that the picture is
+    /// sharp at each display scale. Gives the interface the size and the display scale.
+    fn resize(&mut self, size: PhysicalSize<u32>) {
+        self.window_size = (size.width as f32, size.height as f32);
+        if let Some(renderer) = self.renderer.as_mut() {
+            renderer.resize(size.width, size.height);
         }
+        self.app.world.resource_or_default::<UiViewport>().resize(
+            size.width,
+            size.height,
+            self.scale_factor as f32,
+        );
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn window_mode(&self) -> WindowMode {
+        self.display.window_mode
+    }
+
+    /// A page ignores the window mode.
+    #[cfg(target_arch = "wasm32")]
+    fn window_mode(&self) -> WindowMode {
+        WindowMode::Windowed
     }
 }
 
