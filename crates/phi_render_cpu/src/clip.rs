@@ -1,5 +1,7 @@
 use glam::{Vec3, Vec4};
 
+const NEAR_PLANE: usize = 4;
+
 /// A vertex in homogeneous clip space with attributes for perspective-correct interpolation.
 #[derive(Clone, Copy)]
 pub(crate) struct ClipVertex {
@@ -49,7 +51,12 @@ pub(crate) fn clip_triangle(triangle: [ClipVertex; 3]) -> Vec<ClipVertex> {
                         (current, previous, current_distance, previous_distance)
                     };
                 let t = inside_distance / (inside_distance - outside_distance);
-                output.push(inside.lerp(outside, t));
+                let mut intersection = inside.lerp(outside, t);
+                if plane == NEAR_PLANE {
+                    // Rounding can move the intersection below the depth buffer's lower bound.
+                    intersection.clip.z = 0.0;
+                }
+                output.push(intersection);
             }
             if current_distance >= 0.0 {
                 output.push(current);
