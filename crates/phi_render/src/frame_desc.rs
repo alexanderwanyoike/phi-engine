@@ -1,8 +1,7 @@
-use phi_scene::PostProcessSettings;
+use phi_scene::{Environment, PostProcessSettings};
 
 use crate::{
-    Camera2DDesc, Camera3DDesc, EnvironmentDesc, MeshInstanceDesc, PointLightDesc, SpriteDesc,
-    SunDesc, UiFrameDesc,
+    Camera2DDesc, Camera3DDesc, MeshInstanceDesc, PointLightDesc, SpriteDesc, SunDesc, UiFrameDesc,
 };
 
 /// Everything that the renderer needs to draw one frame. The extract step makes it from the
@@ -12,7 +11,7 @@ use crate::{
 pub struct FrameDesc {
     pub camera_2d: Camera2DDesc,
     pub camera_3d: Camera3DDesc,
-    pub environment: EnvironmentDesc,
+    pub environment: Environment,
     pub sun: SunDesc,
     /// The point lights that have a position, in the order of the world.
     pub point_lights: Vec<PointLightDesc>,

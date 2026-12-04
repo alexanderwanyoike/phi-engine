@@ -9,8 +9,8 @@ use phi_scene::{
 use phi_ui::{UiDrawList, UiLayout};
 
 use crate::{
-    Camera2DDesc, Camera3DDesc, EnvironmentDesc, FrameDesc, MeshInstanceDesc, PointLightDesc,
-    SpriteDesc, SunDesc, UiFrameDesc,
+    Camera2DDesc, Camera3DDesc, FrameDesc, MeshInstanceDesc, PointLightDesc, SpriteDesc, SunDesc,
+    UiFrameDesc,
 };
 
 impl FrameDesc {
@@ -20,11 +20,11 @@ impl FrameDesc {
         let camera_2d = resource_or_default::<Camera2D>(world);
         let camera_3d = resource_or_default::<Camera3D>(world);
         let sun = resource_or_default::<DirectionalLight>(world);
-        let environment = resource_or_default::<Environment>(world);
         Self {
             camera_2d: Camera2DDesc {
                 position: camera_2d.position,
                 half_height: camera_2d.half_height,
+                clear_color: camera_2d.clear_color,
                 show_grid: camera_2d.show_grid,
             },
             camera_3d: Camera3DDesc {
@@ -35,16 +35,7 @@ impl FrameDesc {
                 near: camera_3d.near,
                 far: camera_3d.far,
             },
-            environment: EnvironmentDesc {
-                clear_color: camera_2d.clear_color,
-                sky_zenith: environment.sky_zenith,
-                sky_horizon: environment.sky_horizon,
-                sky_horizon_glow: environment.sky_horizon_glow,
-                sky_ambient: environment.sky_ambient,
-                ground_ambient: environment.ground_ambient,
-                fog_color: environment.fog_color,
-                fog_density: environment.fog_density,
-            },
+            environment: resource_or_default::<Environment>(world),
             sun: SunDesc {
                 direction: sun.direction,
                 color: sun.color,

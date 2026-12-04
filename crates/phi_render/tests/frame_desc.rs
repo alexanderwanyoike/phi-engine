@@ -4,8 +4,7 @@ use std::sync::Arc;
 
 use phi_core::{App, Color, Quat, Time, Transform2D, Transform3D, Vec2, Vec3, World};
 use phi_render::{
-    Camera2DDesc, Camera3DDesc, EnvironmentDesc, FrameDesc, MeshInstanceDesc, PointLightDesc,
-    SpriteDesc, SunDesc,
+    Camera2DDesc, Camera3DDesc, FrameDesc, MeshInstanceDesc, PointLightDesc, SpriteDesc, SunDesc,
 };
 use phi_scene::{
     Camera2D, Camera3D, DirectionalLight, Environment, Material3D, Mesh3D, MeshShape3D, PointLight,
@@ -69,6 +68,7 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
         Camera2DDesc {
             position: camera_2d.position,
             half_height: camera_2d.half_height,
+            clear_color: camera_2d.clear_color,
             show_grid: camera_2d.show_grid,
         }
     );
@@ -83,19 +83,7 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
             far: camera_3d.far,
         }
     );
-    assert_eq!(
-        frame.environment,
-        EnvironmentDesc {
-            clear_color: camera_2d.clear_color,
-            sky_zenith: environment.sky_zenith,
-            sky_horizon: environment.sky_horizon,
-            sky_horizon_glow: environment.sky_horizon_glow,
-            sky_ambient: environment.sky_ambient,
-            ground_ambient: environment.ground_ambient,
-            fog_color: environment.fog_color,
-            fog_density: environment.fog_density,
-        }
-    );
+    assert_eq!(frame.environment, environment);
     assert_eq!(
         frame.sun,
         SunDesc {
@@ -119,7 +107,7 @@ fn a_world_with_no_cameras_no_sun_no_environment_and_no_settings_gives_the_defau
     );
     assert_eq!(frame.camera_2d.half_height, camera_2d.half_height);
     assert_eq!(frame.camera_3d.position, camera_3d.position);
-    assert_eq!(frame.environment.clear_color, camera_2d.clear_color);
+    assert_eq!(frame.camera_2d.clear_color, camera_2d.clear_color);
     assert_eq!(
         frame.environment.sky_zenith,
         Environment::default().sky_zenith
