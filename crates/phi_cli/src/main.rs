@@ -1,7 +1,7 @@
 //! Unified `phi` CLI & game runner:
 //!   phi run <project_dir> [--screenshot out.png] [--frames N] [--size WxH] [--mcp] [--rpc]
 //!   phi new <dir> [--template <name>] | phi new --list
-//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|vsync|frame-limit|capture|step|mcp-bridge>
+//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|vsync|frame-limit|window-mode|capture|step|mcp-bridge>
 //!   phi build --web <project_dir> --out <dir>
 //!   phi --version | phi -V
 
@@ -41,7 +41,7 @@ fn print_usage() {
          \n\
          RPC Subcommands:\n\
          \tstate | list | export | bloom <v> | saturation <v> | vsync <on|off> | frame-limit <n>\n\
-         \tcapture [name.png] | step <n> | mcp-bridge"
+         \twindow-mode <windowed|borderless|fullscreen> | capture [name.png] | step <n> | mcp-bridge"
     );
 }
 
