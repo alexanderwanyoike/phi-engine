@@ -360,6 +360,16 @@ mod tests {
     }
 
     #[test]
+    fn a_run_can_choose_a_lower_render_level() {
+        use phi_engine::render::RenderPreference;
+        let args = [String::from("--render-level"), String::from("standard")];
+        assert_eq!(run_level(&args), Ok(Some(RenderPreference::Standard)));
+        assert_eq!(run_level(&[]), Ok(None));
+        assert!(run_level(&[String::from("--render-level")]).is_err());
+        assert!(run_level(&[String::from("--render-level"), String::from("unknown")]).is_err());
+    }
+
+    #[test]
     fn the_rpc_option_opens_a_window_that_phi_rpc_can_control() {
         let mode = run_mode(&["--rpc".to_owned()]).unwrap();
         assert!(matches!(mode, RunMode::WindowedWithRpc), "{mode:?}");
