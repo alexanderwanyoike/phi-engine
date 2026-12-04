@@ -68,6 +68,7 @@ mod tests {
                 "ArrowUp",
                 "Enter",
                 "Escape",
+                "F3",
                 "KeyA",
                 "KeyD",
                 "ShiftLeft",
@@ -102,6 +103,7 @@ mod tests {
                 "ArrowUp",
                 "Enter",
                 "Escape",
+                "F3",
                 "Space"
             ]
         );
