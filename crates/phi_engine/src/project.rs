@@ -288,6 +288,13 @@ mod tests {
     use phi_render::{RenderError, RenderPreference};
 
     #[test]
+    fn the_old_web_size_limit_does_not_stop_desktop_loading() {
+        let manifest = parse_manifest("[project]\nname = 'Test'\n[web]\nmax_gzip_kb = 2000\n")
+            .expect("the removed web setting does not affect game loading");
+        assert_eq!(manifest.project.name, "Test");
+    }
+
+    #[test]
     fn asking_for_basic_before_the_cpu_renderer_exists_gives_a_project_error() {
         let project = LoadedProject::load(
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden"),
