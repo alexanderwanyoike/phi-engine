@@ -1,5 +1,5 @@
-/// The resource that keeps the problems of the interface that the game cannot see in its own state,
-/// such as text that the renderer cannot draw.
+/// The problems of the interface that the game cannot see in its own state, such as text that
+/// the renderer cannot draw. The renderer keeps it for its last frame.
 #[derive(Debug, Default)]
 pub struct UiStatus {
     text_error: Option<String>,

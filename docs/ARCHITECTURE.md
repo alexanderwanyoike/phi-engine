@@ -2,7 +2,7 @@
 
 ## Overview
 
-Phi Engine is built around a **tiny, dependency-light Entity Component System (ECS) core** (`phi_core`) and a **strict plugin architecture**. Nothing is hard-coded into the core. Input, scenes, the game interface, audio, scripting and netcode are plugins that register resources, systems, and events onto an `App`. The renderer and the live tools (RPC and MCP) are not plugins. They read and change the `World` of an `App` between its frames.
+Phi Engine is built around a **tiny, dependency-light Entity Component System (ECS) core** (`phi_core`) and a **strict plugin architecture**. Nothing is hard-coded into the core. Input, scenes, the game interface, audio, scripting and netcode are plugins that register resources, systems, and events onto an `App`. `RenderPlugin` of `phi_render` adds only the extract step, which writes the `FrameDesc` of each frame. The renderer and the live tools (RPC and MCP) are not plugins. The live tools read and change the `World` of an `App` between its frames. The renderer does not read the `World`. It draws the `FrameDesc` (see [RENDERING.md](RENDERING.md#frame-description)).
 
 ## Crates
 
@@ -39,15 +39,16 @@ Startup (runs once at boot)
 │                  (fixed timestep, 60 Hz)         │
 │  3. Update:      Scripts onUpdate and UI events  │
 │  4. PostUpdate:  End the input frame, the UI     │
-│                  layout and draw list, audio     │
+│                  layout and draw list, audio,    │
+│                  and the extract step            │
 │  5. Render:      No system of the engine yet     │
 └──────────────────────────────────────────────────┘
    │
    ▼
-After the frame, the host draws the World: the HDR scene, bloom, tonemap, and then the interface.
+After the frame, the host draws the FrameDesc: the HDR scene, bloom, tonemap, and then the interface.
 ```
 
-The systems of a stage run in the order that the plugins add them. The project loader adds the plugins in this order: input, interface, scene, audio, scripts.
+The systems of a stage run in the order that the plugins add them. The project loader adds the plugins in this order: input, interface, scene, audio, scripts, render. The render plugin is last, so the `FrameDesc` has the changes of all the other systems of the frame.
 
 While `Time::paused` is `Some`, a frame runs no `FixedUpdate` and the game time (`Time::elapsed`) does not increase. If a system pauses the game during the fixed steps of a frame, the other steps of that frame do not run. The fixed update time that is left stays for the frames after the pause. Thus a pause does not change the result of the fixed updates. The other stages still run, so menus and the interface work while the game is paused. The value of `paused` gives the `PauseReason`.
 
@@ -82,10 +83,10 @@ The scripts and the scene loader do not use `SceneCommand` for each change:
 * **`UiTree`**: The resource that holds the interface elements. Each tree starts at a layer. A layer has an anchor, an offset, a draw order, and the flags `modal` and `visible`. The tree refuses more than 4,096 elements with a clear error.
 * **Units**: A UI unit is one pixel on a 1920 by 1080 window. The scale is the larger of min(width / 1920, height / 1080) and 0.75 times the display scale. Layers stay 32 UI units from the edges.
 * **`UiFonts`**: The resource that holds the one `cosmic_text::FontSystem` of the interface, with the bundled Hanken Grotesk fonts and the fonts in `phi.toml`. The project loader of `phi_engine` makes it from `phi.toml` and adds `UiPlugin`. A font file that cannot be used stops the project (see [RENDERING.md](RENDERING.md), "Interface Text").
-* **`UiLayout`**: In `PostUpdate`, `taffy` lays out the rows and columns of each visible layer in physical pixels. A measure function gives each text element the size of its text, and the layout keeps the shaped text. Phi then puts each layer at its anchor. Layout runs only after a change that can move or resize an element (a new element, a new text, a new size or a hidden layer), or after the window size or the text scale changed. A new value or colour, such as the fill of a bar, or a new draw order, makes only a new draw list.
+* **`UiLayout`**: In `PostUpdate`, `taffy` lays out the rows and columns of each visible layer in physical pixels. A measure function gives each text element the size of its text, and the layout keeps the shaped text in an `Arc`. Phi then puts each layer at its anchor. Layout runs only after a change that can move or resize an element (a new element, a new text, a new size or a hidden layer), or after the window size or the text scale changed. A new value or colour, such as the fill of a bar, or a new draw order, makes only a new draw list.
 * **Controls**: `button`, `toggle`, `slider` and `choice` elements hold their label as children. A toggle, a slider and a choice also have a value part after the label: the box of a toggle, the track of a slider, and the arrows and the selected option of a choice. The layout gives the value part a taffy node of its own, and `UiLayout::part()` gives its rectangle. A choice gets the width of its widest option, so it does not change its size when the player selects another option. The layout keeps the shaped selected option as the text of the choice element. `UiTree` refuses a slider with a wrong range or value and a choice with no options or a wrong selection.
 * **`UiDrawList`**: The shapes and the text areas of each visible layer in physical pixels, from the lowest draw order to the highest. The interface pass of `phi_render` draws it after the tonemap (see [RENDERING.md](RENDERING.md)).
-* **`UiStatus`**: The last text error of the renderer, such as a glyph atlas that cannot become larger. A frame that draws all its text clears it.
+* **`UiStatus`**: The last text error of the renderer, such as a glyph atlas that cannot become larger. It is not a resource. The renderer keeps it (`HeadlessRenderer::ui_status()`), because the renderer does not write to the world. A frame that draws all its text clears it.
 * **`UiFocus`**: In `PreUpdate`, after the input of the frame, it moves the focus with the UI actions and the mouse, and puts the press and change events in `UiEvents` for the scripts. Left and right change a focused slider or choice. A change event has the new value, and the element keeps its old value until the scripts set it. It uses the layout of the last frame, which is the picture that the player sees. A visible modal layer keeps the focus and holds back the game actions. At startup it binds each UI action that the game does not bind. Add `UiPlugin` after `InputPlugin`, because the systems of a stage run in the order that the plugins add them, and the focus must read the input after `InputPlugin` reads the devices. The `pause` action pauses and resumes the game while no modal layer is visible.
 * **Checks**: `UiLayout::overflow_report()` finds elements outside the screen. `UiTree::contrast_report()` finds text, bars and controls with less contrast than WCAG requires.
 * **Frame time**: CI measures the largest interface work of a Lampwarden HUD frame: a full layout with the text shaping, and the draw list. A frame does this work only when a text or a size of the HUD changes. It fails if the median frame uses more than 0.5 ms. `crates/phi_engine/benches/hud_frame_time.rs` gives the method.

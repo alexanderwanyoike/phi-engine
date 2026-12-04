@@ -8,8 +8,8 @@ pub(crate) enum UiTextError {
     Prepare(#[from] glyphon::PrepareError),
     #[error("cannot draw the text: {0}")]
     Render(#[from] glyphon::RenderError),
-    #[error("the layout has no shaped text for the text element {0}")]
+    #[error("the frame has no shaped text for the text element {0}")]
     MissingText(ElementId),
-    #[error("the interface has text, but the world has no UiFonts or no UiLayout")]
+    #[error("the interface has text, but the renderer has no UiFonts")]
     NoFonts,
 }

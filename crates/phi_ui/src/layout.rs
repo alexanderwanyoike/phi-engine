@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use cosmic_text::Buffer;
 
@@ -10,7 +11,7 @@ use crate::{ElementId, Overflow, UiFonts, UiRect, UiTree, UiViewport};
 pub struct UiLayout {
     rects: HashMap<ElementId, UiRect>,
     parts: HashMap<ElementId, UiRect>,
-    texts: HashMap<ElementId, Buffer>,
+    texts: HashMap<ElementId, Arc<Buffer>>,
     /// The layout revision of the tree and the viewport of the last layout.
     laid_out: Option<(u64, UiViewport)>,
 }
@@ -26,7 +27,11 @@ impl UiLayout {
         let laid_out = lay_out(tree, viewport, fonts);
         self.rects = laid_out.rects;
         self.parts = laid_out.parts;
-        self.texts = laid_out.texts;
+        self.texts = laid_out
+            .texts
+            .into_iter()
+            .map(|(id, buffer)| (id, Arc::new(buffer)))
+            .collect();
         self.laid_out = inputs;
         true
     }
@@ -63,7 +68,7 @@ impl UiLayout {
 
     /// The shaped text of a visible text element, which the renderer draws in the rectangle of
     /// the element, or the shaped selected option of a visible choice.
-    pub fn text(&self, id: ElementId) -> Option<&Buffer> {
+    pub fn text(&self, id: ElementId) -> Option<&Arc<Buffer>> {
         self.texts.get(&id)
     }
 }

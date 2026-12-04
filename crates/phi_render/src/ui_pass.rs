@@ -1,10 +1,11 @@
-use phi_core::World;
-use phi_ui::{UiDrawList, UiFonts, UiLayout};
+use phi_ui::{UiDrawList, UiFonts};
 
 use crate::ui_screen_uniform::UiScreenUniform;
 use crate::ui_shape_instance::UiShapeInstance;
+use crate::ui_target::UiTarget;
 use crate::ui_text::UiText;
 use crate::ui_text_error::UiTextError;
+use crate::UiFrameDesc;
 
 const FIRST_CAPACITY: usize = 64;
 
@@ -108,41 +109,29 @@ impl UiPass {
         })
     }
 
-    /// Records the pass into `encoder`. It loads `output_view` and draws over it. The text needs
-    /// the `UiFonts` and the `UiLayout` of the world. Without them the pass draws only the shapes,
-    /// and text in the draw list is an error.
+    /// Records the pass into `encoder`. It loads the target and draws over it. The text needs
+    /// the fonts. Without them the pass draws only the shapes, and text in the draw list is an
+    /// error.
     pub(crate) fn render(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
-        world: &mut World,
-        output_view: &wgpu::TextureView,
-        size: (u32, u32),
+        ui: &UiFrameDesc,
+        fonts: Option<&mut UiFonts>,
+        target: UiTarget<'_>,
     ) -> Result<(), UiTextError> {
-        // glyphon needs the font system mutably while it reads the layout, so the fonts leave the world for the pass.
-        let mut fonts = world.remove_resource::<UiFonts>();
-        let result = match world.get_resource::<UiDrawList>() {
-            Some(draw_list) => {
-                let prepared = match (fonts.as_mut(), world.get_resource::<UiLayout>()) {
-                    (Some(fonts), Some(layout)) => self
-                        .text
-                        .prepare(device, queue, draw_list, fonts, layout, size),
-                    _ if draw_list.layers.iter().any(|layer| !layer.texts.is_empty()) => {
-                        Err(UiTextError::NoFonts)
-                    }
-                    _ => Ok(()),
-                };
-                let drawn = self.draw(device, queue, encoder, draw_list, output_view, size);
-                prepared.and(drawn.map_err(UiTextError::from))
+        let draw_list = &ui.draw_list;
+        let prepared = match fonts {
+            Some(fonts) => self.text.prepare(device, queue, ui, fonts, target.size),
+            None if draw_list.layers.iter().any(|layer| !layer.texts.is_empty()) => {
+                Err(UiTextError::NoFonts)
             }
             None => Ok(()),
         };
-        if let Some(fonts) = fonts {
-            world.insert_resource(fonts);
-        }
+        let drawn = self.draw(device, queue, encoder, draw_list, target);
         self.text.finish_frame();
-        result
+        prepared.and(drawn.map_err(UiTextError::from))
     }
 
     fn draw(
@@ -151,8 +140,7 @@ impl UiPass {
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
         draw_list: &UiDrawList,
-        output_view: &wgpu::TextureView,
-        size: (u32, u32),
+        target: UiTarget<'_>,
     ) -> Result<(), glyphon::RenderError> {
         let mut shapes = Vec::new();
         let mut layer_ranges = Vec::with_capacity(draw_list.layers.len());
@@ -173,13 +161,13 @@ impl UiPass {
         queue.write_buffer(
             &self.screen_buf,
             0,
-            bytemuck::bytes_of(&UiScreenUniform::new(size)),
+            bytemuck::bytes_of(&UiScreenUniform::new(target.size)),
         );
 
         let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("phi_ui_pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: output_view,
+                view: target.view,
                 depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
