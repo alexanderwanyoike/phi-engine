@@ -34,7 +34,7 @@ struct InstanceIn {
     @location(5) model_3: vec4<f32>,
     @location(6) albedo: vec4<f32>,
     @location(7) emissive_str: vec4<f32>,  // rgb, emissive_strength
-    @location(8) pbr_params: vec4<f32>,    // metallic, roughness, floor_grid_flag, pad
+    @location(8) pbr_params: vec4<f32>,    // metallic, roughness, pad, pad
 };
 
 struct VertexOut {
@@ -43,7 +43,7 @@ struct VertexOut {
     @location(1) world_normal: vec3<f32>,
     @location(2) albedo: vec3<f32>,
     @location(3) emissive: vec3<f32>,
-    @location(4) pbr: vec3<f32>, // metallic, roughness, grid_flag
+    @location(4) pbr: vec2<f32>, // metallic, roughness
 };
 
 @vertex
@@ -74,7 +74,7 @@ fn vs_main(v: VertexIn, inst: InstanceIn) -> VertexOut {
     out.world_normal = normalize(n_mat * v.normal);
     out.albedo = inst.albedo.rgb;
     out.emissive = inst.emissive_str.rgb * inst.emissive_str.w;
-    out.pbr = inst.pbr_params.xyz;
+    out.pbr = inst.pbr_params.xy;
     return out;
 }
 
@@ -170,16 +170,6 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     let ambient_spec = env_spec * fresnel_env * (1.0 - roughness * 0.85);
 
     var color = ambient_diffuse + ambient_spec + lo + in.emissive;
-
-    // Optional crisp architectural neon floor grid for Plane meshes
-    if (in.pbr.z > 0.5) {
-        let gp = in.world_pos.xz * 0.5;
-        let fw = max(fwidth(gp), vec2<f32>(0.002));
-        let grid_uv = abs(fract(gp - 0.5) - 0.5) / fw;
-        let line = 1.0 - min(min(grid_uv.x, grid_uv.y), 1.0);
-        let dist_fade = exp(-length(in.world_pos.xz) * 0.055);
-        color += vec3<f32>(0.12, 0.72, 1.15) * line * dist_fade * 0.65;
-    }
 
     // Exponential distance fog, as the DistanceFog of Bevy (MIT or Apache 2.0). See Environment.
     let cam_dist = length(scene.camera_pos.xyz - in.world_pos);
