@@ -199,7 +199,7 @@ Before the build, the command checks for Bun 1.1.30 or later and the `phi-engine
 `EngineFiles` in `phi_cli` gives the engine files that match this `phi`. It has two values:
 
 * `Embedded`: a release `phi` has the `prebuilt-web-engine` Cargo feature. `include_bytes!` puts both engine pairs from `crates/phi_cli/web-engine/` (Standard at the root, Full in `full/`) into the binary, and the command writes them. Thus a release `phi` needs only Bun, and it needs no repository.
-* `Source`: a `phi` without the feature compiles `phi_web` from the repository that `phi` was built from, so that a change to the engine source is in the next build. It uses `cargo build --profile web-release --no-default-features` with `--features webgl` for Standard and `--features webgpu` for Full, the `wasm-bindgen` CLI at the version of the crate in `Cargo.lock`, and `wasm-opt -Oz`. The `web-release` profile in the root `Cargo.toml` has `opt-level = "z"`, fat LTO and one codegen unit. These settings make the engine file much smaller than the `release` profile does. The desktop release build does not use it. Each web variant and the test-hook build use separate Cargo target directories. One build cannot replace the raw engine of another while wasm-bindgen reads it.
+* `Source`: a `phi` without the feature compiles `phi_web` from the repository that `phi` was built from, so that a change to the engine source is in the next build. It uses `cargo build --profile web-release --no-default-features` with `--features webgl` for Standard and `--features webgpu` for Full, the `wasm-bindgen` CLI at the version of the crate in `Cargo.lock`, and `wasm-opt -Oz`. The `web-release` profile in the root `Cargo.toml` has `opt-level = "z"`, fat LTO and one codegen unit. These settings make the engine file much smaller than the `release` profile does. The desktop release build does not use it. Each web variant and the test-hook build use separate Cargo target directories. Builds of different variants cannot replace each other's raw engine while wasm-bindgen reads it.
 
 `scripts/build-web-engine.sh <folder>` makes the engine files of a release `phi`. It runs `phi build-web-engine <folder>`, a command that is not in the usage text. That command compiles the engine with the same code as `Source`, so the script and `phi build --web` cannot use different arguments. Git ignores `crates/phi_cli/web-engine/`. To build a release `phi`:
 
@@ -212,7 +212,7 @@ The tests of the feature use the small fixture files in `crates/phi_cli/tests/fi
 
 ### Loader page
 
-The source of the loader page is in `crates/phi_cli/web`. `phi build --web` puts it in the build with `include_str!`. The loader still starts Standard only; the later level-choice work will select the Full build when the browser supports it.
+The source of the loader page is in `crates/phi_cli/web`. `phi build --web` puts it in the build with `include_str!`. The loader still starts Standard only. Browser level choice is separate work.
 
 * Before Play, the page shows the screenshot, the name of the game, a Play button and the controls. It loads no engine or game file.
 * On a device with no fine pointer (`any-pointer: fine` is false), the page shows the screenshot and says that the game needs a keyboard or a gamepad. It does not show Play.
