@@ -8,7 +8,7 @@ use super::engine_files::{BINDINGS_FILE, ENGINE_FILE, FULL_BINDINGS_FILE, FULL_E
 use super::output_folder::OutputFolder;
 use super::web_build_error::WebBuildError;
 
-/// The size of each file of a web build with gzip, as a static host sends it.
+/// The estimated gzip size of each packaged file.
 pub struct GzipReport {
     sizes: Vec<(String, u64)>,
 }

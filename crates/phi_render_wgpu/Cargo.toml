@@ -29,7 +29,6 @@ wgpu = { workspace = true, features = ["default"] }
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 wgpu = { workspace = true, features = ["counters"] }
 
-# docs/adr/0004-webgl2-first-on-the-web.md gives the reason for WebGL2 in place of WebGPU.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wgpu.workspace = true
 
