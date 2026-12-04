@@ -34,8 +34,8 @@ Games can either register individual plugins or use a preset bundle from `phi_en
 * **`ScenePlugin`**: Text-first scene schema, camera, post-processing settings, and unified Editor/MCP command bus.
 * **`Game2DPlugins`**: `ScenePlugin` + `InputPlugin` + `AudioPlugin` + `ScriptPlugin` (plus `phi_render` for windowed or headless rendering).
 * **`AgenticPlugins`**: Adds `McpPlugin` (JSON-RPC 2.0 server + headless viewport capture + synthetic input injection).
-* **`Game3DPlugins`** *(Milestone 2)*: Adds 3D PBR mesh renderer, directional/point shadows, glTF loader, and `rapier3d`.
-* **`EditorPlugins`** *(Milestone 2)*: Adds `egui` docked viewport, hierarchy, inspector, and live post-processing sliders.
+* **`Game3DPlugins`** *(M2 to M4)*: Adds 3D PBR mesh renderer, directional/point shadows, glTF loader, and `rapier3d`.
+* **`EditorPlugins`** *(M2)*: Adds `egui` docked viewport, hierarchy, inspector, and live post-processing sliders.
 * **`RayTracingPlugin`** *(Future Extension)*: Plugs hardware (`wgpu` ray queries / Vulkan RT / DXR / Metal RT) or software SDF ray-traced lighting/reflections directly into the shared HDR render target before Bloom & Color Grading.
 
 The `live_tools` feature of `phi_engine` is on by default. It adds the RPC server, MCP and netcode (`phi_rpc`, `phi_mcp`, `phi_net`). The web crate (`phi_web`, a later card) will turn it off with `default-features = false`. See [ARCHITECTURE.md](ARCHITECTURE.md#phi_engine-features).
