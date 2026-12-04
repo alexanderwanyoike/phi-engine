@@ -145,8 +145,12 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     var lo = eval_pbr_light(n, v, sun_l, sun_radiance, in.albedo, metallic, roughness, f0);
 
     // 2. Point lights. The light list design comes from Godot Engine 4.4-stable (MIT). See
-    // THIRD_PARTY.md.
-    for (var i = 0u; i < in.light_count; i = i + 1u) {
+    // THIRD_PARTY.md. As in Godot, the loop has a fixed bound and stops at the light count.
+    // With the light count as the bound, the Intel UHD (TGL GT1) GPU hung on Vulkan.
+    for (var i = 0u; i < 16u; i = i + 1u) {
+        if (i >= in.light_count) {
+            break;
+        }
         let index = (in.light_indices[i / 4u] >> ((i % 4u) * 8u)) & 0xffu;
         let pl = scene.point_lights[index];
         let to_light = pl.pos_radius.xyz - in.world_pos;
