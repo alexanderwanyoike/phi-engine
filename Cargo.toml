@@ -84,6 +84,10 @@ phi_engine = { path = "crates/phi_engine" }
 [profile.dev.package.rquickjs-sys]
 opt-level = 3
 
+# Keep the software pixel loops responsive in development playtests.
+[profile.dev.package.phi_render_cpu]
+opt-level = 2
+
 # phi build --web compiles the engine with this profile, because a player downloads it.
 # panic = "abort" states the strategy that the wasm32 target uses already. The panic hook of
 # phi_web reports a panic before the abort. No strip = "symbols": wasm-opt finds the Wasm
