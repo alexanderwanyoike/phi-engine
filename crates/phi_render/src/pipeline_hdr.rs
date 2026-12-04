@@ -6,6 +6,7 @@ use wgpu::util::DeviceExt;
 use crate::pass_3d::{Pass3D, DEPTH_FORMAT};
 use crate::ui_pass::UiPass;
 use crate::ui_target::UiTarget;
+use crate::ui_text_error::UiTextError;
 use crate::FrameDesc;
 
 pub const HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
@@ -457,6 +458,19 @@ impl HdrPipeline {
         &self.ui_status
     }
 
+    /// Logs each new text error once, and forgets the error after a frame that drew all its text.
+    fn keep_text_error(&mut self, drawn: Result<(), UiTextError>) {
+        match drawn {
+            Ok(()) => self.ui_status.clear_text_error(),
+            Err(error) => {
+                let error = error.to_string();
+                if self.ui_status.report_text_error(&error) {
+                    tracing::error!(%error, "The interface cannot draw its text");
+                }
+            }
+        }
+    }
+
     pub fn output_format(&self) -> wgpu::TextureFormat {
         self.output_format
     }
@@ -892,22 +906,7 @@ impl HdrPipeline {
         if let Some(fonts) = fonts {
             world.insert_resource(fonts);
         }
-        match drawn {
-            Ok(()) => {
-                if let Some(status) = world.get_resource_mut::<UiStatus>() {
-                    status.clear_text_error();
-                }
-            }
-            Err(error) => {
-                let error = error.to_string();
-                if world
-                    .resource_or_default::<UiStatus>()
-                    .report_text_error(&error)
-                {
-                    tracing::error!(%error, "The interface cannot draw its text");
-                }
-            }
-        }
+        self.keep_text_error(drawn);
 
         queue.submit(Some(encoder.finish()));
     }
