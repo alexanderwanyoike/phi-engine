@@ -20,6 +20,8 @@ use crate::focus_pause::FocusPause;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::frame_pacer::FramePacer;
 use crate::frame_requests::FrameRequests;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::fullscreen::fullscreen;
 use crate::host_error::HostError;
 use crate::host_event::HostEvent;
 use crate::host_listener::HostListener;
@@ -117,6 +119,8 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
         start_renderer(Arc::clone(&window), self.proxy.clone());
         self.window = Some(window);
         self.resize(size);
+        #[cfg(not(target_arch = "wasm32"))]
+        self.apply_display_settings();
     }
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: HostEvent) {
@@ -295,22 +299,33 @@ impl<L: HostListener> WindowedHost<L> {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl<L: HostListener> WindowedHost<L> {
-    /// Applies the display settings if they changed, and then waits for the frame limit.
+    /// Applies the display settings, and then waits for the frame limit.
     fn pace_frame(&mut self) {
+        self.apply_display_settings();
+        self.pacer.wait();
+    }
+
+    /// Applies each display setting that changed. The renderer is not ready when the window
+    /// opens, so it gets the vsync setting at each frame, and it changes only for a new value.
+    fn apply_display_settings(&mut self) {
         let settings = self
             .app
             .world
             .get_resource::<DisplaySettings>()
             .copied()
             .unwrap_or_default();
-        if settings != self.display {
-            if let Some(renderer) = self.renderer.as_mut() {
-                renderer.set_vsync(settings.vsync);
-            }
-            self.pacer.set_limit(settings.frame_limit);
-            self.display = settings;
+        if let Some(renderer) = self.renderer.as_mut() {
+            renderer.set_vsync(settings.vsync);
         }
-        self.pacer.wait();
+        if settings.frame_limit != self.display.frame_limit {
+            self.pacer.set_limit(settings.frame_limit);
+        }
+        if settings.window_mode != self.display.window_mode {
+            if let Some(window) = self.window.as_ref() {
+                window.set_fullscreen(fullscreen(window, settings.window_mode));
+            }
+        }
+        self.display = settings;
     }
 }
 

@@ -11,6 +11,8 @@ mod font_files;
 #[cfg(not(target_arch = "wasm32"))]
 mod frame_pacer;
 mod frame_requests;
+#[cfg(not(target_arch = "wasm32"))]
+mod fullscreen;
 #[cfg(target_arch = "wasm32")]
 mod game_control;
 mod game_state;
