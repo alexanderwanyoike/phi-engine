@@ -14,6 +14,7 @@ cosmic-text = { workspace = true, features = ["swash"] }
 tiny-skia = { version = "0.11", default-features = false, features = ["std", "simd"] }
 image = { workspace = true, features = ["png"] }
 thiserror.workspace = true
+tracing.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 softbuffer = "0.4"

@@ -2297,6 +2297,7 @@ dependencies = [
  "softbuffer",
  "thiserror 2.0.21",
  "tiny-skia",
+ "tracing",
  "winit",
 ]
 
