@@ -360,6 +360,27 @@ mod tests {
     }
 
     #[test]
+    fn render_stats_returns_the_same_stats_resource_that_the_game_displays() {
+        use phi_render::{FrameStats, RenderInfo, RenderLevel};
+        let mut app = App::new();
+        let info = RenderInfo {
+            level: RenderLevel::Standard,
+            adapter: "Test GPU".to_owned(),
+        };
+        app.world.insert_resource(info.clone());
+        let mut stats = FrameStats::new(info);
+        stats.record_timing(
+            std::time::Duration::from_millis(20),
+            std::time::Duration::from_millis(8),
+        );
+        app.world.insert_resource(stats.clone());
+        let result = dispatcher()
+            .dispatch(&mut app, "render.stats", json!({}))
+            .expect("the active stats");
+        assert_eq!(result, serde_json::to_value(stats).expect("stats JSON"));
+    }
+
+    #[test]
     fn render_level_reports_the_active_level_and_adapter() {
         use phi_render::{RenderInfo, RenderLevel};
         let mut app = App::new();

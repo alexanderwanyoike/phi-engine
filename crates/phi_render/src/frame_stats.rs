@@ -40,3 +40,19 @@ impl FrameStats {
         self.cpu_frame_ms = cpu_time.as_secs_f32() * 1000.0;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn timing_uses_the_frame_interval_and_cpu_work_not_game_time() {
+        let mut stats = FrameStats::new(RenderInfo {
+            level: RenderLevel::Standard,
+            adapter: "Test GPU".to_owned(),
+        });
+        stats.record_timing(Duration::from_millis(40), Duration::from_millis(12));
+        assert_eq!(stats.fps, 25.0);
+        assert_eq!(stats.cpu_frame_ms, 12.0);
+    }
+}

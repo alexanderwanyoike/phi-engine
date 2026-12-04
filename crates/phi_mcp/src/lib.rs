@@ -384,6 +384,19 @@ mod tests {
     use phi_scene::ScenePlugin;
 
     #[test]
+    fn render_stats_tool_uses_the_rpc_method() {
+        assert_eq!(map_tool_to_rpc_method("render_stats"), Some("render.stats"));
+        let tools = tool_definitions();
+        let tool = tools
+            .as_array()
+            .expect("tool list")
+            .iter()
+            .find(|tool| tool["name"] == "render_stats")
+            .expect("tools/list has render_stats");
+        assert_eq!(tool["inputSchema"]["properties"], json!({}));
+    }
+
+    #[test]
     fn the_display_tool_changes_the_display_settings() {
         assert_eq!(
             map_tool_to_rpc_method("render_set_display"),

@@ -383,6 +383,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn render_stats_command_uses_the_rpc_method() {
+        assert_eq!(
+            rpc_request("render-stats", None),
+            Some(("render.stats", json!({})))
+        );
+        assert!(rpc_request("render-stats", Some("extra")).is_none());
+    }
+
+    #[test]
     fn a_normal_run_does_not_open_a_port() {
         let mode = run_mode(&[]).unwrap();
         assert!(matches!(mode, RunMode::Windowed), "{mode:?}");

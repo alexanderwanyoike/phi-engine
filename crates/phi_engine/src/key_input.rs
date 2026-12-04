@@ -39,6 +39,27 @@ mod tests {
     use super::key_input;
 
     #[test]
+    fn f3_toggles_the_overlay_on_press_but_not_repeat_or_release() {
+        use phi_render::FrameStatsOverlay;
+
+        let mut app = App::new();
+        let visible = |app: &App| {
+            app.world
+                .get_resource::<FrameStatsOverlay>()
+                .is_some_and(FrameStatsOverlay::visible)
+        };
+        assert!(!visible(&app));
+        key_input(&mut app.world, WinitKey::F3, true, false);
+        assert!(visible(&app));
+        key_input(&mut app.world, WinitKey::F3, true, true);
+        assert!(visible(&app));
+        key_input(&mut app.world, WinitKey::F3, false, false);
+        assert!(visible(&app));
+        key_input(&mut app.world, WinitKey::F3, true, false);
+        assert!(!visible(&app));
+    }
+
+    #[test]
     fn escape_gives_the_pause_action_and_does_not_close_the_window() {
         let mut app = App::new();
         app.add_plugin(InputPlugin::default()).add_plugin(UiPlugin);
