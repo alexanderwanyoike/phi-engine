@@ -302,7 +302,7 @@ The web game spike of 2026-12-02 drew a frame in 8.94 ms on the same GPU, and La
 - **sRGB output**: the renderer uses an sRGB surface format when the surface has one. If the surface has no sRGB format (a WebGPU canvas), the renderer adds the sRGB form of the format to `view_formats` and draws through an sRGB view. Without this view, the picture is too dark.
 - **Web back ends**: Standard enables only the `wgpu` `webgl` feature. Full enables only `webgpu`. Basic uses a 2D canvas and has no `wgpu` dependency.
 - **Display handle**: the window renderer gives the display handle of the window to the `wgpu` instance. EGL on Wayland needs it when the instance starts. The headless renderers have no window, so their instance has no display handle.
-- **No frame from the surface**: if the window surface gives no frame (for example, it is outdated or lost), `WindowedRenderer::render` returns `RenderError::NoSurfaceFrame` with a `SurfaceFrameError`. The window host logs a warning and draws the next frame. If the window cannot be seen (`wgpu` gives `Occluded`), the renderer skips the frame with no error. While winit says that the window is hidden, the window host asks for no frames (see "Window Host" in [ARCHITECTURE.md](ARCHITECTURE.md#window-host)).
+- **No frame from the surface**: if the window surface gives no frame (for example, it is outdated or lost), `WindowedRenderer::render` returns `RenderError::NoSurfaceFrame` with a `SurfaceFrameError`. The window host logs a warning and draws the next frame. Before the first web frame, a lost surface stops startup so that the loader can try the next renderer. If the window cannot be seen (`wgpu` gives `Occluded`), the renderer skips the frame with no error. While winit says that the window is hidden, the window host asks for no frames (see "Window Host" in [ARCHITECTURE.md](ARCHITECTURE.md#window-host)).
 
 ## Display Settings
 
@@ -350,7 +350,7 @@ A laptop with two GPUs can give a web game the weaker GPU. The page asks for the
 
 In headless Chrome on Linux, the first-frame check cleared an offscreen WebGPU texture and a canvas texture to the same known orange. With [Chromium's SwiftShader test flags](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/third_party/blink/web_tests/FlagSpecificConfig), the offscreen readback returned that color. Chrome could not allocate a shared image for the canvas, so the canvas stayed black and its readback returned an abort error. A separate Vulkan attempt returned no adapter.
 
-This experiment found an explicit canvas failure, not a silent black frame after successful presentation. A texture readback alone cannot show what the browser compositor presents. The loader does not use pixel brightness or a timer to infer a renderer failure.
+This experiment found an explicit canvas failure. In a second test, the shipped Full build ran scripts in Chrome on Linux with software WebGPU, but the canvas stayed blank without an error. A submitted frame does not prove that the browser showed it. The loader does not use pixel brightness or a timer to infer a renderer failure. See [ADR 0010](adr/0010-select-the-browser-renderer-before-download.md).
 
 ## Tunable Post-Process Parameters
 
