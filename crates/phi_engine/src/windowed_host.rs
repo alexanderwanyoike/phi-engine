@@ -4,7 +4,7 @@ use phi_core::{App, Vec2};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
 #[cfg(not(target_arch = "wasm32"))]
 use phi_render::DisplaySettings;
-use phi_render::{WindowMode, WindowedRenderer};
+use phi_render::{FrameLimit, WindowMode, WindowedRenderer};
 #[cfg(feature = "live_tools")]
 use phi_rpc::RpcTcpServer;
 use phi_ui::UiViewport;
@@ -45,11 +45,10 @@ pub(crate) struct WindowedHost<L: HostListener> {
     scale_factor: f64,
     focus: FocusPause,
     frames: FrameRequests,
-    /// The display settings that the host applied last.
-    #[cfg(not(target_arch = "wasm32"))]
-    display: DisplaySettings,
     #[cfg(not(target_arch = "wasm32"))]
     pacer: FramePacer,
+    #[cfg(not(target_arch = "wasm32"))]
+    applied_window_mode: WindowMode,
     #[cfg(feature = "live_tools")]
     rpc_server: Option<RpcTcpServer>,
     /// False when only the test hooks step the game.
@@ -79,9 +78,9 @@ impl<L: HostListener> WindowedHost<L> {
             focus: FocusPause::default(),
             frames: FrameRequests::default(),
             #[cfg(not(target_arch = "wasm32"))]
-            display: DisplaySettings::default(),
-            #[cfg(not(target_arch = "wasm32"))]
             pacer: FramePacer::new(None),
+            #[cfg(not(target_arch = "wasm32"))]
+            applied_window_mode: WindowMode::Windowed,
             #[cfg(feature = "live_tools")]
             rpc_server: None,
             #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
@@ -219,7 +218,9 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 #[cfg(not(target_arch = "wasm32"))]
                 self.pace_frame();
                 let now = Instant::now();
-                let dt = (now - self.last_frame).as_secs_f32().clamp(0.001, 0.05);
+                let dt = (now - self.last_frame)
+                    .as_secs_f32()
+                    .clamp(0.001, FrameLimit::LONGEST_FRAME_SECONDS);
                 self.last_frame = now;
 
                 #[cfg(feature = "live_tools")]
@@ -288,7 +289,7 @@ impl<L: HostListener> WindowedHost<L> {
 
     #[cfg(not(target_arch = "wasm32"))]
     fn window_mode(&self) -> WindowMode {
-        self.display.window_mode
+        self.applied_window_mode
     }
 
     /// A page ignores the window mode.
@@ -323,8 +324,8 @@ impl<L: HostListener> WindowedHost<L> {
         self.pacer.wait();
     }
 
-    /// Applies each display setting that changed. The renderer is not ready when the window
-    /// opens, so it gets the vsync setting at each frame, and it changes only for a new value.
+    /// Applies the display settings. The renderer and the pacer change only for a new value,
+    /// so the host keeps a copy only of the window mode.
     fn apply_display_settings(&mut self) {
         let settings = self
             .app
@@ -335,15 +336,13 @@ impl<L: HostListener> WindowedHost<L> {
         if let Some(renderer) = self.renderer.as_mut() {
             renderer.set_vsync(settings.vsync);
         }
-        if settings.frame_limit != self.display.frame_limit {
-            self.pacer.set_limit(settings.frame_limit.per_second());
-        }
-        if settings.window_mode != self.display.window_mode {
+        self.pacer.set_limit(settings.frame_limit.per_second());
+        if settings.window_mode != self.applied_window_mode {
             if let Some(window) = self.window.as_ref() {
                 window.set_fullscreen(fullscreen(window, settings.window_mode));
             }
+            self.applied_window_mode = settings.window_mode;
         }
-        self.display = settings;
     }
 }
 

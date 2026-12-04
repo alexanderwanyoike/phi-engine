@@ -12,9 +12,11 @@ pub struct FrameLimit(Option<NonZeroU32>);
 
 impl FrameLimit {
     pub const NONE: Self = Self(None);
-    /// The window host makes one frame at most 0.05 s long, so a lower limit makes the game
+    /// A lower limit makes frames longer than `LONGEST_FRAME_SECONDS`, so the game would run
     /// slower.
     pub const MIN: u32 = 20;
+    /// The window host counts a longer frame, such as a scene load, as this long.
+    pub const LONGEST_FRAME_SECONDS: f32 = 1.0 / Self::MIN as f32;
 
     /// The frames in each second, or `None` for no limit.
     pub fn per_second(self) -> Option<NonZeroU32> {
@@ -48,7 +50,6 @@ mod tests {
 
     #[test]
     fn a_frame_limit_under_the_minimum_is_an_error() {
-        // The window host makes a frame at most 0.05 s long, so a lower limit slows the game.
         let error = serde_json::from_value::<FrameLimit>(json!(10)).unwrap_err();
 
         assert!(error.to_string().contains("20"), "{error}");
