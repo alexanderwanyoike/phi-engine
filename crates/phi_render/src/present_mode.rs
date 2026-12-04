@@ -1,7 +1,10 @@
 /// The present mode of the window surface for the vsync setting of the player.
 pub(crate) fn present_mode(vsync: bool) -> wgpu::PresentMode {
-    let _ = vsync;
-    todo!()
+    if vsync {
+        wgpu::PresentMode::AutoVsync
+    } else {
+        wgpu::PresentMode::AutoNoVsync
+    }
 }
 
 #[cfg(test)]
