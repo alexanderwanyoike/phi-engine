@@ -273,12 +273,13 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "render_set_display",
-            "description": "Change the display settings of the game window while the game runs. A missing value keeps its setting. The result gives all the display settings. A game of phi run --mcp has no window, so the settings have no effect there.",
+            "description": "Change the display settings of the game window while the game runs: vsync, the frame limit and the window mode. A missing value keeps its setting. The result gives all the display settings. A game of phi run --mcp has no window, so the settings have no effect there.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "vsync": { "type": "boolean", "description": "True waits for each refresh of the display." },
-                    "frame_limit": { "type": "integer", "minimum": 0, "description": "The largest number of frames in each second. 0 removes the limit." }
+                    "frame_limit": { "type": "integer", "minimum": 0, "description": "The largest number of frames in each second. 0 removes the limit." },
+                    "window_mode": { "type": "string", "enum": ["windowed", "borderless", "fullscreen"], "description": "A window, a window with no frame that covers the display, or the display for the game only." }
                 },
                 "additionalProperties": false
             }
