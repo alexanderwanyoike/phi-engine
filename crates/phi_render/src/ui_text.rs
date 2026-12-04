@@ -54,7 +54,7 @@ impl UiText {
         (width, height): (u32, u32),
     ) -> Result<(), UiTextError> {
         self.viewport.update(queue, Resolution { width, height });
-        while self.renderers.len() < ui.draw_list.layers.len() {
+        while self.renderers.len() < ui.layers().count() {
             let first = self.renderers.is_empty();
             let renderer = new_text_renderer(&mut self.atlas, device);
             // Glyphon caches the pipeline by format, multisampling and depth state.
@@ -71,10 +71,10 @@ impl UiText {
             bottom: height as i32,
         };
         let mut result = Ok(());
-        for (layer, renderer) in ui.draw_list.layers.iter().zip(&mut self.renderers) {
+        for ((layer, texts), renderer) in ui.layers().zip(&mut self.renderers) {
             let mut areas = Vec::with_capacity(layer.texts.len());
             for text in &layer.texts {
-                match ui.texts.get(&text.element) {
+                match texts.get(&text.element) {
                     Some(buffer) => areas.push(TextArea {
                         buffer,
                         left: text.rect.x,

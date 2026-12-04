@@ -6,11 +6,11 @@ use phi_scene::{
     Camera2D, Camera3D, DirectionalLight, Environment, Mesh3D, PointLight, PostProcessSettings,
     Sprite2D,
 };
-use phi_ui::{UiDrawList, UiLayout};
+use phi_ui::{UiDrawList, UiFonts, UiLayout, UiViewport};
 
 use crate::{
-    Camera2DDesc, Camera3DDesc, FrameDesc, MeshInstanceDesc, PointLightDesc, SpriteDesc, SunDesc,
-    UiFrameDesc,
+    Camera2DDesc, Camera3DDesc, FrameDesc, FrameStats, FrameStatsOverlay, MeshInstanceDesc,
+    PointLightDesc, SpriteDesc, SunDesc, UiFrameDesc,
 };
 
 impl FrameDesc {
@@ -128,10 +128,38 @@ fn ui(world: &World) -> UiFrameDesc {
             .collect(),
         None => Default::default(),
     };
-    UiFrameDesc { draw_list, texts }
+    let overlay = world
+        .get_resource::<FrameStatsOverlay>()
+        .and_then(FrameStatsOverlay::frame)
+        .cloned();
+    UiFrameDesc {
+        draw_list,
+        texts,
+        overlay,
+    }
+}
+
+fn refresh_overlay(world: &mut World) {
+    let Some(mut overlay) = world.remove_resource::<FrameStatsOverlay>() else {
+        return;
+    };
+    if overlay.visible() {
+        let stats = world.get_resource::<FrameStats>().cloned();
+        let viewport = world
+            .get_resource::<UiViewport>()
+            .copied()
+            .unwrap_or_default();
+        if let (Some(stats), Some(fonts)) = (stats, world.get_resource_mut::<UiFonts>()) {
+            if let Err(error) = overlay.refresh(&stats, &viewport, fonts) {
+                tracing::warn!(%error, "Could not lay out the stats overlay");
+            }
+        }
+    }
+    world.insert_resource(overlay);
 }
 
 pub(crate) fn extract_frame(world: &mut World) {
+    refresh_overlay(world);
     let frame = FrameDesc::extract(world);
     world.insert_resource(frame);
 }

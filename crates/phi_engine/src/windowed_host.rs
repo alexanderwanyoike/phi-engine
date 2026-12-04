@@ -220,7 +220,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             WindowEvent::KeyboardInput { event, .. } => {
                 if let PhysicalKey::Code(code) = event.physical_key {
                     let pressed = event.state == ElementState::Pressed;
-                    key_input(&mut self.app.world, code, pressed);
+                    key_input(&mut self.app.world, code, pressed, event.repeat);
                 }
             }
             WindowEvent::MouseInput { state, button, .. } => {
