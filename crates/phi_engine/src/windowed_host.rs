@@ -3,8 +3,8 @@ use std::sync::Arc;
 use phi_core::{App, Vec2};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
 #[cfg(not(target_arch = "wasm32"))]
-use phi_render::DisplaySettings;
-use phi_render::{FrameLimit, WindowMode, WindowedRenderer};
+use phi_render::{DisplaySettings, WindowMode};
+use phi_render::{FrameLimit, WindowedRenderer};
 #[cfg(feature = "live_tools")]
 use phi_rpc::RpcTcpServer;
 use phi_ui::UiViewport;
@@ -28,7 +28,6 @@ use crate::host_listener::HostListener;
 use crate::key_input::key_input;
 use crate::quit_requested::quit_requested;
 use crate::renderer_start::start_renderer;
-use crate::scaled_size::size_for_scale;
 use crate::window::WindowConfig;
 
 /// Runs a game in a window. The start function of each target makes the window attributes.
@@ -160,23 +159,12 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(new_size) => self.resize(new_size),
-            WindowEvent::ScaleFactorChanged {
-                scale_factor,
-                mut inner_size_writer,
-            } => {
-                let old_size =
-                    PhysicalSize::new(self.window_size.0 as u32, self.window_size.1 as u32);
-                let size = size_for_scale(
-                    old_size,
-                    self.scale_factor,
-                    scale_factor,
-                    self.window_mode(),
-                );
+            // winit chooses the new size: a window keeps its size in logical pixels, and a
+            // fullscreen or maximized window keeps its size. A new size comes in a Resized event,
+            // so the interface gets the new scale now with the size of the window now.
+            WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
                 self.scale_factor = scale_factor;
-                if let Err(err) = inner_size_writer.request_inner_size(size) {
-                    tracing::debug!(%err, "winit did not take the window size for the new scale");
-                }
-                // The next frame draws at the new size, before winit gives the Resized event.
+                let size = PhysicalSize::new(self.window_size.0 as u32, self.window_size.1 as u32);
                 self.resize(size);
             }
             WindowEvent::Focused(focused) => self.focus.set_focused(&mut self.app.world, focused),
@@ -285,17 +273,6 @@ impl<L: HostListener> WindowedHost<L> {
             size.height,
             self.scale_factor as f32,
         );
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    fn window_mode(&self) -> WindowMode {
-        self.applied_window_mode
-    }
-
-    /// A page ignores the window mode.
-    #[cfg(target_arch = "wasm32")]
-    fn window_mode(&self) -> WindowMode {
-        WindowMode::Windowed
     }
 }
 

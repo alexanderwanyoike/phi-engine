@@ -34,7 +34,6 @@ mod replay_input;
 mod request_frame;
 #[cfg(not(target_arch = "wasm32"))]
 mod runner;
-mod scaled_size;
 #[cfg(not(target_arch = "wasm32"))]
 mod scene_files;
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
