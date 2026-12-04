@@ -5,7 +5,7 @@
 /// The process chooses it once, and each renderer makes its own device from
 /// it. Separate instances on separate threads crash the Vulkan loader
 /// 1.4.341 in `vkSetDebugUtilsObjectNameEXT`, and adapter requests on
-/// separate threads at the same time fail in the wgpu 23 EGL back end with
+/// separate threads at the same time failed in the wgpu 23 EGL back end with
 /// `BadAccess` (see `tests/parallel_renderers.rs`). If the process finds
 /// no adapter, it does not try again.
 #[cfg(not(target_arch = "wasm32"))]

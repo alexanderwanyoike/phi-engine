@@ -28,7 +28,6 @@ impl WindowedRenderer {
         let width = size.width.max(1);
         let height = size.height.max(1);
 
-        // EGL on Wayland needs the display handle when the instance starts.
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_with_display_handle(
             Box::new(Arc::clone(&window)),
         ));
