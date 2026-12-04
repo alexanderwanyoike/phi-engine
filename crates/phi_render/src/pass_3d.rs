@@ -7,10 +7,15 @@ use wgpu::util::DeviceExt;
 
 use crate::mesh_gen::{generate_primitive, Vertex3D};
 use crate::pipeline_hdr::HDR_FORMAT;
-use crate::FrameDesc;
+use crate::{FrameDesc, LightList, MAX_FRAME_POINT_LIGHTS, MAX_MESH_POINT_LIGHTS};
 
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const MAX_INSTANCES_3D: usize = 4_096;
+
+// The shader reads the light indices of a mesh from one vec4<u32>, and its light loop stops
+// at 16.
+const _: () = assert!(MAX_MESH_POINT_LIGHTS == 16);
+const LIGHT_INDEX_WORDS: usize = MAX_MESH_POINT_LIGHTS / 4;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -39,9 +44,7 @@ struct Scene3DUniform {
     fog_color: [f32; 4],
     /// x is the fog density. y, z and w are not used.
     fog_params: [f32; 4],
-    point_light_count: u32,
-    _pad: [u32; 3],
-    point_lights: [PointLightGpu; 16],
+    point_lights: [PointLightGpu; MAX_FRAME_POINT_LIGHTS],
 }
 
 #[repr(C)]
@@ -51,6 +54,9 @@ struct MeshInstance3D {
     albedo: [f32; 4],
     emissive_str: [f32; 4],
     pbr_params: [f32; 4],
+    /// The light list of the mesh, with four 8-bit light indices in each word.
+    light_indices: [u32; LIGHT_INDEX_WORDS],
+    light_count: u32,
 }
 
 struct GpuMesh {
@@ -215,6 +221,8 @@ impl Pass3D {
                             6 => Float32x4,
                             7 => Float32x4,
                             8 => Float32x4,
+                            9 => Uint32x4,
+                            10 => Uint32,
                         ],
                     }),
                 ],
@@ -330,19 +338,18 @@ impl Pass3D {
         let mut point_lights = [PointLightGpu {
             pos_radius: [0.0; 4],
             color_intensity: [0.0; 4],
-        }; 16];
+        }; MAX_FRAME_POINT_LIGHTS];
         for (slot, light) in point_lights.iter_mut().zip(&frame.point_lights) {
             *slot = PointLightGpu {
                 pos_radius: [
                     light.position.x,
                     light.position.y,
                     light.position.z,
-                    light.radius,
+                    light.range(),
                 ],
                 color_intensity: [light.color.r, light.color.g, light.color.b, light.intensity],
             };
         }
-        let pl_count = frame.point_lights.len().min(point_lights.len()) as u32;
 
         let dir = sun.direction.normalize_or_zero();
         let uniform = Scene3DUniform {
@@ -354,15 +361,14 @@ impl Pass3D {
             ground_ambient: environment.ground_ambient.to_array(),
             fog_color: environment.fog_color.to_array(),
             fog_params: [environment.fog_density, 0.0, 0.0, 0.0],
-            point_light_count: pl_count,
-            _pad: [0; 3],
             point_lights,
         };
         queue.write_buffer(&self.scene_buf, 0, bytemuck::bytes_of(&uniform));
 
         // Batch 3D mesh instances by primitive shape
         let mut grouped: HashMap<MeshShape3D, Vec<MeshInstance3D>> = HashMap::new();
-        for mesh in &frame.meshes {
+        let light_lists = LightList::for_each_mesh(&frame.meshes, &frame.point_lights);
+        for (mesh, light_list) in frame.meshes.iter().zip(&light_lists) {
             grouped.entry(mesh.shape).or_default().push(MeshInstance3D {
                 model: mesh.transform.to_cols_array_2d(),
                 albedo: mesh.material.albedo.to_array(),
@@ -373,6 +379,8 @@ impl Pass3D {
                     mesh.material.emissive_strength,
                 ],
                 pbr_params: [mesh.material.metallic, mesh.material.roughness, 0.0, 0.0],
+                light_indices: packed_light_indices(light_list),
+                light_count: light_list.indices().len() as u32,
             });
         }
 
@@ -436,5 +444,32 @@ impl Pass3D {
                 rpass.draw_indexed(0..gpu_mesh.index_count, 0, range);
             }
         }
+    }
+}
+
+// The design comes from Godot Engine 4.4-stable (MIT). See THIRD_PARTY.md.
+fn packed_light_indices(light_list: &LightList) -> [u32; LIGHT_INDEX_WORDS] {
+    let mut words = [0; LIGHT_INDEX_WORDS];
+    for (i, &index) in light_list.indices().iter().enumerate() {
+        words[i / 4] |= u32::from(index) << ((i % 4) * 8);
+    }
+    words
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Scene3DUniform;
+
+    #[test]
+    fn the_scene_uniform_has_the_size_of_the_shader_struct() {
+        let module = wgpu::naga::front::wgsl::parse_str(include_str!("shaders/pbr3d.wgsl"))
+            .expect("the 3D shader parses");
+        let (_, scene) = module
+            .global_variables
+            .iter()
+            .find(|(_, variable)| variable.name.as_deref() == Some("scene"))
+            .expect("the 3D shader has the scene uniform");
+        let size = module.types[scene.ty].inner.size(module.to_ctx());
+        assert_eq!(size as usize, std::mem::size_of::<Scene3DUniform>());
     }
 }
