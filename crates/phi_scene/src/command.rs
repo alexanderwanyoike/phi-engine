@@ -6,6 +6,7 @@ use crate::components::{
     Camera2D, Camera3D, Material3D, Mesh3D, MeshShape3D, PointLight, PostProcessSettings, Shape2D,
     Sprite2D,
 };
+use crate::{Environment, EnvironmentPatch};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SpawnEntityArgs {
@@ -125,6 +126,7 @@ pub enum SceneCommand {
         id: u64,
     },
     SetPostProcess(PostProcessPatch),
+    SetEnvironment(EnvironmentPatch),
     SetCamera2D {
         x: Option<f32>,
         y: Option<f32>,
@@ -144,6 +146,7 @@ pub enum SceneCommandResult {
     Updated { id: u64 },
     Despawned { id: u64 },
     PostProcessUpdated(PostProcessSettings),
+    EnvironmentUpdated(Environment),
     Camera2DUpdated(Camera2D),
     Camera3DUpdated(Camera3D),
 }
@@ -342,6 +345,11 @@ pub fn apply_scene_command(
                 pp.contrast = v;
             }
             Ok(SceneCommandResult::PostProcessUpdated(*pp))
+        }
+        SceneCommand::SetEnvironment(patch) => {
+            let environment = world.resource_or_default::<Environment>();
+            patch.apply(environment);
+            Ok(SceneCommandResult::EnvironmentUpdated(*environment))
         }
         SceneCommand::SetCamera2D { x, y, half_height } => {
             let cam = world.resource_or_default::<Camera2D>();

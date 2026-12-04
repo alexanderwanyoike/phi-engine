@@ -3,6 +3,7 @@
 mod command;
 mod components;
 mod environment;
+mod environment_patch;
 mod project_path;
 mod scene_library;
 mod scene_upgrade;
@@ -17,6 +18,7 @@ pub use components::{
     PostProcessSettings, ScriptAttachment, ScriptComponents, Shape2D, Sprite2D,
 };
 pub use environment::Environment;
+pub use environment_patch::EnvironmentPatch;
 pub use project_path::{ProjectPath, ProjectPathError};
 pub use scene_library::{SceneLibrary, SceneLibraryError};
 pub use snapshot::{
