@@ -18,7 +18,6 @@ use thiserror::Error;
 
 #[cfg(not(target_arch = "wasm32"))]
 use crate::project_sources::ProjectSources;
-use crate::web_meta::WebMeta;
 use crate::window::WindowConfig;
 
 /// The name of the manifest file of a project.
@@ -40,6 +39,8 @@ pub enum ProjectError {
         #[source]
         source: toml::de::Error,
     },
+    #[error("remove max_gzip_kb from the [web] table of phi.toml. Web builds have no size limit")]
+    RemovedWebSizeLimit,
     #[error("failed to load entry scene: {0}")]
     Scene(#[from] SceneLoadError),
     #[error("the project has no scene file {0}")]
@@ -125,8 +126,6 @@ pub struct ProjectManifest {
     pub input: InputMap,
     #[serde(default)]
     pub ui: UiMeta,
-    #[serde(default)]
-    pub web: WebMeta,
     #[serde(default)]
     pub display: DisplaySettings,
     #[serde(default)]
@@ -267,10 +266,20 @@ impl LoadedProject {
 }
 
 pub(crate) fn parse_manifest(text: &str) -> Result<ProjectManifest, ProjectError> {
-    toml::from_str(text).map_err(|source| ProjectError::Toml {
+    let error = |source| ProjectError::Toml {
         path: PathBuf::from(MANIFEST_FILE),
         source,
-    })
+    };
+    let table: toml::Table = toml::from_str(text).map_err(error)?;
+    if table
+        .get("web")
+        .and_then(toml::Value::as_table)
+        .is_some_and(|web| web.contains_key("max_gzip_kb"))
+    {
+        return Err(ProjectError::RemovedWebSizeLimit);
+    }
+    // Parse from the original text so errors in other settings retain their source locations.
+    toml::from_str(text).map_err(error)
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
