@@ -125,3 +125,44 @@ fn glyph_color(color: UiColor) -> Color {
     let byte = |channel: f32| (channel.clamp(0.0, 1.0) * 255.0).round() as u8;
     Color::rgba(byte(color.r), byte(color.g), byte(color.b), byte(color.a))
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+    use phi_ui::{DrawLayer, ElementId};
+
+    #[test]
+    fn warming_text_creates_one_pipeline_and_new_layers_reuse_it() {
+        let adapter =
+            crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("a headless GPU adapter");
+        let caps = crate::RenderCaps::from_adapter(adapter, Some(crate::RenderLevel::Standard))
+            .expect("Standard capabilities");
+        let (device, queue) = pollster::block_on(
+            adapter.request_device(&crate::gpu::device_descriptor("text_pipeline_test", &caps)),
+        )
+        .expect("headless GPU device");
+        let live_pipelines = || device.get_internal_counters().hal.render_pipelines.read();
+        assert_eq!(live_pipelines(), 0, "the new device has no render pipeline");
+
+        let mut text = UiText::new(&device, &queue, wgpu::TextureFormat::Rgba8UnormSrgb);
+        assert_eq!(live_pipelines(), 1, "warm-up creates the text pipeline");
+
+        let mut ui = UiFrameDesc::default();
+        ui.draw_list.layers = (0..3)
+            .map(|index| DrawLayer {
+                layer: ElementId(index as u32),
+                order: index,
+                shapes: Vec::new(),
+                texts: Vec::new(),
+            })
+            .collect();
+        text.prepare(&device, &queue, &ui, &mut UiFonts::new(), (160, 100))
+            .expect("text preparation");
+        assert_eq!(
+            text.renderers.len(),
+            3,
+            "two additional layers get renderers"
+        );
+        assert_eq!(live_pipelines(), 1, "all layers use the warmed pipeline");
+    }
+}
