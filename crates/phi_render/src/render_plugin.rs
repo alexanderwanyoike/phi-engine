@@ -1,4 +1,6 @@
-use phi_core::{App, Plugin};
+use phi_core::{App, Plugin, Stage};
+
+use crate::extract::extract_frame;
 
 /// Adds the extract step, a `PostUpdate` system that writes the `FrameDesc` resource of each
 /// frame. Add it after the plugins whose `PostUpdate` systems change what the frame shows,
@@ -10,5 +12,7 @@ impl Plugin for RenderPlugin {
         "phi_render"
     }
 
-    fn build(&self, _app: &mut App) {}
+    fn build(&self, app: &mut App) {
+        app.add_system(Stage::PostUpdate, extract_frame);
+    }
 }
