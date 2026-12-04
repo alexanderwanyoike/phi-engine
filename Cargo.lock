@@ -2300,6 +2300,7 @@ dependencies = [
  "softbuffer",
  "thiserror 2.0.21",
  "tiny-skia",
+ "tracing",
  "wasm-bindgen",
  "web-sys",
  "winit",

@@ -14,15 +14,20 @@ pub(crate) fn draw(
     mut fonts: Option<&mut UiFonts>,
     cache: &mut SwashCache,
 ) -> Result<(), CpuRenderError> {
+    let mut result = Ok(());
     for (layer, texts) in ui.layers() {
         for shape in &layer.shapes {
             draw_shape(picture, shape);
         }
         for area in &layer.texts {
-            let fonts = fonts.as_deref_mut().ok_or(CpuRenderError::NoFonts)?;
-            let buffer = texts
-                .get(&area.element)
-                .ok_or(CpuRenderError::MissingText(area.element))?;
+            let Some(fonts) = fonts.as_deref_mut() else {
+                result = result.and(Err(CpuRenderError::NoFonts));
+                break;
+            };
+            let Some(buffer) = texts.get(&area.element) else {
+                result = result.and(Err(CpuRenderError::MissingText(area.element)));
+                continue;
+            };
             let color = glyph_color(area.color);
             for run in buffer.layout_runs() {
                 for glyph in run.glyphs {
@@ -41,7 +46,7 @@ pub(crate) fn draw(
             }
         }
     }
-    Ok(())
+    result
 }
 
 fn draw_shape(picture: &mut Pixmap, shape: &UiShape) {
