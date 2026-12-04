@@ -9,8 +9,11 @@ pub(crate) fn size_for_scale(
     new_scale: f64,
     mode: WindowMode,
 ) -> PhysicalSize<u32> {
-    let _ = (size, old_scale, new_scale, mode);
-    todo!()
+    match mode {
+        // The window keeps its size for the player, so it has more pixels at a larger scale.
+        WindowMode::Windowed => size.to_logical::<f64>(old_scale).to_physical(new_scale),
+        WindowMode::Borderless | WindowMode::Fullscreen => size,
+    }
 }
 
 #[cfg(test)]
