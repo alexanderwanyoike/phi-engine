@@ -1174,6 +1174,62 @@ mod tests {
     }
 
     #[test]
+    fn the_public_pipeline_keeps_a_filterable_scene_with_a_float_output() {
+        let adapter =
+            crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("a headless GPU adapter");
+        let caps = crate::RenderCaps::from_adapter(adapter, Some(RenderLevel::Standard))
+            .expect("Standard capabilities");
+        let mut desc = crate::gpu::device_descriptor("float_output_test", &caps);
+        let format = if adapter
+            .features()
+            .contains(wgpu::Features::FLOAT32_BLENDABLE)
+        {
+            desc.required_features = wgpu::Features::FLOAT32_BLENDABLE;
+            wgpu::TextureFormat::Rgba32Float
+        } else {
+            wgpu::TextureFormat::Rgba16Float
+        };
+        let (device, queue) =
+            pollster::block_on(adapter.request_device(&desc)).expect("headless GPU device");
+        let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
+        let mut pipeline = HdrPipeline::new(&device, &queue, format, 16, 16);
+        let output = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("float output"),
+            size: wgpu::Extent3d {
+                width: 16,
+                height: 16,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+        });
+        let mut frame = FrameDesc::extract(&phi_core::World::new());
+        frame.post.bloom_enabled = false;
+        pipeline.render(
+            &device,
+            &queue,
+            &frame,
+            None,
+            &output.create_view(&Default::default()),
+        );
+        let error = pollster::block_on(scope.pop());
+        assert!(
+            error.is_none(),
+            "a float output must not require float scene filtering: {error:?}"
+        );
+        assert_eq!(pipeline.output_format(), format);
+        assert_eq!(
+            pipeline.targets._scene_texture.format(),
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+            "the Standard intermediate remains eight-bit"
+        );
+    }
+
+    #[test]
     fn standard_uses_an_eight_bit_scene_and_smaller_bloom_targets() {
         let adapter =
             crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("a headless GPU adapter");
