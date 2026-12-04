@@ -57,9 +57,9 @@ Full solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `phi_re
 
 ## Standard: One Forward Scene Pass
 
-Standard draws the sky, 3D meshes and 2D sprites in one render pass. Each scene fragment applies the same ACES tone map and exposure as Full. The color target has 8 bits per channel and is sRGB. With bloom off, each fragment also applies color grading and vignette, then writes directly to the output.
+Standard draws the sky, 3D meshes and 2D sprites in one render pass. Each scene fragment applies the same ACES tone map and exposure as Full. The color target has 8 bits per channel and is sRGB. With bloom off or at zero intensity, each fragment also applies color grading and vignette, then writes directly to an 8-bit output. For other output formats, the scene pass writes to an 8-bit texture and the composite pass writes to the output.
 
-With bloom on, the scene pass writes to a sampleable 8-bit texture before color grading. The first bloom target is one quarter of the scene width and height (half the corresponding Full dimensions). It uses four levels instead of five, with the same soft-knee threshold and downsample and upsample filters. The threshold and knee are mapped through the ACES curve and exposure before the filter. The composite pass adds bloom to the scene color, then applies color grading and vignette. It does not apply the tone map again.
+With bloom on, the scene pass writes to a sampleable 8-bit texture before color grading. The first bloom target is one quarter of the scene width and height (half the corresponding Full dimensions). It uses four levels instead of five, with the same soft-knee threshold and downsample and upsample filters. The threshold and knee are mapped through the ACES curve and exposure before the filter. The composite pass adds bloom to the scene color and limits the result to the display range before color grading and vignette. It does not apply the tone map again.
 
 | Property | Full | Standard |
 | :--- | :--- | :--- |
@@ -68,7 +68,7 @@ With bloom on, the scene pass writes to a sampleable 8-bit texture before color 
 | First bloom target | Half the scene width and height | One quarter of the scene width and height |
 | Bloom levels | 5 | 4 |
 
-The forward tonemap design comes from [Godot 4.4 Compatibility](https://github.com/godotengine/godot/blob/4.4-stable/drivers/gles3/shaders/scene.glsl) (MIT). Godot applies a separate tone map when glow is enabled. Phi keeps the tone map in the scene fragments with or without bloom. An 8-bit scene cannot keep HDR light energy or blend translucent sprites before the tone map. Thus Standard has weaker halos on very bright objects and can have differences in translucent colors. Full keeps the wider HDR range and stronger bloom.
+The forward tonemap design comes from [Godot 4.4 Compatibility](https://github.com/godotengine/godot/blob/4.4-stable/drivers/gles3/shaders/scene.glsl) (MIT). Godot applies a separate tone map when glow is enabled. Phi keeps the tone map in the scene fragments with or without bloom. An 8-bit scene cannot keep HDR light energy or blend translucent sprites before the tone map. Thus Standard has weaker halos on very bright objects. With active bloom, grading runs after sprites blend, not inside each fragment. This can change translucent colors when bloom is switched on, even if the scene has no bright area. Full keeps the wider HDR range and stronger bloom.
 
 Both levels draw the interface after the scene and bloom. UI colors do not go through the scene tone map or bloom.
 
