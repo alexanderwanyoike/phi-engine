@@ -328,7 +328,6 @@ impl Pass3D {
             pos_radius: [0.0; 4],
             color_intensity: [0.0; 4],
         }; 16];
-        let mut pl_count = 0u32;
         for (slot, light) in point_lights.iter_mut().zip(&frame.point_lights) {
             *slot = PointLightGpu {
                 pos_radius: [
@@ -339,8 +338,8 @@ impl Pass3D {
                 ],
                 color_intensity: [light.color.r, light.color.g, light.color.b, light.intensity],
             };
-            pl_count += 1;
         }
+        let pl_count = frame.point_lights.len().min(point_lights.len()) as u32;
 
         let dir = sun.direction.normalize_or_zero();
         let uniform = Scene3DUniform {
