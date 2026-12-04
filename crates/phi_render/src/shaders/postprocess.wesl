@@ -1,4 +1,4 @@
-import super::color_grading::{PostProcessUniform, tone_and_grade};
+import super::color_grading::{PostProcessUniform, grade_display_color, tone_and_grade};
 
 @group(0) @binding(0)
 var scene_tex: texture_2d<f32>;
@@ -39,5 +39,5 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     @if(full_level)
     return vec4<f32>(tone_and_grade(color, in.uv, pp), 1.0);
     @else
-    return vec4<f32>(color, 1.0);
+    return vec4<f32>(grade_display_color(color, in.uv, pp), 1.0);
 }

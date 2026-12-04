@@ -1,5 +1,5 @@
 @if(!full_level)
-import super::color_grading::{PostProcessUniform, tone_and_grade};
+import super::color_grading::{PostProcessUniform, aces_tonemap, grade_display_color};
 
 @if(!full_level)
 @group(1) @binding(0)
@@ -10,6 +10,11 @@ var<uniform> forward_pp: PostProcessUniform;
 fn scene_color(rgb: vec3<f32>, alpha: f32, position: vec2<f32>) -> vec4<f32> {
     @if(full_level)
     return vec4<f32>(rgb, alpha);
-    @else
-    return vec4<f32>(tone_and_grade(rgb, position / forward_pp.target_size, forward_pp), alpha);
+    @else {
+        let color = aces_tonemap(rgb * forward_pp.exposure);
+        if (forward_pp.bloom_enabled > 0.5) {
+            return vec4<f32>(color, alpha);
+        }
+        return vec4<f32>(grade_display_color(color, position / forward_pp.target_size, forward_pp), alpha);
+    }
 }
