@@ -24,6 +24,9 @@ impl DisplayPatch {
         if let Some(limit) = self.frame_limit {
             settings.frame_limit = NonZeroU32::new(limit);
         }
+        if let Some(mode) = self.window_mode {
+            settings.window_mode = mode;
+        }
     }
 }
 
