@@ -78,3 +78,68 @@ impl PipelineCatalog {
         self.pipelines_made_during_play
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_new_pipelines_after_warmup_increase_the_count() {
+        let adapter =
+            crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("a headless GPU adapter");
+        let caps = crate::RenderCaps::from_adapter(adapter, Some(RenderLevel::Standard))
+            .expect("Standard capabilities");
+        let (device, _) = pollster::block_on(adapter.request_device(
+            &crate::gpu::device_descriptor("pipeline_catalog_test", &caps),
+        ))
+        .expect("headless GPU device");
+        let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: None,
+            source: wgpu::ShaderSource::Wgsl(
+                "@vertex fn vs() -> @builtin(position) vec4f { return vec4f(0.0); }
+                 @fragment fn fs() -> @location(0) vec4f { return vec4f(1.0); }"
+                    .into(),
+            ),
+        });
+        let descriptor = wgpu::RenderPipelineDescriptor {
+            label: None,
+            layout: None,
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs"),
+                buffers: &[],
+                compilation_options: Default::default(),
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs"),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format,
+                    blend: None,
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+                compilation_options: Default::default(),
+            }),
+            primitive: Default::default(),
+            depth_stencil: None,
+            multisample: Default::default(),
+            multiview_mask: None,
+            cache: None,
+        };
+        let mut catalog = PipelineCatalog::new(RenderLevel::Standard, format);
+        let warm = catalog.render_pipeline(PipelinePass::Grid, &device, &descriptor);
+        catalog.finish_warmup();
+
+        let reused = catalog.render_pipeline(PipelinePass::Grid, &device, &descriptor);
+        assert_eq!(warm, reused, "the catalog reuses a warm pipeline");
+        assert_eq!(catalog.pipelines_made_during_play(), 0);
+
+        let new = catalog.render_pipeline(PipelinePass::Sprite, &device, &descriptor);
+        assert_ne!(new, warm, "a different pass needs its own pipeline");
+        assert_eq!(catalog.pipelines_made_during_play(), 1);
+        let reused = catalog.render_pipeline(PipelinePass::Sprite, &device, &descriptor);
+        assert_eq!(reused, new);
+        assert_eq!(catalog.pipelines_made_during_play(), 1);
+    }
+}

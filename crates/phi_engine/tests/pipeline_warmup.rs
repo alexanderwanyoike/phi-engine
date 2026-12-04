@@ -41,6 +41,11 @@ fn lampwarden_makes_no_pipelines_in_sixty_seconds_of_play() {
                 .expect("draw the running game");
         });
         assert_eq!(
+            renderer.ui_status().text_error(),
+            None,
+            "could not draw the text during frame {tick}"
+        );
+        assert_eq!(
             renderer.frame_stats().pipelines_made_during_play,
             0,
             "created a pipeline during frame {tick}"
