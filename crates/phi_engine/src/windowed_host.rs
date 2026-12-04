@@ -150,12 +150,10 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             .forced();
         start_renderer(Arc::clone(&window), self.proxy.clone(), forced);
         self.window = Some(window);
-        if let Err(err) = self.resize(size) {
-            self.handle_graphics_failure(event_loop, err);
-            return;
-        }
+        let initialized = self.resize(size);
         #[cfg(not(target_arch = "wasm32"))]
-        if let Err(err) = self.apply_display_settings() {
+        let initialized = initialized.and_then(|()| self.apply_display_settings());
+        if let Err(err) = initialized {
             self.handle_graphics_failure(event_loop, err);
         }
     }
