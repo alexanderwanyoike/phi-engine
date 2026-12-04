@@ -89,7 +89,7 @@ fn screenshot_adapter() -> Option<wgpu::Adapter> {
         if let Err(error) =
             pollster::block_on(adapter.request_device(&metal_probe_descriptor(adapter.limits())))
         {
-            println!("Metal could not open a default device: {error}. Only Basic screenshot checks run on this host.");
+            println!("Metal could not open a device with Standard limits: {error}. Only Basic screenshot checks run on this host.");
             return None;
         }
     }
@@ -109,8 +109,12 @@ fn screenshot_adapter() -> Option<wgpu::Adapter> {
     Some(adapter)
 }
 
-fn metal_probe_descriptor(_adapter_limits: wgpu::Limits) -> wgpu::DeviceDescriptor<'static> {
-    wgpu::DeviceDescriptor::default()
+fn metal_probe_descriptor(adapter_limits: wgpu::Limits) -> wgpu::DeviceDescriptor<'static> {
+    wgpu::DeviceDescriptor {
+        required_limits: crate::gpu::required_limits(RenderLevel::Standard, adapter_limits)
+            .expect("Standard has GPU device limits"),
+        ..Default::default()
+    }
 }
 
 #[test]
