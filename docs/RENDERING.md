@@ -54,16 +54,38 @@ Phi Engine solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `
 └────────────────────────────────────────────────────────────────┘
 ```
 
+## Frame Description
+
+The renderer does not read the ECS world. The extract step reads the world and writes one `FrameDesc` resource, and the renderer draws only that `FrameDesc`. Thus the tests, the editor and a later renderer with no GPU have one place to see what a frame shows.
+
+```mermaid
+flowchart LR
+    W[ECS world] --> X[Extract step in PostUpdate]
+    X --> F[FrameDesc resource]
+    F --> H[Window host or capture]
+    U[UiFonts resource] --> H
+    H --> R[HdrPipeline]
+```
+
+- **Extract step**: `RenderPlugin` adds `FrameDesc::extract` to `PostUpdate`. The systems of a stage run in the order that the plugins add them, so add `RenderPlugin` after `UiPlugin`. Then the frame has the draw list of the same tick. The project loader adds it last.
+- **Contents**: the 2D camera, the 3D camera, the environment (the clear colour, the sky colours and the ambient light), the sun, the point lights, the visible meshes, the visible sprites, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun or no post-process settings gets the defaults of `phi_scene`. Meshes, sprites and point lights with no transform are not in the frame.
+- **Order**: the sprites are in draw order, from the lowest `z` to the highest. A stable sort keeps the order of the world for sprites with the same `z`. The meshes and the point lights are in the order of the world. The 3D pass uses the first 16 point lights.
+- **No GPU types**: `FrameDesc` holds plain values, `glam` matrices and `cosmic_text` buffers. The tests in `crates/phi_render/tests/frame_desc.rs` build small worlds and check the frame with no GPU.
+- **Shared text**: `UiLayout` keeps each shaped text in an `Arc`. The frame holds the same `Arc`, so the extract step copies no text.
+- **Fonts**: `glyphon` needs `&mut FontSystem` to add glyphs to its atlas, so the fonts are not part of the frame. The renderers take a `FrameDesc` and the `UiFonts` as two values. `with_frame` lends a renderer the `FrameDesc` resource and the fonts of the world. The window host uses it for each frame.
+- **Captures**: `render.capture`, `phi run --screenshot` and the `capture()` test hook use `with_current_frame`. It extracts the frame of the world as it is now, because an RPC request, an MCP tool or a test hook can change the world between two ticks, and the MCP mode does not tick until a tool steps it.
+- **World access**: in `phi_render`, only `extract.rs` and `with_frame.rs` use `World`. The passes, `HdrPipeline`, `HeadlessRenderer` and `WindowedRenderer` do not.
+
 ## Interface Pass
 
-`ui_pass.rs` draws the `UiDrawList` resource of `phi_ui` after the composite pass. The windowed and the headless renderers use the same pass, so `phi run --screenshot` and `render.capture` show the interface.
+`ui_pass.rs` draws the interface draw list of the `FrameDesc` after the composite pass. The windowed and the headless renderers use the same pass, so `phi run --screenshot` and `render.capture` show the interface.
 
 - **Load, not clear**: the pass loads the output picture and draws over it. If the draw list has no shapes and no text, the pass does not start.
 - **Layers**: the pass draws the layers in the order of the draw list. Each layer is one instanced draw of its shapes, and then the text of that layer. Thus a later layer covers the shapes and the text of an earlier layer.
 - **Shapes**: `shaders/ui_shapes.wgsl` draws rounded rectangles, outlines, circles, diamonds, triangles, check marks and the left and right arrows of a choice with signed distance functions. The distances are in physical pixels, so each edge is soft for one pixel at each window size.
 - **Buffer**: all the shapes of a frame go into one instance vertex buffer. When a frame has more shapes than the buffer holds, the pass makes a larger buffer with the next power of two. The pass has no shape limit. `phi_ui` limits the number of elements.
 - **Colors**: interface colors are sRGB values, as in CSS. `UiColor::to_linear` changes them to linear values, and the sRGB output changes them back. Thus `#D98A4E` in the draw list is `#D98A4E` in the picture. The GPU blends in linear values, so a color that is not opaque and the soft edges of a shape blend in linear light. CSS blends in sRGB values, so these pixels are a little different from a browser.
-- **Text**: `ui_text.rs` draws text with `glyphon` 0.12 (MIT, Apache 2.0 or Zlib). Each layer has its own `glyphon` `TextRenderer`, because one renderer keeps the glyphs of only one `prepare` call. The pass does not shape text. It takes the shaped `cosmic_text::Buffer` of each text element from `UiLayout::text` and the `FontSystem` from `UiFonts` (see "Interface Text" below).
+- **Text**: `ui_text.rs` draws text with `glyphon` 0.12 (MIT, Apache 2.0 or Zlib). Each layer has its own `glyphon` `TextRenderer`, because one renderer keeps the glyphs of only one `prepare` call. The pass does not shape text. It takes the shaped `cosmic_text::Buffer` of each text element from the frame, which shares the buffers of `UiLayout::text`, and the `FontSystem` from the `UiFonts` that the renderer gets with the frame (see "Interface Text" below).
 - **Text colors**: the text color is an sRGB value, as for the shapes. `glyphon` changes it to a linear value for the sRGB output.
 - **WebGL2**: the pass uses one uniform buffer and one instance vertex buffer. It uses no storage buffers. On GLES and WebGL2, `wgpu` gives the first instance of each layer through the vertex buffer offset.
 
@@ -73,11 +95,11 @@ Phi Engine solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `
 - **Font errors**: `phi_ui` reads no files. `LoadedProject::from_sources` takes the bytes of the font files by their paths in the project, as it takes the scene text. On the desktop, `LoadedProject::load` reads the fonts of `phi.toml` from files. If a font file is missing or cannot be read, the project does not start, and the error gives the path and the cause. If a file has no font in it, the error gives its path. The web start gives no font files yet, so a font in `phi.toml` stops a web game with the `missing-file` error. Until the web build adds the font files, web games use only Hanken Grotesk.
 - **Sizes**: text has three size tokens. `body` letters are 18 UI units high, `heading` letters are 1.35 times that, and `title` letters are 1.8 times that. The letter height is the cap height in the font file, so the font size is the letter height divided by the cap height. Thus `body` letters are 18 pixels high at 1920x1080 and 36 pixels high at 3840x2160. The text scale of the player multiplies all three sizes. `body` uses Regular, and `heading` and `title` use SemiBold.
 - **Layout**: a taffy measure function shapes each text element with `cosmic-text` and gives taffy its size. Text wraps at words in the width that the layout gives it, and a line break starts a new line.
-- **Atlas errors**: `glyphon` makes the glyph atlas larger when it is full, up to the largest texture of the GPU. If the atlas cannot become larger, the text of that layer does not draw, and the other layers still draw. The renderer logs the error once and keeps it in the `UiStatus` resource of `phi_ui`. After a frame that draws all its text, `UiStatus` has no text error, and the renderer logs the next error again.
-- **Other text errors**: a text area with no shaped text in `UiLayout` does not draw, and the other text areas still draw. Text in the draw list when the world has no `UiFonts` or no `UiLayout` does not draw. Each one is a text error in `UiStatus`.
+- **Atlas errors**: `glyphon` makes the glyph atlas larger when it is full, up to the largest texture of the GPU. If the atlas cannot become larger, the text of that layer does not draw, and the other layers still draw. The renderer logs the error once and keeps it in its own `UiStatus` (`HeadlessRenderer::ui_status()`). After a frame that draws all its text, the status has no text error, and the renderer logs the next error again.
+- **Other text errors**: a text area with no shaped text in the frame does not draw, and the other text areas still draw. Text in the draw list when the renderer gets no `UiFonts` does not draw. Each one is a text error in the status of the renderer.
 - **One version**: `phi_ui` and `glyphon` must use the same `cosmic-text` version. [ADR 0006](adr/0006-one-cosmic-text-version.md) gives the reason.
 - **Font license**: Hanken Grotesk uses the SIL Open Font License 1.1. `crates/phi_ui/fonts/OFL.txt` is next to the font files. A game can include the fonts, but the fonts must not be sold alone.
-- **`&mut World`**: `glyphon` needs `&mut FontSystem` to prepare text. Thus `HeadlessRenderer::render_to_rgba8`, `render_to_png`, `render_to_png_bytes`, `WindowedRenderer::render` and `HdrPipeline::render_world` take `&mut World`.
+- **`&mut UiFonts`**: `glyphon` needs `&mut FontSystem` to prepare text. Thus `HeadlessRenderer::render_to_rgba8`, `render_to_png`, `render_to_png_bytes`, `WindowedRenderer::render`, `WindowedRenderer::capture` and `HdrPipeline::render` take `Option<&mut UiFonts>` next to the `FrameDesc`.
 
 ### Screenshots at a Size
 
@@ -85,7 +107,7 @@ Phi Engine solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `
 
 ### Frames from a Window
 
-`WindowedRenderer::capture` draws the world into a texture of the window size, and reads the texture back from the GPU as a PNG file, as `HeadlessRenderer::render_to_png_bytes` does. A browser screenshot of a GPU canvas is not reliable, so the `capture()` test hook of `phi_web` uses it. In a browser, the GPU copy is ready at the submit of a later frame, so the function gives the file to a callback. The readback (`readback.rs`) takes 8-bit RGBA and BGRA frames, and gives RGBA pixels.
+`WindowedRenderer::capture` draws a `FrameDesc` into a texture of the window size, and reads the texture back from the GPU as a PNG file, as `HeadlessRenderer::render_to_png_bytes` does. A browser screenshot of a GPU canvas is not reliable, so the `capture()` test hook of `phi_web` uses it. In a browser, the GPU copy is ready at the submit of a later frame, so the function gives the file to a callback. The readback (`readback.rs`) takes 8-bit RGBA and BGRA frames, and gives RGBA pixels.
 
 ## Frame Work on the Web
 
