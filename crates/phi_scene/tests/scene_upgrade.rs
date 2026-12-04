@@ -134,3 +134,44 @@ fn a_value_with_the_wrong_type_gives_its_path_in_the_scene() {
 
     assert!(error.contains("environment.fog_density"), "{error}");
 }
+
+#[test]
+fn a_version_2_scene_with_the_sky_in_its_camera_is_an_error() {
+    let error = serde_json::from_str::<SceneDocument>(
+        r#"{
+            "version": 2,
+            "camera3d": {
+                "position": [0.0, 13.0, 12.3],
+                "target": [0.0, 0.0, 1.3],
+                "up": [0.0, 1.0, 0.0],
+                "fov_y_degrees": 38.0,
+                "near": 0.1,
+                "far": 80.0,
+                "sky_zenith": { "r": 0.012, "g": 0.016, "b": 0.026, "a": 1.0 }
+            }
+        }"#,
+    )
+    .unwrap_err()
+    .to_string();
+
+    assert!(error.contains("sky_zenith"), "{error}");
+}
+
+#[test]
+fn a_version_2_scene_with_the_ambient_light_in_its_sun_is_an_error() {
+    let error = serde_json::from_str::<SceneDocument>(
+        r#"{
+            "version": 2,
+            "directional_light": {
+                "direction": [0.5, -0.75, -0.4],
+                "color": { "r": 0.62, "g": 0.7, "b": 0.82, "a": 1.0 },
+                "intensity": 1.0,
+                "sky_ambient": { "r": 0.17, "g": 0.19, "b": 0.215, "a": 1.0 }
+            }
+        }"#,
+    )
+    .unwrap_err()
+    .to_string();
+
+    assert!(error.contains("sky_ambient"), "{error}");
+}
