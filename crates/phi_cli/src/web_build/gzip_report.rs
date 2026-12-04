@@ -53,3 +53,35 @@ impl fmt::Display for GzipReport {
         write!(f, "{:>12}  Total", kilobytes(self.total()))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_download_report_lists_both_levels_without_the_other_engine() {
+        let report = GzipReport {
+            sizes: [
+                ("phi_web.js", 100),
+                ("phi_web_bg.wasm", 1900),
+                ("full/phi_web.js", 100),
+                ("full/phi_web_bg.wasm", 900),
+                ("files.json", 100),
+                ("game/scripts.js", 400),
+            ]
+            .into_iter()
+            .map(|(name, bytes)| (name.to_owned(), bytes))
+            .collect(),
+        };
+        let text = report.to_string();
+        assert!(
+            text.lines().any(|line| line.trim() == "1.5 kB  Full total"),
+            "Full must include the shared files but not Standard: {text}"
+        );
+        assert!(
+            text.lines()
+                .any(|line| line.trim() == "2.5 kB  Standard total"),
+            "Standard must include the shared files but not Full: {text}"
+        );
+    }
+}
