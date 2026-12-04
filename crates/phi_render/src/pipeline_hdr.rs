@@ -1,11 +1,11 @@
 use bytemuck::{Pod, Zeroable};
-use phi_core::{Time, Transform2D, World};
-use phi_scene::{Camera2D, PostProcessSettings, Sprite2D};
+use phi_core::World;
 use phi_ui::UiStatus;
 use wgpu::util::DeviceExt;
 
 use crate::pass_3d::{Pass3D, DEPTH_FORMAT};
 use crate::ui_pass::UiPass;
+use crate::FrameDesc;
 
 pub const HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const BLOOM_MIP_COUNT: usize = 5;
@@ -639,18 +639,9 @@ impl HdrPipeline {
         world: &mut World,
         output_view: &wgpu::TextureView,
     ) {
-        let camera = world
-            .get_resource::<Camera2D>()
-            .copied()
-            .unwrap_or_default();
-        let pp = world
-            .get_resource::<PostProcessSettings>()
-            .copied()
-            .unwrap_or_default();
-        let elapsed = world
-            .get_resource::<Time>()
-            .map(|t| t.elapsed as f32)
-            .unwrap_or(0.0);
+        let frame = FrameDesc::extract(world);
+        let camera = &frame.camera_2d;
+        let pp = &frame.post;
 
         let aspect = self.targets.width as f32 / self.targets.height.max(1) as f32;
         let half_h = camera.half_height.max(0.5);
@@ -662,7 +653,7 @@ impl HdrPipeline {
             bytemuck::bytes_of(&Camera2DUniform {
                 view_pos: [camera.position.x, camera.position.y],
                 half_size: [half_w, half_h],
-                time: elapsed,
+                time: frame.time,
                 _pad: [0.0; 3],
             }),
         );
@@ -696,31 +687,24 @@ impl HdrPipeline {
             }),
         );
 
-        let mut instances: Vec<SpriteInstance> = Vec::new();
-        for (entity, sprite) in world.query::<Sprite2D>() {
-            if !sprite.visible {
-                continue;
-            }
-            let Some(tr) = world.get_component::<Transform2D>(entity) else {
-                continue;
-            };
-            instances.push(SpriteInstance {
-                pos_rot_z: [tr.position.x, tr.position.y, tr.rotation, tr.z],
-                scale_shape_em: [
-                    tr.scale.x,
-                    tr.scale.y,
-                    sprite.shape.as_u32() as f32,
-                    sprite.emissive,
-                ],
-                color: sprite.color.to_array(),
-            });
-        }
-        instances.sort_by(|a, b| {
-            a.pos_rot_z[3]
-                .partial_cmp(&b.pos_rot_z[3])
-                .unwrap_or(std::cmp::Ordering::Equal)
-        });
-        instances.truncate(MAX_SPRITES);
+        let instances: Vec<SpriteInstance> = frame
+            .sprites
+            .iter()
+            .take(MAX_SPRITES)
+            .map(|sprite| {
+                let tr = &sprite.transform;
+                SpriteInstance {
+                    pos_rot_z: [tr.position.x, tr.position.y, tr.rotation, tr.z],
+                    scale_shape_em: [
+                        tr.scale.x,
+                        tr.scale.y,
+                        sprite.shape.as_u32() as f32,
+                        sprite.emissive,
+                    ],
+                    color: sprite.color.to_array(),
+                }
+            })
+            .collect();
         if !instances.is_empty() {
             queue.write_buffer(&self.instance_buf, 0, bytemuck::cast_slice(&instances));
         }
@@ -748,10 +732,11 @@ impl HdrPipeline {
             let load_op = if has_3d {
                 wgpu::LoadOp::Load
             } else {
+                let clear = frame.environment.clear_color;
                 wgpu::LoadOp::Clear(wgpu::Color {
-                    r: camera.clear_color.r as f64,
-                    g: camera.clear_color.g as f64,
-                    b: camera.clear_color.b as f64,
+                    r: clear.r as f64,
+                    g: clear.g as f64,
+                    b: clear.b as f64,
                     a: 1.0,
                 })
             };
