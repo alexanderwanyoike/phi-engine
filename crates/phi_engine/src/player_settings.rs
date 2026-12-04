@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use etcetera::base_strategy::BaseStrategy;
 use phi_core::World;
 use phi_render::{DisplayPatch, DisplaySettings};
 use serde::Deserialize;
@@ -38,6 +39,22 @@ impl PlayerSettings {
         self.display
             .apply(world.resource_or_default::<DisplaySettings>());
     }
+}
+
+/// Applies the settings file of the player to the settings of `phi.toml` in the world. A user
+/// with no home folder has no settings file.
+pub(crate) fn apply_player_settings(
+    world: &mut World,
+    game_name: &str,
+) -> Result<(), ProjectError> {
+    let Ok(folders) = etcetera::base_strategy::choose_native_strategy() else {
+        tracing::debug!("The user has no home folder, so the game reads no settings file");
+        return Ok(());
+    };
+    let file = player_settings_file(&folders.config_dir(), game_name);
+    tracing::info!(path = %file.display(), "Reading the settings file of the player");
+    PlayerSettings::read(&file)?.apply(world);
+    Ok(())
 }
 
 /// The settings file of the player of a game, in the configuration folder of the user, as
