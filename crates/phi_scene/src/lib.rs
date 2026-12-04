@@ -2,8 +2,10 @@
 
 mod command;
 mod components;
+mod environment;
 mod project_path;
 mod scene_library;
+mod scene_upgrade;
 mod snapshot;
 
 pub use command::{
@@ -14,6 +16,7 @@ pub use components::{
     Camera2D, Camera3D, DirectionalLight, Material3D, Mesh3D, MeshShape3D, PointLight,
     PostProcessSettings, ScriptAttachment, ScriptComponents, Shape2D, Sprite2D,
 };
+pub use environment::Environment;
 pub use project_path::{ProjectPath, ProjectPathError};
 pub use scene_library::{SceneLibrary, SceneLibraryError};
 pub use snapshot::{
@@ -23,7 +26,7 @@ pub use snapshot::{
 
 use phi_core::{App, Plugin, Stage};
 
-/// Core scene plugin registering 2D/3D cameras, lighting, post-process settings,
+/// Core scene plugin registering 2D/3D cameras, lighting, the environment, post-process settings,
 /// and draining queued `SceneCommand` mutations each `PreUpdate`.
 pub struct ScenePlugin;
 
@@ -36,6 +39,7 @@ impl Plugin for ScenePlugin {
         app.insert_resource(Camera2D::default());
         app.insert_resource(Camera3D::default());
         app.insert_resource(DirectionalLight::default());
+        app.insert_resource(Environment::default());
         app.insert_resource(PostProcessSettings::default());
         app.insert_resource(CommandQueue::default());
         app.add_system(Stage::PreUpdate, |world| {

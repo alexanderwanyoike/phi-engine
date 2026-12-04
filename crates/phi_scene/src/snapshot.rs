@@ -1,13 +1,17 @@
 use std::path::Path;
 
 use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
-use serde::{Deserialize, Serialize};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde_json::Value;
 use thiserror::Error;
 
 use crate::components::{
     Camera2D, Camera3D, DirectionalLight, Mesh3D, PointLight, PostProcessSettings,
     ScriptAttachment, ScriptComponents, Sprite2D,
 };
+use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
+use crate::Environment;
 
 #[derive(Debug, Error)]
 pub enum SceneLoadError {
@@ -49,9 +53,11 @@ pub struct EntitySnapshot {
 }
 
 /// Full text-first scene document (`.scene.json`) — loadable at startup and exportable live.
+/// With `remote = "Self"`, serde makes the derived code as inherent functions, so that the
+/// trait impls below can read each scene through the upgrade first.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(remote = "Self")]
 pub struct SceneDocument {
-    #[serde(default = "default_version")]
     pub version: u32,
     #[serde(default)]
     pub camera2d: Camera2D,
@@ -60,13 +66,27 @@ pub struct SceneDocument {
     #[serde(default)]
     pub directional_light: DirectionalLight,
     #[serde(default)]
+    pub environment: Environment,
+    #[serde(default)]
     pub post_process: PostProcessSettings,
     #[serde(default)]
     pub entities: Vec<EntitySnapshot>,
 }
 
-fn default_version() -> u32 {
-    1
+impl Serialize for SceneDocument {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        Self::serialize(self, serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for SceneDocument {
+    /// Each way in (a scene file, the web start and RPC) goes through here, so each one gets
+    /// the upgrade of an older scene.
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let mut scene = Value::deserialize(deserializer)?;
+        upgrade_scene(&mut scene).map_err(D::Error::custom)?;
+        Self::deserialize(scene).map_err(D::Error::custom)
+    }
 }
 
 pub fn snapshot_entities(world: &World) -> Vec<EntitySnapshot> {
@@ -93,7 +113,7 @@ pub fn snapshot_entities(world: &World) -> Vec<EntitySnapshot> {
 
 pub fn export_scene(world: &World) -> SceneDocument {
     SceneDocument {
-        version: 1,
+        version: SCENE_VERSION,
         camera2d: world
             .get_resource::<Camera2D>()
             .copied()
@@ -106,6 +126,10 @@ pub fn export_scene(world: &World) -> SceneDocument {
             .get_resource::<DirectionalLight>()
             .copied()
             .unwrap_or_default(),
+        environment: world
+            .get_resource::<Environment>()
+            .copied()
+            .unwrap_or_default(),
         post_process: world
             .get_resource::<PostProcessSettings>()
             .copied()
@@ -114,7 +138,7 @@ pub fn export_scene(world: &World) -> SceneDocument {
     }
 }
 
-/// Clears existing entities and instantiates every camera, light, post-process setting,
+/// Clears existing entities and instantiates every camera, light, the environment, each post-process setting,
 /// and entity from a declarative `SceneDocument` into `world`.
 pub fn load_scene_into_world(world: &mut World, doc: &SceneDocument) -> Vec<Entity> {
     for existing in world.entities() {
@@ -124,6 +148,7 @@ pub fn load_scene_into_world(world: &mut World, doc: &SceneDocument) -> Vec<Enti
     world.insert_resource(doc.camera2d);
     world.insert_resource(doc.camera3d);
     world.insert_resource(doc.directional_light);
+    world.insert_resource(doc.environment);
     world.insert_resource(doc.post_process);
 
     let mut spawned = Vec::with_capacity(doc.entities.len());

@@ -8,7 +8,7 @@ use phi_render::{
     SpriteDesc, SunDesc,
 };
 use phi_scene::{
-    Camera2D, Camera3D, DirectionalLight, Material3D, Mesh3D, MeshShape3D, PointLight,
+    Camera2D, Camera3D, DirectionalLight, Environment, Material3D, Mesh3D, MeshShape3D, PointLight,
     PostProcessSettings, Shape2D, Sprite2D,
 };
 use phi_ui::{
@@ -31,15 +31,18 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
         fov_y_degrees: 50.0,
         near: 0.2,
         far: 300.0,
-        sky_zenith: Color::rgb(0.0, 0.1, 0.4),
-        sky_horizon: Color::rgb(0.3, 0.2, 0.1),
     };
     let sun = DirectionalLight {
         direction: Vec3::new(0.0, -1.0, 0.0),
         color: Color::rgb(1.0, 0.9, 0.8),
         intensity: 3.5,
+    };
+    let environment = Environment {
+        sky_zenith: Color::rgb(0.0, 0.1, 0.4),
+        sky_horizon: Color::rgb(0.3, 0.2, 0.1),
         sky_ambient: Color::rgb(0.2, 0.2, 0.3),
         ground_ambient: Color::rgb(0.05, 0.04, 0.03),
+        ..Default::default()
     };
     let post = PostProcessSettings {
         exposure: 1.4,
@@ -50,6 +53,7 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
     world.insert_resource(camera_2d);
     world.insert_resource(camera_3d);
     world.insert_resource(sun);
+    world.insert_resource(environment);
     world.insert_resource(post);
     world.insert_resource(Time {
         elapsed: 2.5,
@@ -81,10 +85,10 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
         frame.environment,
         EnvironmentDesc {
             clear_color: camera_2d.clear_color,
-            sky_zenith: camera_3d.sky_zenith,
-            sky_horizon: camera_3d.sky_horizon,
-            sky_ambient: sun.sky_ambient,
-            ground_ambient: sun.ground_ambient,
+            sky_zenith: environment.sky_zenith,
+            sky_horizon: environment.sky_horizon,
+            sky_ambient: environment.sky_ambient,
+            ground_ambient: environment.ground_ambient,
         }
     );
     assert_eq!(
@@ -100,7 +104,7 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
 }
 
 #[test]
-fn a_world_with_no_cameras_no_sun_and_no_settings_gives_the_defaults_of_the_scene() {
+fn a_world_with_no_cameras_no_sun_no_environment_and_no_settings_gives_the_defaults_of_the_scene() {
     let frame = FrameDesc::extract(&World::new());
 
     let (camera_2d, camera_3d, sun) = (
@@ -111,7 +115,10 @@ fn a_world_with_no_cameras_no_sun_and_no_settings_gives_the_defaults_of_the_scen
     assert_eq!(frame.camera_2d.half_height, camera_2d.half_height);
     assert_eq!(frame.camera_3d.position, camera_3d.position);
     assert_eq!(frame.environment.clear_color, camera_2d.clear_color);
-    assert_eq!(frame.environment.sky_zenith, camera_3d.sky_zenith);
+    assert_eq!(
+        frame.environment.sky_zenith,
+        Environment::default().sky_zenith
+    );
     assert_eq!(frame.sun.intensity, sun.intensity);
     assert_eq!(frame.post, PostProcessSettings::default());
     assert_eq!(frame.time, 0.0);

@@ -3,7 +3,8 @@ use std::sync::Arc;
 
 use phi_core::{Time, Transform2D, Transform3D, World};
 use phi_scene::{
-    Camera2D, Camera3D, DirectionalLight, Mesh3D, PointLight, PostProcessSettings, Sprite2D,
+    Camera2D, Camera3D, DirectionalLight, Environment, Mesh3D, PointLight, PostProcessSettings,
+    Sprite2D,
 };
 use phi_ui::{UiDrawList, UiLayout};
 
@@ -13,12 +14,13 @@ use crate::{
 };
 
 impl FrameDesc {
-    /// Reads what the frame shows from the world. A world with no camera, no sun or no
-    /// post-process settings gets the default of the scene for each.
+    /// Reads what the frame shows from the world. A world with no camera, no sun, no
+    /// environment or no post-process settings gets the default of the scene for each.
     pub fn extract(world: &World) -> Self {
         let camera_2d = resource_or_default::<Camera2D>(world);
         let camera_3d = resource_or_default::<Camera3D>(world);
         let sun = resource_or_default::<DirectionalLight>(world);
+        let environment = resource_or_default::<Environment>(world);
         Self {
             camera_2d: Camera2DDesc {
                 position: camera_2d.position,
@@ -35,10 +37,10 @@ impl FrameDesc {
             },
             environment: EnvironmentDesc {
                 clear_color: camera_2d.clear_color,
-                sky_zenith: camera_3d.sky_zenith,
-                sky_horizon: camera_3d.sky_horizon,
-                sky_ambient: sun.sky_ambient,
-                ground_ambient: sun.ground_ambient,
+                sky_zenith: environment.sky_zenith,
+                sky_horizon: environment.sky_horizon,
+                sky_ambient: environment.sky_ambient,
+                ground_ambient: environment.ground_ambient,
             },
             sun: SunDesc {
                 direction: sun.direction,

@@ -155,8 +155,6 @@ pub struct Camera3D {
     pub fov_y_degrees: f32,
     pub near: f32,
     pub far: f32,
-    pub sky_zenith: Color,
-    pub sky_horizon: Color,
 }
 
 impl Default for Camera3D {
@@ -168,20 +166,16 @@ impl Default for Camera3D {
             fov_y_degrees: 50.0,
             near: 0.1,
             far: 200.0,
-            sky_zenith: Color::rgb(0.03, 0.045, 0.12),
-            sky_horizon: Color::rgb(0.11, 0.08, 0.22),
         }
     }
 }
 
-/// Primary 3D directional light + stylized hemisphere sky/ground ambient bounce.
+/// The sun of a 3D scene. The ambient light is in `Environment`.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct DirectionalLight {
     pub direction: Vec3,
     pub color: Color,
     pub intensity: f32,
-    pub sky_ambient: Color,
-    pub ground_ambient: Color,
 }
 
 impl Default for DirectionalLight {
@@ -190,8 +184,6 @@ impl Default for DirectionalLight {
             direction: Vec3::new(-0.55, -0.80, -0.45),
             color: Color::rgb(1.0, 0.92, 0.82),
             intensity: 2.8,
-            sky_ambient: Color::rgb(0.16, 0.24, 0.44),
-            ground_ambient: Color::rgb(0.09, 0.05, 0.14),
         }
     }
 }
