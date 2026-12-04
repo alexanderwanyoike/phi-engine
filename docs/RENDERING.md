@@ -138,7 +138,29 @@ The web game spike of 2026-12-02 drew a frame in 8.94 ms on the same GPU, and La
 - **sRGB output**: the renderer uses an sRGB surface format when the surface has one. If the surface has no sRGB format (a WebGPU canvas), the renderer adds the sRGB form of the format to `view_formats` and draws through an sRGB view. Without this view, the picture is too dark.
 - **Web back end**: the web build uses the `wgpu` `webgl` feature and not `webgpu`. [ADR 0004](adr/0004-webgl2-first-on-the-web.md) gives the reason.
 - **Display handle**: the window renderer gives the display handle of the window to the `wgpu` instance. EGL on Wayland needs it when the instance starts. The headless renderers have no window, so their instance has no display handle.
-- **No frame from the surface**: if the window surface gives no frame (for example, it is outdated or lost), `WindowedRenderer::render` returns `RenderError::NoSurfaceFrame` with a `SurfaceFrameError`. The window host logs a warning and draws the next frame. If the window cannot be seen (`wgpu` gives `Occluded`), the renderer skips the frame with no error.
+- **No frame from the surface**: if the window surface gives no frame (for example, it is outdated or lost), `WindowedRenderer::render` returns `RenderError::NoSurfaceFrame` with a `SurfaceFrameError`. The window host logs a warning and draws the next frame. If the window cannot be seen (`wgpu` gives `Occluded`), the renderer skips the frame with no error. While winit says that the window is hidden, the window host asks for no frames (see "Window Host" in [ARCHITECTURE.md](ARCHITECTURE.md#window-host)).
+
+## Display Settings
+
+The `DisplaySettings` resource of `phi_render` sets how the desktop window shows the frames:
+
+| Setting | Default | What it does |
+| :--- | :---: | :--- |
+| `vsync` | `true` | `true` waits for each refresh of the display with `PresentMode::AutoVsync` (`FifoRelaxed` or `Fifo`). `false` uses `PresentMode::AutoNoVsync`: `Immediate` or `Mailbox` where the backend has them, and `Fifo` where it has neither. |
+| `frame_limit` | `0` | The largest number of frames in each second. `0` is no limit. |
+
+The default lets a 144 Hz display show 144 frames in each second.
+
+```toml
+[display]
+vsync = false
+frame_limit = 120 # 0 means no limit
+```
+
+- **Where the settings come from**: first the `[display]` table of `phi.toml`. Then the settings file of the player replaces each value that the file has. While the game runs, `render.set_display` of RPC (`render_set_display` in MCP, `phi rpc vsync <on|off>` and `phi rpc frame-limit <n>`) changes each value that it has. The window host applies a change at the start of the next frame.
+- **Settings file of the player**: `phi/games/<game name>/settings.toml` in the configuration folder of the user that `etcetera` (MIT or Apache 2.0) gives: `$XDG_CONFIG_HOME` or `~/.config` on Linux, `~/Library/Preferences` on macOS and `%APPDATA%` on Windows. The game logs the path when its window opens. The file has the same `[display]` table as `phi.toml`. A missing file changes no settings. An unknown name or a wrong value stops the game with the path of the file. In the folder name, each character of the game name other than a letter, a digit, a space, `-` and `_` becomes `_`.
+- **Frame limit**: before each frame, the window host waits until the planned start of the frame. The operating system can wake a sleeping thread more than 1 ms late, and up to 16 ms late on Windows. Thus `spin_sleep` (Apache 2.0) sleeps for most of the wait and spins for the last part. A frame that starts late by less than one interval keeps the plan, so the next frame is shorter and the rate stays at the limit. A frame that starts later than that makes a new plan, so the frames after a long frame, such as a scene load, do not run at once. With vsync on, the display rate is also a limit.
+- **Browser**: a page ignores the display settings, because the browser gives each frame (`requestAnimationFrame`).
 
 ## Tunable Post-Process Parameters
 
