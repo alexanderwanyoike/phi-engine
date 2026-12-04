@@ -87,6 +87,8 @@ opt-level = 3
 # Keep the software pixel loops responsive in development playtests.
 [profile.dev.package.phi_render_cpu]
 opt-level = 2
+[profile.dev.package.tiny-skia]
+opt-level = 2
 
 # phi build --web compiles the engine with this profile, because a player downloads it.
 # panic = "abort" states the strategy that the wasm32 target uses already. The panic hook of
