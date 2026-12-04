@@ -1,8 +1,8 @@
 use phi_core::{App, Time};
 use phi_input::InputState;
 use phi_render::{
-    with_current_frame, DisplayPatch, DisplaySettings, HeadlessRenderer, RenderError, RenderInfo,
-    RenderPreference, RenderSettings,
+    with_current_frame, DisplayPatch, DisplaySettings, FrameStats, HeadlessRenderer, RenderError,
+    RenderInfo, RenderPreference, RenderSettings,
 };
 use phi_scene::{
     apply_scene_command, export_scene, load_scene_into_world, snapshot_entities, Camera2D,
@@ -92,7 +92,9 @@ impl RpcDispatcher {
         let info = match app.world.get_resource::<RenderInfo>() {
             Some(info) if !self.owns_render_info => info.clone(),
             _ => {
-                let info = self.ensure_renderer(requested)?.caps().info();
+                let renderer = self.ensure_renderer(requested)?;
+                let info = renderer.caps().info();
+                app.world.insert_resource(renderer.frame_stats());
                 app.world.insert_resource(info.clone());
                 self.owns_render_info = true;
                 info
@@ -100,6 +102,26 @@ impl RpcDispatcher {
         };
         app.world.resource_or_default::<RenderSettings>().level = requested;
         Ok(json!({ "level": info.level, "adapter": info.adapter, "requested": requested }))
+    }
+
+    fn render_stats(&mut self, app: &mut App) -> Result<Value, String> {
+        let stats = match app.world.get_resource::<RenderInfo>() {
+            Some(info) if !self.owns_render_info => app
+                .world
+                .get_resource::<FrameStats>()
+                .cloned()
+                .unwrap_or_else(|| FrameStats::new(info.clone())),
+            _ => {
+                let preference = app.world.resource_or_default::<RenderSettings>().level;
+                let renderer = self.ensure_renderer(preference)?;
+                let stats = renderer.frame_stats();
+                app.world.insert_resource(renderer.caps().info());
+                app.world.insert_resource(stats.clone());
+                self.owns_render_info = true;
+                stats
+            }
+        };
+        serde_json::to_value(stats).map_err(|error| error.to_string())
     }
 
     pub fn dispatch(
@@ -225,6 +247,7 @@ impl RpcDispatcher {
                     .map_err(|error| format!("invalid render level: {error}"))?;
                 self.render_level(app, args)
             }
+            "render.stats" => self.render_stats(app),
             "render.capture" => {
                 let params = object_params(params);
                 let args: CaptureArgs = serde_json::from_value(params)
@@ -242,6 +265,9 @@ impl RpcDispatcher {
                     renderer.render_to_png_bytes(frame, fonts)
                 })
                 .map_err(|e| e.to_string())?;
+                if is_headless {
+                    app.world.insert_resource(renderer.frame_stats());
+                }
                 let (width, height) = renderer.dimensions();
                 let out_path = self
                     .project

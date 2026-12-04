@@ -25,6 +25,7 @@ pub struct WindowedRenderer {
     config: wgpu::SurfaceConfiguration,
     formats: SurfaceFormats,
     pipeline: HdrPipeline,
+    stats: FrameStats,
 }
 
 impl WindowedRenderer {
@@ -132,6 +133,7 @@ impl WindowedRenderer {
         device.poll(wgpu::PollType::Poll)?;
         status.check()?;
         crate::gpu::log_adapter(&adapter, &render_caps, "window");
+        let stats = FrameStats::new(render_caps.info());
         Ok(Self {
             caps: render_caps,
             status,
@@ -143,12 +145,24 @@ impl WindowedRenderer {
             config,
             formats,
             pipeline,
+            stats,
         })
     }
 
-    /// The pipeline statistics of this renderer.
+    /// Records the timing of the window host's frame, including its update and draw work.
+    pub fn record_frame_timing(
+        &mut self,
+        interval: std::time::Duration,
+        cpu_time: std::time::Duration,
+    ) {
+        self.stats.record_timing(interval, cpu_time);
+    }
+
+    /// The latest timing, GPU information and pipeline count of this renderer.
     pub fn frame_stats(&self) -> FrameStats {
-        self.pipeline.frame_stats()
+        let mut stats = self.stats.clone();
+        stats.pipelines_made_during_play = self.pipeline.pipelines_made_during_play();
+        stats
     }
 
     pub fn caps(&self) -> &RenderCaps {

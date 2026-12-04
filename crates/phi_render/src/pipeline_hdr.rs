@@ -1,5 +1,5 @@
 use crate::engine_shaders::EngineShaders;
-use crate::{FrameStats, RenderError, RenderLevel};
+use crate::{RenderError, RenderLevel};
 use bytemuck::{Pod, Zeroable};
 use phi_ui::{UiFonts, UiStatus};
 use wgpu::util::DeviceExt;
@@ -614,11 +614,8 @@ impl HdrPipeline {
     }
 
     /// The number of pipelines made after warm-up.
-    pub fn frame_stats(&self) -> FrameStats {
-        FrameStats {
-            pipelines_made_during_play: self.catalog.pipelines_made_during_play()
-                + self.ui_pass.pipelines_made_during_play(),
-        }
+    pub(crate) fn pipelines_made_during_play(&self) -> u64 {
+        self.catalog.pipelines_made_during_play() + self.ui_pass.pipelines_made_during_play()
     }
 
     /// The text error of the last frame, if the interface pass could not draw all its text.

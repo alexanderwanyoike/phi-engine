@@ -26,6 +26,7 @@ pub fn map_tool_to_rpc_method(tool_name: &str) -> Option<&'static str> {
         "render_set_environment" => Some("render.environment"),
         "render_set_display" => Some("render.set_display"),
         "render_level" => Some("render.level"),
+        "render_stats" => Some("render.stats"),
         "render_capture_viewport" => Some("render.capture"),
         "playtest_inject_input" => Some("playtest.input"),
         "playtest_step_frames" => Some("playtest.step"),
@@ -311,6 +312,15 @@ fn tool_definitions() -> Value {
                 "properties": {
                     "level": { "type": "string", "enum": ["auto", "full", "standard", "basic"] }
                 },
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "render_stats",
+            "description": "Get the current fps, CPU frame time, rendering level, GPU adapter and pipeline count.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {},
                 "additionalProperties": false
             }
         },

@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use phi_core::{App, Vec2};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
@@ -48,6 +49,7 @@ pub(crate) struct WindowedHost<L: HostListener> {
     window: Option<Arc<Window>>,
     renderer: Option<WindowedRenderer>,
     last_frame: Instant,
+    last_cpu_time: Option<Duration>,
     metrics: WindowMetrics,
     focus: FocusPause,
     frames: FrameRequests,
@@ -87,6 +89,7 @@ impl<L: HostListener> WindowedHost<L> {
             window: None,
             renderer: None,
             last_frame: Instant::now(),
+            last_cpu_time: None,
             metrics: WindowMetrics {
                 size: PhysicalSize::new(config.width, config.height),
                 scale: 1.0,
@@ -161,8 +164,10 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 // The window can change size while the GPU device starts.
                 renderer.resize(self.metrics.size.width, self.metrics.size.height);
                 self.app.world.insert_resource(renderer.caps().info());
+                self.app.world.insert_resource(renderer.frame_stats());
                 self.renderer = Some(*renderer);
                 self.last_frame = Instant::now();
+                self.last_cpu_time = None;
                 if let Some(window) = self.window.as_ref() {
                     self.frames.next_frame(window.as_ref());
                 }
@@ -246,10 +251,17 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 #[cfg(not(target_arch = "wasm32"))]
                 self.pace_frame();
                 let now = Instant::now();
-                let dt = (now - self.last_frame)
+                let interval = now - self.last_frame;
+                let dt = interval
                     .as_secs_f32()
                     .clamp(0.001, FrameLimit::LONGEST_FRAME_SECONDS);
                 self.last_frame = now;
+                if let Some(renderer) = self.renderer.as_mut() {
+                    if let Some(cpu_time) = self.last_cpu_time {
+                        renderer.record_frame_timing(interval, cpu_time);
+                    }
+                    self.app.world.insert_resource(renderer.frame_stats());
+                }
 
                 #[cfg(feature = "live_tools")]
                 if let Some(rpc) = self.rpc_server.as_mut() {
@@ -280,6 +292,9 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     let drawn = with_frame(&mut self.app.world, |frame, fonts| {
                         renderer.render(frame, fonts)
                     });
+                    if drawn.is_ok() {
+                        self.last_cpu_time = Some(now.elapsed());
+                    }
                     if let Err(err) = drawn {
                         if matches!(err, RenderError::DeviceLost(_)) {
                             #[cfg(not(target_arch = "wasm32"))]

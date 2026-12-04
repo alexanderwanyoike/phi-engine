@@ -42,7 +42,7 @@ fn print_usage() {
          \n\
          RPC Subcommands:\n\
          \tstate | list | export | bloom <v> | saturation <v> | fog <density> | vsync <on|off>\n\
-         \tframe-limit <n> | window-mode <windowed|borderless|fullscreen> | render-level [level] | capture [name.png]\n\
+         \tframe-limit <n> | window-mode <windowed|borderless|fullscreen> | render-level [level] | render-stats | capture [name.png]\n\
          \tstep <n> | mcp-bridge"
     );
 }
@@ -242,6 +242,7 @@ fn rpc_request(cmd: &str, arg: Option<&str>) -> Option<(&'static str, serde_json
             let mode: WindowMode = serde_json::from_value(json!(arg?)).ok()?;
             ("render.set_display", json!({ "window_mode": mode }))
         }
+        "render-stats" if arg.is_none() => ("render.stats", json!({})),
         "render-level" => (
             "render.level",
             match arg {

@@ -110,7 +110,9 @@ impl HeadlessRenderer {
 
     /// The pipeline statistics of this renderer.
     pub fn frame_stats(&self) -> FrameStats {
-        self.pipeline.frame_stats()
+        let mut stats = FrameStats::new(self.caps.info());
+        stats.pipelines_made_during_play = self.pipeline.pipelines_made_during_play();
+        stats
     }
 
     /// The text error of the last frame, if the interface pass could not draw all its text.
