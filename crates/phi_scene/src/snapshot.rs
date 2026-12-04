@@ -81,11 +81,14 @@ impl Serialize for SceneDocument {
 
 impl<'de> Deserialize<'de> for SceneDocument {
     /// Each way in (a scene file, the web start and RPC) goes through here, so each one gets
-    /// the upgrade of an older scene.
+    /// the upgrade of an older scene. A `Value` has no lines, so an error gives the path of the
+    /// value in the scene in place of the line.
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let mut scene = Value::deserialize(deserializer)?;
         upgrade_scene(&mut scene).map_err(D::Error::custom)?;
-        Self::deserialize(scene).map_err(D::Error::custom)
+        let mut track = serde_path_to_error::Track::new();
+        Self::deserialize(serde_path_to_error::Deserializer::new(scene, &mut track))
+            .map_err(|error| D::Error::custom(serde_path_to_error::Error::new(track.path(), error)))
     }
 }
 
