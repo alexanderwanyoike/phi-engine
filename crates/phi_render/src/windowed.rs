@@ -42,6 +42,12 @@ impl WindowedRenderer {
             })
             .await
             .map_err(|_| RenderError::NoAdapter)?;
+        let info = adapter.get_info();
+        tracing::info!(
+            adapter = %info.name,
+            backend = ?info.backend,
+            "Initialized Phi window wgpu renderer"
+        );
 
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
