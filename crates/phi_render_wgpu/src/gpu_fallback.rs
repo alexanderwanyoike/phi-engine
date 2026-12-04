@@ -142,6 +142,22 @@ mod tests {
     }
 
     #[test]
+    fn a_driver_error_or_exhausted_gpu_memory_can_try_opengl() {
+        let errors = [
+            RenderError::GpuInternal("driver failure".to_string()),
+            RenderError::GpuOutOfMemory("video memory exhausted".to_string()),
+        ];
+        for error in errors {
+            assert!(
+                GpuBackend::Primary.can_fallback_after_failure(&error, true),
+                "{error}"
+            );
+            assert!(!GpuBackend::Primary.can_fallback_after_failure(&error, false));
+            assert!(!GpuBackend::OpenGl.can_fallback_after_failure(&error, true));
+        }
+    }
+
+    #[test]
     fn macos_does_not_try_opengl() {
         let mut attempts = Vec::new();
         let result = pollster::block_on(try_backends(false, |backend| {
