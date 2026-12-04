@@ -6,7 +6,9 @@ use crate::device_status::DeviceStatus;
 use crate::pipeline_hdr::HdrPipeline;
 use crate::png_file::png_file;
 use crate::readback::Readback;
-use phi_render::{FrameDesc, FrameStats, RenderLevel};
+use phi_render::{
+    headless_capture_size, FrameDesc, FrameStats, RenderLevel, HEADLESS_CAPTURE_MIN_SIDE,
+};
 
 use crate::{RenderCaps, RenderError};
 
@@ -25,7 +27,7 @@ pub struct HeadlessRenderer {
 
 impl HeadlessRenderer {
     /// The smallest width and height. A smaller size gives a picture of this size.
-    pub const MIN_SIDE: u32 = 16;
+    pub const MIN_SIDE: u32 = HEADLESS_CAPTURE_MIN_SIDE;
 
     pub fn new(width: u32, height: u32) -> Result<Self, RenderError> {
         Self::new_with_level(width, height, None)
@@ -70,8 +72,7 @@ impl HeadlessRenderer {
         forced: Option<RenderLevel>,
         adapter: &wgpu::Adapter,
     ) -> Result<Self, RenderError> {
-        let w = width.max(Self::MIN_SIDE);
-        let h = height.max(Self::MIN_SIDE);
+        let (w, h) = headless_capture_size(width, height);
         let caps = RenderCaps::from_adapter(adapter, forced)?;
 
         let (device, queue) = pollster::block_on(
