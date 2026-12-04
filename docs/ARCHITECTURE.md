@@ -138,7 +138,7 @@ One window host (`windowed_host.rs`) runs the game on the desktop and in a brows
 * The desktop start (`desktop_start.rs`) opens an OS window and runs `EventLoop::run_app`.
 * The web start (`start_in_canvas` in `web_start.rs`) uses the canvas of the page and `EventLoop::spawn_app`, and returns at once. The page sets the size of the canvas. A page can start one game, because winit makes one event loop for each page.
 
-The renderer starts as a future (see [RENDERING.md](RENDERING.md#graphics-start)). An `EventLoopProxy` event gives it to the host when it is ready, and the game starts then. A `HostListener` gets the start and each error that stops the game. On the web, a script error stops the game, because a page has no script reload and a player has no console.
+The renderer starts as a future (see [RENDERING.md](RENDERING.md#graphics-start)). An `EventLoopProxy` event gives it to the host when it is ready. On the desktop, the game starts then. On the web, the host submits a frame from the initial scene before it reports the start or steps the game's scripts. A `HostListener` gets the start and each error that stops the game. On the web, a script error stops the game, because a page has no script reload and a player has no console.
 
 `Focused(false)` and `Occluded(true)` release all keys, mouse buttons and gamepad input, and pause the game with `PauseReason::Focus` (`focus_pause.rs`). On the web, winit sends these events when the canvas loses the focus and when the page is hidden. `InputState` ignores the gamepads until the window has the focus again, also when the pause has another reason. When the window is visible and has the focus again, the host resumes the game, but only from a focus pause. A game pause stays. A new window that never had the focus does not pause, because it did not lose the focus. For example, winit sends `Focused(false)` for a new window in Xvfb without a window manager, and agents run games there. A game that runs with `phi run --rpc` never takes a focus pause, because the RPC client steps it from another window. A lost focus still releases its input.
 
@@ -160,7 +160,7 @@ start(canvas: HTMLCanvasElement, files: GameFiles, callbacks: GameCallbacks): Pr
 
 * `GameFiles` has `manifest` (the text of `phi.toml`) and `scenes` (the text of each scene by project path). It has no font files yet.
 * The page must load the script bundle of the game with a `<script>` tag before `start`. The bundle is CommonJS, so the page first loads the shim that sets `module` and `exports`.
-* The promise gives a `GameHandle` with `stop()` and `capturedKeys()` when the graphics are ready. `capturedKeys()` gives the `KeyboardEvent.code` of each key in the input map, but never Tab.
+* The promise gives a `GameHandle` with `stop()` and `capturedKeys()` when the renderer submits its first frame. `capturedKeys()` gives the `KeyboardEvent.code` of each key in the input map, but never Tab.
 * The promise rejects with an `Error` that has a `kind`: `missing-file` (with the path), `no-graphics`, `script` or `engine`. After the start, `callbacks.onError` gets each error that stops the game. A Rust panic goes to the console and has the `engine` kind. Before the start, it rejects the promise. After the start, it goes to `onError`.
 
 `tests/web` has a test page and Playwright tests that start Lampwarden in Chromium through WebGL2. `phi build --web` makes the page files, and `scripts/build-web-test-hooks.sh` makes the engine with the test hooks.

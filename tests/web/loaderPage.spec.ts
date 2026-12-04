@@ -347,6 +347,39 @@ test('a browser without GPU graphics downloads only Basic and draws Lampwarden',
   expect(artifacts).toEqual(['/build/basic/phi_web_bg.wasm']);
 });
 
+test('a failure on the first canvas frame stops startup with a graphics error', async ({
+  page,
+}) => {
+  await countSteps(page);
+  await page.addInitScript(() => {
+    const { prototype } = CanvasRenderingContext2D;
+    const putImageData = Reflect.get<typeof prototype, 'putImageData'>(prototype, 'putImageData');
+    prototype.putImageData = new Proxy(putImageData, {
+      apply(original, context: CanvasRenderingContext2D, args: unknown[]) {
+        if (
+          context.canvas.id === 'game' &&
+          document.body.dataset.loadingAtFirstFrame === undefined
+        ) {
+          document.body.dataset.loadingAtFirstFrame = String(
+            document.getElementById('loading')?.hidden === false,
+          );
+          throw new DOMException('The first canvas frame failed.', 'InvalidStateError');
+        }
+        Reflect.apply(original, context, args);
+      },
+    });
+  });
+
+  await page.goto(`${LOADER}?play&level=basic`);
+
+  await expect(page.locator('body')).toHaveAttribute('data-loading-at-first-frame', 'true');
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('This browser could not start graphics');
+  await expect(alert).toContainText('The first canvas frame failed.');
+  await expect(reloadButton(page)).toBeFocused();
+  expect(await page.evaluate(() => (globalThis as unknown as { steps: number }).steps)).toBe(0);
+});
+
 test('a Full startup failure uses a new canvas and falls back without reloading the game', async ({
   page,
 }) => {

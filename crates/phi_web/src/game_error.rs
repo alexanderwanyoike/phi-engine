@@ -39,6 +39,10 @@ impl From<HostError> for GameError {
     fn from(error: HostError) -> Self {
         let kind = match error {
             #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
+            HostError::Graphics(phi_engine::render::RenderError::GpuValidation(_)) => {
+                ErrorKind::Engine
+            }
+            #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
             HostError::Graphics(_) => ErrorKind::NoGraphics,
             #[cfg(all(target_arch = "wasm32", feature = "basic"))]
             HostError::CpuGraphics(_) => ErrorKind::NoGraphics,
@@ -110,5 +114,14 @@ mod tests {
         let error = GameError::from(HostError::Graphics(RenderError::NoAdapter));
 
         assert_eq!(error.kind, ErrorKind::NoGraphics);
+    }
+
+    #[test]
+    fn a_shader_validation_error_is_an_engine_error() {
+        let error = GameError::from(HostError::Graphics(RenderError::GpuValidation(
+            "invalid shader".to_owned(),
+        )));
+
+        assert_eq!(error.kind, ErrorKind::Engine);
     }
 }
