@@ -1,6 +1,6 @@
 use phi_core::{App, Time};
 use phi_input::InputState;
-use phi_render::HeadlessRenderer;
+use phi_render::{DisplayPatch, DisplaySettings, HeadlessRenderer};
 use phi_scene::{
     apply_scene_command, export_scene, load_scene_into_world, snapshot_entities, Camera2D,
     Camera3D, PostProcessPatch, PostProcessSettings, ProjectPath, SceneCommand, SpawnEntityArgs,
@@ -145,6 +145,14 @@ impl RpcDispatcher {
                 let res = apply_scene_command(&mut app.world, SceneCommand::SetPostProcess(patch))
                     .map_err(|e| e.to_string())?;
                 serde_json::to_value(res).map_err(|e| e.to_string())
+            }
+            "render.set_display" => {
+                let params = if params.is_null() { json!({}) } else { params };
+                let patch: DisplayPatch = serde_json::from_value(params)
+                    .map_err(|e| format!("invalid display settings: {e}"))?;
+                let settings = app.world.resource_or_default::<DisplaySettings>();
+                patch.apply(settings);
+                serde_json::to_value(*settings).map_err(|e| e.to_string())
             }
             "render.capture" => {
                 let params = if params.is_null() { json!({}) } else { params };
