@@ -12,19 +12,16 @@ impl WindowMetrics {
     /// The metrics after a new display scale. winit gives a new size later in a `Resized`
     /// event, so the size stays until then.
     pub(crate) fn with_scale(self, scale: f64) -> Self {
-        let _ = scale;
-        todo!()
+        Self { scale, ..self }
     }
 
     pub(crate) fn with_size(self, size: PhysicalSize<u32>) -> Self {
-        let _ = size;
-        todo!()
+        Self { size, ..self }
     }
 
     /// Gives the interface the size and the display scale. The text scale of the player stays.
     pub(crate) fn apply_to(self, viewport: &mut UiViewport) {
-        let _ = viewport;
-        todo!()
+        viewport.resize(self.size.width, self.size.height, self.scale as f32);
     }
 }
 
