@@ -4,7 +4,7 @@ use wgpu::naga;
 
 #[test]
 fn engine_shader_variants_are_valid_wgsl() {
-    let output = option_env!("OUT_DIR").expect("engine shaders are composed at build time");
+    let output = env!("OUT_DIR");
     for shader in [
         "bloom",
         "grid",
