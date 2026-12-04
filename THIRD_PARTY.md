@@ -1,10 +1,9 @@
-# Third-Party Code and Techniques
+# Third-Party Designs and Code
 
-Phi can copy code and techniques from projects with a permissive license ([ADR 0007](docs/adr/0007-own-wgpu-renderer.md)). Each entry gives the source, the license, the version and the place in Phi. A notice at the code points to this list.
+Phi copies designs and code only from projects with a permissive license. Each entry gives the source, its license and the Phi files that use it. The code also has a notice at the place of the copy.
 
-## Godot Engine
-
-- **What**: the light list of each object from the Compatibility renderer. Phi copies the design, not the code.
-- **Source**: `drivers/gles3/rasterizer_scene_gles3.cpp` (`GeometryInstanceGLES3::pair_light_instances` and the omni light indices of each draw) and `drivers/gles3/shaders/scene.glsl` at the tag `4.4-stable` of <https://github.com/godotengine/godot>.
-- **License**: MIT. Copyright (c) 2014-present Godot Engine contributors. Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.
-- **In Phi**: `crates/phi_render/src/light_list.rs`, `crates/phi_render/src/pass_3d.rs` and `crates/phi_render/src/shaders/pbr3d.wgsl`. [RENDERING.md](docs/RENDERING.md#light-lists) gives the differences.
+| Source | License | What Phi uses | Phi files |
+| :--- | :--- | :--- | :--- |
+| [Bevy](https://github.com/bevyengine/bevy) `DistanceFog` (`bevy_pbr`) | MIT or Apache 2.0 | The exponential distance fog, and the alpha of the fog colour as the part of the colour that the fog gives at a very large distance | `crates/phi_scene/src/environment.rs`, `crates/phi_render/src/shaders/pbr3d.wgsl` |
+| [Godot](https://github.com/godotengine/godot) `Environment` | MIT | One scene resource for the sky, the ambient light and the fog | `crates/phi_scene/src/environment.rs` |
+| [Godot](https://github.com/godotengine/godot) Compatibility renderer (`drivers/gles3/rasterizer_scene_gles3.cpp` and `drivers/gles3/shaders/scene.glsl`, tag `4.4-stable`) | MIT | The light list of each object, and a light loop with a fixed bound that stops at the light count. [RENDERING.md](docs/RENDERING.md#light-lists) gives the differences. | `crates/phi_render/src/light_list.rs`, `crates/phi_render/src/pass_3d.rs`, `crates/phi_render/src/shaders/pbr3d.wgsl` |

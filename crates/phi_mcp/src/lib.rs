@@ -23,6 +23,7 @@ pub fn map_tool_to_rpc_method(tool_name: &str) -> Option<&'static str> {
         "scene_export_json" => Some("scene.export"),
         "scene_load_file" => Some("scene.load"),
         "render_set_post_process" => Some("render.post_process"),
+        "render_set_environment" => Some("render.environment"),
         "render_set_display" => Some("render.set_display"),
         "render_capture_viewport" => Some("render.capture"),
         "playtest_inject_input" => Some("playtest.input"),
@@ -272,6 +273,23 @@ fn tool_definitions() -> Value {
             }
         },
         {
+            "name": "render_set_environment",
+            "description": "Change the sky, the ambient light and the fog of the 3D scene while the game runs. A colour is linear RGBA, for example {\"r\": 0.1, \"g\": 0.1, \"b\": 0.2, \"a\": 1.0}. A missing value keeps its setting. The result gives all the environment.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "sky_zenith": color_schema("The sky colour straight up."),
+                    "sky_horizon": color_schema("The sky colour at the horizon."),
+                    "sky_horizon_glow": color_schema("A band of light that the sky adds at the horizon. Black adds no band."),
+                    "sky_ambient": color_schema("The ambient light from above."),
+                    "ground_ambient": color_schema("The ambient light from below."),
+                    "fog_color": color_schema("The colour of the fog. The alpha is the part of the colour that the fog gives to a surface at a very large distance."),
+                    "fog_density": { "type": "number", "minimum": 0, "description": "How fast the fog increases with the distance from the camera, for each world unit. 0 gives no fog." }
+                },
+                "additionalProperties": false
+            }
+        },
+        {
             "name": "render_set_display",
             "description": "Change the display settings of the game window while the game runs: vsync, the frame limit and the window mode. A missing value keeps its setting. The result gives all the display settings. A game of phi run --mcp has no window, so the settings have no effect there.",
             "inputSchema": {
@@ -321,6 +339,22 @@ fn tool_definitions() -> Value {
     ])
 }
 
+/// The JSON schema of a linear RGBA `Color`.
+fn color_schema(description: &str) -> Value {
+    json!({
+        "type": "object",
+        "description": description,
+        "required": ["r", "g", "b", "a"],
+        "properties": {
+            "r": { "type": "number" },
+            "g": { "type": "number" },
+            "b": { "type": "number" },
+            "a": { "type": "number" }
+        },
+        "additionalProperties": false
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -340,6 +374,38 @@ mod tests {
             .iter()
             .find(|tool| tool["name"] == "render_set_display")
             .expect("tools/list has render_set_display");
+        assert_eq!(tool["inputSchema"]["additionalProperties"], false);
+    }
+
+    #[test]
+    fn the_environment_tool_changes_the_environment() {
+        assert_eq!(
+            map_tool_to_rpc_method("render_set_environment"),
+            Some("render.environment")
+        );
+        let tools = tool_definitions();
+        let tool = tools
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == "render_set_environment")
+            .expect("tools/list has render_set_environment");
+        let properties = tool["inputSchema"]["properties"].as_object().unwrap();
+        // The order of the keys depends on the preserve_order feature of serde_json.
+        let mut names: Vec<&str> = properties.keys().map(String::as_str).collect();
+        names.sort_unstable();
+        assert_eq!(
+            names,
+            [
+                "fog_color",
+                "fog_density",
+                "ground_ambient",
+                "sky_ambient",
+                "sky_horizon",
+                "sky_horizon_glow",
+                "sky_zenith"
+            ]
+        );
         assert_eq!(tool["inputSchema"]["additionalProperties"], false);
     }
 

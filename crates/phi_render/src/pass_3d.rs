@@ -22,6 +22,7 @@ const LIGHT_INDEX_WORDS: usize = MAX_MESH_POINT_LIGHTS / 4;
 struct SkyUniform {
     zenith: [f32; 4],
     horizon: [f32; 4],
+    horizon_glow: [f32; 4],
 }
 
 #[repr(C)]
@@ -40,6 +41,9 @@ struct Scene3DUniform {
     sun_color: [f32; 4],
     sky_ambient: [f32; 4],
     ground_ambient: [f32; 4],
+    fog_color: [f32; 4],
+    /// x is the fog density. y, z and w are not used.
+    fog_params: [f32; 4],
     point_lights: [PointLightGpu; MAX_FRAME_POINT_LIGHTS],
 }
 
@@ -77,13 +81,11 @@ pub struct Pass3D {
 
 impl Pass3D {
     pub fn new(device: &wgpu::Device) -> Self {
-        let sky_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        let sky_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("phi_sky3d_buf"),
-            contents: bytemuck::bytes_of(&SkyUniform {
-                zenith: [0.03, 0.045, 0.12, 1.0],
-                horizon: [0.11, 0.08, 0.22, 1.0],
-            }),
+            size: std::mem::size_of::<SkyUniform>() as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
         });
 
         let sky_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -320,6 +322,7 @@ impl Pass3D {
             bytemuck::bytes_of(&SkyUniform {
                 zenith: environment.sky_zenith.to_array(),
                 horizon: environment.sky_horizon.to_array(),
+                horizon_glow: environment.sky_horizon_glow.to_array(),
             }),
         );
 
@@ -356,6 +359,8 @@ impl Pass3D {
             sun_color: sun.color.to_array(),
             sky_ambient: environment.sky_ambient.to_array(),
             ground_ambient: environment.ground_ambient.to_array(),
+            fog_color: environment.fog_color.to_array(),
+            fog_params: [environment.fog_density, 0.0, 0.0, 0.0],
             point_lights,
         };
         queue.write_buffer(&self.scene_buf, 0, bytemuck::bytes_of(&uniform));

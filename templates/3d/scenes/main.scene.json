@@ -1,14 +1,21 @@
 {
-  "version": 1,
+  "version": 2,
   "camera3d": {
     "position": [0.0, 6.5, 11.0],
     "target": [0.0, 1.0, 0.0],
     "up": [0.0, 1.0, 0.0],
     "fov_y_degrees": 50.0,
     "near": 0.1,
-    "far": 200.0,
+    "far": 200.0
+  },
+  "environment": {
     "sky_zenith": { "r": 0.03, "g": 0.045, "b": 0.10, "a": 1.0 },
-    "sky_horizon": { "r": 0.10, "g": 0.08, "b": 0.18, "a": 1.0 }
+    "sky_horizon": { "r": 0.10, "g": 0.08, "b": 0.18, "a": 1.0 },
+    "sky_horizon_glow": { "r": 0.108, "g": 0.036, "b": 0.162, "a": 1.0 },
+    "sky_ambient": { "r": 0.16, "g": 0.24, "b": 0.44, "a": 1.0 },
+    "ground_ambient": { "r": 0.09, "g": 0.05, "b": 0.14, "a": 1.0 },
+    "fog_color": { "r": 0.06, "g": 0.05, "b": 0.14, "a": 0.55 },
+    "fog_density": 0.016
   },
   "entities": [
     {
