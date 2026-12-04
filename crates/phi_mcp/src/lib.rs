@@ -344,6 +344,36 @@ mod tests {
     }
 
     #[test]
+    fn the_environment_tool_changes_the_environment() {
+        assert_eq!(
+            map_tool_to_rpc_method("render_set_environment"),
+            Some("render.environment")
+        );
+        let tools = tool_definitions();
+        let tool = tools
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == "render_set_environment")
+            .expect("tools/list has render_set_environment");
+        let properties = tool["inputSchema"]["properties"].as_object().unwrap();
+        let names: Vec<&str> = properties.keys().map(String::as_str).collect();
+        assert_eq!(
+            names,
+            [
+                "fog_color",
+                "fog_density",
+                "ground_ambient",
+                "sky_ambient",
+                "sky_horizon",
+                "sky_horizon_glow",
+                "sky_zenith"
+            ]
+        );
+        assert_eq!(tool["inputSchema"]["additionalProperties"], false);
+    }
+
+    #[test]
     fn the_display_tool_gives_the_window_modes() {
         let tools = tool_definitions();
         let tool = tools
