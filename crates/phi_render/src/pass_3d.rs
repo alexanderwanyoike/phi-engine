@@ -7,10 +7,14 @@ use wgpu::util::DeviceExt;
 
 use crate::mesh_gen::{generate_primitive, Vertex3D};
 use crate::pipeline_hdr::HDR_FORMAT;
-use crate::{FrameDesc, LightList, MAX_FRAME_POINT_LIGHTS};
+use crate::{FrameDesc, LightList, MAX_FRAME_POINT_LIGHTS, MAX_MESH_POINT_LIGHTS};
 
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const MAX_INSTANCES_3D: usize = 4_096;
+
+const LIGHT_INDEX_WORDS: usize = MAX_MESH_POINT_LIGHTS / 4;
+// The shader reads the light indices of a mesh from one vec4<u32>.
+const _: () = assert!(LIGHT_INDEX_WORDS == 4);
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -46,7 +50,7 @@ struct MeshInstance3D {
     emissive_str: [f32; 4],
     pbr_params: [f32; 4],
     /// The light list of the mesh, with four 8-bit light indices in each word.
-    light_indices: [u32; 4],
+    light_indices: [u32; LIGHT_INDEX_WORDS],
     light_count: u32,
 }
 
@@ -448,8 +452,8 @@ impl Pass3D {
 }
 
 // Godot Engine 4.4-stable (MIT) gives each draw the indices of its lights. See THIRD_PARTY.md.
-fn packed_light_indices(light_list: &LightList) -> [u32; 4] {
-    let mut words = [0; 4];
+fn packed_light_indices(light_list: &LightList) -> [u32; LIGHT_INDEX_WORDS] {
+    let mut words = [0; LIGHT_INDEX_WORDS];
     for (i, &index) in light_list.indices().iter().enumerate() {
         words[i / 4] |= u32::from(index) << ((i % 4) * 8);
     }

@@ -10,6 +10,7 @@ use crate::{MeshInstanceDesc, PointLightDesc};
 /// The 3D pass sends this many point lights of a frame to the GPU, so that an 8-bit index
 /// can name each one.
 pub const MAX_FRAME_POINT_LIGHTS: usize = 256;
+const _: () = assert!(MAX_FRAME_POINT_LIGHTS <= 1 << u8::BITS);
 
 /// A mesh gets this many point lights at most.
 pub const MAX_MESH_POINT_LIGHTS: usize = 16;
