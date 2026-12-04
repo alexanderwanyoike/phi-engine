@@ -147,7 +147,9 @@ impl Default for Camera2D {
 }
 
 /// Active 3D perspective camera resource (used whenever 3D meshes exist in the world).
+/// Unknown fields are an error, so that a version 2 scene with the old sky colours here fails.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Camera3D {
     pub position: Vec3,
     pub target: Vec3,
@@ -170,8 +172,10 @@ impl Default for Camera3D {
     }
 }
 
-/// The sun of a 3D scene. The ambient light is in `Environment`.
+/// The sun of a 3D scene. The ambient light is in `Environment`. Unknown fields are an error,
+/// so that a version 2 scene with the old ambient light here fails.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DirectionalLight {
     pub direction: Vec3,
     pub color: Color,
