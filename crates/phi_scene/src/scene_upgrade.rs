@@ -34,18 +34,16 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
         ));
     }
     if version < 2 {
-        version_1_to_2(scene)?;
+        version_1_to_2(scene);
     }
     Ok(())
 }
 
 /// Version 2 moves the sky colours out of `camera3d` and the ambient light out of
 /// `directional_light` into `environment`.
-fn version_1_to_2(scene: &mut Map<String, Value>) -> Result<(), String> {
-    let mut environment =
-        serde_json::to_value(VERSION_1_ENVIRONMENT).map_err(|error| error.to_string())?;
-    let Some(values) = environment.as_object_mut() else {
-        unreachable!("an Environment is a JSON object");
+fn version_1_to_2(scene: &mut Map<String, Value>) {
+    let Ok(Value::Object(mut environment)) = serde_json::to_value(VERSION_1_ENVIRONMENT) else {
+        unreachable!("an Environment is a JSON object of colours and numbers");
     };
     for (section, names) in [
         ("camera3d", ["sky_zenith", "sky_horizon"]),
@@ -54,12 +52,11 @@ fn version_1_to_2(scene: &mut Map<String, Value>) -> Result<(), String> {
         if let Some(Value::Object(section)) = scene.get_mut(section) {
             for name in names {
                 if let Some(value) = section.remove(name) {
-                    values.insert(name.to_owned(), value);
+                    environment.insert(name.to_owned(), value);
                 }
             }
         }
     }
-    scene.insert("environment".to_owned(), environment);
+    scene.insert("environment".to_owned(), Value::Object(environment));
     scene.insert("version".to_owned(), Value::from(2_u32));
-    Ok(())
 }
