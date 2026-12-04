@@ -30,13 +30,16 @@ impl WindowedRenderer {
         let width = size.width.max(1);
         let height = size.height.max(1);
 
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_with_display_handle(
-            Box::new(Arc::clone(&window)),
-        ));
+        let power_preference = wgpu::PowerPreference::HighPerformance;
+        let mut descriptor =
+            wgpu::InstanceDescriptor::new_with_display_handle(Box::new(Arc::clone(&window)));
+        // docs/RENDERING.md (GPU Choice in the Browser) gives the reason for this option.
+        descriptor.backend_options.gl.webgl_power_preference = power_preference;
+        let instance = wgpu::Instance::new(descriptor);
         let surface = instance.create_surface(window)?;
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions {
-                power_preference: wgpu::PowerPreference::HighPerformance,
+                power_preference,
                 compatible_surface: Some(&surface),
                 force_fallback_adapter: false,
                 apply_limit_buckets: false,
