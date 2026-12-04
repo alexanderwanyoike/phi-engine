@@ -9,25 +9,43 @@ pub(crate) struct FramePacer {
 
 impl FramePacer {
     pub(crate) fn new(limit: Option<NonZeroU32>) -> Self {
-        let _ = limit;
-        todo!()
+        let mut pacer = Self {
+            interval: None,
+            next_start: None,
+        };
+        pacer.set_limit(limit);
+        pacer
     }
 
     pub(crate) fn set_limit(&mut self, limit: Option<NonZeroU32>) {
-        let _ = limit;
-        todo!()
+        self.interval = limit.map(|limit| Duration::from_secs(1) / limit.get());
+        self.next_start = None;
     }
 
     /// Waits until the next frame can start. With no limit, it does not wait.
     pub(crate) fn wait(&mut self) {
-        todo!()
+        let Some(interval) = self.interval else {
+            return;
+        };
+        if let Some(start) = self.next_start {
+            // The operating system can wake a sleeping thread more than 1 ms late, and on
+            // Windows up to 16 ms late. spin_sleep sleeps for most of the time and spins for
+            // the rest, so the frame starts at the planned time.
+            spin_sleep::sleep_until(start);
+        }
+        self.next_start = Some(next_start(self.next_start, Instant::now(), interval));
     }
 }
 
-/// The start of the next frame after a frame that starts at `now`.
+/// The start of the next frame after a frame that starts at `now`. A frame that starts late by
+/// less than one interval keeps the plan, so the next frame is shorter and the rate stays at
+/// the limit. A frame that starts later than that makes a new plan, so the frames after a
+/// long frame, such as a scene load, do not run at once to catch up.
 fn next_start(planned: Option<Instant>, now: Instant, interval: Duration) -> Instant {
-    let _ = (planned, now, interval);
-    todo!()
+    match planned {
+        Some(planned) if now.saturating_duration_since(planned) < interval => planned + interval,
+        _ => now + interval,
+    }
 }
 
 #[cfg(test)]
@@ -48,7 +66,6 @@ mod tests {
 
     #[test]
     fn a_frame_that_starts_a_little_late_keeps_the_plan() {
-        // The next frame is shorter, so the frame rate stays at the limit.
         let planned = Instant::now();
         let now = planned + Duration::from_millis(1);
 
@@ -57,7 +74,6 @@ mod tests {
 
     #[test]
     fn a_frame_that_starts_a_full_interval_late_makes_a_new_plan() {
-        // After a long frame, such as a scene load, the frames do not run at once to catch up.
         let planned = Instant::now();
         let now = planned + Duration::from_millis(50);
 
