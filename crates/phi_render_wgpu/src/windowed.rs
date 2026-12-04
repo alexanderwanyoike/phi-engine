@@ -248,6 +248,17 @@ impl WindowedRenderer {
         fonts: Option<&mut UiFonts>,
         done: impl FnOnce(Result<Vec<u8>, RenderError>) + wgpu::WasmNotSend + 'static,
     ) {
+        self.capture_rgba(frame, fonts, move |result| {
+            done(result.and_then(|image| png_file(&image)));
+        });
+    }
+
+    pub(crate) fn capture_rgba(
+        &mut self,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
+        done: impl FnOnce(Result<image::RgbaImage, RenderError>) + wgpu::WasmNotSend + 'static,
+    ) {
         let (width, height) = (self.config.width, self.config.height);
         let texture = self.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("phi_capture"),
@@ -275,9 +286,7 @@ impl WindowedRenderer {
         self.queue.submit(Some(encoder.finish()));
         readback.read(move |pixels| {
             done(pixels.and_then(|pixels| {
-                let image = image::RgbaImage::from_raw(width, height, pixels)
-                    .ok_or(RenderError::ReadbackFailed)?;
-                png_file(&image)
+                image::RgbaImage::from_raw(width, height, pixels).ok_or(RenderError::ReadbackFailed)
             }));
         });
     }

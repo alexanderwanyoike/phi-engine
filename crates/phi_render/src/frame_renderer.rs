@@ -1,16 +1,17 @@
 use std::error::Error;
 
+use image::RgbaImage;
 use phi_ui::UiFonts;
 
 use crate::{FrameDesc, FramePresentation, FrameStats, RenderLevel};
 
-/// Receives a PNG capture when the renderer has finished its readback.
+/// Receives RGBA pixels when the renderer has finished its readback.
 #[cfg(not(target_arch = "wasm32"))]
-pub type CaptureCallback<E> = Box<dyn FnOnce(Result<Vec<u8>, E>) + Send + 'static>;
+pub type CaptureCallback<E> = Box<dyn FnOnce(Result<RgbaImage, E>) + Send + 'static>;
 
-/// Receives a PNG capture when the renderer has finished its readback.
+/// Receives RGBA pixels when the renderer has finished its readback.
 #[cfg(target_arch = "wasm32")]
-pub type CaptureCallback<E> = Box<dyn FnOnce(Result<Vec<u8>, E>) + 'static>;
+pub type CaptureCallback<E> = Box<dyn FnOnce(Result<RgbaImage, E>) + 'static>;
 
 /// Draws a frame description without depending on any particular graphics backend.
 pub trait FrameRenderer {
@@ -36,7 +37,7 @@ pub trait FrameRenderer {
         fonts: Option<&mut UiFonts>,
     ) -> Result<FramePresentation, Self::Error>;
 
-    /// Draws the frame and gives `done` a PNG file or an error.
+    /// Draws the frame and gives `done` an RGBA image or an error.
     /// A GPU readback in the browser can finish on a later frame.
     fn capture(
         &mut self,

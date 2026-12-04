@@ -30,7 +30,7 @@ impl FrameRenderer for WindowedRenderer {
         fonts: Option<&mut UiFonts>,
         done: CaptureCallback<Self::Error>,
     ) {
-        WindowedRenderer::capture(self, frame, fonts, done);
+        self.capture_rgba(frame, fonts, done);
     }
 
     fn stats(&self) -> FrameStats {
