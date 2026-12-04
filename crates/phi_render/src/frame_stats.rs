@@ -6,10 +6,11 @@ use crate::{RenderInfo, RenderLevel};
 
 /// Statistics of the active renderer, with no GPU types.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct FrameStats {
     /// Frames per second, or zero before a frame interval is available.
     pub fps: f32,
-    /// Wall time in milliseconds from the start of CPU frame work to submission and presentation.
+    /// Wall time in milliseconds from the start of CPU frame work to submission for presentation.
     /// The value excludes an explicit frame-limit wait, but can include driver waits.
     pub cpu_frame_ms: f32,
     pub level: RenderLevel,
@@ -25,7 +26,11 @@ impl FrameStats {
             fps: 0.0,
             cpu_frame_ms: 0.0,
             level: info.level,
-            adapter: info.adapter,
+            adapter: if info.adapter.trim().is_empty() {
+                "Unavailable".to_owned()
+            } else {
+                info.adapter
+            },
             pipelines_made_during_play: 0,
         }
     }
@@ -44,6 +49,15 @@ impl FrameStats {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_hidden_adapter_name_is_reported_as_unavailable() {
+        let stats = FrameStats::new(RenderInfo {
+            level: RenderLevel::Full,
+            adapter: String::new(),
+        });
+        assert_eq!(stats.adapter, "Unavailable");
+    }
 
     #[test]
     fn timing_uses_the_frame_interval_and_cpu_work_not_game_time() {

@@ -4,8 +4,11 @@ struct PostProcessUniform {
     saturation: f32,
     vibrance: f32,
     contrast: f32,
-    bloom_enabled: f32,
+    bloom_enabled: u32,
+    grade_in_scene: u32,
+    _pad: u32,
     target_size: vec2<f32>,
+    _pad_tail: vec2<u32>,
 };
 
 // ACES filmic curve, Narkowicz approximation.
@@ -39,9 +42,12 @@ fn apply_color_grading(color_in: vec3<f32>, pp: PostProcessUniform) -> vec3<f32>
     return clamp(col, vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
-fn tone_and_grade(hdr: vec3<f32>, uv: vec2<f32>, pp: PostProcessUniform) -> vec3<f32> {
-    let ldr = apply_color_grading(aces_tonemap(hdr * pp.exposure), pp);
+fn grade_display_color(ldr: vec3<f32>, uv: vec2<f32>, pp: PostProcessUniform) -> vec3<f32> {
     let centered = uv * 2.0 - vec2<f32>(1.0);
     let vignette = 1.0 - dot(centered, centered) * 0.14;
-    return ldr * clamp(vignette, 0.72, 1.0);
+    return apply_color_grading(ldr, pp) * clamp(vignette, 0.72, 1.0);
+}
+
+fn tone_and_grade(hdr: vec3<f32>, uv: vec2<f32>, pp: PostProcessUniform) -> vec3<f32> {
+    return grade_display_color(aces_tonemap(hdr * pp.exposure), uv, pp);
 }

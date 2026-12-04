@@ -11,7 +11,7 @@ check_crate() {
   shift
   local tree
   local -a crates
-  tree="$(cargo tree --locked -p "$crate" --target all -e normal,build --prefix none --format '{p}')"
+  tree="$(cargo tree --locked -p "$crate" --target all -e normal,build,dev --prefix none --format '{p}')"
   mapfile -t crates < <(printf '%s\n' "$tree" | awk 'NF { print $1 }' | sort -u)
   for dependency in "$@"; do
     if printf '%s\n' "${crates[@]}" | grep -Fxq "$dependency"; then

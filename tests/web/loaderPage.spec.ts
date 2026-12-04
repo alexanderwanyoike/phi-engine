@@ -173,9 +173,7 @@ test('Play shows the progress in bytes, and then the game starts with the focus 
   expect(requested).not.toContain('/build/full/phi_web_bg.wasm');
 });
 
-test('after Play, only the game keys lose their default action, and Tab keeps it', async ({
-  page,
-}) => {
+test('after Play, only the game keys and F3 lose their default action', async ({ page }) => {
   await playLampwarden(page);
   await page.evaluate(() => {
     const globals = globalThis as unknown as { prevented: Record<string, boolean> };
@@ -192,12 +190,20 @@ test('after Play, only the game keys lose their default action, and Tab keeps it
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Space');
   await page.keyboard.press('PageDown');
+  await page.keyboard.press('F3');
+  await expect(canvas).toBeFocused();
   await page.keyboard.press('Tab');
 
   const prevented = await page.evaluate(
     () => (globalThis as unknown as { prevented: Record<string, boolean> }).prevented,
   );
-  expect(prevented).toEqual({ ArrowDown: true, Space: true, PageDown: false, Tab: false });
+  expect(prevented).toEqual({
+    ArrowDown: true,
+    Space: true,
+    PageDown: false,
+    F3: true,
+    Tab: false,
+  });
   await expect(canvas).not.toBeFocused();
 });
 

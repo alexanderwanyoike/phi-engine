@@ -26,6 +26,7 @@ mod key_map;
 mod live_tools;
 #[cfg(not(target_arch = "wasm32"))]
 mod player_settings;
+mod presentation_clock;
 mod project;
 #[cfg(not(target_arch = "wasm32"))]
 mod project_sources;
@@ -64,10 +65,10 @@ pub use phi_render_wgpu as render_wgpu;
 pub mod render {
     pub use phi_render::{
         choose_level, with_current_frame, with_frame, Camera2DDesc, Camera3DDesc, CaptureCallback,
-        DisplayPatch, DisplaySettings, FrameDesc, FrameLimit, FrameLimitError, FrameRenderer,
-        FrameStats, FrameStatsOverlay, MeshInstanceDesc, ParseRenderPreferenceError, Platform,
-        PointLightDesc, Probe, RenderInfo, RenderLevel, RenderPlugin, RenderPreference,
-        RenderSettings, SpriteDesc, SunDesc, UiFrameDesc, UiOverlayDesc, WindowMode,
+        DisplayPatch, DisplaySettings, FrameDesc, FrameLimit, FrameLimitError, FramePresentation,
+        FrameRenderer, FrameStats, FrameStatsOverlay, MeshInstanceDesc, ParseRenderPreferenceError,
+        Platform, PointLightDesc, Probe, RenderInfo, RenderLevel, RenderPlugin, RenderPreference,
+        RenderSettings, RgbaImage, SpriteDesc, SunDesc, UiFrameDesc, UiOverlayDesc, WindowMode,
     };
     pub use phi_render_wgpu::{
         HdrPipeline, HeadlessRenderer, LightList, RenderCaps, RenderError, SurfaceFrameError,
