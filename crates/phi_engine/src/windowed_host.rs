@@ -4,7 +4,7 @@ use phi_core::{App, Vec2};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
 #[cfg(not(target_arch = "wasm32"))]
 use phi_render::DisplaySettings;
-use phi_render::WindowedRenderer;
+use phi_render::{FrameLimit, WindowedRenderer};
 #[cfg(feature = "live_tools")]
 use phi_rpc::RpcTcpServer;
 use phi_ui::UiViewport;
@@ -197,7 +197,9 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 #[cfg(not(target_arch = "wasm32"))]
                 self.pace_frame();
                 let now = Instant::now();
-                let dt = (now - self.last_frame).as_secs_f32().clamp(0.001, 0.05);
+                let dt = (now - self.last_frame)
+                    .as_secs_f32()
+                    .clamp(0.001, FrameLimit::LONGEST_FRAME_SECONDS);
                 self.last_frame = now;
 
                 #[cfg(feature = "live_tools")]
