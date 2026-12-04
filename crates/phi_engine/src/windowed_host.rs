@@ -82,9 +82,16 @@ impl<L: HostListener> WindowedHost<L> {
         }
     }
 
-    /// Lets the RPC server answer its requests before each frame, with no focus pause.
+    /// Lets the RPC server answer its requests when they come and before each frame, with no
+    /// focus pause.
     #[cfg(feature = "live_tools")]
-    pub(crate) fn control_remotely(&mut self, rpc_server: RpcTcpServer) {
+    pub(crate) fn control_remotely(&mut self, mut rpc_server: RpcTcpServer) {
+        let proxy = self.proxy.clone();
+        rpc_server.wake_on_request(move || {
+            if proxy.send_event(HostEvent::RpcRequest).is_err() {
+                tracing::debug!("The game stopped before it answered an RPC request");
+            }
+        });
         self.rpc_server = Some(rpc_server);
         self.focus = FocusPause::remote_controlled();
     }
@@ -122,6 +129,14 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             HostEvent::RendererReady(Err(err)) => {
                 self.listener.failed(HostError::Graphics(err));
                 event_loop.exit();
+            }
+            // A hidden window draws no frames, so the host answers each request when it comes.
+            // The game starts when its renderer is ready.
+            #[cfg(feature = "live_tools")]
+            HostEvent::RpcRequest => {
+                if let (Some(rpc), Some(_)) = (self.rpc_server.as_mut(), self.renderer.as_ref()) {
+                    rpc.poll(&mut self.app);
+                }
             }
             #[cfg(target_arch = "wasm32")]
             HostEvent::Stop => event_loop.exit(),
