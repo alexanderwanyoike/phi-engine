@@ -314,6 +314,22 @@ mod tests {
     use phi_scene::ScenePlugin;
 
     #[test]
+    fn the_display_tool_changes_the_display_settings() {
+        assert_eq!(
+            map_tool_to_rpc_method("render_set_display"),
+            Some("render.set_display")
+        );
+        let tools = tool_definitions();
+        let tool = tools
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == "render_set_display")
+            .expect("tools/list has render_set_display");
+        assert_eq!(tool["inputSchema"]["additionalProperties"], false);
+    }
+
+    #[test]
     fn mcp_adapter_delegates_cleanly_to_rpc_dispatcher() {
         let mut app = App::new();
         app.add_plugin(ScenePlugin)
