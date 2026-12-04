@@ -54,6 +54,7 @@ impl PipelineCatalog {
         device: &wgpu::Device,
         descriptor: &wgpu::RenderPipelineDescriptor<'_>,
     ) -> wgpu::RenderPipeline {
+        // Bevy caches specialized pipelines by their variant key. See THIRD_PARTY.md.
         let key = PipelineKey {
             pass,
             variant: self.variant,
