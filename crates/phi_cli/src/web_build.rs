@@ -36,7 +36,7 @@ const GAME_FOLDER: &str = "game";
 /// The picture in the project folder that the loader page shows before Play.
 const SCREENSHOT: &str = "screenshot.webp";
 
-/// Makes the three web builds and shows their separate gzip download totals.
+/// Makes the three web builds and shows the gzip package total for each level.
 pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
     let engine = EngineFiles::of_this_phi()?;
     require_bun()?;
