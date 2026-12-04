@@ -22,9 +22,9 @@ impl VideoMode for VideoModeHandle {
     }
 }
 
-/// The video mode for fullscreen: the mode with the size and the refresh rate that the display
-/// uses now, so the display does not change its mode. Of those modes, the mode with the most
-/// bits for each pixel. `None` if the display has no such mode.
+/// The video mode for exclusive fullscreen is the mode with the size and the refresh rate that
+/// the display uses now, so the display does not change its mode. Of those modes, it is the
+/// mode with the most bits for each pixel. `None` if the display has no such mode.
 pub(crate) fn current_video_mode<M: VideoMode>(
     modes: impl IntoIterator<Item = M>,
     size: PhysicalSize<u32>,
