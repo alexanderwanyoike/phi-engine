@@ -32,9 +32,11 @@ phi_core          (no internal deps — pure ECS, math, Plugin trait)
   ├── phi_input   (depends on: phi_core)
   ├── phi_audio   (depends on: phi_core)
   ├── phi_ui      (depends on: phi_core, phi_input)
-  ├── phi_render  (depends on: phi_core, phi_scene, phi_ui)
+  ├── phi_render       (depends on: phi_core, phi_scene, phi_ui; no GPU backend)
+  ├── phi_render_wgpu  (depends on: phi_render, phi_core, phi_scene, phi_ui)
   ├── phi_script  (depends on: phi_core, phi_scene, phi_input, phi_audio, phi_ui)
-  ├── phi_mcp     (depends on: phi_core, phi_scene, phi_input, phi_render)
+  ├── phi_rpc     (depends on: phi_core, phi_scene, phi_input, phi_render, phi_render_wgpu)
+  ├── phi_mcp     (depends on: phi_core, phi_rpc)
   ├── phi_engine  (facade re-exporting all crates & plugin bundles)
   └── phi_web     (browser start point; depends on: phi_engine without live_tools)
 ```
@@ -42,5 +44,5 @@ phi_core          (no internal deps — pure ECS, math, Plugin trait)
 ## Verification Checklist Before Finishing a Task
 
 1. Run the commands in [CONTRIBUTING.md](CONTRIBUTING.md#check-and-review-the-change). All the checks must pass.
-2. If modifying `phi_render` or `examples/neon_survivors`, generate a headless screenshot (`cargo run -p phi_cli -- run examples/neon_survivors --screenshot /tmp/verify.png --frames 60`) and visually inspect the output image.
+2. If modifying `phi_render`, `phi_render_wgpu` or `examples/neon_survivors`, generate a headless screenshot (`cargo run -p phi_cli -- run examples/neon_survivors --screenshot /tmp/verify.png --frames 60`) and visually inspect the output image.
 3. Update the relevant design docs if you changed a public interface. Update the Notion card when its status changes.
