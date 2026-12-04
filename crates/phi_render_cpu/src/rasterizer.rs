@@ -126,12 +126,18 @@ fn draw_clipped_triangle(
             {
                 continue;
             }
-            let (wa, wb, wc) = (wa as f32, wb as f32, wc as f32);
-            let z = a.depth * wa + b.depth * wb + c.depth * wc;
-            let index = y as usize * scene.width as usize + x as usize;
-            if !(0.0..=1.0).contains(&z) || z >= depth[index] {
+            // Rounded barycentric weights can sum above one at the far plane.
+            let z = (f64::from(a.depth) * wa + f64::from(b.depth) * wb + f64::from(c.depth) * wc)
+                / (wa + wb + wc);
+            if !(0.0..=1.0).contains(&z) {
                 continue;
             }
+            let z = z as f32;
+            let index = y as usize * scene.width as usize + x as usize;
+            if z >= depth[index] {
+                continue;
+            }
+            let (wa, wb, wc) = (wa as f32, wb as f32, wc as f32);
             // Interpolate world position and normal instead of light at the vertices.
             // Large ground triangles then receive small point lights without subdivision.
             let inverse_w = a.inverse_w * wa + b.inverse_w * wb + c.inverse_w * wc;
