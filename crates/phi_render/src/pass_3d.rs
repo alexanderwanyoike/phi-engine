@@ -113,7 +113,9 @@ impl Pass3D {
 
         let sky_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("phi_sky3d_shader"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/sky3d.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(
+                include_str!(concat!(env!("OUT_DIR"), "/sky3d-standard.wgsl")).into(),
+            ),
         });
 
         let sky_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -186,7 +188,9 @@ impl Pass3D {
 
         let pbr_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("phi_pbr3d_shader"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/pbr3d.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(
+                include_str!(concat!(env!("OUT_DIR"), "/pbr3d-standard.wgsl")).into(),
+            ),
         });
 
         let pbr_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -462,8 +466,11 @@ mod tests {
 
     #[test]
     fn the_scene_uniform_has_the_size_of_the_shader_struct() {
-        let module = wgpu::naga::front::wgsl::parse_str(include_str!("shaders/pbr3d.wgsl"))
-            .expect("the 3D shader parses");
+        let module = wgpu::naga::front::wgsl::parse_str(include_str!(concat!(
+            env!("OUT_DIR"),
+            "/pbr3d-standard.wgsl"
+        )))
+        .expect("the 3D shader parses");
         let (_, scene) = module
             .global_variables
             .iter()
