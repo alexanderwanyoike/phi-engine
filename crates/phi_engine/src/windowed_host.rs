@@ -155,6 +155,10 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(new_size) => {
+                if let Some(window) = self.window.as_ref() {
+                    self.frames
+                        .set_size(new_size.width, new_size.height, window.as_ref());
+                }
                 self.window_size = (new_size.width as f32, new_size.height as f32);
                 if let Some(renderer) = self.renderer.as_mut() {
                     renderer.resize(new_size.width, new_size.height);
