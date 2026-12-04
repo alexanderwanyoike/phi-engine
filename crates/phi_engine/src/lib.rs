@@ -44,6 +44,8 @@ mod web_meta;
 #[cfg(target_arch = "wasm32")]
 mod web_start;
 mod window;
+#[cfg(not(target_arch = "wasm32"))]
+mod window_mode_now;
 mod windowed_host;
 
 pub use phi_audio as audio;
