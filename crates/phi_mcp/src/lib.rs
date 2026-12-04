@@ -23,6 +23,7 @@ pub fn map_tool_to_rpc_method(tool_name: &str) -> Option<&'static str> {
         "scene_export_json" => Some("scene.export"),
         "scene_load_file" => Some("scene.load"),
         "render_set_post_process" => Some("render.post_process"),
+        "render_set_display" => Some("render.set_display"),
         "render_capture_viewport" => Some("render.capture"),
         "playtest_inject_input" => Some("playtest.input"),
         "playtest_step_frames" => Some("playtest.step"),
@@ -268,6 +269,18 @@ fn tool_definitions() -> Value {
                     "vibrance": { "type": "number" },
                     "contrast": { "type": "number" }
                 }
+            }
+        },
+        {
+            "name": "render_set_display",
+            "description": "Change the display settings of the game window while the game runs. A missing value keeps its setting. The result gives all the display settings. A game of phi run --mcp has no window, so the settings have no effect there.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "vsync": { "type": "boolean", "description": "True waits for each refresh of the display." },
+                    "frame_limit": { "type": "integer", "minimum": 0, "description": "The largest number of frames in each second. 0 removes the limit." }
+                },
+                "additionalProperties": false
             }
         },
         {
