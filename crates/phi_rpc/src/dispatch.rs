@@ -360,6 +360,26 @@ mod tests {
     }
 
     #[test]
+    fn render_stats_accepts_no_parameters() {
+        use phi_render::{RenderInfo, RenderLevel};
+        let mut app = App::new();
+        app.world.insert_resource(RenderInfo {
+            level: RenderLevel::Full,
+            adapter: "Test GPU".to_owned(),
+        });
+        let mut rpc = dispatcher();
+        assert!(rpc.dispatch(&mut app, "render.stats", json!(null)).is_ok());
+        assert!(rpc.dispatch(&mut app, "render.stats", json!({})).is_ok());
+        for params in [json!({"extra": true}), json!([]), json!(1)] {
+            assert!(
+                rpc.dispatch(&mut app, "render.stats", params.clone())
+                    .is_err(),
+                "render.stats accepted invalid params {params}"
+            );
+        }
+    }
+
+    #[test]
     fn render_stats_returns_the_same_stats_resource_that_the_game_displays() {
         use phi_render::{FrameStats, RenderInfo, RenderLevel};
         let mut app = App::new();
