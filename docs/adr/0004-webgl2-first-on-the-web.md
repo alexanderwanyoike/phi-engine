@@ -11,6 +11,8 @@ A test with a real GPU used the owner's Chrome 158 on Linux, on a computer with 
 
 ## Decision
 
+Decision 2 and its desktop consequence are superseded by the [render levels](../RENDERING.md#graphics-start). Full uses the adapter limits. Standard retains the WebGL2 limits.
+
 1. The web build uses the `wgpu` `webgl` feature, and not the `webgpu` feature. The desktop keeps the default `wgpu` features.
 2. All renderers ask for `Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits())`. A WebGL2 adapter has no storage buffers and no compute, so `downlevel_defaults()` fails on it. The texture sizes come from the adapter.
 3. WebGPU comes later, after tests on more browsers and computers.
