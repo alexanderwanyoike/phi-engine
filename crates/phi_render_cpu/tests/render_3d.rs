@@ -54,21 +54,25 @@ fn a_nearer_emissive_cube_hides_a_farther_cube_in_the_basic_picture() {
     );
 
     let mut renderer = CpuRenderer::new(320, 180).expect("CPU renderer");
-    let png = renderer
-        .render_to_png_bytes(&FrameDesc::extract(&world), None)
-        .expect("Basic 3D screenshot");
-    let picture = image::load_from_memory(&png)
-        .expect("PNG pixels")
-        .to_rgba8();
-    let centre = picture.get_pixel(160, 90);
-    assert!(
-        centre[0] > 180 && centre[1] < 100,
-        "the near red cube must hide the far green cube: {centre:?}"
-    );
-    assert!(
-        picture.get_pixel(10, 10)[0] < 20,
-        "the sky stays dark outside the meshes"
-    );
+    let mut frame = FrameDesc::extract(&world);
+    for order in ["extracted", "reversed"] {
+        let png = renderer
+            .render_to_png_bytes(&frame, None)
+            .expect("Basic 3D screenshot");
+        let picture = image::load_from_memory(&png)
+            .expect("PNG pixels")
+            .to_rgba8();
+        let centre = picture.get_pixel(160, 90);
+        assert!(
+            centre[0] > 180 && centre[1] < 100,
+            "the near red cube must hide the far green cube in {order} order: {centre:?}"
+        );
+        assert!(
+            picture.get_pixel(10, 10)[0] < 20,
+            "the sky stays dark outside the meshes"
+        );
+        frame.meshes.reverse();
+    }
 }
 
 #[test]
