@@ -1,6 +1,7 @@
 struct SkyUniform {
     zenith: vec4<f32>,
     horizon: vec4<f32>,
+    horizon_glow: vec4<f32>,
 };
 
 @group(0) @binding(0)
@@ -32,8 +33,8 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     let curve = pow(h, 0.65);
     var col = mix(sky.horizon.rgb, sky.zenith.rgb, curve);
 
-    // Subtle sunset/synth horizon glow band
+    // A band of light at the horizon. Its colour comes from the environment of the scene.
     let band = exp(-abs(in.uv.y - 0.52) * 7.5);
-    col += vec3<f32>(0.24, 0.08, 0.36) * band * 0.45;
+    col += sky.horizon_glow.rgb * band;
     return vec4<f32>(col, 1.0);
 }

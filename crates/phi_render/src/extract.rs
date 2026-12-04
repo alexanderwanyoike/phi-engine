@@ -39,8 +39,11 @@ impl FrameDesc {
                 clear_color: camera_2d.clear_color,
                 sky_zenith: environment.sky_zenith,
                 sky_horizon: environment.sky_horizon,
+                sky_horizon_glow: environment.sky_horizon_glow,
                 sky_ambient: environment.sky_ambient,
                 ground_ambient: environment.ground_ambient,
+                fog_color: environment.fog_color,
+                fog_density: environment.fog_density,
             },
             sun: SunDesc {
                 direction: sun.direction,
