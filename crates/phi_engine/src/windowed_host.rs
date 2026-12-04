@@ -18,6 +18,7 @@ use winit::window::{Window, WindowAttributes, WindowId};
 use crate::focus_pause::FocusPause;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::frame_pacer::FramePacer;
+use crate::frame_requests::FrameRequests;
 use crate::host_error::HostError;
 use crate::host_event::HostEvent;
 use crate::host_listener::HostListener;
@@ -37,6 +38,7 @@ pub(crate) struct WindowedHost<L: HostListener> {
     last_frame: Instant,
     window_size: (f32, f32),
     focus: FocusPause,
+    frames: FrameRequests,
     /// The display settings that the window uses now.
     #[cfg(not(target_arch = "wasm32"))]
     display: DisplaySettings,
@@ -68,6 +70,7 @@ impl<L: HostListener> WindowedHost<L> {
             last_frame: Instant::now(),
             window_size: size,
             focus: FocusPause::default(),
+            frames: FrameRequests::default(),
             #[cfg(not(target_arch = "wasm32"))]
             display: DisplaySettings::default(),
             #[cfg(not(target_arch = "wasm32"))]
@@ -112,7 +115,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 self.renderer = Some(*renderer);
                 self.last_frame = Instant::now();
                 if let Some(window) = self.window.as_ref() {
-                    window.request_redraw();
+                    self.frames.next_frame(window.as_ref());
                 }
                 self.listener.started();
             }
@@ -147,6 +150,9 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             WindowEvent::Focused(focused) => self.focus.set_focused(&mut self.app.world, focused),
             WindowEvent::Occluded(occluded) => {
                 self.focus.set_visible(&mut self.app.world, !occluded);
+                if let Some(window) = self.window.as_ref() {
+                    self.frames.set_visible(!occluded, window.as_ref());
+                }
             }
             WindowEvent::KeyboardInput { event, .. } => {
                 if let PhysicalKey::Code(code) = event.physical_key {
@@ -209,8 +215,8 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                         tracing::warn!(%err, "Frame render error");
                     }
                 }
-                if let Some(win) = self.window.as_ref() {
-                    win.request_redraw();
+                if let Some(window) = self.window.as_ref() {
+                    self.frames.next_frame(window.as_ref());
                 }
             }
             _ => {}
