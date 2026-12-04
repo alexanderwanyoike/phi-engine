@@ -45,7 +45,7 @@ Startup (runs once at boot)
 └──────────────────────────────────────────────────┘
    │
    ▼
-After the frame, the host draws the FrameDesc: the HDR scene, bloom, tonemap, and then the interface.
+After the frame, the host draws the FrameDesc: the Full HDR scene or the Standard forward scene, bloom and then the interface. Full applies the tone map after bloom; Standard applies it in the scene pass.
 ```
 
 The systems of a stage run in the order that the plugins add them. The project loader adds the plugins in this order: input, interface, scene, audio, scripts, render. The render plugin is last, so the `FrameDesc` has the changes of all the other systems of the frame.
