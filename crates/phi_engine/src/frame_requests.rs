@@ -2,36 +2,41 @@ use crate::request_frame::RequestFrame;
 
 /// Asks the window for frames only while the player can see it. docs/ARCHITECTURE.md (Window
 /// Host) gives the reason.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub(crate) struct FrameRequests {
-    visible: bool,
-}
-
-impl Default for FrameRequests {
-    fn default() -> Self {
-        Self { visible: true }
-    }
+    occluded: bool,
+    no_size: bool,
 }
 
 impl FrameRequests {
     pub(crate) fn next_frame(&self, window: &impl RequestFrame) {
-        if self.visible {
+        if self.visible() {
             window.request_frame();
         }
     }
 
-    /// Records whether the window is visible. A window that becomes visible again gets a frame,
-    /// because the frames stopped while it was hidden.
+    /// Records whether winit says that the window is visible (`Occluded`).
     pub(crate) fn set_visible(&mut self, visible: bool, window: &impl RequestFrame) {
-        let was_visible = std::mem::replace(&mut self.visible, visible);
-        if visible && !was_visible {
-            window.request_frame();
-        }
+        self.change(window, |frames| frames.occluded = !visible);
     }
 
-    /// Records the size of the window in pixels.
+    /// Records the size of the window in pixels. A minimized window can have no size.
     pub(crate) fn set_size(&mut self, width: u32, height: u32, window: &impl RequestFrame) {
-        let _ = (width, height, window);
+        self.change(window, |frames| frames.no_size = width == 0 || height == 0);
+    }
+
+    fn visible(&self) -> bool {
+        !self.occluded && !self.no_size
+    }
+
+    /// A window that becomes visible again gets a frame, because the frames stopped while it
+    /// was hidden.
+    fn change(&mut self, window: &impl RequestFrame, change: impl FnOnce(&mut Self)) {
+        let was_visible = self.visible();
+        change(self);
+        if self.visible() && !was_visible {
+            window.request_frame();
+        }
     }
 }
 
