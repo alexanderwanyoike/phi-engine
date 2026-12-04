@@ -7,7 +7,6 @@ use phi_rpc::{GameLock, ProjectFolder, RpcDispatcher, RpcTcpServer};
 use phi_ui::UiViewport;
 
 use crate::desktop_start::run_windowed_with_rpc;
-use crate::player_settings::apply_player_settings;
 use crate::project::{LoadedProject, ProjectError};
 use crate::window::WindowConfig;
 
@@ -34,8 +33,7 @@ pub(crate) fn run_rpc_window(
     project_dir: &Path,
     config: WindowConfig,
 ) -> Result<(), ProjectError> {
-    let mut app = project.build_app(false)?;
-    apply_player_settings(&mut app.world, &project.manifest.project.name)?;
+    let app = project.build_window_app()?;
     let (rpc_server, _lock) = start_rpc_server(project_dir, config.width, config.height)?;
     let session = rpc_server.session().clone();
     run_windowed_with_rpc(app, config, rpc_server);

@@ -237,6 +237,16 @@ impl LoadedProject {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+impl LoadedProject {
+    /// Builds the app of a game window, with the settings file of the player.
+    pub(crate) fn build_window_app(&self) -> Result<App, ProjectError> {
+        let mut app = self.build_app(false)?;
+        crate::player_settings::apply_player_settings(&mut app.world, &self.manifest.project.name)?;
+        Ok(app)
+    }
+}
+
 pub(crate) fn parse_manifest(text: &str) -> Result<ProjectManifest, ProjectError> {
     toml::from_str(text).map_err(|source| ProjectError::Toml {
         path: PathBuf::from(MANIFEST_FILE),
