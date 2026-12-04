@@ -88,7 +88,8 @@ mod tests {
 
     #[test]
     fn an_unknown_window_mode_is_an_error() {
-        let result = serde_json::from_value::<DisplaySettings>(json!({ "window_mode": "maximized" }));
+        let result =
+            serde_json::from_value::<DisplaySettings>(json!({ "window_mode": "maximized" }));
 
         assert!(result.is_err(), "a wrong window mode was ignored");
     }

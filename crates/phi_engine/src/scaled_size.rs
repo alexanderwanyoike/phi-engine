@@ -29,7 +29,12 @@ mod tests {
 
     #[test]
     fn a_window_keeps_its_logical_size_at_a_smaller_scale() {
-        let size = size_for_scale(PhysicalSize::new(2560, 1600), 2.0, 1.5, WindowMode::Windowed);
+        let size = size_for_scale(
+            PhysicalSize::new(2560, 1600),
+            2.0,
+            1.5,
+            WindowMode::Windowed,
+        );
 
         assert_eq!(size, PhysicalSize::new(1920, 1200));
     }
