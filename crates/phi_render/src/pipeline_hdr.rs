@@ -1141,6 +1141,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_postprocess_uniform_size_is_supported_by_webgl2() {
+        assert!(
+            std::mem::size_of::<PostProcessUniform>().is_multiple_of(16),
+            "WebGL2 requires a uniform buffer size divisible by 16"
+        );
+    }
+
+    #[test]
     fn standard_draws_directly_to_a_window_with_a_small_side() {
         let adapter =
             crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("a headless GPU adapter");
