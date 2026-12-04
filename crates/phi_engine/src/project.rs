@@ -253,8 +253,12 @@ impl LoadedProject {
     ) -> Result<App, ProjectError> {
         let mut app = self.build_app(headless_audio)?;
         crate::player_settings::apply_player_settings(&mut app.world, &self.manifest.project.name)?;
+        let settings = app.world.resource_or_default::<RenderSettings>();
         if let Some(level) = level {
-            app.world.resource_or_default::<RenderSettings>().level = level;
+            settings.level = level;
+        }
+        if settings.level == phi_render::RenderPreference::Basic {
+            return Err(phi_render::RenderError::BasicNotAvailable.into());
         }
         Ok(app)
     }
