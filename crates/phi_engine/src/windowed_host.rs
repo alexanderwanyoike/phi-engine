@@ -306,9 +306,8 @@ impl<L: HostListener> WindowedHost<L> {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl<L: HostListener> WindowedHost<L> {
-    /// A window for a fullscreen mode opens as borderless fullscreen, so the player sees no
-    /// window first. Exclusive fullscreen needs the display of the window, so it comes after
-    /// the window opens.
+    /// The attributes of the new window, with the window mode of docs/RENDERING.md (Window mode
+    /// at start). Records borderless as the applied mode of a fullscreen window.
     fn start_attributes(&mut self) -> WindowAttributes {
         if self.display_settings().window_mode == WindowMode::Windowed {
             return self.attributes.clone();
