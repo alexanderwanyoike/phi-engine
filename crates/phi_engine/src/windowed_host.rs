@@ -326,6 +326,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                         }
                         Err(err) => {
                             let fatal = match &err {
+                                #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
                                 HostError::Graphics(error) => matches!(
                                     error,
                                     RenderError::DeviceLost(_)
@@ -334,7 +335,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                                         | RenderError::GpuInternal(_)
                                         | RenderError::GpuOutOfMemory(_)
                                 ),
-                                #[cfg(not(target_arch = "wasm32"))]
+                                #[cfg(any(not(target_arch = "wasm32"), feature = "basic"))]
                                 HostError::CpuGraphics(_) => true,
                                 _ => false,
                             };
