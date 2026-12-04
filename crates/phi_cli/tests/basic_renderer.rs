@@ -9,6 +9,18 @@ struct Screenshot {
 
 impl Screenshot {
     fn gpu_reference(&self) -> Option<&image::RgbaImage> {
+        if self
+            .stderr
+            .contains("GPU unavailable; using Basic for the capture")
+        {
+            return None;
+        }
+        assert!(
+            self.stderr
+                .contains("Initialized Phi headless wgpu renderer"),
+            "the screenshot did not report the renderer: {}",
+            self.stderr
+        );
         Some(&self.picture)
     }
 }
