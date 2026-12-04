@@ -1,3 +1,5 @@
+use std::f32::consts::FRAC_1_SQRT_2;
+
 use phi_core::{Vec2, Vec3};
 use phi_render::{FrameDesc, SpriteDesc};
 use phi_scene::Shape2D;
@@ -143,7 +145,7 @@ fn shape_path(shape: Shape2D) -> Option<Path> {
             path.finish()
         }
         Shape2D::Diamond => {
-            let r = 0.58 / 0.7071;
+            let r = 0.58 / FRAC_1_SQRT_2;
             polygon(&[(r, 0.0), (0.0, r), (-r, 0.0), (0.0, -r)])
         }
         Shape2D::Triangle => {
@@ -163,7 +165,7 @@ fn distance(shape: Shape2D, p: Vec2) -> f32 {
         }
         Shape2D::Circle => p.length() - 0.82,
         Shape2D::Ring => (p.length() - 0.68).abs() - 0.11,
-        Shape2D::Diamond => (p.x.abs() + p.y.abs()) * 0.7071 - 0.58,
+        Shape2D::Diamond => (p.x.abs() + p.y.abs()) * FRAC_1_SQRT_2 - 0.58,
         Shape2D::Triangle => {
             let k = 3.0_f32.sqrt();
             let p = p * 1.05;
