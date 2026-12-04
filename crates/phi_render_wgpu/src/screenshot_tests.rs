@@ -51,6 +51,8 @@ fn full_and_standard_match_reference_images() {
 }
 
 fn screenshot_adapter() -> Option<wgpu::Adapter> {
+    let require_lavapipe =
+        cfg!(target_os = "linux") && std::env::var_os("PHI_SCREENSHOT_REQUIRE_LAVAPIPE").is_some();
     let adapter = if cfg!(target_os = "windows") {
         let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
         descriptor.backends = wgpu::Backends::DX12;
@@ -74,6 +76,10 @@ fn screenshot_adapter() -> Option<wgpu::Adapter> {
                 println!("Metal has no adapter. Only Basic screenshot checks run on this host.");
                 return None;
             }
+            None if cfg!(target_os = "linux") && !require_lavapipe => {
+                println!("Vulkan has no adapter. Only Basic screenshot checks run on this host.");
+                return None;
+            }
             None => panic!("screenshot tests need a primary GPU adapter"),
         }
     };
@@ -85,7 +91,7 @@ fn screenshot_adapter() -> Option<wgpu::Adapter> {
             return None;
         }
     }
-    if cfg!(target_os = "linux") && std::env::var_os("PHI_SCREENSHOT_REQUIRE_LAVAPIPE").is_some() {
+    if require_lavapipe {
         assert_eq!(info.backend, wgpu::Backend::Vulkan);
         assert_eq!(info.device_type, wgpu::DeviceType::Cpu);
         assert!(
