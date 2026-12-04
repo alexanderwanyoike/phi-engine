@@ -4,7 +4,7 @@ use std::{io::Cursor, path::Path};
 
 use cosmic_text::SwashCache;
 use phi_render::{CaptureCallback, FrameDesc, FrameStats, RenderInfo, RenderLevel, RgbaImage};
-use phi_ui::UiFonts;
+use phi_ui::{UiFonts, UiStatus};
 use tiny_skia::{FilterQuality, Pixmap, PixmapPaint, Transform};
 
 use crate::{
@@ -18,6 +18,7 @@ pub struct CpuRenderer {
     picture: Pixmap,
     cache: SwashCache,
     stats: FrameStats,
+    ui_status: UiStatus,
 }
 
 impl CpuRenderer {
@@ -33,6 +34,7 @@ impl CpuRenderer {
                 level: RenderLevel::Basic,
                 adapter: "CPU".to_owned(),
             }),
+            ui_status: UiStatus::default(),
         })
     }
 
@@ -85,7 +87,21 @@ impl CpuRenderer {
             scale,
             None,
         );
-        ui_pass::draw(&mut self.picture, &frame.ui, fonts, &mut self.cache)
+        match ui_pass::draw(&mut self.picture, &frame.ui, fonts, &mut self.cache) {
+            Ok(()) => self.ui_status.clear_text_error(),
+            Err(error) => {
+                let error = error.to_string();
+                if self.ui_status.report_text_error(&error) {
+                    tracing::error!(%error, "The interface cannot draw its text");
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Gives the text error from the last frame, if the frame could not draw all its text.
+    pub fn ui_status(&self) -> &UiStatus {
+        &self.ui_status
     }
 
     /// Draws and encodes a PNG frame in memory.
