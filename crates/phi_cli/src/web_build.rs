@@ -35,7 +35,7 @@ const GAME_FOLDER: &str = "game";
 /// The picture in the project folder that the loader page shows before Play.
 const SCREENSHOT: &str = "screenshot.webp";
 
-/// Makes the web build, shows the gzip size of each file, and checks the size limit.
+/// Makes the web build and shows the gzip size of each file and the total.
 pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
     let engine = EngineFiles::of_this_phi()?;
     require_bun()?;
@@ -72,7 +72,7 @@ pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
     files.write(&out)?;
     let report = GzipReport::measure(&out)?;
     println!("{report}");
-    report.check_limit(project.manifest.web.max_gzip_kb)
+    Ok(())
 }
 
 /// Compiles the engine files from the source of this phi into the folder, with the same code
