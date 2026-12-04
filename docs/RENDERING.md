@@ -79,7 +79,7 @@ flowchart LR
 
 ## Light Lists
 
-The 3D pass gives each mesh a short list of the point lights that reach it. The shader loop of a mesh runs only for the lights in its list. Thus a scene with many lights stays cheap when each light reaches only a few meshes. This design comes from the Compatibility renderer of Godot Engine 4 (MIT, see [THIRD_PARTY.md](../THIRD_PARTY.md)). It needs no compute shaders and no storage buffers, so it works on each level, also on WebGL2.
+The 3D pass gives each mesh a short list of the point lights that reach it. The shader loop of a mesh runs only for the lights in its list. Thus a scene with many lights stays fast when each light reaches only a few meshes. This design comes from the Compatibility renderer of Godot Engine 4 (MIT, see [THIRD_PARTY.md](../THIRD_PARTY.md)). It needs no compute shaders and no storage buffers, so it works on each level, also on WebGL2.
 
 ```mermaid
 flowchart LR
@@ -90,10 +90,10 @@ flowchart LR
     U --> S
 ```
 
-- **Reach**: the CPU makes a box around each mesh from the box of its primitive (`mesh_gen::primitive_bounds`) and its transform. A light is in the list of a mesh when the distance from the light to the nearest point of that box is less than the range of the light. The range is the radius of the light, but at least 0.5 (`PointLightDesc::range`). The shader uses the same range. Godot tests the box of the light against the box of the object. Phi tests the sphere of the light, so fewer lights go into each list.
-- **Intensity 0**: a light with intensity 0 is in no list. Lampwarden sets the intensity of an unlit lamp to 0.
+- **Reach**: the CPU makes a box around each mesh from the box of its primitive (`mesh_gen::primitive_bounds`) and its transform. A light is in the list of a mesh when it is nearer to that box than its range. The range is the radius of the light, but at least 0.5 (`PointLightDesc::range`). The shader uses the same range. Godot tests the box of the light against the box of the object. Phi tests the sphere of the light, so fewer lights go into each list.
+- **Intensity 0**: a light with intensity 0 is in no list. Thus a game can turn a light off with intensity 0, and the light costs nothing.
 - **Limits**: the 3D pass sends the first 256 point lights of the frame to the GPU (`MAX_FRAME_POINT_LIGHTS`). They use 8 KiB of the scene uniform buffer, and WebGL2 gives 16 KiB. A mesh gets the first 16 lights that reach it, in the order of the frame (`MAX_MESH_POINT_LIGHTS`). Godot also keeps the first lights of each object, 8 by default.
-- **GPU data**: each mesh instance has its light count and 16 light indices of 8 bits in one `vec4<u32>`. The fragment shader gets them as flat values with `either` sampling, because the GLSL back end of `naga` cannot use the first vertex.
+- **GPU data**: each mesh instance has its light count and 16 light indices of 8 bits in one `vec4<u32>`. The fragment shader gets them as flat values (`pbr3d.wgsl` gives the sampling).
 - **Look**: a scene in which each mesh gets 16 lights or fewer looks the same as before, because a light that does not reach a mesh gave it no light before. The tests in `crates/phi_render/tests/light_list.rs` check the lists with no GPU.
 
 ## Interface Pass

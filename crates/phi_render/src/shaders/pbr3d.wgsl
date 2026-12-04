@@ -144,8 +144,8 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     let sun_radiance = scene.sun_color.rgb * scene.sun_dir_intensity.w;
     var lo = eval_pbr_light(n, v, sun_l, sun_radiance, in.albedo, metallic, roughness, f0);
 
-    // 2. The point lights of the light list of this mesh. The light list design comes from
-    // Godot Engine 4.4-stable (MIT), see THIRD_PARTY.md.
+    // 2. Point lights. The light list design comes from Godot Engine 4.4-stable (MIT). See
+    // THIRD_PARTY.md.
     for (var i = 0u; i < in.light_count; i = i + 1u) {
         let index = (in.light_indices[i / 4u] >> ((i % 4u) * 8u)) & 0xffu;
         let pl = scene.point_lights[index];
