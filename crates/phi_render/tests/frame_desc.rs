@@ -41,8 +41,10 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
         sky_zenith: Color::rgb(0.0, 0.1, 0.4),
         sky_horizon: Color::rgb(0.3, 0.2, 0.1),
         sky_ambient: Color::rgb(0.2, 0.2, 0.3),
+        sky_horizon_glow: Color::rgb(0.2, 0.0, 0.1),
         ground_ambient: Color::rgb(0.05, 0.04, 0.03),
-        ..Default::default()
+        fog_color: Color::rgba(0.4, 0.5, 0.6, 0.7),
+        fog_density: 0.03,
     };
     let post = PostProcessSettings {
         exposure: 1.4,
@@ -87,8 +89,11 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
             clear_color: camera_2d.clear_color,
             sky_zenith: environment.sky_zenith,
             sky_horizon: environment.sky_horizon,
+            sky_horizon_glow: environment.sky_horizon_glow,
             sky_ambient: environment.sky_ambient,
             ground_ambient: environment.ground_ambient,
+            fog_color: environment.fog_color,
+            fog_density: environment.fog_density,
         }
     );
     assert_eq!(
