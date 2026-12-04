@@ -133,8 +133,8 @@ fn the_display_table_of_phi_toml_gives_the_display_settings_of_the_game() {
         "{}\n[display]\nvsync = false\nframe_limit = 120\n",
         read("phi.toml")
     );
-    let project = LoadedProject::from_sources(&manifest, scenes(), BTreeMap::new(), scripts())
-        .unwrap();
+    let project =
+        LoadedProject::from_sources(&manifest, scenes(), BTreeMap::new(), scripts()).unwrap();
 
     let app = project.build_app(true).unwrap();
 
