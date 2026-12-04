@@ -98,6 +98,8 @@ pub enum RenderError {
     NoSurfaceFrame(#[from] SurfaceFrameError),
     #[error("failed to create surface: {0}")]
     CreateSurface(#[from] wgpu::CreateSurfaceError),
+    #[error("failed to configure the window surface: {0}")]
+    SurfaceConfiguration(#[source] Box<RenderError>),
     #[error("the GPU adapter cannot draw to the window surface")]
     UnsupportedSurface,
     #[error("failed to save image: {0}")]

@@ -120,7 +120,11 @@ impl WindowedRenderer {
             desired_maximum_frame_latency: 2,
         };
         surface.configure(&device, &config);
-        status.check()?;
+        status.check().map_err(|error| match error {
+            // wgpu also reports backend-specific surface failures as validation errors.
+            RenderError::GpuValidation(_) => RenderError::SurfaceConfiguration(Box::new(error)),
+            other => other,
+        })?;
 
         let pipeline = HdrPipeline::new_with_level(
             &device,
