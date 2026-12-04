@@ -19,6 +19,12 @@ pub struct MeshData {
     pub indices: Vec<u16>,
 }
 
+/// The smallest box that holds the primitive, as its lowest and its highest corner.
+pub fn primitive_bounds(shape: MeshShape3D) -> (Vec3, Vec3) {
+    let _ = shape;
+    todo!()
+}
+
 pub fn generate_primitive(shape: MeshShape3D) -> MeshData {
     match shape {
         MeshShape3D::Cube => gen_cube(),
@@ -233,4 +239,36 @@ fn gen_pyramid() -> MeshData {
     push_tri(&mut vertices, &mut indices, b0, b2, b1);
 
     MeshData { vertices, indices }
+}
+
+#[cfg(test)]
+mod tests {
+    use phi_core::Vec3;
+    use phi_scene::MeshShape3D;
+
+    use super::{generate_primitive, primitive_bounds};
+
+    #[test]
+    fn each_primitive_fits_in_its_bounds_and_touches_each_side() {
+        for shape in [
+            MeshShape3D::Cube,
+            MeshShape3D::Sphere,
+            MeshShape3D::Plane,
+            MeshShape3D::Cylinder,
+            MeshShape3D::Pyramid,
+        ] {
+            let positions: Vec<Vec3> = generate_primitive(shape)
+                .vertices
+                .iter()
+                .map(|vertex| Vec3::from(vertex.position))
+                .collect();
+            let lowest = positions.iter().copied().fold(Vec3::MAX, Vec3::min);
+            let highest = positions.iter().copied().fold(Vec3::MIN, Vec3::max);
+            let (min, max) = primitive_bounds(shape);
+            assert!(
+                lowest.abs_diff_eq(min, 1e-6) && highest.abs_diff_eq(max, 1e-6),
+                "{shape:?} spans {lowest} to {highest}, not {min} to {max}"
+            );
+        }
+    }
 }

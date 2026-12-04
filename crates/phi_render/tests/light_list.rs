@@ -86,6 +86,18 @@ fn a_turned_mesh_gets_the_lights_along_its_turned_length() {
 }
 
 #[test]
+fn a_light_just_above_the_top_of_a_pyramid_reaches_it() {
+    let pyramid = MeshInstanceDesc {
+        shape: MeshShape3D::Pyramid,
+        transform: Mat4::IDENTITY,
+        material: Material3D::default(),
+    };
+    let lights = [light(Vec3::new(0.0, 1.0, 0.0), 4.0, 0.5)];
+
+    assert_eq!(lists(&[pyramid], &lights), vec![vec![0]]);
+}
+
+#[test]
 fn a_light_with_a_very_short_radius_reaches_as_far_as_the_shader_lights() {
     let lights = [light(Vec3::new(0.0, 0.9, 0.0), 4.0, 0.1)];
 
