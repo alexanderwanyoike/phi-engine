@@ -266,3 +266,21 @@ pub(crate) fn parse_manifest(text: &str) -> Result<ProjectManifest, ProjectError
         source,
     })
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+    use phi_render::{RenderError, RenderPreference};
+
+    #[test]
+    fn asking_for_basic_before_the_cpu_renderer_exists_gives_a_project_error() {
+        let project = LoadedProject::load(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden"),
+        )
+        .unwrap();
+        assert!(matches!(
+            project.build_desktop_app(true, Some(RenderPreference::Basic)),
+            Err(ProjectError::Render(RenderError::BasicNotAvailable))
+        ));
+    }
+}
