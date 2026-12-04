@@ -8,6 +8,7 @@ use crate::{CpuRenderError, CpuRenderer};
 /// Presents Basic frames to the 2D context of a browser canvas.
 pub struct CpuCanvasRenderer {
     renderer: CpuRenderer,
+    canvas: HtmlCanvasElement,
     context: CanvasRenderingContext2d,
 }
 
@@ -22,7 +23,11 @@ impl CpuCanvasRenderer {
                 CpuRenderError::Present("the 2D canvas context is unavailable".into())
             })?;
         let renderer = CpuRenderer::new(canvas.width(), canvas.height())?;
-        Ok(Self { renderer, context })
+        Ok(Self {
+            renderer,
+            canvas,
+            context,
+        })
     }
 
     /// Updates the renderer's frame timing statistics.
@@ -39,7 +44,18 @@ impl FrameRenderer for CpuCanvasRenderer {
     }
 
     fn resize(&mut self, width: u32, height: u32) -> Result<(), Self::Error> {
-        self.renderer.resize(width, height)
+        if width == 0 || height == 0 {
+            return Ok(());
+        }
+        self.renderer.resize(width, height)?;
+        // putImageData clips against the canvas backing store, not its CSS size.
+        if self.canvas.width() != width {
+            self.canvas.set_width(width);
+        }
+        if self.canvas.height() != height {
+            self.canvas.set_height(height);
+        }
+        Ok(())
     }
 
     fn render(
