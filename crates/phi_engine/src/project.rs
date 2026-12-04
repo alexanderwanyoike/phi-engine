@@ -50,6 +50,7 @@ pub enum ProjectError {
     #[cfg(feature = "live_tools")]
     #[error("failed to start the RPC server: {0}")]
     Rpc(#[source] std::io::Error),
+    #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
     #[error(transparent)]
     Render(#[from] phi_render_wgpu::RenderError),
     #[cfg(not(target_arch = "wasm32"))]

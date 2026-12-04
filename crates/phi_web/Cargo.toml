@@ -24,6 +24,7 @@ serde_json = { workspace = true, optional = true }
 default = ["webgl"]
 webgl = ["phi_engine/webgl"]
 webgpu = ["phi_engine/webgpu"]
+basic = ["phi_engine/basic"]
 # stepFixed, state and capture for the browser tests (scripts/build-web-test-hooks.sh).
 # phi build --web leaves them out.
 test_hooks = ["phi_engine/test_hooks", "dep:serde_json"]

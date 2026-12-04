@@ -2299,6 +2299,8 @@ dependencies = [
  "softbuffer",
  "thiserror 2.0.21",
  "tiny-skia",
+ "wasm-bindgen",
+ "web-sys",
  "winit",
 ]
 

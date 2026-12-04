@@ -1,27 +1,32 @@
 use std::time::Duration;
 
 use phi_render::{CaptureCallback, FrameDesc, FrameRenderer, FrameStats, RenderLevel};
+#[cfg(all(target_arch = "wasm32", feature = "basic"))]
+use phi_render_cpu::CpuCanvasRenderer as CpuPresenter;
 #[cfg(not(target_arch = "wasm32"))]
-use phi_render_cpu::CpuWindowRenderer;
+use phi_render_cpu::CpuWindowRenderer as CpuPresenter;
 #[cfg(not(target_arch = "wasm32"))]
 use phi_render_wgpu::RenderError;
+#[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
 use phi_render_wgpu::WindowedRenderer;
 use phi_ui::UiFonts;
 
 use crate::HostError;
 
-/// The renderer of the current window. Software presentation is native until the Basic web card.
+/// The renderer of the current window or canvas.
 pub(crate) enum ActiveRenderer {
+    #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
     Gpu(Box<WindowedRenderer>),
-    #[cfg(not(target_arch = "wasm32"))]
-    Cpu(Box<CpuWindowRenderer>),
+    #[cfg(any(not(target_arch = "wasm32"), feature = "basic"))]
+    Cpu(Box<CpuPresenter>),
 }
 
 impl ActiveRenderer {
     pub(crate) fn record_frame_timing(&mut self, interval: Duration, cpu_time: Duration) {
         match self {
+            #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
             Self::Gpu(renderer) => renderer.record_frame_timing(interval, cpu_time),
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(any(not(target_arch = "wasm32"), feature = "basic"))]
             Self::Cpu(renderer) => renderer.record_frame_timing(interval, cpu_time),
         }
     }
@@ -29,6 +34,7 @@ impl ActiveRenderer {
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn set_vsync(&mut self, vsync: bool) -> Result<(), HostError> {
         match self {
+            #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
             Self::Gpu(renderer) => renderer.set_vsync(vsync).map_err(Into::into),
             // softbuffer presents pixels but does not offer a vsync control.
             Self::Cpu(_) => Ok(()),
@@ -39,13 +45,6 @@ impl ActiveRenderer {
     pub(crate) fn can_fallback_to_opengl(&self, error: &RenderError) -> bool {
         matches!(self, Self::Gpu(renderer) if renderer.can_fallback_after_graphics_failure(error))
     }
-
-    #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
-    pub(crate) fn gpu_mut(&mut self) -> &mut WindowedRenderer {
-        match self {
-            Self::Gpu(renderer) => renderer,
-        }
-    }
 }
 
 impl FrameRenderer for ActiveRenderer {
@@ -53,16 +52,18 @@ impl FrameRenderer for ActiveRenderer {
 
     fn level(&self) -> RenderLevel {
         match self {
+            #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
             Self::Gpu(renderer) => renderer.level(),
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(any(not(target_arch = "wasm32"), feature = "basic"))]
             Self::Cpu(renderer) => renderer.level(),
         }
     }
 
     fn resize(&mut self, width: u32, height: u32) -> Result<(), Self::Error> {
         match self {
+            #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
             Self::Gpu(renderer) => renderer.resize(width, height).map_err(Into::into),
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(any(not(target_arch = "wasm32"), feature = "basic"))]
             Self::Cpu(renderer) => renderer.resize(width, height).map_err(Into::into),
         }
     }
@@ -73,8 +74,9 @@ impl FrameRenderer for ActiveRenderer {
         fonts: Option<&mut UiFonts>,
     ) -> Result<(), Self::Error> {
         match self {
+            #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
             Self::Gpu(renderer) => renderer.render(frame, fonts).map_err(Into::into),
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(any(not(target_arch = "wasm32"), feature = "basic"))]
             Self::Cpu(renderer) => renderer.render(frame, fonts).map_err(Into::into),
         }
     }
@@ -86,10 +88,11 @@ impl FrameRenderer for ActiveRenderer {
         done: CaptureCallback<Self::Error>,
     ) {
         match self {
+            #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
             Self::Gpu(renderer) => {
                 renderer.capture(frame, fonts, move |result| done(result.map_err(Into::into)))
             }
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(any(not(target_arch = "wasm32"), feature = "basic"))]
             Self::Cpu(renderer) => renderer.capture(
                 frame,
                 fonts,
@@ -100,8 +103,9 @@ impl FrameRenderer for ActiveRenderer {
 
     fn stats(&self) -> FrameStats {
         match self {
+            #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
             Self::Gpu(renderer) => renderer.stats(),
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(any(not(target_arch = "wasm32"), feature = "basic"))]
             Self::Cpu(renderer) => renderer.stats(),
         }
     }

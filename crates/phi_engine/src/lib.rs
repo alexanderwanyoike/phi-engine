@@ -30,6 +30,7 @@ mod project;
 #[cfg(not(target_arch = "wasm32"))]
 mod project_sources;
 mod quit_requested;
+#[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
 mod renderer_start;
 mod replay_input;
 mod request_frame;
@@ -56,8 +57,9 @@ pub use phi_input as input;
 pub use phi_mcp as mcp;
 #[cfg(feature = "live_tools")]
 pub use phi_net as net;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(not(target_arch = "wasm32"), feature = "basic"))]
 pub use phi_render_cpu as render_cpu;
+#[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
 pub use phi_render_wgpu as render_wgpu;
 
 /// The frame interface and the default GPU backend.
@@ -69,6 +71,7 @@ pub mod render {
         PointLightDesc, Probe, RenderInfo, RenderLevel, RenderPlugin, RenderPreference,
         RenderSettings, SpriteDesc, SunDesc, UiFrameDesc, UiOverlayDesc, WindowMode,
     };
+    #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
     pub use phi_render_wgpu::{
         HdrPipeline, HeadlessRenderer, LightList, RenderCaps, RenderError, SurfaceFrameError,
         WindowedRenderer, MAX_FRAME_POINT_LIGHTS, MAX_MESH_POINT_LIGHTS,
@@ -125,6 +128,7 @@ pub mod prelude {
     pub use phi_net::{NetClient, NetMessage, NetServer, ReplicatedEntity};
     #[cfg(all(feature = "live_tools", not(target_arch = "wasm32")))]
     pub use phi_net::{NetServerPlugin, UdpTransport};
+    #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
     pub use phi_render_wgpu::{HeadlessRenderer, WindowedRenderer};
     #[cfg(feature = "live_tools")]
     pub use phi_rpc::{ProjectFolder, RpcClient, RpcDispatcher, RpcSession, RpcTcpServer};

@@ -40,7 +40,7 @@ impl EngineSource {
         self.tools.check()
     }
 
-    /// Compiles the two engines and writes each build before compiling the next.
+    /// Compiles the three engines and writes each build before compiling the next.
     pub fn build(&self, out: &Path) -> Result<(), WebBuildError> {
         for backend in WebBackend::ALL {
             let folder = out.join(backend.folder());

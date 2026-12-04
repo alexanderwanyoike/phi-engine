@@ -38,7 +38,10 @@ impl From<ProjectError> for GameError {
 impl From<HostError> for GameError {
     fn from(error: HostError) -> Self {
         let kind = match error {
+            #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
             HostError::Graphics(_) => ErrorKind::NoGraphics,
+            #[cfg(all(target_arch = "wasm32", feature = "basic"))]
+            HostError::CpuGraphics(_) => ErrorKind::NoGraphics,
             #[cfg(not(target_arch = "wasm32"))]
             HostError::CpuGraphics(_) => ErrorKind::Engine,
             HostError::Script(_) => ErrorKind::Script,

@@ -5,11 +5,16 @@ use phi_core::{App, Vec2};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
 #[cfg(feature = "live_tools")]
 use phi_render::RenderPreference;
-use phi_render::{with_frame, FrameLimit, FrameRenderer, RenderInfo, RenderLevel, RenderSettings};
+use phi_render::{with_frame, FrameLimit, FrameRenderer, RenderInfo};
 #[cfg(not(target_arch = "wasm32"))]
 use phi_render::{DisplaySettings, WindowMode};
+#[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
+use phi_render::{RenderLevel, RenderSettings};
 #[cfg(not(target_arch = "wasm32"))]
 use phi_render_cpu::CpuWindowRenderer;
+#[cfg(all(target_arch = "wasm32", feature = "basic"))]
+use phi_render_cpu::{CpuCanvasRenderer, CpuRenderError};
+#[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
 use phi_render_wgpu::RenderError;
 #[cfg(feature = "live_tools")]
 use phi_rpc::RpcTcpServer;
@@ -18,8 +23,12 @@ use web_time::Instant;
 use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;
 use winit::event::{ElementState, MouseButton, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
+use winit::event_loop::ActiveEventLoop;
+#[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
+use winit::event_loop::EventLoopProxy;
 use winit::keyboard::PhysicalKey;
+#[cfg(all(target_arch = "wasm32", feature = "basic"))]
+use winit::platform::web::WindowExtWebSys;
 #[cfg(not(target_arch = "wasm32"))]
 use winit::window::Fullscreen;
 use winit::window::{Window, WindowAttributes, WindowId};
@@ -38,6 +47,7 @@ use crate::key_input::key_input;
 use crate::quit_requested::quit_requested;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::renderer_start::start_opengl_renderer;
+#[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
 use crate::renderer_start::start_renderer;
 use crate::window::WindowConfig;
 use crate::window_metrics::WindowMetrics;
@@ -48,6 +58,7 @@ use crate::window_mode_now::window_mode_now;
 pub(crate) struct WindowedHost<L: HostListener> {
     app: App,
     attributes: WindowAttributes,
+    #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
     proxy: EventLoopProxy<HostEvent>,
     listener: L,
     window: Option<Arc<Window>>,
@@ -75,7 +86,9 @@ impl<L: HostListener> WindowedHost<L> {
         app: App,
         config: &WindowConfig,
         attributes: WindowAttributes,
-        proxy: EventLoopProxy<HostEvent>,
+        #[cfg(not(all(target_arch = "wasm32", feature = "basic")))] proxy: EventLoopProxy<
+            HostEvent,
+        >,
         listener: L,
     ) -> Self {
         #[cfg(feature = "live_tools")]
@@ -88,6 +101,7 @@ impl<L: HostListener> WindowedHost<L> {
         Self {
             app,
             attributes,
+            #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
             proxy,
             listener,
             window: None,
@@ -149,6 +163,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
         );
         self.metrics.scale = window.scale_factor();
         let size = window.inner_size();
+        #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
         let forced = self
             .app
             .world
@@ -163,14 +178,19 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             self.handle_graphics_failure(event_loop, err);
             return;
         }
+        #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
         self.start_selected_renderer(event_loop, forced);
+        #[cfg(all(target_arch = "wasm32", feature = "basic"))]
+        self.start_canvas_renderer(event_loop);
     }
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: HostEvent) {
         match event {
+            #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
             HostEvent::RendererReady(Ok(renderer)) => {
                 self.install_renderer(event_loop, ActiveRenderer::Gpu(renderer));
             }
+            #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
             HostEvent::RendererReady(Err(err)) => {
                 self.handle_graphics_failure(event_loop, err.into());
             }
@@ -185,7 +205,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     .renderer
                     .as_mut()
                     .expect("a page gets the game handle when the renderer is ready");
-                hook(&mut self.app, renderer.gpu_mut());
+                hook(&mut self.app, renderer);
             }
         }
     }
@@ -297,6 +317,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     }
                     if let Err(err) = drawn {
                         let fatal = match &err {
+                            #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
                             HostError::Graphics(error) => matches!(
                                 error,
                                 RenderError::DeviceLost(_)
@@ -305,7 +326,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                                     | RenderError::GpuInternal(_)
                                     | RenderError::GpuOutOfMemory(_)
                             ),
-                            #[cfg(not(target_arch = "wasm32"))]
+                            #[cfg(any(not(target_arch = "wasm32"), feature = "basic"))]
                             HostError::CpuGraphics(_) => true,
                             _ => false,
                         };
@@ -352,6 +373,7 @@ impl<L: HostListener> WindowedHost<L> {
         Ok(())
     }
 
+    #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
     fn start_selected_renderer(
         &mut self,
         _event_loop: &ActiveEventLoop,
@@ -381,6 +403,20 @@ impl<L: HostListener> WindowedHost<L> {
                 self.listener.failed(error.into());
                 event_loop.exit();
             }
+        }
+    }
+
+    #[cfg(all(target_arch = "wasm32", feature = "basic"))]
+    fn start_canvas_renderer(&mut self, event_loop: &ActiveEventLoop) {
+        let canvas = self.window.as_ref().and_then(|window| window.canvas());
+        let renderer = canvas
+            .ok_or_else(|| CpuRenderError::Present("the window has no canvas".to_owned()))
+            .and_then(CpuCanvasRenderer::new);
+        match renderer {
+            Ok(renderer) => {
+                self.install_renderer(event_loop, ActiveRenderer::Cpu(Box::new(renderer)));
+            }
+            Err(error) => self.handle_graphics_failure(event_loop, error.into()),
         }
     }
 

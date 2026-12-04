@@ -4,8 +4,8 @@ use std::io::Write;
 use flate2::write::GzEncoder;
 use flate2::Compression;
 
-use super::engine_files::{BINDINGS_FILE, ENGINE_FILE, FULL_BINDINGS_FILE, FULL_ENGINE_FILE};
 use super::output_folder::OutputFolder;
+use super::web_backend::WebBackend;
 use super::web_build_error::WebBuildError;
 
 /// The size of each file of a web build with gzip, as a static host sends it.
@@ -14,7 +14,7 @@ pub struct GzipReport {
 }
 
 impl GzipReport {
-    /// Measures all files, including both alternative engine builds.
+    /// Measures all files, including all three engine builds.
     pub fn measure(out: &OutputFolder) -> Result<Self, WebBuildError> {
         let sizes = out
             .files()?
@@ -29,7 +29,12 @@ impl GzipReport {
         Ok(Self { sizes })
     }
 
-    fn total_without(&self, excluded: [&str; 2]) -> u64 {
+    fn total_for(&self, backend: WebBackend) -> u64 {
+        let excluded: Vec<_> = WebBackend::ALL
+            .into_iter()
+            .filter(|other| *other != backend)
+            .flat_map(WebBackend::files)
+            .collect();
         self.sizes
             .iter()
             .filter(|(path, _)| !excluded.contains(&path.as_str()))
@@ -55,16 +60,15 @@ impl fmt::Display for GzipReport {
         for (path, size) in &self.sizes {
             writeln!(f, "{:>12}  {path}", kilobytes(*size))?;
         }
-        writeln!(
-            f,
-            "{:>12}  Full total",
-            kilobytes(self.total_without([BINDINGS_FILE, ENGINE_FILE]))
-        )?;
-        write!(
-            f,
-            "{:>12}  Standard total",
-            kilobytes(self.total_without([FULL_BINDINGS_FILE, FULL_ENGINE_FILE]))
-        )
+        for backend in WebBackend::ALL {
+            writeln!(
+                f,
+                "{:>12}  {} total",
+                kilobytes(self.total_for(backend)),
+                backend.name()
+            )?;
+        }
+        Ok(())
     }
 }
 
