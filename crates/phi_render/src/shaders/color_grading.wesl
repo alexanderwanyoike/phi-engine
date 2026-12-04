@@ -8,6 +8,7 @@ struct PostProcessUniform {
     grade_in_scene: u32,
     _pad: u32,
     target_size: vec2<f32>,
+    _pad_tail: vec2<u32>,
 };
 
 // ACES filmic curve, Narkowicz approximation.

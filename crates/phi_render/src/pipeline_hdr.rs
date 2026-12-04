@@ -57,6 +57,8 @@ struct PostProcessUniform {
     grade_in_scene: u32,
     _pad: u32,
     target_size: [f32; 2],
+    // WebGL2 requires a uniform buffer size divisible by 16.
+    _pad_tail: [u32; 2],
 }
 
 struct BloomMip {
@@ -276,6 +278,7 @@ impl HdrPipeline {
                 grade_in_scene: 0,
                 _pad: 0,
                 target_size: [width as f32, height as f32],
+                _pad_tail: [0; 2],
             }),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
@@ -855,6 +858,7 @@ impl HdrPipeline {
                 grade_in_scene: u32::from(direct),
                 _pad: 0,
                 target_size: [self.targets.width as f32, self.targets.height as f32],
+                _pad_tail: [0; 2],
             }),
         );
 
