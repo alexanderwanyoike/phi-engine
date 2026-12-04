@@ -1,6 +1,7 @@
 //! Umbrella facade crate for Phi Engine: declarative project loader (`phi.toml`),
 //! window host, headless runner, and re-exports of the core kernel and official plugins.
 
+mod active_renderer;
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop_listener;
 #[cfg(not(target_arch = "wasm32"))]

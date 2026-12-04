@@ -1,0 +1,68 @@
+use phi_render::{FrameDesc, FrameRenderer, FrameStats, RenderInfo, RenderLevel, RenderPreference};
+use phi_render_cpu::CpuRenderer;
+use phi_render_wgpu::HeadlessRenderer;
+use phi_ui::UiFonts;
+
+pub(crate) enum CaptureRenderer {
+    Gpu(Box<HeadlessRenderer>),
+    Cpu(Box<CpuRenderer>),
+}
+
+impl CaptureRenderer {
+    pub(crate) fn new(
+        width: u32,
+        height: u32,
+        preference: RenderPreference,
+    ) -> Result<Self, String> {
+        let forced = preference.forced();
+        if forced != Some(RenderLevel::Basic) {
+            match HeadlessRenderer::new_with_level(width, height, forced) {
+                Ok(renderer) => return Ok(Self::Gpu(Box::new(renderer))),
+                Err(error) if error.can_fallback_to_cpu() => {
+                    tracing::warn!(%error, "GPU unavailable; using Basic for the capture");
+                }
+                Err(error) => return Err(error.to_string()),
+            }
+        }
+        CpuRenderer::new(width, height)
+            .map(|renderer| Self::Cpu(Box::new(renderer)))
+            .map_err(|error| error.to_string())
+    }
+
+    pub(crate) fn info(&self) -> RenderInfo {
+        let stats = self.frame_stats();
+        RenderInfo {
+            level: stats.level,
+            adapter: stats.adapter,
+        }
+    }
+
+    pub(crate) fn frame_stats(&self) -> FrameStats {
+        match self {
+            Self::Gpu(renderer) => renderer.frame_stats(),
+            Self::Cpu(renderer) => renderer.stats(),
+        }
+    }
+
+    pub(crate) fn dimensions(&self) -> (u32, u32) {
+        match self {
+            Self::Gpu(renderer) => renderer.dimensions(),
+            Self::Cpu(renderer) => renderer.dimensions(),
+        }
+    }
+
+    pub(crate) fn render_to_png_bytes(
+        &mut self,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
+    ) -> Result<Vec<u8>, String> {
+        match self {
+            Self::Gpu(renderer) => renderer
+                .render_to_png_bytes(frame, fonts)
+                .map_err(|error| error.to_string()),
+            Self::Cpu(renderer) => renderer
+                .render_to_png_bytes(frame, fonts)
+                .map_err(|error| error.to_string()),
+        }
+    }
+}

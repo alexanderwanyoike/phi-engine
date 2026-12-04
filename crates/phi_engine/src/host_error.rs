@@ -7,6 +7,9 @@ use winit::error::EventLoopError;
 pub enum HostError {
     #[error("the graphics did not start: {0}")]
     Graphics(#[from] RenderError),
+    #[cfg(not(target_arch = "wasm32"))]
+    #[error("the CPU graphics did not start: {0}")]
+    CpuGraphics(#[from] phi_render_cpu::CpuRenderError),
     #[error("a script failed: {0}")]
     Script(String),
     #[error("the event loop did not start: {0}")]

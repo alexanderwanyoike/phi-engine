@@ -1,10 +1,9 @@
 use phi_core::{App, Time};
 use phi_input::InputState;
 use phi_render::{
-    with_current_frame, DisplayPatch, DisplaySettings, FrameStats, RenderInfo, RenderPreference,
-    RenderSettings,
+    with_current_frame, DisplayPatch, DisplaySettings, FrameStats, RenderInfo, RenderLevel,
+    RenderPreference, RenderSettings,
 };
-use phi_render_wgpu::{HeadlessRenderer, RenderError};
 use phi_scene::{
     apply_scene_command, export_scene, load_scene_into_world, snapshot_entities, Camera2D,
     Camera3D, Environment, EnvironmentPatch, PostProcessPatch, PostProcessSettings, ProjectPath,
@@ -13,6 +12,7 @@ use phi_scene::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+use crate::capture_renderer::CaptureRenderer;
 use crate::project_folder::ProjectFolder;
 
 #[derive(Deserialize)]
@@ -43,7 +43,7 @@ fn object_params(params: Value) -> Value {
 
 /// Stateful dispatcher executing Phi Engine's native JSON-RPC methods against an `App`.
 pub struct RpcDispatcher {
-    renderer: Option<(RenderPreference, HeadlessRenderer)>,
+    renderer: Option<(RenderPreference, CaptureRenderer)>,
     owns_render_info: bool,
     capture_width: u32,
     capture_height: u32,
@@ -64,19 +64,15 @@ impl RpcDispatcher {
     fn ensure_renderer(
         &mut self,
         preference: RenderPreference,
-    ) -> Result<&mut HeadlessRenderer, String> {
+    ) -> Result<&mut CaptureRenderer, String> {
         let entry = match self.renderer.take() {
             Some((current, renderer)) if current == preference => (current, renderer),
             previous => {
-                match HeadlessRenderer::new_with_level(
-                    self.capture_width,
-                    self.capture_height,
-                    preference.forced(),
-                ) {
+                match CaptureRenderer::new(self.capture_width, self.capture_height, preference) {
                     Ok(renderer) => (preference, renderer),
                     Err(error) => {
                         self.renderer = previous;
-                        return Err(error.to_string());
+                        return Err(error);
                     }
                 }
             }
@@ -87,14 +83,11 @@ impl RpcDispatcher {
     fn render_level(&mut self, app: &mut App, args: RenderLevelArgs) -> Result<Value, String> {
         let current = app.world.resource_or_default::<RenderSettings>().level;
         let requested = args.level.unwrap_or(current);
-        if requested == RenderPreference::Basic {
-            return Err(RenderError::BasicNotAvailable.to_string());
-        }
         let info = match app.world.get_resource::<RenderInfo>() {
             Some(info) if !self.owns_render_info => info.clone(),
             _ => {
                 let renderer = self.ensure_renderer(requested)?;
-                let info = renderer.caps().info();
+                let info = renderer.info();
                 app.world.insert_resource(renderer.frame_stats());
                 app.world.insert_resource(info.clone());
                 self.owns_render_info = true;
@@ -116,7 +109,7 @@ impl RpcDispatcher {
                 let preference = app.world.resource_or_default::<RenderSettings>().level;
                 let renderer = self.ensure_renderer(preference)?;
                 let stats = renderer.frame_stats();
-                app.world.insert_resource(renderer.caps().info());
+                app.world.insert_resource(renderer.info());
                 app.world.insert_resource(stats.clone());
                 self.owns_render_info = true;
                 stats
@@ -253,19 +246,26 @@ impl RpcDispatcher {
                 let params = object_params(params);
                 let args: CaptureArgs = serde_json::from_value(params)
                     .map_err(|e| format!("invalid capture args: {e}"))?;
-                let preference = app.world.resource_or_default::<RenderSettings>().level;
+                let mut preference = app.world.resource_or_default::<RenderSettings>().level;
                 let is_headless =
                     self.owns_render_info || app.world.get_resource::<RenderInfo>().is_none();
+                if !is_headless
+                    && app
+                        .world
+                        .get_resource::<RenderInfo>()
+                        .is_some_and(|info| info.level == RenderLevel::Basic)
+                {
+                    preference = RenderPreference::Basic;
+                }
                 if is_headless {
-                    let info = self.ensure_renderer(preference)?.caps().info();
+                    let info = self.ensure_renderer(preference)?.info();
                     app.world.insert_resource(info);
                     self.owns_render_info = true;
                 }
                 let renderer = self.ensure_renderer(preference)?;
                 let png = with_current_frame(&mut app.world, |frame, fonts| {
                     renderer.render_to_png_bytes(frame, fonts)
-                })
-                .map_err(|e| e.to_string())?;
+                })?;
                 if is_headless {
                     app.world.insert_resource(renderer.frame_stats());
                 }
