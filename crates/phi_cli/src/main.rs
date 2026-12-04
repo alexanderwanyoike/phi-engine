@@ -377,6 +377,16 @@ mod tests {
     }
 
     #[test]
+    fn the_fog_command_changes_the_fog_density() {
+        assert_eq!(
+            rpc_request("fog", Some("0.04")),
+            Some(("render.environment", json!({ "fog_density": 0.04_f32 })))
+        );
+        assert_eq!(rpc_request("fog", Some("thick")), None);
+        assert_eq!(rpc_request("fog", None), None);
+    }
+
+    #[test]
     fn the_window_mode_command_changes_the_window_mode() {
         for mode in ["windowed", "borderless", "fullscreen"] {
             assert_eq!(
