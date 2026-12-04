@@ -6,7 +6,7 @@ use crate::device_status::DeviceStatus;
 use crate::pipeline_hdr::HdrPipeline;
 use crate::png_file::png_file;
 use crate::readback::Readback;
-use crate::{FrameDesc, RenderCaps, RenderError, RenderLevel};
+use crate::{FrameDesc, FrameStats, RenderCaps, RenderError, RenderLevel};
 
 /// Offscreen GPU renderer for RPC/MCP `render_capture_viewport`, headless CI, and visual verification.
 pub struct HeadlessRenderer {
@@ -106,6 +106,11 @@ impl HeadlessRenderer {
 
     pub fn caps(&self) -> &RenderCaps {
         &self.caps
+    }
+
+    /// The pipeline statistics of this renderer.
+    pub fn frame_stats(&self) -> FrameStats {
+        self.pipeline.frame_stats()
     }
 
     /// The text error of the last frame, if the interface pass could not draw all its text.

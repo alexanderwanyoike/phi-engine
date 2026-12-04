@@ -13,6 +13,7 @@ pub(crate) struct UiText {
     viewport: Viewport,
     swash: SwashCache,
     renderers: Vec<TextRenderer>,
+    pipelines_made_during_play: u64,
     /// The layers of this frame whose text is ready to draw.
     ready: Vec<bool>,
 }
@@ -24,13 +25,21 @@ impl UiText {
         output_format: wgpu::TextureFormat,
     ) -> Self {
         let cache = Cache::new(device);
+        let mut atlas = TextAtlas::new(device, queue, &cache, output_format);
+        // Glyphon creates its pipeline lazily. Prime its cache before the first frame.
+        let first_renderer = new_text_renderer(&mut atlas, device);
         Self {
-            atlas: TextAtlas::new(device, queue, &cache, output_format),
+            atlas,
             viewport: Viewport::new(device, &cache),
             swash: SwashCache::new(),
-            renderers: Vec::new(),
+            renderers: vec![first_renderer],
+            pipelines_made_during_play: 0,
             ready: Vec::new(),
         }
+    }
+
+    pub(crate) fn pipelines_made_during_play(&self) -> u64 {
+        self.pipelines_made_during_play
     }
 
     /// Shapes and uploads the glyphs of each layer. A layer whose glyphs do not fit in the
@@ -46,12 +55,13 @@ impl UiText {
     ) -> Result<(), UiTextError> {
         self.viewport.update(queue, Resolution { width, height });
         while self.renderers.len() < ui.draw_list.layers.len() {
-            let renderer = TextRenderer::new(
-                &mut self.atlas,
-                device,
-                wgpu::MultisampleState::default(),
-                None,
-            );
+            let first = self.renderers.is_empty();
+            let renderer = new_text_renderer(&mut self.atlas, device);
+            // Glyphon caches the pipeline by format, multisampling and depth state.
+            // Every layer uses the same variant, so only the first renderer makes it.
+            if first {
+                self.pipelines_made_during_play += 1;
+            }
             self.renderers.push(renderer);
         }
         let bounds = TextBounds {
@@ -114,6 +124,11 @@ impl UiText {
         self.atlas.trim();
         self.ready.clear();
     }
+}
+
+// The exact variant must match during warm-up and when a new layer needs a renderer.
+fn new_text_renderer(atlas: &mut TextAtlas, device: &wgpu::Device) -> TextRenderer {
+    TextRenderer::new(atlas, device, wgpu::MultisampleState::default(), None)
 }
 
 /// `glyphon` takes sRGB bytes, and changes them to linear values for the sRGB output.
