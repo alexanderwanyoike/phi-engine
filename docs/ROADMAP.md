@@ -36,10 +36,10 @@ Released work:
 - `phi_core` (the ECS kernel), `phi_scene` (JSON scenes and the command bus), `phi_input`, `phi_audio` and `phi_script` (TypeScript on QuickJS, with hot reload).
 - `phi_render`: the shared frame description, extraction and renderer interface.
 - `phi_render_wgpu`: the GPU pipeline with bloom, color grading, 2D and 3D passes and headless capture.
-- `phi_render_cpu`: the Basic desktop CPU renderer, with half-size 2D and 3D scenes, bloom and interface drawing.
+- `phi_render_cpu`: the Basic CPU renderer for desktop and browsers, with half-size 2D and 3D scenes, bloom and interface drawing.
 - `phi_ui`: text with `glyphon`, a HUD, menus and the `phi-engine/ui` script API.
 - RPC and MCP that a developer must turn on, with authentication ([ADR 0003](adr/0003-opt-in-authenticated-rpc.md)).
-- `phi_web` and `phi build --web`: Lampwarden in a browser through WebGL2, with Playwright tests in CI.
+- `phi_web` and `phi build --web`: Lampwarden browser builds for Full, Standard and Basic, with Playwright tests in CI. The loader still starts Standard.
 - `phi new` with project templates that CI checks.
 
 Exit criteria:

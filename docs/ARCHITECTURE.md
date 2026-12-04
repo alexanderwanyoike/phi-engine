@@ -23,7 +23,7 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | `phi_cli` | `phi_engine`, `phi_rpc`, `phi_mcp` |
 | `phi_web` | `phi_engine` without its default features |
 
-The frame interface, extraction, primitive geometry and per-mesh light selection live in `phi_render`, which has no GPU dependency. The Full and Standard implementations, shader compiler, pipeline catalog and headless capture live in `phi_render_wgpu`. The Basic renderer in `phi_render_cpu` draws 2D and 3D scenes through the same `FrameRenderer` interface without linking the GPU backend. The desktop window host selects it when the GPU is unavailable. The web engine does not link `phi_render_cpu` yet. [ADR 0009](adr/0009-renderer-crate-boundary.md) records the boundary.
+The frame interface, extraction, primitive geometry and per-mesh light selection live in `phi_render`, which has no GPU dependency. The Full and Standard implementations, shader compiler, pipeline catalog and headless capture live in `phi_render_wgpu`. The Basic renderer in `phi_render_cpu` draws 2D and 3D scenes through the same `FrameRenderer` interface without linking the GPU backend. The desktop window host selects it when the GPU is unavailable. The Basic web engine links `phi_render_cpu` instead of `phi_render_wgpu`. [ADR 0009](adr/0009-renderer-crate-boundary.md) records the boundary.
 
 ## Execution Lifecycle
 
@@ -184,6 +184,7 @@ Each hook runs in the event loop of the page (`GameControl::run_test_hook`), so 
 
 * `phi_web_bg.wasm` and `phi_web.js`: the Standard engine (WebGL2) and its bindings.
 * `full/phi_web_bg.wasm` and `full/phi_web.js`: the Full engine (WebGPU) and its bindings.
+* `basic/phi_web_bg.wasm` and `basic/phi_web.js`: the Basic engine (2D canvas) and its bindings.
 * `game/phi.toml`, `game/scenes/*.scene.json` and the font files in the `[ui]` table: the project files, read by `ProjectSources` as the desktop reads them. The web start cannot give the fonts to the engine yet.
 * `game/fonts/OFL.txt`: `BUNDLED_FONT_LICENSE` of `phi_ui`, because the engine file has the bundled fonts.
 * `game/scripts.js`: the minified Bun bundle, with the same options as the desktop. The command loads it in QuickJS first, so a `phi-engine` package of another script protocol stops the build.
@@ -192,14 +193,14 @@ Each hook runs in the event loop of the page (`GameControl::run_test_hook`), so 
 * `screenshot.webp`: the picture that the loader page shows before Play. The project gives it in its root folder, and the build stops if it is missing. The developer chooses a frame that shows the game. A frame at a fixed time can show a title or a dark start. The build also needs no graphics device, and a lossy WebP is much smaller than the lossless WebP that the `image` crate can write. The picture is part of the download.
 * `files.json`: the path and size of each other file. It also marks the folder as a web build, so a later build can replace it. The command does not write to a folder with other files.
 
-Before the build, the command checks for Bun 1.1.30 or later and the `phi-engine` package, and says what to install. A `phi` that compiles the engine also checks for `wasm-opt` and the `wasm-bindgen` version. After the build, it shows the gzip size of each file and a separate download total for Full and Standard. Each total includes the shared game and page files and only the engine of that level. The build does not have a size limit. A manifest with the obsolete `max_gzip_kb` setting in the `[web]` table gives an error that tells the developer to remove the setting. CI puts the size report of the Lampwarden web build in the job summary, including the gzip size of each engine `.wasm` file and the total for each level.
+Before the build, the command checks for Bun 1.1.30 or later and the `phi-engine` package, and says what to install. A `phi` that compiles the engine also checks for `wasm-opt` and the `wasm-bindgen` version. After the build, it shows the gzip size of each file and a separate download total for Full, Standard and Basic. Each total includes the shared game and page files and only the engine of that level. The build does not have a size limit. A manifest with the obsolete `max_gzip_kb` setting in the `[web]` table gives an error that tells the developer to remove the setting. CI puts the size report of the Lampwarden web build in the job summary, including the gzip size of each engine `.wasm` file and the total for each level.
 
 ### Engine files
 
 `EngineFiles` in `phi_cli` gives the engine files that match this `phi`. It has two values:
 
-* `Embedded`: a release `phi` has the `prebuilt-web-engine` Cargo feature. `include_bytes!` puts both engine pairs from `crates/phi_cli/web-engine/` (Standard at the root, Full in `full/`) into the binary, and the command writes them. Thus a release `phi` needs only Bun, and it needs no repository.
-* `Source`: a `phi` without the feature compiles `phi_web` from the repository that `phi` was built from, so that a change to the engine source is in the next build. It uses `cargo build --profile web-release --no-default-features` with `--features webgl` for Standard and `--features webgpu` for Full, the `wasm-bindgen` CLI at the version of the crate in `Cargo.lock`, and `wasm-opt -Oz`. The `web-release` profile in the root `Cargo.toml` has `opt-level = "z"`, fat LTO and one codegen unit. These settings make the engine file much smaller than the `release` profile does. The desktop release build does not use it.
+* `Embedded`: a release `phi` has the `prebuilt-web-engine` Cargo feature. `include_bytes!` puts all three engine pairs from `crates/phi_cli/web-engine/` (Standard at the root, Full in `full/` and Basic in `basic/`) into the binary, and the command writes them. Thus a release `phi` needs only Bun, and it needs no repository.
+* `Source`: a `phi` without the feature compiles `phi_web` from the repository that `phi` was built from, so that a change to the engine source is in the next build. It uses `cargo build --profile web-release --no-default-features` with exactly one renderer feature: `webgl` for Standard, `webgpu` for Full or `basic` for Basic. It also uses the `wasm-bindgen` CLI at the version of the crate in `Cargo.lock`, and `wasm-opt -Oz`. The `web-release` profile in the root `Cargo.toml` has `opt-level = "z"`, fat LTO and one codegen unit. These settings make the engine file much smaller than the `release` profile does. The desktop release build does not use it.
 
 `scripts/build-web-engine.sh <folder>` makes the engine files of a release `phi`. It runs `phi build-web-engine <folder>`, a command that is not in the usage text. That command compiles the engine with the same code as `Source`, so the script and `phi build --web` cannot use different arguments. Git ignores `crates/phi_cli/web-engine/`. To build a release `phi`:
 
@@ -208,11 +209,11 @@ scripts/build-web-engine.sh crates/phi_cli/web-engine
 cargo build --release -p phi_cli --features prebuilt-web-engine
 ```
 
-The tests of the feature use the small fixture files in `crates/phi_cli/tests/fixtures/web_engine`. Copy that folder including its `full/` subfolder to `crates/phi_cli/web-engine/` before you run `cargo test -p phi_cli --features prebuilt-web-engine`. Then remove the folder, because a `phi` that you build with the feature after the tests has the fixture files in place of the engine.
+The tests of the feature use the small fixture files in `crates/phi_cli/tests/fixtures/web_engine`. Copy that folder with its subfolders to `crates/phi_cli/web-engine/` before you run `cargo test -p phi_cli --features prebuilt-web-engine`. Then remove the folder, because a `phi` that you build with the feature after the tests has the fixture files in place of the engine.
 
 ### Loader page
 
-The source of the loader page is in `crates/phi_cli/web`. `phi build --web` puts it in the build with `include_str!`. The loader still starts Standard only; the later level-choice work will select the Full build when the browser supports it.
+The source of the loader page is in `crates/phi_cli/web`. `phi build --web` puts it in the build with `include_str!`. The loader still starts Standard only; the later level-choice work will select one of the three builds before download.
 
 * Before Play, the page shows the screenshot, the name of the game, a Play button and the controls. It loads no engine or game file.
 * On a device with no fine pointer (`any-pointer: fine` is false), the page shows the screenshot and says that the game needs a keyboard or a gamepad. It does not show Play.

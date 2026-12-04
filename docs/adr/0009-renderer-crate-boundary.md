@@ -16,4 +16,4 @@ The approved Renderer foundation HLDD requires a Basic CPU renderer that can bui
 
 ## Consequences
 
-The Basic renderer in `phi_render_cpu` uses the frame interface and no GPU backend. An isolated CI check builds the frame interface and Basic crate separately and checks their dependency trees. The desktop can choose the Basic renderer. The current browser builds still use the GPU backend.
+The Basic renderer in `phi_render_cpu` uses the frame interface and no GPU backend. An isolated CI check builds the frame interface and Basic crate separately and checks their dependency trees. The desktop can choose the Basic renderer. The Basic browser build uses the CPU renderer and a 2D canvas. CI also checks that this build has no GPU dependencies. The Full and Standard browser builds use the GPU backend.
