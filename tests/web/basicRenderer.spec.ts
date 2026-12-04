@@ -8,18 +8,24 @@ test('the Basic build draws Lampwarden to a 2D canvas', async ({ page }) => {
   expect(keys).toContain('KeyD');
   await stopLampwarden(page);
 
-  const image = await page.evaluate(() => {
+  const image = await page.evaluate(async () => {
     const { canvas } = window.phi;
     const context = canvas.getContext('2d');
     if (!context) return null;
     const picture = context.getImageData(0, 0, canvas.width, canvas.height);
-    const size = canvas.getBoundingClientRect();
+    // Chromium's emulated scale can differ from the ResizeObserver device-pixel box.
+    const physicalSize = await new Promise<number[]>((resolve) => {
+      const observer = new ResizeObserver(([entry]) => {
+        observer.disconnect();
+        const { inlineSize, blockSize } = entry.devicePixelContentBoxSize[0];
+        resolve([inlineSize, blockSize]);
+      });
+      observer.observe(canvas, { box: 'device-pixel-content-box' });
+    });
     return {
       colours: new Set(new Uint32Array(picture.data.buffer)).size,
       backingSize: [canvas.width, canvas.height],
-      physicalSize: [size.width, size.height].map((length) =>
-        Math.round(length * window.devicePixelRatio),
-      ),
+      physicalSize,
     };
   });
   expect(image?.backingSize).toEqual(image?.physicalSize);
