@@ -15,8 +15,6 @@ members = [
     "crates/phi_cli",
     "crates/phi_web",
 ]
-# The patched wgpu crates are dependencies, not members.
-exclude = ["third_party"]
 
 [workspace.package]
 version = "0.3.0"
@@ -87,7 +85,17 @@ lto = "fat"
 codegen-units = 1
 panic = "abort"
 
-# THIRD_PARTY.md gives the change, the reason and the steps to remove these entries.
+# GlBackendOptions::webgl_power_preference is not in a wgpu release yet. docs/RENDERING.md (GPU Choice
+# in the Browser) gives the reason for it. The change is commit 4379912 on the branch
+# phi/webgl-power-preference-30 of the Phi fork of wgpu, on top of the v30.0.2 tag. It changes only
+# wgpu-types and wgpu-hal. naga, naga-types and wgpu-naga-bridge come from the same commit with no
+# change, because wgpu-hal from git uses them through workspace paths. Two copies of naga do not
+# compile with wgpu-core.
+# When a wgpu release has the option, update wgpu to that release and remove this table. If the
+# release uses another name for the option, change crates/phi_render/src/windowed.rs to that name.
 [patch.crates-io]
-wgpu-types = { path = "third_party/wgpu-types" }
-wgpu-hal = { path = "third_party/wgpu-hal" }
+wgpu-types = { git = "https://github.com/alexanderwanyoike/wgpu", rev = "4379912a06a63b0b1cf2da1b6ad9cc80e08ab814" }
+wgpu-hal = { git = "https://github.com/alexanderwanyoike/wgpu", rev = "4379912a06a63b0b1cf2da1b6ad9cc80e08ab814" }
+naga = { git = "https://github.com/alexanderwanyoike/wgpu", rev = "4379912a06a63b0b1cf2da1b6ad9cc80e08ab814" }
+naga-types = { git = "https://github.com/alexanderwanyoike/wgpu", rev = "4379912a06a63b0b1cf2da1b6ad9cc80e08ab814" }
+wgpu-naga-bridge = { git = "https://github.com/alexanderwanyoike/wgpu", rev = "4379912a06a63b0b1cf2da1b6ad9cc80e08ab814" }
