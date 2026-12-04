@@ -11,8 +11,7 @@ impl FrameRenderer for WindowedRenderer {
     }
 
     fn resize(&mut self, width: u32, height: u32) -> Result<(), Self::Error> {
-        WindowedRenderer::resize(self, width, height);
-        Ok(())
+        WindowedRenderer::resize(self, width, height)
     }
 
     fn render(
