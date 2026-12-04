@@ -87,8 +87,7 @@ lto = "fat"
 codegen-units = 1
 panic = "abort"
 
-# wgpu 30 makes the WebGL2 context without powerPreference. THIRD_PARTY.md gives the change and
-# the steps to remove these entries.
+# THIRD_PARTY.md gives the change, the reason and the steps to remove these entries.
 [patch.crates-io]
 wgpu-types = { path = "third_party/wgpu-types" }
 wgpu-hal = { path = "third_party/wgpu-hal" }
