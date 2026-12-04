@@ -38,6 +38,8 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
 
     @if(full_level)
     return vec4<f32>(tone_and_grade(color, in.uv, pp), 1.0);
-    @else
-    return vec4<f32>(grade_display_color(color, in.uv, pp), 1.0);
+    @else {
+        let display_color = clamp(color, vec3<f32>(0.0), vec3<f32>(1.0));
+        return vec4<f32>(grade_display_color(display_color, in.uv, pp), 1.0);
+    }
 }
