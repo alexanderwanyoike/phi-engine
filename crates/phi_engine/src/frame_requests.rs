@@ -1,13 +1,4 @@
-/// A window that can draw a frame when the host asks for one.
-pub(crate) trait RequestFrame {
-    fn request_frame(&self);
-}
-
-impl RequestFrame for winit::window::Window {
-    fn request_frame(&self) {
-        self.request_redraw();
-    }
-}
+use crate::request_frame::RequestFrame;
 
 /// Asks the window for frames only while the player can see it.
 ///
@@ -46,7 +37,8 @@ impl FrameRequests {
 mod tests {
     use std::cell::Cell;
 
-    use super::{FrameRequests, RequestFrame};
+    use super::FrameRequests;
+    use crate::request_frame::RequestFrame;
 
     #[derive(Default)]
     struct CountingWindow {

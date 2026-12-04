@@ -29,6 +29,7 @@ mod project_sources;
 mod quit_requested;
 mod renderer_start;
 mod replay_input;
+mod request_frame;
 #[cfg(not(target_arch = "wasm32"))]
 mod runner;
 #[cfg(not(target_arch = "wasm32"))]
