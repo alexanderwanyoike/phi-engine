@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use phi_audio::AudioPlugin;
 use phi_core::App;
 use phi_input::{InputMap, InputPlugin};
-use phi_render::RenderPlugin;
+use phi_render::{DisplaySettings, RenderPlugin};
 use phi_scene::{
     load_scene_into_world, PostProcessSettings, SceneDocument, SceneLibrary, SceneLoadError,
     ScenePlugin,
@@ -34,7 +34,7 @@ pub enum ProjectError {
         #[source]
         source: std::io::Error,
     },
-    #[error("failed to parse phi.toml at {path}: {source}")]
+    #[error("failed to parse {path}: {source}")]
     Toml {
         path: PathBuf,
         #[source]
@@ -123,6 +123,8 @@ pub struct ProjectManifest {
     pub ui: UiMeta,
     #[serde(default)]
     pub web: WebMeta,
+    #[serde(default)]
+    pub display: DisplaySettings,
 }
 
 /// A project in memory: its manifest, its scenes and font files by path, and the place of its scripts.
@@ -229,8 +231,19 @@ impl LoadedProject {
             })
             .add_plugin(ScriptPlugin::new(self.scripts.clone()))
             .add_plugin(RenderPlugin)
-            .insert_resource(SceneLibrary::new(self.scenes.clone()));
+            .insert_resource(SceneLibrary::new(self.scenes.clone()))
+            .insert_resource(self.manifest.display);
         load_scene_into_world(&mut app.world, self.entry_scene()?);
+        Ok(app)
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl LoadedProject {
+    /// Builds the app of a game window, with the settings file of the player.
+    pub(crate) fn build_window_app(&self) -> Result<App, ProjectError> {
+        let mut app = self.build_app(false)?;
+        crate::player_settings::apply_player_settings(&mut app.world, &self.manifest.project.name)?;
         Ok(app)
     }
 }

@@ -4,9 +4,13 @@
 
 mod camera_2d_desc;
 mod camera_3d_desc;
+mod display_patch;
+mod display_settings;
 mod environment_desc;
 mod extract;
 mod frame_desc;
+mod frame_limit;
+mod frame_limit_error;
 mod gpu;
 mod headless;
 mod mesh_gen;
@@ -15,6 +19,7 @@ mod pass_3d;
 mod pipeline_hdr;
 mod png_file;
 mod point_light_desc;
+mod present_mode;
 mod readback;
 mod render_plugin;
 mod sprite_desc;
@@ -34,8 +39,12 @@ mod with_frame;
 
 pub use camera_2d_desc::Camera2DDesc;
 pub use camera_3d_desc::Camera3DDesc;
+pub use display_patch::DisplayPatch;
+pub use display_settings::DisplaySettings;
 pub use environment_desc::EnvironmentDesc;
 pub use frame_desc::FrameDesc;
+pub use frame_limit::FrameLimit;
+pub use frame_limit_error::FrameLimitError;
 pub use headless::HeadlessRenderer;
 pub use mesh_instance_desc::MeshInstanceDesc;
 pub use pipeline_hdr::HdrPipeline;

@@ -2,7 +2,9 @@ use std::sync::Arc;
 
 use phi_core::{App, Vec2};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
-use phi_render::{with_frame, WindowedRenderer};
+#[cfg(not(target_arch = "wasm32"))]
+use phi_render::DisplaySettings;
+use phi_render::{with_frame, FrameLimit, WindowedRenderer};
 #[cfg(feature = "live_tools")]
 use phi_rpc::RpcTcpServer;
 use phi_ui::UiViewport;
@@ -14,6 +16,9 @@ use winit::keyboard::PhysicalKey;
 use winit::window::{Window, WindowAttributes, WindowId};
 
 use crate::focus_pause::FocusPause;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::frame_pacer::FramePacer;
+use crate::frame_requests::FrameRequests;
 use crate::host_error::HostError;
 use crate::host_event::HostEvent;
 use crate::host_listener::HostListener;
@@ -33,6 +38,9 @@ pub(crate) struct WindowedHost<L: HostListener> {
     last_frame: Instant,
     window_size: (f32, f32),
     focus: FocusPause,
+    frames: FrameRequests,
+    #[cfg(not(target_arch = "wasm32"))]
+    pacer: FramePacer,
     #[cfg(feature = "live_tools")]
     rpc_server: Option<RpcTcpServer>,
     /// False when only the test hooks step the game.
@@ -59,6 +67,9 @@ impl<L: HostListener> WindowedHost<L> {
             last_frame: Instant::now(),
             window_size: size,
             focus: FocusPause::default(),
+            frames: FrameRequests::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            pacer: FramePacer::new(None),
             #[cfg(feature = "live_tools")]
             rpc_server: None,
             #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
@@ -66,9 +77,16 @@ impl<L: HostListener> WindowedHost<L> {
         }
     }
 
-    /// Lets the RPC server answer its requests before each frame, with no focus pause.
+    /// Lets the RPC server answer its requests when they come and before each frame, with no
+    /// focus pause.
     #[cfg(feature = "live_tools")]
-    pub(crate) fn control_remotely(&mut self, rpc_server: RpcTcpServer) {
+    pub(crate) fn control_remotely(&mut self, mut rpc_server: RpcTcpServer) {
+        let proxy = self.proxy.clone();
+        rpc_server.wake_on_request(move || {
+            if proxy.send_event(HostEvent::RpcRequest).is_err() {
+                tracing::debug!("The game stopped before it answered an RPC request");
+            }
+        });
         self.rpc_server = Some(rpc_server);
         self.focus = FocusPause::remote_controlled();
     }
@@ -99,14 +117,19 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 self.renderer = Some(*renderer);
                 self.last_frame = Instant::now();
                 if let Some(window) = self.window.as_ref() {
-                    window.request_redraw();
+                    self.frames.next_frame(window.as_ref());
                 }
                 self.listener.started();
+                #[cfg(feature = "live_tools")]
+                self.answer_rpc_requests(event_loop);
             }
             HostEvent::RendererReady(Err(err)) => {
                 self.listener.failed(HostError::Graphics(err));
                 event_loop.exit();
             }
+            // A hidden window draws no frames, so the host answers each request when it comes.
+            #[cfg(feature = "live_tools")]
+            HostEvent::RpcRequest => self.answer_rpc_requests(event_loop),
             #[cfg(target_arch = "wasm32")]
             HostEvent::Stop => event_loop.exit(),
             #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
@@ -124,6 +147,10 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(new_size) => {
+                if let Some(window) = self.window.as_ref() {
+                    self.frames
+                        .set_size(new_size.width, new_size.height, window.as_ref());
+                }
                 self.window_size = (new_size.width as f32, new_size.height as f32);
                 if let Some(renderer) = self.renderer.as_mut() {
                     renderer.resize(new_size.width, new_size.height);
@@ -134,6 +161,9 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             WindowEvent::Focused(focused) => self.focus.set_focused(&mut self.app.world, focused),
             WindowEvent::Occluded(occluded) => {
                 self.focus.set_visible(&mut self.app.world, !occluded);
+                if let Some(window) = self.window.as_ref() {
+                    self.frames.set_visible(!occluded, window.as_ref());
+                }
             }
             WindowEvent::KeyboardInput { event, .. } => {
                 if let PhysicalKey::Code(code) = event.physical_key {
@@ -164,8 +194,12 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             }
             // The game starts when its renderer is ready.
             WindowEvent::RedrawRequested if self.renderer.is_some() => {
+                #[cfg(not(target_arch = "wasm32"))]
+                self.pace_frame();
                 let now = Instant::now();
-                let dt = (now - self.last_frame).as_secs_f32().clamp(0.001, 0.05);
+                let dt = (now - self.last_frame)
+                    .as_secs_f32()
+                    .clamp(0.001, FrameLimit::LONGEST_FRAME_SECONDS);
                 self.last_frame = now;
 
                 #[cfg(feature = "live_tools")]
@@ -197,8 +231,8 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                         tracing::warn!(%err, "Frame render error");
                     }
                 }
-                if let Some(win) = self.window.as_ref() {
-                    win.request_redraw();
+                if let Some(window) = self.window.as_ref() {
+                    self.frames.next_frame(window.as_ref());
                 }
             }
             _ => {}
@@ -227,6 +261,43 @@ impl<L: HostListener> WindowedHost<L> {
                 window.scale_factor() as f32,
             );
         }
+    }
+}
+
+#[cfg(feature = "live_tools")]
+impl<L: HostListener> WindowedHost<L> {
+    /// Answers the waiting RPC requests. The game starts when its renderer is ready, so the
+    /// requests wait until then. A request can quit the game, and a hidden window draws no
+    /// frame that would see the quit.
+    fn answer_rpc_requests(&mut self, event_loop: &ActiveEventLoop) {
+        if self.renderer.is_none() {
+            return;
+        }
+        if let Some(rpc) = self.rpc_server.as_mut() {
+            rpc.poll(&mut self.app);
+        }
+        if quit_requested(&self.app.world) {
+            event_loop.exit();
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl<L: HostListener> WindowedHost<L> {
+    fn pace_frame(&mut self) {
+        let settings = self
+            .app
+            .world
+            .get_resource::<DisplaySettings>()
+            .copied()
+            .unwrap_or_default();
+        // The renderer and the pacer change only for a new value, so the host keeps no copy of
+        // the settings.
+        if let Some(renderer) = self.renderer.as_mut() {
+            renderer.set_vsync(settings.vsync);
+        }
+        self.pacer.set_limit(settings.frame_limit.per_second());
+        self.pacer.wait();
     }
 }
 

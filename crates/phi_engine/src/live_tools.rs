@@ -33,7 +33,7 @@ pub(crate) fn run_rpc_window(
     project_dir: &Path,
     config: WindowConfig,
 ) -> Result<(), ProjectError> {
-    let app = project.build_app(false)?;
+    let app = project.build_window_app()?;
     let (rpc_server, _lock) = start_rpc_server(project_dir, config.width, config.height)?;
     let session = rpc_server.session().clone();
     run_windowed_with_rpc(app, config, rpc_server);

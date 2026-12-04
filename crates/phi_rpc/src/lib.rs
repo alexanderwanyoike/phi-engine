@@ -74,4 +74,30 @@ mod tests {
         client_handle.join().unwrap();
         assert_eq!(app.world.entity_count(), 1);
     }
+
+    #[test]
+    fn a_request_wakes_the_game_that_waits_for_it() {
+        // A hidden game window draws no frames, so it polls the server only when a request wakes it.
+        let mut app = App::new();
+        let mut server = RpcTcpServer::start(RpcDispatcher::new(
+            64,
+            64,
+            ProjectFolder::new(std::env::temp_dir()),
+        ))
+        .unwrap();
+        let (woken_tx, woken_rx) = std::sync::mpsc::channel();
+        server.wake_on_request(move || woken_tx.send(()).unwrap());
+        let session = server.session().clone();
+
+        let client = std::thread::spawn(move || {
+            let mut client = RpcClient::connect(&session).unwrap();
+            client.call("engine.state", json!({})).unwrap()
+        });
+
+        woken_rx
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("the request did not wake the game");
+        server.poll(&mut app);
+        assert_eq!(client.join().unwrap()["entity_count"], 0);
+    }
 }

@@ -56,6 +56,7 @@ fn desktop_window(config: &WindowConfig) -> WindowAttributes {
 }
 
 fn run_host(event_loop: EventLoop<HostEvent>, mut host: WindowedHost<DesktopListener>) {
-    event_loop.set_control_flow(ControlFlow::Poll);
+    // Each frame asks for the next frame, so the loop waits only while the window is hidden.
+    event_loop.set_control_flow(ControlFlow::Wait);
     event_loop.run_app(&mut host).expect("event loop failed");
 }

@@ -1,7 +1,7 @@
 //! Unified `phi` CLI & game runner:
 //!   phi run <project_dir> [--screenshot out.png] [--frames N] [--size WxH] [--mcp] [--rpc]
 //!   phi new <dir> [--template <name>] | phi new --list
-//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|capture|step|mcp-bridge>
+//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|vsync|frame-limit|capture|step|mcp-bridge>
 //!   phi build --web <project_dir> --out <dir>
 //!   phi --version | phi -V
 
@@ -39,7 +39,8 @@ fn print_usage() {
          \t--rpc                               Let `phi rpc` control the game (off by default)\n\
          \n\
          RPC Subcommands:\n\
-         \tstate | list | export | bloom <v> | saturation <v> | capture [name.png] | step <n> | mcp-bridge"
+         \tstate | list | export | bloom <v> | saturation <v> | vsync <on|off> | frame-limit <n>\n\
+         \tcapture [name.png] | step <n> | mcp-bridge"
     );
 }
 
@@ -200,6 +201,18 @@ fn rpc_request(cmd: &str, arg: Option<&str>) -> Option<(&'static str, serde_json
             "render.capture",
             arg.map_or(json!({}), |name| json!({ "file_name": name })),
         ),
+        "vsync" => {
+            let vsync = match arg? {
+                "on" => true,
+                "off" => false,
+                _ => return None,
+            };
+            ("render.set_display", json!({ "vsync": vsync }))
+        }
+        "frame-limit" => {
+            let limit: u32 = arg?.parse().ok()?;
+            ("render.set_display", json!({ "frame_limit": limit }))
+        }
         "step" => {
             let count: u32 = arg.and_then(|s| s.parse().ok()).unwrap_or(1);
             ("playtest.step", json!({ "count": count }))
@@ -340,6 +353,29 @@ mod tests {
     fn the_rpc_option_opens_a_window_that_phi_rpc_can_control() {
         let mode = run_mode(&["--rpc".to_owned()]).unwrap();
         assert!(matches!(mode, RunMode::WindowedWithRpc), "{mode:?}");
+    }
+
+    #[test]
+    fn the_display_commands_change_the_display_settings() {
+        assert_eq!(
+            rpc_request("vsync", Some("off")),
+            Some(("render.set_display", json!({ "vsync": false })))
+        );
+        assert_eq!(
+            rpc_request("vsync", Some("on")),
+            Some(("render.set_display", json!({ "vsync": true })))
+        );
+        assert_eq!(
+            rpc_request("frame-limit", Some("120")),
+            Some(("render.set_display", json!({ "frame_limit": 120 })))
+        );
+    }
+
+    #[test]
+    fn a_display_command_without_a_correct_value_is_not_a_request() {
+        assert_eq!(rpc_request("vsync", Some("maybe")), None);
+        assert_eq!(rpc_request("vsync", None), None);
+        assert_eq!(rpc_request("frame-limit", Some("fast")), None);
     }
 
     #[test]

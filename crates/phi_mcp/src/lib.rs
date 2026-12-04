@@ -23,6 +23,7 @@ pub fn map_tool_to_rpc_method(tool_name: &str) -> Option<&'static str> {
         "scene_export_json" => Some("scene.export"),
         "scene_load_file" => Some("scene.load"),
         "render_set_post_process" => Some("render.post_process"),
+        "render_set_display" => Some("render.set_display"),
         "render_capture_viewport" => Some("render.capture"),
         "playtest_inject_input" => Some("playtest.input"),
         "playtest_step_frames" => Some("playtest.step"),
@@ -271,6 +272,18 @@ fn tool_definitions() -> Value {
             }
         },
         {
+            "name": "render_set_display",
+            "description": "Change the display settings of the game window while the game runs. A missing value keeps its setting. The result gives all the display settings. A game of phi run --mcp has no window, so the settings have no effect there.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "vsync": { "type": "boolean", "description": "True waits for each refresh of the display." },
+                    "frame_limit": { "type": "integer", "minimum": 0, "description": "The largest number of frames in each second, 20 or more. 0 removes the limit." }
+                },
+                "additionalProperties": false
+            }
+        },
+        {
             "name": "render_capture_viewport",
             "description": "Render the live 2D/3D scene through the wgpu HDR + Bloom + Color Grading pipeline to a PNG file in the .phi/captures folder of the project.",
             "inputSchema": {
@@ -312,6 +325,22 @@ mod tests {
     use super::*;
     use phi_input::InputPlugin;
     use phi_scene::ScenePlugin;
+
+    #[test]
+    fn the_display_tool_changes_the_display_settings() {
+        assert_eq!(
+            map_tool_to_rpc_method("render_set_display"),
+            Some("render.set_display")
+        );
+        let tools = tool_definitions();
+        let tool = tools
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == "render_set_display")
+            .expect("tools/list has render_set_display");
+        assert_eq!(tool["inputSchema"]["additionalProperties"], false);
+    }
 
     #[test]
     fn mcp_adapter_delegates_cleanly_to_rpc_dispatcher() {

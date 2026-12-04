@@ -2,8 +2,10 @@ use std::sync::Arc;
 
 use phi_ui::UiFonts;
 
+use crate::display_settings::DisplaySettings;
 use crate::pipeline_hdr::HdrPipeline;
 use crate::png_file::png_file;
+use crate::present_mode::present_mode;
 use crate::readback::Readback;
 use crate::surface_formats::SurfaceFormats;
 use crate::surface_frame::surface_frame;
@@ -63,7 +65,7 @@ impl WindowedRenderer {
             color_space: wgpu::SurfaceColorSpace::Auto,
             width,
             height,
-            present_mode: wgpu::PresentMode::AutoVsync,
+            present_mode: present_mode(DisplaySettings::default().vsync),
             alpha_mode: caps.alpha_modes[0],
             view_formats: formats.extra_view_formats(),
             desired_maximum_frame_latency: 2,
@@ -89,6 +91,15 @@ impl WindowedRenderer {
         self.config.height = height;
         self.surface.configure(&self.device, &self.config);
         self.pipeline.resize(&self.device, width, height);
+    }
+
+    /// From the next frame, waits for each refresh of the display, or does not wait.
+    pub fn set_vsync(&mut self, vsync: bool) {
+        let mode = present_mode(vsync);
+        if self.config.present_mode != mode {
+            self.config.present_mode = mode;
+            self.surface.configure(&self.device, &self.config);
+        }
     }
 
     pub fn render(

@@ -8,6 +8,9 @@ mod desktop_start;
 mod focus_pause;
 #[cfg(not(target_arch = "wasm32"))]
 mod font_files;
+#[cfg(not(target_arch = "wasm32"))]
+mod frame_pacer;
+mod frame_requests;
 #[cfg(target_arch = "wasm32")]
 mod game_control;
 mod game_state;
@@ -18,12 +21,15 @@ mod key_input;
 mod key_map;
 #[cfg(feature = "live_tools")]
 mod live_tools;
+#[cfg(not(target_arch = "wasm32"))]
+mod player_settings;
 mod project;
 #[cfg(not(target_arch = "wasm32"))]
 mod project_sources;
 mod quit_requested;
 mod renderer_start;
 mod replay_input;
+mod request_frame;
 #[cfg(not(target_arch = "wasm32"))]
 mod runner;
 #[cfg(not(target_arch = "wasm32"))]

@@ -99,7 +99,7 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
             );
         }
         RunMode::Windowed => {
-            let app = project.build_app(false)?;
+            let app = project.build_window_app()?;
             run_windowed(app, project.window_config());
         }
         #[cfg(feature = "live_tools")]
