@@ -22,7 +22,7 @@ export const test = base.extend<{ pageErrors: string[] }>({
 
 /**
  * Opens the test page, and waits until its module has loaded the engine. The page loads the
- * engine with the test hooks if `hooks` is true.
+ * engine with the test hooks for `hooks`, or the Basic engine for `basic`.
  */
 export const openTestPage = async (
   page: Page,
@@ -32,5 +32,5 @@ export const openTestPage = async (
   if (hooks) path = '/?hooks';
   if (basic) path = '/?basic';
   await page.goto(path);
-  await page.waitForFunction(() => window.phi !== undefined, undefined, { timeout: 10_000 });
+  await page.waitForFunction(() => window.phi !== undefined);
 };

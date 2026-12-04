@@ -17,6 +17,10 @@ for backend in webgl webgpu; do
     -- -D warnings
 done
 
+cargo clippy --locked --target wasm32-unknown-unknown --no-default-features \
+  -p phi_render_cpu -p phi_engine -p phi_web --features phi_web/basic \
+  -- -D warnings
+
 # The test hooks are code only in the Standard browser test build.
 cargo clippy --locked --target wasm32-unknown-unknown --no-default-features \
   -p phi_engine -p phi_web --features phi_web/webgl,phi_web/test_hooks -- -D warnings

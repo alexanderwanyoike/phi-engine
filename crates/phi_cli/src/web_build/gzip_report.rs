@@ -77,13 +77,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_download_report_lists_both_levels_without_the_other_engine() {
+    fn the_download_report_lists_each_level_without_the_other_engines() {
         let report = GzipReport {
             sizes: [
                 ("phi_web.js", 100),
                 ("phi_web_bg.wasm", 1900),
                 ("full/phi_web.js", 100),
                 ("full/phi_web_bg.wasm", 900),
+                ("basic/phi_web.js", 100),
+                ("basic/phi_web_bg.wasm", 700),
                 ("files.json", 100),
                 ("game/scripts.js", 400),
             ]
@@ -99,7 +101,12 @@ mod tests {
         assert!(
             text.lines()
                 .any(|line| line.trim() == "2.5 kB  Standard total"),
-            "Standard must include the shared files but not Full: {text}"
+            "Standard must include the shared files but not Full or Basic: {text}"
+        );
+        assert!(
+            text.lines()
+                .any(|line| line.trim() == "1.3 kB  Basic total"),
+            "Basic must include the shared files but not Standard or Full: {text}"
         );
     }
 }

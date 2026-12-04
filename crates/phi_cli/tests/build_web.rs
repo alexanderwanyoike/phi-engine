@@ -107,6 +107,8 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
     assert_eq!(
         files_in(&out),
         [
+            "basic/phi_web.js",
+            "basic/phi_web_bg.wasm",
             "files.json",
             "full/phi_web.js",
             "full/phi_web_bg.wasm",
@@ -127,8 +129,16 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
     assert_ne!(
         fs::read(out.join("phi_web_bg.wasm")).expect("the Standard engine"),
         fs::read(out.join("full/phi_web_bg.wasm")).expect("the Full engine"),
-        "the two engine builds must be different"
+        "Standard and Full must be different"
     );
+    let basic = fs::read(out.join("basic/phi_web_bg.wasm")).expect("the Basic engine");
+    for other in ["phi_web_bg.wasm", "full/phi_web_bg.wasm"] {
+        assert_ne!(
+            basic,
+            fs::read(out.join(other)).unwrap(),
+            "Basic and {other} must be different"
+        );
+    }
     assert_eq!(
         fs::read(out.join("screenshot.webp")).ok(),
         fs::read(project.join("screenshot.webp")).ok(),
@@ -183,6 +193,10 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
         "no gzip size for files.json: {stdout}"
     );
     assert!(stdout.contains("Full total"), "no Full gzip size: {stdout}");
+    assert!(
+        stdout.contains("Basic total"),
+        "no Basic gzip size: {stdout}"
+    );
     assert!(
         stdout.contains("Standard total"),
         "no Standard gzip size: {stdout}"
@@ -488,6 +502,8 @@ mod engine_from_source {
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
         let expected = [
+            "basic/phi_web.js",
+            "basic/phi_web_bg.wasm",
             "full/phi_web.js",
             "full/phi_web_bg.wasm",
             "phi_web.js",
@@ -611,6 +627,8 @@ mod engine_files_in_phi {
             "phi_web.js",
             "full/phi_web_bg.wasm",
             "full/phi_web.js",
+            "basic/phi_web_bg.wasm",
+            "basic/phi_web.js",
         ] {
             let in_phi = fs::read(engine_files.join(file)).expect("an engine file of phi");
             assert!(
