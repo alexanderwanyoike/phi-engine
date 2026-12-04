@@ -54,8 +54,12 @@ struct PostProcessUniform {
     saturation: f32,
     vibrance: f32,
     contrast: f32,
-    bloom_enabled: f32,
+    bloom_enabled: u32,
+    grade_in_scene: u32,
+    _pad: u32,
     target_size: [f32; 2],
+    // WebGL2 requires a uniform buffer size divisible by 16.
+    _pad_tail: [u32; 2],
 }
 
 struct BloomMip {
@@ -75,10 +79,27 @@ impl SceneTargetConfig {
     fn new(level: RenderLevel, output_format: wgpu::TextureFormat) -> Self {
         let format = if level == RenderLevel::Full {
             HDR_FORMAT
-        } else {
+        } else if matches!(
+            output_format,
+            wgpu::TextureFormat::Rgba8Unorm
+                | wgpu::TextureFormat::Rgba8UnormSrgb
+                | wgpu::TextureFormat::Bgra8Unorm
+                | wgpu::TextureFormat::Bgra8UnormSrgb
+        ) {
             output_format
+        } else {
+            wgpu::TextureFormat::Rgba8UnormSrgb
         };
         Self { level, format }
+    }
+
+    fn target_size(self, width: u32, height: u32) -> (u32, u32) {
+        let min = if self.level == RenderLevel::Full {
+            4
+        } else {
+            1
+        };
+        (width.max(min), height.max(min))
     }
 
     fn bloom_levels(self) -> (u32, usize) {
@@ -256,8 +277,11 @@ impl HdrPipeline {
                 saturation: 1.28,
                 vibrance: 0.22,
                 contrast: 1.06,
-                bloom_enabled: 1.0,
+                bloom_enabled: 1,
+                grade_in_scene: 0,
+                _pad: 0,
                 target_size: [width as f32, height as f32],
+                _pad_tail: [0; 2],
             }),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
@@ -583,7 +607,7 @@ impl HdrPipeline {
             &bloom_bgl,
             &post_bgl,
             &pp_buf,
-            (width.max(4), height.max(4)),
+            target_config.target_size(width, height),
             target_config,
         );
 
@@ -644,8 +668,7 @@ impl HdrPipeline {
     }
 
     pub fn resize(&mut self, device: &wgpu::Device, width: u32, height: u32) {
-        let w = width.max(4);
-        let h = height.max(4);
+        let (w, h) = self.target_config.target_size(width, height);
         if self.targets.width == w && self.targets.height == h {
             return;
         }
@@ -835,6 +858,9 @@ impl HdrPipeline {
     ) {
         let camera = &frame.camera_2d;
         let pp = &frame.post;
+        let standard = self.target_config.level == RenderLevel::Standard;
+        let bloom_enabled = pp.bloom_enabled && (!standard || pp.bloom_intensity != 0.0);
+        let direct = standard && !bloom_enabled && self.target_config.format == self.output_format;
 
         let aspect = self.targets.width as f32 / self.targets.height.max(1) as f32;
         let half_h = camera.half_height.max(0.5);
@@ -878,8 +904,11 @@ impl HdrPipeline {
                 saturation: pp.saturation,
                 vibrance: pp.vibrance,
                 contrast: pp.contrast,
-                bloom_enabled: if pp.bloom_enabled { 1.0 } else { 0.0 },
+                bloom_enabled: u32::from(bloom_enabled),
+                grade_in_scene: u32::from(direct),
+                _pad: 0,
                 target_size: [self.targets.width as f32, self.targets.height as f32],
+                _pad_tail: [0; 2],
             }),
         );
 
@@ -909,12 +938,11 @@ impl HdrPipeline {
             label: Some("phi_frame_encoder"),
         });
 
-        let standard = self.target_config.level == RenderLevel::Standard;
         if standard {
-            let scene_view = if pp.bloom_enabled {
-                &self.targets.scene_view
-            } else {
+            let scene_view = if direct {
                 output_view
+            } else {
+                &self.targets.scene_view
             };
             self.render_standard_scene(
                 &mut encoder,
@@ -929,7 +957,7 @@ impl HdrPipeline {
         }
 
         // Stage 2 & 3: Mip-chain bloom
-        if pp.bloom_enabled {
+        if bloom_enabled {
             {
                 let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("phi_bloom_prefilter_pass"),
@@ -1001,10 +1029,10 @@ impl HdrPipeline {
         }
 
         // Standard already applied the tone map in its scene shaders.
-        if !standard || pp.bloom_enabled {
+        if !direct {
             let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some(if standard {
-                    "phi_bloom_composite_pass"
+                    "phi_standard_composite_pass"
                 } else {
                     "phi_postprocess_pass"
                 }),
@@ -1165,6 +1193,118 @@ impl HdrPipeline {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_postprocess_uniform_size_is_supported_by_webgl2() {
+        assert!(
+            std::mem::size_of::<PostProcessUniform>().is_multiple_of(16),
+            "WebGL2 requires a uniform buffer size divisible by 16"
+        );
+    }
+
+    #[test]
+    fn standard_draws_directly_to_a_window_with_a_small_side() {
+        let adapter =
+            crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("a headless GPU adapter");
+        let caps = crate::RenderCaps::from_adapter(adapter, Some(RenderLevel::Standard))
+            .expect("Standard capabilities");
+        let (device, queue) = pollster::block_on(
+            adapter.request_device(&crate::gpu::device_descriptor("small_forward_test", &caps)),
+        )
+        .expect("headless GPU device");
+        let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+        let mut pipeline =
+            HdrPipeline::new_with_level(&device, &queue, format, 1, 3, RenderLevel::Standard)
+                .expect("a GPU pipeline");
+        let mut frame = FrameDesc::extract(&phi_core::World::new());
+        frame.post.bloom_enabled = false;
+        for (width, height) in [(1, 3), (3, 2)] {
+            let output = device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("small window output"),
+                size: wgpu::Extent3d {
+                    width,
+                    height,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                view_formats: &[],
+            });
+            pipeline.resize(&device, width, height);
+            let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
+            pipeline.render(
+                &device,
+                &queue,
+                &frame,
+                None,
+                &output.create_view(&Default::default()),
+            );
+            let error = pollster::block_on(scope.pop());
+            assert!(
+                error.is_none(),
+                "invalid direct render at {width} by {height}: {error:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_public_pipeline_keeps_a_filterable_scene_with_a_float_output() {
+        let adapter =
+            crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("a headless GPU adapter");
+        let caps = crate::RenderCaps::from_adapter(adapter, Some(RenderLevel::Standard))
+            .expect("Standard capabilities");
+        let mut desc = crate::gpu::device_descriptor("float_output_test", &caps);
+        let format = if adapter
+            .features()
+            .contains(wgpu::Features::FLOAT32_BLENDABLE)
+        {
+            desc.required_features = wgpu::Features::FLOAT32_BLENDABLE;
+            wgpu::TextureFormat::Rgba32Float
+        } else {
+            wgpu::TextureFormat::Rgba16Float
+        };
+        let (device, queue) =
+            pollster::block_on(adapter.request_device(&desc)).expect("headless GPU device");
+        let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
+        let mut pipeline = HdrPipeline::new(&device, &queue, format, 16, 16);
+        let output = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("float output"),
+            size: wgpu::Extent3d {
+                width: 16,
+                height: 16,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+        });
+        let mut frame = FrameDesc::extract(&phi_core::World::new());
+        frame.post.bloom_enabled = false;
+        pipeline.render(
+            &device,
+            &queue,
+            &frame,
+            None,
+            &output.create_view(&Default::default()),
+        );
+        let error = pollster::block_on(scope.pop());
+        assert!(
+            error.is_none(),
+            "a float output must not require float scene filtering: {error:?}"
+        );
+        assert_eq!(pipeline.output_format(), format);
+        assert_eq!(
+            pipeline.targets._scene_texture.format(),
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+            "the Standard intermediate remains eight-bit"
+        );
+    }
 
     #[test]
     fn standard_uses_an_eight_bit_scene_and_smaller_bloom_targets() {

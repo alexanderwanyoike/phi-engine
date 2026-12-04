@@ -5,14 +5,14 @@ use phi_engine::script::ScriptError;
 use phi_engine::ProjectError;
 use thiserror::Error;
 
-use super::gzip_report::kilobytes;
-
 #[derive(Debug, Error)]
 pub enum WebBuildError {
     #[error("{0}")]
     Project(#[from] ProjectError),
     #[error("{0}")]
     Script(#[from] ScriptError),
+    #[error("remove max_gzip_kb from the [web] table of phi.toml. Web builds have no size limit")]
+    RemovedSizeLimit,
     #[error(
         "{} has no phi-engine package in node_modules. Run `yarn install` in the project folder",
         .0.display()
@@ -58,11 +58,6 @@ pub enum WebBuildError {
     NameNotUtf8(PathBuf),
     #[error("{} is not a path in the output folder", .0.display())]
     PathOutsideOutput(PathBuf),
-    #[error(
-        "the download with gzip is {}, above the limit of {max_gzip_kb} kB. Make the game smaller, or change max_gzip_kb in the [web] table of phi.toml",
-        kilobytes(*total_bytes)
-    )]
-    AboveSizeLimit { total_bytes: u64, max_gzip_kb: u64 },
     #[error("could not use {}: {source}", path.display())]
     Io {
         path: PathBuf,

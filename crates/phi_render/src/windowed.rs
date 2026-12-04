@@ -18,7 +18,7 @@ pub struct WindowedRenderer {
     caps: RenderCaps,
     status: DeviceStatus,
     #[cfg(not(target_arch = "wasm32"))]
-    primary_backend: bool,
+    backend: crate::gpu_fallback::GpuBackend,
     surface: wgpu::Surface<'static>,
     device: wgpu::Device,
     queue: wgpu::Queue,
@@ -66,8 +66,9 @@ impl WindowedRenderer {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn can_fallback_after_device_loss(&self) -> bool {
-        self.primary_backend && !cfg!(target_os = "macos")
+    pub fn can_fallback_after_graphics_failure(&self, error: &RenderError) -> bool {
+        self.backend
+            .can_fallback_after_failure(error, !cfg!(target_os = "macos"))
     }
 
     async fn new_on_backend(
@@ -119,7 +120,7 @@ impl WindowedRenderer {
             view_formats: formats.extra_view_formats(),
             desired_maximum_frame_latency: 2,
         };
-        surface.configure(&device, &config);
+        status.configure_surface(|| surface.configure(&device, &config))?;
 
         let pipeline = HdrPipeline::new_with_level(
             &device,
@@ -129,14 +130,17 @@ impl WindowedRenderer {
             height,
             render_caps.level,
         )?;
-        device.poll(wgpu::PollType::Poll)?;
         status.check()?;
         crate::gpu::log_adapter(&adapter, &render_caps, "window");
         Ok(Self {
             caps: render_caps,
             status,
             #[cfg(not(target_arch = "wasm32"))]
-            primary_backend: adapter.get_info().backend != wgpu::Backend::Gl,
+            backend: if adapter.get_info().backend == wgpu::Backend::Gl {
+                crate::gpu_fallback::GpuBackend::OpenGl
+            } else {
+                crate::gpu_fallback::GpuBackend::Primary
+            },
             surface,
             device,
             queue,
@@ -155,23 +159,27 @@ impl WindowedRenderer {
         &self.caps
     }
 
-    pub fn resize(&mut self, width: u32, height: u32) {
-        if width == 0 || height == 0 {
-            return;
+    pub fn resize(&mut self, width: u32, height: u32) -> Result<(), RenderError> {
+        if width == 0 || height == 0 || (width, height) == (self.config.width, self.config.height) {
+            return Ok(());
         }
         self.config.width = width;
         self.config.height = height;
-        self.surface.configure(&self.device, &self.config);
+        self.status
+            .configure_surface(|| self.surface.configure(&self.device, &self.config))?;
         self.pipeline.resize(&self.device, width, height);
+        self.status.check()
     }
 
     /// From the next frame, waits for each refresh of the display, or does not wait.
-    pub fn set_vsync(&mut self, vsync: bool) {
+    pub fn set_vsync(&mut self, vsync: bool) -> Result<(), RenderError> {
         let mode = present_mode(vsync);
         if self.config.present_mode != mode {
             self.config.present_mode = mode;
-            self.surface.configure(&self.device, &self.config);
+            self.status
+                .configure_surface(|| self.surface.configure(&self.device, &self.config))?;
         }
+        Ok(())
     }
 
     pub fn render(
@@ -179,9 +187,10 @@ impl WindowedRenderer {
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
     ) -> Result<(), RenderError> {
-        self.device.poll(wgpu::PollType::Poll)?;
         self.status.check()?;
-        let Some(surface_texture) = surface_frame(self.surface.get_current_texture())? else {
+        let acquired = surface_frame(self.surface.get_current_texture());
+        self.status.check()?;
+        let Some(surface_texture) = acquired? else {
             return Ok(());
         };
         let view = surface_texture
@@ -192,8 +201,8 @@ impl WindowedRenderer {
             });
         self.pipeline
             .render(&self.device, &self.queue, frame, fonts, &view);
+        self.status.check()?;
         self.queue.present(surface_texture);
-        self.device.poll(wgpu::PollType::Poll)?;
         self.status.check()
     }
 
