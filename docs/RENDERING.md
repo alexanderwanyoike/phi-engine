@@ -57,9 +57,9 @@ Full solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `phi_re
 
 ## Standard: One Forward Scene Pass
 
-Standard draws the sky, 3D meshes and 2D sprites in one render pass. The final function of each scene fragment applies the same ACES tone map, exposure, color grading and vignette as Full. The color target has 8 bits per channel and is sRGB. With bloom off, the scene pass writes directly to the output.
+Standard draws the sky, 3D meshes and 2D sprites in one render pass. Each scene fragment applies the same ACES tone map and exposure as Full. The color target has 8 bits per channel and is sRGB. With bloom off, each fragment also applies color grading and vignette, then writes directly to the output.
 
-With bloom on, the scene pass writes to a sampleable 8-bit texture. Bloom reads the display-linear color of that texture. Its first target is one quarter of the scene width and height (half the corresponding Full dimensions). It uses four levels instead of five, with the same soft-knee threshold and downsample and upsample filters. The threshold and knee are mapped through the ACES curve and exposure before the filter. A composite pass adds bloom to the scene color but does not apply the tone map again.
+With bloom on, the scene pass writes to a sampleable 8-bit texture before color grading. The first bloom target is one quarter of the scene width and height (half the corresponding Full dimensions). It uses four levels instead of five, with the same soft-knee threshold and downsample and upsample filters. The threshold and knee are mapped through the ACES curve and exposure before the filter. The composite pass adds bloom to the scene color, then applies color grading and vignette. It does not apply the tone map again.
 
 | Property | Full | Standard |
 | :--- | :--- | :--- |
