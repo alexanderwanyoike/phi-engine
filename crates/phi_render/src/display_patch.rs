@@ -33,7 +33,7 @@ mod tests {
     fn limited(vsync: bool, limit: u32) -> DisplaySettings {
         DisplaySettings {
             vsync,
-            frame_limit: FrameLimit::from(limit),
+            frame_limit: FrameLimit::try_from(limit).unwrap(),
         }
     }
 
@@ -73,7 +73,7 @@ mod tests {
 
         DisplayPatch {
             vsync: None,
-            frame_limit: Some(FrameLimit::from(120)),
+            frame_limit: Some(FrameLimit::try_from(120).unwrap()),
         }
         .apply(&mut settings);
 

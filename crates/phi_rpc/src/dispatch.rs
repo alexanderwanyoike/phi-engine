@@ -262,7 +262,7 @@ mod tests {
 
         let settings = DisplaySettings {
             vsync: false,
-            frame_limit: FrameLimit::from(120),
+            frame_limit: FrameLimit::try_from(120).unwrap(),
         };
         assert_eq!(app.world.get_resource::<DisplaySettings>(), Some(&settings));
         assert_eq!(result, serde_json::to_value(settings).unwrap());

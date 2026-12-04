@@ -278,7 +278,7 @@ fn tool_definitions() -> Value {
                 "type": "object",
                 "properties": {
                     "vsync": { "type": "boolean", "description": "True waits for each refresh of the display." },
-                    "frame_limit": { "type": "integer", "minimum": 0, "description": "The largest number of frames in each second. 0 removes the limit." }
+                    "frame_limit": { "type": "integer", "minimum": 0, "description": "The largest number of frames in each second, 20 or more. 0 removes the limit." }
                 },
                 "additionalProperties": false
             }

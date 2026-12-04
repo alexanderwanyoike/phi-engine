@@ -147,7 +147,7 @@ mod tests {
         let folder = folder("no-player-settings");
         let game = DisplaySettings {
             vsync: false,
-            frame_limit: FrameLimit::from(90),
+            frame_limit: FrameLimit::try_from(90).unwrap(),
         };
         let mut world = world_with(game);
 
@@ -164,7 +164,7 @@ mod tests {
         let folder = folder("player-settings");
         let mut world = world_with(DisplaySettings {
             vsync: false,
-            frame_limit: FrameLimit::from(90),
+            frame_limit: FrameLimit::try_from(90).unwrap(),
         });
 
         read(

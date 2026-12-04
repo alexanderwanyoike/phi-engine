@@ -55,7 +55,7 @@ mod tests {
             serde_json::from_value(json!({ "frame_limit": 120 })).unwrap();
 
         assert!(settings.vsync);
-        assert_eq!(settings.frame_limit, FrameLimit::from(120));
+        assert_eq!(settings.frame_limit, FrameLimit::try_from(120).unwrap());
     }
 
     #[test]

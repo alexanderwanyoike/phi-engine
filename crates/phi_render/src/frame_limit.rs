@@ -2,14 +2,19 @@ use std::num::NonZeroU32;
 
 use serde::{Deserialize, Serialize};
 
+use crate::frame_limit_error::FrameLimitError;
+
 /// The largest number of frames in each second, or no limit. In a file and in RPC it is a
 /// number, and `0` is no limit, because a TOML file has no null value.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(from = "u32", into = "u32")]
+#[serde(try_from = "u32", into = "u32")]
 pub struct FrameLimit(Option<NonZeroU32>);
 
 impl FrameLimit {
     pub const NONE: Self = Self(None);
+    /// The window host makes one frame at most 0.05 s long, so a lower limit makes the game
+    /// slower.
+    pub const MIN: u32 = 20;
 
     /// The frames in each second, or `None` for no limit.
     pub fn per_second(self) -> Option<NonZeroU32> {
@@ -17,9 +22,15 @@ impl FrameLimit {
     }
 }
 
-impl From<u32> for FrameLimit {
-    fn from(per_second: u32) -> Self {
-        Self(NonZeroU32::new(per_second))
+impl TryFrom<u32> for FrameLimit {
+    type Error = FrameLimitError;
+
+    fn try_from(per_second: u32) -> Result<Self, Self::Error> {
+        match per_second {
+            0 => Ok(Self::NONE),
+            too_low if too_low < Self::MIN => Err(FrameLimitError(too_low)),
+            limit => Ok(Self(NonZeroU32::new(limit))),
+        }
     }
 }
 

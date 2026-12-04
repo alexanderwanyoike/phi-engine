@@ -5,6 +5,7 @@
 mod display_patch;
 mod display_settings;
 mod frame_limit;
+mod frame_limit_error;
 mod gpu;
 mod headless;
 mod mesh_gen;
@@ -26,6 +27,7 @@ mod windowed;
 pub use display_patch::DisplayPatch;
 pub use display_settings::DisplaySettings;
 pub use frame_limit::FrameLimit;
+pub use frame_limit_error::FrameLimitError;
 pub use headless::HeadlessRenderer;
 pub use pipeline_hdr::HdrPipeline;
 pub use surface_frame_error::SurfaceFrameError;
