@@ -2,7 +2,7 @@ use std::io::{self, BufRead, BufReader, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -27,6 +27,9 @@ struct PendingCall {
     reply_tx: Sender<RpcResponse>,
 }
 
+/// The function that tells the game that a request waits for `poll`.
+type Wake = Arc<Mutex<Option<Box<dyn Fn() + Send>>>>;
+
 /// Live local TCP JSON-RPC 2.0 server that can run alongside a windowed game or headless server.
 ///
 /// Incoming requests are received on lightweight I/O threads and drained synchronously on the
@@ -35,6 +38,7 @@ pub struct RpcTcpServer {
     session: RpcSession,
     rx: Receiver<PendingCall>,
     dispatcher: RpcDispatcher,
+    wake: Wake,
 }
 
 impl RpcTcpServer {
@@ -48,6 +52,8 @@ impl RpcTcpServer {
         let token = session.token.clone();
         let (tx, rx) = mpsc::channel::<PendingCall>();
         let waiting = Arc::new(AtomicUsize::new(0));
+        let wake: Wake = Arc::new(Mutex::new(None));
+        let client_wake = Arc::clone(&wake);
 
         thread::Builder::new()
             .name("phi-rpc-accept".to_string())
@@ -71,9 +77,10 @@ impl RpcTcpServer {
                     let conn_tx = tx.clone();
                     let token = token.clone();
                     let place = Arc::clone(&waiting);
+                    let wake = Arc::clone(&client_wake);
                     let started = thread::Builder::new()
                         .name("phi-rpc-client".to_string())
-                        .spawn(move || handle_client(stream, &token, &place, conn_tx));
+                        .spawn(move || handle_client(stream, &token, &place, conn_tx, &wake));
                     if let Err(err) = started {
                         waiting.fetch_sub(1, Ordering::SeqCst);
                         tracing::warn!(%err, "The RPC server could not start a client thread");
@@ -86,6 +93,7 @@ impl RpcTcpServer {
             session,
             rx,
             dispatcher,
+            wake,
         })
     }
 
@@ -95,7 +103,7 @@ impl RpcTcpServer {
 
     /// Calls `wake` on the thread of a client each time that its request waits for `poll`.
     pub fn wake_on_request(&mut self, wake: impl Fn() + Send + 'static) {
-        let _ = wake;
+        *self.wake.lock().unwrap_or_else(PoisonError::into_inner) = Some(Box::new(wake));
     }
 
     /// Drains all pending RPC calls and executes them directly against `app`.
@@ -155,6 +163,7 @@ fn handle_client(
     token: &RpcToken,
     waiting: &AtomicUsize,
     tx: Sender<PendingCall>,
+    wake: &Wake,
 ) {
     let authenticated = stream.try_clone().and_then(|mut writer| {
         let mut reader = BufReader::new(stream);
@@ -207,6 +216,9 @@ fn handle_client(
             .is_err()
         {
             break;
+        }
+        if let Some(wake) = wake.lock().unwrap_or_else(PoisonError::into_inner).as_ref() {
+            wake();
         }
 
         if let Ok(resp) = reply_rx.recv() {
