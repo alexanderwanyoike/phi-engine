@@ -28,6 +28,11 @@ impl FrameRequests {
             window.request_frame();
         }
     }
+
+    /// Records the size of the window in pixels.
+    pub(crate) fn set_size(&mut self, width: u32, height: u32, window: &impl RequestFrame) {
+        let _ = (width, height, window);
+    }
 }
 
 #[cfg(test)]
@@ -96,5 +101,44 @@ mod tests {
         frames.set_visible(true, &window);
 
         assert_eq!(window.requests.get(), 1);
+    }
+
+    #[test]
+    fn a_window_with_no_size_gets_no_frame_requests() {
+        // Windows gives a minimized window the size 0 x 0 and no Occluded event.
+        let window = CountingWindow::default();
+        let mut frames = FrameRequests::default();
+
+        frames.set_size(0, 0, &window);
+        for _ in 0..100 {
+            frames.next_frame(&window);
+        }
+
+        assert_eq!(window.requests.get(), 0);
+    }
+
+    #[test]
+    fn a_window_that_gets_a_size_again_gets_one_frame_request() {
+        let window = CountingWindow::default();
+        let mut frames = FrameRequests::default();
+        frames.set_size(0, 0, &window);
+
+        frames.set_size(1280, 800, &window);
+        frames.set_size(1280, 800, &window);
+
+        assert_eq!(window.requests.get(), 1);
+    }
+
+    #[test]
+    fn a_hidden_window_that_gets_a_size_stays_hidden() {
+        let window = CountingWindow::default();
+        let mut frames = FrameRequests::default();
+        frames.set_visible(false, &window);
+        frames.set_size(0, 0, &window);
+
+        frames.set_size(1280, 800, &window);
+        frames.next_frame(&window);
+
+        assert_eq!(window.requests.get(), 0);
     }
 }
