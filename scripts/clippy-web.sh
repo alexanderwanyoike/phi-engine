@@ -24,6 +24,7 @@ cargo clippy --locked --target wasm32-unknown-unknown --no-default-features \
   --all-targets -p phi_web --features basic \
   -- -D warnings
 
-# The test hooks are code only in the Standard browser test build.
-cargo clippy --locked --target wasm32-unknown-unknown --no-default-features \
-  -p phi_engine -p phi_web --features phi_web/webgl,phi_web/test_hooks -- -D warnings
+for backend in webgl basic; do
+  cargo clippy --locked --target wasm32-unknown-unknown --no-default-features \
+    -p phi_engine -p phi_web --features "phi_web/$backend,phi_web/test_hooks" -- -D warnings
+done
