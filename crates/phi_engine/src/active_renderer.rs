@@ -1,6 +1,8 @@
 use std::time::Duration;
 
-use phi_render::{CaptureCallback, FrameDesc, FrameRenderer, FrameStats, RenderLevel};
+use phi_render::{
+    CaptureCallback, FrameDesc, FramePresentation, FrameRenderer, FrameStats, RenderLevel,
+};
 #[cfg(not(target_arch = "wasm32"))]
 use phi_render_cpu::CpuWindowRenderer;
 #[cfg(not(target_arch = "wasm32"))]
@@ -71,9 +73,9 @@ impl FrameRenderer for ActiveRenderer {
         &mut self,
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
-    ) -> Result<(), Self::Error> {
+    ) -> Result<FramePresentation, Self::Error> {
         match self {
-            Self::Gpu(renderer) => renderer.render(frame, fonts).map_err(Into::into),
+            Self::Gpu(renderer) => renderer.present_frame(frame, fonts).map_err(Into::into),
             #[cfg(not(target_arch = "wasm32"))]
             Self::Cpu(renderer) => renderer.render(frame, fonts).map_err(Into::into),
         }
@@ -86,9 +88,12 @@ impl FrameRenderer for ActiveRenderer {
         done: CaptureCallback<Self::Error>,
     ) {
         match self {
-            Self::Gpu(renderer) => {
-                renderer.capture(frame, fonts, move |result| done(result.map_err(Into::into)))
-            }
+            Self::Gpu(renderer) => FrameRenderer::capture(
+                renderer.as_mut(),
+                frame,
+                fonts,
+                Box::new(move |result| done(result.map_err(Into::into))),
+            ),
             #[cfg(not(target_arch = "wasm32"))]
             Self::Cpu(renderer) => renderer.capture(
                 frame,

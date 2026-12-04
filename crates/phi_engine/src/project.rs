@@ -39,8 +39,6 @@ pub enum ProjectError {
         #[source]
         source: toml::de::Error,
     },
-    #[error("remove max_gzip_kb from the [web] table of phi.toml. Web builds have no size limit")]
-    RemovedWebSizeLimit,
     #[error("failed to load entry scene: {0}")]
     Scene(#[from] SceneLoadError),
     #[error("the project has no scene file {0}")]
@@ -266,26 +264,23 @@ impl LoadedProject {
 }
 
 pub(crate) fn parse_manifest(text: &str) -> Result<ProjectManifest, ProjectError> {
-    let error = |source| ProjectError::Toml {
+    toml::from_str(text).map_err(|source| ProjectError::Toml {
         path: PathBuf::from(MANIFEST_FILE),
         source,
-    };
-    let table: toml::Table = toml::from_str(text).map_err(error)?;
-    if table
-        .get("web")
-        .and_then(toml::Value::as_table)
-        .is_some_and(|web| web.contains_key("max_gzip_kb"))
-    {
-        return Err(ProjectError::RemovedWebSizeLimit);
-    }
-    // Parse from the original text so errors in other settings retain their source locations.
-    toml::from_str(text).map_err(error)
+    })
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
     use phi_render::RenderPreference;
+
+    #[test]
+    fn the_old_web_size_limit_does_not_stop_desktop_loading() {
+        let manifest = parse_manifest("[project]\nname = 'Test'\n[web]\nmax_gzip_kb = 2000\n")
+            .expect("the removed web setting does not affect game loading");
+        assert_eq!(manifest.project.name, "Test");
+    }
 
     #[test]
     fn a_desktop_app_accepts_the_basic_rendering_level() {

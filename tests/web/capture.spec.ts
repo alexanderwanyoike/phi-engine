@@ -33,4 +33,7 @@ test('capture() reads a frame of Lampwarden back from the GPU, and the frame is 
   const canvas = await page.evaluate(() => [window.phi.canvas.width, window.phi.canvas.height]);
   expect([pixels.width, pixels.height]).toEqual(canvas);
   expect(colourCount(pixels)).toBeGreaterThanOrEqual(FEWEST_COLOURS);
+  const sky = (pixels.width + pixels.width - 2) * 4;
+  expect(pixels.data[sky + 2]).toBeGreaterThan(pixels.data[sky]);
+  expect(pixels.data[sky + 3]).toBe(255);
 });

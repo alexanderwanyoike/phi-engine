@@ -207,8 +207,7 @@ mod tests {
     }
 
     /// `phi build --web` stops without `screenshot.webp`, so a new project needs one from its
-    /// template. A lossless picture is too large for the web size limit, and the simple lossy
-    /// format (one `VP8 ` chunk) is the smallest.
+    /// template. The simple lossy format (one `VP8 ` chunk) keeps the first download small.
     #[test]
     fn each_template_has_a_simple_lossy_webp_start_screenshot() {
         for template in template_names() {

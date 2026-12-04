@@ -6,8 +6,8 @@ use phi_engine::ui::UiAction;
 use crate::dom_key_codes::dom_key_codes;
 
 /// The `KeyboardEvent.code` values of the keys in the input map of a game and of the UI
-/// actions that the game does not bind, in order. Tab is never one of them, so that the
-/// player can always move the focus out of the canvas.
+/// actions that the game does not bind, in order. F3 is the renderer shortcut. Tab is never
+/// captured, so the player can always move the focus out of the canvas.
 pub(crate) fn captured_keys(game_map: &InputMap) -> Vec<String> {
     let mut map = game_map.clone();
     UiAction::bind_missing(&mut map);
@@ -26,6 +26,7 @@ pub(crate) fn captured_keys(game_map: &InputMap) -> Vec<String> {
         })
         .flatten()
         .copied()
+        .chain(std::iter::once("F3"))
         .collect();
     codes.into_iter().map(str::to_owned).collect()
 }
@@ -68,6 +69,7 @@ mod tests {
                 "ArrowUp",
                 "Enter",
                 "Escape",
+                "F3",
                 "KeyA",
                 "KeyD",
                 "ShiftLeft",
@@ -102,6 +104,7 @@ mod tests {
                 "ArrowUp",
                 "Enter",
                 "Escape",
+                "F3",
                 "Space"
             ]
         );
