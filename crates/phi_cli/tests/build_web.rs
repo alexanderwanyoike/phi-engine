@@ -461,6 +461,73 @@ mod engine_from_source {
     }
 
     #[test]
+    fn opposite_web_backends_do_not_share_a_raw_engine_path() {
+        let work = work_folder("backend_paths");
+        let tools = work.join("bin");
+        let cache = work.join("target");
+        let log = work.join("cargo-paths");
+        fake_tool(
+            &tools,
+            "cargo",
+            r#"
+if [ "$1" = metadata ]; then
+    printf '{"target_directory":"%s"}\n' "$PHI_TEST_CACHE"
+    exit 0
+fi
+target="$PHI_TEST_CACHE"
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --target-dir) target="$2"; shift ;;
+        --features) backend="$2"; shift ;;
+    esac
+    shift
+done
+path="$target/wasm32-unknown-unknown/web-release/phi_web.wasm"
+printf '%s\t%s\n' "$backend" "$path" >> "$PHI_TEST_PATHS"
+printf '{"reason":"compiler-artifact","target":{"name":"phi_web"},"filenames":["%s"]}\n' "$path"
+"#,
+        );
+        let version = Command::new("wasm-bindgen")
+            .arg("--version")
+            .output()
+            .expect("the pinned wasm-bindgen runs");
+        assert!(version.status.success());
+        let version = String::from_utf8(version.stdout).expect("the version is UTF-8");
+        fake_tool(
+            &tools,
+            "wasm-bindgen",
+            &format!(
+                "[ \"$1\" = --version ] && printf '%s\\n' '{}'\nexit 0",
+                version.trim()
+            ),
+        );
+        fake_tool(&tools, "wasm-opt", "exit 0");
+
+        let output = Command::new(env!("CARGO_BIN_EXE_phi"))
+            .arg("build-web-engine")
+            .arg(work.join("engine"))
+            .env("PATH", path_with_first(tools))
+            .env("PHI_TEST_CACHE", &cache)
+            .env("PHI_TEST_PATHS", &log)
+            .output()
+            .expect("the phi binary runs");
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let paths = fs::read_to_string(log).expect("cargo invocation paths");
+        let paths: BTreeMap<_, _> = paths
+            .lines()
+            .map(|line| line.split_once('\t').expect("the backend and its artifact"))
+            .collect();
+        assert_ne!(
+            paths["webgl"], paths["webgpu"],
+            "one Cargo build can replace the other backend's raw engine"
+        );
+    }
+
+    #[test]
     fn the_engine_is_compiled_with_the_web_profile() {
         let output = build_web(
             &fixture("web_two_scenes"),
