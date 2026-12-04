@@ -126,7 +126,7 @@ mod tests {
 
     use crate::project::LoadedProject;
     use phi_audio::AudioStats;
-    use phi_core::{Transform2D, Transform3D};
+    use phi_core::{Tag, Transform2D, Transform3D};
     use phi_input::InputState;
 
     fn repo_root() -> PathBuf {
@@ -210,8 +210,15 @@ mod tests {
             "script runtime error: {:?}",
             rt.last_error()
         );
+        // The scene also has its floor and its grid lines, so count only the spawned tags.
+        let spawned = app
+            .world
+            .query::<Tag>()
+            .iter()
+            .filter(|(_, tag)| matches!(tag.0.as_str(), "scenery" | "shard" | "hazard"))
+            .count();
         assert!(
-            app.world.entity_count() > 15,
+            spawned > 12,
             "3D arena manager should spawn pillars, shards, and sentinels"
         );
         assert!(

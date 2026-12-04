@@ -369,11 +369,6 @@ impl Pass3D {
         let mut grouped: HashMap<MeshShape3D, Vec<MeshInstance3D>> = HashMap::new();
         let light_lists = LightList::for_each_mesh(&frame.meshes, &frame.point_lights);
         for (mesh, light_list) in frame.meshes.iter().zip(&light_lists) {
-            let is_floor_plane = if mesh.shape == MeshShape3D::Plane {
-                1.0
-            } else {
-                0.0
-            };
             grouped.entry(mesh.shape).or_default().push(MeshInstance3D {
                 model: mesh.transform.to_cols_array_2d(),
                 albedo: mesh.material.albedo.to_array(),
@@ -383,12 +378,7 @@ impl Pass3D {
                     mesh.material.emissive.b,
                     mesh.material.emissive_strength,
                 ],
-                pbr_params: [
-                    mesh.material.metallic,
-                    mesh.material.roughness,
-                    is_floor_plane,
-                    0.0,
-                ],
+                pbr_params: [mesh.material.metallic, mesh.material.roughness, 0.0, 0.0],
                 light_indices: packed_light_indices(light_list),
                 light_count: light_list.indices().len() as u32,
             });

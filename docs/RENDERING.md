@@ -98,7 +98,9 @@ flowchart LR
 
 ## Scene Environment
 
-The `Environment` resource of `phi_scene` holds the sky, the ambient light and the fog of a 3D scene, as the `Environment` resource of Godot does. Each scene file has its own environment, so the engine shaders have no sky or fog colours of a game. (The 3D shader still has the neon floor grid. The card "The 3D shader has no neon grid and no fixed fog colour" removes it.)
+The `Environment` resource of `phi_scene` holds the sky, the ambient light and the fog of a 3D scene, as the `Environment` resource of Godot does. Each scene file has its own environment, so the 3D shaders have no colours of a game.
+
+- **Floor grid**: the 3D shader draws each mesh with its material only. A game that wants lines on its floor puts them in its scene. Crystal Runner and the 3D template have a neon grid of thin emissive cubes (`"tag": "grid"`), so the bloom makes the lines glow. The 2D arena grid (`Camera2D.show_grid`) stays in the engine until games can give their own shaders.
 
 | Value | Default | What it does |
 | :--- | :--- | :--- |
@@ -286,7 +288,7 @@ All parameters live in `PostProcessSettings`. AI agents can change them while th
 
 Because `phi_render` separates **Scene Passes** (which write linear HDR light into the shared `Rgba16Float` buffer) from **Post-Processing Passes** (Bloom + Filmic Tonemapping + Saturation/Vibrance), higher-tier rendering plugins slot in cleanly without breaking potato-tier games:
 
-1. **Built now**: One `wgpu` adapter for all headless renderers in a process (each renderer has its own device), `Rgba16Float` HDR target, multi-pass mip-chain bloom, ACES filmic tonemapping + saturation/vibrance grading, world-space neon grid, instanced 2D SDF/sprite renderer, and the interface pass with `glyphon` text. The 3D PBR pass (`pass_3d.rs`) draws the built-in meshes into Stage 1, with the same `Rgba16Float` HDR target and a `Depth32Float` buffer. It has one directional light, at most 256 point lights and a hemisphere ambient light from the `Environment` of the scene. It is a forward pass with a light list for each mesh (see "Light Lists" above) and no light clusters.
+1. **Built now**: One `wgpu` adapter for all headless renderers in a process (each renderer has its own device), `Rgba16Float` HDR target, multi-pass mip-chain bloom, ACES filmic tonemapping + saturation/vibrance grading, the world-space 2D arena grid, instanced 2D SDF/sprite renderer, and the interface pass with `glyphon` text. The 3D PBR pass (`pass_3d.rs`) draws the built-in meshes into Stage 1, with the same `Rgba16Float` HDR target and a `Depth32Float` buffer. It has one directional light, at most 256 point lights and a hemisphere ambient light from the `Environment` of the scene. It is a forward pass with a light list for each mesh (see "Light Lists" above) and no light clusters.
 2. **More 3D (M2 and M3)**: It adds these parts to Stage 1:
    * glTF 2.0 mesh & material loading (albedo, metallic/roughness, normal, emissive maps), in Game assets (M2)
    * Directional sunlight with PCF soft shadows + clustered point/spot lights, in UE4-level visuals (M3)
