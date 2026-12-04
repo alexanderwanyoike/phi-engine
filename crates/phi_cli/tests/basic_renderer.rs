@@ -47,3 +47,34 @@ fn basic_draws_neon_survivors_close_to_the_gpu_picture() {
     );
     fs::remove_dir_all(folder).expect("remove screenshots");
 }
+
+#[test]
+fn no_native_gpu_backend_uses_the_basic_picture() {
+    let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let project = repository.join("templates/2d");
+    let folder = std::env::temp_dir().join(format!("phi-basic-fallback-{}", std::process::id()));
+    fs::create_dir_all(&folder).expect("screenshot folder");
+    let basic = screenshot(&project, &folder.join("basic.png"), "basic");
+    let fallback_path = folder.join("fallback.png");
+    // The browser backend cannot be selected by the native window or headless renderer.
+    let output = Command::new(env!("CARGO_BIN_EXE_phi"))
+        .env("WGPU_BACKEND", "webgpu")
+        .arg("run")
+        .arg(&project)
+        .args(["--render-level", "auto", "--screenshot"])
+        .arg(&fallback_path)
+        .args(["--frames", "60", "--size", "320x180"])
+        .output()
+        .expect("phi runs");
+    assert!(
+        output.status.success(),
+        "fallback screenshot failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let fallback = image::open(fallback_path).expect("fallback PNG").to_rgba8();
+    assert_eq!(
+        basic, fallback,
+        "automatic fallback draws the same Basic frame"
+    );
+    fs::remove_dir_all(folder).expect("remove screenshots");
+}

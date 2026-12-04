@@ -62,3 +62,29 @@ impl RenderError {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_backend_failures_can_fall_back_to_basic() {
+        let lost = RenderError::DeviceLost("lost device".to_owned());
+        let unavailable = RenderError::NoAdapter;
+        assert!(lost.can_fallback_to_cpu());
+        assert!(unavailable.can_fallback_to_cpu());
+        let both = RenderError::BackendFallback {
+            primary: Box::new(unavailable),
+            standard: Box::new(lost),
+        };
+        assert!(both.can_fallback_to_cpu());
+
+        let invalid = RenderError::GpuValidation("invalid shader".to_owned());
+        assert!(!invalid.can_fallback_to_cpu());
+        let mixed = RenderError::BackendFallback {
+            primary: Box::new(RenderError::NoAdapter),
+            standard: Box::new(invalid),
+        };
+        assert!(!mixed.can_fallback_to_cpu());
+    }
+}
