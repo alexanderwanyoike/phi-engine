@@ -37,3 +37,17 @@ impl DeviceStatus {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_device_loss_callback_reports_a_lost_device() {
+        let status = DeviceStatus::default();
+        status.record_loss(wgpu::DeviceLostReason::Unknown, "device reset".to_string());
+        assert!(
+            matches!(status.check(), Err(RenderError::DeviceLost(message)) if message == "device reset")
+        );
+    }
+}

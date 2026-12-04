@@ -71,6 +71,43 @@ mod tests {
     }
 
     #[test]
+    fn failure_of_both_backends_gives_both_errors() {
+        let result = pollster::block_on(try_backends(true, |backend| {
+            std::future::ready(Err::<(), _>(match backend {
+                GpuBackend::Primary => RenderError::NoAdapter,
+                GpuBackend::OpenGl => RenderError::DeviceLost("OpenGL reset".to_string()),
+            }))
+        }));
+        assert!(
+            matches!(result, Err(RenderError::BackendFallback { primary, standard })
+            if matches!(*primary, RenderError::NoAdapter) && matches!(*standard, RenderError::DeviceLost(_)))
+        );
+    }
+
+    #[test]
+    fn a_validation_error_is_not_a_backend_failure() {
+        let mut attempts = Vec::new();
+        let result = pollster::block_on(try_backends(true, |backend| {
+            attempts.push(backend);
+            std::future::ready(Err::<(), _>(RenderError::GpuValidation(
+                "invalid shader".to_string(),
+            )))
+        }));
+        assert!(matches!(result, Err(RenderError::GpuValidation(_))));
+        assert_eq!(attempts, [GpuBackend::Primary]);
+    }
+
+    #[test]
+    fn only_a_lost_primary_device_can_try_opengl() {
+        let lost = RenderError::DeviceLost("device reset".to_string());
+        assert!(GpuBackend::Primary.can_fallback_after_loss(&lost, true));
+        assert!(!GpuBackend::Primary.can_fallback_after_loss(&lost, false));
+        assert!(!GpuBackend::OpenGl.can_fallback_after_loss(&lost, true));
+        assert!(!GpuBackend::Primary
+            .can_fallback_after_loss(&RenderError::GpuValidation("bad shader".to_string()), true));
+    }
+
+    #[test]
     fn macos_does_not_try_opengl() {
         let mut attempts = Vec::new();
         let result = pollster::block_on(try_backends(false, |backend| {
