@@ -60,6 +60,20 @@ mod tests {
     }
 
     #[test]
+    fn f3_does_not_toggle_when_focus_reconciles_held_keys() {
+        use phi_render::FrameStatsOverlay;
+
+        let mut app = App::new();
+        key_input(&mut app.world, WinitKey::F3, true, false);
+        assert!(
+            !app.world
+                .resource_or_default::<FrameStatsOverlay>()
+                .visible(),
+            "a synthetic focus event must not toggle the overlay"
+        );
+    }
+
+    #[test]
     fn escape_gives_the_pause_action_and_does_not_close_the_window() {
         let mut app = App::new();
         app.add_plugin(InputPlugin::default()).add_plugin(UiPlugin);
