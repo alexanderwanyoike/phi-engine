@@ -97,11 +97,21 @@ flowchart LR
 
 ## Renderer Crates
 
-`phi_render` has the frame description, extraction, levels, display settings, statistics and the `FrameRenderer` trait. It builds without a GPU or window backend. `phi_render_wgpu` implements the Full and Standard levels. It contains `WindowedRenderer`, `HeadlessRenderer`, `HdrPipeline`, GPU errors and capabilities, render passes and the shader compiler.
+`phi_render` has the frame description, extraction, levels, display settings, statistics and the `FrameRenderer` trait. It builds without a GPU or window backend. `phi_render_wgpu` implements the Full and Standard levels. It contains `WindowedRenderer`, `HeadlessRenderer`, `HdrPipeline`, GPU errors and capabilities, render passes and the shader compiler. `phi_render_cpu` implements Basic with no GPU dependency.
 
 The window host uses the frame interface to draw the frame. The trait accepts shaped UI text and fonts without any GPU types. Captures use a callback that gives PNG data or an error, because a browser GPU readback can finish on a later frame. `phi_engine::render` continues to give access to both crates. `phi_engine::render_wgpu` identifies the GPU backend.
 
-CI builds `phi_render` alone and rejects GPU, glyphon, shader compiler and window dependencies in its dependency tree.
+CI builds `phi_render` and `phi_render_cpu` separately and rejects GPU, glyphon and shader compiler dependencies in both. The frame interface also has no window dependency.
+
+## Basic: Desktop Software Rendering
+
+The Basic renderer draws a 2D scene from `FrameDesc` with no graphics device. It draws the scene at half the output width and height, rounded up. [tiny-skia](https://github.com/RazrFalcon/tiny-skia) gives the sprite coverage and interface shape paths. The scene uses linear HDR colors, the sprite halo and hot core, and the same five-level soft-knee bloom, Narkowicz ACES curve, color grading and vignette as the Full shader. It scales the scene up with bilinear filtering before drawing the interface at the physical output size. The interface takes the shaped text from the frame and draws its glyphs with the same font system and swash.
+
+On the desktop, [softbuffer](https://github.com/rust-windowing/softbuffer) presents the pixels directly to the window. Basic supports the host frame limit and window modes. Software presentation has no vsync control. The Basic adapter is reported as CPU, including the F3 stats overlay.
+
+Force Basic with `phi run <project> --render-level basic` or the `level = "basic"` setting in the project's `[render]` table. Automatic choice uses Basic when the primary GPU method and OpenGL cannot start, or a recoverable GPU failure leaves no usable GPU backend. A validation error stops the game instead of hiding a rendering bug. The headless screenshot and RPC capture also work on Basic.
+
+This implementation draws 2D scenes and their interface. The next Basic card adds 3D geometry, and a later card adds Basic browser presentation.
 
 ## Engine Shaders
 
@@ -279,12 +289,12 @@ The web game spike of 2026-12-02 drew a frame in 8.94 ms on the same GPU, and La
 
 `WindowedRenderer::new` is `async`. A browser page must not block while it waits for the GPU adapter and device. The desktop window host waits for the renderer with `pollster::block_on`.
 
-- **Levels**: Full uses the real adapter limits on Vulkan, Metal, DirectX 12 or WebGPU. Standard uses `Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits())`. These defaults ask for four color attachments. WebGL2 guarantees four. The texture sizes come from the adapter. Basic needs the CPU renderer, which is not available yet.
+- **Levels**: Full uses the real adapter limits on Vulkan, Metal, DirectX 12 or WebGPU. Standard uses `Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits())`. These defaults ask for four color attachments. WebGL2 guarantees four. The texture sizes come from the adapter. Basic uses the CPU renderer on the desktop.
 - **Choice**: the renderer asks for the high-performance GPU. On desktop it first asks for Vulkan, Metal or DX12. If that attempt fails, it opens a new instance for OpenGL and tries Standard. macOS skips OpenGL. This follows the fallback design of Godot 4.4 (see [THIRD_PARTY.md](../THIRD_PARTY.md)). `choose_level` applies the available levels and the player's maximum. The web output has a WebGL2-only Standard build and a WebGPU-only Full build. The loader still starts Standard. The later loader card adds the browser choice before download.
-- **Loss of the GPU device**: wgpu reports a lost device through its callback. If the primary device is lost while the window starts or draws, the host tries OpenGL. A failure to configure the window surface at start or resize also starts this recovery. The game keeps its world and starts drawing again when the new device is ready. If OpenGL also fails, the current build reports the error. Basic will supply the CPU fallback. A shader validation error is not a backend failure. The window does not poll the GPU explicitly: wgpu 30 can panic if a poll detects device loss. The headless readback still needs a blocking poll to obtain its pixels, so a loss during that poll is a limit of the current wgpu API.
+- **Loss of the GPU device**: wgpu reports a lost device through its callback. If the primary device is lost while the window starts or draws, the host tries OpenGL. A failure to configure the window surface at start or resize also starts this recovery. The game keeps its world and starts drawing again when the new device is ready. If OpenGL also fails, or macOS has no usable primary device, the host starts Basic on the CPU. A shader validation error is not a backend failure. The window does not poll the GPU explicitly: wgpu 30 can panic if a poll detects device loss. The headless readback still needs a blocking poll to obtain its pixels, so a loss during that poll is a limit of the current wgpu API.
 - **Checks**: `WGPU_BACKEND=gl` limits the GPU backends for a test, so the primary attempt fails. On the owner's laptop, OpenGL on Intel works. OpenGL on NVIDIA still reports a lost parent device with wgpu 30. The engine does not disable validation.
 - **Settings**: the `[render]` table of `phi.toml` has a `level` value of `auto`, `full`, `standard` or `basic`. The player settings file can replace it. `phi run --render-level standard` takes precedence over both files, also for a screenshot. The selected level never exceeds this maximum.
-- **RPC**: `render.level` gives the current level, adapter name and requested level. With a `level` argument, it requests a new maximum. The game makes a new GPU device before the next frame. A later query gives the new active level. The CLI command is `phi rpc render-level [level]`. The request for Basic reports an error until the CPU renderer exists.
+- **RPC**: `render.level` gives the current level, adapter name and requested level. With a `level` argument, it requests a new maximum. The game starts the requested renderer before the next frame. A later query gives the new active level. The CLI command is `phi rpc render-level [level]`. A request for Basic starts the CPU renderer on the desktop.
 - **sRGB output**: the renderer uses an sRGB surface format when the surface has one. If the surface has no sRGB format (a WebGPU canvas), the renderer adds the sRGB form of the format to `view_formats` and draws through an sRGB view. Without this view, the picture is too dark.
 - **Web back end**: the web build uses the `wgpu` `webgl` feature and not `webgpu`. [ADR 0004](adr/0004-webgl2-first-on-the-web.md) gives the reason.
 - **Display handle**: the window renderer gives the display handle of the window to the `wgpu` instance. EGL on Wayland needs it when the instance starts. The headless renderers have no window, so their instance has no display handle.
