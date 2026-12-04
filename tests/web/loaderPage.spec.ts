@@ -346,7 +346,7 @@ test('a Full startup failure uses a new canvas and falls back without reloading 
 }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'gpu', {
-      get: () => ({ requestAdapter: async () => ({}) }),
+      get: () => ({ requestAdapter: () => Promise.resolve({}) }),
     });
   });
   await page.route('**/full/phi_web.js', (route) =>

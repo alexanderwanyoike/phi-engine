@@ -88,10 +88,9 @@ export default [
     },
   },
   {
-    // The browser loads each module by its URL, so an import names the file with its
-    // extension. The web build writes phi_web.js next to loader.js, and phi_web.d.ts gives its
-    // types.
-    files: ['crates/phi_cli/web/*.js'],
+    // Browser and Node ESM imports need the file extension. The web build writes
+    // phi_web.js next to loader.js, and phi_web.d.ts gives its types.
+    files: ['crates/phi_cli/web/*.js', 'tests/web-unit/*.mjs'],
     rules: {
       'import-x/extensions': ['error', 'always'],
       'import-x/no-unresolved': ['error', { ignore: ['^\\./phi_web\\.js$'] }],

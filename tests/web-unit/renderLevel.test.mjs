@@ -2,19 +2,16 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { renderLevels } from '../../crates/phi_cli/web/render-level.js';
 
-const choose = async (options = {}) => {
-  const levels = [];
-  for await (const level of renderLevels({
-    linux: false,
-    maximum: null,
-    hasWebGpu: async () => true,
-    hasWebGl2: () => true,
-    ...options,
-  })) {
-    levels.push(level);
-  }
-  return levels;
-};
+const choose = (options = {}) =>
+  Array.fromAsync(
+    renderLevels({
+      linux: false,
+      maximum: null,
+      hasWebGpu: async () => true,
+      hasWebGl2: () => true,
+      ...options,
+    }),
+  );
 
 test('Full has precedence when WebGPU works on platforms other than Linux', async () => {
   assert.deepEqual(await choose(), ['full', 'standard', 'basic']);
@@ -41,7 +38,9 @@ test('Full can opt in on Linux but still has fallback levels', async () => {
 });
 
 test('Basic is the only available level without usable GPU contexts', async () => {
-  assert.deepEqual(await choose({ hasWebGpu: async () => false, hasWebGl2: () => false }), ['basic']);
+  assert.deepEqual(await choose({ hasWebGpu: async () => false, hasWebGl2: () => false }), [
+    'basic',
+  ]);
 });
 
 test('the Standard and Basic settings cap the level', async () => {
