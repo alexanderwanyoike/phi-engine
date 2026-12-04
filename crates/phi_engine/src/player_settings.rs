@@ -200,6 +200,27 @@ mod tests {
     }
 
     #[test]
+    fn the_player_can_replace_the_maximum_render_level() {
+        use phi_render::{RenderPreference, RenderSettings};
+        let folder = folder("player-render-level");
+        let mut world = world_with(DisplaySettings::default());
+        world.insert_resource(RenderSettings {
+            level: RenderPreference::Full,
+        });
+        read(
+            &folder.join("settings.toml"),
+            "[render]\nlevel = \"standard\"\n",
+        )
+        .unwrap()
+        .apply(&mut world);
+        assert_eq!(
+            world.get_resource::<RenderSettings>().unwrap().level,
+            RenderPreference::Standard
+        );
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
     fn a_wrong_file_gives_its_path() {
         let folder = folder("wrong-player-settings");
         let file = folder.join("settings.toml");
