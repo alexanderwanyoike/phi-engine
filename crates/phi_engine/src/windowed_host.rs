@@ -2,6 +2,8 @@ use std::sync::Arc;
 
 use phi_core::{App, Vec2};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
+#[cfg(not(target_arch = "wasm32"))]
+use phi_render::DisplaySettings;
 use phi_render::WindowedRenderer;
 #[cfg(feature = "live_tools")]
 use phi_rpc::RpcTcpServer;
@@ -14,6 +16,8 @@ use winit::keyboard::PhysicalKey;
 use winit::window::{Window, WindowAttributes, WindowId};
 
 use crate::focus_pause::FocusPause;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::frame_pacer::FramePacer;
 use crate::host_error::HostError;
 use crate::host_event::HostEvent;
 use crate::host_listener::HostListener;
@@ -33,6 +37,11 @@ pub(crate) struct WindowedHost<L: HostListener> {
     last_frame: Instant,
     window_size: (f32, f32),
     focus: FocusPause,
+    /// The display settings that the window uses now.
+    #[cfg(not(target_arch = "wasm32"))]
+    display: DisplaySettings,
+    #[cfg(not(target_arch = "wasm32"))]
+    pacer: FramePacer,
     #[cfg(feature = "live_tools")]
     rpc_server: Option<RpcTcpServer>,
     /// False when only the test hooks step the game.
@@ -59,6 +68,10 @@ impl<L: HostListener> WindowedHost<L> {
             last_frame: Instant::now(),
             window_size: size,
             focus: FocusPause::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            display: DisplaySettings::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            pacer: FramePacer::new(None),
             #[cfg(feature = "live_tools")]
             rpc_server: None,
             #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
@@ -164,6 +177,8 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             }
             // The game starts when its renderer is ready.
             WindowEvent::RedrawRequested if self.renderer.is_some() => {
+                #[cfg(not(target_arch = "wasm32"))]
+                self.pace_frame();
                 let now = Instant::now();
                 let dt = (now - self.last_frame).as_secs_f32().clamp(0.001, 0.05);
                 self.last_frame = now;
@@ -224,6 +239,27 @@ impl<L: HostListener> WindowedHost<L> {
                 window.scale_factor() as f32,
             );
         }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl<L: HostListener> WindowedHost<L> {
+    /// Applies the display settings if they changed, and then waits for the frame limit.
+    fn pace_frame(&mut self) {
+        let settings = self
+            .app
+            .world
+            .get_resource::<DisplaySettings>()
+            .copied()
+            .unwrap_or_default();
+        if settings != self.display {
+            if let Some(renderer) = self.renderer.as_mut() {
+                renderer.set_vsync(settings.vsync);
+            }
+            self.pacer.set_limit(settings.frame_limit);
+            self.display = settings;
+        }
+        self.pacer.wait();
     }
 }
 
