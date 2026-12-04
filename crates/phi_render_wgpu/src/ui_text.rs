@@ -135,8 +135,9 @@ mod tests {
     fn warming_text_creates_one_pipeline_and_new_layers_reuse_it() {
         let adapter =
             crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("a headless GPU adapter");
-        let caps = crate::RenderCaps::from_adapter(adapter, Some(crate::RenderLevel::Standard))
-            .expect("Standard capabilities");
+        let caps =
+            crate::RenderCaps::from_adapter(adapter, Some(phi_render::RenderLevel::Standard))
+                .expect("Standard capabilities");
         let (device, queue) = pollster::block_on(
             adapter.request_device(&crate::gpu::device_descriptor("text_pipeline_test", &caps)),
         )
