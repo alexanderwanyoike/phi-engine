@@ -68,7 +68,7 @@ flowchart LR
 ```
 
 - **Extract step**: `RenderPlugin` adds `FrameDesc::extract` to `PostUpdate`. The systems of a stage run in the order that the plugins add them, so add `RenderPlugin` after `UiPlugin`. Then the frame has the draw list of the same tick. The project loader adds it last.
-- **Contents**: the 2D camera, the 3D camera, the environment (the clear colour, the sky colours and the ambient light), the sun, the point lights, the visible meshes, the visible sprites, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and point lights with no transform are not in the frame. A frame with no mesh does not start the 3D pass.
+- **Contents**: the 2D camera, the 3D camera, the environment (the clear colour of the 2D camera, and the sky, the ambient light and the fog of the `Environment` resource), the sun, the point lights, the visible meshes, the visible sprites, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun, no environment or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and point lights with no transform are not in the frame. A frame with no mesh does not start the 3D pass.
 - **Differences from the HLDD sketch**: all 2D shapes are `Sprite2D` shapes today, so one `sprites` list holds them. The frame has no viewport yet. The size comes from the render targets, as before, until the display settings and the render scale need it.
 - **Order**: the sprites are in draw order, from the lowest `z` to the highest. Sprites with the same `z` keep the order of the world. The meshes and the point lights are in the order of the world. The 3D pass uses the first 16 point lights.
 - **No GPU types**: `FrameDesc` holds plain values, `glam` matrices and `cosmic_text` buffers. The tests in `crates/phi_render/tests/frame_desc.rs` build small worlds and check the frame with no GPU.
@@ -76,6 +76,49 @@ flowchart LR
 - **Fonts**: the fonts are not part of the frame (see `&mut UiFonts` in "Interface Text" below). The renderers take a `FrameDesc` and the `UiFonts` as two values. `with_frame` gives a renderer the `FrameDesc` resource and the fonts of the world. The window host uses it for each frame. Before the first tick the world has no `FrameDesc`, so `with_frame` gives the frame of the world as it is now. Thus the web test hook mode, which does not tick on its own, draws the loaded scene before the first step.
 - **Captures**: `render.capture`, `phi run --screenshot` and the `capture()` test hook use `with_current_frame`. It extracts the frame of the world as it is now, because an RPC request, an MCP tool or a test hook can change the world between two ticks, and the MCP mode does not tick until a tool steps it.
 - **World access**: in `phi_render`, outside the tests, only `extract.rs` and `with_frame.rs` use `World`. The passes, `HdrPipeline`, `HeadlessRenderer` and `WindowedRenderer` do not.
+
+## Scene Environment
+
+The `Environment` resource of `phi_scene` holds the sky, the ambient light and the fog of a 3D scene, as the `Environment` resource of Godot does. Each scene file has its own environment, so the engine shaders have no colours of a game.
+
+| Value | Default | What it does |
+| :--- | :--- | :--- |
+| `sky_zenith` | `(0.12, 0.17, 0.26)` | The sky colour straight up |
+| `sky_horizon` | `(0.37, 0.39, 0.41)` | The sky colour at the horizon |
+| `sky_horizon_glow` | black | A band of light that the sky adds at the horizon. Black adds no band. |
+| `sky_ambient` | `(0.12, 0.17, 0.26)` | The ambient light from above |
+| `ground_ambient` | `(0.04, 0.035, 0.03)` | The ambient light from below |
+| `fog_color` | the horizon colour | The colour of the fog. The alpha is the part of the colour that the fog gives to a surface at a very large distance. |
+| `fog_density` | `0` | How fast the fog increases with the distance from the camera, for each world unit. `0` gives no fog. |
+
+The colours are linear RGBA values. The defaults give a plain day sky with no glow and no fog. A scene file can give only some values, and the other values get their defaults:
+
+```json
+"environment": {
+  "sky_zenith": { "r": 0.012, "g": 0.016, "b": 0.026, "a": 1.0 },
+  "fog_color": { "r": 0.06, "g": 0.05, "b": 0.14, "a": 0.55 },
+  "fog_density": 0.016
+}
+```
+
+- **Sky**: `sky3d.wgsl` mixes the horizon colour and the zenith colour from the bottom of the picture to the top, and adds the horizon glow in a band at 52% of the height.
+- **Ambient light**: `pbr3d.wgsl` mixes the ground ambient and the sky ambient by the direction of the surface normal (a hemisphere light).
+- **Fog**: `pbr3d.wgsl` uses the exponential distance fog of the `DistanceFog` of Bevy. The fog part is `1 - exp(-distance * fog_density)`, and the pixel moves to `fog_color` by that part times the alpha of `fog_color`. The fog does not change the sky.
+- **Changes while the game runs**: `SceneCommand::SetEnvironment` with an `EnvironmentPatch` changes the values that the patch has. RPC gives it as `render.environment` (`render_set_environment` in MCP, and `phi rpc fog <density>` for the fog density). An unknown name is an error, and a negative fog density gives no fog. `engine.state` gives the environment.
+
+```mermaid
+flowchart LR
+    S[Scene file environment] --> E[Environment resource]
+    R[render.environment and SetEnvironment] --> E
+    E --> X[Extract step]
+    X --> D[EnvironmentDesc in FrameDesc]
+    D --> SKY[sky3d.wgsl: sky and glow]
+    D --> PBR[pbr3d.wgsl: ambient light and fog]
+```
+
+### Scene File Version 2
+
+Version 1 scene files kept the sky colours in `camera3d` and the ambient light in `directional_light`, and the shaders added a fixed glow and a fixed fog to each scene. Version 2 keeps them in `environment`. Phi reads each scene through the upgrade in `scene_upgrade.rs`, also from the web start and from RPC. The upgrade moves the four colours into `environment`, and gives the glow and the fog that the shaders added before. Thus an old scene keeps its look. A value that a version 1 scene did not give gets the old default. `scene.export` writes version 2. A scene with a version that is later than 2 is an error.
 
 ## Interface Pass
 
@@ -224,7 +267,7 @@ All parameters live in `PostProcessSettings`. AI agents can change them while th
 
 Because `phi_render` separates **Scene Passes** (which write linear HDR light into the shared `Rgba16Float` buffer) from **Post-Processing Passes** (Bloom + Filmic Tonemapping + Saturation/Vibrance), higher-tier rendering plugins slot in cleanly without breaking potato-tier games:
 
-1. **Built now**: One `wgpu` adapter for all headless renderers in a process (each renderer has its own device), `Rgba16Float` HDR target, multi-pass mip-chain bloom, ACES filmic tonemapping + saturation/vibrance grading, world-space neon grid, instanced 2D SDF/sprite renderer, and the interface pass with `glyphon` text. The 3D PBR pass (`pass_3d.rs`) draws the built-in meshes into Stage 1, with the same `Rgba16Float` HDR target and a `Depth32Float` buffer. It has one directional light, at most 16 point lights and a hemisphere ambient light. It is a forward pass with no light clusters.
+1. **Built now**: One `wgpu` adapter for all headless renderers in a process (each renderer has its own device), `Rgba16Float` HDR target, multi-pass mip-chain bloom, ACES filmic tonemapping + saturation/vibrance grading, world-space neon grid, instanced 2D SDF/sprite renderer, and the interface pass with `glyphon` text. The 3D PBR pass (`pass_3d.rs`) draws the built-in meshes into Stage 1, with the same `Rgba16Float` HDR target and a `Depth32Float` buffer. It has one directional light, at most 16 point lights and a hemisphere ambient light from the `Environment` of the scene. It is a forward pass with no light clusters.
 2. **More 3D (M2 and M3)**: It adds these parts to Stage 1:
    * glTF 2.0 mesh & material loading (albedo, metallic/roughness, normal, emissive maps), in Game assets (M2)
    * Directional sunlight with PCF soft shadows + clustered point/spot lights, in UE4-level visuals (M3)
