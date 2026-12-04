@@ -13,8 +13,8 @@ mod web_build;
 
 use std::path::{Path, PathBuf};
 
-use phi_engine::render::WindowMode;
-use phi_engine::{run_project, RunMode};
+use phi_engine::render::{RenderPreference, WindowMode};
+use phi_engine::{run_project_with_level, RunMode};
 use phi_mcp::McpProxy;
 use phi_rpc::{GameLock, RpcClient, RpcSession};
 use screenshot_size::parse_screenshot_size;
@@ -36,6 +36,7 @@ fn print_usage() {
          \t--screenshot <path.png>             Render a headless GPU frame and exit\n\
          \t--frames <N>                        Simulation frames before screenshot (default: 100)\n\
          \t--size <WIDTHxHEIGHT>               Screenshot size (default: the window size in phi.toml)\n\
+         \t--render-level <auto|full|standard|basic>  Set the maximum rendering level\n\
          \t--mcp                               Run as embedded headless MCP server over stdio\n\
          \t--rpc                               Let `phi rpc` control the game (off by default)\n\
          \n\
@@ -56,10 +57,32 @@ fn handle_run(args: &[String]) {
         eprintln!("{err}");
         std::process::exit(1);
     });
-    if let Err(err) = run_project(project_dir, mode) {
+    let level = run_level(&args[1..]).unwrap_or_else(|err| {
+        eprintln!("{err}");
+        std::process::exit(1);
+    });
+    if let Err(err) = run_project_with_level(project_dir, mode, level) {
         eprintln!("Error running project '{project_dir}': {err}");
         std::process::exit(1);
     }
+}
+
+fn run_level(args: &[String]) -> Result<Option<RenderPreference>, String> {
+    let mut options = args
+        .iter()
+        .enumerate()
+        .filter(|(_, arg)| arg.as_str() == "--render-level");
+    let Some((index, _)) = options.next() else {
+        return Ok(None);
+    };
+    if options.next().is_some() {
+        return Err("give --render-level only one time".to_string());
+    }
+    args.get(index + 1)
+        .ok_or_else(|| "--render-level needs a value".to_string())?
+        .parse::<RenderPreference>()
+        .map(Some)
+        .map_err(|error| error.to_string())
 }
 
 fn run_mode(args: &[String]) -> Result<RunMode, String> {
