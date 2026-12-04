@@ -167,9 +167,9 @@ window_mode = "borderless" # windowed, borderless or fullscreen
 
 ## High-Density Displays
 
-The renderer draws at the physical pixels of the window, so the picture is sharp at each display scale. The window size in `phi.toml` is in logical pixels: a 1280 x 800 window on a display with a scale of 2 has 2560 x 1600 pixels. The interface gets the display scale in `UiViewport` (see "Units" in [ARCHITECTURE.md](ARCHITECTURE.md#game-interface-phi_ui)).
+The renderer draws at the physical pixels of the window, so the picture is sharp at each display scale. The window size in `phi.toml` is in logical pixels. Thus a 1280 x 800 window on a display with a scale of 2 has 2560 x 1600 pixels. The interface gets the display scale in `UiViewport` (see "Units" in [ARCHITECTURE.md](ARCHITECTURE.md#game-interface-phi_ui)).
 
-When the display scale changes, for example when the player moves the window to a different display, winit sends `ScaleFactorChanged`. A window keeps its size in logical pixels, so its physical size changes with the scale. A borderless or fullscreen window keeps its physical size, because it covers the display. The host gives the new size to winit and to the renderer at once, so the next frame draws at the new size. On X11, `WINIT_X11_SCALE_FACTOR=2` sets the scale for a test, for example in Xvfb.
+When the display scale changes, for example when the player moves the window to a different display, winit sends `ScaleFactorChanged` and chooses the new size. A window keeps its size in logical pixels, so its physical size changes with the scale. A fullscreen or maximized window keeps its size. The host gives the interface the new scale at once, and the renderer gets the new size from the `Resized` event that follows. On X11, `WINIT_X11_SCALE_FACTOR=2` sets the scale for a test, for example in Xvfb.
 
 ## Tunable Post-Process Parameters
 
