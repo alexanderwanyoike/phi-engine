@@ -8,9 +8,15 @@ use crate::key_map::map_winit_key;
 
 /// Gives a key press or release of the window to the game. Escape is the pause action of the
 /// game, so the window closes only with its close button or `Game.quit()`.
-pub(crate) fn key_input(world: &mut World, code: WinitKey, pressed: bool, repeat: bool) {
+pub(crate) fn key_input(
+    world: &mut World,
+    code: WinitKey,
+    pressed: bool,
+    repeat: bool,
+    synthetic: bool,
+) {
     if code == WinitKey::F3 {
-        if pressed && !repeat {
+        if pressed && !repeat && !synthetic {
             world.resource_or_default::<FrameStatsOverlay>().toggle();
         }
         return;
@@ -49,14 +55,28 @@ mod tests {
                 .is_some_and(FrameStatsOverlay::visible)
         };
         assert!(!visible(&app));
-        key_input(&mut app.world, WinitKey::F3, true, false);
+        key_input(&mut app.world, WinitKey::F3, true, false, false);
         assert!(visible(&app));
-        key_input(&mut app.world, WinitKey::F3, true, true);
+        key_input(&mut app.world, WinitKey::F3, true, true, false);
         assert!(visible(&app));
-        key_input(&mut app.world, WinitKey::F3, false, false);
+        key_input(&mut app.world, WinitKey::F3, false, false, false);
         assert!(visible(&app));
-        key_input(&mut app.world, WinitKey::F3, true, false);
+        key_input(&mut app.world, WinitKey::F3, true, false, false);
         assert!(!visible(&app));
+    }
+
+    #[test]
+    fn f3_does_not_toggle_when_focus_reconciles_held_keys() {
+        use phi_render::FrameStatsOverlay;
+
+        let mut app = App::new();
+        key_input(&mut app.world, WinitKey::F3, true, false, true);
+        assert!(
+            !app.world
+                .resource_or_default::<FrameStatsOverlay>()
+                .visible(),
+            "a synthetic focus event must not toggle the overlay"
+        );
     }
 
     #[test]
@@ -64,7 +84,7 @@ mod tests {
         let mut app = App::new();
         app.add_plugin(InputPlugin::default()).add_plugin(UiPlugin);
 
-        key_input(&mut app.world, WinitKey::Escape, true, false);
+        key_input(&mut app.world, WinitKey::Escape, true, false, false);
         app.tick(1.0 / 60.0);
 
         let input = app.world.get_resource::<InputState>().unwrap();

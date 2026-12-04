@@ -2205,6 +2205,7 @@ name = "phi_render"
 version = "0.3.0"
 dependencies = [
  "cosmic-text",
+ "image",
  "phi_core",
  "phi_scene",
  "phi_ui",

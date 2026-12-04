@@ -11,7 +11,7 @@ The approved Renderer foundation HLDD requires a Basic CPU renderer that can bui
 
 - `phi_render` provides `FrameDesc`, the extract step, level rules, display settings, frame statistics and `FrameRenderer`. It has no GPU, shader compiler or window backend dependency.
 - `phi_render_wgpu` depends on `phi_render`. It implements Full and Standard, including the passes, shaders, device capability checks and readback.
-- The backend reports its errors through the trait's associated error type. A capture uses a callback with PNG data or an error, so that it also works with asynchronous browser readback.
+- The backend reports its errors through the trait's associated error type. A capture uses a callback with RGBA pixels or an error. This also works with asynchronous browser readback. The frame crate re-exports `RgbaImage` without enabling image codecs. Existing screenshot entry points still encode PNG.
 - The facade `phi_engine::render` retains access to the existing GPU types. New code can use the frame interface and GPU backend separately.
 
 ## Consequences

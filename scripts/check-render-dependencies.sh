@@ -6,7 +6,7 @@ repository="$(cd "$(dirname "$0")/.." && pwd -P)"
 cd "$repository"
 
 forbidden=(wgpu glyphon naga wesl winit)
-tree="$(cargo tree --locked -p phi_render --target all -e normal,build --prefix none --format '{p}')"
+tree="$(cargo tree --locked -p phi_render --target all -e normal,build,dev --prefix none --format '{p}')"
 mapfile -t crates < <(printf '%s\n' "$tree" | awk 'NF { print $1 }' | sort -u)
 
 found=0

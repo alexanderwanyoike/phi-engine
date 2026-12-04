@@ -13,7 +13,6 @@ pub(crate) struct UiText {
     viewport: Viewport,
     swash: SwashCache,
     renderers: Vec<TextRenderer>,
-    pipelines_made_during_play: u64,
     /// The layers of this frame whose text is ready to draw.
     ready: Vec<bool>,
 }
@@ -33,13 +32,8 @@ impl UiText {
             viewport: Viewport::new(device, &cache),
             swash: SwashCache::new(),
             renderers: vec![first_renderer],
-            pipelines_made_during_play: 0,
             ready: Vec::new(),
         }
-    }
-
-    pub(crate) fn pipelines_made_during_play(&self) -> u64 {
-        self.pipelines_made_during_play
     }
 
     /// Shapes and uploads the glyphs of each layer. A layer whose glyphs do not fit in the
@@ -55,14 +49,8 @@ impl UiText {
     ) -> Result<(), UiTextError> {
         self.viewport.update(queue, Resolution { width, height });
         while self.renderers.len() < ui.layers().count() {
-            let first = self.renderers.is_empty();
-            let renderer = new_text_renderer(&mut self.atlas, device);
-            // Glyphon caches the pipeline by format, multisampling and depth state.
-            // Every layer uses the same variant, so only the first renderer makes it.
-            if first {
-                self.pipelines_made_during_play += 1;
-            }
-            self.renderers.push(renderer);
+            self.renderers
+                .push(new_text_renderer(&mut self.atlas, device));
         }
         let bounds = TextBounds {
             left: 0,
@@ -126,7 +114,8 @@ impl UiText {
     }
 }
 
-// The exact variant must match during warm-up and when a new layer needs a renderer.
+// Glyphon 0.12 reuses this pipeline for the atlas format, multisampling and depth state.
+// Every layer uses the same warmed variant.
 fn new_text_renderer(atlas: &mut TextAtlas, device: &wgpu::Device) -> TextRenderer {
     TextRenderer::new(atlas, device, wgpu::MultisampleState::default(), None)
 }
@@ -135,4 +124,46 @@ fn new_text_renderer(atlas: &mut TextAtlas, device: &wgpu::Device) -> TextRender
 fn glyph_color(color: UiColor) -> Color {
     let byte = |channel: f32| (channel.clamp(0.0, 1.0) * 255.0).round() as u8;
     Color::rgba(byte(color.r), byte(color.g), byte(color.b), byte(color.a))
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+    use phi_ui::{DrawLayer, ElementId};
+
+    #[test]
+    fn warming_text_creates_one_pipeline_and_new_layers_reuse_it() {
+        let adapter =
+            crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("a headless GPU adapter");
+        let caps =
+            crate::RenderCaps::from_adapter(adapter, Some(phi_render::RenderLevel::Standard))
+                .expect("Standard capabilities");
+        let (device, queue) = pollster::block_on(
+            adapter.request_device(&crate::gpu::device_descriptor("text_pipeline_test", &caps)),
+        )
+        .expect("headless GPU device");
+        let live_pipelines = || device.get_internal_counters().hal.render_pipelines.read();
+        assert_eq!(live_pipelines(), 0, "the new device has no render pipeline");
+
+        let mut text = UiText::new(&device, &queue, wgpu::TextureFormat::Rgba8UnormSrgb);
+        assert_eq!(live_pipelines(), 1, "warm-up creates the text pipeline");
+
+        let mut ui = UiFrameDesc::default();
+        ui.draw_list.layers = (0..3)
+            .map(|index| DrawLayer {
+                layer: ElementId(index as u32),
+                order: index,
+                shapes: Vec::new(),
+                texts: Vec::new(),
+            })
+            .collect();
+        text.prepare(&device, &queue, &ui, &mut UiFonts::new(), (160, 100))
+            .expect("text preparation");
+        assert_eq!(
+            text.renderers.len(),
+            3,
+            "two additional layers get renderers"
+        );
+        assert_eq!(live_pipelines(), 1, "all layers use the warmed pipeline");
+    }
 }
