@@ -27,6 +27,7 @@ wesl.workspace = true
 wgpu = { workspace = true, features = ["default"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+phi_render_cpu.workspace = true
 wgpu = { workspace = true, features = ["counters"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
@@ -35,6 +36,3 @@ wgpu.workspace = true
 [features]
 webgl = ["wgpu/webgl"]
 webgpu = ["wgpu/webgpu"]
-
-[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
-phi_render_cpu.workspace = true
