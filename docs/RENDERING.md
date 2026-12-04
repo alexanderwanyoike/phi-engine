@@ -77,6 +77,22 @@ flowchart LR
 - **Captures**: `render.capture`, `phi run --screenshot` and the `capture()` test hook use `with_current_frame`. It extracts the frame of the world as it is now, because an RPC request, an MCP tool or a test hook can change the world between two ticks, and the MCP mode does not tick until a tool steps it.
 - **World access**: in `phi_render`, outside the tests, only `extract.rs` and `with_frame.rs` use `World`. The passes, `HdrPipeline`, `HeadlessRenderer` and `WindowedRenderer` do not.
 
+## Engine Shaders
+
+The shader sources in `crates/phi_render/src/shaders` use WESL ([ADR 0008](adr/0008-wesl-shader-composer.md)). Cargo runs `build.rs` when the shader sources change. WESL composes each pass for the Full and Standard levels. The `full_level` flag selects the level. Naga parses and validates each result before the build can finish.
+
+Both levels use the same shader code today. The renderer includes the generated Standard WGSL, because it still uses the WebGL2 limits. The level choice card will select the variants when it adds those levels. The WESL compiler is a build dependency only. The web dependency check refuses it as a runtime dependency of `phi_web`.
+
+The workspace needs Rust 1.97.1 or newer.
+
+```mermaid
+flowchart LR
+    A[Engine WESL sources] --> B[WESL in build.rs]
+    B --> C[Naga validates Full and Standard]
+    C --> D[WGSL in OUT_DIR]
+    D --> E[wgpu shader modules]
+```
+
 ## Light Lists
 
 The 3D pass gives each mesh a short list of the point lights that reach it. The shader loop of a mesh runs only for the lights in its list. Thus a scene with many lights stays fast when each light reaches only a few meshes. This design comes from the Compatibility renderer of Godot Engine 4 (MIT, see [THIRD_PARTY.md](../THIRD_PARTY.md)). It needs no compute shaders and no storage buffers, so it works on each level, also on WebGL2.
@@ -86,14 +102,14 @@ flowchart LR
     F[FrameDesc meshes and point lights] --> L[LightList::for_each_mesh on the CPU]
     L --> I[Light indices in each mesh instance]
     F --> U[Scene uniform with up to 256 point lights]
-    I --> S[Light loop in pbr3d.wgsl]
+    I --> S[Light loop in pbr3d.wesl]
     U --> S
 ```
 
 - **Reach**: the CPU makes a box around each mesh from the box of its primitive (`mesh_gen::primitive_bounds`) and its transform. A light is in the list of a mesh when it is nearer to that box than its range. The range is the radius of the light, but at least 0.5 (`PointLightDesc::range`). The shader uses the same range. Godot tests the box of the light against the box of the object. Phi tests the sphere of the light, so fewer lights go into each list.
 - **Intensity 0**: a light with intensity 0 is in no list. Thus a game can turn a light off with intensity 0, and the light costs nothing.
 - **Limits**: the 3D pass sends the first 256 point lights of the frame to the GPU (`MAX_FRAME_POINT_LIGHTS`). They use 8 KiB of the scene uniform buffer, and WebGL2 gives 16 KiB. A mesh gets the first 16 lights that reach it, in the order of the frame (`MAX_MESH_POINT_LIGHTS`). Godot also keeps the first lights of each object, 8 by default.
-- **GPU data**: each mesh instance has its light count and 16 light indices of 8 bits in one `vec4<u32>`. The fragment shader gets them as flat values (`pbr3d.wgsl` gives the sampling).
+- **GPU data**: each mesh instance has its light count and 16 light indices of 8 bits in one `vec4<u32>`. The fragment shader gets them as flat values (`pbr3d.wesl` gives the sampling).
 - **Look**: a scene with 16 point lights or fewer looks the same as with the pass that sent the first 16 lights to each mesh, because a light that does not reach a mesh gives it no light. The tests in `crates/phi_render/tests/light_list.rs` check the lists with no GPU.
 
 ## Scene Environment
@@ -122,9 +138,9 @@ The colours are linear RGBA values. The defaults give a plain day sky with no gl
 }
 ```
 
-- **Sky**: `sky3d.wgsl` mixes the horizon colour and the zenith colour from the bottom of the picture to the top, and adds the horizon glow in a band at 52% of the height.
-- **Ambient light**: `pbr3d.wgsl` mixes the ground ambient and the sky ambient by the direction of the surface normal (a hemisphere light).
-- **Fog**: `pbr3d.wgsl` uses the exponential distance fog of the `DistanceFog` of Bevy. The fog part is `1 - exp(-distance * fog_density)`, and the pixel moves to `fog_color` by that part times the alpha of `fog_color`. The fog does not change the sky.
+- **Sky**: `sky3d.wesl` mixes the horizon colour and the zenith colour from the bottom of the picture to the top, and adds the horizon glow in a band at 52% of the height.
+- **Ambient light**: `pbr3d.wesl` mixes the ground ambient and the sky ambient by the direction of the surface normal (a hemisphere light).
+- **Fog**: `pbr3d.wesl` uses the exponential distance fog of the `DistanceFog` of Bevy. The fog part is `1 - exp(-distance * fog_density)`, and the pixel moves to `fog_color` by that part times the alpha of `fog_color`. The fog does not change the sky.
 - **Changes while the game runs**: `SceneCommand::SetEnvironment` with an `EnvironmentPatch` changes the values that the patch has. RPC gives it as `render.environment` (`render_set_environment` in MCP, and `phi rpc fog <density>` for the fog density). An unknown name is an error, and a negative fog density gives no fog. `engine.state` gives the environment.
 
 ```mermaid
@@ -133,8 +149,8 @@ flowchart LR
     R[render.environment and SetEnvironment] --> E
     E --> X[Extract step]
     X --> D[Environment in FrameDesc]
-    D --> SKY[sky3d.wgsl: sky and glow]
-    D --> PBR[pbr3d.wgsl: ambient light and fog]
+    D --> SKY[sky3d.wesl: sky and glow]
+    D --> PBR[pbr3d.wesl: ambient light and fog]
 ```
 
 ### Scene File Version 2
@@ -147,7 +163,7 @@ Version 1 scene files kept the sky colours in `camera3d` and the ambient light i
 
 - **Load, not clear**: the pass loads the output picture and draws over it. If the draw list has no shapes and no text, the pass does not start.
 - **Layers**: the pass draws the layers in the order of the draw list. Each layer is one instanced draw of its shapes, and then the text of that layer. Thus a later layer covers the shapes and the text of an earlier layer.
-- **Shapes**: `shaders/ui_shapes.wgsl` draws rounded rectangles, outlines, circles, diamonds, triangles, check marks and the left and right arrows of a choice with signed distance functions. The distances are in physical pixels, so each edge is soft for one pixel at each window size.
+- **Shapes**: `shaders/ui_shapes.wesl` draws rounded rectangles, outlines, circles, diamonds, triangles, check marks and the left and right arrows of a choice with signed distance functions. The distances are in physical pixels, so each edge is soft for one pixel at each window size.
 - **Buffer**: all the shapes of a frame go into one instance vertex buffer. When a frame has more shapes than the buffer holds, the pass makes a larger buffer with the next power of two. The pass has no shape limit. `phi_ui` limits the number of elements.
 - **Colors**: interface colors are sRGB values, as in CSS. `UiColor::to_linear` changes them to linear values, and the sRGB output changes them back. Thus `#D98A4E` in the draw list is `#D98A4E` in the picture. The GPU blends in linear values, so a color that is not opaque and the soft edges of a shape blend in linear light. CSS blends in sRGB values, so these pixels are a little different from a browser.
 - **Text**: `ui_text.rs` draws text with `glyphon` 0.12 (MIT, Apache 2.0 or Zlib). Each layer has its own `glyphon` `TextRenderer`, because one renderer keeps the glyphs of only one `prepare` call. The pass does not shape text. It takes the shaped `cosmic_text::Buffer` of each text element from the frame, which shares the buffers of `UiLayout::text`, and the `FontSystem` from the `UiFonts` that the renderer gets with the frame (see "Interface Text" below).

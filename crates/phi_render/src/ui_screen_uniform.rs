@@ -1,6 +1,6 @@
 use bytemuck::{Pod, Zeroable};
 
-/// The size of the output picture in pixels, for the `Screen` uniform of `shaders/ui_shapes.wgsl`.
+/// The size of the output picture in pixels, for the `Screen` uniform of `shaders/ui_shapes.wesl`.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub(crate) struct UiScreenUniform {

@@ -19,6 +19,7 @@ members = [
 [workspace.package]
 version = "0.3.0"
 edition = "2021"
+rust-version = "1.97.1"
 license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
@@ -60,6 +61,8 @@ taffy = { version = "0.16", default-features = false, features = ["std", "taffy_
 # docs/adr/0006-one-cosmic-text-version.md gives the reason for one version.
 cosmic-text = { version = "0.19", default-features = false, features = ["std"] }
 glyphon = "0.12"
+naga = { version = "30", features = ["wgsl-in"] }
+wesl = "0.6"
 
 phi_core = { path = "crates/phi_core" }
 phi_scene = { path = "crates/phi_scene" }
