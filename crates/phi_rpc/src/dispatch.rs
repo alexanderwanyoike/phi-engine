@@ -262,6 +262,39 @@ mod tests {
     }
 
     #[test]
+    fn render_level_reports_the_active_level_and_adapter() {
+        use phi_render::{RenderInfo, RenderLevel};
+        let mut app = App::new();
+        app.world.insert_resource(RenderInfo {
+            level: RenderLevel::Full,
+            adapter: "Test GPU".to_string(),
+        });
+        let result = dispatcher()
+            .dispatch(&mut app, "render.level", json!({}))
+            .unwrap();
+        assert_eq!(result["level"], "full");
+        assert_eq!(result["adapter"], "Test GPU");
+    }
+
+    #[test]
+    fn render_level_requests_a_lower_level() {
+        use phi_render::{RenderInfo, RenderLevel, RenderPreference, RenderSettings};
+        let mut app = App::new();
+        app.world.insert_resource(RenderInfo {
+            level: RenderLevel::Full,
+            adapter: "Test GPU".to_string(),
+        });
+        let result = dispatcher()
+            .dispatch(&mut app, "render.level", json!({"level": "standard"}))
+            .unwrap();
+        assert_eq!(result["requested"], "standard");
+        assert_eq!(
+            app.world.get_resource::<RenderSettings>().unwrap().level,
+            RenderPreference::Standard
+        );
+    }
+
+    #[test]
     fn set_display_changes_the_display_settings_of_the_running_game() {
         let mut app = App::new();
         app.world.insert_resource(DisplaySettings::default());
