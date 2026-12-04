@@ -14,7 +14,10 @@ impl GpuBackend {
             && allow_gl
             && matches!(
                 error,
-                RenderError::DeviceLost(_) | RenderError::SurfaceConfiguration(_)
+                RenderError::DeviceLost(_)
+                    | RenderError::GpuInternal(_)
+                    | RenderError::GpuOutOfMemory(_)
+                    | RenderError::SurfaceConfiguration(_)
             )
     }
 
