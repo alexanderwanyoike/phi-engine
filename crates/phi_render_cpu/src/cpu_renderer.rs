@@ -1,7 +1,9 @@
-use std::{io::Cursor, path::Path, time::Duration};
+use std::time::Duration;
+#[cfg(not(target_arch = "wasm32"))]
+use std::{io::Cursor, path::Path};
 
 use cosmic_text::SwashCache;
-use phi_render::{CaptureCallback, FrameDesc, FrameRenderer, FrameStats, RenderInfo, RenderLevel};
+use phi_render::{CaptureCallback, FrameDesc, FrameStats, RenderInfo, RenderLevel, RgbaImage};
 use phi_ui::UiFonts;
 use tiny_skia::{FilterQuality, Pixmap, PixmapPaint, Transform};
 
@@ -87,6 +89,7 @@ impl CpuRenderer {
     }
 
     /// Draws and encodes a PNG frame in memory.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn render_to_png_bytes(
         &mut self,
         frame: &FrameDesc,
@@ -100,6 +103,7 @@ impl CpuRenderer {
     }
 
     /// Draws a frame and saves it to a PNG file.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn render_to_png(
         &mut self,
         frame: &FrameDesc,
@@ -107,23 +111,24 @@ impl CpuRenderer {
         path: impl AsRef<Path>,
     ) -> Result<(), CpuRenderError> {
         self.render(frame, fonts)?;
-        self.image()?.save(path)?;
+        self.image()?
+            .save_with_format(path, image::ImageFormat::Png)?;
         Ok(())
     }
 
-    fn image(&self) -> Result<image::RgbaImage, CpuRenderError> {
+    fn image(&self) -> Result<RgbaImage, CpuRenderError> {
         let (width, height) = self.dimensions();
-        image::RgbaImage::from_raw(width, height, self.rgba().to_vec())
+        RgbaImage::from_raw(width, height, self.rgba().to_vec())
             .ok_or(CpuRenderError::TargetSize { width, height })
     }
-}
 
-impl FrameRenderer for CpuRenderer {
-    type Error = CpuRenderError;
-    fn level(&self) -> RenderLevel {
+    /// The level of the software renderer.
+    pub fn level(&self) -> RenderLevel {
         RenderLevel::Basic
     }
-    fn resize(&mut self, width: u32, height: u32) -> Result<(), Self::Error> {
+
+    /// Changes the scene and picture size in physical pixels.
+    pub fn resize(&mut self, width: u32, height: u32) -> Result<(), CpuRenderError> {
         if width == 0 || height == 0 || self.dimensions() == (width, height) {
             return Ok(());
         }
@@ -133,22 +138,19 @@ impl FrameRenderer for CpuRenderer {
         self.picture = picture;
         Ok(())
     }
-    fn render(
+
+    /// Draws the frame and gives the callback the RGBA pixels.
+    pub fn capture(
         &mut self,
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
-    ) -> Result<(), Self::Error> {
-        Self::render(self, frame, fonts)
-    }
-    fn capture(
-        &mut self,
-        frame: &FrameDesc,
-        fonts: Option<&mut UiFonts>,
-        done: CaptureCallback<Self::Error>,
+        done: CaptureCallback<CpuRenderError>,
     ) {
-        done(self.render_to_png_bytes(frame, fonts));
+        done(self.render(frame, fonts).and_then(|()| self.image()));
     }
-    fn stats(&self) -> FrameStats {
+
+    /// The latest rendering statistics.
+    pub fn stats(&self) -> FrameStats {
         self.stats.clone()
     }
 }

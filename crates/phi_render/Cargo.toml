@@ -12,6 +12,7 @@ phi_ui.workspace = true
 cosmic-text.workspace = true
 bytemuck.workspace = true
 glam.workspace = true
+image.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 tracing.workspace = true

@@ -57,18 +57,18 @@ Full solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `phi_re
 
 ## Standard: One Forward Scene Pass
 
-Standard draws the sky, 3D meshes and 2D sprites in one render pass. The final function of each scene fragment applies the same ACES tone map, exposure, color grading and vignette as Full. The color target has 8 bits per channel and is sRGB. With bloom off, the scene pass writes directly to the output.
+Standard draws the sky, 3D meshes and 2D sprites in one render pass. Each scene fragment applies the same ACES tone map and exposure as Full. The color target has 8 bits per channel. The renderer uses sRGB unless the output specifies a compatible linear format. With bloom off or at zero intensity, each fragment also applies color grading and vignette, then writes directly to an 8-bit output. For other output formats, the scene pass writes to an 8-bit texture and the composite pass writes to the output.
 
-With bloom on, the scene pass writes to a sampleable 8-bit texture. Bloom reads the display-linear color of that texture. Its first target is one quarter of the scene width and height (half the corresponding Full dimensions). It uses four levels instead of five, with the same soft-knee threshold and downsample and upsample filters. The threshold and knee are mapped through the ACES curve and exposure before the filter. A composite pass adds bloom to the scene color but does not apply the tone map again.
+With bloom on, the scene pass writes to a sampleable 8-bit texture before color grading. The first bloom target is one quarter of the scene width and height (half the corresponding Full dimensions). It uses four levels instead of five, with the same soft-knee threshold and downsample and upsample filters. The threshold and knee are mapped through the ACES curve and exposure before the filter. The composite pass adds bloom to the scene color and limits the result to the display range before color grading and vignette. It does not apply the tone map again.
 
 | Property | Full | Standard |
 | :--- | :--- | :--- |
-| Scene texture | `Rgba16Float` | 8-bit sRGB if bloom is on; output if off |
+| Scene texture | `Rgba16Float` | Compatible RGBA8 or BGRA8 output if bloom is inactive. Otherwise, an 8-bit intermediate. |
 | Where tone mapping runs | After bloom | In the scene fragments |
 | First bloom target | Half the scene width and height | One quarter of the scene width and height |
 | Bloom levels | 5 | 4 |
 
-The forward tonemap design comes from [Godot 4.4 Compatibility](https://github.com/godotengine/godot/blob/4.4-stable/drivers/gles3/shaders/scene.glsl) (MIT). Godot applies a separate tone map when glow is enabled. Phi keeps the tone map in the scene fragments with or without bloom. An 8-bit scene cannot keep HDR light energy or blend translucent sprites before the tone map. Thus Standard has weaker halos on very bright objects and can have differences in translucent colors. Full keeps the wider HDR range and stronger bloom.
+The forward tonemap design comes from [Godot 4.4 Compatibility](https://github.com/godotengine/godot/blob/4.4-stable/drivers/gles3/shaders/scene.glsl) (MIT). Godot applies a separate tone map when glow is enabled. Phi keeps the tone map in the scene fragments with or without bloom. An 8-bit scene cannot keep HDR light energy or blend translucent sprites before the tone map. Thus Standard has weaker halos on very bright objects. With the composite pass, grading runs after sprites blend, not inside each fragment. This can change translucent colors when bloom is switched on, even if the scene has no bright area. Full keeps the wider HDR range and stronger bloom.
 
 Both levels draw the interface after the scene and bloom. UI colors do not go through the scene tone map or bloom.
 
@@ -99,7 +99,7 @@ flowchart LR
 
 `phi_render` has the frame description, extraction, levels, display settings, statistics and the `FrameRenderer` trait. It builds without a GPU or window backend. `phi_render_wgpu` implements the Full and Standard levels. It contains `WindowedRenderer`, `HeadlessRenderer`, `HdrPipeline`, GPU errors and capabilities, render passes and the shader compiler. `phi_render_cpu` implements Basic with no GPU dependency.
 
-The window host uses the frame interface to draw the frame. The trait accepts shaped UI text and fonts without any GPU types. Captures use a callback that gives PNG data or an error, because a browser GPU readback can finish on a later frame. `phi_engine::render` continues to give access to both crates. `phi_engine::render_wgpu` identifies the GPU backend.
+The window host uses the frame interface to draw the frame. The trait accepts shaped UI text and fonts without any GPU types. Captures use a callback that gives RGBA pixels or an error, because a browser GPU readback can finish on a later frame. The existing screenshot entry points encode PNG. `phi_engine::render` continues to give access to both crates. `phi_engine::render_wgpu` identifies the GPU backend.
 
 CI builds `phi_render` and `phi_render_cpu` separately and rejects GPU, glyphon and shader compiler dependencies in both. The frame interface also has no window dependency.
 
@@ -137,17 +137,17 @@ flowchart LR
 
 `HdrPipeline` makes the pipelines of the active render level before the renderer returns from initialization. `PipelineCatalog` stores the engine pipelines by pass, render level and output format. This includes the sky, meshes, grid, sprites, bloom, post-process and interface shapes. These pipelines cover all scenes on that renderer, so a scene change or a change to bloom does not need a new pipeline.
 
-The text pass also makes its first `TextRenderer` during initialization. [Glyphon 0.12](https://docs.rs/crate/glyphon/0.12.0/source/src/cache.rs) (MIT, Apache 2.0 or Zlib) stores pipelines by format, multisample state and depth state. More interface layers can allocate their own text renderers during play, but they use the same glyphon pipeline. This lets the text pass count actual pipeline creations rather than text renderer allocations.
+The text pass also makes its first `TextRenderer` during initialization. [Glyphon 0.12](https://docs.rs/crate/glyphon/0.12.0/source/src/cache.rs) (MIT, Apache 2.0 or Zlib) stores pipelines by format, multisample state and depth state. More interface layers can allocate their own text renderers during play. Each renderer uses the same atlas and the same warmed pipeline variant.
 
-`HeadlessRenderer::frame_stats()` and `WindowedRenderer::frame_stats()` return a `FrameStats` value with `pipelines_made_during_play`. This cumulative count starts at zero after warm-up and covers the lifetime of a renderer. It includes pipeline creations by the engine and by the text pass. There is no disk cache. The test in `crates/phi_engine/tests/pipeline_warmup.rs` checks the count after every frame of 60 seconds of Lampwarden game time.
+`HeadlessRenderer::frame_stats()` and `WindowedRenderer::frame_stats()` return a `FrameStats` value with `pipelines_made_during_play`. This cumulative count starts at zero after warm-up and covers the lifetime of a renderer. The engine counts creation calls in its catalog. Glyphon keeps its one pipeline in its own cache, so allocating a text renderer does not change the count. There is no disk cache. The browser keeps its loading screen until the renderer is ready. The desktop starts the renderer before the game requests its first frame. The test in `crates/phi_engine/tests/pipeline_warmup.rs` checks the count after every frame of 60 seconds of Lampwarden game time.
 
 ## Frame Statistics
 
-The window host writes a `FrameStats` resource for each frame. The first frame has zero timing values. Later frames use the interval between frame starts for `fps` and the measured CPU work of the last frame for `cpu_frame_ms`. The time includes app updates, renderer work and any driver wait in that work. It excludes the explicit frame-limit wait, and does not use the clamped game time. The level, adapter name and pipeline count come from the active renderer. A new GPU device starts a new count. A window that is not drawing keeps its last sample.
+The window host writes a `FrameStats` resource after it submits a frame for presentation. The first submitted frame has zero fps because there is no interval yet. Later samples use the interval between submissions for `fps`. The CPU time covers app updates, renderer work and any driver wait before that submission. It excludes the explicit frame-limit wait and does not use the clamped game time. A skipped or failed draw keeps the last sample. The level, adapter name and pipeline count come from the active renderer. The adapter name is Unavailable when the browser does not provide it. A new GPU device starts a new count.
 
-Press F3 in the game window to turn the stats overlay on or off. It is off at startup. The overlay reads that same resource. It uses its own interface tree and layout without game element IDs or focus, and its layer is part of the `FrameDesc`. The renderer draws it above the game interface. The UI font and text scale are the same as the game's.
+Press F3 in the game window or browser canvas to turn the stats overlay on or off. It is off at startup. In a browser, Tab still moves focus out of the canvas. The overlay reads that same resource. It uses its own interface tree and layout without game element IDs or focus, and its layer is part of the `FrameDesc`. The renderer draws it above the game interface. The UI font and text scale are the same as the game's.
 
-`render.stats` returns the resource as JSON. The MCP tool is `render_stats`, and the CLI command is `phi rpc render-stats`. A headless RPC query can initialize the renderer and returns its actual level, adapter and pipeline count. A headless renderer that does not run its own frame loop has zero timing values.
+`render.stats` returns the resource as JSON and takes no parameters. The MCP tool is `render_stats`, and the CLI command is `phi rpc render-stats`. A headless RPC query can initialize the renderer and returns its actual level, adapter and pipeline count. A headless renderer that does not run its own frame loop has zero timing values.
 
 ## Light Lists
 

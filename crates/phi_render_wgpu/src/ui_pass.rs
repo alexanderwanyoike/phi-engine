@@ -108,10 +108,6 @@ impl UiPass {
         }
     }
 
-    pub(crate) fn pipelines_made_during_play(&self) -> u64 {
-        self.text.pipelines_made_during_play()
-    }
-
     fn create_shape_buf(device: &wgpu::Device, capacity: usize) -> wgpu::Buffer {
         device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("phi_ui_shapes"),

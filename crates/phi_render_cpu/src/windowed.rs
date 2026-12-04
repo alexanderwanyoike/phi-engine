@@ -1,6 +1,8 @@
 use std::{num::NonZeroU32, sync::Arc, time::Duration};
 
-use phi_render::{CaptureCallback, FrameDesc, FrameRenderer, FrameStats, RenderLevel};
+use phi_render::{
+    CaptureCallback, FrameDesc, FramePresentation, FrameRenderer, FrameStats, RenderLevel,
+};
 use phi_ui::UiFonts;
 use winit::window::Window;
 
@@ -38,7 +40,7 @@ impl FrameRenderer for CpuWindowRenderer {
     type Error = CpuRenderError;
 
     fn level(&self) -> RenderLevel {
-        RenderLevel::Basic
+        self.cpu.level()
     }
 
     fn resize(&mut self, width: u32, height: u32) -> Result<(), Self::Error> {
@@ -55,13 +57,14 @@ impl FrameRenderer for CpuWindowRenderer {
         &mut self,
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
-    ) -> Result<(), Self::Error> {
+    ) -> Result<FramePresentation, Self::Error> {
         self.cpu.render(frame, fonts)?;
         let mut buffer = self.surface.buffer_mut().map_err(present)?;
         for (dst, pixel) in buffer.iter_mut().zip(self.cpu.rgba().chunks_exact(4)) {
             *dst = u32::from(pixel[0]) << 16 | u32::from(pixel[1]) << 8 | u32::from(pixel[2]);
         }
-        buffer.present().map_err(present)
+        buffer.present().map_err(present)?;
+        Ok(FramePresentation::Submitted)
     }
 
     fn capture(
