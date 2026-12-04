@@ -17,7 +17,7 @@ pub enum RenderError {
     GpuInternal(String),
     #[error("GPU is out of memory: {0}")]
     GpuOutOfMemory(String),
-    #[error("the Basic CPU renderer is not available yet")]
+    #[error("the wgpu renderer cannot draw the Basic level")]
     BasicNotAvailable,
     #[error("no compatible GPU adapter found")]
     NoAdapter,
