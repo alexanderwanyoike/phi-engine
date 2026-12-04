@@ -2,6 +2,7 @@ use std::path::Path;
 
 use phi_ui::{UiFonts, UiStatus};
 
+use crate::device_status::DeviceStatus;
 use crate::pipeline_hdr::HdrPipeline;
 use crate::png_file::png_file;
 use crate::readback::Readback;
@@ -10,6 +11,7 @@ use crate::{FrameDesc, RenderCaps, RenderError, RenderLevel};
 /// Offscreen GPU renderer for RPC/MCP `render_capture_viewport`, headless CI, and visual verification.
 pub struct HeadlessRenderer {
     caps: RenderCaps,
+    status: DeviceStatus,
     device: wgpu::Device,
     queue: wgpu::Queue,
     pipeline: HdrPipeline,
@@ -32,17 +34,41 @@ impl HeadlessRenderer {
         height: u32,
         forced: Option<RenderLevel>,
     ) -> Result<Self, RenderError> {
+        if forced == Some(RenderLevel::Basic) {
+            return Err(RenderError::BasicNotAvailable);
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            pollster::block_on(crate::gpu_fallback::try_backends(
+                !cfg!(target_os = "macos"),
+                |backend| {
+                    std::future::ready(Self::new_on_backend(width, height, forced, backend.mask()))
+                },
+            ))
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            Self::new_on_backend(width, height, forced, wgpu::Backends::all())
+        }
+    }
+
+    fn new_on_backend(
+        width: u32,
+        height: u32,
+        forced: Option<RenderLevel>,
+        backends: wgpu::Backends,
+    ) -> Result<Self, RenderError> {
         let w = width.max(Self::MIN_SIDE);
         let h = height.max(Self::MIN_SIDE);
-        let adapter = crate::gpu::headless_adapter().ok_or(RenderError::NoAdapter)?;
+        let adapter = crate::gpu::headless_adapter(backends).ok_or(RenderError::NoAdapter)?;
 
         let caps = RenderCaps::from_adapter(adapter, forced)?;
-        crate::gpu::log_adapter(adapter, &caps, "headless");
 
         let (device, queue) = pollster::block_on(
             adapter.request_device(&crate::gpu::device_descriptor("phi_headless_device", &caps)),
         )?;
 
+        let status = DeviceStatus::watch(&device);
         let format = wgpu::TextureFormat::Rgba8UnormSrgb;
         let pipeline = HdrPipeline::new_with_level(&device, &queue, format, w, h, caps.level)?;
 
@@ -62,8 +88,11 @@ impl HeadlessRenderer {
         });
         let output_view = output_texture.create_view(&wgpu::TextureViewDescriptor::default());
 
+        status.check()?;
+        crate::gpu::log_adapter(adapter, &caps, "headless");
         Ok(Self {
             caps,
+            status,
             device,
             queue,
             pipeline,
@@ -92,6 +121,7 @@ impl HeadlessRenderer {
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
     ) -> Result<Vec<u8>, RenderError> {
+        self.status.check()?;
         self.pipeline
             .render(&self.device, &self.queue, frame, fonts, &self.output_view);
 
@@ -102,12 +132,15 @@ impl HeadlessRenderer {
             });
         let readback = Readback::copy(&self.device, &mut encoder, &self.output_texture);
         self.queue.submit(Some(encoder.finish()));
+        self.status.check()?;
 
         let (tx, rx) = std::sync::mpsc::channel();
         readback.read(move |pixels| {
             let _ = tx.send(pixels);
         });
+        self.status.check()?;
         self.device.poll(wgpu::PollType::wait_indefinitely())?;
+        self.status.check()?;
         rx.recv().map_err(|_| RenderError::ReadbackFailed)?
     }
 

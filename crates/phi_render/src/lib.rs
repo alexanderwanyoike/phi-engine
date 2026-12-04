@@ -4,6 +4,7 @@
 
 mod camera_2d_desc;
 mod camera_3d_desc;
+mod device_status;
 mod display_patch;
 mod display_settings;
 mod engine_shaders;
@@ -12,6 +13,8 @@ mod frame_desc;
 mod frame_limit;
 mod frame_limit_error;
 mod gpu;
+#[cfg(not(target_arch = "wasm32"))]
+mod gpu_fallback;
 mod headless;
 mod light_list;
 mod mesh_gen;
@@ -72,6 +75,19 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum RenderError {
+    #[error("primary GPU backend failed: {primary}; OpenGL failed: {standard}")]
+    BackendFallback {
+        primary: Box<RenderError>,
+        standard: Box<RenderError>,
+    },
+    #[error("GPU device lost: {0}")]
+    DeviceLost(String),
+    #[error("GPU validation error: {0}")]
+    GpuValidation(String),
+    #[error("internal GPU error: {0}")]
+    GpuInternal(String),
+    #[error("GPU is out of memory: {0}")]
+    GpuOutOfMemory(String),
     #[error("the Basic CPU renderer is not available yet")]
     BasicNotAvailable,
     #[error("no compatible GPU adapter found")]
@@ -82,6 +98,8 @@ pub enum RenderError {
     NoSurfaceFrame(#[from] SurfaceFrameError),
     #[error("failed to create surface: {0}")]
     CreateSurface(#[from] wgpu::CreateSurfaceError),
+    #[error("failed to configure the window surface: {0}")]
+    SurfaceConfiguration(#[source] Box<RenderError>),
     #[error("the GPU adapter cannot draw to the window surface")]
     UnsupportedSurface,
     #[error("failed to save image: {0}")]

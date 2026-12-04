@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use phi_ui::UiFonts;
 
+use crate::device_status::DeviceStatus;
 use crate::display_settings::DisplaySettings;
 use crate::pipeline_hdr::HdrPipeline;
 use crate::png_file::png_file;
@@ -14,6 +15,9 @@ use crate::{FrameDesc, RenderCaps, RenderError, RenderLevel};
 /// Interactive windowed renderer backed by `winit` + `wgpu`.
 pub struct WindowedRenderer {
     caps: RenderCaps,
+    status: DeviceStatus,
+    #[cfg(not(target_arch = "wasm32"))]
+    backend: crate::gpu_fallback::GpuBackend,
     surface: wgpu::Surface<'static>,
     device: wgpu::Device,
     queue: wgpu::Queue,
@@ -34,6 +38,46 @@ impl WindowedRenderer {
         window: Arc<winit::window::Window>,
         forced: Option<RenderLevel>,
     ) -> Result<Self, RenderError> {
+        if forced == Some(RenderLevel::Basic) {
+            return Err(RenderError::BasicNotAvailable);
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            crate::gpu_fallback::try_backends(!cfg!(target_os = "macos"), |backend| {
+                Self::new_on_backend(Arc::clone(&window), forced, backend.mask())
+            })
+            .await
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            Self::new_on_backend(window, forced, wgpu::Backends::all()).await
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub async fn new_opengl(window: Arc<winit::window::Window>) -> Result<Self, RenderError> {
+        Self::new_on_backend(
+            window,
+            Some(RenderLevel::Standard),
+            crate::gpu_fallback::GpuBackend::OpenGl.mask(),
+        )
+        .await
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn can_fallback_after_graphics_failure(&self, error: &RenderError) -> bool {
+        self.backend
+            .can_fallback_after_failure(error, !cfg!(target_os = "macos"))
+    }
+
+    async fn new_on_backend(
+        window: Arc<winit::window::Window>,
+        forced: Option<RenderLevel>,
+        backends: wgpu::Backends,
+    ) -> Result<Self, RenderError> {
+        if backends.is_empty() {
+            return Err(RenderError::NoAdapter);
+        }
         let size = window.inner_size();
         let width = size.width.max(1);
         let height = size.height.max(1);
@@ -43,19 +87,14 @@ impl WindowedRenderer {
             wgpu::InstanceDescriptor::new_with_display_handle(Box::new(Arc::clone(&window)));
         // docs/RENDERING.md (GPU Choice in the Browser) gives the reason for this option.
         descriptor.backend_options.gl.webgl_power_preference = power_preference;
+        descriptor.backends = backends;
         let instance = wgpu::Instance::new(descriptor);
         let surface = instance.create_surface(window)?;
         let adapter = instance
-            .request_adapter(&wgpu::RequestAdapterOptions {
-                power_preference,
-                compatible_surface: Some(&surface),
-                force_fallback_adapter: false,
-                apply_limit_buckets: false,
-            })
+            .request_adapter(&crate::gpu::preferred_adapter_options(Some(&surface)))
             .await
             .map_err(|_| RenderError::NoAdapter)?;
         let render_caps = RenderCaps::from_adapter(&adapter, forced)?;
-        crate::gpu::log_adapter(&adapter, &render_caps, "window");
 
         let (device, queue) = adapter
             .request_device(&crate::gpu::device_descriptor(
@@ -64,6 +103,7 @@ impl WindowedRenderer {
             ))
             .await?;
 
+        let status = DeviceStatus::watch(&device);
         let caps = surface.get_capabilities(&adapter);
         let formats =
             SurfaceFormats::choose(&caps.formats).ok_or(RenderError::UnsupportedSurface)?;
@@ -79,7 +119,7 @@ impl WindowedRenderer {
             view_formats: formats.extra_view_formats(),
             desired_maximum_frame_latency: 2,
         };
-        surface.configure(&device, &config);
+        status.configure_surface(|| surface.configure(&device, &config))?;
 
         let pipeline = HdrPipeline::new_with_level(
             &device,
@@ -89,8 +129,17 @@ impl WindowedRenderer {
             height,
             render_caps.level,
         )?;
+        status.check()?;
+        crate::gpu::log_adapter(&adapter, &render_caps, "window");
         Ok(Self {
             caps: render_caps,
+            status,
+            #[cfg(not(target_arch = "wasm32"))]
+            backend: if adapter.get_info().backend == wgpu::Backend::Gl {
+                crate::gpu_fallback::GpuBackend::OpenGl
+            } else {
+                crate::gpu_fallback::GpuBackend::Primary
+            },
             surface,
             device,
             queue,
@@ -104,23 +153,27 @@ impl WindowedRenderer {
         &self.caps
     }
 
-    pub fn resize(&mut self, width: u32, height: u32) {
-        if width == 0 || height == 0 {
-            return;
+    pub fn resize(&mut self, width: u32, height: u32) -> Result<(), RenderError> {
+        if width == 0 || height == 0 || (width, height) == (self.config.width, self.config.height) {
+            return Ok(());
         }
         self.config.width = width;
         self.config.height = height;
-        self.surface.configure(&self.device, &self.config);
+        self.status
+            .configure_surface(|| self.surface.configure(&self.device, &self.config))?;
         self.pipeline.resize(&self.device, width, height);
+        self.status.check()
     }
 
     /// From the next frame, waits for each refresh of the display, or does not wait.
-    pub fn set_vsync(&mut self, vsync: bool) {
+    pub fn set_vsync(&mut self, vsync: bool) -> Result<(), RenderError> {
         let mode = present_mode(vsync);
         if self.config.present_mode != mode {
             self.config.present_mode = mode;
-            self.surface.configure(&self.device, &self.config);
+            self.status
+                .configure_surface(|| self.surface.configure(&self.device, &self.config))?;
         }
+        Ok(())
     }
 
     pub fn render(
@@ -128,7 +181,10 @@ impl WindowedRenderer {
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
     ) -> Result<(), RenderError> {
-        let Some(surface_texture) = surface_frame(self.surface.get_current_texture())? else {
+        self.status.check()?;
+        let acquired = surface_frame(self.surface.get_current_texture());
+        self.status.check()?;
+        let Some(surface_texture) = acquired? else {
             return Ok(());
         };
         let view = surface_texture
@@ -139,8 +195,9 @@ impl WindowedRenderer {
             });
         self.pipeline
             .render(&self.device, &self.queue, frame, fonts, &view);
+        self.status.check()?;
         self.queue.present(surface_texture);
-        Ok(())
+        self.status.check()
     }
 
     /// Draws the frame into a texture of the size of the window, reads the texture back from

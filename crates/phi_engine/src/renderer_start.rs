@@ -13,17 +13,28 @@ pub(crate) fn start_renderer(
     proxy: EventLoopProxy<HostEvent>,
     forced: Option<RenderLevel>,
 ) {
-    run_to_end(async move {
-        let renderer = WindowedRenderer::new_with_level(window, forced)
-            .await
-            .map(Box::new);
-        if proxy
-            .send_event(HostEvent::RendererReady(renderer))
-            .is_err()
-        {
-            tracing::debug!("The game stopped before its renderer was ready");
-        }
-    });
+    run_to_end(send_renderer(
+        WindowedRenderer::new_with_level(window, forced),
+        proxy,
+    ));
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn start_opengl_renderer(window: Arc<Window>, proxy: EventLoopProxy<HostEvent>) {
+    run_to_end(send_renderer(WindowedRenderer::new_opengl(window), proxy));
+}
+
+async fn send_renderer(
+    renderer: impl Future<Output = Result<WindowedRenderer, phi_render::RenderError>>,
+    proxy: EventLoopProxy<HostEvent>,
+) {
+    let renderer = renderer.await.map(Box::new);
+    if proxy
+        .send_event(HostEvent::RendererReady(renderer))
+        .is_err()
+    {
+        tracing::debug!("The game stopped before its renderer was ready");
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]

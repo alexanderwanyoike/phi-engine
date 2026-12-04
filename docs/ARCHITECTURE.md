@@ -99,7 +99,7 @@ The scripts and the scene loader do not use `SceneCommand` for each change:
 
 | Subsystem | Desktop (Win / Mac / Linux) | WebAssembly (Browser) |
 | :--- | :--- | :--- |
-| Graphics | `wgpu` (Vulkan / DX12 / Metal) | `wgpu` (WebGL2 first, WebGPU after tests on more devices) |
+| Graphics | `wgpu` (Vulkan / DX12 / Metal, then OpenGL off macOS) | `wgpu` (WebGL2 first, WebGPU after tests on more devices) |
 | Windowing | `winit` | `winit` (`<canvas>`) |
 | Game Logic | TypeScript → JS in embedded QuickJS (`rquickjs`) | TypeScript → JS in browser's native JS engine (`wasm-bindgen`) |
 | Gamepads | `gilrs` | `gilrs`, which reads the browser Gamepad API. A browser shows a gamepad only after the player presses a button on it |
