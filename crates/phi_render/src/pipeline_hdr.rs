@@ -1,11 +1,12 @@
 use bytemuck::{Pod, Zeroable};
-use phi_core::{Time, Transform2D, World};
-use phi_scene::{Camera2D, PostProcessSettings, Sprite2D};
-use phi_ui::UiStatus;
+use phi_ui::{UiFonts, UiStatus};
 use wgpu::util::DeviceExt;
 
 use crate::pass_3d::{Pass3D, DEPTH_FORMAT};
 use crate::ui_pass::UiPass;
+use crate::ui_target::UiTarget;
+use crate::ui_text_error::UiTextError;
+use crate::FrameDesc;
 
 pub const HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const BLOOM_MIP_COUNT: usize = 5;
@@ -94,6 +95,7 @@ pub struct HdrPipeline {
     upsample_pipeline: wgpu::RenderPipeline,
     post_pipeline: wgpu::RenderPipeline,
     ui_pass: UiPass,
+    ui_status: UiStatus,
 
     targets: RenderTargets,
 }
@@ -445,7 +447,26 @@ impl HdrPipeline {
             upsample_pipeline,
             post_pipeline,
             ui_pass,
+            ui_status: UiStatus::default(),
             targets,
+        }
+    }
+
+    /// The text error of the last frame, if the interface pass could not draw all its text.
+    pub fn ui_status(&self) -> &UiStatus {
+        &self.ui_status
+    }
+
+    /// Logs each new text error once, and forgets the error after a frame that drew all its text.
+    fn keep_text_error(&mut self, drawn: Result<(), UiTextError>) {
+        match drawn {
+            Ok(()) => self.ui_status.clear_text_error(),
+            Err(error) => {
+                let error = error.to_string();
+                if self.ui_status.report_text_error(&error) {
+                    tracing::error!(%error, "The interface cannot draw its text");
+                }
+            }
         }
     }
 
@@ -630,27 +651,19 @@ impl HdrPipeline {
         }
     }
 
-    /// Renders active 3D PBR meshes and/or 2D sprites through HDR + Mip-Chain Bloom +
-    /// ACES/Saturation color grading + the interface into `output_view`.
-    pub fn render_world(
+    /// Renders the 3D PBR meshes and the 2D sprites of the frame through HDR + Mip-Chain Bloom +
+    /// ACES/Saturation color grading + the interface into `output_view`. The interface text
+    /// needs the fonts. Without them, the interface pass draws only the shapes.
+    pub fn render(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        world: &mut World,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
         output_view: &wgpu::TextureView,
     ) {
-        let camera = world
-            .get_resource::<Camera2D>()
-            .copied()
-            .unwrap_or_default();
-        let pp = world
-            .get_resource::<PostProcessSettings>()
-            .copied()
-            .unwrap_or_default();
-        let elapsed = world
-            .get_resource::<Time>()
-            .map(|t| t.elapsed as f32)
-            .unwrap_or(0.0);
+        let camera = &frame.camera_2d;
+        let pp = &frame.post;
 
         let aspect = self.targets.width as f32 / self.targets.height.max(1) as f32;
         let half_h = camera.half_height.max(0.5);
@@ -662,7 +675,7 @@ impl HdrPipeline {
             bytemuck::bytes_of(&Camera2DUniform {
                 view_pos: [camera.position.x, camera.position.y],
                 half_size: [half_w, half_h],
-                time: elapsed,
+                time: frame.time,
                 _pad: [0.0; 3],
             }),
         );
@@ -696,31 +709,24 @@ impl HdrPipeline {
             }),
         );
 
-        let mut instances: Vec<SpriteInstance> = Vec::new();
-        for (entity, sprite) in world.query::<Sprite2D>() {
-            if !sprite.visible {
-                continue;
-            }
-            let Some(tr) = world.get_component::<Transform2D>(entity) else {
-                continue;
-            };
-            instances.push(SpriteInstance {
-                pos_rot_z: [tr.position.x, tr.position.y, tr.rotation, tr.z],
-                scale_shape_em: [
-                    tr.scale.x,
-                    tr.scale.y,
-                    sprite.shape.as_u32() as f32,
-                    sprite.emissive,
-                ],
-                color: sprite.color.to_array(),
-            });
-        }
-        instances.sort_by(|a, b| {
-            a.pos_rot_z[3]
-                .partial_cmp(&b.pos_rot_z[3])
-                .unwrap_or(std::cmp::Ordering::Equal)
-        });
-        instances.truncate(MAX_SPRITES);
+        let instances: Vec<SpriteInstance> = frame
+            .sprites
+            .iter()
+            .take(MAX_SPRITES)
+            .map(|sprite| {
+                let tr = &sprite.transform;
+                SpriteInstance {
+                    pos_rot_z: [tr.position.x, tr.position.y, tr.rotation, tr.z],
+                    scale_shape_em: [
+                        tr.scale.x,
+                        tr.scale.y,
+                        sprite.shape.as_u32() as f32,
+                        sprite.emissive,
+                    ],
+                    color: sprite.color.to_array(),
+                }
+            })
+            .collect();
         if !instances.is_empty() {
             queue.write_buffer(&self.instance_buf, 0, bytemuck::cast_slice(&instances));
         }
@@ -729,14 +735,14 @@ impl HdrPipeline {
             label: Some("phi_frame_encoder"),
         });
 
-        let has_3d = Pass3D::has_3d_content(world);
+        let has_3d = !frame.meshes.is_empty();
 
         // Stage 1A: Optional 3D Forward+ PBR Pass into HDR target + depth buffer
         if has_3d {
             self.pass_3d.render(
                 &mut encoder,
                 queue,
-                world,
+                frame,
                 &self.targets.hdr_view,
                 &self.targets.depth_view,
                 aspect,
@@ -748,10 +754,11 @@ impl HdrPipeline {
             let load_op = if has_3d {
                 wgpu::LoadOp::Load
             } else {
+                let clear = frame.environment.clear_color;
                 wgpu::LoadOp::Clear(wgpu::Color {
-                    r: camera.clear_color.r as f64,
-                    g: camera.clear_color.g as f64,
-                    b: camera.clear_color.b as f64,
+                    r: clear.r as f64,
+                    g: clear.g as f64,
+                    b: clear.b as f64,
                     a: 1.0,
                 })
             };
@@ -882,26 +889,14 @@ impl HdrPipeline {
         }
 
         // Stage 5: Interface shapes and text in sRGB colours, over the tonemapped picture
-        let size = (self.targets.width, self.targets.height);
-        match self
+        let target = UiTarget {
+            view: output_view,
+            size: (self.targets.width, self.targets.height),
+        };
+        let drawn = self
             .ui_pass
-            .render(device, queue, &mut encoder, world, output_view, size)
-        {
-            Ok(()) => {
-                if let Some(status) = world.get_resource_mut::<UiStatus>() {
-                    status.clear_text_error();
-                }
-            }
-            Err(error) => {
-                let error = error.to_string();
-                if world
-                    .resource_or_default::<UiStatus>()
-                    .report_text_error(&error)
-                {
-                    tracing::error!(%error, "The interface cannot draw its text");
-                }
-            }
-        }
+            .render(device, queue, &mut encoder, &frame.ui, fonts, target);
+        self.keep_text_error(drawn);
 
         queue.submit(Some(encoder.finish()));
     }

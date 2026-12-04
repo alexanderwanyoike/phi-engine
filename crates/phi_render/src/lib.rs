@@ -2,38 +2,62 @@
 //! mip-chain bloom, ACES filmic tonemapping, vibrance/saturation grading, interface elements,
 //! and headless PNG capture.
 
+mod camera_2d_desc;
+mod camera_3d_desc;
 mod display_patch;
 mod display_settings;
+mod environment_desc;
+mod extract;
+mod frame_desc;
 mod frame_limit;
 mod frame_limit_error;
 mod gpu;
 mod headless;
 mod mesh_gen;
+mod mesh_instance_desc;
 mod pass_3d;
 mod pipeline_hdr;
 mod png_file;
+mod point_light_desc;
 mod present_mode;
 mod readback;
+mod render_plugin;
+mod sprite_desc;
+mod sun_desc;
 mod surface_formats;
 mod surface_frame;
 mod surface_frame_error;
+mod ui_frame_desc;
 mod ui_pass;
 mod ui_screen_uniform;
 mod ui_shape_instance;
+mod ui_target;
 mod ui_text;
 mod ui_text_error;
 mod window_mode;
 mod windowed;
+mod with_frame;
 
+pub use camera_2d_desc::Camera2DDesc;
+pub use camera_3d_desc::Camera3DDesc;
 pub use display_patch::DisplayPatch;
 pub use display_settings::DisplaySettings;
+pub use environment_desc::EnvironmentDesc;
+pub use frame_desc::FrameDesc;
 pub use frame_limit::FrameLimit;
 pub use frame_limit_error::FrameLimitError;
 pub use headless::HeadlessRenderer;
+pub use mesh_instance_desc::MeshInstanceDesc;
 pub use pipeline_hdr::HdrPipeline;
+pub use point_light_desc::PointLightDesc;
+pub use render_plugin::RenderPlugin;
+pub use sprite_desc::SpriteDesc;
+pub use sun_desc::SunDesc;
 pub use surface_frame_error::SurfaceFrameError;
+pub use ui_frame_desc::UiFrameDesc;
 pub use window_mode::WindowMode;
 pub use windowed::WindowedRenderer;
+pub use with_frame::{with_current_frame, with_frame};
 
 use thiserror::Error;
 
@@ -82,7 +106,7 @@ mod tests {
 
         let mut renderer = HeadlessRenderer::new(320, 180).expect("headless wgpu init");
         let pixels = renderer
-            .render_to_rgba8(&mut world)
+            .render_to_rgba8(&FrameDesc::extract(&world), None)
             .expect("render 2d frame");
         assert_eq!(pixels.len(), 320 * 180 * 4);
 
@@ -105,7 +129,9 @@ mod tests {
         world.insert_resource(PostProcessSettings::default());
         let mut renderer = HeadlessRenderer::new(32, 32).expect("headless wgpu init");
         let path = std::env::temp_dir().join(format!("phi-screenshot-{}.jpg", std::process::id()));
-        assert!(renderer.render_to_png(&mut world, &path).is_err());
+        assert!(renderer
+            .render_to_png(&FrameDesc::extract(&world), None, &path)
+            .is_err());
         let _ = std::fs::remove_file(&path);
     }
 
@@ -136,7 +162,7 @@ mod tests {
 
         let mut renderer = HeadlessRenderer::new(320, 180).expect("headless wgpu init");
         let pixels = renderer
-            .render_to_rgba8(&mut world)
+            .render_to_rgba8(&FrameDesc::extract(&world), None)
             .expect("render 3d frame");
         let center_idx = ((90 * 320) + 160) * 4;
         let (r, g, b) = (

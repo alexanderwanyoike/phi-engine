@@ -3,8 +3,8 @@ use phi_input::InputState;
 
 use crate::pause_action::toggle_pause;
 use crate::{
-    ElementId, FocusScope, UiAction, UiDrawList, UiEvents, UiFocus, UiFonts, UiLayout, UiStatus,
-    UiTree, UiViewport,
+    ElementId, FocusScope, UiAction, UiDrawList, UiEvents, UiFocus, UiFonts, UiLayout, UiTree,
+    UiViewport,
 };
 
 /// Adds the interface tree, its layout, its draw list and its focus to an app.
@@ -24,7 +24,6 @@ impl Plugin for UiPlugin {
             .insert_resource(UiViewport::default())
             .insert_resource(UiLayout::default())
             .insert_resource(UiDrawList::default())
-            .insert_resource(UiStatus::default())
             .insert_resource(UiFocus::default())
             .insert_resource(UiEvents::default())
             .add_system(Stage::Startup, bind_ui_actions)

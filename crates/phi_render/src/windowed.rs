@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use phi_core::World;
+use phi_ui::UiFonts;
 
 use crate::display_settings::DisplaySettings;
 use crate::pipeline_hdr::HdrPipeline;
@@ -9,7 +9,7 @@ use crate::present_mode::present_mode;
 use crate::readback::Readback;
 use crate::surface_formats::SurfaceFormats;
 use crate::surface_frame::surface_frame;
-use crate::RenderError;
+use crate::{FrameDesc, RenderError};
 
 /// Interactive windowed renderer backed by `winit` + `wgpu`.
 pub struct WindowedRenderer {
@@ -102,26 +102,33 @@ impl WindowedRenderer {
         }
     }
 
-    pub fn render(&mut self, world: &mut World) -> Result<(), RenderError> {
-        let Some(frame) = surface_frame(self.surface.get_current_texture())? else {
+    pub fn render(
+        &mut self,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
+    ) -> Result<(), RenderError> {
+        let Some(surface_texture) = surface_frame(self.surface.get_current_texture())? else {
             return Ok(());
         };
-        let view = frame.texture.create_view(&wgpu::TextureViewDescriptor {
-            format: Some(self.formats.view),
-            ..Default::default()
-        });
+        let view = surface_texture
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor {
+                format: Some(self.formats.view),
+                ..Default::default()
+            });
         self.pipeline
-            .render_world(&self.device, &self.queue, world, &view);
-        self.queue.present(frame);
+            .render(&self.device, &self.queue, frame, fonts, &view);
+        self.queue.present(surface_texture);
         Ok(())
     }
 
-    /// Draws the world into a texture of the size of the window, reads the texture back from
+    /// Draws the frame into a texture of the size of the window, reads the texture back from
     /// the GPU, and gives `done` the frame as a PNG file. A browser screenshot of a GPU canvas
     /// is not reliable. In a browser, the copy is ready at the submit of a later frame.
     pub fn capture(
         &mut self,
-        world: &mut World,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
         done: impl FnOnce(Result<Vec<u8>, RenderError>) + wgpu::WasmNotSend + 'static,
     ) {
         let (width, height) = (self.config.width, self.config.height);
@@ -141,7 +148,7 @@ impl WindowedRenderer {
         });
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         self.pipeline
-            .render_world(&self.device, &self.queue, world, &view);
+            .render(&self.device, &self.queue, frame, fonts, &view);
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {

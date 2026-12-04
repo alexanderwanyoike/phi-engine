@@ -1,9 +1,10 @@
 use glyphon::{
     Cache, Color, Resolution, SwashCache, TextArea, TextAtlas, TextBounds, TextRenderer, Viewport,
 };
-use phi_ui::{UiColor, UiDrawList, UiFonts, UiLayout};
+use phi_ui::{UiColor, UiFonts};
 
 use crate::ui_text_error::UiTextError;
+use crate::UiFrameDesc;
 
 /// Draws the text of the interface layers with `glyphon`. Each layer has its own text renderer,
 /// so that the shapes of a later layer draw over the text of an earlier layer.
@@ -34,18 +35,17 @@ impl UiText {
 
     /// Shapes and uploads the glyphs of each layer. A layer whose glyphs do not fit in the
     /// atlas draws no text, and the other layers still draw. A text area that has no shaped
-    /// text in the layout does not draw, and the other text areas still draw.
+    /// text in the frame does not draw, and the other text areas still draw.
     pub(crate) fn prepare(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        draw_list: &UiDrawList,
+        ui: &UiFrameDesc,
         fonts: &mut UiFonts,
-        layout: &UiLayout,
         (width, height): (u32, u32),
     ) -> Result<(), UiTextError> {
         self.viewport.update(queue, Resolution { width, height });
-        while self.renderers.len() < draw_list.layers.len() {
+        while self.renderers.len() < ui.draw_list.layers.len() {
             let renderer = TextRenderer::new(
                 &mut self.atlas,
                 device,
@@ -61,10 +61,10 @@ impl UiText {
             bottom: height as i32,
         };
         let mut result = Ok(());
-        for (layer, renderer) in draw_list.layers.iter().zip(&mut self.renderers) {
+        for (layer, renderer) in ui.draw_list.layers.iter().zip(&mut self.renderers) {
             let mut areas = Vec::with_capacity(layer.texts.len());
             for text in &layer.texts {
-                match layout.text(text.element) {
+                match ui.texts.get(&text.element) {
                     Some(buffer) => areas.push(TextArea {
                         buffer,
                         left: text.rect.x,

@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use phi_core::{App, Vec2};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
+use phi_render::{with_frame, FrameLimit, WindowedRenderer};
 #[cfg(not(target_arch = "wasm32"))]
 use phi_render::{DisplaySettings, WindowMode};
-use phi_render::{FrameLimit, WindowedRenderer};
 #[cfg(feature = "live_tools")]
 use phi_rpc::RpcTcpServer;
 use phi_ui::UiViewport;
@@ -246,7 +246,10 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 }
 
                 if let Some(renderer) = self.renderer.as_mut() {
-                    if let Err(err) = renderer.render(&mut self.app.world) {
+                    let drawn = with_frame(&mut self.app.world, |frame, fonts| {
+                        renderer.render(frame, fonts)
+                    });
+                    if let Err(err) = drawn {
                         tracing::warn!(%err, "Frame render error");
                     }
                 }
