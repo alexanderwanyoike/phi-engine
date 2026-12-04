@@ -29,7 +29,7 @@ pub fn with_current_frame<T>(
     with_fonts(world, |_, fonts| draw(&frame, fonts))
 }
 
-/// `glyphon` needs the font system mutably while the renderer reads the frame, so the fonts
+/// The fonts must be mutable while `draw` also borrows the world for the frame, so the fonts
 /// leave the world while `draw` runs.
 fn with_fonts<T>(world: &mut World, draw: impl FnOnce(&World, Option<&mut UiFonts>) -> T) -> T {
     let mut fonts = world.remove_resource::<UiFonts>();

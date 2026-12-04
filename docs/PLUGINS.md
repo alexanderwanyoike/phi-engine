@@ -32,7 +32,8 @@ impl Plugin for MyAwesomePlugin {
 Games can either register individual plugins or use a preset bundle from `phi_engine`:
 
 * **`ScenePlugin`**: Text-first scene schema, camera, post-processing settings, and unified Editor/MCP command bus.
-* **`Game2DPlugins`**: `ScenePlugin` + `InputPlugin` + `AudioPlugin` + `ScriptPlugin` + `RenderPlugin`. `RenderPlugin` of `phi_render` writes the `FrameDesc` that the windowed and the headless renderers draw. Add it after `UiPlugin` and the other plugins, so that the frame has the changes of their `PostUpdate` systems (see [RENDERING.md](RENDERING.md#frame-description)).
+* **`Game2DPlugins`**: `ScenePlugin` + `InputPlugin` + `AudioPlugin` + `ScriptPlugin` (plus `phi_render` for windowed or headless rendering).
+* **`RenderPlugin`**: The extract step of `phi_render`, which writes the `FrameDesc` that the windowed and the headless renderers draw. The project loader (`LoadedProject::build_app`) adds it after all the other plugins, so that the frame has the changes of their `PostUpdate` systems (see [RENDERING.md](RENDERING.md#frame-description)).
 * **`AgenticPlugins`**: Adds `McpPlugin` (JSON-RPC 2.0 server + headless viewport capture + synthetic input injection).
 * **`Game3DPlugins`** *(M2 to M4)*: Adds 3D PBR mesh renderer, directional/point shadows, glTF loader, and `rapier3d`.
 * **`EditorPlugins`** *(M2)*: Adds `egui` docked viewport, hierarchy, inspector, and live post-processing sliders.
