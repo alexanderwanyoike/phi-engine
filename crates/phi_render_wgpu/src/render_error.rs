@@ -53,6 +53,7 @@ impl RenderError {
             Self::DeviceLost(_)
             | Self::GpuInternal(_)
             | Self::GpuOutOfMemory(_)
+            | Self::BasicNotAvailable
             | Self::NoAdapter
             | Self::RequestDevice(_)
             | Self::CreateSurface(_)
