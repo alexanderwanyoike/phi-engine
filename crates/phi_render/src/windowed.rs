@@ -93,7 +93,9 @@ impl WindowedRenderer {
     }
 
     pub fn render(&mut self, world: &mut World) -> Result<(), RenderError> {
-        let frame = surface_frame(self.surface.get_current_texture())?;
+        let Some(frame) = surface_frame(self.surface.get_current_texture())? else {
+            return Ok(());
+        };
         let view = frame.texture.create_view(&wgpu::TextureViewDescriptor {
             format: Some(self.formats.view),
             ..Default::default()

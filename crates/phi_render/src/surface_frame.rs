@@ -1,14 +1,15 @@
 use crate::surface_frame_error::SurfaceFrameError;
 
-/// The frame that the window surface gives, or the reason that it gives no frame.
+/// The frame that the window surface gives, `None` when the window cannot be seen, or the
+/// reason that it gives no frame.
 pub(crate) fn surface_frame(
     status: wgpu::CurrentSurfaceTexture,
-) -> Result<wgpu::SurfaceTexture, SurfaceFrameError> {
+) -> Result<Option<wgpu::SurfaceTexture>, SurfaceFrameError> {
     use wgpu::CurrentSurfaceTexture as Status;
     match status {
-        Status::Success(frame) | Status::Suboptimal(frame) => Ok(frame),
+        Status::Success(frame) | Status::Suboptimal(frame) => Ok(Some(frame)),
+        Status::Occluded => Ok(None),
         Status::Timeout => Err(SurfaceFrameError::Timeout),
-        Status::Occluded => Err(SurfaceFrameError::Occluded),
         Status::Outdated => Err(SurfaceFrameError::Outdated),
         Status::Lost => Err(SurfaceFrameError::Lost),
         Status::Validation => Err(SurfaceFrameError::Validation),

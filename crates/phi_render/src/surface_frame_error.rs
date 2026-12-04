@@ -5,8 +5,6 @@ use thiserror::Error;
 pub enum SurfaceFrameError {
     #[error("the surface did not give a frame in time")]
     Timeout,
-    #[error("the window cannot be seen")]
-    Occluded,
     #[error("the surface is out of date")]
     Outdated,
     #[error("the surface is lost")]
