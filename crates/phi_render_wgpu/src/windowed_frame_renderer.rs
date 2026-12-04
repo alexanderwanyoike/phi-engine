@@ -37,3 +37,20 @@ impl FrameRenderer for WindowedRenderer {
         self.frame_stats()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_capture_callback_receives_rgba_pixels() {
+        let rgba = image::Rgba([32, 64, 128, 255]);
+        let callback: CaptureCallback<RenderError> =
+            Box::new(move |captured: Result<image::RgbaImage, RenderError>| {
+                let captured = captured.expect("a captured frame");
+                assert_eq!(captured.dimensions(), (2, 3));
+                assert_eq!(*captured.get_pixel(1, 2), rgba);
+            });
+        callback(Ok(image::RgbaImage::from_pixel(2, 3, rgba)));
+    }
+}
