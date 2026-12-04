@@ -135,7 +135,6 @@ fn ui(world: &World) -> UiFrameDesc {
     UiFrameDesc { draw_list, texts }
 }
 
-/// The extract step. It writes the `FrameDesc` of the world as it is now.
 pub(crate) fn extract_frame(world: &mut World) {
     let frame = FrameDesc::extract(world);
     world.insert_resource(frame);

@@ -67,8 +67,7 @@ impl UiLayout {
     }
 
     /// The shaped text of a visible text element, which the renderer draws in the rectangle of
-    /// the element, or the shaped selected option of a visible choice. The `Arc` lets the frame
-    /// description of the renderer hold the text with no copy.
+    /// the element, or the shaped selected option of a visible choice.
     pub fn text(&self, id: ElementId) -> Option<&Arc<Buffer>> {
         self.texts.get(&id)
     }
