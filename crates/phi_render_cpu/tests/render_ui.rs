@@ -29,10 +29,16 @@ fn unavailable_text_leaves_other_interface_elements_visible() {
             layer: ElementId(1),
             order: 0,
             shapes: vec![],
-            texts: vec![UiTextArea {
-                element: ElementId(2),
-                ..label
-            }],
+            texts: vec![
+                UiTextArea {
+                    element: ElementId(2),
+                    ..label
+                },
+                UiTextArea {
+                    element: ElementId(5),
+                    ..label
+                },
+            ],
         },
         DrawLayer {
             layer: ElementId(3),
@@ -64,6 +70,10 @@ fn unavailable_text_leaves_other_interface_elements_visible() {
         .expect("draw the later layer after missing text");
     let shape_pixel = (8 * 96 + 8) * 4;
     assert_eq!(&renderer.rgba()[shape_pixel..shape_pixel + 4], &[255; 4]);
+    assert_eq!(
+        renderer.ui_status().text_error(),
+        Some("the CPU renderer has no shaped text for interface element 2")
+    );
     assert!(renderer.rgba()[26 * 96 * 4..]
         .chunks_exact(4)
         .any(|pixel| pixel[0] > 180));
@@ -72,7 +82,17 @@ fn unavailable_text_leaves_other_interface_elements_visible() {
         .render(&frame, None)
         .expect("draw the shapes without fonts");
     assert_eq!(&renderer.rgba()[shape_pixel..shape_pixel + 4], &[255; 4]);
+    assert_eq!(
+        renderer.ui_status().text_error(),
+        Some("the CPU renderer needs the interface fonts to draw text")
+    );
     assert!(renderer.rgba()[26 * 96 * 4..]
         .chunks_exact(4)
         .all(|pixel| pixel[0] < 180));
+
+    frame.ui.draw_list.layers[0].texts.clear();
+    renderer
+        .render(&frame, Some(&mut fonts))
+        .expect("draw the repaired frame");
+    assert_eq!(renderer.ui_status().text_error(), None);
 }
