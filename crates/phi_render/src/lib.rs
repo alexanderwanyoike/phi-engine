@@ -33,7 +33,9 @@ pub use frame_desc::FrameDesc;
 pub use frame_limit::FrameLimit;
 pub use frame_limit_error::FrameLimitError;
 pub use frame_presentation::FramePresentation;
-pub use frame_renderer::{CaptureCallback, FrameRenderer};
+pub use frame_renderer::{
+    headless_capture_size, CaptureCallback, FrameRenderer, HEADLESS_CAPTURE_MIN_SIDE,
+};
 pub use frame_stats::FrameStats;
 pub use frame_stats_overlay::FrameStatsOverlay;
 pub use image::RgbaImage;
