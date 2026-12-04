@@ -23,13 +23,10 @@
     <script src="build/game/shim.js"></script>
     <script src="build/game/scripts.js"></script>
     <script type="module">
-      // With ?hooks, the page loads the engine with the test hooks, which the replay tests use.
-      // phi build --web makes only the engine without them.
       const params = new URLSearchParams(window.location.search);
-      let enginePath = './build/phi_web.js';
-      if (params.has('hooks')) enginePath = './hooks/phi_web.js';
-      if (params.has('basic')) enginePath = './build/basic/phi_web.js';
-      const engine = await import(enginePath);
+      const folder = params.has('hooks') ? 'hooks' : 'build';
+      const backend = params.has('basic') ? '/basic' : '';
+      const engine = await import(`./${folder}${backend}/phi_web.js`);
 
       const text = async (path) => {
         const response = await fetch(path);
