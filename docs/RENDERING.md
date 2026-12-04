@@ -119,6 +119,14 @@ The text pass also makes its first `TextRenderer` during initialization. [Glypho
 
 `HeadlessRenderer::frame_stats()` and `WindowedRenderer::frame_stats()` return a `FrameStats` value with `pipelines_made_during_play`. This cumulative count starts at zero after warm-up and covers the lifetime of a renderer. It includes pipeline creations by the engine and by the text pass. There is no disk cache. The test in `crates/phi_engine/tests/pipeline_warmup.rs` checks the count after every frame of 60 seconds of Lampwarden game time.
 
+## Frame Statistics
+
+The window host writes a `FrameStats` resource for each frame. The first frame has zero timing values. Later frames use the interval between frame starts for `fps` and the measured CPU work of the last frame for `cpu_frame_ms`. The time includes app updates, renderer work and any driver wait in that work. It excludes the explicit frame-limit wait, and does not use the clamped game time. The level, adapter name and pipeline count come from the active renderer. A new GPU device starts a new count. A window that is not drawing keeps its last sample.
+
+Press F3 in the game window to turn the stats overlay on or off. It is off at startup. The overlay reads that same resource. It uses its own interface tree and layout without game element IDs or focus, and its layer is part of the `FrameDesc`. The renderer draws it above the game interface. The UI font and text scale are the same as the game's.
+
+`render.stats` returns the resource as JSON. The MCP tool is `render_stats`, and the CLI command is `phi rpc render-stats`. A headless RPC query can initialize the renderer and returns its actual level, adapter and pipeline count. A headless renderer that does not run its own frame loop has zero timing values.
+
 ## Light Lists
 
 The 3D pass gives each mesh a short list of the point lights that reach it. The shader loop of a mesh runs only for the lights in its list. Thus a scene with many lights stays fast when each light reaches only a few meshes. This design comes from the Compatibility renderer of Godot Engine 4 (MIT, see [THIRD_PARTY.md](../THIRD_PARTY.md)). It needs no compute shaders and no storage buffers, so it works on each level, also on WebGL2.
