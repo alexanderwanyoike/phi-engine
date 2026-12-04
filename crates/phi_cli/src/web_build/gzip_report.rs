@@ -38,7 +38,7 @@ impl GzipReport {
     }
 }
 
-/// Hosts often use the default level, so this level gives the size that a player downloads.
+/// Uses the default gzip level for a repeatable estimate.
 fn gzip_size(bytes: &[u8]) -> std::io::Result<u64> {
     let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
     encoder.write_all(bytes)?;
