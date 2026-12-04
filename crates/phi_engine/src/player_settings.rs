@@ -17,22 +17,59 @@ pub(crate) struct PlayerSettings {
 impl PlayerSettings {
     /// Reads the settings file of the player. A missing file changes no settings.
     pub(crate) fn read(path: &Path) -> Result<Self, ProjectError> {
-        let _ = path;
-        todo!()
+        let text = match std::fs::read_to_string(path) {
+            Ok(text) => text,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(Self::default()),
+            Err(source) => {
+                return Err(ProjectError::Io {
+                    path: path.to_path_buf(),
+                    source,
+                })
+            }
+        };
+        toml::from_str(&text).map_err(|source| ProjectError::Toml {
+            path: path.to_path_buf(),
+            source,
+        })
     }
 
     /// Changes the settings in the world, which come from `phi.toml`.
     pub(crate) fn apply(&self, world: &mut World) {
-        let _ = world;
-        todo!()
+        self.display
+            .apply(world.resource_or_default::<DisplaySettings>());
     }
 }
 
 /// The settings file of the player of a game, in the configuration folder of the user, as
 /// `phi/games/<game name>/settings.toml`.
 pub(crate) fn player_settings_file(config_dir: &Path, game_name: &str) -> PathBuf {
-    let _ = (config_dir, game_name);
-    todo!()
+    config_dir
+        .join("phi")
+        .join("games")
+        .join(folder_name(game_name))
+        .join("settings.toml")
+}
+
+/// The name of the game as one folder name. Each character other than a letter, a digit, a
+/// space, `-` and `_` becomes `_`, so that the name is a correct folder name on Windows, macOS
+/// and Linux, and cannot point to a different folder.
+fn folder_name(game_name: &str) -> String {
+    let name: String = game_name
+        .trim()
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || matches!(c, ' ' | '-' | '_') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if name.is_empty() {
+        "_".to_owned()
+    } else {
+        name
+    }
 }
 
 #[cfg(test)]
@@ -114,9 +151,12 @@ mod tests {
             frame_limit: NonZeroU32::new(90),
         });
 
-        read(&folder.join("settings.toml"), "[display]\nframe_limit = 0\n")
-            .unwrap()
-            .apply(&mut world);
+        read(
+            &folder.join("settings.toml"),
+            "[display]\nframe_limit = 0\n",
+        )
+        .unwrap()
+        .apply(&mut world);
 
         let settings = world.get_resource::<DisplaySettings>().unwrap();
         assert!(!settings.vsync);

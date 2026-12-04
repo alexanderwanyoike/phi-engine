@@ -34,7 +34,7 @@ pub enum ProjectError {
         #[source]
         source: std::io::Error,
     },
-    #[error("failed to parse phi.toml at {path}: {source}")]
+    #[error("failed to parse {path}: {source}")]
     Toml {
         path: PathBuf,
         #[source]
