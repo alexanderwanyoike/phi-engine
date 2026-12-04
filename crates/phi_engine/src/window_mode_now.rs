@@ -3,8 +3,11 @@ use phi_render::WindowMode;
 /// The window mode after the system or the player changed the fullscreen state of the window,
 /// for example with the green button of macOS or a key of the window manager.
 pub(crate) fn window_mode_now(applied: WindowMode, fullscreen: bool) -> WindowMode {
-    let _ = (applied, fullscreen);
-    todo!()
+    match (applied, fullscreen) {
+        (WindowMode::Windowed, true) => WindowMode::Borderless,
+        (WindowMode::Borderless | WindowMode::Fullscreen, false) => WindowMode::Windowed,
+        (mode, _) => mode,
+    }
 }
 
 #[cfg(test)]
