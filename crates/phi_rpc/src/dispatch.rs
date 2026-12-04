@@ -215,3 +215,52 @@ impl RpcDispatcher {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::num::NonZeroU32;
+
+    use phi_core::App;
+    use phi_render::DisplaySettings;
+    use serde_json::json;
+
+    use super::RpcDispatcher;
+    use crate::project_folder::ProjectFolder;
+
+    fn dispatcher() -> RpcDispatcher {
+        // These tests save no capture.
+        RpcDispatcher::new(64, 64, ProjectFolder::new(std::env::temp_dir()))
+    }
+
+    #[test]
+    fn set_display_changes_the_display_settings_of_the_running_game() {
+        let mut app = App::new();
+        app.world.insert_resource(DisplaySettings::default());
+
+        let result = dispatcher()
+            .dispatch(
+                &mut app,
+                "render.set_display",
+                json!({ "vsync": false, "frame_limit": 120 }),
+            )
+            .unwrap();
+
+        let settings = DisplaySettings {
+            vsync: false,
+            frame_limit: NonZeroU32::new(120),
+        };
+        assert_eq!(app.world.get_resource::<DisplaySettings>(), Some(&settings));
+        assert_eq!(result, serde_json::to_value(settings).unwrap());
+    }
+
+    #[test]
+    fn set_display_refuses_an_unknown_setting() {
+        let mut app = App::new();
+
+        let error = dispatcher()
+            .dispatch(&mut app, "render.set_display", json!({ "vsnyc": false }))
+            .unwrap_err();
+
+        assert!(error.contains("vsnyc"), "{error}");
+    }
+}
