@@ -39,6 +39,10 @@ impl From<HostError> for GameError {
     fn from(error: HostError) -> Self {
         let kind = match error {
             #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
+            HostError::Graphics(phi_engine::render::RenderError::GpuValidation(_)) => {
+                ErrorKind::Engine
+            }
+            #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
             HostError::Graphics(_) => ErrorKind::NoGraphics,
             #[cfg(all(target_arch = "wasm32", feature = "basic"))]
             HostError::CpuGraphics(_) => ErrorKind::NoGraphics,
