@@ -42,3 +42,23 @@ pub enum RenderError {
     #[error("the GPU readback needs a frame with 8-bit RGBA or BGRA pixels, not {0:?}")]
     ReadbackFormat(wgpu::TextureFormat),
 }
+
+impl RenderError {
+    /// Whether the failure means that another graphics backend can be used.
+    pub fn can_fallback_to_cpu(&self) -> bool {
+        match self {
+            Self::BackendFallback { primary, standard } => {
+                primary.can_fallback_to_cpu() && standard.can_fallback_to_cpu()
+            }
+            Self::DeviceLost(_)
+            | Self::GpuInternal(_)
+            | Self::GpuOutOfMemory(_)
+            | Self::NoAdapter
+            | Self::RequestDevice(_)
+            | Self::CreateSurface(_)
+            | Self::SurfaceConfiguration(_)
+            | Self::UnsupportedSurface => true,
+            _ => false,
+        }
+    }
+}

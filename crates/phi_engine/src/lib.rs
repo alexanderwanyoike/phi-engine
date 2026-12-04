@@ -55,6 +55,8 @@ pub use phi_input as input;
 pub use phi_mcp as mcp;
 #[cfg(feature = "live_tools")]
 pub use phi_net as net;
+#[cfg(not(target_arch = "wasm32"))]
+pub use phi_render_cpu as render_cpu;
 pub use phi_render_wgpu as render_wgpu;
 
 /// The frame interface and the default GPU backend.

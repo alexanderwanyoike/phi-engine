@@ -1,0 +1,149 @@
+use std::{io::Cursor, path::Path, time::Duration};
+
+use cosmic_text::SwashCache;
+use phi_render::{CaptureCallback, FrameDesc, FrameRenderer, FrameStats, RenderInfo, RenderLevel};
+use phi_ui::UiFonts;
+use tiny_skia::{FilterQuality, Pixmap, PixmapPaint, Transform};
+
+use crate::{hdr_image::HdrImage, post_process, scene_2d, ui_pass, CpuRenderError};
+
+/// Draws the Basic level scene at half size and the interface at output size.
+pub struct CpuRenderer {
+    scene: HdrImage,
+    picture: Pixmap,
+    cache: SwashCache,
+    stats: FrameStats,
+}
+
+impl CpuRenderer {
+    /// Allocates the CPU renderer. A zero dimension is treated as one pixel.
+    pub fn new(width: u32, height: u32) -> Result<Self, CpuRenderError> {
+        let (width, height) = (width.max(1), height.max(1));
+        Ok(Self {
+            scene: HdrImage::new(width.div_ceil(2), height.div_ceil(2))?,
+            picture: alloc_picture(width, height)?,
+            cache: SwashCache::new(),
+            stats: FrameStats::new(RenderInfo {
+                level: RenderLevel::Basic,
+                adapter: "CPU".to_owned(),
+            }),
+        })
+    }
+
+    /// The output size in physical pixels.
+    pub fn dimensions(&self) -> (u32, u32) {
+        (self.picture.width(), self.picture.height())
+    }
+
+    /// Size of the scene buffer before scaling up.
+    pub fn scene_dimensions(&self) -> (u32, u32) {
+        (self.scene.width, self.scene.height)
+    }
+
+    /// The opaque RGBA8 picture of the last frame.
+    pub fn rgba(&self) -> &[u8] {
+        self.picture.data()
+    }
+
+    /// Updates the renderer's timing from the window host.
+    pub fn record_frame_timing(&mut self, interval: Duration, cpu_time: Duration) {
+        self.stats.record_timing(interval, cpu_time);
+    }
+
+    /// Draws the frame into the CPU picture.
+    pub fn render(
+        &mut self,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
+    ) -> Result<(), CpuRenderError> {
+        scene_2d::draw(&mut self.scene, frame)?;
+        let scene = post_process::picture(&self.scene, &frame.post)?;
+        let (width, height) = self.dimensions();
+        let scale = Transform::from_scale(
+            width as f32 / scene.width() as f32,
+            height as f32 / scene.height() as f32,
+        );
+        self.picture.draw_pixmap(
+            0,
+            0,
+            scene.as_ref(),
+            &PixmapPaint {
+                quality: FilterQuality::Bilinear,
+                ..Default::default()
+            },
+            scale,
+            None,
+        );
+        ui_pass::draw(&mut self.picture, &frame.ui, fonts, &mut self.cache)
+    }
+
+    /// Draws and encodes a PNG frame in memory.
+    pub fn render_to_png_bytes(
+        &mut self,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
+    ) -> Result<Vec<u8>, CpuRenderError> {
+        self.render(frame, fonts)?;
+        let mut bytes = Cursor::new(Vec::new());
+        self.image()?
+            .write_to(&mut bytes, image::ImageFormat::Png)?;
+        Ok(bytes.into_inner())
+    }
+
+    /// Draws a frame and saves it to a PNG file.
+    pub fn render_to_png(
+        &mut self,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
+        path: impl AsRef<Path>,
+    ) -> Result<(), CpuRenderError> {
+        self.render(frame, fonts)?;
+        self.image()?.save(path)?;
+        Ok(())
+    }
+
+    fn image(&self) -> Result<image::RgbaImage, CpuRenderError> {
+        let (width, height) = self.dimensions();
+        image::RgbaImage::from_raw(width, height, self.rgba().to_vec())
+            .ok_or(CpuRenderError::TargetSize { width, height })
+    }
+}
+
+impl FrameRenderer for CpuRenderer {
+    type Error = CpuRenderError;
+    fn level(&self) -> RenderLevel {
+        RenderLevel::Basic
+    }
+    fn resize(&mut self, width: u32, height: u32) -> Result<(), Self::Error> {
+        if width == 0 || height == 0 || self.dimensions() == (width, height) {
+            return Ok(());
+        }
+        let scene = HdrImage::new(width.div_ceil(2), height.div_ceil(2))?;
+        let picture = alloc_picture(width, height)?;
+        self.scene = scene;
+        self.picture = picture;
+        Ok(())
+    }
+    fn render(
+        &mut self,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
+    ) -> Result<(), Self::Error> {
+        Self::render(self, frame, fonts)
+    }
+    fn capture(
+        &mut self,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
+        done: CaptureCallback<Self::Error>,
+    ) {
+        done(self.render_to_png_bytes(frame, fonts));
+    }
+    fn stats(&self) -> FrameStats {
+        self.stats.clone()
+    }
+}
+
+fn alloc_picture(width: u32, height: u32) -> Result<Pixmap, CpuRenderError> {
+    Pixmap::new(width, height).ok_or(CpuRenderError::TargetSize { width, height })
+}

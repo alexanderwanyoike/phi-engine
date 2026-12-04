@@ -52,6 +52,9 @@ pub enum ProjectError {
     Rpc(#[source] std::io::Error),
     #[error(transparent)]
     Render(#[from] phi_render_wgpu::RenderError),
+    #[cfg(not(target_arch = "wasm32"))]
+    #[error(transparent)]
+    CpuRender(#[from] phi_render_cpu::CpuRenderError),
     #[error(transparent)]
     Host(#[from] crate::host_error::HostError),
     #[error("a script failed: {0}")]
@@ -257,9 +260,6 @@ impl LoadedProject {
         let settings = app.world.resource_or_default::<RenderSettings>();
         if let Some(level) = level {
             settings.level = level;
-        }
-        if settings.level == phi_render::RenderPreference::Basic {
-            return Err(phi_render_wgpu::RenderError::BasicNotAvailable.into());
         }
         Ok(app)
     }
