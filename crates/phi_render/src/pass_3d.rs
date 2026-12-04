@@ -459,3 +459,21 @@ fn packed_light_indices(light_list: &LightList) -> [u32; LIGHT_INDEX_WORDS] {
     }
     words
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Scene3DUniform;
+
+    #[test]
+    fn the_scene_uniform_has_the_size_of_the_shader_struct() {
+        let module = wgpu::naga::front::wgsl::parse_str(include_str!("shaders/pbr3d.wgsl"))
+            .expect("the 3D shader parses");
+        let (_, scene) = module
+            .global_variables
+            .iter()
+            .find(|(_, variable)| variable.name.as_deref() == Some("scene"))
+            .expect("the 3D shader has the scene uniform");
+        let size = module.types[scene.ty].inner.size(module.to_ctx());
+        assert_eq!(size as usize, std::mem::size_of::<Scene3DUniform>());
+    }
+}
