@@ -38,7 +38,7 @@ impl Instance {
         canvas: web_sys::HtmlCanvasElement,
     ) -> Result<Surface, crate::InstanceError> {
         let result =
-            canvas.get_context_with_context_options("webgl2", &Self::create_context_options());
+            canvas.get_context_with_context_options("webgl2", &self.create_context_options());
         self.create_surface_from_context(Canvas::Canvas(canvas), result)
     }
 
@@ -47,7 +47,7 @@ impl Instance {
         canvas: web_sys::OffscreenCanvas,
     ) -> Result<Surface, crate::InstanceError> {
         let result =
-            canvas.get_context_with_context_options("webgl2", &Self::create_context_options());
+            canvas.get_context_with_context_options("webgl2", &self.create_context_options());
         self.create_surface_from_context(Canvas::Offscreen(canvas), result)
     }
 
@@ -99,10 +99,23 @@ impl Instance {
         })
     }
 
-    fn create_context_options() -> js_sys::Object {
+    fn create_context_options(&self) -> js_sys::Object {
         let context_options = js_sys::Object::new();
         js_sys::Reflect::set(&context_options, &"antialias".into(), &JsValue::FALSE)
             .expect("Cannot create context options");
+        let power_preference = match self.options.webgl_power_preference {
+            wgt::PowerPreference::None => None,
+            wgt::PowerPreference::LowPower => Some("low-power"),
+            wgt::PowerPreference::HighPerformance => Some("high-performance"),
+        };
+        if let Some(power_preference) = power_preference {
+            js_sys::Reflect::set(
+                &context_options,
+                &"powerPreference".into(),
+                &power_preference.into(),
+            )
+            .expect("Cannot create context options");
+        }
         context_options
     }
 }

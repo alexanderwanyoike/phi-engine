@@ -266,6 +266,20 @@ pub struct GlBackendOptions {
     ///
     /// [`InstanceFlags::DISCARD_HAL_LABELS`]: crate::InstanceFlags::DISCARD_HAL_LABELS
     pub debug_fns: GlDebugFns,
+    /// The GPU that the WebGL2 backend asks the browser for. Only WebGL2 uses this option.
+    ///
+    /// The backend gives it to the browser as the [`powerPreference`] context attribute.
+    /// A WebGL2 context keeps the attributes that it gets when the backend makes it, in
+    /// `create_surface`. That is before `request_adapter`, so the browser cannot use
+    /// [`RequestAdapterOptions::power_preference`] to choose the GPU. To ask for the same
+    /// GPU, give the same value here and in the adapter request.
+    ///
+    /// [`PowerPreference::None`] (the default) does not set the attribute, so the browser
+    /// uses its default. The browser can ignore the attribute.
+    ///
+    /// [`powerPreference`]: https://registry.khronos.org/webgl/specs/latest/1.0/#5.2
+    /// [`RequestAdapterOptions::power_preference`]: crate::RequestAdapterOptions::power_preference
+    pub webgl_power_preference: crate::PowerPreference,
 }
 
 impl GlBackendOptions {
@@ -280,6 +294,7 @@ impl GlBackendOptions {
             gles_minor_version,
             fence_behavior: GlFenceBehavior::Normal,
             debug_fns,
+            webgl_power_preference: crate::PowerPreference::default(),
         }
     }
 
@@ -295,6 +310,7 @@ impl GlBackendOptions {
             gles_minor_version,
             fence_behavior,
             debug_fns,
+            webgl_power_preference: self.webgl_power_preference,
         }
     }
 }
