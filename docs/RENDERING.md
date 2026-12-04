@@ -140,6 +140,15 @@ The web game spike of 2026-12-02 drew a frame in 8.94 ms on the same GPU, and La
 - **Display handle**: the window renderer gives the display handle of the window to the `wgpu` instance. EGL on Wayland needs it when the instance starts. The headless renderers have no window, so their instance has no display handle.
 - **No frame from the surface**: if the window surface gives no frame (for example, it is outdated or lost), `WindowedRenderer::render` returns `RenderError::NoSurfaceFrame` with a `SurfaceFrameError`. The window host logs a warning and draws the next frame. If the window cannot be seen (`wgpu` gives `Occluded`), the renderer skips the frame with no error.
 
+### GPU Choice in the Browser
+
+A laptop with two GPUs can give a web game the weaker GPU. The page asks for the strong GPU with the `powerPreference: "high-performance"` attribute of the WebGL2 context.
+
+- **When the GPU is chosen**: the browser sets the GPU of a WebGL2 context when the page makes the context. `wgpu` makes the context in `create_surface`, before `request_adapter`. So the power preference of the adapter request comes too late for WebGL2.
+- **The option**: `GlBackendOptions::webgl_power_preference` gives the power preference to the instance. The WebGL2 back end of `wgpu` gives it to the browser when it makes the context. `WindowedRenderer::new` gives `PowerPreference::HighPerformance` to this option and to the adapter request. The desktop back ends do not use the option. On WebGPU, `wgpu` already gives the power preference of the adapter request to the browser.
+- **The patch**: `wgpu` 30 does not have the option. Phi takes `wgpu-types` and `wgpu-hal` with the option from the [Phi fork of `wgpu`](https://github.com/alexanderwanyoike/wgpu) (branch `phi/webgl-power-preference-30`, on top of the v30.0.2 tag), at a fixed commit through `[patch.crates-io]`. The comment at that table in `Cargo.toml` gives the commit, the other crates that come from it, and the steps to remove the patch when a `wgpu` release has the option. Each `wgpu` upgrade must check the patch. The owner approved this design and the fork on 2026-12-04. The change is not sent to the `wgpu` project yet.
+- **Browsers**: the attribute is a request, and the browser can ignore it. Chrome on Linux does not change the GPU for it. The real check needs a Windows or macOS laptop with two GPUs. The browser test `tests/web/powerPreference.spec.ts` checks the context attributes of the game canvas.
+
 ## Tunable Post-Process Parameters
 
 All parameters live in `PostProcessSettings`. AI agents can change them while the game runs with `render_set_post_process`:
