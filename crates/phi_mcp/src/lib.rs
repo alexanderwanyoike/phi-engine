@@ -391,7 +391,9 @@ mod tests {
             .find(|tool| tool["name"] == "render_set_environment")
             .expect("tools/list has render_set_environment");
         let properties = tool["inputSchema"]["properties"].as_object().unwrap();
-        let names: Vec<&str> = properties.keys().map(String::as_str).collect();
+        // The order of the keys depends on the preserve_order feature of serde_json.
+        let mut names: Vec<&str> = properties.keys().map(String::as_str).collect();
+        names.sort_unstable();
         assert_eq!(
             names,
             [
