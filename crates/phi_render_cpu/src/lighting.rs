@@ -58,6 +58,7 @@ impl<'a> Lighting<'a> {
         let color = self.albedo * (hemi + direct * FRAC_1_PI) + self.emissive;
         let environment = &self.frame.environment;
         let distance = self.frame.camera_3d.position.distance(position);
+        // Bevy's DistanceFog uses alpha to set the fog strength at long distances.
         let fog = 1.0 - (-distance * environment.fog_density).exp();
         color
             .lerp(self.fog, (fog * environment.fog_color.a).clamp(0.0, 1.0))
