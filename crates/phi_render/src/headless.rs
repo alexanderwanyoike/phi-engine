@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use phi_core::World;
+use phi_ui::UiStatus;
 
 use crate::pipeline_hdr::HdrPipeline;
 use crate::png_file::png_file;
@@ -61,6 +62,11 @@ impl HeadlessRenderer {
             width: w,
             height: h,
         })
+    }
+
+    /// The text error of the last frame, if the interface pass could not draw all its text.
+    pub fn ui_status(&self) -> &UiStatus {
+        self.pipeline.ui_status()
     }
 
     pub fn dimensions(&self) -> (u32, u32) {

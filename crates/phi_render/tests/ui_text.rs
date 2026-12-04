@@ -7,7 +7,7 @@ use phi_core::App;
 use phi_render::HeadlessRenderer;
 use phi_ui::{
     DrawLayer, Element, ElementId, ElementProps, LayerProps, OwnerId, TextProps, TextSize, UiColor,
-    UiDrawList, UiFonts, UiLayout, UiPlugin, UiRect, UiStatus, UiTextArea, UiTree, UiViewport,
+    UiDrawList, UiFonts, UiLayout, UiPlugin, UiRect, UiTextArea, UiTree, UiViewport,
 };
 
 const CHALK: u32 = 0xF2EEE6;
@@ -168,7 +168,7 @@ fn a_frame_without_the_fonts_draws_no_text_of_an_earlier_frame() {
 }
 
 #[test]
-fn a_text_area_with_no_shaped_text_is_a_text_error_in_the_status() {
+fn a_text_area_with_no_shaped_text_is_a_text_error_of_the_renderer() {
     let (width, height) = (320, 180);
     let mut app = text_app(width, height, &[]);
     app.world.insert_resource(UiDrawList {
@@ -184,10 +184,10 @@ fn a_text_area_with_no_shaped_text_is_a_text_error_in_the_status() {
         }],
     });
 
-    render(&mut app, width, height);
+    let mut renderer = HeadlessRenderer::new(width, height).expect("headless renderer");
+    renderer.render_to_rgba8(&mut app.world).expect("a frame");
 
-    let status = app.world.get_resource::<UiStatus>().expect("the status");
-    let error = status.text_error().unwrap_or_default();
+    let error = text_error(&renderer).unwrap_or_default();
     assert!(
         error.contains("99"),
         "no text error for element 99: {error:?}"
@@ -227,10 +227,8 @@ fn the_other_texts_of_a_layer_still_draw_when_one_text_area_has_no_shaped_text()
     );
 }
 
-fn text_error(app: &App) -> Option<String> {
-    app.world
-        .get_resource::<UiStatus>()
-        .and_then(|status| status.text_error().map(str::to_owned))
+fn text_error(renderer: &HeadlessRenderer) -> Option<String> {
+    renderer.ui_status().text_error().map(str::to_owned)
 }
 
 #[test]
@@ -246,24 +244,28 @@ fn a_frame_that_draws_all_its_text_clears_the_text_error() {
 
     app.world.insert_resource(with_unknown_text(&app));
     renderer.render_to_rgba8(&mut app.world).expect("a frame");
-    assert!(text_error(&app).is_some(), "no error for the unknown text");
+    assert!(
+        text_error(&renderer).is_some(),
+        "no error for the unknown text"
+    );
 
     app.world.insert_resource(good);
     renderer.render_to_rgba8(&mut app.world).expect("a frame");
-    assert_eq!(text_error(&app), None);
+    assert_eq!(text_error(&renderer), None);
 }
 
 #[test]
-fn text_with_no_fonts_is_a_text_error_in_the_status() {
+fn text_with_no_fonts_is_a_text_error_of_the_renderer() {
     let (width, height) = (320, 180);
     let mut app = text_app(width, height, &[TextSize::Body]);
     app.world.remove_resource::<UiFonts>();
 
-    render(&mut app, width, height);
+    let mut renderer = HeadlessRenderer::new(width, height).expect("headless renderer");
+    renderer.render_to_rgba8(&mut app.world).expect("a frame");
 
     assert!(
-        text_error(&app).is_some_and(|error| error.contains("UiFonts")),
+        text_error(&renderer).is_some_and(|error| error.contains("UiFonts")),
         "no error for the missing fonts: {:?}",
-        text_error(&app)
+        text_error(&renderer)
     );
 }

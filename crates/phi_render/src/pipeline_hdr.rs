@@ -95,6 +95,7 @@ pub struct HdrPipeline {
     upsample_pipeline: wgpu::RenderPipeline,
     post_pipeline: wgpu::RenderPipeline,
     ui_pass: UiPass,
+    ui_status: UiStatus,
 
     targets: RenderTargets,
 }
@@ -446,8 +447,14 @@ impl HdrPipeline {
             upsample_pipeline,
             post_pipeline,
             ui_pass,
+            ui_status: UiStatus::default(),
             targets,
         }
+    }
+
+    /// The text error of the last frame, if the interface pass could not draw all its text.
+    pub fn ui_status(&self) -> &UiStatus {
+        &self.ui_status
     }
 
     pub fn output_format(&self) -> wgpu::TextureFormat {
