@@ -121,11 +121,11 @@ The text pass also makes its first `TextRenderer` during initialization. [Glypho
 
 ## Frame Statistics
 
-The window host writes a `FrameStats` resource for each frame. The first frame has zero timing values. Later frames use the interval between frame starts for `fps` and the measured CPU work of the last frame for `cpu_frame_ms`. The time includes app updates, renderer work and any driver wait in that work. It excludes the explicit frame-limit wait, and does not use the clamped game time. The level, adapter name and pipeline count come from the active renderer. A new GPU device starts a new count. A window that is not drawing keeps its last sample.
+The window host writes a `FrameStats` resource after it submits a frame for presentation. The first submitted frame has zero fps because there is no interval yet. Later samples use the interval between submissions for `fps`. The CPU time covers app updates, renderer work and any driver wait before that submission. It excludes the explicit frame-limit wait and does not use the clamped game time. A skipped or failed draw keeps the last sample. The level, adapter name and pipeline count come from the active renderer. The adapter name is Unavailable when the browser does not provide it. A new GPU device starts a new count.
 
-Press F3 in the game window to turn the stats overlay on or off. It is off at startup. The overlay reads that same resource. It uses its own interface tree and layout without game element IDs or focus, and its layer is part of the `FrameDesc`. The renderer draws it above the game interface. The UI font and text scale are the same as the game's.
+Press F3 in the game window or browser canvas to turn the stats overlay on or off. It is off at startup. In a browser, Tab still moves focus out of the canvas. The overlay reads that same resource. It uses its own interface tree and layout without game element IDs or focus, and its layer is part of the `FrameDesc`. The renderer draws it above the game interface. The UI font and text scale are the same as the game's.
 
-`render.stats` returns the resource as JSON. The MCP tool is `render_stats`, and the CLI command is `phi rpc render-stats`. A headless RPC query can initialize the renderer and returns its actual level, adapter and pipeline count. A headless renderer that does not run its own frame loop has zero timing values.
+`render.stats` returns the resource as JSON and takes no parameters. The MCP tool is `render_stats`, and the CLI command is `phi rpc render-stats`. A headless RPC query can initialize the renderer and returns its actual level, adapter and pipeline count. A headless renderer that does not run its own frame loop has zero timing values.
 
 ## Light Lists
 
