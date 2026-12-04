@@ -1,7 +1,9 @@
 use std::path::{Path, PathBuf};
 
 use phi_audio::AudioStats;
-use phi_render::{with_current_frame, RenderLevel, RenderPreference, RenderSettings};
+use phi_render::{
+    headless_capture_size, with_current_frame, RenderLevel, RenderPreference, RenderSettings,
+};
 use phi_render_cpu::CpuRenderer;
 use phi_render_wgpu::HeadlessRenderer;
 use phi_script::ScriptRuntime;
@@ -73,6 +75,7 @@ pub fn run_project_with_level(
                 height,
             } = project.window_config();
             let (width, height) = size.unwrap_or((width, height));
+            let (width, height) = headless_capture_size(width, height);
             let mut app = project.build_desktop_app(true, level)?;
             // The scripts lay out their interface for the size of the picture.
             app.world

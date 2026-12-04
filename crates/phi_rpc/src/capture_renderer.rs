@@ -1,4 +1,6 @@
-use phi_render::{FrameDesc, FrameStats, RenderInfo, RenderLevel, RenderPreference};
+use phi_render::{
+    headless_capture_size, FrameDesc, FrameStats, RenderInfo, RenderLevel, RenderPreference,
+};
 use phi_render_cpu::CpuRenderer;
 use phi_render_wgpu::HeadlessRenderer;
 use phi_ui::UiFonts;
@@ -14,6 +16,7 @@ impl CaptureRenderer {
         height: u32,
         preference: RenderPreference,
     ) -> Result<Self, String> {
+        let (width, height) = headless_capture_size(width, height);
         let forced = preference.forced();
         if forced != Some(RenderLevel::Basic) {
             match HeadlessRenderer::new_with_level(width, height, forced) {
