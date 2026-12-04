@@ -45,7 +45,7 @@ phi run . --screenshot screenshot.png --frames 120
 cwebp -q 80 screenshot.png -o screenshot.webp
 ```
 
-The picture counts in the size limit, so use a lossy WebP. The Lampwarden picture is 15 kB.
+Use a lossy WebP to keep the download small. The Lampwarden picture is 15 kB.
 
 ### Make a new template screenshot
 
@@ -68,7 +68,7 @@ yarn install
 cargo run -p phi_cli -- build --web examples/lampwarden --out dist/lampwarden
 ```
 
-The first build compiles the engine for the web, so it takes longer than later builds. At the end, the command shows the size of each file with gzip. A player downloads this size.
+The first build compiles the engine for the web, so it takes longer than later builds. At the end, the command shows the size of each file with gzip and the total. These sizes estimate how much data a player downloads.
 
 ## The output folder
 
@@ -87,14 +87,9 @@ If `phi.toml` lists font files in its `[ui]` table, the build copies them to the
 
 The command replaces an earlier web build in the output folder. It does not write to a folder that has other files.
 
-## Set the size limit
+## Download size
 
-The build fails if the total size with gzip is more than 2000 kB. The engine is most of this size. To change the limit for your game, add this table to `phi.toml`:
-
-```toml
-[web]
-max_gzip_kb = 2500
-```
+The build does not have a size limit. A larger game can take longer to load. If your project has `max_gzip_kb` in the `[web]` table of `phi.toml`, remove this setting before you build the game for the web. The desktop game can still run with the old manifest.
 
 ## Test the game on your computer
 

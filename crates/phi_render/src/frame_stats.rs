@@ -6,6 +6,7 @@ use crate::{RenderInfo, RenderLevel};
 
 /// Statistics of the active renderer, with no GPU types.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct FrameStats {
     /// Frames per second, or zero before a frame interval is available.
     pub fps: f32,

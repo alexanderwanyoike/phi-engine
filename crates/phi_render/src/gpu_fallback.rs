@@ -9,6 +9,15 @@ pub(crate) enum GpuBackend {
 }
 
 impl GpuBackend {
+    pub(crate) fn can_fallback_after_failure(self, error: &RenderError, allow_gl: bool) -> bool {
+        self == Self::Primary
+            && allow_gl
+            && matches!(
+                error,
+                RenderError::DeviceLost(_) | RenderError::SurfaceConfiguration(_)
+            )
+    }
+
     pub(crate) fn mask(self) -> wgpu::Backends {
         let mask = match self {
             Self::Primary => wgpu::Backends::VULKAN | wgpu::Backends::METAL | wgpu::Backends::DX12,
@@ -27,7 +36,7 @@ where
 {
     match start(GpuBackend::Primary).await {
         Ok(renderer) => Ok(renderer),
-        Err(primary) if allow_gl => {
+        Err(primary) if allow_gl && !matches!(primary, RenderError::GpuValidation(_)) => {
             tracing::warn!(%primary, "Primary rendering backend failed; trying OpenGL");
             start(GpuBackend::OpenGl)
                 .await
@@ -68,6 +77,68 @@ mod tests {
             })
         }));
         assert_eq!(result.unwrap(), GpuBackend::OpenGl);
+    }
+
+    #[test]
+    fn failure_of_both_backends_gives_both_errors() {
+        let result = pollster::block_on(try_backends(true, |backend| {
+            std::future::ready(Err::<(), _>(match backend {
+                GpuBackend::Primary => RenderError::NoAdapter,
+                GpuBackend::OpenGl => RenderError::DeviceLost("OpenGL reset".to_string()),
+            }))
+        }));
+        assert!(
+            matches!(result, Err(RenderError::BackendFallback { primary, standard })
+            if matches!(*primary, RenderError::NoAdapter) && matches!(*standard, RenderError::DeviceLost(_)))
+        );
+    }
+
+    #[test]
+    fn a_surface_configuration_failure_tries_opengl() {
+        let result = pollster::block_on(try_backends(true, |backend| {
+            std::future::ready(match backend {
+                GpuBackend::Primary => Err(RenderError::SurfaceConfiguration(Box::new(
+                    RenderError::GpuValidation("unsupported queue family".to_string()),
+                ))),
+                GpuBackend::OpenGl => Ok(backend),
+            })
+        }));
+        assert_eq!(result.unwrap(), GpuBackend::OpenGl);
+    }
+
+    #[test]
+    fn a_validation_error_is_not_a_backend_failure() {
+        let mut attempts = Vec::new();
+        let result = pollster::block_on(try_backends(true, |backend| {
+            attempts.push(backend);
+            std::future::ready(Err::<(), _>(RenderError::GpuValidation(
+                "invalid shader".to_string(),
+            )))
+        }));
+        assert!(matches!(result, Err(RenderError::GpuValidation(_))));
+        assert_eq!(attempts, [GpuBackend::Primary]);
+    }
+
+    #[test]
+    fn a_lost_primary_device_can_try_opengl() {
+        let lost = RenderError::DeviceLost("device reset".to_string());
+        assert!(GpuBackend::Primary.can_fallback_after_failure(&lost, true));
+        assert!(!GpuBackend::Primary.can_fallback_after_failure(&lost, false));
+        assert!(!GpuBackend::OpenGl.can_fallback_after_failure(&lost, true));
+        assert!(!GpuBackend::Primary.can_fallback_after_failure(
+            &RenderError::GpuValidation("bad shader".to_string()),
+            true
+        ));
+    }
+
+    #[test]
+    fn a_surface_failure_after_device_start_can_try_opengl() {
+        let surface = RenderError::SurfaceConfiguration(Box::new(RenderError::GpuValidation(
+            "unsupported queue family".to_string(),
+        )));
+        assert!(GpuBackend::Primary.can_fallback_after_failure(&surface, true));
+        assert!(!GpuBackend::Primary.can_fallback_after_failure(&surface, false));
+        assert!(!GpuBackend::OpenGl.can_fallback_after_failure(&surface, true));
     }
 
     #[test]

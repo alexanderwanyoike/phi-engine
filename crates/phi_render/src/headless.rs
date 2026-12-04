@@ -88,7 +88,6 @@ impl HeadlessRenderer {
         });
         let output_view = output_texture.create_view(&wgpu::TextureViewDescriptor::default());
 
-        device.poll(wgpu::PollType::Poll)?;
         status.check()?;
         crate::gpu::log_adapter(adapter, &caps, "headless");
         Ok(Self {
@@ -140,11 +139,13 @@ impl HeadlessRenderer {
             });
         let readback = Readback::copy(&self.device, &mut encoder, &self.output_texture);
         self.queue.submit(Some(encoder.finish()));
+        self.status.check()?;
 
         let (tx, rx) = std::sync::mpsc::channel();
         readback.read(move |pixels| {
             let _ = tx.send(pixels);
         });
+        self.status.check()?;
         self.device.poll(wgpu::PollType::wait_indefinitely())?;
         self.status.check()?;
         rx.recv().map_err(|_| RenderError::ReadbackFailed)?

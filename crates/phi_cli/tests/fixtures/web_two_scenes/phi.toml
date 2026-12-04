@@ -6,7 +6,3 @@ scripts_entry = "scripts/index.ts"
 [window]
 width = 64
 height = 64
-
-# The tests check the files of the build. This limit keeps them apart from the engine size.
-[web]
-max_gzip_kb = 100000

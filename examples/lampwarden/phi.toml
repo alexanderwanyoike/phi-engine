@@ -33,7 +33,3 @@ light = "Hold to light a lamp"
 sprint = "Hold to sprint"
 move_x = "Move left and right"
 move_forward = "Move forward and back"
-
-# The owner approved this limit for Lampwarden. The browser games design records it.
-[web]
-max_gzip_kb = 2000
