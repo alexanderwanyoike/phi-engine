@@ -171,12 +171,12 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 self.follow_window_mode();
                 self.resize(new_size);
             }
-            // winit chooses the new size: a window keeps its size in logical pixels, and a
-            // fullscreen or maximized window keeps its size. A new size comes in a Resized event,
-            // so the interface gets the new scale now with the size of the window now.
+            // docs/RENDERING.md (High-Density Displays) gives the reason that the renderer waits
+            // for the Resized event.
             WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
                 self.metrics = self.metrics.with_scale(scale_factor);
-                self.resize(self.metrics.size);
+                self.metrics
+                    .apply_to(self.app.world.resource_or_default::<UiViewport>());
             }
             WindowEvent::Focused(focused) => self.focus.set_focused(&mut self.app.world, focused),
             WindowEvent::Occluded(occluded) => {
