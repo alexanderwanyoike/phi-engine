@@ -13,6 +13,7 @@ mod web_build;
 
 use std::path::{Path, PathBuf};
 
+use phi_engine::render::WindowMode;
 use phi_engine::{run_project, RunMode};
 use phi_mcp::McpProxy;
 use phi_rpc::{GameLock, RpcClient, RpcSession};
@@ -208,6 +209,10 @@ fn rpc_request(cmd: &str, arg: Option<&str>) -> Option<(&'static str, serde_json
                 _ => return None,
             };
             ("render.set_display", json!({ "vsync": vsync }))
+        }
+        "window-mode" => {
+            let mode: WindowMode = serde_json::from_value(json!(arg?)).ok()?;
+            ("render.set_display", json!({ "window_mode": mode }))
         }
         "frame-limit" => {
             let limit: u32 = arg?.parse().ok()?;
