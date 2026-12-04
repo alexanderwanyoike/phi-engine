@@ -28,4 +28,8 @@ wgpu = { workspace = true, features = ["default"] }
 
 # docs/adr/0004-webgl2-first-on-the-web.md gives the reason for WebGL2 in place of WebGPU.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-wgpu = { workspace = true, features = ["webgl"] }
+wgpu.workspace = true
+
+[features]
+webgl = ["wgpu/webgl"]
+webgpu = ["wgpu/webgpu"]

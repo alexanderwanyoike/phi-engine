@@ -93,7 +93,7 @@ jobs:
       - name: Clippy and tests of phi with the engine files (strict)
         run: |
           mkdir -p crates/phi_cli/web-engine
-          cp crates/phi_cli/tests/fixtures/web_engine/* crates/phi_cli/web-engine/
+          cp -r crates/phi_cli/tests/fixtures/web_engine/. crates/phi_cli/web-engine/
           cargo clippy -p phi_cli --all-targets --locked --features prebuilt-web-engine -- -D warnings
           cargo test -p phi_cli --locked --features prebuilt-web-engine
 
@@ -140,7 +140,7 @@ jobs:
         # The engine crates that build for the browser, without the live tools of phi_engine.
         run: >-
           cargo build --locked --target wasm32-unknown-unknown --no-default-features
-          -p phi_core -p phi_scene -p phi_input -p phi_audio -p phi_render -p phi_render_wgpu -p phi_script -p phi_engine
+          -p phi_core -p phi_scene -p phi_input -p phi_audio -p phi_render -p phi_render_wgpu -p phi_script -p phi_engine -p phi_web --features phi_web/webgl
       - name: Clippy for WebAssembly (strict, with the web rules)
         run: scripts/clippy-web.sh
       - uses: actions/setup-node@v4

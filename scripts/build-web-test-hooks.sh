@@ -19,7 +19,7 @@ target="$(cd "$repository" && cargo metadata --locked --format-version 1 --no-de
 # with the test_hooks feature, so that the tests run an engine that is built as the shipped one.
 # The same profile also means that only phi_engine and phi_web compile again.
 (cd "$repository" && cargo build --locked --profile web-release --target wasm32-unknown-unknown \
-  -p phi_web --features test_hooks)
+  -p phi_web --no-default-features --features webgl,test_hooks)
 wasm-bindgen --target web --no-typescript --out-dir "$out" \
   "$target/wasm32-unknown-unknown/web-release/phi_web.wasm"
 wasm-opt -Oz "$out/phi_web_bg.wasm" -o "$out/phi_web_bg.wasm"

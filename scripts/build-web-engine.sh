@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the engine files of a release phi, phi_web_bg.wasm and phi_web.js, into a folder.
+# Builds the Standard and Full engine files of a release phi into a folder.
 # docs/ARCHITECTURE.md ("Engine files") tells why and how to build phi with them.
 #
 # Usage: scripts/build-web-engine.sh <output folder>
