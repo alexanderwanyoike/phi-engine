@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use phi_core::App;
-use phi_engine::render::{DisplaySettings, FrameLimit};
+use phi_engine::render::{DisplaySettings, FrameLimit, WindowMode};
 use phi_engine::ui::UiFonts;
 use phi_engine::{LoadedProject, ProjectError};
 use phi_scene::export_scene;
@@ -157,4 +157,19 @@ fn a_project_without_a_display_table_uses_vsync_with_no_frame_limit() {
         app.world.get_resource::<DisplaySettings>(),
         Some(&DisplaySettings::default())
     );
+}
+
+#[test]
+fn the_display_table_of_phi_toml_gives_the_window_mode() {
+    let manifest = format!(
+        "{}\n[display]\nwindow_mode = \"borderless\"\n",
+        read("phi.toml")
+    );
+    let project =
+        LoadedProject::from_sources(&manifest, scenes(), BTreeMap::new(), scripts()).unwrap();
+
+    let app = project.build_app(true).unwrap();
+
+    let settings = app.world.get_resource::<DisplaySettings>().unwrap();
+    assert_eq!(settings.window_mode, WindowMode::Borderless);
 }
