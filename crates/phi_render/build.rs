@@ -31,7 +31,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             )
             .validate(&module)
             .map_err(|error| error.emit_to_string_with_path(&wgsl, &name))?;
-            fs::write(Path::new(&output).join(name), wgsl)?;
+            let path = Path::new(&output).join(name);
+            fs::write(&path, wgsl).map_err(|error| format!("{}: {error}", path.display()))?;
         }
     }
     Ok(())
