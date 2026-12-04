@@ -7,6 +7,7 @@ members = [
     "crates/phi_ui",
     "crates/phi_audio",
     "crates/phi_render",
+    "crates/phi_render_wgpu",
     "crates/phi_script",
     "crates/phi_net",
     "crates/phi_rpc",
@@ -70,6 +71,7 @@ phi_input = { path = "crates/phi_input" }
 phi_ui = { path = "crates/phi_ui" }
 phi_audio = { path = "crates/phi_audio" }
 phi_render = { path = "crates/phi_render" }
+phi_render_wgpu = { path = "crates/phi_render_wgpu" }
 phi_script = { path = "crates/phi_script" }
 phi_net = { path = "crates/phi_net" }
 phi_rpc = { path = "crates/phi_rpc" }

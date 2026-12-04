@@ -5,9 +5,10 @@ use phi_core::{App, Vec2};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
 #[cfg(feature = "live_tools")]
 use phi_render::RenderPreference;
-use phi_render::{with_frame, FrameLimit, RenderError, RenderSettings, WindowedRenderer};
+use phi_render::{with_frame, FrameLimit, FrameRenderer, RenderSettings};
 #[cfg(not(target_arch = "wasm32"))]
 use phi_render::{DisplaySettings, WindowMode};
+use phi_render_wgpu::{RenderError, WindowedRenderer};
 #[cfg(feature = "live_tools")]
 use phi_rpc::RpcTcpServer;
 use phi_ui::UiViewport;
@@ -290,7 +291,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
 
                 if let Some(renderer) = self.renderer.as_mut() {
                     let drawn = with_frame(&mut self.app.world, |frame, fonts| {
-                        renderer.render(frame, fonts)
+                        FrameRenderer::render(renderer, frame, fonts)
                     });
                     if drawn.is_ok() {
                         self.last_cpu_time = Some(now.elapsed());

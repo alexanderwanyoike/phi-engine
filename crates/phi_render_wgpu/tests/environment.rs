@@ -4,7 +4,8 @@ mod common;
 
 use common::Picture;
 use phi_core::{Color, Transform3D, Vec3, World};
-use phi_render::{FrameDesc, HeadlessRenderer};
+use phi_render::FrameDesc;
+use phi_render_wgpu::HeadlessRenderer;
 use phi_scene::{
     Camera3D, DirectionalLight, Environment, Material3D, Mesh3D, MeshShape3D, PostProcessSettings,
 };

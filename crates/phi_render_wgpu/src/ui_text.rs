@@ -4,7 +4,7 @@ use glyphon::{
 use phi_ui::{UiColor, UiFonts};
 
 use crate::ui_text_error::UiTextError;
-use crate::UiFrameDesc;
+use phi_render::UiFrameDesc;
 
 /// Draws the text of the interface layers with `glyphon`. Each layer has its own text renderer,
 /// so that the shapes of a later layer draw over the text of an earlier layer.

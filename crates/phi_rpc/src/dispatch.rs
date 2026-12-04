@@ -1,9 +1,10 @@
 use phi_core::{App, Time};
 use phi_input::InputState;
 use phi_render::{
-    with_current_frame, DisplayPatch, DisplaySettings, FrameStats, HeadlessRenderer, RenderError,
-    RenderInfo, RenderPreference, RenderSettings,
+    with_current_frame, DisplayPatch, DisplaySettings, FrameStats, RenderInfo, RenderPreference,
+    RenderSettings,
 };
+use phi_render_wgpu::{HeadlessRenderer, RenderError};
 use phi_scene::{
     apply_scene_command, export_scene, load_scene_into_world, snapshot_entities, Camera2D,
     Camera3D, Environment, EnvironmentPatch, PostProcessPatch, PostProcessSettings, ProjectPath,

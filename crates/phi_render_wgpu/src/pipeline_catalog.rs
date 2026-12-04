@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::RenderLevel;
+use phi_render::RenderLevel;
 
 #[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
 pub(crate) enum PipelinePass {

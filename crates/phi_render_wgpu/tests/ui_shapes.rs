@@ -4,7 +4,8 @@ mod common;
 
 use common::Picture;
 use phi_core::World;
-use phi_render::{FrameDesc, HeadlessRenderer};
+use phi_render::FrameDesc;
+use phi_render_wgpu::HeadlessRenderer;
 use phi_ui::{DrawLayer, ElementId, ShapeKind, UiColor, UiDrawList, UiRect, UiShape};
 
 const WIDTH: u32 = 320;

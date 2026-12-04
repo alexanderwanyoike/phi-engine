@@ -1,0 +1,130 @@
+//! The wgpu backend for the Full and Standard rendering levels.
+
+mod device_status;
+mod engine_shaders;
+mod gpu;
+#[cfg(not(target_arch = "wasm32"))]
+mod gpu_fallback;
+mod headless;
+mod light_list;
+mod mesh_gen;
+mod pass_3d;
+mod pipeline_catalog;
+mod pipeline_hdr;
+mod png_file;
+mod present_mode;
+mod readback;
+mod render_caps;
+mod render_error;
+mod surface_formats;
+mod surface_frame;
+mod surface_frame_error;
+mod ui_pass;
+mod ui_screen_uniform;
+mod ui_shape_instance;
+mod ui_target;
+mod ui_text;
+mod ui_text_error;
+mod windowed;
+mod windowed_frame_renderer;
+
+pub use headless::HeadlessRenderer;
+pub use light_list::{LightList, MAX_FRAME_POINT_LIGHTS, MAX_MESH_POINT_LIGHTS};
+pub use pipeline_hdr::HdrPipeline;
+pub use render_caps::RenderCaps;
+pub use render_error::RenderError;
+pub use surface_frame_error::SurfaceFrameError;
+pub use windowed::WindowedRenderer;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use phi_core::{Color, Transform2D, Transform3D, Vec3, World};
+    use phi_render::FrameDesc;
+    use phi_scene::{
+        Camera2D, Camera3D, DirectionalLight, Material3D, Mesh3D, MeshShape3D, PointLight,
+        PostProcessSettings, Shape2D, Sprite2D,
+    };
+
+    #[test]
+    fn headless_2d_hdr_bloom_render_produces_vibrant_pixels() {
+        let mut world = World::new();
+        world.insert_resource(Camera2D::default());
+        world.insert_resource(PostProcessSettings::default());
+
+        let e = world.spawn();
+        world.insert_component(e, Transform2D::from_xy(0.0, 0.0).with_scale(2.5, 2.5));
+        world.insert_component(e, Sprite2D::neon(Color::NEON_CYAN, 3.2, Shape2D::Circle));
+
+        let mut renderer = HeadlessRenderer::new(320, 180).expect("headless wgpu init");
+        let pixels = renderer
+            .render_to_rgba8(&FrameDesc::extract(&world), None)
+            .expect("render 2d frame");
+        assert_eq!(pixels.len(), 320 * 180 * 4);
+
+        let center_idx = ((90 * 320) + 160) * 4;
+        let (r, g, b) = (
+            pixels[center_idx],
+            pixels[center_idx + 1],
+            pixels[center_idx + 2],
+        );
+        assert!(
+            g > 180 && b > 180,
+            "expected glowing cyan center, got ({r},{g},{b})"
+        );
+    }
+
+    #[test]
+    fn a_screenshot_is_not_png_data_in_a_file_with_a_different_type() {
+        let mut world = World::new();
+        world.insert_resource(Camera2D::default());
+        world.insert_resource(PostProcessSettings::default());
+        let mut renderer = HeadlessRenderer::new(32, 32).expect("headless wgpu init");
+        let path = std::env::temp_dir().join(format!("phi-screenshot-{}.jpg", std::process::id()));
+        assert!(renderer
+            .render_to_png(&FrameDesc::extract(&world), None, &path)
+            .is_err());
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn headless_3d_pbr_bloom_render_produces_lit_scene() {
+        let mut world = World::new();
+        world.insert_resource(Camera3D {
+            position: Vec3::new(0.0, 2.5, 6.0),
+            target: Vec3::new(0.0, 0.5, 0.0),
+            ..Default::default()
+        });
+        world.insert_resource(DirectionalLight::default());
+        world.insert_resource(PostProcessSettings::default());
+
+        let orb = world.spawn();
+        world.insert_component(
+            orb,
+            Transform3D::from_xyz(0.0, 0.5, 0.0).with_uniform_scale(2.0),
+        );
+        world.insert_component(
+            orb,
+            Mesh3D::new(
+                MeshShape3D::Sphere,
+                Material3D::emissive(Color::NEON_MAGENTA, 3.2),
+            ),
+        );
+        world.insert_component(orb, PointLight::new(Color::NEON_MAGENTA, 8.0, 14.0));
+
+        let mut renderer = HeadlessRenderer::new(320, 180).expect("headless wgpu init");
+        let pixels = renderer
+            .render_to_rgba8(&FrameDesc::extract(&world), None)
+            .expect("render 3d frame");
+        let center_idx = ((90 * 320) + 160) * 4;
+        let (r, g, b) = (
+            pixels[center_idx],
+            pixels[center_idx + 1],
+            pixels[center_idx + 2],
+        );
+        assert!(
+            r > 180 && b > 120,
+            "expected glowing magenta 3D orb in center, got ({r},{g},{b})"
+        );
+    }
+}

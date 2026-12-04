@@ -1,5 +1,7 @@
 use crate::engine_shaders::EngineShaders;
-use crate::{RenderError, RenderLevel};
+use phi_render::{FrameDesc, RenderLevel};
+
+use crate::RenderError;
 use bytemuck::{Pod, Zeroable};
 use phi_ui::{UiFonts, UiStatus};
 use wgpu::util::DeviceExt;
@@ -9,7 +11,6 @@ use crate::pipeline_catalog::{PipelineCatalog, PipelinePass};
 use crate::ui_pass::UiPass;
 use crate::ui_target::UiTarget;
 use crate::ui_text_error::UiTextError;
-use crate::FrameDesc;
 
 pub const HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const FULL_BLOOM_MIP_COUNT: usize = 5;

@@ -1,7 +1,8 @@
 //! Render the Standard scene both directly and with bloom.
 
 use phi_core::{Color, Transform2D, World};
-use phi_render::{FrameDesc, HeadlessRenderer, RenderLevel};
+use phi_render::{FrameDesc, RenderLevel};
+use phi_render_wgpu::HeadlessRenderer;
 use phi_scene::{Camera2D, PostProcessSettings, Shape2D, Sprite2D};
 
 #[test]

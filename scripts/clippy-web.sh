@@ -11,7 +11,7 @@ cd "$repository"
 
 export CLIPPY_CONF_DIR="$repository/scripts/clippy-web"
 cargo clippy --locked --target wasm32-unknown-unknown --no-default-features \
-  -p phi_core -p phi_scene -p phi_input -p phi_audio -p phi_render -p phi_script -p phi_engine \
+  -p phi_core -p phi_scene -p phi_input -p phi_audio -p phi_render -p phi_render_wgpu -p phi_script -p phi_engine \
   -p phi_web \
   -- -D warnings
 

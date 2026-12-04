@@ -1,4 +1,6 @@
-use crate::{RenderError, RenderLevel};
+use phi_render::RenderLevel;
+
+use crate::RenderError;
 
 pub(crate) struct EngineShaders {
     pub(crate) level: RenderLevel,

@@ -1,7 +1,8 @@
 //! Headless pictures of a mesh and the point lights of its light list.
 
 use phi_core::{Color, Transform3D, Vec3, World};
-use phi_render::{FrameDesc, HeadlessRenderer, PointLightDesc};
+use phi_render::{FrameDesc, PointLightDesc};
+use phi_render_wgpu::HeadlessRenderer;
 use phi_scene::{Camera3D, DirectionalLight, Material3D, Mesh3D, MeshShape3D};
 
 const WIDTH: u32 = 160;

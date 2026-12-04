@@ -18,9 +18,8 @@ pub struct UiFrameDesc {
 }
 
 impl UiFrameDesc {
-    pub(crate) fn layers(
-        &self,
-    ) -> impl Iterator<Item = (&DrawLayer, &HashMap<ElementId, Arc<Buffer>>)> {
+    /// Layers in draw order and the shaped text in each layer's namespace.
+    pub fn layers(&self) -> impl Iterator<Item = (&DrawLayer, &HashMap<ElementId, Arc<Buffer>>)> {
         self.draw_list
             .layers
             .iter()

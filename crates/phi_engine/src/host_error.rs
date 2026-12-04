@@ -1,4 +1,4 @@
-use phi_render::RenderError;
+use phi_render_wgpu::RenderError;
 use thiserror::Error;
 use winit::error::EventLoopError;
 
