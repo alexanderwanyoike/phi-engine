@@ -427,6 +427,10 @@ test('with reduced motion, nothing on the page moves before Play', async ({ page
   await page.goto(LOADER);
   await expect(playButton(page)).toBeVisible();
   await expectScreenshot(page);
+  await screenshot(page).evaluate((image: HTMLImageElement) => image.decode());
+  await page.waitForFunction(
+    () => performance.getEntriesByName('first-contentful-paint').length > 0,
+  );
 
   const before = await page.screenshot();
   await waitFrames(page, 30);
