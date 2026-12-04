@@ -60,10 +60,18 @@ impl HeadlessRenderer {
         forced: Option<RenderLevel>,
         backends: wgpu::Backends,
     ) -> Result<Self, RenderError> {
+        let adapter = crate::gpu::headless_adapter(backends).ok_or(RenderError::NoAdapter)?;
+        Self::new_with_adapter(width, height, forced, adapter)
+    }
+
+    fn new_with_adapter(
+        width: u32,
+        height: u32,
+        forced: Option<RenderLevel>,
+        adapter: &wgpu::Adapter,
+    ) -> Result<Self, RenderError> {
         let w = width.max(Self::MIN_SIDE);
         let h = height.max(Self::MIN_SIDE);
-        let adapter = crate::gpu::headless_adapter(backends).ok_or(RenderError::NoAdapter)?;
-
         let caps = RenderCaps::from_adapter(adapter, forced)?;
 
         let (device, queue) = pollster::block_on(

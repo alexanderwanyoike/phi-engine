@@ -29,12 +29,15 @@ fn basic_matches_reference_images() {
 
 #[test]
 fn full_and_standard_match_reference_images() {
+    let Some(adapter) = screenshot_adapter() else {
+        return;
+    };
     let mut failures = Vec::new();
     for (name, level) in [
         ("full", RenderLevel::Full),
         ("standard", RenderLevel::Standard),
     ] {
-        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level))
+        let mut renderer = HeadlessRenderer::new_with_adapter(WIDTH, HEIGHT, Some(level), &adapter)
             .expect("headless GPU renderer");
         assert_eq!(renderer.caps().level, level);
         for (scene, frame) in scenes() {
@@ -45,6 +48,57 @@ fn full_and_standard_match_reference_images() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+fn screenshot_adapter() -> Option<wgpu::Adapter> {
+    let adapter = if cfg!(target_os = "windows") {
+        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+        descriptor.backends = wgpu::Backends::DX12;
+        let instance = wgpu::Instance::new(descriptor);
+        let mut options = crate::gpu::preferred_adapter_options(None);
+        options.force_fallback_adapter = true;
+        let adapter = pollster::block_on(instance.request_adapter(&options))
+            .expect("Windows screenshot tests need the DX12 WARP adapter");
+        assert_eq!(adapter.get_info().device_type, wgpu::DeviceType::Cpu);
+        assert_eq!(adapter.get_info().backend, wgpu::Backend::Dx12);
+        adapter
+    } else {
+        let primary = if cfg!(target_os = "macos") {
+            wgpu::Backends::METAL
+        } else {
+            crate::gpu_fallback::GpuBackend::Primary.mask()
+        };
+        match crate::gpu::headless_adapter(primary) {
+            Some(adapter) => adapter.clone(),
+            None if cfg!(target_os = "macos") => {
+                println!("Metal has no adapter. Only Basic screenshot checks run on this host.");
+                return None;
+            }
+            None => panic!("screenshot tests need a primary GPU adapter"),
+        }
+    };
+    let info = adapter.get_info();
+    if cfg!(target_os = "macos") {
+        assert_eq!(info.backend, wgpu::Backend::Metal);
+        if let Err(error) = pollster::block_on(adapter.request_device(&Default::default())) {
+            println!("Metal could not open a default device: {error}. Only Basic screenshot checks run on this host.");
+            return None;
+        }
+    }
+    if cfg!(target_os = "linux") && std::env::var_os("PHI_SCREENSHOT_REQUIRE_LAVAPIPE").is_some() {
+        assert_eq!(info.backend, wgpu::Backend::Vulkan);
+        assert_eq!(info.device_type, wgpu::DeviceType::Cpu);
+        assert!(
+            info.name.contains("llvmpipe"),
+            "expected lavapipe, got {}",
+            info.name
+        );
+    }
+    println!(
+        "Screenshot adapter: {} ({:?}, {:?})",
+        info.name, info.backend, info.device_type
+    );
+    Some(adapter)
 }
 
 fn compare(level: &str, scene: &str, pixels: Vec<u8>, failures: &mut Vec<String>) {
