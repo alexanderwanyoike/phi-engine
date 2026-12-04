@@ -47,6 +47,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_hidden_adapter_name_is_reported_as_unavailable() {
+        let stats = FrameStats::new(RenderInfo {
+            level: RenderLevel::Full,
+            adapter: String::new(),
+        });
+        assert_eq!(stats.adapter, "Unavailable");
+    }
+
+    #[test]
     fn timing_uses_the_frame_interval_and_cpu_work_not_game_time() {
         let mut stats = FrameStats::new(RenderInfo {
             level: RenderLevel::Standard,
