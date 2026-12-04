@@ -110,3 +110,43 @@ fn draw_clipped_triangle(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use glam::Vec4;
+    use phi_core::{Color, World};
+    use phi_render::{FrameDesc, LightList};
+    use phi_scene::Material3D;
+
+    use super::*;
+
+    #[test]
+    fn adjacent_triangles_cover_their_shared_edge() {
+        let mut scene = HdrImage::new(100, 100).expect("100 by 100 scene must fit");
+        let mut depth = vec![f32::INFINITY; scene.pixels.len()];
+        let frame = FrameDesc::extract(&World::new());
+        let lights = LightList::default();
+        let material = Material3D::emissive(Color::WHITE, 1.0);
+        let lighting = Lighting::new(&frame, &lights, &material);
+        let vertex = |x, y| ClipVertex {
+            clip: Vec4::new(x, y, 0.5, 1.0),
+            position: Vec3::ZERO,
+            normal: Vec3::Y,
+        };
+        let a = vertex(-0.7864881, 0.9864881);
+        let b = vertex(0.8075377, -0.6075377);
+
+        draw_triangle(&mut scene, &mut depth, [a, b, vertex(0.9, 0.9)], &lighting);
+        draw_triangle(
+            &mut scene,
+            &mut depth,
+            [b, a, vertex(-0.9, -0.9)],
+            &lighting,
+        );
+
+        assert!(
+            scene.at(54, 44).x > 0.0,
+            "one of the triangles must cover pixel (54, 44) on their shared edge"
+        );
+    }
+}
