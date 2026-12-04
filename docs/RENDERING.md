@@ -132,7 +132,7 @@ The web game spike of 2026-12-02 drew a frame in 8.94 ms on the same GPU, and La
 
 `WindowedRenderer::new` is `async`. A browser page must not block while it waits for the GPU adapter and device. The desktop window host waits for the renderer with `pollster::block_on`.
 
-- **Limits**: each renderer asks for `Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits())`, with four color attachments. WebGL2 guarantees four, and Chromium with SwiftShader gives six. [ADR 0004](adr/0004-webgl2-first-on-the-web.md) gives the reason for the WebGL2 base. The texture sizes come from the adapter, so a large window or canvas is not limited to 2048 pixels.
+- **Limits**: each renderer asks for `Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits())`. These defaults ask for four color attachments. WebGL2 guarantees four, and Chromium with SwiftShader gives six. [ADR 0004](adr/0004-webgl2-first-on-the-web.md) gives the reason for the WebGL2 base. The texture sizes come from the adapter, so a large window or canvas is not limited to 2048 pixels.
 - **sRGB output**: the renderer uses an sRGB surface format when the surface has one. If the surface has no sRGB format (a WebGPU canvas), the renderer adds the sRGB form of the format to `view_formats` and draws through an sRGB view. Without this view, the picture is too dark.
 - **Web back end**: the web build uses the `wgpu` `webgl` feature and not `webgpu`. [ADR 0004](adr/0004-webgl2-first-on-the-web.md) gives the reason.
 - **Display handle**: the window renderer gives the display handle of the window to the `wgpu` instance. EGL on Wayland needs it when the instance starts. The headless renderers have no window, so their instance has no display handle.
