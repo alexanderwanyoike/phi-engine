@@ -94,7 +94,7 @@ flowchart LR
 - **Intensity 0**: a light with intensity 0 is in no list. Thus a game can turn a light off with intensity 0, and the light costs nothing.
 - **Limits**: the 3D pass sends the first 256 point lights of the frame to the GPU (`MAX_FRAME_POINT_LIGHTS`). They use 8 KiB of the scene uniform buffer, and WebGL2 gives 16 KiB. A mesh gets the first 16 lights that reach it, in the order of the frame (`MAX_MESH_POINT_LIGHTS`). Godot also keeps the first lights of each object, 8 by default.
 - **GPU data**: each mesh instance has its light count and 16 light indices of 8 bits in one `vec4<u32>`. The fragment shader gets them as flat values (`pbr3d.wgsl` gives the sampling).
-- **Look**: a scene in which each mesh gets 16 lights or fewer looks the same as before, because a light that does not reach a mesh gave it no light before. The tests in `crates/phi_render/tests/light_list.rs` check the lists with no GPU.
+- **Look**: a scene with 16 point lights or fewer looks the same as with the pass that sent the first 16 lights to each mesh, because a light that does not reach a mesh gives it no light. The tests in `crates/phi_render/tests/light_list.rs` check the lists with no GPU.
 
 ## Interface Pass
 

@@ -451,7 +451,7 @@ impl Pass3D {
     }
 }
 
-// Godot Engine 4.4-stable (MIT) gives each draw the indices of its lights. See THIRD_PARTY.md.
+// The design comes from Godot Engine 4.4-stable (MIT). See THIRD_PARTY.md.
 fn packed_light_indices(light_list: &LightList) -> [u32; LIGHT_INDEX_WORDS] {
     let mut words = [0; LIGHT_INDEX_WORDS];
     for (i, &index) in light_list.indices().iter().enumerate() {
