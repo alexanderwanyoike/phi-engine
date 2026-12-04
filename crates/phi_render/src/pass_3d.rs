@@ -1,3 +1,4 @@
+use crate::engine_shaders::EngineShaders;
 use std::collections::HashMap;
 
 use bytemuck::{Pod, Zeroable};
@@ -80,7 +81,7 @@ pub struct Pass3D {
 }
 
 impl Pass3D {
-    pub fn new(device: &wgpu::Device) -> Self {
+    pub fn new(device: &wgpu::Device, shaders: &EngineShaders) -> Self {
         let sky_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("phi_sky3d_buf"),
             size: std::mem::size_of::<SkyUniform>() as u64,
@@ -113,9 +114,7 @@ impl Pass3D {
 
         let sky_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("phi_sky3d_shader"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/sky3d-standard.wgsl")).into(),
-            ),
+            source: wgpu::ShaderSource::Wgsl(shaders.sky3d.into()),
         });
 
         let sky_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -188,9 +187,7 @@ impl Pass3D {
 
         let pbr_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("phi_pbr3d_shader"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/pbr3d-standard.wgsl")).into(),
-            ),
+            source: wgpu::ShaderSource::Wgsl(shaders.pbr3d.into()),
         });
 
         let pbr_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {

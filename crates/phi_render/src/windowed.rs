@@ -81,7 +81,14 @@ impl WindowedRenderer {
         };
         surface.configure(&device, &config);
 
-        let pipeline = HdrPipeline::new(&device, &queue, formats.view, width, height);
+        let pipeline = HdrPipeline::new_with_level(
+            &device,
+            &queue,
+            formats.view,
+            width,
+            height,
+            render_caps.level,
+        )?;
         Ok(Self {
             caps: render_caps,
             surface,

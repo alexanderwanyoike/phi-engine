@@ -1,3 +1,5 @@
+use crate::engine_shaders::EngineShaders;
+use crate::{RenderError, RenderLevel};
 use bytemuck::{Pod, Zeroable};
 use phi_ui::{UiFonts, UiStatus};
 use wgpu::util::DeviceExt;
@@ -108,6 +110,42 @@ impl HdrPipeline {
         width: u32,
         height: u32,
     ) -> Self {
+        Self::new_with_shaders(
+            device,
+            queue,
+            output_format,
+            width,
+            height,
+            EngineShaders::STANDARD,
+        )
+    }
+
+    pub(crate) fn new_with_level(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        output_format: wgpu::TextureFormat,
+        width: u32,
+        height: u32,
+        level: RenderLevel,
+    ) -> Result<Self, RenderError> {
+        Ok(Self::new_with_shaders(
+            device,
+            queue,
+            output_format,
+            width,
+            height,
+            EngineShaders::for_level(level)?,
+        ))
+    }
+
+    fn new_with_shaders(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        output_format: wgpu::TextureFormat,
+        width: u32,
+        height: u32,
+        shaders: EngineShaders,
+    ) -> Self {
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("phi_linear_sampler"),
             address_mode_u: wgpu::AddressMode::ClampToEdge,
@@ -119,7 +157,7 @@ impl HdrPipeline {
             ..Default::default()
         });
 
-        let pass_3d = Pass3D::new(device);
+        let pass_3d = Pass3D::new(device, &shaders);
 
         let cam_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("phi_camera_buf"),
@@ -252,27 +290,19 @@ impl HdrPipeline {
 
         let grid_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("phi_grid_shader"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/grid-standard.wgsl")).into(),
-            ),
+            source: wgpu::ShaderSource::Wgsl(shaders.grid.into()),
         });
         let sprite_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("phi_sprite_shader"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/sprite2d-standard.wgsl")).into(),
-            ),
+            source: wgpu::ShaderSource::Wgsl(shaders.sprite2d.into()),
         });
         let bloom_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("phi_bloom_shader"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/bloom-standard.wgsl")).into(),
-            ),
+            source: wgpu::ShaderSource::Wgsl(shaders.bloom.into()),
         });
         let post_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("phi_post_shader"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/postprocess-standard.wgsl")).into(),
-            ),
+            source: wgpu::ShaderSource::Wgsl(shaders.postprocess.into()),
         });
         let scene_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_scene_layout"),
@@ -426,7 +456,7 @@ impl HdrPipeline {
             cache: None,
         });
 
-        let ui_pass = UiPass::new(device, queue, output_format);
+        let ui_pass = UiPass::new(device, queue, output_format, &shaders);
 
         let targets = Self::create_targets(
             device,

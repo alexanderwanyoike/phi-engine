@@ -44,7 +44,7 @@ impl HeadlessRenderer {
         )?;
 
         let format = wgpu::TextureFormat::Rgba8UnormSrgb;
-        let pipeline = HdrPipeline::new(&device, &queue, format, w, h);
+        let pipeline = HdrPipeline::new_with_level(&device, &queue, format, w, h, caps.level)?;
 
         let output_texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("phi_headless_output"),

@@ -1,3 +1,4 @@
+use crate::engine_shaders::EngineShaders;
 use phi_ui::{UiDrawList, UiFonts};
 
 use crate::ui_screen_uniform::UiScreenUniform;
@@ -23,6 +24,7 @@ impl UiPass {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         output_format: wgpu::TextureFormat,
+        shaders: &EngineShaders,
     ) -> Self {
         let screen_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("phi_ui_screen"),
@@ -54,9 +56,7 @@ impl UiPass {
 
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("phi_ui_shapes_shader"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/ui_shapes-standard.wgsl")).into(),
-            ),
+            source: wgpu::ShaderSource::Wgsl(shaders.ui_shapes.into()),
         });
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_ui_layout"),

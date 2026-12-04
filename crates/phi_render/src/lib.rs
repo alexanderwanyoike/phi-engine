@@ -6,6 +6,7 @@ mod camera_2d_desc;
 mod camera_3d_desc;
 mod display_patch;
 mod display_settings;
+mod engine_shaders;
 mod extract;
 mod frame_desc;
 mod frame_limit;
