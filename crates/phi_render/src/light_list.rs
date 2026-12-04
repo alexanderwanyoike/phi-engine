@@ -34,11 +34,11 @@ impl LightList {
                 let mut list = Self::default();
                 let reaching = lights
                     .iter()
-                    .enumerate()
-                    .filter(|(_, light)| light.intensity != 0.0 && reaches(light, min, max))
+                    .zip(0..=u8::MAX)
+                    .filter(|(light, _)| light.intensity != 0.0 && reaches(light, min, max))
                     .take(MAX_MESH_POINT_LIGHTS);
-                for (index, _) in reaching {
-                    list.indices[usize::from(list.len)] = index as u8;
+                for (_, index) in reaching {
+                    list.indices[usize::from(list.len)] = index;
                     list.len += 1;
                 }
                 list
