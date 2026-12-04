@@ -6,6 +6,7 @@ use crate::pipeline_hdr::HdrPipeline;
 use crate::png_file::png_file;
 use crate::readback::Readback;
 use crate::surface_formats::SurfaceFormats;
+use crate::surface_frame::surface_frame;
 use crate::RenderError;
 
 /// Interactive windowed renderer backed by `winit` + `wgpu`.
@@ -92,11 +93,7 @@ impl WindowedRenderer {
     }
 
     pub fn render(&mut self, world: &mut World) -> Result<(), RenderError> {
-        let frame = match self.surface.get_current_texture() {
-            wgpu::CurrentSurfaceTexture::Success(frame)
-            | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
-            other => return Err(RenderError::NoSurfaceFrame(other)),
-        };
+        let frame = surface_frame(self.surface.get_current_texture())?;
         let view = frame.texture.create_view(&wgpu::TextureViewDescriptor {
             format: Some(self.formats.view),
             ..Default::default()
