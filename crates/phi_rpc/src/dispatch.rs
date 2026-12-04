@@ -42,8 +42,7 @@ fn object_params(params: Value) -> Value {
 
 /// Stateful dispatcher executing Phi Engine's native JSON-RPC methods against an `App`.
 pub struct RpcDispatcher {
-    renderer: Option<HeadlessRenderer>,
-    capture_preference: Option<RenderPreference>,
+    renderer: Option<(RenderPreference, HeadlessRenderer)>,
     owns_render_info: bool,
     capture_width: u32,
     capture_height: u32,
@@ -54,7 +53,6 @@ impl RpcDispatcher {
     pub fn new(capture_width: u32, capture_height: u32, project: ProjectFolder) -> Self {
         Self {
             renderer: None,
-            capture_preference: None,
             owns_render_info: false,
             capture_width,
             capture_height,
@@ -66,17 +64,23 @@ impl RpcDispatcher {
         &mut self,
         preference: RenderPreference,
     ) -> Result<&mut HeadlessRenderer, String> {
-        if self.capture_preference != Some(preference) {
-            let r = HeadlessRenderer::new_with_level(
-                self.capture_width,
-                self.capture_height,
-                preference.forced(),
-            )
-            .map_err(|e| e.to_string())?;
-            self.renderer = Some(r);
-            self.capture_preference = Some(preference);
-        }
-        Ok(self.renderer.as_mut().expect("renderer just initialized"))
+        let entry = match self.renderer.take() {
+            Some((current, renderer)) if current == preference => (current, renderer),
+            previous => {
+                match HeadlessRenderer::new_with_level(
+                    self.capture_width,
+                    self.capture_height,
+                    preference.forced(),
+                ) {
+                    Ok(renderer) => (preference, renderer),
+                    Err(error) => {
+                        self.renderer = previous;
+                        return Err(error.to_string());
+                    }
+                }
+            }
+        };
+        Ok(&mut self.renderer.insert(entry).1)
     }
 
     fn render_level(&mut self, app: &mut App, args: RenderLevelArgs) -> Result<Value, String> {
