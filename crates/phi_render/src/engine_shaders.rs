@@ -37,3 +37,25 @@ impl EngineShaders {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn selects_the_shader_set_for_the_gpu_level() {
+        let full = EngineShaders::for_level(RenderLevel::Full).unwrap();
+        let standard = EngineShaders::for_level(RenderLevel::Standard).unwrap();
+        assert_eq!(full.level, RenderLevel::Full);
+        assert_eq!(standard.level, RenderLevel::Standard);
+        assert_eq!(
+            full.pbr3d,
+            include_str!(concat!(env!("OUT_DIR"), "/pbr3d-full.wgsl"))
+        );
+        assert_eq!(
+            standard.pbr3d,
+            include_str!(concat!(env!("OUT_DIR"), "/pbr3d-standard.wgsl"))
+        );
+        assert!(EngineShaders::for_level(RenderLevel::Basic).is_err());
+    }
+}
