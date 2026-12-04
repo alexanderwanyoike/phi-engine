@@ -22,6 +22,15 @@ fn default_capture_name() -> String {
     "viewport.png".to_string()
 }
 
+/// A request with no params can still use the default of each value.
+fn object_params(params: Value) -> Value {
+    if params.is_null() {
+        json!({})
+    } else {
+        params
+    }
+}
+
 /// Stateful dispatcher executing Phi Engine's native JSON-RPC methods against an `App`.
 pub struct RpcDispatcher {
     renderer: Option<HeadlessRenderer>,
@@ -147,7 +156,7 @@ impl RpcDispatcher {
                 serde_json::to_value(res).map_err(|e| e.to_string())
             }
             "render.set_display" => {
-                let params = if params.is_null() { json!({}) } else { params };
+                let params = object_params(params);
                 let patch: DisplayPatch = serde_json::from_value(params)
                     .map_err(|e| format!("invalid display settings: {e}"))?;
                 let settings = app.world.resource_or_default::<DisplaySettings>();
@@ -155,7 +164,7 @@ impl RpcDispatcher {
                 serde_json::to_value(*settings).map_err(|e| e.to_string())
             }
             "render.capture" => {
-                let params = if params.is_null() { json!({}) } else { params };
+                let params = object_params(params);
                 let args: CaptureArgs = serde_json::from_value(params)
                     .map_err(|e| format!("invalid capture args: {e}"))?;
                 let renderer = self.ensure_renderer()?;
