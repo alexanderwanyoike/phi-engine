@@ -228,10 +228,20 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     self.frames.set_visible(!occluded, window.as_ref());
                 }
             }
-            WindowEvent::KeyboardInput { event, .. } => {
+            WindowEvent::KeyboardInput {
+                event,
+                is_synthetic,
+                ..
+            } => {
                 if let PhysicalKey::Code(code) = event.physical_key {
                     let pressed = event.state == ElementState::Pressed;
-                    key_input(&mut self.app.world, code, pressed, event.repeat);
+                    key_input(
+                        &mut self.app.world,
+                        code,
+                        pressed,
+                        event.repeat,
+                        is_synthetic,
+                    );
                 }
             }
             WindowEvent::MouseInput { state, button, .. } => {
