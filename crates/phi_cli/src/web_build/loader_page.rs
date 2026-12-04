@@ -6,6 +6,7 @@ use super::web_build_error::WebBuildError;
 
 const PAGE: &str = include_str!("../../web/index.html");
 const SCRIPT: &str = include_str!("../../web/loader.js");
+const RENDER_LEVEL: &str = include_str!("../../web/render-level.js");
 const STYLE: &str = include_str!("../../web/loader.css");
 
 /// Writes the loader page with the name and the controls of the game, and its script and style.
@@ -15,6 +16,7 @@ pub fn write_loader_page(
 ) -> Result<(), WebBuildError> {
     out.write("index.html", page(manifest))?;
     out.write("loader.js", SCRIPT)?;
+    out.write("render-level.js", RENDER_LEVEL)?;
     out.write("loader.css", STYLE)
 }
 
