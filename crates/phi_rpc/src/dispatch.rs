@@ -247,7 +247,15 @@ impl RpcDispatcher {
                     .map_err(|error| format!("invalid render level: {error}"))?;
                 self.render_level(app, args)
             }
-            "render.stats" => self.render_stats(app),
+            "render.stats" => {
+                if !object_params(params)
+                    .as_object()
+                    .is_some_and(serde_json::Map::is_empty)
+                {
+                    return Err("render.stats expects no parameters".to_owned());
+                }
+                self.render_stats(app)
+            }
             "render.capture" => {
                 let params = object_params(params);
                 let args: CaptureArgs = serde_json::from_value(params)
