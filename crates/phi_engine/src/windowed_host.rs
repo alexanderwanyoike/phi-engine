@@ -39,9 +39,6 @@ pub(crate) struct WindowedHost<L: HostListener> {
     window_size: (f32, f32),
     focus: FocusPause,
     frames: FrameRequests,
-    /// The display settings that the host applied last.
-    #[cfg(not(target_arch = "wasm32"))]
-    display: DisplaySettings,
     #[cfg(not(target_arch = "wasm32"))]
     pacer: FramePacer,
     #[cfg(feature = "live_tools")]
@@ -71,8 +68,6 @@ impl<L: HostListener> WindowedHost<L> {
             window_size: size,
             focus: FocusPause::default(),
             frames: FrameRequests::default(),
-            #[cfg(not(target_arch = "wasm32"))]
-            display: DisplaySettings::default(),
             #[cfg(not(target_arch = "wasm32"))]
             pacer: FramePacer::new(None),
             #[cfg(feature = "live_tools")]
@@ -291,15 +286,12 @@ impl<L: HostListener> WindowedHost<L> {
             .get_resource::<DisplaySettings>()
             .copied()
             .unwrap_or_default();
-        // The renderer changes its surface only for a new value, so it needs no copy here of
-        // the value that it uses now.
+        // The renderer and the pacer change only for a new value, so the host keeps no copy of
+        // the settings.
         if let Some(renderer) = self.renderer.as_mut() {
             renderer.set_vsync(settings.vsync);
         }
-        if settings.frame_limit != self.display.frame_limit {
-            self.pacer.set_limit(settings.frame_limit.per_second());
-        }
-        self.display = settings;
+        self.pacer.set_limit(settings.frame_limit.per_second());
         self.pacer.wait();
     }
 }
