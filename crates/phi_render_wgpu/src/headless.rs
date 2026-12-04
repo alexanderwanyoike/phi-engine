@@ -183,3 +183,7 @@ impl HeadlessRenderer {
         png_file(&self.render_image(frame, fonts)?)
     }
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "screenshot_tests.rs"]
+mod screenshot_tests;

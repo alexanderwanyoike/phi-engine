@@ -1,0 +1,150 @@
+use std::path::PathBuf;
+
+use image::RgbaImage;
+use phi_core::{Color, Transform2D, Transform3D, Vec3, World};
+use phi_render::{FrameDesc, RenderLevel};
+use phi_render_cpu::CpuRenderer;
+use phi_scene::{
+    Camera2D, Camera3D, Material3D, Mesh3D, MeshShape3D, PointLight, Shape2D, Sprite2D,
+};
+
+use super::HeadlessRenderer;
+
+const WIDTH: u32 = 256;
+const HEIGHT: u32 = 144;
+const MEAN_RGB_LIMIT: f64 = 2.0;
+const LARGE_CHANNEL_DELTA: u8 = 16;
+const CHANGED_PIXEL_FRACTION_LIMIT: f64 = 0.01;
+
+#[test]
+fn basic_matches_reference_images() {
+    let mut renderer = CpuRenderer::new(WIDTH, HEIGHT).expect("Basic renderer");
+    let mut failures = Vec::new();
+    for (scene, frame) in scenes() {
+        renderer.render(&frame, None).expect("draw Basic");
+        compare("basic", scene, renderer.rgba().to_vec(), &mut failures);
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn full_and_standard_match_reference_images() {
+    let mut failures = Vec::new();
+    for (name, level) in [
+        ("full", RenderLevel::Full),
+        ("standard", RenderLevel::Standard),
+    ] {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level))
+            .expect("headless GPU renderer");
+        assert_eq!(renderer.caps().level, level);
+        for (scene, frame) in scenes() {
+            let pixels = renderer
+                .render_to_rgba8(&frame, None)
+                .expect("draw GPU frame");
+            compare(name, scene, pixels, &mut failures);
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+fn compare(level: &str, scene: &str, pixels: Vec<u8>, failures: &mut Vec<String>) {
+    let file = format!("{level}-{scene}.png");
+    let actual = RgbaImage::from_raw(WIDTH, HEIGHT, pixels).expect("RGBA image");
+    if let Some(dir) = std::env::var_os("PHI_SCREENSHOT_DIR") {
+        let dir = PathBuf::from(dir);
+        std::fs::create_dir_all(&dir).expect("create screenshot output folder");
+        actual
+            .save(dir.join(&file))
+            .expect("save actual screenshot");
+    }
+
+    let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/references")
+        .join(&file);
+    let reference = match image::open(reference) {
+        Ok(image) => image.into_rgba8(),
+        Err(error) => {
+            failures.push(format!("{file}: cannot read reference image: {error}"));
+            return;
+        }
+    };
+    assert_eq!(actual.dimensions(), reference.dimensions(), "{file}");
+    let mut rgb_delta = 0u64;
+    let mut changed_pixels = 0u64;
+    for (actual, reference) in actual.pixels().zip(reference.pixels()) {
+        let delta = [0, 1, 2].map(|channel| actual[channel].abs_diff(reference[channel]));
+        rgb_delta += delta.into_iter().map(u64::from).sum::<u64>();
+        if delta.into_iter().any(|value| value > LARGE_CHANNEL_DELTA) {
+            changed_pixels += 1;
+        }
+    }
+    let pixel_count = f64::from(WIDTH * HEIGHT);
+    let mean_delta = rgb_delta as f64 / (pixel_count * 3.0);
+    let changed_fraction = changed_pixels as f64 / pixel_count;
+    if mean_delta > MEAN_RGB_LIMIT || changed_fraction > CHANGED_PIXEL_FRACTION_LIMIT {
+        failures.push(format!(
+            "{file}: mean RGB delta {mean_delta:.2} (limit {MEAN_RGB_LIMIT:.2}); pixels with a channel delta above {LARGE_CHANNEL_DELTA}: {:.2}% (limit {:.2}%)",
+            changed_fraction * 100.0,
+            CHANGED_PIXEL_FRACTION_LIMIT * 100.0,
+        ));
+    }
+}
+
+fn scenes() -> [(&'static str, FrameDesc); 2] {
+    [("2d", sprite_scene()), ("3d", mesh_scene())]
+}
+
+fn sprite_scene() -> FrameDesc {
+    let mut world = World::new();
+    world.insert_resource(Camera2D::default());
+    for (x, y, color, shape) in [
+        (-2.4, 0.0, Color::NEON_CYAN, Shape2D::Circle),
+        (0.0, 0.8, Color::NEON_MAGENTA, Shape2D::Quad),
+        (2.4, -0.4, Color::rgb(0.18, 1.0, 0.2), Shape2D::Triangle),
+    ] {
+        let sprite = world.spawn();
+        world.insert_component(sprite, Transform2D::from_xy(x, y).with_scale(1.15, 1.15));
+        world.insert_component(sprite, Sprite2D::neon(color, 2.0, shape));
+    }
+    FrameDesc::extract(&world)
+}
+
+fn mesh_scene() -> FrameDesc {
+    let mut world = World::new();
+    world.insert_resource(Camera3D {
+        position: Vec3::new(0.0, 2.8, 7.0),
+        target: Vec3::new(0.0, 0.4, 0.0),
+        ..Default::default()
+    });
+    for (position, scale, shape, material) in [
+        (
+            Vec3::ZERO,
+            13.0,
+            MeshShape3D::Plane,
+            Material3D::pbr(Color::rgb(0.2, 0.26, 0.34), 0.2, 0.6),
+        ),
+        (
+            Vec3::new(-0.9, 0.55, 0.2),
+            1.1,
+            MeshShape3D::Cube,
+            Material3D::pbr(Color::rgb(0.75, 0.24, 0.08), 0.1, 0.45),
+        ),
+        (
+            Vec3::new(1.0, 0.7, -0.2),
+            1.4,
+            MeshShape3D::Sphere,
+            Material3D::emissive(Color::rgb(0.1, 0.7, 0.95), 1.5),
+        ),
+    ] {
+        let mesh = world.spawn();
+        world.insert_component(
+            mesh,
+            Transform3D::from_xyz(position.x, position.y, position.z).with_uniform_scale(scale),
+        );
+        world.insert_component(mesh, Mesh3D::new(shape, material));
+    }
+    let light = world.spawn();
+    world.insert_component(light, Transform3D::from_xyz(1.0, 1.3, -0.2));
+    world.insert_component(light, PointLight::new(Color::NEON_CYAN, 7.0, 6.0));
+    FrameDesc::extract(&world)
+}
