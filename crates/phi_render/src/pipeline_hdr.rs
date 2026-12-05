@@ -1287,6 +1287,12 @@ mod tests {
             "Standard bloom starts at half the dimensions of Full"
         );
         assert!(standard.targets.bloom_mips.len() < full.targets.bloom_mips.len());
+        for mip in &standard.targets.bloom_mips {
+            assert_eq!(mip._texture.format(), wgpu::TextureFormat::Rgba8Unorm);
+        }
+        for mip in &full.targets.bloom_mips {
+            assert_eq!(mip._texture.format(), HDR_FORMAT);
+        }
         assert_eq!(
             standard.targets._scene_texture.format(),
             wgpu::TextureFormat::Rgba8UnormSrgb,
