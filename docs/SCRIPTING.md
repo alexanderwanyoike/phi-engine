@@ -321,21 +321,24 @@ A script can add a spot light to a scene. A spot light points along its local ne
 
 ```ts
 import { Color } from "phi-engine/math";
-import { Scene } from "phi-engine/scene";
+import { Component } from "phi-engine/scene";
 
-const light = Scene.spawn({
-  name: "Lamp",
-  transform3d: { y: 3, rotX: -Math.PI / 2 },
-  spotLight: {
-    color: Color.WHITE,
-    intensity: 8,
-    range: 6,
-    innerAngle: 0.25,
-    outerAngle: 0.5,
-  },
-});
-if (light.spotLight) {
-  light.spotLight.range = 8;
+export class Lamp extends Component {
+  override onStart(): void {
+    const entity = this.scene.spawn({
+      transform3d: { y: 3, rotX: -Math.PI / 2 },
+      spotLight: {
+        color: Color.WHITE,
+        intensity: 8,
+        range: 6,
+        innerAngle: 0.25,
+        outerAngle: 0.5,
+      },
+    });
+    if (entity.spotLight) {
+      entity.spotLight.range = 8;
+    }
+  }
 }
 ```
 
