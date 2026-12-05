@@ -201,16 +201,39 @@ mod tests {
                     .read()
             };
             let before = count();
-            let _new_text_pass = crate::ui_text::UiText::new(
-                &renderer.device,
-                &renderer.queue,
-                wgpu::TextureFormat::Rgba8UnormSrgb,
-            );
+            let make_text_pass = || {
+                crate::ui_text::UiText::new(
+                    &renderer.device,
+                    &renderer.queue,
+                    wgpu::TextureFormat::Rgba8UnormSrgb,
+                )
+            };
+            let new_text_pass = make_text_pass();
             assert_eq!(count() - before, 1, "Glyphon made a new pipeline");
             assert_eq!(
                 renderer.frame_stats().pipelines_made_during_play,
                 1,
                 "{level:?} must count pipelines from outside the engine"
+            );
+
+            drop(new_text_pass);
+            renderer
+                .device
+                .poll(wgpu::PollType::wait_indefinitely())
+                .expect("finish releasing the pipeline");
+            assert_eq!(count(), before, "Glyphon released the pipeline");
+            assert_eq!(
+                renderer.frame_stats().pipelines_made_during_play,
+                1,
+                "{level:?} must keep counting the released pipeline"
+            );
+
+            let _replacement = make_text_pass();
+            assert_eq!(count() - before, 1, "Glyphon made a replacement pipeline");
+            assert_eq!(
+                renderer.frame_stats().pipelines_made_during_play,
+                2,
+                "{level:?} must count the replacement pipeline"
             );
         }
     }
