@@ -85,6 +85,17 @@ fn screenshot(project: &Path, name: &str, level: &str, backend: Option<&str>) ->
     Screenshot { picture, level }
 }
 
+fn mean_rgb_difference(basic: &image::RgbaImage, full: &image::RgbaImage) -> Option<f64> {
+    let (width, height) = basic.dimensions();
+    let difference = basic
+        .pixels()
+        .zip(full.pixels())
+        .flat_map(|(a, b)| (0..3).map(move |channel| f64::from(a[channel].abs_diff(b[channel]))))
+        .sum::<f64>();
+    let pixels = f64::from(width) * f64::from(height);
+    (pixels > 0.0).then(|| difference / (pixels * 3.0))
+}
+
 #[test]
 fn basic_draws_neon_survivors_close_to_the_gpu_picture() {
     let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -105,14 +116,8 @@ fn basic_draws_neon_survivors_close_to_the_gpu_picture() {
         eprintln!("Skipped GPU picture comparison because no native GPU backend was available");
         return;
     }
-    let (width, height) = basic.picture.dimensions();
-    let difference: f64 = basic
-        .picture
-        .pixels()
-        .zip(full.picture.pixels())
-        .flat_map(|(a, b)| (0..3).map(move |channel| a[channel].abs_diff(b[channel]) as f64))
-        .sum::<f64>()
-        / (f64::from(width) * f64::from(height) * 3.0);
+    let difference = mean_rgb_difference(&basic.picture, &full.picture)
+        .expect("the renderers drew pixels to compare");
     assert!(
         difference < 32.0,
         "mean RGB difference {difference} exceeds the tolerance for the half-size CPU picture"
