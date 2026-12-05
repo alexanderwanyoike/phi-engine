@@ -72,19 +72,19 @@ The first build compiles the Full (WebGPU), Standard (WebGL2) and Basic (CPU) en
 
 ## The output folder
 
-| File                                         | Content                                                  |
-| -------------------------------------------- | -------------------------------------------------------- |
-| `index.html`                                 | The loader page, with the name and controls of the game  |
-| `loader.js`, `render-level.js`, `loader.css` | The scripts and style of the loader page                 |
-| `screenshot.webp`                            | The picture of the game that the page shows before Play  |
-| `phi_web_bg.wasm`, `phi_web.js`              | The Standard engine and its JavaScript bindings          |
-| `full/phi_web_bg.wasm`, `full/phi_web.js`    | The Full engine and its JavaScript bindings              |
-| `basic/phi_web_bg.wasm`, `basic/phi_web.js`  | The Basic engine and its JavaScript bindings             |
-| `game/phi.toml`, `game/scenes/`              | The project file and all the scenes                      |
-| `game/scripts.js`, `game/shim.js`            | The script bundle and the CommonJS globals that it needs |
-| `game/fonts/OFL.txt`                         | The license of the fonts that are in the engine          |
+| File                                         | Content                                                      |
+| -------------------------------------------- | ------------------------------------------------------------ |
+| `index.html`                                 | The loader page, with the name and controls of the game      |
+| `loader.js`, `render-level.js`, `loader.css` | The scripts and style of the loader page                     |
+| `screenshot.webp`                            | The picture of the game that the page shows before Play      |
+| `phi_web_bg.wasm`, `phi_web.js`              | The Standard engine and its JavaScript bindings              |
+| `full/phi_web_bg.wasm`, `full/phi_web.js`    | The Full engine and its JavaScript bindings                  |
+| `basic/phi_web_bg.wasm`, `basic/phi_web.js`  | The Basic engine and its JavaScript bindings                 |
+| `game/phi.toml`, `game/scenes/`              | The project file and all the scenes                          |
+| `game/scripts.js`, `game/shim.js`            | The script bundle and the CommonJS globals that it needs     |
+| `game/fonts/OFL.txt`                         | The license of the fonts that are in the engine              |
 | `licenses/`                                  | The licenses for the PBR Neutral and TonyMcMapface tone maps |
-| `files.json`                                 | The name and size of each file                           |
+| `files.json`                                 | The name and size of each file                               |
 
 If `phi.toml` lists font files in its `[ui]` table, the build copies them to the same paths in `game/`. The web game cannot use them yet.
 
