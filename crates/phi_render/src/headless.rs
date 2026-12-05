@@ -12,6 +12,7 @@ use crate::{FrameDesc, FrameStats, RenderCaps, RenderError, RenderLevel};
 pub struct HeadlessRenderer {
     caps: RenderCaps,
     status: DeviceStatus,
+    instance: wgpu::Instance,
     device: wgpu::Device,
     queue: wgpu::Queue,
     pipeline: HdrPipeline,
@@ -19,6 +20,32 @@ pub struct HeadlessRenderer {
     output_view: wgpu::TextureView,
     width: u32,
     height: u32,
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_device_destroyed_during_readback_gives_a_typed_loss() {
+        let renderer = HeadlessRenderer::new(16, 16).expect("headless renderer");
+        let mut encoder = renderer.device.create_command_encoder(&Default::default());
+        let readback = Readback::copy(&renderer.device, &mut encoder, &renderer.output_texture);
+        renderer.queue.submit([encoder.finish()]);
+        let (sender, receiver) = std::sync::mpsc::channel();
+        readback.read(move |result| {
+            let _ = sender.send(result);
+        });
+
+        renderer.device.destroy();
+
+        let result = renderer.finish_readback(receiver);
+        assert!(
+            matches!(result, Err(RenderError::DeviceLost(_))),
+            "expected device loss, got {:?}",
+            result.as_ref().map(Vec::len)
+        );
+    }
 }
 
 impl HeadlessRenderer {
@@ -60,7 +87,8 @@ impl HeadlessRenderer {
     ) -> Result<Self, RenderError> {
         let w = width.max(Self::MIN_SIDE);
         let h = height.max(Self::MIN_SIDE);
-        let adapter = crate::gpu::headless_adapter(backends).ok_or(RenderError::NoAdapter)?;
+        let gpu = crate::gpu::headless_gpu(backends).ok_or(RenderError::NoAdapter)?;
+        let adapter = &gpu.adapter;
 
         let caps = RenderCaps::from_adapter(adapter, forced)?;
 
@@ -93,6 +121,7 @@ impl HeadlessRenderer {
         Ok(Self {
             caps,
             status,
+            instance: gpu.instance.clone(),
             device,
             queue,
             pipeline,
@@ -143,10 +172,20 @@ impl HeadlessRenderer {
         readback.read(move |pixels| {
             let _ = tx.send(pixels);
         });
+        self.finish_readback(rx)
+    }
+
+    fn finish_readback(
+        &self,
+        rx: std::sync::mpsc::Receiver<Result<Vec<u8>, RenderError>>,
+    ) -> Result<Vec<u8>, RenderError> {
         self.status.check()?;
-        self.device.poll(wgpu::PollType::wait_indefinitely())?;
+        // A failed native device wait can panic through Device::poll. The instance poll
+        // gives us the device loss callback and returns control to the capture.
+        self.instance.poll_all(true);
         self.status.check()?;
-        rx.recv().map_err(|_| RenderError::ReadbackFailed)?
+        // A failed wait can leave the map callback pending.
+        rx.try_recv().map_err(|_| RenderError::ReadbackFailed)?
     }
 
     fn render_image(
