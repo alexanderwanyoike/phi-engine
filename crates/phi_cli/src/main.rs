@@ -245,7 +245,13 @@ fn rpc_request(cmd: &str, arg: Option<&str>) -> Option<(&'static str, serde_json
         "render-stats" if arg.is_none() => ("render.stats", json!({})),
         "graphics" if arg.is_none() => ("render.graphics", json!({})),
         "set-graphics" => {
-            let patch: serde_json::Value = serde_json::from_str(arg?).ok()?;
+            let patch: serde_json::Value = match serde_json::from_str(arg?) {
+                Ok(patch) => patch,
+                Err(error) => {
+                    eprintln!("Invalid graphics JSON: {error}");
+                    return None;
+                }
+            };
             if !patch.is_object() {
                 return None;
             }
