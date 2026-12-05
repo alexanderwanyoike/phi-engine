@@ -436,7 +436,8 @@ mod tests {
 
     #[test]
     fn capture_retries_after_loss_and_drops_a_lost_replacement() {
-        use phi_render::{with_current_frame, RenderError, RenderPreference};
+        use phi_render::{with_current_frame, RenderPreference};
+        use phi_render_wgpu::RenderError;
 
         let mut app = App::new();
         let mut dispatcher = dispatcher();
@@ -469,7 +470,8 @@ mod tests {
 
     #[test]
     fn capture_discards_a_renderer_after_a_fatal_device_error() {
-        use phi_render::{with_current_frame, RenderError, RenderPreference};
+        use phi_render::{with_current_frame, RenderPreference};
+        use phi_render_wgpu::RenderError;
 
         let mut app = App::new();
         let mut dispatcher = dispatcher();
