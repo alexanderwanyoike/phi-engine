@@ -31,10 +31,7 @@ fn screenshot(project: &Path, path: &Path, level: &str, backend: Option<&str>) -
         command.env("WGPU_BACKEND", backend);
     }
     let output = command
-        .env(
-            "RUST_LOG",
-            "phi_render_wgpu::gpu=info,phi_engine::runner=warn",
-        )
+        .env("RUST_LOG", "off")
         .arg("run")
         .arg(project)
         .args(["--render-level", level, "--screenshot"])
