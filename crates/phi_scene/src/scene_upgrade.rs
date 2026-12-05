@@ -60,3 +60,27 @@ fn version_1_to_2(scene: &mut Map<String, Value>) {
     scene.insert("environment".to_owned(), Value::Object(environment));
     scene.insert("version".to_owned(), Value::from(2_u32));
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn upgrading_the_scene_json_removes_only_the_old_grid_field() {
+        for version in [1, 2] {
+            for enabled in [true, false] {
+                let mut scene = serde_json::json!({
+                    "version": version,
+                    "camera2d": {"half_height": 8.0, "show_grid": enabled}
+                });
+                upgrade_scene(&mut scene).expect("upgrade old scene");
+                assert_eq!(
+                    scene["camera2d"],
+                    serde_json::json!({"half_height": 8.0}),
+                    "version {version}, grid enabled {enabled}"
+                );
+                assert_eq!(scene["version"], 3);
+            }
+        }
+    }
+}
