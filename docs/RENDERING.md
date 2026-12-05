@@ -409,7 +409,7 @@ ambient_occlusion = "high"
 
 - `msaa`: 1 or 4 samples.
 - `shadow_quality`: `off`, `low` or `high`.
-- `shadow_atlas_size` and the two light limits: non-negative integers. Zero selects the default for the rendering level.
+- `shadow_atlas_size` and the two light limits: non-negative integers up to 4,294,967,295. Zero selects the default for the rendering level.
 - `ambient_occlusion`: `off`, `low`, `medium`, `high` or `ultra`.
 
 The game sets its defaults in `phi.toml`. The desktop player can override each value in the `[graphics]` table of the same player settings file as the display settings. The RPC methods do not write to either file.
