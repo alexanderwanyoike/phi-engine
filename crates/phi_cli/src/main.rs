@@ -7,6 +7,7 @@
 
 mod new_project_error;
 mod package_name;
+mod rpc_request_error;
 mod screenshot_size;
 mod templates;
 mod web_build;
@@ -17,6 +18,7 @@ use phi_engine::render::{RenderPreference, WindowMode};
 use phi_engine::{run_project_with_level, RunMode};
 use phi_mcp::McpProxy;
 use phi_rpc::{GameLock, RpcClient, RpcSession};
+use rpc_request_error::RpcRequestError;
 use screenshot_size::parse_screenshot_size;
 use serde_json::json;
 
@@ -210,9 +212,13 @@ fn split_project(args: &[String]) -> Result<(&Path, Vec<&str>), String> {
 }
 
 /// Returns the RPC method and parameters for a `phi rpc` command.
-fn rpc_request(cmd: &str, arg: Option<&str>) -> Option<(&'static str, serde_json::Value)> {
+fn rpc_request(
+    cmd: &str,
+    arg: Option<&str>,
+) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
     let number = |default: f32| arg.and_then(|s| s.parse::<f32>().ok()).unwrap_or(default);
-    Some(match cmd {
+    use RpcRequestError::InvalidArguments;
+    Ok(match cmd {
         "state" => ("engine.state", json!({})),
         "list" => ("scene.list", json!({})),
         "export" => ("scene.export", json!({})),
@@ -222,7 +228,10 @@ fn rpc_request(cmd: &str, arg: Option<&str>) -> Option<(&'static str, serde_json
         ),
         "saturation" => ("render.post_process", json!({ "saturation": number(1.25) })),
         "fog" => {
-            let density: f32 = arg?.parse().ok()?;
+            let density: f32 = arg
+                .ok_or(InvalidArguments)?
+                .parse()
+                .map_err(|_| InvalidArguments)?;
             ("render.environment", json!({ "fog_density": density }))
         }
         // Without a name, the server uses its default name.
@@ -231,48 +240,49 @@ fn rpc_request(cmd: &str, arg: Option<&str>) -> Option<(&'static str, serde_json
             arg.map_or(json!({}), |name| json!({ "file_name": name })),
         ),
         "vsync" => {
-            let vsync = match arg? {
+            let vsync = match arg.ok_or(InvalidArguments)? {
                 "on" => true,
                 "off" => false,
-                _ => return None,
+                _ => return Err(InvalidArguments),
             };
             ("render.set_display", json!({ "vsync": vsync }))
         }
         "window-mode" => {
-            let mode: WindowMode = serde_json::from_value(json!(arg?)).ok()?;
+            let mode: WindowMode = serde_json::from_value(json!(arg.ok_or(InvalidArguments)?))
+                .map_err(|_| InvalidArguments)?;
             ("render.set_display", json!({ "window_mode": mode }))
         }
         "render-stats" if arg.is_none() => ("render.stats", json!({})),
         "graphics" if arg.is_none() => ("render.graphics", json!({})),
         "set-graphics" => {
-            let patch: serde_json::Value = match serde_json::from_str(arg?) {
-                Ok(patch) => patch,
-                Err(error) => {
-                    eprintln!("Invalid graphics JSON: {error}");
-                    return None;
-                }
-            };
+            let patch: serde_json::Value =
+                serde_json::from_str(arg.ok_or(RpcRequestError::MissingGraphics)?)?;
             if !patch.is_object() {
-                return None;
+                return Err(RpcRequestError::GraphicsObject);
             }
             ("render.set_graphics", patch)
         }
         "render-level" => (
             "render.level",
             match arg {
-                Some(value) => json!({ "level": value.parse::<RenderPreference>().ok()? }),
+                Some(value) => {
+                    json!({ "level": value.parse::<RenderPreference>().map_err(|_| InvalidArguments)? })
+                }
                 None => json!({}),
             },
         ),
         "frame-limit" => {
-            let limit: u32 = arg?.parse().ok()?;
+            let limit: u32 = arg
+                .ok_or(InvalidArguments)?
+                .parse()
+                .map_err(|_| InvalidArguments)?;
             ("render.set_display", json!({ "frame_limit": limit }))
         }
         "step" => {
             let count: u32 = arg.and_then(|s| s.parse().ok()).unwrap_or(1);
             ("playtest.step", json!({ "count": count }))
         }
-        _ => return None,
+        _ => return Err(InvalidArguments),
     })
 }
 
@@ -299,7 +309,8 @@ fn handle_rpc(args: &[String]) {
     };
     // No request means the MCP bridge.
     let request = (cmd != "mcp-bridge").then(|| {
-        rpc_request(cmd, rest.get(1).copied()).unwrap_or_else(|| {
+        rpc_request(cmd, rest.get(1).copied()).unwrap_or_else(|error| {
+            eprintln!("{error}");
             print_usage();
             std::process::exit(1);
         })
@@ -399,10 +410,10 @@ mod tests {
     #[test]
     fn render_stats_command_uses_the_rpc_method() {
         assert_eq!(
-            rpc_request("render-stats", None),
+            rpc_request("render-stats", None).ok(),
             Some(("render.stats", json!({})))
         );
-        assert!(rpc_request("render-stats", Some("extra")).is_none());
+        assert!(rpc_request("render-stats", Some("extra")).is_err());
     }
 
     #[test]
@@ -432,30 +443,30 @@ mod tests {
     #[test]
     fn graphics_commands_use_the_graphics_rpc_methods() {
         assert_eq!(
-            rpc_request("graphics", None),
+            rpc_request("graphics", None).ok(),
             Some(("render.graphics", json!({})))
         );
         assert_eq!(
-            rpc_request("set-graphics", Some(r#"{"fxaa":true,"msaa":1}"#)),
+            rpc_request("set-graphics", Some(r#"{"fxaa":true,"msaa":1}"#)).ok(),
             Some(("render.set_graphics", json!({"fxaa": true, "msaa": 1})))
         );
-        assert!(rpc_request("graphics", Some("extra")).is_none());
-        assert!(rpc_request("set-graphics", Some("[]")).is_none());
-        assert!(rpc_request("set-graphics", None).is_none());
+        assert!(rpc_request("graphics", Some("extra")).is_err());
+        assert!(rpc_request("set-graphics", Some("[]")).is_err());
+        assert!(rpc_request("set-graphics", None).is_err());
     }
 
     #[test]
     fn the_display_commands_change_the_display_settings() {
         assert_eq!(
-            rpc_request("vsync", Some("off")),
+            rpc_request("vsync", Some("off")).ok(),
             Some(("render.set_display", json!({ "vsync": false })))
         );
         assert_eq!(
-            rpc_request("vsync", Some("on")),
+            rpc_request("vsync", Some("on")).ok(),
             Some(("render.set_display", json!({ "vsync": true })))
         );
         assert_eq!(
-            rpc_request("frame-limit", Some("120")),
+            rpc_request("frame-limit", Some("120")).ok(),
             Some(("render.set_display", json!({ "frame_limit": 120 })))
         );
     }
@@ -463,30 +474,30 @@ mod tests {
     #[test]
     fn the_fog_command_changes_the_fog_density() {
         assert_eq!(
-            rpc_request("fog", Some("0.04")),
+            rpc_request("fog", Some("0.04")).ok(),
             Some(("render.environment", json!({ "fog_density": 0.04_f32 })))
         );
-        assert_eq!(rpc_request("fog", Some("thick")), None);
-        assert_eq!(rpc_request("fog", None), None);
+        assert!(rpc_request("fog", Some("thick")).is_err());
+        assert!(rpc_request("fog", None).is_err());
     }
 
     #[test]
     fn the_window_mode_command_changes_the_window_mode() {
         for mode in ["windowed", "borderless", "fullscreen"] {
             assert_eq!(
-                rpc_request("window-mode", Some(mode)),
+                rpc_request("window-mode", Some(mode)).ok(),
                 Some(("render.set_display", json!({ "window_mode": mode })))
             );
         }
-        assert_eq!(rpc_request("window-mode", Some("maximized")), None);
-        assert_eq!(rpc_request("window-mode", None), None);
+        assert!(rpc_request("window-mode", Some("maximized")).is_err());
+        assert!(rpc_request("window-mode", None).is_err());
     }
 
     #[test]
     fn a_display_command_without_a_correct_value_is_not_a_request() {
-        assert_eq!(rpc_request("vsync", Some("maybe")), None);
-        assert_eq!(rpc_request("vsync", None), None);
-        assert_eq!(rpc_request("frame-limit", Some("fast")), None);
+        assert!(rpc_request("vsync", Some("maybe")).is_err());
+        assert!(rpc_request("vsync", None).is_err());
+        assert!(rpc_request("frame-limit", Some("fast")).is_err());
     }
 
     #[test]
