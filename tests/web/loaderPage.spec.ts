@@ -135,6 +135,15 @@ test('a Linux player can save the WebGPU setting', async ({ page }) => {
   await expect(webGpu).not.toBeChecked();
 });
 
+test('a lower render cap hides the WebGPU setting on Linux', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (X11; Linux x86_64)' });
+  });
+  await page.goto(`${LOADER}?level=standard`);
+  await expect(playButton(page)).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Enable WebGPU' })).toBeHidden();
+});
+
 test('the packaged Basic setting selects Basic before downloading an engine', async ({ page }) => {
   await page.route('**/build/index.html*', async (route) => {
     const response = await route.fetch();
