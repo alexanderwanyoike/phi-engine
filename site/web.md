@@ -68,20 +68,21 @@ yarn install
 cargo run -p phi_cli -- build --web examples/lampwarden --out dist/lampwarden
 ```
 
-The first build compiles the engine for the web, so it takes longer than later builds. At the end, the command shows the size of each file with gzip and the total. These sizes estimate how much data a player downloads.
+The first build compiles the Full (WebGPU) and Standard (WebGL2) engines. The command reports the gzip size of each file and the package total for each level. A browser can request fewer files than the package contains. The page starts Standard until the browser level choice is available.
 
 ## The output folder
 
-| File                              | Content                                                  |
-| --------------------------------- | -------------------------------------------------------- |
-| `index.html`                      | The loader page, with the name and controls of the game  |
-| `loader.js`, `loader.css`         | The script and style of the loader page                  |
-| `screenshot.webp`                 | The picture of the game that the page shows before Play  |
-| `phi_web_bg.wasm`, `phi_web.js`   | The engine and its JavaScript bindings                   |
-| `game/phi.toml`, `game/scenes/`   | The project file and all the scenes                      |
-| `game/scripts.js`, `game/shim.js` | The script bundle and the CommonJS globals that it needs |
-| `game/fonts/OFL.txt`              | The license of the fonts that are in the engine          |
-| `files.json`                      | The name and size of each file                           |
+| File                                      | Content                                                  |
+| ----------------------------------------- | -------------------------------------------------------- |
+| `index.html`                              | The loader page, with the name and controls of the game  |
+| `loader.js`, `loader.css`                 | The script and style of the loader page                  |
+| `screenshot.webp`                         | The picture of the game that the page shows before Play  |
+| `phi_web_bg.wasm`, `phi_web.js`           | The Standard engine and its JavaScript bindings          |
+| `full/phi_web_bg.wasm`, `full/phi_web.js` | The Full engine and its JavaScript bindings              |
+| `game/phi.toml`, `game/scenes/`           | The project file and all the scenes                      |
+| `game/scripts.js`, `game/shim.js`         | The script bundle and the CommonJS globals that it needs |
+| `game/fonts/OFL.txt`                      | The license of the fonts that are in the engine          |
+| `files.json`                              | The name and size of each file                           |
 
 If `phi.toml` lists font files in its `[ui]` table, the build copies them to the same paths in `game/`. The web game cannot use them yet.
 

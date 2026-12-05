@@ -13,13 +13,12 @@ fi
 out="$1"
 
 repository="$(cd "$(dirname "$0")/.." && pwd -P)"
-target="$(cd "$repository" && cargo metadata --locked --format-version 1 --no-deps | jq -r .target_directory)"
+target="$(cd "$repository" && cargo metadata --locked --format-version 1 --no-deps | jq -er '.target_directory | strings')"
 
-# These are the steps of EngineSource::build in crates/phi_cli/src/web_build/engine_source.rs,
-# with the test_hooks feature, so that the tests run an engine that is built as the shipped one.
-# The same profile also means that only phi_engine and phi_web compile again.
+# Keep the raw engine separate from shipped builds while wasm-bindgen reads it.
+target="$target/phi-web/test-hooks"
 (cd "$repository" && cargo build --locked --profile web-release --target wasm32-unknown-unknown \
-  -p phi_web --features test_hooks)
+  --target-dir "$target" -p phi_web --no-default-features --features webgl,test_hooks)
 wasm-bindgen --target web --no-typescript --out-dir "$out" \
   "$target/wasm32-unknown-unknown/web-release/phi_web.wasm"
 wasm-opt -Oz "$out/phi_web_bg.wasm" -o "$out/phi_web_bg.wasm"
