@@ -298,10 +298,8 @@ impl RpcDispatcher {
                 let (width, height) = renderer.dimensions();
                 if is_headless {
                     app.world.insert_resource(renderer.caps().info());
-                    self.owns_render_info = true;
-                }
-                if is_headless {
                     app.world.insert_resource(renderer.frame_stats());
+                    self.owns_render_info = true;
                 }
                 let out_path = self
                     .project
