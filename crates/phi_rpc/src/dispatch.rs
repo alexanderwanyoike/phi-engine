@@ -710,6 +710,15 @@ mod tests {
     }
 
     #[test]
+    fn display_patch_rejects_null_fields_and_positional_parameters() {
+        let mut app = App::new();
+        let mut rpc = dispatcher();
+        for patch in [json!({"vsync": null}), json!([true, 0, "windowed"])] {
+            assert!(rpc.dispatch(&mut app, "render.set_display", patch).is_err());
+        }
+    }
+
+    #[test]
     fn set_display_refuses_an_unknown_setting() {
         let mut app = App::new();
 
