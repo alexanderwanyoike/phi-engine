@@ -128,3 +128,43 @@ fn only_the_first_256_lights_of_the_frame_are_in_lists() {
         vec![Vec::<u8>::new()]
     );
 }
+
+fn spot(position: Vec3) -> phi_render::SpotLightDesc {
+    phi_render::SpotLightDesc {
+        position,
+        direction: Vec3::NEG_Y,
+        color: Color::WHITE,
+        intensity: 4.0,
+        range: 3.0,
+        cone: phi_render::SpotCone::new(0.25, 0.5),
+        shadows: false,
+    }
+}
+
+#[test]
+fn point_and_spot_lights_share_the_mesh_limit_and_indices() {
+    use phi_render::{FrameDesc, MAX_MESH_LIGHTS};
+    let mut frame = FrameDesc::extract(&phi_core::World::new());
+    frame.meshes.push(small_cube(Vec3::ZERO));
+    frame.point_lights = vec![light(Vec3::ZERO, 4.0, 3.0); MAX_MESH_LIGHTS - 1];
+    frame.spot_lights = vec![spot(Vec3::Y); 2];
+
+    let lists = LightList::for_frame(&frame);
+    assert_eq!(lists[0].indices(), (0..16).collect::<Vec<u8>>());
+    assert!(frame.local_light(14).unwrap().spot.is_none());
+    assert!(frame.local_light(15).unwrap().spot.is_some());
+}
+
+#[test]
+fn a_spot_can_use_the_last_frame_index_but_not_the_next_one() {
+    use phi_render::{FrameDesc, MAX_FRAME_LIGHTS};
+    let mut frame = FrameDesc::extract(&phi_core::World::new());
+    frame.meshes.push(small_cube(Vec3::ZERO));
+    frame.point_lights = vec![light(Vec3::X * 50.0, 4.0, 3.0); MAX_FRAME_LIGHTS - 1];
+    frame.spot_lights = vec![spot(Vec3::Y), spot(Vec3::Y)];
+
+    assert_eq!(LightList::for_frame(&frame)[0].indices(), &[u8::MAX]);
+    let selected = frame.local_light(usize::from(u8::MAX)).unwrap();
+    assert_eq!(selected.position, Vec3::Y);
+    assert!(selected.spot.is_some());
+}

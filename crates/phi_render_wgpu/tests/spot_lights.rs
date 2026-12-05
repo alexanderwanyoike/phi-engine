@@ -47,3 +47,32 @@ fn a_spot_light_lights_a_soft_cone_on_full_and_standard() {
         assert_eq!(sample(&short, 0), outside, "{level:?}: range limits light");
     }
 }
+
+#[test]
+fn a_mesh_receives_both_point_and_spot_lights() {
+    use phi_core::{Color, Vec3};
+    use phi_render::PointLightDesc;
+    let mut frame = spot_scene::frame(6.0);
+    let spot = frame.spot_lights[0];
+    frame.point_lights.push(PointLightDesc {
+        position: Vec3::new(2.0, 3.0, 0.0),
+        color: Color::rgb(1.0, 0.0, 0.0),
+        intensity: 12.0,
+        radius: 6.0,
+    });
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_level(SIDE, SIDE, Some(level)).unwrap();
+        let mixed = renderer.render_to_rgba8(&frame, None).unwrap();
+        frame.spot_lights.clear();
+        let point = renderer.render_to_rgba8(&frame, None).unwrap();
+        let mut spot_only = frame.clone();
+        spot_only.point_lights.clear();
+        spot_only.spot_lights.push(spot);
+        let spot_image = renderer.render_to_rgba8(&spot_only, None).unwrap();
+        assert!(
+            mixed != point && mixed != spot_image,
+            "{level:?}: both lights must contribute"
+        );
+        frame.spot_lights.push(spot);
+    }
+}
