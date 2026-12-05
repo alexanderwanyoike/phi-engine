@@ -26,7 +26,8 @@ pub struct LightList {
 
 impl LightList {
     /// The light list of each mesh, in the order of the meshes. A light is in the list of a
-    /// mesh when its range reaches the box around the mesh and its intensity is not 0.
+    /// mesh when its range reaches the box, its intensity is not 0, and its spot cone
+    /// can reach the box.
     pub fn for_each_mesh(meshes: &[MeshInstanceDesc], lights: &[PointLightDesc]) -> Vec<Self> {
         let lights: Vec<_> = lights
             .iter()
@@ -81,5 +82,22 @@ fn world_box(mesh: &MeshInstanceDesc) -> (Vec3, Vec3) {
 
 fn reaches(light: &LocalLightDesc, min: Vec3, max: Vec3) -> bool {
     let nearest = light.position.clamp(min, max);
-    nearest.distance_squared(light.position) < light.range * light.range
+    if nearest.distance_squared(light.position) >= light.range * light.range {
+        return false;
+    }
+    let Some((direction, cone)) = light.spot else {
+        return true;
+    };
+    let direction = direction.normalize_or_zero();
+    if direction == Vec3::ZERO {
+        return true;
+    }
+    // The sphere around the box encloses the mesh. In the cone's axial plane the
+    // signed distance from the sphere centre to the cone side must not exceed its radius.
+    let centre = (min + max) * 0.5 - light.position;
+    let radius = ((max - min) * 0.5).length();
+    let axial = centre.dot(direction);
+    let radial = (centre - axial * direction).length();
+    let sin_outer = (1.0 - cone.cos_outer * cone.cos_outer).max(0.0).sqrt();
+    axial >= -radius && radial * cone.cos_outer - axial * sin_outer <= radius
 }
