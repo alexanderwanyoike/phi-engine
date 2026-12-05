@@ -17,7 +17,13 @@ pub(crate) fn picture(
         width: scene.width,
         height: scene.height,
     })?;
-    for (index, pixel) in picture.data_mut().chunks_exact_mut(4).enumerate() {
+    for (index, pixel) in picture
+        .data_mut()
+        .as_chunks_mut::<4>()
+        .0
+        .iter_mut()
+        .enumerate()
+    {
         let x = (index % scene.width as usize) as u32;
         let y = (index / scene.width as usize) as u32;
         let (u, v) = scene.uv(x, y);

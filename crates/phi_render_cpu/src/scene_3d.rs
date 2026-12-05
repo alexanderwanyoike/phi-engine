@@ -64,7 +64,7 @@ impl Scene3d {
                 })
                 .collect();
             let lighting = Lighting::new(frame, lights, &mesh.material);
-            for triangle in primitive.indices.chunks_exact(3) {
+            for triangle in primitive.indices.as_chunks::<3>().0 {
                 let indices = [
                     usize::from(triangle[0]),
                     usize::from(triangle[1]),
