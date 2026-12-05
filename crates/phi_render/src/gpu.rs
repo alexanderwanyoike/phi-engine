@@ -2,7 +2,13 @@
 
 use crate::{RenderCaps, RenderError, RenderLevel};
 
-/// Gives the headless adapter of the process, or `None` if it has no adapter.
+#[derive(Clone)]
+pub(crate) struct HeadlessGpu {
+    pub(crate) instance: wgpu::Instance,
+    pub(crate) adapter: wgpu::Adapter,
+}
+
+/// Gives the shared headless instance and adapter for the requested backends.
 ///
 /// The process chooses it once, and each renderer makes its own device from
 /// it. Separate instances on separate threads crash the Vulkan loader
@@ -11,9 +17,9 @@ use crate::{RenderCaps, RenderError, RenderLevel};
 /// `BadAccess` (see `tests/parallel_renderers.rs`). If the process finds
 /// no adapter, it does not try again.
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn headless_adapter(backends: wgpu::Backends) -> Option<&'static wgpu::Adapter> {
-    static PRIMARY: std::sync::OnceLock<Option<wgpu::Adapter>> = std::sync::OnceLock::new();
-    static GL: std::sync::OnceLock<Option<wgpu::Adapter>> = std::sync::OnceLock::new();
+pub(crate) fn headless_gpu(backends: wgpu::Backends) -> Option<&'static HeadlessGpu> {
+    static PRIMARY: std::sync::OnceLock<Option<HeadlessGpu>> = std::sync::OnceLock::new();
+    static GL: std::sync::OnceLock<Option<HeadlessGpu>> = std::sync::OnceLock::new();
     if backends.is_empty() {
         return None;
     }
@@ -22,26 +28,29 @@ pub(crate) fn headless_adapter(backends: wgpu::Backends) -> Option<&'static wgpu
     } else {
         &PRIMARY
     };
-    cache
-        .get_or_init(|| choose_headless_adapter(backends))
-        .as_ref()
+    cache.get_or_init(|| choose_headless_gpu(backends)).as_ref()
 }
 
 /// A browser page has one thread, and `wgpu` types are not `Sync` there.
 #[cfg(target_arch = "wasm32")]
-pub(crate) fn headless_adapter(_backends: wgpu::Backends) -> Option<&'static wgpu::Adapter> {
+pub(crate) fn headless_gpu(_backends: wgpu::Backends) -> Option<&'static HeadlessGpu> {
     thread_local! {
-        static ADAPTER: &'static Option<wgpu::Adapter> =
-            Box::leak(Box::new(choose_headless_adapter(wgpu::Backends::all())));
+        static GPU: &'static Option<HeadlessGpu> =
+            Box::leak(Box::new(choose_headless_gpu(wgpu::Backends::all())));
     }
-    ADAPTER.with(|adapter| adapter.as_ref())
+    GPU.with(|gpu| gpu.as_ref())
 }
 
-fn choose_headless_adapter(backends: wgpu::Backends) -> Option<wgpu::Adapter> {
+#[cfg(all(test, not(target_arch = "wasm32")))]
+pub(crate) fn headless_adapter(backends: wgpu::Backends) -> Option<&'static wgpu::Adapter> {
+    headless_gpu(backends).map(|gpu| &gpu.adapter)
+}
+
+fn choose_headless_gpu(backends: wgpu::Backends) -> Option<HeadlessGpu> {
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
     descriptor.backends = backends;
     let instance = wgpu::Instance::new(descriptor);
-    pollster::block_on(instance.request_adapter(&preferred_adapter_options(None)))
+    let adapter = pollster::block_on(instance.request_adapter(&preferred_adapter_options(None)))
         .or_else(|_| {
             pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
                 power_preference: wgpu::PowerPreference::LowPower,
@@ -50,7 +59,8 @@ fn choose_headless_adapter(backends: wgpu::Backends) -> Option<wgpu::Adapter> {
                 apply_limit_buckets: false,
             }))
         })
-        .ok()
+        .ok()?;
+    Some(HeadlessGpu { instance, adapter })
 }
 
 pub(crate) fn preferred_adapter_options<'surface, 'window>(
