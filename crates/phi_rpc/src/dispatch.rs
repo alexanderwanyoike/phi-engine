@@ -96,7 +96,13 @@ impl RpcDispatcher {
             }
             result => result,
         };
-        if matches!(result, Err(RenderError::DeviceLost(_))) {
+        if matches!(
+            result,
+            Err(RenderError::DeviceLost(_)
+                | RenderError::GpuValidation(_)
+                | RenderError::GpuInternal(_)
+                | RenderError::GpuOutOfMemory(_))
+        ) {
             self.renderer = None;
         }
         result.map_err(|error| error.to_string())
