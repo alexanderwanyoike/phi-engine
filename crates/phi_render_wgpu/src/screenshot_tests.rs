@@ -13,7 +13,7 @@ use crate::gpu::HeadlessGpu;
 
 const WIDTH: u32 = 256;
 const HEIGHT: u32 = 144;
-const MEAN_RGB_LIMIT: f64 = 2.0;
+const MEAN_RGB_LIMIT: f64 = 1.0;
 const LARGE_CHANNEL_DELTA: u8 = 16;
 const CHANGED_PIXEL_FRACTION_LIMIT: f64 = 0.01;
 
