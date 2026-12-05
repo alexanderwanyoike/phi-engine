@@ -99,7 +99,10 @@ mod tests {
         for version in [1, 2, 3] {
             let mut scene = serde_json::json!({"version": version});
             upgrade_scene(&mut scene).unwrap();
-            assert_eq!(scene["post_process"]["tonemap"], "aces");
+            assert_eq!(
+                scene["post_process"],
+                serde_json::json!({"tonemap": "aces"})
+            );
         }
     }
 
