@@ -583,6 +583,42 @@ mod tests {
     }
 
     #[test]
+    fn rpc_spawns_and_changes_a_spot_light() {
+        let mut app = App::new();
+        let mut rpc = dispatcher();
+        let mut light = json!({
+            "color": {"r": 1.0, "g": 0.5, "b": 0.25, "a": 1.0},
+            "intensity": 8.0, "range": 6.0,
+            "inner_angle": 0.25, "outer_angle": 0.5, "shadows": false
+        });
+        let result = rpc
+            .dispatch(
+                &mut app,
+                "scene.spawn_spot_light",
+                json!({
+                    "name": "Lamp", "position": [0.0, 3.0, 0.0],
+                    "rotation": [-1.5707963, 0.0, 0.0], "light": light
+                }),
+            )
+            .unwrap();
+        let id = result["id"].as_u64().unwrap();
+        light["range"] = json!(8.0);
+        rpc.dispatch(
+            &mut app,
+            "scene.set_spot_light",
+            json!({"id": id, "light": light}),
+        )
+        .unwrap();
+
+        let list = rpc.dispatch(&mut app, "scene.list", json!({})).unwrap();
+        assert_eq!(list["entities"][0]["spot_light"], light);
+        assert_eq!(
+            list["entities"][0]["transform3d"]["position"],
+            json!([0.0, 3.0, 0.0])
+        );
+    }
+
+    #[test]
     fn set_display_changes_the_display_settings_of_the_running_game() {
         let mut app = App::new();
         app.world.insert_resource(DisplaySettings::default());
