@@ -1,11 +1,16 @@
+use std::collections::VecDeque;
 use std::time::Duration;
 
 use phi_render::FramePresentation;
 use web_time::Instant;
 
+const FPS_HISTORY: Duration = Duration::from_millis(500);
+
 #[derive(Default)]
 pub(crate) struct PresentationClock {
     last: Option<Instant>,
+    intervals: VecDeque<Duration>,
+    elapsed: Duration,
 }
 
 impl PresentationClock {
@@ -22,7 +27,21 @@ impl PresentationClock {
             .last
             .replace(finished)
             .map_or(Duration::ZERO, |previous| finished - previous);
-        Some((interval, finished - started))
+        let average = if interval.is_zero() {
+            Duration::ZERO
+        } else {
+            self.intervals.push_back(interval);
+            self.elapsed += interval;
+            while let Some(oldest) = self.intervals.front() {
+                if self.elapsed - *oldest < FPS_HISTORY {
+                    break;
+                }
+                self.elapsed -= *oldest;
+                self.intervals.pop_front();
+            }
+            self.elapsed.div_f64(self.intervals.len() as f64)
+        };
+        Some((average, finished - started))
     }
 }
 
