@@ -8,7 +8,9 @@ use wgpu::util::DeviceExt;
 
 use crate::mesh_gen::{generate_primitive, Vertex3D};
 use crate::pipeline_hdr::scene_bind_groups;
-use crate::{FrameDesc, LightList, MAX_FRAME_POINT_LIGHTS, MAX_MESH_POINT_LIGHTS};
+use phi_render::FrameDesc;
+
+use crate::{LightList, MAX_FRAME_POINT_LIGHTS, MAX_MESH_POINT_LIGHTS};
 
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const MAX_INSTANCES_3D: usize = 4_096;

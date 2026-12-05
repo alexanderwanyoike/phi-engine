@@ -1,7 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use phi_audio::AudioStats;
-use phi_render::{with_current_frame, HeadlessRenderer, RenderPreference, RenderSettings};
+use phi_render::{with_current_frame, RenderPreference, RenderSettings};
+use phi_render_wgpu::HeadlessRenderer;
 use phi_script::ScriptRuntime;
 use phi_ui::UiViewport;
 

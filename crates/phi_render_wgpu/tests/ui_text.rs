@@ -4,7 +4,8 @@ mod common;
 
 use common::Picture;
 use phi_core::App;
-use phi_render::{with_current_frame, HeadlessRenderer};
+use phi_render::with_current_frame;
+use phi_render_wgpu::HeadlessRenderer;
 use phi_ui::{
     DrawLayer, Element, ElementId, ElementProps, LayerProps, OwnerId, TextProps, TextSize, UiColor,
     UiDrawList, UiFonts, UiLayout, UiPlugin, UiRect, UiTextArea, UiTree, UiViewport,

@@ -12,6 +12,7 @@ phi_input.workspace = true
 phi_ui.workspace = true
 phi_audio.workspace = true
 phi_render.workspace = true
+phi_render_wgpu.workspace = true
 phi_script.workspace = true
 phi_net = { workspace = true, optional = true }
 phi_rpc = { workspace = true, optional = true }

@@ -1,9 +1,10 @@
 use phi_core::{App, Time};
 use phi_input::InputState;
 use phi_render::{
-    with_current_frame, DisplayPatch, DisplaySettings, FrameStats, HeadlessRenderer, RenderError,
-    RenderInfo, RenderPreference, RenderSettings,
+    with_current_frame, DisplayPatch, DisplaySettings, FrameStats, RenderInfo, RenderPreference,
+    RenderSettings,
 };
+use phi_render_wgpu::{HeadlessRenderer, RenderError};
 use phi_scene::{
     apply_scene_command, export_scene, load_scene_into_world, snapshot_entities, Camera2D,
     Camera3D, Environment, EnvironmentPatch, PostProcessPatch, PostProcessSettings, ProjectPath,
@@ -433,7 +434,8 @@ mod tests {
 
     #[test]
     fn capture_retries_after_loss_and_drops_a_lost_replacement() {
-        use phi_render::{with_current_frame, RenderError, RenderPreference};
+        use phi_render::{with_current_frame, RenderPreference};
+        use phi_render_wgpu::RenderError;
 
         let mut app = App::new();
         let mut dispatcher = dispatcher();
@@ -466,7 +468,8 @@ mod tests {
 
     #[test]
     fn capture_discards_a_renderer_after_a_fatal_device_error() {
-        use phi_render::{with_current_frame, RenderError, RenderPreference};
+        use phi_render::{with_current_frame, RenderPreference};
+        use phi_render_wgpu::RenderError;
 
         let mut app = App::new();
         let mut dispatcher = dispatcher();

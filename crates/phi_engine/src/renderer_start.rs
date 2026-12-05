@@ -1,7 +1,8 @@
 use std::future::Future;
 use std::sync::Arc;
 
-use phi_render::{RenderLevel, WindowedRenderer};
+use phi_render::RenderLevel;
+use phi_render_wgpu::{RenderError, WindowedRenderer};
 use winit::event_loop::EventLoopProxy;
 use winit::window::Window;
 
@@ -25,7 +26,7 @@ pub(crate) fn start_opengl_renderer(window: Arc<Window>, proxy: EventLoopProxy<H
 }
 
 async fn send_renderer(
-    renderer: impl Future<Output = Result<WindowedRenderer, phi_render::RenderError>>,
+    renderer: impl Future<Output = Result<WindowedRenderer, RenderError>>,
     proxy: EventLoopProxy<HostEvent>,
 ) {
     let renderer = renderer.await.map(Box::new);

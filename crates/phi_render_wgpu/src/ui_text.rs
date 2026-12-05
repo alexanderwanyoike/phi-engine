@@ -4,7 +4,7 @@ use glyphon::{
 use phi_ui::{UiColor, UiFonts};
 
 use crate::ui_text_error::UiTextError;
-use crate::UiFrameDesc;
+use phi_render::UiFrameDesc;
 
 /// Draws the text of the interface layers with `glyphon`. Each layer has its own text renderer,
 /// so that the shapes of a later layer draw over the text of an earlier layer.
@@ -135,8 +135,9 @@ mod tests {
     fn warming_text_creates_one_pipeline_and_new_layers_reuse_it() {
         let adapter =
             crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("a headless GPU adapter");
-        let caps = crate::RenderCaps::from_adapter(adapter, Some(crate::RenderLevel::Standard))
-            .expect("Standard capabilities");
+        let caps =
+            crate::RenderCaps::from_adapter(adapter, Some(phi_render::RenderLevel::Standard))
+                .expect("Standard capabilities");
         let (device, queue) = pollster::block_on(
             adapter.request_device(&crate::gpu::device_descriptor("text_pipeline_test", &caps)),
         )

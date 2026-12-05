@@ -4,9 +4,10 @@ use phi_core::{App, Vec2};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
 #[cfg(feature = "live_tools")]
 use phi_render::RenderPreference;
-use phi_render::{with_frame, FrameLimit, RenderError, RenderSettings, WindowedRenderer};
+use phi_render::{with_frame, FrameLimit, RenderSettings};
 #[cfg(not(target_arch = "wasm32"))]
 use phi_render::{DisplaySettings, WindowMode};
+use phi_render_wgpu::{RenderError, WindowedRenderer};
 #[cfg(feature = "live_tools")]
 use phi_rpc::RpcTcpServer;
 use phi_ui::UiViewport;

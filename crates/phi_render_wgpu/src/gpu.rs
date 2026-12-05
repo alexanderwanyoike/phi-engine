@@ -1,6 +1,8 @@
 //! The GPU adapter that all headless renderers in the process share, and the device that each renderer asks for.
 
-use crate::{RenderCaps, RenderError, RenderLevel};
+use phi_render::RenderLevel;
+
+use crate::{RenderCaps, RenderError};
 
 #[derive(Clone)]
 pub(crate) struct HeadlessGpu {
@@ -120,7 +122,7 @@ pub(crate) fn required_limits(
 #[cfg(test)]
 mod tests {
     use super::required_limits;
-    use crate::RenderLevel;
+    use phi_render::RenderLevel;
 
     #[test]
     fn the_primary_adapter_request_prefers_the_high_performance_gpu() {

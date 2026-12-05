@@ -13,7 +13,7 @@ Phi grows its own renderer on `wgpu` and uses focused libraries, not a full rend
 
 Normally, colors on your monitor go from `0.0` (black) to `1.0` (full brightness). If we draw directly to the screen, a "glowing neon laser" and a "white paper sheet" both top out at `1.0` — the GPU can't tell which one should glow!
 
-Full solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `phi_render`, and then draws the game interface over the result:
+Full solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `phi_render_wgpu`, and then draws the game interface over the result:
 
 ```text
 ┌────────────────────────────────────────────────────────────────┐
@@ -95,9 +95,17 @@ flowchart LR
 - **Captures**: `render.capture`, `phi run --screenshot` and the `capture()` test hook use `with_current_frame`. It extracts the frame of the world as it is now, because an RPC request, an MCP tool or a test hook can change the world between two ticks, and the MCP mode does not tick until a tool steps it.
 - **World access**: in `phi_render`, outside the tests, only `extract.rs` and `with_frame.rs` use `World`. The passes, `HdrPipeline`, `HeadlessRenderer` and `WindowedRenderer` do not.
 
+## Renderer Crates
+
+`phi_render` has the frame description, extraction, levels, display settings, statistics and the `FrameRenderer` trait. It builds without a GPU or window backend. `phi_render_wgpu` implements the Full and Standard levels. It contains `WindowedRenderer`, `HeadlessRenderer`, `HdrPipeline`, GPU errors and capabilities, render passes and the shader compiler.
+
+The window host uses the frame interface to draw the frame. The trait accepts shaped UI text and fonts without any GPU types. Captures use a callback that gives RGBA pixels or an error, because a browser GPU readback can finish on a later frame. The existing screenshot entry points encode PNG. `phi_engine::render` continues to give access to both crates. `phi_engine::render_wgpu` identifies the GPU backend.
+
+CI builds `phi_render` alone and rejects GPU, glyphon, shader compiler and window dependencies in its dependency tree.
+
 ## Engine Shaders
 
-The shader sources in `crates/phi_render/src/shaders` use WESL ([ADR 0008](adr/0008-wesl-shader-composer.md)). Cargo runs `build.rs` when the shader sources change. WESL composes each pass for the Full and Standard levels. The `full_level` flag selects the level. Naga parses and validates each result before the build can finish.
+The shader sources in `crates/phi_render_wgpu/src/shaders` use WESL ([ADR 0008](adr/0008-wesl-shader-composer.md)). Cargo runs `build.rs` when the shader sources change. WESL composes each pass for the Full and Standard levels. The `full_level` flag selects the level. Naga parses and validates each result before the build can finish.
 
 The levels share the shading and color-grading functions. WESL includes the tone map in the Standard scene shaders and in the Full post-process shader. The renderer selects the generated WGSL of the active GPU level. The WESL compiler is a build dependency only. The web dependency check refuses it as a runtime dependency of `phi_web`.
 
@@ -144,7 +152,7 @@ flowchart LR
 - **Intensity 0**: a light with intensity 0 is in no list. Thus a game can turn a light off with intensity 0, and the light costs nothing.
 - **Limits**: the 3D pass sends the first 256 point lights of the frame to the GPU (`MAX_FRAME_POINT_LIGHTS`). They use 8 KiB of the scene uniform buffer, and WebGL2 gives 16 KiB. A mesh gets the first 16 lights that reach it, in the order of the frame (`MAX_MESH_POINT_LIGHTS`). Godot also keeps the first lights of each object, 8 by default.
 - **GPU data**: each mesh instance has its light count and 16 light indices of 8 bits in one `vec4<u32>`. The fragment shader gets them as flat values (`pbr3d.wesl` gives the sampling).
-- **Look**: a scene with 16 point lights or fewer looks the same as with the pass that sent the first 16 lights to each mesh, because a light that does not reach a mesh gives it no light. The tests in `crates/phi_render/tests/light_list.rs` check the lists with no GPU.
+- **Look**: a scene with 16 point lights or fewer looks the same as with the pass that sent the first 16 lights to each mesh, because a light that does not reach a mesh gives it no light. The tests in `crates/phi_render_wgpu/tests/light_list.rs` check the lists with no GPU.
 
 ## Scene Environment
 

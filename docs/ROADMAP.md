@@ -34,7 +34,8 @@ Milestones (M1 to M5) group the features. Each milestone has a goal, exit criter
 Released work:
 
 - `phi_core` (the ECS kernel), `phi_scene` (JSON scenes and the command bus), `phi_input`, `phi_audio` and `phi_script` (TypeScript on QuickJS, with hot reload).
-- `phi_render`: the HDR pipeline with bloom and color grading, the 2D shapes, a 3D PBR pass and headless capture.
+- `phi_render`: the shared frame description, extraction and renderer interface.
+- `phi_render_wgpu`: the GPU pipeline with bloom, color grading, 2D and 3D passes and headless capture.
 - `phi_ui`: text with `glyphon`, a HUD, menus and the `phi-engine/ui` script API.
 - RPC and MCP that a developer must turn on, with authentication ([ADR 0003](adr/0003-opt-in-authenticated-rpc.md)).
 - `phi_web` and `phi build --web`: Lampwarden in a browser through WebGL2, with Playwright tests in CI.

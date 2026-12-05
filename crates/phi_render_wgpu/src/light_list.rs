@@ -5,7 +5,7 @@
 use glam::{Mat3, Vec3};
 
 use crate::mesh_gen::primitive_bounds;
-use crate::{MeshInstanceDesc, PointLightDesc};
+use phi_render::{MeshInstanceDesc, PointLightDesc};
 
 /// The 3D pass sends this many point lights of a frame to the GPU, so that an 8-bit index
 /// can name each one.

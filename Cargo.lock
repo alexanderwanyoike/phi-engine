@@ -2146,6 +2146,7 @@ dependencies = [
  "phi_mcp",
  "phi_net",
  "phi_render",
+ "phi_render_wgpu",
  "phi_rpc",
  "phi_scene",
  "phi_script",
@@ -2203,18 +2204,31 @@ dependencies = [
 name = "phi_render"
 version = "0.3.0"
 dependencies = [
- "bytemuck",
  "cosmic-text",
+ "image",
+ "phi_core",
+ "phi_scene",
+ "phi_ui",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
+name = "phi_render_wgpu"
+version = "0.3.0"
+dependencies = [
+ "bytemuck",
  "glam",
  "glyphon",
  "image",
  "naga",
  "phi_core",
+ "phi_render",
  "phi_scene",
  "phi_ui",
  "pollster",
- "serde",
- "serde_json",
  "thiserror 2.0.21",
  "tracing",
  "wesl",
@@ -2232,6 +2246,7 @@ dependencies = [
  "phi_core",
  "phi_input",
  "phi_render",
+ "phi_render_wgpu",
  "phi_scene",
  "serde",
  "serde_json",

@@ -1,4 +1,6 @@
-use crate::{choose_level, Platform, Probe, RenderError, RenderInfo, RenderLevel};
+use phi_render::{choose_level, Platform, Probe, RenderInfo, RenderLevel};
+
+use crate::RenderError;
 
 /// The GPU capabilities for the selected rendering level.
 #[derive(Debug, Clone)]

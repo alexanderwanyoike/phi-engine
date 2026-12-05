@@ -3,7 +3,8 @@
 use std::sync::{Arc, Barrier};
 
 use phi_core::World;
-use phi_render::{FrameDesc, HeadlessRenderer};
+use phi_render::FrameDesc;
+use phi_render_wgpu::HeadlessRenderer;
 
 #[test]
 fn headless_renderers_can_start_and_stop_on_many_threads_at_once() {

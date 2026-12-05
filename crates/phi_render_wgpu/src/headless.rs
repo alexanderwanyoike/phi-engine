@@ -6,7 +6,9 @@ use crate::device_status::DeviceStatus;
 use crate::pipeline_hdr::HdrPipeline;
 use crate::png_file::png_file;
 use crate::readback::Readback;
-use crate::{FrameDesc, FrameStats, RenderCaps, RenderError, RenderLevel};
+use phi_render::{FrameDesc, FrameStats, RenderLevel};
+
+use crate::{RenderCaps, RenderError};
 
 /// Offscreen GPU renderer for RPC/MCP `render_capture_viewport`, headless CI, and visual verification.
 pub struct HeadlessRenderer {

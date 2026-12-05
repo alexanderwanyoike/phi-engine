@@ -10,6 +10,7 @@ phi_core.workspace = true
 phi_scene.workspace = true
 phi_input.workspace = true
 phi_render.workspace = true
+phi_render_wgpu.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 getrandom.workspace = true

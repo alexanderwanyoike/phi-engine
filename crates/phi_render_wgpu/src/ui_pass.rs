@@ -6,7 +6,7 @@ use crate::ui_shape_instance::UiShapeInstance;
 use crate::ui_target::UiTarget;
 use crate::ui_text::UiText;
 use crate::ui_text_error::UiTextError;
-use crate::UiFrameDesc;
+use phi_render::UiFrameDesc;
 
 const FIRST_CAPACITY: usize = 64;
 

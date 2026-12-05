@@ -7,14 +7,18 @@ use std::sync::Arc;
 use phi_ui::UiFonts;
 
 use crate::device_status::DeviceStatus;
-use crate::display_settings::DisplaySettings;
 use crate::pipeline_hdr::HdrPipeline;
 use crate::png_file::png_file;
 use crate::present_mode::present_mode;
 use crate::readback::Readback;
 use crate::surface_formats::SurfaceFormats;
 use crate::surface_frame::surface_frame;
-use crate::{FrameDesc, FramePresentation, FrameStats, RenderCaps, RenderError, RenderLevel};
+use phi_render::{
+    DisplaySettings, FrameDesc, FramePresentation, FrameRenderer, FrameStats, RenderLevel,
+    RgbaImage,
+};
+
+use crate::{RenderCaps, RenderError};
 
 /// Interactive windowed renderer backed by `winit` + `wgpu`.
 pub struct WindowedRenderer {
@@ -266,6 +270,20 @@ impl WindowedRenderer {
         fonts: Option<&mut UiFonts>,
         done: impl FnOnce(Result<Vec<u8>, RenderError>) + wgpu::WasmNotSend + 'static,
     ) {
+        FrameRenderer::capture(
+            self,
+            frame,
+            fonts,
+            Box::new(move |result| done(result.and_then(|image| png_file(&image)))),
+        );
+    }
+
+    pub(crate) fn capture_rgba(
+        &mut self,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
+        done: impl FnOnce(Result<RgbaImage, RenderError>) + wgpu::WasmNotSend + 'static,
+    ) {
         let (width, height) = (self.config.width, self.config.height);
         let texture = self.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("phi_capture"),
@@ -293,9 +311,7 @@ impl WindowedRenderer {
         self.queue.submit(Some(encoder.finish()));
         readback.read(move |pixels| {
             done(pixels.and_then(|pixels| {
-                let image = image::RgbaImage::from_raw(width, height, pixels)
-                    .ok_or(RenderError::ReadbackFailed)?;
-                png_file(&image)
+                RgbaImage::from_raw(width, height, pixels).ok_or(RenderError::ReadbackFailed)
             }));
         });
     }

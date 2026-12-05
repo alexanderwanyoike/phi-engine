@@ -14,12 +14,15 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | `phi_scene`, `phi_input`, `phi_audio`, `phi_net` | `phi_core` |
 | `phi_ui` | `phi_core`, `phi_input` |
 | `phi_render` | `phi_core`, `phi_scene`, `phi_ui` |
+| `phi_render_wgpu` | `phi_render`, `phi_core`, `phi_scene`, `phi_ui` |
 | `phi_script` | `phi_core`, `phi_scene`, `phi_input`, `phi_ui`, `phi_audio` |
-| `phi_rpc` | `phi_core`, `phi_scene`, `phi_input`, `phi_render` |
+| `phi_rpc` | `phi_core`, `phi_scene`, `phi_input`, `phi_render`, `phi_render_wgpu` |
 | `phi_mcp` | `phi_core`, `phi_rpc` |
 | `phi_engine` | All of the crates above. `phi_net`, `phi_rpc` and `phi_mcp` only with the `live_tools` feature |
 | `phi_cli` | `phi_engine`, `phi_rpc`, `phi_mcp` |
 | `phi_web` | `phi_engine` without its default features |
+
+The frame interface and extraction live in `phi_render`, which has no GPU dependency. The Full and Standard implementations, shader compiler, pipeline catalog and headless capture live in `phi_render_wgpu`. The later Basic renderer will use the same `FrameRenderer` interface without linking the GPU backend. [ADR 0009](adr/0009-renderer-crate-boundary.md) records the boundary.
 
 ## Execution Lifecycle
 
@@ -87,7 +90,7 @@ The scripts and the scene loader do not use `SceneCommand` for each change:
 * **`UiFonts`**: The resource that holds the one `cosmic_text::FontSystem` of the interface, with the bundled Hanken Grotesk fonts and the fonts in `phi.toml`. The project loader of `phi_engine` makes it from `phi.toml` and adds `UiPlugin`. A font file that cannot be used stops the project (see [RENDERING.md](RENDERING.md), "Interface Text").
 * **`UiLayout`**: In `PostUpdate`, `taffy` lays out the rows and columns of each visible layer in physical pixels. A measure function gives each text element the size of its text, and the layout keeps the shaped text in an `Arc`. Phi then puts each layer at its anchor. Layout runs only after a change that can move or resize an element (a new element, a new text, a new size or a hidden layer), or after the window size or the text scale changed. A new value or colour, such as the fill of a bar, or a new draw order, makes only a new draw list.
 * **Controls**: `button`, `toggle`, `slider` and `choice` elements hold their label as children. A toggle, a slider and a choice also have a value part after the label: the box of a toggle, the track of a slider, and the arrows and the selected option of a choice. The layout gives the value part a taffy node of its own, and `UiLayout::part()` gives its rectangle. A choice gets the width of its widest option, so it does not change its size when the player selects another option. The layout keeps the shaped selected option as the text of the choice element. `UiTree` refuses a slider with a wrong range or value and a choice with no options or a wrong selection.
-* **`UiDrawList`**: The shapes and the text areas of each visible layer in physical pixels, from the lowest draw order to the highest. The interface pass of `phi_render` draws it after the tonemap (see [RENDERING.md](RENDERING.md)).
+* **`UiDrawList`**: The shapes and the text areas of each visible layer in physical pixels, from the lowest draw order to the highest. The interface pass of `phi_render_wgpu` draws it after the tonemap (see [RENDERING.md](RENDERING.md)).
 * **`UiStatus`**: The last text error of the renderer, such as a glyph atlas that cannot become larger. It is not a resource. The renderer keeps it (`HeadlessRenderer::ui_status()`), because the renderer does not write to the world. A frame that draws all its text clears it.
 * **`UiFocus`**: In `PreUpdate`, after the input of the frame, it moves the focus with the UI actions and the mouse, and puts the press and change events in `UiEvents` for the scripts. Left and right change a focused slider or choice. A change event has the new value, and the element keeps its old value until the scripts set it. It uses the layout of the last frame, which is the picture that the player sees. A visible modal layer keeps the focus and holds back the game actions. At startup it binds each UI action that the game does not bind. Add `UiPlugin` after `InputPlugin`, because the systems of a stage run in the order that the plugins add them, and the focus must read the input after `InputPlugin` reads the devices. The `pause` action pauses and resumes the game while no modal layer is visible.
 * **Checks**: `UiLayout::overflow_report()` finds elements outside the screen. `UiTree::contrast_report()` finds text, bars and controls with less contrast than WCAG requires.
