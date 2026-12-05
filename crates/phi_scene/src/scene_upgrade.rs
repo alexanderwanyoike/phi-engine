@@ -88,6 +88,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_upgrade_writes_aces_if_post_process_is_absent() {
+        for version in [1, 2, 3] {
+            let mut scene = serde_json::json!({"version": version});
+            upgrade_scene(&mut scene).unwrap();
+            assert_eq!(scene["post_process"]["tonemap"], "aces");
+        }
+    }
+
+    #[test]
     fn upgrading_the_scene_json_removes_only_the_old_grid_field() {
         for version in [1, 2] {
             for enabled in [true, false] {
