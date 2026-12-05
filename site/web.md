@@ -122,7 +122,7 @@ Copy all the files in the output folder to a static web host. Keep the folder st
 
 To start the game immediately in a frame, add `?play` to the address of the loader page. Omit `?play` to let the player see the controls and change available settings before Play, as the Phi website does with **Controls and settings**. On a phone with no mouse, the loader page shows a message that the game needs a keyboard or a gamepad.
 
-Put the frame on your page only after the player selects your own Play button, and then give the focus to the frame. Because of this, your page downloads no game file before Play, and the keys go to the game. We tested this only with the frame and the page on the same site:
+Put the frame on your page only after the player chooses to open the game, and then give the focus to the frame. The page downloads game files after this choice, and the keys go to the game. We tested this only with the frame and the page on the same site:
 
 ```html
 <iframe src="lampwarden/?play" title="Lampwarden" allow="gamepad"></iframe>
