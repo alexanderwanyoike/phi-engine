@@ -120,13 +120,11 @@ fn basic_draws_neon_survivors_close_to_the_gpu_picture() {
         basic.picture.pixels().any(is_neon),
         "the CPU draws the glowing game shapes"
     );
-    if full.level != RenderLevel::Full {
-        eprintln!(
-            "Skipped the Full picture comparison. The active level was {:?}",
-            full.level
-        );
-        return;
-    }
+    assert_eq!(
+        full.level,
+        RenderLevel::Full,
+        "the GPU picture must use Full"
+    );
     let difference = mean_rgb_difference(&basic.picture, &full.picture)
         .expect("the renderers drew pixels to compare");
     assert!(
