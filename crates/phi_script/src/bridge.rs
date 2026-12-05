@@ -176,6 +176,8 @@ pub enum RuntimeCommand {
         saturation: Option<f32>,
         #[serde(default)]
         exposure: Option<f32>,
+        #[serde(default)]
+        vignette: Option<f32>,
     },
     PlaySound {
         sound: String,
@@ -403,6 +405,7 @@ pub fn apply_runtime_commands(
                 bloom_intensity,
                 saturation,
                 exposure,
+                vignette,
             } => {
                 let _ = apply_scene_command(
                     world,
@@ -410,6 +413,7 @@ pub fn apply_runtime_commands(
                         bloom_intensity,
                         saturation,
                         exposure,
+                        vignette,
                         ..Default::default()
                     }),
                 );
