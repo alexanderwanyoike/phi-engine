@@ -98,6 +98,47 @@ jobs:
           cargo clippy -p phi_cli --all-targets --locked --features prebuilt-web-engine -- -D warnings
           cargo test -p phi_cli --locked --features prebuilt-web-engine
 
+  render-screenshots:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    name: Render screenshots (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.97.1
+      - name: Install Linux rendering dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libudev-dev mesa-vulkan-drivers pkg-config
+          driver=$(find /usr/share/vulkan/icd.d -maxdepth 1 -name 'lvp_icd*.json' -type f -print -quit)
+          test -n "$driver"
+          {
+            echo "VK_DRIVER_FILES=$driver"
+            echo "WGPU_BACKEND=vulkan"
+            echo "PHI_SCREENSHOT_REQUIRE_LAVAPIPE=1"
+          } >> "$GITHUB_ENV"
+      - name: Build the desktop workspace
+        if: runner.os != 'Linux'
+        run: cargo build --workspace --locked
+      - name: Compare 2D and 3D screenshots
+        env:
+          PHI_SCREENSHOT_DIR: ${{ runner.temp }}/render-screenshots
+        run: cargo test --locked -p phi_render_wgpu --lib screenshot_tests -- --nocapture --test-threads=1
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-screenshots-${{ matrix.os }}
+          path: ${{ runner.temp }}/render-screenshots
+          if-no-files-found: error
+
   typescript:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -238,7 +279,7 @@ jobs:
     # Each branch requires its own check, so a result for dev cannot approve a merge into main.
     name: ci-result-${{ github.base_ref }}
     if: always()
-    needs: [changes, release-source, check-and-test, typescript, web, workflows, hud-frame-time, release-build, npm-package]
+    needs: [changes, release-source, check-and-test, render-screenshots, typescript, web, workflows, hud-frame-time, release-build, npm-package]
     runs-on: ubuntu-latest
     steps:
       - name: Check all results
@@ -248,6 +289,7 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           SOURCE: ${{ needs.release-source.result }}
           TESTS: ${{ needs.check-and-test.result }}
+          RENDER_SCREENSHOTS: ${{ needs.render-screenshots.result }}
           TYPESCRIPT: ${{ needs.typescript.result }}
           WEB: ${{ needs.web.result }}
           WORKFLOWS: ${{ needs.workflows.result }}
@@ -273,6 +315,7 @@ jobs:
             *) echo "::error::The code change result is missing."; exit 1 ;;
           esac
           expect check-and-test "$TESTS" "$code_job"
+          expect render-screenshots "$RENDER_SCREENSHOTS" "$code_job"
           expect typescript "$TYPESCRIPT" "$code_job"
           expect web "$WEB" success
           expect workflows "$WORKFLOWS" "$code_job"

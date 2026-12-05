@@ -63,10 +63,18 @@ impl HeadlessRenderer {
         forced: Option<RenderLevel>,
         backends: wgpu::Backends,
     ) -> Result<Self, RenderError> {
-        let (w, h) = headless_capture_size(width, height);
         let gpu = crate::gpu::headless_gpu(backends).ok_or(RenderError::NoAdapter)?;
-        let adapter = &gpu.adapter;
+        Self::new_with_adapter(width, height, forced, gpu)
+    }
 
+    fn new_with_adapter(
+        width: u32,
+        height: u32,
+        forced: Option<RenderLevel>,
+        gpu: &crate::gpu::HeadlessGpu,
+    ) -> Result<Self, RenderError> {
+        let adapter = &gpu.adapter;
+        let (w, h) = headless_capture_size(width, height);
         let caps = RenderCaps::from_adapter(adapter, forced)?;
 
         let (device, queue) = pollster::block_on(
@@ -202,6 +210,10 @@ impl HeadlessRenderer {
         png_file(&self.render_image(frame, fonts)?)
     }
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "screenshot_tests.rs"]
+mod screenshot_tests;
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {

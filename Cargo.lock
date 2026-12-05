@@ -2317,6 +2317,7 @@ dependencies = [
  "naga",
  "phi_core",
  "phi_render",
+ "phi_render_cpu",
  "phi_scene",
  "phi_ui",
  "pollster",
