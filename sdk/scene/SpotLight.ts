@@ -9,7 +9,7 @@ export interface SpotLightOptions {
   shadows?: boolean;
 }
 
-/** A light pointing along its local negative Z axis. Cone half-angles are in radians. */
+/** A light pointing along its local negative Z axis. The engine limits the cone half-angles when it receives them. The script retains its own values. */
 export class SpotLight {
   public color: Color;
 

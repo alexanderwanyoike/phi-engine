@@ -12,7 +12,7 @@ Import each name from its module, for example `import { Component } from 'phi-en
 
 | Module                                     | Exports                                                                                                                |
 | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| [`phi-engine/scene`](./reference/scene/)   | `Component`, `Entity`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight` |
+| [`phi-engine/scene`](./reference/scene/)   | `Component`, `Entity`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` |
 | [`phi-engine/math`](./reference/math/)     | `Vector2`, `Vector3`, `Color`                                                                                          |
 | [`phi-engine/game`](./reference/game/)     | `Game`, `Time`                                                                                                         |
 | [`phi-engine/input`](./reference/input/)   | `Input`                                                                                                                |
@@ -58,6 +58,7 @@ Use `this.entity` to get the entity. Use `this.scene` to find, add and remove en
 | [`Transform2D`](./reference/scene/classes/Transform2D.md) and [`Transform3D`](./reference/scene/classes/Transform3D.md) | Set the position, rotation and scale                |
 | [`Sprite2D`](./reference/scene/classes/Sprite2D.md) and [`Mesh3D`](./reference/scene/classes/Mesh3D.md)                 | Set the shape and material                          |
 | [`PointLight`](./reference/scene/classes/PointLight.md)                                                                 | Set the light colour, strength and radius           |
+| [`SpotLight`](./reference/scene/classes/SpotLight.md) | Set the light colour, strength, range and cone angles |
 | [`EntityBlueprint`](./reference/scene/interfaces/EntityBlueprint.md)                                                    | Describe an entity that `scene.spawn()` will make   |
 
 ## Interface elements
