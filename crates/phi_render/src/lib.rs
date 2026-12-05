@@ -25,6 +25,7 @@ mod render_settings;
 mod sprite_desc;
 mod sprite_shading;
 mod sun_desc;
+mod tonemap;
 mod ui_frame_desc;
 mod ui_overlay_desc;
 mod window_mode;
@@ -57,6 +58,7 @@ pub use render_settings::{ParseRenderPreferenceError, RenderPreference, RenderSe
 pub use sprite_desc::SpriteDesc;
 pub use sprite_shading::{SPRITE_HOT_CORE_EMISSIVE_BOOST, SPRITE_HOT_CORE_SCALE};
 pub use sun_desc::SunDesc;
+pub use tonemap::{map_tone, TONY_LUT_BYTES, TONY_LUT_SIZE};
 pub use ui_frame_desc::UiFrameDesc;
 pub use ui_overlay_desc::UiOverlayDesc;
 pub use window_mode::WindowMode;

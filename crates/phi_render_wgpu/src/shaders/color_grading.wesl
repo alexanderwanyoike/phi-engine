@@ -6,7 +6,7 @@ struct PostProcessUniform {
     contrast: f32,
     bloom_enabled: u32,
     grade_in_scene: u32,
-    _pad: u32,
+    tonemap: u32,
     target_size: vec2<f32>,
     _pad_tail: vec2<u32>,
 };
@@ -48,6 +48,3 @@ fn grade_display_color(ldr: vec3<f32>, uv: vec2<f32>, pp: PostProcessUniform) ->
     return apply_color_grading(ldr, pp) * clamp(vignette, 0.72, 1.0);
 }
 
-fn tone_and_grade(hdr: vec3<f32>, uv: vec2<f32>, pp: PostProcessUniform) -> vec3<f32> {
-    return grade_display_color(aces_tonemap(hdr * pp.exposure), uv, pp);
-}
