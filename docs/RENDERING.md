@@ -111,6 +111,14 @@ flowchart LR
     D --> E[wgpu shader modules]
 ```
 
+## Pipeline Warm-up
+
+`HdrPipeline` makes the pipelines of the active render level before the renderer returns from initialization. Each pass keeps only the pipeline it uses. This includes the sky, meshes, grid, sprites, bloom, post-process and interface shapes. These pipelines cover all scenes on that renderer, so a scene change or a change to bloom does not need a new pipeline.
+
+The text pass also makes its first `TextRenderer` during initialization. [Glyphon 0.12](https://docs.rs/crate/glyphon/0.12.0/source/src/cache.rs) (MIT, Apache 2.0 or Zlib) stores pipelines by format, multisample state and depth state. More interface layers can allocate their own text renderers during play. Each renderer uses the same atlas and the same warmed pipeline variant.
+
+`HeadlessRenderer::frame_stats()` and `WindowedRenderer::frame_stats()` return a `FrameStats` value with `pipelines_made_during_play`. After warm-up, the count adds observed increases in the live render pipeline count that wgpu reports, including pipelines from Glyphon. Releasing a pipeline does not reduce the total. If a creation and release cancel between samples, this count cannot record the creation. The browser WebGPU backend does not report these counters and returns zero. Glyphon keeps its one pipeline in its own cache, so allocating a text renderer does not change the count. There is no disk cache. The browser keeps its loading screen until the renderer is ready. The desktop starts the renderer before the game requests its first frame. The test in `crates/phi_engine/tests/pipeline_warmup.rs` checks the count after every frame of 60 seconds of Lampwarden game time for Full and Standard.
+
 ## Light Lists
 
 The 3D pass gives each mesh a short list of the point lights that reach it. The shader loop of a mesh runs only for the lights in its list. Thus a scene with many lights stays fast when each light reaches only a few meshes. This design comes from the Compatibility renderer of Godot Engine 4 (MIT, see [THIRD_PARTY.md](../THIRD_PARTY.md)). It needs no compute shaders and no storage buffers, so it works on each level, also on WebGL2.

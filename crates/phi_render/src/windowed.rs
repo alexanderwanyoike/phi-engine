@@ -10,6 +10,7 @@ use crate::present_mode::present_mode;
 use crate::readback::Readback;
 use crate::surface_formats::SurfaceFormats;
 use crate::surface_frame::surface_frame;
+use crate::FrameStats;
 use crate::{FrameDesc, RenderCaps, RenderError, RenderLevel};
 
 /// Interactive windowed renderer backed by `winit` + `wgpu`.
@@ -147,6 +148,11 @@ impl WindowedRenderer {
             formats,
             pipeline,
         })
+    }
+
+    /// The pipeline statistics of this renderer.
+    pub fn frame_stats(&self) -> FrameStats {
+        self.pipeline.frame_stats()
     }
 
     pub fn caps(&self) -> &RenderCaps {

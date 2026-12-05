@@ -11,6 +11,7 @@ mod extract;
 mod frame_desc;
 mod frame_limit;
 mod frame_limit_error;
+mod frame_stats;
 mod gpu;
 #[cfg(not(target_arch = "wasm32"))]
 mod gpu_fallback;
@@ -52,6 +53,7 @@ pub use display_settings::DisplaySettings;
 pub use frame_desc::FrameDesc;
 pub use frame_limit::FrameLimit;
 pub use frame_limit_error::FrameLimitError;
+pub use frame_stats::FrameStats;
 pub use headless::HeadlessRenderer;
 pub use light_list::{LightList, MAX_FRAME_POINT_LIGHTS, MAX_MESH_POINT_LIGHTS};
 pub use mesh_instance_desc::MeshInstanceDesc;
