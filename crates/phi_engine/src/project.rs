@@ -7,10 +7,7 @@ use phi_audio::AudioPlugin;
 use phi_core::App;
 use phi_input::{InputMap, InputPlugin};
 use phi_render::{DisplaySettings, RenderPlugin, RenderSettings};
-use phi_scene::{
-    load_scene_into_world, PostProcessSettings, SceneDocument, SceneLibrary, SceneLoadError,
-    ScenePlugin,
-};
+use phi_scene::{load_scene_into_world, SceneDocument, SceneLibrary, SceneLoadError, ScenePlugin};
 use phi_script::{ScriptPlugin, ScriptSource};
 use phi_ui::{UiFontError, UiFonts, UiPlugin};
 use serde::{Deserialize, Serialize};
@@ -123,7 +120,7 @@ pub struct ProjectManifest {
     #[serde(default)]
     pub window: WindowMeta,
     #[serde(default)]
-    pub post_process: Option<PostProcessSettings>,
+    pub post_process: Option<phi_scene::PostProcessPatch>,
     #[serde(default)]
     pub input: InputMap,
     #[serde(default)]
@@ -182,9 +179,9 @@ impl LoadedProject {
                 }),
             })
             .collect::<Result<_, _>>()?;
-        if let Some(post_process) = manifest.post_process {
+        if let Some(post_process) = &manifest.post_process {
             for scene in scenes.values_mut() {
-                scene.post_process = post_process;
+                post_process.apply(&mut scene.post_process);
             }
         }
         let fonts = manifest

@@ -119,6 +119,8 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
             "game/scripts.js",
             "game/shim.js",
             "index.html",
+            "licenses/pbr-neutral-Apache-2.0.txt",
+            "licenses/tony-mc-mapface-MIT.txt",
             "loader.css",
             "loader.js",
             "phi_web.js",
@@ -156,6 +158,25 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
             .expect("the license of the bundled fonts"),
         "OFL.txt is not the license of the bundled fonts"
     );
+
+    for (packaged, source) in [
+        (
+            "licenses/pbr-neutral-Apache-2.0.txt",
+            "pbr_neutral.LICENSE-APACHE",
+        ),
+        (
+            "licenses/tony-mc-mapface-MIT.txt",
+            "tony_mc_mapface.LICENSE-MIT",
+        ),
+    ] {
+        let license = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../phi_render/assets/tonemaps")
+            .join(source);
+        assert_eq!(
+            fs::read(out.join(packaged)).unwrap(),
+            fs::read(license).unwrap()
+        );
+    }
 
     let files_json: Value =
         serde_json::from_str(&fs::read_to_string(out.join("files.json")).expect("files.json"))
@@ -574,6 +595,8 @@ printf '{"reason":"compiler-artifact","target":{"name":"phi_web"},"filenames":["
             "basic/phi_web_bg.wasm",
             "full/phi_web.js",
             "full/phi_web_bg.wasm",
+            "licenses/pbr-neutral-Apache-2.0.txt",
+            "licenses/tony-mc-mapface-MIT.txt",
             "phi_web.js",
             "phi_web_bg.wasm",
         ];

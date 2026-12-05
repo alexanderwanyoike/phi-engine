@@ -48,7 +48,7 @@ Use `this.entity` to get the entity. Use `this.scene` to find, add and remove en
 | [`Time`](./reference/game/interfaces/TimeService.md)                 | Read the elapsed time and frame number          |
 | [`Camera`](./reference/render/interfaces/CameraService.md)           | Move the 2D or 3D camera                        |
 | [`Audio`](./reference/audio/interfaces/AudioService.md)              | Play one of the built-in sounds                 |
-| [`PostProcess`](./reference/render/interfaces/PostProcessService.md) | Change bloom, saturation and exposure           |
+| [`PostProcess`](./reference/render/interfaces/PostProcessService.md) | Change bloom, saturation, exposure and tone map |
 
 ## Scene objects
 

@@ -259,10 +259,11 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "render_set_post_process",
-            "description": "Live-tune HDR bloom, exposure, saturation, vibrance, and contrast.",
+            "description": "Live-tune HDR bloom, exposure, saturation, vibrance, contrast and tone mapping.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
+                    "tonemap": { "type": "string", "enum": ["aces", "pbr_neutral", "tony_mc_mapface"] },
                     "bloom_enabled": { "type": "boolean" },
                     "bloom_threshold": { "type": "number" },
                     "bloom_intensity": { "type": "number" },
@@ -394,6 +395,21 @@ mod tests {
             .find(|tool| tool["name"] == "render_stats")
             .expect("tools/list has render_stats");
         assert_eq!(tool["inputSchema"]["properties"], json!({}));
+    }
+
+    #[test]
+    fn the_post_process_tool_lists_tonemap_choices() {
+        let tools = tool_definitions();
+        let tool = tools
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == "render_set_post_process")
+            .unwrap();
+        assert_eq!(
+            tool["inputSchema"]["properties"]["tonemap"]["enum"],
+            json!(["aces", "pbr_neutral", "tony_mc_mapface"])
+        );
     }
 
     #[test]

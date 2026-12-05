@@ -10,6 +10,10 @@ use phi_scene::{
 
 use super::HeadlessRenderer;
 use crate::gpu::HeadlessGpu;
+use phi_scene::Tonemap;
+
+#[path = "../tests/support/tonemap_scene.rs"]
+mod tonemap_scene;
 
 const WIDTH: u32 = 256;
 const HEIGHT: u32 = 144;
@@ -41,7 +45,12 @@ fn full_and_standard_match_reference_images() {
         let mut renderer = HeadlessRenderer::new_with_adapter(WIDTH, HEIGHT, Some(level), &gpu)
             .expect("headless GPU renderer");
         assert_eq!(renderer.caps().level, level);
-        for (scene, frame) in scenes() {
+        let mut mesh_tonemap = mesh_scene();
+        mesh_tonemap.post.tonemap = Tonemap::TonyMcMapface;
+        for (scene, frame) in scenes()
+            .into_iter()
+            .chain([("tonemap-3d-tony", mesh_tonemap)])
+        {
             let pixels = renderer
                 .render_to_rgba8(&frame, None)
                 .expect("draw GPU frame");
@@ -203,8 +212,23 @@ fn a_small_color_change_across_the_frame_fails_the_comparison() {
     );
 }
 
-fn scenes() -> [(&'static str, FrameDesc); 2] {
-    [("2d", sprite_scene()), ("3d", mesh_scene())]
+fn scenes() -> [(&'static str, FrameDesc); 5] {
+    [
+        ("2d", sprite_scene()),
+        ("3d", mesh_scene()),
+        (
+            "tonemap-aces",
+            tonemap_scene::color_scene(Tonemap::Aces, true),
+        ),
+        (
+            "tonemap-neutral",
+            tonemap_scene::color_scene(Tonemap::PbrNeutral, true),
+        ),
+        (
+            "tonemap-tony",
+            tonemap_scene::color_scene(Tonemap::TonyMcMapface, true),
+        ),
+    ]
 }
 
 fn sprite_scene() -> FrameDesc {

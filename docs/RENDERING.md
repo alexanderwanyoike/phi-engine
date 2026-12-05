@@ -41,7 +41,7 @@ Full solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `phi_re
 │ Stage 4: Composite + Filmic Tonemapping + Color Grading        │
 │   1. Add bloom * `bloom_intensity` to HDR scene                │
 │   2. Apply `exposure`                                          │
-│   3. Map HDR (>1.0) gracefully to [0..1] via ACES Filmic curve │
+│   3. Map HDR (>1.0) gracefully to [0..1] with the scene tone map │
 │   4. Boost `saturation`, `vibrance`, and `contrast`            │
 │   5. Output to swapchain surface OR headless PNG capture!      │
 └───────────────────────────────┬────────────────────────────────┘
@@ -57,9 +57,9 @@ Full solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `phi_re
 
 ## Standard: One Forward Scene Pass
 
-Standard draws the sky, 3D meshes and 2D sprites in one render pass. Each scene fragment applies the same ACES tone map and exposure as Full. The color target has 8 bits per channel. The renderer uses sRGB unless the output specifies a compatible linear format. With bloom off or at zero intensity, each fragment also applies color grading and vignette, then writes directly to an 8-bit output. For other output formats, the scene pass writes to an 8-bit texture and the composite pass writes to the output.
+Standard draws the sky, 3D meshes and 2D sprites in one render pass. Each scene fragment applies the same scene tone map and exposure as Full (ACES by default). The color target has 8 bits per channel. The renderer uses sRGB unless the output specifies a compatible linear format. With bloom off or at zero intensity, each fragment also applies color grading and vignette, then writes directly to an 8-bit output. For other output formats, the scene pass writes to an 8-bit texture and the composite pass writes to the output.
 
-With bloom on, the scene pass writes to a sampleable 8-bit texture before color grading. Each bloom target also uses linear 8-bit color, which WebGL2 can render without a float color buffer extension. The first bloom target is one quarter of the scene width and height (half the corresponding Full dimensions). It uses four levels instead of five, with the same soft-knee threshold and downsample and upsample filters. The threshold and knee are mapped through the ACES curve and exposure before the filter. The composite pass adds bloom to the scene color and limits the result to the display range before color grading and vignette. It does not apply the tone map again.
+With bloom on, the scene pass writes to a sampleable 8-bit texture before color grading. Each bloom target also uses linear 8-bit color, which WebGL2 can render without a float color buffer extension. The first bloom target is one quarter of the scene width and height (half the corresponding Full dimensions). It uses four levels instead of five, with the same soft-knee threshold and downsample and upsample filters. The threshold and knee are mapped on the CPU through the selected tone map and exposure before the filter. The composite pass adds bloom to the scene color and limits the result to the display range before color grading and vignette. It does not apply the tone map again.
 
 | Property | Full | Standard |
 | :--- | :--- | :--- |
@@ -105,7 +105,7 @@ CI builds `phi_render` and `phi_render_cpu` separately and rejects GPU, glyphon 
 
 ## Basic: Software Rendering
 
-The Basic renderer draws 2D and 3D scenes from `FrameDesc` with no graphics device. It draws the scene at half the output width and height, rounded up. [tiny-skia](https://github.com/RazrFalcon/tiny-skia) gives the sprite coverage and interface shape paths. The scene uses linear HDR colors, the sprite halo and hot core, and the same five-level soft-knee bloom, Narkowicz ACES curve, color grading and vignette as the Full shader. The bloom filter uses output pixel spacing and starts with a target at half the output width and height. It shares the Full mip count and filter radius. The renderer scales the scene up with bilinear filtering before drawing the interface at the physical output size. The interface takes the shaped text from the frame and draws its glyphs with the same font system and swash. Basic blends interface shapes and glyphs in sRGB. The GPU blends them in linear light, which can make translucent areas and edges brighter.
+The Basic renderer draws 2D and 3D scenes from `FrameDesc` with no graphics device. It draws the scene at half the output width and height, rounded up. [tiny-skia](https://github.com/RazrFalcon/tiny-skia) gives the sprite coverage and interface shape paths. The scene uses linear HDR colors, the sprite halo and hot core, and the same five-level soft-knee bloom, scene tone map, color grading and vignette as the Full shader. The bloom filter uses output pixel spacing and starts with a target at half the output width and height. It shares the Full mip count and filter radius. The renderer scales the scene up with bilinear filtering before drawing the interface at the physical output size. The interface takes the shaped text from the frame and draws its glyphs with the same font system and swash. Basic blends interface shapes and glyphs in sRGB. The GPU blends them in linear light, which can make translucent areas and edges brighter.
 
 On the desktop, [softbuffer](https://github.com/rust-windowing/softbuffer) presents the pixels directly to the window. Basic uses the host frame limit and window modes. When vsync is on, the host also limits redraws to the monitor refresh rate. The host uses 60 Hz when the monitor does not report a rate. This follows the [SDL timed fallback for software vsync](https://github.com/libsdl-org/SDL/blob/release-3.2.0/src/render/SDL_render.c#L4673-L4749). The Basic adapter is reported as CPU, including the F3 stats overlay.
 
@@ -211,7 +211,11 @@ flowchart LR
 
 ### Scene File Version 3
 
-Version 1 scene files kept the sky colours in `camera3d` and the ambient light in `directional_light`, and the shaders added a fixed glow and a fixed fog to each scene. Version 2 keeps them in `environment`. Phi reads each scene through the upgrade in `scene_upgrade.rs`, also from the web start and from RPC. The upgrade moves the four colours into `environment`, and gives the glow and the fog that the shaders added before. A value that a version 1 scene did not give gets the old default. Version 3 removes the obsolete `show_grid` field from `camera2d`. Any arena grid must come from the game scene. `scene.export` writes version 3. A scene with a version that is later than 3 is an error.
+Version 1 scene files kept the sky colours in `camera3d` and the ambient light in `directional_light`, and the shaders added a fixed glow and a fixed fog to each scene. Version 2 keeps them in `environment`. Phi reads each scene through the upgrade in `scene_upgrade.rs`, also from the web start and from RPC. The upgrade moves the four colours into `environment`, and gives the glow and the fog that the shaders added before. A value that a version 1 scene did not give gets the old default. Version 3 removes the obsolete `show_grid` field from `camera2d`. Any arena grid must come from the game scene. `scene.export` writes the current scene version. A scene with a version that is later than the current version is an error.
+
+### Scene File Version 4
+
+Version 4 adds `post_process.tonemap`. The upgrade gives older scenes ACES when they do not state a tone map, so there is no change to their look. `scene.export` writes version 4.
 
 ## Interface Pass
 
@@ -370,6 +374,7 @@ All parameters live in `PostProcessSettings`. AI agents can change them while th
 
 | Parameter | Default | What it does |
 | :--- | :---: | :--- |
+| `tonemap` | `aces` | `aces`, `pbr_neutral` or `tony_mc_mapface` |
 | `bloom_enabled` | `true` | Toggle bloom pass on/off |
 | `bloom_threshold` | `0.85` | Minimum HDR brightness before a pixel starts glowing |
 | `bloom_intensity` | `0.55` | Strength of the glow halo added back onto the scene |
@@ -379,11 +384,20 @@ All parameters live in `PostProcessSettings`. AI agents can change them while th
 | `vibrance` | `0.22` | Smart saturation that boosts muted colors without clipping neon |
 | `contrast` | `1.06` | S-curve contrast around mid-gray |
 
+
+### Tone Map Choice
+
+Full applies the tone map after bloom. Standard applies it in the forward scene fragments and maps the bloom threshold through the same curve. It does not apply the tone map a second time in the composite pass. Basic uses the same formulas with trilinear sampling of the Tony lookup table on the CPU.
+
+ACES keeps the existing Narkowicz curve. Khronos PBR Neutral and TonyMcMapface retain more highlight color. TonyMcMapface uses the Bevy 0.18.1 RGB9E5 lookup table, uploaded once as a 3D texture on each GPU level. The asset comes from the engine, not the game. See [THIRD_PARTY.md](../THIRD_PARTY.md).
+
+The choice applies to 2D and 3D. Set `post_process.tonemap` in a scene file, `PostProcess.set({ tonemap: "pbr_neutral" })` in a script, or `{"tonemap":"tony_mc_mapface"}` in the `render.post_process` RPC method.
+
 ## Extensibility: More 3D (M2 and M3) & Future Ray Tracing
 
 Full writes linear HDR light into its scene buffer before the bloom and color-grading passes. Standard applies the tone map in the scene shader. The levels share the frame description and the scene-shading functions:
 
-1. **Built now**: One `wgpu` adapter for all headless renderers in a process (each renderer has its own device), `Rgba16Float` HDR target, multi-pass mip-chain bloom, ACES filmic tonemapping + saturation/vibrance grading, the instanced 2D SDF/sprite renderer, and the interface pass with `glyphon` text. The 3D PBR pass (`pass_3d.rs`) draws the built-in meshes into the scene target of the selected level, with a `Depth32Float` buffer. It has one directional light, at most 256 point lights and a hemisphere ambient light from the `Environment` of the scene. It is a forward pass with a light list for each mesh (see "Light Lists" above) and no light clusters.
+1. **Built now**: One `wgpu` adapter for all headless renderers in a process (each renderer has its own device), `Rgba16Float` HDR target, multi-pass mip-chain bloom, scene-selected tone mapping + saturation/vibrance grading, the instanced 2D SDF/sprite renderer, and the interface pass with `glyphon` text. The 3D PBR pass (`pass_3d.rs`) draws the built-in meshes into the scene target of the selected level, with a `Depth32Float` buffer. It has one directional light, at most 256 point lights and a hemisphere ambient light from the `Environment` of the scene. It is a forward pass with a light list for each mesh (see "Light Lists" above) and no light clusters.
 2. **More 3D (M2 and M3)**: It adds these parts to Stage 1:
    * glTF 2.0 mesh & material loading (albedo, metallic/roughness, normal, emissive maps), in Game assets (M2)
    * Directional sunlight with PCF soft shadows + clustered point/spot lights, in UE4-level visuals (M3)

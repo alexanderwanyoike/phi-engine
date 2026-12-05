@@ -1,4 +1,5 @@
 import type { SoundName } from '../audio/SoundName';
+import type { PostProcessPatch } from '../render/PostProcessService';
 
 export interface EngineOutputBus {
   playSound(sound: SoundName): void;
@@ -8,7 +9,7 @@ export interface EngineOutputBus {
     target: [number, number, number],
     fovDegrees?: number,
   ): void;
-  setPostProcess(patch: { bloomIntensity?: number; saturation?: number; exposure?: number }): void;
+  setPostProcess(patch: PostProcessPatch): void;
   setPaused(paused: boolean): void;
   setTextScale(scale: number): void;
   quit(): void;

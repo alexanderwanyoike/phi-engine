@@ -583,6 +583,41 @@ mod tests {
     }
 
     #[test]
+    fn rpc_changes_the_scene_tonemap_without_changing_other_settings() {
+        let mut app = App::new();
+        let mut rpc = dispatcher();
+        let mut before =
+            rpc.dispatch(&mut app, "engine.state", json!({})).unwrap()["post_process"].clone();
+        assert_eq!(before["tonemap"], "aces");
+        rpc.dispatch(
+            &mut app,
+            "render.post_process",
+            json!({"tonemap":"pbr_neutral"}),
+        )
+        .unwrap();
+        before["tonemap"] = json!("pbr_neutral");
+        assert_eq!(
+            rpc.dispatch(&mut app, "engine.state", json!({})).unwrap()["post_process"],
+            before
+        );
+        let error = rpc
+            .dispatch(
+                &mut app,
+                "render.post_process",
+                json!({"tonemap":"invalid","exposure":2.0}),
+            )
+            .unwrap_err();
+        assert!(
+            error.contains("tonemap") || error.contains("invalid"),
+            "{error}"
+        );
+        assert_eq!(
+            rpc.dispatch(&mut app, "engine.state", json!({})).unwrap()["post_process"],
+            before
+        );
+    }
+
+    #[test]
     fn set_display_changes_the_display_settings_of_the_running_game() {
         let mut app = App::new();
         app.world.insert_resource(DisplaySettings::default());

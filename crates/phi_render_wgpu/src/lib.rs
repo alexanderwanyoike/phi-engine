@@ -16,6 +16,7 @@ mod render_error;
 mod surface_formats;
 mod surface_frame;
 mod surface_frame_error;
+mod tonemap_bindings;
 mod ui_pass;
 mod ui_screen_uniform;
 mod ui_shape_instance;
