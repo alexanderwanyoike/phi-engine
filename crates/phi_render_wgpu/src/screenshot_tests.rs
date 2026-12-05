@@ -11,6 +11,9 @@ use phi_scene::{
 use super::HeadlessRenderer;
 use crate::gpu::HeadlessGpu;
 
+#[path = "../tests/support/spot_scene.rs"]
+mod spot_scene;
+
 const WIDTH: u32 = 256;
 const HEIGHT: u32 = 144;
 const MEAN_RGB_LIMIT: f64 = 1.0;
@@ -203,8 +206,12 @@ fn a_small_color_change_across_the_frame_fails_the_comparison() {
     );
 }
 
-fn scenes() -> [(&'static str, FrameDesc); 2] {
-    [("2d", sprite_scene()), ("3d", mesh_scene())]
+fn scenes() -> [(&'static str, FrameDesc); 3] {
+    [
+        ("2d", sprite_scene()),
+        ("3d", mesh_scene()),
+        ("spot", spot_scene::frame(6.0)),
+    ]
 }
 
 fn sprite_scene() -> FrameDesc {
