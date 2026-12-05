@@ -114,6 +114,50 @@ test('before Play, the page shows the screenshot, Play and the controls, and loa
   ]);
 });
 
+test('a Linux player can save the WebGPU setting', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (X11; Linux x86_64)' });
+  });
+  await page.goto(LOADER);
+  const webGpu = page.getByRole('checkbox', { name: 'Enable WebGPU' });
+  await expect(webGpu).toBeVisible();
+  await expect(webGpu).not.toBeChecked();
+
+  await webGpu.check();
+  await page.reload();
+  await expect(webGpu).toBeChecked();
+
+  await webGpu.uncheck();
+  await page.reload();
+  await expect(webGpu).not.toBeChecked();
+});
+
+test('the packaged Basic setting selects Basic before downloading an engine', async ({ page }) => {
+  await page.route('**/build/index.html*', async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    await route.fulfill({
+      response,
+      body: body.replace('data-render-level="auto"', 'data-render-level="basic"'),
+    });
+  });
+  await page.route('**/build/game/phi.toml', async (route) => {
+    const response = await route.fetch();
+    const manifest = await response.text();
+    await route.fulfill({ response, body: `${manifest}\n[render]\nlevel = "basic"\n` });
+  });
+  const requested: string[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith('.wasm')) requested.push(path);
+  });
+  await countSteps(page);
+  await page.goto(`${LOADER}?play&level=standard`);
+
+  await expectGameRuns(page);
+  expect(requested).toEqual(['/build/basic/phi_web_bg.wasm']);
+});
+
 test('with ?play in the URL, the game starts with no Play selection and the focus on the canvas', async ({
   page,
 }) => {

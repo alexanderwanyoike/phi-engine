@@ -63,7 +63,23 @@ fn escape(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::escape;
+    use super::{escape, page};
+    use phi_engine::ProjectManifest;
+
+    #[test]
+    fn the_loader_page_carries_the_parsed_project_render_level() {
+        let manifest: ProjectManifest = toml::from_str(
+            r#"
+            [project]
+            name = "Test"
+            entry_scene = "main"
+            [render]
+            level = 'basic'
+            "#,
+        )
+        .unwrap();
+        assert!(page(&manifest).contains(r#"data-render-level="basic""#));
+    }
 
     #[test]
     fn the_text_of_phi_toml_cannot_add_html_or_a_placeholder() {
