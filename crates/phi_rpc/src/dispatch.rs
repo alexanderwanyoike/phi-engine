@@ -583,6 +583,42 @@ mod tests {
     }
 
     #[test]
+    fn graphics_settings_can_be_changed_and_read_while_the_game_runs() {
+        let mut app = App::new();
+        let mut rpc = dispatcher();
+        let before = rpc
+            .dispatch(&mut app, "render.graphics", json!({}))
+            .unwrap();
+        assert_eq!(before["fxaa"], false);
+        assert_eq!(before["msaa"], 4);
+
+        let changed = rpc
+            .dispatch(&mut app, "render.set_graphics", json!({ "fxaa": true }))
+            .unwrap();
+        assert_eq!(changed["fxaa"], true);
+        assert_eq!(changed["msaa"], 4);
+        assert_eq!(
+            rpc.dispatch(&mut app, "render.graphics", json!({}))
+                .unwrap(),
+            changed
+        );
+
+        let error = rpc
+            .dispatch(
+                &mut app,
+                "render.set_graphics",
+                json!({ "fxaa": false, "msaa": 2 }),
+            )
+            .unwrap_err();
+        assert!(error.contains("msaa must be 1 or 4"), "{error}");
+        assert_eq!(
+            rpc.dispatch(&mut app, "render.graphics", json!({}))
+                .unwrap(),
+            changed
+        );
+    }
+
+    #[test]
     fn set_display_changes_the_display_settings_of_the_running_game() {
         let mut app = App::new();
         app.world.insert_resource(DisplaySettings::default());
