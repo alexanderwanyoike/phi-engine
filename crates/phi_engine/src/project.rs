@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use phi_audio::AudioPlugin;
 use phi_core::App;
 use phi_input::{InputMap, InputPlugin};
-use phi_render::{DisplaySettings, RenderPlugin};
+use phi_render::{DisplaySettings, RenderPlugin, RenderSettings};
 use phi_scene::{
     load_scene_into_world, PostProcessSettings, SceneDocument, SceneLibrary, SceneLoadError,
     ScenePlugin,
@@ -49,6 +49,10 @@ pub enum ProjectError {
     #[cfg(feature = "live_tools")]
     #[error("failed to start the RPC server: {0}")]
     Rpc(#[source] std::io::Error),
+    #[error(transparent)]
+    Render(#[from] phi_render::RenderError),
+    #[error(transparent)]
+    Host(#[from] crate::host_error::HostError),
     #[error("a script failed: {0}")]
     Script(String),
     #[error(transparent)]
@@ -125,6 +129,8 @@ pub struct ProjectManifest {
     pub web: WebMeta,
     #[serde(default)]
     pub display: DisplaySettings,
+    #[serde(default)]
+    pub render: RenderSettings,
 }
 
 /// A project in memory: its manifest, its scenes and font files by path, and the place of its scripts.
@@ -232,7 +238,8 @@ impl LoadedProject {
             .add_plugin(ScriptPlugin::new(self.scripts.clone()))
             .add_plugin(RenderPlugin)
             .insert_resource(SceneLibrary::new(self.scenes.clone()))
-            .insert_resource(self.manifest.display);
+            .insert_resource(self.manifest.display)
+            .insert_resource(self.manifest.render);
         load_scene_into_world(&mut app.world, self.entry_scene()?);
         Ok(app)
     }
@@ -241,9 +248,20 @@ impl LoadedProject {
 #[cfg(not(target_arch = "wasm32"))]
 impl LoadedProject {
     /// Builds the app of a game window, with the settings file of the player.
-    pub(crate) fn build_window_app(&self) -> Result<App, ProjectError> {
-        let mut app = self.build_app(false)?;
+    pub(crate) fn build_desktop_app(
+        &self,
+        headless_audio: bool,
+        level: Option<phi_render::RenderPreference>,
+    ) -> Result<App, ProjectError> {
+        let mut app = self.build_app(headless_audio)?;
         crate::player_settings::apply_player_settings(&mut app.world, &self.manifest.project.name)?;
+        let settings = app.world.resource_or_default::<RenderSettings>();
+        if let Some(level) = level {
+            settings.level = level;
+        }
+        if settings.level == phi_render::RenderPreference::Basic {
+            return Err(phi_render::RenderError::BasicNotAvailable.into());
+        }
         Ok(app)
     }
 }
@@ -253,4 +271,22 @@ pub(crate) fn parse_manifest(text: &str) -> Result<ProjectManifest, ProjectError
         path: PathBuf::from(MANIFEST_FILE),
         source,
     })
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+    use phi_render::{RenderError, RenderPreference};
+
+    #[test]
+    fn asking_for_basic_before_the_cpu_renderer_exists_gives_a_project_error() {
+        let project = LoadedProject::load(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden"),
+        )
+        .unwrap();
+        assert!(matches!(
+            project.build_desktop_app(true, Some(RenderPreference::Basic)),
+            Err(ProjectError::Render(RenderError::BasicNotAvailable))
+        ));
+    }
 }

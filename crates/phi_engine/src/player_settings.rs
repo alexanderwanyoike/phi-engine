@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use etcetera::base_strategy::BaseStrategy;
 use phi_core::World;
-use phi_render::{DisplayPatch, DisplaySettings};
+use phi_render::{DisplayPatch, DisplaySettings, RenderPreference, RenderSettings};
 use serde::Deserialize;
 
 use crate::project::ProjectError;
@@ -13,6 +13,14 @@ use crate::project::ProjectError;
 pub(crate) struct PlayerSettings {
     #[serde(default)]
     display: DisplayPatch,
+    #[serde(default)]
+    render: PlayerRenderSettings,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PlayerRenderSettings {
+    level: Option<RenderPreference>,
 }
 
 impl PlayerSettings {
@@ -38,6 +46,9 @@ impl PlayerSettings {
     pub(crate) fn apply(&self, world: &mut World) {
         self.display
             .apply(world.resource_or_default::<DisplaySettings>());
+        if let Some(level) = self.render.level {
+            world.resource_or_default::<RenderSettings>().level = level;
+        }
     }
 }
 
@@ -197,6 +208,27 @@ mod tests {
         let settings = world.get_resource::<DisplaySettings>().unwrap();
         assert_eq!(settings.window_mode, WindowMode::Fullscreen);
         let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn the_player_can_replace_the_maximum_render_level() {
+        use phi_render::{RenderPreference, RenderSettings};
+        let folder = folder("player-render-level");
+        let mut world = world_with(DisplaySettings::default());
+        world.insert_resource(RenderSettings {
+            level: RenderPreference::Full,
+        });
+        read(
+            &folder.join("settings.toml"),
+            "[render]\nlevel = \"standard\"\n",
+        )
+        .unwrap()
+        .apply(&mut world);
+        assert_eq!(
+            world.get_resource::<RenderSettings>().unwrap().level,
+            RenderPreference::Standard
+        );
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]

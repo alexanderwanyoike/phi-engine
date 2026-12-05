@@ -173,3 +173,16 @@ fn the_display_table_of_phi_toml_gives_the_window_mode() {
     let settings = app.world.get_resource::<DisplaySettings>().unwrap();
     assert_eq!(settings.window_mode, WindowMode::Borderless);
 }
+
+#[test]
+fn the_render_table_sets_the_maximum_level() {
+    use phi_engine::render::{RenderPreference, RenderSettings};
+    let manifest = format!("{}\n[render]\nlevel = \"standard\"\n", read("phi.toml"));
+    let project =
+        LoadedProject::from_sources(&manifest, scenes(), BTreeMap::new(), scripts()).unwrap();
+    let app = project.build_app(true).unwrap();
+    assert_eq!(
+        app.world.get_resource::<RenderSettings>().unwrap().level,
+        RenderPreference::Standard
+    );
+}

@@ -25,6 +25,7 @@ pub fn map_tool_to_rpc_method(tool_name: &str) -> Option<&'static str> {
         "render_set_post_process" => Some("render.post_process"),
         "render_set_environment" => Some("render.environment"),
         "render_set_display" => Some("render.set_display"),
+        "render_level" => Some("render.level"),
         "render_capture_viewport" => Some("render.capture"),
         "playtest_inject_input" => Some("playtest.input"),
         "playtest_step_frames" => Some("playtest.step"),
@@ -298,6 +299,17 @@ fn tool_definitions() -> Value {
                     "vsync": { "type": "boolean", "description": "True waits for each refresh of the display." },
                     "frame_limit": { "type": "integer", "minimum": 0, "description": "The largest number of frames in each second, 20 or more. 0 removes the limit." },
                     "window_mode": { "type": "string", "enum": ["windowed", "borderless", "fullscreen"], "description": "A window, a window with no frame that covers the display, or the display for the game only." }
+                },
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "render_level",
+            "description": "Get the current rendering level and adapter. Give a level to request a new maximum level.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "level": { "type": "string", "enum": ["auto", "full", "standard", "basic"] }
                 },
                 "additionalProperties": false
             }

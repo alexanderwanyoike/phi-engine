@@ -13,8 +13,8 @@ mod web_build;
 
 use std::path::{Path, PathBuf};
 
-use phi_engine::render::WindowMode;
-use phi_engine::{run_project, RunMode};
+use phi_engine::render::{RenderPreference, WindowMode};
+use phi_engine::{run_project_with_level, RunMode};
 use phi_mcp::McpProxy;
 use phi_rpc::{GameLock, RpcClient, RpcSession};
 use screenshot_size::parse_screenshot_size;
@@ -36,12 +36,13 @@ fn print_usage() {
          \t--screenshot <path.png>             Render a headless GPU frame and exit\n\
          \t--frames <N>                        Simulation frames before screenshot (default: 100)\n\
          \t--size <WIDTHxHEIGHT>               Screenshot size (default: the window size in phi.toml)\n\
+         \t--render-level <auto|full|standard|basic>  Set the maximum rendering level\n\
          \t--mcp                               Run as embedded headless MCP server over stdio\n\
          \t--rpc                               Let `phi rpc` control the game (off by default)\n\
          \n\
          RPC Subcommands:\n\
          \tstate | list | export | bloom <v> | saturation <v> | fog <density> | vsync <on|off>\n\
-         \tframe-limit <n> | window-mode <windowed|borderless|fullscreen> | capture [name.png]\n\
+         \tframe-limit <n> | window-mode <windowed|borderless|fullscreen> | render-level [level] | capture [name.png]\n\
          \tstep <n> | mcp-bridge"
     );
 }
@@ -56,10 +57,32 @@ fn handle_run(args: &[String]) {
         eprintln!("{err}");
         std::process::exit(1);
     });
-    if let Err(err) = run_project(project_dir, mode) {
+    let level = run_level(&args[1..]).unwrap_or_else(|err| {
+        eprintln!("{err}");
+        std::process::exit(1);
+    });
+    if let Err(err) = run_project_with_level(project_dir, mode, level) {
         eprintln!("Error running project '{project_dir}': {err}");
         std::process::exit(1);
     }
+}
+
+fn run_level(args: &[String]) -> Result<Option<RenderPreference>, String> {
+    let mut options = args
+        .iter()
+        .enumerate()
+        .filter(|(_, arg)| arg.as_str() == "--render-level");
+    let Some((index, _)) = options.next() else {
+        return Ok(None);
+    };
+    if options.next().is_some() {
+        return Err("give --render-level only one time".to_string());
+    }
+    args.get(index + 1)
+        .ok_or_else(|| "--render-level needs a value".to_string())?
+        .parse::<RenderPreference>()
+        .map(Some)
+        .map_err(|error| error.to_string())
 }
 
 fn run_mode(args: &[String]) -> Result<RunMode, String> {
@@ -219,6 +242,13 @@ fn rpc_request(cmd: &str, arg: Option<&str>) -> Option<(&'static str, serde_json
             let mode: WindowMode = serde_json::from_value(json!(arg?)).ok()?;
             ("render.set_display", json!({ "window_mode": mode }))
         }
+        "render-level" => (
+            "render.level",
+            match arg {
+                Some(value) => json!({ "level": value.parse::<RenderPreference>().ok()? }),
+                None => json!({}),
+            },
+        ),
         "frame-limit" => {
             let limit: u32 = arg?.parse().ok()?;
             ("render.set_display", json!({ "frame_limit": limit }))
@@ -357,6 +387,16 @@ mod tests {
         assert!(matches!(mode, RunMode::Windowed), "{mode:?}");
         let mode = RunMode::default();
         assert!(matches!(mode, RunMode::Windowed), "{mode:?}");
+    }
+
+    #[test]
+    fn a_run_can_choose_a_lower_render_level() {
+        use phi_engine::render::RenderPreference;
+        let args = [String::from("--render-level"), String::from("standard")];
+        assert_eq!(run_level(&args), Ok(Some(RenderPreference::Standard)));
+        assert_eq!(run_level(&[]), Ok(None));
+        assert!(run_level(&[String::from("--render-level")]).is_err());
+        assert!(run_level(&[String::from("--render-level"), String::from("unknown")]).is_err());
     }
 
     #[test]

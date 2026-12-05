@@ -1,16 +1,22 @@
 use std::future::Future;
 use std::sync::Arc;
 
-use phi_render::WindowedRenderer;
+use phi_render::{RenderLevel, WindowedRenderer};
 use winit::event_loop::EventLoopProxy;
 use winit::window::Window;
 
 use crate::host_event::HostEvent;
 
 /// Starts the renderer of the window, and sends it to the host as an event when it is ready.
-pub(crate) fn start_renderer(window: Arc<Window>, proxy: EventLoopProxy<HostEvent>) {
+pub(crate) fn start_renderer(
+    window: Arc<Window>,
+    proxy: EventLoopProxy<HostEvent>,
+    forced: Option<RenderLevel>,
+) {
     run_to_end(async move {
-        let renderer = WindowedRenderer::new(window).await.map(Box::new);
+        let renderer = WindowedRenderer::new_with_level(window, forced)
+            .await
+            .map(Box::new);
         if proxy
             .send_event(HostEvent::RendererReady(renderer))
             .is_err()

@@ -81,7 +81,7 @@ flowchart LR
 
 The shader sources in `crates/phi_render/src/shaders` use WESL ([ADR 0008](adr/0008-wesl-shader-composer.md)). Cargo runs `build.rs` when the shader sources change. WESL composes each pass for the Full and Standard levels. The `full_level` flag selects the level. Naga parses and validates each result before the build can finish.
 
-Both levels use the same shader code today. The renderer includes the generated Standard WGSL, because it still uses the WebGL2 limits. The level choice card will select the variants when it adds those levels. The WESL compiler is a build dependency only. The web dependency check refuses it as a runtime dependency of `phi_web`.
+Both levels use the same shader code today. The renderer selects the generated WGSL of the active GPU level. The WESL compiler is a build dependency only. The web dependency check refuses it as a runtime dependency of `phi_web`.
 
 The workspace needs Rust 1.97.1 or newer.
 
@@ -237,7 +237,10 @@ The web game spike of 2026-12-02 drew a frame in 8.94 ms on the same GPU, and La
 
 `WindowedRenderer::new` is `async`. A browser page must not block while it waits for the GPU adapter and device. The desktop window host waits for the renderer with `pollster::block_on`.
 
-- **Limits**: each renderer asks for `Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits())`. These defaults ask for four color attachments. WebGL2 guarantees four, and Chromium with SwiftShader gives six. [ADR 0004](adr/0004-webgl2-first-on-the-web.md) gives the reason for the WebGL2 base. The texture sizes come from the adapter, so a large window or canvas is not limited to 2048 pixels.
+- **Levels**: Full uses the real adapter limits on Vulkan, Metal, DirectX 12 or WebGPU. Standard uses `Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits())`. These defaults ask for four color attachments. WebGL2 guarantees four. The texture sizes come from the adapter. Basic needs the CPU renderer, which is not available yet.
+- **Choice**: the renderer asks for the high-performance GPU. `choose_level` applies the available levels and the player's maximum. The browser build today has only WebGL2, so it uses Standard. The later loader card adds the browser choice before download.
+- **Settings**: the `[render]` table of `phi.toml` has a `level` value of `auto`, `full`, `standard` or `basic`. The player settings file can replace it. `phi run --render-level standard` takes precedence over both files, also for a screenshot. The selected level never exceeds this maximum.
+- **RPC**: `render.level` gives the current level, adapter name and requested level. With a `level` argument, it requests a new maximum. The game makes a new GPU device before the next frame. A later query gives the new active level. The CLI command is `phi rpc render-level [level]`. The request for Basic reports an error until the CPU renderer exists.
 - **sRGB output**: the renderer uses an sRGB surface format when the surface has one. If the surface has no sRGB format (a WebGPU canvas), the renderer adds the sRGB form of the format to `view_formats` and draws through an sRGB view. Without this view, the picture is too dark.
 - **Web back end**: the web build uses the `wgpu` `webgl` feature and not `webgpu`. [ADR 0004](adr/0004-webgl2-first-on-the-web.md) gives the reason.
 - **Display handle**: the window renderer gives the display handle of the window to the `wgpu` instance. EGL on Wayland needs it when the instance starts. The headless renderers have no window, so their instance has no display handle.

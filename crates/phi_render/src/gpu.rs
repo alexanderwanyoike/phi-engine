@@ -1,5 +1,7 @@
 //! The GPU adapter that all headless renderers in the process share, and the device that each renderer asks for.
 
+use crate::{RenderCaps, RenderError, RenderLevel};
+
 /// Gives the headless adapter of the process, or `None` if it has no adapter.
 ///
 /// The process chooses it once, and each renderer makes its own device from
@@ -44,9 +46,10 @@ fn choose_headless_adapter() -> Option<wgpu::Adapter> {
 }
 
 /// Logs the GPU that a renderer uses.
-pub(crate) fn log_adapter(adapter: &wgpu::Adapter, renderer: &str) {
+pub(crate) fn log_adapter(adapter: &wgpu::Adapter, caps: &RenderCaps, renderer: &str) {
     let info = adapter.get_info();
     tracing::info!(
+        level = ?caps.level,
         adapter = %info.name,
         backend = ?info.backend,
         "Initialized Phi {renderer} wgpu renderer"
@@ -56,12 +59,12 @@ pub(crate) fn log_adapter(adapter: &wgpu::Adapter, renderer: &str) {
 /// The device that a renderer asks for on this adapter.
 pub(crate) fn device_descriptor(
     label: &'static str,
-    adapter: &wgpu::Adapter,
+    caps: &RenderCaps,
 ) -> wgpu::DeviceDescriptor<'static> {
     wgpu::DeviceDescriptor {
         label: Some(label),
         required_features: wgpu::Features::empty(),
-        required_limits: required_limits(adapter.limits()),
+        required_limits: caps.limits.clone(),
         experimental_features: wgpu::ExperimentalFeatures::disabled(),
         memory_hints: wgpu::MemoryHints::Performance,
         trace: wgpu::Trace::Off,
@@ -71,13 +74,23 @@ pub(crate) fn device_descriptor(
 /// The device limits that a renderer asks for on an adapter with these limits.
 ///
 /// docs/adr/0004-webgl2-first-on-the-web.md gives the reason for the WebGL2 base.
-pub(crate) fn required_limits(adapter_limits: wgpu::Limits) -> wgpu::Limits {
-    wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter_limits)
+pub(crate) fn required_limits(
+    level: RenderLevel,
+    adapter_limits: wgpu::Limits,
+) -> Result<wgpu::Limits, RenderError> {
+    match level {
+        RenderLevel::Full => Ok(adapter_limits),
+        RenderLevel::Standard => {
+            Ok(wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter_limits))
+        }
+        RenderLevel::Basic => Err(RenderError::BasicNotAvailable),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::required_limits;
+    use crate::RenderLevel;
 
     #[test]
     fn the_texture_size_limits_come_from_the_adapter() {
@@ -88,11 +101,24 @@ mod tests {
             ..wgpu::Limits::downlevel_webgl2_defaults()
         };
 
-        let limits = required_limits(adapter);
+        let limits = required_limits(RenderLevel::Standard, adapter).unwrap();
 
         assert_eq!(limits.max_texture_dimension_1d, 16384);
         assert_eq!(limits.max_texture_dimension_2d, 16384);
         assert_eq!(limits.max_texture_dimension_3d, 4096);
+    }
+
+    #[test]
+    fn full_uses_all_the_adapter_limits() {
+        let adapter = wgpu::Limits {
+            max_storage_buffers_per_shader_stage: 8,
+            max_compute_invocations_per_workgroup: 256,
+            ..wgpu::Limits::default()
+        };
+        assert_eq!(
+            required_limits(RenderLevel::Full, adapter.clone()).unwrap(),
+            adapter
+        );
     }
 
     #[test]
@@ -103,7 +129,7 @@ mod tests {
             ..wgpu::Limits::default()
         };
 
-        let limits = required_limits(adapter);
+        let limits = required_limits(RenderLevel::Standard, adapter).unwrap();
 
         assert_eq!(limits.max_storage_buffers_per_shader_stage, 0);
         assert_eq!(limits.max_compute_invocations_per_workgroup, 0);
@@ -117,13 +143,22 @@ mod tests {
             ..wgpu::Limits::downlevel_webgl2_defaults()
         };
 
-        assert!(required_limits(webgl2.clone()).check_limits(&webgl2));
+        assert!(required_limits(RenderLevel::Standard, webgl2.clone())
+            .unwrap()
+            .check_limits(&webgl2));
+    }
+
+    #[test]
+    fn basic_has_no_gpu_limits() {
+        assert!(required_limits(RenderLevel::Basic, wgpu::Limits::default()).is_err());
     }
 
     #[test]
     fn a_webgl2_adapter_can_give_the_required_limits() {
         let webgl2 = wgpu::Limits::downlevel_webgl2_defaults();
 
-        assert!(required_limits(webgl2.clone()).check_limits(&webgl2));
+        assert!(required_limits(RenderLevel::Standard, webgl2.clone())
+            .unwrap()
+            .check_limits(&webgl2));
     }
 }
