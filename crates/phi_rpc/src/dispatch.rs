@@ -265,7 +265,14 @@ impl RpcDispatcher {
                 serde_json::to_value(*settings).map_err(|e| e.to_string())
             }
             "render.set_graphics" => {
-                let patch: GraphicsPatch = serde_json::from_value(object_params(params))
+                let params = object_params(params);
+                let values = params
+                    .as_object()
+                    .ok_or("invalid graphics settings: expected an object")?;
+                if let Some((name, _)) = values.iter().find(|(_, value)| value.is_null()) {
+                    return Err(format!("invalid graphics settings: {name} cannot be null"));
+                }
+                let patch: GraphicsPatch = serde_json::from_value(params)
                     .map_err(|error| format!("invalid graphics settings: {error}"))?;
                 let settings = app.world.resource_or_default::<GraphicsSettings>();
                 patch.apply(settings);
