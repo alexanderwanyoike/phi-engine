@@ -36,6 +36,28 @@ mod tests {
     use super::PresentationClock;
 
     #[test]
+    fn recent_frames_smooth_a_slow_frame_and_forget_older_intervals() {
+        let start = Instant::now();
+        let at = |millis| start + Duration::from_millis(millis);
+        let mut clock = PresentationClock::default();
+        let mut submit = |millis| {
+            clock
+                .sample(FramePresentation::Submitted, at(millis), at(millis))
+                .unwrap()
+                .0
+        };
+
+        assert_eq!(submit(0), Duration::ZERO);
+        assert_eq!(submit(10), Duration::from_millis(10));
+        assert_eq!(submit(40), Duration::from_millis(20));
+
+        for millis in (90..=590).step_by(50) {
+            submit(millis);
+        }
+        assert_eq!(submit(640), Duration::from_millis(50));
+    }
+
+    #[test]
     fn skipped_frames_do_not_replace_the_last_presentation() {
         let start = Instant::now();
         let at = |millis| start + Duration::from_millis(millis);
