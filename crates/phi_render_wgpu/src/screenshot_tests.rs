@@ -9,6 +9,7 @@ use phi_scene::{
 };
 
 use super::HeadlessRenderer;
+use crate::gpu::HeadlessGpu;
 
 const WIDTH: u32 = 256;
 const HEIGHT: u32 = 144;
@@ -29,7 +30,7 @@ fn basic_matches_reference_images() {
 
 #[test]
 fn full_and_standard_match_reference_images() {
-    let Some(adapter) = screenshot_adapter() else {
+    let Some(gpu) = screenshot_gpu() else {
         return;
     };
     let mut failures = Vec::new();
@@ -37,7 +38,7 @@ fn full_and_standard_match_reference_images() {
         ("full", RenderLevel::Full),
         ("standard", RenderLevel::Standard),
     ] {
-        let mut renderer = HeadlessRenderer::new_with_adapter(WIDTH, HEIGHT, Some(level), &adapter)
+        let mut renderer = HeadlessRenderer::new_with_adapter(WIDTH, HEIGHT, Some(level), &gpu)
             .expect("headless GPU renderer");
         assert_eq!(renderer.caps().level, level);
         for (scene, frame) in scenes() {
@@ -50,10 +51,10 @@ fn full_and_standard_match_reference_images() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-fn screenshot_adapter() -> Option<wgpu::Adapter> {
+fn screenshot_gpu() -> Option<HeadlessGpu> {
     let require_lavapipe =
         cfg!(target_os = "linux") && std::env::var_os("PHI_SCREENSHOT_REQUIRE_LAVAPIPE").is_some();
-    let adapter = if cfg!(target_os = "windows") {
+    let gpu = if cfg!(target_os = "windows") {
         let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
         descriptor.backends = wgpu::Backends::DX12;
         let instance = wgpu::Instance::new(descriptor);
@@ -63,15 +64,15 @@ fn screenshot_adapter() -> Option<wgpu::Adapter> {
             .expect("Windows screenshot tests need the DX12 WARP adapter");
         assert_eq!(adapter.get_info().device_type, wgpu::DeviceType::Cpu);
         assert_eq!(adapter.get_info().backend, wgpu::Backend::Dx12);
-        adapter
+        HeadlessGpu { instance, adapter }
     } else {
         let primary = if cfg!(target_os = "macos") {
             wgpu::Backends::METAL
         } else {
             crate::gpu_fallback::GpuBackend::Primary.mask()
         };
-        match crate::gpu::headless_adapter(primary) {
-            Some(adapter) => adapter.clone(),
+        match crate::gpu::headless_gpu(primary) {
+            Some(gpu) => gpu.clone(),
             None if cfg!(target_os = "macos") => {
                 println!("Metal has no adapter. Only Basic screenshot checks run on this host.");
                 return None;
@@ -83,6 +84,7 @@ fn screenshot_adapter() -> Option<wgpu::Adapter> {
             None => panic!("screenshot tests need a primary GPU adapter"),
         }
     };
+    let adapter = &gpu.adapter;
     let info = adapter.get_info();
     if cfg!(target_os = "macos") {
         assert_eq!(info.backend, wgpu::Backend::Metal);
@@ -106,7 +108,7 @@ fn screenshot_adapter() -> Option<wgpu::Adapter> {
         "Screenshot adapter: {} ({:?}, {:?})",
         info.name, info.backend, info.device_type
     );
-    Some(adapter)
+    Some(gpu)
 }
 
 fn metal_probe_descriptor(adapter_limits: wgpu::Limits) -> wgpu::DeviceDescriptor<'static> {
