@@ -75,6 +75,7 @@ impl PipelineCatalog {
         self.warm = true;
     }
 
+    #[cfg(test)]
     pub(crate) fn pipelines_made_during_play(&self) -> u64 {
         self.pipelines_made_during_play
     }

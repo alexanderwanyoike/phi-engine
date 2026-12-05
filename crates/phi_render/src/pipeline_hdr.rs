@@ -141,7 +141,8 @@ struct RenderTargets {
 pub struct HdrPipeline {
     output_format: wgpu::TextureFormat,
     target_config: SceneTargetConfig,
-    catalog: PipelineCatalog,
+    device: wgpu::Device,
+    warm_pipeline_count: isize,
     sampler: wgpu::Sampler,
 
     pass_3d: Pass3D,
@@ -612,10 +613,12 @@ impl HdrPipeline {
         );
 
         catalog.finish_warmup();
+        let warm_pipeline_count = device.get_internal_counters().hal.render_pipelines.read();
         Self {
             output_format,
             target_config,
-            catalog,
+            device: device.clone(),
+            warm_pipeline_count,
             sampler,
             pass_3d,
             cam_buf,
@@ -639,8 +642,17 @@ impl HdrPipeline {
 
     /// The number of pipelines made after warm-up.
     pub fn frame_stats(&self) -> FrameStats {
+        let live = self
+            .device
+            .get_internal_counters()
+            .hal
+            .render_pipelines
+            .read();
         FrameStats {
-            pipelines_made_during_play: self.catalog.pipelines_made_during_play(),
+            pipelines_made_during_play: u64::try_from(
+                live.saturating_sub(self.warm_pipeline_count),
+            )
+            .unwrap_or(0),
         }
     }
 
