@@ -5,8 +5,6 @@ on:
     branches: [dev, main]
     # The edited event runs the checks again when the base branch changes.
     types: [opened, synchronize, reopened, edited]
-  push:
-    branches: [feature/cross-platform-render-ci]
 
 permissions:
   contents: read
@@ -18,7 +16,6 @@ concurrency:
 jobs:
   # A path filter on the whole workflow would leave its required check pending for documentation PRs.
   changes:
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.diff.outputs.code }}
@@ -103,7 +100,7 @@ jobs:
 
   render-screenshots:
     needs: changes
-    if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.code == 'true') }}
+    if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -113,8 +110,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: 1.97.1
       - name: Install Linux rendering dependencies
         if: runner.os == 'Linux'
         run: |
@@ -281,7 +276,7 @@ jobs:
   ci-result:
     # Each branch requires its own check, so a result for dev cannot approve a merge into main.
     name: ci-result-${{ github.base_ref }}
-    if: always() && github.event_name == 'pull_request'
+    if: always()
     needs: [changes, release-source, check-and-test, render-screenshots, typescript, web, workflows, hud-frame-time, release-build, npm-package]
     runs-on: ubuntu-latest
     steps:
