@@ -11,20 +11,11 @@ fn full_scene_radiance_fits_the_half_float_target_before_storage() {
     assert_eq!(renderer.caps().level, RenderLevel::Full);
     let device = &renderer.device;
     // Probe the generated scene output as f32, before a driver can saturate its f16 writes.
-    let source = format!(
-        "{}\n{}",
-        include_str!(concat!(env!("OUT_DIR"), "/pbr3d-full.wgsl")),
-        r#"
-@group(0) @binding(1) var<storage, read_write> probe: array<vec4<f32>>;
-@compute @workgroup_size(1)
-fn test_hdr_output() {
-    probe[0] = package__1scene_color__1scene_color(vec3<f32>(126800.0, 7.0, 0.0), 1.0, vec2<f32>(0.0));
-}
-"#
-    );
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("HDR output probe"),
-        source: wgpu::ShaderSource::Wgsl(source.into()),
+        source: wgpu::ShaderSource::Wgsl(
+            include_str!(concat!(env!("OUT_DIR"), "/hdr_scene_probe-full.wgsl")).into(),
+        ),
     });
     let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
         label: Some("HDR output probe"),
@@ -50,7 +41,7 @@ fn test_hdr_output() {
         label: None,
         layout: &pipeline.get_bind_group_layout(0),
         entries: &[wgpu::BindGroupEntry {
-            binding: 1,
+            binding: 0,
             resource: output.as_entire_binding(),
         }],
     });
