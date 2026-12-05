@@ -7,6 +7,7 @@ use crate::action_map::{InputBinding, InputMap};
 use crate::button_states::ButtonStates;
 use crate::devices::{GamepadAxis, GamepadButton, KeyCode, MouseButton};
 use crate::input_device::InputDevice;
+use crate::synthetic_actions::SyntheticActions;
 
 /// A stick that moves this far from the centre counts as a press.
 const STICK_PRESS: f32 = 0.5;
@@ -39,8 +40,7 @@ pub struct InputState {
     unfocused: bool,
     last_device: InputDevice,
 
-    /// Synthetic overrides injected by automated playtests or RPC/MCP agents (game-agnostic!).
-    synthetic_actions: HashMap<String, bool>,
+    synthetic_actions: SyntheticActions,
     synthetic_axes: HashMap<String, f32>,
 
     actions_curr: HashMap<String, bool>,
@@ -106,7 +106,7 @@ impl InputState {
         }
         let new_press = buttons
             .iter()
-            .any(|button| !self.gamepad_buttons.latest(*button));
+            .any(|button| !self.gamepad_buttons.latest(button));
         let new_tilt = axes.iter().any(|(axis, value)| {
             value.abs() >= STICK_PRESS && self.gamepad_axis(*axis).abs() < STICK_PRESS
         });
@@ -120,7 +120,7 @@ impl InputState {
     // --- Synthetic playtest overrides (works with any game's custom action/axis names) ---
 
     pub fn set_synthetic_action(&mut self, name: impl Into<String>, pressed: bool) {
-        self.synthetic_actions.insert(name.into(), pressed);
+        self.synthetic_actions.set(name.into(), pressed);
     }
 
     pub fn set_synthetic_axis(&mut self, name: impl Into<String>, value: f32) {
@@ -128,6 +128,7 @@ impl InputState {
             .insert(name.into(), value.clamp(-1.0, 1.0));
     }
 
+    /// Removes all synthetic overrides at once, also the changes that wait for the next frames.
     pub fn clear_synthetic(&mut self) {
         self.synthetic_actions.clear();
         self.synthetic_axes.clear();
@@ -136,27 +137,27 @@ impl InputState {
     // --- Raw queries ---
 
     pub fn is_key_down(&self, key: KeyCode) -> bool {
-        self.keys.is_down(key)
+        self.keys.is_down(&key)
     }
 
     pub fn is_key_just_pressed(&self, key: KeyCode) -> bool {
-        self.keys.is_just_pressed(key)
+        self.keys.is_just_pressed(&key)
     }
 
     pub fn is_key_just_released(&self, key: KeyCode) -> bool {
-        self.keys.is_just_released(key)
+        self.keys.is_just_released(&key)
     }
 
     pub fn is_mouse_down(&self, btn: MouseButton) -> bool {
-        self.mouse_buttons.is_down(btn)
+        self.mouse_buttons.is_down(&btn)
     }
 
     pub fn is_mouse_just_pressed(&self, btn: MouseButton) -> bool {
-        self.mouse_buttons.is_just_pressed(btn)
+        self.mouse_buttons.is_just_pressed(&btn)
     }
 
     pub fn is_mouse_just_released(&self, btn: MouseButton) -> bool {
-        self.mouse_buttons.is_just_released(btn)
+        self.mouse_buttons.is_just_released(&btn)
     }
 
     pub fn mouse_ndc(&self) -> Vec2 {
@@ -196,9 +197,9 @@ impl InputState {
 
     fn is_binding_down(&self, binding: &InputBinding) -> bool {
         match binding {
-            InputBinding::Key(k) => self.keys.is_down(*k),
-            InputBinding::Mouse(m) => self.mouse_buttons.is_down(*m),
-            InputBinding::Gamepad(g) => self.gamepad_buttons.is_down(*g),
+            InputBinding::Key(k) => self.keys.is_down(k),
+            InputBinding::Mouse(m) => self.mouse_buttons.is_down(m),
+            InputBinding::Gamepad(g) => self.gamepad_buttons.is_down(g),
             InputBinding::GamepadStick(direction) => {
                 // A diagonal stick presses only the direction of its larger axis, so that one
                 // move of the stick moves a menu focus one way.
@@ -220,12 +221,11 @@ impl InputState {
             let down = self
                 .synthetic_actions
                 .get(name)
-                .copied()
                 .unwrap_or_else(|| bindings.iter().any(|b| self.is_binding_down(b)));
             self.actions_curr.insert(name.clone(), down);
         }
         // Also expose synthetic actions even if not pre-declared in map
-        for (name, &down) in &self.synthetic_actions {
+        for (name, down) in self.synthetic_actions.iter() {
             self.actions_curr.entry(name.clone()).or_insert(down);
         }
 
@@ -284,6 +284,7 @@ impl InputState {
         self.keys.end_frame();
         self.mouse_buttons.end_frame();
         self.gamepad_buttons.end_frame();
+        self.synthetic_actions.end_frame();
     }
 
     pub fn snapshot(&self) -> InputSnapshot {

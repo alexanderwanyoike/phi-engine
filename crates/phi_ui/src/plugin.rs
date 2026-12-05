@@ -3,8 +3,8 @@ use phi_input::InputState;
 
 use crate::pause_action::toggle_pause;
 use crate::{
-    ElementId, FocusScope, UiAction, UiDrawList, UiEvents, UiFocus, UiFonts, UiLayout, UiStatus,
-    UiTree, UiViewport,
+    ElementId, FocusScope, UiAction, UiDrawList, UiEvents, UiFocus, UiFonts, UiLayout, UiTree,
+    UiViewport,
 };
 
 /// Adds the interface tree, its layout, its draw list and its focus to an app.
@@ -24,15 +24,14 @@ impl Plugin for UiPlugin {
             .insert_resource(UiViewport::default())
             .insert_resource(UiLayout::default())
             .insert_resource(UiDrawList::default())
-            .insert_resource(UiStatus::default())
             .insert_resource(UiFocus::default())
             .insert_resource(UiEvents::default())
             .add_system(Stage::Startup, bind_ui_actions)
             .add_system(Stage::PreUpdate, update_focus)
             .add_system(Stage::PreUpdate, toggle_pause)
             .add_system(Stage::PostUpdate, {
-                let mut drawn_focus = None;
-                move |world| update_layout(world, &mut drawn_focus)
+                let mut drawn = None;
+                move |world| update_layout(world, &mut drawn)
             });
     }
 }
@@ -73,25 +72,28 @@ fn update_focus(world: &mut World) {
 }
 
 /// Runs after the scripts changed the tree in `Update`, so the renderer gets the layout of this frame.
-/// It makes the draw list again when the layout or the focus changed.
-fn update_layout(world: &mut World, drawn_focus: &mut Option<ElementId>) {
+/// It makes the draw list again when the layout, the tree or the focus changed. `drawn` holds the
+/// tree revision and the focus of the last draw list.
+fn update_layout(world: &mut World, drawn: &mut Option<(u64, Option<ElementId>)>) {
     let focus = world.get_resource::<UiFocus>().and_then(UiFocus::focused);
     let Some(mut fonts) = world.remove_resource::<UiFonts>() else {
         return;
     };
     if let Some(mut layout) = world.remove_resource::<UiLayout>() {
-        let draw_list = match (
+        let rebuilt = match (
             world.get_resource::<UiTree>(),
             world.get_resource::<UiViewport>(),
         ) {
             (Some(tree), Some(viewport)) => {
                 let laid_out = layout.update(tree, viewport, &mut fonts);
-                (laid_out || focus != *drawn_focus).then(|| UiDrawList::build(tree, &layout, focus))
+                let inputs = Some((tree.revision(), focus));
+                (laid_out || inputs != *drawn)
+                    .then(|| (inputs, UiDrawList::build(tree, &layout, focus)))
             }
             _ => None,
         };
-        if let Some(draw_list) = draw_list {
-            *drawn_focus = focus;
+        if let Some((inputs, draw_list)) = rebuilt {
+            *drawn = inputs;
             world.insert_resource(draw_list);
         }
         world.insert_resource(layout);

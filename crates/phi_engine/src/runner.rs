@@ -1,7 +1,11 @@
 use std::path::{Path, PathBuf};
 
 use phi_audio::AudioStats;
-use phi_render::HeadlessRenderer;
+use phi_render::{
+    headless_capture_size, with_current_frame, RenderLevel, RenderPreference, RenderSettings,
+};
+use phi_render_cpu::CpuRenderer;
+use phi_render_wgpu::HeadlessRenderer;
 use phi_script::ScriptRuntime;
 use phi_ui::UiViewport;
 
@@ -44,13 +48,22 @@ pub fn init_logging() {
 
 /// Loads and runs a Phi game project directory (`phi.toml` + `scenes/` + `scripts/`).
 pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), ProjectError> {
+    run_project_with_level(project_dir, mode, None)
+}
+
+/// Runs a project with a level preference that takes precedence over its settings.
+pub fn run_project_with_level(
+    project_dir: impl AsRef<Path>,
+    mode: RunMode,
+    level: Option<RenderPreference>,
+) -> Result<(), ProjectError> {
     init_logging();
     let project_dir = project_dir.as_ref();
     let project = LoadedProject::load(project_dir)?;
 
     match mode {
         #[cfg(feature = "live_tools")]
-        RunMode::McpStdio => live_tools::run_mcp_stdio(&project, project_dir)?,
+        RunMode::McpStdio => live_tools::run_mcp_stdio(&project, project_dir, level)?,
         RunMode::Screenshot {
             output_path,
             frames,
@@ -62,7 +75,8 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
                 height,
             } = project.window_config();
             let (width, height) = size.unwrap_or((width, height));
-            let mut app = project.build_app(true)?;
+            let (width, height) = headless_capture_size(width, height);
+            let mut app = project.build_desktop_app(true, level)?;
             // The scripts lay out their interface for the size of the picture.
             app.world
                 .resource_or_default::<UiViewport>()
@@ -77,11 +91,31 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
                 return Err(ProjectError::Script(error));
             }
 
-            let mut renderer = HeadlessRenderer::new(width, height)
-                .expect("failed to initialize headless renderer");
-            renderer
-                .render_to_png(&mut app.world, &output_path)
-                .expect("failed to render headless screenshot");
+            let forced = app
+                .world
+                .resource_or_default::<RenderSettings>()
+                .level
+                .forced();
+            let mut gpu = if forced == Some(RenderLevel::Basic) {
+                None
+            } else {
+                match HeadlessRenderer::new_with_level(width, height, forced) {
+                    Ok(renderer) => Some(renderer),
+                    Err(error) if error.can_fallback_to_cpu() => {
+                        tracing::warn!(%error, "GPU unavailable; using Basic for the capture");
+                        None
+                    }
+                    Err(error) => return Err(error.into()),
+                }
+            };
+            with_current_frame(&mut app.world, |frame, fonts| match gpu.as_mut() {
+                Some(renderer) => renderer
+                    .render_to_png(frame, fonts, &output_path)
+                    .map_err(ProjectError::from),
+                None => CpuRenderer::new(width, height)?
+                    .render_to_png(frame, fonts, &output_path)
+                    .map_err(ProjectError::from),
+            })?;
             let audio = app
                 .world
                 .get_resource::<AudioStats>()
@@ -98,12 +132,12 @@ pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), P
             );
         }
         RunMode::Windowed => {
-            let app = project.build_app(false)?;
-            run_windowed(app, project.window_config());
+            let app = project.build_desktop_app(false, level)?;
+            run_windowed(app, project.window_config())?;
         }
         #[cfg(feature = "live_tools")]
         RunMode::WindowedWithRpc => {
-            live_tools::run_rpc_window(&project, project_dir, project.window_config())?;
+            live_tools::run_rpc_window(&project, project_dir, project.window_config(), level)?;
         }
     }
 

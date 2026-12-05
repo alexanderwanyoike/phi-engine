@@ -9,6 +9,8 @@ mod bridge;
 #[cfg(target_arch = "wasm32")]
 mod browser_host;
 #[cfg(not(target_arch = "wasm32"))]
+mod bun;
+#[cfg(not(target_arch = "wasm32"))]
 mod bundle_style;
 mod command_error;
 mod commonjs_shim;
@@ -40,6 +42,8 @@ use thiserror::Error;
 #[cfg(target_arch = "wasm32")]
 use crate::browser_host::BrowserHost as ScriptHost;
 #[cfg(not(target_arch = "wasm32"))]
+pub use crate::bun::require_bun;
+#[cfg(not(target_arch = "wasm32"))]
 pub use crate::bundle_style::BundleStyle;
 use crate::command_error::CommandError;
 pub use crate::commonjs_shim::COMMONJS_SHIM;
@@ -66,6 +70,24 @@ pub enum ScriptError {
     },
     #[error("TypeScript bundling failed: {0}")]
     Transpile(String),
+    #[cfg(not(target_arch = "wasm32"))]
+    #[error(
+        "Phi needs Bun {} or later to bundle TypeScript scripts, and `bun` is not on PATH. Install Bun with the command for your system, then open a new terminal.\n  Linux and macOS: curl -fsSL https://bun.com/install | bash\n  Windows: powershell -c \"irm bun.sh/install.ps1|iex\"",
+        bun::MIN_BUN_VERSION
+    )]
+    BunMissing,
+    #[cfg(not(target_arch = "wasm32"))]
+    #[error(
+        "Phi needs Bun {} or later, and `bun --version` gives {found}. Run `bun upgrade`",
+        bun::MIN_BUN_VERSION
+    )]
+    BunTooOld { found: String },
+    #[cfg(not(target_arch = "wasm32"))]
+    #[error("`bun --version` gives no version that Phi can read: {0}")]
+    BunVersionUnknown(String),
+    #[cfg(not(target_arch = "wasm32"))]
+    #[error("could not start Bun: {0}")]
+    BunStart(#[source] std::io::Error),
     #[error("JavaScript runtime error: {0}")]
     Runtime(String),
     #[error("{}", protocol::mismatch_message(*found))]

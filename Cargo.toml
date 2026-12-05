@@ -7,6 +7,8 @@ members = [
     "crates/phi_ui",
     "crates/phi_audio",
     "crates/phi_render",
+    "crates/phi_render_wgpu",
+    "crates/phi_render_cpu",
     "crates/phi_script",
     "crates/phi_net",
     "crates/phi_rpc",
@@ -17,33 +19,40 @@ members = [
 ]
 
 [workspace.package]
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
+rust-version = "1.97.1"
 license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
 glam = { version = "0.29", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+serde_path_to_error = "0.1"
 toml = "0.8"
 thiserror = "2"
+semver = "1"
 toml_edit = "0.22"
+which = "8"
 flate2 = "1.1"
 rust-embed = { version = "8.14", features = ["debug-embed", "include-exclude"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 bytemuck = { version = "1", features = ["derive"] }
 # No default features, so that the web build can leave out webgpu. A crate that uses wgpu on the desktop must add features = ["default"].
-wgpu = { version = "23", default-features = false, features = ["wgsl"] }
+# The web build keeps std and parking_lot, so that it works as with wgpu 23, which always had them.
+wgpu = { version = "30", default-features = false, features = ["wgsl", "std", "parking_lot"] }
 winit = "0.30"
 pollster = "0.4"
+etcetera = "0.11"
+spin_sleep = "1.3"
 web-time = "1.1"
 # The wasm-bindgen CLI must have the same version, so this version has a pin.
 wasm-bindgen = "=0.2.130"
 wasm-bindgen-futures = "0.4"
 js-sys = "0.3"
 web-sys = "0.3"
-image = { version = "0.25", default-features = false, features = ["png"] }
+image = { version = "0.25", default-features = false }
 gilrs = "0.11"
 rodio = { version = "0.19", default-features = false }
 rquickjs = "0.9"
@@ -52,8 +61,10 @@ subtle = "2.6"
 libc = "0.2"
 taffy = { version = "0.16", default-features = false, features = ["std", "taffy_tree", "flexbox"] }
 # docs/adr/0006-one-cosmic-text-version.md gives the reason for one version.
-cosmic-text = { version = "0.12", default-features = false, features = ["std"] }
-glyphon = "0.7"
+cosmic-text = { version = "0.19", default-features = false, features = ["std"] }
+glyphon = "0.12"
+naga = { version = "30", features = ["wgsl-in"] }
+wesl = "0.6"
 
 phi_core = { path = "crates/phi_core" }
 phi_scene = { path = "crates/phi_scene" }
@@ -61,6 +72,8 @@ phi_input = { path = "crates/phi_input" }
 phi_ui = { path = "crates/phi_ui" }
 phi_audio = { path = "crates/phi_audio" }
 phi_render = { path = "crates/phi_render" }
+phi_render_wgpu = { path = "crates/phi_render_wgpu" }
+phi_render_cpu = { path = "crates/phi_render_cpu" }
 phi_script = { path = "crates/phi_script" }
 phi_net = { path = "crates/phi_net" }
 phi_rpc = { path = "crates/phi_rpc" }
@@ -70,6 +83,12 @@ phi_engine = { path = "crates/phi_engine" }
 # QuickJS runs all the game scripts. Without optimisation, scripts use about three times as much time.
 [profile.dev.package.rquickjs-sys]
 opt-level = 3
+
+# Keep the software pixel loops responsive in development playtests.
+[profile.dev.package.phi_render_cpu]
+opt-level = 2
+[profile.dev.package.tiny-skia]
+opt-level = 2
 
 # phi build --web compiles the engine with this profile, because a player downloads it.
 # panic = "abort" states the strategy that the wasm32 target uses already. The panic hook of
@@ -81,3 +100,18 @@ opt-level = "z"
 lto = "fat"
 codegen-units = 1
 panic = "abort"
+
+# GlBackendOptions::webgl_power_preference is not in a wgpu release yet. docs/RENDERING.md (GPU Choice
+# in the Browser) gives the reason for it. The change is commit 4379912 on the branch
+# phi/webgl-power-preference-30 of the Phi fork of wgpu, on top of the v30.0.2 tag. It changes only
+# wgpu-types and wgpu-hal. naga, naga-types and wgpu-naga-bridge come from the same commit with no
+# change, because wgpu-hal from git uses them through workspace paths. Two copies of naga do not
+# compile with wgpu-core.
+# When a wgpu release has the option, update wgpu to that release and remove this table. If the
+# release uses another name for the option, change crates/phi_render_wgpu/src/windowed.rs to that name.
+[patch.crates-io]
+wgpu-types = { git = "https://github.com/alexanderwanyoike/wgpu", rev = "4379912a06a63b0b1cf2da1b6ad9cc80e08ab814" }
+wgpu-hal = { git = "https://github.com/alexanderwanyoike/wgpu", rev = "4379912a06a63b0b1cf2da1b6ad9cc80e08ab814" }
+naga = { git = "https://github.com/alexanderwanyoike/wgpu", rev = "4379912a06a63b0b1cf2da1b6ad9cc80e08ab814" }
+naga-types = { git = "https://github.com/alexanderwanyoike/wgpu", rev = "4379912a06a63b0b1cf2da1b6ad9cc80e08ab814" }
+wgpu-naga-bridge = { git = "https://github.com/alexanderwanyoike/wgpu", rev = "4379912a06a63b0b1cf2da1b6ad9cc80e08ab814" }

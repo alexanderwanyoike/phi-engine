@@ -28,6 +28,7 @@ cargo run -p phi_cli -- run examples/lampwarden
 # Install the phi command, then make a new project outside the repository
 # (2d by default; --list shows the templates)
 cargo install --locked --path crates/phi_cli
+phi --version
 cd .. && phi new my-game --template 3d
 ```
 
@@ -77,13 +78,15 @@ phi-engine/
 │   ├── phi_scene/        # Declarative 2D/3D .scene.json loader/exporter + unified SceneCommand bus
 │   ├── phi_input/        # Raw keyboard/mouse/gamepad state + data-driven InputMap actions & axes
 │   ├── phi_audio/        # Procedural synth SFX over rodio with headless fallback
-│   ├── phi_render/       # wgpu 2D SDF + 3D Forward+ PBR + 5-level HDR bloom + ACES grading + interface
+│   ├── phi_render/       # Backend-independent frame description and renderer interface
+│   ├── phi_render_wgpu/  # GPU rendering, shaders, bloom, grading and interface drawing
+│   ├── phi_render_cpu/   # Basic desktop software renderer
 │   ├── phi_script/       # Multi-file TypeScript bundling (bun build) + QuickJS OOP Component runtime
 │   ├── phi_net/          # Authoritative UDP dedicated server/client + LAN discovery
 │   ├── phi_rpc/          # Local TCP JSON-RPC 2.0 server & client
 │   ├── phi_mcp/          # Thin MCP adapter over phi_rpc
 │   ├── phi_engine/       # phi.toml project loader, window host, headless runner
-│   └── phi_cli/          # Unified `phi` CLI (`phi run`, `phi new`, `phi rpc`, `phi build --web`)
+│   └── phi_cli/          # Unified `phi` CLI (`phi run`, `phi new`, `phi rpc`, `phi build --web`, `phi --version`)
 ├── examples/
 │   ├── neon_survivors/   # Playable 2D arcade game (pure phi.toml + JSON scene + TypeScript)
 │   ├── crystal_runner_3d/# Playable 3D hovercraft game (pure phi.toml + JSON scene + TypeScript)

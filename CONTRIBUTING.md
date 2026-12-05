@@ -89,6 +89,16 @@ yarn playwright install chromium
 yarn test:web
 ```
 
+If the change affects `phi build --web`, also check `phi` with the `prebuilt-web-engine` feature, as CI does. The tests use small fixture engine files. Remove them after the tests, so that a later build with the feature does not put them in `phi`:
+
+```bash
+mkdir -p crates/phi_cli/web-engine
+cp -r crates/phi_cli/tests/fixtures/web_engine/. crates/phi_cli/web-engine/
+cargo clippy -p phi_cli --all-targets --locked --features prebuilt-web-engine -- -D warnings
+cargo test -p phi_cli --locked --features prebuilt-web-engine
+rm -r crates/phi_cli/web-engine
+```
+
 If the change affects the game interface or the scripts, also check the frame time of the Lampwarden HUD, as CI does. It builds the engine with optimisations, and fails if the median frame is above the limit:
 
 ```bash

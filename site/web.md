@@ -36,7 +36,7 @@ If a tool is missing or has the wrong version, `phi build --web` stops. The mess
 
 ## Add a screenshot
 
-The loader page shows `screenshot.webp` from the root folder of the project before Play. The build stops if this file is missing. Choose a frame that shows the game well.
+The loader page shows `screenshot.webp` from the root folder of the project before Play. The build stops if this file is missing. A new project has the screenshot of its template, so its first web build works. Replace the screenshot with a frame that shows your game well.
 
 To make a picture, run the game headless, and save the frame as WebP. For example, with `cwebp` from the WebP tools:
 
@@ -45,7 +45,19 @@ phi run . --screenshot screenshot.png --frames 120
 cwebp -q 80 screenshot.png -o screenshot.webp
 ```
 
-The picture counts in the size limit, so use a lossy WebP. The Lampwarden picture is 15 kB.
+Use a lossy WebP to keep the download small. The Lampwarden picture is 15 kB.
+
+### Make a new template screenshot
+
+Each template in `templates/` has a `screenshot.webp`, and `phi new` copies it. When you change a template, make its screenshot again. In the repository, run the template headless and save the frame as a lossy WebP. For the `2d` template:
+
+```bash
+yarn install
+cargo run -p phi_cli -- run templates/2d --screenshot screenshot.png --frames 60
+cwebp -q 50 -m 6 screenshot.png -o templates/2d/screenshot.webp
+```
+
+At `-q 80`, a template picture is about 27 kB. At `-q 50 -m 6`, each picture is about 18 kB, so the download of a new project is smaller. The developer replaces the picture, so the lower quality is satisfactory. A `phi_cli` test fails if a template has no `screenshot.webp`, or if the file is not a simple lossy WebP.
 
 ## Build the example
 
@@ -56,33 +68,30 @@ yarn install
 cargo run -p phi_cli -- build --web examples/lampwarden --out dist/lampwarden
 ```
 
-The first build compiles the engine for the web, so it takes longer than later builds. At the end, the command shows the size of each file with gzip. A player downloads this size.
+The first build compiles the Full (WebGPU), Standard (WebGL2) and Basic (CPU) engines. The command reports the gzip size of each file and the package total for each level. The page requests the selected engine. It may not request all packaged files.
 
 ## The output folder
 
-| File                              | Content                                                  |
-| --------------------------------- | -------------------------------------------------------- |
-| `index.html`                      | The loader page, with the name and controls of the game  |
-| `loader.js`, `loader.css`         | The script and style of the loader page                  |
-| `screenshot.webp`                 | The picture of the game that the page shows before Play  |
-| `phi_web_bg.wasm`, `phi_web.js`   | The engine and its JavaScript bindings                   |
-| `game/phi.toml`, `game/scenes/`   | The project file and all the scenes                      |
-| `game/scripts.js`, `game/shim.js` | The script bundle and the CommonJS globals that it needs |
-| `game/fonts/OFL.txt`              | The license of the fonts that are in the engine          |
-| `files.json`                      | The name and size of each file                           |
+| File                                         | Content                                                  |
+| -------------------------------------------- | -------------------------------------------------------- |
+| `index.html`                                 | The loader page, with the name and controls of the game  |
+| `loader.js`, `render-level.js`, `loader.css` | The scripts and style of the loader page                 |
+| `screenshot.webp`                            | The picture of the game that the page shows before Play  |
+| `phi_web_bg.wasm`, `phi_web.js`              | The Standard engine and its JavaScript bindings          |
+| `full/phi_web_bg.wasm`, `full/phi_web.js`    | The Full engine and its JavaScript bindings              |
+| `basic/phi_web_bg.wasm`, `basic/phi_web.js`  | The Basic engine and its JavaScript bindings             |
+| `game/phi.toml`, `game/scenes/`              | The project file and all the scenes                      |
+| `game/scripts.js`, `game/shim.js`            | The script bundle and the CommonJS globals that it needs |
+| `game/fonts/OFL.txt`                         | The license of the fonts that are in the engine          |
+| `files.json`                                 | The name and size of each file                           |
 
 If `phi.toml` lists font files in its `[ui]` table, the build copies them to the same paths in `game/`. The web game cannot use them yet.
 
 The command replaces an earlier web build in the output folder. It does not write to a folder that has other files.
 
-## Set the size limit
+## Download size
 
-The build fails if the total size with gzip is more than 1500 kB. The engine is most of this size. To change the limit for your game, add this table to `phi.toml`:
-
-```toml
-[web]
-max_gzip_kb = 2000
-```
+The build does not have a size limit. A larger game can take longer to load. If your project has `max_gzip_kb` in the `[web]` table of `phi.toml`, remove this setting before you build the game for the web. The desktop game can still run with the old manifest.
 
 ## Test the game on your computer
 
@@ -94,12 +103,12 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory dist/lampwarden
 
 Open `http://127.0.0.1:8080/` in your browser, and select Play. When the game starts, it has the keyboard focus. Use the controls of the game. Tab moves the focus out of the game, and the game pauses. To stop the server, press Ctrl+C.
 
-The game needs a browser with WebGL2. We tested the web build in Chromium.
+On desktop Linux the page starts with Standard when WebGL2 is available. Select **Enable WebGPU** to save a preference for Full in this browser. Add `?level=full` to try it for one session. Use `?level=standard` or `?level=basic` to set a lower limit. The level in `phi.toml` also limits the choice.
 
 ## What the player sees
 
 - On a phone or a tablet with no mouse, the page shows the picture and says that the game needs a keyboard or a gamepad. It does not show Play.
-- If the browser cannot give WebGL2 graphics, the page says so and shows the picture.
+- If the WebGPU and WebGL2 levels cannot start, the page tries Basic. Basic draws on the CPU and presents to a 2D canvas.
 - If a file is missing, a script stops with an error, or the engine stops, the page shows the error over the last frame of the game, or over the picture before the game starts. A Reload button opens the page again.
 - Nothing on the page moves before Play.
 
@@ -111,9 +120,9 @@ Copy all the files in the output folder to a static web host. Keep the folder st
 
 ## Show the game in a frame on another page
 
-To show the game in a frame, add `?play` to the address of the loader page. The loader page then starts the game immediately, with no Play button. On a phone, or without WebGL2, it shows the same message as without `?play`.
+To start the game immediately in a frame, add `?play` to the address of the loader page. Omit `?play` to let the player see the controls and change available settings before Play, as the Phi website does with **Controls and settings**. On a phone with no mouse, the loader page shows a message that the game needs a keyboard or a gamepad.
 
-Put the frame on your page only after the player selects your own Play button, and then give the focus to the frame. Because of this, your page downloads no game file before Play, and the keys go to the game. We tested this only with the frame and the page on the same site:
+Put the frame on your page only after the player chooses to open the game, and then give the focus to the frame. The page downloads game files after this choice, and the keys go to the game. We tested this only with the frame and the page on the same site:
 
 ```html
 <iframe src="lampwarden/?play" title="Lampwarden" allow="gamepad"></iframe>
@@ -121,7 +130,7 @@ Put the frame on your page only after the player selects your own Play button, a
 
 ## Build your own game
 
-Make the project and link the SDK package as in [Make a new project](/guide#make-a-new-project). [Add a screenshot](#add-a-screenshot). Then, in the project folder, build the game:
+Make the project and link the SDK package as in [Make a new project](/guide#make-a-new-project). The project has the screenshot of its template. Replace it with a frame of your game, as in [Add a screenshot](#add-a-screenshot). Then, in the project folder, build the game:
 
 ```bash
 phi build --web . --out dist/web

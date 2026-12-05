@@ -23,6 +23,10 @@ pub fn map_tool_to_rpc_method(tool_name: &str) -> Option<&'static str> {
         "scene_export_json" => Some("scene.export"),
         "scene_load_file" => Some("scene.load"),
         "render_set_post_process" => Some("render.post_process"),
+        "render_set_environment" => Some("render.environment"),
+        "render_set_display" => Some("render.set_display"),
+        "render_level" => Some("render.level"),
+        "render_stats" => Some("render.stats"),
         "render_capture_viewport" => Some("render.capture"),
         "playtest_inject_input" => Some("playtest.input"),
         "playtest_step_frames" => Some("playtest.step"),
@@ -271,8 +275,58 @@ fn tool_definitions() -> Value {
             }
         },
         {
+            "name": "render_set_environment",
+            "description": "Change the sky, the ambient light and the fog of the 3D scene while the game runs. A colour is linear RGBA, for example {\"r\": 0.1, \"g\": 0.1, \"b\": 0.2, \"a\": 1.0}. A missing value keeps its setting. The result gives all the environment.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "sky_zenith": color_schema("The sky colour straight up."),
+                    "sky_horizon": color_schema("The sky colour at the horizon."),
+                    "sky_horizon_glow": color_schema("A band of light that the sky adds at the horizon. Black adds no band."),
+                    "sky_ambient": color_schema("The ambient light from above."),
+                    "ground_ambient": color_schema("The ambient light from below."),
+                    "fog_color": color_schema("The colour of the fog. The alpha is the part of the colour that the fog gives to a surface at a very large distance."),
+                    "fog_density": { "type": "number", "minimum": 0, "description": "How fast the fog increases with the distance from the camera, for each world unit. 0 gives no fog." }
+                },
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "render_set_display",
+            "description": "Change the display settings of the game window while the game runs: vsync, the frame limit and the window mode. A missing value keeps its setting. The result gives all the display settings. A game of phi run --mcp has no window, so the settings have no effect there.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "vsync": { "type": "boolean", "description": "True waits for each refresh of the display." },
+                    "frame_limit": { "type": "integer", "minimum": 0, "description": "The largest number of frames in each second, 20 or more. 0 removes the limit." },
+                    "window_mode": { "type": "string", "enum": ["windowed", "borderless", "fullscreen"], "description": "A window, a window with no frame that covers the display, or the display for the game only." }
+                },
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "render_level",
+            "description": "Get the current rendering level and adapter. Give a level to request a new maximum level.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "level": { "type": "string", "enum": ["auto", "full", "standard", "basic"] }
+                },
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "render_stats",
+            "description": "Get the current fps, CPU frame time, rendering level, GPU adapter and pipeline count.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+            }
+        },
+        {
             "name": "render_capture_viewport",
-            "description": "Render the live 2D/3D scene through the wgpu HDR + Bloom + Color Grading pipeline to a PNG file in the .phi/captures folder of the project.",
+            "description": "Render the live scene to a PNG file in the project's .phi/captures folder.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -283,13 +337,13 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "playtest_inject_input",
-            "description": "Inject synthetic named action or axis overrides (matching the game's phi.toml InputMap) for automated playtesting.",
+            "description": "Set synthetic input for the actions and axes of phi.toml and the UI actions (ui_up, ui_down, ui_left, ui_right, ui_accept, ui_back, pause). The game reads it in the next frame, as the input of a device. To press the focused menu button, set ui_accept to true, step one frame, set it to false, step one frame, and then clear, so that the devices control the action again. The result gives the input of the last frame.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "clear": { "type": "boolean" },
-                    "actions": { "type": "object", "additionalProperties": { "type": "boolean" } },
-                    "axes": { "type": "object", "additionalProperties": { "type": "number" } }
+                    "clear": { "type": "boolean", "description": "First remove all synthetic input, so that the devices control the game again." },
+                    "actions": { "type": "object", "additionalProperties": { "type": "boolean" }, "description": "Action name to pressed (true) or released (false)." },
+                    "axes": { "type": "object", "additionalProperties": { "type": "number" }, "description": "Axis name to a value. Phi clamps the value to -1 to 1." }
                 }
             }
         },
@@ -307,11 +361,104 @@ fn tool_definitions() -> Value {
     ])
 }
 
+/// The JSON schema of a linear RGBA `Color`.
+fn color_schema(description: &str) -> Value {
+    json!({
+        "type": "object",
+        "description": description,
+        "required": ["r", "g", "b", "a"],
+        "properties": {
+            "r": { "type": "number" },
+            "g": { "type": "number" },
+            "b": { "type": "number" },
+            "a": { "type": "number" }
+        },
+        "additionalProperties": false
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use phi_input::InputPlugin;
     use phi_scene::ScenePlugin;
+
+    #[test]
+    fn render_stats_tool_uses_the_rpc_method() {
+        assert_eq!(map_tool_to_rpc_method("render_stats"), Some("render.stats"));
+        let tools = tool_definitions();
+        let tool = tools
+            .as_array()
+            .expect("tool list")
+            .iter()
+            .find(|tool| tool["name"] == "render_stats")
+            .expect("tools/list has render_stats");
+        assert_eq!(tool["inputSchema"]["properties"], json!({}));
+    }
+
+    #[test]
+    fn the_display_tool_changes_the_display_settings() {
+        assert_eq!(
+            map_tool_to_rpc_method("render_set_display"),
+            Some("render.set_display")
+        );
+        let tools = tool_definitions();
+        let tool = tools
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == "render_set_display")
+            .expect("tools/list has render_set_display");
+        assert_eq!(tool["inputSchema"]["additionalProperties"], false);
+    }
+
+    #[test]
+    fn the_environment_tool_changes_the_environment() {
+        assert_eq!(
+            map_tool_to_rpc_method("render_set_environment"),
+            Some("render.environment")
+        );
+        let tools = tool_definitions();
+        let tool = tools
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == "render_set_environment")
+            .expect("tools/list has render_set_environment");
+        let properties = tool["inputSchema"]["properties"].as_object().unwrap();
+        // The order of the keys depends on the preserve_order feature of serde_json.
+        let mut names: Vec<&str> = properties.keys().map(String::as_str).collect();
+        names.sort_unstable();
+        assert_eq!(
+            names,
+            [
+                "fog_color",
+                "fog_density",
+                "ground_ambient",
+                "sky_ambient",
+                "sky_horizon",
+                "sky_horizon_glow",
+                "sky_zenith"
+            ]
+        );
+        assert_eq!(tool["inputSchema"]["additionalProperties"], false);
+    }
+
+    #[test]
+    fn the_display_tool_gives_the_window_modes() {
+        let tools = tool_definitions();
+        let tool = tools
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == "render_set_display")
+            .unwrap();
+
+        assert_eq!(
+            tool["inputSchema"]["properties"]["window_mode"]["enum"],
+            json!(["windowed", "borderless", "fullscreen"])
+        );
+    }
 
     #[test]
     fn mcp_adapter_delegates_cleanly_to_rpc_dispatcher() {

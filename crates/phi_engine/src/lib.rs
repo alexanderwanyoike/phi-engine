@@ -1,6 +1,7 @@
 //! Umbrella facade crate for Phi Engine: declarative project loader (`phi.toml`),
 //! window host, headless runner, and re-exports of the core kernel and official plugins.
 
+mod active_renderer;
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop_listener;
 #[cfg(not(target_arch = "wasm32"))]
@@ -8,6 +9,11 @@ mod desktop_start;
 mod focus_pause;
 #[cfg(not(target_arch = "wasm32"))]
 mod font_files;
+#[cfg(not(target_arch = "wasm32"))]
+mod frame_pacer;
+mod frame_requests;
+#[cfg(not(target_arch = "wasm32"))]
+mod fullscreen;
 #[cfg(target_arch = "wasm32")]
 mod game_control;
 mod game_state;
@@ -18,22 +24,31 @@ mod key_input;
 mod key_map;
 #[cfg(feature = "live_tools")]
 mod live_tools;
+#[cfg(not(target_arch = "wasm32"))]
+mod player_settings;
+mod presentation_clock;
 mod project;
 #[cfg(not(target_arch = "wasm32"))]
 mod project_sources;
 mod quit_requested;
+#[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
 mod renderer_start;
 mod replay_input;
+mod request_frame;
 #[cfg(not(target_arch = "wasm32"))]
 mod runner;
 #[cfg(not(target_arch = "wasm32"))]
 mod scene_files;
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
 mod test_hook;
-mod web_meta;
+#[cfg(not(target_arch = "wasm32"))]
+mod video_mode;
 #[cfg(target_arch = "wasm32")]
 mod web_start;
 mod window;
+mod window_metrics;
+#[cfg(not(target_arch = "wasm32"))]
+mod window_mode_now;
 mod windowed_host;
 
 pub use phi_audio as audio;
@@ -43,7 +58,26 @@ pub use phi_input as input;
 pub use phi_mcp as mcp;
 #[cfg(feature = "live_tools")]
 pub use phi_net as net;
-pub use phi_render as render;
+#[cfg(any(not(target_arch = "wasm32"), feature = "basic"))]
+pub use phi_render_cpu as render_cpu;
+#[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
+pub use phi_render_wgpu as render_wgpu;
+
+/// The frame interface and the default GPU backend.
+pub mod render {
+    pub use phi_render::{
+        choose_level, with_current_frame, with_frame, Camera2DDesc, Camera3DDesc, CaptureCallback,
+        DisplayPatch, DisplaySettings, FrameDesc, FrameLimit, FrameLimitError, FramePresentation,
+        FrameRenderer, FrameStats, FrameStatsOverlay, MeshInstanceDesc, ParseRenderPreferenceError,
+        Platform, PointLightDesc, Probe, RenderInfo, RenderLevel, RenderPlugin, RenderPreference,
+        RenderSettings, RgbaImage, SpriteDesc, SunDesc, UiFrameDesc, UiOverlayDesc, WindowMode,
+    };
+    #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
+    pub use phi_render_wgpu::{
+        HdrPipeline, HeadlessRenderer, LightList, RenderCaps, RenderError, SurfaceFrameError,
+        WindowedRenderer, MAX_FRAME_POINT_LIGHTS, MAX_MESH_POINT_LIGHTS,
+    };
+}
 #[cfg(feature = "live_tools")]
 pub use phi_rpc as rpc;
 pub use phi_scene as scene;
@@ -64,10 +98,9 @@ pub use project::{
 pub use project_sources::ProjectSources;
 pub use replay_input::ReplayInput;
 #[cfg(not(target_arch = "wasm32"))]
-pub use runner::{init_logging, run_project, RunMode};
+pub use runner::{init_logging, run_project, run_project_with_level, RunMode};
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
 pub use test_hook::{GameStopped, TestHook};
-pub use web_meta::WebMeta;
 #[cfg(target_arch = "wasm32")]
 pub use web_start::start_in_canvas;
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
@@ -96,7 +129,8 @@ pub mod prelude {
     pub use phi_net::{NetClient, NetMessage, NetServer, ReplicatedEntity};
     #[cfg(all(feature = "live_tools", not(target_arch = "wasm32")))]
     pub use phi_net::{NetServerPlugin, UdpTransport};
-    pub use phi_render::{HeadlessRenderer, WindowedRenderer};
+    #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
+    pub use phi_render_wgpu::{HeadlessRenderer, WindowedRenderer};
     #[cfg(feature = "live_tools")]
     pub use phi_rpc::{ProjectFolder, RpcClient, RpcDispatcher, RpcSession, RpcTcpServer};
     pub use phi_scene::{
@@ -113,7 +147,7 @@ mod tests {
 
     use crate::project::LoadedProject;
     use phi_audio::AudioStats;
-    use phi_core::{Transform2D, Transform3D};
+    use phi_core::{Tag, Transform2D, Transform3D};
     use phi_input::InputState;
 
     fn repo_root() -> PathBuf {
@@ -197,8 +231,15 @@ mod tests {
             "script runtime error: {:?}",
             rt.last_error()
         );
+        // The scene also has its floor and its grid lines, so count only the spawned tags.
+        let spawned = app
+            .world
+            .query::<Tag>()
+            .iter()
+            .filter(|(_, tag)| matches!(tag.0.as_str(), "scenery" | "shard" | "hazard"))
+            .count();
         assert!(
-            app.world.entity_count() > 15,
+            spawned > 12,
             "3D arena manager should spawn pillars, shards, and sentinels"
         );
         assert!(

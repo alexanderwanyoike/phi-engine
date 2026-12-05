@@ -10,15 +10,19 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. `phi_mcp` expose
 
 | Tool Name | Purpose |
 | :--- | :--- |
-| `engine_get_state` | Returns frame count, elapsed time, entity count, camera state, and current `PostProcessSettings`. |
+| `engine_get_state` | Returns frame count, elapsed time, entity count, camera state, the current `PostProcessSettings` and the current `Environment`. |
 | `scene_list_entities` | Lists all entities in the active world with IDs, names, tags, 2D/3D transforms, and sprite/emissive properties. |
 | `scene_spawn_entity` | Spawns a new entity with name, tag, position, scale, rotation, shape (`quad`, `circle`, `ring`, `diamond`, `triangle`), RGBA color, and HDR `emissive` glow intensity. |
 | `scene_update_entity` | Updates transform, color, shape, or emissive intensity of an existing entity live. |
 | `scene_despawn_entity` | Removes an entity from the world by ID. |
 | `scene_export_json` | Exports the entire active scene as a clean JSON document. |
 | `render_set_post_process` | Live-tunes `bloom_enabled`, `bloom_threshold`, `bloom_intensity`, `saturation`, `vibrance`, `exposure`, and `contrast`. |
-| `render_capture_viewport` | Renders the live scene through the real `wgpu` HDR + Bloom + Color Grading pipeline to a PNG file and returns its path and dimensions so the agent can visually inspect it. The optional `file_name` (letters, digits, `-` and `_`, then `.png`; default `viewport.png`) names a file in `<project>/.phi/captures/`. Other paths are not permitted. The result gives the absolute path. |
-| `playtest_inject_input` | Injects synthetic movement (`move_x`, `move_y`), `fire`, `dash`, and `aim` inputs for automated playtesting. |
+| `render_set_environment` | Changes the sky, the ambient light and the fog of the 3D scene while the game runs (RPC method `render.environment`, `SceneCommand::SetEnvironment`). The values are `sky_zenith`, `sky_horizon`, `sky_horizon_glow`, `sky_ambient`, `ground_ambient` and `fog_color` (linear RGBA objects such as `{"r": 0.1, "g": 0.1, "b": 0.2, "a": 1.0}`), and `fog_density`. A missing value keeps its setting, and an unknown name is an error. The result gives all the environment. See "Scene Environment" in [RENDERING.md](RENDERING.md#scene-environment). |
+| `render_level` | Gives the active rendering level, adapter name and requested maximum (RPC method `render.level`). An optional `level` of `auto`, `full`, `standard` or `basic` requests a maximum. Another query gives the active level after the device starts. Basic uses the CPU renderer on the desktop and in headless MCP. |
+| `render_stats` | Gives the active `FrameStats`: `fps`, `cpu_frame_ms`, `level`, `adapter` and `pipelines_made_during_play` (RPC method `render.stats`). It takes no parameters. F3 in the game window or browser canvas shows or hides the same stats. The headless MCP mode has no window frame loop, so it returns zero for fps and CPU time. |
+| `render_set_display` | Changes the display settings of the game window while the game runs (RPC method `render.set_display`). `vsync` is `true` or `false`. `frame_limit` is the largest number of frames in each second, 20 or more, and `0` removes the limit. `window_mode` is `windowed`, `borderless` or `fullscreen`. A missing value keeps its setting, and an unknown name is an error. The result gives all the display settings. The settings are not part of the scene, so this tool uses no `SceneCommand`. A game of `phi run --mcp` has no window, so the settings have no effect there. |
+| `render_capture_viewport` | Renders the live scene to a PNG file and gives its path and dimensions. Basic captures use the CPU renderer. The optional `file_name` (letters, digits, `-` and `_`, then `.png`; default `viewport.png`) names a file in `<project>/.phi/captures/`. Other paths are not permitted. The result gives the absolute path. |
+| `playtest_inject_input` | Sets synthetic input for the actions and axes of the game. `actions` maps an action name to `true` (pressed) or `false` (released). `axes` maps an axis name to a value from -1 to 1. `clear: true` first removes all synthetic input, so that the devices control the game again. The names are those of `[input]` in `phi.toml` and the UI actions `ui_up`, `ui_down`, `ui_left`, `ui_right`, `ui_accept`, `ui_back` and `pause`. A synthetic value replaces the devices for its action or axis until `clear`. The game reads the input in the next frame, so the result gives the input of the last frame. |
 | `playtest_step_frames` | Steps the engine simulation deterministically by `N` frames at a fixed `dt` (default `1/60s`). |
 
 ## Example Agent Visual Feedback Loop
@@ -34,6 +38,20 @@ Agent                          Phi Engine (MCP Server)
   │  (Agent inspects PNG visually!)      │
   ├─ render_set_post_process (tune) ────▶│ Refines saturation & bloom
 ```
+
+## Press a Menu Button
+
+The game reads synthetic input in the same way as the input of a key or a gamepad button. Thus an agent presses a button of a menu as a player does. The focused button activates in the frame where `ui_accept` is just pressed:
+
+```text
+playtest_inject_input { "actions": { "ui_accept": true } }    the next frame shows the press
+playtest_step_frames  { "count": 1 }
+playtest_inject_input { "actions": { "ui_accept": false } }   the next frame shows the release
+playtest_step_frames  { "count": 1 }
+playtest_inject_input { "clear": true }                       the devices control the actions again
+```
+
+Each frame shows at most one change of an action. If the press and the release both come before one frame, the game shows the press in one frame and the release in the next frame, as for a quick tap of a key. Do not send `clear` between the press and the release, because `clear` also removes the changes that wait for the next frames. `ui_up`, `ui_down`, `ui_left` and `ui_right` move the focus. A modal menu, such as the Lampwarden title, gives the focus to its first button. A game of `phi run --rpc` also steps itself in its window, so its frames continue between the calls.
 
 ## Error Codes of the TCP Port
 

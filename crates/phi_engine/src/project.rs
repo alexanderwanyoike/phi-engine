@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use phi_audio::AudioPlugin;
 use phi_core::App;
 use phi_input::{InputMap, InputPlugin};
+use phi_render::{DisplaySettings, RenderPlugin, RenderSettings};
 use phi_scene::{
     load_scene_into_world, PostProcessSettings, SceneDocument, SceneLibrary, SceneLoadError,
     ScenePlugin,
@@ -17,7 +18,6 @@ use thiserror::Error;
 
 #[cfg(not(target_arch = "wasm32"))]
 use crate::project_sources::ProjectSources;
-use crate::web_meta::WebMeta;
 use crate::window::WindowConfig;
 
 /// The name of the manifest file of a project.
@@ -33,7 +33,7 @@ pub enum ProjectError {
         #[source]
         source: std::io::Error,
     },
-    #[error("failed to parse phi.toml at {path}: {source}")]
+    #[error("failed to parse {path}: {source}")]
     Toml {
         path: PathBuf,
         #[source]
@@ -48,10 +48,21 @@ pub enum ProjectError {
     #[cfg(feature = "live_tools")]
     #[error("failed to start the RPC server: {0}")]
     Rpc(#[source] std::io::Error),
+    #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
+    #[error(transparent)]
+    Render(#[from] phi_render_wgpu::RenderError),
+    #[cfg(not(target_arch = "wasm32"))]
+    #[error(transparent)]
+    CpuRender(#[from] phi_render_cpu::CpuRenderError),
+    #[error(transparent)]
+    Host(#[from] crate::host_error::HostError),
     #[error("a script failed: {0}")]
     Script(String),
     #[error(transparent)]
     Font(#[from] UiFontError),
+    #[cfg(not(target_arch = "wasm32"))]
+    #[error(transparent)]
+    ScriptTools(phi_script::ScriptError),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -118,7 +129,9 @@ pub struct ProjectManifest {
     #[serde(default)]
     pub ui: UiMeta,
     #[serde(default)]
-    pub web: WebMeta,
+    pub display: DisplaySettings,
+    #[serde(default)]
+    pub render: RenderSettings,
 }
 
 /// A project in memory: its manifest, its scenes and font files by path, and the place of its scripts.
@@ -132,13 +145,15 @@ pub struct LoadedProject {
 }
 
 impl LoadedProject {
-    /// Reads the project files of a folder, and watches its scripts for changes.
+    /// Reads the project files of a folder, and watches its scripts for changes. It fails when
+    /// a program that the scripts need, such as Bun, is missing or too old.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn load(project_dir: impl AsRef<Path>) -> Result<Self, ProjectError> {
         let project_dir = project_dir.as_ref();
         let sources = ProjectSources::read(project_dir)?;
         let scripts =
             ScriptSource::Watched(project_dir.join(&sources.manifest.project.scripts_entry));
+        scripts.require_tools().map_err(ProjectError::ScriptTools)?;
         Self::from_sources(
             &sources.manifest_text,
             sources.scenes,
@@ -222,8 +237,29 @@ impl LoadedProject {
                 headless: headless_audio,
             })
             .add_plugin(ScriptPlugin::new(self.scripts.clone()))
-            .insert_resource(SceneLibrary::new(self.scenes.clone()));
+            .add_plugin(RenderPlugin)
+            .insert_resource(SceneLibrary::new(self.scenes.clone()))
+            .insert_resource(self.manifest.display)
+            .insert_resource(self.manifest.render);
         load_scene_into_world(&mut app.world, self.entry_scene()?);
+        Ok(app)
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl LoadedProject {
+    /// Builds the app of a game window, with the settings file of the player.
+    pub(crate) fn build_desktop_app(
+        &self,
+        headless_audio: bool,
+        level: Option<phi_render::RenderPreference>,
+    ) -> Result<App, ProjectError> {
+        let mut app = self.build_app(headless_audio)?;
+        crate::player_settings::apply_player_settings(&mut app.world, &self.manifest.project.name)?;
+        let settings = app.world.resource_or_default::<RenderSettings>();
+        if let Some(level) = level {
+            settings.level = level;
+        }
         Ok(app)
     }
 }
@@ -233,4 +269,35 @@ pub(crate) fn parse_manifest(text: &str) -> Result<ProjectManifest, ProjectError
         path: PathBuf::from(MANIFEST_FILE),
         source,
     })
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+    use phi_render::RenderPreference;
+
+    #[test]
+    fn the_old_web_size_limit_does_not_stop_desktop_loading() {
+        let manifest = parse_manifest("[project]\nname = 'Test'\n[web]\nmax_gzip_kb = 2000\n")
+            .expect("the removed web setting does not affect game loading");
+        assert_eq!(manifest.project.name, "Test");
+    }
+
+    #[test]
+    fn a_desktop_app_accepts_the_basic_rendering_level() {
+        let project = LoadedProject::load(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden"),
+        )
+        .unwrap();
+        let app = project
+            .build_desktop_app(true, Some(RenderPreference::Basic))
+            .expect("Basic is a desktop rendering level");
+        assert_eq!(
+            app.world
+                .get_resource::<RenderSettings>()
+                .expect("render settings")
+                .level,
+            RenderPreference::Basic
+        );
+    }
 }

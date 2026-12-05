@@ -20,6 +20,7 @@ const EDGE_MARGIN: f32 = 32.0;
 const TAFFY_NODE: &str = "taffy knows each node that it made";
 
 /// Lays out each visible layer and gives the rectangle of each of its elements in physical pixels.
+/// `same_layout` must compare each element property that this pass reads.
 pub(crate) fn lay_out(tree: &UiTree, viewport: &UiViewport, fonts: &mut UiFonts) -> LaidOut {
     let scale = viewport.scale();
     let margin = Vec2::splat(EDGE_MARGIN * scale);

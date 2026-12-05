@@ -198,11 +198,32 @@ fn invalid_template(template: &str, reason: String) -> NewProjectError {
 
 #[cfg(test)]
 mod tests {
-    use super::{list, DEFAULT_TEMPLATE};
+    use super::{list, template_names, TemplateFiles, DEFAULT_TEMPLATE};
 
     #[test]
     fn the_default_template_is_in_the_binary() {
         let templates = list().expect("valid templates");
         assert!(templates.iter().any(|info| info.name == DEFAULT_TEMPLATE));
+    }
+
+    /// `phi build --web` stops without `screenshot.webp`, so a new project needs one from its
+    /// template. The simple lossy format (one `VP8 ` chunk) keeps the first download small.
+    #[test]
+    fn each_template_has_a_simple_lossy_webp_start_screenshot() {
+        for template in template_names() {
+            let path = format!("{template}/screenshot.webp");
+            let picture = TemplateFiles::get(&path)
+                .unwrap_or_else(|| panic!("the {template} template has no screenshot.webp"))
+                .data;
+            assert!(
+                picture.len() > 16 && &picture[..4] == b"RIFF" && &picture[8..12] == b"WEBP",
+                "{path} is not a WebP file"
+            );
+            assert_eq!(
+                &picture[12..16],
+                b"VP8 ",
+                "{path} is not a simple lossy WebP (VP8 chunk)"
+            );
+        }
     }
 }

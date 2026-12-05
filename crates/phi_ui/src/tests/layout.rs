@@ -1,9 +1,11 @@
 use phi_core::Vec2;
 
-use super::support::{bar, child, icon, layer, layout_of, rect_of, tree_of};
+use super::support::{
+    bar, child, choice, icon, layer, layout_of, rect_of, slider_props, text, tree_of,
+};
 use crate::{
-    Align, Anchor, ContainerProps, ElementId, ElementProps, LayerProps, SpacerProps, UiFonts,
-    UiLayout, UiRect, UiViewport,
+    Align, Anchor, ContainerProps, ElementId, ElementProps, LayerProps, SliderProps, SpacerProps,
+    TextSize, UiColor, UiFonts, UiLayout, UiRect, UiViewport,
 };
 
 fn bar_at_anchor(anchor: Anchor, width: u32, height: u32) -> UiRect {
@@ -242,6 +244,152 @@ fn layout_runs_only_after_an_element_the_window_or_the_text_scale_changed() {
         !layout.update(&tree, &larger_text, &mut fonts),
         "nothing changed"
     );
+}
+
+#[test]
+fn layout_does_not_run_after_a_change_that_keeps_the_size_and_the_place_of_each_element() {
+    let mut tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(1, bar(200.0, 40.0)),
+        child(1, text("Night 1 of 3", TextSize::Heading)),
+        child(1, icon(20.0)),
+    ]);
+    let mut layout = UiLayout::default();
+    let window = UiViewport::default();
+    let mut fonts = UiFonts::new();
+    assert!(layout.update(&tree, &window, &mut fonts), "the first frame");
+
+    let low_oil = UiColor::hex(0xD9573D);
+    let mut emptier = bar(200.0, 40.0);
+    if let ElementProps::Bar(props) = &mut emptier {
+        props.value = 0.1;
+        props.fill = low_oil;
+    }
+    tree.update(ElementId(2), emptier).expect("the bar exists");
+    let mut dim_text = text("Night 1 of 3", TextSize::Heading);
+    if let ElementProps::Text(props) = &mut dim_text {
+        props.color = low_oil;
+    }
+    tree.update(ElementId(3), dim_text)
+        .expect("the text exists");
+    let mut lit_icon = icon(20.0);
+    if let ElementProps::Icon(props) = &mut lit_icon {
+        props.color = low_oil;
+    }
+    tree.update(ElementId(4), lit_icon)
+        .expect("the icon exists");
+    tree.update(
+        ElementId(1),
+        ElementProps::Layer(LayerProps {
+            order: 3,
+            ..LayerProps::default()
+        }),
+    )
+    .expect("the layer exists");
+    assert!(
+        !layout.update(&tree, &window, &mut fonts),
+        "a value, a colour and a draw order change only the draw list"
+    );
+
+    tree.update(ElementId(3), text("Night 2 of 3", TextSize::Heading))
+        .expect("the text exists");
+    assert!(
+        layout.update(&tree, &window, &mut fonts),
+        "a new text can change the size of its element"
+    );
+}
+
+#[test]
+fn layout_runs_after_a_choice_selects_another_option_or_a_layer_hides() {
+    let mut tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(1, choice(&["Low", "High"], 0)),
+    ]);
+    let mut layout = UiLayout::default();
+    let window = UiViewport::default();
+    let mut fonts = UiFonts::new();
+    layout.update(&tree, &window, &mut fonts);
+
+    tree.update(ElementId(2), choice(&["Low", "High"], 1))
+        .expect("the choice exists");
+    assert!(
+        layout.update(&tree, &window, &mut fonts),
+        "the layout shapes the selected option"
+    );
+
+    tree.update(
+        ElementId(1),
+        ElementProps::Layer(LayerProps {
+            visible: false,
+            ..LayerProps::default()
+        }),
+    )
+    .expect("the layer exists");
+    assert!(
+        layout.update(&tree, &window, &mut fonts),
+        "a hidden layer has no layout"
+    );
+    assert_eq!(layout.rect(ElementId(2)), None);
+}
+
+#[test]
+fn layout_runs_after_each_change_that_can_move_or_resize_an_element() {
+    let column = ContainerProps {
+        padding: 10.0,
+        ..ContainerProps::default()
+    };
+    let mut tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(1, ElementProps::Column(column.clone())),
+        child(2, text("Oil", TextSize::Body)),
+        child(2, ElementProps::Slider(slider_props(0.0, 1.0, 0.1, 0.5))),
+        child(2, choice(&["Low", "High"], 0)),
+    ]);
+    let mut layout = UiLayout::default();
+    let window = UiViewport::default();
+    let mut fonts = UiFonts::new();
+    layout.update(&tree, &window, &mut fonts);
+
+    let changes = [
+        (
+            1,
+            ElementProps::Layer(LayerProps {
+                anchor: Anchor::Center,
+                ..LayerProps::default()
+            }),
+        ),
+        (
+            1,
+            ElementProps::Layer(LayerProps {
+                anchor: Anchor::Center,
+                offset: Vec2::new(0.0, 40.0),
+                ..LayerProps::default()
+            }),
+        ),
+        (
+            2,
+            ElementProps::Column(ContainerProps {
+                padding: 20.0,
+                ..column
+            }),
+        ),
+        (3, text("Oil", TextSize::Heading)),
+        (
+            4,
+            ElementProps::Slider(SliderProps {
+                track_width: 300.0,
+                ..slider_props(0.0, 1.0, 0.1, 0.5)
+            }),
+        ),
+        // A choice has the width of its widest option, also when that option is not selected.
+        (5, choice(&["Low", "Very high"], 0)),
+    ];
+    for (id, props) in changes {
+        let changed = format!("{props:?}");
+        tree.update(ElementId(id), props)
+            .expect("the element exists");
+        assert!(layout.update(&tree, &window, &mut fonts), "{changed}");
+    }
 }
 
 #[test]

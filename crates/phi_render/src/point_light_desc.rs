@@ -1,0 +1,20 @@
+use phi_core::{Color, Vec3};
+
+/// The 3D pass gives each point light at least this range.
+const MIN_POINT_LIGHT_RANGE: f32 = 0.5;
+
+/// A point light of a frame, at its position in the world.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PointLightDesc {
+    pub position: Vec3,
+    pub color: Color,
+    pub intensity: f32,
+    pub radius: f32,
+}
+
+impl PointLightDesc {
+    /// The distance from the light at which its light stops.
+    pub fn range(&self) -> f32 {
+        self.radius.max(MIN_POINT_LIGHT_RANGE)
+    }
+}

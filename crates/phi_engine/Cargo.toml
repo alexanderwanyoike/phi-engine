@@ -2,6 +2,7 @@
 name = "phi_engine"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
@@ -25,9 +26,15 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+phi_render_wgpu.workspace = true
+phi_render_cpu.workspace = true
+etcetera.workspace = true
 pollster.workspace = true
+spin_sleep.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+phi_render_wgpu = { workspace = true, optional = true }
+phi_render_cpu = { workspace = true, optional = true }
 wasm-bindgen-futures.workspace = true
 web-sys = { workspace = true, features = ["HtmlCanvasElement"] }
 
@@ -35,6 +42,9 @@ web-sys = { workspace = true, features = ["HtmlCanvasElement"] }
 default = ["live_tools"]
 # The RPC server, MCP and netcode. The web build turns this off.
 live_tools = ["dep:phi_net", "dep:phi_rpc", "dep:phi_mcp"]
+webgl = ["dep:phi_render_wgpu", "phi_render_wgpu/webgl"]
+webgpu = ["dep:phi_render_wgpu", "phi_render_wgpu/webgpu"]
+basic = ["dep:phi_render_cpu"]
 # The hooks that the browser tests use to step a game in a page. A shipped web build does
 # not have them.
 test_hooks = []

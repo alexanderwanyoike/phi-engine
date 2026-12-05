@@ -4,18 +4,35 @@ use bytemuck::{Pod, Zeroable};
 use phi_core::Vec3;
 use phi_scene::MeshShape3D;
 
+const PYRAMID_TOP: f32 = 0.65;
+
+/// A vertex of a primitive in mesh space.
 #[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
+#[derive(Debug, Clone, Copy, Pod, Zeroable)]
 pub struct Vertex3D {
     pub position: [f32; 3],
     pub normal: [f32; 3],
 }
 
+/// An indexed mesh of triangles.
+#[derive(Debug)]
 pub struct MeshData {
     pub vertices: Vec<Vertex3D>,
     pub indices: Vec<u16>,
 }
 
+/// The smallest box that holds the primitive, as its lowest and its highest corner.
+pub(crate) fn primitive_bounds(shape: MeshShape3D) -> (Vec3, Vec3) {
+    match shape {
+        MeshShape3D::Cube | MeshShape3D::Sphere | MeshShape3D::Cylinder => {
+            (Vec3::splat(-0.5), Vec3::splat(0.5))
+        }
+        MeshShape3D::Plane => (Vec3::new(-0.5, 0.0, -0.5), Vec3::new(0.5, 0.0, 0.5)),
+        MeshShape3D::Pyramid => (Vec3::splat(-0.5), Vec3::new(0.5, PYRAMID_TOP, 0.5)),
+    }
+}
+
+/// Generates the indexed triangle mesh for a built-in shape.
 pub fn generate_primitive(shape: MeshShape3D) -> MeshData {
     match shape {
         MeshShape3D::Cube => gen_cube(),
@@ -201,7 +218,7 @@ fn gen_cylinder(segments: u16) -> MeshData {
 }
 
 fn gen_pyramid() -> MeshData {
-    let apex = Vec3::new(0.0, 0.65, 0.0);
+    let apex = Vec3::new(0.0, PYRAMID_TOP, 0.0);
     let b0 = Vec3::new(-0.5, -0.5, 0.5);
     let b1 = Vec3::new(0.5, -0.5, 0.5);
     let b2 = Vec3::new(0.5, -0.5, -0.5);
@@ -230,4 +247,36 @@ fn gen_pyramid() -> MeshData {
     push_tri(&mut vertices, &mut indices, b0, b2, b1);
 
     MeshData { vertices, indices }
+}
+
+#[cfg(test)]
+mod tests {
+    use phi_core::Vec3;
+    use phi_scene::MeshShape3D;
+
+    use super::{generate_primitive, primitive_bounds};
+
+    #[test]
+    fn each_primitive_fits_in_its_bounds_and_touches_each_side() {
+        for shape in [
+            MeshShape3D::Cube,
+            MeshShape3D::Sphere,
+            MeshShape3D::Plane,
+            MeshShape3D::Cylinder,
+            MeshShape3D::Pyramid,
+        ] {
+            let positions: Vec<Vec3> = generate_primitive(shape)
+                .vertices
+                .iter()
+                .map(|vertex| Vec3::from(vertex.position))
+                .collect();
+            let lowest = positions.iter().copied().fold(Vec3::MAX, Vec3::min);
+            let highest = positions.iter().copied().fold(Vec3::MIN, Vec3::max);
+            let (min, max) = primitive_bounds(shape);
+            assert!(
+                lowest.abs_diff_eq(min, 1e-6) && highest.abs_diff_eq(max, 1e-6),
+                "{shape:?} spans {lowest} to {highest}, not {min} to {max}"
+            );
+        }
+    }
 }

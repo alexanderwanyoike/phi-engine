@@ -1,0 +1,307 @@
+//! The extract step: a small world in, the `FrameDesc` of its frame out.
+
+use std::sync::Arc;
+
+use phi_core::{App, Color, Quat, Time, Transform2D, Transform3D, Vec2, Vec3, World};
+use phi_render::{
+    Camera2DDesc, Camera3DDesc, FrameDesc, MeshInstanceDesc, PointLightDesc, SpriteDesc, SunDesc,
+};
+use phi_scene::{
+    Camera2D, Camera3D, DirectionalLight, Environment, Material3D, Mesh3D, MeshShape3D, PointLight,
+    PostProcessSettings, Shape2D, Sprite2D,
+};
+use phi_ui::{
+    Element, ElementId, ElementProps, LayerProps, OwnerId, TextProps, TextSize, UiColor,
+    UiDrawList, UiLayout, UiPlugin, UiTree, UiViewport,
+};
+
+#[test]
+fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_time() {
+    let camera_2d = Camera2D {
+        position: Vec2::new(3.0, -2.0),
+        half_height: 7.0,
+        clear_color: Color::rgb(0.1, 0.2, 0.3),
+        show_grid: false,
+    };
+    let camera_3d = Camera3D {
+        position: Vec3::new(1.0, 2.0, 3.0),
+        target: Vec3::new(0.0, 1.0, 0.0),
+        up: Vec3::Y,
+        fov_y_degrees: 50.0,
+        near: 0.2,
+        far: 300.0,
+    };
+    let sun = DirectionalLight {
+        direction: Vec3::new(0.0, -1.0, 0.0),
+        color: Color::rgb(1.0, 0.9, 0.8),
+        intensity: 3.5,
+    };
+    let environment = Environment {
+        sky_zenith: Color::rgb(0.0, 0.1, 0.4),
+        sky_horizon: Color::rgb(0.3, 0.2, 0.1),
+        sky_ambient: Color::rgb(0.2, 0.2, 0.3),
+        sky_horizon_glow: Color::rgb(0.2, 0.0, 0.1),
+        ground_ambient: Color::rgb(0.05, 0.04, 0.03),
+        fog_color: Color::rgba(0.4, 0.5, 0.6, 0.7),
+        fog_density: 0.03,
+    };
+    let post = PostProcessSettings {
+        exposure: 1.4,
+        bloom_enabled: false,
+        ..Default::default()
+    };
+    let mut world = World::new();
+    world.insert_resource(camera_2d);
+    world.insert_resource(camera_3d);
+    world.insert_resource(sun);
+    world.insert_resource(environment);
+    world.insert_resource(post);
+    world.insert_resource(Time {
+        elapsed: 2.5,
+        ..Default::default()
+    });
+
+    let frame = FrameDesc::extract(&world);
+
+    assert_eq!(
+        frame.camera_2d,
+        Camera2DDesc {
+            position: camera_2d.position,
+            half_height: camera_2d.half_height,
+            clear_color: camera_2d.clear_color,
+            show_grid: camera_2d.show_grid,
+        }
+    );
+    assert_eq!(
+        frame.camera_3d,
+        Camera3DDesc {
+            position: camera_3d.position,
+            target: camera_3d.target,
+            up: camera_3d.up,
+            fov_y_degrees: camera_3d.fov_y_degrees,
+            near: camera_3d.near,
+            far: camera_3d.far,
+        }
+    );
+    assert_eq!(frame.environment, environment);
+    assert_eq!(
+        frame.sun,
+        SunDesc {
+            direction: sun.direction,
+            color: sun.color,
+            intensity: sun.intensity,
+        }
+    );
+    assert_eq!(frame.post, post);
+    assert_eq!(frame.time, 2.5);
+}
+
+#[test]
+fn a_world_with_no_cameras_no_sun_no_environment_and_no_settings_gives_the_defaults_of_the_scene() {
+    let frame = FrameDesc::extract(&World::new());
+
+    let (camera_2d, camera_3d, sun) = (
+        Camera2D::default(),
+        Camera3D::default(),
+        DirectionalLight::default(),
+    );
+    assert_eq!(frame.camera_2d.half_height, camera_2d.half_height);
+    assert_eq!(frame.camera_3d.position, camera_3d.position);
+    assert_eq!(frame.camera_2d.clear_color, camera_2d.clear_color);
+    assert_eq!(
+        frame.environment.sky_zenith,
+        Environment::default().sky_zenith
+    );
+    assert_eq!(frame.sun.intensity, sun.intensity);
+    assert_eq!(frame.post, PostProcessSettings::default());
+    assert_eq!(frame.time, 0.0);
+    assert!(frame.sprites.is_empty());
+    assert!(frame.meshes.is_empty());
+    assert!(frame.point_lights.is_empty());
+    assert_eq!(frame.ui.draw_list, UiDrawList::default());
+    assert!(frame.ui.texts.is_empty());
+}
+
+fn spawn_sprite(world: &mut World, transform: Option<Transform2D>, sprite: Sprite2D) {
+    let entity = world.spawn();
+    world.insert_component(entity, sprite);
+    if let Some(transform) = transform {
+        world.insert_component(entity, transform);
+    }
+}
+
+#[test]
+fn the_frame_has_the_visible_sprites_with_a_position_from_the_lowest_z() {
+    let mut world = World::new();
+    let high = Transform2D {
+        z: 2.0,
+        ..Transform2D::from_xy(1.0, 2.0)
+    };
+    let low = Transform2D {
+        z: -1.0,
+        rotation: 0.5,
+        ..Transform2D::from_xy(-4.0, 3.0).with_scale(2.0, 3.0)
+    };
+    let glow = Sprite2D::neon(Color::NEON_CYAN, 3.0, Shape2D::Circle);
+    let plain = Sprite2D {
+        shape: Shape2D::Diamond,
+        ..Default::default()
+    };
+    spawn_sprite(&mut world, Some(high), glow);
+    spawn_sprite(&mut world, Some(low), plain);
+    spawn_sprite(
+        &mut world,
+        Some(Transform2D::default()),
+        Sprite2D {
+            visible: false,
+            ..Default::default()
+        },
+    );
+    spawn_sprite(&mut world, None, Sprite2D::default());
+
+    let frame = FrameDesc::extract(&world);
+
+    let desc = |transform: Transform2D, sprite: Sprite2D| SpriteDesc {
+        transform,
+        shape: sprite.shape,
+        color: sprite.color,
+        emissive: sprite.emissive,
+    };
+    assert_eq!(frame.sprites, vec![desc(low, plain), desc(high, glow)]);
+}
+
+#[test]
+fn sprites_at_the_same_z_follow_entity_id_order() {
+    let mut world = World::new();
+    let first = world.spawn();
+    for id in 1_i16..=32 {
+        spawn_sprite(
+            &mut world,
+            Some(Transform2D::from_xy(f32::from(id), 0.0)),
+            Sprite2D::default(),
+        );
+    }
+    assert!(world.despawn(first));
+    spawn_sprite(
+        &mut world,
+        Some(Transform2D::from_xy(33.0, 0.0)),
+        Sprite2D::default(),
+    );
+
+    let positions: Vec<_> = FrameDesc::extract(&world)
+        .sprites
+        .iter()
+        .map(|sprite| sprite.transform.position.x)
+        .collect();
+    assert_eq!(positions, (1_i16..=33).map(f32::from).collect::<Vec<_>>());
+}
+
+#[test]
+fn the_frame_has_the_visible_meshes_with_a_position() {
+    let mut world = World::new();
+    let transform = Transform3D {
+        position: Vec3::new(1.0, 2.0, 3.0),
+        rotation: Quat::from_rotation_y(0.7),
+        scale: Vec3::new(2.0, 1.0, 0.5),
+    };
+    let mesh = Mesh3D::new(
+        MeshShape3D::Cylinder,
+        Material3D::emissive(Color::NEON_MAGENTA, 2.0),
+    );
+    let shown = world.spawn();
+    world.insert_component(shown, transform);
+    world.insert_component(shown, mesh);
+    let hidden = world.spawn();
+    world.insert_component(hidden, Transform3D::default());
+    world.insert_component(
+        hidden,
+        Mesh3D {
+            visible: false,
+            ..mesh
+        },
+    );
+    let nowhere = world.spawn();
+    world.insert_component(nowhere, mesh);
+
+    let frame = FrameDesc::extract(&world);
+
+    assert_eq!(
+        frame.meshes,
+        vec![MeshInstanceDesc {
+            shape: MeshShape3D::Cylinder,
+            transform: transform.matrix(),
+            material: mesh.material,
+        }]
+    );
+}
+
+#[test]
+fn the_frame_has_the_point_lights_with_a_position() {
+    let mut world = World::new();
+    let light = PointLight::new(Color::rgb(1.0, 0.6, 0.2), 4.0, 9.0);
+    let placed = world.spawn();
+    world.insert_component(placed, Transform3D::from_xyz(1.0, 2.0, 3.0));
+    world.insert_component(placed, light);
+    let nowhere = world.spawn();
+    world.insert_component(nowhere, light);
+
+    let frame = FrameDesc::extract(&world);
+
+    assert_eq!(
+        frame.point_lights,
+        vec![PointLightDesc {
+            position: Vec3::new(1.0, 2.0, 3.0),
+            color: light.color,
+            intensity: light.intensity,
+            radius: light.radius,
+        }]
+    );
+}
+
+#[test]
+fn the_frame_has_the_draw_list_and_shares_the_shaped_text_of_the_layout() {
+    let mut app = App::new();
+    app.add_plugin(UiPlugin);
+    app.world.insert_resource(UiViewport::new(640, 360, 1.0));
+    let tree = app
+        .world
+        .get_resource_mut::<UiTree>()
+        .expect("the plugin adds the tree");
+    let element = |parent: Option<u32>, props| Element {
+        parent: parent.map(ElementId),
+        owner: OwnerId(1),
+        props,
+    };
+    tree.insert(
+        ElementId(1),
+        element(None, ElementProps::Layer(LayerProps::default())),
+    )
+    .expect("a layer is valid");
+    let text = ElementProps::Text(TextProps {
+        content: "HH".to_owned(),
+        size: TextSize::Body,
+        color: UiColor::hex(0xF2EEE6),
+    });
+    tree.insert(ElementId(2), element(Some(1), text))
+        .expect("a text is valid");
+    app.tick(1.0 / 60.0);
+
+    let frame = FrameDesc::extract(&app.world);
+
+    let draw_list = app.world.get_resource::<UiDrawList>().expect("a draw list");
+    assert_eq!(&frame.ui.draw_list, draw_list);
+    let layout = app.world.get_resource::<UiLayout>().expect("a layout");
+    let shaped = layout
+        .text(ElementId(2))
+        .expect("the layout shaped the text");
+    assert_eq!(frame.ui.texts.len(), 1);
+    let text = frame
+        .ui
+        .texts
+        .get(&ElementId(2))
+        .expect("the frame has the text");
+    assert!(
+        Arc::ptr_eq(text, shaped),
+        "the frame has a copy of the text"
+    );
+}

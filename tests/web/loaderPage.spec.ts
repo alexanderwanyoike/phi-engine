@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
 import { devices } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { FEWEST_COLOURS } from './lampwardenSteps';
+import { colourCount, decodePng } from './pngPixels';
 
 const LOADER = '/build/index.html';
 
@@ -110,8 +112,79 @@ test('before Play, the page shows the screenshot, Play and the controls, and loa
     '/build/index.html',
     '/build/loader.css',
     '/build/loader.js',
+    '/build/render-level.js',
     '/build/screenshot.webp',
   ]);
+});
+
+test('a Linux player can save the WebGPU setting', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (X11; Linux x86_64)' });
+  });
+  await page.goto(LOADER);
+  const webGpu = page.getByRole('checkbox', { name: 'Enable WebGPU' });
+  await expect(webGpu).toBeVisible();
+  await expect(webGpu).not.toBeChecked();
+
+  await webGpu.check();
+  await page.reload();
+  await expect(webGpu).toBeChecked();
+
+  await webGpu.uncheck();
+  await page.reload();
+  await expect(webGpu).not.toBeChecked();
+});
+
+test('a lower render cap hides the WebGPU setting on Linux', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (X11; Linux x86_64)' });
+  });
+  await page.goto(`${LOADER}?level=standard`);
+  await expect(playButton(page)).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Enable WebGPU' })).toBeHidden();
+});
+
+test('the packaged Basic setting selects Basic before downloading an engine', async ({ page }) => {
+  await page.route('**/build/index.html*', async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    await route.fulfill({
+      response,
+      body: body.replace('data-render-level="auto"', 'data-render-level="basic"'),
+    });
+  });
+  await page.route('**/build/game/phi.toml', async (route) => {
+    const response = await route.fetch();
+    const manifest = await response.text();
+    await route.fulfill({ response, body: `${manifest}\n[render]\nlevel = "basic"\n` });
+  });
+  const requested: string[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith('.wasm')) requested.push(path);
+  });
+  await countSteps(page);
+  await page.goto(`${LOADER}?play&level=standard`);
+
+  await expectGameRuns(page);
+  expect(requested).toEqual(['/build/basic/phi_web_bg.wasm']);
+});
+
+test('the loader displays a Standard frame', async ({ page }) => {
+  const wasm: string[] = [];
+  page.on('response', (response) => {
+    const path = new URL(response.url()).pathname;
+    if (path.endsWith('.wasm') && response.ok()) wasm.push(path);
+  });
+  await countSteps(page);
+  await page.goto(`${LOADER}?play&level=standard`);
+  await expectGameRuns(page);
+
+  const canvas = page.locator('canvas');
+  await expect(canvas).toBeFocused();
+  const picture = await decodePng(page, await canvas.screenshot());
+  expect(colourCount(picture)).toBeGreaterThanOrEqual(FEWEST_COLOURS);
+  expect(wasm).toEqual(['/build/phi_web_bg.wasm']);
 });
 
 test('with ?play in the URL, the game starts with no Play selection and the focus on the canvas', async ({
@@ -130,6 +203,12 @@ test('Play shows the progress in bytes, and then the game starts with the focus 
   page,
   request,
 }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgent', { value: 'Test browser on Windows' });
+    Object.defineProperty(navigator, 'gpu', {
+      value: { requestAdapter: () => Promise.resolve({}) },
+    });
+  });
   const { files } = (await (await request.get('/build/files.json')).json()) as {
     files: { path: string; size: number }[];
   };
@@ -145,13 +224,15 @@ test('Play shows the progress in bytes, and then the game starts with the focus 
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
+  const requested: string[] = [];
+  page.on('request', (requestedFile) => requested.push(new URL(requestedFile.url()).pathname));
   // The engine file waits, so that the test can see the progress.
   await page.route('**/phi_web_bg.wasm', async (route) => {
     await held;
     await route.continue();
   });
   await countSteps(page);
-  await page.goto(LOADER);
+  await page.goto(`${LOADER}?level=standard`);
 
   await playButton(page).click();
 
@@ -167,11 +248,11 @@ test('Play shows the progress in bytes, and then the game starts with the focus 
   await expect(progress).toBeHidden();
   await expect(page.getByRole('alert')).toBeHidden();
   await expect(canvas).toBeFocused();
+  expect(requested).not.toContain('/build/full/phi_web.js');
+  expect(requested).not.toContain('/build/full/phi_web_bg.wasm');
 });
 
-test('after Play, only the game keys lose their default action, and Tab keeps it', async ({
-  page,
-}) => {
+test('after Play, only the game keys and F3 lose their default action', async ({ page }) => {
   await playLampwarden(page);
   await page.evaluate(() => {
     const globals = globalThis as unknown as { prevented: Record<string, boolean> };
@@ -188,12 +269,20 @@ test('after Play, only the game keys lose their default action, and Tab keeps it
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Space');
   await page.keyboard.press('PageDown');
+  await page.keyboard.press('F3');
+  await expect(canvas).toBeFocused();
   await page.keyboard.press('Tab');
 
   const prevented = await page.evaluate(
     () => (globalThis as unknown as { prevented: Record<string, boolean> }).prevented,
   );
-  expect(prevented).toEqual({ ArrowDown: true, Space: true, PageDown: false, Tab: false });
+  expect(prevented).toEqual({
+    ArrowDown: true,
+    Space: true,
+    PageDown: false,
+    F3: true,
+    Tab: false,
+  });
   await expect(canvas).not.toBeFocused();
 });
 
@@ -293,10 +382,11 @@ test('a files.json that is not JSON shows the missing-file error', async ({ page
   await expect(alert).toContainText('files.json');
 });
 
-test('a browser without WebGL2 says why, and shows the screenshot and Reload but not Play', async ({
+test('a browser without GPU graphics downloads only Basic and draws Lampwarden', async ({
   page,
 }) => {
   await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'gpu', { get: () => undefined });
     const { prototype } = HTMLCanvasElement;
     const getContext = Reflect.get(prototype, 'getContext') as (
       this: HTMLCanvasElement,
@@ -311,16 +401,104 @@ test('a browser without WebGL2 says why, and shows the screenshot and Reload but
       },
     );
   });
-
+  const artifacts: string[] = [];
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.endsWith('.wasm')) artifacts.push(pathname);
+  });
+  await countSteps(page);
   await page.goto(LOADER);
+  await expect(playButton(page)).toBeVisible();
+  await playButton(page).click();
 
+  await expectGameRuns(page);
+  await expect(page.getByRole('alert')).toBeHidden();
+  const canvas = page.locator('canvas');
+  await expect(canvas).toBeFocused();
+  expect(
+    await canvas.evaluate((element: HTMLCanvasElement) => {
+      const context = element.getContext('2d');
+      if (!context) return 0;
+      const picture = context.getImageData(0, 0, element.width, element.height);
+      return new Set(new Uint32Array(picture.data.buffer)).size;
+    }),
+  ).toBeGreaterThan(500);
+  expect(artifacts).toEqual(['/build/basic/phi_web_bg.wasm']);
+});
+
+test('a failure on the first canvas frame stops startup with a graphics error', async ({
+  page,
+}) => {
+  await countSteps(page);
+  await page.addInitScript(() => {
+    const { prototype } = CanvasRenderingContext2D;
+    const putImageData = Reflect.get<typeof prototype, 'putImageData'>(prototype, 'putImageData');
+    prototype.putImageData = new Proxy(putImageData, {
+      apply(original, context: CanvasRenderingContext2D, args: unknown[]) {
+        if (
+          context.canvas.id === 'game' &&
+          document.body.dataset.loadingAtFirstFrame === undefined
+        ) {
+          document.body.dataset.loadingAtFirstFrame = String(
+            document.getElementById('loading')?.hidden === false,
+          );
+          throw new DOMException('The first canvas frame failed.', 'InvalidStateError');
+        }
+        Reflect.apply(original, context, args);
+      },
+    });
+  });
+
+  await page.goto(`${LOADER}?play&level=basic`);
+
+  await expect(page.locator('body')).toHaveAttribute('data-loading-at-first-frame', 'true');
   const alert = page.getByRole('alert');
-  await expect(alert).toContainText('This browser could not start WebGL2 graphics');
-  // Graphics acceleration can be on, and the browser can still give no WebGL2 context.
-  await expect(alert).toContainText('If it is on, update the browser or use a different browser.');
-  await expect(reloadButton(page)).toBeVisible();
-  await expectScreenshot(page);
-  await expect(playButton(page)).toHaveCount(0);
+  await expect(alert).toContainText('This browser could not start graphics');
+  await expect(alert).toContainText('The first canvas frame failed.');
+  await expect(reloadButton(page)).toBeFocused();
+  expect(await page.evaluate(() => (globalThis as unknown as { steps: number }).steps)).toBe(0);
+});
+
+test('a Full startup failure uses a new canvas and falls back without reloading the game', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'gpu', {
+      get: () => ({ requestAdapter: () => Promise.resolve({}) }),
+    });
+  });
+  await page.route('**/full/phi_web.js', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `
+        export default async function init() {}
+        export async function start(canvas) {
+          canvas.getContext('2d');
+          window.failedCanvas = canvas;
+          throw Object.assign(new Error('adapter rejected the device'), { kind: 'no-graphics' });
+        }
+      `,
+    }),
+  );
+  const requests: string[] = [];
+  page.on('request', (request) => requests.push(new URL(request.url()).pathname));
+  await countSteps(page);
+
+  await page.goto(`${LOADER}?play&level=full`);
+
+  await expectGameRuns(page);
+  await expect(page.getByRole('alert')).toBeHidden();
+  await expect(page.locator('canvas')).toBeFocused();
+  expect(
+    await page.evaluate(
+      () => 'failedCanvas' in window && window.failedCanvas !== document.querySelector('canvas'),
+    ),
+  ).toBe(true);
+  expect(requests.filter((path) => path.endsWith('.wasm'))).toEqual([
+    '/build/full/phi_web_bg.wasm',
+    '/build/phi_web_bg.wasm',
+  ]);
+  expect(requests.filter((path) => path.endsWith('/game/scripts.js'))).toHaveLength(1);
 });
 
 test('with reduced motion, nothing on the page moves before Play', async ({ page }) => {
@@ -328,6 +506,10 @@ test('with reduced motion, nothing on the page moves before Play', async ({ page
   await page.goto(LOADER);
   await expect(playButton(page)).toBeVisible();
   await expectScreenshot(page);
+  await screenshot(page).evaluate((image: HTMLImageElement) => image.decode());
+  await page.waitForFunction(
+    () => performance.getEntriesByName('first-contentful-paint').length > 0,
+  );
 
   const before = await page.screenshot();
   await waitFrames(page, 30);

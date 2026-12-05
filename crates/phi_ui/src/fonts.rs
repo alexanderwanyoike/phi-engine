@@ -1,8 +1,7 @@
 use std::sync::Arc;
 
-use cosmic_text::{
-    fontdb, ttf_parser, Attrs, Buffer, Family, FontSystem, Metrics, Shaping, Weight, Wrap,
-};
+use cosmic_text::skrifa::prelude::{FontRef, LocationRef, MetadataProvider, Size};
+use cosmic_text::{fontdb, Attrs, Buffer, Family, FontSystem, Metrics, Shaping, Weight, Wrap};
 
 use crate::{TextProps, TextSize, UiFontError, UiViewport};
 
@@ -55,10 +54,12 @@ impl UiFonts {
     }
 
     fn from_db(db: fontdb::Database) -> Self {
-        let face = ttf_parser::Face::parse(REGULAR, 0).expect(BUNDLED);
-        let em = f32::from(face.units_per_em());
-        let cap_height = f32::from(face.capital_height().expect(BUNDLED)) / em;
-        let line_spacing = f32::from(face.ascender() - face.descender() + face.line_gap()) / em;
+        let metrics = FontRef::new(REGULAR)
+            .expect(BUNDLED)
+            .metrics(Size::unscaled(), LocationRef::default());
+        let em = f32::from(metrics.units_per_em);
+        let cap_height = metrics.cap_height.expect(BUNDLED) / em;
+        let line_spacing = (metrics.ascent - metrics.descent + metrics.leading) / em;
 
         Self {
             system: FontSystem::new_with_locale_and_db(LOCALE.to_owned(), db),
@@ -79,10 +80,9 @@ impl UiFonts {
     /// The layout shapes it in the width that it gives the element.
     pub fn text_buffer(&mut self, text: &TextProps, viewport: &UiViewport) -> Buffer {
         let metrics = self.metrics(text.size, viewport);
-        let system = &mut self.system;
-        let mut buffer = Buffer::new(system, metrics);
-        buffer.set_wrap(system, Wrap::Word);
-        buffer.set_text(system, &text.content, attrs(text.size), Shaping::Advanced);
+        let mut buffer = Buffer::new(&mut self.system, metrics);
+        buffer.set_wrap(Wrap::Word);
+        buffer.set_text(&text.content, &attrs(text.size), Shaping::Advanced, None);
         buffer
     }
 

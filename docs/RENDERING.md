@@ -5,13 +5,15 @@
 Phi Engine targets **clean, vibrant, UE4-era graphics** that run smoothly on integrated GPUs and in web browsers:
 1. **Rich Color Saturation**: Crisp, vibrant hues without muddy blown-out whites.
 2. **Silky Bloom Lighting**: Emissive neon elements, projectiles, magic, and bright specular highlights glow smoothly without harsh boxy artifacts.
-3. **Unified 2D & 3D Post-Processing**: Both 2D games and 3D games render into the exact same HDR pipeline, so 2D sprites automatically get real bloom and filmic color grading.
+3. **Unified 2D & 3D Post-Processing**: Both 2D and 3D games use bloom and filmic color grading. Full keeps the HDR scene. Standard uses an 8-bit scene.
 
-## How the HDR Pipeline Works (Plain-English Guide)
+Phi grows its own renderer on `wgpu` and uses focused libraries, not a full renderer from another project. [ADR 0007](adr/0007-own-wgpu-renderer.md) gives the reason and the rules to copy code with credit.
+
+## Full: HDR Scene Pipeline
 
 Normally, colors on your monitor go from `0.0` (black) to `1.0` (full brightness). If we draw directly to the screen, a "glowing neon laser" and a "white paper sheet" both top out at `1.0` — the GPU can't tell which one should glow!
 
-Phi Engine solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `phi_render`, and then draws the game interface over the result:
+Full solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `phi_render_wgpu`, and then draws the game interface over the result:
 
 ```text
 ┌────────────────────────────────────────────────────────────────┐
@@ -52,16 +54,175 @@ Phi Engine solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `
 └────────────────────────────────────────────────────────────────┘
 ```
 
+
+## Standard: One Forward Scene Pass
+
+Standard draws the sky, 3D meshes and 2D sprites in one render pass. Each scene fragment applies the same ACES tone map and exposure as Full. The color target has 8 bits per channel. The renderer uses sRGB unless the output specifies a compatible linear format. With bloom off or at zero intensity, each fragment also applies color grading and vignette, then writes directly to an 8-bit output. For other output formats, the scene pass writes to an 8-bit texture and the composite pass writes to the output.
+
+With bloom on, the scene pass writes to a sampleable 8-bit texture before color grading. Each bloom target also uses linear 8-bit color, which WebGL2 can render without a float color buffer extension. The first bloom target is one quarter of the scene width and height (half the corresponding Full dimensions). It uses four levels instead of five, with the same soft-knee threshold and downsample and upsample filters. The threshold and knee are mapped through the ACES curve and exposure before the filter. The composite pass adds bloom to the scene color and limits the result to the display range before color grading and vignette. It does not apply the tone map again.
+
+| Property | Full | Standard |
+| :--- | :--- | :--- |
+| Scene texture | `Rgba16Float` | Compatible RGBA8 or BGRA8 output if bloom is inactive. Otherwise, an 8-bit intermediate. |
+| Where tone mapping runs | After bloom | In the scene fragments |
+| First bloom target | Half the scene width and height | One quarter of the scene width and height |
+| Bloom levels | 5 | 4 |
+
+The forward tonemap design comes from [Godot 4.4 Compatibility](https://github.com/godotengine/godot/blob/4.4-stable/drivers/gles3/shaders/scene.glsl) (MIT). Godot applies a separate tone map when glow is enabled. Phi keeps the tone map in the scene fragments with or without bloom. An 8-bit scene cannot keep HDR light energy or blend translucent sprites before the tone map. Thus Standard has weaker halos on very bright objects. With the composite pass, grading runs after sprites blend, not inside each fragment. This can change translucent colors when bloom is switched on, even if the scene has no bright area. Full keeps the wider HDR range and stronger bloom.
+
+Both levels draw the interface after the scene and bloom. UI colors do not go through the scene tone map or bloom.
+
+## Frame Description
+
+The renderer does not read the ECS world. The extract step reads the world and writes one `FrameDesc` resource, and the renderer draws only that `FrameDesc`. Thus the tests, the editor and a later renderer with no GPU have one place to see what a frame shows.
+
+```mermaid
+flowchart LR
+    W[ECS world] --> X[Extract step in PostUpdate]
+    X --> F[FrameDesc resource]
+    F --> H[Window host or capture]
+    U[UiFonts resource] --> H
+    H --> R[HdrPipeline]
+```
+
+- **Extract step**: `RenderPlugin` adds `FrameDesc::extract` to `PostUpdate`. The systems of a stage run in the order that the plugins add them, so add `RenderPlugin` after `UiPlugin`. Then the frame has the draw list of the same tick. The project loader adds it last.
+- **Contents**: the 2D camera with its clear colour, the 3D camera, the `Environment` of the scene (the sky, the ambient light and the fog), the sun, the point lights, the visible meshes, the visible sprites, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun, no environment or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and point lights with no transform are not in the frame. A frame with no mesh does not draw the 3D scene.
+- **Differences from the HLDD sketch**: all 2D shapes are `Sprite2D` shapes today, so one `sprites` list holds them. The frame has no viewport yet. The size comes from the render targets, as before, until the display settings and the render scale need it.
+- **Order**: the sprites are in draw order, from the lowest `z` to the highest. Sprites with the same `z` draw in ascending entity ID order. The meshes and the point lights are in the order of the world. The 3D pass uses the first 256 point lights (see "Light Lists" below).
+- **No GPU types**: `FrameDesc` holds plain values, `glam` matrices and `cosmic_text` buffers. The tests in `crates/phi_render/tests/frame_desc.rs` build small worlds and check the frame with no GPU.
+- **Shared text**: the frame holds the same `Arc` of each shaped text as `UiLayout` (see `UiFrameDesc::texts`).
+- **Fonts**: the fonts are not part of the frame (see `&mut UiFonts` in "Interface Text" below). The renderers take a `FrameDesc` and the `UiFonts` as two values. `with_frame` gives a renderer the `FrameDesc` resource and the fonts of the world. The window host uses it for each frame. Before the first tick the world has no `FrameDesc`, so `with_frame` gives the frame of the world as it is now. Thus the web test hook mode, which does not tick on its own, draws the loaded scene before the first step.
+- **Captures**: `render.capture`, `phi run --screenshot` and the `capture()` test hook use `with_current_frame`. It extracts the frame of the world as it is now, because an RPC request, an MCP tool or a test hook can change the world between two ticks, and the MCP mode does not tick until a tool steps it.
+- **World access**: in `phi_render`, outside the tests, only `extract.rs` and `with_frame.rs` use `World`. The passes, `HdrPipeline`, `HeadlessRenderer` and `WindowedRenderer` do not.
+
+## Renderer Crates
+
+`phi_render` has the frame description, extraction, levels, display settings, statistics and the `FrameRenderer` trait. It builds without a GPU or window backend. `phi_render_wgpu` implements the Full and Standard levels. It contains `WindowedRenderer`, `HeadlessRenderer`, `HdrPipeline`, GPU errors and capabilities, render passes and the shader compiler. `phi_render_cpu` implements Basic with no GPU dependency.
+
+The window host uses the frame interface to draw the frame. The trait accepts shaped UI text and fonts without any GPU types. Captures use a callback that gives RGBA pixels or an error, because a browser GPU readback can finish on a later frame. The existing screenshot entry points encode PNG. `phi_engine::render` continues to give access to both crates. `phi_engine::render_wgpu` identifies the GPU backend.
+
+CI builds `phi_render` and `phi_render_cpu` separately and rejects GPU, glyphon and shader compiler dependencies in both. The frame interface also has no window dependency.
+
+## Basic: Software Rendering
+
+The Basic renderer draws 2D and 3D scenes from `FrameDesc` with no graphics device. It draws the scene at half the output width and height, rounded up. [tiny-skia](https://github.com/RazrFalcon/tiny-skia) gives the sprite coverage and interface shape paths. The scene uses linear HDR colors, the sprite halo and hot core, and the same five-level soft-knee bloom, Narkowicz ACES curve, color grading and vignette as the Full shader. The bloom filter uses output pixel spacing and starts with a target at half the output width and height. It shares the Full mip count and filter radius. The renderer scales the scene up with bilinear filtering before drawing the interface at the physical output size. The interface takes the shaped text from the frame and draws its glyphs with the same font system and swash. Basic blends interface shapes and glyphs in sRGB. The GPU blends them in linear light, which can make translucent areas and edges brighter.
+
+On the desktop, [softbuffer](https://github.com/rust-windowing/softbuffer) presents the pixels directly to the window. Basic uses the host frame limit and window modes. When vsync is on, the host also limits redraws to the monitor refresh rate. The host uses 60 Hz when the monitor does not report a rate. This follows the [SDL timed fallback for software vsync](https://github.com/libsdl-org/SDL/blob/release-3.2.0/src/render/SDL_render.c#L4673-L4749). The Basic adapter is reported as CPU, including the F3 stats overlay.
+
+Force Basic with `phi run <project> --render-level basic` or the `level = "basic"` setting in the project's `[render]` table. Automatic choice uses Basic when the primary GPU method and OpenGL cannot start, or a recoverable GPU failure leaves no usable GPU backend. A validation error stops the game instead of hiding a rendering bug. The headless screenshot and RPC capture also work on Basic.
+
+The Basic browser build contains the same CPU renderer and no `wgpu`. It presents RGBA pixels with `putImageData` on the canvas 2D context. The browser uses the same game lifecycle, input and interface as the GPU builds.
+
+The 3D pass uses the same built-in meshes and per-mesh light lists as Full and Standard. It clips triangles to the camera frustum and uses a depth buffer for opaque surfaces. Lambert lighting uses the sun, point lights, and ambient light from the environment. Emissive materials light up independently of those lights. The environment supplies the sky gradient and distance fog. Basic does not use the metallic or roughness values for specular reflections. The 3D scene uses the same bloom, tonemap and interface passes as 2D.
+
+The rasterizer starts from the Phi CPU renderer spike. Interpolation of world position and normals for each pixel lets a small point light reach the middle of a large triangle without subdividing the mesh.
+
+## Engine Shaders
+
+The shader sources in `crates/phi_render_wgpu/src/shaders` use WESL ([ADR 0008](adr/0008-wesl-shader-composer.md)). Cargo runs `build.rs` when the shader sources change. WESL composes each pass for the Full and Standard levels. The `full_level` flag selects the level. Naga parses and validates each result before the build can finish.
+
+The levels share the shading and color-grading functions. WESL includes the tone map in the Standard scene shaders and in the Full post-process shader. The renderer selects the generated WGSL of the active GPU level. The WESL compiler is a build dependency only. The web dependency check refuses it as a runtime dependency of `phi_web`.
+
+The workspace needs Rust 1.97.1 or newer.
+
+```mermaid
+flowchart LR
+    A[Engine WESL sources] --> B[WESL in build.rs]
+    B --> C[Naga validates Full and Standard]
+    C --> D[WGSL in OUT_DIR]
+    D --> E[wgpu shader modules]
+```
+
+## Pipeline Warm-up
+
+`HdrPipeline` makes the pipelines of the active render level before the renderer returns from initialization. Each pass keeps only the pipeline it uses. This includes the sky, meshes, grid, sprites, bloom, post-process and interface shapes. These pipelines cover all scenes on that renderer, so a scene change or a change to bloom does not need a new pipeline.
+
+The text pass also makes its first `TextRenderer` during initialization. [Glyphon 0.12](https://docs.rs/crate/glyphon/0.12.0/source/src/cache.rs) (MIT, Apache 2.0 or Zlib) stores pipelines by format, multisample state and depth state. More interface layers can allocate their own text renderers during play. Each renderer uses the same atlas and the same warmed pipeline variant.
+
+`HeadlessRenderer::frame_stats()` and `WindowedRenderer::frame_stats()` return a `FrameStats` value with `pipelines_made_during_play`. After warm-up, the count adds observed increases in the live render pipeline count that wgpu reports, including pipelines from Glyphon. Releasing a pipeline does not reduce the total. If a creation and release cancel between samples, this count cannot record the creation. The browser WebGPU backend does not report these counters and returns zero. Glyphon keeps its one pipeline in its own cache, so allocating a text renderer does not change the count. There is no disk cache. The browser keeps its loading screen until the renderer submits its first frame. The desktop starts the renderer before the game requests its first frame. The test in `crates/phi_engine/tests/pipeline_warmup.rs` checks the count after every frame of 60 seconds of Lampwarden game time for Full and Standard.
+
+## Frame Statistics
+
+The window host writes a `FrameStats` resource after it submits a frame for presentation. The first submitted frame has zero fps because there is no interval yet. Later samples use the average frame interval over about half a second. When a hidden window returns, the clock starts a new history and keeps the last known fps until a new interval is available. CPU time covers app updates, frame extraction and draw work before presenting. It excludes the explicit frame-limit wait, surface image acquisition and presentation. A skipped or failed draw keeps the last sample. The level, adapter name and pipeline count come from the active renderer. The adapter name is Unavailable when the browser does not provide it. A new GPU device starts a new count.
+
+Press F3 in the game window or browser canvas to turn the stats overlay on or off. It is off at startup. In a browser, Tab still moves focus out of the canvas. The overlay reads that same resource. It uses its own interface tree and layout without game element IDs or focus, and its layer is part of the `FrameDesc`. The renderer draws it above the game interface. The UI font and text scale are the same as the game's.
+
+`render.stats` returns the resource as JSON and takes no parameters. The MCP tool is `render_stats`, and the CLI command is `phi rpc render-stats`. A headless RPC query can initialize the renderer and returns its actual level, adapter and pipeline count. A headless renderer that does not run its own frame loop has zero timing values.
+
+## Light Lists
+
+The 3D pass gives each mesh a short list of the point lights that reach it. The shader loop of a mesh runs only for the lights in its list. Thus a scene with many lights stays fast when each light reaches only a few meshes. This design comes from the Compatibility renderer of Godot Engine 4 (MIT, see [THIRD_PARTY.md](../THIRD_PARTY.md)). It needs no compute shaders and no storage buffers, so it works on each level, also on WebGL2.
+
+```mermaid
+flowchart LR
+    F[FrameDesc meshes and point lights] --> L[LightList::for_each_mesh on the CPU]
+    L --> I[Light indices in each mesh instance]
+    F --> U[Scene uniform with up to 256 point lights]
+    I --> S[Light loop in pbr3d.wesl]
+    U --> S
+```
+
+- **Reach**: the CPU makes a box around each mesh from the box of its primitive (`mesh_gen::primitive_bounds`) and its transform. A light is in the list of a mesh when it is nearer to that box than its range. The range is the radius of the light, but at least 0.5 (`PointLightDesc::range`). The shader uses the same range. Godot tests the box of the light against the box of the object. Phi tests the sphere of the light, so fewer lights go into each list.
+- **Intensity 0**: a light with intensity 0 is in no list. Thus a game can turn a light off with intensity 0, and the light costs nothing.
+- **Limits**: the 3D pass sends the first 256 point lights of the frame to the GPU (`MAX_FRAME_POINT_LIGHTS`). They use 8 KiB of the scene uniform buffer, and WebGL2 gives 16 KiB. A mesh gets the first 16 lights that reach it, in the order of the frame (`MAX_MESH_POINT_LIGHTS`). Godot also keeps the first lights of each object, 8 by default.
+- **GPU data**: each mesh instance has its light count and 16 light indices of 8 bits in one `vec4<u32>`. The fragment shader gets them as flat values (`pbr3d.wesl` gives the sampling).
+- **Look**: a scene with 16 point lights or fewer looks the same as with the pass that sent the first 16 lights to each mesh, because a light that does not reach a mesh gives it no light. The tests in `crates/phi_render/tests/light_list.rs` check the lists with no GPU.
+
+## Scene Environment
+
+The `Environment` resource of `phi_scene` holds the sky, the ambient light and the fog of a 3D scene, as the `Environment` resource of Godot does. Each scene file has its own environment, so the 3D shaders have no colours of a game.
+
+- **Floor grid**: the 3D shader draws each mesh with its material only. A game that wants lines on its floor puts them in its scene. Crystal Runner and the 3D template have a neon grid of thin emissive cubes (`"tag": "grid"`), so the bloom makes the lines glow. Neon Survivors and the 2D template also put their grid lines in the scene as sprites. Older projects can still use the GPU camera grid with `Camera2D.show_grid`. Basic draws only the sprites in the frame.
+
+| Value | Default | What it does |
+| :--- | :--- | :--- |
+| `sky_zenith` | `(0.12, 0.17, 0.26)` | The sky colour straight up |
+| `sky_horizon` | `(0.37, 0.39, 0.41)` | The sky colour at the horizon |
+| `sky_horizon_glow` | black | A band of light that the sky adds at the horizon. Black adds no band. |
+| `sky_ambient` | `(0.12, 0.17, 0.26)` | The ambient light from above |
+| `ground_ambient` | `(0.04, 0.035, 0.03)` | The ambient light from below |
+| `fog_color` | the horizon colour | The colour of the fog. The alpha is the part of the colour that the fog gives to a surface at a very large distance. |
+| `fog_density` | `0` | How fast the fog increases with the distance from the camera, for each world unit. `0` gives no fog. |
+
+The colours are linear RGBA values. The defaults give a plain day sky with no glow and no fog. A world that loads no scene file, for example a world that a test makes in code, gets these defaults, not the purple sky and fog of version 1. A scene file can give only some values, and the other values get their defaults:
+
+```json
+"environment": {
+  "sky_zenith": { "r": 0.012, "g": 0.016, "b": 0.026, "a": 1.0 },
+  "fog_color": { "r": 0.06, "g": 0.05, "b": 0.14, "a": 0.55 },
+  "fog_density": 0.016
+}
+```
+
+- **Sky**: `sky3d.wesl` mixes the horizon colour and the zenith colour from the bottom of the picture to the top, and adds the horizon glow in a band at 52% of the height.
+- **Ambient light**: `pbr3d.wesl` mixes the ground ambient and the sky ambient by the direction of the surface normal (a hemisphere light).
+- **Fog**: `pbr3d.wesl` uses the exponential distance fog of the `DistanceFog` of Bevy. The fog part is `1 - exp(-distance * fog_density)`, and the pixel moves to `fog_color` by that part times the alpha of `fog_color`. The fog does not change the sky.
+- **Changes while the game runs**: `SceneCommand::SetEnvironment` with an `EnvironmentPatch` changes the values that the patch has. RPC gives it as `render.environment` (`render_set_environment` in MCP, and `phi rpc fog <density>` for the fog density). An unknown name is an error, and a negative fog density gives no fog. `engine.state` gives the environment.
+
+```mermaid
+flowchart LR
+    S[Scene file environment] --> E[Environment resource]
+    R[render.environment and SetEnvironment] --> E
+    E --> X[Extract step]
+    X --> D[Environment in FrameDesc]
+    D --> SKY[sky3d.wesl: sky and glow]
+    D --> PBR[pbr3d.wesl: ambient light and fog]
+```
+
+### Scene File Version 2
+
+Version 1 scene files kept the sky colours in `camera3d` and the ambient light in `directional_light`, and the shaders added a fixed glow and a fixed fog to each scene. Version 2 keeps them in `environment`. Phi reads each scene through the upgrade in `scene_upgrade.rs`, also from the web start and from RPC. The upgrade moves the four colours into `environment`, and gives the glow and the fog that the shaders added before. Thus an old scene keeps its look. A value that a version 1 scene did not give gets the old default. `scene.export` writes version 2. A scene with a version that is later than 2 is an error.
+
 ## Interface Pass
 
-`ui_pass.rs` draws the `UiDrawList` resource of `phi_ui` after the composite pass. The windowed and the headless renderers use the same pass, so `phi run --screenshot` and `render.capture` show the interface.
+`ui_pass.rs` draws the interface draw list of the `FrameDesc` after the composite pass. The windowed and the headless renderers use the same pass, so `phi run --screenshot` and `render.capture` show the interface.
 
 - **Load, not clear**: the pass loads the output picture and draws over it. If the draw list has no shapes and no text, the pass does not start.
 - **Layers**: the pass draws the layers in the order of the draw list. Each layer is one instanced draw of its shapes, and then the text of that layer. Thus a later layer covers the shapes and the text of an earlier layer.
-- **Shapes**: `shaders/ui_shapes.wgsl` draws rounded rectangles, outlines, circles, diamonds, triangles, check marks and the left and right arrows of a choice with signed distance functions. The distances are in physical pixels, so each edge is soft for one pixel at each window size.
+- **Shapes**: `shaders/ui_shapes.wesl` draws rounded rectangles, outlines, circles, diamonds, triangles, check marks and the left and right arrows of a choice with signed distance functions. The distances are in physical pixels, so each edge is soft for one pixel at each window size.
 - **Buffer**: all the shapes of a frame go into one instance vertex buffer. When a frame has more shapes than the buffer holds, the pass makes a larger buffer with the next power of two. The pass has no shape limit. `phi_ui` limits the number of elements.
 - **Colors**: interface colors are sRGB values, as in CSS. `UiColor::to_linear` changes them to linear values, and the sRGB output changes them back. Thus `#D98A4E` in the draw list is `#D98A4E` in the picture. The GPU blends in linear values, so a color that is not opaque and the soft edges of a shape blend in linear light. CSS blends in sRGB values, so these pixels are a little different from a browser.
-- **Text**: `ui_text.rs` draws text with `glyphon` 0.7 (MIT, Apache 2.0 or Zlib). Each layer has its own `glyphon` `TextRenderer`, because one renderer keeps the glyphs of only one `prepare` call. The pass does not shape text. It takes the shaped `cosmic_text::Buffer` of each text element from `UiLayout::text` and the `FontSystem` from `UiFonts` (see "Interface Text" below).
+- **Text**: `ui_text.rs` draws text with `glyphon` 0.12 (MIT, Apache 2.0 or Zlib). Each layer has its own `glyphon` `TextRenderer`, because one renderer keeps the glyphs of only one `prepare` call. The pass does not shape text. It takes the shaped `cosmic_text::Buffer` of each text element from the frame, which shares the buffers of `UiLayout::text`, and the `FontSystem` from the `UiFonts` that the renderer gets with the frame (see "Interface Text" below).
 - **Text colors**: the text color is an sRGB value, as for the shapes. `glyphon` changes it to a linear value for the sRGB output.
 - **WebGL2**: the pass uses one uniform buffer and one instance vertex buffer. It uses no storage buffers. On GLES and WebGL2, `wgpu` gives the first instance of each layer through the vertex buffer offset.
 
@@ -71,27 +232,137 @@ Phi Engine solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `
 - **Font errors**: `phi_ui` reads no files. `LoadedProject::from_sources` takes the bytes of the font files by their paths in the project, as it takes the scene text. On the desktop, `LoadedProject::load` reads the fonts of `phi.toml` from files. If a font file is missing or cannot be read, the project does not start, and the error gives the path and the cause. If a file has no font in it, the error gives its path. The web start gives no font files yet, so a font in `phi.toml` stops a web game with the `missing-file` error. Until the web build adds the font files, web games use only Hanken Grotesk.
 - **Sizes**: text has three size tokens. `body` letters are 18 UI units high, `heading` letters are 1.35 times that, and `title` letters are 1.8 times that. The letter height is the cap height in the font file, so the font size is the letter height divided by the cap height. Thus `body` letters are 18 pixels high at 1920x1080 and 36 pixels high at 3840x2160. The text scale of the player multiplies all three sizes. `body` uses Regular, and `heading` and `title` use SemiBold.
 - **Layout**: a taffy measure function shapes each text element with `cosmic-text` and gives taffy its size. Text wraps at words in the width that the layout gives it, and a line break starts a new line.
-- **Atlas errors**: `glyphon` makes the glyph atlas larger when it is full, up to the largest texture of the GPU. If the atlas cannot become larger, the text of that layer does not draw, and the other layers still draw. The renderer logs the error once and keeps it in the `UiStatus` resource of `phi_ui`. After a frame that draws all its text, `UiStatus` has no text error, and the renderer logs the next error again.
-- **Other text errors**: a text area with no shaped text in `UiLayout` does not draw, and the other text areas still draw. Text in the draw list when the world has no `UiFonts` or no `UiLayout` does not draw. Each one is a text error in `UiStatus`.
+- **Atlas errors**: `glyphon` makes the glyph atlas larger when it is full, up to the largest texture of the GPU. If the atlas cannot become larger, the text of that layer does not draw, and the other layers still draw. The renderer logs the error once and keeps it in its own `UiStatus` (`HeadlessRenderer::ui_status()`). After a frame that draws all its text, the status has no text error, and the renderer logs the next error again.
+- **Other text errors**: a text area with no shaped text in the frame does not draw, and the other text areas still draw. Text in the draw list when the renderer gets no `UiFonts` does not draw. Each one is a text error in the status of the renderer.
 - **One version**: `phi_ui` and `glyphon` must use the same `cosmic-text` version. [ADR 0006](adr/0006-one-cosmic-text-version.md) gives the reason.
 - **Font license**: Hanken Grotesk uses the SIL Open Font License 1.1. `crates/phi_ui/fonts/OFL.txt` is next to the font files. A game can include the fonts, but the fonts must not be sold alone.
-- **`&mut World`**: `glyphon` needs `&mut FontSystem` to prepare text. Thus `HeadlessRenderer::render_to_rgba8`, `render_to_png`, `render_to_png_bytes`, `WindowedRenderer::render` and `HdrPipeline::render_world` take `&mut World`.
+- **`&mut UiFonts`**: `glyphon` needs `&mut FontSystem` to prepare text, so the fonts are not part of the `FrameDesc`. Thus `HeadlessRenderer::render_to_rgba8`, `render_to_png`, `render_to_png_bytes`, `WindowedRenderer::render`, `WindowedRenderer::capture` and `HdrPipeline::render` take `Option<&mut UiFonts>` next to the `FrameDesc`.
 
 ### Screenshots at a Size
 
-`phi run <project> --screenshot out.png --size 1920x1080` makes the picture at that size. Without `--size`, the picture has the window size in `phi.toml`. Each side must be 16 pixels or more, because the headless renderer makes no smaller picture.
+`phi run <project> --screenshot out.png --size 1920x1080` makes the picture at that size. Each side of an explicit `--size` must be at least 16 pixels. Without `--size`, the CLI uses the window size in `phi.toml`. CLI and RPC headless captures raise sides from project settings to 16 pixels if they are smaller.
 
 ### Frames from a Window
 
-`WindowedRenderer::capture` draws the world into a texture of the window size, and reads the texture back from the GPU as a PNG file, as `HeadlessRenderer::render_to_png_bytes` does. A browser screenshot of a GPU canvas is not reliable, so the `capture()` test hook of `phi_web` uses it. In a browser, the GPU copy is ready at the submit of a later frame, so the function gives the file to a callback. The readback (`readback.rs`) takes 8-bit RGBA and BGRA frames, and gives RGBA pixels.
+`WindowedRenderer::capture` draws a `FrameDesc` into a texture of the window size, and reads the texture back from the GPU as a PNG file, as `HeadlessRenderer::render_to_png_bytes` does. A browser screenshot of a GPU canvas is not reliable, so the `capture()` test hook of `phi_web` uses it. In a browser, the GPU copy is ready at the submit of a later frame, so the function gives the file to a callback. The readback (`readback.rs`) takes 8-bit RGBA and BGRA frames, and gives RGBA pixels.
+
+RPC and MCP capture requests release the cached renderer when wgpu reports a lost device. Phi creates another renderer with the requested level and retries the capture once. This follows the device resource recovery order in [the Microsoft guide to device loss](https://learn.microsoft.com/en-us/windows/uwp/gaming/handling-device-lost-scenarios).
+
+## Frame Work on the Web
+
+The frame work is the CPU time and the GPU time of one frame. The interval between two frames is not the frame work, because the display limits it. On a 144 Hz display, each interval is a multiple of 6.94 ms. Thus a frame with 14 ms of work shows for 20.8 ms (3 refreshes).
+
+`yarn measure:web-frame <build folder>` measures the frame work of a web build in Chrome on the GPU of the computer, with no window (`--headed` opens one). It serves the folder, starts the game with `?play`, and times the next frames (600, or the number that `--frames` gives):
+
+- **CPU time**: the time of each `requestAnimationFrame` callback, which holds all the engine work of a frame in the page: the systems, the scripts, the interface and the commands of the render passes.
+- **GPU time**: an `EXT_disjoint_timer_query_webgl2` query around the WebGL2 commands of each callback. It holds all the render passes and the copy to the canvas. It does not hold the compositor of the browser.
+- **Options**: `--size 1920x863` sets the page size in CSS pixels, at a device pixel ratio of 1. `--press Enter` presses a key after the start, such as Start in the Lampwarden title menu. `--hold KeyS` holds a key during the measurement. The script waits 3 s after the start and after each key.
+- **Node**: the script needs Node 22.18 or later, which runs a TypeScript file with no build.
+- **Noise**: the result gives the load average of the computer. Builds on the same computer make the CPU time longer, so compare builds in turns, with the same load.
+
+On Linux, Chrome with `--use-angle=gl --enable-gpu --ignore-gpu-blocklist` uses the hardware GPU also with no window. This is the same GPU and the same ANGLE back end that a Chrome window uses.
+
+### Lampwarden on an Intel UHD (TGL GT1) GPU
+
+Measured in December 2026 on an i5-11400H with its Intel UHD Graphics (TGL GT1), Chrome 158, ANGLE on OpenGL, in the first night with the HUD, `opt-level = "z"`. Each value is the median of 200 to 600 frames, at a load average of 3 to 5.
+
+| Measurement | Result |
+| :--- | :--- |
+| CPU time, warden walks and the oil burns | 1.8 to 2.2 ms when each new oil value made a new layout, 1.4 to 1.7 ms after the `UiLayout` change (see `UiLayout` in [ARCHITECTURE.md](ARCHITECTURE.md)) |
+| GPU time, canvas 1920 x 863 | 13.8 to 16.5 ms (a Chrome window: 17.8 ms) |
+| GPU time, canvas 1280 x 800 | 10.0 to 10.9 ms |
+| GPU time, canvas 1152 x 720 (a Chrome window) | 8.7 ms |
+
+The GPU time increases with the number of pixels, by about 10 ms for each million pixels. Changes to the scene in copies of the build show the parts of the GPU time at 1920 x 863:
+
+| Part | GPU time |
+| :--- | :--- |
+| All passes with no meshes and no bloom: sky, tonemap, interface and the copy to the canvas | 3.7 ms |
+| Bloom | 2 to 4 ms |
+| The ground alone with the PBR shader, which covers almost all of the picture | about 9 ms |
+| The point light loop of the PBR shader (7 lights) | about 3.8 ms |
+| The meshes in front of the ground | about 1.5 ms |
+| The unlit lamps (intensity 0) in the point light loop | about 1 ms |
+| The interface pass | less than the noise (0.5 ms) |
+
+Thus the PBR shading of each pixel of the 3D pass is the largest part, and the CPU is a small part. `opt-level` changes only the CPU time: "z" 1.5 ms, "s", 2 and 3 1.2 ms (with a GPU time of 15.8 to 16.6 ms for each, which is in the noise), for a gzip size of 1497, 1627, 1918 and 1988 kB.
+
+### The Web Game Spike
+
+The web game spike of 2026-12-02 drew a frame in 8.94 ms on the same GPU, and Lampwarden from `dev` drew a frame in a median of 20.7 ms in a Chrome window. The two values are not of the same work. The canvas of the spike was 1280 x 800 (1.02 million pixels), and the canvas of a web build fills the window (1920 x 863, 1.66 million pixels). The spike value is a mean of the frame intervals, and the 20.7 ms is a median of 3 refreshes of the 144 Hz display. With the same measurement at 1280 x 800, the spike takes 11.6 to 12.9 ms for each frame, and Lampwarden takes 10.2 ms.
 
 ## Graphics Start
 
 `WindowedRenderer::new` is `async`. A browser page must not block while it waits for the GPU adapter and device. The desktop window host waits for the renderer with `pollster::block_on`.
 
-- **Limits**: each renderer asks for `Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits())`, with four color attachments. WebGL2 guarantees four, and Chromium with SwiftShader gives six. [ADR 0004](adr/0004-webgl2-first-on-the-web.md) gives the reason for the WebGL2 base. The texture sizes come from the adapter, so a large window or canvas is not limited to 2048 pixels.
+- **Levels**: Full uses the real adapter limits on Vulkan, Metal, DirectX 12 or WebGPU. Standard uses `Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits())`. These defaults ask for four color attachments. WebGL2 guarantees four. The texture sizes come from the adapter. Basic uses the CPU renderer on the desktop and draws to a 2D canvas in the browser.
+- **Choice**: the renderer asks for the high-performance GPU. On desktop it first asks for Vulkan, Metal or DX12. If that attempt fails, it opens a new instance for OpenGL and tries Standard. macOS skips OpenGL. This follows the fallback design of Godot 4.4 (see [THIRD_PARTY.md](../THIRD_PARTY.md)). `choose_level` applies the available levels and the player's maximum. The web output has a WebGL2-only Standard build, a WebGPU-only Full build and a CPU-only Basic build. The loader chooses before the engine download. It skips fallback WebGPU adapters. Desktop Linux uses WebGL2 first unless the player selects Enable WebGPU or opens `?level=full`. Android uses the normal browser order. The project level from `phi.toml` caps the choice. If a GPU level cannot start, the loader tries the next level with a new canvas.
+- **Loss of the GPU device**: wgpu reports a lost device through its callback. The host tries OpenGL if the primary device is lost or reports an internal or out-of-memory error while the window starts or draws. A failure to configure the window surface at start or resize also starts this recovery. The game keeps its world and starts drawing again when the new device is ready. If OpenGL also fails, or macOS has no usable primary device, the host starts Basic on the CPU. A shader validation error is not a backend failure. The window does not poll the GPU explicitly: wgpu 30 can panic if a poll detects device loss. Headless readback polls the shared wgpu instance and checks the capture device's status before it takes the pixels. This lets RPC and MCP recover when the device is lost during the wait.
+- **Checks**: `WGPU_BACKEND=gl` limits the GPU backends for a test, so the primary attempt fails. On the owner's laptop, OpenGL on Intel works. OpenGL on NVIDIA still reports a lost parent device with wgpu 30. The engine does not disable validation.
+- **Settings**: the `[render]` table of `phi.toml` has a `level` value of `auto`, `full`, `standard` or `basic`. The player settings file can replace it. `phi run --render-level standard` takes precedence over both files, also for a screenshot. The selected level never exceeds this maximum.
+- **RPC**: `render.level` gives the current level, adapter name and requested level. With a `level` argument, it requests a new maximum. The game starts the requested renderer before the next frame. A later query gives the new active level. The CLI command is `phi rpc render-level [level]`. A request for Basic starts the CPU renderer on the desktop.
 - **sRGB output**: the renderer uses an sRGB surface format when the surface has one. If the surface has no sRGB format (a WebGPU canvas), the renderer adds the sRGB form of the format to `view_formats` and draws through an sRGB view. Without this view, the picture is too dark.
-- **Web back end**: the web build uses the `wgpu` `webgl` feature and not `webgpu`. [ADR 0004](adr/0004-webgl2-first-on-the-web.md) gives the reason.
+- **Web back ends**: Standard enables only the `wgpu` `webgl` feature. Full enables only `webgpu`. Basic uses a 2D canvas and has no `wgpu` dependency.
+- **Display handle**: the window renderer gives the display handle of the window to the `wgpu` instance. EGL on Wayland needs it when the instance starts. The headless renderers have no window, so their instance has no display handle.
+- **No frame from the surface**: if the window surface gives no frame (for example, it is outdated or lost), `WindowedRenderer::render` returns `RenderError::NoSurfaceFrame` with a `SurfaceFrameError`. The window host logs a warning and draws the next frame. Before the first WebGPU frame, a lost surface stops startup so that the loader can try the next renderer. If the window cannot be seen (`wgpu` gives `Occluded`), the renderer skips the frame with no error. While winit says that the window is hidden, the window host asks for no frames (see "Window Host" in [ARCHITECTURE.md](ARCHITECTURE.md#window-host)).
+
+## Display Settings
+
+The `DisplaySettings` resource of `phi_render` sets how the desktop window shows the frames:
+
+| Setting | Default | What it does |
+| :--- | :---: | :--- |
+| `vsync` | `true` | `true` waits for each refresh of the display with `PresentMode::AutoVsync` (`FifoRelaxed` or `Fifo`). `false` uses `PresentMode::AutoNoVsync`: `Immediate` or `Mailbox` where the backend has them, and `Fifo` where it has neither. |
+| `frame_limit` | `0` | The largest number of frames in each second. `0` is no limit. A limit must be 20 or more, because the window host counts a frame as at most 0.05 s long (`FrameLimit::LONGEST_FRAME_SECONDS`), so a lower limit makes the game slower. |
+| `window_mode` | `"windowed"` | `"windowed"` is a window with a frame, of the size in `phi.toml`. `"borderless"` is a window with no frame that covers the display, at the video mode of the display. `"fullscreen"` is exclusive fullscreen at the video mode with the size and the refresh rate that the display uses now, so the display does not change its mode. |
+
+The default lets a 144 Hz display show 144 frames in each second.
+
+```toml
+[display]
+vsync = false
+frame_limit = 120 # 0 means no limit
+window_mode = "borderless" # windowed, borderless or fullscreen
+```
+
+- **Where the settings come from**: first the `[display]` table of `phi.toml`. Then the settings file of the player replaces each value that the file has. While the game runs, `render.set_display` of RPC (`render_set_display` in MCP, `phi rpc vsync <on|off>` and `phi rpc frame-limit <n>`) changes each value that it has. `phi rpc window-mode <windowed|borderless|fullscreen>` changes the window mode. The window host applies a change at the start of the next frame, and the window mode also when the window opens.
+- **Settings file of the player**: `phi/games/<game name>/settings.toml` in the configuration folder of the user that `etcetera` (MIT or Apache 2.0) gives: `$XDG_CONFIG_HOME` or `~/.config` on Linux, `~/Library/Preferences` on macOS and `%APPDATA%` on Windows. The game logs the path when its window opens. The file has the same `[display]` table as `phi.toml`. A missing file changes no settings. An unknown name or a wrong value stops the game with the path of the file. In the folder name, each character of the game name other than a letter, a digit, a space, `-` and `_` becomes `_`.
+- **Frame limit**: before each frame, the window host waits until the planned start of the frame. The operating system can wake a sleeping thread more than 1 ms late, and up to 16 ms late on Windows. Thus `spin_sleep` (Apache 2.0) sleeps for most of the wait and spins for the last part. A frame that starts late by less than one interval keeps the plan, so the next frame is shorter and the rate stays at the limit. A frame that starts later than that makes a new plan, so the frames after a long frame, such as a scene load, do not run at once. With vsync on, the display rate is also a limit.
+- **Exclusive fullscreen**: the mode of the display has the size and the refresh rate of the display now, and of those the mode with the most bits for each pixel. Bevy chooses the current video mode in the same way. If the display has no such mode, and on Wayland, where winit ignores exclusive fullscreen, the window uses borderless fullscreen and logs this. The match must be exact, so a Retina Mac, where the list of modes often has no HiDPI mode, and a turned display on X11, where the width and the height can change places, can also get borderless fullscreen.
+- **Window mode at start**: a window for `"borderless"` or `"fullscreen"` opens as borderless fullscreen, so the player sees no window first. Exclusive fullscreen comes after the window opens, because it needs the display of the window.
+- **A change from the system**: when the system or the player changes the fullscreen state, for example with the green button of macOS or a key of the window manager, the host puts the new mode in `DisplaySettings` (`window_mode_now.rs`). A window that the system made fullscreen is `"borderless"`. Thus RPC gives the real mode, and a later change back works. winit 0.30 does not see a change of the window manager on X11, so there the setting keeps the old mode.
+- **Browser**: a page ignores the display settings, because the browser gives each frame (`requestAnimationFrame`) and a page can go fullscreen only after an action of the player.
+
+## High-Density Displays
+
+The renderer draws at the physical pixels of the window, so the picture is sharp at each display scale. The window size in `phi.toml` is in logical pixels. Thus a 1280 x 800 window on a display with a scale of 2 has 2560 x 1600 pixels. The interface gets the display scale in `UiViewport` (see "Units" in [ARCHITECTURE.md](ARCHITECTURE.md#game-interface-phi_ui)).
+
+When the display scale changes, for example when the player moves the window to a different display, winit sends `ScaleFactorChanged` and chooses the new size. A window keeps its size in logical pixels, so its physical size changes with the scale. A fullscreen or maximized window keeps its size. The host gives the interface the new scale with the size of the window now (`WindowMetrics`), and the renderer gets the new size from the `Resized` event that follows. Thus the renderer does not make its targets again for a size that winit then changes. On X11, `WINIT_X11_SCALE_FACTOR=2` sets the scale for a test, for example in Xvfb.
+
+### GPU Choice in the Browser
+
+A laptop with two GPUs can give a web game the weaker GPU. The page asks for the strong GPU with the `powerPreference: "high-performance"` attribute of the WebGL2 context.
+
+- **When the GPU is chosen**: the browser sets the GPU of a WebGL2 context when the page makes the context. `wgpu` makes the context in `create_surface`, before `request_adapter`. So the power preference of the adapter request comes too late for WebGL2.
+- **The option**: `GlBackendOptions::webgl_power_preference` gives the power preference to the instance. The WebGL2 back end of `wgpu` gives it to the browser when it makes the context. `WindowedRenderer::new` gives `PowerPreference::HighPerformance` to this option and to the adapter request. The desktop back ends do not use the option. On WebGPU, `wgpu` already gives the power preference of the adapter request to the browser.
+- **The patch**: `wgpu` 30 does not have the option. Phi takes `wgpu-types` and `wgpu-hal` with the option from the [Phi fork of `wgpu`](https://github.com/alexanderwanyoike/wgpu) (branch `phi/webgl-power-preference-30`, on top of the v30.0.2 tag), at a fixed commit through `[patch.crates-io]`. The comment at that table in `Cargo.toml` gives the commit, the other crates that come from it, and the steps to remove the patch when a `wgpu` release has the option. Each `wgpu` upgrade must check the patch. The owner approved this design and the fork on 2026-12-04. The change is not sent to the `wgpu` project yet.
+- **Browsers**: the attribute is a request, and the browser can ignore it. Chrome on Linux does not change the GPU for it. The real check needs a Windows or macOS laptop with two GPUs. The browser test `tests/web/powerPreference.spec.ts` checks the context attributes of the game canvas.
+
+### WebGPU first-frame check
+
+In headless Chrome on Linux, the first-frame check cleared an offscreen WebGPU texture and a canvas texture to the same known orange. With [Chromium's SwiftShader test flags](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/third_party/blink/web_tests/FlagSpecificConfig), the offscreen readback returned that color. Chrome could not allocate a shared image for the canvas, so the canvas stayed black and its readback returned an abort error. A separate Vulkan attempt returned no adapter.
+
+This experiment found an explicit canvas failure. In a second test, the shipped Full build ran scripts in Chrome on Linux with software WebGPU, but the canvas stayed blank without an error. A submitted frame does not prove that the browser showed it. The loader does not use pixel brightness or a timer to infer a renderer failure. See [ADR 0010](adr/0010-select-the-browser-renderer-before-download.md).
+
+## Desktop Screenshot Checks
+
+CI draws a fixed 2D sprite scene and a fixed 3D mesh scene at 256 by 144 pixels. Full, Standard and Basic each have a reference PNG in `crates/phi_render_wgpu/tests/references`. Standard uses the WebGL2 limits on the same desktop adapter as Full.
+
+The comparison follows the reference image and changed-pixel ratio pattern of [Playwright visual comparisons](https://playwright.dev/docs/test-snapshots). The mean absolute RGB channel difference must be at most 2 on an 8-bit scale. At most 1 percent of pixels can have an RGB channel difference greater than 16. These two limits detect widespread color changes and large changes to individual pixels.
+
+The Linux job requires Vulkan lavapipe. A local Linux run still checks Basic if no Vulkan adapter opens. On Windows the tests request DX12 WARP. The macOS job builds the desktop workspace and runs Basic on every runner. It runs Full and Standard when Metal can open a device with the Standard limits. The job log states the reason when Metal is unavailable.
+
+Run `cargo test --locked -p phi_render_wgpu --lib screenshot_tests -- --nocapture --test-threads=1` to compare the images locally. Set `PHI_SCREENSHOT_DIR` to save the actual PNGs for review. CI uploads them for all three systems.
 
 ## Tunable Post-Process Parameters
 
@@ -108,14 +379,14 @@ All parameters live in `PostProcessSettings`. AI agents can change them while th
 | `vibrance` | `0.22` | Smart saturation that boosts muted colors without clipping neon |
 | `contrast` | `1.06` | S-curve contrast around mid-gray |
 
-## Extensibility: 3D (Milestone 2) & Future Ray Tracing
+## Extensibility: More 3D (M2 and M3) & Future Ray Tracing
 
-Because `phi_render` separates **Scene Passes** (which write linear HDR light into the shared `Rgba16Float` buffer) from **Post-Processing Passes** (Bloom + Filmic Tonemapping + Saturation/Vibrance), higher-tier rendering plugins slot in cleanly without breaking potato-tier games:
+Full writes linear HDR light into its scene buffer before the bloom and color-grading passes. Standard applies the tone map in the scene shader. The levels share the frame description and the scene-shading functions:
 
-1. **Built now**: One `wgpu` adapter for all headless renderers in a process (each renderer has its own device), `Rgba16Float` HDR target, multi-pass mip-chain bloom, ACES filmic tonemapping + saturation/vibrance grading, world-space neon grid, instanced 2D SDF/sprite renderer, and the interface pass with `glyphon` text. The 3D PBR pass (`pass_3d.rs`) draws the built-in meshes into Stage 1, with the same `Rgba16Float` HDR target and a `Depth32Float` buffer. It has one directional light, at most 16 point lights and a hemisphere ambient light. It is a forward pass with no light clusters.
-2. **Milestone 2, more 3D**: It adds these parts to Stage 1:
-   * glTF 2.0 mesh & material loading (albedo, metallic/roughness, normal, emissive maps)
-   * Directional sunlight with PCF soft shadows + clustered point/spot lights
+1. **Built now**: One `wgpu` adapter for all headless renderers in a process (each renderer has its own device), `Rgba16Float` HDR target, multi-pass mip-chain bloom, ACES filmic tonemapping + saturation/vibrance grading, the world-space 2D arena grid, instanced 2D SDF/sprite renderer, and the interface pass with `glyphon` text. The 3D PBR pass (`pass_3d.rs`) draws the built-in meshes into the scene target of the selected level, with a `Depth32Float` buffer. It has one directional light, at most 256 point lights and a hemisphere ambient light from the `Environment` of the scene. It is a forward pass with a light list for each mesh (see "Light Lists" above) and no light clusters.
+2. **More 3D (M2 and M3)**: It adds these parts to Stage 1:
+   * glTF 2.0 mesh & material loading (albedo, metallic/roughness, normal, emissive maps), in Game assets (M2)
+   * Directional sunlight with PCF soft shadows + clustered point/spot lights, in UE4-level visuals (M3)
 3. **Future — Optional `RayTracingPlugin`**:
    * `wgpu` is actively expanding hardware ray-tracing support (BLAS/TLAS acceleration structures + WGSL ray queries across Vulkan `VK_KHR_ray_query`, DXR, and Metal RT).
    * A future `RayTracingPlugin` can run a ray-traced shadows/reflections/GI pass (or a cross-platform compute SDF raymarcher for WebGPU/potato GPUs) and write directly into the same `Rgba16Float` HDR target — so ray-traced bounce light and reflections automatically feed into our existing bloom and color-grading passes!

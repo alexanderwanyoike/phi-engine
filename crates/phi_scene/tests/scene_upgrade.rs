@@ -1,0 +1,177 @@
+//! Tests how an old scene file gets the environment of version 2.
+
+use phi_core::Color;
+use phi_scene::{Environment, SceneDocument};
+
+/// The fog that the 3D shader added to each version 1 scene.
+fn version_1_fog() -> (Color, f32) {
+    (Color::rgba(0.06, 0.05, 0.14, 0.55), 0.016)
+}
+
+/// The glow band that the sky shader added to each version 1 scene.
+fn version_1_glow() -> Color {
+    Color::rgb(0.108, 0.036, 0.162)
+}
+
+#[test]
+fn a_version_1_scene_moves_its_sky_and_its_ambient_light_into_the_environment() {
+    let scene: SceneDocument = serde_json::from_str(
+        r#"{
+            "version": 1,
+            "camera3d": {
+                "position": [0.0, 13.0, 12.3],
+                "target": [0.0, 0.0, 1.3],
+                "up": [0.0, 1.0, 0.0],
+                "fov_y_degrees": 38.0,
+                "near": 0.1,
+                "far": 80.0,
+                "sky_zenith": { "r": 0.012, "g": 0.016, "b": 0.026, "a": 1.0 },
+                "sky_horizon": { "r": 0.02, "g": 0.022, "b": 0.03, "a": 1.0 }
+            },
+            "directional_light": {
+                "direction": [0.5, -0.75, -0.4],
+                "color": { "r": 0.62, "g": 0.7, "b": 0.82, "a": 1.0 },
+                "intensity": 1.0,
+                "sky_ambient": { "r": 0.17, "g": 0.19, "b": 0.215, "a": 1.0 },
+                "ground_ambient": { "r": 0.08, "g": 0.075, "b": 0.07, "a": 1.0 }
+            }
+        }"#,
+    )
+    .unwrap();
+
+    let (fog_color, fog_density) = version_1_fog();
+    assert_eq!(scene.version, 2);
+    assert_eq!(
+        scene.environment,
+        Environment {
+            sky_zenith: Color::rgb(0.012, 0.016, 0.026),
+            sky_horizon: Color::rgb(0.02, 0.022, 0.03),
+            sky_horizon_glow: version_1_glow(),
+            sky_ambient: Color::rgb(0.17, 0.19, 0.215),
+            ground_ambient: Color::rgb(0.08, 0.075, 0.07),
+            fog_color,
+            fog_density,
+        }
+    );
+    assert_eq!(scene.camera3d.fov_y_degrees, 38.0);
+    assert_eq!(scene.directional_light.intensity, 1.0);
+}
+
+#[test]
+fn a_scene_with_no_version_and_no_sky_gets_the_sky_of_version_1() {
+    let scene: SceneDocument = serde_json::from_str(r#"{ "entities": [] }"#).unwrap();
+
+    let (fog_color, fog_density) = version_1_fog();
+    assert_eq!(
+        scene.environment,
+        Environment {
+            sky_zenith: Color::rgb(0.03, 0.045, 0.12),
+            sky_horizon: Color::rgb(0.11, 0.08, 0.22),
+            sky_horizon_glow: version_1_glow(),
+            sky_ambient: Color::rgb(0.16, 0.24, 0.44),
+            ground_ambient: Color::rgb(0.09, 0.05, 0.14),
+            fog_color,
+            fog_density,
+        }
+    );
+}
+
+#[test]
+fn a_version_2_scene_gets_the_default_of_each_environment_value_that_it_does_not_have() {
+    let scene: SceneDocument =
+        serde_json::from_str(r#"{ "version": 2, "environment": { "fog_density": 0.05 } }"#)
+            .unwrap();
+
+    assert_eq!(
+        scene.environment,
+        Environment {
+            fog_density: 0.05,
+            ..Environment::default()
+        }
+    );
+}
+
+#[test]
+fn the_default_environment_has_no_fog_and_no_glow() {
+    let environment = Environment::default();
+
+    assert_eq!(environment.fog_density, 0.0);
+    assert_eq!(environment.sky_horizon_glow, Color::BLACK);
+}
+
+#[test]
+fn an_exported_scene_loads_again_with_the_same_environment() {
+    let mut scene: SceneDocument = serde_json::from_str(r#"{ "version": 2 }"#).unwrap();
+    scene.environment.fog_color = Color::rgba(0.3, 0.4, 0.5, 0.8);
+    scene.environment.fog_density = 0.02;
+
+    let text = serde_json::to_string(&scene).unwrap();
+    let loaded: SceneDocument = serde_json::from_str(&text).unwrap();
+
+    assert_eq!(loaded.version, 2);
+    assert_eq!(loaded.environment, scene.environment);
+}
+
+#[test]
+fn a_scene_from_a_later_version_of_phi_is_an_error() {
+    let error = serde_json::from_str::<SceneDocument>(r#"{ "version": 3 }"#)
+        .unwrap_err()
+        .to_string();
+
+    assert!(
+        error.contains("version 3") && error.contains("version 2"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_value_with_the_wrong_type_gives_its_path_in_the_scene() {
+    let error = serde_json::from_str::<SceneDocument>(
+        r#"{ "version": 2, "environment": { "fog_density": "thick" } }"#,
+    )
+    .unwrap_err()
+    .to_string();
+
+    assert!(error.contains("environment.fog_density"), "{error}");
+}
+
+#[test]
+fn a_version_2_scene_with_the_sky_in_its_camera_is_an_error() {
+    let error = serde_json::from_str::<SceneDocument>(
+        r#"{
+            "version": 2,
+            "camera3d": {
+                "position": [0.0, 13.0, 12.3],
+                "target": [0.0, 0.0, 1.3],
+                "up": [0.0, 1.0, 0.0],
+                "fov_y_degrees": 38.0,
+                "near": 0.1,
+                "far": 80.0,
+                "sky_zenith": { "r": 0.012, "g": 0.016, "b": 0.026, "a": 1.0 }
+            }
+        }"#,
+    )
+    .unwrap_err()
+    .to_string();
+
+    assert!(error.contains("sky_zenith"), "{error}");
+}
+
+#[test]
+fn a_version_2_scene_with_the_ambient_light_in_its_sun_is_an_error() {
+    let error = serde_json::from_str::<SceneDocument>(
+        r#"{
+            "version": 2,
+            "directional_light": {
+                "direction": [0.5, -0.75, -0.4],
+                "color": { "r": 0.62, "g": 0.7, "b": 0.82, "a": 1.0 },
+                "intensity": 1.0,
+                "sky_ambient": { "r": 0.17, "g": 0.19, "b": 0.215, "a": 1.0 }
+            }
+        }"#,
+    )
+    .unwrap_err()
+    .to_string();
+
+    assert!(error.contains("sky_ambient"), "{error}");
+}

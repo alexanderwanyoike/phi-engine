@@ -1,8 +1,9 @@
 //! Unified `phi` CLI & game runner:
 //!   phi run <project_dir> [--screenshot out.png] [--frames N] [--size WxH] [--mcp] [--rpc]
 //!   phi new <dir> [--template <name>] | phi new --list
-//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|capture|step|mcp-bridge>
+//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|fog|vsync|frame-limit|window-mode|capture|step|mcp-bridge>
 //!   phi build --web <project_dir> --out <dir>
+//!   phi --version | phi -V
 
 mod new_project_error;
 mod package_name;
@@ -12,7 +13,8 @@ mod web_build;
 
 use std::path::{Path, PathBuf};
 
-use phi_engine::{run_project, RunMode};
+use phi_engine::render::{RenderPreference, WindowMode};
+use phi_engine::{run_project_with_level, RunMode};
 use phi_mcp::McpProxy;
 use phi_rpc::{GameLock, RpcClient, RpcSession};
 use screenshot_size::parse_screenshot_size;
@@ -28,16 +30,20 @@ fn print_usage() {
          \tphi new --list                      List the templates\n\
          \tphi rpc [--project <dir>] <cmd>     Control a game that uses --rpc (default: this directory)\n\
          \tphi build --web <dir> --out <out>   Make the static files of a web game in <out>\n\
+         \tphi --version | phi -V              Show the version of phi\n\
          \n\
          Run Options:\n\
          \t--screenshot <path.png>             Render a headless GPU frame and exit\n\
          \t--frames <N>                        Simulation frames before screenshot (default: 100)\n\
          \t--size <WIDTHxHEIGHT>               Screenshot size (default: the window size in phi.toml)\n\
+         \t--render-level <auto|full|standard|basic>  Set the maximum rendering level\n\
          \t--mcp                               Run as embedded headless MCP server over stdio\n\
          \t--rpc                               Let `phi rpc` control the game (off by default)\n\
          \n\
          RPC Subcommands:\n\
-         \tstate | list | export | bloom <v> | saturation <v> | capture [name.png] | step <n> | mcp-bridge"
+         \tstate | list | export | bloom <v> | saturation <v> | fog <density> | vsync <on|off>\n\
+         \tframe-limit <n> | window-mode <windowed|borderless|fullscreen> | render-level [level] | render-stats | capture [name.png]\n\
+         \tstep <n> | mcp-bridge"
     );
 }
 
@@ -51,10 +57,32 @@ fn handle_run(args: &[String]) {
         eprintln!("{err}");
         std::process::exit(1);
     });
-    if let Err(err) = run_project(project_dir, mode) {
+    let level = run_level(&args[1..]).unwrap_or_else(|err| {
+        eprintln!("{err}");
+        std::process::exit(1);
+    });
+    if let Err(err) = run_project_with_level(project_dir, mode, level) {
         eprintln!("Error running project '{project_dir}': {err}");
         std::process::exit(1);
     }
+}
+
+fn run_level(args: &[String]) -> Result<Option<RenderPreference>, String> {
+    let mut options = args
+        .iter()
+        .enumerate()
+        .filter(|(_, arg)| arg.as_str() == "--render-level");
+    let Some((index, _)) = options.next() else {
+        return Ok(None);
+    };
+    if options.next().is_some() {
+        return Err("give --render-level only one time".to_string());
+    }
+    args.get(index + 1)
+        .ok_or_else(|| "--render-level needs a value".to_string())?
+        .parse::<RenderPreference>()
+        .map(Some)
+        .map_err(|error| error.to_string())
 }
 
 fn run_mode(args: &[String]) -> Result<RunMode, String> {
@@ -124,8 +152,16 @@ fn handle_new(args: &[String]) {
     } else {
         folder.clone()
     };
+    let (yarn_hint, install_yarn) = if which::which("yarn").is_ok() {
+        ("", "")
+    } else {
+        (
+            "Yarn is not on PATH.\n",
+            "  Install Node.js from https://nodejs.org\n  npm install --global yarn\n",
+        )
+    };
     println!(
-        "Made {folder} from the {template} template.\nNext steps:\n  cd {cd_folder}\n  yarn install\n  phi run ."
+        "Made {folder} from the {template} template.\n{yarn_hint}Next steps:\n{install_yarn}  cd {cd_folder}\n  yarn install\n  phi run ."
     );
 }
 
@@ -185,11 +221,39 @@ fn rpc_request(cmd: &str, arg: Option<&str>) -> Option<(&'static str, serde_json
             json!({ "bloom_intensity": number(0.55) }),
         ),
         "saturation" => ("render.post_process", json!({ "saturation": number(1.25) })),
+        "fog" => {
+            let density: f32 = arg?.parse().ok()?;
+            ("render.environment", json!({ "fog_density": density }))
+        }
         // Without a name, the server uses its default name.
         "capture" => (
             "render.capture",
             arg.map_or(json!({}), |name| json!({ "file_name": name })),
         ),
+        "vsync" => {
+            let vsync = match arg? {
+                "on" => true,
+                "off" => false,
+                _ => return None,
+            };
+            ("render.set_display", json!({ "vsync": vsync }))
+        }
+        "window-mode" => {
+            let mode: WindowMode = serde_json::from_value(json!(arg?)).ok()?;
+            ("render.set_display", json!({ "window_mode": mode }))
+        }
+        "render-stats" if arg.is_none() => ("render.stats", json!({})),
+        "render-level" => (
+            "render.level",
+            match arg {
+                Some(value) => json!({ "level": value.parse::<RenderPreference>().ok()? }),
+                None => json!({}),
+            },
+        ),
+        "frame-limit" => {
+            let limit: u32 = arg?.parse().ok()?;
+            ("render.set_display", json!({ "frame_limit": limit }))
+        }
         "step" => {
             let count: u32 = arg.and_then(|s| s.parse().ok()).unwrap_or(1);
             ("playtest.step", json!({ "count": count }))
@@ -281,6 +345,17 @@ fn handle_build(args: &[String]) {
     }
 }
 
+fn handle_build_web_engine(args: &[String]) {
+    let [out] = args else {
+        eprintln!("Usage: phi build-web-engine <dir>");
+        std::process::exit(1);
+    };
+    if let Err(err) = web_build::build_engine_files(Path::new(out)) {
+        eprintln!("The engine build failed: {err}");
+        std::process::exit(1);
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(sub) = args.first().map(String::as_str) else {
@@ -293,6 +368,9 @@ fn main() {
         "new" => handle_new(&args[1..]),
         "rpc" => handle_rpc(&args[1..]),
         "build" => handle_build(&args[1..]),
+        // Not in the usage text, because only scripts/build-web-engine.sh runs it.
+        "build-web-engine" => handle_build_web_engine(&args[1..]),
+        "--version" | "-V" => println!("phi {}", env!("CARGO_PKG_VERSION")),
         _ => {
             print_usage();
             std::process::exit(1);
@@ -305,6 +383,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn render_stats_command_uses_the_rpc_method() {
+        assert_eq!(
+            rpc_request("render-stats", None),
+            Some(("render.stats", json!({})))
+        );
+        assert!(rpc_request("render-stats", Some("extra")).is_none());
+    }
+
+    #[test]
     fn a_normal_run_does_not_open_a_port() {
         let mode = run_mode(&[]).unwrap();
         assert!(matches!(mode, RunMode::Windowed), "{mode:?}");
@@ -313,9 +400,64 @@ mod tests {
     }
 
     #[test]
+    fn a_run_can_choose_a_lower_render_level() {
+        use phi_engine::render::RenderPreference;
+        let args = [String::from("--render-level"), String::from("standard")];
+        assert_eq!(run_level(&args), Ok(Some(RenderPreference::Standard)));
+        assert_eq!(run_level(&[]), Ok(None));
+        assert!(run_level(&[String::from("--render-level")]).is_err());
+        assert!(run_level(&[String::from("--render-level"), String::from("unknown")]).is_err());
+    }
+
+    #[test]
     fn the_rpc_option_opens_a_window_that_phi_rpc_can_control() {
         let mode = run_mode(&["--rpc".to_owned()]).unwrap();
         assert!(matches!(mode, RunMode::WindowedWithRpc), "{mode:?}");
+    }
+
+    #[test]
+    fn the_display_commands_change_the_display_settings() {
+        assert_eq!(
+            rpc_request("vsync", Some("off")),
+            Some(("render.set_display", json!({ "vsync": false })))
+        );
+        assert_eq!(
+            rpc_request("vsync", Some("on")),
+            Some(("render.set_display", json!({ "vsync": true })))
+        );
+        assert_eq!(
+            rpc_request("frame-limit", Some("120")),
+            Some(("render.set_display", json!({ "frame_limit": 120 })))
+        );
+    }
+
+    #[test]
+    fn the_fog_command_changes_the_fog_density() {
+        assert_eq!(
+            rpc_request("fog", Some("0.04")),
+            Some(("render.environment", json!({ "fog_density": 0.04_f32 })))
+        );
+        assert_eq!(rpc_request("fog", Some("thick")), None);
+        assert_eq!(rpc_request("fog", None), None);
+    }
+
+    #[test]
+    fn the_window_mode_command_changes_the_window_mode() {
+        for mode in ["windowed", "borderless", "fullscreen"] {
+            assert_eq!(
+                rpc_request("window-mode", Some(mode)),
+                Some(("render.set_display", json!({ "window_mode": mode })))
+            );
+        }
+        assert_eq!(rpc_request("window-mode", Some("maximized")), None);
+        assert_eq!(rpc_request("window-mode", None), None);
+    }
+
+    #[test]
+    fn a_display_command_without_a_correct_value_is_not_a_request() {
+        assert_eq!(rpc_request("vsync", Some("maybe")), None);
+        assert_eq!(rpc_request("vsync", None), None);
+        assert_eq!(rpc_request("frame-limit", Some("fast")), None);
     }
 
     #[test]

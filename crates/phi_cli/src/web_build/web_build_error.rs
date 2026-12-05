@@ -5,14 +5,14 @@ use phi_engine::script::ScriptError;
 use phi_engine::ProjectError;
 use thiserror::Error;
 
-use super::gzip_report::kilobytes;
-
 #[derive(Debug, Error)]
 pub enum WebBuildError {
     #[error("{0}")]
     Project(#[from] ProjectError),
     #[error("{0}")]
     Script(#[from] ScriptError),
+    #[error("remove max_gzip_kb from the [web] table of phi.toml. Web builds have no size limit")]
+    RemovedSizeLimit,
     #[error(
         "{} has no phi-engine package in node_modules. Run `yarn install` in the project folder",
         .0.display()
@@ -39,12 +39,14 @@ pub enum WebBuildError {
         status: ExitStatus,
     },
     #[error(
-        "the web build compiles the engine from the Phi Engine source, but {} has no crates/phi_web. Use a phi that you built from the repository",
+        "phi compiles the engine from the Phi Engine source, but {} has no crates/phi_web. For phi build --web, use a release phi. Else use a phi that you built from the repository",
         root.display()
     )]
     NoEngineSource { root: PathBuf },
     #[error("{} gives no wasm-bindgen version: {reason}", path.display())]
     NoWasmBindgenVersion { path: PathBuf, reason: String },
+    #[error("could not read the target directory from cargo metadata: {0}")]
+    CargoMetadata(#[source] serde_json::Error),
     #[error("cargo gave a message that is not JSON: {0}")]
     CargoMessage(#[source] serde_json::Error),
     #[error("cargo made no phi_web .wasm file")]
@@ -58,11 +60,6 @@ pub enum WebBuildError {
     NameNotUtf8(PathBuf),
     #[error("{} is not a path in the output folder", .0.display())]
     PathOutsideOutput(PathBuf),
-    #[error(
-        "the download with gzip is {}, above the limit of {max_gzip_kb} kB. Make the game smaller, or change max_gzip_kb in the [web] table of phi.toml",
-        kilobytes(*total_bytes)
-    )]
-    AboveSizeLimit { total_bytes: u64, max_gzip_kb: u64 },
     #[error("could not use {}: {source}", path.display())]
     Io {
         path: PathBuf,
@@ -76,5 +73,24 @@ impl WebBuildError {
     pub fn io(path: impl Into<PathBuf>) -> impl FnOnce(std::io::Error) -> Self {
         let path = path.into();
         move |source| Self::Io { path, source }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_phi_without_engine_files_or_source_says_to_use_a_release_phi() {
+        let message = WebBuildError::NoEngineSource {
+            root: PathBuf::from("/moved"),
+        }
+        .to_string();
+        assert!(
+            message.contains("phi compiles the engine")
+                && message.contains("For phi build --web, use a release phi")
+                && message.contains("repository"),
+            "no clear error: {message}"
+        );
     }
 }

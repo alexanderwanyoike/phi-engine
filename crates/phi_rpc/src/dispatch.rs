@@ -1,14 +1,19 @@
 use phi_core::{App, Time};
 use phi_input::InputState;
-use phi_render::HeadlessRenderer;
+use phi_render::{
+    with_current_frame, DisplayPatch, DisplaySettings, FrameStats, RenderInfo, RenderLevel,
+    RenderPreference, RenderSettings,
+};
+use phi_render_wgpu::RenderError;
 use phi_scene::{
     apply_scene_command, export_scene, load_scene_into_world, snapshot_entities, Camera2D,
-    Camera3D, PostProcessPatch, PostProcessSettings, ProjectPath, SceneCommand, SpawnEntityArgs,
-    SpawnMesh3DArgs, UpdateEntityArgs,
+    Camera3D, Environment, EnvironmentPatch, PostProcessPatch, PostProcessSettings, ProjectPath,
+    SceneCommand, SpawnEntityArgs, SpawnMesh3DArgs, UpdateEntityArgs,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+use crate::capture_renderer::{CaptureError, CaptureRenderer};
 use crate::project_folder::ProjectFolder;
 
 #[derive(Deserialize)]
@@ -18,13 +23,29 @@ struct CaptureArgs {
     file_name: String,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RenderLevelArgs {
+    level: Option<RenderPreference>,
+}
+
 fn default_capture_name() -> String {
     "viewport.png".to_string()
 }
 
+/// A request with no params can still use the default of each value.
+fn object_params(params: Value) -> Value {
+    if params.is_null() {
+        json!({})
+    } else {
+        params
+    }
+}
+
 /// Stateful dispatcher executing Phi Engine's native JSON-RPC methods against an `App`.
 pub struct RpcDispatcher {
-    renderer: Option<HeadlessRenderer>,
+    renderer: Option<(RenderPreference, CaptureRenderer)>,
+    owns_render_info: bool,
     capture_width: u32,
     capture_height: u32,
     project: ProjectFolder,
@@ -34,19 +55,95 @@ impl RpcDispatcher {
     pub fn new(capture_width: u32, capture_height: u32, project: ProjectFolder) -> Self {
         Self {
             renderer: None,
+            owns_render_info: false,
             capture_width,
             capture_height,
             project,
         }
     }
 
-    fn ensure_renderer(&mut self) -> Result<&mut HeadlessRenderer, String> {
-        if self.renderer.is_none() {
-            let r = HeadlessRenderer::new(self.capture_width, self.capture_height)
-                .map_err(|e| e.to_string())?;
-            self.renderer = Some(r);
+    fn ensure_renderer(
+        &mut self,
+        preference: RenderPreference,
+    ) -> Result<&mut CaptureRenderer, String> {
+        let entry = match self.renderer.take() {
+            Some((current, renderer)) if current == preference => (current, renderer),
+            previous => {
+                match CaptureRenderer::new(self.capture_width, self.capture_height, preference) {
+                    Ok(renderer) => (preference, renderer),
+                    Err(error) => {
+                        self.renderer = previous;
+                        return Err(error);
+                    }
+                }
+            }
+        };
+        Ok(&mut self.renderer.insert(entry).1)
+    }
+
+    fn capture_png(
+        &mut self,
+        preference: RenderPreference,
+        mut draw: impl FnMut(&mut CaptureRenderer) -> Result<Vec<u8>, CaptureError>,
+    ) -> Result<Vec<u8>, String> {
+        let result = match draw(self.ensure_renderer(preference)?) {
+            Err(error @ CaptureError::Gpu(RenderError::DeviceLost(_))) => {
+                tracing::warn!(%error, "Capture lost its GPU device; rebuilding the renderer");
+                self.renderer = None;
+                draw(self.ensure_renderer(preference)?)
+            }
+            result => result,
+        };
+        if matches!(
+            result,
+            Err(CaptureError::Gpu(
+                RenderError::DeviceLost(_)
+                    | RenderError::GpuValidation(_)
+                    | RenderError::GpuInternal(_)
+                    | RenderError::GpuOutOfMemory(_)
+            ))
+        ) {
+            self.renderer = None;
         }
-        Ok(self.renderer.as_mut().expect("renderer just initialized"))
+        result.map_err(|error| error.to_string())
+    }
+
+    fn render_level(&mut self, app: &mut App, args: RenderLevelArgs) -> Result<Value, String> {
+        let current = app.world.resource_or_default::<RenderSettings>().level;
+        let requested = args.level.unwrap_or(current);
+        let info = match app.world.get_resource::<RenderInfo>() {
+            Some(info) if !self.owns_render_info => info.clone(),
+            _ => {
+                let renderer = self.ensure_renderer(requested)?;
+                let info = renderer.info();
+                app.world.insert_resource(renderer.frame_stats());
+                app.world.insert_resource(info.clone());
+                self.owns_render_info = true;
+                info
+            }
+        };
+        app.world.resource_or_default::<RenderSettings>().level = requested;
+        Ok(json!({ "level": info.level, "adapter": info.adapter, "requested": requested }))
+    }
+
+    fn render_stats(&mut self, app: &mut App) -> Result<Value, String> {
+        let stats = match app.world.get_resource::<RenderInfo>() {
+            Some(info) if !self.owns_render_info => app
+                .world
+                .get_resource::<FrameStats>()
+                .cloned()
+                .unwrap_or_else(|| FrameStats::new(info.clone())),
+            _ => {
+                let preference = app.world.resource_or_default::<RenderSettings>().level;
+                let renderer = self.ensure_renderer(preference)?;
+                let stats = renderer.frame_stats();
+                app.world.insert_resource(renderer.info());
+                app.world.insert_resource(stats.clone());
+                self.owns_render_info = true;
+                stats
+            }
+        };
+        serde_json::to_value(stats).map_err(|error| error.to_string())
     }
 
     pub fn dispatch(
@@ -77,6 +174,11 @@ impl RpcDispatcher {
                     .get_resource::<PostProcessSettings>()
                     .copied()
                     .unwrap_or_default();
+                let environment = app
+                    .world
+                    .get_resource::<Environment>()
+                    .copied()
+                    .unwrap_or_default();
                 Ok(json!({
                     "frame": time.frame,
                     "elapsed_seconds": time.elapsed,
@@ -85,6 +187,7 @@ impl RpcDispatcher {
                     "camera2d": camera2d,
                     "camera3d": camera3d,
                     "post_process": post_process,
+                    "environment": environment,
                 }))
             }
             "scene.list" => {
@@ -146,15 +249,62 @@ impl RpcDispatcher {
                     .map_err(|e| e.to_string())?;
                 serde_json::to_value(res).map_err(|e| e.to_string())
             }
+            "render.environment" => {
+                let patch: EnvironmentPatch = serde_json::from_value(object_params(params))
+                    .map_err(|e| format!("invalid environment: {e}"))?;
+                let res = apply_scene_command(&mut app.world, SceneCommand::SetEnvironment(patch))
+                    .map_err(|e| e.to_string())?;
+                serde_json::to_value(res).map_err(|e| e.to_string())
+            }
+            "render.set_display" => {
+                let params = object_params(params);
+                let patch: DisplayPatch = serde_json::from_value(params)
+                    .map_err(|e| format!("invalid display settings: {e}"))?;
+                let settings = app.world.resource_or_default::<DisplaySettings>();
+                patch.apply(settings);
+                serde_json::to_value(*settings).map_err(|e| e.to_string())
+            }
+            "render.level" => {
+                let args: RenderLevelArgs = serde_json::from_value(object_params(params))
+                    .map_err(|error| format!("invalid render level: {error}"))?;
+                self.render_level(app, args)
+            }
+            "render.stats" => {
+                if !object_params(params)
+                    .as_object()
+                    .is_some_and(serde_json::Map::is_empty)
+                {
+                    return Err("render.stats expects no parameters".to_owned());
+                }
+                self.render_stats(app)
+            }
             "render.capture" => {
-                let params = if params.is_null() { json!({}) } else { params };
+                let params = object_params(params);
                 let args: CaptureArgs = serde_json::from_value(params)
                     .map_err(|e| format!("invalid capture args: {e}"))?;
-                let renderer = self.ensure_renderer()?;
-                let png = renderer
-                    .render_to_png_bytes(&mut app.world)
-                    .map_err(|e| e.to_string())?;
+                let mut preference = app.world.resource_or_default::<RenderSettings>().level;
+                let is_headless =
+                    self.owns_render_info || app.world.get_resource::<RenderInfo>().is_none();
+                if !is_headless
+                    && app
+                        .world
+                        .get_resource::<RenderInfo>()
+                        .is_some_and(|info| info.level == RenderLevel::Basic)
+                {
+                    preference = RenderPreference::Basic;
+                }
+                let png = self.capture_png(preference, |renderer| {
+                    with_current_frame(&mut app.world, |frame, fonts| {
+                        renderer.render_to_png_bytes(frame, fonts)
+                    })
+                })?;
+                let renderer = self.ensure_renderer(preference)?;
                 let (width, height) = renderer.dimensions();
+                if is_headless {
+                    app.world.insert_resource(renderer.info());
+                    app.world.insert_resource(renderer.frame_stats());
+                    self.owns_render_info = true;
+                }
                 let out_path = self
                     .project
                     .save_capture(&args.file_name, &png)
@@ -189,7 +339,6 @@ impl RpcDispatcher {
                         }
                     }
                 }
-                input.evaluate_frame();
                 Ok(json!({ "input": input.snapshot() }))
             }
             "playtest.step" => {
@@ -214,5 +363,271 @@ impl RpcDispatcher {
             }
             _ => Err(format!("unknown RPC method: {method}")),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use phi_core::App;
+    use phi_render::{DisplaySettings, FrameLimit, WindowMode};
+    use serde_json::json;
+
+    use super::RpcDispatcher;
+    use crate::project_folder::ProjectFolder;
+
+    fn dispatcher() -> RpcDispatcher {
+        // These tests save no capture.
+        RpcDispatcher::new(64, 64, ProjectFolder::new(std::env::temp_dir()))
+    }
+
+    #[test]
+    fn render_stats_reports_the_active_level_and_adapter() {
+        use phi_render::{RenderInfo, RenderLevel};
+        let mut app = App::new();
+        app.world.insert_resource(RenderInfo {
+            level: RenderLevel::Full,
+            adapter: "Test GPU".to_owned(),
+        });
+        let result = dispatcher()
+            .dispatch(&mut app, "render.stats", json!({}))
+            .expect("render.stats returns the active renderer statistics");
+        assert_eq!(result["level"], "full");
+        assert_eq!(result["adapter"], "Test GPU");
+    }
+
+    #[test]
+    fn render_stats_accepts_no_parameters() {
+        use phi_render::{RenderInfo, RenderLevel};
+        let mut app = App::new();
+        app.world.insert_resource(RenderInfo {
+            level: RenderLevel::Full,
+            adapter: "Test GPU".to_owned(),
+        });
+        let mut rpc = dispatcher();
+        assert!(rpc.dispatch(&mut app, "render.stats", json!(null)).is_ok());
+        assert!(rpc.dispatch(&mut app, "render.stats", json!({})).is_ok());
+        for params in [json!({"extra": true}), json!([]), json!(1)] {
+            assert!(
+                rpc.dispatch(&mut app, "render.stats", params.clone())
+                    .is_err(),
+                "render.stats accepted invalid params {params}"
+            );
+        }
+    }
+
+    #[test]
+    fn render_stats_returns_the_same_stats_resource_that_the_game_displays() {
+        use phi_render::{FrameStats, RenderInfo, RenderLevel};
+        let mut app = App::new();
+        let info = RenderInfo {
+            level: RenderLevel::Standard,
+            adapter: "Test GPU".to_owned(),
+        };
+        app.world.insert_resource(info.clone());
+        let mut stats = FrameStats::new(info);
+        stats.record_timing(
+            std::time::Duration::from_millis(20),
+            std::time::Duration::from_millis(8),
+        );
+        app.world.insert_resource(stats.clone());
+        let result = dispatcher()
+            .dispatch(&mut app, "render.stats", json!({}))
+            .expect("the active stats");
+        assert_eq!(result, serde_json::to_value(stats).expect("stats JSON"));
+    }
+
+    #[test]
+    fn capture_retries_after_loss_and_drops_a_lost_replacement() {
+        use phi_render::{with_current_frame, RenderPreference};
+        use phi_render_wgpu::RenderError;
+
+        use super::CaptureError;
+
+        let mut app = App::new();
+        let mut dispatcher = dispatcher();
+        let mut attempts = 0;
+        let png = dispatcher
+            .capture_png(RenderPreference::Auto, |renderer| {
+                attempts += 1;
+                if attempts == 1 {
+                    return Err(CaptureError::Gpu(RenderError::DeviceLost(
+                        "device reset".to_string(),
+                    )));
+                }
+                with_current_frame(&mut app.world, |frame, fonts| {
+                    renderer.render_to_png_bytes(frame, fonts)
+                })
+            })
+            .expect("the replacement renderer captures a PNG");
+        assert_eq!(attempts, 2);
+        assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+
+        let mut attempts = 0;
+        let error = dispatcher
+            .capture_png(RenderPreference::Auto, |_| {
+                attempts += 1;
+                Err(CaptureError::Gpu(RenderError::DeviceLost(
+                    "second reset".to_string(),
+                )))
+            })
+            .expect_err("a capture can only retry once");
+        assert_eq!(attempts, 2);
+        assert!(error.contains("second reset"), "{error}");
+        assert!(dispatcher.renderer.is_none(), "a lost renderer was cached");
+    }
+
+    #[test]
+    fn capture_discards_a_renderer_after_a_fatal_device_error() {
+        use phi_render::{with_current_frame, RenderPreference};
+        use phi_render_wgpu::RenderError;
+
+        let mut app = App::new();
+        let mut dispatcher = dispatcher();
+        for failure in [
+            RenderError::GpuValidation("validation failure".to_string()),
+            RenderError::GpuInternal("internal failure".to_string()),
+            RenderError::GpuOutOfMemory("out of memory".to_string()),
+        ] {
+            let message = failure.to_string();
+            let mut failure = Some(failure);
+            let error = dispatcher
+                .capture_png(RenderPreference::Auto, |_| {
+                    Err(failure
+                        .take()
+                        .expect("a fatal error must not retry the frame")
+                        .into())
+                })
+                .expect_err("the failed frame returns its original error");
+            assert_eq!(error, message);
+            assert!(
+                dispatcher.renderer.is_none(),
+                "cached renderer after {message}"
+            );
+
+            let png = dispatcher
+                .capture_png(RenderPreference::Auto, |renderer| {
+                    with_current_frame(&mut app.world, |frame, fonts| {
+                        renderer.render_to_png_bytes(frame, fonts)
+                    })
+                })
+                .expect("the next frame draws with a replacement");
+            assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+        }
+    }
+
+    #[test]
+    fn render_level_reports_the_active_level_and_adapter() {
+        use phi_render::{RenderInfo, RenderLevel};
+        let mut app = App::new();
+        app.world.insert_resource(RenderInfo {
+            level: RenderLevel::Full,
+            adapter: "Test GPU".to_string(),
+        });
+        let result = dispatcher()
+            .dispatch(&mut app, "render.level", json!({}))
+            .unwrap();
+        assert_eq!(result["level"], "full");
+        assert_eq!(result["adapter"], "Test GPU");
+    }
+
+    #[test]
+    fn render_level_can_request_basic_for_the_window() {
+        use phi_render::{RenderInfo, RenderLevel, RenderPreference, RenderSettings};
+        let mut app = App::new();
+        app.world.insert_resource(RenderInfo {
+            level: RenderLevel::Full,
+            adapter: "Test GPU".to_owned(),
+        });
+        let result = dispatcher()
+            .dispatch(&mut app, "render.level", json!({"level": "basic"}))
+            .expect("the window can request Basic");
+        assert_eq!(result["requested"], "basic");
+        assert_eq!(
+            app.world.get_resource::<RenderSettings>().unwrap().level,
+            RenderPreference::Basic
+        );
+    }
+
+    #[test]
+    fn render_level_can_start_a_headless_basic_renderer() {
+        let mut app = App::new();
+        let mut dispatcher = dispatcher();
+        let result = dispatcher
+            .dispatch(&mut app, "render.level", json!({"level": "basic"}))
+            .expect("Basic needs no GPU adapter");
+        assert_eq!(result["level"], "basic");
+        assert_eq!(result["adapter"], "CPU");
+        let stats = dispatcher
+            .dispatch(&mut app, "render.stats", json!({}))
+            .expect("Basic stats");
+        assert_eq!(stats["level"], "basic");
+        assert_eq!(stats["pipelines_made_during_play"], 0);
+    }
+
+    #[test]
+    fn render_level_requests_a_lower_level() {
+        use phi_render::{RenderInfo, RenderLevel, RenderPreference, RenderSettings};
+        let mut app = App::new();
+        app.world.insert_resource(RenderInfo {
+            level: RenderLevel::Full,
+            adapter: "Test GPU".to_string(),
+        });
+        let result = dispatcher()
+            .dispatch(&mut app, "render.level", json!({"level": "standard"}))
+            .unwrap();
+        assert_eq!(result["requested"], "standard");
+        assert_eq!(
+            app.world.get_resource::<RenderSettings>().unwrap().level,
+            RenderPreference::Standard
+        );
+    }
+
+    #[test]
+    fn set_display_changes_the_display_settings_of_the_running_game() {
+        let mut app = App::new();
+        app.world.insert_resource(DisplaySettings::default());
+
+        let result = dispatcher()
+            .dispatch(
+                &mut app,
+                "render.set_display",
+                json!({ "vsync": false, "frame_limit": 120 }),
+            )
+            .unwrap();
+
+        let settings = DisplaySettings {
+            vsync: false,
+            frame_limit: FrameLimit::try_from(120).unwrap(),
+            ..DisplaySettings::default()
+        };
+        assert_eq!(app.world.get_resource::<DisplaySettings>(), Some(&settings));
+        assert_eq!(result, serde_json::to_value(settings).unwrap());
+    }
+
+    #[test]
+    fn set_display_changes_the_window_mode() {
+        let mut app = App::new();
+
+        dispatcher()
+            .dispatch(
+                &mut app,
+                "render.set_display",
+                json!({ "window_mode": "borderless" }),
+            )
+            .unwrap();
+
+        let settings = app.world.get_resource::<DisplaySettings>().unwrap();
+        assert_eq!(settings.window_mode, WindowMode::Borderless);
+    }
+
+    #[test]
+    fn set_display_refuses_an_unknown_setting() {
+        let mut app = App::new();
+
+        let error = dispatcher()
+            .dispatch(&mut app, "render.set_display", json!({ "vsnyc": false }))
+            .unwrap_err();
+
+        assert!(error.contains("vsnyc"), "{error}");
     }
 }
