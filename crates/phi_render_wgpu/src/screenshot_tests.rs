@@ -178,7 +178,10 @@ fn scenes() -> [(&'static str, FrameDesc); 2] {
 
 fn sprite_scene() -> FrameDesc {
     let mut world = World::new();
-    world.insert_resource(Camera2D::default());
+    world.insert_resource(Camera2D {
+        show_grid: false,
+        ..Camera2D::default()
+    });
     for (x, y, color, shape) in [
         (-2.4, 0.0, Color::NEON_CYAN, Shape2D::Circle),
         (0.0, 0.8, Color::NEON_MAGENTA, Shape2D::Quad),
