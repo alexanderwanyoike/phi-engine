@@ -10,7 +10,7 @@ The engine ships separate WebGPU, WebGL2 and CPU builds. The browser should down
 
 ## Decision
 
-Ask for a high-performance WebGPU adapter before selecting Full. On Linux, do this only if the player requests Full with `?level=full`. Select Standard if a WebGL2 context opens. Select Basic when neither GPU option is available. An explicit Standard or Basic request sets the highest level to try.
+Ask for a high-performance WebGPU adapter before selecting Full. Reject fallback adapters. On desktop Linux, probe WebGPU only when the player enables it in the loader or opens `?level=full`. Select Standard if a WebGL2 context opens. Select Basic when neither GPU option is available. The build reads the project render level from `phi.toml` and stores it in the start page. A lower project level or URL setting caps the choice.
 
 Wait for the first frame submission before the loader accepts the engine. If the renderer reports a startup graphics error, try the next level with a new canvas and reuse the game files. A game content or script error stops startup.
 
