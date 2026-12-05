@@ -416,6 +416,21 @@ mod tests {
     }
 
     #[test]
+    fn graphics_commands_use_the_graphics_rpc_methods() {
+        assert_eq!(
+            rpc_request("graphics", None),
+            Some(("render.graphics", json!({})))
+        );
+        assert_eq!(
+            rpc_request("set-graphics", Some(r#"{"fxaa":true,"msaa":1}"#)),
+            Some(("render.set_graphics", json!({"fxaa": true, "msaa": 1})))
+        );
+        assert!(rpc_request("graphics", Some("extra")).is_none());
+        assert!(rpc_request("set-graphics", Some("[]")).is_none());
+        assert!(rpc_request("set-graphics", None).is_none());
+    }
+
+    #[test]
     fn the_display_commands_change_the_display_settings() {
         assert_eq!(
             rpc_request("vsync", Some("off")),
