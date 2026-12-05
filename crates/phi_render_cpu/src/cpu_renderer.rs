@@ -59,8 +59,8 @@ impl CpuRenderer {
         fonts: Option<&mut UiFonts>,
     ) -> Result<(), CpuRenderError> {
         scene_2d::draw(&mut self.scene, frame)?;
-        let scene = post_process::picture(&self.scene, &frame.post)?;
         let (width, height) = self.dimensions();
+        let scene = post_process::picture(&self.scene, &frame.post, (width, height))?;
         let scale = Transform::from_scale(
             width as f32 / scene.width() as f32,
             height as f32 / scene.height() as f32,

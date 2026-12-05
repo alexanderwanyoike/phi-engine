@@ -1,5 +1,7 @@
 use crate::engine_shaders::EngineShaders;
-use phi_render::{FrameDesc, RenderLevel};
+use phi_render::{
+    FrameDesc, RenderLevel, BLOOM_FILTER_RADIUS, FULL_BLOOM_FIRST_MIP_DIVISOR, FULL_BLOOM_MIP_COUNT,
+};
 
 use crate::RenderError;
 use bytemuck::{Pod, Zeroable};
@@ -13,7 +15,6 @@ use crate::ui_target::UiTarget;
 use crate::ui_text_error::UiTextError;
 
 pub const HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
-const FULL_BLOOM_MIP_COUNT: usize = 5;
 const STANDARD_BLOOM_MIP_COUNT: usize = 4;
 const MAX_SPRITES: usize = 16_384;
 
@@ -105,7 +106,7 @@ impl SceneTargetConfig {
 
     fn bloom_levels(self) -> (u32, usize) {
         if self.level == RenderLevel::Full {
-            (2, FULL_BLOOM_MIP_COUNT)
+            (FULL_BLOOM_FIRST_MIP_DIVISOR, FULL_BLOOM_MIP_COUNT)
         } else {
             (4, STANDARD_BLOOM_MIP_COUNT)
         }
@@ -753,7 +754,7 @@ impl HdrPipeline {
                         texel_size: [1.0 / src_w.max(1) as f32, 1.0 / src_h.max(1) as f32],
                         threshold: 0.85,
                         knee: 0.35,
-                        filter_radius: 1.25,
+                        filter_radius: BLOOM_FILTER_RADIUS,
                         exposure: 1.0,
                         _pad: [0.0; 2],
                     }),
@@ -887,7 +888,7 @@ impl HdrPipeline {
                 ],
                 threshold: pp.bloom_threshold,
                 knee: pp.bloom_knee,
-                filter_radius: 1.25,
+                filter_radius: BLOOM_FILTER_RADIUS,
                 exposure: pp.exposure,
                 _pad: [0.0; 2],
             }),
