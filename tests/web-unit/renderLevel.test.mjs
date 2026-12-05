@@ -30,8 +30,8 @@ test('Linux defaults to Standard and does not query WebGPU', async () => {
 });
 
 test('Full can opt in on Linux but still has fallback levels', async () => {
-  assert.deepEqual(await choose({ linux: true, maximum: 'full' }), ['full', 'standard', 'basic']);
-  assert.deepEqual(await choose({ linux: true, maximum: 'full', hasWebGpu: async () => false }), [
+  assert.deepEqual(await choose({ linux: true, fullOptIn: true }), ['full', 'standard', 'basic']);
+  assert.deepEqual(await choose({ linux: true, fullOptIn: true, hasWebGpu: async () => false }), [
     'standard',
     'basic',
   ]);
