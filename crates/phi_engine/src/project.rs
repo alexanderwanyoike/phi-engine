@@ -50,6 +50,9 @@ pub enum ProjectError {
     Rpc(#[source] std::io::Error),
     #[error(transparent)]
     Render(#[from] phi_render_wgpu::RenderError),
+    #[cfg(not(target_arch = "wasm32"))]
+    #[error(transparent)]
+    CpuRender(#[from] phi_render_cpu::CpuRenderError),
     #[error(transparent)]
     Host(#[from] crate::host_error::HostError),
     #[error("a script failed: {0}")]
@@ -256,9 +259,6 @@ impl LoadedProject {
         if let Some(level) = level {
             settings.level = level;
         }
-        if settings.level == phi_render::RenderPreference::Basic {
-            return Err(phi_render_wgpu::RenderError::BasicNotAvailable.into());
-        }
         Ok(app)
     }
 }
@@ -274,7 +274,6 @@ pub(crate) fn parse_manifest(text: &str) -> Result<ProjectManifest, ProjectError
 mod tests {
     use super::*;
     use phi_render::RenderPreference;
-    use phi_render_wgpu::RenderError;
 
     #[test]
     fn the_old_web_size_limit_does_not_stop_desktop_loading() {
@@ -284,14 +283,20 @@ mod tests {
     }
 
     #[test]
-    fn asking_for_basic_before_the_cpu_renderer_exists_gives_a_project_error() {
+    fn a_desktop_app_accepts_the_basic_rendering_level() {
         let project = LoadedProject::load(
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden"),
         )
         .unwrap();
-        assert!(matches!(
-            project.build_desktop_app(true, Some(RenderPreference::Basic)),
-            Err(ProjectError::Render(RenderError::BasicNotAvailable))
-        ));
+        let app = project
+            .build_desktop_app(true, Some(RenderPreference::Basic))
+            .expect("Basic is a desktop rendering level");
+        assert_eq!(
+            app.world
+                .get_resource::<RenderSettings>()
+                .expect("render settings")
+                .level,
+            RenderPreference::Basic
+        );
     }
 }

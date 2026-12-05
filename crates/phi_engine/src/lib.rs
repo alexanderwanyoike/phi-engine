@@ -1,6 +1,7 @@
 //! Umbrella facade crate for Phi Engine: declarative project loader (`phi.toml`),
 //! window host, headless runner, and re-exports of the core kernel and official plugins.
 
+mod active_renderer;
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop_listener;
 #[cfg(not(target_arch = "wasm32"))]
@@ -56,6 +57,8 @@ pub use phi_input as input;
 pub use phi_mcp as mcp;
 #[cfg(feature = "live_tools")]
 pub use phi_net as net;
+#[cfg(not(target_arch = "wasm32"))]
+pub use phi_render_cpu as render_cpu;
 pub use phi_render_wgpu as render_wgpu;
 
 /// The frame interface and the default GPU backend.

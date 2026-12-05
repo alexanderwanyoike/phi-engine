@@ -1,7 +1,10 @@
 use std::path::{Path, PathBuf};
 
 use phi_audio::AudioStats;
-use phi_render::{with_current_frame, RenderPreference, RenderSettings};
+use phi_render::{
+    headless_capture_size, with_current_frame, RenderLevel, RenderPreference, RenderSettings,
+};
+use phi_render_cpu::CpuRenderer;
 use phi_render_wgpu::HeadlessRenderer;
 use phi_script::ScriptRuntime;
 use phi_ui::UiViewport;
@@ -72,6 +75,7 @@ pub fn run_project_with_level(
                 height,
             } = project.window_config();
             let (width, height) = size.unwrap_or((width, height));
+            let (width, height) = headless_capture_size(width, height);
             let mut app = project.build_desktop_app(true, level)?;
             // The scripts lay out their interface for the size of the picture.
             app.world
@@ -92,9 +96,25 @@ pub fn run_project_with_level(
                 .resource_or_default::<RenderSettings>()
                 .level
                 .forced();
-            let mut renderer = HeadlessRenderer::new_with_level(width, height, forced)?;
-            with_current_frame(&mut app.world, |frame, fonts| {
-                renderer.render_to_png(frame, fonts, &output_path)
+            let mut gpu = if forced == Some(RenderLevel::Basic) {
+                None
+            } else {
+                match HeadlessRenderer::new_with_level(width, height, forced) {
+                    Ok(renderer) => Some(renderer),
+                    Err(error) if error.can_fallback_to_cpu() => {
+                        tracing::warn!(%error, "GPU unavailable; using Basic for the capture");
+                        None
+                    }
+                    Err(error) => return Err(error.into()),
+                }
+            };
+            with_current_frame(&mut app.world, |frame, fonts| match gpu.as_mut() {
+                Some(renderer) => renderer
+                    .render_to_png(frame, fonts, &output_path)
+                    .map_err(ProjectError::from),
+                None => CpuRenderer::new(width, height)?
+                    .render_to_png(frame, fonts, &output_path)
+                    .map_err(ProjectError::from),
             })?;
             let audio = app
                 .world

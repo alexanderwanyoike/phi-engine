@@ -171,6 +171,32 @@ fn the_frame_has_the_visible_sprites_with_a_position_from_the_lowest_z() {
 }
 
 #[test]
+fn sprites_at_the_same_z_follow_entity_id_order() {
+    let mut world = World::new();
+    let first = world.spawn();
+    for id in 1_i16..=32 {
+        spawn_sprite(
+            &mut world,
+            Some(Transform2D::from_xy(f32::from(id), 0.0)),
+            Sprite2D::default(),
+        );
+    }
+    assert!(world.despawn(first));
+    spawn_sprite(
+        &mut world,
+        Some(Transform2D::from_xy(33.0, 0.0)),
+        Sprite2D::default(),
+    );
+
+    let positions: Vec<_> = FrameDesc::extract(&world)
+        .sprites
+        .iter()
+        .map(|sprite| sprite.transform.position.x)
+        .collect();
+    assert_eq!(positions, (1_i16..=33).map(f32::from).collect::<Vec<_>>());
+}
+
+#[test]
 fn the_frame_has_the_visible_meshes_with_a_position() {
     let mut world = World::new();
     let transform = Transform3D {

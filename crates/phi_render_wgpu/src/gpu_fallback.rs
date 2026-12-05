@@ -14,7 +14,10 @@ impl GpuBackend {
             && allow_gl
             && matches!(
                 error,
-                RenderError::DeviceLost(_) | RenderError::SurfaceConfiguration(_)
+                RenderError::DeviceLost(_)
+                    | RenderError::GpuInternal(_)
+                    | RenderError::GpuOutOfMemory(_)
+                    | RenderError::SurfaceConfiguration(_)
             )
     }
 
@@ -139,6 +142,22 @@ mod tests {
         assert!(GpuBackend::Primary.can_fallback_after_failure(&surface, true));
         assert!(!GpuBackend::Primary.can_fallback_after_failure(&surface, false));
         assert!(!GpuBackend::OpenGl.can_fallback_after_failure(&surface, true));
+    }
+
+    #[test]
+    fn a_driver_error_or_exhausted_gpu_memory_can_try_opengl() {
+        let errors = [
+            RenderError::GpuInternal("driver failure".to_string()),
+            RenderError::GpuOutOfMemory("video memory exhausted".to_string()),
+        ];
+        for error in errors {
+            assert!(
+                GpuBackend::Primary.can_fallback_after_failure(&error, true),
+                "{error}"
+            );
+            assert!(!GpuBackend::Primary.can_fallback_after_failure(&error, false));
+            assert!(!GpuBackend::OpenGl.can_fallback_after_failure(&error, true));
+        }
     }
 
     #[test]

@@ -326,7 +326,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "render_capture_viewport",
-            "description": "Render the live 2D/3D scene through the wgpu HDR + Bloom + Color Grading pipeline to a PNG file in the .phi/captures folder of the project.",
+            "description": "Render the live scene to a PNG file in the project's .phi/captures folder.",
             "inputSchema": {
                 "type": "object",
                 "properties": {

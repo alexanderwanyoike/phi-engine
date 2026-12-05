@@ -88,7 +88,7 @@ flowchart LR
 - **Extract step**: `RenderPlugin` adds `FrameDesc::extract` to `PostUpdate`. The systems of a stage run in the order that the plugins add them, so add `RenderPlugin` after `UiPlugin`. Then the frame has the draw list of the same tick. The project loader adds it last.
 - **Contents**: the 2D camera with its clear colour, the 3D camera, the `Environment` of the scene (the sky, the ambient light and the fog), the sun, the point lights, the visible meshes, the visible sprites, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun, no environment or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and point lights with no transform are not in the frame. A frame with no mesh does not draw the 3D scene.
 - **Differences from the HLDD sketch**: all 2D shapes are `Sprite2D` shapes today, so one `sprites` list holds them. The frame has no viewport yet. The size comes from the render targets, as before, until the display settings and the render scale need it.
-- **Order**: the sprites are in draw order, from the lowest `z` to the highest. Sprites with the same `z` keep the order of the world. The meshes and the point lights are in the order of the world. The 3D pass uses the first 256 point lights (see "Light Lists" below).
+- **Order**: the sprites are in draw order, from the lowest `z` to the highest. Sprites with the same `z` draw in ascending entity ID order. The meshes and the point lights are in the order of the world. The 3D pass uses the first 256 point lights (see "Light Lists" below).
 - **No GPU types**: `FrameDesc` holds plain values, `glam` matrices and `cosmic_text` buffers. The tests in `crates/phi_render/tests/frame_desc.rs` build small worlds and check the frame with no GPU.
 - **Shared text**: the frame holds the same `Arc` of each shaped text as `UiLayout` (see `UiFrameDesc::texts`).
 - **Fonts**: the fonts are not part of the frame (see `&mut UiFonts` in "Interface Text" below). The renderers take a `FrameDesc` and the `UiFonts` as two values. `with_frame` gives a renderer the `FrameDesc` resource and the fonts of the world. The window host uses it for each frame. Before the first tick the world has no `FrameDesc`, so `with_frame` gives the frame of the world as it is now. Thus the web test hook mode, which does not tick on its own, draws the loaded scene before the first step.
@@ -97,11 +97,21 @@ flowchart LR
 
 ## Renderer Crates
 
-`phi_render` has the frame description, extraction, levels, display settings, statistics and the `FrameRenderer` trait. It builds without a GPU or window backend. `phi_render_wgpu` implements the Full and Standard levels. It contains `WindowedRenderer`, `HeadlessRenderer`, `HdrPipeline`, GPU errors and capabilities, render passes and the shader compiler.
+`phi_render` has the frame description, extraction, levels, display settings, statistics and the `FrameRenderer` trait. It builds without a GPU or window backend. `phi_render_wgpu` implements the Full and Standard levels. It contains `WindowedRenderer`, `HeadlessRenderer`, `HdrPipeline`, GPU errors and capabilities, render passes and the shader compiler. `phi_render_cpu` implements Basic with no GPU dependency.
 
 The window host uses the frame interface to draw the frame. The trait accepts shaped UI text and fonts without any GPU types. Captures use a callback that gives RGBA pixels or an error, because a browser GPU readback can finish on a later frame. The existing screenshot entry points encode PNG. `phi_engine::render` continues to give access to both crates. `phi_engine::render_wgpu` identifies the GPU backend.
 
-CI builds `phi_render` alone and rejects GPU, glyphon, shader compiler and window dependencies in its dependency tree.
+CI builds `phi_render` and `phi_render_cpu` separately and rejects GPU, glyphon and shader compiler dependencies in both. The frame interface also has no window dependency.
+
+## Basic: Desktop Software Rendering
+
+The Basic renderer draws a 2D scene from `FrameDesc` with no graphics device. It draws the scene at half the output width and height, rounded up. [tiny-skia](https://github.com/RazrFalcon/tiny-skia) gives the sprite coverage and interface shape paths. The scene uses linear HDR colors, the sprite halo and hot core, and the same five-level soft-knee bloom, Narkowicz ACES curve, color grading and vignette as the Full shader. The bloom filter uses output pixel spacing and starts with a target at half the output width and height. It shares the Full mip count and filter radius. The renderer scales the scene up with bilinear filtering before drawing the interface at the physical output size. The interface takes the shaped text from the frame and draws its glyphs with the same font system and swash. Basic blends interface shapes and glyphs in sRGB. The GPU blends them in linear light, which can make translucent areas and edges brighter.
+
+On the desktop, [softbuffer](https://github.com/rust-windowing/softbuffer) presents the pixels directly to the window. Basic uses the host frame limit and window modes. When vsync is on, the host also limits redraws to the monitor refresh rate. The host uses 60 Hz when the monitor does not report a rate. This follows the [SDL timed fallback for software vsync](https://github.com/libsdl-org/SDL/blob/release-3.2.0/src/render/SDL_render.c#L4673-L4749). The Basic adapter is reported as CPU, including the F3 stats overlay.
+
+Force Basic with `phi run <project> --render-level basic` or the `level = "basic"` setting in the project's `[render]` table. Automatic choice uses Basic when the primary GPU method and OpenGL cannot start, or a recoverable GPU failure leaves no usable GPU backend. A validation error stops the game instead of hiding a rendering bug. The headless screenshot and RPC capture also work on Basic.
+
+This implementation draws 2D scenes and their interface. The next Basic card adds 3D geometry, and a later card adds Basic browser presentation.
 
 ## Engine Shaders
 
@@ -158,7 +168,7 @@ flowchart LR
 
 The `Environment` resource of `phi_scene` holds the sky, the ambient light and the fog of a 3D scene, as the `Environment` resource of Godot does. Each scene file has its own environment, so the 3D shaders have no colours of a game.
 
-- **Floor grid**: the 3D shader draws each mesh with its material only. A game that wants lines on its floor puts them in its scene. Crystal Runner and the 3D template have a neon grid of thin emissive cubes (`"tag": "grid"`), so the bloom makes the lines glow. The 2D arena grid (`Camera2D.show_grid`) stays in the engine until games can give their own shaders.
+- **Floor grid**: the 3D shader draws each mesh with its material only. A game that wants lines on its floor puts them in its scene. Crystal Runner and the 3D template have a neon grid of thin emissive cubes (`"tag": "grid"`), so the bloom makes the lines glow. Neon Survivors and the 2D template also put their grid lines in the scene as sprites. Older projects can still use the GPU camera grid with `Camera2D.show_grid`. Basic draws only the sprites in the frame.
 
 | Value | Default | What it does |
 | :--- | :--- | :--- |
@@ -226,7 +236,7 @@ Version 1 scene files kept the sky colours in `camera3d` and the ambient light i
 
 ### Screenshots at a Size
 
-`phi run <project> --screenshot out.png --size 1920x1080` makes the picture at that size. Without `--size`, the picture has the window size in `phi.toml`. Each side must be 16 pixels or more, because the headless renderer makes no smaller picture.
+`phi run <project> --screenshot out.png --size 1920x1080` makes the picture at that size. Each side of an explicit `--size` must be at least 16 pixels. Without `--size`, the CLI uses the window size in `phi.toml`. CLI and RPC headless captures raise sides from project settings to 16 pixels if they are smaller.
 
 ### Frames from a Window
 
@@ -281,12 +291,12 @@ The web game spike of 2026-12-02 drew a frame in 8.94 ms on the same GPU, and La
 
 `WindowedRenderer::new` is `async`. A browser page must not block while it waits for the GPU adapter and device. The desktop window host waits for the renderer with `pollster::block_on`.
 
-- **Levels**: Full uses the real adapter limits on Vulkan, Metal, DirectX 12 or WebGPU. Standard uses `Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits())`. These defaults ask for four color attachments. WebGL2 guarantees four. The texture sizes come from the adapter. Basic needs the CPU renderer, which is not available yet.
+- **Levels**: Full uses the real adapter limits on Vulkan, Metal, DirectX 12 or WebGPU. Standard uses `Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits())`. These defaults ask for four color attachments. WebGL2 guarantees four. The texture sizes come from the adapter. Basic uses the CPU renderer on the desktop.
 - **Choice**: the renderer asks for the high-performance GPU. On desktop it first asks for Vulkan, Metal or DX12. If that attempt fails, it opens a new instance for OpenGL and tries Standard. macOS skips OpenGL. This follows the fallback design of Godot 4.4 (see [THIRD_PARTY.md](../THIRD_PARTY.md)). `choose_level` applies the available levels and the player's maximum. The web output has a WebGL2-only Standard build and a WebGPU-only Full build. The loader still starts Standard. The later loader card adds the browser choice before download.
-- **Loss of the GPU device**: wgpu reports a lost device through its callback. If the primary device is lost while the window starts or draws, the host tries OpenGL. A failure to configure the window surface at start or resize also starts this recovery. The game keeps its world and starts drawing again when the new device is ready. If OpenGL also fails, the current build reports the error. Basic will supply the CPU fallback. A shader validation error is not a backend failure. The window does not poll the GPU explicitly: wgpu 30 can panic if a poll detects device loss. Headless readback polls the shared wgpu instance and checks the capture device's status before it takes the pixels. This lets RPC and MCP recover when the device is lost during the wait.
+- **Loss of the GPU device**: wgpu reports a lost device through its callback. The host tries OpenGL if the primary device is lost or reports an internal or out-of-memory error while the window starts or draws. A failure to configure the window surface at start or resize also starts this recovery. The game keeps its world and starts drawing again when the new device is ready. If OpenGL also fails, or macOS has no usable primary device, the host starts Basic on the CPU. A shader validation error is not a backend failure. The window does not poll the GPU explicitly: wgpu 30 can panic if a poll detects device loss. Headless readback polls the shared wgpu instance and checks the capture device's status before it takes the pixels. This lets RPC and MCP recover when the device is lost during the wait.
 - **Checks**: `WGPU_BACKEND=gl` limits the GPU backends for a test, so the primary attempt fails. On the owner's laptop, OpenGL on Intel works. OpenGL on NVIDIA still reports a lost parent device with wgpu 30. The engine does not disable validation.
 - **Settings**: the `[render]` table of `phi.toml` has a `level` value of `auto`, `full`, `standard` or `basic`. The player settings file can replace it. `phi run --render-level standard` takes precedence over both files, also for a screenshot. The selected level never exceeds this maximum.
-- **RPC**: `render.level` gives the current level, adapter name and requested level. With a `level` argument, it requests a new maximum. The game makes a new GPU device before the next frame. A later query gives the new active level. The CLI command is `phi rpc render-level [level]`. The request for Basic reports an error until the CPU renderer exists.
+- **RPC**: `render.level` gives the current level, adapter name and requested level. With a `level` argument, it requests a new maximum. The game starts the requested renderer before the next frame. A later query gives the new active level. The CLI command is `phi rpc render-level [level]`. A request for Basic starts the CPU renderer on the desktop.
 - **sRGB output**: the renderer uses an sRGB surface format when the surface has one. If the surface has no sRGB format (a WebGPU canvas), the renderer adds the sRGB form of the format to `view_formats` and draws through an sRGB view. Without this view, the picture is too dark.
 - **Web back end**: Standard enables only the `wgpu` `webgl` feature. Full enables only `webgpu`. The loader still starts Standard by default, as described in [ADR 0004](adr/0004-webgl2-first-on-the-web.md).
 - **Display handle**: the window renderer gives the display handle of the window to the `wgpu` instance. EGL on Wayland needs it when the instance starts. The headless renderers have no window, so their instance has no display handle.

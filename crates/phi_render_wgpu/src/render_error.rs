@@ -17,7 +17,7 @@ pub enum RenderError {
     GpuInternal(String),
     #[error("GPU is out of memory: {0}")]
     GpuOutOfMemory(String),
-    #[error("the Basic CPU renderer is not available yet")]
+    #[error("the wgpu renderer cannot draw the Basic level")]
     BasicNotAvailable,
     #[error("no compatible GPU adapter found")]
     NoAdapter,
@@ -41,4 +41,72 @@ pub enum RenderError {
     MapRange(#[from] wgpu::MapRangeError),
     #[error("the GPU readback needs a frame with 8-bit RGBA or BGRA pixels, not {0:?}")]
     ReadbackFormat(wgpu::TextureFormat),
+}
+
+impl RenderError {
+    /// Whether the failure means that another graphics backend can be used.
+    pub fn can_fallback_to_cpu(&self) -> bool {
+        match self {
+            Self::BackendFallback { primary, standard } => {
+                primary.can_fallback_to_cpu() && standard.can_fallback_to_cpu()
+            }
+            Self::DeviceLost(_)
+            | Self::GpuInternal(_)
+            | Self::GpuOutOfMemory(_)
+            | Self::BasicNotAvailable
+            | Self::NoAdapter
+            | Self::RequestDevice(_)
+            | Self::CreateSurface(_)
+            | Self::SurfaceConfiguration(_)
+            | Self::UnsupportedSurface => true,
+            _ => false,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn gpu_backends_below_standard_limits_can_fall_back_to_basic() {
+        let limits = wgpu::Limits {
+            max_color_attachments: 1,
+            ..wgpu::Limits::downlevel_webgl2_defaults()
+        };
+        let standard =
+            super::super::gpu::required_limits(phi_render::RenderLevel::Standard, limits.clone())
+                .unwrap();
+        assert!(!standard.check_limits(&limits));
+
+        let unsupported =
+            super::super::gpu::required_limits(phi_render::RenderLevel::Basic, limits).unwrap_err();
+        assert!(unsupported.can_fallback_to_cpu());
+        let both = RenderError::BackendFallback {
+            primary: Box::new(unsupported),
+            standard: Box::new(RenderError::NoAdapter),
+        };
+        assert!(both.can_fallback_to_cpu());
+    }
+
+    #[test]
+    fn only_backend_failures_can_fall_back_to_basic() {
+        let lost = RenderError::DeviceLost("lost device".to_owned());
+        let unavailable = RenderError::NoAdapter;
+        assert!(lost.can_fallback_to_cpu());
+        assert!(unavailable.can_fallback_to_cpu());
+        let both = RenderError::BackendFallback {
+            primary: Box::new(unavailable),
+            standard: Box::new(lost),
+        };
+        assert!(both.can_fallback_to_cpu());
+
+        let invalid = RenderError::GpuValidation("invalid shader".to_owned());
+        assert!(!invalid.can_fallback_to_cpu());
+        let mixed = RenderError::BackendFallback {
+            primary: Box::new(RenderError::NoAdapter),
+            standard: Box::new(invalid),
+        };
+        assert!(!mixed.can_fallback_to_cpu());
+    }
 }

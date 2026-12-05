@@ -80,6 +80,7 @@ phi-engine/
 │   ├── phi_audio/        # Procedural synth SFX over rodio with headless fallback
 │   ├── phi_render/       # Backend-independent frame description and renderer interface
 │   ├── phi_render_wgpu/  # GPU rendering, shaders, bloom, grading and interface drawing
+│   ├── phi_render_cpu/   # Basic desktop software renderer
 │   ├── phi_script/       # Multi-file TypeScript bundling (bun build) + QuickJS OOP Component runtime
 │   ├── phi_net/          # Authoritative UDP dedicated server/client + LAN discovery
 │   ├── phi_rpc/          # Local TCP JSON-RPC 2.0 server & client

@@ -79,11 +79,16 @@ fn labels(stats: &FrameStats) -> [String; 5] {
         RenderLevel::Standard => "Standard",
         RenderLevel::Basic => "Basic",
     };
+    let adapter_label = if stats.level == RenderLevel::Basic {
+        "Adapter"
+    } else {
+        "GPU"
+    };
     [
         format!("FPS: {:.0}", stats.fps),
         format!("CPU: {:.1} ms", stats.cpu_frame_ms),
         format!("Level: {level}"),
-        format!("GPU: {}", stats.adapter),
+        format!("{adapter_label}: {}", stats.adapter),
         format!(
             "Pipelines during play: {}",
             stats.pipelines_made_during_play

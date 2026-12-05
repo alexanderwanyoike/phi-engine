@@ -4,6 +4,17 @@ use phi_ui::UiFonts;
 
 use crate::{FrameDesc, FramePresentation, FrameStats, RenderLevel, RgbaImage};
 
+/// The smallest width and height of a headless capture in physical pixels.
+pub const HEADLESS_CAPTURE_MIN_SIDE: u32 = 16;
+
+/// Increases each dimension below the headless capture minimum to that minimum.
+pub fn headless_capture_size(width: u32, height: u32) -> (u32, u32) {
+    (
+        width.max(HEADLESS_CAPTURE_MIN_SIDE),
+        height.max(HEADLESS_CAPTURE_MIN_SIDE),
+    )
+}
+
 /// Receives RGBA pixels when the renderer has finished its readback.
 #[cfg(not(target_arch = "wasm32"))]
 pub type CaptureCallback<E> = Box<dyn FnOnce(Result<RgbaImage, E>) + Send + 'static>;

@@ -1,5 +1,6 @@
 //! The backend-independent frame description, extraction and renderer interface.
 
+mod bloom;
 mod camera_2d_desc;
 mod camera_3d_desc;
 mod display_patch;
@@ -19,12 +20,14 @@ mod render_level;
 mod render_plugin;
 mod render_settings;
 mod sprite_desc;
+mod sprite_shading;
 mod sun_desc;
 mod ui_frame_desc;
 mod ui_overlay_desc;
 mod window_mode;
 mod with_frame;
 
+pub use bloom::{BLOOM_FILTER_RADIUS, FULL_BLOOM_FIRST_MIP_DIVISOR, FULL_BLOOM_MIP_COUNT};
 pub use camera_2d_desc::Camera2DDesc;
 pub use camera_3d_desc::Camera3DDesc;
 pub use display_patch::DisplayPatch;
@@ -33,7 +36,9 @@ pub use frame_desc::FrameDesc;
 pub use frame_limit::FrameLimit;
 pub use frame_limit_error::FrameLimitError;
 pub use frame_presentation::FramePresentation;
-pub use frame_renderer::{CaptureCallback, FrameRenderer};
+pub use frame_renderer::{
+    headless_capture_size, CaptureCallback, FrameRenderer, HEADLESS_CAPTURE_MIN_SIDE,
+};
 pub use frame_stats::FrameStats;
 pub use frame_stats_overlay::FrameStatsOverlay;
 pub use image::RgbaImage;
@@ -44,6 +49,7 @@ pub use render_level::{choose_level, Platform, Probe, RenderLevel};
 pub use render_plugin::RenderPlugin;
 pub use render_settings::{ParseRenderPreferenceError, RenderPreference, RenderSettings};
 pub use sprite_desc::SpriteDesc;
+pub use sprite_shading::{SPRITE_HOT_CORE_EMISSIVE_BOOST, SPRITE_HOT_CORE_SCALE};
 pub use sun_desc::SunDesc;
 pub use ui_frame_desc::UiFrameDesc;
 pub use ui_overlay_desc::UiOverlayDesc;
