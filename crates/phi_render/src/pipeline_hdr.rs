@@ -101,6 +101,14 @@ impl SceneTargetConfig {
         (width.max(min), height.max(min))
     }
 
+    fn bloom_format(self) -> wgpu::TextureFormat {
+        if self.level == RenderLevel::Full {
+            HDR_FORMAT
+        } else {
+            wgpu::TextureFormat::Rgba8Unorm
+        }
+    }
+
     fn bloom_levels(self) -> (u32, usize) {
         if self.level == RenderLevel::Full {
             (2, FULL_BLOOM_MIP_COUNT)
@@ -511,7 +519,7 @@ impl HdrPipeline {
                     module: &bloom_shader,
                     entry_point: Some(entry),
                     targets: &[Some(wgpu::ColorTargetState {
-                        format: HDR_FORMAT,
+                        format: target_config.bloom_format(),
                         blend,
                         write_mask: wgpu::ColorWrites::ALL,
                     })],
@@ -707,7 +715,8 @@ impl HdrPipeline {
         let mut mw = (width / bloom_divisor).max(1);
         let mut mh = (height / bloom_divisor).max(1);
         for i in 0..mip_count {
-            let (tex, view) = make_color_tex(&format!("phi_bloom_mip_{i}"), mw, mh, HDR_FORMAT);
+            let (tex, view) =
+                make_color_tex(&format!("phi_bloom_mip_{i}"), mw, mh, config.bloom_format());
             bloom_mips.push(BloomMip {
                 _texture: tex,
                 view,
@@ -1308,6 +1317,12 @@ mod tests {
             "Standard bloom starts at half the dimensions of Full"
         );
         assert!(standard.targets.bloom_mips.len() < full.targets.bloom_mips.len());
+        for mip in &standard.targets.bloom_mips {
+            assert_eq!(mip._texture.format(), wgpu::TextureFormat::Rgba8Unorm);
+        }
+        for mip in &full.targets.bloom_mips {
+            assert_eq!(mip._texture.format(), HDR_FORMAT);
+        }
         assert_eq!(
             standard.targets._scene_texture.format(),
             wgpu::TextureFormat::Rgba8UnormSrgb,
