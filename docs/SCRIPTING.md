@@ -95,7 +95,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/game` | `Game`, `Time` and the type `PauseReason` |
 | `phi-engine/input` | `Input` and the type `InputDevice` |
 | `phi-engine/audio` | `Audio`, `SoundName` |
-| `phi-engine/render` | `Camera`, `PostProcess` |
+| `phi-engine/render` | `Camera`, `PostProcess` and the type `Tonemap` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
 
 The package root `phi-engine` exports nothing. ESLint refuses an import of the package root and a relative import of the `sdk/` folder. Each module has its own folder in `sdk/`, with one class in each file. The `exports` map in `sdk/package.json` lists only the `index.ts` file of each module, so the runtime in `sdk/runtime/` and the wire types stay internal.
@@ -313,3 +313,8 @@ If a script changes any value of the entity, the scripts send all its data. This
 1. Add the field to the data types, `addWorldEntity()` and `serializeEntity()` in `sdk/runtime/PhiRuntime.ts`, and to `bridge.rs`. If a blueprint can set the field, make sure that `spawn()` copies it.
 2. Add the field to `sdk/runtime/EntityValues.ts`.
 3. Add it to `EntityChanger.ts` and to `fields()` in `entity_sync.rs`. Use the same order in both files. The test changes each field separately. It checks only the data from the scripts to Rust, so also test the data from Rust to the scripts.
+
+
+## Scene Tone Map
+
+Use `PostProcess.set({ tonemap: "pbr_neutral" })` from a component. The choices are `aces` (the default), `pbr_neutral` and `tony_mc_mapface`. Other post-process settings stay unchanged.
