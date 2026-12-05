@@ -1,4 +1,8 @@
-use std::{num::NonZeroU32, sync::Arc, time::Duration};
+use std::{
+    num::NonZeroU32,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use phi_render::{
     CaptureCallback, FrameDesc, FramePresentation, FrameRenderer, FrameStats, RenderLevel,
@@ -30,6 +34,26 @@ impl CpuWindowRenderer {
         })
     }
 
+    /// Measures CPU rasterization and pixel copies outside surface acquisition and presentation.
+    pub fn present_frame_timed(
+        &mut self,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
+    ) -> Result<(FramePresentation, Duration), CpuRenderError> {
+        let raster_start = Instant::now();
+        self.cpu.render(frame, fonts)?;
+        let raster_time = raster_start.elapsed();
+
+        let mut buffer = self.surface.buffer_mut().map_err(present)?;
+        let copy_start = Instant::now();
+        for (dst, pixel) in buffer.iter_mut().zip(self.cpu.rgba().chunks_exact(4)) {
+            *dst = u32::from(pixel[0]) << 16 | u32::from(pixel[1]) << 8 | u32::from(pixel[2]);
+        }
+        let cpu_work = raster_time + copy_start.elapsed();
+        buffer.present().map_err(present)?;
+        Ok((FramePresentation::Submitted, cpu_work))
+    }
+
     /// Updates the timing reported to the window host.
     pub fn record_frame_timing(&mut self, interval: Duration, cpu_time: Duration) {
         self.cpu.record_frame_timing(interval, cpu_time);
@@ -58,13 +82,8 @@ impl FrameRenderer for CpuWindowRenderer {
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
     ) -> Result<FramePresentation, Self::Error> {
-        self.cpu.render(frame, fonts)?;
-        let mut buffer = self.surface.buffer_mut().map_err(present)?;
-        for (dst, pixel) in buffer.iter_mut().zip(self.cpu.rgba().chunks_exact(4)) {
-            *dst = u32::from(pixel[0]) << 16 | u32::from(pixel[1]) << 8 | u32::from(pixel[2]);
-        }
-        buffer.present().map_err(present)?;
-        Ok(FramePresentation::Submitted)
+        self.present_frame_timed(frame, fonts)
+            .map(|(presentation, _)| presentation)
     }
 
     fn capture(

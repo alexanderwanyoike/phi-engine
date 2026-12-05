@@ -1,5 +1,6 @@
 //! The backend-independent frame description, extraction and renderer interface.
 
+mod bloom;
 mod camera_2d_desc;
 mod camera_3d_desc;
 mod display_patch;
@@ -27,6 +28,7 @@ mod ui_overlay_desc;
 mod window_mode;
 mod with_frame;
 
+pub use bloom::{BLOOM_FILTER_RADIUS, FULL_BLOOM_FIRST_MIP_DIVISOR, FULL_BLOOM_MIP_COUNT};
 pub use camera_2d_desc::Camera2DDesc;
 pub use camera_3d_desc::Camera3DDesc;
 pub use display_patch::DisplayPatch;

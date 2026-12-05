@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 
 interface FallbackProbe {
@@ -31,6 +32,60 @@ test.use({
   },
 });
 
+const permitFullProbe = (page: Page): Promise<void> =>
+  page.evaluate(async () => {
+    interface AdapterOptions {
+      powerPreference: 'high-performance';
+    }
+    const { gpu } = navigator as Navigator & {
+      gpu?: { requestAdapter(options: AdapterOptions): Promise<object | null> };
+    };
+    if (!gpu) throw new Error('Chromium must provide WebGPU for this test.');
+    const request = gpu.requestAdapter.bind(gpu);
+    if (!(await request({ powerPreference: 'high-performance' }))) {
+      throw new Error('Chromium must provide a WebGPU adapter for this test.');
+    }
+    let isLoaderProbe = true;
+    Object.defineProperty(gpu, 'requestAdapter', {
+      value: (options: AdapterOptions) => {
+        if (!isLoaderProbe) return request(options);
+        isLoaderProbe = false;
+        // The loader rejects software adapters. The engine still needs a real device to draw.
+        return Promise.resolve({ info: { isFallbackAdapter: false } });
+      },
+    });
+  });
+
+test('the saved Linux setting starts the packaged Full engine', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (X11; Linux x86_64)' });
+  });
+  const wasm: string[] = [];
+  page.on('response', (response) => {
+    const { pathname } = new URL(response.url());
+    if (pathname.endsWith('.wasm') && response.ok()) wasm.push(pathname);
+  });
+  await page.goto('/build/index.html');
+  await page.getByRole('checkbox', { name: 'Enable WebGPU' }).check();
+  await page.reload();
+  await permitFullProbe(page);
+  await page.getByRole('button', { name: 'Play' }).click();
+
+  const canvas = page.locator('canvas');
+  await expect(canvas).toBeFocused({ timeout: 30_000 });
+  expect(
+    await canvas.evaluate((element: HTMLCanvasElement) => {
+      const getContext = Reflect.get(element, 'getContext') as (
+        this: HTMLCanvasElement,
+        kind: string,
+      ) => unknown;
+      return getContext.call(element, 'webgpu') !== null;
+    }),
+  ).toBe(true);
+  await expect(page.getByRole('alert')).toBeHidden();
+  expect(wasm).toEqual(['/build/full/phi_web_bg.wasm']);
+});
+
 test('a lost first WebGPU frame starts the packaged Standard engine in a new canvas', async ({
   page,
 }) => {
@@ -46,15 +101,11 @@ test('a lost first WebGPU frame starts the packaged Standard engine in a new can
   });
   await page.goto('/build/index.html?level=full');
 
-  await page.evaluate(async () => {
+  await permitFullProbe(page);
+  await page.evaluate(() => {
     const globals = globalThis as typeof globalThis & BrowserGlobals;
-    const { gpu } = navigator as Navigator & {
-      gpu?: { requestAdapter(options: { powerPreference: 'high-performance' }): Promise<unknown> };
-    };
     const prototype = globals.GPUCanvasContext?.prototype;
-    if (!prototype || !(await gpu?.requestAdapter({ powerPreference: 'high-performance' }))) {
-      throw new Error('Chromium must provide a WebGPU adapter for this test.');
-    }
+    if (!prototype) throw new Error('Chromium must provide a WebGPU canvas for this test.');
 
     const probe: FallbackProbe = {
       failedCanvas: null,

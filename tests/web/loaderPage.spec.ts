@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
 import { devices } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { FEWEST_COLOURS } from './lampwardenSteps';
+import { colourCount, decodePng } from './pngPixels';
 
 const LOADER = '/build/index.html';
 
@@ -110,8 +112,70 @@ test('before Play, the page shows the screenshot, Play and the controls, and loa
     '/build/index.html',
     '/build/loader.css',
     '/build/loader.js',
+    '/build/render-level.js',
     '/build/screenshot.webp',
   ]);
+});
+
+test('a Linux player can save the WebGPU setting', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (X11; Linux x86_64)' });
+  });
+  await page.goto(LOADER);
+  const webGpu = page.getByRole('checkbox', { name: 'Enable WebGPU' });
+  await expect(webGpu).toBeVisible();
+  await expect(webGpu).not.toBeChecked();
+
+  await webGpu.check();
+  await page.reload();
+  await expect(webGpu).toBeChecked();
+
+  await webGpu.uncheck();
+  await page.reload();
+  await expect(webGpu).not.toBeChecked();
+});
+
+test('the packaged Basic setting selects Basic before downloading an engine', async ({ page }) => {
+  await page.route('**/build/index.html*', async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    await route.fulfill({
+      response,
+      body: body.replace('data-render-level="auto"', 'data-render-level="basic"'),
+    });
+  });
+  await page.route('**/build/game/phi.toml', async (route) => {
+    const response = await route.fetch();
+    const manifest = await response.text();
+    await route.fulfill({ response, body: `${manifest}\n[render]\nlevel = "basic"\n` });
+  });
+  const requested: string[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith('.wasm')) requested.push(path);
+  });
+  await countSteps(page);
+  await page.goto(`${LOADER}?play&level=standard`);
+
+  await expectGameRuns(page);
+  expect(requested).toEqual(['/build/basic/phi_web_bg.wasm']);
+});
+
+test('the loader displays a Standard frame', async ({ page }) => {
+  const wasm: string[] = [];
+  page.on('response', (response) => {
+    const path = new URL(response.url()).pathname;
+    if (path.endsWith('.wasm') && response.ok()) wasm.push(path);
+  });
+  await countSteps(page);
+  await page.goto(`${LOADER}?play&level=standard`);
+  await expectGameRuns(page);
+
+  const canvas = page.locator('canvas');
+  await expect(canvas).toBeFocused();
+  const picture = await decodePng(page, await canvas.screenshot());
+  expect(colourCount(picture)).toBeGreaterThanOrEqual(FEWEST_COLOURS);
+  expect(wasm).toEqual(['/build/phi_web_bg.wasm']);
 });
 
 test('with ?play in the URL, the game starts with no Play selection and the focus on the canvas', async ({

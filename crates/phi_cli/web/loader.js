@@ -1,3 +1,5 @@
+import { browserRenderLevels, isDesktopLinux } from './render-level.js';
+
 /** @typedef {import('./phi_web.js').ErrorKind} ErrorKind */
 /** @typedef {import('./phi_web.js').GameError} GameError */
 /** @typedef {import('./phi_web.js').GameHandle} GameHandle */
@@ -12,6 +14,7 @@
 const GAME_FOLDER = 'game/';
 const ENGINE_BINDINGS = 'phi_web.js';
 const ENGINE_FILE = 'phi_web_bg.wasm';
+const WEBGPU_SETTING = 'phi.enableWebGpu';
 /** The page runs these in order, before the start, because the policy forbids eval. */
 const SCRIPT_FILES = [`${GAME_FOLDER}shim.js`, `${GAME_FOLDER}scripts.js`];
 
@@ -50,6 +53,8 @@ const page = {
   canvas: byId('game', HTMLCanvasElement),
   start: byId('start', HTMLElement),
   play: byId('play', HTMLButtonElement),
+  webGpuSetting: byId('webgpu-setting', HTMLLabelElement),
+  webGpu: byId('webgpu', HTMLInputElement),
   controls: byId('controls', HTMLTableElement),
   noPointer: byId('no-pointer', HTMLParagraphElement),
   loading: byId('loading', HTMLElement),
@@ -344,7 +349,6 @@ const replaceCanvas = () => {
 };
 
 const loadAndStart = async () => {
-  const { browserRenderLevels } = await import('./render-level.js');
   const sizes = new Map((await listedFiles()).map(({ path, size }) => [path, size]));
   const scenePaths = [...sizes.keys()].filter(
     (path) => path.startsWith(GAME_FOLDER) && path.endsWith('.scene.json'),
@@ -354,7 +358,11 @@ const loadAndStart = async () => {
     (total, path) => total + (sizes.get(path) ?? 0),
     0,
   );
-  const levels = browserRenderLevels(new URLSearchParams(window.location.search));
+  const levels = browserRenderLevels(
+    new URLSearchParams(window.location.search),
+    page.start.dataset.renderLevel ?? null,
+    page.webGpu.checked,
+  );
   /** @type {GameFiles | undefined} */
   let shared;
   let lastError = gameError('no-graphics', 'No renderer could start.');
@@ -395,6 +403,22 @@ const play = () => {
   loadAndStart().catch((error) => showError(asGameError(error)));
 };
 
+const desktopLinux = isDesktopLinux(navigator.userAgent);
+if (desktopLinux) {
+  try {
+    page.webGpu.checked = localStorage.getItem(WEBGPU_SETTING) === 'true';
+  } catch (error) {
+    console.warn('The WebGPU setting could not be read.', error);
+  }
+  page.webGpu.addEventListener('change', () => {
+    try {
+      localStorage.setItem(WEBGPU_SETTING, String(page.webGpu.checked));
+    } catch (error) {
+      console.warn('The WebGPU setting could not be saved.', error);
+    }
+  });
+}
+
 page.reload.addEventListener('click', () => window.location.reload());
 if (!window.matchMedia('(any-pointer: fine)').matches) {
   page.controls.hidden = true;
@@ -404,5 +428,6 @@ if (!window.matchMedia('(any-pointer: fine)').matches) {
   play();
 } else {
   page.play.hidden = false;
+  page.webGpuSetting.hidden = !desktopLinux;
   page.play.addEventListener('click', play, { once: true });
 }
