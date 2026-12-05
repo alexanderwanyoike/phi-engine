@@ -8,6 +8,4 @@ pub struct Camera2DDesc {
     pub half_height: f32,
     /// The background of a frame with no meshes.
     pub clear_color: Color,
-    /// Draw the arena grid behind the sprites when the frame has no meshes.
-    pub show_grid: bool,
 }

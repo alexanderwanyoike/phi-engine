@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 use crate::Environment;
 
 /// The version of the scene files that this version of Phi reads and writes.
-pub(crate) const SCENE_VERSION: u32 = 2;
+pub(crate) const SCENE_VERSION: u32 = 3;
 
 /// The look of each version 1 scene: the sky and the ambient light that a scene with no values
 /// got, and the glow and the fog that the shaders added to each scene.
@@ -36,6 +36,9 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
     if version < 2 {
         version_1_to_2(scene);
     }
+    if version < 3 {
+        version_2_to_3(scene);
+    }
     Ok(())
 }
 
@@ -59,4 +62,36 @@ fn version_1_to_2(scene: &mut Map<String, Value>) {
     }
     scene.insert("environment".to_owned(), Value::Object(environment));
     scene.insert("version".to_owned(), Value::from(2_u32));
+}
+
+/// Version 3 removes the camera's procedural arena grid. Games supply their own grid.
+fn version_2_to_3(scene: &mut Map<String, Value>) {
+    if let Some(Value::Object(camera)) = scene.get_mut("camera2d") {
+        camera.remove("show_grid");
+    }
+    scene.insert("version".to_owned(), Value::from(3_u32));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn upgrading_the_scene_json_removes_only_the_old_grid_field() {
+        for version in [1, 2] {
+            for enabled in [true, false] {
+                let mut scene = serde_json::json!({
+                    "version": version,
+                    "camera2d": {"half_height": 8.0, "show_grid": enabled}
+                });
+                upgrade_scene(&mut scene).expect("upgrade old scene");
+                assert_eq!(
+                    scene["camera2d"],
+                    serde_json::json!({"half_height": 8.0}),
+                    "version {version}, grid enabled {enabled}"
+                );
+                assert_eq!(scene["version"], 3);
+            }
+        }
+    }
 }

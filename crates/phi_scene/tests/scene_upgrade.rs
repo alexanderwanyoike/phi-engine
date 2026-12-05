@@ -1,4 +1,4 @@
-//! Tests how an old scene file gets the environment of version 2.
+//! Tests how old scene files upgrade to the current version.
 
 use phi_core::Color;
 use phi_scene::{Environment, SceneDocument};
@@ -40,7 +40,7 @@ fn a_version_1_scene_moves_its_sky_and_its_ambient_light_into_the_environment() 
     .unwrap();
 
     let (fog_color, fog_density) = version_1_fog();
-    assert_eq!(scene.version, 2);
+    assert_eq!(scene.version, 3);
     assert_eq!(
         scene.environment,
         Environment {
@@ -108,18 +108,18 @@ fn an_exported_scene_loads_again_with_the_same_environment() {
     let text = serde_json::to_string(&scene).unwrap();
     let loaded: SceneDocument = serde_json::from_str(&text).unwrap();
 
-    assert_eq!(loaded.version, 2);
+    assert_eq!(loaded.version, 3);
     assert_eq!(loaded.environment, scene.environment);
 }
 
 #[test]
 fn a_scene_from_a_later_version_of_phi_is_an_error() {
-    let error = serde_json::from_str::<SceneDocument>(r#"{ "version": 3 }"#)
+    let error = serde_json::from_str::<SceneDocument>(r#"{ "version": 4 }"#)
         .unwrap_err()
         .to_string();
 
     assert!(
-        error.contains("version 3") && error.contains("version 2"),
+        error.contains("version 4") && error.contains("version 3"),
         "{error}"
     );
 }
@@ -174,4 +174,40 @@ fn a_version_2_scene_with_the_ambient_light_in_its_sun_is_an_error() {
     .to_string();
 
     assert!(error.contains("sky_ambient"), "{error}");
+}
+
+fn assert_legacy_grid_is_removed(enabled: bool) {
+    let old = serde_json::json!({
+        "version": 2,
+        "camera2d": {
+            "position": [2.0, 3.0],
+            "half_height": 8.0,
+            "clear_color": {"r": 0.1, "g": 0.2, "b": 0.3, "a": 1.0},
+            "show_grid": enabled
+        }
+    });
+    let scene: SceneDocument = serde_json::from_value(old).expect("load the old scene");
+    let upgraded = serde_json::to_value(&scene).expect("save the upgraded scene");
+
+    assert!(
+        upgraded["camera2d"].get("show_grid").is_none(),
+        "the old camera grid field must be removed"
+    );
+    assert_eq!(scene.version, 3);
+    assert_eq!(
+        upgraded["camera2d"]["position"],
+        serde_json::json!([2.0, 3.0])
+    );
+    assert_eq!(scene.camera2d.half_height, 8.0);
+    assert_eq!(scene.camera2d.clear_color, Color::rgb(0.1, 0.2, 0.3));
+}
+
+#[test]
+fn a_version_2_scene_removes_the_enabled_grid() {
+    assert_legacy_grid_is_removed(true);
+}
+
+#[test]
+fn a_version_2_scene_removes_the_disabled_grid() {
+    assert_legacy_grid_is_removed(false);
 }
