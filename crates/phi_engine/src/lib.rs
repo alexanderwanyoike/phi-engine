@@ -138,7 +138,7 @@ pub mod prelude {
     pub use phi_scene::{
         Camera2D, Camera3D, DirectionalLight, Material3D, Mesh3D, MeshShape3D, PointLight,
         PostProcessPatch, PostProcessSettings, SceneCommand, SceneDocument, ScenePlugin,
-        ScriptAttachment, ScriptComponents, Shape2D, Sprite2D,
+        ScriptAttachment, ScriptComponents, Shape2D, Sprite2D, Tonemap,
     };
     pub use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 }
