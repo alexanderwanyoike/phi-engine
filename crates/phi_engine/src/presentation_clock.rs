@@ -77,6 +77,25 @@ mod tests {
     }
 
     #[test]
+    fn restoring_a_window_does_not_count_the_hidden_interval() {
+        let start = Instant::now();
+        let at = |millis| start + Duration::from_millis(millis);
+        let mut clock = PresentationClock::default();
+        clock.sample(FramePresentation::Submitted, at(0), at(2));
+        clock.sample(FramePresentation::Submitted, at(16), at(18));
+
+        clock.reset();
+        assert_eq!(
+            clock.sample(FramePresentation::Submitted, at(10_000), at(10_002)),
+            Some((Duration::ZERO, Duration::from_millis(2)))
+        );
+        assert_eq!(
+            clock.sample(FramePresentation::Submitted, at(10_024), at(10_026)),
+            Some((Duration::from_millis(24), Duration::from_millis(2)))
+        );
+    }
+
+    #[test]
     fn skipped_frames_do_not_replace_the_last_presentation() {
         let start = Instant::now();
         let at = |millis| start + Duration::from_millis(millis);

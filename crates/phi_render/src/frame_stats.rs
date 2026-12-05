@@ -60,6 +60,18 @@ mod tests {
     }
 
     #[test]
+    fn the_first_frame_after_restore_keeps_the_last_measured_rate() {
+        let mut stats = FrameStats::new(RenderInfo {
+            level: RenderLevel::Standard,
+            adapter: "Test GPU".to_owned(),
+        });
+        stats.record_timing(Duration::from_millis(20), Duration::from_millis(2));
+        stats.record_timing(Duration::ZERO, Duration::from_millis(3));
+        assert_eq!(stats.fps, 50.0);
+        assert_eq!(stats.cpu_frame_ms, 3.0);
+    }
+
+    #[test]
     fn timing_uses_the_frame_interval_and_cpu_work_not_game_time() {
         let mut stats = FrameStats::new(RenderInfo {
             level: RenderLevel::Standard,

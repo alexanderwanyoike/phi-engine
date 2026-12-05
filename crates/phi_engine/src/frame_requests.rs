@@ -87,10 +87,10 @@ mod tests {
     fn a_window_that_becomes_visible_again_gets_one_frame_request() {
         let window = CountingWindow::default();
         let mut frames = FrameRequests::default();
-        frames.set_visible(false, &window);
+        assert!(!frames.set_visible(false, &window));
         frames.next_frame(&window);
 
-        frames.set_visible(true, &window);
+        assert!(frames.set_visible(true, &window));
 
         assert_eq!(window.requests.get(), 1);
     }
@@ -128,8 +128,8 @@ mod tests {
         let mut frames = FrameRequests::default();
         frames.set_size(0, 0, &window);
 
-        frames.set_size(1280, 800, &window);
-        frames.set_size(1280, 800, &window);
+        assert!(frames.set_size(1280, 800, &window));
+        assert!(!frames.set_size(1280, 800, &window));
 
         assert_eq!(window.requests.get(), 1);
     }
