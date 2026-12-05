@@ -190,6 +190,8 @@ Version 1 scene files kept the sky colours in `camera3d` and the ambient light i
 
 `WindowedRenderer::capture` draws a `FrameDesc` into a texture of the window size, and reads the texture back from the GPU as a PNG file, as `HeadlessRenderer::render_to_png_bytes` does. A browser screenshot of a GPU canvas is not reliable, so the `capture()` test hook of `phi_web` uses it. In a browser, the GPU copy is ready at the submit of a later frame, so the function gives the file to a callback. The readback (`readback.rs`) takes 8-bit RGBA and BGRA frames, and gives RGBA pixels.
 
+RPC and MCP capture requests release the cached renderer when wgpu reports a lost device. Phi creates another renderer with the requested level and retries the capture once. This follows the device resource recovery order in [the Microsoft guide to device loss](https://learn.microsoft.com/en-us/windows/uwp/gaming/handling-device-lost-scenarios).
+
 ## Frame Work on the Web
 
 The frame work is the CPU time and the GPU time of one frame. The interval between two frames is not the frame work, because the display limits it. On a 144 Hz display, each interval is a multiple of 6.94 ms. Thus a frame with 14 ms of work shows for 20.8 ms (3 refreshes).
