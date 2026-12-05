@@ -324,9 +324,9 @@ fn tool_definitions() -> Value {
                     "msaa": { "type": "integer", "enum": [1, 4] },
                     "fxaa": { "type": "boolean" },
                     "shadow_quality": { "type": "string", "enum": ["off", "low", "high"] },
-                    "shadow_atlas_size": { "type": "integer", "minimum": 0, "maximum": u32::MAX, "description": "Size in pixels. Zero selects the level default." },
-                    "max_shadowed_point_lights": { "type": "integer", "minimum": 0, "maximum": u32::MAX, "description": "Zero selects the level default." },
-                    "max_shadowed_spot_lights": { "type": "integer", "minimum": 0, "maximum": u32::MAX, "description": "Zero selects the level default." },
+                    "shadow_atlas_size": { "type": "integer", "enum": [0, 256, 512, 1024, 2048, 4096], "description": "Size in pixels. Zero selects the level default." },
+                    "max_shadowed_point_lights": { "type": "integer", "minimum": 0, "maximum": 8, "description": "Zero selects the level default." },
+                    "max_shadowed_spot_lights": { "type": "integer", "minimum": 0, "maximum": 8, "description": "Zero selects the level default." },
                     "ambient_occlusion": { "type": "string", "enum": ["off", "low", "medium", "high", "ultra"] }
                 },
                 "additionalProperties": false
@@ -455,12 +455,12 @@ mod tests {
             7
         );
         assert_eq!(set["inputSchema"]["additionalProperties"], false);
-        for field in [
-            "shadow_atlas_size",
-            "max_shadowed_point_lights",
-            "max_shadowed_spot_lights",
-        ] {
-            assert_eq!(set["inputSchema"]["properties"][field]["maximum"], u32::MAX);
+        assert_eq!(
+            set["inputSchema"]["properties"]["shadow_atlas_size"]["enum"],
+            json!([0, 256, 512, 1024, 2048, 4096])
+        );
+        for field in ["max_shadowed_point_lights", "max_shadowed_spot_lights"] {
+            assert_eq!(set["inputSchema"]["properties"][field]["maximum"], 8);
         }
     }
 

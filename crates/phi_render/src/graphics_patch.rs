@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{AmbientOcclusion, GraphicsSettings, Msaa, ShadowQuality};
+use crate::{
+    AmbientOcclusion, GraphicsSettings, Msaa, ShadowAtlasSize, ShadowQuality, ShadowedLightLimit,
+};
 
 /// Changes only the specified graphics settings.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -13,11 +15,11 @@ pub struct GraphicsPatch {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shadow_quality: Option<ShadowQuality>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub shadow_atlas_size: Option<u32>,
+    pub shadow_atlas_size: Option<ShadowAtlasSize>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub max_shadowed_point_lights: Option<u32>,
+    pub max_shadowed_point_lights: Option<ShadowedLightLimit>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub max_shadowed_spot_lights: Option<u32>,
+    pub max_shadowed_spot_lights: Option<ShadowedLightLimit>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ambient_occlusion: Option<AmbientOcclusion>,
 }

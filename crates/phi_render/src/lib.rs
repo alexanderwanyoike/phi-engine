@@ -24,6 +24,7 @@ mod render_info;
 mod render_level;
 mod render_plugin;
 mod render_settings;
+mod shadow_settings;
 mod sprite_desc;
 mod sprite_shading;
 mod sun_desc;
@@ -58,6 +59,9 @@ pub use render_info::RenderInfo;
 pub use render_level::{choose_level, Platform, Probe, RenderLevel};
 pub use render_plugin::RenderPlugin;
 pub use render_settings::{ParseRenderPreferenceError, RenderPreference, RenderSettings};
+pub use shadow_settings::{
+    InvalidShadowAtlasSize, InvalidShadowedLightLimit, ShadowAtlasSize, ShadowedLightLimit,
+};
 pub use sprite_desc::SpriteDesc;
 pub use sprite_shading::{SPRITE_HOT_CORE_EMISSIVE_BOOST, SPRITE_HOT_CORE_SCALE};
 pub use sun_desc::SunDesc;

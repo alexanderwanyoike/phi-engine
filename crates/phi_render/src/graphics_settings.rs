@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::Msaa;
+use crate::{Msaa, ShadowAtlasSize, ShadowedLightLimit};
 
 /// The quality settings of a game. Individual render effects use these settings
 /// when their renderer support is available.
@@ -11,11 +11,11 @@ pub struct GraphicsSettings {
     pub fxaa: bool,
     pub shadow_quality: ShadowQuality,
     /// Zero selects the default size for the rendering level.
-    pub shadow_atlas_size: u32,
+    pub shadow_atlas_size: ShadowAtlasSize,
     /// Zero selects the default limit for the rendering level.
-    pub max_shadowed_point_lights: u32,
+    pub max_shadowed_point_lights: ShadowedLightLimit,
     /// Zero selects the default limit for the rendering level.
-    pub max_shadowed_spot_lights: u32,
+    pub max_shadowed_spot_lights: ShadowedLightLimit,
     pub ambient_occlusion: AmbientOcclusion,
 }
 
