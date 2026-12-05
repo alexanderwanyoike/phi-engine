@@ -397,6 +397,21 @@ mod tests {
     }
 
     #[test]
+    fn the_post_process_tool_lists_tonemap_choices() {
+        let tools = tool_definitions();
+        let tool = tools
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == "render_set_post_process")
+            .unwrap();
+        assert_eq!(
+            tool["inputSchema"]["properties"]["tonemap"]["enum"],
+            json!(["aces", "pbr_neutral", "tony_mc_mapface"])
+        );
+    }
+
+    #[test]
     fn the_display_tool_changes_the_display_settings() {
         assert_eq!(
             map_tool_to_rpc_method("render_set_display"),
