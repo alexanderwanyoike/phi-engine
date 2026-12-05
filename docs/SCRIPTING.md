@@ -90,7 +90,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 
 | Module | Exports |
 | :--- | :--- |
-| `phi-engine/scene` | `Component`, `Entity`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight` and their types, such as `EntityBlueprint`, `SceneAccessor` and `SceneService` |
+| `phi-engine/scene` | `Component`, `Entity`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and their types, such as `EntityBlueprint`, `SceneAccessor` and `SceneService` |
 | `phi-engine/math` | `Vector2`, `Vector3`, `Color` |
 | `phi-engine/game` | `Game`, `Time` and the type `PauseReason` |
 | `phi-engine/input` | `Input` and the type `InputDevice` |
@@ -313,3 +313,30 @@ If a script changes any value of the entity, the scripts send all its data. This
 1. Add the field to the data types, `addWorldEntity()` and `serializeEntity()` in `sdk/runtime/PhiRuntime.ts`, and to `bridge.rs`. If a blueprint can set the field, make sure that `spawn()` copies it.
 2. Add the field to `sdk/runtime/EntityValues.ts`.
 3. Add it to `EntityChanger.ts` and to `fields()` in `entity_sync.rs`. Use the same order in both files. The test changes each field separately. It checks only the data from the scripts to Rust, so also test the data from Rust to the scripts.
+
+
+## Spot Lights
+
+A script can add a spot light to a scene. A spot light points along its local negative Z axis. The two cone half-angles are in radians. Its range is in world units.
+
+```ts
+import { Color } from "phi-engine/math";
+import { Scene } from "phi-engine/scene";
+
+const light = Scene.spawn({
+  name: "Lamp",
+  transform3d: { y: 3, rotX: -Math.PI / 2 },
+  spotLight: {
+    color: Color.WHITE,
+    intensity: 8,
+    range: 6,
+    innerAngle: 0.25,
+    outerAngle: 0.5,
+  },
+});
+if (light.spotLight) {
+  light.spotLight.range = 8;
+}
+```
+
+A component can also read and change `this.spotLight`. The `shadows` field defaults to false; shadows arrive in a later card.
