@@ -209,8 +209,8 @@ impl PointLight {
 
 /// Live-tunable HDR bloom and UE4-inspired color grading settings shared by 2D and 3D passes.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct PostProcessSettings {
-    #[serde(default)]
     pub tonemap: crate::Tonemap,
     pub bloom_enabled: bool,
     pub bloom_threshold: f32,
