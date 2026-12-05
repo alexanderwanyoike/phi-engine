@@ -71,6 +71,11 @@ jobs:
       # The example scripts import phi-engine from the root node_modules.
       - name: Install the workspace packages
         run: yarn install --frozen-lockfile
+      - name: Check the frame interface without GPU dependencies
+        run: |
+          scripts/check-render-dependencies.sh
+          cargo build --locked -p phi_render
+          cargo build --locked -p phi_render_cpu
       - name: Clippy (strict)
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       # The web job does not compile tests, so this finds test code that needs the live tools.
@@ -89,9 +94,50 @@ jobs:
       - name: Clippy and tests of phi with the engine files (strict)
         run: |
           mkdir -p crates/phi_cli/web-engine
-          cp crates/phi_cli/tests/fixtures/web_engine/* crates/phi_cli/web-engine/
+          cp -r crates/phi_cli/tests/fixtures/web_engine/. crates/phi_cli/web-engine/
           cargo clippy -p phi_cli --all-targets --locked --features prebuilt-web-engine -- -D warnings
           cargo test -p phi_cli --locked --features prebuilt-web-engine
+
+  render-screenshots:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    name: Render screenshots (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.97.1
+      - name: Install Linux rendering dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libudev-dev mesa-vulkan-drivers pkg-config
+          driver=$(find /usr/share/vulkan/icd.d -maxdepth 1 -name 'lvp_icd*.json' -type f -print -quit)
+          test -n "$driver"
+          {
+            echo "VK_DRIVER_FILES=$driver"
+            echo "WGPU_BACKEND=vulkan"
+            echo "PHI_SCREENSHOT_REQUIRE_LAVAPIPE=1"
+          } >> "$GITHUB_ENV"
+      - name: Build the desktop workspace
+        if: runner.os != 'Linux'
+        run: cargo build --workspace --locked
+      - name: Compare 2D and 3D screenshots
+        env:
+          PHI_SCREENSHOT_DIR: ${{ runner.temp }}/render-screenshots
+        run: cargo test --locked -p phi_render_wgpu --lib screenshot_tests -- --nocapture --test-threads=1
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-screenshots-${{ matrix.os }}
+          path: ${{ runner.temp }}/render-screenshots
+          if-no-files-found: error
 
   typescript:
     needs: changes
@@ -137,7 +183,7 @@ jobs:
         # The engine crates that build for the browser, without the live tools of phi_engine.
         run: >-
           cargo build --locked --target wasm32-unknown-unknown --no-default-features
-          -p phi_core -p phi_scene -p phi_input -p phi_audio -p phi_render -p phi_script -p phi_engine
+          -p phi_core -p phi_scene -p phi_input -p phi_audio -p phi_render -p phi_render_wgpu -p phi_script -p phi_engine -p phi_web --features phi_web/webgl
       - name: Clippy for WebAssembly (strict, with the web rules)
         if: needs.changes.outputs.code == 'true'
         run: scripts/clippy-web.sh
@@ -233,7 +279,7 @@ jobs:
     # Each branch requires its own check, so a result for dev cannot approve a merge into main.
     name: ci-result-${{ github.base_ref }}
     if: always()
-    needs: [changes, release-source, check-and-test, typescript, web, workflows, hud-frame-time, release-build, npm-package]
+    needs: [changes, release-source, check-and-test, render-screenshots, typescript, web, workflows, hud-frame-time, release-build, npm-package]
     runs-on: ubuntu-latest
     steps:
       - name: Check all results
@@ -243,6 +289,7 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           SOURCE: ${{ needs.release-source.result }}
           TESTS: ${{ needs.check-and-test.result }}
+          RENDER_SCREENSHOTS: ${{ needs.render-screenshots.result }}
           TYPESCRIPT: ${{ needs.typescript.result }}
           WEB: ${{ needs.web.result }}
           WORKFLOWS: ${{ needs.workflows.result }}
@@ -268,6 +315,7 @@ jobs:
             *) echo "::error::The code change result is missing."; exit 1 ;;
           esac
           expect check-and-test "$TESTS" "$code_job"
+          expect render-screenshots "$RENDER_SCREENSHOTS" "$code_job"
           expect typescript "$TYPESCRIPT" "$code_job"
           expect web "$WEB" success
           expect workflows "$WORKFLOWS" "$code_job"

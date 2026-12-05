@@ -7,8 +7,7 @@ use glam::{Mat3, Vec3};
 use crate::mesh_gen::primitive_bounds;
 use crate::{MeshInstanceDesc, PointLightDesc};
 
-/// The 3D pass sends this many point lights of a frame to the GPU, so that an 8-bit index
-/// can name each one.
+/// The 3D pass uses at most this many point lights per frame so an 8-bit index can name each one.
 pub const MAX_FRAME_POINT_LIGHTS: usize = 256;
 const _: () = assert!(MAX_FRAME_POINT_LIGHTS <= 1 << u8::BITS);
 

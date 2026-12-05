@@ -45,6 +45,8 @@ pub enum WebBuildError {
     NoEngineSource { root: PathBuf },
     #[error("{} gives no wasm-bindgen version: {reason}", path.display())]
     NoWasmBindgenVersion { path: PathBuf, reason: String },
+    #[error("could not read the target directory from cargo metadata: {0}")]
+    CargoMetadata(#[source] serde_json::Error),
     #[error("cargo gave a message that is not JSON: {0}")]
     CargoMessage(#[source] serde_json::Error),
     #[error("cargo made no phi_web .wasm file")]

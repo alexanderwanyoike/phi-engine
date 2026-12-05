@@ -26,6 +26,7 @@ pub fn map_tool_to_rpc_method(tool_name: &str) -> Option<&'static str> {
         "render_set_environment" => Some("render.environment"),
         "render_set_display" => Some("render.set_display"),
         "render_level" => Some("render.level"),
+        "render_stats" => Some("render.stats"),
         "render_capture_viewport" => Some("render.capture"),
         "playtest_inject_input" => Some("playtest.input"),
         "playtest_step_frames" => Some("playtest.step"),
@@ -315,8 +316,17 @@ fn tool_definitions() -> Value {
             }
         },
         {
+            "name": "render_stats",
+            "description": "Get the current fps, CPU frame time, rendering level, GPU adapter and pipeline count.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+            }
+        },
+        {
             "name": "render_capture_viewport",
-            "description": "Render the live 2D/3D scene through the wgpu HDR + Bloom + Color Grading pipeline to a PNG file in the .phi/captures folder of the project.",
+            "description": "Render the live scene to a PNG file in the project's .phi/captures folder.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -372,6 +382,19 @@ mod tests {
     use super::*;
     use phi_input::InputPlugin;
     use phi_scene::ScenePlugin;
+
+    #[test]
+    fn render_stats_tool_uses_the_rpc_method() {
+        assert_eq!(map_tool_to_rpc_method("render_stats"), Some("render.stats"));
+        let tools = tool_definitions();
+        let tool = tools
+            .as_array()
+            .expect("tool list")
+            .iter()
+            .find(|tool| tool["name"] == "render_stats")
+            .expect("tools/list has render_stats");
+        assert_eq!(tool["inputSchema"]["properties"], json!({}));
+    }
 
     #[test]
     fn the_display_tool_changes_the_display_settings() {
