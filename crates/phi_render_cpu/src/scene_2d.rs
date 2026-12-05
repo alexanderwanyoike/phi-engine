@@ -1,7 +1,7 @@
 use std::f32::consts::FRAC_1_SQRT_2;
 
 use phi_core::{Vec2, Vec3};
-use phi_render::{FrameDesc, SpriteDesc};
+use phi_render::{FrameDesc, SpriteDesc, SPRITE_HOT_CORE_EMISSIVE_BOOST, SPRITE_HOT_CORE_SCALE};
 use phi_scene::Shape2D;
 use tiny_skia::{FillRule, Mask, Path, PathBuilder, Point, Rect, Transform};
 
@@ -74,7 +74,8 @@ fn draw_sprite(
     mask.fill_path(&path, FillRule::EvenOdd, true, transform);
     let emissive = sprite.emissive;
     let base = Vec3::from(sprite.color.to_rgb_array()) * emissive;
-    let hot = base * 1.25 + Vec3::splat(0.35 * (emissive - 1.0).max(0.0));
+    let hot = base * SPRITE_HOT_CORE_SCALE
+        + Vec3::splat(SPRITE_HOT_CORE_EMISSIVE_BOOST * (emissive - 1.0).max(0.0));
     for y in 0..height {
         for x in 0..width {
             let mut point = Point::from_xy(x as f32 + 0.5, y as f32 + 0.5);
