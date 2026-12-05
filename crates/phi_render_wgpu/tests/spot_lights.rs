@@ -76,3 +76,30 @@ fn a_mesh_receives_both_point_and_spot_lights() {
         frame.spot_lights.push(spot);
     }
 }
+
+#[test]
+fn spots_that_face_away_do_not_hide_the_light_reaching_a_mesh() {
+    use phi_core::{Mat4, Vec3};
+    use phi_render::MAX_MESH_LIGHTS;
+    let mut frame = spot_scene::frame(6.0);
+    frame.meshes[0].transform = Mat4::from_scale(Vec3::new(2.0, 1.0, 2.0));
+    let reaching = frame.spot_lights[0];
+    let mut away = reaching;
+    away.direction = Vec3::Y;
+    let mut blocked = frame.clone();
+    blocked.spot_lights = vec![away; MAX_MESH_LIGHTS];
+    blocked.spot_lights.push(reaching);
+
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_level(SIDE, SIDE, Some(level)).unwrap();
+        assert_eq!(renderer.caps().level, level);
+        let expected = renderer.render_to_rgba8(&frame, None).unwrap();
+        let actual = renderer.render_to_rgba8(&blocked, None).unwrap();
+        let center = ((SIDE / 2 * SIDE + SIDE / 2) * 4) as usize;
+        assert!(expected[center] > 100, "{level:?}: the mesh is lit");
+        assert!(
+            expected == actual,
+            "{level:?}: unlit spots must not hide the reaching spot"
+        );
+    }
+}
