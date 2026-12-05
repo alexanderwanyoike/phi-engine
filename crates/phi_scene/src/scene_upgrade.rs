@@ -1,7 +1,7 @@
 use phi_core::Color;
 use serde_json::{Map, Value};
 
-use crate::Environment;
+use crate::{Environment, PostProcessSettings, Tonemap};
 
 /// The version of the scene files that this version of Phi reads and writes.
 pub(crate) const SCENE_VERSION: u32 = 4;
@@ -77,7 +77,14 @@ fn version_2_to_3(scene: &mut Map<String, Value>) {
 
 /// Version 4 adds the tone map choice without changing the look of older scenes.
 fn version_3_to_4(scene: &mut Map<String, Value>) {
-    if let Some(Value::Object(post)) = scene.get_mut("post_process") {
+    let post = scene.entry("post_process".to_owned()).or_insert_with(|| {
+        serde_json::to_value(PostProcessSettings {
+            tonemap: Tonemap::Aces,
+            ..Default::default()
+        })
+        .expect("post-process settings are a JSON object")
+    });
+    if let Value::Object(post) = post {
         post.entry("tonemap").or_insert_with(|| Value::from("aces"));
     }
     scene.insert("version".to_owned(), Value::from(4_u32));
