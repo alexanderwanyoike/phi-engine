@@ -209,3 +209,30 @@ fn the_graphics_table_of_phi_toml_gives_the_graphics_settings_of_the_game() {
         })
     );
 }
+
+#[test]
+fn a_game_with_an_invalid_msaa_count_is_rejected() {
+    let manifest = format!("{}\n[graphics]\nmsaa = 2\n", read("phi.toml"));
+    let error = LoadedProject::from_sources(&manifest, scenes(), BTreeMap::new(), scripts())
+        .expect_err("unsupported MSAA sample count must fail");
+
+    assert!(error.to_string().contains("msaa must be 1 or 4"), "{error}");
+}
+
+#[test]
+fn the_app_receives_the_graphics_settings_of_the_game() {
+    use phi_engine::render::GraphicsSettings;
+
+    let manifest = format!("{}\n[graphics]\nfxaa = true\n", read("phi.toml"));
+    let project =
+        LoadedProject::from_sources(&manifest, scenes(), BTreeMap::new(), scripts()).unwrap();
+    let app = project.build_app(true).unwrap();
+
+    assert_eq!(
+        app.world.get_resource::<GraphicsSettings>(),
+        Some(&GraphicsSettings {
+            fxaa: true,
+            ..GraphicsSettings::default()
+        })
+    );
+}
