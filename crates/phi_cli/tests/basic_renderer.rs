@@ -85,15 +85,26 @@ fn screenshot(project: &Path, name: &str, level: &str, backend: Option<&str>) ->
     Screenshot { picture, level }
 }
 
+const MAX_NEON_MEAN_ERROR: f64 = 12.0;
+
+fn is_neon(pixel: &image::Rgba<u8>) -> bool {
+    let [r, g, b, _] = pixel.0;
+    let peak = r.max(g).max(b);
+    peak >= 150 && peak - r.min(g).min(b) >= 45
+}
+
 fn mean_rgb_difference(basic: &image::RgbaImage, full: &image::RgbaImage) -> Option<f64> {
-    let (width, height) = basic.dimensions();
-    let difference = basic
-        .pixels()
-        .zip(full.pixels())
-        .flat_map(|(a, b)| (0..3).map(move |channel| f64::from(a[channel].abs_diff(b[channel]))))
-        .sum::<f64>();
-    let pixels = f64::from(width) * f64::from(height);
-    (pixels > 0.0).then(|| difference / (pixels * 3.0))
+    let mut channel_errors = 0.0;
+    let mut pixels = 0;
+    for (a, b) in basic.pixels().zip(full.pixels()) {
+        if is_neon(a) || is_neon(b) {
+            for channel in 0..3 {
+                channel_errors += f64::from(a[channel].abs_diff(b[channel]));
+            }
+            pixels += 1;
+        }
+    }
+    (pixels != 0).then(|| channel_errors / (f64::from(pixels) * 3.0))
 }
 
 #[test]
@@ -106,21 +117,21 @@ fn basic_draws_neon_survivors_close_to_the_gpu_picture() {
     assert_eq!(basic.picture.dimensions(), full.picture.dimensions());
     assert_eq!(basic.picture.dimensions(), (1280, 720));
     assert!(
-        basic
-            .picture
-            .pixels()
-            .any(|pixel| pixel[0] > 180 && pixel[1] > 180 && pixel[2] > 180),
+        basic.picture.pixels().any(is_neon),
         "the CPU draws the glowing game shapes"
     );
-    if full.level == RenderLevel::Basic {
-        eprintln!("Skipped GPU picture comparison because no native GPU backend was available");
+    if full.level != RenderLevel::Full {
+        eprintln!(
+            "Skipped the Full picture comparison. The active level was {:?}",
+            full.level
+        );
         return;
     }
     let difference = mean_rgb_difference(&basic.picture, &full.picture)
         .expect("the renderers drew pixels to compare");
     assert!(
-        difference < 32.0,
-        "mean RGB difference {difference} exceeds the tolerance for the half-size CPU picture"
+        difference < MAX_NEON_MEAN_ERROR,
+        "mean RGB difference on neon shapes is {difference:.2}; limit {MAX_NEON_MEAN_ERROR}"
     );
 }
 
@@ -133,8 +144,8 @@ fn no_native_gpu_backend_uses_the_basic_picture() {
     let fallback = screenshot(&project, "fallback", "auto", Some("webgpu"));
     assert_eq!(basic.level, RenderLevel::Basic);
     assert_eq!(fallback.level, RenderLevel::Basic);
-    assert_eq!(
-        basic.picture, fallback.picture,
+    assert!(
+        basic.picture == fallback.picture,
         "automatic fallback draws the same Basic frame"
     );
 }
@@ -151,7 +162,7 @@ fn a_dark_background_cannot_hide_a_missing_neon_shape() {
     }
     let difference = mean_rgb_difference(&basic, &full).expect("the reference has a neon shape");
     assert!(
-        difference > 12.0,
+        difference > MAX_NEON_MEAN_ERROR,
         "the missing shape was hidden by a mean error of {difference}"
     );
 }
