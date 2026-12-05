@@ -37,3 +37,12 @@ fn angles_outside_the_supported_range_have_a_well_defined_cone() {
     let wide = SpotCone::new(0.1, std::f32::consts::PI);
     assert_eq!(wide.attenuation(-0.01), 0.0);
 }
+
+#[test]
+fn non_finite_half_angles_form_a_finite_zero_angle_cone() {
+    let cone = SpotCone::new(f32::NAN, f32::INFINITY);
+    assert_eq!(cone.cos_inner, 1.0);
+    assert_eq!(cone.cos_outer, 1.0);
+    assert_eq!(cone.attenuation(1.0), 1.0);
+    assert_eq!(cone.attenuation(0.99), 0.0);
+}
