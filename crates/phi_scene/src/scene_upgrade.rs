@@ -75,6 +75,15 @@ fn version_2_to_3(scene: &mut Map<String, Value>) {
     scene.insert("version".to_owned(), Value::from(3_u32));
 }
 
+/// Version 4 makes the vignette a scene value, using the old shader strength by default.
+fn version_3_to_4(scene: &mut Map<String, Value>) {
+    if let Some(Value::Object(post)) = scene.get_mut("post_process") {
+        post.entry("vignette")
+            .or_insert_with(|| Value::from(default_vignette()));
+    }
+    scene.insert("version".to_owned(), Value::from(4_u32));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -97,13 +106,4 @@ mod tests {
             }
         }
     }
-}
-
-/// Version 4 makes the vignette a scene value, using the old shader strength by default.
-fn version_3_to_4(scene: &mut Map<String, Value>) {
-    if let Some(Value::Object(post)) = scene.get_mut("post_process") {
-        post.entry("vignette")
-            .or_insert_with(|| Value::from(default_vignette()));
-    }
-    scene.insert("version".to_owned(), Value::from(4_u32));
 }
