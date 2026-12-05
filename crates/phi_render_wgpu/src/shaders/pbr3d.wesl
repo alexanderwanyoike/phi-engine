@@ -4,7 +4,7 @@ struct LocalLightGpu {
     pos_range: vec4<f32>,
     color_intensity: vec4<f32>,
     spot_direction: vec4<f32>,
-    spot_scale_offset: vec4<f32>,
+    spot_cosines: vec4<f32>,
 };
 
 struct Scene3DUniform {
@@ -172,8 +172,14 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
             if (pl.spot_direction.w > 0.0) {
                 // Bevy 0.18.1 (MIT/Apache-2.0), pbr_lighting.wgsl: Filament cone attenuation.
                 let cd = dot(-pl.spot_direction.xyz, l);
-                let angular = clamp(cd * pl.spot_scale_offset.x + pl.spot_scale_offset.y, 0.0, 1.0);
-                spot_attenuation = angular * angular;
+                if (cd >= pl.spot_cosines.x) {
+                    spot_attenuation = 1.0;
+                } else if (cd <= pl.spot_cosines.y) {
+                    spot_attenuation = 0.0;
+                } else {
+                    let angular = (cd - pl.spot_cosines.y) / (pl.spot_cosines.x - pl.spot_cosines.y);
+                    spot_attenuation = angular * angular;
+                }
             }
             let radiance = pl.color_intensity.rgb * pl.color_intensity.w * attenuation * spot_attenuation;
             lo += eval_pbr_light(n, v, l, radiance, in.albedo, metallic, roughness, f0);
