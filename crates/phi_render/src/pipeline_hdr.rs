@@ -252,19 +252,27 @@ impl HdrPipeline {
 
         let grid_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("phi_grid_shader"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/grid.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(
+                include_str!(concat!(env!("OUT_DIR"), "/grid-standard.wgsl")).into(),
+            ),
         });
         let sprite_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("phi_sprite_shader"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/sprite2d.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(
+                include_str!(concat!(env!("OUT_DIR"), "/sprite2d-standard.wgsl")).into(),
+            ),
         });
         let bloom_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("phi_bloom_shader"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/bloom.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(
+                include_str!(concat!(env!("OUT_DIR"), "/bloom-standard.wgsl")).into(),
+            ),
         });
         let post_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("phi_post_shader"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/postprocess.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(
+                include_str!(concat!(env!("OUT_DIR"), "/postprocess-standard.wgsl")).into(),
+            ),
         });
         let scene_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_scene_layout"),

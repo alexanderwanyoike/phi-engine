@@ -1,7 +1,7 @@
 use bytemuck::{Pod, Zeroable};
 use phi_ui::{ShapeKind, UiShape};
 
-/// One interface shape in the instance vertex buffer of `shaders/ui_shapes.wgsl`.
+/// One interface shape in the instance vertex buffer of `shaders/ui_shapes.wesl`.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
 pub(crate) struct UiShapeInstance {
@@ -24,7 +24,7 @@ impl UiShapeInstance {
 
 impl From<&UiShape> for UiShapeInstance {
     fn from(shape: &UiShape) -> Self {
-        // The numbers match the KIND constants in shaders/ui_shapes.wgsl.
+        // The numbers match the KIND constants in shaders/ui_shapes.wesl.
         let (kind, outline_width) = match shape.kind {
             ShapeKind::Rect => (0, 0.0),
             ShapeKind::Outline { width } => (1, width),

@@ -54,7 +54,9 @@ impl UiPass {
 
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("phi_ui_shapes_shader"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/ui_shapes.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(
+                include_str!(concat!(env!("OUT_DIR"), "/ui_shapes-standard.wgsl")).into(),
+            ),
         });
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_ui_layout"),

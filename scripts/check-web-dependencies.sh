@@ -8,7 +8,7 @@ set -euo pipefail
 repository="$(cd "$(dirname "$0")/.." && pwd -P)"
 cd "$repository"
 
-forbidden=(phi_rpc phi_mcp phi_net rquickjs rodio)
+forbidden=(phi_rpc phi_mcp phi_net rquickjs rodio wesl)
 
 # A failed cargo tree stops the script here, because set -e covers an assignment.
 tree="$(cargo tree --locked -p phi_web \
