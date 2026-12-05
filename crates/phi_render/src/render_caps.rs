@@ -51,3 +51,30 @@ impl RenderCaps {
         })
     }
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_real_adapter_reports_its_level_and_honors_the_standard_ceiling() {
+        let adapter = crate::gpu::headless_adapter(crate::gpu_fallback::GpuBackend::Primary.mask()).expect("headless GPU adapter");
+        let info = adapter.get_info();
+        let available = RenderCaps::from_adapter(adapter, None).expect("adapter capabilities");
+        let expected = if info.backend == wgpu::Backend::Gl {
+            RenderLevel::Standard
+        } else {
+            RenderLevel::Full
+        };
+        assert_eq!(available.level, expected, "{} adapter", info.name);
+
+        let standard = RenderCaps::from_adapter(adapter, Some(RenderLevel::Standard))
+            .expect("Standard adapter capabilities");
+        assert_eq!(standard.info().level, RenderLevel::Standard);
+        assert_eq!(standard.info().adapter, info.name);
+        assert_eq!(
+            standard.limits,
+            wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits()),
+        );
+    }
+}
