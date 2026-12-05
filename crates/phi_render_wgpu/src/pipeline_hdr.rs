@@ -25,9 +25,6 @@ const MAX_SPRITES: usize = 16_384;
 struct Camera2DUniform {
     view_pos: [f32; 2],
     half_size: [f32; 2],
-    time: f32,
-    show_grid: f32,
-    _pad: [f32; 2],
     clear_color: [f32; 4],
 }
 
@@ -168,7 +165,7 @@ pub struct HdrPipeline {
     bloom_bgl: wgpu::BindGroupLayout,
     post_bgl: wgpu::BindGroupLayout,
 
-    grid_pipeline: wgpu::RenderPipeline,
+    background_pipeline: Option<wgpu::RenderPipeline>,
     sprite_pipeline: wgpu::RenderPipeline,
     prefilter_pipeline: wgpu::RenderPipeline,
     downsample_pipeline: wgpu::RenderPipeline,
@@ -243,9 +240,6 @@ impl HdrPipeline {
             contents: bytemuck::bytes_of(&Camera2DUniform {
                 view_pos: [0.0, 0.0],
                 half_size: [16.0, 9.0],
-                time: 0.0,
-                show_grid: 0.0,
-                _pad: [0.0; 2],
                 clear_color: [0.0; 4],
             }),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
@@ -399,10 +393,6 @@ impl HdrPipeline {
             ],
         });
 
-        let grid_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("phi_grid_shader"),
-            source: wgpu::ShaderSource::Wgsl(shaders.grid.into()),
-        });
         let sprite_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("phi_sprite_shader"),
             source: wgpu::ShaderSource::Wgsl(shaders.sprite2d.into()),
@@ -428,30 +418,36 @@ impl HdrPipeline {
             stencil: wgpu::StencilState::default(),
             bias: wgpu::DepthBiasState::default(),
         });
-        let grid_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("phi_grid_pipeline"),
-            layout: Some(&scene_layout),
-            vertex: wgpu::VertexState {
-                module: &grid_shader,
-                entry_point: Some("vs_main"),
-                buffers: &[],
-                compilation_options: Default::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &grid_shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: target_config.format,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: forward_2d_depth.clone(),
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
+        let background_pipeline = shaders.background2d.map(|source| {
+            let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("phi_2d_background_shader"),
+                source: wgpu::ShaderSource::Wgsl(source.into()),
+            });
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("phi_2d_background_pipeline"),
+                layout: Some(&scene_layout),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: Some("vs_main"),
+                    buffers: &[],
+                    compilation_options: Default::default(),
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &shader,
+                    entry_point: Some("fs_main"),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: target_config.format,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                    compilation_options: Default::default(),
+                }),
+                primitive: wgpu::PrimitiveState::default(),
+                depth_stencil: forward_2d_depth.clone(),
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache: None,
+            })
         });
 
         let sprite_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -607,7 +603,7 @@ impl HdrPipeline {
             forward_bg,
             bloom_bgl,
             post_bgl,
-            grid_pipeline,
+            background_pipeline,
             sprite_pipeline,
             prefilter_pipeline,
             downsample_pipeline,
@@ -865,9 +861,6 @@ impl HdrPipeline {
             bytemuck::bytes_of(&Camera2DUniform {
                 view_pos: [camera.position.x, camera.position.y],
                 half_size: [half_w, half_h],
-                time: frame.time,
-                show_grid: if camera.show_grid { 1.0 } else { 0.0 },
-                _pad: [0.0; 2],
                 clear_color: camera.clear_color.to_array(),
             }),
         );
@@ -1108,8 +1101,20 @@ impl HdrPipeline {
         if let Some(draw_ranges) = draw_ranges {
             self.pass_3d
                 .draw(&mut rpass, draw_ranges, self.forward_bg.as_ref());
+        } else {
+            // Standard grades the camera color in the scene, just like its other fragments.
+            let background = self
+                .background_pipeline
+                .as_ref()
+                .expect("Standard background pipeline");
+            rpass.set_pipeline(background);
+            rpass.set_bind_group(0, &self.cam_bg, &[]);
+            if let Some(bg) = &self.forward_bg {
+                rpass.set_bind_group(1, bg, &[]);
+            }
+            rpass.draw(0..3, 0..1);
         }
-        self.draw_2d(&mut rpass, !has_3d, instance_count);
+        self.draw_2d(&mut rpass, instance_count);
     }
 
     fn render_full_scene(
@@ -1121,14 +1126,13 @@ impl HdrPipeline {
         instance_count: u32,
     ) {
         let has_3d = !frame.meshes.is_empty();
-        let camera = &frame.camera_2d;
         if has_3d {
             let draw_ranges = self.pass_3d.prepare(queue, frame, aspect);
             let mut rpass = self.begin_3d_pass(encoder, &self.targets.scene_view);
             self.pass_3d.draw(&mut rpass, draw_ranges, None);
         }
 
-        // Stage 1B: 2D Grid + Instanced Analytical SDF/Sprite Pass (blends over 3D if both active)
+        // Stage 1B: Instanced Analytical SDF/Sprite Pass (blends over 3D if both active)
         if !has_3d || instance_count != 0 {
             let load_op = if has_3d {
                 wgpu::LoadOp::Load
@@ -1158,19 +1162,11 @@ impl HdrPipeline {
                 multiview_mask: None,
             });
 
-            self.draw_2d(&mut rpass, !has_3d && camera.show_grid, instance_count);
+            self.draw_2d(&mut rpass, instance_count);
         }
     }
 
-    fn draw_2d(&self, rpass: &mut wgpu::RenderPass<'_>, background: bool, instance_count: u32) {
-        if background {
-            rpass.set_pipeline(&self.grid_pipeline);
-            rpass.set_bind_group(0, &self.cam_bg, &[]);
-            if let Some(bg) = &self.forward_bg {
-                rpass.set_bind_group(1, bg, &[]);
-            }
-            rpass.draw(0..3, 0..1);
-        }
+    fn draw_2d(&self, rpass: &mut wgpu::RenderPass<'_>, instance_count: u32) {
         if instance_count != 0 {
             rpass.set_pipeline(&self.sprite_pipeline);
             rpass.set_bind_group(0, &self.cam_bg, &[]);

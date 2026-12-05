@@ -24,7 +24,6 @@ impl FrameDesc {
                 position: camera_2d.position,
                 half_height: camera_2d.half_height,
                 clear_color: camera_2d.clear_color,
-                show_grid: camera_2d.show_grid,
             },
             camera_3d: Camera3DDesc {
                 position: camera_3d.position,

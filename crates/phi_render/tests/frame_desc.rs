@@ -21,7 +21,6 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
         position: Vec2::new(3.0, -2.0),
         half_height: 7.0,
         clear_color: Color::rgb(0.1, 0.2, 0.3),
-        show_grid: false,
     };
     let camera_3d = Camera3D {
         position: Vec3::new(1.0, 2.0, 3.0),
@@ -69,7 +68,6 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
             position: camera_2d.position,
             half_height: camera_2d.half_height,
             clear_color: camera_2d.clear_color,
-            show_grid: camera_2d.show_grid,
         }
     );
     assert_eq!(

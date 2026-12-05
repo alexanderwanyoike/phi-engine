@@ -75,7 +75,7 @@ The RPC server (`phi_rpc`) changes the scene through **`phi_scene::SceneCommand`
 
 The scripts and the scene loader do not use `SceneCommand` for each change:
 
-* `load_scene_into_world` loads a `.scene.json` file into the `World`. `SceneDocument` reads an older scene file through an upgrade to the current version (see "Scene File Version 2" in [RENDERING.md](RENDERING.md#scene-file-version-2)).
+* `load_scene_into_world` loads a `.scene.json` file into the `World`. `SceneDocument` reads an older scene file through an upgrade to the current version (see "Scene File Version 3" in [RENDERING.md](RENDERING.md#scene-file-version-3)).
 * The bridge of `phi_script` spawns, changes and removes the entities of the scripts in the `World`. It sends `SceneCommand::SetPostProcess` for `PostProcess` changes.
 * The interface commands of the scripts change `UiTree` (see "Game Interface" below).
 * `Scene.change()` loads a scene from `SceneLibrary` at the start of the next frame (see "Projects in Memory" below).
