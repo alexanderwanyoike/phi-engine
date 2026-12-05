@@ -95,7 +95,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/game` | `Game`, `Time` and the type `PauseReason` |
 | `phi-engine/input` | `Input` and the type `InputDevice` |
 | `phi-engine/audio` | `Audio`, `SoundName` |
-| `phi-engine/render` | `Camera`, `PostProcess` and the type `Tonemap` |
+| `phi-engine/render` | `Camera`, `PostProcess` and the types `Tonemap` and `PostProcessPatch` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
 
 The package root `phi-engine` exports nothing. ESLint refuses an import of the package root and a relative import of the `sdk/` folder. Each module has its own folder in `sdk/`, with one class in each file. The `exports` map in `sdk/package.json` lists only the `index.ts` file of each module, so the runtime in `sdk/runtime/` and the wire types stay internal.
