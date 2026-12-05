@@ -183,6 +183,26 @@ fn compare_images(
     }
 }
 
+#[test]
+fn a_small_color_change_across_the_frame_fails_the_comparison() {
+    let reference = RgbaImage::from_pixel(WIDTH, HEIGHT, image::Rgba([20, 20, 20, 255]));
+    let actual = RgbaImage::from_fn(WIDTH, HEIGHT, |x, _| {
+        let changed = if x % 2 == 0 { 21 } else { 22 };
+        image::Rgba([changed, changed, changed, 255])
+    });
+    let mut failures = Vec::new();
+    compare_images(
+        "widespread color change",
+        &actual,
+        &reference,
+        &mut failures,
+    );
+    assert!(
+        !failures.is_empty(),
+        "the mean RGB difference of 1.5 must fail"
+    );
+}
+
 fn scenes() -> [(&'static str, FrameDesc); 2] {
     [("2d", sprite_scene()), ("3d", mesh_scene())]
 }
