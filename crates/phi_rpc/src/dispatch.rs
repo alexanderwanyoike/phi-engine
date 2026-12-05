@@ -96,7 +96,13 @@ impl RpcDispatcher {
             }
             result => result,
         };
-        if matches!(result, Err(RenderError::DeviceLost(_))) {
+        if matches!(
+            result,
+            Err(RenderError::DeviceLost(_)
+                | RenderError::GpuValidation(_)
+                | RenderError::GpuInternal(_)
+                | RenderError::GpuOutOfMemory(_))
+        ) {
             self.renderer = None;
         }
         result.map_err(|error| error.to_string())
@@ -368,6 +374,43 @@ mod tests {
         assert_eq!(attempts, 2);
         assert!(error.contains("second reset"), "{error}");
         assert!(dispatcher.renderer.is_none(), "a lost renderer was cached");
+    }
+
+    #[test]
+    fn capture_discards_a_renderer_after_a_fatal_device_error() {
+        use phi_render::{with_current_frame, RenderError, RenderPreference};
+
+        let mut app = App::new();
+        let mut dispatcher = dispatcher();
+        for failure in [
+            RenderError::GpuValidation("validation failure".to_string()),
+            RenderError::GpuInternal("internal failure".to_string()),
+            RenderError::GpuOutOfMemory("out of memory".to_string()),
+        ] {
+            let message = failure.to_string();
+            let mut failure = Some(failure);
+            let error = dispatcher
+                .capture_png(RenderPreference::Auto, |_| {
+                    Err(failure
+                        .take()
+                        .expect("a fatal error must not retry the frame"))
+                })
+                .expect_err("the failed frame returns its original error");
+            assert_eq!(error, message);
+            assert!(
+                dispatcher.renderer.is_none(),
+                "cached renderer after {message}"
+            );
+
+            let png = dispatcher
+                .capture_png(RenderPreference::Auto, |renderer| {
+                    with_current_frame(&mut app.world, |frame, fonts| {
+                        renderer.render_to_png_bytes(frame, fonts)
+                    })
+                })
+                .expect("the next frame draws with a replacement");
+            assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+        }
     }
 
     #[test]
