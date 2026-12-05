@@ -6,8 +6,6 @@ mod gpu;
 #[cfg(not(target_arch = "wasm32"))]
 mod gpu_fallback;
 mod headless;
-mod light_list;
-mod mesh_gen;
 mod pass_3d;
 mod pipeline_hdr;
 mod png_file;
@@ -28,7 +26,7 @@ mod windowed;
 mod windowed_frame_renderer;
 
 pub use headless::HeadlessRenderer;
-pub use light_list::{LightList, MAX_FRAME_POINT_LIGHTS, MAX_MESH_POINT_LIGHTS};
+pub use phi_render::{LightList, MAX_FRAME_POINT_LIGHTS, MAX_MESH_POINT_LIGHTS};
 pub use pipeline_hdr::HdrPipeline;
 pub use render_caps::RenderCaps;
 pub use render_error::RenderError;

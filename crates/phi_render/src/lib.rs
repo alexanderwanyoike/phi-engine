@@ -13,6 +13,8 @@ mod frame_presentation;
 mod frame_renderer;
 mod frame_stats;
 mod frame_stats_overlay;
+mod light_list;
+mod mesh_gen;
 mod mesh_instance_desc;
 mod point_light_desc;
 mod render_info;
@@ -42,6 +44,8 @@ pub use frame_renderer::{
 pub use frame_stats::FrameStats;
 pub use frame_stats_overlay::FrameStatsOverlay;
 pub use image::RgbaImage;
+pub use light_list::{LightList, MAX_FRAME_POINT_LIGHTS, MAX_MESH_POINT_LIGHTS};
+pub use mesh_gen::{generate_primitive, MeshData, Vertex3D};
 pub use mesh_instance_desc::MeshInstanceDesc;
 pub use point_light_desc::PointLightDesc;
 pub use render_info::RenderInfo;

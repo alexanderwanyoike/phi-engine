@@ -6,20 +6,23 @@ use phi_scene::MeshShape3D;
 
 const PYRAMID_TOP: f32 = 0.65;
 
+/// A vertex of a primitive in mesh space.
 #[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
+#[derive(Debug, Clone, Copy, Pod, Zeroable)]
 pub struct Vertex3D {
     pub position: [f32; 3],
     pub normal: [f32; 3],
 }
 
+/// An indexed mesh of triangles.
+#[derive(Debug)]
 pub struct MeshData {
     pub vertices: Vec<Vertex3D>,
     pub indices: Vec<u16>,
 }
 
 /// The smallest box that holds the primitive, as its lowest and its highest corner.
-pub fn primitive_bounds(shape: MeshShape3D) -> (Vec3, Vec3) {
+pub(crate) fn primitive_bounds(shape: MeshShape3D) -> (Vec3, Vec3) {
     match shape {
         MeshShape3D::Cube | MeshShape3D::Sphere | MeshShape3D::Cylinder => {
             (Vec3::splat(-0.5), Vec3::splat(0.5))
@@ -29,6 +32,7 @@ pub fn primitive_bounds(shape: MeshShape3D) -> (Vec3, Vec3) {
     }
 }
 
+/// Generates the indexed triangle mesh for a built-in shape.
 pub fn generate_primitive(shape: MeshShape3D) -> MeshData {
     match shape {
         MeshShape3D::Cube => gen_cube(),

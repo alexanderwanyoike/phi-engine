@@ -2273,7 +2273,9 @@ dependencies = [
 name = "phi_render"
 version = "0.3.0"
 dependencies = [
+ "bytemuck",
  "cosmic-text",
+ "glam",
  "image",
  "phi_core",
  "phi_scene",
@@ -2289,6 +2291,7 @@ name = "phi_render_cpu"
 version = "0.3.0"
 dependencies = [
  "cosmic-text",
+ "glam",
  "image",
  "phi_core",
  "phi_render",

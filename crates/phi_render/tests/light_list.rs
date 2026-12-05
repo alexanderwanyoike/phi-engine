@@ -1,8 +1,8 @@
 //! The light list of each mesh, with no GPU.
 
 use phi_core::{Color, Mat4, Quat, Vec3};
+use phi_render::{LightList, MAX_FRAME_POINT_LIGHTS};
 use phi_render::{MeshInstanceDesc, PointLightDesc};
-use phi_render_wgpu::{LightList, MAX_FRAME_POINT_LIGHTS};
 use phi_scene::{Material3D, MeshShape3D};
 
 fn cube(position: Vec3, scale: Vec3, rotation: Quat) -> MeshInstanceDesc {

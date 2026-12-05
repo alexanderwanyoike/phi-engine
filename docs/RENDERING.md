@@ -105,13 +105,15 @@ CI builds `phi_render` and `phi_render_cpu` separately and rejects GPU, glyphon 
 
 ## Basic: Desktop Software Rendering
 
-The Basic renderer draws a 2D scene from `FrameDesc` with no graphics device. It draws the scene at half the output width and height, rounded up. [tiny-skia](https://github.com/RazrFalcon/tiny-skia) gives the sprite coverage and interface shape paths. The scene uses linear HDR colors, the sprite halo and hot core, and the same five-level soft-knee bloom, Narkowicz ACES curve, color grading and vignette as the Full shader. The bloom filter uses output pixel spacing and starts with a target at half the output width and height. It shares the Full mip count and filter radius. The renderer scales the scene up with bilinear filtering before drawing the interface at the physical output size. The interface takes the shaped text from the frame and draws its glyphs with the same font system and swash. Basic blends interface shapes and glyphs in sRGB. The GPU blends them in linear light, which can make translucent areas and edges brighter.
+The Basic renderer draws 2D and 3D scenes from `FrameDesc` with no graphics device. It draws the scene at half the output width and height, rounded up. [tiny-skia](https://github.com/RazrFalcon/tiny-skia) gives the sprite coverage and interface shape paths. The scene uses linear HDR colors, the sprite halo and hot core, and the same five-level soft-knee bloom, Narkowicz ACES curve, color grading and vignette as the Full shader. The bloom filter uses output pixel spacing and starts with a target at half the output width and height. It shares the Full mip count and filter radius. The renderer scales the scene up with bilinear filtering before drawing the interface at the physical output size. The interface takes the shaped text from the frame and draws its glyphs with the same font system and swash. Basic blends interface shapes and glyphs in sRGB. The GPU blends them in linear light, which can make translucent areas and edges brighter.
 
 On the desktop, [softbuffer](https://github.com/rust-windowing/softbuffer) presents the pixels directly to the window. Basic uses the host frame limit and window modes. When vsync is on, the host also limits redraws to the monitor refresh rate. The host uses 60 Hz when the monitor does not report a rate. This follows the [SDL timed fallback for software vsync](https://github.com/libsdl-org/SDL/blob/release-3.2.0/src/render/SDL_render.c#L4673-L4749). The Basic adapter is reported as CPU, including the F3 stats overlay.
 
 Force Basic with `phi run <project> --render-level basic` or the `level = "basic"` setting in the project's `[render]` table. Automatic choice uses Basic when the primary GPU method and OpenGL cannot start, or a recoverable GPU failure leaves no usable GPU backend. A validation error stops the game instead of hiding a rendering bug. The headless screenshot and RPC capture also work on Basic.
 
-This implementation draws 2D scenes and their interface. The next Basic card adds 3D geometry, and a later card adds Basic browser presentation.
+The 3D pass uses the same built-in meshes and per-mesh light lists as Full and Standard. It clips triangles to the camera frustum and uses a depth buffer for opaque surfaces. Lambert lighting uses the sun, point lights, and ambient light from the environment. Emissive materials light up independently of those lights. The environment supplies the sky gradient and distance fog. Basic does not use the metallic or roughness values for specular reflections. The 3D scene uses the same bloom, tonemap and interface passes as 2D.
+
+The rasterizer starts from the Phi CPU renderer spike. Interpolation of world position and normals for each pixel lets a small point light reach the middle of a large triangle without subdividing the mesh.
 
 ## Engine Shaders
 
@@ -162,7 +164,7 @@ flowchart LR
 - **Intensity 0**: a light with intensity 0 is in no list. Thus a game can turn a light off with intensity 0, and the light costs nothing.
 - **Limits**: the 3D pass sends the first 256 point lights of the frame to the GPU (`MAX_FRAME_POINT_LIGHTS`). They use 8 KiB of the scene uniform buffer, and WebGL2 gives 16 KiB. A mesh gets the first 16 lights that reach it, in the order of the frame (`MAX_MESH_POINT_LIGHTS`). Godot also keeps the first lights of each object, 8 by default.
 - **GPU data**: each mesh instance has its light count and 16 light indices of 8 bits in one `vec4<u32>`. The fragment shader gets them as flat values (`pbr3d.wesl` gives the sampling).
-- **Look**: a scene with 16 point lights or fewer looks the same as with the pass that sent the first 16 lights to each mesh, because a light that does not reach a mesh gives it no light. The tests in `crates/phi_render_wgpu/tests/light_list.rs` check the lists with no GPU.
+- **Look**: a scene with 16 point lights or fewer looks the same as with the pass that sent the first 16 lights to each mesh, because a light that does not reach a mesh gives it no light. The tests in `crates/phi_render/tests/light_list.rs` check the lists with no GPU.
 
 ## Scene Environment
 
