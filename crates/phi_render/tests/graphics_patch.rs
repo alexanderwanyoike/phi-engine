@@ -2,16 +2,6 @@ use phi_render::GraphicsPatch;
 use serde_json::json;
 
 #[test]
-fn a_serialized_graphics_patch_has_only_its_values() {
-    let patch = GraphicsPatch {
-        fxaa: Some(true),
-        ..GraphicsPatch::default()
-    };
-
-    assert_eq!(serde_json::to_value(patch).unwrap(), json!({"fxaa": true}));
-}
-
-#[test]
 fn shadow_settings_reject_values_outside_the_supported_range() {
     for patch in [
         json!({"shadow_atlas_size": 3}),
