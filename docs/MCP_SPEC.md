@@ -14,7 +14,7 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. `phi_mcp` expose
 | `scene_list_entities` | Lists all entities in the active world with IDs, names, tags, 2D/3D transforms, and sprite/emissive properties. |
 | `scene_spawn_entity` | Spawns a new entity with name, tag, position, scale, rotation, shape (`quad`, `circle`, `ring`, `diamond`, `triangle`), RGBA color, and HDR `emissive` glow intensity. |
 | `scene_spawn_spot_light` | Creates a spot light entity (RPC method `scene.spawn_spot_light`). Give an optional `name`, `tag`, `position` and `rotation` (three XYZ Euler angles in radians) and the required `light` object. The light points along local negative Z. |
-| `scene_set_spot_light` | Sets a spot light on an existing entity (RPC method `scene.set_spot_light`). Give `id`, the full `light` object, and optional `position` and `rotation`. The light object has `color` (linear RGBA object), `intensity`, `range`, `inner_angle` and `outer_angle` (half-angles in radians), and optional `shadows` (false by default; no effect yet). |
+| `scene_set_spot_light` | Sets a spot light on an existing entity (RPC method `scene.set_spot_light`). Give `id`, the full `light` object, and optional `position` and `rotation`. The light object has `color` (linear RGBA object), `intensity`, `range`, `inner_angle` and `outer_angle` (half-angles in radians, limited to 0 <= inner <= outer <= pi/2), and optional `shadows` (false by default; no effect yet). |
 | `scene_update_entity` | Updates transform, color, shape, or emissive intensity of an existing entity live. |
 | `scene_despawn_entity` | Removes an entity from the world by ID. |
 | `scene_export_json` | Exports the entire active scene as a clean JSON document. |
