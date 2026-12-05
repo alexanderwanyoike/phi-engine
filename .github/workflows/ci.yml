@@ -71,6 +71,10 @@ jobs:
       # The example scripts import phi-engine from the root node_modules.
       - name: Install the workspace packages
         run: yarn install --frozen-lockfile
+      - name: Check the frame interface without GPU dependencies
+        run: |
+          scripts/check-render-dependencies.sh
+          cargo build --locked -p phi_render
       - name: Clippy (strict)
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       # The web job does not compile tests, so this finds test code that needs the live tools.
@@ -137,7 +141,7 @@ jobs:
         # The engine crates that build for the browser, without the live tools of phi_engine.
         run: >-
           cargo build --locked --target wasm32-unknown-unknown --no-default-features
-          -p phi_core -p phi_scene -p phi_input -p phi_audio -p phi_render -p phi_script -p phi_engine
+          -p phi_core -p phi_scene -p phi_input -p phi_audio -p phi_render -p phi_render_wgpu -p phi_script -p phi_engine
       - name: Clippy for WebAssembly (strict, with the web rules)
         if: needs.changes.outputs.code == 'true'
         run: scripts/clippy-web.sh

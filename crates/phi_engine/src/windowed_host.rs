@@ -4,9 +4,10 @@ use phi_core::{App, Vec2};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
 #[cfg(feature = "live_tools")]
 use phi_render::RenderPreference;
-use phi_render::{with_frame, FrameLimit, RenderError, RenderSettings, WindowedRenderer};
+use phi_render::{with_frame, FrameLimit, RenderSettings};
 #[cfg(not(target_arch = "wasm32"))]
 use phi_render::{DisplaySettings, WindowMode};
+use phi_render_wgpu::{RenderError, WindowedRenderer};
 #[cfg(feature = "live_tools")]
 use phi_rpc::RpcTcpServer;
 use phi_ui::UiViewport;
@@ -30,6 +31,7 @@ use crate::host_error::HostError;
 use crate::host_event::HostEvent;
 use crate::host_listener::HostListener;
 use crate::key_input::key_input;
+use crate::presentation_clock::PresentationClock;
 use crate::quit_requested::quit_requested;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::renderer_start::start_opengl_renderer;
@@ -48,6 +50,7 @@ pub(crate) struct WindowedHost<L: HostListener> {
     window: Option<Arc<Window>>,
     renderer: Option<WindowedRenderer>,
     last_frame: Instant,
+    presentation_clock: PresentationClock,
     metrics: WindowMetrics,
     focus: FocusPause,
     frames: FrameRequests,
@@ -87,6 +90,7 @@ impl<L: HostListener> WindowedHost<L> {
             window: None,
             renderer: None,
             last_frame: Instant::now(),
+            presentation_clock: PresentationClock::default(),
             metrics: WindowMetrics {
                 size: PhysicalSize::new(config.width, config.height),
                 scale: 1.0,
@@ -170,8 +174,9 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 }
                 if let Some(renderer) = self.renderer.as_ref() {
                     self.app.world.insert_resource(renderer.caps().info());
+                    self.app.world.insert_resource(renderer.frame_stats());
                 }
-                self.last_frame = Instant::now();
+                self.reset_frame_clock();
                 if let Some(window) = self.window.as_ref() {
                     self.frames.next_frame(window.as_ref());
                 }
@@ -219,14 +224,28 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             WindowEvent::Focused(focused) => self.focus.set_focused(&mut self.app.world, focused),
             WindowEvent::Occluded(occluded) => {
                 self.focus.set_visible(&mut self.app.world, !occluded);
-                if let Some(window) = self.window.as_ref() {
-                    self.frames.set_visible(!occluded, window.as_ref());
+                let restored = self
+                    .window
+                    .as_ref()
+                    .is_some_and(|window| self.frames.set_visible(!occluded, window.as_ref()));
+                if restored {
+                    self.reset_frame_clock();
                 }
             }
-            WindowEvent::KeyboardInput { event, .. } => {
+            WindowEvent::KeyboardInput {
+                event,
+                is_synthetic,
+                ..
+            } => {
                 if let PhysicalKey::Code(code) = event.physical_key {
                     let pressed = event.state == ElementState::Pressed;
-                    key_input(&mut self.app.world, code, pressed);
+                    key_input(
+                        &mut self.app.world,
+                        code,
+                        pressed,
+                        event.repeat,
+                        is_synthetic,
+                    );
                 }
             }
             WindowEvent::MouseInput { state, button, .. } => {
@@ -260,11 +279,11 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     return;
                 }
                 let now = Instant::now();
-                let dt = (now - self.last_frame)
+                let interval = now - self.last_frame;
+                let dt = interval
                     .as_secs_f32()
                     .clamp(0.001, FrameLimit::LONGEST_FRAME_SECONDS);
                 self.last_frame = now;
-
                 #[cfg(feature = "live_tools")]
                 if let Some(rpc) = self.rpc_server.as_mut() {
                     rpc.poll(&mut self.app);
@@ -292,21 +311,35 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
 
                 if let Some(renderer) = self.renderer.as_mut() {
                     let drawn = with_frame(&mut self.app.world, |frame, fonts| {
-                        renderer.render(frame, fonts)
+                        let update_work = now.elapsed();
+                        renderer
+                            .present_frame_timed(frame, fonts)
+                            .map(|(outcome, draw_work)| (outcome, update_work + draw_work))
                     });
-                    if let Err(err) = drawn {
-                        if matches!(
-                            err,
-                            RenderError::DeviceLost(_)
-                                | RenderError::SurfaceConfiguration(_)
-                                | RenderError::GpuValidation(_)
-                                | RenderError::GpuInternal(_)
-                                | RenderError::GpuOutOfMemory(_)
-                        ) {
-                            self.handle_graphics_failure(event_loop, err);
-                            return;
+                    match drawn {
+                        Ok((outcome, cpu_work)) => {
+                            if let Some((interval, cpu_time)) =
+                                self.presentation_clock
+                                    .sample(outcome, Instant::now(), cpu_work)
+                            {
+                                renderer.record_frame_timing(interval, cpu_time);
+                                self.app.world.insert_resource(renderer.frame_stats());
+                            }
                         }
-                        tracing::warn!(%err, "Frame render error");
+                        Err(err) => {
+                            if matches!(
+                                err,
+                                RenderError::DeviceLost(_)
+                                    | RenderError::SurfaceConfiguration(_)
+                                    | RenderError::GpuValidation(_)
+                                    | RenderError::GpuInternal(_)
+                                    | RenderError::GpuOutOfMemory(_)
+                            ) {
+                                self.handle_graphics_failure(event_loop, err);
+                                return;
+                            }
+                            tracing::warn!(%err, "Frame render error");
+                        }
                     }
                 }
                 if let Some(window) = self.window.as_ref() {
@@ -329,12 +362,20 @@ impl<L: HostListener> WindowedHost<L> {
         true
     }
 
+    fn reset_frame_clock(&mut self) {
+        self.last_frame = Instant::now();
+        self.presentation_clock.reset();
+    }
+
     /// Gives the renderer the size of the window in physical pixels, so that the picture is
     /// sharp at each display scale. Gives the interface the size and the display scale.
     fn resize(&mut self, size: PhysicalSize<u32>) -> Result<(), RenderError> {
-        if let Some(window) = self.window.as_ref() {
+        let restored = self.window.as_ref().is_some_and(|window| {
             self.frames
-                .set_size(size.width, size.height, window.as_ref());
+                .set_size(size.width, size.height, window.as_ref())
+        });
+        if restored {
+            self.reset_frame_clock();
         }
         self.metrics = self.metrics.with_size(size);
         self.metrics
