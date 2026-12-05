@@ -1,12 +1,20 @@
+import { browserRenderLevels, isDesktopLinux, renderLevelCap } from './render-level.js';
+
 /** @typedef {import('./phi_web.js').ErrorKind} ErrorKind */
 /** @typedef {import('./phi_web.js').GameError} GameError */
 /** @typedef {import('./phi_web.js').GameHandle} GameHandle */
+/** @typedef {import('./phi_web.js').GameFiles} GameFiles */
+/** @typedef {import('./render-level.js').Level} Level */
+/** @typedef {typeof import('./phi_web.js')} WebEngine */
+/** @typedef {{ bindings: string, wasm: string }} EngineFiles */
 /** @typedef {{ path: string, size: number }} ListedFile */
+/** @typedef {Pick<Progress, 'add'>} DownloadProgress */
 
 /** The folder of the project files in the build. */
 const GAME_FOLDER = 'game/';
 const ENGINE_BINDINGS = 'phi_web.js';
 const ENGINE_FILE = 'phi_web_bg.wasm';
+const WEBGPU_SETTING = 'phi.enableWebGpu';
 /** The page runs these in order, before the start, because the policy forbids eval. */
 const SCRIPT_FILES = [`${GAME_FOLDER}shim.js`, `${GAME_FOLDER}scripts.js`];
 
@@ -20,8 +28,8 @@ const ERROR_TEXT = {
     help: `The game cannot load this file. ${RELOAD_HELP}`,
   },
   'no-graphics': {
-    title: 'This browser could not start WebGL2 graphics',
-    help: 'The game needs WebGL2. Check that graphics acceleration is on in the browser settings. If it is on, update the browser or use a different browser.',
+    title: 'This browser could not start graphics',
+    help: RELOAD_HELP,
   },
   script: { title: 'A game script stopped with an error', help: RELOAD_HELP },
   engine: { title: 'The engine stopped with an error', help: RELOAD_HELP },
@@ -45,6 +53,8 @@ const page = {
   canvas: byId('game', HTMLCanvasElement),
   start: byId('start', HTMLElement),
   play: byId('play', HTMLButtonElement),
+  webGpuSetting: byId('webgpu-setting', HTMLLabelElement),
+  webGpu: byId('webgpu', HTMLInputElement),
   controls: byId('controls', HTMLTableElement),
   noPointer: byId('no-pointer', HTMLParagraphElement),
   loading: byId('loading', HTMLElement),
@@ -56,6 +66,9 @@ const page = {
   errorMessage: byId('error-message', HTMLParagraphElement),
   reload: byId('reload', HTMLButtonElement),
 };
+
+const params = new URLSearchParams(window.location.search);
+const projectLevel = page.start.dataset.renderLevel ?? null;
 
 /**
  * @param {ErrorKind} kind
@@ -99,8 +112,8 @@ const megabytes = (bytes) => `${(bytes / 1_000_000).toFixed(1)} MB`;
 
 class Progress {
   /** @param {number} total */
-  constructor(total) {
-    this.loaded = 0;
+  constructor(total, loaded = 0) {
+    this.loaded = loaded;
     this.total = total;
     page.progress.max = total;
     this.show();
@@ -120,12 +133,13 @@ class Progress {
 
 /**
  * @param {string} path
+ * @param {AbortSignal} [signal]
  * @returns {Promise<Response>}
  */
-const request = async (path) => {
+const request = async (path, signal) => {
   let response;
   try {
-    response = await fetch(path);
+    response = await fetch(path, { signal });
   } catch (error) {
     throw gameError('missing-file', `${path}: ${asGameError(error).message}`);
   }
@@ -137,11 +151,12 @@ const request = async (path) => {
 
 /**
  * @param {string} path
- * @param {Progress} progress
+ * @param {DownloadProgress} progress
+ * @param {AbortSignal} [signal]
  * @returns {Promise<ArrayBuffer>}
  */
-const download = async (path, progress) => {
-  const response = await request(path);
+const download = async (path, progress, signal) => {
+  const response = await request(path, signal);
   if (!response.body) {
     const bytes = await response.arrayBuffer();
     progress.add(bytes.byteLength);
@@ -207,16 +222,29 @@ const runScripts = (sizes, progress) =>
   );
 
 /**
+ * @param {string} path
  * @param {Map<string, number>} sizes
- * @param {Progress} progress
+ * @param {DownloadProgress} progress
+ * @returns {Promise<WebEngine>}
  */
-const importEngine = async (sizes, progress) => {
+const importEngine = async (path, sizes, progress) => {
   try {
-    const engine = await import('./phi_web.js');
-    progress.add(sizes.get(ENGINE_BINDINGS) ?? 0);
-    return engine;
+    /** @type {unknown} */
+    const engine = await import(`./${path}`);
+    if (
+      typeof engine !== 'object' ||
+      engine === null ||
+      !('start' in engine) ||
+      !('default' in engine) ||
+      typeof engine.start !== 'function' ||
+      typeof engine.default !== 'function'
+    ) {
+      throw new Error('The engine bindings have no start or init function.');
+    }
+    progress.add(sizes.get(path) ?? 0);
+    return /** @type {WebEngine} */ (engine);
   } catch (error) {
-    throw gameError('missing-file', `${ENGINE_BINDINGS}: ${asGameError(error).message}`);
+    throw gameError('missing-file', `${path}: ${asGameError(error).message}`);
   }
 };
 
@@ -259,32 +287,111 @@ const listedFiles = async () => {
   return files;
 };
 
+/**
+ * @param {Level} level
+ * @returns {EngineFiles}
+ */
+const engineFiles = (level) => {
+  const folder = level === 'standard' ? '' : `${level}/`;
+  return { bindings: folder + ENGINE_BINDINGS, wasm: folder + ENGINE_FILE };
+};
+
+/**
+ * @param {EngineFiles} files
+ * @param {Map<string, number>} sizes
+ * @param {Progress} progress
+ * @returns {Promise<{ engine: WebEngine } | { error: GameError }>}
+ */
+const loadEngine = async (files, sizes, progress) => {
+  const controller = new AbortController();
+  const { signal } = controller;
+  // A dynamic import can finish after the next attempt starts.
+  /** @type {DownloadProgress} */
+  const engineProgress = {
+    add(bytes) {
+      if (!signal.aborted) progress.add(bytes);
+    },
+  };
+  try {
+    const [engine, wasm] = await Promise.all([
+      importEngine(files.bindings, sizes, engineProgress),
+      download(files.wasm, engineProgress, signal),
+    ]);
+    await engine.default({ module_or_path: wasm });
+    return { engine };
+  } catch (error) {
+    controller.abort();
+    return { error: asGameError(error) };
+  }
+};
+
+/**
+ * @param {string} manifestPath
+ * @param {string[]} scenePaths
+ * @param {Map<string, number>} sizes
+ * @param {Progress} progress
+ * @returns {Promise<GameFiles>}
+ */
+const loadGameFiles = async (manifestPath, scenePaths, sizes, progress) => {
+  const [manifest, sceneTexts] = await Promise.all([
+    downloadText(manifestPath, progress),
+    Promise.all(scenePaths.map((path) => downloadText(path, progress))),
+    runScripts(sizes, progress),
+  ]);
+  const scenes = Object.fromEntries(
+    scenePaths.map((path, index) => [path.slice(GAME_FOLDER.length), sceneTexts[index]]),
+  );
+  return { manifest, scenes };
+};
+
+const replaceCanvas = () => {
+  // A canvas that had a WebGPU or WebGL2 context cannot open another kind of context.
+  const canvas = /** @type {HTMLCanvasElement} */ (page.canvas.cloneNode(false));
+  page.canvas.replaceWith(canvas);
+  page.canvas = canvas;
+};
+
 const loadAndStart = async () => {
   const sizes = new Map((await listedFiles()).map(({ path, size }) => [path, size]));
   const scenePaths = [...sizes.keys()].filter(
     (path) => path.startsWith(GAME_FOLDER) && path.endsWith('.scene.json'),
   );
   const manifestPath = `${GAME_FOLDER}phi.toml`;
-  const loaded = [ENGINE_BINDINGS, ENGINE_FILE, manifestPath, ...SCRIPT_FILES, ...scenePaths];
-  const progress = new Progress(loaded.reduce((total, path) => total + (sizes.get(path) ?? 0), 0));
-
-  const [engine, engineFile, manifest, sceneTexts] = await Promise.all([
-    importEngine(sizes, progress),
-    download(ENGINE_FILE, progress),
-    downloadText(manifestPath, progress),
-    Promise.all(scenePaths.map((path) => downloadText(path, progress))),
-    runScripts(sizes, progress),
-  ]);
-  await engine.default({ module_or_path: engineFile });
-  const scenes = Object.fromEntries(
-    scenePaths.map((path, index) => [path.slice(GAME_FOLDER.length), sceneTexts[index]]),
+  const sharedSize = [manifestPath, ...SCRIPT_FILES, ...scenePaths].reduce(
+    (total, path) => total + (sizes.get(path) ?? 0),
+    0,
   );
-  // The canvas must have its size before the start, so it shows under the progress.
-  page.canvas.hidden = false;
-  const game = await engine.start(page.canvas, { manifest, scenes }, { onError: showError });
-  keepGameKeys(game);
-  page.loading.hidden = true;
-  page.canvas.focus();
+  const levels = browserRenderLevels(params, projectLevel, page.webGpu.checked);
+  /** @type {GameFiles | undefined} */
+  let shared;
+  let lastError = gameError('no-graphics', 'No renderer could start.');
+  for await (const level of levels) {
+    const files = engineFiles(level);
+    const engineSize = (sizes.get(files.bindings) ?? 0) + (sizes.get(files.wasm) ?? 0);
+    const progress = new Progress(sharedSize + engineSize, shared ? sharedSize : 0);
+    const engineLoad = loadEngine(files, sizes, progress);
+    shared ??= await loadGameFiles(manifestPath, scenePaths, sizes, progress);
+    const loaded = await engineLoad;
+    if ('error' in loaded) {
+      lastError = loaded.error;
+    } else {
+      // The canvas must have its size before the start.
+      page.canvas.hidden = false;
+      try {
+        const game = await loaded.engine.start(page.canvas, shared, { onError: showError });
+        keepGameKeys(game);
+        page.loading.hidden = true;
+        page.canvas.focus();
+        return;
+      } catch (error) {
+        lastError = asGameError(error);
+        if (lastError.kind !== 'no-graphics') throw lastError;
+        replaceCanvas();
+      }
+    }
+    console.warn(`The ${level} renderer could not start. ${lastError.message}`);
+  }
+  throw lastError;
 };
 
 const play = () => {
@@ -295,22 +402,32 @@ const play = () => {
   loadAndStart().catch((error) => showError(asGameError(error)));
 };
 
-const browserHasWebgl2 = () => {
-  const context = document.createElement('canvas').getContext('webgl2');
-  context?.getExtension('WEBGL_lose_context')?.loseContext();
-  return context !== null;
-};
+const canSetWebGpu =
+  isDesktopLinux(navigator.userAgent) && renderLevelCap(projectLevel, params.get('level')) === null;
+if (canSetWebGpu) {
+  try {
+    page.webGpu.checked = localStorage.getItem(WEBGPU_SETTING) === 'true';
+  } catch (error) {
+    console.warn('The WebGPU setting could not be read.', error);
+  }
+  page.webGpu.addEventListener('change', () => {
+    try {
+      localStorage.setItem(WEBGPU_SETTING, String(page.webGpu.checked));
+    } catch (error) {
+      console.warn('The WebGPU setting could not be saved.', error);
+    }
+  });
+}
 
 page.reload.addEventListener('click', () => window.location.reload());
 if (!window.matchMedia('(any-pointer: fine)').matches) {
   page.controls.hidden = true;
   page.noPointer.hidden = false;
-} else if (!browserHasWebgl2()) {
-  showError(gameError('no-graphics', 'The browser gave no WebGL2 context.'));
-} else if (new URLSearchParams(window.location.search).has('play')) {
+} else if (params.has('play')) {
   // ?play tells the loader that the player already selected Play on the page around the frame.
   play();
 } else {
   page.play.hidden = false;
+  page.webGpuSetting.hidden = !canSetWebGpu;
   page.play.addEventListener('click', play, { once: true });
 }

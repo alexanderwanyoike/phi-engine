@@ -123,6 +123,7 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
             "loader.js",
             "phi_web.js",
             "phi_web_bg.wasm",
+            "render-level.js",
             "screenshot.webp",
         ]
     );

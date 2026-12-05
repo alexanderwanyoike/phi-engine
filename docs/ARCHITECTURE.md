@@ -136,9 +136,9 @@ The scripts and the scene loader do not use `SceneCommand` for each change:
 One window host (`windowed_host.rs`) runs the game on the desktop and in a browser. Only the start is different:
 
 * The desktop start (`desktop_start.rs`) opens an OS window and runs `EventLoop::run_app`.
-* The web start (`start_in_canvas` in `web_start.rs`) uses the canvas of the page and `EventLoop::spawn_app`, and returns at once. The page sets the size of the canvas. A page can start one game, because winit makes one event loop for each page.
+* The web start (`start_in_canvas` in `web_start.rs`) uses the canvas of the page and `EventLoop::spawn_app`, and returns at once. The page sets the size of the canvas. A page starts one game. Each engine attempt starts one event loop in its own WebAssembly instance.
 
-The renderer starts as a future (see [RENDERING.md](RENDERING.md#graphics-start)). An `EventLoopProxy` event gives it to the host when it is ready, and the game starts then. A `HostListener` gets the start and each error that stops the game. On the web, a script error stops the game, because a page has no script reload and a player has no console.
+The renderer starts as a future (see [RENDERING.md](RENDERING.md#graphics-start)). An `EventLoopProxy` event gives it to the host when it is ready. On the desktop, the game starts then. On the web, the host submits a frame from the initial scene before it reports the start or steps the game's scripts. A `HostListener` gets the start and each error that stops the game. On the web, a script error stops the game, because a page has no script reload and a player has no console.
 
 `Focused(false)` and `Occluded(true)` release all keys, mouse buttons and gamepad input, and pause the game with `PauseReason::Focus` (`focus_pause.rs`). On the web, winit sends these events when the canvas loses the focus and when the page is hidden. `InputState` ignores the gamepads until the window has the focus again, also when the pause has another reason. When the window is visible and has the focus again, the host resumes the game, but only from a focus pause. A game pause stays. A new window that never had the focus does not pause, because it did not lose the focus. For example, winit sends `Focused(false)` for a new window in Xvfb without a window manager, and agents run games there. A game that runs with `phi run --rpc` never takes a focus pause, because the RPC client steps it from another window. A lost focus still releases its input.
 
@@ -160,7 +160,7 @@ start(canvas: HTMLCanvasElement, files: GameFiles, callbacks: GameCallbacks): Pr
 
 * `GameFiles` has `manifest` (the text of `phi.toml`) and `scenes` (the text of each scene by project path). It has no font files yet.
 * The page must load the script bundle of the game with a `<script>` tag before `start`. The bundle is CommonJS, so the page first loads the shim that sets `module` and `exports`.
-* The promise gives a `GameHandle` with `stop()` and `capturedKeys()` when the graphics are ready. `capturedKeys()` gives the `KeyboardEvent.code` of each key in the input map, but never Tab.
+* The promise gives a `GameHandle` with `stop()` and `capturedKeys()` when the renderer submits its first frame. `capturedKeys()` gives the `KeyboardEvent.code` of each key in the input map, but never Tab.
 * The promise rejects with an `Error` that has a `kind`: `missing-file` (with the path), `no-graphics`, `script` or `engine`. After the start, `callbacks.onError` gets each error that stops the game. A Rust panic goes to the console and has the `engine` kind. Before the start, it rejects the promise. After the start, it goes to `onError`.
 
 `tests/web` has a test page and Playwright tests that start Lampwarden in Chromium with Standard and Basic. `phi build --web` makes the page files. `scripts/build-web-test-hooks.sh` builds Standard with hooks by default. Use its `basic` argument to build Basic with hooks.
@@ -189,7 +189,7 @@ Each hook runs in the event loop of the page (`GameControl::run_test_hook`), so 
 * `game/fonts/OFL.txt`: `BUNDLED_FONT_LICENSE` of `phi_ui`, because the engine file has the bundled fonts.
 * `game/scripts.js`: the minified Bun bundle, with the same options as the desktop. The command loads it in QuickJS first, so a `phi-engine` package of another script protocol stops the build.
 * `game/shim.js`: `COMMONJS_SHIM`, the same CommonJS globals that QuickJS gets.
-* `index.html`, `loader.js` and `loader.css`: the loader page (see below). The command writes the name of the game and a table of its controls from the input map into `index.html`. The name of each action and axis is its label in the `[input.labels]` table of `phi.toml`, such as "Hold to light a lamp" for `light`. An action or axis without a label shows its name, with `move_x` as "Move x".
+* `index.html`, `loader.js`, `render-level.js` and `loader.css`: the loader page (see below). The command writes the name of the game and a table of its controls from the input map into `index.html`. The name of each action and axis is its label in the `[input.labels]` table of `phi.toml`, such as "Hold to light a lamp" for `light`. An action or axis without a label shows its name, with `move_x` as "Move x".
 * `screenshot.webp`: the picture that the loader page shows before Play. The project gives it in its root folder, and the build stops if it is missing. The developer chooses a frame that shows the game. A frame at a fixed time can show a title or a dark start. The build also needs no graphics device, and a lossy WebP is much smaller than the lossless WebP that the `image` crate can write. The picture is part of the download.
 * `files.json`: the path and size of each other file. It also marks the folder as a web build, so a later build can replace it. The command does not write to a folder with other files.
 
@@ -213,14 +213,15 @@ The tests of the feature use the small fixture files in `crates/phi_cli/tests/fi
 
 ### Loader page
 
-The source of the loader page is in `crates/phi_cli/web`. `phi build --web` puts it in the build with `include_str!`. The loader still starts Standard only. Browser level choice is separate work.
+The source of the loader page is in `crates/phi_cli/web`. `phi build --web` puts it in the build with `include_str!`. After Play, the loader chooses the engine before it downloads it.
 
 * Before Play, the page shows the screenshot, the name of the game, a Play button and the controls. It loads no engine or game file.
 * On a device with no fine pointer (`any-pointer: fine` is false), the page shows the screenshot and says that the game needs a keyboard or a gamepad. It does not show Play.
-* If the browser gives no WebGL2 context, the page shows the `no-graphics` error over the screenshot.
-* After Play, the progress gets the focus, because Play is hidden. The page reads `files.json`. It downloads the engine, `phi.toml` and the scenes, and runs `shim.js` and `scripts.js` with `<script>` elements. The progress shows the bytes from `files.json`, with no animation. Then the page starts the game and gives the focus to the canvas.
+* Outside Linux, the loader first asks for a WebGPU adapter with `powerPreference: "high-performance"`. On Linux it skips WebGPU unless the URL specifies `?level=full`. The loader next probes WebGL2, then uses Basic if no GPU level can start. `?level=standard` and `?level=basic` set a lower maximum.
+* After Play, the progress gets the focus, because Play is hidden. The page reads `files.json` and downloads only the selected engine pair, `phi.toml` and the scenes. It runs `shim.js` and `scripts.js` with `<script>` elements. The progress shows the bytes from `files.json`, with no animation. Then the page starts the game and gives the focus to the canvas.
+* If an engine pair cannot load, or its start reports `no-graphics`, the loader tries the next level. After a failed renderer start it replaces the canvas, because [a canvas cannot change its context kind](https://html.spec.whatwg.org/multipage/canvas.html#dom-canvas-getcontext). It keeps the common game files and does not run the scripts again. Game file and script errors stop the start.
 * A file that does not load, and a `files.json` that does not list the files, give a `missing-file` error. A script that throws when it loads gives a `script` error.
 * An error shows its kind, its message and a Reload button over the last frame of the game, or over the screenshot before the start. The Reload button gets the focus.
 * A `meta` tag sets the content security policy of the Browser games HLDD. So the page has no inline script or style, and the browser runs no code from text.
-* `loader.js` is JavaScript with JSDoc types. The shipped file is the checked file, so the build needs no TypeScript compiler. `tsc -p crates/phi_cli/web` checks it with `phi_web.d.ts`, the types of the engine bindings, and the root ESLint and Prettier check it too.
+* `loader.js` and `render-level.js` are JavaScript with JSDoc types. The shipped files are the checked files, so the build needs no TypeScript compiler. `tsc -p crates/phi_cli/web` checks them, and the root ESLint and Prettier check them too.
 
