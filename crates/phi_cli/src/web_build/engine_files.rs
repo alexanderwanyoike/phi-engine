@@ -7,6 +7,10 @@ use super::web_build_error::WebBuildError;
 pub const ENGINE_FILE: &str = "phi_web_bg.wasm";
 /// The bindings file that wasm-bindgen writes.
 pub const BINDINGS_FILE: &str = "phi_web.js";
+pub const FULL_ENGINE_FILE: &str = "full/phi_web_bg.wasm";
+pub const FULL_BINDINGS_FILE: &str = "full/phi_web.js";
+pub const BASIC_ENGINE_FILE: &str = "basic/phi_web_bg.wasm";
+pub const BASIC_BINDINGS_FILE: &str = "basic/phi_web.js";
 
 /// Where the web build gets the engine files that match this phi.
 pub enum EngineFiles {

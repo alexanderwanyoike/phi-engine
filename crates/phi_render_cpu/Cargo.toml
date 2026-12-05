@@ -1,0 +1,26 @@
+[package]
+name = "phi_render_cpu"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+phi_core.workspace = true
+phi_scene.workspace = true
+phi_ui.workspace = true
+phi_render.workspace = true
+glam.workspace = true
+cosmic-text = { workspace = true, features = ["swash"] }
+tiny-skia = { version = "0.11", default-features = false, features = ["std", "simd"] }
+thiserror.workspace = true
+tracing.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+image = { workspace = true, features = ["png"] }
+softbuffer = "0.4"
+winit.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen.workspace = true
+web-sys = { workspace = true, features = ["HtmlCanvasElement", "CanvasRenderingContext2d", "ImageData"] }

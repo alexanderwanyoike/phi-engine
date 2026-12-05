@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use phi_mcp::McpServer;
-use phi_render::RenderPreference;
+use phi_render::{headless_capture_size, RenderPreference};
 use phi_rpc::{GameLock, ProjectFolder, RpcDispatcher, RpcTcpServer};
 use phi_ui::UiViewport;
 
@@ -17,14 +17,15 @@ pub(crate) fn run_mcp_stdio(
     level: Option<RenderPreference>,
 ) -> Result<(), ProjectError> {
     let window = &project.manifest.window;
+    let (width, height) = headless_capture_size(window.width, window.height);
     let mut app = project.build_desktop_app(true, level)?;
     // MCP has no window to give the size, and its captures have the window size of the project.
     app.world
         .resource_or_default::<UiViewport>()
-        .resize(window.width, window.height, 1.0);
+        .resize(width, height, 1.0);
     app.startup();
     let project_folder = ProjectFolder::new(project_dir);
-    let mut mcp = McpServer::new(window.width, window.height, project_folder);
+    let mut mcp = McpServer::new(width, height, project_folder);
     tracing::info!(project = %project.manifest.project.name, "Running project in headless MCP stdio mode");
     mcp.run_stdio(&mut app).expect("MCP stdio loop failed");
     Ok(())

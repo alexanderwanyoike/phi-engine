@@ -4,6 +4,7 @@
 //! deterministic playtesting flow through `phi_rpc`. `phi_mcp` and `phi_cli` are
 //! thin adapters layered cleanly on top of this crate.
 
+mod capture_renderer;
 mod client;
 mod data_folder;
 mod dispatch;

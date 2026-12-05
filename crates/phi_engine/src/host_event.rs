@@ -1,4 +1,5 @@
-use phi_render::{RenderError, WindowedRenderer};
+#[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
+use phi_render_wgpu::{RenderError, WindowedRenderer};
 
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
 use crate::test_hook::TestHook;
@@ -6,6 +7,7 @@ use crate::test_hook::TestHook;
 /// The events that the window host gets from outside the event loop.
 pub(crate) enum HostEvent {
     /// The GPU device is ready, or it did not start.
+    #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
     RendererReady(Result<Box<WindowedRenderer>, RenderError>),
     /// An RPC request waits for its answer.
     #[cfg(feature = "live_tools")]

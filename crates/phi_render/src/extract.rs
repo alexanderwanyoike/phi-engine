@@ -1,4 +1,3 @@
-use std::cmp::Ordering;
 use std::sync::Arc;
 
 use phi_core::{Time, Transform2D, Transform3D, World};
@@ -6,11 +5,11 @@ use phi_scene::{
     Camera2D, Camera3D, DirectionalLight, Environment, Mesh3D, PointLight, PostProcessSettings,
     Sprite2D,
 };
-use phi_ui::{UiDrawList, UiLayout};
+use phi_ui::{UiDrawList, UiFonts, UiLayout, UiViewport};
 
 use crate::{
-    Camera2DDesc, Camera3DDesc, FrameDesc, MeshInstanceDesc, PointLightDesc, SpriteDesc, SunDesc,
-    UiFrameDesc,
+    Camera2DDesc, Camera3DDesc, FrameDesc, FrameStats, FrameStatsOverlay, MeshInstanceDesc,
+    PointLightDesc, SpriteDesc, SunDesc, UiFrameDesc,
 };
 
 impl FrameDesc {
@@ -90,28 +89,31 @@ fn meshes(world: &World) -> Vec<MeshInstanceDesc> {
 }
 
 fn sprites(world: &World) -> Vec<SpriteDesc> {
-    let mut sprites: Vec<SpriteDesc> = world
+    let mut sprites: Vec<_> = world
         .query::<Sprite2D>()
         .into_iter()
         .filter(|(_, sprite)| sprite.visible)
         .filter_map(|(entity, sprite)| {
             let transform = world.get_component::<Transform2D>(entity)?;
-            Some(SpriteDesc {
-                transform: *transform,
-                shape: sprite.shape,
-                color: sprite.color,
-                emissive: sprite.emissive,
-            })
+            Some((
+                entity.to_u64(),
+                SpriteDesc {
+                    transform: *transform,
+                    shape: sprite.shape,
+                    color: sprite.color,
+                    emissive: sprite.emissive,
+                },
+            ))
         })
         .collect();
-    // A stable sort keeps the order of the world for sprites with the same z.
-    sprites.sort_by(|a, b| {
-        a.transform
-            .z
-            .partial_cmp(&b.transform.z)
-            .unwrap_or(Ordering::Equal)
+    sprites.sort_unstable_by(|(a_id, a), (b_id, b)| {
+        let a_z = a.transform.z;
+        let b_z = b.transform.z;
+        a_z.partial_cmp(&b_z)
+            .unwrap_or_else(|| a_z.total_cmp(&b_z))
+            .then_with(|| a_id.cmp(b_id))
     });
-    sprites
+    sprites.into_iter().map(|(_, sprite)| sprite).collect()
 }
 
 fn ui(world: &World) -> UiFrameDesc {
@@ -128,10 +130,38 @@ fn ui(world: &World) -> UiFrameDesc {
             .collect(),
         None => Default::default(),
     };
-    UiFrameDesc { draw_list, texts }
+    let overlay = world
+        .get_resource::<FrameStatsOverlay>()
+        .and_then(FrameStatsOverlay::frame)
+        .cloned();
+    UiFrameDesc {
+        draw_list,
+        texts,
+        overlay,
+    }
+}
+
+fn refresh_overlay(world: &mut World) {
+    let Some(mut overlay) = world.remove_resource::<FrameStatsOverlay>() else {
+        return;
+    };
+    if overlay.visible() {
+        let stats = world.get_resource::<FrameStats>().cloned();
+        let viewport = world
+            .get_resource::<UiViewport>()
+            .copied()
+            .unwrap_or_default();
+        if let (Some(stats), Some(fonts)) = (stats, world.get_resource_mut::<UiFonts>()) {
+            if let Err(error) = overlay.refresh(&stats, &viewport, fonts) {
+                tracing::warn!(%error, "Could not lay out the stats overlay");
+            }
+        }
+    }
+    world.insert_resource(overlay);
 }
 
 pub(crate) fn extract_frame(world: &mut World) {
+    refresh_overlay(world);
     let frame = FrameDesc::extract(world);
     world.insert_resource(frame);
 }

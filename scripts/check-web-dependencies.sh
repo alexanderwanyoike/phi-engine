@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fails if the web build (phi_web) depends on a crate that must not be in a browser.
-# The live tools open network ports, and QuickJS and rodio are for the desktop only.
+# The live tools, QuickJS and rodio are desktop only. The Basic build has no GPU backend.
 #
 # Usage: scripts/check-web-dependencies.sh
 set -euo pipefail
@@ -10,15 +10,53 @@ cd "$repository"
 
 forbidden=(phi_rpc phi_mcp phi_net rquickjs rodio wesl)
 
-# A failed cargo tree stops the script here, because set -e covers an assignment.
-tree="$(cargo tree --locked -p phi_web \
-  --target wasm32-unknown-unknown -e normal --prefix none --format '{p}')"
-mapfile -t crates < <(printf '%s\n' "$tree" | awk 'NF { print $1 }' | sort -u)
-
 found=0
-for crate in "${forbidden[@]}"; do
-  if printf '%s\n' "${crates[@]}" | grep -Fxq "$crate"; then
-    echo "The web build depends on $crate." >&2
+for backend in webgl webgpu basic; do
+  # A failed cargo tree stops the script here, because set -e covers an assignment.
+  tree="$(cargo tree --locked -p phi_web --no-default-features --features "$backend" \
+    --target wasm32-unknown-unknown -e normal --prefix none --format '{p}')"
+  mapfile -t crates < <(printf '%s\n' "$tree" | awk 'NF { print $1 }' | sort -u)
+  for crate in "${forbidden[@]}"; do
+    if printf '%s\n' "${crates[@]}" | grep -Fxq "$crate"; then
+      echo "The $backend web build depends on $crate." >&2
+      found=1
+    fi
+  done
+
+  if [ "$backend" = basic ]; then
+    build_tree="$(cargo tree --locked -p phi_web --no-default-features --features basic \
+      --target wasm32-unknown-unknown -e normal,build --prefix none --format '{p}')"
+    mapfile -t build_crates < <(printf '%s\n' "$build_tree" | awk 'NF { print $1 }' | sort -u)
+    for crate in phi_render_wgpu wgpu wgpu-core wgpu-hal naga wesl glyphon; do
+      if printf '%s\n' "${build_crates[@]}" | grep -Fxq "$crate"; then
+        echo "The Basic web build depends on $crate." >&2
+        found=1
+      fi
+    done
+    if ! printf '%s\n' "${crates[@]}" | grep -Fxq phi_render_cpu; then
+      echo "The Basic web build does not use the CPU renderer." >&2
+      found=1
+    fi
+    continue
+  fi
+
+  if printf '%s\n' "${crates[@]}" | grep -Fxq phi_render_cpu; then
+    echo "The $backend web build also depends on phi_render_cpu." >&2
+    found=1
+  fi
+
+  features="$(cargo tree --locked -p phi_web --no-default-features --features "$backend" \
+    --target wasm32-unknown-unknown -e features -i wgpu)"
+  other=webgl
+  if [ "$backend" = webgl ]; then
+    other=webgpu
+  fi
+  if ! grep -Fq "wgpu feature \"$backend\"" <<< "$features"; then
+    echo "The $backend web build does not enable $backend." >&2
+    found=1
+  fi
+  if grep -Fq "wgpu feature \"$other\"" <<< "$features"; then
+    echo "The $backend web build also enables $other." >&2
     found=1
   fi
 done

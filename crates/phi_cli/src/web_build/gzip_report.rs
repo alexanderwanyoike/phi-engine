@@ -5,15 +5,16 @@ use flate2::write::GzEncoder;
 use flate2::Compression;
 
 use super::output_folder::OutputFolder;
+use super::web_backend::WebBackend;
 use super::web_build_error::WebBuildError;
 
-/// The size of each file of a web build with gzip, as a static host sends it.
+/// The estimated gzip size of each packaged file.
 pub struct GzipReport {
     sizes: Vec<(String, u64)>,
 }
 
 impl GzipReport {
-    /// Measures all the files in the folder, because the page downloads each of them.
+    /// Measures all files, including all three engine builds.
     pub fn measure(out: &OutputFolder) -> Result<Self, WebBuildError> {
         let sizes = out
             .files()?
@@ -28,12 +29,21 @@ impl GzipReport {
         Ok(Self { sizes })
     }
 
-    fn total(&self) -> u64 {
-        self.sizes.iter().map(|(_, size)| size).sum()
+    fn total_for(&self, backend: WebBackend) -> u64 {
+        let excluded: Vec<_> = WebBackend::ALL
+            .into_iter()
+            .filter(|other| *other != backend)
+            .flat_map(WebBackend::files)
+            .collect();
+        self.sizes
+            .iter()
+            .filter(|(path, _)| !excluded.contains(&path.as_str()))
+            .map(|(_, size)| size)
+            .sum()
     }
 }
 
-/// Hosts often use the default level, so this level gives the size that a player downloads.
+/// Uses the default gzip level for a repeatable estimate.
 fn gzip_size(bytes: &[u8]) -> std::io::Result<u64> {
     let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
     encoder.write_all(bytes)?;
@@ -50,6 +60,53 @@ impl fmt::Display for GzipReport {
         for (path, size) in &self.sizes {
             writeln!(f, "{:>12}  {path}", kilobytes(*size))?;
         }
-        write!(f, "{:>12}  Total", kilobytes(self.total()))
+        for backend in WebBackend::ALL {
+            writeln!(
+                f,
+                "{:>12}  {} total",
+                kilobytes(self.total_for(backend)),
+                backend.name()
+            )?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_download_report_lists_each_level_without_the_other_engines() {
+        let report = GzipReport {
+            sizes: [
+                ("phi_web.js", 100),
+                ("phi_web_bg.wasm", 1900),
+                ("full/phi_web.js", 100),
+                ("full/phi_web_bg.wasm", 900),
+                ("basic/phi_web.js", 100),
+                ("basic/phi_web_bg.wasm", 700),
+                ("files.json", 100),
+                ("game/scripts.js", 400),
+            ]
+            .into_iter()
+            .map(|(name, bytes)| (name.to_owned(), bytes))
+            .collect(),
+        };
+        let text = report.to_string();
+        assert!(
+            text.lines().any(|line| line.trim() == "1.5 kB  Full total"),
+            "Full must include the shared files but not Standard: {text}"
+        );
+        assert!(
+            text.lines()
+                .any(|line| line.trim() == "2.5 kB  Standard total"),
+            "Standard must include the shared files but not Full or Basic: {text}"
+        );
+        assert!(
+            text.lines()
+                .any(|line| line.trim() == "1.3 kB  Basic total"),
+            "Basic must include the shared files but not Standard or Full: {text}"
+        );
     }
 }
