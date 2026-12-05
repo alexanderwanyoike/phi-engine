@@ -1,3 +1,5 @@
+use std::sync::Mutex;
+
 use crate::engine_shaders::EngineShaders;
 use crate::{FrameStats, RenderError, RenderLevel};
 use bytemuck::{Pod, Zeroable};
@@ -149,7 +151,7 @@ pub struct HdrPipeline {
     output_format: wgpu::TextureFormat,
     target_config: SceneTargetConfig,
     device: wgpu::Device,
-    warm_pipeline_count: isize,
+    pipeline_counts: Mutex<(isize, u64)>,
     sampler: wgpu::Sampler,
 
     pass_3d: Pass3D,
@@ -586,7 +588,7 @@ impl HdrPipeline {
             output_format,
             target_config,
             device: device.clone(),
-            warm_pipeline_count,
+            pipeline_counts: Mutex::new((warm_pipeline_count, 0)),
             sampler,
             pass_3d,
             cam_buf,
@@ -608,19 +610,23 @@ impl HdrPipeline {
         }
     }
 
-    /// The number of pipelines made after warm-up.
+    /// The number of pipeline creations observed after warm-up.
     pub fn frame_stats(&self) -> FrameStats {
+        // Hold the lock during the HAL read so concurrent callers cannot reorder samples.
+        let mut counts = self.pipeline_counts.lock().expect("pipeline counter lock");
+        let (previous_live, created) = &mut *counts;
         let live = self
             .device
             .get_internal_counters()
             .hal
             .render_pipelines
             .read();
+        if let Ok(increase) = u64::try_from(live.saturating_sub(*previous_live)) {
+            *created = created.saturating_add(increase);
+        }
+        *previous_live = live;
         FrameStats {
-            pipelines_made_during_play: u64::try_from(
-                live.saturating_sub(self.warm_pipeline_count),
-            )
-            .unwrap_or(0),
+            pipelines_made_during_play: *created,
         }
     }
 
