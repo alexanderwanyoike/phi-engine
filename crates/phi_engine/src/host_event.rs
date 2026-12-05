@@ -1,4 +1,4 @@
-use phi_render::{RenderError, WindowedRenderer};
+use phi_render_wgpu::{RenderError, WindowedRenderer};
 
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
 use crate::test_hook::TestHook;

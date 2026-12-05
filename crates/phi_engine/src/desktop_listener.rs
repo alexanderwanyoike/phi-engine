@@ -31,10 +31,10 @@ mod tests {
     #[test]
     fn a_graphics_error_returns_to_the_desktop_caller() {
         let mut listener = DesktopListener::default();
-        listener.failed(HostError::Graphics(phi_render::RenderError::NoAdapter));
+        listener.failed(HostError::Graphics(phi_render_wgpu::RenderError::NoAdapter));
         assert!(matches!(
             listener.result(),
-            Err(HostError::Graphics(phi_render::RenderError::NoAdapter))
+            Err(HostError::Graphics(phi_render_wgpu::RenderError::NoAdapter))
         ));
     }
 }

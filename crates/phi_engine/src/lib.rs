@@ -1,6 +1,7 @@
 //! Umbrella facade crate for Phi Engine: declarative project loader (`phi.toml`),
 //! window host, headless runner, and re-exports of the core kernel and official plugins.
 
+mod active_renderer;
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop_listener;
 #[cfg(not(target_arch = "wasm32"))]
@@ -25,6 +26,7 @@ mod key_map;
 mod live_tools;
 #[cfg(not(target_arch = "wasm32"))]
 mod player_settings;
+mod presentation_clock;
 mod project;
 #[cfg(not(target_arch = "wasm32"))]
 mod project_sources;
@@ -55,7 +57,24 @@ pub use phi_input as input;
 pub use phi_mcp as mcp;
 #[cfg(feature = "live_tools")]
 pub use phi_net as net;
-pub use phi_render as render;
+#[cfg(not(target_arch = "wasm32"))]
+pub use phi_render_cpu as render_cpu;
+pub use phi_render_wgpu as render_wgpu;
+
+/// The frame interface and the default GPU backend.
+pub mod render {
+    pub use phi_render::{
+        choose_level, with_current_frame, with_frame, Camera2DDesc, Camera3DDesc, CaptureCallback,
+        DisplayPatch, DisplaySettings, FrameDesc, FrameLimit, FrameLimitError, FramePresentation,
+        FrameRenderer, FrameStats, FrameStatsOverlay, MeshInstanceDesc, ParseRenderPreferenceError,
+        Platform, PointLightDesc, Probe, RenderInfo, RenderLevel, RenderPlugin, RenderPreference,
+        RenderSettings, RgbaImage, SpriteDesc, SunDesc, UiFrameDesc, UiOverlayDesc, WindowMode,
+    };
+    pub use phi_render_wgpu::{
+        HdrPipeline, HeadlessRenderer, LightList, RenderCaps, RenderError, SurfaceFrameError,
+        WindowedRenderer, MAX_FRAME_POINT_LIGHTS, MAX_MESH_POINT_LIGHTS,
+    };
+}
 #[cfg(feature = "live_tools")]
 pub use phi_rpc as rpc;
 pub use phi_scene as scene;
@@ -107,7 +126,7 @@ pub mod prelude {
     pub use phi_net::{NetClient, NetMessage, NetServer, ReplicatedEntity};
     #[cfg(all(feature = "live_tools", not(target_arch = "wasm32")))]
     pub use phi_net::{NetServerPlugin, UdpTransport};
-    pub use phi_render::{HeadlessRenderer, WindowedRenderer};
+    pub use phi_render_wgpu::{HeadlessRenderer, WindowedRenderer};
     #[cfg(feature = "live_tools")]
     pub use phi_rpc::{ProjectFolder, RpcClient, RpcDispatcher, RpcSession, RpcTcpServer};
     pub use phi_scene::{

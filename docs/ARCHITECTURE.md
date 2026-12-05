@@ -14,12 +14,16 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | `phi_scene`, `phi_input`, `phi_audio`, `phi_net` | `phi_core` |
 | `phi_ui` | `phi_core`, `phi_input` |
 | `phi_render` | `phi_core`, `phi_scene`, `phi_ui` |
+| `phi_render_wgpu` | `phi_render`, `phi_core`, `phi_scene`, `phi_ui` |
+| `phi_render_cpu` | `phi_render`, `phi_core`, `phi_scene`, `phi_ui` |
 | `phi_script` | `phi_core`, `phi_scene`, `phi_input`, `phi_ui`, `phi_audio` |
-| `phi_rpc` | `phi_core`, `phi_scene`, `phi_input`, `phi_render` |
+| `phi_rpc` | `phi_core`, `phi_scene`, `phi_input`, `phi_ui`, `phi_render`, `phi_render_wgpu`, `phi_render_cpu` |
 | `phi_mcp` | `phi_core`, `phi_rpc` |
 | `phi_engine` | All of the crates above. `phi_net`, `phi_rpc` and `phi_mcp` only with the `live_tools` feature |
 | `phi_cli` | `phi_engine`, `phi_rpc`, `phi_mcp` |
 | `phi_web` | `phi_engine` without its default features |
+
+The frame interface, extraction, primitive geometry and per-mesh light selection live in `phi_render`, which has no GPU dependency. The Full and Standard implementations, shader compiler, pipeline catalog and headless capture live in `phi_render_wgpu`. The Basic renderer in `phi_render_cpu` draws 2D and 3D scenes through the same `FrameRenderer` interface without linking the GPU backend. The desktop window host selects it when the GPU is unavailable. The web engine does not link `phi_render_cpu` yet. [ADR 0009](adr/0009-renderer-crate-boundary.md) records the boundary.
 
 ## Execution Lifecycle
 
@@ -45,7 +49,7 @@ Startup (runs once at boot)
 └──────────────────────────────────────────────────┘
    │
    ▼
-After the frame, the host draws the FrameDesc: the HDR scene, bloom, tonemap, and then the interface.
+After the frame, the host draws the FrameDesc: the Full HDR scene or the Standard forward scene, bloom and then the interface. Full applies the tone map after bloom; Standard applies it in the scene pass.
 ```
 
 The systems of a stage run in the order that the plugins add them. The project loader adds the plugins in this order: input, interface, scene, audio, scripts, render. The render plugin is last, so the `FrameDesc` has the changes of all the other systems of the frame.
@@ -76,7 +80,7 @@ The scripts and the scene loader do not use `SceneCommand` for each change:
 * The interface commands of the scripts change `UiTree` (see "Game Interface" below).
 * `Scene.change()` loads a scene from `SceneLibrary` at the start of the next frame (see "Projects in Memory" below).
 
-`render.set_display` of RPC changes the `DisplaySettings` resource of `phi_render` and uses no `SceneCommand`. The display settings belong to the window of the player, not to the scene, and `phi_scene` cannot use the types of `phi_render`. `render.level` reads `RenderInfo` and can change `RenderSettings`. The window host makes the GPU device for the new level and puts its active information in the world.
+`render.set_display` of RPC changes the `DisplaySettings` resource of `phi_render` and uses no `SceneCommand`. The display settings belong to the window of the player, not to the scene, and `phi_scene` cannot use the types of `phi_render`. `render.level` reads `RenderInfo` and can change `RenderSettings`. The window host makes the GPU device for the new level and puts its active information in the world. The host also writes the `FrameStats` resource after it submits a frame for presentation. `render.stats` reads it, and the extract step gives the renderer a separate debug layer in `FrameDesc` when the player enables the stats overlay.
 
 ## Game Interface (`phi_ui`)
 
@@ -87,8 +91,8 @@ The scripts and the scene loader do not use `SceneCommand` for each change:
 * **`UiFonts`**: The resource that holds the one `cosmic_text::FontSystem` of the interface, with the bundled Hanken Grotesk fonts and the fonts in `phi.toml`. The project loader of `phi_engine` makes it from `phi.toml` and adds `UiPlugin`. A font file that cannot be used stops the project (see [RENDERING.md](RENDERING.md), "Interface Text").
 * **`UiLayout`**: In `PostUpdate`, `taffy` lays out the rows and columns of each visible layer in physical pixels. A measure function gives each text element the size of its text, and the layout keeps the shaped text in an `Arc`. Phi then puts each layer at its anchor. Layout runs only after a change that can move or resize an element (a new element, a new text, a new size or a hidden layer), or after the window size or the text scale changed. A new value or colour, such as the fill of a bar, or a new draw order, makes only a new draw list.
 * **Controls**: `button`, `toggle`, `slider` and `choice` elements hold their label as children. A toggle, a slider and a choice also have a value part after the label: the box of a toggle, the track of a slider, and the arrows and the selected option of a choice. The layout gives the value part a taffy node of its own, and `UiLayout::part()` gives its rectangle. A choice gets the width of its widest option, so it does not change its size when the player selects another option. The layout keeps the shaped selected option as the text of the choice element. `UiTree` refuses a slider with a wrong range or value and a choice with no options or a wrong selection.
-* **`UiDrawList`**: The shapes and the text areas of each visible layer in physical pixels, from the lowest draw order to the highest. The interface pass of `phi_render` draws it after the tonemap (see [RENDERING.md](RENDERING.md)).
-* **`UiStatus`**: The last text error of the renderer, such as a glyph atlas that cannot become larger. It is not a resource. The renderer keeps it (`HeadlessRenderer::ui_status()`), because the renderer does not write to the world. A frame that draws all its text clears it.
+* **`UiDrawList`**: The shapes and the text areas of each visible layer in physical pixels, from the lowest draw order to the highest. The interface passes of `phi_render_wgpu` and `phi_render_cpu` draw it after the tonemap (see [RENDERING.md](RENDERING.md)).
+* **`UiStatus`**: The last text error of the renderer, such as a glyph atlas that cannot become larger. The renderer keeps it because it does not write to the world. Read it with `HeadlessRenderer::ui_status()` or `CpuRenderer::ui_status()`. A frame that draws all its text clears it.
 * **`UiFocus`**: In `PreUpdate`, after the input of the frame, it moves the focus with the UI actions and the mouse, and puts the press and change events in `UiEvents` for the scripts. Left and right change a focused slider or choice. A change event has the new value, and the element keeps its old value until the scripts set it. It uses the layout of the last frame, which is the picture that the player sees. A visible modal layer keeps the focus and holds back the game actions. At startup it binds each UI action that the game does not bind. Add `UiPlugin` after `InputPlugin`, because the systems of a stage run in the order that the plugins add them, and the focus must read the input after `InputPlugin` reads the devices. The `pause` action pauses and resumes the game while no modal layer is visible.
 * **Checks**: `UiLayout::overflow_report()` finds elements outside the screen. `UiTree::contrast_report()` finds text, bars and controls with less contrast than WCAG requires.
 * **Frame time**: CI measures the largest interface work of a Lampwarden HUD frame: a full layout with the text shaping, and the draw list. A frame does this work only when a text or a size of the HUD changes. It fails if the median frame uses more than 0.5 ms. `crates/phi_engine/benches/hud_frame_time.rs` gives the method.
@@ -115,7 +119,7 @@ The scripts and the scene loader do not use `SceneCommand` for each change:
 
 * `phi_cli` uses the default features, so the desktop CLI has all the live tools.
 * The web crate, `phi_web`, uses `phi_engine` with `default-features = false`.
-* The `web` CI job checks that `cargo tree -p phi_web --target wasm32-unknown-unknown -e normal` does not list `phi_rpc`, `phi_mcp`, `phi_net`, `rquickjs` or `rodio` (`scripts/check-web-dependencies.sh`). Then it builds the web crates for `wasm32-unknown-unknown`, runs Clippy on them, and runs the browser tests (`yarn test:web`).
+* The `web` CI job checks the Full and Standard dependency trees separately with `scripts/check-web-dependencies.sh`. Neither build includes live tools or the other GPU back end. Then it builds the web crates for `wasm32-unknown-unknown`, runs Clippy on them, and runs the browser tests (`yarn test:web`).
 
 ## Projects in Memory
 
@@ -178,7 +182,8 @@ Each hook runs in the event loop of the page (`GameControl::run_test_hook`), so 
 
 `phi build --web <project> --out <dir>` in `phi_cli` makes a folder of static files:
 
-* `phi_web_bg.wasm` and `phi_web.js`: the engine and its bindings (see "Engine files" below).
+* `phi_web_bg.wasm` and `phi_web.js`: the Standard engine (WebGL2) and its bindings.
+* `full/phi_web_bg.wasm` and `full/phi_web.js`: the Full engine (WebGPU) and its bindings.
 * `game/phi.toml`, `game/scenes/*.scene.json` and the font files in the `[ui]` table: the project files, read by `ProjectSources` as the desktop reads them. The web start cannot give the fonts to the engine yet.
 * `game/fonts/OFL.txt`: `BUNDLED_FONT_LICENSE` of `phi_ui`, because the engine file has the bundled fonts.
 * `game/scripts.js`: the minified Bun bundle, with the same options as the desktop. The command loads it in QuickJS first, so a `phi-engine` package of another script protocol stops the build.
@@ -187,14 +192,14 @@ Each hook runs in the event loop of the page (`GameControl::run_test_hook`), so 
 * `screenshot.webp`: the picture that the loader page shows before Play. The project gives it in its root folder, and the build stops if it is missing. The developer chooses a frame that shows the game. A frame at a fixed time can show a title or a dark start. The build also needs no graphics device, and a lossy WebP is much smaller than the lossless WebP that the `image` crate can write. The picture is part of the download.
 * `files.json`: the path and size of each other file. It also marks the folder as a web build, so a later build can replace it. The command does not write to a folder with other files.
 
-Before the build, the command checks for Bun 1.1.30 or later and the `phi-engine` package, and says what to install. A `phi` that compiles the engine also checks for `wasm-opt` and the `wasm-bindgen` version. After the build, it shows the gzip size of each file and the total. The build does not have a size limit. A web build of a project with the obsolete `max_gzip_kb` setting in the `[web]` table gives an error that tells the developer to remove the setting. Desktop game loading is unchanged. This removes the Rust `WebMeta` type and `ProjectManifest.web` field from the next engine release. Rust callers must remove references to them. CI puts the size report of the Lampwarden web build in the job summary of each PR, including the gzip size of the engine `.wasm` file and the total.
+Before the build, the command checks for Bun 1.1.30 or later and the `phi-engine` package, and says what to install. A `phi` that compiles the engine also checks for `wasm-opt` and the `wasm-bindgen` version. After the build, it shows the gzip size of each file and a separate package total for Full and Standard. Each total includes all shared files and only the engine of that level. A browser may not request all packaged files. The build does not have a size limit. A web build of a project with the obsolete `max_gzip_kb` setting in the `[web]` table gives an error that tells the developer to remove the setting. Desktop game loading is unchanged. The engine no longer exports the Rust `WebMeta` type or the `ProjectManifest.web` field. Remove references to them. CI puts the size report of the Lampwarden web build in the job summary of each PR, including the gzip size of each engine `.wasm` file and the total for each level.
 
 ### Engine files
 
 `EngineFiles` in `phi_cli` gives the engine files that match this `phi`. It has two values:
 
-* `Embedded`: a release `phi` has the `prebuilt-web-engine` Cargo feature. `include_bytes!` puts `crates/phi_cli/web-engine/phi_web_bg.wasm` and `phi_web.js` into the binary, and the command writes them. Thus a release `phi` needs only Bun, and it needs no repository.
-* `Source`: a `phi` without the feature compiles `phi_web` from the repository that `phi` was built from, so that a change to the engine source is in the next build. It uses `cargo build --profile web-release`, the `wasm-bindgen` CLI at the version of the crate in `Cargo.lock`, and `wasm-opt -Oz`. The `web-release` profile in the root `Cargo.toml` has `opt-level = "z"`, fat LTO and one codegen unit. These settings make the engine file much smaller than the `release` profile does. The desktop release build does not use it.
+* `Embedded`: a release `phi` has the `prebuilt-web-engine` Cargo feature. `include_bytes!` puts both engine pairs from `crates/phi_cli/web-engine/` (Standard at the root, Full in `full/`) into the binary, and the command writes them. Thus a release `phi` needs only Bun, and it needs no repository.
+* `Source`: a `phi` without the feature compiles `phi_web` from the repository that `phi` was built from, so that a change to the engine source is in the next build. It uses `cargo build --profile web-release --no-default-features` with `--features webgl` for Standard and `--features webgpu` for Full, the `wasm-bindgen` CLI at the version of the crate in `Cargo.lock`, and `wasm-opt -Oz`. The `web-release` profile in the root `Cargo.toml` has `opt-level = "z"`, fat LTO and one codegen unit. These settings make the engine file much smaller than the `release` profile does. The desktop release build does not use it. Each web variant and the test-hook build use separate Cargo target directories. Builds of different variants cannot replace each other's raw engine while wasm-bindgen reads it.
 
 `scripts/build-web-engine.sh <folder>` makes the engine files of a release `phi`. It runs `phi build-web-engine <folder>`, a command that is not in the usage text. That command compiles the engine with the same code as `Source`, so the script and `phi build --web` cannot use different arguments. Git ignores `crates/phi_cli/web-engine/`. To build a release `phi`:
 
@@ -203,11 +208,11 @@ scripts/build-web-engine.sh crates/phi_cli/web-engine
 cargo build --release -p phi_cli --features prebuilt-web-engine
 ```
 
-The tests of the feature use the small fixture files in `crates/phi_cli/tests/fixtures/web_engine`. Copy them to `crates/phi_cli/web-engine/` before you run `cargo test -p phi_cli --features prebuilt-web-engine`. Then remove the folder, because a `phi` that you build with the feature after the tests has the fixture files in place of the engine.
+The tests of the feature use the small fixture files in `crates/phi_cli/tests/fixtures/web_engine`. Copy that folder including its `full/` subfolder to `crates/phi_cli/web-engine/` before you run `cargo test -p phi_cli --features prebuilt-web-engine`. Then remove the folder, because a `phi` that you build with the feature after the tests has the fixture files in place of the engine.
 
 ### Loader page
 
-The source of the loader page is in `crates/phi_cli/web`. `phi build --web` puts it in the build with `include_str!`.
+The source of the loader page is in `crates/phi_cli/web`. `phi build --web` puts it in the build with `include_str!`. The loader still starts Standard only. Browser level choice is separate work.
 
 * Before Play, the page shows the screenshot, the name of the game, a Play button and the controls. It loads no engine or game file.
 * On a device with no fine pointer (`any-pointer: fine` is false), the page shows the screenshot and says that the game needs a keyboard or a gamepad. It does not show Play.

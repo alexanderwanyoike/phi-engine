@@ -10,11 +10,13 @@ repository="$(cd "$(dirname "$0")/.." && pwd -P)"
 cd "$repository"
 
 export CLIPPY_CONF_DIR="$repository/scripts/clippy-web"
-cargo clippy --locked --target wasm32-unknown-unknown --no-default-features \
-  -p phi_core -p phi_scene -p phi_input -p phi_audio -p phi_render -p phi_script -p phi_engine \
-  -p phi_web \
-  -- -D warnings
+for backend in webgl webgpu; do
+  cargo clippy --locked --target wasm32-unknown-unknown --no-default-features \
+    -p phi_core -p phi_scene -p phi_input -p phi_audio -p phi_render -p phi_render_wgpu -p phi_script -p phi_engine \
+    -p phi_web --features "phi_web/$backend" \
+    -- -D warnings
+done
 
-# The test hooks are code only in this build.
+# The test hooks are code only in the Standard browser test build.
 cargo clippy --locked --target wasm32-unknown-unknown --no-default-features \
-  -p phi_engine -p phi_web --features phi_web/test_hooks -- -D warnings
+  -p phi_engine -p phi_web --features phi_web/webgl,phi_web/test_hooks -- -D warnings

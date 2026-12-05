@@ -10,15 +10,31 @@ cd "$repository"
 
 forbidden=(phi_rpc phi_mcp phi_net rquickjs rodio wesl)
 
-# A failed cargo tree stops the script here, because set -e covers an assignment.
-tree="$(cargo tree --locked -p phi_web \
-  --target wasm32-unknown-unknown -e normal --prefix none --format '{p}')"
-mapfile -t crates < <(printf '%s\n' "$tree" | awk 'NF { print $1 }' | sort -u)
-
 found=0
-for crate in "${forbidden[@]}"; do
-  if printf '%s\n' "${crates[@]}" | grep -Fxq "$crate"; then
-    echo "The web build depends on $crate." >&2
+for backend in webgl webgpu; do
+  # A failed cargo tree stops the script here, because set -e covers an assignment.
+  tree="$(cargo tree --locked -p phi_web --no-default-features --features "$backend" \
+    --target wasm32-unknown-unknown -e normal --prefix none --format '{p}')"
+  mapfile -t crates < <(printf '%s\n' "$tree" | awk 'NF { print $1 }' | sort -u)
+  for crate in "${forbidden[@]}"; do
+    if printf '%s\n' "${crates[@]}" | grep -Fxq "$crate"; then
+      echo "The $backend web build depends on $crate." >&2
+      found=1
+    fi
+  done
+
+  features="$(cargo tree --locked -p phi_web --no-default-features --features "$backend" \
+    --target wasm32-unknown-unknown -e features -i wgpu)"
+  other=webgl
+  if [ "$backend" = webgl ]; then
+    other=webgpu
+  fi
+  if ! grep -Fq "wgpu feature \"$backend\"" <<< "$features"; then
+    echo "The $backend web build does not enable $backend." >&2
+    found=1
+  fi
+  if grep -Fq "wgpu feature \"$other\"" <<< "$features"; then
+    echo "The $backend web build also enables $other." >&2
     found=1
   fi
 done

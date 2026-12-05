@@ -12,6 +12,7 @@ phi_input.workspace = true
 phi_ui.workspace = true
 phi_audio.workspace = true
 phi_render.workspace = true
+phi_render_wgpu.workspace = true
 phi_script.workspace = true
 phi_net = { workspace = true, optional = true }
 phi_rpc = { workspace = true, optional = true }
@@ -26,6 +27,7 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+phi_render_cpu.workspace = true
 etcetera.workspace = true
 pollster.workspace = true
 spin_sleep.workspace = true
@@ -38,6 +40,8 @@ web-sys = { workspace = true, features = ["HtmlCanvasElement"] }
 default = ["live_tools"]
 # The RPC server, MCP and netcode. The web build turns this off.
 live_tools = ["dep:phi_net", "dep:phi_rpc", "dep:phi_mcp"]
+webgl = ["phi_render_wgpu/webgl"]
+webgpu = ["phi_render_wgpu/webgpu"]
 # The hooks that the browser tests use to step a game in a page. A shipped web build does
 # not have them.
 test_hooks = []

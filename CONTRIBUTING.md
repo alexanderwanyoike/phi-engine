@@ -93,7 +93,7 @@ If the change affects `phi build --web`, also check `phi` with the `prebuilt-web
 
 ```bash
 mkdir -p crates/phi_cli/web-engine
-cp crates/phi_cli/tests/fixtures/web_engine/* crates/phi_cli/web-engine/
+cp -r crates/phi_cli/tests/fixtures/web_engine/. crates/phi_cli/web-engine/
 cargo clippy -p phi_cli --all-targets --locked --features prebuilt-web-engine -- -D warnings
 cargo test -p phi_cli --locked --features prebuilt-web-engine
 rm -r crates/phi_cli/web-engine
