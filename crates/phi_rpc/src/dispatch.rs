@@ -612,7 +612,7 @@ mod tests {
                 "scene.spawn_spot_light",
                 json!({
                     "name": "Lamp", "position": [0.0, 3.0, 0.0],
-                    "rotation": [-1.5707963, 0.0, 0.0], "light": light
+                    "rotation": [-std::f32::consts::FRAC_PI_2, 0.0, 0.0], "light": light
                 }),
             )
             .unwrap();

@@ -31,7 +31,7 @@ fn a_spot_light_lights_a_soft_cone_on_full_and_standard() {
     }
 
     for (level, lit, short) in images {
-        let sample = |image: &RgbaImage, dx| image.get_pixel(SIDE / 2 + dx, SIDE / 2)[0];
+        let sample = |image: &RgbaImage, dx| u16::from(image.get_pixel(SIDE / 2 + dx, SIDE / 2)[0]);
         let center = sample(&lit, 0);
         let edge = sample(&lit, 32);
         let outside = sample(&lit, 80);
