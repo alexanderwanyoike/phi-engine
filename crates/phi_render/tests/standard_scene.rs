@@ -47,8 +47,10 @@ fn standard_draws_a_sprite_and_restores_the_picture_when_bloom_is_disabled() {
         .render_to_rgba8(&frame, None)
         .expect("bloom output");
     assert!(
-        lit.chunks_exact(4)
-            .zip(unlit.chunks_exact(4))
+        lit.as_chunks::<4>()
+            .0
+            .iter()
+            .zip(unlit.as_chunks::<4>().0.iter())
             .any(|(with_bloom, without)| {
                 without[..3] == [0, 0, 0] && with_bloom[..3].iter().any(|&channel| channel > 0)
             }),
