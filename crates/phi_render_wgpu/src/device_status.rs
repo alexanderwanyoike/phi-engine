@@ -23,9 +23,12 @@ impl DeviceStatus {
     }
 
     fn record_loss(&self, reason: wgpu::DeviceLostReason, message: String) {
-        if reason == wgpu::DeviceLostReason::Unknown {
-            *self.0.lock().expect("GPU status lock poisoned") = Some(Problem::Lost(message));
-        }
+        let message = if reason == wgpu::DeviceLostReason::Destroyed && message.is_empty() {
+            "device was destroyed".to_string()
+        } else {
+            message
+        };
+        *self.0.lock().expect("GPU status lock poisoned") = Some(Problem::Lost(message));
     }
 
     fn record_error(&self, error: wgpu::Error) {
