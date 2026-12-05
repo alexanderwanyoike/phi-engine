@@ -40,7 +40,7 @@ pub(crate) fn spawn(world: &mut World, args: SpawnSpotLightArgs) -> SceneCommand
             ..Default::default()
         },
     );
-    world.insert_component(entity, args.light);
+    world.insert_component(entity, args.light.normalized());
     SceneCommandResult::Spawned {
         id: entity.to_u64(),
     }
@@ -65,7 +65,7 @@ pub(crate) fn set(
         transform.rotation = rotation(angles);
     }
     world.insert_component(entity, transform);
-    world.insert_component(entity, args.light);
+    world.insert_component(entity, args.light.normalized());
     Ok(SceneCommandResult::Updated { id: args.id })
 }
 

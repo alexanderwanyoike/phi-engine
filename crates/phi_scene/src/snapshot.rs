@@ -182,7 +182,7 @@ pub fn load_scene_into_world(world: &mut World, doc: &SceneDocument) -> Vec<Enti
             world.insert_component(entity, pl);
         }
         if let Some(spot) = def.spot_light {
-            world.insert_component(entity, spot);
+            world.insert_component(entity, spot.normalized());
         }
         if !def.scripts.is_empty() {
             world.insert_component(entity, ScriptComponents(def.scripts.clone()));

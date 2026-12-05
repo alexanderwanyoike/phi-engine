@@ -14,3 +14,26 @@ pub struct SpotLight {
     #[serde(default)]
     pub shadows: bool,
 }
+
+impl SpotLight {
+    /// Keeps the half-angles in the range the light can draw.
+    pub fn normalized(mut self) -> Self {
+        (self.inner_angle, self.outer_angle) =
+            Self::normalized_angles(self.inner_angle, self.outer_angle);
+        self
+    }
+
+    pub fn normalized_angles(inner: f32, outer: f32) -> (f32, f32) {
+        let outer = finite_angle(outer).clamp(0.0, std::f32::consts::FRAC_PI_2);
+        let inner = finite_angle(inner).clamp(0.0, outer);
+        (inner, outer)
+    }
+}
+
+fn finite_angle(angle: f32) -> f32 {
+    if angle.is_finite() {
+        angle
+    } else {
+        0.0
+    }
+}

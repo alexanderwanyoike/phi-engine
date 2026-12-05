@@ -513,7 +513,7 @@ pub fn apply_runtime_commands(
 
 fn apply_spot_light(world: &mut World, entity: Entity, light: Option<WireSpotLight>) {
     if let Some(light) = light {
-        world.insert_component(entity, SpotLight::from(light));
+        world.insert_component(entity, SpotLight::from(light).normalized());
     }
 }
 
