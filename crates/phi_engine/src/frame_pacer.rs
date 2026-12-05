@@ -57,6 +57,23 @@ mod tests {
     const INTERVAL: Duration = Duration::from_millis(8);
 
     #[test]
+    fn software_vsync_waits_at_the_monitor_refresh_rate() {
+        let mut pacer = FramePacer::new(None);
+        pacer.set_limit(None, NonZeroU32::new(59_940));
+        assert_eq!(pacer.interval, Some(Duration::from_secs(1000) / 59_940));
+    }
+
+    #[test]
+    fn software_vsync_keeps_a_slower_player_limit() {
+        let mut pacer = FramePacer::new(None);
+        pacer.set_limit(NonZeroU32::new(30), NonZeroU32::new(60_000));
+        assert_eq!(pacer.interval, Some(Duration::from_secs(1) / 30));
+
+        pacer.set_limit(None, None);
+        assert_eq!(pacer.interval, None);
+    }
+
+    #[test]
     fn the_first_frame_plans_the_next_frame_one_interval_later() {
         let now = Instant::now();
 
