@@ -455,6 +455,13 @@ mod tests {
             7
         );
         assert_eq!(set["inputSchema"]["additionalProperties"], false);
+        for field in [
+            "shadow_atlas_size",
+            "max_shadowed_point_lights",
+            "max_shadowed_spot_lights",
+        ] {
+            assert_eq!(set["inputSchema"]["properties"][field]["maximum"], u32::MAX);
+        }
     }
 
     #[test]
