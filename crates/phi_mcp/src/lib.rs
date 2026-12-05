@@ -397,6 +397,39 @@ mod tests {
     }
 
     #[test]
+    fn graphics_tools_map_to_rpc_and_describe_the_settings() {
+        assert_eq!(
+            map_tool_to_rpc_method("render_graphics"),
+            Some("render.graphics")
+        );
+        assert_eq!(
+            map_tool_to_rpc_method("render_set_graphics"),
+            Some("render.set_graphics")
+        );
+
+        let tools = tool_definitions();
+        let tools = tools.as_array().unwrap();
+        let get = tools
+            .iter()
+            .find(|tool| tool["name"] == "render_graphics")
+            .unwrap();
+        assert_eq!(get["inputSchema"]["properties"], json!({}));
+        let set = tools
+            .iter()
+            .find(|tool| tool["name"] == "render_set_graphics")
+            .unwrap();
+        assert_eq!(
+            set["inputSchema"]["properties"]["msaa"]["enum"],
+            json!([1, 4])
+        );
+        assert_eq!(
+            set["inputSchema"]["properties"].as_object().unwrap().len(),
+            7
+        );
+        assert_eq!(set["inputSchema"]["additionalProperties"], false);
+    }
+
+    #[test]
     fn the_display_tool_changes_the_display_settings() {
         assert_eq!(
             map_tool_to_rpc_method("render_set_display"),
