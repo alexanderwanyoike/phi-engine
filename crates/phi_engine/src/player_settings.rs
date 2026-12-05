@@ -232,6 +232,34 @@ mod tests {
     }
 
     #[test]
+    fn the_player_graphics_table_replaces_only_its_values() {
+        use phi_render::{GraphicsSettings, Msaa, ShadowQuality};
+
+        let folder = folder("player-graphics");
+        let mut world = World::new();
+        world.insert_resource(GraphicsSettings {
+            msaa: Msaa::Off,
+            shadow_quality: ShadowQuality::Low,
+            ..GraphicsSettings::default()
+        });
+
+        read(&folder.join("settings.toml"), "[graphics]\nfxaa = true\n")
+            .unwrap()
+            .apply(&mut world);
+
+        assert_eq!(
+            world.get_resource::<GraphicsSettings>(),
+            Some(&GraphicsSettings {
+                msaa: Msaa::Off,
+                fxaa: true,
+                shadow_quality: ShadowQuality::Low,
+                ..GraphicsSettings::default()
+            })
+        );
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
     fn a_wrong_file_gives_its_path() {
         let folder = folder("wrong-player-settings");
         let file = folder.join("settings.toml");
