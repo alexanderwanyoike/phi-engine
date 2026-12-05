@@ -424,3 +424,30 @@ fn scripts_create_and_change_spot_lights() {
     assert_eq!(spawned.1.range, 8.0);
     assert!(!spawned.1.shadows);
 }
+
+#[test]
+fn script_created_and_updated_spots_use_bounded_angles() {
+    let (mut app, entity) = start_with("spot_invalid", "InvalidSpot");
+    app.world.insert_component(
+        entity,
+        SpotLight {
+            color: Color::WHITE,
+            intensity: 1.0,
+            range: 3.0,
+            inner_angle: 0.25,
+            outer_angle: 0.5,
+            shadows: false,
+        },
+    );
+    run(&mut app);
+    let light = app.world.get_component::<SpotLight>(entity).unwrap();
+    assert_eq!((light.inner_angle, light.outer_angle), (0.0, 0.0));
+    let other = app
+        .world
+        .query::<SpotLight>()
+        .into_iter()
+        .find(|(id, _)| *id != entity)
+        .unwrap()
+        .1;
+    assert_eq!((other.inner_angle, other.outer_angle), (0.4, 0.4));
+}

@@ -634,6 +634,36 @@ mod tests {
     }
 
     #[test]
+    fn rpc_bounds_spot_angles_when_spawning_and_updating() {
+        let mut app = App::new();
+        let mut rpc = dispatcher();
+        let mut light = json!({
+            "color": {"r": 1.0, "g": 1.0, "b": 1.0, "a": 1.0},
+            "intensity": 8.0, "range": 6.0,
+            "inner_angle": 0.6, "outer_angle": 0.4, "shadows": false
+        });
+        let result = rpc
+            .dispatch(&mut app, "scene.spawn_spot_light", json!({"light": light}))
+            .unwrap();
+        let id = result["id"].as_u64().unwrap();
+        let list = rpc.dispatch(&mut app, "scene.list", json!({})).unwrap();
+        let spot = &list["entities"][0]["spot_light"];
+        assert_eq!(spot["inner_angle"], spot["outer_angle"]);
+        light["inner_angle"] = json!(-0.1);
+        light["outer_angle"] = json!(-0.2);
+        rpc.dispatch(
+            &mut app,
+            "scene.set_spot_light",
+            json!({"id": id, "light": light}),
+        )
+        .unwrap();
+        let list = rpc.dispatch(&mut app, "scene.list", json!({})).unwrap();
+        let spot = &list["entities"][0]["spot_light"];
+        assert_eq!(spot["inner_angle"], 0.0);
+        assert_eq!(spot["outer_angle"], 0.0);
+    }
+
+    #[test]
     fn set_display_changes_the_display_settings_of_the_running_game() {
         let mut app = App::new();
         app.world.insert_resource(DisplaySettings::default());
