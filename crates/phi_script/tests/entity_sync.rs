@@ -364,3 +364,44 @@ fn a_script_error_gives_the_message_that_the_script_threw() {
         "the error does not give the message: {error}"
     );
 }
+
+#[test]
+fn scripts_create_and_change_spot_lights() {
+    use phi_core::Name;
+    use phi_scene::SpotLight;
+
+    let (mut app, entity) = start_with("spot_light", "SpotChanger");
+    app.world.insert_component(entity, Transform3D::default());
+    app.world.insert_component(
+        entity,
+        SpotLight {
+            color: Color::WHITE,
+            intensity: 1.0,
+            range: 6.0,
+            inner_angle: 0.25,
+            outer_angle: 0.5,
+            shadows: true,
+        },
+    );
+
+    run(&mut app);
+    assert_eq!(
+        app.world
+            .get_component::<SpotLight>(entity)
+            .unwrap()
+            .intensity,
+        4.0
+    );
+    let spawned = app
+        .world
+        .query::<SpotLight>()
+        .into_iter()
+        .find(|(id, _)| {
+            app.world
+                .get_component::<Name>(*id)
+                .is_some_and(|name| name.0 == "New lamp")
+        })
+        .expect("the script created a spot light");
+    assert_eq!(spawned.1.range, 8.0);
+    assert!(!spawned.1.shadows);
+}
