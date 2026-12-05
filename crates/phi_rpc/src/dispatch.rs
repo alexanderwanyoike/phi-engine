@@ -83,6 +83,25 @@ impl RpcDispatcher {
         Ok(&mut self.renderer.insert(entry).1)
     }
 
+    fn capture_png(
+        &mut self,
+        preference: RenderPreference,
+        mut draw: impl FnMut(&mut HeadlessRenderer) -> Result<Vec<u8>, RenderError>,
+    ) -> Result<Vec<u8>, String> {
+        let result = match draw(self.ensure_renderer(preference)?) {
+            Err(error @ RenderError::DeviceLost(_)) => {
+                tracing::warn!(%error, "Capture lost its GPU device; rebuilding the renderer");
+                self.renderer = None;
+                draw(self.ensure_renderer(preference)?)
+            }
+            result => result,
+        };
+        if matches!(result, Err(RenderError::DeviceLost(_))) {
+            self.renderer = None;
+        }
+        result.map_err(|error| error.to_string())
+    }
+
     fn render_level(&mut self, app: &mut App, args: RenderLevelArgs) -> Result<Value, String> {
         let current = app.world.resource_or_default::<RenderSettings>().level;
         let requested = args.level.unwrap_or(current);
@@ -263,20 +282,20 @@ impl RpcDispatcher {
                 let preference = app.world.resource_or_default::<RenderSettings>().level;
                 let is_headless =
                     self.owns_render_info || app.world.get_resource::<RenderInfo>().is_none();
+                let png = self.capture_png(preference, |renderer| {
+                    with_current_frame(&mut app.world, |frame, fonts| {
+                        renderer.render_to_png_bytes(frame, fonts)
+                    })
+                })?;
+                let renderer = self.ensure_renderer(preference)?;
+                let (width, height) = renderer.dimensions();
                 if is_headless {
-                    let info = self.ensure_renderer(preference)?.caps().info();
-                    app.world.insert_resource(info);
+                    app.world.insert_resource(renderer.caps().info());
                     self.owns_render_info = true;
                 }
-                let renderer = self.ensure_renderer(preference)?;
-                let png = with_current_frame(&mut app.world, |frame, fonts| {
-                    renderer.render_to_png_bytes(frame, fonts)
-                })
-                .map_err(|e| e.to_string())?;
                 if is_headless {
                     app.world.insert_resource(renderer.frame_stats());
                 }
-                let (width, height) = renderer.dimensions();
                 let out_path = self
                     .project
                     .save_capture(&args.file_name, &png)
@@ -406,6 +425,39 @@ mod tests {
             .dispatch(&mut app, "render.stats", json!({}))
             .expect("the active stats");
         assert_eq!(result, serde_json::to_value(stats).expect("stats JSON"));
+    }
+
+    #[test]
+    fn capture_retries_after_loss_and_drops_a_lost_replacement() {
+        use phi_render::{with_current_frame, RenderError, RenderPreference};
+
+        let mut app = App::new();
+        let mut dispatcher = dispatcher();
+        let mut attempts = 0;
+        let png = dispatcher
+            .capture_png(RenderPreference::Auto, |renderer| {
+                attempts += 1;
+                if attempts == 1 {
+                    return Err(RenderError::DeviceLost("device reset".to_string()));
+                }
+                with_current_frame(&mut app.world, |frame, fonts| {
+                    renderer.render_to_png_bytes(frame, fonts)
+                })
+            })
+            .expect("the replacement renderer captures a PNG");
+        assert_eq!(attempts, 2);
+        assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+
+        let mut attempts = 0;
+        let error = dispatcher
+            .capture_png(RenderPreference::Auto, |_| {
+                attempts += 1;
+                Err(RenderError::DeviceLost("second reset".to_string()))
+            })
+            .expect_err("a capture can only retry once");
+        assert_eq!(attempts, 2);
+        assert!(error.contains("second reset"), "{error}");
+        assert!(dispatcher.renderer.is_none(), "a lost renderer was cached");
     }
 
     #[test]

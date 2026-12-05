@@ -181,3 +181,39 @@ impl HeadlessRenderer {
         png_file(&self.render_image(frame, fonts)?)
     }
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn frame_stats_count_a_glyphon_pipeline_made_after_warmup() {
+        for level in [RenderLevel::Full, RenderLevel::Standard] {
+            let renderer =
+                HeadlessRenderer::new_with_level(64, 64, Some(level)).expect("headless renderer");
+            assert_eq!(renderer.caps().level, level);
+            assert_eq!(renderer.frame_stats().pipelines_made_during_play, 0);
+
+            let count = || {
+                renderer
+                    .device
+                    .get_internal_counters()
+                    .hal
+                    .render_pipelines
+                    .read()
+            };
+            let before = count();
+            let _new_text_pass = crate::ui_text::UiText::new(
+                &renderer.device,
+                &renderer.queue,
+                wgpu::TextureFormat::Rgba8UnormSrgb,
+            );
+            assert_eq!(count() - before, 1, "Glyphon made a new pipeline");
+            assert_eq!(
+                renderer.frame_stats().pipelines_made_during_play,
+                1,
+                "{level:?} must count pipelines from outside the engine"
+            );
+        }
+    }
+}
