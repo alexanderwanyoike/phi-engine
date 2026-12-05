@@ -47,4 +47,3 @@ fn grade_display_color(ldr: vec3<f32>, uv: vec2<f32>, pp: PostProcessUniform) ->
     let vignette = 1.0 - dot(centered, centered) * 0.14;
     return apply_color_grading(ldr, pp) * clamp(vignette, 0.72, 1.0);
 }
-
