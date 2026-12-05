@@ -186,3 +186,26 @@ fn the_render_table_sets_the_maximum_level() {
         RenderPreference::Standard
     );
 }
+
+#[test]
+fn the_graphics_table_of_phi_toml_gives_the_graphics_settings_of_the_game() {
+    let manifest = format!(
+        "{}\n[graphics]\nmsaa = 1\nfxaa = true\nshadow_quality = \"low\"\nshadow_atlas_size = 2048\nmax_shadowed_point_lights = 3\nmax_shadowed_spot_lights = 2\nambient_occlusion = \"off\"\n",
+        read("phi.toml")
+    );
+    let project =
+        LoadedProject::from_sources(&manifest, scenes(), BTreeMap::new(), scripts()).unwrap();
+
+    assert_eq!(
+        serde_json::to_value(&project.manifest).unwrap()["graphics"],
+        serde_json::json!({
+            "msaa": 1,
+            "fxaa": true,
+            "shadow_quality": "low",
+            "shadow_atlas_size": 2048,
+            "max_shadowed_point_lights": 3,
+            "max_shadowed_spot_lights": 2,
+            "ambient_occlusion": "off"
+        })
+    );
+}
