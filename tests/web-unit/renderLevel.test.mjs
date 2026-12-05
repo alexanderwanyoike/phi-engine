@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { URLSearchParams } from 'node:url';
 import { browserRenderLevels, renderLevels } from '../../crates/phi_cli/web/render-level.js';
 
 const choose = (options = {}) =>
@@ -63,10 +64,10 @@ const browserChoices = (
     Object.getOwnPropertyDescriptor(globalThis, key),
   ]);
   t.after(() => {
-    for (const [key, descriptor] of originals) {
+    originals.forEach(([key, descriptor]) => {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);
       else Reflect.deleteProperty(globalThis, key);
-    }
+    });
   });
   Object.defineProperty(globalThis, 'navigator', {
     configurable: true,
