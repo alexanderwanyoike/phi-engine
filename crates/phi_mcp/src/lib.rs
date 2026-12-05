@@ -25,6 +25,8 @@ pub fn map_tool_to_rpc_method(tool_name: &str) -> Option<&'static str> {
         "render_set_post_process" => Some("render.post_process"),
         "render_set_environment" => Some("render.environment"),
         "render_set_display" => Some("render.set_display"),
+        "render_graphics" => Some("render.graphics"),
+        "render_set_graphics" => Some("render.set_graphics"),
         "render_level" => Some("render.level"),
         "render_stats" => Some("render.stats"),
         "render_capture_viewport" => Some("render.capture"),
@@ -300,6 +302,32 @@ fn tool_definitions() -> Value {
                     "vsync": { "type": "boolean", "description": "True waits for each refresh of the display." },
                     "frame_limit": { "type": "integer", "minimum": 0, "description": "The largest number of frames in each second, 20 or more. 0 removes the limit." },
                     "window_mode": { "type": "string", "enum": ["windowed", "borderless", "fullscreen"], "description": "A window, a window with no frame that covers the display, or the display for the game only." }
+                },
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "render_graphics",
+            "description": "Read the current graphics settings of the game.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "render_set_graphics",
+            "description": "Change graphics settings while the game runs. A missing value keeps its setting. Effects do not use the settings yet.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "msaa": { "type": "integer", "enum": [1, 4] },
+                    "fxaa": { "type": "boolean" },
+                    "shadow_quality": { "type": "string", "enum": ["off", "low", "high"] },
+                    "shadow_atlas_size": { "type": "integer", "minimum": 0, "description": "Size in pixels. Zero selects the level default." },
+                    "max_shadowed_point_lights": { "type": "integer", "minimum": 0, "description": "Zero selects the level default." },
+                    "max_shadowed_spot_lights": { "type": "integer", "minimum": 0, "description": "Zero selects the level default." },
+                    "ambient_occlusion": { "type": "string", "enum": ["off", "low", "medium", "high", "ultra"] }
                 },
                 "additionalProperties": false
             }
