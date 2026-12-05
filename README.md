@@ -1,7 +1,7 @@
 # Phi Engine
 
 > [!WARNING]
-> Phi is experimental. Its APIs and file formats change often, and it is not tested on all platforms. Do not use it for production games yet.
+> Phi is experimental. Its APIs and file formats change often. It is not tested on all platforms. Do not use it for production games yet.
 
 A minimal, plugin-based **2D and 3D game engine** written in **Rust** targeting **Windows, macOS, Linux, and WebAssembly**.
 
@@ -107,6 +107,6 @@ phi-engine/
 
 ## License
 
-Phi is licensed under the [MIT License](LICENSE-MIT) or the [Apache License 2.0](LICENSE-APACHE), at your option. The software comes "as is", with no warranty.
+Phi has two licenses, the [MIT License](LICENSE-MIT) and the [Apache License 2.0](LICENSE-APACHE). You can use Phi under the license that you choose. The software comes "as is", with no warranty.
 
-Unless you say otherwise, you give each contribution to Phi under the same two licenses, with no extra terms.
+If you send a contribution to Phi, you give it under the same two licenses, with no extra terms. If you want other terms, say so in your contribution.
