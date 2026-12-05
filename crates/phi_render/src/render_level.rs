@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 /// The rendering level that a game uses.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Hash, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RenderLevel {
     Full,

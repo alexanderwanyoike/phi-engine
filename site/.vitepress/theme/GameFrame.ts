@@ -2,9 +2,10 @@ import { withBase } from 'vitepress';
 import { defineComponent, h, nextTick, ref } from 'vue';
 
 /**
- * Shows its content and a Play button. Play replaces them with a frame that opens the web build
- * of a game. The page thus downloads no game file before Play, and the game keeps its strict
- * content security policy, its keys and its styles apart from the site.
+ * Shows its content and the controls to open the web build of a game. Play starts the game at
+ * once. Controls and settings opens its start panel. The page downloads no game file before
+ * either choice, and the game keeps its strict content security policy, its keys and its
+ * styles apart from the site.
  */
 export default defineComponent({
   name: 'GameFrame',
@@ -15,33 +16,40 @@ export default defineComponent({
     title: { type: String, required: true },
   },
   setup(props, { slots }) {
-    const playing = ref(false);
+    const launchMode = ref<'play' | 'settings' | null>(null);
     const frame = ref<HTMLIFrameElement | null>(null);
 
-    const play = async () => {
-      playing.value = true;
+    const launch = async (mode: 'play' | 'settings') => {
+      launchMode.value = mode;
       await nextTick();
-      // The Play button is gone, so the focus goes into the game and not to the page.
+      // The controls are gone, so the focus goes to the game frame.
       frame.value?.focus();
     };
 
     return () =>
-      playing.value
+      launchMode.value !== null
         ? h('iframe', {
             ref: frame,
             class: 'game-frame',
-            // The player selected Play here, so ?play tells the loader not to ask again.
-            src: withBase(`${props.src}?play`),
+            // ?play skips the start panel and its renderer settings.
+            src: withBase(launchMode.value === 'play' ? `${props.src}?play` : props.src),
             title: props.title,
             allow: 'gamepad',
           })
         : h('div', { class: 'game-poster' }, [
             slots.default?.(),
-            h(
-              'button',
-              { type: 'button', class: 'action-primary', onClick: play },
-              `Play ${props.title}`,
-            ),
+            h('div', { class: 'game-actions' }, [
+              h(
+                'button',
+                { type: 'button', class: 'action-primary', onClick: () => launch('play') },
+                `Play ${props.title}`,
+              ),
+              h(
+                'button',
+                { type: 'button', class: 'action-secondary', onClick: () => launch('settings') },
+                'Controls and settings',
+              ),
+            ]),
           ]);
   },
 });

@@ -13,12 +13,19 @@ impl FramePacer {
             interval: None,
             next_start: None,
         };
-        pacer.set_limit(limit);
+        pacer.set_limit(limit, None);
         pacer
     }
 
-    pub(crate) fn set_limit(&mut self, limit: Option<NonZeroU32>) {
-        let interval = limit.map(|limit| Duration::from_secs(1) / limit.get());
+    pub(crate) fn set_limit(
+        &mut self,
+        limit: Option<NonZeroU32>,
+        software_refresh_millihertz: Option<NonZeroU32>,
+    ) {
+        let requested = limit.map(|limit| Duration::from_secs(1) / limit.get());
+        let refresh =
+            software_refresh_millihertz.map(|rate| Duration::from_secs(1000) / rate.get());
+        let interval = requested.max(refresh);
         if interval != self.interval {
             self.interval = interval;
             self.next_start = None;
@@ -55,6 +62,23 @@ mod tests {
     use super::{next_start, FramePacer};
 
     const INTERVAL: Duration = Duration::from_millis(8);
+
+    #[test]
+    fn software_vsync_waits_at_the_monitor_refresh_rate() {
+        let mut pacer = FramePacer::new(None);
+        pacer.set_limit(None, NonZeroU32::new(59_940));
+        assert_eq!(pacer.interval, Some(Duration::from_secs(1000) / 59_940));
+    }
+
+    #[test]
+    fn software_vsync_keeps_a_slower_player_limit() {
+        let mut pacer = FramePacer::new(None);
+        pacer.set_limit(NonZeroU32::new(30), NonZeroU32::new(60_000));
+        assert_eq!(pacer.interval, Some(Duration::from_secs(1) / 30));
+
+        pacer.set_limit(None, None);
+        assert_eq!(pacer.interval, None);
+    }
 
     #[test]
     fn the_first_frame_plans_the_next_frame_one_interval_later() {
@@ -115,7 +139,7 @@ mod tests {
     fn a_new_limit_applies_to_the_next_frame() {
         let mut pacer = FramePacer::new(NonZeroU32::new(10));
         pacer.wait();
-        pacer.set_limit(NonZeroU32::new(500));
+        pacer.set_limit(NonZeroU32::new(500), None);
         let start = Instant::now();
 
         pacer.wait();
@@ -130,7 +154,7 @@ mod tests {
         // The window host gives the limit at each frame.
         let mut pacer = FramePacer::new(NonZeroU32::new(10));
         pacer.wait();
-        pacer.set_limit(NonZeroU32::new(10));
+        pacer.set_limit(NonZeroU32::new(10), None);
         let start = Instant::now();
 
         pacer.wait();

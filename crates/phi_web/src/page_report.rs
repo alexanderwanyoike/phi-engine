@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use js_sys::{Function, Promise};
@@ -12,8 +12,7 @@ use crate::game_handle::GameHandle;
 /// After the start, `onError` gets each error.
 pub(crate) struct PageReport {
     start: RefCell<Option<(Function, Function)>>,
-    /// The start sets it after `start_in_canvas`. The event loop runs later, so it is here
-    /// when the renderer is ready.
+    ready: Cell<bool>,
     handle: RefCell<Option<GameHandle>>,
     callbacks: GameCallbacks,
 }
@@ -25,23 +24,32 @@ impl PageReport {
         let promise = Promise::new(&mut |resolve, reject| start = Some((resolve, reject)));
         let report = Self {
             start: RefCell::new(start),
+            ready: Cell::new(false),
             handle: RefCell::new(None),
             callbacks,
         };
         (Rc::new(report), promise)
     }
 
-    /// Keeps the handle that the start promise gives when the graphics are ready.
+    /// Keeps the handle that the start promise gives after the first frame submission.
     pub(crate) fn set_handle(&self, handle: GameHandle) {
         self.handle.replace(Some(handle));
+        self.resolve_start();
     }
 
-    /// Resolves the start promise with the handle.
+    /// Records that the renderer submitted its first frame.
     pub(crate) fn started(&self) {
-        let handle = self
-            .handle
-            .take()
-            .expect("the start sets the handle before the event loop runs");
+        self.ready.set(true);
+        self.resolve_start();
+    }
+
+    fn resolve_start(&self) {
+        if !self.ready.get() {
+            return;
+        }
+        let Some(handle) = self.handle.take() else {
+            return;
+        };
         if let Some((resolve, _)) = self.start.take() {
             resolve
                 .call1(&JsValue::UNDEFINED, &handle.into())

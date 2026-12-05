@@ -38,7 +38,16 @@ impl From<ProjectError> for GameError {
 impl From<HostError> for GameError {
     fn from(error: HostError) -> Self {
         let kind = match error {
+            #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
+            HostError::Graphics(phi_engine::render::RenderError::GpuValidation(_)) => {
+                ErrorKind::Engine
+            }
+            #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
             HostError::Graphics(_) => ErrorKind::NoGraphics,
+            #[cfg(all(target_arch = "wasm32", feature = "basic"))]
+            HostError::CpuGraphics(_) => ErrorKind::NoGraphics,
+            #[cfg(not(target_arch = "wasm32"))]
+            HostError::CpuGraphics(_) => ErrorKind::Engine,
             HostError::Script(_) => ErrorKind::Script,
             HostError::EventLoop(_) => ErrorKind::Engine,
         };
@@ -59,7 +68,10 @@ impl From<GameError> for wasm_bindgen::JsValue {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
     use phi_engine::render::RenderError;
+    #[cfg(all(target_arch = "wasm32", feature = "basic"))]
+    use phi_engine::render_cpu::CpuRenderError;
 
     use super::*;
 
@@ -100,10 +112,33 @@ mod tests {
         assert!(error.message.contains("Error: the lamp broke"), "{error:?}");
     }
 
+    #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
     #[test]
     fn no_graphics_adapter_is_no_graphics() {
         let error = GameError::from(HostError::Graphics(RenderError::NoAdapter));
 
         assert_eq!(error.kind, ErrorKind::NoGraphics);
+    }
+
+    #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
+    #[test]
+    fn a_shader_validation_error_is_an_engine_error() {
+        let error = GameError::from(HostError::Graphics(RenderError::GpuValidation(
+            "invalid shader".to_owned(),
+        )));
+
+        assert_eq!(error.kind, ErrorKind::Engine);
+    }
+
+    #[cfg(all(target_arch = "wasm32", feature = "basic"))]
+    #[test]
+    fn no_canvas_context_is_no_graphics() {
+        let problem = "the 2D canvas context is unavailable";
+        let error = GameError::from(HostError::CpuGraphics(CpuRenderError::Present(
+            problem.to_owned(),
+        )));
+
+        assert_eq!(error.kind, ErrorKind::NoGraphics);
+        assert!(error.message.contains(problem));
     }
 }

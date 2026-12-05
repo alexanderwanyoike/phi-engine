@@ -107,7 +107,11 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
     assert_eq!(
         files_in(&out),
         [
+            "basic/phi_web.js",
+            "basic/phi_web_bg.wasm",
             "files.json",
+            "full/phi_web.js",
+            "full/phi_web_bg.wasm",
             "game/fonts/OFL.txt",
             "game/phi.toml",
             "game/scenes/main.scene.json",
@@ -119,9 +123,23 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
             "loader.js",
             "phi_web.js",
             "phi_web_bg.wasm",
+            "render-level.js",
             "screenshot.webp",
         ]
     );
+    assert_ne!(
+        fs::read(out.join("phi_web_bg.wasm")).expect("the Standard engine"),
+        fs::read(out.join("full/phi_web_bg.wasm")).expect("the Full engine"),
+        "Standard and Full must be different"
+    );
+    let basic = fs::read(out.join("basic/phi_web_bg.wasm")).expect("the Basic engine");
+    for other in ["phi_web_bg.wasm", "full/phi_web_bg.wasm"] {
+        assert_ne!(
+            basic,
+            fs::read(out.join(other)).unwrap(),
+            "Basic and {other} must be different"
+        );
+    }
     assert_eq!(
         fs::read(out.join("screenshot.webp")).ok(),
         fs::read(project.join("screenshot.webp")).ok(),
@@ -175,7 +193,15 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
         stdout.contains("files.json"),
         "no gzip size for files.json: {stdout}"
     );
-    assert!(stdout.contains("Total"), "no total gzip size: {stdout}");
+    assert!(stdout.contains("Full total"), "no Full gzip size: {stdout}");
+    assert!(
+        stdout.contains("Basic total"),
+        "no Basic gzip size: {stdout}"
+    );
+    assert!(
+        stdout.contains("Standard total"),
+        "no Standard gzip size: {stdout}"
+    );
 }
 
 #[test]
@@ -254,7 +280,7 @@ fn a_large_build_succeeds_and_shows_the_sizes() {
     );
     let total = stdout
         .lines()
-        .find(|line| line.ends_with("Total"))
+        .find(|line| line.ends_with("Standard total"))
         .and_then(|line| line.split_whitespace().next())
         .and_then(|size| size.parse::<f64>().ok())
         .expect("the total gzip size in kB");
@@ -450,6 +476,73 @@ mod engine_from_source {
     }
 
     #[test]
+    fn opposite_web_backends_do_not_share_a_raw_engine_path() {
+        let work = work_folder("backend_paths");
+        let tools = work.join("bin");
+        let cache = work.join("target");
+        let log = work.join("cargo-paths");
+        fake_tool(
+            &tools,
+            "cargo",
+            r#"
+if [ "$1" = metadata ]; then
+    printf '{"target_directory":"%s"}\n' "$PHI_TEST_CACHE"
+    exit 0
+fi
+target="$PHI_TEST_CACHE"
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --target-dir) target="$2"; shift ;;
+        --features) backend="$2"; shift ;;
+    esac
+    shift
+done
+path="$target/wasm32-unknown-unknown/web-release/phi_web.wasm"
+printf '%s\t%s\n' "$backend" "$path" >> "$PHI_TEST_PATHS"
+printf '{"reason":"compiler-artifact","target":{"name":"phi_web"},"filenames":["%s"]}\n' "$path"
+"#,
+        );
+        let version = Command::new("wasm-bindgen")
+            .arg("--version")
+            .output()
+            .expect("the pinned wasm-bindgen runs");
+        assert!(version.status.success());
+        let version = String::from_utf8(version.stdout).expect("the version is UTF-8");
+        fake_tool(
+            &tools,
+            "wasm-bindgen",
+            &format!(
+                "[ \"$1\" = --version ] && printf '%s\\n' '{}'\nexit 0",
+                version.trim()
+            ),
+        );
+        fake_tool(&tools, "wasm-opt", "exit 0");
+
+        let output = Command::new(env!("CARGO_BIN_EXE_phi"))
+            .arg("build-web-engine")
+            .arg(work.join("engine"))
+            .env("PATH", path_with_first(tools))
+            .env("PHI_TEST_CACHE", &cache)
+            .env("PHI_TEST_PATHS", &log)
+            .output()
+            .expect("the phi binary runs");
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let paths = fs::read_to_string(log).expect("cargo invocation paths");
+        let paths: BTreeMap<_, _> = paths
+            .lines()
+            .map(|line| line.split_once('\t').expect("the backend and its artifact"))
+            .collect();
+        assert_ne!(
+            paths["webgl"], paths["webgpu"],
+            "one Cargo build can replace the other backend's raw engine"
+        );
+    }
+
+    #[test]
     fn the_engine_is_compiled_with_the_web_profile() {
         let output = build_web(
             &fixture("web_two_scenes"),
@@ -476,13 +569,21 @@ mod engine_from_source {
             .expect("the phi binary runs");
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
-        assert_eq!(files_in(&engine), ["phi_web.js", "phi_web_bg.wasm"]);
+        let expected = [
+            "basic/phi_web.js",
+            "basic/phi_web_bg.wasm",
+            "full/phi_web.js",
+            "full/phi_web_bg.wasm",
+            "phi_web.js",
+            "phi_web_bg.wasm",
+        ];
+        assert_eq!(files_in(&engine), expected);
 
         let web = work.join("web");
         let output = build_web(&fixture("web_two_scenes"), &web);
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
-        for file in ["phi_web.js", "phi_web_bg.wasm"] {
+        for file in expected {
             assert!(
                 fs::read(engine.join(file)).expect("an engine file")
                     == fs::read(web.join(file)).expect("an engine file of the web build"),
@@ -589,7 +690,14 @@ mod engine_files_in_phi {
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
         let engine_files = Path::new(env!("CARGO_MANIFEST_DIR")).join("web-engine");
-        for file in ["phi_web_bg.wasm", "phi_web.js"] {
+        for file in [
+            "phi_web_bg.wasm",
+            "phi_web.js",
+            "full/phi_web_bg.wasm",
+            "full/phi_web.js",
+            "basic/phi_web_bg.wasm",
+            "basic/phi_web.js",
+        ] {
             let in_phi = fs::read(engine_files.join(file)).expect("an engine file of phi");
             assert!(
                 fs::read(out.join(file)).ok() == Some(in_phi),

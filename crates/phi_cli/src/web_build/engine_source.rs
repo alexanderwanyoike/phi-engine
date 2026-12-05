@@ -5,6 +5,7 @@ use serde_json::Value;
 
 use super::engine_files::ENGINE_FILE;
 use super::toolchain::Toolchain;
+use super::web_backend::WebBackend;
 use super::web_build_error::WebBuildError;
 
 const ENGINE_CRATE: &str = "phi_web";
@@ -39,9 +40,38 @@ impl EngineSource {
         self.tools.check()
     }
 
-    /// Compiles the engine for the web, and writes its files and bindings to the folder.
+    /// Compiles the three engines and writes each build before compiling the next.
     pub fn build(&self, out: &Path) -> Result<(), WebBuildError> {
-        let wasm = self.compile()?;
+        let metadata = self.tools.cargo.run_in(
+            &self.root,
+            ["metadata", "--locked", "--format-version", "1", "--no-deps"],
+        )?;
+        let metadata: Value =
+            serde_json::from_slice(&metadata).map_err(WebBuildError::CargoMetadata)?;
+        let target = metadata
+            .get("target_directory")
+            .cloned()
+            .unwrap_or_default();
+        let target_root = serde_json::from_value::<PathBuf>(target)
+            .map_err(WebBuildError::CargoMetadata)?
+            .join("phi-web");
+        for backend in WebBackend::ALL {
+            let folder = out.join(backend.folder());
+            std::fs::create_dir_all(&folder).map_err(WebBuildError::io(&folder))?;
+            // Cargo releases its lock before wasm-bindgen reads the raw engine.
+            let target = target_root.join(backend.feature());
+            self.build_backend(&folder, &target, backend)?;
+        }
+        Ok(())
+    }
+
+    fn build_backend(
+        &self,
+        out: &Path,
+        target: &Path,
+        backend: WebBackend,
+    ) -> Result<(), WebBuildError> {
+        let wasm = self.compile(target, backend)?;
         self.tools.wasm_bindgen.run([
             OsStr::new("--target"),
             OsStr::new("web"),
@@ -63,7 +93,7 @@ impl EngineSource {
     /// Runs cargo, and finds the .wasm file in its messages, because only cargo knows its
     /// target folder. Cargo runs in the source folder, so that the toolchain and
     /// cargo settings of the game folder do not change the engine.
-    fn compile(&self) -> Result<PathBuf, WebBuildError> {
+    fn compile(&self, target: &Path, backend: WebBackend) -> Result<PathBuf, WebBuildError> {
         let messages = self.tools.cargo.run_in(
             &self.root,
             [
@@ -73,8 +103,13 @@ impl EngineSource {
                 OsStr::new(WEB_PROFILE),
                 OsStr::new("--target"),
                 OsStr::new(WASM_TARGET),
+                OsStr::new("--target-dir"),
+                target.as_os_str(),
                 OsStr::new("-p"),
                 OsStr::new(ENGINE_CRATE),
+                OsStr::new("--no-default-features"),
+                OsStr::new("--features"),
+                OsStr::new(backend.feature()),
                 OsStr::new("--message-format=json-render-diagnostics"),
             ],
         )?;
