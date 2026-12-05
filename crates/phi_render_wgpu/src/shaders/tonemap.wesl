@@ -5,7 +5,7 @@ var tony_lut: texture_3d<f32>;
 @group(1) @binding(2)
 var tony_sampler: sampler;
 
-// KhronosGroup/ToneMapping PBR_Neutral/pbrNeutral.glsl, Apache-2.0.
+// KhronosGroup/ToneMapping PBR_Neutral/pbrNeutral.glsl at f5dc101149fc5c85c0f9852fe2ba438853e8a7d1, Apache-2.0.
 fn pbr_neutral_tonemap(input_color: vec3<f32>) -> vec3<f32> {
     let start_compression = 0.8 - 0.04;
     let desaturation = 0.15;

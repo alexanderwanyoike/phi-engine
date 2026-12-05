@@ -1,7 +1,7 @@
 use phi_core::Vec3;
 
 /// Maps a linear Rec. 709 color to the display range.
-/// KhronosGroup/ToneMapping, PBR_Neutral/pbrNeutral.glsl, Apache-2.0.
+/// KhronosGroup/ToneMapping, PBR_Neutral/pbrNeutral.glsl at f5dc101149fc5c85c0f9852fe2ba438853e8a7d1, Apache-2.0.
 pub fn pbr_neutral_tonemap(mut color: Vec3) -> Vec3 {
     const START_COMPRESSION: f32 = 0.8 - 0.04;
     const DESATURATION: f32 = 0.15;
