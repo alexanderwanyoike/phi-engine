@@ -68,10 +68,11 @@ pub mod render {
     pub use phi_render::{
         choose_level, with_current_frame, with_frame, AmbientOcclusion, Camera2DDesc, Camera3DDesc,
         CaptureCallback, DisplayPatch, DisplaySettings, FrameDesc, FrameLimit, FrameLimitError,
-        FramePresentation, FrameRenderer, FrameStats, FrameStatsOverlay, GraphicsSettings,
-        InvalidMsaa, MeshInstanceDesc, Msaa, ParseRenderPreferenceError, Platform, PointLightDesc,
-        Probe, RenderInfo, RenderLevel, RenderPlugin, RenderPreference, RenderSettings, RgbaImage,
-        ShadowQuality, SpriteDesc, SunDesc, UiFrameDesc, UiOverlayDesc, WindowMode,
+        FramePresentation, FrameRenderer, FrameStats, FrameStatsOverlay, GraphicsPatch,
+        GraphicsSettings, InvalidMsaa, MeshInstanceDesc, Msaa, ParseRenderPreferenceError,
+        Platform, PointLightDesc, Probe, RenderInfo, RenderLevel, RenderPlugin, RenderPreference,
+        RenderSettings, RgbaImage, ShadowQuality, SpriteDesc, SunDesc, UiFrameDesc, UiOverlayDesc,
+        WindowMode,
     };
     #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
     pub use phi_render_wgpu::{

@@ -13,6 +13,7 @@ mod frame_presentation;
 mod frame_renderer;
 mod frame_stats;
 mod frame_stats_overlay;
+mod graphics_patch;
 mod graphics_settings;
 mod light_list;
 mod mesh_gen;
@@ -45,6 +46,7 @@ pub use frame_renderer::{
 };
 pub use frame_stats::FrameStats;
 pub use frame_stats_overlay::FrameStatsOverlay;
+pub use graphics_patch::GraphicsPatch;
 pub use graphics_settings::{AmbientOcclusion, GraphicsSettings, ShadowQuality};
 pub use image::RgbaImage;
 pub use light_list::{LightList, MAX_FRAME_POINT_LIGHTS, MAX_MESH_POINT_LIGHTS};
