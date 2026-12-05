@@ -390,3 +390,30 @@ Full writes linear HDR light into its scene buffer before the bloom and color-gr
 3. **Future — Optional `RayTracingPlugin`**:
    * `wgpu` is actively expanding hardware ray-tracing support (BLAS/TLAS acceleration structures + WGSL ray queries across Vulkan `VK_KHR_ray_query`, DXR, and Metal RT).
    * A future `RayTracingPlugin` can run a ray-traced shadows/reflections/GI pass (or a cross-platform compute SDF raymarcher for WebGPU/potato GPUs) and write directly into the same `Rgba16Float` HDR target — so ray-traced bounce light and reflections automatically feed into our existing bloom and color-grading passes!
+
+
+## Graphics Settings
+
+The `GraphicsSettings` resource sets the requested render effect quality. The renderer receives it in `FrameDesc`. The defaults are:
+
+```toml
+[graphics]
+msaa = 4
+fxaa = false
+shadow_quality = "high"
+shadow_atlas_size = 0
+max_shadowed_point_lights = 0
+max_shadowed_spot_lights = 0
+ambient_occlusion = "high"
+```
+
+- `msaa`: 1 or 4 samples.
+- `shadow_quality`: `off`, `low` or `high`.
+- `shadow_atlas_size` and the two light limits: non-negative integers. Zero selects the default for the rendering level.
+- `ambient_occlusion`: `off`, `low`, `medium`, `high` or `ultra`.
+
+The game sets its defaults in `phi.toml`. The desktop player can override each value in the `[graphics]` table of the same player settings file as the display settings. The RPC methods do not write to either file.
+
+Use `phi rpc graphics` to read the values of a running game, or `phi rpc set-graphics '{"fxaa":true}'` to change one. The corresponding RPC methods are `render.graphics` and `render.set_graphics`. An invalid update leaves all settings unchanged.
+
+No render effect uses the new settings yet. Full, Standard and Basic draw as before.
