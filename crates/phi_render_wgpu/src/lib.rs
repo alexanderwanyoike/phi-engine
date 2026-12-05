@@ -9,7 +9,6 @@ mod headless;
 mod light_list;
 mod mesh_gen;
 mod pass_3d;
-mod pipeline_catalog;
 mod pipeline_hdr;
 mod png_file;
 mod present_mode;
