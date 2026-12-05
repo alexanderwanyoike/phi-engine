@@ -29,3 +29,28 @@ fn engine_shader_variants_are_valid_wgsl() {
         }
     }
 }
+
+#[test]
+fn sprite_shader_variants_accept_shared_hot_core_values() {
+    let constants = [("0".to_owned(), 1.5), ("1".to_owned(), 0.25)]
+        .into_iter()
+        .collect();
+    for level in ["full", "standard"] {
+        let path = Path::new(env!("OUT_DIR")).join(format!("sprite2d-{level}.wgsl"));
+        let source = fs::read_to_string(&path).expect("generated sprite shader");
+        let module = naga::front::wgsl::parse_str(&source).expect("valid sprite WGSL");
+        let info = naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::empty(),
+        )
+        .validate(&module)
+        .expect("valid sprite shader");
+        naga::back::pipeline_constants::process_overrides(
+            &module,
+            &info,
+            Some((naga::ShaderStage::Fragment, "fs_main")),
+            &constants,
+        )
+        .unwrap_or_else(|error| panic!("{level} sprite hot-core values: {error}"));
+    }
+}
