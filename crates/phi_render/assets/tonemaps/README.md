@@ -12,3 +12,5 @@
 ## PBR Neutral
 
 The Rust and WESL functions are translations of the [Khronos reference GLSL](https://github.com/KhronosGroup/ToneMapping/blob/f5dc101149fc5c85c0f9852fe2ba438853e8a7d1/PBR_Neutral/pbrNeutral.glsl), Apache-2.0. The license is in `pbr_neutral.LICENSE-APACHE`.
+
+The CLI includes both license texts in the `licenses/` folder of each web game and standalone web engine package.
