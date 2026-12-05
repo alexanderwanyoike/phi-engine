@@ -162,7 +162,7 @@ flowchart LR
     U --> S
 ```
 
-- **Reach**: the CPU makes a box around each mesh from the box of its primitive (`mesh_gen::primitive_bounds`) and its transform. A light is in the list of a mesh when it is nearer to that box than its range. For a point light, the range is its radius, but at least 0.5 (`PointLightDesc::range`). For a spot light, its range is the maximum distance along the cone. The shader uses the same range. Godot tests the box of the light against the box of the object. Phi tests the sphere of the light, so fewer lights go into each list.
+- **Reach**: the CPU makes a box around each mesh from the box of its primitive (`mesh_gen::primitive_bounds`) and its transform. A light is in the list of a mesh when it is nearer to that box than its range. For a point light, the range is its radius, but at least 0.5 (`PointLightDesc::range`). For a spot light, its range is the maximum distance along the cone. The shader uses the same range. Godot tests the box of the light against the box of the object. Phi tests the sphere of the light, so fewer lights go into each list. For a spot light, this conservative test can include a mesh outside the cone; the shader then gives it no light. Such lights can still occupy a place in the bounded list.
 - **Intensity 0**: a light with intensity 0 is in no list. Thus a game can turn a light off with intensity 0, and the light costs nothing.
 - **Limits**: the 3D pass sends the first 256 local lights of the frame to the GPU (`MAX_FRAME_LIGHTS`), with point lights before spot lights. They use a separate 16 KiB uniform buffer, the guaranteed WebGL2 limit. A mesh gets the first 16 lights that reach it, in the order of the frame (`MAX_MESH_LIGHTS`). Godot also keeps the first lights of each object, 8 by default.
 - **GPU data**: each mesh instance has its light count and 16 light indices of 8 bits in one `vec4<u32>`. The fragment shader gets them as flat values (`pbr3d.wesl` gives the sampling).
@@ -171,7 +171,7 @@ flowchart LR
 
 ### Spot lights
 
-A `SpotLight` entity points along the local negative Z axis of its `Transform3D`. Its `inner_angle` and `outer_angle` are cone half-angles in radians. The light has full angular intensity inside the inner angle, fades to zero at the outer angle, and gives no light beyond its range. The cone uses Bevy 0.18.1's squared angular attenuation with scale and offset from the cosine of the two angles.
+A `SpotLight` entity points along the local negative Z axis of its `Transform3D`. Its `inner_angle` and `outer_angle` are cone half-angles in radians. The light has full angular intensity inside the inner angle, fades to zero at the outer angle, and gives no light beyond its range. The cone uses Bevy 0.18.1's squared angular attenuation with scale and offset from the cosine of the two angles. Use half-angles with 0 <= inner <= outer <= pi/2. As in Bevy, the cosine difference has a minimum of 0.0001. An extremely narrow cone can therefore have less than full intensity even on its axis. A nonzero equal-angle cone has a hard edge with a small transition.
 
 Full and Standard use the same forward light loop with its fixed bound. Basic uses the same cone with Lambert lighting. The optional `shadows` field defaults to false and does not affect the picture yet.
 
