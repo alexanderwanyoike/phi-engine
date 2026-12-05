@@ -58,7 +58,8 @@ mod tests {
 
     #[test]
     fn the_real_adapter_reports_its_level_and_honors_the_standard_ceiling() {
-        let adapter = crate::gpu::headless_adapter(crate::gpu_fallback::GpuBackend::Primary.mask()).expect("headless GPU adapter");
+        let adapter = crate::gpu::headless_adapter(crate::gpu_fallback::GpuBackend::Primary.mask())
+            .expect("headless GPU adapter");
         let info = adapter.get_info();
         let available = RenderCaps::from_adapter(adapter, None).expect("adapter capabilities");
         let expected = if info.backend == wgpu::Backend::Gl {
