@@ -211,3 +211,28 @@ fn a_version_2_scene_removes_the_enabled_grid() {
 fn a_version_2_scene_removes_the_disabled_grid() {
     assert_legacy_grid_is_removed(false);
 }
+
+#[test]
+fn older_scenes_keep_the_default_vignette() {
+    use phi_scene::PostProcessSettings;
+    use serde_json::{json, to_value};
+
+    let mut post = to_value(PostProcessSettings::default()).unwrap();
+    post.as_object_mut().unwrap().remove("vignette");
+    let old: SceneDocument = serde_json::from_value(json!({
+        "version": 2, "post_process": post
+    }))
+    .unwrap();
+    assert_eq!(old.version, 3);
+    let strength = to_value(&old).unwrap()["post_process"]["vignette"]
+        .as_f64()
+        .unwrap();
+    assert!((strength - 0.14).abs() < 1e-6);
+
+    post["vignette"] = json!(0.0);
+    let scene: SceneDocument = serde_json::from_value(json!({
+        "version": 2, "post_process": post
+    }))
+    .unwrap();
+    assert_eq!(to_value(&scene).unwrap()["post_process"]["vignette"], 0.0);
+}
