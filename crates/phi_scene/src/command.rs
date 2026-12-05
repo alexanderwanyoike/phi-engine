@@ -105,6 +105,7 @@ pub struct UpdateEntityArgs {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct PostProcessPatch {
+    pub vignette: Option<f32>,
     pub bloom_enabled: Option<bool>,
     pub bloom_threshold: Option<f32>,
     pub bloom_intensity: Option<f32>,
@@ -320,6 +321,9 @@ pub fn apply_scene_command(
         }
         SceneCommand::SetPostProcess(patch) => {
             let pp = world.resource_or_default::<PostProcessSettings>();
+            if let Some(vignette) = patch.vignette {
+                pp.vignette = vignette;
+            }
             if let Some(v) = patch.bloom_enabled {
                 pp.bloom_enabled = v;
             }
