@@ -168,3 +168,29 @@ fn a_spot_can_use_the_last_frame_index_but_not_the_next_one() {
     assert_eq!(selected.position, Vec3::Y);
     assert!(selected.spot.is_some());
 }
+
+#[test]
+fn spots_pointing_away_do_not_fill_the_mesh_light_list() {
+    use phi_render::{FrameDesc, MAX_MESH_LIGHTS};
+    let mut frame = FrameDesc::extract(&phi_core::World::new());
+    frame.meshes.push(small_cube(Vec3::ZERO));
+    let mut away = spot(Vec3::Y);
+    away.direction = Vec3::Y;
+    frame.spot_lights = vec![away; MAX_MESH_LIGHTS];
+    frame.spot_lights.push(spot(Vec3::Y));
+
+    assert_eq!(LightList::for_frame(&frame)[0].indices(), &[16]);
+}
+
+#[test]
+fn a_spot_reaches_the_mesh_if_the_box_overlaps_the_cone() {
+    use phi_render::FrameDesc;
+    let mut frame = FrameDesc::extract(&phi_core::World::new());
+    frame.meshes.push(small_cube(Vec3::new(0.7, 0.0, 0.0)));
+    frame.meshes.push(small_cube(Vec3::new(2.0, 0.0, 0.0)));
+    frame.spot_lights = vec![spot(Vec3::Y)];
+
+    let lists = LightList::for_frame(&frame);
+    assert_eq!(lists[0].indices(), &[0]);
+    assert!(lists[1].indices().is_empty());
+}
