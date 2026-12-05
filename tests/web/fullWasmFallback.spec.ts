@@ -27,7 +27,10 @@ test.use({
       '--use-webgpu-adapter=swiftshader',
       '--use-angle=swiftshader',
       '--use-gpu-in-tests',
-      '--disable-vulkan-surface',
+      // SwiftShader needs Vulkan compositing to share WebGPU canvas textures in Chromium.
+      // https://issues.chromium.org/issues/575926500
+      '--use-vulkan=swiftshader',
+      '--enable-features=Vulkan',
     ],
   },
 });
