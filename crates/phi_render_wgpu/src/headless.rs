@@ -189,8 +189,13 @@ impl HeadlessRenderer {
         // gives us the device loss callback and returns control to the capture.
         self.instance.poll_all(true);
         self.status.check()?;
-        // A failed wait can leave the map callback pending.
-        rx.try_recv().map_err(|_| RenderError::ReadbackFailed)?
+        // A concurrent instance poll can take our callback and invoke it on another thread.
+        #[cfg(not(target_arch = "wasm32"))]
+        let result = rx.recv();
+        #[cfg(target_arch = "wasm32")]
+        let result = rx.try_recv();
+        self.status.check()?;
+        result.map_err(|_| RenderError::ReadbackFailed)?
     }
 
     fn render_image(
