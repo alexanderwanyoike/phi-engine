@@ -83,6 +83,25 @@ impl RpcDispatcher {
         Ok(&mut self.renderer.insert(entry).1)
     }
 
+    fn capture_png(
+        &mut self,
+        preference: RenderPreference,
+        mut draw: impl FnMut(&mut HeadlessRenderer) -> Result<Vec<u8>, RenderError>,
+    ) -> Result<Vec<u8>, String> {
+        let result = match draw(self.ensure_renderer(preference)?) {
+            Err(error @ RenderError::DeviceLost(_)) => {
+                tracing::warn!(%error, "Capture lost its GPU device; rebuilding the renderer");
+                self.renderer = None;
+                draw(self.ensure_renderer(preference)?)
+            }
+            result => result,
+        };
+        if matches!(result, Err(RenderError::DeviceLost(_))) {
+            self.renderer = None;
+        }
+        result.map_err(|error| error.to_string())
+    }
+
     fn render_level(&mut self, app: &mut App, args: RenderLevelArgs) -> Result<Value, String> {
         let current = app.world.resource_or_default::<RenderSettings>().level;
         let requested = args.level.unwrap_or(current);
@@ -232,17 +251,17 @@ impl RpcDispatcher {
                 let preference = app.world.resource_or_default::<RenderSettings>().level;
                 let is_headless =
                     self.owns_render_info || app.world.get_resource::<RenderInfo>().is_none();
+                let png = self.capture_png(preference, |renderer| {
+                    with_current_frame(&mut app.world, |frame, fonts| {
+                        renderer.render_to_png_bytes(frame, fonts)
+                    })
+                })?;
+                let renderer = self.ensure_renderer(preference)?;
+                let (width, height) = renderer.dimensions();
                 if is_headless {
-                    let info = self.ensure_renderer(preference)?.caps().info();
-                    app.world.insert_resource(info);
+                    app.world.insert_resource(renderer.caps().info());
                     self.owns_render_info = true;
                 }
-                let renderer = self.ensure_renderer(preference)?;
-                let png = with_current_frame(&mut app.world, |frame, fonts| {
-                    renderer.render_to_png_bytes(frame, fonts)
-                })
-                .map_err(|e| e.to_string())?;
-                let (width, height) = renderer.dimensions();
                 let out_path = self
                     .project
                     .save_capture(&args.file_name, &png)
