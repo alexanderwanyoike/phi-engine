@@ -2301,6 +2301,8 @@ dependencies = [
  "thiserror 2.0.21",
  "tiny-skia",
  "tracing",
+ "wasm-bindgen",
+ "web-sys",
  "winit",
 ]
 
@@ -2395,6 +2397,7 @@ dependencies = [
 name = "phi_web"
 version = "0.3.0"
 dependencies = [
+ "image",
  "js-sys",
  "phi_engine",
  "serde_json",

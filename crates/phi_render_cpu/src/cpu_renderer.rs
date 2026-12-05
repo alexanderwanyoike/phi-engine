@@ -1,4 +1,6 @@
-use std::{io::Cursor, path::Path, time::Duration};
+use std::time::Duration;
+#[cfg(not(target_arch = "wasm32"))]
+use std::{io::Cursor, path::Path};
 
 use cosmic_text::SwashCache;
 use phi_render::{CaptureCallback, FrameDesc, FrameStats, RenderInfo, RenderLevel, RgbaImage};
@@ -103,6 +105,7 @@ impl CpuRenderer {
     }
 
     /// Draws and encodes a PNG frame in memory.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn render_to_png_bytes(
         &mut self,
         frame: &FrameDesc,
@@ -116,6 +119,7 @@ impl CpuRenderer {
     }
 
     /// Draws a frame and saves it to a PNG file.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn render_to_png(
         &mut self,
         frame: &FrameDesc,

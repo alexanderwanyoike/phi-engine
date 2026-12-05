@@ -21,4 +21,5 @@ test('the engine of the web build has no test hooks', async () => {
   expect(await hooksIn('hooks')).toEqual(HOOKS);
   expect(await hooksIn('build')).toEqual([]);
   expect(await hooksIn('build/full')).toEqual([]);
+  expect(await hooksIn('build/basic')).toEqual([]);
 });

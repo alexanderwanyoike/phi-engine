@@ -28,6 +28,7 @@ interface StepGlobals {
   lastStep: LastStep;
   /** The game time of the last script step, in seconds. It is 0 before the first step. */
   time: number;
+  titleReady: boolean;
   titleEnded: boolean;
   game: GameHandle | HookedGame;
 }
@@ -51,17 +52,22 @@ export const waitForGameTime = async (page: Page, seconds: number): Promise<void
  * that the game captures. With `hooks`, the page has the engine with the test hooks, and
  * `gameState` can read the game.
  */
-export const startLampwarden = async (page: Page, { hooks = false } = {}): Promise<string[]> => {
-  await openTestPage(page, { hooks });
+export const startLampwarden = async (
+  page: Page,
+  { hooks = false, basic = false } = {},
+): Promise<string[]> => {
+  await openTestPage(page, { hooks, basic });
   const capturedKeys = await page.evaluate(async () => {
     const { phi } = window;
     const globals = globalThis as unknown as StepGlobals;
     const step = globals.__phiStep;
     globals.time = 0;
+    globals.titleReady = false;
     globals.titleEnded = false;
     globals.__phiStep = (payload) => {
       globals.lastStep = JSON.parse(payload) as LastStep;
       globals.time = globals.lastStep.elapsed;
+      globals.titleReady ||= globals.lastStep.phase === 'update';
       globals.titleEnded ||= globals.lastStep.phase === 'end_scene';
       return step(payload);
     };
@@ -72,6 +78,8 @@ export const startLampwarden = async (page: Page, { hooks = false } = {}): Promi
     });
     return globals.game.capturedKeys();
   });
+  // The host can return before the title has run its first script update.
+  await page.waitForFunction(() => (globalThis as unknown as StepGlobals).titleReady);
   await page.locator('canvas').focus();
   // A key must stay down for a frame, so the test releases it after some frames.
   await page.keyboard.down('Enter');

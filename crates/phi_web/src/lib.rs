@@ -4,6 +4,16 @@
 //! The crate is empty on the desktop, except for the tests of its parts that do not need a
 //! browser.
 
+#[cfg(all(
+    target_arch = "wasm32",
+    any(
+        all(feature = "basic", any(feature = "webgl", feature = "webgpu")),
+        all(feature = "webgl", feature = "webgpu"),
+        not(any(feature = "basic", feature = "webgl", feature = "webgpu"))
+    )
+))]
+compile_error!("phi_web needs exactly one renderer feature: webgl, webgpu or basic.");
+
 #[cfg(any(target_arch = "wasm32", test))]
 mod captured_keys;
 #[cfg(any(target_arch = "wasm32", test))]

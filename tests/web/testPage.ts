@@ -15,11 +15,11 @@ export interface GameHandle {
   capturedKeys(): string[];
 }
 
-/** A game of the engine with the test hooks, which the page loads with `?hooks`. */
+/** A game of the engine with the test hooks. */
 export interface HookedGame extends GameHandle {
   stepFixed(input: ReplayInput): Promise<void>;
   state(): Promise<GameState>;
-  /** A PNG file of the frame, read back from the GPU. */
+  /** A PNG file of the frame from the renderer. */
   capture(): Promise<Uint8Array>;
 }
 
@@ -31,7 +31,7 @@ export interface TestPage {
     callbacks: { onError(error: GameError): void },
   ): Promise<GameHandle>;
   /**
-   * Starts Lampwarden with `startStepped`, which only the engine of the page with `?hooks` has.
+   * Starts Lampwarden with `startStepped`. The page must load the engine with test hooks.
    * A script error throws.
    */
   steppedLampwarden(): Promise<HookedGame>;
