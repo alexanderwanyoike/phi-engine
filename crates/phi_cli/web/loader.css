@@ -107,6 +107,7 @@ button:hover {
 }
 
 button:focus-visible,
+input:focus-visible,
 progress:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
@@ -143,6 +144,12 @@ label {
   display: block;
   margin-bottom: 8px;
   font-weight: 600;
+}
+
+#webgpu-setting {
+  margin: 12px 0 0;
+  font-size: 0.875rem;
+  font-weight: 400;
 }
 
 progress {

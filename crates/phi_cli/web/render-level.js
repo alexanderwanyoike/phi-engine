@@ -43,7 +43,8 @@ const hasWebGl2 = () => {
 };
 
 /** @param {string} userAgent */
-export const isDesktopLinux = (userAgent) => userAgent.includes('Linux') && !userAgent.includes('Android');
+export const isDesktopLinux = (userAgent) =>
+  userAgent.includes('Linux') && !userAgent.includes('Android');
 
 /**
  * @param {URLSearchParams} params

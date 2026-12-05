@@ -1,4 +1,4 @@
-use phi_engine::ProjectManifest;
+use phi_engine::{render::RenderPreference, ProjectManifest};
 
 use super::controls::{controls, Control};
 use super::output_folder::OutputFolder;
@@ -22,8 +22,15 @@ pub fn write_loader_page(
 
 fn page(manifest: &ProjectManifest) -> String {
     let rows: String = controls(&manifest.input).iter().map(row).collect();
+    let render_level = match manifest.render.level {
+        RenderPreference::Auto => "auto",
+        RenderPreference::Full => "full",
+        RenderPreference::Standard => "standard",
+        RenderPreference::Basic => "basic",
+    };
     PAGE.replace("{{name}}", &escape(&manifest.project.name))
         .replace("{{controls}}", &rows)
+        .replace("{{render_level}}", render_level)
 }
 
 fn row(control: &Control) -> String {

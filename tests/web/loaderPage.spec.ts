@@ -110,6 +110,7 @@ test('before Play, the page shows the screenshot, Play and the controls, and loa
     '/build/index.html',
     '/build/loader.css',
     '/build/loader.js',
+    '/build/render-level.js',
     '/build/screenshot.webp',
   ]);
 });

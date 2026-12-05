@@ -17,13 +17,16 @@
     <main class="stage">
       <img class="screenshot" src="screenshot.webp" alt="A picture from {{name}}" />
       <canvas id="game" tabindex="0" hidden></canvas>
-      <section class="panel" id="start">
+      <section class="panel" id="start" data-render-level="{{render_level}}">
         <h1>{{name}}</h1>
         <noscript><p>The game needs JavaScript. Turn on JavaScript in the browser.</p></noscript>
         <p id="no-pointer" hidden>
           This game needs a keyboard or a gamepad. Open this page on a computer.
         </p>
         <button type="button" id="play" hidden>Play</button>
+        <label id="webgpu-setting" hidden
+          ><input type="checkbox" id="webgpu" /> Enable WebGPU</label
+        >
         <table id="controls">
           <caption>
             Controls

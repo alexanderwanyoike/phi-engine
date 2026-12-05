@@ -52,8 +52,16 @@ const desktopLinux = 'Mozilla/5.0 (X11; Linux x86_64)';
 const android = 'Mozilla/5.0 (Linux; Android 15; Pixel 7)';
 const windows = 'Mozilla/5.0 (Windows NT 10.0)';
 
-const browserChoices = (t, userAgent, adapter, { query = '', maximum = null, optIn = false } = {}) => {
-  const originals = ['navigator', 'document'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]);
+const browserChoices = (
+  t,
+  userAgent,
+  adapter,
+  { query = '', maximum = null, optIn = false } = {},
+) => {
+  const originals = ['navigator', 'document'].map((key) => [
+    key,
+    Object.getOwnPropertyDescriptor(globalThis, key),
+  ]);
   t.after(() => {
     for (const [key, descriptor] of originals) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);
@@ -77,31 +85,41 @@ test('the Linux restriction does not apply to Android', async (t) => {
 
 test('the loader rejects the current WebGPU fallback flag', async (t) => {
   assert.deepEqual(await browserChoices(t, windows, { info: { isFallbackAdapter: true } }), [
-    'standard', 'basic',
+    'standard',
+    'basic',
   ]);
 });
 
 test('the loader rejects the older WebGPU fallback flag', async (t) => {
   assert.deepEqual(await browserChoices(t, windows, { isFallbackAdapter: true }), [
-    'standard', 'basic',
+    'standard',
+    'basic',
   ]);
 });
 
 test('the project level caps the browser override and the player opt-in', async (t) => {
   assert.deepEqual(
-    await browserChoices(t, desktopLinux, {}, { query: 'level=full', maximum: 'basic', optIn: true }),
+    await browserChoices(
+      t,
+      desktopLinux,
+      {},
+      { query: 'level=full', maximum: 'basic', optIn: true },
+    ),
     ['basic'],
   );
 });
 
 test('the saved player opt-in permits Full on Linux', async (t) => {
   assert.deepEqual(await browserChoices(t, desktopLinux, {}, { optIn: true }), [
-    'full', 'standard', 'basic',
+    'full',
+    'standard',
+    'basic',
   ]);
 });
 
 test('a project that permits Full does not opt its Linux players in', async (t) => {
   assert.deepEqual(await browserChoices(t, desktopLinux, {}, { maximum: 'full' }), [
-    'standard', 'basic',
+    'standard',
+    'basic',
   ]);
 });
