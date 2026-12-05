@@ -172,7 +172,7 @@ flowchart LR
 
 ## Lit Materials
 
-Full and Standard share the direct-light formulas in `pbr3d.wesl`: GGX distribution, height-correlated Smith visibility, Schlick Fresnel and Burley diffuse from [Bevy 0.18.1](https://github.com/bevyengine/bevy/blob/v0.18.1/crates/bevy_pbr/src/render/pbr_lighting.wgsl). The shader clamps perceptual roughness to 0.089 before it squares it for these formulas. The ambient light and the fixed light-list loop do not change. Basic keeps its Lambert lighting.
+Full and Standard share the direct-light formulas in `pbr3d.wesl`: GGX distribution, height-correlated Smith visibility, Schlick Fresnel and Burley diffuse from [Bevy 0.18.1](https://github.com/bevyengine/bevy/blob/v0.18.1/crates/bevy_pbr/src/render/pbr_lighting.wgsl). The shader clamps perceptual roughness to 0.089 before it squares it for these formulas. The ambient light and the fixed light-list loop do not change. Bevy's F_AB multiscatter energy compensation is not part of this change. Basic keeps Lambert lighting, including diffuse light on metals.
 
 ## Scene Environment
 
