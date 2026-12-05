@@ -397,6 +397,31 @@ mod tests {
     }
 
     #[test]
+    fn spot_light_tools_use_the_scene_rpc_methods() {
+        for (name, method) in [
+            ("scene_spawn_spot_light", "scene.spawn_spot_light"),
+            ("scene_set_spot_light", "scene.set_spot_light"),
+        ] {
+            assert_eq!(map_tool_to_rpc_method(name), Some(method));
+            let tools = tool_definitions();
+            let tool = tools
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|tool| tool["name"] == name)
+                .unwrap();
+            assert!(tool["inputSchema"]["required"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("light")));
+            assert_eq!(
+                tool["inputSchema"]["properties"]["light"]["properties"]["shadows"]["type"],
+                "boolean"
+            );
+        }
+    }
+
+    #[test]
     fn the_display_tool_changes_the_display_settings() {
         assert_eq!(
             map_tool_to_rpc_method("render_set_display"),
