@@ -259,10 +259,11 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "render_set_post_process",
-            "description": "Live-tune HDR bloom, exposure, saturation, vibrance, and contrast.",
+            "description": "Live-tune HDR bloom, exposure, saturation, vibrance, contrast and tone mapping.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
+                    "tonemap": { "type": "string", "enum": ["aces", "pbr_neutral", "tony_mc_mapface"] },
                     "bloom_enabled": { "type": "boolean" },
                     "bloom_threshold": { "type": "number" },
                     "bloom_intensity": { "type": "number" },
