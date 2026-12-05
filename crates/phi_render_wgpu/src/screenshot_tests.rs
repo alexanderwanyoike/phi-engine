@@ -5,7 +5,8 @@ use phi_core::{Color, Transform2D, Transform3D, Vec3, World};
 use phi_render::{FrameDesc, RenderLevel};
 use phi_render_cpu::CpuRenderer;
 use phi_scene::{
-    Camera2D, Camera3D, Material3D, Mesh3D, MeshShape3D, PointLight, Shape2D, Sprite2D,
+    Camera2D, Camera3D, DirectionalLight, Environment, Material3D, Mesh3D, MeshShape3D, PointLight,
+    PostProcessSettings, Shape2D, Sprite2D,
 };
 
 use super::HeadlessRenderer;
@@ -261,5 +262,94 @@ fn mesh_scene() -> FrameDesc {
     let light = world.spawn();
     world.insert_component(light, Transform3D::from_xyz(1.0, 1.3, -0.2));
     world.insert_component(light, PointLight::new(Color::NEON_CYAN, 7.0, 6.0));
+    FrameDesc::extract(&world)
+}
+
+#[test]
+fn the_sun_lights_rough_and_smooth_materials_at_both_gpu_levels() {
+    let Some(gpu) = screenshot_gpu() else {
+        return;
+    };
+    let frame = material_row();
+    let mut failures = Vec::new();
+    let mut images = Vec::new();
+    for (name, level) in [
+        ("full", RenderLevel::Full),
+        ("standard", RenderLevel::Standard),
+    ] {
+        let mut renderer = HeadlessRenderer::new_with_adapter(WIDTH, HEIGHT, Some(level), &gpu)
+            .expect("headless GPU renderer");
+        let pixels = renderer
+            .render_to_rgba8(&frame, None)
+            .expect("draw material row");
+        let image = RgbaImage::from_raw(WIDTH, HEIGHT, pixels.clone()).expect("RGBA image");
+        let peak = (70..74)
+            .flat_map(|y| (126..130).map(move |x| (x, y)))
+            .map(|(x, y)| image.get_pixel(x, y)[0])
+            .max()
+            .unwrap();
+        if peak < 200 {
+            failures.push(format!(
+                "{name}: smooth metal highlight is too dim ({peak})"
+            ));
+        }
+        compare(name, "materials", pixels, &mut failures);
+        images.push(image);
+    }
+    compare_images(
+        "Full and Standard material row",
+        &images[0],
+        &images[1],
+        &mut failures,
+    );
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+fn material_row() -> FrameDesc {
+    let mut world = World::new();
+    world.insert_resource(Camera3D {
+        position: Vec3::new(0.0, 0.0, 9.0),
+        target: Vec3::ZERO,
+        fov_y_degrees: 35.0,
+        ..Default::default()
+    });
+    world.insert_resource(DirectionalLight {
+        direction: -Vec3::Z,
+        color: Color::WHITE,
+        intensity: 0.35,
+    });
+    world.insert_resource(Environment {
+        sky_ambient: Color::BLACK,
+        ground_ambient: Color::BLACK,
+        ..Default::default()
+    });
+    world.insert_resource(PostProcessSettings {
+        bloom_enabled: false,
+        exposure: 1.0,
+        saturation: 1.0,
+        vibrance: 0.0,
+        contrast: 1.0,
+        ..Default::default()
+    });
+    for (x, metallic, roughness) in [
+        (-3.0, 0.0, 0.85),
+        (-1.5, 0.0, 0.35),
+        (0.0, 1.0, 0.10),
+        (1.5, 1.0, 0.35),
+        (3.0, 1.0, 0.85),
+    ] {
+        let sphere = world.spawn();
+        world.insert_component(
+            sphere,
+            Transform3D::from_xyz(x, 0.0, 0.0).with_uniform_scale(1.4),
+        );
+        world.insert_component(
+            sphere,
+            Mesh3D::new(
+                MeshShape3D::Sphere,
+                Material3D::pbr(Color::rgb(0.8, 0.45, 0.22), metallic, roughness),
+            ),
+        );
+    }
     FrameDesc::extract(&world)
 }
