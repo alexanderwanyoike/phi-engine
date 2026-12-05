@@ -2,7 +2,8 @@ use std::sync::Mutex;
 
 use crate::engine_shaders::EngineShaders;
 use phi_render::{
-    FrameDesc, RenderLevel, BLOOM_FILTER_RADIUS, FULL_BLOOM_FIRST_MIP_DIVISOR, FULL_BLOOM_MIP_COUNT,
+    FrameDesc, RenderLevel, BLOOM_FILTER_RADIUS, FULL_BLOOM_FIRST_MIP_DIVISOR,
+    FULL_BLOOM_MIP_COUNT, SPRITE_HOT_CORE_EMISSIVE_BOOST, SPRITE_HOT_CORE_SCALE,
 };
 
 use crate::RenderError;
@@ -478,7 +479,13 @@ impl HdrPipeline {
                     blend: Some(wgpu::BlendState::ALPHA_BLENDING),
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions {
+                    constants: &[
+                        ("0", f64::from(SPRITE_HOT_CORE_SCALE)),
+                        ("1", f64::from(SPRITE_HOT_CORE_EMISSIVE_BOOST)),
+                    ],
+                    ..Default::default()
+                },
             }),
             primitive: wgpu::PrimitiveState::default(),
             depth_stencil: forward_2d_depth,
