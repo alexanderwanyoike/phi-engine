@@ -47,21 +47,27 @@ export const isDesktopLinux = (userAgent) =>
   userAgent.includes('Linux') && !userAgent.includes('Android');
 
 /**
+ * @param {string | null} projectLevel
+ * @param {string | null} requested
+ * @returns {Level | null}
+ */
+export const renderLevelCap = (projectLevel, requested) => {
+  const restrictions = [projectLevel, requested];
+  if (restrictions.includes('basic')) return 'basic';
+  if (restrictions.includes('standard')) return 'standard';
+  return null;
+};
+
+/**
  * @param {URLSearchParams} params
  * @param {string | null} projectLevel
  * @param {boolean} fullOptIn
  */
 export const browserRenderLevels = (params, projectLevel = null, fullOptIn = false) => {
   const requested = params.get('level');
-  const restrictions = [projectLevel, requested];
-  /** @type {Level | null} */
-  let maximum = null;
-  if (restrictions.includes('basic')) maximum = 'basic';
-  else if (restrictions.includes('standard')) maximum = 'standard';
-
   return renderLevels({
     linux: isDesktopLinux(navigator.userAgent),
-    maximum,
+    maximum: renderLevelCap(projectLevel, requested),
     fullOptIn: fullOptIn || requested === 'full',
     hasWebGpu,
     hasWebGl2,

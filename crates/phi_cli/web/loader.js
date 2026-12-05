@@ -1,4 +1,4 @@
-import { browserRenderLevels, isDesktopLinux } from './render-level.js';
+import { browserRenderLevels, isDesktopLinux, renderLevelCap } from './render-level.js';
 
 /** @typedef {import('./phi_web.js').ErrorKind} ErrorKind */
 /** @typedef {import('./phi_web.js').GameError} GameError */
@@ -66,6 +66,9 @@ const page = {
   errorMessage: byId('error-message', HTMLParagraphElement),
   reload: byId('reload', HTMLButtonElement),
 };
+
+const params = new URLSearchParams(window.location.search);
+const projectLevel = page.start.dataset.renderLevel ?? null;
 
 /**
  * @param {ErrorKind} kind
@@ -358,11 +361,7 @@ const loadAndStart = async () => {
     (total, path) => total + (sizes.get(path) ?? 0),
     0,
   );
-  const levels = browserRenderLevels(
-    new URLSearchParams(window.location.search),
-    page.start.dataset.renderLevel ?? null,
-    page.webGpu.checked,
-  );
+  const levels = browserRenderLevels(params, projectLevel, page.webGpu.checked);
   /** @type {GameFiles | undefined} */
   let shared;
   let lastError = gameError('no-graphics', 'No renderer could start.');
@@ -403,8 +402,9 @@ const play = () => {
   loadAndStart().catch((error) => showError(asGameError(error)));
 };
 
-const desktopLinux = isDesktopLinux(navigator.userAgent);
-if (desktopLinux) {
+const canSetWebGpu =
+  isDesktopLinux(navigator.userAgent) && renderLevelCap(projectLevel, params.get('level')) === null;
+if (canSetWebGpu) {
   try {
     page.webGpu.checked = localStorage.getItem(WEBGPU_SETTING) === 'true';
   } catch (error) {
@@ -423,11 +423,11 @@ page.reload.addEventListener('click', () => window.location.reload());
 if (!window.matchMedia('(any-pointer: fine)').matches) {
   page.controls.hidden = true;
   page.noPointer.hidden = false;
-} else if (new URLSearchParams(window.location.search).has('play')) {
+} else if (params.has('play')) {
   // ?play tells the loader that the player already selected Play on the page around the frame.
   play();
 } else {
   page.play.hidden = false;
-  page.webGpuSetting.hidden = !desktopLinux;
+  page.webGpuSetting.hidden = !canSetWebGpu;
   page.play.addEventListener('click', play, { once: true });
 }
