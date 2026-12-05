@@ -45,7 +45,12 @@ fn full_and_standard_match_reference_images() {
         let mut renderer = HeadlessRenderer::new_with_adapter(WIDTH, HEIGHT, Some(level), &gpu)
             .expect("headless GPU renderer");
         assert_eq!(renderer.caps().level, level);
-        for (scene, frame) in scenes() {
+        let mut mesh_tonemap = mesh_scene();
+        mesh_tonemap.post.tonemap = Tonemap::TonyMcMapface;
+        for (scene, frame) in scenes()
+            .into_iter()
+            .chain([("tonemap-3d-tony", mesh_tonemap)])
+        {
             let pixels = renderer
                 .render_to_rgba8(&frame, None)
                 .expect("draw GPU frame");
