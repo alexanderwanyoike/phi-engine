@@ -32,29 +32,37 @@ test.use({
   },
 });
 
-const permitFullProbe = (page: Page): Promise<void> =>
-  page.evaluate(async () => {
+const permitFullProbe = (page: Page, permitSoftwareStartup = true): Promise<void> =>
+  page.evaluate(async (permitSoftware) => {
     interface AdapterOptions {
       powerPreference: 'high-performance';
     }
+    interface Adapter {
+      info: { isFallbackAdapter: boolean };
+    }
     const { gpu } = navigator as Navigator & {
-      gpu?: { requestAdapter(options: AdapterOptions): Promise<object | null> };
+      gpu?: { requestAdapter(options: AdapterOptions): Promise<Adapter | null> };
     };
     if (!gpu) throw new Error('Chromium must provide WebGPU for this test.');
     const request = gpu.requestAdapter.bind(gpu);
-    if (!(await request({ powerPreference: 'high-performance' }))) {
-      throw new Error('Chromium must provide a WebGPU adapter for this test.');
+    const software = await request({ powerPreference: 'high-performance' });
+    if (!software?.info.isFallbackAdapter) {
+      throw new Error('Chromium must provide a SwiftShader fallback adapter for this test.');
+    }
+    if (permitSoftware) {
+      const infoPrototype = Object.getPrototypeOf(software.info) as object;
+      // Exercise the engine with SwiftShader while simulating a hardware adapter report.
+      Object.defineProperty(infoPrototype, 'isFallbackAdapter', { value: false });
     }
     let isLoaderProbe = true;
     Object.defineProperty(gpu, 'requestAdapter', {
       value: (options: AdapterOptions) => {
         if (!isLoaderProbe) return request(options);
         isLoaderProbe = false;
-        // The loader rejects software adapters. The engine still needs a real device to draw.
         return Promise.resolve({ info: { isFallbackAdapter: false } });
       },
     });
-  });
+  }, permitSoftwareStartup);
 
 test('the saved Linux setting starts the packaged Full engine', async ({ page }) => {
   await page.addInitScript(() => {
@@ -93,7 +101,7 @@ test('the packaged Full engine rejects a fallback startup adapter', async ({ pag
     if (pathname.endsWith('.wasm')) wasm.push(pathname);
   });
   await page.goto('/build/index.html?level=full');
-  await permitFullProbe(page);
+  await permitFullProbe(page, false);
   await page.getByRole('button', { name: 'Play' }).click();
 
   const canvas = page.locator('canvas');

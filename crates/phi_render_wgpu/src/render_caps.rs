@@ -24,6 +24,10 @@ impl RenderCaps {
         forced: Option<RenderLevel>,
     ) -> Result<Self, RenderError> {
         let info = adapter.get_info();
+        if info.backend == wgpu::Backend::BrowserWebGpu && info.device_type == wgpu::DeviceType::Cpu
+        {
+            return Err(RenderError::NoAdapter);
+        }
         let limits = adapter.limits();
         let standard = crate::gpu::required_limits(RenderLevel::Standard, limits.clone())?
             .check_limits(&limits);
