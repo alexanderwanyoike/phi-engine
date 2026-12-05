@@ -14,6 +14,7 @@ glyphon.workspace = true
 glam.workspace = true
 bytemuck.workspace = true
 winit.workspace = true
+web-time.workspace = true
 pollster.workspace = true
 image.workspace = true
 serde.workspace = true
@@ -28,8 +29,8 @@ wesl.workspace = true
 serde_json.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-wgpu = { workspace = true, features = ["default"] }
+wgpu = { workspace = true, features = ["default", "counters"] }
 
 # docs/adr/0004-webgl2-first-on-the-web.md gives the reason for WebGL2 in place of WebGPU.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-wgpu = { workspace = true, features = ["webgl"] }
+wgpu = { workspace = true, features = ["webgl", "counters"] }

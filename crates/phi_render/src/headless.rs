@@ -6,7 +6,7 @@ use crate::device_status::DeviceStatus;
 use crate::pipeline_hdr::HdrPipeline;
 use crate::png_file::png_file;
 use crate::readback::Readback;
-use crate::{FrameDesc, RenderCaps, RenderError, RenderLevel};
+use crate::{FrameDesc, FrameStats, RenderCaps, RenderError, RenderLevel};
 
 /// Offscreen GPU renderer for RPC/MCP `render_capture_viewport`, headless CI, and visual verification.
 pub struct HeadlessRenderer {
@@ -20,32 +20,6 @@ pub struct HeadlessRenderer {
     output_view: wgpu::TextureView,
     width: u32,
     height: u32,
-}
-
-#[cfg(all(test, not(target_arch = "wasm32")))]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_device_destroyed_during_readback_gives_a_typed_loss() {
-        let renderer = HeadlessRenderer::new(16, 16).expect("headless renderer");
-        let mut encoder = renderer.device.create_command_encoder(&Default::default());
-        let readback = Readback::copy(&renderer.device, &mut encoder, &renderer.output_texture);
-        renderer.queue.submit([encoder.finish()]);
-        let (sender, receiver) = std::sync::mpsc::channel();
-        readback.read(move |result| {
-            let _ = sender.send(result);
-        });
-
-        renderer.device.destroy();
-
-        let result = renderer.finish_readback(receiver);
-        assert!(
-            matches!(result, Err(RenderError::DeviceLost(_))),
-            "expected device loss, got {:?}",
-            result.as_ref().map(Vec::len)
-        );
-    }
 }
 
 impl HeadlessRenderer {
@@ -136,6 +110,13 @@ impl HeadlessRenderer {
         &self.caps
     }
 
+    /// The pipeline statistics of this renderer.
+    pub fn frame_stats(&self) -> FrameStats {
+        let mut stats = FrameStats::new(self.caps.info());
+        stats.pipelines_made_during_play = self.pipeline.pipelines_made_during_play();
+        stats
+    }
+
     /// The text error of the last frame, if the interface pass could not draw all its text.
     pub fn ui_status(&self) -> &UiStatus {
         self.pipeline.ui_status()
@@ -216,5 +197,85 @@ impl HeadlessRenderer {
         fonts: Option<&mut UiFonts>,
     ) -> Result<Vec<u8>, RenderError> {
         png_file(&self.render_image(frame, fonts)?)
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_device_destroyed_during_readback_gives_a_typed_loss() {
+        let renderer = HeadlessRenderer::new(16, 16).expect("headless renderer");
+        let mut encoder = renderer.device.create_command_encoder(&Default::default());
+        let readback = Readback::copy(&renderer.device, &mut encoder, &renderer.output_texture);
+        renderer.queue.submit([encoder.finish()]);
+        let (sender, receiver) = std::sync::mpsc::channel();
+        readback.read(move |result| {
+            let _ = sender.send(result);
+        });
+
+        renderer.device.destroy();
+
+        let result = renderer.finish_readback(receiver);
+        assert!(
+            matches!(result, Err(RenderError::DeviceLost(_))),
+            "expected device loss, got {:?}",
+            result.as_ref().map(Vec::len)
+        );
+    }
+
+    #[test]
+    fn frame_stats_count_a_glyphon_pipeline_made_after_warmup() {
+        for level in [RenderLevel::Full, RenderLevel::Standard] {
+            let renderer =
+                HeadlessRenderer::new_with_level(64, 64, Some(level)).expect("headless renderer");
+            assert_eq!(renderer.caps().level, level);
+            assert_eq!(renderer.frame_stats().pipelines_made_during_play, 0);
+
+            let count = || {
+                renderer
+                    .device
+                    .get_internal_counters()
+                    .hal
+                    .render_pipelines
+                    .read()
+            };
+            let before = count();
+            let make_text_pass = || {
+                crate::ui_text::UiText::new(
+                    &renderer.device,
+                    &renderer.queue,
+                    wgpu::TextureFormat::Rgba8UnormSrgb,
+                )
+            };
+            let new_text_pass = make_text_pass();
+            assert_eq!(count() - before, 1, "Glyphon made a new pipeline");
+            assert_eq!(
+                renderer.frame_stats().pipelines_made_during_play,
+                1,
+                "{level:?} must count pipelines from outside the engine"
+            );
+
+            drop(new_text_pass);
+            renderer
+                .device
+                .poll(wgpu::PollType::wait_indefinitely())
+                .expect("finish releasing the pipeline");
+            assert_eq!(count(), before, "Glyphon released the pipeline");
+            assert_eq!(
+                renderer.frame_stats().pipelines_made_during_play,
+                1,
+                "{level:?} must keep counting the released pipeline"
+            );
+
+            let _replacement = make_text_pass();
+            assert_eq!(count() - before, 1, "Glyphon made a replacement pipeline");
+            assert_eq!(
+                renderer.frame_stats().pipelines_made_during_play,
+                2,
+                "{level:?} must count the replacement pipeline"
+            );
+        }
     }
 }

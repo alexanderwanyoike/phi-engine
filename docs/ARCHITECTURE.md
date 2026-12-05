@@ -45,7 +45,7 @@ Startup (runs once at boot)
 └──────────────────────────────────────────────────┘
    │
    ▼
-After the frame, the host draws the FrameDesc: the HDR scene, bloom, tonemap, and then the interface.
+After the frame, the host draws the FrameDesc: the Full HDR scene or the Standard forward scene, bloom and then the interface. Full applies the tone map after bloom; Standard applies it in the scene pass.
 ```
 
 The systems of a stage run in the order that the plugins add them. The project loader adds the plugins in this order: input, interface, scene, audio, scripts, render. The render plugin is last, so the `FrameDesc` has the changes of all the other systems of the frame.
@@ -76,7 +76,7 @@ The scripts and the scene loader do not use `SceneCommand` for each change:
 * The interface commands of the scripts change `UiTree` (see "Game Interface" below).
 * `Scene.change()` loads a scene from `SceneLibrary` at the start of the next frame (see "Projects in Memory" below).
 
-`render.set_display` of RPC changes the `DisplaySettings` resource of `phi_render` and uses no `SceneCommand`. The display settings belong to the window of the player, not to the scene, and `phi_scene` cannot use the types of `phi_render`. `render.level` reads `RenderInfo` and can change `RenderSettings`. The window host makes the GPU device for the new level and puts its active information in the world.
+`render.set_display` of RPC changes the `DisplaySettings` resource of `phi_render` and uses no `SceneCommand`. The display settings belong to the window of the player, not to the scene, and `phi_scene` cannot use the types of `phi_render`. `render.level` reads `RenderInfo` and can change `RenderSettings`. The window host makes the GPU device for the new level and puts its active information in the world. The host also writes the `FrameStats` resource after it submits a frame for presentation. `render.stats` reads it, and the extract step gives the renderer a separate debug layer in `FrameDesc` when the player enables the stats overlay.
 
 ## Game Interface (`phi_ui`)
 

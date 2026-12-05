@@ -1,6 +1,5 @@
-//! Cross-platform `wgpu` 2D + 3D HDR rendering pipeline with physically-based 5-level
-//! mip-chain bloom, ACES filmic tonemapping, vibrance/saturation grading, interface elements,
-//! and headless PNG capture.
+//! Cross-platform `wgpu` renderer for 2D and 3D scenes with Full HDR and Standard forward paths,
+//! bloom, ACES filmic tonemapping, color grading, interface elements and headless PNG capture.
 
 mod camera_2d_desc;
 mod camera_3d_desc;
@@ -12,6 +11,9 @@ mod extract;
 mod frame_desc;
 mod frame_limit;
 mod frame_limit_error;
+mod frame_presentation;
+mod frame_stats;
+mod frame_stats_overlay;
 mod gpu;
 #[cfg(not(target_arch = "wasm32"))]
 mod gpu_fallback;
@@ -36,6 +38,7 @@ mod surface_formats;
 mod surface_frame;
 mod surface_frame_error;
 mod ui_frame_desc;
+mod ui_overlay_desc;
 mod ui_pass;
 mod ui_screen_uniform;
 mod ui_shape_instance;
@@ -53,6 +56,9 @@ pub use display_settings::DisplaySettings;
 pub use frame_desc::FrameDesc;
 pub use frame_limit::FrameLimit;
 pub use frame_limit_error::FrameLimitError;
+pub use frame_presentation::FramePresentation;
+pub use frame_stats::FrameStats;
+pub use frame_stats_overlay::FrameStatsOverlay;
 pub use headless::HeadlessRenderer;
 pub use light_list::{LightList, MAX_FRAME_POINT_LIGHTS, MAX_MESH_POINT_LIGHTS};
 pub use mesh_instance_desc::MeshInstanceDesc;
@@ -67,6 +73,7 @@ pub use sprite_desc::SpriteDesc;
 pub use sun_desc::SunDesc;
 pub use surface_frame_error::SurfaceFrameError;
 pub use ui_frame_desc::UiFrameDesc;
+pub use ui_overlay_desc::UiOverlayDesc;
 pub use window_mode::WindowMode;
 pub use windowed::WindowedRenderer;
 pub use with_frame::{with_current_frame, with_frame};

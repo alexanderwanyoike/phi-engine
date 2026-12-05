@@ -25,6 +25,7 @@ mod key_map;
 mod live_tools;
 #[cfg(not(target_arch = "wasm32"))]
 mod player_settings;
+mod presentation_clock;
 mod project;
 #[cfg(not(target_arch = "wasm32"))]
 mod project_sources;

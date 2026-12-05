@@ -1,8 +1,8 @@
 use phi_core::{App, Time};
 use phi_input::InputState;
 use phi_render::{
-    with_current_frame, DisplayPatch, DisplaySettings, HeadlessRenderer, RenderError, RenderInfo,
-    RenderPreference, RenderSettings,
+    with_current_frame, DisplayPatch, DisplaySettings, FrameStats, HeadlessRenderer, RenderError,
+    RenderInfo, RenderPreference, RenderSettings,
 };
 use phi_scene::{
     apply_scene_command, export_scene, load_scene_into_world, snapshot_entities, Camera2D,
@@ -117,7 +117,9 @@ impl RpcDispatcher {
         let info = match app.world.get_resource::<RenderInfo>() {
             Some(info) if !self.owns_render_info => info.clone(),
             _ => {
-                let info = self.ensure_renderer(requested)?.caps().info();
+                let renderer = self.ensure_renderer(requested)?;
+                let info = renderer.caps().info();
+                app.world.insert_resource(renderer.frame_stats());
                 app.world.insert_resource(info.clone());
                 self.owns_render_info = true;
                 info
@@ -125,6 +127,26 @@ impl RpcDispatcher {
         };
         app.world.resource_or_default::<RenderSettings>().level = requested;
         Ok(json!({ "level": info.level, "adapter": info.adapter, "requested": requested }))
+    }
+
+    fn render_stats(&mut self, app: &mut App) -> Result<Value, String> {
+        let stats = match app.world.get_resource::<RenderInfo>() {
+            Some(info) if !self.owns_render_info => app
+                .world
+                .get_resource::<FrameStats>()
+                .cloned()
+                .unwrap_or_else(|| FrameStats::new(info.clone())),
+            _ => {
+                let preference = app.world.resource_or_default::<RenderSettings>().level;
+                let renderer = self.ensure_renderer(preference)?;
+                let stats = renderer.frame_stats();
+                app.world.insert_resource(renderer.caps().info());
+                app.world.insert_resource(stats.clone());
+                self.owns_render_info = true;
+                stats
+            }
+        };
+        serde_json::to_value(stats).map_err(|error| error.to_string())
     }
 
     pub fn dispatch(
@@ -250,6 +272,15 @@ impl RpcDispatcher {
                     .map_err(|error| format!("invalid render level: {error}"))?;
                 self.render_level(app, args)
             }
+            "render.stats" => {
+                if !object_params(params)
+                    .as_object()
+                    .is_some_and(serde_json::Map::is_empty)
+                {
+                    return Err("render.stats expects no parameters".to_owned());
+                }
+                self.render_stats(app)
+            }
             "render.capture" => {
                 let params = object_params(params);
                 let args: CaptureArgs = serde_json::from_value(params)
@@ -266,6 +297,7 @@ impl RpcDispatcher {
                 let (width, height) = renderer.dimensions();
                 if is_headless {
                     app.world.insert_resource(renderer.caps().info());
+                    app.world.insert_resource(renderer.frame_stats());
                     self.owns_render_info = true;
                 }
                 let out_path = self
@@ -341,6 +373,62 @@ mod tests {
     fn dispatcher() -> RpcDispatcher {
         // These tests save no capture.
         RpcDispatcher::new(64, 64, ProjectFolder::new(std::env::temp_dir()))
+    }
+
+    #[test]
+    fn render_stats_reports_the_active_level_and_adapter() {
+        use phi_render::{RenderInfo, RenderLevel};
+        let mut app = App::new();
+        app.world.insert_resource(RenderInfo {
+            level: RenderLevel::Full,
+            adapter: "Test GPU".to_owned(),
+        });
+        let result = dispatcher()
+            .dispatch(&mut app, "render.stats", json!({}))
+            .expect("render.stats returns the active renderer statistics");
+        assert_eq!(result["level"], "full");
+        assert_eq!(result["adapter"], "Test GPU");
+    }
+
+    #[test]
+    fn render_stats_accepts_no_parameters() {
+        use phi_render::{RenderInfo, RenderLevel};
+        let mut app = App::new();
+        app.world.insert_resource(RenderInfo {
+            level: RenderLevel::Full,
+            adapter: "Test GPU".to_owned(),
+        });
+        let mut rpc = dispatcher();
+        assert!(rpc.dispatch(&mut app, "render.stats", json!(null)).is_ok());
+        assert!(rpc.dispatch(&mut app, "render.stats", json!({})).is_ok());
+        for params in [json!({"extra": true}), json!([]), json!(1)] {
+            assert!(
+                rpc.dispatch(&mut app, "render.stats", params.clone())
+                    .is_err(),
+                "render.stats accepted invalid params {params}"
+            );
+        }
+    }
+
+    #[test]
+    fn render_stats_returns_the_same_stats_resource_that_the_game_displays() {
+        use phi_render::{FrameStats, RenderInfo, RenderLevel};
+        let mut app = App::new();
+        let info = RenderInfo {
+            level: RenderLevel::Standard,
+            adapter: "Test GPU".to_owned(),
+        };
+        app.world.insert_resource(info.clone());
+        let mut stats = FrameStats::new(info);
+        stats.record_timing(
+            std::time::Duration::from_millis(20),
+            std::time::Duration::from_millis(8),
+        );
+        app.world.insert_resource(stats.clone());
+        let result = dispatcher()
+            .dispatch(&mut app, "render.stats", json!({}))
+            .expect("the active stats");
+        assert_eq!(result, serde_json::to_value(stats).expect("stats JSON"));
     }
 
     #[test]

@@ -1,3 +1,7 @@
+use std::time::Duration;
+
+use web_time::Instant;
+
 use std::sync::Arc;
 
 use phi_ui::UiFonts;
@@ -10,7 +14,7 @@ use crate::present_mode::present_mode;
 use crate::readback::Readback;
 use crate::surface_formats::SurfaceFormats;
 use crate::surface_frame::surface_frame;
-use crate::{FrameDesc, RenderCaps, RenderError, RenderLevel};
+use crate::{FrameDesc, FramePresentation, FrameStats, RenderCaps, RenderError, RenderLevel};
 
 /// Interactive windowed renderer backed by `winit` + `wgpu`.
 pub struct WindowedRenderer {
@@ -24,6 +28,7 @@ pub struct WindowedRenderer {
     config: wgpu::SurfaceConfiguration,
     formats: SurfaceFormats,
     pipeline: HdrPipeline,
+    stats: FrameStats,
 }
 
 impl WindowedRenderer {
@@ -131,6 +136,7 @@ impl WindowedRenderer {
         )?;
         status.check()?;
         crate::gpu::log_adapter(&adapter, &render_caps, "window");
+        let stats = FrameStats::new(render_caps.info());
         Ok(Self {
             caps: render_caps,
             status,
@@ -146,7 +152,24 @@ impl WindowedRenderer {
             config,
             formats,
             pipeline,
+            stats,
         })
+    }
+
+    /// Records the timing of the window host's frame, including its update and draw work.
+    pub fn record_frame_timing(
+        &mut self,
+        interval: std::time::Duration,
+        cpu_time: std::time::Duration,
+    ) {
+        self.stats.record_timing(interval, cpu_time);
+    }
+
+    /// The latest timing, GPU information and pipeline count of this renderer.
+    pub fn frame_stats(&self) -> FrameStats {
+        let mut stats = self.stats.clone();
+        stats.pipelines_made_during_play = self.pipeline.pipelines_made_during_play();
+        stats
     }
 
     pub fn caps(&self) -> &RenderCaps {
@@ -176,17 +199,49 @@ impl WindowedRenderer {
         Ok(())
     }
 
+    /// Draws a frame without reporting the presentation outcome.
+    ///
+    /// # Errors
+    /// Returns the same errors as [`Self::present_frame`].
     pub fn render(
         &mut self,
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
     ) -> Result<(), RenderError> {
+        self.present_frame(frame, fonts).map(|_| ())
+    }
+
+    /// Draws a frame and reports whether it was submitted for presentation.
+    ///
+    /// An occluded surface gives [`FramePresentation::Skipped`].
+    ///
+    /// # Errors
+    /// Returns [`RenderError`] if surface acquisition or GPU work fails.
+    pub fn present_frame(
+        &mut self,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
+    ) -> Result<FramePresentation, RenderError> {
+        self.present_frame_timed(frame, fonts)
+            .map(|(presentation, _)| presentation)
+    }
+
+    /// Measures draw work on the CPU between acquiring the image and presenting it.
+    ///
+    /// # Errors
+    /// Returns the same errors as [`Self::present_frame`].
+    pub fn present_frame_timed(
+        &mut self,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
+    ) -> Result<(FramePresentation, Duration), RenderError> {
         self.status.check()?;
         let acquired = surface_frame(self.surface.get_current_texture());
         self.status.check()?;
         let Some(surface_texture) = acquired? else {
-            return Ok(());
+            return Ok((FramePresentation::Skipped, Duration::ZERO));
         };
+        let work_started = Instant::now();
         let view = surface_texture
             .texture
             .create_view(&wgpu::TextureViewDescriptor {
@@ -196,8 +251,10 @@ impl WindowedRenderer {
         self.pipeline
             .render(&self.device, &self.queue, frame, fonts, &view);
         self.status.check()?;
+        let cpu_work = work_started.elapsed();
         self.queue.present(surface_texture);
-        self.status.check()
+        self.status.check()?;
+        Ok((FramePresentation::Submitted, cpu_work))
     }
 
     /// Draws the frame into a texture of the size of the window, reads the texture back from
