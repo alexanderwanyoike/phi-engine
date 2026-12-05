@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 use crate::Environment;
 
 /// The version of the scene files that this version of Phi reads and writes.
-pub(crate) const SCENE_VERSION: u32 = 3;
+pub(crate) const SCENE_VERSION: u32 = 4;
 
 /// The look of each version 1 scene: the sky and the ambient light that a scene with no values
 /// got, and the glow and the fog that the shaders added to each scene.
@@ -39,6 +39,9 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
     if version < 3 {
         version_2_to_3(scene);
     }
+    if version < 4 {
+        version_3_to_4(scene);
+    }
     Ok(())
 }
 
@@ -72,6 +75,14 @@ fn version_2_to_3(scene: &mut Map<String, Value>) {
     scene.insert("version".to_owned(), Value::from(3_u32));
 }
 
+/// Version 4 adds the tone map choice without changing the look of older scenes.
+fn version_3_to_4(scene: &mut Map<String, Value>) {
+    if let Some(Value::Object(post)) = scene.get_mut("post_process") {
+        post.entry("tonemap").or_insert_with(|| Value::from("aces"));
+    }
+    scene.insert("version".to_owned(), Value::from(4_u32));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -90,7 +101,7 @@ mod tests {
                     serde_json::json!({"half_height": 8.0}),
                     "version {version}, grid enabled {enabled}"
                 );
-                assert_eq!(scene["version"], 3);
+                assert_eq!(scene["version"], 4);
             }
         }
     }

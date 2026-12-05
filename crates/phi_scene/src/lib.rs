@@ -8,6 +8,7 @@ mod project_path;
 mod scene_library;
 mod scene_upgrade;
 mod snapshot;
+mod tonemap;
 
 pub use command::{
     apply_scene_command, CommandQueue, PostProcessPatch, SceneCommand, SceneCommandResult,
@@ -25,6 +26,8 @@ pub use snapshot::{
     export_scene, load_scene_from_file, load_scene_into_world, snapshot_entities, EntitySnapshot,
     SceneDocument, SceneLoadError,
 };
+
+pub use tonemap::Tonemap;
 
 use phi_core::{App, Plugin, Stage};
 
