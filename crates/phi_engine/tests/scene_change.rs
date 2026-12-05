@@ -287,6 +287,13 @@ fn a_scene_keeps_its_tonemap_unless_the_manifest_sets_it() {
 
     for (manifest, choices) in [
         (
+            manifest.replace(
+                "bloom_enabled = false\nbloom_threshold = 1.0\nbloom_intensity = 0.7\nbloom_knee = 0.3\nexposure = 1.4\n",
+                "",
+            ).replace("vibrance = 0.0\ncontrast = 1.0\n", ""),
+            [phi_scene::Tonemap::PbrNeutral, phi_scene::Tonemap::TonyMcMapface],
+        ),
+        (
             manifest.clone(),
             [
                 phi_scene::Tonemap::PbrNeutral,
