@@ -65,7 +65,7 @@ mod tests {
         let mut clock = PresentationClock::default();
         let mut submit = |millis| {
             clock
-                .sample(FramePresentation::Submitted, at(millis), at(millis))
+                .sample(FramePresentation::Submitted, at(millis), Duration::ZERO)
                 .unwrap()
                 .0
         };
@@ -85,17 +85,57 @@ mod tests {
         let start = Instant::now();
         let at = |millis| start + Duration::from_millis(millis);
         let mut clock = PresentationClock::default();
-        clock.sample(FramePresentation::Submitted, at(0), at(2));
-        clock.sample(FramePresentation::Submitted, at(16), at(18));
+        clock.sample(
+            FramePresentation::Submitted,
+            at(2),
+            Duration::from_millis(2),
+        );
+        clock.sample(
+            FramePresentation::Submitted,
+            at(18),
+            Duration::from_millis(2),
+        );
 
         clock.reset();
         assert_eq!(
-            clock.sample(FramePresentation::Submitted, at(10_000), at(10_002)),
+            clock.sample(
+                FramePresentation::Submitted,
+                at(10_002),
+                Duration::from_millis(2)
+            ),
             Some((Duration::ZERO, Duration::from_millis(2)))
         );
         assert_eq!(
-            clock.sample(FramePresentation::Submitted, at(10_024), at(10_026)),
+            clock.sample(
+                FramePresentation::Submitted,
+                at(10_026),
+                Duration::from_millis(2)
+            ),
             Some((Duration::from_millis(24), Duration::from_millis(2)))
+        );
+    }
+
+    #[test]
+    fn cpu_work_excludes_time_waiting_for_presentation() {
+        let start = Instant::now();
+        let at = |millis| start + Duration::from_millis(millis);
+        let mut clock = PresentationClock::default();
+
+        assert_eq!(
+            clock.sample(
+                FramePresentation::Submitted,
+                at(25),
+                Duration::from_millis(5)
+            ),
+            Some((Duration::ZERO, Duration::from_millis(5)))
+        );
+        assert_eq!(
+            clock.sample(
+                FramePresentation::Submitted,
+                at(45),
+                Duration::from_millis(3)
+            ),
+            Some((Duration::from_millis(20), Duration::from_millis(3)))
         );
     }
 
@@ -106,15 +146,23 @@ mod tests {
         let mut clock = PresentationClock::default();
 
         assert_eq!(
-            clock.sample(FramePresentation::Submitted, at(0), at(2)),
+            clock.sample(
+                FramePresentation::Submitted,
+                at(2),
+                Duration::from_millis(2)
+            ),
             Some((Duration::ZERO, Duration::from_millis(2)))
         );
         assert_eq!(
-            clock.sample(FramePresentation::Skipped, at(16), at(17)),
+            clock.sample(FramePresentation::Skipped, at(17), Duration::from_millis(1)),
             None
         );
         assert_eq!(
-            clock.sample(FramePresentation::Submitted, at(32), at(35)),
+            clock.sample(
+                FramePresentation::Submitted,
+                at(35),
+                Duration::from_millis(3)
+            ),
             Some((Duration::from_millis(33), Duration::from_millis(3)))
         );
     }
