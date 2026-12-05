@@ -7,7 +7,6 @@ use phi_ui::{UiFonts, UiStatus};
 use wgpu::util::DeviceExt;
 
 use crate::pass_3d::{Pass3D, DEPTH_FORMAT};
-use crate::pipeline_catalog::{PipelineCatalog, PipelinePass};
 use crate::ui_pass::UiPass;
 use crate::ui_target::UiTarget;
 use crate::ui_text_error::UiTextError;
@@ -103,6 +102,14 @@ impl SceneTargetConfig {
         (width.max(min), height.max(min))
     }
 
+    fn bloom_format(self) -> wgpu::TextureFormat {
+        if self.level == RenderLevel::Full {
+            HDR_FORMAT
+        } else {
+            wgpu::TextureFormat::Rgba8Unorm
+        }
+    }
+
     fn bloom_levels(self) -> (u32, usize) {
         if self.level == RenderLevel::Full {
             (2, FULL_BLOOM_MIP_COUNT)
@@ -142,7 +149,8 @@ struct RenderTargets {
 pub struct HdrPipeline {
     output_format: wgpu::TextureFormat,
     target_config: SceneTargetConfig,
-    catalog: PipelineCatalog,
+    device: wgpu::Device,
+    warm_pipeline_count: isize,
     sampler: wgpu::Sampler,
 
     pass_3d: Pass3D,
@@ -225,7 +233,6 @@ impl HdrPipeline {
         });
 
         let target_config = SceneTargetConfig::new(shaders.level, output_format);
-        let mut catalog = PipelineCatalog::new(shaders.level, output_format);
 
         let cam_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("phi_camera_buf"),
@@ -312,13 +319,7 @@ impl HdrPipeline {
                 }],
             })
         });
-        let pass_3d = Pass3D::new(
-            device,
-            &shaders,
-            target_config.format,
-            forward_bgl.as_ref(),
-            &mut catalog,
-        );
+        let pass_3d = Pass3D::new(device, &shaders, target_config.format, forward_bgl.as_ref());
 
         let bloom_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("phi_bloom_bgl"),
@@ -423,73 +424,65 @@ impl HdrPipeline {
             stencil: wgpu::StencilState::default(),
             bias: wgpu::DepthBiasState::default(),
         });
-        let grid_pipeline = catalog.render_pipeline(
-            PipelinePass::Grid,
-            device,
-            &wgpu::RenderPipelineDescriptor {
-                label: Some("phi_grid_pipeline"),
-                layout: Some(&scene_layout),
-                vertex: wgpu::VertexState {
-                    module: &grid_shader,
-                    entry_point: Some("vs_main"),
-                    buffers: &[],
-                    compilation_options: Default::default(),
-                },
-                fragment: Some(wgpu::FragmentState {
-                    module: &grid_shader,
-                    entry_point: Some("fs_main"),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: target_config.format,
-                        blend: None,
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                    compilation_options: Default::default(),
-                }),
-                primitive: wgpu::PrimitiveState::default(),
-                depth_stencil: forward_2d_depth.clone(),
-                multisample: wgpu::MultisampleState::default(),
-                multiview_mask: None,
-                cache: None,
+        let grid_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("phi_grid_pipeline"),
+            layout: Some(&scene_layout),
+            vertex: wgpu::VertexState {
+                module: &grid_shader,
+                entry_point: Some("vs_main"),
+                buffers: &[],
+                compilation_options: Default::default(),
             },
-        );
+            fragment: Some(wgpu::FragmentState {
+                module: &grid_shader,
+                entry_point: Some("fs_main"),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: target_config.format,
+                    blend: None,
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+                compilation_options: Default::default(),
+            }),
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: forward_2d_depth.clone(),
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
 
-        let sprite_pipeline = catalog.render_pipeline(
-            PipelinePass::Sprite,
-            device,
-            &wgpu::RenderPipelineDescriptor {
-                label: Some("phi_sprite_pipeline"),
-                layout: Some(&scene_layout),
-                vertex: wgpu::VertexState {
-                    module: &sprite_shader,
-                    entry_point: Some("vs_main"),
-                    buffers: &[Some(wgpu::VertexBufferLayout {
-                        array_stride: std::mem::size_of::<SpriteInstance>() as wgpu::BufferAddress,
-                        step_mode: wgpu::VertexStepMode::Instance,
-                        attributes: &wgpu::vertex_attr_array![
-                            0 => Float32x4,
-                            1 => Float32x4,
-                            2 => Float32x4,
-                        ],
-                    })],
-                    compilation_options: Default::default(),
-                },
-                fragment: Some(wgpu::FragmentState {
-                    module: &sprite_shader,
-                    entry_point: Some("fs_main"),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: target_config.format,
-                        blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                    compilation_options: Default::default(),
-                }),
-                primitive: wgpu::PrimitiveState::default(),
-                depth_stencil: forward_2d_depth,
-                multisample: wgpu::MultisampleState::default(),
-                multiview_mask: None,
-                cache: None,
+        let sprite_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("phi_sprite_pipeline"),
+            layout: Some(&scene_layout),
+            vertex: wgpu::VertexState {
+                module: &sprite_shader,
+                entry_point: Some("vs_main"),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<SpriteInstance>() as wgpu::BufferAddress,
+                    step_mode: wgpu::VertexStepMode::Instance,
+                    attributes: &wgpu::vertex_attr_array![
+                        0 => Float32x4,
+                        1 => Float32x4,
+                        2 => Float32x4,
+                    ],
+                })],
+                compilation_options: Default::default(),
             },
-        );
+            fragment: Some(wgpu::FragmentState {
+                module: &sprite_shader,
+                entry_point: Some("fs_main"),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: target_config.format,
+                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+                compilation_options: Default::default(),
+            }),
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: forward_2d_depth,
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
 
         let bloom_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_bloom_layout"),
@@ -497,7 +490,7 @@ impl HdrPipeline {
             immediate_size: 0,
         });
 
-        let mut make_bloom_pipe = |pass, label: &str, entry: &str, additive: bool| {
+        let make_bloom_pipe = |label: &str, entry: &str, additive: bool| {
             let blend = if additive {
                 Some(wgpu::BlendState {
                     color: wgpu::BlendComponent {
@@ -514,80 +507,21 @@ impl HdrPipeline {
             } else {
                 None
             };
-            catalog.render_pipeline(
-                pass,
-                device,
-                &wgpu::RenderPipelineDescriptor {
-                    label: Some(label),
-                    layout: Some(&bloom_layout),
-                    vertex: wgpu::VertexState {
-                        module: &bloom_shader,
-                        entry_point: Some("vs_fullscreen"),
-                        buffers: &[],
-                        compilation_options: Default::default(),
-                    },
-                    fragment: Some(wgpu::FragmentState {
-                        module: &bloom_shader,
-                        entry_point: Some(entry),
-                        targets: &[Some(wgpu::ColorTargetState {
-                            format: HDR_FORMAT,
-                            blend,
-                            write_mask: wgpu::ColorWrites::ALL,
-                        })],
-                        compilation_options: Default::default(),
-                    }),
-                    primitive: wgpu::PrimitiveState::default(),
-                    depth_stencil: None,
-                    multisample: wgpu::MultisampleState::default(),
-                    multiview_mask: None,
-                    cache: None,
-                },
-            )
-        };
-
-        let prefilter_pipeline = make_bloom_pipe(
-            PipelinePass::BloomPrefilter,
-            "phi_bloom_prefilter",
-            "fs_prefilter",
-            false,
-        );
-        let downsample_pipeline = make_bloom_pipe(
-            PipelinePass::BloomDownsample,
-            "phi_bloom_downsample",
-            "fs_downsample",
-            false,
-        );
-        let upsample_pipeline = make_bloom_pipe(
-            PipelinePass::BloomUpsample,
-            "phi_bloom_upsample",
-            "fs_upsample",
-            true,
-        );
-
-        let post_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("phi_post_layout"),
-            bind_group_layouts: &[Some(&post_bgl)],
-            immediate_size: 0,
-        });
-
-        let post_pipeline = catalog.render_pipeline(
-            PipelinePass::PostProcess,
-            device,
-            &wgpu::RenderPipelineDescriptor {
-                label: Some("phi_post_pipeline"),
-                layout: Some(&post_layout),
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&bloom_layout),
                 vertex: wgpu::VertexState {
-                    module: &post_shader,
+                    module: &bloom_shader,
                     entry_point: Some("vs_fullscreen"),
                     buffers: &[],
                     compilation_options: Default::default(),
                 },
                 fragment: Some(wgpu::FragmentState {
-                    module: &post_shader,
-                    entry_point: Some("fs_main"),
+                    module: &bloom_shader,
+                    entry_point: Some(entry),
                     targets: &[Some(wgpu::ColorTargetState {
-                        format: output_format,
-                        blend: None,
+                        format: target_config.bloom_format(),
+                        blend,
                         write_mask: wgpu::ColorWrites::ALL,
                     })],
                     compilation_options: Default::default(),
@@ -597,10 +531,46 @@ impl HdrPipeline {
                 multisample: wgpu::MultisampleState::default(),
                 multiview_mask: None,
                 cache: None,
-            },
-        );
+            })
+        };
 
-        let ui_pass = UiPass::new(device, queue, output_format, &shaders, &mut catalog);
+        let prefilter_pipeline = make_bloom_pipe("phi_bloom_prefilter", "fs_prefilter", false);
+        let downsample_pipeline = make_bloom_pipe("phi_bloom_downsample", "fs_downsample", false);
+        let upsample_pipeline = make_bloom_pipe("phi_bloom_upsample", "fs_upsample", true);
+
+        let post_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("phi_post_layout"),
+            bind_group_layouts: &[Some(&post_bgl)],
+            immediate_size: 0,
+        });
+
+        let post_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("phi_post_pipeline"),
+            layout: Some(&post_layout),
+            vertex: wgpu::VertexState {
+                module: &post_shader,
+                entry_point: Some("vs_fullscreen"),
+                buffers: &[],
+                compilation_options: Default::default(),
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &post_shader,
+                entry_point: Some("fs_main"),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: output_format,
+                    blend: None,
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+                compilation_options: Default::default(),
+            }),
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+
+        let ui_pass = UiPass::new(device, queue, output_format, &shaders);
 
         let targets = Self::create_targets(
             device,
@@ -612,11 +582,12 @@ impl HdrPipeline {
             target_config,
         );
 
-        catalog.finish_warmup();
+        let warm_pipeline_count = device.get_internal_counters().hal.render_pipelines.read();
         Self {
             output_format,
             target_config,
-            catalog,
+            device: device.clone(),
+            warm_pipeline_count,
             sampler,
             pass_3d,
             cam_buf,
@@ -640,7 +611,13 @@ impl HdrPipeline {
 
     /// The number of pipelines made after warm-up.
     pub(crate) fn pipelines_made_during_play(&self) -> u64 {
-        self.catalog.pipelines_made_during_play()
+        let live = self
+            .device
+            .get_internal_counters()
+            .hal
+            .render_pipelines
+            .read();
+        u64::try_from(live.saturating_sub(self.warm_pipeline_count)).unwrap_or(0)
     }
 
     /// The text error of the last frame, if the interface pass could not draw all its text.
@@ -734,7 +711,8 @@ impl HdrPipeline {
         let mut mw = (width / bloom_divisor).max(1);
         let mut mh = (height / bloom_divisor).max(1);
         for i in 0..mip_count {
-            let (tex, view) = make_color_tex(&format!("phi_bloom_mip_{i}"), mw, mh, HDR_FORMAT);
+            let (tex, view) =
+                make_color_tex(&format!("phi_bloom_mip_{i}"), mw, mh, config.bloom_format());
             bloom_mips.push(BloomMip {
                 _texture: tex,
                 view,
@@ -1335,6 +1313,12 @@ mod tests {
             "Standard bloom starts at half the dimensions of Full"
         );
         assert!(standard.targets.bloom_mips.len() < full.targets.bloom_mips.len());
+        for mip in &standard.targets.bloom_mips {
+            assert_eq!(mip._texture.format(), wgpu::TextureFormat::Rgba8Unorm);
+        }
+        for mip in &full.targets.bloom_mips {
+            assert_eq!(mip._texture.format(), HDR_FORMAT);
+        }
         assert_eq!(
             standard.targets._scene_texture.format(),
             wgpu::TextureFormat::Rgba8UnormSrgb,
