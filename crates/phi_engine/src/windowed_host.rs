@@ -1,3 +1,5 @@
+#[cfg(not(target_arch = "wasm32"))]
+use std::num::NonZeroU32;
 use std::sync::Arc;
 
 use phi_core::{App, Vec2};
@@ -238,8 +240,12 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             WindowEvent::Focused(focused) => self.focus.set_focused(&mut self.app.world, focused),
             WindowEvent::Occluded(occluded) => {
                 self.focus.set_visible(&mut self.app.world, !occluded);
-                if let Some(window) = self.window.as_ref() {
-                    self.frames.set_visible(!occluded, window.as_ref());
+                let restored = self
+                    .window
+                    .as_ref()
+                    .is_some_and(|window| self.frames.set_visible(!occluded, window.as_ref()));
+                if restored {
+                    self.reset_frame_clock();
                 }
             }
             WindowEvent::KeyboardInput {
@@ -324,12 +330,16 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
 
                 if let Some(renderer) = self.renderer.as_mut() {
                     let drawn = with_frame(&mut self.app.world, |frame, fonts| {
-                        FrameRenderer::render(renderer, frame, fonts)
+                        let update_work = now.elapsed();
+                        renderer
+                            .present_frame_timed(frame, fonts)
+                            .map(|(outcome, draw_work)| (outcome, update_work + draw_work))
                     });
                     match drawn {
-                        Ok(outcome) => {
+                        Ok((outcome, cpu_work)) => {
                             if let Some((interval, cpu_time)) =
-                                self.presentation_clock.sample(outcome, now, Instant::now())
+                                self.presentation_clock
+                                    .sample(outcome, Instant::now(), cpu_work)
                             {
                                 renderer.record_frame_timing(interval, cpu_time);
                                 self.app.world.insert_resource(renderer.stats());
@@ -390,12 +400,20 @@ impl<L: HostListener> WindowedHost<L> {
         true
     }
 
+    fn reset_frame_clock(&mut self) {
+        self.last_frame = Instant::now();
+        self.presentation_clock.reset();
+    }
+
     /// Gives the renderer the size of the window in physical pixels, so that the picture is
     /// sharp at each display scale. Gives the interface the size and the display scale.
     fn resize(&mut self, size: PhysicalSize<u32>) -> Result<(), HostError> {
-        if let Some(window) = self.window.as_ref() {
+        let restored = self.window.as_ref().is_some_and(|window| {
             self.frames
-                .set_size(size.width, size.height, window.as_ref());
+                .set_size(size.width, size.height, window.as_ref())
+        });
+        if restored {
+            self.reset_frame_clock();
         }
         self.metrics = self.metrics.with_size(size);
         self.metrics
@@ -469,8 +487,7 @@ impl<L: HostListener> WindowedHost<L> {
             });
             self.app.world.insert_resource(stats);
         }
-        self.last_frame = Instant::now();
-        self.presentation_clock = PresentationClock::default();
+        self.reset_frame_clock();
         if let Some(window) = self.window.as_ref() {
             self.frames.next_frame(window.as_ref());
         }
@@ -574,7 +591,23 @@ impl<L: HostListener> WindowedHost<L> {
         if let Some(renderer) = self.renderer.as_mut() {
             renderer.set_vsync(settings.vsync)?;
         }
-        self.pacer.set_limit(settings.frame_limit.per_second());
+        let software_refresh = if settings.vsync
+            && self
+                .renderer
+                .as_ref()
+                .is_some_and(|renderer| renderer.level() == RenderLevel::Basic)
+        {
+            self.window
+                .as_ref()
+                .and_then(|window| window.current_monitor())
+                .and_then(|monitor| monitor.refresh_rate_millihertz())
+                .and_then(NonZeroU32::new)
+                .or(NonZeroU32::new(60_000))
+        } else {
+            None
+        };
+        self.pacer
+            .set_limit(settings.frame_limit.per_second(), software_refresh);
         if settings.window_mode != self.applied_window_mode {
             if let Some(window) = self.window.as_ref() {
                 window.set_fullscreen(fullscreen(window, settings.window_mode));

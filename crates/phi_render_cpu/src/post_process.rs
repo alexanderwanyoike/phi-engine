@@ -7,10 +7,11 @@ use crate::{bloom, hdr_image::HdrImage, CpuRenderError};
 pub(crate) fn picture(
     scene: &HdrImage,
     settings: &PostProcessSettings,
+    output_size: (u32, u32),
 ) -> Result<Pixmap, CpuRenderError> {
     let bloom = settings
         .bloom_enabled
-        .then(|| bloom::filtered(scene, settings))
+        .then(|| bloom::filtered(scene, settings, output_size))
         .transpose()?;
     let mut picture = Pixmap::new(scene.width, scene.height).ok_or(CpuRenderError::TargetSize {
         width: scene.width,

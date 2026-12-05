@@ -24,6 +24,29 @@ pub(crate) enum ActiveRenderer {
 }
 
 impl ActiveRenderer {
+    pub(crate) fn present_frame_timed(
+        &mut self,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
+    ) -> Result<(FramePresentation, Duration), HostError> {
+        match self {
+            #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
+            Self::Gpu(renderer) => renderer
+                .present_frame_timed(frame, fonts)
+                .map_err(Into::into),
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Cpu(renderer) => renderer
+                .present_frame_timed(frame, fonts)
+                .map_err(Into::into),
+            #[cfg(all(target_arch = "wasm32", feature = "basic"))]
+            Self::Cpu(renderer) => {
+                let started = web_time::Instant::now();
+                let presentation = renderer.render(frame, fonts)?;
+                Ok((presentation, started.elapsed()))
+            }
+        }
+    }
+
     pub(crate) fn record_frame_timing(&mut self, interval: Duration, cpu_time: Duration) {
         match self {
             #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
@@ -38,7 +61,7 @@ impl ActiveRenderer {
         match self {
             #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
             Self::Gpu(renderer) => renderer.set_vsync(vsync).map_err(Into::into),
-            // softbuffer presents pixels but does not offer a vsync control.
+            // The host paces Basic because softbuffer has no vsync switch.
             Self::Cpu(_) => Ok(()),
         }
     }
@@ -75,12 +98,8 @@ impl FrameRenderer for ActiveRenderer {
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
     ) -> Result<FramePresentation, Self::Error> {
-        match self {
-            #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
-            Self::Gpu(renderer) => renderer.present_frame(frame, fonts).map_err(Into::into),
-            #[cfg(any(not(target_arch = "wasm32"), feature = "basic"))]
-            Self::Cpu(renderer) => renderer.render(frame, fonts).map_err(Into::into),
-        }
+        self.present_frame_timed(frame, fonts)
+            .map(|(presentation, _)| presentation)
     }
 
     fn capture(
