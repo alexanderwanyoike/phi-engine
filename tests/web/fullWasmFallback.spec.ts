@@ -86,6 +86,24 @@ test('the saved Linux setting starts the packaged Full engine', async ({ page })
   expect(wasm).toEqual(['/build/full/phi_web_bg.wasm']);
 });
 
+test('the packaged Full engine rejects a fallback startup adapter', async ({ page }) => {
+  const wasm: string[] = [];
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.endsWith('.wasm')) wasm.push(pathname);
+  });
+  await page.goto('/build/index.html?level=full');
+  await permitFullProbe(page);
+  await page.getByRole('button', { name: 'Play' }).click();
+
+  const canvas = page.locator('canvas');
+  await expect(canvas).toBeFocused({ timeout: 30_000 });
+  expect(
+    await canvas.evaluate((element: HTMLCanvasElement) => element.getContext('webgl2') !== null),
+  ).toBe(true);
+  expect(wasm).toEqual(['/build/full/phi_web_bg.wasm', '/build/phi_web_bg.wasm']);
+});
+
 test('a lost first WebGPU frame starts the packaged Standard engine in a new canvas', async ({
   page,
 }) => {
