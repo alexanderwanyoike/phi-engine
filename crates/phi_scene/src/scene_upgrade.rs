@@ -1,7 +1,7 @@
 use phi_core::Color;
 use serde_json::{Map, Value};
 
-use crate::Environment;
+use crate::{Environment, PostProcessSettings};
 
 /// The version of the scene files that this version of Phi reads and writes.
 pub(crate) const SCENE_VERSION: u32 = 4;
@@ -77,9 +77,17 @@ fn version_2_to_3(scene: &mut Map<String, Value>) {
 
 /// Version 4 makes the vignette a scene value, using the old shader strength by default.
 fn version_3_to_4(scene: &mut Map<String, Value>) {
-    if let Some(Value::Object(post)) = scene.get_mut("post_process") {
+    const VERSION_3_VIGNETTE: f32 = 0.14;
+    let post = scene.entry("post_process".to_owned()).or_insert_with(|| {
+        serde_json::to_value(PostProcessSettings {
+            vignette: VERSION_3_VIGNETTE,
+            ..Default::default()
+        })
+        .expect("post-process settings are a JSON object")
+    });
+    if let Value::Object(post) = post {
         post.entry("vignette")
-            .or_insert_with(|| Value::from(0.14_f32));
+            .or_insert_with(|| Value::from(VERSION_3_VIGNETTE));
     }
     scene.insert("version".to_owned(), Value::from(4_u32));
 }
