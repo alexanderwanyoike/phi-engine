@@ -8,7 +8,8 @@ use phi_render_wgpu::RenderError;
 use phi_scene::{
     apply_scene_command, export_scene, load_scene_into_world, snapshot_entities, Camera2D,
     Camera3D, Environment, EnvironmentPatch, PostProcessPatch, PostProcessSettings, ProjectPath,
-    SceneCommand, SpawnEntityArgs, SpawnMesh3DArgs, UpdateEntityArgs,
+    SceneCommand, SetSpotLightArgs, SpawnEntityArgs, SpawnMesh3DArgs, SpawnSpotLightArgs,
+    UpdateEntityArgs,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -207,6 +208,20 @@ impl RpcDispatcher {
                 let res = apply_scene_command(&mut app.world, SceneCommand::SpawnMesh3D(spawn))
                     .map_err(|e| e.to_string())?;
                 serde_json::to_value(res).map_err(|e| e.to_string())
+            }
+            "scene.spawn_spot_light" => {
+                let spawn: SpawnSpotLightArgs = serde_json::from_value(params)
+                    .map_err(|error| format!("invalid spot light: {error}"))?;
+                let res = apply_scene_command(&mut app.world, SceneCommand::SpawnSpotLight(spawn))
+                    .map_err(|error| error.to_string())?;
+                serde_json::to_value(res).map_err(|error| error.to_string())
+            }
+            "scene.set_spot_light" => {
+                let update: SetSpotLightArgs = serde_json::from_value(params)
+                    .map_err(|error| format!("invalid spot light: {error}"))?;
+                let res = apply_scene_command(&mut app.world, SceneCommand::SetSpotLight(update))
+                    .map_err(|error| error.to_string())?;
+                serde_json::to_value(res).map_err(|error| error.to_string())
             }
             "scene.update" => {
                 let upd: UpdateEntityArgs = serde_json::from_value(params)
