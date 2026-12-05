@@ -89,6 +89,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_upgrade_writes_the_old_vignette_if_post_process_is_absent() {
+        for version in [1, 2, 3] {
+            let mut scene = serde_json::json!({"version": version});
+            upgrade_scene(&mut scene).unwrap();
+            let strength = scene["post_process"]["vignette"].as_f64().unwrap();
+            assert!((strength - 0.14).abs() < 1e-6);
+        }
+    }
+
+    #[test]
     fn upgrading_the_scene_json_removes_only_the_old_grid_field() {
         for version in [1, 2] {
             for enabled in [true, false] {
