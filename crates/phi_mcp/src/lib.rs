@@ -324,9 +324,9 @@ fn tool_definitions() -> Value {
                     "msaa": { "type": "integer", "enum": [1, 4] },
                     "fxaa": { "type": "boolean" },
                     "shadow_quality": { "type": "string", "enum": ["off", "low", "high"] },
-                    "shadow_atlas_size": { "type": "integer", "minimum": 0, "description": "Size in pixels. Zero selects the level default." },
-                    "max_shadowed_point_lights": { "type": "integer", "minimum": 0, "description": "Zero selects the level default." },
-                    "max_shadowed_spot_lights": { "type": "integer", "minimum": 0, "description": "Zero selects the level default." },
+                    "shadow_atlas_size": { "type": "integer", "minimum": 0, "maximum": u32::MAX, "description": "Size in pixels. Zero selects the level default." },
+                    "max_shadowed_point_lights": { "type": "integer", "minimum": 0, "maximum": u32::MAX, "description": "Zero selects the level default." },
+                    "max_shadowed_spot_lights": { "type": "integer", "minimum": 0, "maximum": u32::MAX, "description": "Zero selects the level default." },
                     "ambient_occlusion": { "type": "string", "enum": ["off", "low", "medium", "high", "ultra"] }
                 },
                 "additionalProperties": false
