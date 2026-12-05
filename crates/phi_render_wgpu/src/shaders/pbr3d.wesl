@@ -1,8 +1,10 @@
 import super::scene_color::scene_color;
 
-struct PointLightGpu {
-    pos_radius: vec4<f32>,    // xyz, radius
-    color_intensity: vec4<f32>, // rgb, intensity
+struct LocalLightGpu {
+    pos_range: vec4<f32>,
+    color_intensity: vec4<f32>,
+    spot_direction: vec4<f32>,
+    spot_scale_offset: vec4<f32>,
 };
 
 struct Scene3DUniform {
@@ -14,11 +16,13 @@ struct Scene3DUniform {
     ground_ambient: vec4<f32>,
     fog_color: vec4<f32>,
     fog_params: vec4<f32>, // x: density
-    point_lights: array<PointLightGpu, 256>,
 };
 
 @group(0) @binding(0)
 var<uniform> scene: Scene3DUniform;
+
+@group(0) @binding(1)
+var<uniform> lights: array<LocalLightGpu, 256>;
 
 struct VertexIn {
     @location(0) position: vec3<f32>,
@@ -148,7 +152,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     let sun_radiance = scene.sun_color.rgb * scene.sun_dir_intensity.w;
     var lo = eval_pbr_light(n, v, sun_l, sun_radiance, in.albedo, metallic, roughness, f0);
 
-    // 2. Point lights. The light list design comes from Godot Engine 4.4-stable (MIT). See
+    // 2. Point and spot lights. The light list design comes from Godot Engine 4.4-stable (MIT). See
     // THIRD_PARTY.md. As in Godot, the loop has a fixed bound and stops at the light count.
     // With the light count as the bound, the Intel UHD (TGL GT1) GPU hung on Vulkan.
     for (var i = 0u; i < 16u; i = i + 1u) {
@@ -156,15 +160,22 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
             break;
         }
         let index = (in.light_indices[i / 4u] >> ((i % 4u) * 8u)) & 0xffu;
-        let pl = scene.point_lights[index];
-        let to_light = pl.pos_radius.xyz - in.world_pos;
+        let pl = lights[index];
+        let to_light = pl.pos_range.xyz - in.world_pos;
         let dist = length(to_light);
-        let radius = pl.pos_radius.w;
+        let radius = pl.pos_range.w;
         if (dist < radius) {
             let l = to_light / max(dist, 0.001);
             let falloff = clamp(1.0 - (dist / radius) * (dist / radius), 0.0, 1.0);
             let attenuation = (falloff * falloff) / (1.0 + dist * dist * 0.12);
-            let radiance = pl.color_intensity.rgb * pl.color_intensity.w * attenuation;
+            var spot_attenuation = 1.0;
+            if (pl.spot_direction.w > 0.0) {
+                // Bevy 0.18.1 (MIT/Apache-2.0), pbr_lighting.wgsl: Filament cone attenuation.
+                let cd = dot(-pl.spot_direction.xyz, l);
+                let angular = clamp(cd * pl.spot_scale_offset.x + pl.spot_scale_offset.y, 0.0, 1.0);
+                spot_attenuation = angular * angular;
+            }
+            let radiance = pl.color_intensity.rgb * pl.color_intensity.w * attenuation * spot_attenuation;
             lo += eval_pbr_light(n, v, l, radiance, in.albedo, metallic, roughness, f0);
         }
     }

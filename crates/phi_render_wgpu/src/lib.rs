@@ -6,6 +6,7 @@ mod gpu;
 #[cfg(not(target_arch = "wasm32"))]
 mod gpu_fallback;
 mod headless;
+mod local_light_gpu;
 mod pass_3d;
 mod pipeline_hdr;
 mod png_file;

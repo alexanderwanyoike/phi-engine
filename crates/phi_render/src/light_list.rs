@@ -5,27 +5,45 @@
 use glam::{Mat3, Vec3};
 
 use crate::mesh_gen::primitive_bounds;
-use crate::{MeshInstanceDesc, PointLightDesc};
+use crate::{FrameDesc, LocalLightDesc, MeshInstanceDesc, PointLightDesc};
 
-/// The 3D pass uses at most this many point lights per frame so an 8-bit index can name each one.
-pub const MAX_FRAME_POINT_LIGHTS: usize = 256;
-const _: () = assert!(MAX_FRAME_POINT_LIGHTS <= 1 << u8::BITS);
+/// The combined point and spot light limit for a frame.
+pub const MAX_FRAME_LIGHTS: usize = 256;
+const _: () = assert!(MAX_FRAME_LIGHTS <= 1 << u8::BITS);
 
-/// A mesh gets this many point lights at most.
-pub const MAX_MESH_POINT_LIGHTS: usize = 16;
+/// The combined point and spot light limit for a mesh.
+pub const MAX_MESH_LIGHTS: usize = 16;
 
-/// The point lights that reach one mesh, as indices into the point lights of the frame.
+pub const MAX_FRAME_POINT_LIGHTS: usize = MAX_FRAME_LIGHTS;
+pub const MAX_MESH_POINT_LIGHTS: usize = MAX_MESH_LIGHTS;
+
+/// The local lights that reach one mesh, as indices into the combined lights of the frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct LightList {
     len: u8,
-    indices: [u8; MAX_MESH_POINT_LIGHTS],
+    indices: [u8; MAX_MESH_LIGHTS],
 }
 
 impl LightList {
     /// The light list of each mesh, in the order of the meshes. A light is in the list of a
     /// mesh when its range reaches the box around the mesh and its intensity is not 0.
     pub fn for_each_mesh(meshes: &[MeshInstanceDesc], lights: &[PointLightDesc]) -> Vec<Self> {
-        let lights = &lights[..lights.len().min(MAX_FRAME_POINT_LIGHTS)];
+        let lights: Vec<_> = lights
+            .iter()
+            .copied()
+            .take(MAX_FRAME_LIGHTS)
+            .map(LocalLightDesc::from)
+            .collect();
+        Self::for_local_lights(meshes, &lights)
+    }
+
+    /// The light lists of the frame, including both point and spot lights.
+    pub fn for_frame(frame: &FrameDesc) -> Vec<Self> {
+        let lights: Vec<_> = frame.local_lights().take(MAX_FRAME_LIGHTS).collect();
+        Self::for_local_lights(&frame.meshes, &lights)
+    }
+
+    fn for_local_lights(meshes: &[MeshInstanceDesc], lights: &[LocalLightDesc]) -> Vec<Self> {
         meshes
             .iter()
             .map(|mesh| {
@@ -35,7 +53,7 @@ impl LightList {
                     .iter()
                     .zip(0..=u8::MAX)
                     .filter(|(light, _)| light.intensity != 0.0 && reaches(light, min, max))
-                    .take(MAX_MESH_POINT_LIGHTS);
+                    .take(MAX_MESH_LIGHTS);
                 for (_, index) in reaching {
                     list.indices[usize::from(list.len)] = index;
                     list.len += 1;
@@ -61,7 +79,7 @@ fn world_box(mesh: &MeshInstanceDesc) -> (Vec3, Vec3) {
     (centre - half, centre + half)
 }
 
-fn reaches(light: &PointLightDesc, min: Vec3, max: Vec3) -> bool {
+fn reaches(light: &LocalLightDesc, min: Vec3, max: Vec3) -> bool {
     let nearest = light.position.clamp(min, max);
-    nearest.distance_squared(light.position) < light.range() * light.range()
+    nearest.distance_squared(light.position) < light.range * light.range
 }
