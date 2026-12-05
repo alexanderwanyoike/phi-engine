@@ -394,7 +394,6 @@ fn tool_definitions() -> Value {
     ])
 }
 
-/// The JSON schema of a linear RGBA `Color`.
 fn vec3_schema(description: &str) -> Value {
     json!({"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "description": description})
 }
@@ -414,6 +413,7 @@ fn spot_light_schema() -> Value {
     })
 }
 
+/// The JSON schema of a linear RGBA `Color`.
 fn color_schema(description: &str) -> Value {
     json!({
         "type": "object",
