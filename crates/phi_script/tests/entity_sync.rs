@@ -364,3 +364,18 @@ fn a_script_error_gives_the_message_that_the_script_threw() {
         "the error does not give the message: {error}"
     );
 }
+
+#[test]
+fn a_script_can_set_the_scene_tonemap() {
+    use phi_scene::{PostProcessSettings, Tonemap};
+
+    let (mut app, _) = start_with("tonemap", "TonePicker");
+    run(&mut app);
+    assert_eq!(
+        app.world
+            .get_resource::<PostProcessSettings>()
+            .unwrap()
+            .tonemap,
+        Tonemap::TonyMcMapface
+    );
+}
