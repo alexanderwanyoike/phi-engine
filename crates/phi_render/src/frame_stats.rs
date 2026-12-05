@@ -14,7 +14,7 @@ pub struct FrameStats {
     pub cpu_frame_ms: f32,
     pub level: RenderLevel,
     pub adapter: String,
-    /// Pipelines that the renderer made after its initial warm-up.
+    /// Render pipeline creations observed after initial warm-up.
     pub pipelines_made_during_play: u64,
 }
 
