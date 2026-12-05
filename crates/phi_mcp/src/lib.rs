@@ -259,7 +259,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "render_set_post_process",
-            "description": "Live-tune HDR bloom, exposure, saturation, vibrance, and contrast.",
+            "description": "Live-tune HDR bloom, exposure, saturation, vibrance, contrast, and vignette.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -270,7 +270,8 @@ fn tool_definitions() -> Value {
                     "exposure": { "type": "number" },
                     "saturation": { "type": "number" },
                     "vibrance": { "type": "number" },
-                    "contrast": { "type": "number" }
+                    "contrast": { "type": "number" },
+                    "vignette": { "type": "number", "description": "Strength of the edge darkening. Zero disables it." }
                 }
             }
         },
