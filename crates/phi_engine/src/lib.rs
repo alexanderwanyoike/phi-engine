@@ -72,6 +72,7 @@ pub mod render {
         FrameRenderer, FrameStats, FrameStatsOverlay, MeshInstanceDesc, ParseRenderPreferenceError,
         Platform, PointLightDesc, Probe, RenderInfo, RenderLevel, RenderPlugin, RenderPreference,
         RenderSettings, RgbaImage, SpriteDesc, SunDesc, UiFrameDesc, UiOverlayDesc, WindowMode,
+        PBR_NEUTRAL_LICENSE, TONY_LUT_LICENSE,
     };
     #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
     pub use phi_render_wgpu::{

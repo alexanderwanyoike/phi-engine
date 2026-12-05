@@ -7,6 +7,8 @@ use crate::pbr_neutral_tonemap;
 /// The engine data stores the decompressed RGB9E5 texels of the KTX2 file.
 pub const TONY_LUT_SIZE: u32 = 48;
 pub const TONY_LUT_BYTES: &[u8] = include_bytes!("../assets/tonemaps/tony_mc_mapface.rgb9e5");
+pub const TONY_LUT_LICENSE: &str = include_str!("../assets/tonemaps/tony_mc_mapface.LICENSE-MIT");
+pub const PBR_NEUTRAL_LICENSE: &str = include_str!("../assets/tonemaps/pbr_neutral.LICENSE-APACHE");
 
 /// Applies a scene's tone mapping curve to linear, exposed RGB.
 pub fn map_tone(color: Vec3, tonemap: Tonemap) -> Vec3 {
