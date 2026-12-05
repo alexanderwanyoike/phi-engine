@@ -1,3 +1,7 @@
+use std::time::Duration;
+
+use web_time::Instant;
+
 use std::sync::Arc;
 
 use phi_ui::UiFonts;
@@ -218,12 +222,26 @@ impl WindowedRenderer {
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
     ) -> Result<FramePresentation, RenderError> {
+        self.present_frame_timed(frame, fonts)
+            .map(|(presentation, _)| presentation)
+    }
+
+    /// Measures draw work on the CPU between acquiring the image and presenting it.
+    ///
+    /// # Errors
+    /// Returns the same errors as [`Self::present_frame`].
+    pub fn present_frame_timed(
+        &mut self,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
+    ) -> Result<(FramePresentation, Duration), RenderError> {
         self.status.check()?;
         let acquired = surface_frame(self.surface.get_current_texture());
         self.status.check()?;
         let Some(surface_texture) = acquired? else {
-            return Ok(FramePresentation::Skipped);
+            return Ok((FramePresentation::Skipped, Duration::ZERO));
         };
+        let work_started = Instant::now();
         let view = surface_texture
             .texture
             .create_view(&wgpu::TextureViewDescriptor {
@@ -233,9 +251,10 @@ impl WindowedRenderer {
         self.pipeline
             .render(&self.device, &self.queue, frame, fonts, &view);
         self.status.check()?;
+        let cpu_work = work_started.elapsed();
         self.queue.present(surface_texture);
         self.status.check()?;
-        Ok(FramePresentation::Submitted)
+        Ok((FramePresentation::Submitted, cpu_work))
     }
 
     /// Draws the frame into a texture of the size of the window, reads the texture back from

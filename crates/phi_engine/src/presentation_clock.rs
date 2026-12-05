@@ -21,8 +21,8 @@ impl PresentationClock {
     pub(crate) fn sample(
         &mut self,
         presentation: FramePresentation,
-        started: Instant,
         finished: Instant,
+        cpu_work: Duration,
     ) -> Option<(Duration, Duration)> {
         if presentation != FramePresentation::Submitted {
             return None;
@@ -45,7 +45,7 @@ impl PresentationClock {
             }
             self.elapsed.div_f64(self.intervals.len() as f64)
         };
-        Some((average, finished - started))
+        Some((average, cpu_work))
     }
 }
 

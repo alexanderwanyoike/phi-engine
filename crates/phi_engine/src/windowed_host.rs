@@ -310,12 +310,16 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
 
                 if let Some(renderer) = self.renderer.as_mut() {
                     let drawn = with_frame(&mut self.app.world, |frame, fonts| {
-                        renderer.present_frame(frame, fonts)
+                        let update_work = now.elapsed();
+                        renderer
+                            .present_frame_timed(frame, fonts)
+                            .map(|(outcome, draw_work)| (outcome, update_work + draw_work))
                     });
                     match drawn {
-                        Ok(outcome) => {
+                        Ok((outcome, cpu_work)) => {
                             if let Some((interval, cpu_time)) =
-                                self.presentation_clock.sample(outcome, now, Instant::now())
+                                self.presentation_clock
+                                    .sample(outcome, Instant::now(), cpu_work)
                             {
                                 renderer.record_frame_timing(interval, cpu_time);
                                 self.app.world.insert_resource(renderer.frame_stats());
