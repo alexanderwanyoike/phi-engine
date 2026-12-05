@@ -145,6 +145,8 @@ test('Play shows the progress in bytes, and then the game starts with the focus 
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
+  const requested: string[] = [];
+  page.on('request', (requestedFile) => requested.push(new URL(requestedFile.url()).pathname));
   // The engine file waits, so that the test can see the progress.
   await page.route('**/phi_web_bg.wasm', async (route) => {
     await held;
@@ -167,6 +169,8 @@ test('Play shows the progress in bytes, and then the game starts with the focus 
   await expect(progress).toBeHidden();
   await expect(page.getByRole('alert')).toBeHidden();
   await expect(canvas).toBeFocused();
+  expect(requested).not.toContain('/build/full/phi_web.js');
+  expect(requested).not.toContain('/build/full/phi_web_bg.wasm');
 });
 
 test('after Play, only the game keys and F3 lose their default action', async ({ page }) => {

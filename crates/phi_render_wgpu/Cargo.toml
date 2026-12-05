@@ -27,6 +27,9 @@ wesl.workspace = true
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 wgpu = { workspace = true, features = ["default", "counters"] }
 
-# docs/adr/0004-webgl2-first-on-the-web.md gives the reason for WebGL2 in place of WebGPU.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-wgpu = { workspace = true, features = ["webgl", "counters"] }
+wgpu = { workspace = true, features = ["counters"] }
+
+[features]
+webgl = ["wgpu/webgl"]
+webgpu = ["wgpu/webgpu"]

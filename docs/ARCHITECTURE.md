@@ -118,7 +118,7 @@ The scripts and the scene loader do not use `SceneCommand` for each change:
 
 * `phi_cli` uses the default features, so the desktop CLI has all the live tools.
 * The web crate, `phi_web`, uses `phi_engine` with `default-features = false`.
-* The `web` CI job checks that `cargo tree -p phi_web --target wasm32-unknown-unknown -e normal` does not list `phi_rpc`, `phi_mcp`, `phi_net`, `rquickjs` or `rodio` (`scripts/check-web-dependencies.sh`). Then it builds the web crates for `wasm32-unknown-unknown`, runs Clippy on them, and runs the browser tests (`yarn test:web`).
+* The `web` CI job checks the Full and Standard dependency trees separately with `scripts/check-web-dependencies.sh`. Neither build includes live tools or the other GPU back end. Then it builds the web crates for `wasm32-unknown-unknown`, runs Clippy on them, and runs the browser tests (`yarn test:web`).
 
 ## Projects in Memory
 
@@ -181,7 +181,8 @@ Each hook runs in the event loop of the page (`GameControl::run_test_hook`), so 
 
 `phi build --web <project> --out <dir>` in `phi_cli` makes a folder of static files:
 
-* `phi_web_bg.wasm` and `phi_web.js`: the engine and its bindings (see "Engine files" below).
+* `phi_web_bg.wasm` and `phi_web.js`: the Standard engine (WebGL2) and its bindings.
+* `full/phi_web_bg.wasm` and `full/phi_web.js`: the Full engine (WebGPU) and its bindings.
 * `game/phi.toml`, `game/scenes/*.scene.json` and the font files in the `[ui]` table: the project files, read by `ProjectSources` as the desktop reads them. The web start cannot give the fonts to the engine yet.
 * `game/fonts/OFL.txt`: `BUNDLED_FONT_LICENSE` of `phi_ui`, because the engine file has the bundled fonts.
 * `game/scripts.js`: the minified Bun bundle, with the same options as the desktop. The command loads it in QuickJS first, so a `phi-engine` package of another script protocol stops the build.
@@ -190,14 +191,14 @@ Each hook runs in the event loop of the page (`GameControl::run_test_hook`), so 
 * `screenshot.webp`: the picture that the loader page shows before Play. The project gives it in its root folder, and the build stops if it is missing. The developer chooses a frame that shows the game. A frame at a fixed time can show a title or a dark start. The build also needs no graphics device, and a lossy WebP is much smaller than the lossless WebP that the `image` crate can write. The picture is part of the download.
 * `files.json`: the path and size of each other file. It also marks the folder as a web build, so a later build can replace it. The command does not write to a folder with other files.
 
-Before the build, the command checks for Bun 1.1.30 or later and the `phi-engine` package, and says what to install. A `phi` that compiles the engine also checks for `wasm-opt` and the `wasm-bindgen` version. After the build, it shows the gzip size of each file and the total. The build does not have a size limit. A web build of a project with the obsolete `max_gzip_kb` setting in the `[web]` table gives an error that tells the developer to remove the setting. Desktop game loading is unchanged. This removes the Rust `WebMeta` type and `ProjectManifest.web` field from the next engine release. Rust callers must remove references to them. CI puts the size report of the Lampwarden web build in the job summary of each PR, including the gzip size of the engine `.wasm` file and the total.
+Before the build, the command checks for Bun 1.1.30 or later and the `phi-engine` package, and says what to install. A `phi` that compiles the engine also checks for `wasm-opt` and the `wasm-bindgen` version. After the build, it shows the gzip size of each file and a separate package total for Full and Standard. Each total includes all shared files and only the engine of that level. A browser may not request all packaged files. The build does not have a size limit. A web build of a project with the obsolete `max_gzip_kb` setting in the `[web]` table gives an error that tells the developer to remove the setting. Desktop game loading is unchanged. The engine no longer exports the Rust `WebMeta` type or the `ProjectManifest.web` field. Remove references to them. CI puts the size report of the Lampwarden web build in the job summary of each PR, including the gzip size of each engine `.wasm` file and the total for each level.
 
 ### Engine files
 
 `EngineFiles` in `phi_cli` gives the engine files that match this `phi`. It has two values:
 
-* `Embedded`: a release `phi` has the `prebuilt-web-engine` Cargo feature. `include_bytes!` puts `crates/phi_cli/web-engine/phi_web_bg.wasm` and `phi_web.js` into the binary, and the command writes them. Thus a release `phi` needs only Bun, and it needs no repository.
-* `Source`: a `phi` without the feature compiles `phi_web` from the repository that `phi` was built from, so that a change to the engine source is in the next build. It uses `cargo build --profile web-release`, the `wasm-bindgen` CLI at the version of the crate in `Cargo.lock`, and `wasm-opt -Oz`. The `web-release` profile in the root `Cargo.toml` has `opt-level = "z"`, fat LTO and one codegen unit. These settings make the engine file much smaller than the `release` profile does. The desktop release build does not use it.
+* `Embedded`: a release `phi` has the `prebuilt-web-engine` Cargo feature. `include_bytes!` puts both engine pairs from `crates/phi_cli/web-engine/` (Standard at the root, Full in `full/`) into the binary, and the command writes them. Thus a release `phi` needs only Bun, and it needs no repository.
+* `Source`: a `phi` without the feature compiles `phi_web` from the repository that `phi` was built from, so that a change to the engine source is in the next build. It uses `cargo build --profile web-release --no-default-features` with `--features webgl` for Standard and `--features webgpu` for Full, the `wasm-bindgen` CLI at the version of the crate in `Cargo.lock`, and `wasm-opt -Oz`. The `web-release` profile in the root `Cargo.toml` has `opt-level = "z"`, fat LTO and one codegen unit. These settings make the engine file much smaller than the `release` profile does. The desktop release build does not use it. Each web variant and the test-hook build use separate Cargo target directories. Builds of different variants cannot replace each other's raw engine while wasm-bindgen reads it.
 
 `scripts/build-web-engine.sh <folder>` makes the engine files of a release `phi`. It runs `phi build-web-engine <folder>`, a command that is not in the usage text. That command compiles the engine with the same code as `Source`, so the script and `phi build --web` cannot use different arguments. Git ignores `crates/phi_cli/web-engine/`. To build a release `phi`:
 
@@ -206,11 +207,11 @@ scripts/build-web-engine.sh crates/phi_cli/web-engine
 cargo build --release -p phi_cli --features prebuilt-web-engine
 ```
 
-The tests of the feature use the small fixture files in `crates/phi_cli/tests/fixtures/web_engine`. Copy them to `crates/phi_cli/web-engine/` before you run `cargo test -p phi_cli --features prebuilt-web-engine`. Then remove the folder, because a `phi` that you build with the feature after the tests has the fixture files in place of the engine.
+The tests of the feature use the small fixture files in `crates/phi_cli/tests/fixtures/web_engine`. Copy that folder including its `full/` subfolder to `crates/phi_cli/web-engine/` before you run `cargo test -p phi_cli --features prebuilt-web-engine`. Then remove the folder, because a `phi` that you build with the feature after the tests has the fixture files in place of the engine.
 
 ### Loader page
 
-The source of the loader page is in `crates/phi_cli/web`. `phi build --web` puts it in the build with `include_str!`.
+The source of the loader page is in `crates/phi_cli/web`. `phi build --web` puts it in the build with `include_str!`. The loader still starts Standard only. Browser level choice is separate work.
 
 * Before Play, the page shows the screenshot, the name of the game, a Play button and the controls. It loads no engine or game file.
 * On a device with no fine pointer (`any-pointer: fine` is false), the page shows the screenshot and says that the game needs a keyboard or a gamepad. It does not show Play.
