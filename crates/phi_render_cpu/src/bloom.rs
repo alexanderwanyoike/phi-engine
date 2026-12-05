@@ -1,20 +1,24 @@
 use phi_core::Vec3;
+use phi_render::{BLOOM_FILTER_RADIUS, FULL_BLOOM_FIRST_MIP_DIVISOR, FULL_BLOOM_MIP_COUNT};
 use phi_scene::PostProcessSettings;
 
 use crate::{hdr_image::HdrImage, CpuRenderError};
 
-// The Full shader's 5-level soft-knee, 13-tap downsample and 9-tap additive tent.
-const MIP_COUNT: usize = 5;
-const FILTER_RADIUS: f32 = 1.25;
-
 pub(crate) fn filtered(
     scene: &HdrImage,
     settings: &PostProcessSettings,
+    output_size: (u32, u32),
 ) -> Result<HdrImage, CpuRenderError> {
-    let mut mips = Vec::with_capacity(MIP_COUNT);
-    mips.push(downsample(scene, |source, u, v| {
-        let dx = 0.5 / source.width as f32;
-        let dy = 0.5 / source.height as f32;
+    let (width, height) = output_size;
+    let first_mip = (
+        (width / FULL_BLOOM_FIRST_MIP_DIVISOR).max(1),
+        (height / FULL_BLOOM_FIRST_MIP_DIVISOR).max(1),
+    );
+    // Sampling at output texel spacing keeps the glow width independent of the scene scale.
+    let dx = 0.5 / width as f32;
+    let dy = 0.5 / height as f32;
+    let mut mips = Vec::with_capacity(FULL_BLOOM_MIP_COUNT);
+    mips.push(resample(scene, first_mip, |source, u, v| {
         let average = (source.sample(u - dx, v - dy)
             + source.sample(u + dx, v - dy)
             + source.sample(u - dx, v + dy)
@@ -26,10 +30,12 @@ pub(crate) fn filtered(
             settings.bloom_knee,
         )
     })?);
-    for index in 1..MIP_COUNT {
-        mips.push(downsample(&mips[index - 1], filter_down)?);
+    for index in 1..FULL_BLOOM_MIP_COUNT {
+        let source = &mips[index - 1];
+        let next_mip = ((source.width / 2).max(1), (source.height / 2).max(1));
+        mips.push(resample(source, next_mip, filter_down)?);
     }
-    for index in (1..MIP_COUNT).rev() {
+    for index in (1..FULL_BLOOM_MIP_COUNT).rev() {
         let (upper, lower) = mips.split_at_mut(index);
         let target = &mut upper[index - 1];
         let source = &lower[0];
@@ -51,11 +57,12 @@ fn soft_threshold(color: Vec3, threshold: f32, knee: f32) -> Vec3 {
     color * contribution.max(0.0)
 }
 
-fn downsample(
+fn resample(
     image: &HdrImage,
+    size: (u32, u32),
     sample: impl Fn(&HdrImage, f32, f32) -> Vec3,
 ) -> Result<HdrImage, CpuRenderError> {
-    let mut dest = HdrImage::new((image.width / 2).max(1), (image.height / 2).max(1))?;
+    let mut dest = HdrImage::new(size.0, size.1)?;
     for y in 0..dest.height {
         for x in 0..dest.width {
             let (u, v) = dest.uv(x, y);
@@ -76,8 +83,8 @@ fn filter_down(source: &HdrImage, u: f32, v: f32) -> Vec3 {
 }
 
 fn filter_up(source: &HdrImage, u: f32, v: f32) -> Vec3 {
-    let dx = FILTER_RADIUS / source.width as f32;
-    let dy = FILTER_RADIUS / source.height as f32;
+    let dx = BLOOM_FILTER_RADIUS / source.width as f32;
+    let dy = BLOOM_FILTER_RADIUS / source.height as f32;
     let sample = |x, y| source.sample(u + x * dx, v + y * dy);
     let corners = sample(-1.0, -1.0) + sample(1.0, -1.0) + sample(-1.0, 1.0) + sample(1.0, 1.0);
     let edges = sample(0.0, -1.0) + sample(-1.0, 0.0) + sample(1.0, 0.0) + sample(0.0, 1.0);

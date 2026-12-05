@@ -1,9 +1,17 @@
 use phi_render::{
     headless_capture_size, FrameDesc, FrameStats, RenderInfo, RenderLevel, RenderPreference,
 };
-use phi_render_cpu::CpuRenderer;
-use phi_render_wgpu::HeadlessRenderer;
+use phi_render_cpu::{CpuRenderError, CpuRenderer};
+use phi_render_wgpu::{HeadlessRenderer, RenderError};
 use phi_ui::UiFonts;
+
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum CaptureError {
+    #[error(transparent)]
+    Gpu(#[from] RenderError),
+    #[error(transparent)]
+    Cpu(#[from] CpuRenderError),
+}
 
 pub(crate) enum CaptureRenderer {
     Gpu(Box<HeadlessRenderer>),
@@ -58,14 +66,10 @@ impl CaptureRenderer {
         &mut self,
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
-    ) -> Result<Vec<u8>, String> {
-        match self {
-            Self::Gpu(renderer) => renderer
-                .render_to_png_bytes(frame, fonts)
-                .map_err(|error| error.to_string()),
-            Self::Cpu(renderer) => renderer
-                .render_to_png_bytes(frame, fonts)
-                .map_err(|error| error.to_string()),
-        }
+    ) -> Result<Vec<u8>, CaptureError> {
+        Ok(match self {
+            Self::Gpu(renderer) => renderer.render_to_png_bytes(frame, fonts)?,
+            Self::Cpu(renderer) => renderer.render_to_png_bytes(frame, fonts)?,
+        })
     }
 }
