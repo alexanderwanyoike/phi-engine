@@ -75,7 +75,9 @@ fn unavailable_text_leaves_other_interface_elements_visible() {
         Some("the CPU renderer has no shaped text for interface element 2")
     );
     assert!(renderer.rgba()[26 * 96 * 4..]
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .any(|pixel| pixel[0] > 180));
 
     renderer
@@ -87,7 +89,9 @@ fn unavailable_text_leaves_other_interface_elements_visible() {
         Some("the CPU renderer needs the interface fonts to draw text")
     );
     assert!(renderer.rgba()[26 * 96 * 4..]
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .all(|pixel| pixel[0] < 180));
 
     frame.ui.draw_list.layers[0].texts.clear();

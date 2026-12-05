@@ -46,7 +46,10 @@ impl CpuWindowRenderer {
 
         let mut buffer = self.surface.buffer_mut().map_err(present)?;
         let copy_start = Instant::now();
-        for (dst, pixel) in buffer.iter_mut().zip(self.cpu.rgba().chunks_exact(4)) {
+        for (dst, pixel) in buffer
+            .iter_mut()
+            .zip(self.cpu.rgba().as_chunks::<4>().0.iter())
+        {
             *dst = u32::from(pixel[0]) << 16 | u32::from(pixel[1]) << 8 | u32::from(pixel[2]);
         }
         let cpu_work = raster_time + copy_start.elapsed();
