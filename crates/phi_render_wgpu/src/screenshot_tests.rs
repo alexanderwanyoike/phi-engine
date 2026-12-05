@@ -152,6 +152,15 @@ fn compare(level: &str, scene: &str, pixels: Vec<u8>, failures: &mut Vec<String>
             return;
         }
     };
+    compare_images(&file, &actual, &reference, failures);
+}
+
+fn compare_images(
+    file: &str,
+    actual: &RgbaImage,
+    reference: &RgbaImage,
+    failures: &mut Vec<String>,
+) {
     assert_eq!(actual.dimensions(), reference.dimensions(), "{file}");
     let mut rgb_delta = 0u64;
     let mut changed_pixels = 0u64;
