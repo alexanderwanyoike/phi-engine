@@ -75,7 +75,7 @@ The RPC server (`phi_rpc`) changes the scene through **`phi_scene::SceneCommand`
 
 The scripts and the scene loader do not use `SceneCommand` for each change:
 
-* `load_scene_into_world` loads a `.scene.json` file into the `World`. `SceneDocument` reads an older scene file through an upgrade to the current version (see "Scene File Version 3" in [RENDERING.md](RENDERING.md#scene-file-version-3)).
+* `load_scene_into_world` loads a `.scene.json` file into the `World`. `SceneDocument` reads an older scene file through an upgrade to the current version (see "Scene File Version 4" in [RENDERING.md](RENDERING.md#scene-file-version-4)).
 * The bridge of `phi_script` spawns, changes and removes the entities of the scripts in the `World`. It sends `SceneCommand::SetPostProcess` for `PostProcess` changes.
 * The interface commands of the scripts change `UiTree` (see "Game Interface" below).
 * `Scene.change()` loads a scene from `SceneLibrary` at the start of the next frame (see "Projects in Memory" below).
@@ -127,7 +127,7 @@ The scripts and the scene loader do not use `SceneCommand` for each change:
 
 * On the desktop, `LoadedProject::load(folder)` reads `phi.toml`, each `.scene.json` file in the folder of the entry scene, and each font file in the `[ui]` table. Each of these scenes must be valid JSON, and the entry scene must be there. A font file that cannot be read gives `ProjectError::Io` with the full path and the cause. For a TypeScript entry file, `ScriptSource::require_tools` checks Bun first, so a game without Bun 1.1.30 or later stops with `ProjectError::ScriptTools` before its window opens. Then it calls `from_sources` with `ScriptSource::Watched`, so the desktop and the web use one code path.
 * `build_app` puts all the scenes in the `SceneLibrary` resource of `phi_scene`. `SceneLibrary::get` finds a scene by its path in the project. It checks the path with `ProjectPath`, which is also the path rule of `scene.load` in RPC. `Scene.change()` of the scripts uses the library, so a scene change is the same on the desktop and on the web.
-* The post-process of `phi.toml` replaces the post-process of each scene, so it stays after a scene change.
+* The post-process of `phi.toml` replaces the older post-process values of each scene, so they stay after a scene change. If it does not give a `vignette`, the strength of each scene stays. A vignette in `phi.toml` sets the strength for all scenes.
 * `build_app` puts the `DisplaySettings` of the `[display]` table in the world. A desktop window then applies the settings file of the player (see [RENDERING.md](RENDERING.md#display-settings)).
 * In a browser, `phi_web` gets the text from the page and uses `ScriptSource::Page`. A page gives no font files yet, so a font in `phi.toml` stops a web game with the `missing-file` error.
 

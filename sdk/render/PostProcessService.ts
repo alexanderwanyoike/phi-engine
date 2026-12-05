@@ -1,5 +1,12 @@
 import type { EngineOutputBus } from '../runtime/EngineOutputBus';
 
+export interface PostProcessPatch {
+  bloomIntensity?: number;
+  saturation?: number;
+  exposure?: number;
+  vignette?: number;
+}
+
 export class PostProcessService {
   private bus: EngineOutputBus | null = null;
 
@@ -8,7 +15,7 @@ export class PostProcessService {
     this.bus = bus;
   }
 
-  set(patch: { bloomIntensity?: number; saturation?: number; exposure?: number }): void {
+  set(patch: PostProcessPatch): void {
     this.bus?.setPostProcess(patch);
   }
 }

@@ -40,7 +40,7 @@ fn a_version_1_scene_moves_its_sky_and_its_ambient_light_into_the_environment() 
     .unwrap();
 
     let (fog_color, fog_density) = version_1_fog();
-    assert_eq!(scene.version, 3);
+    assert_eq!(scene.version, 4);
     assert_eq!(
         scene.environment,
         Environment {
@@ -108,18 +108,18 @@ fn an_exported_scene_loads_again_with_the_same_environment() {
     let text = serde_json::to_string(&scene).unwrap();
     let loaded: SceneDocument = serde_json::from_str(&text).unwrap();
 
-    assert_eq!(loaded.version, 3);
+    assert_eq!(loaded.version, 4);
     assert_eq!(loaded.environment, scene.environment);
 }
 
 #[test]
 fn a_scene_from_a_later_version_of_phi_is_an_error() {
-    let error = serde_json::from_str::<SceneDocument>(r#"{ "version": 4 }"#)
+    let error = serde_json::from_str::<SceneDocument>(r#"{ "version": 5 }"#)
         .unwrap_err()
         .to_string();
 
     assert!(
-        error.contains("version 4") && error.contains("version 3"),
+        error.contains("version 5") && error.contains("version 4"),
         "{error}"
     );
 }
@@ -193,7 +193,7 @@ fn assert_legacy_grid_is_removed(enabled: bool) {
         upgraded["camera2d"].get("show_grid").is_none(),
         "the old camera grid field must be removed"
     );
-    assert_eq!(scene.version, 3);
+    assert_eq!(scene.version, 4);
     assert_eq!(
         upgraded["camera2d"]["position"],
         serde_json::json!([2.0, 3.0])
@@ -210,4 +210,29 @@ fn a_version_2_scene_removes_the_enabled_grid() {
 #[test]
 fn a_version_2_scene_removes_the_disabled_grid() {
     assert_legacy_grid_is_removed(false);
+}
+
+#[test]
+fn older_scenes_keep_the_default_vignette() {
+    use phi_scene::PostProcessSettings;
+    use serde_json::{json, to_value};
+
+    let mut post = to_value(PostProcessSettings::default()).unwrap();
+    post.as_object_mut().unwrap().remove("vignette");
+    let old: SceneDocument = serde_json::from_value(json!({
+        "version": 2, "post_process": post
+    }))
+    .unwrap();
+    assert_eq!(old.version, 4);
+    let strength = to_value(&old).unwrap()["post_process"]["vignette"]
+        .as_f64()
+        .unwrap();
+    assert!((strength - 0.14).abs() < 1e-6);
+
+    post["vignette"] = json!(0.0);
+    let scene: SceneDocument = serde_json::from_value(json!({
+        "version": 2, "post_process": post
+    }))
+    .unwrap();
+    assert_eq!(to_value(&scene).unwrap()["post_process"]["vignette"], 0.0);
 }

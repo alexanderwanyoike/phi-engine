@@ -211,7 +211,11 @@ flowchart LR
 
 ### Scene File Version 3
 
-Version 1 scene files kept the sky colours in `camera3d` and the ambient light in `directional_light`, and the shaders added a fixed glow and a fixed fog to each scene. Version 2 keeps them in `environment`. Phi reads each scene through the upgrade in `scene_upgrade.rs`, also from the web start and from RPC. The upgrade moves the four colours into `environment`, and gives the glow and the fog that the shaders added before. A value that a version 1 scene did not give gets the old default. Version 3 removes the obsolete `show_grid` field from `camera2d`. Any arena grid must come from the game scene. `scene.export` writes version 3. A scene with a version that is later than 3 is an error.
+Version 1 scene files kept the sky colours in `camera3d` and the ambient light in `directional_light`, and the shaders added a fixed glow and a fixed fog to each scene. Version 2 keeps them in `environment`. Phi reads each scene through the upgrade in `scene_upgrade.rs`, also from the web start and from RPC. The upgrade moves the four colours into `environment`, and gives the glow and the fog that the shaders added before. A value that a version 1 scene did not give gets the old default. Version 3 removes the obsolete `show_grid` field from `camera2d`. Any arena grid must come from the game scene. `scene.export` writes the current scene version. A scene with a later version is an error.
+
+### Scene File Version 4
+
+Version 4 adds `post_process.vignette`. The upgrade gives older scenes the old strength of 0.14 if they do not give a value. Zero disables the vignette. `scene.export` writes version 4.
 
 ## Interface Pass
 
@@ -378,6 +382,7 @@ All parameters live in `PostProcessSettings`. AI agents can change them while th
 | `saturation` | `1.28` | Global color saturation multiplier (>1.0 = punchier colors) |
 | `vibrance` | `0.22` | Smart saturation that boosts muted colors without clipping neon |
 | `contrast` | `1.06` | S-curve contrast around mid-gray |
+| `vignette` | `0.14` | Strength of edge darkening. Zero disables it on all three levels. |
 
 ## Extensibility: More 3D (M2 and M3) & Future Ray Tracing
 

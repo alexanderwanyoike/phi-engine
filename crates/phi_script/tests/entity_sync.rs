@@ -364,3 +364,14 @@ fn a_script_error_gives_the_message_that_the_script_threw() {
         "the error does not give the message: {error}"
     );
 }
+
+#[test]
+fn a_script_disables_the_vignette() {
+    let (mut app, _) = start_with("vignette", "VignettePicker");
+    run(&mut app);
+    let post_process = app
+        .world
+        .get_resource::<phi_scene::PostProcessSettings>()
+        .unwrap();
+    assert_eq!(post_process.vignette, 0.0);
+}

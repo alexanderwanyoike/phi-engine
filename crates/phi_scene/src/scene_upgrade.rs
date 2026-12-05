@@ -1,10 +1,10 @@
 use phi_core::Color;
 use serde_json::{Map, Value};
 
-use crate::Environment;
+use crate::{Environment, PostProcessSettings};
 
 /// The version of the scene files that this version of Phi reads and writes.
-pub(crate) const SCENE_VERSION: u32 = 3;
+pub(crate) const SCENE_VERSION: u32 = 4;
 
 /// The look of each version 1 scene: the sky and the ambient light that a scene with no values
 /// got, and the glow and the fog that the shaders added to each scene.
@@ -39,6 +39,9 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
     if version < 3 {
         version_2_to_3(scene);
     }
+    if version < 4 {
+        version_3_to_4(scene);
+    }
     Ok(())
 }
 
@@ -72,9 +75,36 @@ fn version_2_to_3(scene: &mut Map<String, Value>) {
     scene.insert("version".to_owned(), Value::from(3_u32));
 }
 
+/// Version 4 makes the vignette a scene value, using the old shader strength by default.
+fn version_3_to_4(scene: &mut Map<String, Value>) {
+    const VERSION_3_VIGNETTE: f32 = 0.14;
+    let post = scene.entry("post_process".to_owned()).or_insert_with(|| {
+        serde_json::to_value(PostProcessSettings {
+            vignette: VERSION_3_VIGNETTE,
+            ..Default::default()
+        })
+        .expect("post-process settings are a JSON object")
+    });
+    if let Value::Object(post) = post {
+        post.entry("vignette")
+            .or_insert_with(|| Value::from(VERSION_3_VIGNETTE));
+    }
+    scene.insert("version".to_owned(), Value::from(4_u32));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_upgrade_writes_the_old_vignette_if_post_process_is_absent() {
+        for version in [1, 2, 3] {
+            let mut scene = serde_json::json!({"version": version});
+            upgrade_scene(&mut scene).unwrap();
+            let strength = scene["post_process"]["vignette"].as_f64().unwrap();
+            assert!((strength - 0.14).abs() < 1e-6);
+        }
+    }
 
     #[test]
     fn upgrading_the_scene_json_removes_only_the_old_grid_field() {
@@ -90,7 +120,7 @@ mod tests {
                     serde_json::json!({"half_height": 8.0}),
                     "version {version}, grid enabled {enabled}"
                 );
-                assert_eq!(scene["version"], 3);
+                assert_eq!(scene["version"], 4);
             }
         }
     }

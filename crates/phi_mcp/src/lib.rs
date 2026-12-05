@@ -259,7 +259,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "render_set_post_process",
-            "description": "Live-tune HDR bloom, exposure, saturation, vibrance, and contrast.",
+            "description": "Live-tune HDR bloom, exposure, saturation, vibrance, contrast, and vignette.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -270,7 +270,8 @@ fn tool_definitions() -> Value {
                     "exposure": { "type": "number" },
                     "saturation": { "type": "number" },
                     "vibrance": { "type": "number" },
-                    "contrast": { "type": "number" }
+                    "contrast": { "type": "number" },
+                    "vignette": { "type": "number", "description": "Strength of the edge darkening. Zero disables it." }
                 }
             }
         },
@@ -394,6 +395,21 @@ mod tests {
             .find(|tool| tool["name"] == "render_stats")
             .expect("tools/list has render_stats");
         assert_eq!(tool["inputSchema"]["properties"], json!({}));
+    }
+
+    #[test]
+    fn the_post_process_tool_exposes_vignette_strength() {
+        let tools = tool_definitions();
+        let tool = tools
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == "render_set_post_process")
+            .unwrap();
+        assert_eq!(
+            tool["inputSchema"]["properties"]["vignette"]["type"],
+            "number"
+        );
     }
 
     #[test]
