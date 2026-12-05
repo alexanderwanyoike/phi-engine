@@ -1,7 +1,7 @@
 //! The light list of each mesh, with no GPU.
 
 use phi_core::{Color, Mat4, Quat, Vec3};
-use phi_render::{LightList, MAX_FRAME_POINT_LIGHTS};
+use phi_render::{LightList, MAX_FRAME_LIGHTS};
 use phi_render::{MeshInstanceDesc, PointLightDesc};
 use phi_scene::{Material3D, MeshShape3D};
 
@@ -27,7 +27,10 @@ fn light(position: Vec3, intensity: f32, radius: f32) -> PointLightDesc {
 }
 
 fn lists(meshes: &[MeshInstanceDesc], lights: &[PointLightDesc]) -> Vec<Vec<u8>> {
-    LightList::for_each_mesh(meshes, lights)
+    let mut frame = phi_render::FrameDesc::extract(&phi_core::World::new());
+    frame.meshes = meshes.to_vec();
+    frame.point_lights = lights.to_vec();
+    LightList::for_frame(&frame)
         .iter()
         .map(|list| list.indices().to_vec())
         .collect()
@@ -118,7 +121,7 @@ fn a_mesh_gets_the_first_16_lights_that_reach_it() {
 
 #[test]
 fn only_the_first_256_lights_of_the_frame_are_in_lists() {
-    let mut lights: Vec<PointLightDesc> = (0..MAX_FRAME_POINT_LIGHTS)
+    let mut lights: Vec<PointLightDesc> = (0..MAX_FRAME_LIGHTS)
         .map(|_| light(Vec3::new(50.0, 0.0, 0.0), 4.0, 3.0))
         .collect();
     lights.extend((0..4).map(|_| light(Vec3::ZERO, 4.0, 3.0)));

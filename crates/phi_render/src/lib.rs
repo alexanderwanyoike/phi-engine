@@ -47,9 +47,7 @@ pub use frame_renderer::{
 pub use frame_stats::FrameStats;
 pub use frame_stats_overlay::FrameStatsOverlay;
 pub use image::RgbaImage;
-pub use light_list::{
-    LightList, MAX_FRAME_LIGHTS, MAX_FRAME_POINT_LIGHTS, MAX_MESH_LIGHTS, MAX_MESH_POINT_LIGHTS,
-};
+pub use light_list::{LightList, MAX_FRAME_LIGHTS, MAX_MESH_LIGHTS};
 pub use local_light_desc::LocalLightDesc;
 pub use mesh_gen::{generate_primitive, MeshData, Vertex3D};
 pub use mesh_instance_desc::MeshInstanceDesc;

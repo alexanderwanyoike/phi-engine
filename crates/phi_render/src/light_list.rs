@@ -5,7 +5,7 @@
 use glam::{Mat3, Vec3};
 
 use crate::mesh_gen::primitive_bounds;
-use crate::{FrameDesc, LocalLightDesc, MeshInstanceDesc, PointLightDesc};
+use crate::{FrameDesc, LocalLightDesc, MeshInstanceDesc};
 
 /// The combined point and spot light limit for a frame.
 pub const MAX_FRAME_LIGHTS: usize = 256;
@@ -13,9 +13,6 @@ const _: () = assert!(MAX_FRAME_LIGHTS <= 1 << u8::BITS);
 
 /// The combined point and spot light limit for a mesh.
 pub const MAX_MESH_LIGHTS: usize = 16;
-
-pub const MAX_FRAME_POINT_LIGHTS: usize = MAX_FRAME_LIGHTS;
-pub const MAX_MESH_POINT_LIGHTS: usize = MAX_MESH_LIGHTS;
 
 /// The local lights that reach one mesh, as indices into the combined lights of the frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -28,16 +25,6 @@ impl LightList {
     /// The light list of each mesh, in the order of the meshes. A light is in the list of a
     /// mesh when its range reaches the box, its intensity is not 0, and its spot cone
     /// can reach the box.
-    pub fn for_each_mesh(meshes: &[MeshInstanceDesc], lights: &[PointLightDesc]) -> Vec<Self> {
-        let lights: Vec<_> = lights
-            .iter()
-            .copied()
-            .take(MAX_FRAME_LIGHTS)
-            .map(LocalLightDesc::from)
-            .collect();
-        Self::for_local_lights(meshes, &lights)
-    }
-
     /// The light lists of the frame, including both point and spot lights.
     pub fn for_frame(frame: &FrameDesc) -> Vec<Self> {
         let lights: Vec<_> = frame.local_lights().take(MAX_FRAME_LIGHTS).collect();
