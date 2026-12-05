@@ -46,17 +46,22 @@ impl EngineFiles {
             Self::Embedded(engine) => engine.write(out),
             Self::Source(source) => source.build(out.root()),
         }?;
-        write_tonemap_licenses(out.root())
+        for (name, text) in TONEMAP_LICENSES {
+            out.write(&format!("licenses/{name}"), text)?;
+        }
+        Ok(())
     }
 }
+
+const TONEMAP_LICENSES: [(&str, &str); 2] = [
+    ("pbr-neutral-Apache-2.0.txt", PBR_NEUTRAL_LICENSE),
+    ("tony-mc-mapface-MIT.txt", TONY_LUT_LICENSE),
+];
 
 pub(super) fn write_tonemap_licenses(out: &Path) -> Result<(), WebBuildError> {
     let folder = out.join("licenses");
     std::fs::create_dir_all(&folder).map_err(WebBuildError::io(&folder))?;
-    for (name, text) in [
-        ("pbr-neutral-Apache-2.0.txt", PBR_NEUTRAL_LICENSE),
-        ("tony-mc-mapface-MIT.txt", TONY_LUT_LICENSE),
-    ] {
+    for (name, text) in TONEMAP_LICENSES {
         let file = folder.join(name);
         std::fs::write(&file, text).map_err(WebBuildError::io(file))?;
     }
