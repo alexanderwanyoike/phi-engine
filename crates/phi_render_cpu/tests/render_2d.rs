@@ -54,8 +54,10 @@ fn an_empty_scene_draws_only_the_black_background() {
     assert!(
         renderer
             .rgba()
-            .chunks_exact(4)
-            .all(|pixel| pixel == [0, 0, 0, 255]),
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|pixel| *pixel == [0, 0, 0, 255]),
         "the empty scene must contain only the camera background"
     );
 }
