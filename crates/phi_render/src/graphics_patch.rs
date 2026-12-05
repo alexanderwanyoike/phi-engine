@@ -6,12 +6,19 @@ use crate::{AmbientOcclusion, GraphicsSettings, Msaa, ShadowQuality};
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GraphicsPatch {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub msaa: Option<Msaa>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub fxaa: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub shadow_quality: Option<ShadowQuality>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub shadow_atlas_size: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub max_shadowed_point_lights: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub max_shadowed_spot_lights: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub ambient_occlusion: Option<AmbientOcclusion>,
 }
 
