@@ -1,7 +1,7 @@
 //! Unified `phi` CLI & game runner:
 //!   phi run <project_dir> [--screenshot out.png] [--frames N] [--size WxH] [--mcp] [--rpc]
 //!   phi new <dir> [--template <name>] | phi new --list
-//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|fog|vsync|frame-limit|window-mode|capture|step|mcp-bridge>
+//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|fog|vsync|frame-limit|window-mode|graphics|set-graphics|capture|step|mcp-bridge>
 //!   phi build --web <project_dir> --out <dir>
 //!   phi --version | phi -V
 
@@ -43,7 +43,7 @@ fn print_usage() {
          RPC Subcommands:\n\
          \tstate | list | export | bloom <v> | saturation <v> | fog <density> | vsync <on|off>\n\
          \tframe-limit <n> | window-mode <windowed|borderless|fullscreen> | render-level [level] | render-stats | capture [name.png]\n\
-         \tstep <n> | mcp-bridge"
+         \tgraphics | set-graphics <json> | step <n> | mcp-bridge"
     );
 }
 
@@ -243,6 +243,14 @@ fn rpc_request(cmd: &str, arg: Option<&str>) -> Option<(&'static str, serde_json
             ("render.set_display", json!({ "window_mode": mode }))
         }
         "render-stats" if arg.is_none() => ("render.stats", json!({})),
+        "graphics" if arg.is_none() => ("render.graphics", json!({})),
+        "set-graphics" => {
+            let patch: serde_json::Value = serde_json::from_str(arg?).ok()?;
+            if !patch.is_object() {
+                return None;
+            }
+            ("render.set_graphics", patch)
+        }
         "render-level" => (
             "render.level",
             match arg {
