@@ -69,3 +69,14 @@ fn zero_vignette_removes_dark_edges_on_both_gpu_levels() {
         );
     }
 }
+
+#[test]
+fn basic_draws_the_scene_with_or_without_the_vignette() {
+    let (default, off) = frames();
+    let mut renderer = phi_render_cpu::CpuRenderer::new(WIDTH, HEIGHT).unwrap();
+    renderer.render(&default, None).unwrap();
+    let before = RgbaImage::from_raw(WIDTH, HEIGHT, renderer.rgba().to_vec()).unwrap();
+    renderer.render(&off, None).unwrap();
+    let after = RgbaImage::from_raw(WIDTH, HEIGHT, renderer.rgba().to_vec()).unwrap();
+    check_picture(RenderLevel::Basic, before, after);
+}
