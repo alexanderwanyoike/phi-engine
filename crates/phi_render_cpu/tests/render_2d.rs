@@ -62,3 +62,34 @@ fn a_legacy_camera_flag_does_not_draw_game_content() {
         "the camera flag inserted a grid that the game did not supply"
     );
 }
+
+#[test]
+fn the_bloom_halo_falls_off_at_the_full_output_scale() {
+    let mut world = World::new();
+    world.insert_resource(Camera2D {
+        clear_color: Color::BLACK,
+        half_height: 8.0,
+        ..Default::default()
+    });
+    let light = world.spawn();
+    world.insert_component(light, Transform2D::from_xy(0.0, 0.0).with_scale(0.65, 0.65));
+    world.insert_component(
+        light,
+        Sprite2D::neon(Color::NEON_CYAN, 10.0, Shape2D::Circle),
+    );
+    let frame = FrameDesc::extract(&world);
+    let mut renderer = CpuRenderer::new(256, 256).expect("CPU renderer");
+    renderer.render(&frame, None).expect("bloom frame");
+
+    let green_at = |offset: usize| renderer.rgba()[(128 * 256 + 128 + offset) * 4 + 1];
+    let near = green_at(12);
+    let far = green_at(56);
+    assert!(
+        near > 180,
+        "expected a bright halo outside the lamp, got {near}"
+    );
+    assert!(
+        u32::from(far) * 10 <= u32::from(near) * 3,
+        "the halo is too wide: near {near}, far {far}"
+    );
+}
