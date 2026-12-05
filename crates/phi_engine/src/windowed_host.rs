@@ -1,3 +1,5 @@
+#[cfg(not(target_arch = "wasm32"))]
+use std::num::NonZeroU32;
 use std::sync::Arc;
 
 use phi_core::{App, Vec2};
@@ -514,7 +516,23 @@ impl<L: HostListener> WindowedHost<L> {
         if let Some(renderer) = self.renderer.as_mut() {
             renderer.set_vsync(settings.vsync)?;
         }
-        self.pacer.set_limit(settings.frame_limit.per_second());
+        let software_refresh = if settings.vsync
+            && self
+                .renderer
+                .as_ref()
+                .is_some_and(|renderer| renderer.level() == RenderLevel::Basic)
+        {
+            self.window
+                .as_ref()
+                .and_then(|window| window.current_monitor())
+                .and_then(|monitor| monitor.refresh_rate_millihertz())
+                .and_then(NonZeroU32::new)
+                .or(NonZeroU32::new(60_000))
+        } else {
+            None
+        };
+        self.pacer
+            .set_limit(settings.frame_limit.per_second(), software_refresh);
         if settings.window_mode != self.applied_window_mode {
             if let Some(window) = self.window.as_ref() {
                 window.set_fullscreen(fullscreen(window, settings.window_mode));

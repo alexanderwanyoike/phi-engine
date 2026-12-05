@@ -13,12 +13,19 @@ impl FramePacer {
             interval: None,
             next_start: None,
         };
-        pacer.set_limit(limit);
+        pacer.set_limit(limit, None);
         pacer
     }
 
-    pub(crate) fn set_limit(&mut self, limit: Option<NonZeroU32>) {
-        let interval = limit.map(|limit| Duration::from_secs(1) / limit.get());
+    pub(crate) fn set_limit(
+        &mut self,
+        limit: Option<NonZeroU32>,
+        software_refresh_millihertz: Option<NonZeroU32>,
+    ) {
+        let requested = limit.map(|limit| Duration::from_secs(1) / limit.get());
+        let refresh =
+            software_refresh_millihertz.map(|rate| Duration::from_secs(1000) / rate.get());
+        let interval = requested.max(refresh);
         if interval != self.interval {
             self.interval = interval;
             self.next_start = None;
@@ -132,7 +139,7 @@ mod tests {
     fn a_new_limit_applies_to_the_next_frame() {
         let mut pacer = FramePacer::new(NonZeroU32::new(10));
         pacer.wait();
-        pacer.set_limit(NonZeroU32::new(500));
+        pacer.set_limit(NonZeroU32::new(500), None);
         let start = Instant::now();
 
         pacer.wait();
@@ -147,7 +154,7 @@ mod tests {
         // The window host gives the limit at each frame.
         let mut pacer = FramePacer::new(NonZeroU32::new(10));
         pacer.wait();
-        pacer.set_limit(NonZeroU32::new(10));
+        pacer.set_limit(NonZeroU32::new(10), None);
         let start = Instant::now();
 
         pacer.wait();

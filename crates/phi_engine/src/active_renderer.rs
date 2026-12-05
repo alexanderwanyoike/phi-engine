@@ -32,7 +32,7 @@ impl ActiveRenderer {
     pub(crate) fn set_vsync(&mut self, vsync: bool) -> Result<(), HostError> {
         match self {
             Self::Gpu(renderer) => renderer.set_vsync(vsync).map_err(Into::into),
-            // softbuffer presents pixels but does not offer a vsync control.
+            // The host paces Basic because softbuffer has no vsync switch.
             Self::Cpu(_) => Ok(()),
         }
     }
