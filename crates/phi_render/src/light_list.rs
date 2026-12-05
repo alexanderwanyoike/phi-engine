@@ -82,7 +82,8 @@ fn world_box(mesh: &MeshInstanceDesc) -> (Vec3, Vec3) {
 
 fn reaches(light: &LocalLightDesc, min: Vec3, max: Vec3) -> bool {
     let nearest = light.position.clamp(min, max);
-    if nearest.distance_squared(light.position) >= light.range * light.range {
+    let reaches_range = nearest.distance_squared(light.position) < light.range * light.range;
+    if !reaches_range {
         return false;
     }
     let Some((direction, cone)) = light.spot else {
