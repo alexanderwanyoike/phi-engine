@@ -1,6 +1,5 @@
-//! Cross-platform `wgpu` 2D + 3D HDR rendering pipeline with physically-based 5-level
-//! mip-chain bloom, ACES filmic tonemapping, vibrance/saturation grading, interface elements,
-//! and headless PNG capture.
+//! Cross-platform `wgpu` renderer for 2D and 3D scenes with Full HDR and Standard forward paths,
+//! bloom, ACES filmic tonemapping, color grading, interface elements and headless PNG capture.
 
 mod camera_2d_desc;
 mod camera_3d_desc;

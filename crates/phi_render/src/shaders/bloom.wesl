@@ -1,9 +1,12 @@
+@if(!full_level)
+import super::color_grading::aces_tonemap;
+
 struct BloomParams {
     texel_size: vec2<f32>,
     threshold: f32,
     knee: f32,
     filter_radius: f32,
-    _pad0: f32,
+    exposure: f32,
     _pad1: f32,
     _pad2: f32,
 };
@@ -53,7 +56,17 @@ fn fs_prefilter(in: VertexOut) -> @location(0) vec4<f32> {
     let c = textureSample(src_tex, src_sampler, in.uv + vec2<f32>(-ts.x,  ts.y) * 0.5).rgb;
     let d = textureSample(src_tex, src_sampler, in.uv + vec2<f32>( ts.x,  ts.y) * 0.5).rgb;
     let avg = (a + b + c + d) * 0.25;
-    let filtered = soft_threshold(max(avg, vec3<f32>(0.0)), params.threshold, params.knee);
+    var threshold = params.threshold;
+    var knee = params.knee;
+    @if(!full_level) {
+        // Bloom reads the display-linear Standard picture. Map the HDR threshold
+        // and knee to the same display range before the existing filter.
+        let lower = aces_tonemap(vec3<f32>(max(threshold - knee, 0.0) * params.exposure)).x;
+        let upper = aces_tonemap(vec3<f32>((threshold + knee) * params.exposure)).x;
+        threshold = aces_tonemap(vec3<f32>(threshold * params.exposure)).x;
+        knee = (upper - lower) * 0.5;
+    }
+    let filtered = soft_threshold(max(avg, vec3<f32>(0.0)), threshold, knee);
     return vec4<f32>(filtered, 1.0);
 }
 

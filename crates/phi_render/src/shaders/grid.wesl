@@ -1,14 +1,5 @@
-struct CameraUniform {
-    view_pos: vec2<f32>,
-    half_size: vec2<f32>,
-    time: f32,
-    _pad0: f32,
-    _pad1: f32,
-    _pad2: f32,
-};
-
-@group(0) @binding(0)
-var<uniform> cam: CameraUniform;
+import super::camera_2d::cam;
+import super::scene_color::scene_color;
 
 struct VertexOut {
     @builtin(position) pos: vec4<f32>,
@@ -31,6 +22,11 @@ fn vs_main(@builtin(vertex_index) idx: u32) -> VertexOut {
 
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
+    @if(!full_level)
+    if (cam.show_grid < 0.5) {
+        return scene_color(cam.clear_color.rgb, 1.0, in.pos.xy);
+    }
+
     let world_pos = cam.view_pos + in.ndc * cam.half_size;
 
     // Deep atmospheric indigo-violet backdrop with subtle radial depth
@@ -57,5 +53,5 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     let arena_line = exp(-arena_dist * 3.8);
     col += vec3<f32>(0.25, 0.85, 1.35) * arena_line * 0.75;
 
-    return vec4<f32>(col, 1.0);
+    return scene_color(col, 1.0, in.pos.xy);
 }
