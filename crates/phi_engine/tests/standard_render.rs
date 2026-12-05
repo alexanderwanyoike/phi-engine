@@ -46,8 +46,10 @@ fn lampwarden_looks_close_on_standard_and_full() {
     let full = render(RenderLevel::Full);
     let standard = render(RenderLevel::Standard);
     let total_difference: u64 = full
-        .chunks_exact(4)
-        .zip(standard.chunks_exact(4))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(standard.as_chunks::<4>().0.iter())
         .flat_map(|(a, b)| a[..3].iter().zip(&b[..3]))
         .map(|(a, b)| u64::from(a.abs_diff(*b)))
         .sum();
