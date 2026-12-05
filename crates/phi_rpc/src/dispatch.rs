@@ -319,6 +319,39 @@ mod tests {
     }
 
     #[test]
+    fn capture_retries_after_loss_and_drops_a_lost_replacement() {
+        use phi_render::{with_current_frame, RenderError, RenderPreference};
+
+        let mut app = App::new();
+        let mut dispatcher = dispatcher();
+        let mut attempts = 0;
+        let png = dispatcher
+            .capture_png(RenderPreference::Auto, |renderer| {
+                attempts += 1;
+                if attempts == 1 {
+                    return Err(RenderError::DeviceLost("device reset".to_string()));
+                }
+                with_current_frame(&mut app.world, |frame, fonts| {
+                    renderer.render_to_png_bytes(frame, fonts)
+                })
+            })
+            .expect("the replacement renderer captures a PNG");
+        assert_eq!(attempts, 2);
+        assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+
+        let mut attempts = 0;
+        let error = dispatcher
+            .capture_png(RenderPreference::Auto, |_| {
+                attempts += 1;
+                Err(RenderError::DeviceLost("second reset".to_string()))
+            })
+            .expect_err("a capture can only retry once");
+        assert_eq!(attempts, 2);
+        assert!(error.contains("second reset"), "{error}");
+        assert!(dispatcher.renderer.is_none(), "a lost renderer was cached");
+    }
+
+    #[test]
     fn render_level_reports_the_active_level_and_adapter() {
         use phi_render::{RenderInfo, RenderLevel};
         let mut app = App::new();
