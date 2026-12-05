@@ -1,8 +1,8 @@
 use phi_core::{App, Time};
 use phi_input::InputState;
 use phi_render::{
-    with_current_frame, DisplayPatch, DisplaySettings, FrameStats, RenderInfo, RenderLevel,
-    RenderPreference, RenderSettings,
+    with_current_frame, DisplayPatch, DisplaySettings, FrameStats, GraphicsPatch, GraphicsSettings,
+    RenderInfo, RenderLevel, RenderPreference, RenderSettings,
 };
 use phi_render_wgpu::RenderError;
 use phi_scene::{
@@ -263,6 +263,27 @@ impl RpcDispatcher {
                 let settings = app.world.resource_or_default::<DisplaySettings>();
                 patch.apply(settings);
                 serde_json::to_value(*settings).map_err(|e| e.to_string())
+            }
+            "render.set_graphics" => {
+                let patch: GraphicsPatch = serde_json::from_value(object_params(params))
+                    .map_err(|error| format!("invalid graphics settings: {error}"))?;
+                let settings = app.world.resource_or_default::<GraphicsSettings>();
+                patch.apply(settings);
+                serde_json::to_value(*settings).map_err(|error| error.to_string())
+            }
+            "render.graphics" => {
+                if !object_params(params)
+                    .as_object()
+                    .is_some_and(serde_json::Map::is_empty)
+                {
+                    return Err("render.graphics expects no parameters".to_owned());
+                }
+                let settings = app
+                    .world
+                    .get_resource::<GraphicsSettings>()
+                    .copied()
+                    .unwrap_or_default();
+                serde_json::to_value(settings).map_err(|error| error.to_string())
             }
             "render.level" => {
                 let args: RenderLevelArgs = serde_json::from_value(object_params(params))
