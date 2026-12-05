@@ -55,6 +55,8 @@ Full solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `phi_re
 ```
 
 
+The Full scene writes to `Rgba16Float`, whose largest finite channel value is 65504. The shader limits each linear RGB value to that range before storage, after the direct-light formulas. The bloom prefilter shares 65000 of that range across the number of bloom mips. Each filter is a weighted average, and each upsample adds one mip to the next. The remaining headroom covers rounding in the half-float targets. Standard tone maps before its 8-bit target and does not need the Full HDR limit.
+
 ## Standard: One Forward Scene Pass
 
 Standard draws the sky, 3D meshes and 2D sprites in one render pass. Each scene fragment applies the same ACES tone map and exposure as Full. The color target has 8 bits per channel. The renderer uses sRGB unless the output specifies a compatible linear format. With bloom off or at zero intensity, each fragment also applies color grading and vignette, then writes directly to an 8-bit output. For other output formats, the scene pass writes to an 8-bit texture and the composite pass writes to the output.
