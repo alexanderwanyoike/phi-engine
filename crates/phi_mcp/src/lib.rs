@@ -397,6 +397,21 @@ mod tests {
     }
 
     #[test]
+    fn the_post_process_tool_exposes_vignette_strength() {
+        let tools = tool_definitions();
+        let tool = tools
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == "render_set_post_process")
+            .unwrap();
+        assert_eq!(
+            tool["inputSchema"]["properties"]["vignette"]["type"],
+            "number"
+        );
+    }
+
+    #[test]
     fn the_display_tool_changes_the_display_settings() {
         assert_eq!(
             map_tool_to_rpc_method("render_set_display"),
