@@ -4,6 +4,6 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct FrameStats {
-    /// Pipelines that the renderer made after its initial warm-up.
+    /// Render pipeline creations observed after initial warm-up.
     pub pipelines_made_during_play: u64,
 }
