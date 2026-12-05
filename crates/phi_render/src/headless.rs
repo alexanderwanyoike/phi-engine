@@ -21,6 +21,32 @@ pub struct HeadlessRenderer {
     height: u32,
 }
 
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_device_destroyed_during_readback_gives_a_typed_loss() {
+        let renderer = HeadlessRenderer::new(16, 16).expect("headless renderer");
+        let mut encoder = renderer.device.create_command_encoder(&Default::default());
+        let readback = Readback::copy(&renderer.device, &mut encoder, &renderer.output_texture);
+        renderer.queue.submit([encoder.finish()]);
+        let (sender, receiver) = std::sync::mpsc::channel();
+        readback.read(move |result| {
+            let _ = sender.send(result);
+        });
+
+        renderer.device.destroy();
+
+        let result = renderer.finish_readback(receiver);
+        assert!(
+            matches!(result, Err(RenderError::DeviceLost(_))),
+            "expected device loss, got {:?}",
+            result.as_ref().map(Vec::len)
+        );
+    }
+}
+
 impl HeadlessRenderer {
     /// The smallest width and height. A smaller size gives a picture of this size.
     pub const MIN_SIDE: u32 = 16;
