@@ -10,8 +10,7 @@ use crate::{RenderInfo, RenderLevel};
 pub struct FrameStats {
     /// Frames per second, or zero before a frame interval is available.
     pub fps: f32,
-    /// Wall time in milliseconds from the start of CPU frame work to submission for presentation.
-    /// The value excludes an explicit frame-limit wait, but can include driver waits.
+    /// CPU frame work in milliseconds. Excludes the frame limit, surface acquire and present.
     pub cpu_frame_ms: f32,
     pub level: RenderLevel,
     pub adapter: String,
@@ -37,11 +36,9 @@ impl FrameStats {
 
     /// Records the real frame interval and CPU frame time, without game-time clamping.
     pub fn record_timing(&mut self, interval: Duration, cpu_time: Duration) {
-        self.fps = if interval.is_zero() {
-            0.0
-        } else {
-            1.0 / interval.as_secs_f32()
-        };
+        if !interval.is_zero() {
+            self.fps = 1.0 / interval.as_secs_f32();
+        }
         self.cpu_frame_ms = cpu_time.as_secs_f32() * 1000.0;
     }
 }
@@ -57,6 +54,18 @@ mod tests {
             adapter: String::new(),
         });
         assert_eq!(stats.adapter, "Unavailable");
+    }
+
+    #[test]
+    fn the_first_frame_after_restore_keeps_the_last_measured_rate() {
+        let mut stats = FrameStats::new(RenderInfo {
+            level: RenderLevel::Standard,
+            adapter: "Test GPU".to_owned(),
+        });
+        stats.record_timing(Duration::from_millis(20), Duration::from_millis(2));
+        stats.record_timing(Duration::ZERO, Duration::from_millis(3));
+        assert_eq!(stats.fps, 50.0);
+        assert_eq!(stats.cpu_frame_ms, 3.0);
     }
 
     #[test]

@@ -4,6 +4,7 @@ use phi_render::{
     with_current_frame, DisplayPatch, DisplaySettings, FrameStats, RenderInfo, RenderLevel,
     RenderPreference, RenderSettings,
 };
+use phi_render_wgpu::RenderError;
 use phi_scene::{
     apply_scene_command, export_scene, load_scene_into_world, snapshot_entities, Camera2D,
     Camera3D, Environment, EnvironmentPatch, PostProcessPatch, PostProcessSettings, ProjectPath,
@@ -12,7 +13,7 @@ use phi_scene::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use crate::capture_renderer::CaptureRenderer;
+use crate::capture_renderer::{CaptureError, CaptureRenderer};
 use crate::project_folder::ProjectFolder;
 
 #[derive(Deserialize)]
@@ -78,6 +79,25 @@ impl RpcDispatcher {
             }
         };
         Ok(&mut self.renderer.insert(entry).1)
+    }
+
+    fn capture_png(
+        &mut self,
+        preference: RenderPreference,
+        mut draw: impl FnMut(&mut CaptureRenderer) -> Result<Vec<u8>, CaptureError>,
+    ) -> Result<Vec<u8>, String> {
+        let result = match draw(self.ensure_renderer(preference)?) {
+            Err(error @ CaptureError::Gpu(RenderError::DeviceLost(_))) => {
+                tracing::warn!(%error, "Capture lost its GPU device; rebuilding the renderer");
+                self.renderer = None;
+                draw(self.ensure_renderer(preference)?)
+            }
+            result => result,
+        };
+        if matches!(result, Err(CaptureError::Gpu(RenderError::DeviceLost(_)))) {
+            self.renderer = None;
+        }
+        result.map_err(|error| error.to_string())
     }
 
     fn render_level(&mut self, app: &mut App, args: RenderLevelArgs) -> Result<Value, String> {
@@ -265,19 +285,18 @@ impl RpcDispatcher {
                 {
                     preference = RenderPreference::Basic;
                 }
+                let png = self.capture_png(preference, |renderer| {
+                    with_current_frame(&mut app.world, |frame, fonts| {
+                        renderer.render_to_png_bytes(frame, fonts)
+                    })
+                })?;
+                let renderer = self.ensure_renderer(preference)?;
+                let (width, height) = renderer.dimensions();
                 if is_headless {
-                    let info = self.ensure_renderer(preference)?.info();
-                    app.world.insert_resource(info);
+                    app.world.insert_resource(renderer.info());
+                    app.world.insert_resource(renderer.frame_stats());
                     self.owns_render_info = true;
                 }
-                let renderer = self.ensure_renderer(preference)?;
-                let png = with_current_frame(&mut app.world, |frame, fonts| {
-                    renderer.render_to_png_bytes(frame, fonts)
-                })?;
-                if is_headless {
-                    app.world.insert_resource(renderer.frame_stats());
-                }
-                let (width, height) = renderer.dimensions();
                 let out_path = self
                     .project
                     .save_capture(&args.file_name, &png)
@@ -407,6 +426,46 @@ mod tests {
             .dispatch(&mut app, "render.stats", json!({}))
             .expect("the active stats");
         assert_eq!(result, serde_json::to_value(stats).expect("stats JSON"));
+    }
+
+    #[test]
+    fn capture_retries_after_loss_and_drops_a_lost_replacement() {
+        use phi_render::{with_current_frame, RenderPreference};
+        use phi_render_wgpu::RenderError;
+
+        use super::CaptureError;
+
+        let mut app = App::new();
+        let mut dispatcher = dispatcher();
+        let mut attempts = 0;
+        let png = dispatcher
+            .capture_png(RenderPreference::Auto, |renderer| {
+                attempts += 1;
+                if attempts == 1 {
+                    return Err(CaptureError::Gpu(RenderError::DeviceLost(
+                        "device reset".to_string(),
+                    )));
+                }
+                with_current_frame(&mut app.world, |frame, fonts| {
+                    renderer.render_to_png_bytes(frame, fonts)
+                })
+            })
+            .expect("the replacement renderer captures a PNG");
+        assert_eq!(attempts, 2);
+        assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+
+        let mut attempts = 0;
+        let error = dispatcher
+            .capture_png(RenderPreference::Auto, |_| {
+                attempts += 1;
+                Err(CaptureError::Gpu(RenderError::DeviceLost(
+                    "second reset".to_string(),
+                )))
+            })
+            .expect_err("a capture can only retry once");
+        assert_eq!(attempts, 2);
+        assert!(error.contains("second reset"), "{error}");
+        assert!(dispatcher.renderer.is_none(), "a lost renderer was cached");
     }
 
     #[test]

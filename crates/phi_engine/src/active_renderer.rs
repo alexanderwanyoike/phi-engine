@@ -20,6 +20,22 @@ pub(crate) enum ActiveRenderer {
 }
 
 impl ActiveRenderer {
+    pub(crate) fn present_frame_timed(
+        &mut self,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
+    ) -> Result<(FramePresentation, Duration), HostError> {
+        match self {
+            Self::Gpu(renderer) => renderer
+                .present_frame_timed(frame, fonts)
+                .map_err(Into::into),
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Cpu(renderer) => renderer
+                .present_frame_timed(frame, fonts)
+                .map_err(Into::into),
+        }
+    }
+
     pub(crate) fn record_frame_timing(&mut self, interval: Duration, cpu_time: Duration) {
         match self {
             Self::Gpu(renderer) => renderer.record_frame_timing(interval, cpu_time),
@@ -74,11 +90,8 @@ impl FrameRenderer for ActiveRenderer {
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
     ) -> Result<FramePresentation, Self::Error> {
-        match self {
-            Self::Gpu(renderer) => renderer.present_frame(frame, fonts).map_err(Into::into),
-            #[cfg(not(target_arch = "wasm32"))]
-            Self::Cpu(renderer) => renderer.render(frame, fonts).map_err(Into::into),
-        }
+        self.present_frame_timed(frame, fonts)
+            .map(|(presentation, _)| presentation)
     }
 
     fn capture(
