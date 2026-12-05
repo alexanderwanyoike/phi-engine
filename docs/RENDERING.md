@@ -326,12 +326,38 @@ window_mode = "borderless" # windowed, borderless or fullscreen
 ```
 
 - **Where the settings come from**: first the `[display]` table of `phi.toml`. Then the settings file of the player replaces each value that the file has. While the game runs, `render.set_display` of RPC (`render_set_display` in MCP, `phi rpc vsync <on|off>` and `phi rpc frame-limit <n>`) changes each value that it has. `phi rpc window-mode <windowed|borderless|fullscreen>` changes the window mode. The window host applies a change at the start of the next frame, and the window mode also when the window opens.
-- **Settings file of the player**: `phi/games/<game name>/settings.toml` in the configuration folder of the user that `etcetera` (MIT or Apache 2.0) gives: `$XDG_CONFIG_HOME` or `~/.config` on Linux, `~/Library/Preferences` on macOS and `%APPDATA%` on Windows. The game logs the path when its window opens. The file has the same `[display]` table as `phi.toml`. A missing file changes no settings. An unknown name or a wrong value stops the game with the path of the file. In the folder name, each character of the game name other than a letter, a digit, a space, `-` and `_` becomes `_`.
+- **Settings file of the player**: `phi/games/<game name>/settings.toml` in the configuration folder of the user that `etcetera` (MIT or Apache 2.0) gives: `$XDG_CONFIG_HOME` or `~/.config` on Linux, `~/Library/Preferences` on macOS and `%APPDATA%` on Windows. The game logs the path when its window opens. The file can have the `[display]` and `[graphics]` tables of `phi.toml`. A missing file changes no settings. An unknown name or a wrong value stops the game with the path of the file. In the folder name, each character of the game name other than a letter, a digit, a space, `-` and `_` becomes `_`.
 - **Frame limit**: before each frame, the window host waits until the planned start of the frame. The operating system can wake a sleeping thread more than 1 ms late, and up to 16 ms late on Windows. Thus `spin_sleep` (Apache 2.0) sleeps for most of the wait and spins for the last part. A frame that starts late by less than one interval keeps the plan, so the next frame is shorter and the rate stays at the limit. A frame that starts later than that makes a new plan, so the frames after a long frame, such as a scene load, do not run at once. With vsync on, the display rate is also a limit.
 - **Exclusive fullscreen**: the mode of the display has the size and the refresh rate of the display now, and of those the mode with the most bits for each pixel. Bevy chooses the current video mode in the same way. If the display has no such mode, and on Wayland, where winit ignores exclusive fullscreen, the window uses borderless fullscreen and logs this. The match must be exact, so a Retina Mac, where the list of modes often has no HiDPI mode, and a turned display on X11, where the width and the height can change places, can also get borderless fullscreen.
 - **Window mode at start**: a window for `"borderless"` or `"fullscreen"` opens as borderless fullscreen, so the player sees no window first. Exclusive fullscreen comes after the window opens, because it needs the display of the window.
 - **A change from the system**: when the system or the player changes the fullscreen state, for example with the green button of macOS or a key of the window manager, the host puts the new mode in `DisplaySettings` (`window_mode_now.rs`). A window that the system made fullscreen is `"borderless"`. Thus RPC gives the real mode, and a later change back works. winit 0.30 does not see a change of the window manager on X11, so there the setting keeps the old mode.
 - **Browser**: a page ignores the display settings, because the browser gives each frame (`requestAnimationFrame`) and a page can go fullscreen only after an action of the player.
+
+## Graphics Settings
+
+The `GraphicsSettings` resource sets the requested render effect quality. The renderer receives it in `FrameDesc`. The defaults are:
+
+```toml
+[graphics]
+msaa = 4
+fxaa = false
+shadow_quality = "high"
+shadow_atlas_size = 0
+max_shadowed_point_lights = 0
+max_shadowed_spot_lights = 0
+ambient_occlusion = "high"
+```
+
+- `msaa`: 1 or 4 samples.
+- `shadow_quality`: `off`, `low` or `high`.
+- `shadow_atlas_size` and the two light limits: the atlas accepts 0 or a power of two from 256 to 4096 pixels. Each light limit accepts 0 through 8. Zero selects the default for the rendering level. The rendering level can limit both requests further.
+- `ambient_occlusion`: `off`, `low`, `medium`, `high` or `ultra`.
+
+The game sets its defaults in `phi.toml`. The desktop player can override each value in the `[graphics]` table of the same player settings file as the display settings. A bad value in the player settings file stops the game and gives the path of the file. A browser reads only the graphics settings in `phi.toml`, not the player file or RPC. The RPC methods do not write to either file.
+
+Use `phi rpc graphics` to read the values of a running game, or `phi rpc set-graphics '{"fxaa":true}'` to change one. The corresponding RPC methods are `render.graphics` and `render.set_graphics`. An invalid update leaves all settings unchanged.
+
+No render effect uses the new settings yet. Full, Standard and Basic draw as before.
 
 ## High-Density Displays
 
@@ -390,30 +416,3 @@ Full writes linear HDR light into its scene buffer before the bloom and color-gr
 3. **Future — Optional `RayTracingPlugin`**:
    * `wgpu` is actively expanding hardware ray-tracing support (BLAS/TLAS acceleration structures + WGSL ray queries across Vulkan `VK_KHR_ray_query`, DXR, and Metal RT).
    * A future `RayTracingPlugin` can run a ray-traced shadows/reflections/GI pass (or a cross-platform compute SDF raymarcher for WebGPU/potato GPUs) and write directly into the same `Rgba16Float` HDR target — so ray-traced bounce light and reflections automatically feed into our existing bloom and color-grading passes!
-
-
-## Graphics Settings
-
-The `GraphicsSettings` resource sets the requested render effect quality. The renderer receives it in `FrameDesc`. The defaults are:
-
-```toml
-[graphics]
-msaa = 4
-fxaa = false
-shadow_quality = "high"
-shadow_atlas_size = 0
-max_shadowed_point_lights = 0
-max_shadowed_spot_lights = 0
-ambient_occlusion = "high"
-```
-
-- `msaa`: 1 or 4 samples.
-- `shadow_quality`: `off`, `low` or `high`.
-- `shadow_atlas_size` and the two light limits: non-negative integers up to 4,294,967,295. Zero selects the default for the rendering level.
-- `ambient_occlusion`: `off`, `low`, `medium`, `high` or `ultra`.
-
-The game sets its defaults in `phi.toml`. The desktop player can override each value in the `[graphics]` table of the same player settings file as the display settings. The RPC methods do not write to either file.
-
-Use `phi rpc graphics` to read the values of a running game, or `phi rpc set-graphics '{"fxaa":true}'` to change one. The corresponding RPC methods are `render.graphics` and `render.set_graphics`. An invalid update leaves all settings unchanged.
-
-No render effect uses the new settings yet. Full, Standard and Basic draw as before.
