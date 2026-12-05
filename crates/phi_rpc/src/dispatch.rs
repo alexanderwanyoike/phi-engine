@@ -42,6 +42,20 @@ fn object_params(params: Value) -> Value {
     }
 }
 
+fn parse_settings_patch<T: serde::de::DeserializeOwned>(
+    params: Value,
+    name: &str,
+) -> Result<T, String> {
+    let params = object_params(params);
+    let values = params
+        .as_object()
+        .ok_or_else(|| format!("invalid {name} settings: expected an object"))?;
+    if let Some((field, _)) = values.iter().find(|(_, value)| value.is_null()) {
+        return Err(format!("invalid {name} settings: {field} cannot be null"));
+    }
+    serde_json::from_value(params).map_err(|error| format!("invalid {name} settings: {error}"))
+}
+
 /// Stateful dispatcher executing Phi Engine's native JSON-RPC methods against an `App`.
 pub struct RpcDispatcher {
     renderer: Option<(RenderPreference, CaptureRenderer)>,
@@ -257,23 +271,13 @@ impl RpcDispatcher {
                 serde_json::to_value(res).map_err(|e| e.to_string())
             }
             "render.set_display" => {
-                let params = object_params(params);
-                let patch: DisplayPatch = serde_json::from_value(params)
-                    .map_err(|e| format!("invalid display settings: {e}"))?;
+                let patch: DisplayPatch = parse_settings_patch(params, "display")?;
                 let settings = app.world.resource_or_default::<DisplaySettings>();
                 patch.apply(settings);
                 serde_json::to_value(*settings).map_err(|e| e.to_string())
             }
             "render.set_graphics" => {
-                let params = object_params(params);
-                let values = params
-                    .as_object()
-                    .ok_or("invalid graphics settings: expected an object")?;
-                if let Some((name, _)) = values.iter().find(|(_, value)| value.is_null()) {
-                    return Err(format!("invalid graphics settings: {name} cannot be null"));
-                }
-                let patch: GraphicsPatch = serde_json::from_value(params)
-                    .map_err(|error| format!("invalid graphics settings: {error}"))?;
+                let patch: GraphicsPatch = parse_settings_patch(params, "graphics")?;
                 let settings = app.world.resource_or_default::<GraphicsSettings>();
                 patch.apply(settings);
                 serde_json::to_value(*settings).map_err(|error| error.to_string())
