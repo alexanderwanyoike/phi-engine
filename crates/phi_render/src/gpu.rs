@@ -2,7 +2,13 @@
 
 use crate::{RenderCaps, RenderError, RenderLevel};
 
-/// Gives the headless adapter of the process, or `None` if it has no adapter.
+#[derive(Clone)]
+pub(crate) struct HeadlessGpu {
+    pub(crate) instance: wgpu::Instance,
+    pub(crate) adapter: wgpu::Adapter,
+}
+
+/// Gives the shared headless instance and adapter for the requested backends.
 ///
 /// The process chooses it once, and each renderer makes its own device from
 /// it. Separate instances on separate threads crash the Vulkan loader
@@ -11,38 +17,61 @@ use crate::{RenderCaps, RenderError, RenderLevel};
 /// `BadAccess` (see `tests/parallel_renderers.rs`). If the process finds
 /// no adapter, it does not try again.
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn headless_adapter() -> Option<&'static wgpu::Adapter> {
-    static ADAPTER: std::sync::OnceLock<Option<wgpu::Adapter>> = std::sync::OnceLock::new();
-    ADAPTER.get_or_init(choose_headless_adapter).as_ref()
+pub(crate) fn headless_gpu(backends: wgpu::Backends) -> Option<&'static HeadlessGpu> {
+    static PRIMARY: std::sync::OnceLock<Option<HeadlessGpu>> = std::sync::OnceLock::new();
+    static GL: std::sync::OnceLock<Option<HeadlessGpu>> = std::sync::OnceLock::new();
+    if backends.is_empty() {
+        return None;
+    }
+    let cache = if backends.contains(wgpu::Backends::GL) {
+        &GL
+    } else {
+        &PRIMARY
+    };
+    cache.get_or_init(|| choose_headless_gpu(backends)).as_ref()
 }
 
 /// A browser page has one thread, and `wgpu` types are not `Sync` there.
 #[cfg(target_arch = "wasm32")]
-pub(crate) fn headless_adapter() -> Option<&'static wgpu::Adapter> {
+pub(crate) fn headless_gpu(_backends: wgpu::Backends) -> Option<&'static HeadlessGpu> {
     thread_local! {
-        static ADAPTER: &'static Option<wgpu::Adapter> =
-            Box::leak(Box::new(choose_headless_adapter()));
+        static GPU: &'static Option<HeadlessGpu> =
+            Box::leak(Box::new(choose_headless_gpu(wgpu::Backends::all())));
     }
-    ADAPTER.with(|adapter| adapter.as_ref())
+    GPU.with(|gpu| gpu.as_ref())
 }
 
-fn choose_headless_adapter() -> Option<wgpu::Adapter> {
-    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
-    pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+#[cfg(all(test, not(target_arch = "wasm32")))]
+pub(crate) fn headless_adapter(backends: wgpu::Backends) -> Option<&'static wgpu::Adapter> {
+    headless_gpu(backends).map(|gpu| &gpu.adapter)
+}
+
+fn choose_headless_gpu(backends: wgpu::Backends) -> Option<HeadlessGpu> {
+    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+    descriptor.backends = backends;
+    let instance = wgpu::Instance::new(descriptor);
+    let adapter = pollster::block_on(instance.request_adapter(&preferred_adapter_options(None)))
+        .or_else(|_| {
+            pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference: wgpu::PowerPreference::LowPower,
+                compatible_surface: None,
+                force_fallback_adapter: true,
+                apply_limit_buckets: false,
+            }))
+        })
+        .ok()?;
+    Some(HeadlessGpu { instance, adapter })
+}
+
+pub(crate) fn preferred_adapter_options<'surface, 'window>(
+    compatible_surface: Option<&'surface wgpu::Surface<'window>>,
+) -> wgpu::RequestAdapterOptions<'surface, 'window> {
+    wgpu::RequestAdapterOptions {
         power_preference: wgpu::PowerPreference::HighPerformance,
-        compatible_surface: None,
+        compatible_surface,
         force_fallback_adapter: false,
         apply_limit_buckets: false,
-    }))
-    .or_else(|_| {
-        pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::LowPower,
-            compatible_surface: None,
-            force_fallback_adapter: true,
-            apply_limit_buckets: false,
-        }))
-    })
-    .ok()
+    }
 }
 
 /// Logs the GPU that a renderer uses.
@@ -61,6 +90,7 @@ pub(crate) fn device_descriptor(
     label: &'static str,
     caps: &RenderCaps,
 ) -> wgpu::DeviceDescriptor<'static> {
+    tracing::debug!(adapter = %caps.adapter, level = ?caps.level, "Requesting GPU device");
     wgpu::DeviceDescriptor {
         label: Some(label),
         required_features: wgpu::Features::empty(),
@@ -91,6 +121,17 @@ pub(crate) fn required_limits(
 mod tests {
     use super::required_limits;
     use crate::RenderLevel;
+
+    #[test]
+    fn the_primary_adapter_request_prefers_the_high_performance_gpu() {
+        let options = super::preferred_adapter_options(None);
+        assert_eq!(
+            options.power_preference,
+            wgpu::PowerPreference::HighPerformance
+        );
+        assert!(!options.force_fallback_adapter);
+        assert!(!options.apply_limit_buckets);
+    }
 
     #[test]
     fn the_texture_size_limits_come_from_the_adapter() {
