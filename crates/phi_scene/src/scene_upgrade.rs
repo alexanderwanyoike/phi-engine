@@ -1,7 +1,7 @@
 use phi_core::Color;
 use serde_json::{Map, Value};
 
-use crate::{components::default_vignette, Environment};
+use crate::Environment;
 
 /// The version of the scene files that this version of Phi reads and writes.
 pub(crate) const SCENE_VERSION: u32 = 4;
@@ -79,7 +79,7 @@ fn version_2_to_3(scene: &mut Map<String, Value>) {
 fn version_3_to_4(scene: &mut Map<String, Value>) {
     if let Some(Value::Object(post)) = scene.get_mut("post_process") {
         post.entry("vignette")
-            .or_insert_with(|| Value::from(default_vignette()));
+            .or_insert_with(|| Value::from(0.14_f32));
     }
     scene.insert("version".to_owned(), Value::from(4_u32));
 }
