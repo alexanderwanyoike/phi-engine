@@ -1,5 +1,5 @@
 use crate::engine_shaders::EngineShaders;
-use phi_ui::{UiDrawList, UiFonts};
+use phi_ui::UiFonts;
 
 use crate::ui_screen_uniform::UiScreenUniform;
 use crate::ui_shape_instance::UiShapeInstance;
@@ -123,15 +123,14 @@ impl UiPass {
         fonts: Option<&mut UiFonts>,
         target: UiTarget<'_>,
     ) -> Result<(), UiTextError> {
-        let draw_list = &ui.draw_list;
         let prepared = match fonts {
             Some(fonts) => self.text.prepare(device, queue, ui, fonts, target.size),
-            None if draw_list.layers.iter().any(|layer| !layer.texts.is_empty()) => {
+            None if ui.layers().any(|(layer, _)| !layer.texts.is_empty()) => {
                 Err(UiTextError::NoFonts)
             }
             None => Ok(()),
         };
-        let drawn = self.draw(device, queue, encoder, draw_list, target);
+        let drawn = self.draw(device, queue, encoder, ui, target);
         self.text.finish_frame();
         prepared.and(drawn.map_err(UiTextError::from))
     }
@@ -141,17 +140,17 @@ impl UiPass {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
-        draw_list: &UiDrawList,
+        ui: &UiFrameDesc,
         target: UiTarget<'_>,
     ) -> Result<(), glyphon::RenderError> {
         let mut shapes = Vec::new();
-        let mut layer_ranges = Vec::with_capacity(draw_list.layers.len());
-        for layer in &draw_list.layers {
+        let mut layer_ranges = Vec::with_capacity(ui.layers().count());
+        for (layer, _) in ui.layers() {
             let start = shapes.len();
             shapes.extend(layer.shapes.iter().map(UiShapeInstance::from));
             layer_ranges.push(start..shapes.len());
         }
-        let has_text = draw_list.layers.iter().any(|layer| !layer.texts.is_empty());
+        let has_text = ui.layers().any(|(layer, _)| !layer.texts.is_empty());
         if shapes.is_empty() && !has_text {
             return Ok(());
         }

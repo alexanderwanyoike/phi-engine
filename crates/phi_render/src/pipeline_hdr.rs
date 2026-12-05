@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 
 use crate::engine_shaders::EngineShaders;
-use crate::{FrameStats, RenderError, RenderLevel};
+use crate::{RenderError, RenderLevel};
 use bytemuck::{Pod, Zeroable};
 use phi_ui::{UiFonts, UiStatus};
 use wgpu::util::DeviceExt;
@@ -611,7 +611,7 @@ impl HdrPipeline {
     }
 
     /// The number of pipeline creations observed after warm-up.
-    pub fn frame_stats(&self) -> FrameStats {
+    pub(crate) fn pipelines_made_during_play(&self) -> u64 {
         // Hold the lock during the HAL read so concurrent callers cannot reorder samples.
         let mut counts = self.pipeline_counts.lock().expect("pipeline counter lock");
         let (previous_live, created) = &mut *counts;
@@ -625,9 +625,7 @@ impl HdrPipeline {
             *created = created.saturating_add(increase);
         }
         *previous_live = live;
-        FrameStats {
-            pipelines_made_during_play: *created,
-        }
+        *created
     }
 
     /// The text error of the last frame, if the interface pass could not draw all its text.
