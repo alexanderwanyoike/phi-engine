@@ -1,14 +1,5 @@
-struct CameraUniform {
-    view_pos: vec2<f32>,
-    half_size: vec2<f32>,
-    time: f32,
-    _pad0: f32,
-    _pad1: f32,
-    _pad2: f32,
-};
-
-@group(0) @binding(0)
-var<uniform> cam: CameraUniform;
+import super::camera_2d::cam;
+import super::scene_color::scene_color;
 
 struct InstanceIn {
     @location(0) pos_rot_z: vec4<f32>,      // x, y, rotation, z
@@ -115,6 +106,6 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     let base_rgb = in.color.rgb * in.emissive;
     let hot_core = mix(base_rgb, base_rgb * 1.25 + vec3<f32>(0.35) * max(in.emissive - 1.0, 0.0), inner_core * 0.45);
 
-    // Premultiply-friendly output for alpha blending into HDR target
-    return vec4<f32>(hot_core, alpha);
+    // Keep sprite coverage separate from the color on both levels.
+    return scene_color(hot_core, alpha, in.clip_pos.xy);
 }

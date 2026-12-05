@@ -1,3 +1,5 @@
+import super::scene_color::scene_color;
+
 struct SkyUniform {
     zenith: vec4<f32>,
     horizon: vec4<f32>,
@@ -35,5 +37,5 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
 
     let band = exp(-abs(in.uv.y - 0.52) * 7.5);
     col += sky.horizon_glow.rgb * band;
-    return vec4<f32>(col, 1.0);
+    return scene_color(col, 1.0, in.pos.xy);
 }

@@ -1,6 +1,5 @@
-//! Cross-platform `wgpu` 2D + 3D HDR rendering pipeline with physically-based 5-level
-//! mip-chain bloom, ACES filmic tonemapping, vibrance/saturation grading, interface elements,
-//! and headless PNG capture.
+//! Cross-platform `wgpu` renderer for 2D and 3D scenes with Full HDR and Standard forward paths,
+//! bloom, ACES filmic tonemapping, color grading, interface elements and headless PNG capture.
 
 mod camera_2d_desc;
 mod camera_3d_desc;
@@ -12,6 +11,7 @@ mod extract;
 mod frame_desc;
 mod frame_limit;
 mod frame_limit_error;
+mod frame_stats;
 mod gpu;
 #[cfg(not(target_arch = "wasm32"))]
 mod gpu_fallback;
@@ -53,6 +53,7 @@ pub use display_settings::DisplaySettings;
 pub use frame_desc::FrameDesc;
 pub use frame_limit::FrameLimit;
 pub use frame_limit_error::FrameLimitError;
+pub use frame_stats::FrameStats;
 pub use headless::HeadlessRenderer;
 pub use light_list::{LightList, MAX_FRAME_POINT_LIGHTS, MAX_MESH_POINT_LIGHTS};
 pub use mesh_instance_desc::MeshInstanceDesc;

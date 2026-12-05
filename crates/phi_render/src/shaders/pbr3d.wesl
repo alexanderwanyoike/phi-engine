@@ -1,3 +1,5 @@
+import super::scene_color::scene_color;
+
 struct PointLightGpu {
     pos_radius: vec4<f32>,    // xyz, radius
     color_intensity: vec4<f32>, // rgb, intensity
@@ -185,5 +187,5 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     let fog_t = 1.0 - exp(-cam_dist * scene.fog_params.x);
     color = mix(color, scene.fog_color.rgb, clamp(fog_t * scene.fog_color.a, 0.0, 1.0));
 
-    return vec4<f32>(max(color, vec3<f32>(0.0)), 1.0);
+    return scene_color(max(color, vec3<f32>(0.0)), 1.0, in.clip_pos.xy);
 }

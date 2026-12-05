@@ -7,7 +7,7 @@ use phi_scene::MeshShape3D;
 use wgpu::util::DeviceExt;
 
 use crate::mesh_gen::{generate_primitive, Vertex3D};
-use crate::pipeline_hdr::HDR_FORMAT;
+use crate::pipeline_hdr::scene_bind_groups;
 use crate::{FrameDesc, LightList, MAX_FRAME_POINT_LIGHTS, MAX_MESH_POINT_LIGHTS};
 
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
@@ -66,7 +66,7 @@ struct GpuMesh {
     index_count: u32,
 }
 
-/// 3D Forward+ PBR pass rendering into the shared `Rgba16Float` HDR target and depth buffer.
+/// Forward PBR pass for both GPU levels.
 pub struct Pass3D {
     sky_buf: wgpu::Buffer,
     sky_bg: wgpu::BindGroup,
@@ -81,7 +81,12 @@ pub struct Pass3D {
 }
 
 impl Pass3D {
-    pub fn new(device: &wgpu::Device, shaders: &EngineShaders) -> Self {
+    pub fn new(
+        device: &wgpu::Device,
+        shaders: &EngineShaders,
+        scene_format: wgpu::TextureFormat,
+        forward_bgl: Option<&wgpu::BindGroupLayout>,
+    ) -> Self {
         let sky_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("phi_sky3d_buf"),
             size: std::mem::size_of::<SkyUniform>() as u64,
@@ -119,7 +124,7 @@ impl Pass3D {
 
         let sky_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_sky3d_layout"),
-            bind_group_layouts: &[Some(&sky_bgl)],
+            bind_group_layouts: &scene_bind_groups(&sky_bgl, forward_bgl),
             immediate_size: 0,
         });
 
@@ -136,7 +141,7 @@ impl Pass3D {
                 module: &sky_shader,
                 entry_point: Some("fs_main"),
                 targets: &[Some(wgpu::ColorTargetState {
-                    format: HDR_FORMAT,
+                    format: scene_format,
                     blend: None,
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
@@ -192,7 +197,7 @@ impl Pass3D {
 
         let pbr_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_pbr3d_layout"),
-            bind_group_layouts: &[Some(&scene_bgl)],
+            bind_group_layouts: &scene_bind_groups(&scene_bgl, forward_bgl),
             immediate_size: 0,
         });
 
@@ -233,7 +238,7 @@ impl Pass3D {
                 module: &pbr_shader,
                 entry_point: Some("fs_main"),
                 targets: &[Some(wgpu::ColorTargetState {
-                    format: HDR_FORMAT,
+                    format: scene_format,
                     blend: None,
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
@@ -304,15 +309,12 @@ impl Pass3D {
         }
     }
 
-    pub fn render(
+    pub fn prepare(
         &self,
-        encoder: &mut wgpu::CommandEncoder,
         queue: &wgpu::Queue,
         frame: &FrameDesc,
-        hdr_view: &wgpu::TextureView,
-        depth_view: &wgpu::TextureView,
         aspect: f32,
-    ) {
+    ) -> Vec<(MeshShape3D, std::ops::Range<u32>)> {
         let cam = &frame.camera_3d;
         let sun = &frame.sun;
         let environment = &frame.environment;
@@ -405,38 +407,29 @@ impl Pass3D {
             queue.write_buffer(&self.instance_buf, 0, bytemuck::cast_slice(&flat_instances));
         }
 
-        let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("phi_3d_pbr_pass"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: hdr_view,
-                depth_slice: None,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: depth_view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: None,
-            }),
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
+        draw_ranges
+    }
 
+    pub fn draw(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        draw_ranges: Vec<(MeshShape3D, std::ops::Range<u32>)>,
+        forward_bg: Option<&wgpu::BindGroup>,
+    ) {
         // Sky dome background
         rpass.set_pipeline(&self.sky_pipeline);
         rpass.set_bind_group(0, &self.sky_bg, &[]);
+        if let Some(bg) = forward_bg {
+            rpass.set_bind_group(1, bg, &[]);
+        }
         rpass.draw(0..3, 0..1);
 
         // Instanced PBR meshes
         rpass.set_pipeline(&self.pbr_pipeline);
         rpass.set_bind_group(0, &self.scene_bg, &[]);
+        if let Some(bg) = forward_bg {
+            rpass.set_bind_group(1, bg, &[]);
+        }
         rpass.set_vertex_buffer(1, self.instance_buf.slice(..));
         for (shape, range) in draw_ranges {
             if let Some(gpu_mesh) = self.meshes.get(&shape) {
