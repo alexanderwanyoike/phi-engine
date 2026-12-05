@@ -8,8 +8,8 @@ use phi_scene::{
 use phi_ui::{UiDrawList, UiFonts, UiLayout, UiViewport};
 
 use crate::{
-    Camera2DDesc, Camera3DDesc, FrameDesc, FrameStats, FrameStatsOverlay, MeshInstanceDesc,
-    PointLightDesc, SpriteDesc, SunDesc, UiFrameDesc,
+    Camera2DDesc, Camera3DDesc, FrameDesc, FrameStats, FrameStatsOverlay, GraphicsSettings,
+    MeshInstanceDesc, PointLightDesc, SpriteDesc, SunDesc, UiFrameDesc,
 };
 
 impl FrameDesc {
@@ -44,6 +44,7 @@ impl FrameDesc {
             sprites: sprites(world),
             ui: ui(world),
             post: resource_or_default::<PostProcessSettings>(world),
+            graphics: resource_or_default::<GraphicsSettings>(world),
             time: world
                 .get_resource::<Time>()
                 .map_or(0.0, |time| time.elapsed as f32),
