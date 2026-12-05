@@ -640,6 +640,31 @@ mod tests {
     }
 
     #[test]
+    fn malformed_graphics_updates_leave_all_settings_unchanged() {
+        let mut app = App::new();
+        let mut rpc = dispatcher();
+        let before = rpc
+            .dispatch(&mut app, "render.set_graphics", json!({ "fxaa": true }))
+            .unwrap();
+
+        for patch in [
+            json!({ "fxaa": false, "msaa": null }),
+            json!([1, false, "low", 0, 0, 0, "off"]),
+        ] {
+            let error = rpc
+                .dispatch(&mut app, "render.set_graphics", patch.clone())
+                .expect_err("a malformed patch must be rejected");
+            assert!(error.contains("graphics"), "{error}");
+            assert_eq!(
+                rpc.dispatch(&mut app, "render.graphics", json!({}))
+                    .unwrap(),
+                before,
+                "patch {patch} changed the settings"
+            );
+        }
+    }
+
+    #[test]
     fn set_display_changes_the_display_settings_of_the_running_game() {
         let mut app = App::new();
         app.world.insert_resource(DisplaySettings::default());
