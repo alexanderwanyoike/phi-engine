@@ -1,7 +1,6 @@
 use crate::engine_shaders::EngineShaders;
 use phi_ui::{UiDrawList, UiFonts};
 
-use crate::pipeline_catalog::{PipelineCatalog, PipelinePass};
 use crate::ui_screen_uniform::UiScreenUniform;
 use crate::ui_shape_instance::UiShapeInstance;
 use crate::ui_target::UiTarget;
@@ -26,7 +25,6 @@ impl UiPass {
         queue: &wgpu::Queue,
         output_format: wgpu::TextureFormat,
         shaders: &EngineShaders,
-        catalog: &mut PipelineCatalog,
     ) -> Self {
         let screen_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("phi_ui_screen"),
@@ -65,39 +63,35 @@ impl UiPass {
             bind_group_layouts: &[Some(&screen_bgl)],
             immediate_size: 0,
         });
-        let pipeline = catalog.render_pipeline(
-            PipelinePass::UiShapes,
-            device,
-            &wgpu::RenderPipelineDescriptor {
-                label: Some("phi_ui_shapes_pipeline"),
-                layout: Some(&layout),
-                vertex: wgpu::VertexState {
-                    module: &shader,
-                    entry_point: Some("vs_main"),
-                    buffers: &[Some(wgpu::VertexBufferLayout {
-                        array_stride: std::mem::size_of::<UiShapeInstance>() as wgpu::BufferAddress,
-                        step_mode: wgpu::VertexStepMode::Instance,
-                        attributes: &UiShapeInstance::ATTRIBUTES,
-                    })],
-                    compilation_options: Default::default(),
-                },
-                fragment: Some(wgpu::FragmentState {
-                    module: &shader,
-                    entry_point: Some("fs_main"),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: output_format,
-                        blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                    compilation_options: Default::default(),
-                }),
-                primitive: wgpu::PrimitiveState::default(),
-                depth_stencil: None,
-                multisample: wgpu::MultisampleState::default(),
-                multiview_mask: None,
-                cache: None,
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("phi_ui_shapes_pipeline"),
+            layout: Some(&layout),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs_main"),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<UiShapeInstance>() as wgpu::BufferAddress,
+                    step_mode: wgpu::VertexStepMode::Instance,
+                    attributes: &UiShapeInstance::ATTRIBUTES,
+                })],
+                compilation_options: Default::default(),
             },
-        );
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs_main"),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: output_format,
+                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+                compilation_options: Default::default(),
+            }),
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
 
         Self {
             pipeline,

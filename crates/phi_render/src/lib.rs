@@ -20,7 +20,6 @@ mod light_list;
 mod mesh_gen;
 mod mesh_instance_desc;
 mod pass_3d;
-mod pipeline_catalog;
 mod pipeline_hdr;
 mod png_file;
 mod point_light_desc;
