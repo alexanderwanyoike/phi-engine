@@ -40,3 +40,25 @@ fn the_half_size_scene_draws_a_sprite_and_bloom_at_output_size() {
     assert_eq!(renderer.stats().level, RenderLevel::Basic);
     assert_eq!(renderer.stats().pipelines_made_during_play, 0);
 }
+
+#[test]
+fn a_legacy_camera_flag_does_not_draw_game_content() {
+    let mut world = World::new();
+    world.insert_resource(Camera2D {
+        show_grid: false,
+        clear_color: Color::BLACK,
+        ..Default::default()
+    });
+    let mut frame = FrameDesc::extract(&world);
+    frame.post.bloom_enabled = false;
+    let mut renderer = CpuRenderer::new(80, 64).expect("CPU renderer");
+    renderer.render(&frame, None).expect("plain scene");
+    let plain = renderer.rgba().to_vec();
+
+    frame.camera_2d.show_grid = true;
+    renderer.render(&frame, None).expect("legacy flag scene");
+    assert!(
+        renderer.rgba() == plain,
+        "the camera flag inserted a grid that the game did not supply"
+    );
+}
