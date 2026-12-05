@@ -138,8 +138,14 @@
   gap: 20px;
 }
 
-.home .vp-doc .game-poster .action-primary {
-  justify-self: start;
+.home .game-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+}
+
+.home .vp-doc .game-actions :is(.action-primary, .action-secondary) {
   border: 0;
   font: inherit;
   font-weight: 600;

@@ -17,8 +17,8 @@ pub struct FrameDesc {
     pub point_lights: Vec<PointLightDesc>,
     /// The visible meshes that have a position, in the order of the world.
     pub meshes: Vec<MeshInstanceDesc>,
-    /// The visible sprites, from the lowest `z` to the highest. The renderer draws them in
-    /// this order.
+    /// The visible sprites, from the lowest `z` to the highest, then by entity ID.
+    /// The renderer draws them in this order.
     pub sprites: Vec<SpriteDesc>,
     pub ui: UiFrameDesc,
     pub post: PostProcessSettings,

@@ -1,4 +1,3 @@
-use std::cmp::Ordering;
 use std::sync::Arc;
 
 use phi_core::{Time, Transform2D, Transform3D, World};
@@ -90,28 +89,31 @@ fn meshes(world: &World) -> Vec<MeshInstanceDesc> {
 }
 
 fn sprites(world: &World) -> Vec<SpriteDesc> {
-    let mut sprites: Vec<SpriteDesc> = world
+    let mut sprites: Vec<_> = world
         .query::<Sprite2D>()
         .into_iter()
         .filter(|(_, sprite)| sprite.visible)
         .filter_map(|(entity, sprite)| {
             let transform = world.get_component::<Transform2D>(entity)?;
-            Some(SpriteDesc {
-                transform: *transform,
-                shape: sprite.shape,
-                color: sprite.color,
-                emissive: sprite.emissive,
-            })
+            Some((
+                entity.to_u64(),
+                SpriteDesc {
+                    transform: *transform,
+                    shape: sprite.shape,
+                    color: sprite.color,
+                    emissive: sprite.emissive,
+                },
+            ))
         })
         .collect();
-    // A stable sort keeps the order of the world for sprites with the same z.
-    sprites.sort_by(|a, b| {
-        a.transform
-            .z
-            .partial_cmp(&b.transform.z)
-            .unwrap_or(Ordering::Equal)
+    sprites.sort_unstable_by(|(a_id, a), (b_id, b)| {
+        let a_z = a.transform.z;
+        let b_z = b.transform.z;
+        a_z.partial_cmp(&b_z)
+            .unwrap_or_else(|| a_z.total_cmp(&b_z))
+            .then_with(|| a_id.cmp(b_id))
     });
-    sprites
+    sprites.into_iter().map(|(_, sprite)| sprite).collect()
 }
 
 fn ui(world: &World) -> UiFrameDesc {

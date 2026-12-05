@@ -91,3 +91,46 @@ test('one Play opens Lampwarden in a frame with the focus, and the game starts i
   await expect(game.locator('canvas')).not.toBeFocused();
   await expect(frame).not.toBeFocused();
 });
+
+test('a Linux player can enable WebGPU from the home page', async ({ page }) => {
+  await countSteps(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (X11; Linux x86_64)' });
+    const globals = globalThis as unknown as { webGpuProbes: number };
+    globals.webGpuProbes = 0;
+    Object.defineProperty(navigator, 'gpu', {
+      value: {
+        requestAdapter: () => {
+          globals.webGpuProbes += 1;
+          return Promise.resolve(null);
+        },
+      },
+    });
+  });
+  await page.goto('.');
+
+  const settings = page.getByRole('button', { name: 'Controls and settings' });
+  await expect(settings).toBeVisible();
+  await settings.click();
+  const frame = gameFrame(page);
+  await expect(frame).toBeFocused();
+  await expect(frame).toHaveAttribute('src', GAME_PATH);
+
+  const webGpu = frame.contentFrame().getByRole('checkbox', { name: 'Enable WebGPU' });
+  await expect(webGpu).toBeVisible();
+  await expect(webGpu).not.toBeChecked();
+  await webGpu.check();
+
+  await page.reload();
+  await settings.click();
+  await expect(webGpu).toBeChecked();
+
+  await page.reload();
+  await playButton(page).click();
+  await expect(frame).toHaveAttribute('src', `${GAME_PATH}?play`);
+  await expect.poll(() => gameSteps(page), { timeout: 30_000 }).toBeGreaterThan(1);
+  const probes = await page
+    .frame({ url: (url) => url.pathname === GAME_PATH })
+    ?.evaluate(() => (globalThis as unknown as { webGpuProbes: number }).webGpuProbes);
+  expect(probes).toBe(1);
+});

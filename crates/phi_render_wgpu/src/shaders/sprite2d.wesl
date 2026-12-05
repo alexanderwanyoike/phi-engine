@@ -1,6 +1,9 @@
 import super::camera_2d::cam;
 import super::scene_color::scene_color;
 
+@id(0) override hot_core_scale: f32;
+@id(1) override hot_core_emissive_boost: f32;
+
 struct InstanceIn {
     @location(0) pos_rot_z: vec4<f32>,      // x, y, rotation, z
     @location(1) scale_shape_em: vec4<f32>, // scale_x, scale_y, shape_id, emissive
@@ -104,7 +107,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     // Hot luminous inner core so emissive neon shapes pop like real light tubes
     let inner_core = smoothstep(0.0, -0.38, d);
     let base_rgb = in.color.rgb * in.emissive;
-    let hot_core = mix(base_rgb, base_rgb * 1.25 + vec3<f32>(0.35) * max(in.emissive - 1.0, 0.0), inner_core * 0.45);
+    let hot_core = mix(base_rgb, base_rgb * hot_core_scale + vec3<f32>(hot_core_emissive_boost) * max(in.emissive - 1.0, 0.0), inner_core * 0.45);
 
     // Keep sprite coverage separate from the color on both levels.
     return scene_color(hot_core, alpha, in.clip_pos.xy);
