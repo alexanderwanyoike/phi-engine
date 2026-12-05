@@ -86,25 +86,54 @@ fn vs_main(v: VertexIn, inst: InstanceIn) -> VertexOut {
 
 const PI: f32 = 3.14159265;
 
-fn distribution_ggx(n_dot_h: f32, roughness: f32) -> f32 {
-    let a = roughness * roughness;
-    let a2 = a * a;
-    let denom = n_dot_h * n_dot_h * (a2 - 1.0) + 1.0;
-    return a2 / max(PI * denom * denom, 0.0001);
+// Bevy 0.18.1, pbr_lighting.wgsl (MIT or Apache 2.0). These Filament-based
+// functions use alpha roughness, not the material's perceptual roughness.
+// Fd_Burley takes scalar arguments instead of Bevy's lighting structures.
+// See THIRD_PARTY.md.
+fn D_GGX(roughness: f32, NdotH: f32) -> f32 {
+    let oneMinusNdotHSquared = 1.0 - NdotH * NdotH;
+    let a = NdotH * roughness;
+    let k = roughness / (oneMinusNdotHSquared + a * a);
+    let d = k * k * (1.0 / PI);
+    return d;
 }
 
-fn geometry_schlick_ggx(n_dot_v: f32, roughness: f32) -> f32 {
-    let r = roughness + 1.0;
-    let k = (r * r) / 8.0;
-    return n_dot_v / max(n_dot_v * (1.0 - k) + k, 0.0001);
+
+fn V_SmithGGXCorrelated(roughness: f32, NdotV: f32, NdotL: f32) -> f32 {
+    let a2 = roughness * roughness;
+    let lambdaV = NdotL * sqrt((NdotV - a2 * NdotV) * NdotV + a2);
+    let lambdaL = NdotV * sqrt((NdotL - a2 * NdotL) * NdotL + a2);
+    let v = 0.5 / (lambdaV + lambdaL);
+    return v;
 }
 
-fn geometry_smith(n_dot_v: f32, n_dot_l: f32, roughness: f32) -> f32 {
-    return geometry_schlick_ggx(n_dot_v, roughness) * geometry_schlick_ggx(n_dot_l, roughness);
+
+fn F_Schlick_vec(f0: vec3<f32>, f90: f32, VdotH: f32) -> vec3<f32> {
+    // not using mix to keep the vec3 and float versions identical
+    return f0 + (f90 - f0) * pow(1.0 - VdotH, 5.0);
 }
 
-fn fresnel_schlick(cos_theta: f32, f0: vec3<f32>) -> vec3<f32> {
-    return f0 + (vec3<f32>(1.0) - f0) * pow(clamp(1.0 - cos_theta, 0.0, 1.0), 5.0);
+
+fn F_Schlick(f0: f32, f90: f32, VdotH: f32) -> f32 {
+    // not using mix to keep the vec3 and float versions identical
+    return f0 + (f90 - f0) * pow(1.0 - VdotH, 5.0);
+}
+
+
+fn perceptualRoughnessToRoughness(perceptualRoughness: f32) -> f32 {
+    // clamp perceptual roughness to prevent precision problems
+    // According to Filament design 0.089 is recommended for mobile
+    // Filament uses 0.045 for non-mobile
+    let clampedPerceptualRoughness = clamp(perceptualRoughness, 0.089, 1.0);
+    return clampedPerceptualRoughness * clampedPerceptualRoughness;
+}
+
+
+fn Fd_Burley(roughness: f32, NdotV: f32, NdotL: f32, LdotH: f32) -> f32 {
+    let f90 = 0.5 + 2.0 * roughness * LdotH * LdotH;
+    let lightScatter = F_Schlick(1.0, f90, NdotL);
+    let viewScatter = F_Schlick(1.0, f90, NdotV);
+    return lightScatter * viewScatter * (1.0 / PI);
 }
 
 fn eval_pbr_light(
@@ -117,22 +146,24 @@ fn eval_pbr_light(
     roughness: f32,
     f0: vec3<f32>,
 ) -> vec3<f32> {
-    let n_dot_l = max(dot(n, l), 0.0);
+    let n_dot_l = clamp(dot(n, l), 0.0, 1.0);
     if (n_dot_l <= 0.0001) {
         return vec3<f32>(0.0);
     }
     let h = normalize(v + l);
-    let n_dot_v = max(dot(n, v), 0.001);
-    let n_dot_h = max(dot(n, h), 0.0);
-    let h_dot_v = max(dot(h, v), 0.0);
+    let n_dot_v = clamp(dot(n, v), 0.0001, 1.0);
+    let n_dot_h = clamp(dot(n, h), 0.0, 1.0);
+    let l_dot_h = clamp(dot(l, h), 0.0, 1.0);
+    let alpha = perceptualRoughnessToRoughness(roughness);
 
-    let ndf = distribution_ggx(n_dot_h, roughness);
-    let g = geometry_smith(n_dot_v, n_dot_l, roughness);
-    let f = fresnel_schlick(h_dot_v, f0);
+    let d = D_GGX(alpha, n_dot_h);
+    let visibility = V_SmithGGXCorrelated(alpha, n_dot_v, n_dot_l);
+    let f90 = clamp(dot(f0, vec3<f32>(50.0 * 0.33)), 0.0, 1.0);
+    let f = F_Schlick_vec(f0, f90, l_dot_h);
 
-    let spec = (ndf * g * f) / max(4.0 * n_dot_v * n_dot_l, 0.001);
-    let k_d = (vec3<f32>(1.0) - f) * (1.0 - metallic);
-    return (k_d * albedo / PI + spec) * radiance * n_dot_l;
+    let spec = d * visibility * f;
+    let diffuse = albedo * (1.0 - metallic) * Fd_Burley(alpha, n_dot_v, n_dot_l, l_dot_h);
+    return (diffuse + spec) * radiance * n_dot_l;
 }
 
 @fragment
@@ -177,7 +208,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     let r_dir = reflect(-v, n);
     let env_t = clamp(r_dir.y * 0.5 + 0.5, 0.0, 1.0);
     let env_spec = mix(scene.ground_ambient.rgb * 1.4, scene.sky_ambient.rgb * 2.2, env_t);
-    let fresnel_env = fresnel_schlick(max(dot(n, v), 0.0), f0);
+    let fresnel_env = F_Schlick_vec(f0, 1.0, clamp(dot(n, v), 0.0, 1.0));
     let ambient_spec = env_spec * fresnel_env * (1.0 - roughness * 0.85);
 
     var color = ambient_diffuse + ambient_spec + lo + in.emissive;
