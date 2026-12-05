@@ -7,7 +7,6 @@ use phi_scene::{Camera2D, PostProcessSettings, Shape2D, Sprite2D};
 fn the_half_size_scene_draws_a_sprite_and_bloom_at_output_size() {
     let mut world = World::new();
     world.insert_resource(Camera2D {
-        show_grid: false,
         clear_color: Color::BLACK,
         ..Default::default()
     });
@@ -42,24 +41,22 @@ fn the_half_size_scene_draws_a_sprite_and_bloom_at_output_size() {
 }
 
 #[test]
-fn a_legacy_camera_flag_does_not_draw_game_content() {
+fn an_empty_scene_draws_only_the_black_background() {
     let mut world = World::new();
     world.insert_resource(Camera2D {
-        show_grid: false,
         clear_color: Color::BLACK,
         ..Default::default()
     });
     let mut frame = FrameDesc::extract(&world);
     frame.post.bloom_enabled = false;
     let mut renderer = CpuRenderer::new(80, 64).expect("CPU renderer");
-    renderer.render(&frame, None).expect("plain scene");
-    let plain = renderer.rgba().to_vec();
-
-    frame.camera_2d.show_grid = true;
-    renderer.render(&frame, None).expect("legacy flag scene");
+    renderer.render(&frame, None).expect("empty scene");
     assert!(
-        renderer.rgba() == plain,
-        "the camera flag inserted a grid that the game did not supply"
+        renderer
+            .rgba()
+            .chunks_exact(4)
+            .all(|pixel| pixel == [0, 0, 0, 255]),
+        "the empty scene must contain only the camera background"
     );
 }
 

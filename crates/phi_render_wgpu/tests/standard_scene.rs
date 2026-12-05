@@ -9,7 +9,6 @@ use phi_scene::{Camera2D, PostProcessSettings, Shape2D, Sprite2D};
 fn standard_draws_a_sprite_and_restores_the_picture_when_bloom_is_disabled() {
     let mut world = World::new();
     world.insert_resource(Camera2D {
-        show_grid: false,
         clear_color: Color::BLACK,
         ..Default::default()
     });
@@ -72,7 +71,6 @@ fn standard_draws_a_sprite_and_restores_the_picture_when_bloom_is_disabled() {
 fn grading_the_black_background_does_not_create_bloom() {
     let mut world = World::new();
     world.insert_resource(Camera2D {
-        show_grid: false,
         clear_color: Color::BLACK,
         ..Default::default()
     });
@@ -108,7 +106,6 @@ fn grading_the_black_background_does_not_create_bloom() {
 fn zero_bloom_intensity_keeps_a_translucent_sprite_unchanged() {
     let mut world = World::new();
     world.insert_resource(Camera2D {
-        show_grid: false,
         clear_color: Color::BLACK,
         ..Default::default()
     });
@@ -149,7 +146,6 @@ fn zero_bloom_intensity_keeps_a_translucent_sprite_unchanged() {
 fn strong_bloom_keeps_a_saturated_red_background_red() {
     let mut world = World::new();
     world.insert_resource(Camera2D {
-        show_grid: false,
         clear_color: Color::rgb(1.0, 0.0, 0.0),
         ..Default::default()
     });

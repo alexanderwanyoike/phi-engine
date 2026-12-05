@@ -1,4 +1,4 @@
-//! Tests how an old scene file gets the environment of version 2.
+//! Tests how old scene files upgrade to the current version.
 
 use phi_core::Color;
 use phi_scene::{Environment, SceneDocument};
@@ -40,7 +40,7 @@ fn a_version_1_scene_moves_its_sky_and_its_ambient_light_into_the_environment() 
     .unwrap();
 
     let (fog_color, fog_density) = version_1_fog();
-    assert_eq!(scene.version, 2);
+    assert_eq!(scene.version, 3);
     assert_eq!(
         scene.environment,
         Environment {
@@ -108,18 +108,18 @@ fn an_exported_scene_loads_again_with_the_same_environment() {
     let text = serde_json::to_string(&scene).unwrap();
     let loaded: SceneDocument = serde_json::from_str(&text).unwrap();
 
-    assert_eq!(loaded.version, 2);
+    assert_eq!(loaded.version, 3);
     assert_eq!(loaded.environment, scene.environment);
 }
 
 #[test]
 fn a_scene_from_a_later_version_of_phi_is_an_error() {
-    let error = serde_json::from_str::<SceneDocument>(r#"{ "version": 3 }"#)
+    let error = serde_json::from_str::<SceneDocument>(r#"{ "version": 4 }"#)
         .unwrap_err()
         .to_string();
 
     assert!(
-        error.contains("version 3") && error.contains("version 2"),
+        error.contains("version 4") && error.contains("version 3"),
         "{error}"
     );
 }

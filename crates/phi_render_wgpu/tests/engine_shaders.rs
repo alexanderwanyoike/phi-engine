@@ -5,16 +5,18 @@ use wgpu::naga;
 #[test]
 fn engine_shader_variants_are_valid_wgsl() {
     let output = env!("OUT_DIR");
-    for shader in [
-        "bloom",
-        "grid",
-        "pbr3d",
-        "postprocess",
-        "sky3d",
-        "sprite2d",
-        "ui_shapes",
-    ] {
-        for level in ["full", "standard"] {
+    for level in ["full", "standard"] {
+        for shader in [
+            "bloom",
+            "pbr3d",
+            "postprocess",
+            "sky3d",
+            "sprite2d",
+            "ui_shapes",
+        ]
+        .into_iter()
+        .chain((level == "standard").then_some("background2d"))
+        {
             let path = Path::new(output).join(format!("{shader}-{level}.wgsl"));
             let source = fs::read_to_string(&path)
                 .unwrap_or_else(|error| panic!("{}: {error}", path.display()));

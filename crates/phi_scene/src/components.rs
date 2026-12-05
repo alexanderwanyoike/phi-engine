@@ -131,8 +131,6 @@ pub struct Camera2D {
     /// Half-height of the visible world in world units.
     pub half_height: f32,
     pub clear_color: Color,
-    /// Show the procedural neon arena grid behind 2D sprites.
-    pub show_grid: bool,
 }
 
 impl Default for Camera2D {
@@ -141,7 +139,6 @@ impl Default for Camera2D {
             position: Vec2::ZERO,
             half_height: 12.0,
             clear_color: Color::DEEP_VOID,
-            show_grid: true,
         }
     }
 }

@@ -5,17 +5,19 @@ fn main() -> Result<(), Box<dyn Error>> {
     let output = std::env::var("OUT_DIR")?;
     println!("cargo:rerun-if-changed={}", shaders.display());
 
-    for shader in [
-        "bloom",
-        "grid",
-        "pbr3d",
-        "postprocess",
-        "sky3d",
-        "sprite2d",
-        "ui_shapes",
-    ] {
-        let source = shaders.join(format!("{shader}.wesl"));
-        for (level, full) in [("full", true), ("standard", false)] {
+    for (level, full) in [("full", true), ("standard", false)] {
+        for shader in [
+            "bloom",
+            "pbr3d",
+            "postprocess",
+            "sky3d",
+            "sprite2d",
+            "ui_shapes",
+        ]
+        .into_iter()
+        .chain((!full).then_some("background2d"))
+        {
+            let source = shaders.join(format!("{shader}.wesl"));
             let name = format!("{shader}-{level}.wgsl");
             let mut compiler = wesl::Compiler::default();
             compiler.options.features.set("full_level", full);

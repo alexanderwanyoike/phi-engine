@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 use crate::Environment;
 
 /// The version of the scene files that this version of Phi reads and writes.
-pub(crate) const SCENE_VERSION: u32 = 2;
+pub(crate) const SCENE_VERSION: u32 = 3;
 
 /// The look of each version 1 scene: the sky and the ambient light that a scene with no values
 /// got, and the glow and the fog that the shaders added to each scene.
@@ -36,6 +36,9 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
     if version < 2 {
         version_1_to_2(scene);
     }
+    if version < 3 {
+        version_2_to_3(scene);
+    }
     Ok(())
 }
 
@@ -59,6 +62,14 @@ fn version_1_to_2(scene: &mut Map<String, Value>) {
     }
     scene.insert("environment".to_owned(), Value::Object(environment));
     scene.insert("version".to_owned(), Value::from(2_u32));
+}
+
+/// Version 3 removes the camera's procedural arena grid. Games supply their own grid.
+fn version_2_to_3(scene: &mut Map<String, Value>) {
+    if let Some(Value::Object(camera)) = scene.get_mut("camera2d") {
+        camera.remove("show_grid");
+    }
+    scene.insert("version".to_owned(), Value::from(3_u32));
 }
 
 #[cfg(test)]

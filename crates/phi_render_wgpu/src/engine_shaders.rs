@@ -5,7 +5,7 @@ use crate::RenderError;
 pub(crate) struct EngineShaders {
     pub(crate) level: RenderLevel,
     pub(crate) bloom: &'static str,
-    pub(crate) grid: &'static str,
+    pub(crate) background2d: Option<&'static str>,
     pub(crate) pbr3d: &'static str,
     pub(crate) postprocess: &'static str,
     pub(crate) sky3d: &'static str,
@@ -17,7 +17,7 @@ impl EngineShaders {
     const FULL: Self = Self {
         level: RenderLevel::Full,
         bloom: include_str!(concat!(env!("OUT_DIR"), "/bloom-full.wgsl")),
-        grid: include_str!(concat!(env!("OUT_DIR"), "/grid-full.wgsl")),
+        background2d: None,
         pbr3d: include_str!(concat!(env!("OUT_DIR"), "/pbr3d-full.wgsl")),
         postprocess: include_str!(concat!(env!("OUT_DIR"), "/postprocess-full.wgsl")),
         sky3d: include_str!(concat!(env!("OUT_DIR"), "/sky3d-full.wgsl")),
@@ -27,7 +27,10 @@ impl EngineShaders {
     pub(crate) const STANDARD: Self = Self {
         level: RenderLevel::Standard,
         bloom: include_str!(concat!(env!("OUT_DIR"), "/bloom-standard.wgsl")),
-        grid: include_str!(concat!(env!("OUT_DIR"), "/grid-standard.wgsl")),
+        background2d: Some(include_str!(concat!(
+            env!("OUT_DIR"),
+            "/background2d-standard.wgsl"
+        ))),
         pbr3d: include_str!(concat!(env!("OUT_DIR"), "/pbr3d-standard.wgsl")),
         postprocess: include_str!(concat!(env!("OUT_DIR"), "/postprocess-standard.wgsl")),
         sky3d: include_str!(concat!(env!("OUT_DIR"), "/sky3d-standard.wgsl")),
