@@ -8,7 +8,7 @@ use phi_core::{App, Color, Entity, Tag, Transform2D, Transform3D, Vec2};
 use phi_input::InputPlugin;
 use phi_scene::{
     Material3D, Mesh3D, MeshShape3D, PointLight, ScenePlugin, ScriptAttachment, ScriptComponents,
-    Sprite2D,
+    SpotLight, Sprite2D,
 };
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
@@ -129,6 +129,7 @@ fn fields(app: &App, entity: Entity) -> Vec<f32> {
     let t3 = world.get_component::<Transform3D>(entity).unwrap();
     let m = world.get_component::<Mesh3D>(entity).unwrap();
     let light = world.get_component::<PointLight>(entity).unwrap();
+    let spot = world.get_component::<SpotLight>(entity).unwrap();
     let (rot_x, rot_y, rot_z) = t3.rotation.to_euler(glam::EulerRot::XYZ);
 
     let mut values = vec![t2.position.x, t2.position.y, t2.rotation];
@@ -144,10 +145,18 @@ fn fields(app: &App, entity: Entity) -> Vec<f32> {
     values.push(m.material.emissive_strength);
     values.extend(light.color.to_array());
     values.extend([light.intensity, light.radius]);
+    values.extend(spot.color.to_array());
+    values.extend([
+        spot.intensity,
+        spot.range,
+        spot.inner_angle,
+        spot.outer_angle,
+    ]);
     values.push(s.shape.as_u32() as f32);
     values.push(f32::from(s.visible));
     values.push(m.shape as u8 as f32);
     values.push(f32::from(m.visible));
+    values.push(f32::from(spot.shadows));
     values
 }
 
@@ -162,6 +171,17 @@ fn scripts_send_a_change_to_each_field() {
         Mesh3D::new(MeshShape3D::Cube, Material3D::default()),
     );
     world.insert_component(entity, PointLight::new(Color::WHITE, 1.0, 1.0));
+    world.insert_component(
+        entity,
+        SpotLight {
+            color: Color::WHITE,
+            intensity: 1.0,
+            range: 6.0,
+            inner_angle: 0.25,
+            outer_angle: 0.5,
+            shadows: true,
+        },
+    );
     app.step_frames(1, 1.0 / 60.0);
 
     // Only one field changes in each frame. Thus, a change to a different field cannot send it.
@@ -368,7 +388,6 @@ fn a_script_error_gives_the_message_that_the_script_threw() {
 #[test]
 fn scripts_create_and_change_spot_lights() {
     use phi_core::Name;
-    use phi_scene::SpotLight;
 
     let (mut app, entity) = start_with("spot_light", "SpotChanger");
     app.world.insert_component(entity, Transform3D::default());
