@@ -211,3 +211,33 @@ fn a_version_2_scene_removes_the_enabled_grid() {
 fn a_version_2_scene_removes_the_disabled_grid() {
     assert_legacy_grid_is_removed(false);
 }
+
+#[test]
+fn an_old_scene_keeps_aces_and_a_new_scene_can_choose_its_tonemap() {
+    use phi_scene::PostProcessSettings;
+    use serde_json::{json, to_value};
+
+    let mut post = to_value(PostProcessSettings::default()).unwrap();
+    post.as_object_mut().unwrap().remove("tonemap");
+    let old: SceneDocument = serde_json::from_value(json!({
+        "version": 2, "post_process": post
+    }))
+    .unwrap();
+    assert_eq!(old.version, 3);
+    assert_eq!(to_value(&old).unwrap()["post_process"]["tonemap"], "aces");
+
+    for choice in ["aces", "pbr_neutral", "tony_mc_mapface"] {
+        post["tonemap"] = json!(choice);
+        let scene: SceneDocument = serde_json::from_value(json!({
+            "version": 3, "post_process": post
+        }))
+        .unwrap();
+        assert_eq!(to_value(&scene).unwrap()["post_process"]["tonemap"], choice);
+    }
+
+    post["tonemap"] = json!("unknown");
+    assert!(serde_json::from_value::<SceneDocument>(json!({
+        "version": 3, "post_process": post
+    }))
+    .is_err());
+}
