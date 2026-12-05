@@ -16,13 +16,13 @@ impl FrameRequests {
     }
 
     /// Records whether winit says that the window is visible (`Occluded`).
-    pub(crate) fn set_visible(&mut self, visible: bool, window: &impl RequestFrame) {
-        self.change(window, |frames| frames.occluded = !visible);
+    pub(crate) fn set_visible(&mut self, visible: bool, window: &impl RequestFrame) -> bool {
+        self.change(window, |frames| frames.occluded = !visible)
     }
 
     /// Records the size of the window in pixels. A minimized window can have no size.
-    pub(crate) fn set_size(&mut self, width: u32, height: u32, window: &impl RequestFrame) {
-        self.change(window, |frames| frames.no_size = width == 0 || height == 0);
+    pub(crate) fn set_size(&mut self, width: u32, height: u32, window: &impl RequestFrame) -> bool {
+        self.change(window, |frames| frames.no_size = width == 0 || height == 0)
     }
 
     fn visible(&self) -> bool {
@@ -31,12 +31,14 @@ impl FrameRequests {
 
     /// A window that becomes visible again gets a frame, because the frames stopped while it
     /// was hidden.
-    fn change(&mut self, window: &impl RequestFrame, change: impl FnOnce(&mut Self)) {
+    fn change(&mut self, window: &impl RequestFrame, change: impl FnOnce(&mut Self)) -> bool {
         let was_visible = self.visible();
         change(self);
-        if self.visible() && !was_visible {
+        let restored = self.visible() && !was_visible;
+        if restored {
             window.request_frame();
         }
+        restored
     }
 }
 

@@ -14,6 +14,10 @@ pub(crate) struct PresentationClock {
 }
 
 impl PresentationClock {
+    pub(crate) fn reset(&mut self) {
+        *self = Self::default();
+    }
+
     pub(crate) fn sample(
         &mut self,
         presentation: FramePresentation,

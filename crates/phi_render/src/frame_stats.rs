@@ -37,11 +37,9 @@ impl FrameStats {
 
     /// Records the real frame interval and CPU frame time, without game-time clamping.
     pub fn record_timing(&mut self, interval: Duration, cpu_time: Duration) {
-        self.fps = if interval.is_zero() {
-            0.0
-        } else {
-            1.0 / interval.as_secs_f32()
-        };
+        if !interval.is_zero() {
+            self.fps = 1.0 / interval.as_secs_f32();
+        }
         self.cpu_frame_ms = cpu_time.as_secs_f32() * 1000.0;
     }
 }
