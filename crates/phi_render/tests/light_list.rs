@@ -194,3 +194,13 @@ fn a_spot_reaches_the_mesh_if_the_box_overlaps_the_cone() {
     assert_eq!(lists[0].indices(), &[0]);
     assert!(lists[1].indices().is_empty());
 }
+
+#[test]
+fn a_spot_with_a_nan_range_is_not_in_any_light_list() {
+    let mut frame = phi_render::FrameDesc::extract(&phi_core::World::new());
+    frame.meshes.push(small_cube(Vec3::ZERO));
+    let mut light = spot(Vec3::Y);
+    light.range = f32::NAN;
+    frame.spot_lights.push(light);
+    assert!(LightList::for_frame(&frame)[0].indices().is_empty());
+}
