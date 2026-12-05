@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
 import { devices } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { FEWEST_COLOURS } from './lampwardenSteps';
+import { colourCount, decodePng } from './pngPixels';
 
 const LOADER = '/build/index.html';
 
@@ -157,6 +159,23 @@ test('the packaged Basic setting selects Basic before downloading an engine', as
 
   await expectGameRuns(page);
   expect(requested).toEqual(['/build/basic/phi_web_bg.wasm']);
+});
+
+test('the loader displays a Standard frame', async ({ page }) => {
+  const wasm: string[] = [];
+  page.on('response', (response) => {
+    const path = new URL(response.url()).pathname;
+    if (path.endsWith('.wasm') && response.ok()) wasm.push(path);
+  });
+  await countSteps(page);
+  await page.goto(`${LOADER}?play&level=standard`);
+  await expectGameRuns(page);
+
+  const canvas = page.locator('canvas');
+  await expect(canvas).toBeFocused();
+  const picture = await decodePng(page, await canvas.screenshot());
+  expect(colourCount(picture)).toBeGreaterThanOrEqual(FEWEST_COLOURS);
+  expect(wasm).toEqual(['/build/phi_web_bg.wasm']);
 });
 
 test('with ?play in the URL, the game starts with no Play selection and the focus on the canvas', async ({

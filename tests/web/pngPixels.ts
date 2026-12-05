@@ -10,8 +10,8 @@ export interface Pixels {
 /** Decodes a PNG picture in the page, because Node has no PNG decoder. */
 export const decodePng = async (page: Page, png: Buffer): Promise<Pixels> => {
   const { width, height, rgba } = await page.evaluate(async (encoded) => {
-    const response = await fetch(`data:image/png;base64,${encoded}`);
-    const bitmap = await createImageBitmap(await response.blob());
+    const bytes = Uint8Array.from(atob(encoded), (value) => value.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
     const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
     if (!context) {
       throw new Error('no 2D context');
