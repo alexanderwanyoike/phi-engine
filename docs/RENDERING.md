@@ -135,7 +135,7 @@ flowchart LR
 
 ## Pipeline Warm-up
 
-`HdrPipeline` makes the pipelines of the active render level before the renderer returns from initialization. Each pass keeps only the pipeline it uses. This includes the sky, meshes, grid, sprites, bloom, post-process and interface shapes. These pipelines cover all scenes on that renderer, so a scene change or a change to bloom does not need a new pipeline.
+`HdrPipeline` makes the pipelines of the active render level before the renderer returns from initialization. Each pass keeps only the pipeline it uses. This includes the sky, meshes, sprites, bloom, post-process and interface shapes. Standard also prepares a shader for the tone-mapped camera background. These pipelines cover all scenes on that renderer, so a scene change or a change to bloom does not need a new pipeline.
 
 The text pass also makes its first `TextRenderer` during initialization. [Glyphon 0.12](https://docs.rs/crate/glyphon/0.12.0/source/src/cache.rs) (MIT, Apache 2.0 or Zlib) stores pipelines by format, multisample state and depth state. More interface layers can allocate their own text renderers during play. Each renderer uses the same atlas and the same warmed pipeline variant.
 
@@ -172,7 +172,7 @@ flowchart LR
 
 The `Environment` resource of `phi_scene` holds the sky, the ambient light and the fog of a 3D scene, as the `Environment` resource of Godot does. Each scene file has its own environment, so the 3D shaders have no colours of a game.
 
-- **Floor grid**: the 3D shader draws each mesh with its material only. A game that wants lines on its floor puts them in its scene. Crystal Runner and the 3D template have a neon grid of thin emissive cubes (`"tag": "grid"`), so the bloom makes the lines glow. Neon Survivors and the 2D template also put their grid lines in the scene as sprites. Older projects can still use the GPU camera grid with `Camera2D.show_grid`. Basic draws only the sprites in the frame.
+- **Floor grid**: the 3D shader draws each mesh with its material only. A game that wants lines on its floor puts them in its scene. Crystal Runner and the 3D template have a neon grid of thin emissive cubes (`"tag": "grid"`), so the bloom makes the lines glow. Neon Survivors and the 2D template put their grid lines in the scene as sprites. The engine has no built-in 2D grid. Full, Standard and Basic draw the sprites supplied by the game.
 
 | Value | Default | What it does |
 | :--- | :--- | :--- |
@@ -209,9 +209,9 @@ flowchart LR
     D --> PBR[pbr3d.wesl: ambient light and fog]
 ```
 
-### Scene File Version 2
+### Scene File Version 3
 
-Version 1 scene files kept the sky colours in `camera3d` and the ambient light in `directional_light`, and the shaders added a fixed glow and a fixed fog to each scene. Version 2 keeps them in `environment`. Phi reads each scene through the upgrade in `scene_upgrade.rs`, also from the web start and from RPC. The upgrade moves the four colours into `environment`, and gives the glow and the fog that the shaders added before. Thus an old scene keeps its look. A value that a version 1 scene did not give gets the old default. `scene.export` writes version 2. A scene with a version that is later than 2 is an error.
+Version 1 scene files kept the sky colours in `camera3d` and the ambient light in `directional_light`, and the shaders added a fixed glow and a fixed fog to each scene. Version 2 keeps them in `environment`. Phi reads each scene through the upgrade in `scene_upgrade.rs`, also from the web start and from RPC. The upgrade moves the four colours into `environment`, and gives the glow and the fog that the shaders added before. A value that a version 1 scene did not give gets the old default. Version 3 removes the obsolete `show_grid` field from `camera2d`. Any arena grid must come from the game scene. `scene.export` writes version 3. A scene with a version that is later than 3 is an error.
 
 ## Interface Pass
 
@@ -383,7 +383,7 @@ All parameters live in `PostProcessSettings`. AI agents can change them while th
 
 Full writes linear HDR light into its scene buffer before the bloom and color-grading passes. Standard applies the tone map in the scene shader. The levels share the frame description and the scene-shading functions:
 
-1. **Built now**: One `wgpu` adapter for all headless renderers in a process (each renderer has its own device), `Rgba16Float` HDR target, multi-pass mip-chain bloom, ACES filmic tonemapping + saturation/vibrance grading, the world-space 2D arena grid, instanced 2D SDF/sprite renderer, and the interface pass with `glyphon` text. The 3D PBR pass (`pass_3d.rs`) draws the built-in meshes into the scene target of the selected level, with a `Depth32Float` buffer. It has one directional light, at most 256 point lights and a hemisphere ambient light from the `Environment` of the scene. It is a forward pass with a light list for each mesh (see "Light Lists" above) and no light clusters.
+1. **Built now**: One `wgpu` adapter for all headless renderers in a process (each renderer has its own device), `Rgba16Float` HDR target, multi-pass mip-chain bloom, ACES filmic tonemapping + saturation/vibrance grading, the instanced 2D SDF/sprite renderer, and the interface pass with `glyphon` text. The 3D PBR pass (`pass_3d.rs`) draws the built-in meshes into the scene target of the selected level, with a `Depth32Float` buffer. It has one directional light, at most 256 point lights and a hemisphere ambient light from the `Environment` of the scene. It is a forward pass with a light list for each mesh (see "Light Lists" above) and no light clusters.
 2. **More 3D (M2 and M3)**: It adds these parts to Stage 1:
    * glTF 2.0 mesh & material loading (albedo, metallic/roughness, normal, emissive maps), in Game assets (M2)
    * Directional sunlight with PCF soft shadows + clustered point/spot lights, in UE4-level visuals (M3)
