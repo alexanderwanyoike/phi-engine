@@ -175,3 +175,39 @@ fn a_version_2_scene_with_the_ambient_light_in_its_sun_is_an_error() {
 
     assert!(error.contains("sky_ambient"), "{error}");
 }
+
+fn assert_legacy_grid_is_removed(enabled: bool) {
+    let old = serde_json::json!({
+        "version": 2,
+        "camera2d": {
+            "position": [2.0, 3.0],
+            "half_height": 8.0,
+            "clear_color": {"r": 0.1, "g": 0.2, "b": 0.3, "a": 1.0},
+            "show_grid": enabled
+        }
+    });
+    let scene: SceneDocument = serde_json::from_value(old).expect("load the old scene");
+    let upgraded = serde_json::to_value(&scene).expect("save the upgraded scene");
+
+    assert!(
+        upgraded["camera2d"].get("show_grid").is_none(),
+        "the old camera grid field must be removed"
+    );
+    assert_eq!(scene.version, 3);
+    assert_eq!(
+        upgraded["camera2d"]["position"],
+        serde_json::json!([2.0, 3.0])
+    );
+    assert_eq!(scene.camera2d.half_height, 8.0);
+    assert_eq!(scene.camera2d.clear_color, Color::rgb(0.1, 0.2, 0.3));
+}
+
+#[test]
+fn a_version_2_scene_removes_the_enabled_grid() {
+    assert_legacy_grid_is_removed(true);
+}
+
+#[test]
+fn a_version_2_scene_removes_the_disabled_grid() {
+    assert_legacy_grid_is_removed(false);
+}
