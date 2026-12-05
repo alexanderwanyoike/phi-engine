@@ -83,6 +83,7 @@ The first build compiles the Full (WebGPU), Standard (WebGL2) and Basic (CPU) en
 | `game/phi.toml`, `game/scenes/`              | The project file and all the scenes                      |
 | `game/scripts.js`, `game/shim.js`            | The script bundle and the CommonJS globals that it needs |
 | `game/fonts/OFL.txt`                         | The license of the fonts that are in the engine          |
+| `licenses/`                                  | The licenses for the PBR Neutral and TonyMcMapface tone maps |
 | `files.json`                                 | The name and size of each file                           |
 
 If `phi.toml` lists font files in its `[ui]` table, the build copies them to the same paths in `game/`. The web game cannot use them yet.
