@@ -4,7 +4,7 @@ mod common;
 
 use common::Picture;
 use phi_core::{Color, Transform3D, Vec3, World};
-use phi_render::FrameDesc;
+use phi_render::{FrameDesc, RenderLevel};
 use phi_render_wgpu::HeadlessRenderer;
 use phi_scene::{
     Camera3D, DirectionalLight, Environment, Material3D, Mesh3D, MeshShape3D, PostProcessSettings,
@@ -15,6 +15,15 @@ const HEIGHT: u32 = 100;
 
 #[test]
 fn a_black_plane_with_no_light_is_black_in_each_pixel_in_a_red_sky() {
+    assert_plane_and_sky(None);
+}
+
+#[test]
+fn a_headless_capture_draws_the_plane_and_sky_on_standard() {
+    assert_plane_and_sky(Some(RenderLevel::Standard));
+}
+
+fn assert_plane_and_sky(requested: Option<RenderLevel>) {
     let mut world = World::new();
     world.insert_resource(Camera3D {
         position: Vec3::new(0.0, 2.0, 8.0),
@@ -48,7 +57,11 @@ fn a_black_plane_with_no_light_is_black_in_each_pixel_in_a_red_sky() {
         Mesh3D::new(MeshShape3D::Plane, Material3D::pbr(Color::BLACK, 0.0, 1.0)),
     );
 
-    let mut renderer = HeadlessRenderer::new(WIDTH, HEIGHT).expect("headless renderer");
+    let mut renderer =
+        HeadlessRenderer::new_with_level(WIDTH, HEIGHT, requested).expect("headless renderer");
+    if let Some(level) = requested {
+        assert_eq!(renderer.caps().level, level, "capture renderer level");
+    }
     let picture = Picture {
         width: WIDTH,
         pixels: renderer

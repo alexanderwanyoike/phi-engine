@@ -12,22 +12,9 @@ use crate::{
 };
 
 pub(crate) fn draw(scene: &mut HdrImage, frame: &FrameDesc) -> Result<(), CpuRenderError> {
-    let camera = frame.camera_2d;
-    let units_per_pixel = 2.0 * camera.half_height.max(0.001) / scene.height as f32;
-    let half_size = Vec2::new(scene.width as f32, scene.height as f32) * units_per_pixel * 0.5;
-    let clear = Vec3::from(camera.clear_color.to_rgb_array());
-    if camera.show_grid && frame.meshes.is_empty() {
-        for y in 0..scene.height {
-            for x in 0..scene.width {
-                let (u, v) = scene.uv(x, y);
-                let ndc = Vec2::new(u * 2.0 - 1.0, 1.0 - v * 2.0);
-                let world = camera.position + ndc * half_size;
-                scene.set(x, y, grid(world, ndc, units_per_pixel, frame.time));
-            }
-        }
-    } else {
-        scene.pixels.fill(clear);
-    }
+    scene
+        .pixels
+        .fill(Vec3::from(frame.camera_2d.clear_color.to_rgb_array()));
     draw_sprites(scene, frame)
 }
 
@@ -41,25 +28,6 @@ pub(crate) fn draw_sprites(scene: &mut HdrImage, frame: &FrameDesc) -> Result<()
         draw_sprite(scene, sprite, centre, units_per_pixel.recip())?;
     }
     Ok(())
-}
-
-fn grid(world: Vec2, ndc: Vec2, pixel: f32, time: f32) -> Vec3 {
-    let distance = (ndc * Vec2::new(1.0, 0.85)).length();
-    let mut color = Vec3::new(0.032, 0.038, 0.088).lerp(
-        Vec3::new(0.008, 0.010, 0.026),
-        (distance * 0.82).clamp(0.0, 1.0),
-    );
-    let line = |point: Vec2, pixel: f32| {
-        let shifted = point - Vec2::splat(0.5);
-        let nearest = (shifted - shifted.floor() - Vec2::splat(0.5)).abs() / pixel;
-        1.0 - nearest.min_element().min(1.0)
-    };
-    let minor = line(world, pixel);
-    let major = line(world * 0.25, pixel * 0.25);
-    let pulse = 0.85 + 0.15 * (time * 1.4 + world.length() * 0.18).sin();
-    color += Vec3::new(0.05, 0.14, 0.28) * minor * 0.22;
-    color += Vec3::new(0.10, 0.36, 0.62) * major * 0.42 * pulse;
-    color + Vec3::new(0.25, 0.85, 1.35) * (-(world.length() - 18.0).abs() * 3.8).exp() * 0.75
 }
 
 fn draw_sprite(

@@ -7,7 +7,6 @@ mod gpu;
 mod gpu_fallback;
 mod headless;
 mod pass_3d;
-mod pipeline_catalog;
 mod pipeline_hdr;
 mod png_file;
 mod present_mode;

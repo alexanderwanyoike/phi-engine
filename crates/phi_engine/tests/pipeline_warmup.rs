@@ -10,6 +10,12 @@ use phi_ui::UiViewport;
 
 #[test]
 fn lampwarden_makes_no_pipelines_in_sixty_seconds_of_play() {
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        check_lampwarden_warmup(level);
+    }
+}
+
+fn check_lampwarden_warmup(level: RenderLevel) {
     let width = 160;
     let height = 100;
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden");
@@ -22,9 +28,9 @@ fn lampwarden_makes_no_pipelines_in_sixty_seconds_of_play() {
         .resize(width, height, 1.0);
     app.startup();
 
-    let mut renderer = HeadlessRenderer::new_with_level(width, height, Some(RenderLevel::Standard))
-        .expect("Standard renderer");
-    assert_eq!(renderer.caps().level, RenderLevel::Standard);
+    let mut renderer =
+        HeadlessRenderer::new_with_level(width, height, Some(level)).expect("headless renderer");
+    assert_eq!(renderer.caps().level, level);
 
     let mut saw_text = false;
     for tick in 0..60 * 60 {
@@ -43,12 +49,12 @@ fn lampwarden_makes_no_pipelines_in_sixty_seconds_of_play() {
         assert_eq!(
             renderer.ui_status().text_error(),
             None,
-            "could not draw the text during frame {tick}"
+            "could not draw {level:?} text during frame {tick}"
         );
         assert_eq!(
             renderer.frame_stats().pipelines_made_during_play,
             0,
-            "created a pipeline during frame {tick}"
+            "created a {level:?} pipeline during frame {tick}"
         );
     }
     assert!(saw_text, "the game drew interface text");
