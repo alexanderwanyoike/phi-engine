@@ -138,3 +138,20 @@ fn no_native_gpu_backend_uses_the_basic_picture() {
         "automatic fallback draws the same Basic frame"
     );
 }
+
+#[test]
+fn a_dark_background_cannot_hide_a_missing_neon_shape() {
+    let dark = image::Rgba([0, 0, 0, 255]);
+    let basic = image::RgbaImage::from_pixel(128, 128, dark);
+    let mut full = basic.clone();
+    for x in 61..67 {
+        for y in 61..67 {
+            full.put_pixel(x, y, image::Rgba([0, 255, 255, 255]));
+        }
+    }
+    let difference = mean_rgb_difference(&basic, &full).expect("the reference has a neon shape");
+    assert!(
+        difference > 12.0,
+        "the missing shape was hidden by a mean error of {difference}"
+    );
+}
