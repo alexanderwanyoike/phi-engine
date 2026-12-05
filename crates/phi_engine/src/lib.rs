@@ -28,7 +28,6 @@ mod live_tools;
 mod player_settings;
 mod presentation_clock;
 mod project;
-mod project_post_process;
 #[cfg(not(target_arch = "wasm32"))]
 mod project_sources;
 mod quit_requested;
@@ -96,7 +95,6 @@ pub use host_listener::HostListener;
 pub use project::{
     LoadedProject, ProjectError, ProjectManifest, ProjectMeta, UiMeta, WindowMeta, MANIFEST_FILE,
 };
-pub use project_post_process::ProjectPostProcessSettings;
 #[cfg(not(target_arch = "wasm32"))]
 pub use project_sources::ProjectSources;
 pub use replay_input::ReplayInput;

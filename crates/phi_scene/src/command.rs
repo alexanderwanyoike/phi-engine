@@ -116,6 +116,38 @@ pub struct PostProcessPatch {
     pub contrast: Option<f32>,
 }
 
+impl PostProcessPatch {
+    pub fn apply(&self, pp: &mut PostProcessSettings) {
+        if let Some(tonemap) = self.tonemap {
+            pp.tonemap = tonemap;
+        }
+        if let Some(v) = self.bloom_enabled {
+            pp.bloom_enabled = v;
+        }
+        if let Some(v) = self.bloom_threshold {
+            pp.bloom_threshold = v;
+        }
+        if let Some(v) = self.bloom_intensity {
+            pp.bloom_intensity = v;
+        }
+        if let Some(v) = self.bloom_knee {
+            pp.bloom_knee = v;
+        }
+        if let Some(v) = self.exposure {
+            pp.exposure = v;
+        }
+        if let Some(v) = self.saturation {
+            pp.saturation = v;
+        }
+        if let Some(v) = self.vibrance {
+            pp.vibrance = v;
+        }
+        if let Some(v) = self.contrast {
+            pp.contrast = v;
+        }
+    }
+}
+
 /// Unified mutation command shared by Visual Editor, RPC server, MCP adapter, and scripts.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -321,33 +353,7 @@ pub fn apply_scene_command(
         }
         SceneCommand::SetPostProcess(patch) => {
             let pp = world.resource_or_default::<PostProcessSettings>();
-            if let Some(tonemap) = patch.tonemap {
-                pp.tonemap = tonemap;
-            }
-            if let Some(v) = patch.bloom_enabled {
-                pp.bloom_enabled = v;
-            }
-            if let Some(v) = patch.bloom_threshold {
-                pp.bloom_threshold = v;
-            }
-            if let Some(v) = patch.bloom_intensity {
-                pp.bloom_intensity = v;
-            }
-            if let Some(v) = patch.bloom_knee {
-                pp.bloom_knee = v;
-            }
-            if let Some(v) = patch.exposure {
-                pp.exposure = v;
-            }
-            if let Some(v) = patch.saturation {
-                pp.saturation = v;
-            }
-            if let Some(v) = patch.vibrance {
-                pp.vibrance = v;
-            }
-            if let Some(v) = patch.contrast {
-                pp.contrast = v;
-            }
+            patch.apply(pp);
             Ok(SceneCommandResult::PostProcessUpdated(*pp))
         }
         SceneCommand::SetEnvironment(patch) => {

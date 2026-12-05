@@ -13,7 +13,6 @@ use phi_ui::{UiFontError, UiFonts, UiPlugin};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::project_post_process::ProjectPostProcessSettings;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::project_sources::ProjectSources;
 use crate::window::WindowConfig;
@@ -121,7 +120,7 @@ pub struct ProjectManifest {
     #[serde(default)]
     pub window: WindowMeta,
     #[serde(default)]
-    pub post_process: Option<ProjectPostProcessSettings>,
+    pub post_process: Option<phi_scene::PostProcessPatch>,
     #[serde(default)]
     pub input: InputMap,
     #[serde(default)]
@@ -180,9 +179,9 @@ impl LoadedProject {
                 }),
             })
             .collect::<Result<_, _>>()?;
-        if let Some(post_process) = manifest.post_process {
+        if let Some(post_process) = &manifest.post_process {
             for scene in scenes.values_mut() {
-                scene.post_process = post_process.apply(scene.post_process);
+                post_process.apply(&mut scene.post_process);
             }
         }
         let fonts = manifest
