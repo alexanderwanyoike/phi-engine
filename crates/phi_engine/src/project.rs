@@ -49,7 +49,7 @@ pub enum ProjectError {
     #[error("failed to start the RPC server: {0}")]
     Rpc(#[source] std::io::Error),
     #[error(transparent)]
-    Render(#[from] phi_render::RenderError),
+    Render(#[from] phi_render_wgpu::RenderError),
     #[error(transparent)]
     Host(#[from] crate::host_error::HostError),
     #[error("a script failed: {0}")]
@@ -257,7 +257,7 @@ impl LoadedProject {
             settings.level = level;
         }
         if settings.level == phi_render::RenderPreference::Basic {
-            return Err(phi_render::RenderError::BasicNotAvailable.into());
+            return Err(phi_render_wgpu::RenderError::BasicNotAvailable.into());
         }
         Ok(app)
     }
@@ -273,7 +273,8 @@ pub(crate) fn parse_manifest(text: &str) -> Result<ProjectManifest, ProjectError
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
-    use phi_render::{RenderError, RenderPreference};
+    use phi_render::RenderPreference;
+    use phi_render_wgpu::RenderError;
 
     #[test]
     fn the_old_web_size_limit_does_not_stop_desktop_loading() {

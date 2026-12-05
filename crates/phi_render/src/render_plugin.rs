@@ -1,6 +1,7 @@
 use phi_core::{App, Plugin, Stage};
 
 use crate::extract::extract_frame;
+use crate::FrameStatsOverlay;
 
 /// Adds the extract step, a `PostUpdate` system that writes the `FrameDesc` resource of each
 /// frame. Add it after the plugins whose `PostUpdate` systems change what the frame shows,
@@ -13,6 +14,7 @@ impl Plugin for RenderPlugin {
     }
 
     fn build(&self, app: &mut App) {
-        app.add_system(Stage::PostUpdate, extract_frame);
+        app.insert_resource(FrameStatsOverlay::default())
+            .add_system(Stage::PostUpdate, extract_frame);
     }
 }

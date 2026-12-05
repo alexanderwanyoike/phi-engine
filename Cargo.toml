@@ -7,6 +7,7 @@ members = [
     "crates/phi_ui",
     "crates/phi_audio",
     "crates/phi_render",
+    "crates/phi_render_wgpu",
     "crates/phi_script",
     "crates/phi_net",
     "crates/phi_rpc",
@@ -50,7 +51,7 @@ wasm-bindgen = "=0.2.130"
 wasm-bindgen-futures = "0.4"
 js-sys = "0.3"
 web-sys = "0.3"
-image = { version = "0.25", default-features = false, features = ["png"] }
+image = { version = "0.25", default-features = false }
 gilrs = "0.11"
 rodio = { version = "0.19", default-features = false }
 rquickjs = "0.9"
@@ -70,6 +71,7 @@ phi_input = { path = "crates/phi_input" }
 phi_ui = { path = "crates/phi_ui" }
 phi_audio = { path = "crates/phi_audio" }
 phi_render = { path = "crates/phi_render" }
+phi_render_wgpu = { path = "crates/phi_render_wgpu" }
 phi_script = { path = "crates/phi_script" }
 phi_net = { path = "crates/phi_net" }
 phi_rpc = { path = "crates/phi_rpc" }
@@ -98,7 +100,7 @@ panic = "abort"
 # change, because wgpu-hal from git uses them through workspace paths. Two copies of naga do not
 # compile with wgpu-core.
 # When a wgpu release has the option, update wgpu to that release and remove this table. If the
-# release uses another name for the option, change crates/phi_render/src/windowed.rs to that name.
+# release uses another name for the option, change crates/phi_render_wgpu/src/windowed.rs to that name.
 [patch.crates-io]
 wgpu-types = { git = "https://github.com/alexanderwanyoike/wgpu", rev = "4379912a06a63b0b1cf2da1b6ad9cc80e08ab814" }
 wgpu-hal = { git = "https://github.com/alexanderwanyoike/wgpu", rev = "4379912a06a63b0b1cf2da1b6ad9cc80e08ab814" }

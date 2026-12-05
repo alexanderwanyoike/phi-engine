@@ -1,5 +1,5 @@
 use phi_core::App;
-use phi_render::WindowedRenderer;
+use phi_render_wgpu::WindowedRenderer;
 use thiserror::Error;
 
 /// A function that a browser test runs on a game, in the event loop of the page.
