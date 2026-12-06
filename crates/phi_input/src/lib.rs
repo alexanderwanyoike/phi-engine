@@ -44,12 +44,21 @@ impl Plugin for InputPlugin {
 
         app.insert_resource(GamepadBackend::new());
         app.add_system(Stage::PreUpdate, |world| {
+            // This system runs first in the frame, so `paused` is still the pause at the start
+            // of the frame.
+            let paused = world
+                .get_resource::<Time>()
+                .is_some_and(|time| time.paused.is_some());
             let mut backend = world.remove_resource::<GamepadBackend>();
             if let Some(input) = world.get_resource_mut::<InputState>() {
                 if let Some(b) = backend.as_mut() {
                     b.poll(input);
                 }
-                input.evaluate_frame();
+                if paused {
+                    input.evaluate_paused_frame();
+                } else {
+                    input.evaluate_frame();
+                }
             }
             if let Some(b) = backend {
                 world.insert_resource(b);
@@ -65,15 +74,8 @@ impl Plugin for InputPlugin {
         });
 
         app.add_system(Stage::PostUpdate, |world| {
-            let paused = world
-                .get_resource::<Time>()
-                .is_some_and(|time| time.paused.is_some());
             if let Some(input) = world.get_resource_mut::<InputState>() {
-                if paused {
-                    input.end_paused_frame();
-                } else {
-                    input.end_frame();
-                }
+                input.end_frame();
             }
         });
     }

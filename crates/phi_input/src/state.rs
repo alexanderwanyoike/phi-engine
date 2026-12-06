@@ -216,8 +216,10 @@ impl InputState {
     }
 
     /// Evaluates all mapped actions and axes from current hardware & synthetic state.
-    /// Must be called once per frame during `Stage::PreUpdate`.
+    /// Must be called once per frame during `Stage::PreUpdate`, for a frame that starts while
+    /// the game runs.
     pub fn evaluate_frame(&mut self) {
+        self.fixed_steps.start_frame();
         self.actions_prev = self.actions_curr.clone();
         self.actions_curr.clear();
 
@@ -282,23 +284,23 @@ impl InputState {
         hold_back(&mut self.held_back_axes, &mut self.axes_curr, 0.0, |_| true);
     }
 
-    /// Keeps this frame as the last frame, and shows the next waiting change of each button.
-    /// Call it at the end of each frame (`PostUpdate`) that the game runs. If the frame had no
-    /// fixed step, the next fixed step gets the action and key levels of this frame.
-    pub fn end_frame(&mut self) {
-        self.collect_frame_levels();
-        self.end_paused_frame();
+    /// Evaluates the frame as `evaluate_frame` does, for a frame that starts while the game is
+    /// paused. No fixed step gets the action and key levels of this frame.
+    pub fn evaluate_paused_frame(&mut self) {
+        self.evaluate_frame();
+        self.fixed_steps.skip_frame();
     }
 
-    /// Ends a frame as `end_frame` does, but no fixed step gets the action and key levels of
-    /// this frame. Call it in place of `end_frame` at the end of a frame in which the game is
-    /// paused, so that a press during a pause does not act after the pause.
-    pub fn end_paused_frame(&mut self) {
+    /// Keeps this frame as the last frame, and shows the next waiting change of each button.
+    /// Call it at the end of each frame (`PostUpdate`). If the frame had no fixed step, the
+    /// next fixed step gets the action and key levels of this frame, unless the frame started
+    /// paused.
+    pub fn end_frame(&mut self) {
+        self.collect_frame_levels();
         self.keys.end_update();
         self.mouse_buttons.end_update();
         self.gamepad_buttons.end_update();
         self.synthetic_actions.end_frame();
-        self.fixed_steps.end_frame();
     }
 
     // --- Fixed steps ---

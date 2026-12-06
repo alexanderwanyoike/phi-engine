@@ -6,14 +6,27 @@ use crate::step_buttons::StepButtons;
 
 /// The input of the fixed steps: the step counter and the button states of the actions and
 /// the keys in the fixed steps.
+///
+/// The input of a frame goes to the fixed steps only if the game is not paused at the start
+/// of the frame. This is the test that `App::tick` uses to add the frame time to the game
+/// time, so the input follows the game time:
+///
+/// - A frame that starts paused gives its input to no step, also if the game resumes in the
+///   frame. Thus the press that resumes the game does not act in the game. If a key stays
+///   down, the first frame that starts running gives its level, and the next step shows the
+///   press.
+/// - A frame that starts running gives its input to the steps, also if the game pauses in the
+///   frame. If the pause comes before a fixed step of the frame, the input waits for the
+///   first step after the pause, as the time of the frame does. Thus no press is lost.
 #[derive(Debug, Default)]
 pub(crate) struct FixedStepInput {
     /// The number of the last fixed step.
     step: u64,
     actions: StepButtons<String>,
     keys: StepButtons<KeyCode>,
-    /// A fixed step of this frame took the action and key levels of the frame.
-    levels_collected: bool,
+    /// The fixed steps take no more levels of this frame: a step took them, or the frame
+    /// started paused.
+    frame_done: bool,
 }
 
 impl FixedStepInput {
@@ -24,10 +37,10 @@ impl FixedStepInput {
         actions: &HashMap<String, bool>,
         keys: impl Iterator<Item = &'a KeyCode>,
     ) {
-        if self.levels_collected {
+        if self.frame_done {
             return;
         }
-        self.levels_collected = true;
+        self.frame_done = true;
         let down_actions = actions
             .iter()
             .filter(|(_, &down)| down)
@@ -44,8 +57,13 @@ impl FixedStepInput {
         self.keys.begin_step(self.step);
     }
 
-    pub(crate) fn end_frame(&mut self) {
-        self.levels_collected = false;
+    pub(crate) fn start_frame(&mut self) {
+        self.frame_done = false;
+    }
+
+    /// Gives the levels of this frame to no fixed step, for a frame that starts paused.
+    pub(crate) fn skip_frame(&mut self) {
+        self.frame_done = true;
     }
 
     pub(crate) fn step(&self) -> u64 {

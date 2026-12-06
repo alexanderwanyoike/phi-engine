@@ -25,10 +25,10 @@ fn frame(input: &mut InputState, steps: usize) -> Vec<ButtonRecord> {
     records
 }
 
-/// Runs one frame in which the game is paused, so it has no fixed step.
+/// Runs one frame that starts while the game is paused, so it has no fixed step.
 fn paused_frame(input: &mut InputState) {
-    input.evaluate_frame();
-    input.end_paused_frame();
+    input.evaluate_paused_frame();
+    input.end_frame();
 }
 
 fn up() -> ButtonRecord {
