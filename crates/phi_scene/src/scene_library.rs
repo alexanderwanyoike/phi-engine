@@ -16,7 +16,8 @@ impl SceneLibrary {
         Self { scenes }
     }
 
-    /// Finds a scene. The path must be a path in the project, as for `scene.load` in RPC.
+    /// Finds a scene. The path must be a path in the project to a `.scn` file, as for
+    /// `scene.load` in RPC.
     pub fn get(&self, path: &str) -> Result<&SceneDocument, SceneLibraryError> {
         let path = ProjectPath::new(path)?;
         check_scene_file(path.as_str())?;
