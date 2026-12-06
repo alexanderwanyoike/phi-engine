@@ -7,8 +7,8 @@ use crate::action_map::{InputBinding, InputMap};
 use crate::button_record::ButtonRecord;
 use crate::button_states::ButtonStates;
 use crate::devices::{GamepadAxis, GamepadButton, KeyCode, MouseButton};
+use crate::fixed_step_input::FixedStepInput;
 use crate::input_device::InputDevice;
-use crate::step_buttons::StepButtons;
 use crate::synthetic_actions::SyntheticActions;
 
 /// A stick that moves this far from the centre counts as a press.
@@ -53,12 +53,7 @@ pub struct InputState {
     held_back_actions: HashSet<String>,
     held_back_axes: HashSet<String>,
 
-    /// The number of the last fixed step.
-    step: u64,
-    step_actions: StepButtons<String>,
-    step_keys: StepButtons<KeyCode>,
-    /// A fixed step of this frame took the action and key levels of the frame.
-    frame_levels_collected: bool,
+    fixed_steps: FixedStepInput,
 }
 
 impl InputState {
@@ -303,7 +298,7 @@ impl InputState {
         self.mouse_buttons.end_update();
         self.gamepad_buttons.end_update();
         self.synthetic_actions.end_frame();
-        self.frame_levels_collected = false;
+        self.fixed_steps.end_frame();
     }
 
     // --- Fixed steps ---
@@ -314,39 +309,27 @@ impl InputState {
     /// (`FixedUpdate`), before the systems that read the input.
     pub fn begin_fixed_step(&mut self) {
         self.collect_frame_levels();
-        self.step += 1;
-        self.step_actions.begin_step(self.step);
-        self.step_keys.begin_step(self.step);
+        self.fixed_steps.begin();
     }
 
     /// The number of the last fixed step. The first fixed step is 1.
     pub fn step(&self) -> u64 {
-        self.step
+        self.fixed_steps.step()
     }
 
     /// The facts of an action in the last fixed step.
     pub fn step_action(&self, action: &str) -> ButtonRecord {
-        self.step_actions.record(action)
+        self.fixed_steps.action(action)
     }
 
     /// The facts of a key in the last fixed step.
     pub fn step_key(&self, key: KeyCode) -> ButtonRecord {
-        self.step_keys.record(&key)
+        self.fixed_steps.key(key)
     }
 
     fn collect_frame_levels(&mut self) {
-        if self.frame_levels_collected {
-            return;
-        }
-        self.frame_levels_collected = true;
-        let actions = self
-            .actions_curr
-            .iter()
-            .filter(|(_, &down)| down)
-            .map(|(name, _)| name.clone())
-            .collect();
-        self.step_actions.collect(actions);
-        self.step_keys.collect(self.keys.down().copied().collect());
+        self.fixed_steps
+            .collect(&self.actions_curr, self.keys.down());
     }
 
     pub fn snapshot(&self) -> InputSnapshot {

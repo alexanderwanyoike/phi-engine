@@ -5,6 +5,7 @@ mod action_map;
 mod button_record;
 mod button_states;
 mod devices;
+mod fixed_step_input;
 mod gamepad;
 mod input_device;
 mod state;
