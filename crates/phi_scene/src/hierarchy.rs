@@ -7,19 +7,14 @@
 mod child_of;
 mod children;
 mod error;
+mod keep_transform;
 
 pub use child_of::ChildOf;
 pub use children::Children;
 pub use error::HierarchyError;
+pub use keep_transform::KeepTransform;
 
 use phi_core::{Entity, World};
-
-/// Which transform of the child stays the same when its parent changes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum KeepTransform {
-    /// The local transform stays, so the world transform follows the new parent.
-    Local,
-}
 
 /// Makes `parent` the parent of `child`, or makes `child` a root when `parent` is `None`.
 /// The child goes at the end of the children of its new parent, also when the parent is the
