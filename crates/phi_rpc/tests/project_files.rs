@@ -139,7 +139,7 @@ fn load_scene(project: &Path, path: &Path) -> Result<Value, String> {
 
 #[test]
 fn scene_load_does_not_read_a_file_outside_the_project() {
-    let secret = project("scene_target").join("secret.json");
+    let secret = project("scene_target").join("secret.scn");
     fs::write(&secret, r#"{"version":"SECRET-VALUE"}"#).unwrap();
     let project = project("scene_outside");
     let error = load_scene(&project, &secret).unwrap_err();
@@ -150,7 +150,7 @@ fn scene_load_does_not_read_a_file_outside_the_project() {
 #[test]
 fn scene_load_does_not_wait_for_a_special_file() {
     let project = project("scene_fifo");
-    let fifo = project.join("scene.json");
+    let fifo = project.join("scene.scn");
     let made = std::process::Command::new("mkfifo")
         .arg(&fifo)
         .status()
@@ -169,11 +169,11 @@ fn scene_load_reads_a_scene_in_the_project() {
     let project = project("scene_inside");
     fs::create_dir_all(project.join("scenes")).unwrap();
     fs::write(
-        project.join("scenes/extra.json"),
+        project.join("scenes/extra.scn"),
         r#"{"entities":[{"name":"Extra"}]}"#,
     )
     .unwrap();
-    let result = load_scene(&project, Path::new("scenes/extra.json")).unwrap();
+    let result = load_scene(&project, Path::new("scenes/extra.scn")).unwrap();
     assert_eq!(result["loaded_entities"], 1);
 }
 
