@@ -89,3 +89,25 @@ fn the_named_values_have_their_values() {
         assert_eq!(copied(&app, entity, name), fields, "{name}");
     }
 }
+
+#[test]
+fn a_change_to_a_named_value_throws_and_keeps_the_value() {
+    for (name, fields) in NAMED_VALUES {
+        let (mut app, entity) = start("ChangeNamedValue", name);
+        app.step_frames(1, 1.0 / 60.0);
+        let error =
+            last_error(&app).unwrap_or_else(|| panic!("the change to {name} did not throw"));
+        assert!(
+            error.contains("is read-only"),
+            "{name} gave a different error: {error}"
+        );
+
+        // The runtime keeps the last error, so only the copied fields show this update.
+        app.step_frames(1, 1.0 / 60.0);
+        assert_eq!(
+            copied(&app, entity, name),
+            fields,
+            "the change changed {name}"
+        );
+    }
+}
