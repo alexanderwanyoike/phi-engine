@@ -387,7 +387,7 @@ fn handle_types(args: &[String]) {
         write_names_file(&args.project)
     };
     match state {
-        Ok(NamesFileState::Current) => println!("{NAMES_FILE} is current"),
+        Ok(NamesFileState::Current) => println!("{NAMES_FILE} is current."),
         Ok(NamesFileState::NotTypeScript) => {
             println!("The scripts entry is not TypeScript, so the project needs no {NAMES_FILE}.")
         }
@@ -399,7 +399,7 @@ fn handle_types(args: &[String]) {
             eprintln!("{NAMES_FILE} is missing. Run phi types and commit the file.");
             std::process::exit(1);
         }
-        Ok(NamesFileState::Stale | NamesFileState::Missing) => println!("Wrote {NAMES_FILE}"),
+        Ok(NamesFileState::Stale | NamesFileState::Missing) => println!("Wrote {NAMES_FILE}."),
         Err(err) => {
             eprintln!("Could not make {NAMES_FILE}: {err}");
             std::process::exit(1);
