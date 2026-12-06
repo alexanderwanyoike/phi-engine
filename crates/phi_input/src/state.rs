@@ -315,9 +315,11 @@ impl InputState {
     }
 
     /// Evaluates the frame as `evaluate_frame` does, for a frame that starts while the game is
-    /// paused. No fixed step gets the action and key levels of this frame.
+    /// paused. The frame has no mouse movement, and no fixed step gets the action and key levels
+    /// of this frame.
     pub fn evaluate_paused_frame(&mut self) {
         self.evaluate_frame();
+        self.mouse_delta = Vec2::ZERO;
         self.fixed_steps.skip_frame();
     }
 
