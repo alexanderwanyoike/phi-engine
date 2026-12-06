@@ -43,6 +43,8 @@ pub enum ProjectError {
     Scene(#[from] SceneLoadError),
     #[error("the project has no scene file {0}")]
     MissingScene(String),
+    #[error("the scene file {path} has the old extension .scene.json. Rename it to {new_path}. Phi reads only .scn scene files")]
+    OldSceneExtension { path: String, new_path: String },
     #[error("the project has no font file {0}, which phi.toml lists")]
     MissingFont(String),
     #[cfg(feature = "live_tools")]
@@ -75,7 +77,7 @@ pub struct ProjectMeta {
 }
 
 fn default_entry_scene() -> String {
-    "scenes/main.scene.json".to_string()
+    "scenes/main.scn".to_string()
 }
 
 fn default_scripts_entry() -> String {

@@ -29,7 +29,7 @@ pub enum SceneLoadError {
     },
 }
 
-/// Serializable entity definition used both for `.scene.json` files and RPC/MCP inspection.
+/// Serializable entity definition used both for `.scn` files and RPC/MCP inspection.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EntitySnapshot {
     #[serde(default)]
@@ -52,7 +52,7 @@ pub struct EntitySnapshot {
     pub scripts: Vec<ScriptAttachment>,
 }
 
-/// Full text-first scene document (`.scene.json`) — loadable at startup and exportable live.
+/// Full text-first scene document (`.scn`) — loadable at startup and exportable live.
 /// With `remote = "Self"`, serde makes the derived code as inherent functions, so that the
 /// trait impls below can read each scene through the upgrade first.
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -114,8 +114,8 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
             "full/phi_web_bg.wasm",
             "game/fonts/OFL.txt",
             "game/phi.toml",
-            "game/scenes/main.scene.json",
-            "game/scenes/second.scene.json",
+            "game/scenes/main.scn",
+            "game/scenes/second.scn",
             "game/scripts.js",
             "game/shim.js",
             "index.html",
@@ -264,14 +264,14 @@ fn a_large_build_succeeds_and_shows_the_sizes() {
         })
         .collect();
     let scene = serde_json::json!({ "version": 1, "entities": entities });
-    fs::write(project.join("scenes/large.scene.json"), scene.to_string()).expect("a large scene");
+    fs::write(project.join("scenes/large.scn"), scene.to_string()).expect("a large scene");
 
     let output = build_web(&project, &work.join("web"));
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
-        stdout.contains("game/scenes/large.scene.json"),
+        stdout.contains("game/scenes/large.scn"),
         "no large scene size: {stdout}"
     );
     assert!(

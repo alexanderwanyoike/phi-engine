@@ -217,7 +217,7 @@ test('Play shows the progress in bytes, and then the game starts with the focus 
     ({ path }) =>
       path.startsWith('phi_web') ||
       ['game/phi.toml', 'game/shim.js', 'game/scripts.js'].includes(path) ||
-      (path.startsWith('game/') && path.endsWith('.scene.json')),
+      (path.startsWith('game/') && path.endsWith('.scn')),
   );
   const totalBytes = loaded.reduce((total, { size }) => total + size, 0);
   let release = () => {};
@@ -290,21 +290,21 @@ test('a missing file shows its path and a Reload button, and Reload opens the pa
   page,
   pageErrors,
 }) => {
-  await page.route('**/game/scenes/main.scene.json', (route) => route.fulfill({ status: 404 }));
+  await page.route('**/game/scenes/main.scn', (route) => route.fulfill({ status: 404 }));
   await page.goto(LOADER);
 
   await playButton(page).click();
 
   const alert = page.getByRole('alert');
   await expect(alert).toContainText('A game file is missing');
-  await expect(alert).toContainText('game/scenes/main.scene.json');
+  await expect(alert).toContainText('game/scenes/main.scn');
   await expect(reloadButton(page)).toBeFocused();
   await expectScreenshot(page);
   // The browser writes each failed download to the console.
   expect(pageErrors).toEqual([expect.stringContaining('404')]);
   pageErrors.splice(0);
 
-  await page.unroute('**/game/scenes/main.scene.json');
+  await page.unroute('**/game/scenes/main.scn');
   await reloadButton(page).click();
   await expect(playButton(page)).toBeVisible();
 });
