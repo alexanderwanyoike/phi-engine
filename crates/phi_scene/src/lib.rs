@@ -5,6 +5,7 @@ mod components;
 mod environment;
 mod environment_patch;
 mod project_path;
+mod scene_file;
 mod scene_library;
 mod scene_upgrade;
 mod snapshot;
@@ -20,6 +21,7 @@ pub use components::{
 pub use environment::Environment;
 pub use environment_patch::EnvironmentPatch;
 pub use project_path::{ProjectPath, ProjectPathError};
+pub use scene_file::{check_scene_file, SceneFileError, OLD_SCENE_EXTENSION, SCENE_EXTENSION};
 pub use scene_library::{SceneLibrary, SceneLibraryError};
 pub use snapshot::{
     export_scene, load_scene_from_file, load_scene_into_world, snapshot_entities, EntitySnapshot,
