@@ -66,12 +66,14 @@ pub use phi_render_wgpu as render_wgpu;
 /// The frame interface and the default GPU backend.
 pub mod render {
     pub use phi_render::{
-        choose_level, with_current_frame, with_frame, Camera2DDesc, Camera3DDesc, CaptureCallback,
-        DisplayPatch, DisplaySettings, FrameDesc, FrameLimit, FrameLimitError, FramePresentation,
-        FrameRenderer, FrameStats, FrameStatsOverlay, MeshInstanceDesc, ParseRenderPreferenceError,
-        Platform, PointLightDesc, Probe, RenderInfo, RenderLevel, RenderPlugin, RenderPreference,
-        RenderSettings, RgbaImage, SpotCone, SpotLightDesc, SpriteDesc, SunDesc, UiFrameDesc,
-        UiOverlayDesc, WindowMode,
+        choose_level, with_current_frame, with_frame, AmbientOcclusion, Camera2DDesc, Camera3DDesc,
+        CaptureCallback, DisplayPatch, DisplaySettings, FrameDesc, FrameLimit, FrameLimitError,
+        FramePresentation, FrameRenderer, FrameStats, FrameStatsOverlay, GraphicsPatch,
+        GraphicsSettings, InvalidMsaa, InvalidShadowAtlasSize, InvalidShadowedLightLimit,
+        MeshInstanceDesc, Msaa, ParseRenderPreferenceError, Platform, PointLightDesc, Probe,
+        RenderInfo, RenderLevel, RenderPlugin, RenderPreference, RenderSettings, RgbaImage,
+        ShadowAtlasSize, ShadowQuality, ShadowedLightLimit, SpotCone, SpotLightDesc, SpriteDesc,
+        SunDesc, UiFrameDesc, UiOverlayDesc, WindowMode,
     };
     #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
     pub use phi_render_wgpu::{

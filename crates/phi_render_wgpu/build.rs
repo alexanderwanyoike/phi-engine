@@ -16,6 +16,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         ]
         .into_iter()
         .chain((!full).then_some("background2d"))
+        .chain(full.then_some("hdr_scene_probe"))
         {
             let source = shaders.join(format!("{shader}.wesl"));
             let name = format!("{shader}-{level}.wgsl");
