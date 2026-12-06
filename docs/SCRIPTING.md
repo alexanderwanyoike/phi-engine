@@ -140,6 +140,21 @@ Each module except `phi-engine/math` also exports the type of its service, such 
 
 Register all component classes in `scripts/index.ts` via `registerComponents({ ... })`, then attach them to entities in `scenes/main.scene.json` with exported `props` or spawn them at runtime via `this.scene.spawn({ ..., components: [{ type: MyComponent, props: { ... } }] })`.
 
+### Named Values
+
+`phi-engine/math` has these named values: `Vector2.Zero`, `Vector2.One`, `Vector2.Right`, `Vector2.Up`, `Vector3.Zero`, `Vector3.One`, `Vector3.Up`, `Color.White` and `Color.Black`. All scripts use the same object for a named value, so the object is frozen and its type is read-only. A change to it is a TypeScript error, and at run time it throws a `TypeError`. To change a value, change a copy:
+
+```ts
+import { Color, Vector3 } from "phi-engine/math";
+
+const jump = Vector3.Up.scale(10.5); // a new Vector3
+const fade = Color.White.withAlpha(0.5); // a new Color
+const start = Vector3.Up.clone();
+start.y = 2; // the copy changes, Vector3.Up stays (0, 1, 0)
+```
+
+`Vector3.toArray()` gives `[x, y, z]`, as `Color.toArray()` gives `[r, g, b, a]`.
+
 ## Interface Elements
 
 `phi-engine/ui` makes HUDs and menus from elements. A `Layer` is the root of a tree. `Row` and `Column` hold other elements. The controls `Button`, `Toggle`, `Slider` and `Choice` hold their label. `Text`, `Bar`, `Icon` and `Spacer` are the leaves.
