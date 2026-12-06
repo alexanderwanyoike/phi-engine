@@ -468,7 +468,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     this.pendingCommands = [];
     Time.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
     Game.sync(payload.pause_reason, payload.can_quit);
-    Input.sync(payload.input);
+    Input.sync(payload.input, payload.fixed_dt);
     interfaceBridge.sync(payload.viewport);
     Settings.sync(payload.viewport.text_scale);
     interfaceBridge.begin(payload.last_step_failed);

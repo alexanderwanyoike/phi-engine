@@ -1,18 +1,21 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
+use crate::button_record::ButtonRecord;
 use crate::devices::KeyCode;
 use crate::input_device::InputDevice;
 
-/// Serializable frame input snapshot passed into scripts and RPC diagnostics.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+/// The input in the view of one phase, for the step data of the scripts and for RPC.
+#[derive(Debug, Clone, Default, Serialize)]
 pub struct InputSnapshot {
-    pub actions_pressed: HashMap<String, bool>,
-    pub actions_just_pressed: HashMap<String, bool>,
-    pub actions_just_released: HashMap<String, bool>,
+    /// The number of this fixed step, or of the last fixed step in the frame phase.
+    pub step: u64,
+    /// A record for each action that was pressed at least once.
+    pub actions: BTreeMap<String, ButtonRecord>,
+    /// A record for each key that was pressed at least once.
+    pub keys: BTreeMap<KeyCode, ButtonRecord>,
     pub axes: HashMap<String, f32>,
-    pub keys_down: Vec<KeyCode>,
     pub mouse_ndc: [f32; 2],
     pub last_device: InputDevice,
 }

@@ -70,6 +70,11 @@ impl FixedStepInput {
         self.step
     }
 
+    /// Each action that a fixed step showed a press of.
+    pub(crate) fn pressed_actions(&self) -> impl Iterator<Item = &String> {
+        self.actions.pressed_buttons()
+    }
+
     pub(crate) fn action(&self, action: &str) -> ButtonRecord {
         self.actions.record(action)
     }

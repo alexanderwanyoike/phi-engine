@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use phi_core::Vec2;
 
@@ -8,6 +8,7 @@ use crate::button_states::ButtonStates;
 use crate::devices::{GamepadAxis, GamepadButton, KeyCode, MouseButton};
 use crate::fixed_step_input::FixedStepInput;
 use crate::input_device::InputDevice;
+use crate::input_phase::InputPhase;
 use crate::input_snapshot::InputSnapshot;
 use crate::synthetic_actions::SyntheticActions;
 
@@ -324,23 +325,62 @@ impl InputState {
             .collect(&self.actions_curr, self.keys.down());
     }
 
-    pub fn snapshot(&self) -> InputSnapshot {
-        let mut actions_just_pressed = HashMap::new();
-        let mut actions_just_released = HashMap::new();
-        for name in self.actions_curr.keys() {
-            actions_just_pressed.insert(name.clone(), self.is_action_just_pressed(name));
-            actions_just_released.insert(name.clone(), self.is_action_just_released(name));
-        }
+    /// The input in the view of `phase`. Only a button that was pressed has a record.
+    pub fn snapshot(&self, phase: InputPhase) -> InputSnapshot {
+        let action_names = self
+            .actions_curr
+            .keys()
+            .chain(self.actions_prev.keys())
+            .chain(self.fixed_steps.pressed_actions());
+        let actions = action_names.map(|name| (name.clone(), self.action_record(name, phase)));
+        let keys = KeyCode::ALL
+            .into_iter()
+            .map(|key| (key, self.key_record(key, phase)));
         InputSnapshot {
-            actions_pressed: self.actions_curr.clone(),
-            actions_just_pressed,
-            actions_just_released,
+            step: self.step(),
+            actions: pressed_records(actions),
+            keys: pressed_records(keys),
             axes: self.axes_curr.clone(),
-            keys_down: self.keys.down().copied().collect(),
             mouse_ndc: [self.mouse_ndc.x, self.mouse_ndc.y],
             last_device: self.last_device,
         }
     }
+
+    fn action_record(&self, action: &str, phase: InputPhase) -> ButtonRecord {
+        let step = self.step_action(action);
+        match phase {
+            InputPhase::FixedStep => step,
+            InputPhase::Frame => ButtonRecord {
+                down: self.is_action_pressed(action),
+                pressed: self.is_action_just_pressed(action),
+                released: self.is_action_just_released(action),
+                ..step
+            },
+        }
+    }
+
+    fn key_record(&self, key: KeyCode, phase: InputPhase) -> ButtonRecord {
+        let step = self.step_key(key);
+        match phase {
+            InputPhase::FixedStep => step,
+            InputPhase::Frame => ButtonRecord {
+                down: self.is_key_down(key),
+                pressed: self.is_key_just_pressed(key),
+                released: self.is_key_just_released(key),
+                ..step
+            },
+        }
+    }
+}
+
+/// Keeps the records of the buttons that were pressed. A button that was never pressed has the
+/// default record.
+fn pressed_records<T: Ord>(
+    records: impl Iterator<Item = (T, ButtonRecord)>,
+) -> BTreeMap<T, ButtonRecord> {
+    records
+        .filter(|(_, record)| *record != ButtonRecord::default())
+        .collect()
 }
 
 /// Hides each named value that is not released and that `held` accepts.
