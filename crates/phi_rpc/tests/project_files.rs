@@ -178,6 +178,32 @@ fn scene_load_reads_a_scene_in_the_project() {
 }
 
 #[test]
+fn scene_load_of_a_scene_file_with_the_old_extension_says_to_rename_it() {
+    let project = project("scene_old_extension");
+    fs::create_dir_all(project.join("scenes")).unwrap();
+    fs::write(
+        project.join("scenes/extra.scene.json"),
+        r#"{"entities":[]}"#,
+    )
+    .unwrap();
+
+    let error = load_scene(&project, Path::new("scenes/extra.scene.json")).unwrap_err();
+
+    assert!(error.contains("Rename it to scenes/extra.scn"), "{error}");
+}
+
+#[test]
+fn scene_load_reads_only_a_scn_file() {
+    let project = project("scene_other_extension");
+    fs::create_dir_all(project.join("scenes")).unwrap();
+    fs::write(project.join("scenes/extra.json"), r#"{"entities":[]}"#).unwrap();
+
+    let error = load_scene(&project, Path::new("scenes/extra.json")).unwrap_err();
+
+    assert!(error.contains("not a scene file"), "{error}");
+}
+
+#[test]
 fn a_capture_name_cannot_be_a_windows_device() {
     let project = project("capture_device");
     for name in [
