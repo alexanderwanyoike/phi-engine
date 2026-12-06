@@ -35,3 +35,22 @@ fn a_path_without_a_scene_gives_an_error_with_the_path() {
         "the project has no scene file scenes/missing.scn"
     );
 }
+
+#[test]
+fn a_scene_path_with_the_old_extension_gives_the_rename_error() {
+    let error = library().get("scenes/title.scene.json").unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "the scene file scenes/title.scene.json has the old extension .scene.json. Rename it to \
+         scenes/title.scn. Phi reads only .scn scene files"
+    );
+}
+
+#[test]
+fn a_path_that_is_not_a_scn_file_gives_the_not_a_scene_error() {
+    let error = library().get("scenes/title.json").unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "'scenes/title.json' is not a scene file. The name of a scene file ends in .scn"
+    );
+}
