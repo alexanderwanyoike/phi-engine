@@ -146,7 +146,7 @@ Register all component classes in `scripts/index.ts` via `registerComponents({ .
 
 - A write such as `Vector3.Up.y = 2` is a TypeScript error.
 - At run time, a write in a class method throws a `TypeError`, because a class body is always strict code. On the desktop, a write in other code also throws, because the desktop runs the bundle in strict mode. In the browser, a write in other code fails with no error until scripts run in strict mode there (Bug card "Game scripts run in strict mode on the desktop and in the browser").
-- TypeScript does not check a write after you give a named value to a `Vector2` or `Vector3` variable or argument, because `Readonly<Vector3>` is assignable to `Vector3`. Thus `const up: Vector3 = Vector3.Up; up.y = 2;` has no TypeScript error. Give a copy from `clone()` instead, as the example shows.
+- TypeScript does not check a write after you give a named value to a `Vector2`, `Vector3` or `Color` variable or argument, because `Readonly<T>` is assignable to `T`. Thus `const up: Vector3 = Vector3.Up; up.y = 2;` has no TypeScript error. Give a copy from `clone()` instead, as the example shows.
 
 To change a value, change a copy:
 
