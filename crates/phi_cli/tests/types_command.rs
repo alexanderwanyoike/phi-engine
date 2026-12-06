@@ -54,14 +54,14 @@ fn phi_types_writes_the_names_file_of_the_current_folder() {
 
     let output = phi_types(&project, &[]);
     assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
-    assert_eq!(text(&output.stdout), "Wrote phi-names.d.ts\n");
+    assert_eq!(text(&output.stdout), "Wrote phi-names.d.ts.\n");
     let names = fs::read_to_string(project.join(NAMES_FILE)).expect("the names file");
     assert!(names.contains("| \"jump\""), "{names}");
     assert!(names.contains("| \"ui_accept\""), "{names}");
 
     let output = phi_types(&project, &[]);
     assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
-    assert_eq!(text(&output.stdout), "phi-names.d.ts is current\n");
+    assert_eq!(text(&output.stdout), "phi-names.d.ts is current.\n");
 }
 
 #[test]
@@ -87,7 +87,7 @@ fn the_check_passes_only_for_a_current_file_and_writes_nothing() {
     assert_eq!(phi_types(&project, &[]).status.code(), Some(0));
     let output = phi_types(&project, &["--check"]);
     assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
-    assert_eq!(text(&output.stdout), "phi-names.d.ts is current\n");
+    assert_eq!(text(&output.stdout), "phi-names.d.ts is current.\n");
 
     fs::write(&file, "// old names\n").expect("a stale file");
     let output = phi_types(&project, &["--check"]);
