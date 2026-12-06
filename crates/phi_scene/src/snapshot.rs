@@ -52,7 +52,8 @@ pub struct EntitySnapshot {
     pub scripts: Vec<ScriptAttachment>,
 }
 
-/// Full text-first scene document (`.scn`) — loadable at startup and exportable live.
+/// A full scene document, as in a `.scn` file. Phi loads it at the start, and RPC can export it
+/// while the game runs.
 /// With `remote = "Self"`, serde makes the derived code as inherent functions, so that the
 /// trait impls below can read each scene through the upgrade first.
 #[derive(Debug, Clone, Serialize, Deserialize)]
