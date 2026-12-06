@@ -152,6 +152,10 @@ pub fn load_scene_into_world(world: &mut World, doc: &SceneDocument) -> Vec<Enti
     for root in roots {
         despawn_tree(world, root);
     }
+    // A child that other code took out of `Children` is not in the tree of its root.
+    for left in world.entities() {
+        world.despawn(left);
+    }
 
     world.insert_resource(doc.camera2d);
     world.insert_resource(doc.camera3d);
