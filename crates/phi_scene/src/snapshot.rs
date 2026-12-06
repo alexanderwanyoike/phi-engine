@@ -11,7 +11,7 @@ use crate::components::{
     ScriptAttachment, ScriptComponents, Sprite2D,
 };
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
-use crate::{despawn_tree, Environment};
+use crate::{ancestors, despawn_tree, Environment};
 
 #[derive(Debug, Error)]
 pub enum SceneLoadError {
@@ -144,8 +144,13 @@ pub fn export_scene(world: &World) -> SceneDocument {
 /// Clears the existing entities, and puts the cameras, the sun, the environment, the
 /// post-process settings and the entities of a `SceneDocument` into `world`.
 pub fn load_scene_into_world(world: &mut World, doc: &SceneDocument) -> Vec<Entity> {
-    for existing in world.entities() {
-        despawn_tree(world, existing);
+    let roots: Vec<Entity> = world
+        .entities()
+        .into_iter()
+        .filter(|&entity| ancestors(world, entity).next().is_none())
+        .collect();
+    for root in roots {
+        despawn_tree(world, root);
     }
 
     world.insert_resource(doc.camera2d);
