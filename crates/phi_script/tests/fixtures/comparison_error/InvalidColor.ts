@@ -10,6 +10,6 @@ export class InvalidColor extends Component {
       this.transform2d.x = 5;
       Reflect.set(this.sprite2d, "color", undefined);
     }
-    if (Time.frame === 3) this.sprite2d.color = Color.WHITE.clone();
+    if (Time.frame === 3) this.sprite2d.color = Color.White.clone();
   }
 }
