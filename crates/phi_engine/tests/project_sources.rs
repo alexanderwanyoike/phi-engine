@@ -50,3 +50,19 @@ fn an_entry_scene_with_the_old_extension_must_get_the_new_name() {
     assert!(error.contains("scenes/main.scene.json"), "{error}");
     assert!(error.contains("Rename it to scenes/main.scn"), "{error}");
 }
+
+#[test]
+fn an_entry_scene_that_is_not_a_scn_file_is_an_error() {
+    let manifest = format!("{MANIFEST}entry_scene = 'scenes/main.json'\n");
+    let project = project("entry-scene-not-scn", &manifest, &["scenes/main.scn"]);
+
+    let error = ProjectSources::read(&project)
+        .expect_err("the entry scene must be a .scn file")
+        .to_string();
+
+    assert_eq!(
+        error,
+        "the entry scene in phi.toml is not valid: 'scenes/main.json' is not a scene file. The \
+         name of a scene file ends in .scn"
+    );
+}
