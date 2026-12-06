@@ -6,8 +6,8 @@ use phi_core::{
 };
 use phi_input::InputSnapshot;
 use phi_scene::{
-    apply_scene_command, Camera2D, Camera3D, Material3D, Mesh3D, MeshShape3D, PointLight,
-    PostProcessPatch, SceneCommand, SceneLibrary, ScriptComponents, Shape2D, Sprite2D,
+    apply_scene_command, despawn_tree, Camera2D, Camera3D, Material3D, Mesh3D, MeshShape3D,
+    PointLight, PostProcessPatch, SceneCommand, SceneLibrary, ScriptComponents, Shape2D, Sprite2D,
 };
 use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
 use serde::{Deserialize, Serialize};
@@ -377,7 +377,7 @@ pub fn apply_runtime_commands(
             RuntimeCommand::Despawn { id } => {
                 if let Some(entity) = js_to_world.remove(&id) {
                     world_to_js.remove(&entity);
-                    world.despawn(entity);
+                    despawn_tree(world, entity);
                 }
             }
             RuntimeCommand::SetCamera2d { x, y, half_height } => {
