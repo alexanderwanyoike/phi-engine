@@ -117,6 +117,19 @@ fn a_descendant_cannot_be_the_parent_and_the_tree_does_not_change() {
 }
 
 #[test]
+fn the_cycle_check_follows_the_parents_also_when_children_was_removed() {
+    let mut world = World::new();
+    let [root, leaf] = [world.spawn(), world.spawn()];
+    attach(&mut world, leaf, root);
+    world.remove_component::<Children>(root);
+
+    let result = set_parent(&mut world, root, Some(leaf), KeepTransform::Local);
+
+    assert!(matches!(result, Err(HierarchyError::Cycle { .. })));
+    assert_eq!(parent_of(&world, root), None);
+}
+
+#[test]
 fn an_unknown_child_or_parent_gives_an_error() {
     let mut world = World::new();
     let alive = world.spawn();
