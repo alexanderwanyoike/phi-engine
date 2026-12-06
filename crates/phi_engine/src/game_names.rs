@@ -23,7 +23,7 @@ pub struct GameNames {
 }
 
 impl GameNames {
-    /// The actions of `phi.toml` and of `phi_ui::UiAction::ALL`, the axes of `phi.toml`, and
+    /// The actions of `phi.toml` and of `phi_ui::UiAction::names()`, the axes of `phi.toml`, and
     /// the scene keys.
     pub fn from_sources(sources: &ProjectSources) -> Self {
         let input = &sources.manifest.input;
