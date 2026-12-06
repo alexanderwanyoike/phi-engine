@@ -312,11 +312,18 @@ fn each_example_asks_for_the_sdk_of_this_engine_version() {
 #[test]
 fn the_root_typecheck_checks_each_example_as_its_own_project() {
     let root = repository();
+    let root_config = json_file(&root.join("tsconfig.json"));
     assert_eq!(
-        json_file(&root.join("tsconfig.json"))["include"],
+        root_config["include"],
         serde_json::json!(["sdk/**/*.ts"]),
         "the root tsconfig.json must check only the SDK"
     );
+    for key in ["files", "references"] {
+        assert!(
+            root_config.get(key).is_none(),
+            "the root tsconfig.json must have no {key}, because each example extends it"
+        );
+    }
     let typecheck = package_json(&root)["scripts"]["typecheck"]
         .as_str()
         .expect("the root package.json needs a typecheck script")
