@@ -37,7 +37,7 @@ Extend [`Component`](./reference/scene/classes/Component.md) and add the methods
 If `onStart()` adds an entity, the components of that entity can get an update before their own `onStart()`. This can also occur when a script uses `addComponent()` on an existing entity. Before `onStart()` runs, do not use values that only it sets.
 :::
 
-Use `this.entity` to get the entity. Use `this.scene` to find, add and remove entities. Use `this.ui` to show the interface elements of the component. Phi removes them when the component is destroyed.
+Use `this.entity` to get the entity, and `this.entity.destroy()` to remove it. Use `this.scene` to find and add entities. Use `this.ui` to show the interface elements of the component. Phi removes them when the component is destroyed.
 
 ## Services
 
@@ -54,7 +54,7 @@ Use `this.entity` to get the entity. Use `this.scene` to find, add and remove en
 
 | Object                                                                                                                  | Use                                                 |
 | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| [`Entity`](./reference/scene/classes/Entity.md)                                                                         | Contains transforms, visuals, lights and components |
+| [`Entity`](./reference/scene/interfaces/Entity.md)                                                                      | Contains transforms, visuals, lights and components |
 | [`Transform2D`](./reference/scene/classes/Transform2D.md) and [`Transform3D`](./reference/scene/classes/Transform3D.md) | Set the position, rotation and scale                |
 | [`Sprite2D`](./reference/scene/classes/Sprite2D.md) and [`Mesh3D`](./reference/scene/classes/Mesh3D.md)                 | Set the shape and material                          |
 | [`PointLight`](./reference/scene/classes/PointLight.md)                                                                 | Set the light colour, strength and radius           |

@@ -92,7 +92,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 
 | Module | Exports |
 | :--- | :--- |
-| `phi-engine/scene` | `Component`, `Entity`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight` and their types, such as `EntityBlueprint`, `SceneAccessor` and `SceneService` |
+| `phi-engine/scene` | `Component`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight` and their types, such as `Entity`, `EntityBlueprint`, `SceneAccessor` and `SceneService` |
 | `phi-engine/math` | `Vector2`, `Vector3`, `Color` |
 | `phi-engine/game` | `Game`, `Time` and the type `PauseReason` |
 | `phi-engine/input` | `Input` and the type `InputDevice` |
@@ -135,6 +135,23 @@ export class HoverCraftController extends Component {
 ```
 
 Each module except `phi-engine/math` also exports the type of its service, such as `InputService` and `CameraService`. Use them as TypeScript types.
+
+Game code sees only the game members of entities and components. `Entity` is an interface, so a script makes an entity only with `this.scene.spawn()`. `this.entity.destroy()` is the one way to remove an entity. `this.entity` and `this.scene` are read-only. The engine members of `Component` have symbol keys from `sdk/runtime/internal.ts`, which the package does not export.
+
+```ts
+import { Component } from "phi-engine/scene";
+
+export class Spark extends Component {
+  public life = 0.4;
+
+  override onFixedUpdate(dt: number): void {
+    this.life -= dt;
+    if (this.life <= 0) {
+      this.entity.destroy();
+    }
+  }
+}
+```
 
 `getComponent()` and `scene.findAllWith()` also accept an abstract base class, typed as `ComponentClass`. They find the components that are instances of that class. For example, Neon Survivors finds each `Hittable`.
 
@@ -312,6 +329,6 @@ If a script changes any value of the entity, the scripts send all its data. This
 
 ### Add a Field That Scripts Can Change
 
-1. Add the field to the data types, `addWorldEntity()` and `serializeEntity()` in `sdk/runtime/PhiRuntime.ts`, and to `bridge.rs`. If a blueprint can set the field, make sure that `spawn()` copies it.
+1. Add the field to the `Entity` interface in `sdk/scene/Entity.ts` and to `sdk/runtime/RuntimeEntity.ts`. Add it to the data types, `addWorldEntity()` and `serializeEntity()` in `sdk/runtime/PhiRuntime.ts`, and to `bridge.rs`. If a blueprint can set the field, make sure that `spawn()` copies it.
 2. Add the field to `sdk/runtime/EntityValues.ts`.
 3. Add it to `EntityChanger.ts` and to `fields()` in `entity_sync.rs`. Use the same order in both files. The test changes each field separately. It checks only the data from the scripts to Rust, so also test the data from Rust to the scripts.
