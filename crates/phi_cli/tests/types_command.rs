@@ -6,6 +6,7 @@ use std::process::{Command, Output};
 
 const NAMES_FILE: &str = "phi-names.d.ts";
 const OUT_OF_DATE: &str = "phi-names.d.ts is out of date. Run phi types and commit the file.";
+const MISSING: &str = "phi-names.d.ts is missing. Run phi types and commit the file.";
 
 /// A copy of the phi.toml and the scenes of a fixture project, with a jump action.
 fn project(test: &str) -> PathBuf {
@@ -80,7 +81,7 @@ fn the_check_passes_only_for_a_current_file_and_writes_nothing() {
 
     let output = phi_types(&project, &["--check"]);
     assert_eq!(output.status.code(), Some(1), "a missing file passed");
-    assert!(text(&output.stderr).contains(OUT_OF_DATE), "{output:?}");
+    assert!(text(&output.stderr).contains(MISSING), "{output:?}");
     assert!(!file.exists(), "the check wrote the file");
 
     assert_eq!(phi_types(&project, &[]).status.code(), Some(0));
