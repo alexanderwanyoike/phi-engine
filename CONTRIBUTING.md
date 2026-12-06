@@ -83,6 +83,8 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 ```
 
+`yarn typecheck` checks the SDK with the root `tsconfig.json`, and each example with the `tsconfig.json` in its folder. Each example is a separate program, so a name that one game adds to the SDK types is not visible in the other games. ESLint uses the `tsconfig.json` that is nearest to each file. When you add an example, give it a `tsconfig.json` and add `tsc -p examples/<name>` to the `typecheck` script in the root `package.json`.
+
 If the change affects the web build, also run the browser tests. They need the tools above, Bun, and Chromium for Playwright:
 
 ```bash

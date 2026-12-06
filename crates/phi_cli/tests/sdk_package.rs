@@ -12,12 +12,15 @@ fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-fn package_json(folder: &Path) -> Value {
-    let path = folder.join("package.json");
-    let text = fs::read_to_string(&path)
+fn json_file(path: &Path) -> Value {
+    let text = fs::read_to_string(path)
         .unwrap_or_else(|err| panic!("cannot read {}: {err}", path.display()));
     serde_json::from_str(&text)
         .unwrap_or_else(|err| panic!("{} is not valid JSON: {err}", path.display()))
+}
+
+fn package_json(folder: &Path) -> Value {
+    json_file(&folder.join("package.json"))
 }
 
 /// Gives the Phi projects in a folder of the repository. Each subfolder must be a project, so
@@ -300,6 +303,63 @@ fn each_example_asks_for_the_sdk_of_this_engine_version() {
             Value::String(expected.clone()),
             "{} must ask for phi-engine {expected}",
             folder.display()
+        );
+    }
+}
+
+/// The root typecheck script checks the SDK and each example as separate TypeScript programs.
+#[test]
+fn the_root_typecheck_checks_each_example_as_its_own_project() {
+    let root = repository();
+    let root_config = json_file(&root.join("tsconfig.json"));
+    assert_eq!(
+        root_config["include"],
+        serde_json::json!(["sdk/**/*.ts"]),
+        "the root tsconfig.json must check only the SDK"
+    );
+    for key in ["files", "references"] {
+        assert!(
+            root_config.get(key).is_none(),
+            "the root tsconfig.json must have no {key}, because each example extends it"
+        );
+    }
+    let typecheck = package_json(&root)["scripts"]["typecheck"]
+        .as_str()
+        .expect("the root package.json needs a typecheck script")
+        .to_owned();
+    let commands: Vec<&str> = typecheck.split("&&").map(str::trim).collect();
+    assert!(
+        commands.contains(&"tsc"),
+        "the root typecheck script must run tsc for the SDK"
+    );
+    for folder in example_folders() {
+        let config_path = folder.join("tsconfig.json");
+        assert!(
+            config_path.is_file(),
+            "{} needs its own tsconfig.json",
+            folder.display()
+        );
+        let config = json_file(&config_path);
+        assert_eq!(
+            config["extends"],
+            Value::String("../../tsconfig.json".to_owned()),
+            "{} must extend the root tsconfig.json",
+            config_path.display()
+        );
+        assert_eq!(
+            config["include"],
+            serde_json::json!(["scripts/**/*.ts"]),
+            "{} must check only the scripts of its example",
+            config_path.display()
+        );
+        let name = folder
+            .file_name()
+            .and_then(|name| name.to_str())
+            .expect("a folder name");
+        let command = format!("tsc -p examples/{name}");
+        assert!(
+            commands.contains(&command.as_str()),
+            "the root typecheck script must run {command}"
         );
     }
 }
