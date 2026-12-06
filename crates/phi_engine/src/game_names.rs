@@ -138,7 +138,10 @@ declare module "phi-engine/game" {
     fn the_ui_actions_are_names_also_when_phi_toml_has_no_actions() {
         let text = names("[project]\nname = 'Game'\n", &[]);
         for action in phi_ui::UiAction::names() {
-            assert!(text.contains(&format!("| \"{action}\"")), "{action}: {text}");
+            assert!(
+                text.contains(&format!("| \"{action}\"")),
+                "{action}: {text}"
+            );
         }
     }
 
