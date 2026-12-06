@@ -8,7 +8,7 @@ use semver::Version;
 
 use crate::ScriptError;
 
-/// The first Bun with `bun build --format=cjs`.
+/// The first Bun with `bun build --format=cjs` and `--banner`.
 pub(crate) const MIN_BUN_VERSION: Version = Version::new(1, 1, 30);
 
 /// Fails when `bun` is not on PATH or is older than [`MIN_BUN_VERSION`]. After one check

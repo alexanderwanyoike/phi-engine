@@ -42,6 +42,7 @@ pub(crate) fn is_typescript(entry_path: &Path) -> bool {
 
 /// Compiles and bundles a TypeScript (or multi-file JS) entry module into standard CommonJS
 /// (`module.exports.onInit` / `module.exports.onUpdate`) via `bun build --target=browser --format=cjs`.
+/// The bundle starts with a `"use strict"` directive, so all of it runs in strict mode on each target.
 pub fn bundle_script(entry_path: &Path, style: BundleStyle) -> Result<String, ScriptError> {
     if !is_typescript(entry_path) {
         return std::fs::read_to_string(entry_path).map_err(|source| ScriptError::Io {
@@ -56,6 +57,9 @@ pub fn bundle_script(entry_path: &Path, style: BundleStyle) -> Result<String, Sc
         .arg(entry_path)
         .arg("--target=browser")
         .arg("--format=cjs")
+        // A CommonJS bundle runs as a classic script, which is strict only with this directive.
+        // The modules of the game are strict as ES modules, so the bundle keeps their mode.
+        .arg("--banner=\"use strict\";")
         .args((style == BundleStyle::Minified).then_some("--minify"))
         .output()
         .map_err(start_error)?;
