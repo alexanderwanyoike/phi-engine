@@ -1,5 +1,7 @@
 import { ComponentUi } from '../ui/ComponentUi';
+import type { EntityWorld } from '../runtime/EntityWorld';
 import { interfaceBridge } from '../runtime/interfaceBridge';
+import * as internal from '../runtime/internal';
 import type { Entity } from './Entity';
 import type { Mesh3D } from './Mesh3D';
 import type { PointLight } from './PointLight';
@@ -40,13 +42,23 @@ export abstract class Component {
    */
   static runsWhenPaused = false;
 
-  /** Owning scene entity (assigned automatically by Phi Runtime). */
-  public entity!: Entity;
+  /** Phi sets it when it adds the component to an entity. */
+  [internal.entity]!: Entity;
 
-  /** Active scene query & spawning interface. */
-  public scene!: SceneAccessor;
+  /** Phi sets it when it adds the component to an entity. */
+  [internal.scene]!: EntityWorld;
 
   private interfaceElements: ComponentUi | null = null;
+
+  /** Owning scene entity. */
+  get entity(): Entity {
+    return this[internal.entity];
+  }
+
+  /** Active scene query & spawning interface. */
+  get scene(): SceneAccessor {
+    return this[internal.scene];
+  }
 
   /**
    * The interface elements of this component. Add a layer with `this.ui.add()`. Phi removes
@@ -77,8 +89,7 @@ export abstract class Component {
     return this.entity.pointLight;
   }
 
-  /** @internal */
-  removeUi(): void {
+  [internal.removeUi](): void {
     this.interfaceElements?.removeAll();
   }
 
@@ -91,7 +102,7 @@ export abstract class Component {
   }
 
   protected log(message: string): void {
-    this.entity.log(message);
+    this[internal.scene].log(message);
   }
 
   /** Called once when this component becomes active in the scene. */

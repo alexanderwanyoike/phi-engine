@@ -4,7 +4,7 @@ export {
   type ComponentConstructor,
   type ComponentSpec,
 } from './Component';
-export { Entity } from './Entity';
+export type { Entity } from './Entity';
 export { Mesh3D, type MeshShape3D } from './Mesh3D';
 export { PointLight } from './PointLight';
 export { registerComponents } from './registerComponents';
