@@ -1,6 +1,8 @@
 # Script API style guide
 
-These rules apply to each public name in `sdk/` and to each script example in the docs. Each later PRD and HLDD follows them, and each review checks them. Each rule has a good example and a bad example. Some examples use names that the cards of the Scripts that TypeScript checks feature add, such as `Press` and `phi-names.d.ts`.
+These rules apply to each public name in `sdk/` and to each script example in the docs. Each later PRD and HLDD follows them, and each review checks them. Each rule has a good example and a bad example. Some examples use names that the cards of the "Scripts that TypeScript checks" feature add, such as `Press` and `phi-names.d.ts`.
+
+The current SDK, examples and templates do not follow all the rules yet. The cards of that feature move them. Each new or changed public name follows the rules now.
 
 ## 1. Use one entry point with typed values.
 
@@ -114,3 +116,4 @@ Add `2d`, `3d` or `2D` only where the data is different.
 
 Each PRD and HLDD that adds script API shows a component that uses it.
 - Good: a code block with a component class, its imports and its calls.
+- Bad: only a list of signatures.
