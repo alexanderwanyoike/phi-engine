@@ -79,10 +79,7 @@ fn check_parent(
     if !world.is_alive(parent) {
         return Err(HierarchyError::ParentNotFound(parent.to_u64()));
     }
-    // Only a child with children can be an ancestor of the parent. This check keeps the build
-    // of a deep tree from the root down linear.
-    let has_children = world.get_component::<Children>(child).is_some();
-    if parent == child || (has_children && ancestors(world, parent).any(|a| a == child)) {
+    if parent == child || ancestors(world, parent).any(|a| a == child) {
         return Err(HierarchyError::Cycle {
             child: child.to_u64(),
             parent: parent.to_u64(),
