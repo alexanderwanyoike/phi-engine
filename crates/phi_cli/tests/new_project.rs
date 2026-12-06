@@ -165,6 +165,7 @@ fn a_new_project_has_each_template_file() {
         .collect();
     assert_eq!(names(&project), template_files);
     assert!(project.join(".gitignore").is_file());
+    assert!(project.join(".gitattributes").is_file());
 }
 
 #[test]
