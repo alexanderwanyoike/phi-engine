@@ -11,7 +11,7 @@ use crate::components::{
     ScriptAttachment, ScriptComponents, Sprite2D,
 };
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
-use crate::Environment;
+use crate::{despawn_tree, Environment};
 
 #[derive(Debug, Error)]
 pub enum SceneLoadError {
@@ -145,7 +145,7 @@ pub fn export_scene(world: &World) -> SceneDocument {
 /// post-process settings and the entities of a `SceneDocument` into `world`.
 pub fn load_scene_into_world(world: &mut World, doc: &SceneDocument) -> Vec<Entity> {
     for existing in world.entities() {
-        world.despawn(existing);
+        despawn_tree(world, existing);
     }
 
     world.insert_resource(doc.camera2d);
