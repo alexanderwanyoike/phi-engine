@@ -20,7 +20,7 @@ pub use input_device::InputDevice;
 pub use state::{InputSnapshot, InputState};
 pub use stick_direction::StickDirection;
 
-use phi_core::{App, Plugin, Stage};
+use phi_core::{App, Plugin, Stage, Time};
 
 #[derive(Default)]
 pub struct InputPlugin {
@@ -55,9 +55,24 @@ impl Plugin for InputPlugin {
             }
         });
 
-        app.add_system(Stage::PostUpdate, |world| {
+        // The project loader adds this plugin first, so each fixed step starts before the
+        // systems that read the input.
+        app.add_system(Stage::FixedUpdate, |world| {
             if let Some(input) = world.get_resource_mut::<InputState>() {
-                input.end_frame();
+                input.begin_fixed_step();
+            }
+        });
+
+        app.add_system(Stage::PostUpdate, |world| {
+            let paused = world
+                .get_resource::<Time>()
+                .is_some_and(|time| time.paused.is_some());
+            if let Some(input) = world.get_resource_mut::<InputState>() {
+                if paused {
+                    input.end_paused_frame();
+                } else {
+                    input.end_frame();
+                }
             }
         });
     }
