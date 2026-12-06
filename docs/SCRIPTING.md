@@ -15,6 +15,49 @@ Each new or changed name of the public script API follows the [script API style 
 
 Each hook is optional. `Component` has no body for the hooks, so a class that extends `Component` directly must not call a hook on `super`.
 
+### Input in Each Phase
+
+`onFixedUpdate()` and `onUpdate()` each see the buttons in their own phase. In `onFixedUpdate()`, `Input.action()`, `Input.actionJustPressed()`, `Input.actionJustReleased()` and `Input.keyDown()` follow the fixed steps. Each press and each release shows in one fixed step, also when a frame has two fixed steps or none. In `onUpdate()`, the same methods follow the frames. Thus use `Input.actionJustPressed()` in the hook that acts on the press.
+
+```ts
+import { Input } from "phi-engine/input";
+import { Component } from "phi-engine/scene";
+
+export class Jumper extends Component {
+  private vy = 0;
+
+  override onFixedUpdate(dt: number): void {
+    // The fixed steps see the press once, so the player jumps once.
+    if (Input.actionJustPressed("jump")) this.vy = 8;
+    this.vy -= 20 * dt;
+    this.transform2d.y = Math.max(0, this.transform2d.y + this.vy * dt);
+  }
+}
+```
+
+Rust computes the button facts of each phase (`InputState::snapshot(phase)` in `phi_input`) and sends them in the `input` part of the step data:
+
+```json
+"input": {
+  "step": 1204,
+  "actions": {
+    "jump": { "down": true, "pressed": false, "released": false, "pressed_step": 1201, "released_step": 1150 }
+  },
+  "keys": {
+    "Space": { "down": true, "pressed": false, "released": false, "pressed_step": 1201, "released_step": 1150 }
+  },
+  "axes": { "move_x": 0.5 },
+  "mouse_ndc": [0.1, -0.3],
+  "last_device": "keyboard"
+}
+```
+
+- `step` is the number of this fixed step. In the frame phase, it is the number of the last fixed step. The first fixed step is 1.
+- `down`, `pressed` and `released` follow the fixed steps in the `fixed_update` phase, and the frames in the `update` and `end_scene` phases.
+- `pressed_step` and `released_step` are the fixed steps that showed the last press and the last release, or `null`. They are the same in each phase.
+- Only a button that was pressed at least once has a record. The SDK reads a missing record as up and never pressed.
+- `keys` uses the names of `KeyCode` in `phi_input`, such as `Space` and `Digit1`.
+
 ### Pause
 
 The `pause` action pauses a running game and resumes a game that the game paused. Its keys are Escape and Start on a gamepad, unless the game binds `pause` in `phi.toml`. While a modal layer is visible, the `pause` action does not change the pause. Escape is also `ui_back`, so the menu decides what Escape does. Escape does not close the window. A game closes with `Game.quit()` or with the close button of the window.
