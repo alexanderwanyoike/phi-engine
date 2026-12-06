@@ -332,10 +332,26 @@ impl InputState {
             .keys()
             .chain(self.actions_prev.keys())
             .chain(self.fixed_steps.pressed_actions());
-        let actions = action_names.map(|name| (name.clone(), self.action_record(name, phase)));
-        let keys = KeyCode::ALL
-            .into_iter()
-            .map(|key| (key, self.key_record(key, phase)));
+        let actions = action_names.map(|name| {
+            let record = phase_record(phase, self.step_action(name), || {
+                (
+                    self.is_action_pressed(name),
+                    self.is_action_just_pressed(name),
+                    self.is_action_just_released(name),
+                )
+            });
+            (name.clone(), record)
+        });
+        let keys = KeyCode::ALL.into_iter().map(|key| {
+            let record = phase_record(phase, self.step_key(key), || {
+                (
+                    self.is_key_down(key),
+                    self.is_key_just_pressed(key),
+                    self.is_key_just_released(key),
+                )
+            });
+            (key, record)
+        });
         InputSnapshot {
             step: self.step(),
             actions: pressed_records(actions),
@@ -345,30 +361,25 @@ impl InputState {
             last_device: self.last_device,
         }
     }
+}
 
-    fn action_record(&self, action: &str, phase: InputPhase) -> ButtonRecord {
-        let step = self.step_action(action);
-        match phase {
-            InputPhase::FixedStep => step,
-            InputPhase::Frame => ButtonRecord {
-                down: self.is_action_pressed(action),
-                pressed: self.is_action_just_pressed(action),
-                released: self.is_action_just_released(action),
+/// The record of a button in `phase`. The frame phase takes `down`, `pressed` and `released`
+/// from `frame`, and keeps the press and release steps of the fixed steps.
+fn phase_record(
+    phase: InputPhase,
+    step: ButtonRecord,
+    frame: impl FnOnce() -> (bool, bool, bool),
+) -> ButtonRecord {
+    match phase {
+        InputPhase::FixedStep => step,
+        InputPhase::Frame => {
+            let (down, pressed, released) = frame();
+            ButtonRecord {
+                down,
+                pressed,
+                released,
                 ..step
-            },
-        }
-    }
-
-    fn key_record(&self, key: KeyCode, phase: InputPhase) -> ButtonRecord {
-        let step = self.step_key(key);
-        match phase {
-            InputPhase::FixedStep => step,
-            InputPhase::Frame => ButtonRecord {
-                down: self.is_key_down(key),
-                pressed: self.is_key_just_pressed(key),
-                released: self.is_key_just_released(key),
-                ..step
-            },
+            }
         }
     }
 }
