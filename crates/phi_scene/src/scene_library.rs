@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use thiserror::Error;
 
-use crate::{ProjectPath, ProjectPathError, SceneDocument};
+use crate::{check_scene_file, ProjectPath, ProjectPathError, SceneDocument, SceneFileError};
 
 /// The resource that holds the scenes of the project by their path in the project, with `/`
 /// between the parts, as in `phi.toml`.
@@ -19,6 +19,7 @@ impl SceneLibrary {
     /// Finds a scene. The path must be a path in the project, as for `scene.load` in RPC.
     pub fn get(&self, path: &str) -> Result<&SceneDocument, SceneLibraryError> {
         let path = ProjectPath::new(path)?;
+        check_scene_file(path.as_str())?;
         self.scenes
             .get(path.as_str())
             .ok_or_else(|| SceneLibraryError::Missing(path.as_str().to_owned()))
@@ -29,6 +30,8 @@ impl SceneLibrary {
 pub enum SceneLibraryError {
     #[error(transparent)]
     NotInProject(#[from] ProjectPathError),
+    #[error(transparent)]
+    NotASceneFile(#[from] SceneFileError),
     #[error("the project has no scene file {0}")]
     Missing(String),
 }
