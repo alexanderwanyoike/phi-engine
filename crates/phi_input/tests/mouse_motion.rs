@@ -91,15 +91,11 @@ fn the_sum_of_the_step_movement_is_the_sum_of_the_frame_movement() {
 }
 
 #[test]
-fn the_movement_of_a_frame_that_starts_paused_reaches_no_step() {
+fn a_frame_that_starts_paused_has_no_movement() {
     let mut input = InputState::default();
     input.add_mouse_motion(v(7.0, 7.0));
     input.evaluate_paused_frame();
-    assert_eq!(
-        input.mouse_delta(),
-        v(7.0, 7.0),
-        "the frame shows its movement"
-    );
+    assert_eq!(input.mouse_delta(), Vec2::ZERO);
     input.end_frame();
 
     input.add_mouse_motion(v(1.0, 0.0));
