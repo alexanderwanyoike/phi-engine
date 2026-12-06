@@ -395,6 +395,29 @@ fn a_missing_font_in_phi_toml_stops_the_web_build_with_its_path() {
 }
 
 #[test]
+fn a_scene_file_with_the_old_extension_stops_the_web_build_with_the_new_name() {
+    let work = work_folder("old_scene_extension");
+    let project = work.join("game");
+    copy_fixture("web_two_scenes", &project);
+    fs::rename(
+        project.join("scenes/second.scn"),
+        project.join("scenes/second.scene.json"),
+    )
+    .expect("the old name of the second scene");
+    let out = work.join("web");
+
+    let output = build_web(&project, &out);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "stderr: {stderr}");
+    assert!(
+        stderr.contains("scenes/second.scene.json")
+            && stderr.contains("Rename it to scenes/second.scn"),
+        "no rename error: {stderr}"
+    );
+    assert!(!out.exists(), "the failed build made the output folder");
+}
+
+#[test]
 fn a_project_without_a_screenshot_stops_the_web_build_and_says_how_to_make_one() {
     let work = work_folder("no_screenshot");
     let project = work.join("game");
