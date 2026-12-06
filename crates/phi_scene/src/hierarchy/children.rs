@@ -10,7 +10,7 @@ use phi_core::Entity;
 ///     Clone::clone(children)
 /// }
 /// ```
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Children(Vec<Entity>);
 
 impl Children {

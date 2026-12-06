@@ -10,7 +10,7 @@ use phi_core::Entity;
 ///     Clone::clone(child_of)
 /// }
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct ChildOf(Entity);
 
 impl ChildOf {
