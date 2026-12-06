@@ -1,7 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
 use phi_core::Vec2;
-use serde::{Deserialize, Serialize};
 
 use crate::action_map::{InputBinding, InputMap};
 use crate::button_record::ButtonRecord;
@@ -9,22 +8,11 @@ use crate::button_states::ButtonStates;
 use crate::devices::{GamepadAxis, GamepadButton, KeyCode, MouseButton};
 use crate::fixed_step_input::FixedStepInput;
 use crate::input_device::InputDevice;
+use crate::input_snapshot::InputSnapshot;
 use crate::synthetic_actions::SyntheticActions;
 
 /// A stick that moves this far from the centre counts as a press.
 const STICK_PRESS: f32 = 0.5;
-
-/// Serializable frame input snapshot passed into scripts and RPC diagnostics.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct InputSnapshot {
-    pub actions_pressed: HashMap<String, bool>,
-    pub actions_just_pressed: HashMap<String, bool>,
-    pub actions_just_released: HashMap<String, bool>,
-    pub axes: HashMap<String, f32>,
-    pub keys_down: Vec<KeyCode>,
-    pub mouse_ndc: [f32; 2],
-    pub last_device: InputDevice,
-}
 
 /// Complete per-frame input state tracking raw hardware devices, previous-frame edges
 /// (`just_pressed` / `just_released`), data-driven `InputMap` bindings, and synthetic overrides.

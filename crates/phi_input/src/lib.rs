@@ -8,6 +8,7 @@ mod devices;
 mod fixed_step_input;
 mod gamepad;
 mod input_device;
+mod input_snapshot;
 mod state;
 mod step_buttons;
 mod stick_direction;
@@ -18,7 +19,8 @@ pub use button_record::ButtonRecord;
 pub use devices::{GamepadAxis, GamepadButton, KeyCode, MouseButton};
 pub use gamepad::GamepadBackend;
 pub use input_device::InputDevice;
-pub use state::{InputSnapshot, InputState};
+pub use input_snapshot::InputSnapshot;
+pub use state::InputState;
 pub use stick_direction::StickDirection;
 
 use phi_core::{App, Plugin, Stage, Time};
