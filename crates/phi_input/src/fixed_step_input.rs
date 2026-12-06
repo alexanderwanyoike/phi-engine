@@ -23,7 +23,8 @@ use crate::step_buttons::StepButtons;
 ///
 /// The first fixed step of a frame takes all the mouse movement that waits, and a second
 /// step in the same frame gets zero. Thus the sum of the step movement is the sum of the
-/// movement of the frames that give their input to the steps.
+/// movement of the frames that give their input to the steps, except the movement that a
+/// modal layer drops.
 #[derive(Debug, Default)]
 pub(crate) struct FixedStepInput {
     /// The number of the last fixed step.
