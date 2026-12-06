@@ -37,7 +37,7 @@ fn print_usage() {
          \tphi new --list                      List the templates\n\
          \tphi rpc [--project <dir>] <cmd>     Control a game that uses --rpc (default: this directory)\n\
          \tphi build --web <dir> --out <out>   Make the static files of a web game in <out>\n\
-         \tphi types [<dir>] [--check]         Write phi-names.d.ts, the names that TypeScript checks\n\
+         \tphi types [<dir>] [--check]         Write the names of the project to phi-names.d.ts\n\
          \tphi --version | phi -V              Show the version of phi\n\
          \n\
          Run Options:\n\
