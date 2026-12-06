@@ -10,31 +10,46 @@ use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 /// A value that no named value has, so that the test sees when the script copies a value.
 const START: f32 = 0.5;
 
-fn start(fixture: &str, component: &str, props: serde_json::Value) -> (App, Entity) {
-    let entry_file = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures")
-        .join(fixture)
-        .join("index.ts");
+/// Each named value and its fields.
+const NAMED_VALUES: [(&str, &[f32]); 9] = [
+    ("Vector2.Zero", &[0.0, 0.0]),
+    ("Vector2.One", &[1.0, 1.0]),
+    ("Vector2.Right", &[1.0, 0.0]),
+    ("Vector2.Up", &[0.0, 1.0]),
+    ("Vector3.Zero", &[0.0, 0.0, 0.0]),
+    ("Vector3.One", &[1.0, 1.0, 1.0]),
+    ("Vector3.Up", &[0.0, 1.0, 0.0]),
+    ("Color.White", &[1.0, 1.0, 1.0, 1.0]),
+    ("Color.Black", &[0.0, 0.0, 0.0, 1.0]),
+];
+
+/// Starts a script component with the name of a named value in its `value` property.
+fn start(component: &str, name: &str) -> (App, Entity) {
+    let entry_file =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/named_values/index.ts");
     let mut app = App::new();
     app.add_plugin(ScenePlugin)
         .add_plugin(InputPlugin::default())
         .add_plugin(ScriptPlugin::new(ScriptSource::Watched(entry_file)));
 
     let entity = app.world.spawn();
-    let mut transform2d = Transform2D::default();
-    transform2d.position = Vec2::splat(START);
+    let transform2d = Transform2D {
+        position: Vec2::splat(START),
+        ..Transform2D::default()
+    };
     app.world.insert_component(entity, transform2d);
-    let mut transform3d = Transform3D::default();
-    transform3d.position = Vec3::splat(START);
+    let transform3d = Transform3D {
+        position: Vec3::splat(START),
+        ..Transform3D::default()
+    };
     app.world.insert_component(entity, transform3d);
     let sprite = Sprite2D {
         color: Color::rgba(START, START, START, START),
         ..Sprite2D::default()
     };
     app.world.insert_component(entity, sprite);
-    let serde_json::Value::Object(props) = props else {
-        panic!("the props must be an object");
-    };
+    let mut props = serde_json::Map::new();
+    props.insert("value".to_string(), name.into());
     app.world.insert_component(
         entity,
         ScriptComponents(vec![ScriptAttachment {
@@ -50,56 +65,27 @@ fn last_error(app: &App) -> Option<String> {
     runtime.last_error().map(str::to_string)
 }
 
-/// Runs a script that copies the named value to the entity, and gives the entity.
-fn copy(name: &str) -> (App, Entity) {
-    let (mut app, entity) = start(
-        "named_values",
-        "CopyNamedValue",
-        serde_json::json!({ "value": name }),
-    );
-    app.step_frames(2, 1.0 / 60.0);
-    assert_eq!(last_error(&app), None, "the script could not copy {name}");
-    (app, entity)
-}
-
-fn copied_vector2(name: &str) -> Vec2 {
-    let (app, entity) = copy(name);
-    app.world
-        .get_component::<Transform2D>(entity)
-        .unwrap()
-        .position
-}
-
-fn copied_vector3(name: &str) -> Vec3 {
-    let (app, entity) = copy(name);
-    app.world
-        .get_component::<Transform3D>(entity)
-        .unwrap()
-        .position
-}
-
-fn copied_color(name: &str) -> Color {
-    let (app, entity) = copy(name);
-    app.world.get_component::<Sprite2D>(entity).unwrap().color
+/// Reads the fields that the fixture copied to the entity from the named value.
+fn copied(app: &App, entity: Entity, name: &str) -> Vec<f32> {
+    let world = &app.world;
+    if name.starts_with("Vector2.") {
+        let position = world.get_component::<Transform2D>(entity).unwrap().position;
+        return position.to_array().to_vec();
+    }
+    if name.starts_with("Vector3.") {
+        let position = world.get_component::<Transform3D>(entity).unwrap().position;
+        return position.to_array().to_vec();
+    }
+    let color = world.get_component::<Sprite2D>(entity).unwrap().color;
+    color.to_array().to_vec()
 }
 
 #[test]
-fn the_named_values_of_vector2_have_their_values() {
-    assert_eq!(copied_vector2("Vector2.Zero"), Vec2::ZERO);
-    assert_eq!(copied_vector2("Vector2.One"), Vec2::ONE);
-    assert_eq!(copied_vector2("Vector2.Right"), Vec2::X);
-    assert_eq!(copied_vector2("Vector2.Up"), Vec2::Y);
-}
-
-#[test]
-fn the_named_values_of_vector3_have_their_values() {
-    assert_eq!(copied_vector3("Vector3.Zero"), Vec3::ZERO);
-    assert_eq!(copied_vector3("Vector3.One"), Vec3::ONE);
-    assert_eq!(copied_vector3("Vector3.Up"), Vec3::Y);
-}
-
-#[test]
-fn the_named_values_of_color_have_their_values() {
-    assert_eq!(copied_color("Color.White"), Color::WHITE);
-    assert_eq!(copied_color("Color.Black"), Color::BLACK);
+fn the_named_values_have_their_values() {
+    for (name, fields) in NAMED_VALUES {
+        let (mut app, entity) = start("CopyNamedValue", name);
+        app.step_frames(2, 1.0 / 60.0);
+        assert_eq!(last_error(&app), None, "the script could not copy {name}");
+        assert_eq!(copied(&app, entity, name), fields, "{name}");
+    }
 }
