@@ -281,9 +281,9 @@ impl InputState {
     /// Keeps this frame as the last frame, and shows the next waiting change of each button.
     /// Call it at the end of each frame (`PostUpdate`).
     pub fn end_frame(&mut self) {
-        self.keys.end_frame();
-        self.mouse_buttons.end_frame();
-        self.gamepad_buttons.end_frame();
+        self.keys.end_update();
+        self.mouse_buttons.end_update();
+        self.gamepad_buttons.end_update();
         self.synthetic_actions.end_frame();
     }
 
