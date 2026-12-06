@@ -534,6 +534,30 @@ fn apply_entity_components(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use phi_scene::{set_parent, KeepTransform};
+
+    #[test]
+    fn a_despawn_forgets_the_script_ids_of_the_removed_tree() {
+        let mut world = World::new();
+        let [root, child, grandchild] = [world.spawn(), world.spawn(), world.spawn()];
+        set_parent(&mut world, child, Some(root), KeepTransform::Local).unwrap();
+        set_parent(&mut world, grandchild, Some(child), KeepTransform::Local).unwrap();
+        let mut js_to_world = HashMap::from([(1, root), (2, child), (3, grandchild)]);
+        let mut world_to_js = HashMap::from([(root, 1), (child, 2), (grandchild, 3)]);
+
+        let errors = apply_runtime_commands(
+            &mut world,
+            &mut js_to_world,
+            &mut world_to_js,
+            &mut Vec::new(),
+            &mut ScriptUi::default(),
+            vec![RuntimeCommand::Despawn { id: 1 }],
+        );
+
+        assert!(errors.is_empty());
+        assert!(js_to_world.is_empty());
+        assert!(world_to_js.is_empty());
+    }
 
     #[test]
     fn each_entity_is_sent_in_full_until_the_scripts_accept_it() {
