@@ -7,13 +7,15 @@ use phi_engine::ProjectSources;
 
 const SCENE: &str = r#"{"version":3}"#;
 
-fn project(name: &str, scene_files: &[&str]) -> PathBuf {
+const MANIFEST: &str = "[project]\nname = 'Scenes'\n";
+
+fn project(name: &str, manifest: &str, scene_files: &[&str]) -> PathBuf {
     let project = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     if project.exists() {
         fs::remove_dir_all(&project).unwrap();
     }
     fs::create_dir_all(project.join("scenes")).unwrap();
-    fs::write(project.join("phi.toml"), "[project]\nname = 'Scenes'\n").unwrap();
+    fs::write(project.join("phi.toml"), manifest).unwrap();
     for file in scene_files {
         fs::write(project.join(file), SCENE).unwrap();
     }
@@ -24,6 +26,7 @@ fn project(name: &str, scene_files: &[&str]) -> PathBuf {
 fn a_scene_file_with_the_old_extension_must_get_the_new_name() {
     let project = project(
         "old-scene-extension",
+        MANIFEST,
         &["scenes/main.scn", "scenes/title.scene.json"],
     );
 
@@ -33,4 +36,17 @@ fn a_scene_file_with_the_old_extension_must_get_the_new_name() {
 
     assert!(error.contains("scenes/title.scene.json"), "{error}");
     assert!(error.contains("Rename it to scenes/title.scn"), "{error}");
+}
+
+#[test]
+fn an_entry_scene_with_the_old_extension_must_get_the_new_name() {
+    let manifest = format!("{MANIFEST}entry_scene = 'scenes/main.scene.json'\n");
+    let project = project("old-entry-scene-extension", &manifest, &["scenes/main.scn"]);
+
+    let error = ProjectSources::read(&project)
+        .expect_err("Phi does not read the old extension")
+        .to_string();
+
+    assert!(error.contains("scenes/main.scene.json"), "{error}");
+    assert!(error.contains("Rename it to scenes/main.scn"), "{error}");
 }
