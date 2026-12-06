@@ -38,7 +38,7 @@ The tag must be `v` and the version in `sdk/package.json`. The `check` job of th
 - the tag does not agree with the version in `sdk/package.json`, or
 - the tagged commit is not on `main`.
 
-Then the `check` job runs the SDK checks (`yarn format:check`, `yarn typecheck` and `yarn lint`). If all the checks pass, the `publish` job runs `npm publish` in `sdk/`. Only the `publish` job has the `id-token: write` permission that trusted publishing needs.
+Then the `check` job runs the checks of the TypeScript code, which include the SDK and the examples (`yarn format:check`, `yarn typecheck` and `yarn lint`). If all the checks pass, the `publish` job runs `npm publish` in `sdk/`. Only the `publish` job has the `id-token: write` permission that trusted publishing needs.
 
 npm adds a [provenance statement](https://docs.npmjs.com/generating-provenance-statements) to each version that a trusted publisher publishes from a public repository. You do not set `--provenance`.
 

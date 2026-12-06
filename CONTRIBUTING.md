@@ -54,6 +54,7 @@ scripts/check-new-projects.sh target/debug/phi "$(mktemp -d)"
 ## Meet the quality rules
 
 - Correct the cause of a problem. Do not add a workaround.
+- Follow the [script API style guide](docs/API_STYLE.md) for each new or changed public name in `sdk/` and each new script example.
 - Do not merge `TODO` comments, code that is not used, or code that only looks complete. Put later work on a card.
 - Do not hide errors or turn off a check to make CI pass.
 - Say that something works only if a test or recorded manual check proves it. Keep the docs and website in agreement with the code.
@@ -81,6 +82,8 @@ cargo build --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 ```
+
+`yarn typecheck` checks the SDK with the root `tsconfig.json`, and each example with the `tsconfig.json` in its folder. Each example is a separate program, so a name that one game adds to the SDK types is not visible in the other games. ESLint uses the `tsconfig.json` that is nearest to each file. When you add an example, give it a `tsconfig.json` and add `tsc -p examples/<name>` to the `typecheck` script in the root `package.json`.
 
 If the change affects the web build, also run the browser tests. They need the tools above, Bun, and Chromium for Playwright:
 

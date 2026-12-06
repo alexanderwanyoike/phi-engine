@@ -1,0 +1,93 @@
+# ADR 0013: Rapier is the physics engine of Phi
+
+- **Status**: Accepted
+- **Date**: 2026-12-06
+
+## Context
+
+The Physics and collisions feature gives Phi bodies, colliders, sensors, a character body, named layers, queries and collision events for 2D and 3D games. Today the examples use hand-written circle and box tests.
+
+Phi needs a physics engine that:
+
+- works in 2D and in 3D,
+- builds from Rust with no C or C++ toolchain, also for WebAssembly,
+- does not need a second ECS,
+- gives the same results on the desktop and in a browser, because the replay test compares the two,
+- has a character controller with move-and-slide, steps, ground snap and slope limits,
+- has a permissive license.
+
+The owner approved the four PRD recommendations on 2026-12-06:
+
+- one crate with a 2D and a 3D plugin in every build,
+- Rapier `enhanced-determinism` now,
+- smooth positions between fixed steps,
+- Godot names in the scripts.
+
+## Decision
+
+1. **Rapier for 2D and 3D.** Phi uses `rapier3d` and `rapier2d` (Apache-2.0) at exactly `=0.36.1`, released on 2026-10-10. Phi uses the `PhysicsWorld` type of Rapier 0.33 and later, and its `KinematicCharacterController` for the character body.
+2. **Features.** `default-features = false`, with these features:
+
+   | Feature | On | Reason |
+   | --- | --- | --- |
+   | `dim3` or `dim2`, `f32`, `std` | Yes | The defaults of each crate, written out because the default features are off |
+   | `enhanced-determinism` | Yes | The same results on all platforms and in WebAssembly, if the bodies are added and removed in the same order. It also turns on `libm` and scalar math in Rapier's glam (`glamx`) |
+   | `debug-render` | Yes | `DebugRenderPipeline` gives the collider lines of the debug view |
+   | `simd8` | No | Rapier says that it is a separate determinism domain and cannot go with `enhanced-determinism` |
+   | `parallel` | No | It adds rayon. Phi's scenes are small, and the web build has no threads |
+   | `serde-serialize` | No | Snapshots are out of scope. Netcode can turn it on later |
+
+   Rapier's glam is thus scalar on all targets. Phi's own glam uses scalar math too, by the decision on glam `scalar-math` in [ADR 0012](0012-entity-tree-and-prefabs.md). The world poses that physics reads thus have the same bits on the desktop and in a browser.
+
+3. **One crate with two plugins.** `phi_physics` depends on `phi_core`, `phi_scene`, `rapier3d` and `rapier2d`. It has `Physics3DPlugin` and `Physics2DPlugin`. The 2D and 3D modules share their source files through a small `dim` module of type aliases, as bevy_rapier and Avian do. The component types (`Body`, `Collider3D`, `Collider2D`, `CharacterBody`) are plain data in `phi_scene`. Scene files, prefabs, `SceneCommand`, RPC and MCP thus use no Rapier type. `phi_script` and `phi_rpc` depend on `phi_physics`, and `phi_engine` re-exports it. The strict crate graph in `AGENTS.md` changes in this way. `phi_render` does not depend on `phi_physics`. `phi_core` gets only one new stage, `FixedPostUpdate`.
+4. **Synchronous script calls.** A script calls `moveAndSlide()` and the queries (`intersectRay`, `castShape`, `intersectShape`) during its step, and Rust answers before the script goes on. `isOnFloor()` is thus correct on the next line, as in Godot. `phi_script` gives the scripts one function into Rust, a Rust function in QuickJS and a `wasm-bindgen` closure in the browser. `moveAndSlide()` works only in `onFixedUpdate`.
+
+   Planned API (from the `PlayerController` example of the Physics and collisions HLDD):
+
+   ```ts
+   override onFixedUpdate(dt: number): void {
+     const body = this.get(CharacterBody3D);
+     if (!body) return;
+     if (!body.isOnFloor()) body.velocity.y -= this.gravity * dt;
+     body.moveAndSlide();
+   }
+   ```
+
+5. **Phi's replay test is the proof of determinism.** A physics replay compares exact positions on the desktop and in Chromium. Physics adds bodies in entity index order and sorts the events of each step.
+
+## Alternatives
+
+| Alternative | Why Phi did not take it |
+| --- | --- |
+| Avian | It is built for Bevy and has no release without Bevy. Phi would need a second ECS. |
+| Jolt | The Rust bindings are early and need CMake and a C++ toolchain. Its WebAssembly path is a separate Emscripten project. |
+| Box2D v3 (through `boxdd`) | It is 2D only, has low adoption in Rust, and needs a C build step for WebAssembly. Phi would need a second engine for 3D. |
+| Box3D | It is alpha C code from June 2026 with no Rust bindings. |
+| Phi's own physics | Phi builds features from proven designs. Rapier already gives a solver, a character controller and queries. |
+| Deferred script calls, with the result in the next step | Each value comes one step late. The Lukos player reads `is_on_floor()` on the line after `move_and_slide()`, and a camera arm needs its shape cast at once. |
+
+## Consequences
+
+- Each web build grows by up to about 790 kB with gzip. A small test build on 2026-12-06 gave 790.1 kB for both crates together (466.4 kB and 377.8 kB for each crate alone). The cards report the real numbers from the CI size report.
+- `scripts/check-web-dependencies.sh` requires `enhanced-determinism` in each web build and refuses `rayon` and `simd8`.
+- Rapier changes its API often. Version 0.32 moved from nalgebra to glam, 0.35 changed sleeping, and 0.36 broke old snapshots. The version is exact, and each upgrade is its own Tech Debt card. Snapshots are out of scope.
+- Rapier 0.36 uses glam 0.33 through `glamx`, and Phi uses glam 0.29. `phi_physics` copies plain `f32` values at the boundary and does no maths there. A later Tech Debt card can move Phi to glam 0.33.
+- No outside test proves bit-equal native and WebAssembly results. The physics replay test in CI is the proof. Phi's own trigonometry on the physics path uses `libm`, as Rapier does.
+- The script hosts must allow a call back into Rust during a step. The physics resources are out of the `World` during a script step, so no other system can use them then.
+- Lukos Path 2 was tuned on Godot physics. Rapier's character controller has a different skin, step and snap, so the values need new tuning.
+
+## Sources
+
+- Rapier on crates.io (version, date, license): https://crates.io/crates/rapier3d, https://crates.io/crates/rapier2d
+- Rapier 0.36.1 features: https://docs.rs/crate/rapier3d/0.36.1/features
+- Rapier CHANGELOG (glam in 0.32, `PhysicsWorld` in 0.33, sleeping in 0.35, snapshots in 0.36): https://github.com/dimforge/rapier/blob/master/CHANGELOG.md
+- Rapier determinism: https://rapier.rs/docs/user_guides/rust/determinism
+- parry3d 0.31.1 `enhanced-determinism` feature (glam `libm` and scalar math): https://docs.rs/crate/parry3d/0.31.1/source/Cargo.toml
+- Rapier character controller: https://rapier.rs/docs/user_guides/rust/character_controller
+- Avian README ("Made with Bevy, for Bevy."): https://github.com/avianphysics/avian
+- bevy_rapier: https://github.com/dimforge/bevy_rapier
+- Jolt and its Rust bindings: https://github.com/jrouwe/JoltPhysics, https://docs.rs/crate/joltc-sys/latest
+- Box2D determinism and `boxdd`: https://box2d.org/posts/2024/08/determinism/, https://crates.io/crates/boxdd
+- Announcing Box3D: https://box2d.org/posts/2026/06/announcing-box3d/
+- Godot `CharacterBody3D`: https://docs.godotengine.org/en/stable/classes/class_characterbody3d.html
+- Godot `PhysicsDirectSpaceState3D`: https://docs.godotengine.org/en/stable/classes/class_physicsdirectspacestate3d.html
