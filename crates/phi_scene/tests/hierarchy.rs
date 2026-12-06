@@ -183,12 +183,13 @@ fn despawn_tree_removes_a_subtree_and_the_link_from_its_parent() {
 fn a_deep_tree_does_not_overflow_the_stack() {
     const DEPTH: usize = 100_000;
     let mut world = World::new();
-    let root = world.spawn();
-    let mut leaf = root;
+    let leaf = world.spawn();
+    let mut root = leaf;
+    // From the leaf up, so each cycle check walks the ancestors of a new root only.
     for _ in 0..DEPTH {
-        let child = world.spawn();
-        attach(&mut world, child, leaf);
-        leaf = child;
+        let parent = world.spawn();
+        attach(&mut world, root, parent);
+        root = parent;
     }
 
     assert_eq!(ancestors(&world, leaf).count(), DEPTH);
