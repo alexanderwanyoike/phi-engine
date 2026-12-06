@@ -170,7 +170,7 @@ declare module "phi-engine/game" {
 ```bash
 phi types            # write the file of the project in this folder, if its names changed
 phi types my-game    # write the file of the project in my-game
-phi types --check    # write nothing, and exit with 1 if the file is missing or stale
+phi types --check    # write nothing, and exit with 1 if the file is missing or out of date
 ```
 
 Each kind of name is in sorted order, one name on each line, so a diff shows each added or removed name. A kind with no names is `never`. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
