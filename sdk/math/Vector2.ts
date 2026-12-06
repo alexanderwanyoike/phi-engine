@@ -8,13 +8,13 @@ export class Vector2 {
     this.y = y;
   }
 
-  static readonly Zero = new Vector2(0, 0);
+  static readonly Zero = Object.freeze(new Vector2(0, 0));
 
-  static readonly One = new Vector2(1, 1);
+  static readonly One = Object.freeze(new Vector2(1, 1));
 
-  static readonly Right = new Vector2(1, 0);
+  static readonly Right = Object.freeze(new Vector2(1, 0));
 
-  static readonly Up = new Vector2(0, 1);
+  static readonly Up = Object.freeze(new Vector2(0, 1));
 
   static fromAngle(radians: number): Vector2 {
     return new Vector2(Math.cos(radians), Math.sin(radians));
