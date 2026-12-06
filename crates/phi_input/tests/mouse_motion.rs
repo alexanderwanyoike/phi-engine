@@ -241,3 +241,32 @@ fn the_movement_of_a_frame_that_pauses_before_its_step_waits_for_the_first_step_
         "the frame that started running and the frame after the pause"
     );
 }
+
+#[test]
+fn a_frame_that_starts_paused_and_resumes_before_its_step_gives_the_step_only_the_movement_before_the_pause(
+) {
+    let mut app = app();
+    // Pauses in the first frame after its input, and resumes in the second frame, as the
+    // pause action does in `PreUpdate`.
+    app.add_system(Stage::PreUpdate, |world: &mut World| {
+        match world.resource_or_default::<Time>().frame {
+            1 => set_paused(world, true),
+            2 => set_paused(world, false),
+            _ => {}
+        }
+    });
+    input(&mut app).add_mouse_motion(v(6.0, 0.0));
+    app.tick(FIXED_DT);
+    assert_eq!(input(&mut app).step(), 0, "the pause stops the step");
+
+    input(&mut app).add_mouse_motion(v(1.0, 0.0));
+    app.tick(FIXED_DT);
+    let input = input(&mut app);
+    assert_eq!(
+        input.step(),
+        1,
+        "the time that the pause kept runs a step in the frame that resumes the game"
+    );
+    assert_eq!(input.step_mouse_delta(), v(6.0, 0.0));
+    assert_eq!(input.mouse_delta(), Vec2::ZERO);
+}
