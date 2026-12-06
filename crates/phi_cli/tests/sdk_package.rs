@@ -12,12 +12,15 @@ fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-fn package_json(folder: &Path) -> Value {
-    let path = folder.join("package.json");
-    let text = fs::read_to_string(&path)
+fn json_file(path: &Path) -> Value {
+    let text = fs::read_to_string(path)
         .unwrap_or_else(|err| panic!("cannot read {}: {err}", path.display()));
     serde_json::from_str(&text)
         .unwrap_or_else(|err| panic!("{} is not valid JSON: {err}", path.display()))
+}
+
+fn package_json(folder: &Path) -> Value {
+    json_file(&folder.join("package.json"))
 }
 
 /// Gives the Phi projects in a folder of the repository. Each subfolder must be a project, so
