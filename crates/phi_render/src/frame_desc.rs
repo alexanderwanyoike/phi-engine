@@ -1,7 +1,8 @@
 use phi_scene::{Environment, PostProcessSettings};
 
 use crate::{
-    Camera2DDesc, Camera3DDesc, MeshInstanceDesc, PointLightDesc, SpriteDesc, SunDesc, UiFrameDesc,
+    Camera2DDesc, Camera3DDesc, GraphicsSettings, MeshInstanceDesc, PointLightDesc, SpriteDesc,
+    SunDesc, UiFrameDesc,
 };
 
 /// Everything that the renderer needs to draw one frame. The extract step makes it from the
@@ -22,6 +23,7 @@ pub struct FrameDesc {
     pub sprites: Vec<SpriteDesc>,
     pub ui: UiFrameDesc,
     pub post: PostProcessSettings,
+    pub graphics: GraphicsSettings,
     /// The game time in seconds.
     pub time: f32,
 }

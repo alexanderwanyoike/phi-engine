@@ -2,7 +2,10 @@ use std::path::{Path, PathBuf};
 
 use etcetera::base_strategy::BaseStrategy;
 use phi_core::World;
-use phi_render::{DisplayPatch, DisplaySettings, RenderPreference, RenderSettings};
+use phi_render::{
+    DisplayPatch, DisplaySettings, GraphicsPatch, GraphicsSettings, RenderPreference,
+    RenderSettings,
+};
 use serde::Deserialize;
 
 use crate::project::ProjectError;
@@ -15,6 +18,8 @@ pub(crate) struct PlayerSettings {
     display: DisplayPatch,
     #[serde(default)]
     render: PlayerRenderSettings,
+    #[serde(default)]
+    graphics: GraphicsPatch,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -46,6 +51,8 @@ impl PlayerSettings {
     pub(crate) fn apply(&self, world: &mut World) {
         self.display
             .apply(world.resource_or_default::<DisplaySettings>());
+        self.graphics
+            .apply(world.resource_or_default::<GraphicsSettings>());
         if let Some(level) = self.render.level {
             world.resource_or_default::<RenderSettings>().level = level;
         }
@@ -227,6 +234,34 @@ mod tests {
         assert_eq!(
             world.get_resource::<RenderSettings>().unwrap().level,
             RenderPreference::Standard
+        );
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn the_player_graphics_table_replaces_only_its_values() {
+        use phi_render::{GraphicsSettings, Msaa, ShadowQuality};
+
+        let folder = folder("player-graphics");
+        let mut world = World::new();
+        world.insert_resource(GraphicsSettings {
+            msaa: Msaa::Off,
+            shadow_quality: ShadowQuality::Low,
+            ..GraphicsSettings::default()
+        });
+
+        read(&folder.join("settings.toml"), "[graphics]\nfxaa = true\n")
+            .unwrap()
+            .apply(&mut world);
+
+        assert_eq!(
+            world.get_resource::<GraphicsSettings>(),
+            Some(&GraphicsSettings {
+                msaa: Msaa::Off,
+                fxaa: true,
+                shadow_quality: ShadowQuality::Low,
+                ..GraphicsSettings::default()
+            })
         );
         std::fs::remove_dir_all(&folder).unwrap();
     }

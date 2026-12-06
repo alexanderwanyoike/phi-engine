@@ -25,6 +25,8 @@ pub fn map_tool_to_rpc_method(tool_name: &str) -> Option<&'static str> {
         "render_set_post_process" => Some("render.post_process"),
         "render_set_environment" => Some("render.environment"),
         "render_set_display" => Some("render.set_display"),
+        "render_graphics" => Some("render.graphics"),
+        "render_set_graphics" => Some("render.set_graphics"),
         "render_level" => Some("render.level"),
         "render_stats" => Some("render.stats"),
         "render_capture_viewport" => Some("render.capture"),
@@ -305,6 +307,32 @@ fn tool_definitions() -> Value {
             }
         },
         {
+            "name": "render_graphics",
+            "description": "Read the current graphics settings of the game.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "render_set_graphics",
+            "description": "Change graphics settings while the game runs. A missing value keeps its setting. Effects do not use the settings yet.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "msaa": { "type": "integer", "enum": [1, 4] },
+                    "fxaa": { "type": "boolean" },
+                    "shadow_quality": { "type": "string", "enum": ["off", "low", "high"] },
+                    "shadow_atlas_size": { "type": "integer", "enum": [0, 256, 512, 1024, 2048, 4096], "description": "Size in pixels. Zero selects the level default." },
+                    "max_shadowed_point_lights": { "type": "integer", "minimum": 0, "maximum": 8, "description": "Zero selects the level default." },
+                    "max_shadowed_spot_lights": { "type": "integer", "minimum": 0, "maximum": 8, "description": "Zero selects the level default." },
+                    "ambient_occlusion": { "type": "string", "enum": ["off", "low", "medium", "high", "ultra"] }
+                },
+                "additionalProperties": false
+            }
+        },
+        {
             "name": "render_level",
             "description": "Get the current rendering level and adapter. Give a level to request a new maximum level.",
             "inputSchema": {
@@ -394,6 +422,46 @@ mod tests {
             .find(|tool| tool["name"] == "render_stats")
             .expect("tools/list has render_stats");
         assert_eq!(tool["inputSchema"]["properties"], json!({}));
+    }
+
+    #[test]
+    fn graphics_tools_map_to_rpc_and_describe_the_settings() {
+        assert_eq!(
+            map_tool_to_rpc_method("render_graphics"),
+            Some("render.graphics")
+        );
+        assert_eq!(
+            map_tool_to_rpc_method("render_set_graphics"),
+            Some("render.set_graphics")
+        );
+
+        let tools = tool_definitions();
+        let tools = tools.as_array().unwrap();
+        let get = tools
+            .iter()
+            .find(|tool| tool["name"] == "render_graphics")
+            .unwrap();
+        assert_eq!(get["inputSchema"]["properties"], json!({}));
+        let set = tools
+            .iter()
+            .find(|tool| tool["name"] == "render_set_graphics")
+            .unwrap();
+        assert_eq!(
+            set["inputSchema"]["properties"]["msaa"]["enum"],
+            json!([1, 4])
+        );
+        assert_eq!(
+            set["inputSchema"]["properties"].as_object().unwrap().len(),
+            7
+        );
+        assert_eq!(set["inputSchema"]["additionalProperties"], false);
+        assert_eq!(
+            set["inputSchema"]["properties"]["shadow_atlas_size"]["enum"],
+            json!([0, 256, 512, 1024, 2048, 4096])
+        );
+        for field in ["max_shadowed_point_lights", "max_shadowed_spot_lights"] {
+            assert_eq!(set["inputSchema"]["properties"][field]["maximum"], 8);
+        }
     }
 
     #[test]
