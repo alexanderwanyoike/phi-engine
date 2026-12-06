@@ -72,6 +72,7 @@ const MODULE_NAMES: [(&str, &[&str]); 7] = [
             "Entity",
             "Mesh3D",
             "PointLight",
+            "SpotLight",
             "Scene",
             "Sprite2D",
             "Transform2D",

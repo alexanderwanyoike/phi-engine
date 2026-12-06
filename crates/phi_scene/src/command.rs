@@ -6,7 +6,9 @@ use crate::components::{
     Camera2D, Camera3D, Material3D, Mesh3D, MeshShape3D, PointLight, PostProcessSettings, Shape2D,
     Sprite2D,
 };
-use crate::{Environment, EnvironmentPatch};
+use crate::{
+    spot_light_command, Environment, EnvironmentPatch, SetSpotLightArgs, SpawnSpotLightArgs,
+};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SpawnEntityArgs {
@@ -121,6 +123,8 @@ pub struct PostProcessPatch {
 pub enum SceneCommand {
     SpawnEntity(SpawnEntityArgs),
     SpawnMesh3D(SpawnMesh3DArgs),
+    SpawnSpotLight(SpawnSpotLightArgs),
+    SetSpotLight(SetSpotLightArgs),
     UpdateEntity(UpdateEntityArgs),
     DespawnEntity {
         id: u64,
@@ -244,6 +248,8 @@ pub fn apply_scene_command(
                 id: entity.to_u64(),
             })
         }
+        SceneCommand::SpawnSpotLight(args) => Ok(spot_light_command::spawn(world, args)),
+        SceneCommand::SetSpotLight(args) => spot_light_command::set(world, args),
         SceneCommand::UpdateEntity(args) => {
             let entity = Entity::from_u64(args.id);
             if !world.is_alive(entity) {

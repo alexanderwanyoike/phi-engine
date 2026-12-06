@@ -1,0 +1,39 @@
+use phi_core::Color;
+use serde::{Deserialize, Serialize};
+
+/// A light that shines along the local negative Z axis of its Transform3D.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct SpotLight {
+    pub color: Color,
+    pub intensity: f32,
+    pub range: f32,
+    /// The half-angle of the fully lit cone, in radians.
+    pub inner_angle: f32,
+    /// The half-angle at which the light fades to zero, in radians.
+    pub outer_angle: f32,
+    #[serde(default)]
+    pub shadows: bool,
+}
+
+impl SpotLight {
+    /// Keeps the half-angles in the range the light can draw.
+    pub fn normalized(mut self) -> Self {
+        (self.inner_angle, self.outer_angle) =
+            Self::normalized_angles(self.inner_angle, self.outer_angle);
+        self
+    }
+
+    pub fn normalized_angles(inner: f32, outer: f32) -> (f32, f32) {
+        let outer = finite_angle(outer).clamp(0.0, std::f32::consts::FRAC_PI_2);
+        let inner = finite_angle(inner).clamp(0.0, outer);
+        (inner, outer)
+    }
+}
+
+fn finite_angle(angle: f32) -> f32 {
+    if angle.is_finite() {
+        angle
+    } else {
+        0.0
+    }
+}

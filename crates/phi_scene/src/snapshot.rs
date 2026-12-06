@@ -11,7 +11,7 @@ use crate::components::{
     ScriptAttachment, ScriptComponents, Sprite2D,
 };
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
-use crate::Environment;
+use crate::{Environment, SpotLight};
 
 #[derive(Debug, Error)]
 pub enum SceneLoadError {
@@ -48,6 +48,8 @@ pub struct EntitySnapshot {
     pub mesh3d: Option<Mesh3D>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub point_light: Option<PointLight>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spot_light: Option<SpotLight>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scripts: Vec<ScriptAttachment>,
 }
@@ -108,6 +110,7 @@ pub fn snapshot_entities(world: &World) -> Vec<EntitySnapshot> {
             transform3d: world.get_component::<Transform3D>(entity).copied(),
             mesh3d: world.get_component::<Mesh3D>(entity).copied(),
             point_light: world.get_component::<PointLight>(entity).copied(),
+            spot_light: world.get_component::<SpotLight>(entity).copied(),
             scripts,
         });
     }
@@ -177,6 +180,9 @@ pub fn load_scene_into_world(world: &mut World, doc: &SceneDocument) -> Vec<Enti
         }
         if let Some(pl) = def.point_light {
             world.insert_component(entity, pl);
+        }
+        if let Some(spot) = def.spot_light {
+            world.insert_component(entity, spot.normalized());
         }
         if !def.scripts.is_empty() {
             world.insert_component(entity, ScriptComponents(def.scripts.clone()));

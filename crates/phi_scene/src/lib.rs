@@ -8,6 +8,8 @@ mod project_path;
 mod scene_library;
 mod scene_upgrade;
 mod snapshot;
+mod spot_light;
+mod spot_light_command;
 
 pub use command::{
     apply_scene_command, CommandQueue, PostProcessPatch, SceneCommand, SceneCommandResult,
@@ -25,6 +27,9 @@ pub use snapshot::{
     export_scene, load_scene_from_file, load_scene_into_world, snapshot_entities, EntitySnapshot,
     SceneDocument, SceneLoadError,
 };
+
+pub use spot_light::SpotLight;
+pub use spot_light_command::{SetSpotLightArgs, SpawnSpotLightArgs};
 
 use phi_core::{App, Plugin, Stage};
 
