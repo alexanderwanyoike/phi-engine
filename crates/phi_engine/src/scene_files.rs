@@ -1,14 +1,13 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use crate::project::ProjectError;
+use phi_scene::{check_scene_file, SceneFileError};
 
-const SCENE_SUFFIX: &str = ".scn";
-const OLD_SCENE_SUFFIX: &str = ".scene.json";
+use crate::project::ProjectError;
 
 /// Reads the scene files of a project folder: each `.scn` file in the folder of the
 /// entry scene. The keys are paths in the project, with `/` between the parts, as in `phi.toml`.
-/// A `.scene.json` file in that folder is an error, because Phi does not read the old name.
+/// A `.scene.json` file in that folder is an error.
 pub(crate) fn read_scene_files(
     project_dir: &Path,
     entry_scene: &str,
@@ -36,17 +35,14 @@ pub(crate) fn read_scene_files(
         let Some(name) = file_name.to_str() else {
             continue;
         };
-        if let Some(stem) = name.strip_suffix(OLD_SCENE_SUFFIX) {
-            return Err(ProjectError::OldSceneExtension {
-                path: key(name),
-                new_path: key(&format!("{stem}{SCENE_SUFFIX}")),
-            });
-        }
-        if !name.ends_with(SCENE_SUFFIX) {
-            continue;
+        let path = key(name);
+        match check_scene_file(&path) {
+            Ok(()) => {}
+            Err(SceneFileError::NotAScene(_)) => continue,
+            Err(error) => return Err(error.into()),
         }
         let text = std::fs::read_to_string(entry.path()).map_err(io_error(&entry.path()))?;
-        scenes.insert(key(name), text);
+        scenes.insert(path, text);
     }
     Ok(scenes)
 }

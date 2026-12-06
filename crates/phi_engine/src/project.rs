@@ -8,8 +8,8 @@ use phi_core::App;
 use phi_input::{InputMap, InputPlugin};
 use phi_render::{DisplaySettings, GraphicsSettings, RenderPlugin, RenderSettings};
 use phi_scene::{
-    load_scene_into_world, PostProcessSettings, SceneDocument, SceneLibrary, SceneLoadError,
-    ScenePlugin,
+    load_scene_into_world, PostProcessSettings, SceneDocument, SceneFileError, SceneLibrary,
+    SceneLoadError, ScenePlugin,
 };
 use phi_script::{ScriptPlugin, ScriptSource};
 use phi_ui::{UiFontError, UiFonts, UiPlugin};
@@ -43,8 +43,8 @@ pub enum ProjectError {
     Scene(#[from] SceneLoadError),
     #[error("the project has no scene file {0}")]
     MissingScene(String),
-    #[error("the scene file {path} has the old extension .scene.json. Rename it to {new_path}. Phi reads only .scn scene files")]
-    OldSceneExtension { path: String, new_path: String },
+    #[error(transparent)]
+    SceneFile(#[from] SceneFileError),
     #[error("the project has no font file {0}, which phi.toml lists")]
     MissingFont(String),
     #[cfg(feature = "live_tools")]
