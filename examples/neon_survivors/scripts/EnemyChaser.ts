@@ -26,7 +26,7 @@ export class EnemyChaser extends Hittable {
       player?.addScore(this.scoreValue);
       player?.addCameraShake(this.kind === 'tank' ? 0.35 : 0.18);
       Audio.play('explosion');
-      this.destroySelf();
+      this.entity.destroy();
     } else {
       Audio.play('hit');
     }
