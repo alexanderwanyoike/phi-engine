@@ -97,10 +97,6 @@ export abstract class Component {
     return this.entity.getComponent(ctor);
   }
 
-  protected destroySelf(): void {
-    this.entity.destroy();
-  }
-
   protected log(message: string): void {
     this[internal.scene].log(message);
   }

@@ -37,7 +37,6 @@ export interface EntityBlueprint<C extends readonly Component[] = Component[]> {
 
 export interface SceneAccessor {
   spawn<const C extends readonly Component[]>(blueprint: EntityBlueprint<C>): Entity;
-  destroy(entity: Entity): void;
   findByName(name: string): Entity | null;
   findByTag(tag: string): Entity[];
   findAllWith<T extends Component>(ctor: ComponentClass<T>): T[];
