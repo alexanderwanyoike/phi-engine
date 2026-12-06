@@ -55,6 +55,8 @@ Full solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `phi_re
 ```
 
 
+The Full scene writes to `Rgba16Float`, whose largest finite channel value is 65504. The shader limits each linear RGB value to that range before storage, after the direct-light formulas. The bloom prefilter shares 65000 of that range across the number of bloom mips. Each filter is a weighted average, and each upsample adds one mip to the next. The remaining headroom covers rounding in the half-float targets. Standard tone maps before its 8-bit target and does not need the Full HDR limit.
+
 ## Standard: One Forward Scene Pass
 
 Standard draws the sky, 3D meshes and 2D sprites in one render pass. Each scene fragment applies the same ACES tone map and exposure as Full. The color target has 8 bits per channel. The renderer uses sRGB unless the output specifies a compatible linear format. With bloom off or at zero intensity, each fragment also applies color grading and vignette, then writes directly to an 8-bit output. For other output formats, the scene pass writes to an 8-bit texture and the composite pass writes to the output.
@@ -167,6 +169,10 @@ flowchart LR
 - **Limits**: the 3D pass sends the first 256 point lights of the frame to the GPU (`MAX_FRAME_POINT_LIGHTS`). They use 8 KiB of the scene uniform buffer, and WebGL2 gives 16 KiB. A mesh gets the first 16 lights that reach it, in the order of the frame (`MAX_MESH_POINT_LIGHTS`). Godot also keeps the first lights of each object, 8 by default.
 - **GPU data**: each mesh instance has its light count and 16 light indices of 8 bits in one `vec4<u32>`. The fragment shader gets them as flat values (`pbr3d.wesl` gives the sampling).
 - **Look**: a scene with 16 point lights or fewer looks the same as with the pass that sent the first 16 lights to each mesh, because a light that does not reach a mesh gives it no light. The tests in `crates/phi_render/tests/light_list.rs` check the lists with no GPU.
+
+## Lit Materials
+
+Full and Standard share the direct-light formulas in `pbr3d.wesl`: GGX distribution, height-correlated Smith visibility, Schlick Fresnel and Burley diffuse from [Bevy 0.18.1](https://github.com/bevyengine/bevy/blob/v0.18.1/crates/bevy_pbr/src/render/pbr_lighting.wgsl). The shader clamps perceptual roughness to 0.089 before it squares it for these formulas. The ambient light and the fixed light-list loop do not change. Bevy's F_AB multiscatter energy compensation is not part of this change. Basic keeps Lambert lighting, including diffuse light on metals.
 
 ## Scene Environment
 

@@ -9,7 +9,9 @@ var<uniform> forward_pp: PostProcessUniform;
 // writing to sRGB. See THIRD_PARTY.md.
 fn scene_color(rgb: vec3<f32>, alpha: f32, position: vec2<f32>) -> vec4<f32> {
     @if(full_level)
-    return vec4<f32>(rgb, alpha);
+    // The Full scene is stored in Rgba16Float. Preserve finite radiance before the
+    // format conversion so that a bright specular highlight cannot become infinity.
+    return vec4<f32>(clamp(rgb, vec3<f32>(0.0), vec3<f32>(65504.0)), alpha);
     @else {
         let color = aces_tonemap(rgb * forward_pp.exposure);
         if (forward_pp.grade_in_scene == 0u) {
