@@ -1,9 +1,12 @@
 use phi_core::Entity;
 
-/// The children of an entity, in their order. Only the functions of the `hierarchy` module
-/// change it, so each child has a `ChildOf` that points back to this entity.
+/// The children of an entity, in their order. The design comes from Bevy (see the credit in
+/// `hierarchy.rs`).
 ///
-/// Code cannot clone it, so it cannot put a copy on another entity.
+/// Only the functions of the `hierarchy` module can change it. Other code must not move it
+/// with `World::remove_component` and `World::insert_component`, so that each child has a
+/// `ChildOf` that points back to this entity. Code cannot clone it, so it cannot put a copy
+/// on another entity.
 ///
 /// ```compile_fail,E0277
 /// fn copy(children: &phi_scene::Children) -> phi_scene::Children {
@@ -18,6 +21,8 @@ impl Children {
         Self(vec![first])
     }
 
+    /// The children in their order. The list can have a child that other code removed with
+    /// `World::despawn`. `descendants` gives only the children that are alive.
     pub fn as_slice(&self) -> &[Entity] {
         &self.0
     }

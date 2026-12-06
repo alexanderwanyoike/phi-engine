@@ -1,7 +1,7 @@
-//! The tree of entities: a parent and its children.
+//! The tree of entities, with a parent and its children.
 //!
-//! The design copies `ChildOf`, `Children` and the despawn of the children from Bevy 0.19
-//! (`crates/bevy_ecs/src/hierarchy.rs`, MIT or Apache-2.0). Phi checks for a cycle, which Bevy
+//! The design copies `ChildOf`, `Children` and the despawn of the children from Bevy 0.19.0
+//! (`crates/bevy_ecs/src/hierarchy.rs`, MIT or Apache 2.0). Phi checks for a cycle, which Bevy
 //! does not do, and walks the tree without recursion.
 
 mod child_of;

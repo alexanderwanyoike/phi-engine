@@ -1,5 +1,6 @@
 use thiserror::Error;
 
+/// Why `set_parent` refused a change. The tree stays as it was.
 #[derive(Debug, Error)]
 pub enum HierarchyError {
     #[error("entity {0} does not exist or was despawned")]
