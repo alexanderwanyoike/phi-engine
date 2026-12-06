@@ -340,6 +340,32 @@ test('a script that throws shows its message and a Reload button over the last f
   await expect(page.locator('canvas')).toBeVisible();
 });
 
+test('a module-level function of the scripts that writes to a frozen value throws a TypeError', async ({
+  page,
+  pageErrors,
+}) => {
+  await page.route('**/game/scripts.js', async (route) => {
+    const response = await route.fetch();
+    // Code at the end of the bundle file runs in the mode of the bundle, as a module of the game.
+    const writeFrozenValue = `
+      const strictTestLimits = Object.freeze({ speed: 1 });
+      function changeStrictTestSpeed() {
+        strictTestLimits.speed = 2;
+      }
+      changeStrictTestSpeed();`;
+    await route.fulfill({ response, body: `${await response.text()}\n${writeFrozenValue}` });
+  });
+  await page.goto(LOADER);
+
+  await playButton(page).click();
+
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('A game script stopped');
+  await expect(alert).toContainText('TypeError');
+  expect(pageErrors).toEqual([expect.stringContaining("read only property 'speed'")]);
+  pageErrors.splice(0);
+});
+
 test('a script that throws when it loads shows the script error', async ({ page, pageErrors }) => {
   await page.route('**/game/scripts.js', async (route) => {
     const response = await route.fetch();
