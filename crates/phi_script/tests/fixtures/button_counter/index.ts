@@ -1,4 +1,5 @@
 import { registerComponents } from "phi-engine/scene";
-import { ButtonCounter } from "./ButtonCounter";
+import { FrameCounter } from "./FrameCounter";
+import { StepCounter } from "./StepCounter";
 
-registerComponents({ ButtonCounter });
+registerComponents({ FrameCounter, StepCounter });
