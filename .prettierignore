@@ -1,4 +1,4 @@
-# Prettier checks only the SDK, the example scripts and their tsconfig.json files, the browser tests,
+# Prettier checks only the SDK, the example scripts, the tsconfig.json file of each example, the browser tests,
 # the loader page of the web build and the root config files.
 # The site has its own settings, and the crates and docs have their own formats.
 /*
