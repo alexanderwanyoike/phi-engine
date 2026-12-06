@@ -94,6 +94,13 @@ impl<T: Clone + Eq + Hash> ButtonStates<T> {
         self.down.iter()
     }
 
+    /// Each button that this update shows a change of, with its new state.
+    pub(crate) fn changes(&self) -> impl Iterator<Item = (&T, bool)> {
+        self.down
+            .symmetric_difference(&self.prev)
+            .map(|button| (button, self.down.contains(button)))
+    }
+
     /// Keeps the state of this update as the last update, and shows the oldest waiting change
     /// of each button.
     pub(crate) fn end_update(&mut self) {

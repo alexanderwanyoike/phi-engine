@@ -4,9 +4,11 @@ use phi_core::Vec2;
 use serde::{Deserialize, Serialize};
 
 use crate::action_map::{InputBinding, InputMap};
+use crate::button_record::ButtonRecord;
 use crate::button_states::ButtonStates;
 use crate::devices::{GamepadAxis, GamepadButton, KeyCode, MouseButton};
 use crate::input_device::InputDevice;
+use crate::step_buttons::StepButtons;
 use crate::synthetic_actions::SyntheticActions;
 
 /// A stick that moves this far from the centre counts as a press.
@@ -50,6 +52,13 @@ pub struct InputState {
     /// Actions and axes that read as released until the player releases them.
     held_back_actions: HashSet<String>,
     held_back_axes: HashSet<String>,
+
+    /// The number of the last fixed step.
+    step: u64,
+    step_actions: StepButtons<String>,
+    step_keys: StepButtons<KeyCode>,
+    /// A fixed step of this frame took the action and key levels of the frame.
+    frame_levels_collected: bool,
 }
 
 impl InputState {
@@ -279,12 +288,65 @@ impl InputState {
     }
 
     /// Keeps this frame as the last frame, and shows the next waiting change of each button.
-    /// Call it at the end of each frame (`PostUpdate`).
+    /// Call it at the end of each frame (`PostUpdate`) that the game runs. If the frame had no
+    /// fixed step, the next fixed step gets the action and key levels of this frame.
     pub fn end_frame(&mut self) {
+        self.collect_frame_levels();
+        self.end_paused_frame();
+    }
+
+    /// Ends a frame as `end_frame` does, but no fixed step gets the action and key levels of
+    /// this frame. Call it in place of `end_frame` at the end of a frame in which the game is
+    /// paused, so that a press during a pause does not act after the pause.
+    pub fn end_paused_frame(&mut self) {
         self.keys.end_update();
         self.mouse_buttons.end_update();
         self.gamepad_buttons.end_update();
         self.synthetic_actions.end_frame();
+        self.frame_levels_collected = false;
+    }
+
+    // --- Fixed steps ---
+
+    /// Starts a fixed step. The first fixed step of a frame takes the action and key levels of
+    /// the frame. Each fixed step shows at most one change of a button, and records the step
+    /// of each press and release that it shows. Call it at the start of each fixed step
+    /// (`FixedUpdate`), before the systems that read the input.
+    pub fn begin_fixed_step(&mut self) {
+        self.collect_frame_levels();
+        self.step += 1;
+        self.step_actions.begin_step(self.step);
+        self.step_keys.begin_step(self.step);
+    }
+
+    /// The number of the last fixed step. The first fixed step is 1.
+    pub fn step(&self) -> u64 {
+        self.step
+    }
+
+    /// The facts of an action in the last fixed step.
+    pub fn step_action(&self, action: &str) -> ButtonRecord {
+        self.step_actions.record(action)
+    }
+
+    /// The facts of a key in the last fixed step.
+    pub fn step_key(&self, key: KeyCode) -> ButtonRecord {
+        self.step_keys.record(&key)
+    }
+
+    fn collect_frame_levels(&mut self) {
+        if self.frame_levels_collected {
+            return;
+        }
+        self.frame_levels_collected = true;
+        let actions = self
+            .actions_curr
+            .iter()
+            .filter(|(_, &down)| down)
+            .map(|(name, _)| name.clone())
+            .collect();
+        self.step_actions.collect(actions);
+        self.step_keys.collect(self.keys.down().copied().collect());
     }
 
     pub fn snapshot(&self) -> InputSnapshot {

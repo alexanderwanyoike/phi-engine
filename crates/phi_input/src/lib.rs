@@ -2,15 +2,18 @@
 //! per-game `InputMap` action/axis bindings (Godot/Unity style), and synthetic playtest overrides.
 
 mod action_map;
+mod button_record;
 mod button_states;
 mod devices;
 mod gamepad;
 mod input_device;
 mod state;
+mod step_buttons;
 mod stick_direction;
 mod synthetic_actions;
 
 pub use action_map::{AxisConfig, InputBinding, InputMap};
+pub use button_record::ButtonRecord;
 pub use devices::{GamepadAxis, GamepadButton, KeyCode, MouseButton};
 pub use gamepad::GamepadBackend;
 pub use input_device::InputDevice;
