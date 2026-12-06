@@ -34,6 +34,6 @@ impl SyntheticActions {
     }
 
     pub(crate) fn end_frame(&mut self) {
-        self.states.end_frame();
+        self.states.end_update();
     }
 }
