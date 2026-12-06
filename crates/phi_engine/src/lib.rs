@@ -16,6 +16,8 @@ mod frame_requests;
 mod fullscreen;
 #[cfg(target_arch = "wasm32")]
 mod game_control;
+#[cfg(not(target_arch = "wasm32"))]
+mod game_names;
 mod game_state;
 mod host_error;
 mod host_event;
@@ -24,6 +26,8 @@ mod key_input;
 mod key_map;
 #[cfg(feature = "live_tools")]
 mod live_tools;
+#[cfg(not(target_arch = "wasm32"))]
+mod names_file;
 #[cfg(not(target_arch = "wasm32"))]
 mod player_settings;
 mod presentation_clock;
