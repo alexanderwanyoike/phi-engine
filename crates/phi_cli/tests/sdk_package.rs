@@ -307,8 +307,7 @@ fn each_example_asks_for_the_sdk_of_this_engine_version() {
     }
 }
 
-/// One TypeScript program for each example keeps the names that one game adds to the SDK types
-/// out of the other games.
+/// The root typecheck script checks the SDK and each example as separate TypeScript programs.
 #[test]
 fn the_root_typecheck_checks_each_example_as_its_own_project() {
     let root = repository();
