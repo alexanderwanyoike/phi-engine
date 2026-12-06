@@ -307,6 +307,39 @@ fn each_example_asks_for_the_sdk_of_this_engine_version() {
     }
 }
 
+/// One TypeScript program for each example keeps the names that one game adds to the SDK types
+/// out of the other games.
+#[test]
+fn the_root_typecheck_checks_each_example_as_its_own_project() {
+    let root = repository();
+    assert_eq!(
+        json_file(&root.join("tsconfig.json"))["include"],
+        serde_json::json!(["sdk/**/*.ts"]),
+        "the root tsconfig.json must check only the SDK"
+    );
+    let typecheck = package_json(&root)["scripts"]["typecheck"]
+        .as_str()
+        .expect("the root package.json needs a typecheck script")
+        .to_owned();
+    let commands: Vec<&str> = typecheck.split("&&").map(str::trim).collect();
+    for folder in example_folders() {
+        assert!(
+            folder.join("tsconfig.json").is_file(),
+            "{} needs its own tsconfig.json",
+            folder.display()
+        );
+        let name = folder
+            .file_name()
+            .and_then(|name| name.to_str())
+            .expect("a folder name");
+        let command = format!("tsc -p examples/{name}");
+        assert!(
+            commands.contains(&command.as_str()),
+            "the root typecheck script must run {command}"
+        );
+    }
+}
+
 /// Gives the line numbers of relative paths to the SDK folder, such as `../../sdk` or
 /// `./sdk/index`. It reads the text and not the imports, so no import form or quote style
 /// can hide a path.
