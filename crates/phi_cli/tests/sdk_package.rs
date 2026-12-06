@@ -329,11 +329,29 @@ fn the_root_typecheck_checks_each_example_as_its_own_project() {
         .expect("the root package.json needs a typecheck script")
         .to_owned();
     let commands: Vec<&str> = typecheck.split("&&").map(str::trim).collect();
+    assert!(
+        commands.contains(&"tsc"),
+        "the root typecheck script must run tsc for the SDK"
+    );
     for folder in example_folders() {
+        let config_path = folder.join("tsconfig.json");
         assert!(
-            folder.join("tsconfig.json").is_file(),
+            config_path.is_file(),
             "{} needs its own tsconfig.json",
             folder.display()
+        );
+        let config = json_file(&config_path);
+        assert_eq!(
+            config["extends"],
+            Value::String("../../tsconfig.json".to_owned()),
+            "{} must extend the root tsconfig.json",
+            config_path.display()
+        );
+        assert_eq!(
+            config["include"],
+            serde_json::json!(["scripts/**/*.ts"]),
+            "{} must check only the scripts of its example",
+            config_path.display()
         );
         let name = folder
             .file_name()
