@@ -1,9 +1,9 @@
 use thiserror::Error;
 
 /// The extension of a scene file. Scene files are JSON.
-pub const SCENE_EXTENSION: &str = ".scn";
+pub(crate) const SCENE_EXTENSION: &str = ".scn";
 /// The extension that scene files had before `.scn`. Phi does not read it.
-pub const OLD_SCENE_EXTENSION: &str = ".scene.json";
+pub(crate) const OLD_SCENE_EXTENSION: &str = ".scene.json";
 
 /// Accepts a path that ends in the extension of a scene file.
 pub fn check_scene_file(path: &str) -> Result<(), SceneFileError> {
