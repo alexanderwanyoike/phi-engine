@@ -2,6 +2,14 @@ use phi_core::Entity;
 
 /// The children of an entity, in their order. Only the functions of the `hierarchy` module
 /// change it, so each child has a `ChildOf` that points back to this entity.
+///
+/// Code cannot clone it, so it cannot put a copy on another entity.
+///
+/// ```compile_fail,E0277
+/// fn copy(children: &phi_scene::Children) -> phi_scene::Children {
+///     Clone::clone(children)
+/// }
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Children(Vec<Entity>);
 
