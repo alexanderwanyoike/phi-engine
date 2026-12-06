@@ -87,6 +87,8 @@ fn the_sum_of_the_step_movement_is_the_sum_of_the_frame_movement() {
         frame_sum += input.mouse_delta();
         step_sum += moves.into_iter().sum::<Vec2>();
     }
+    // The movements are whole numbers, so f32 adds them exactly in each order. Fractional
+    // movements can give sums that differ by a few ULP.
     assert_eq!(step_sum, frame_sum);
 }
 
