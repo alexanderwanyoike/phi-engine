@@ -142,7 +142,13 @@ Register all component classes in `scripts/index.ts` via `registerComponents({ .
 
 ### Named Values
 
-`phi-engine/math` has these named values: `Vector2.Zero`, `Vector2.One`, `Vector2.Right`, `Vector2.Up`, `Vector3.Zero`, `Vector3.One`, `Vector3.Up`, `Color.White` and `Color.Black`. All scripts use the same object for a named value, so the object is frozen and its type is read-only. A change to it is a TypeScript error, and at run time it throws a `TypeError`. To change a value, change a copy:
+`phi-engine/math` has these named values: `Vector2.Zero`, `Vector2.One`, `Vector2.Right`, `Vector2.Up`, `Vector3.Zero`, `Vector3.One`, `Vector3.Up`, `Color.White` and `Color.Black`. All scripts use the same object for a named value, so the object is frozen and its type is read-only. A named value never changes:
+
+- A write such as `Vector3.Up.y = 2` is a TypeScript error.
+- At run time, a write in a class method throws a `TypeError`, because a class body is always strict code. On the desktop, a write in other code also throws, because the desktop runs the bundle in strict mode. In the browser, a write in other code fails with no error until scripts run in strict mode there (Bug card "Game scripts run in strict mode on the desktop and in the browser").
+- TypeScript does not check a write after you give a named value to a `Vector2` or `Vector3` variable or argument, because `Readonly<Vector3>` is assignable to `Vector3`. Thus `const up: Vector3 = Vector3.Up; up.y = 2;` has no TypeScript error. Give a copy from `clone()` instead, as the example shows.
+
+To change a value, change a copy:
 
 ```ts
 import { Color, Vector3 } from "phi-engine/math";
