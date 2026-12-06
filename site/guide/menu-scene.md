@@ -36,7 +36,7 @@ The scene changes at the start of the next frame:
 
 The text scale of the player and the input map stay. The state of the components goes, so keep the state that must stay in a scene file or in the settings. A pause of the game ends.
 
-The scenes of a project are the `.scn` files in the folder of the entry scene. `phi build --web` puts all of them in the web build. Phi does not read the old `.scene.json` extension. If the folder has a `.scene.json` file, `phi` stops with an error that tells you to rename it to `.scn`.
+The scenes of a project are the `.scn` files in the folder of the entry scene. `phi build --web` puts all of them in the web build. Phi does not read the old `.scene.json` extension. If the folder has a `.scene.json` file, or `entry_scene` in `phi.toml` ends in `.scene.json`, `phi` stops with an error that tells you to rename it to `.scn`.
 
 ## Do it in your project
 
