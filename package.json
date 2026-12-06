@@ -11,7 +11,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
-    "typecheck": "tsc && tsc -p tests/web && tsc -p crates/phi_cli/web",
+    "typecheck": "tsc && tsc -p examples/crystal_runner_3d && tsc -p examples/lampwarden && tsc -p examples/neon_survivors && tsc -p tests/web && tsc -p crates/phi_cli/web",
     "test:web": "yarn test:web:build && yarn test:web:browser",
     "test:web:build": "cargo run --locked -q -p phi_cli -- build --web examples/lampwarden --out tests/web/page/build",
     "test:web:unit": "node --test tests/web-unit/*.test.mjs",
