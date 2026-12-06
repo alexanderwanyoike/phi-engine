@@ -2,6 +2,8 @@
 
 Phi Engine uses an **object-oriented Component model** similar to Unity (`MonoBehaviour`) and Godot node scripts. Games do not need a Rust crate: every game is a project folder containing `phi.toml`, `scenes/*.scene.json`, and TypeScript component classes under `scripts/`.
 
+The public script API follows the [script API style guide](API_STYLE.md).
+
 ## Lifecycle Execution Order
 
 | Stage | Frequency | Component Hook | Typical Responsibility |
