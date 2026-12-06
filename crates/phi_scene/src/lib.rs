@@ -24,8 +24,8 @@ pub use project_path::{ProjectPath, ProjectPathError};
 pub use scene_file::{check_scene_file, SceneFileError, OLD_SCENE_EXTENSION, SCENE_EXTENSION};
 pub use scene_library::{SceneLibrary, SceneLibraryError};
 pub use snapshot::{
-    export_scene, load_scene_from_file, load_scene_into_world, snapshot_entities, EntitySnapshot,
-    SceneDocument, SceneLoadError,
+    export_scene, load_scene_into_world, snapshot_entities, EntitySnapshot, SceneDocument,
+    SceneLoadError,
 };
 
 use phi_core::{App, Plugin, Stage};
