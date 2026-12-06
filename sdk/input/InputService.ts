@@ -15,6 +15,15 @@ export interface InputSnapshotWire {
   last_device: InputDevice;
 }
 
+/** Rust sends no record for a button that was never pressed, so it is up. */
+function facts(record: ButtonRecordWire | undefined): ButtonFacts {
+  return {
+    down: record?.down ?? false,
+    pressed: record?.pressed ?? false,
+    released: record?.released ?? false,
+  };
+}
+
 /**
  * Data-driven Input service (Godot `Input` / Unity `InputSystem` style).
  * Queries actions and axes configured in the game's `phi.toml`.
@@ -29,24 +38,21 @@ export class InputService {
     last_device: 'keyboard',
   };
 
-  private fixedDelta = 1 / 60;
-
   /** @internal */
-  sync(snapshot: InputSnapshotWire, fixedDelta: number): void {
+  sync(snapshot: InputSnapshotWire): void {
     this.snap = snapshot;
-    this.fixedDelta = fixedDelta;
   }
 
   action(name: string): boolean {
-    return this.facts(this.snap.actions[name]).down;
+    return facts(this.snap.actions[name]).down;
   }
 
   actionJustPressed(name: string): boolean {
-    return this.facts(this.snap.actions[name]).pressed;
+    return facts(this.snap.actions[name]).pressed;
   }
 
   actionJustReleased(name: string): boolean {
-    return this.facts(this.snap.actions[name]).released;
+    return facts(this.snap.actions[name]).released;
   }
 
   axis(name: string): number {
@@ -61,7 +67,7 @@ export class InputService {
   keyDown(keyName: string): boolean {
     const target = keyName.toLowerCase();
     return Object.entries(this.snap.keys).some(
-      ([key, record]) => key.toLowerCase() === target && this.facts(record).down,
+      ([key, record]) => key.toLowerCase() === target && facts(record).down,
     );
   }
 
@@ -75,18 +81,5 @@ export class InputService {
 
   mouseNdc(): Vector2 {
     return new Vector2(this.snap.mouse_ndc[0] ?? 0, this.snap.mouse_ndc[1] ?? 0);
-  }
-
-  /** Rust sends no record for a button that was never pressed, so it is up. */
-  private facts(record: ButtonRecordWire | undefined): ButtonFacts {
-    return {
-      down: record?.down ?? false,
-      pressed: record?.pressed ?? false,
-      released: record?.released ?? false,
-      pressedStep: record?.pressed_step ?? null,
-      releasedStep: record?.released_step ?? null,
-      step: this.snap.step,
-      fixedDelta: this.fixedDelta,
-    };
   }
 }
