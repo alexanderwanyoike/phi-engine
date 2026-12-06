@@ -10,7 +10,7 @@ use phi_scene::ScriptComponents;
 use serde_json::Value;
 
 /// The scene of the courtyard, where the player plays the nights.
-pub const GAME_SCENE: &str = "scenes/main.scene.json";
+pub const GAME_SCENE: &str = "scenes/main.scn";
 
 pub fn project_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden")

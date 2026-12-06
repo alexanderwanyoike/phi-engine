@@ -1,6 +1,6 @@
 [project]
 name = "Scene Change"
-entry_scene = "scenes/first.scene.json"
+entry_scene = "scenes/first.scn"
 
 [post_process]
 bloom_enabled = false

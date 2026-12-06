@@ -3,9 +3,9 @@ use std::path::Path;
 
 use crate::project::ProjectError;
 
-const SCENE_SUFFIX: &str = ".scene.json";
+const SCENE_SUFFIX: &str = ".scn";
 
-/// Reads the scene files of a project folder: each `.scene.json` file in the folder of the
+/// Reads the scene files of a project folder: each `.scn` file in the folder of the
 /// entry scene. The keys are paths in the project, with `/` between the parts, as in `phi.toml`.
 pub(crate) fn read_scene_files(
     project_dir: &Path,

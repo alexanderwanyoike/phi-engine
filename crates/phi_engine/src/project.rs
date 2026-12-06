@@ -75,7 +75,7 @@ pub struct ProjectMeta {
 }
 
 fn default_entry_scene() -> String {
-    "scenes/main.scene.json".to_string()
+    "scenes/main.scn".to_string()
 }
 
 fn default_scripts_entry() -> String {

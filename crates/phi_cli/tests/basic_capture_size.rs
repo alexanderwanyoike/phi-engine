@@ -17,7 +17,7 @@ fn a_basic_screenshot_uses_the_headless_size_minimum() {
         "[project]\nname = 'Small screenshot'\n[window]\nwidth = 7\nheight = 32\n",
     )
     .unwrap();
-    fs::write(project.join("scenes/main.scene.json"), r#"{"version":2}"#).unwrap();
+    fs::write(project.join("scenes/main.scn"), r#"{"version":2}"#).unwrap();
     let scene_api = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../sdk/scene/index.ts");
     let scene_api = serde_json::to_string(&scene_api).unwrap();
     fs::write(
