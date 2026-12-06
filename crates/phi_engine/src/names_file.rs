@@ -1,3 +1,57 @@
+use std::io::ErrorKind;
+use std::path::Path;
+
+use phi_script::is_typescript;
+
+use crate::game_names::GameNames;
+use crate::names_file_state::NamesFileState;
+use crate::project::ProjectError;
+use crate::project_sources::ProjectSources;
+
+/// The file name of the names file in a project root.
+pub const NAMES_FILE: &str = "phi-names.d.ts";
+
+/// Writes `phi-names.d.ts` when its text is different from the names of the project. Gives
+/// the state of the file before the write.
+pub fn write_names_file(project_dir: &Path) -> Result<NamesFileState, ProjectError> {
+    let Some(text) = names_text(project_dir)? else {
+        return Ok(NamesFileState::NotTypeScript);
+    };
+    let path = project_dir.join(NAMES_FILE);
+    let state = file_state(&path, &text)?;
+    if state != NamesFileState::Current {
+        std::fs::write(&path, text).map_err(|source| ProjectError::Io { path, source })?;
+    }
+    Ok(state)
+}
+
+/// Compares `phi-names.d.ts` with the text that `write_names_file` makes, and writes nothing.
+pub fn check_names_file(project_dir: &Path) -> Result<NamesFileState, ProjectError> {
+    match names_text(project_dir)? {
+        Some(text) => file_state(&project_dir.join(NAMES_FILE), &text),
+        None => Ok(NamesFileState::NotTypeScript),
+    }
+}
+
+/// The text of the names file, or `None` when the scripts are not TypeScript.
+fn names_text(project_dir: &Path) -> Result<Option<String>, ProjectError> {
+    let sources = ProjectSources::read(project_dir)?;
+    let scripts_entry = Path::new(&sources.manifest.project.scripts_entry);
+    Ok(is_typescript(scripts_entry).then(|| GameNames::from_sources(&sources).to_typescript()))
+}
+
+fn file_state(path: &Path, text: &str) -> Result<NamesFileState, ProjectError> {
+    match std::fs::read(path) {
+        Ok(old) if old == text.as_bytes() => Ok(NamesFileState::Current),
+        Ok(_) => Ok(NamesFileState::Stale),
+        Err(err) if err.kind() == ErrorKind::NotFound => Ok(NamesFileState::Missing),
+        Err(source) => Err(ProjectError::Io {
+            path: path.to_path_buf(),
+            source,
+        }),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
