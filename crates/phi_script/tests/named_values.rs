@@ -111,3 +111,28 @@ fn a_change_to_a_named_value_throws_and_keeps_the_value() {
         );
     }
 }
+
+/// `rquickjs` evaluates the bundle in strict mode (`EvalOptions::strict` is true by default), so
+/// on the desktop a write outside a class body also throws. A browser loads the same bundle with
+/// a classic script, where the write fails with no error until the Bug card "Game scripts run in
+/// strict mode on the desktop and in the browser" is done.
+#[test]
+fn a_write_outside_a_class_body_throws_on_the_desktop_and_keeps_the_value() {
+    for (name, fields) in NAMED_VALUES {
+        let (mut app, entity) = start("WriteNamedValue", name);
+        app.step_frames(1, 1.0 / 60.0);
+        let error = last_error(&app).unwrap_or_else(|| panic!("the write to {name} did not throw"));
+        assert!(
+            error.contains("is read-only"),
+            "{name} gave a different error: {error}"
+        );
+
+        // The runtime keeps the last error, so only the copied fields show this update.
+        app.step_frames(1, 1.0 / 60.0);
+        assert_eq!(
+            copied(&app, entity, name),
+            fields,
+            "the write changed {name}"
+        );
+    }
+}
