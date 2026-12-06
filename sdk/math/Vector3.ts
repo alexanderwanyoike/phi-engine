@@ -57,7 +57,7 @@ export class Vector3 {
     );
   }
 
-  toTuple(): [number, number, number] {
+  toArray(): [number, number, number] {
     return [this.x, this.y, this.z];
   }
 }
