@@ -391,8 +391,12 @@ fn handle_types(args: &[String]) {
         Ok(NamesFileState::NotTypeScript) => {
             println!("The scripts entry is not TypeScript, so the project needs no {NAMES_FILE}.")
         }
-        Ok(NamesFileState::Stale | NamesFileState::Missing) if args.check => {
+        Ok(NamesFileState::Stale) if args.check => {
             eprintln!("{NAMES_FILE} is out of date. Run phi types and commit the file.");
+            std::process::exit(1);
+        }
+        Ok(NamesFileState::Missing) if args.check => {
+            eprintln!("{NAMES_FILE} is missing. Run phi types and commit the file.");
             std::process::exit(1);
         }
         Ok(NamesFileState::Stale | NamesFileState::Missing) => println!("Wrote {NAMES_FILE}"),
