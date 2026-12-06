@@ -319,12 +319,14 @@ impl InputState {
         self.fixed_steps.step()
     }
 
-    /// The facts of an action in the last fixed step.
+    /// The facts of an action in the last fixed step. They are for the fixed step view of the
+    /// input snapshot, so that `onFixedUpdate` sees each press and release once.
     pub fn step_action(&self, action: &str) -> ButtonRecord {
         self.fixed_steps.action(action)
     }
 
-    /// The facts of a key in the last fixed step.
+    /// The facts of a key in the last fixed step. They are for the fixed step view of the input
+    /// snapshot, so that `onFixedUpdate` sees each press and release once.
     pub fn step_key(&self, key: KeyCode) -> ButtonRecord {
         self.fixed_steps.key(key)
     }

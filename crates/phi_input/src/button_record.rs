@@ -1,6 +1,7 @@
 /// The facts of one button in the last fixed step.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ButtonRecord {
+    /// The button is down in this fixed step.
     pub down: bool,
     /// This fixed step shows the press.
     pub pressed: bool,

@@ -33,8 +33,9 @@ impl<T> Default for StepButtons<T> {
 impl<T: Clone + Eq + Hash> StepButtons<T> {
     /// Keeps the buttons that are down in a frame for the next fixed step.
     pub(crate) fn collect(&mut self, down: HashSet<T>) {
-        // Frames that add no game time run no step. Equal levels in a row change no button, so
-        // only a change adds a level, and the list does not grow while a button is held.
+        // Frames that are shorter than a fixed step run no step. Equal levels in a row change no
+        // button, so only a change adds a level, and the list does not grow while a button is
+        // held.
         if self.levels.last() != Some(&down) {
             self.levels.push(down);
         }
