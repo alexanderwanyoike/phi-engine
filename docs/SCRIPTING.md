@@ -94,7 +94,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | :--- | :--- |
 | `phi-engine/scene` | `Component`, `Entity`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight` and their types, such as `EntityBlueprint`, `SceneAccessor` and `SceneService` |
 | `phi-engine/math` | `Vector2`, `Vector3`, `Color` |
-| `phi-engine/game` | `Game`, `Time` and the type `PauseReason` |
+| `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input` and the type `InputDevice` |
 | `phi-engine/audio` | `Audio`, `SoundName` |
 | `phi-engine/render` | `Camera`, `PostProcess` |
@@ -139,6 +139,41 @@ Each module except `phi-engine/math` also exports the type of its service, such 
 `getComponent()` and `scene.findAllWith()` also accept an abstract base class, typed as `ComponentClass`. They find the components that are instances of that class. For example, Neon Survivors finds each `Hittable`.
 
 Register all component classes in `scripts/index.ts` via `registerComponents({ ... })`, then attach them to entities in `scenes/main.scene.json` with exported `props` or spawn them at runtime via `this.scene.spawn({ ..., components: [{ type: MyComponent, props: { ... } }] })`.
+
+### The Names of the Game
+
+`phi types` writes `phi-names.d.ts` in the project folder. The file holds the names that the game defines: the actions and axes of `phi.toml`, the engine actions (`pause` and the `ui_` actions), and the scene files in the folder of the entry scene. It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
+
+```ts
+// phi-names.d.ts, made by `phi types`
+export {};
+
+declare module "phi-engine/game" {
+  interface GameNames {
+    actions:
+      | "jump"
+      | "pause"
+      | "ui_accept"
+      | "ui_back"
+      | "ui_down"
+      | "ui_left"
+      | "ui_right"
+      | "ui_up";
+    axes:
+      | "move_x";
+    scenes:
+      | "scenes/main.scene.json";
+  }
+}
+```
+
+```bash
+phi types            # write the file of the project in this folder, if its names changed
+phi types my-game    # write the file of the project in my-game
+phi types --check    # write nothing, and exit with 1 if the file is missing or stale
+```
+
+Each kind of name is in sorted order, one name on each line, so a diff shows each added or removed name. A kind with no names is `never`. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
 
 ## Interface Elements
 

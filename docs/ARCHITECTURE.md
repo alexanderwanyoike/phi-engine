@@ -129,6 +129,7 @@ The scripts and the scene loader do not use `SceneCommand` for each change:
 * `build_app` puts all the scenes in the `SceneLibrary` resource of `phi_scene`. `SceneLibrary::get` finds a scene by its path in the project. It checks the path with `ProjectPath`, which is also the path rule of `scene.load` in RPC. `Scene.change()` of the scripts uses the library, so a scene change is the same on the desktop and on the web.
 * The post-process of `phi.toml` replaces the post-process of each scene, so it stays after a scene change.
 * `build_app` puts the `DisplaySettings` of the `[display]` table in the world. A desktop window then applies the settings file of the player (see [RENDERING.md](RENDERING.md#display-settings)).
+* On the desktop, `write_names_file(folder)` writes `phi-names.d.ts` from `ProjectSources`, and `check_names_file(folder)` compares the file with that text and writes nothing. `GameNames::from_sources` collects the actions of `phi.toml` and of `phi_ui::UiAction::ALL`, the axes, and the scene keys. Both functions give a `NamesFileState`: `Current`, `Stale`, `Missing`, or `NotTypeScript` for a project whose scripts entry `phi_script::is_typescript` does not accept. `phi types` uses them (see [SCRIPTING.md](SCRIPTING.md#the-names-of-the-game)).
 * In a browser, `phi_web` gets the text from the page and uses `ScriptSource::Page`. A page gives no font files yet, so a font in `phi.toml` stops a web game with the `missing-file` error.
 
 ## Window Host

@@ -42,7 +42,7 @@ Documentation and format changes do not need new tests.
 
 ### Change a template
 
-The 2D and 3D starter games are real projects in `templates/<name>/`. `phi new` copies them from the `phi` binary, so rebuild `phi` after you change a template. Change a template as a game: run it with `cargo run -p phi_cli -- run templates/<name>`. Each template has its own ESLint, Prettier and TypeScript setup, because it must work alone after `phi new` copies it. In the template folder, run `yarn format:check`, `yarn typecheck` and `yarn lint`. The `description` in its `package.json` is the text that `phi new --list` shows.
+The 2D and 3D starter games are real projects in `templates/<name>/`. `phi new` copies them from the `phi` binary, so rebuild `phi` after you change a template. Change a template as a game: run it with `cargo run -p phi_cli -- run templates/<name>`. Each template has its own ESLint, Prettier and TypeScript setup, because it must work alone after `phi new` copies it. In the template folder, run `yarn format:check`, `yarn typecheck` and `yarn lint`. The `description` in its `package.json` is the text that `phi new --list` shows. Each template and example commits a `phi-names.d.ts`. After you change `phi.toml` or a scene file of one of them, run `cargo run -p phi_cli -- types <folder>` and commit the file. A cargo test fails when the file is stale.
 
 After you change a template or `phi new`, check a new project from each template as CI does. The script needs an empty folder outside the repository, and `mktemp -d` makes a new one for each run:
 
