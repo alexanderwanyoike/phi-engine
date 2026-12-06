@@ -14,9 +14,9 @@ export class Color {
     this.a = a;
   }
 
-  static readonly WHITE = new Color(1, 1, 1, 1);
+  static readonly White = new Color(1, 1, 1, 1);
 
-  static readonly BLACK = new Color(0, 0, 0, 1);
+  static readonly Black = new Color(0, 0, 0, 1);
 
   static readonly NEON_CYAN = new Color(0.06, 0.94, 1.0, 1.0);
 

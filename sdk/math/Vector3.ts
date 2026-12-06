@@ -11,11 +11,11 @@ export class Vector3 {
     this.z = z;
   }
 
-  static readonly ZERO = new Vector3(0, 0, 0);
+  static readonly Zero = new Vector3(0, 0, 0);
 
-  static readonly ONE = new Vector3(1, 1, 1);
+  static readonly One = new Vector3(1, 1, 1);
 
-  static readonly UP = new Vector3(0, 1, 0);
+  static readonly Up = new Vector3(0, 1, 0);
 
   clone(): Vector3 {
     return new Vector3(this.x, this.y, this.z);
