@@ -56,12 +56,12 @@ export abstract class Component {
 
   private interfaceElements: ComponentUi | null = null;
 
-  /** Owning scene entity. */
+  /** The entity that has this component. */
   get entity(): Entity {
     return this[internal.entity];
   }
 
-  /** Active scene query & spawning interface. */
+  /** The scene. Use it to find entities and to spawn entities. */
   get scene(): SceneAccessor {
     return this[internal.scene];
   }

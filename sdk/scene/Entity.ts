@@ -6,8 +6,8 @@ import type { Transform2D } from './Transform2D';
 import type { Transform3D } from './Transform3D';
 
 /**
- * Live scene entity holding spatial transforms, visual/light components,
- * and attached TypeScript `Component` behaviors. Make one with `this.scene.spawn()`.
+ * An entity of the scene. It has transforms, a sprite or a mesh, a light, and the components of
+ * the game. Make one with `this.scene.spawn()`.
  */
 export interface Entity {
   readonly id: number;
