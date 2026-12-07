@@ -34,7 +34,7 @@ The HUD reads the state of the game from other components. In `onStart()`, `this
 
 ## Add the HUD to the scene
 
-Register the component in `scripts/index.ts`, as each component. Then give it to an entity in the scene file. In `scenes/main.scene.json`, the entity with the name `StatusDisplay` has the `StatusDisplay` component. It has no mesh, because only its component is necessary.
+Register the component in `scripts/index.ts`, as each component. Then give it to an entity in the scene file. In `scenes/main.scn`, the entity with the name `StatusDisplay` has the `StatusDisplay` component. It has no mesh, because only its component is necessary.
 
 That entity also has two more HUD components:
 

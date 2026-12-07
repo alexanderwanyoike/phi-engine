@@ -20,7 +20,7 @@ pub const LAMPS: [&str; 5] = ["Lamp1", "Lamp2", "Lamp3", "Lamp4", "Lamp5"];
 pub const SCENE_CHANGE: f32 = 0.1;
 /// The UI action that presses the focused button.
 const ACCEPT: &str = "ui_accept";
-pub const TITLE_SCENE: &str = "scenes/title.scene.json";
+pub const TITLE_SCENE: &str = "scenes/title.scn";
 
 /// The number of frames in this time.
 pub fn frames(seconds: f32) -> u32 {

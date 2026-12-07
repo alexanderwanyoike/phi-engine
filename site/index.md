@@ -93,7 +93,7 @@ You can read all the project files as text and compare their changes in Git. You
 
 <dl class="files">
 <div><dt>phi.toml</dt><dd>The window size, start scene and input controls</dd></div>
-<div><dt>scenes/main.scene.json</dt><dd>The camera, lights, objects and materials</dd></div>
+<div><dt>scenes/main.scn</dt><dd>The camera, lights, objects and materials</dd></div>
 <div><dt>scripts/Hearth.ts</dt><dd>The component for the fire</dd></div>
 <div><dt>scripts/index.ts</dt><dd>The list of components that the scene can use</dd></div>
 </dl>
