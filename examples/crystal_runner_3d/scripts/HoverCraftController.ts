@@ -54,7 +54,7 @@ export class HoverCraftController extends Component {
 
   override onStart(): void {
     this.hp = this.maxHp;
-    this.yaw = this.transform3d.euler.y;
+    this.yaw = this.transform3d.euler().y;
     this.log('Crystal Runner 3D ready — WASD/Arrows to pilot, Space to jump, Shift to boost');
   }
 
@@ -82,7 +82,7 @@ export class HoverCraftController extends Component {
     if (this.hp <= 0) {
       this.log(`Hull breached at Score ${this.score} — resetting shield!`);
       this.hp = this.maxHp;
-      this.yaw = this.transform3d.euler.y;
+      this.yaw = this.transform3d.euler().y;
       this.score = Math.floor(this.score * 0.5);
     }
   }

@@ -61,7 +61,7 @@ export class Transform3D {
   }
 
   /** The angles of the rotation in the default order of `Euler` (yaw, then pitch, then roll). */
-  get euler(): Euler {
+  euler(): Euler {
     return Euler.fromQuaternion(this.rotation);
   }
 
