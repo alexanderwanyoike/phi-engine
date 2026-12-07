@@ -4,7 +4,7 @@ use serde::Serialize;
 /// A step of the scripts. Its name is `phase` in the step data.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub enum ScriptPhase {
+pub(crate) enum ScriptPhase {
     /// `onFixedUpdate`, once in each fixed step.
     FixedUpdate,
     /// `onUpdate`, once in each frame.

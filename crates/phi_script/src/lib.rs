@@ -54,7 +54,7 @@ use crate::page_scripts::PageScripts as ScriptLoader;
 use crate::quickjs_host::QuickJsHost as ScriptHost;
 pub use crate::quit_control::QuitControl;
 use crate::scene_change::SceneChange;
-pub use crate::script_phase::ScriptPhase;
+use crate::script_phase::ScriptPhase;
 pub use crate::script_source::ScriptSource;
 use crate::session::ScriptSession;
 #[cfg(not(target_arch = "wasm32"))]
@@ -180,7 +180,7 @@ impl ScriptRuntime {
         self.session.as_mut()
     }
 
-    pub fn step_phase(&mut self, world: &mut World, phase: ScriptPhase) {
+    pub(crate) fn step_phase(&mut self, world: &mut World, phase: ScriptPhase) {
         let Some(session) = self.running_session() else {
             return;
         };
