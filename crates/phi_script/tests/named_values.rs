@@ -112,10 +112,8 @@ fn a_change_to_a_named_value_throws_and_keeps_the_value() {
     }
 }
 
-/// `rquickjs` evaluates the bundle in strict mode (`EvalOptions::strict` is true by default), so
-/// on the desktop a write outside a class body also throws. A browser loads the same bundle with
-/// a classic script, where the write fails with no error until the Bug card "Game scripts run in
-/// strict mode on the desktop and in the browser" is done.
+/// The bundle is strict code, so a write outside a class body also throws. The browser test
+/// `tests/web/loaderPage.spec.ts` shows the same `TypeError` for the same bundle.
 #[test]
 fn a_write_outside_a_class_body_throws_on_the_desktop_and_keeps_the_value() {
     for (name, fields) in NAMED_VALUES {

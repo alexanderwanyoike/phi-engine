@@ -4,7 +4,7 @@ import { copyToEntity, namedValue } from "./namedValues";
 
 /**
  * A plain write outside a class body. A class body is always strict code, but this function is
- * strict only when the host runs the bundle in strict mode.
+ * strict only because the bundle is strict code.
  */
 function writeFirstField(named: Vector2 | Vector3 | Color): void {
   if (named instanceof Color) named.r = 2;
