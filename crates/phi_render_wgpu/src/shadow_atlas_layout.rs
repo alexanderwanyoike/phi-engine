@@ -13,6 +13,7 @@ pub(crate) struct ShadowAtlasLayout {
 }
 
 impl ShadowAtlasLayout {
+    // The shared atlas follows the Godot 4.5.1 compatibility renderer (MIT). See THIRD_PARTY.md.
     pub(crate) fn new(level: RenderLevel, request: ShadowAtlasSize, limit: u32) -> Self {
         let (default_side, sun_slots) = match level {
             RenderLevel::Full => (4096, 4),

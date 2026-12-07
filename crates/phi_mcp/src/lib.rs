@@ -350,7 +350,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "render_set_graphics",
-            "description": "Change graphics settings while the game runs. A missing value keeps its setting. Effects do not use the settings yet.",
+            "description": "Change graphics settings while the game runs. A missing value keeps its setting. Shadow quality and atlas size take effect on Full and Standard.",
             "inputSchema": {
                 "type": "object",
                 "properties": {

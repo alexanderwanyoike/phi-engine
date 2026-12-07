@@ -4,6 +4,16 @@ use phi_render::{Camera3DDesc, FrameDesc};
 use crate::sun_projection::SunProjection;
 
 #[test]
+fn the_sun_normal_bias_uses_the_texel_diagonal() {
+    let projection = SunProjection {
+        clip_from_world: phi_core::Mat4::IDENTITY,
+        texel_size: 0.25,
+    };
+    let bias = projection.normal_offset(1.8);
+    assert!((bias - 0.6363961).abs() < 0.000001);
+}
+
+#[test]
 fn the_sun_projection_contains_both_ends_of_the_camera_view() {
     let camera = Camera3DDesc {
         position: Vec3::new(2.0, 1.0, 3.0),
