@@ -10,8 +10,9 @@ pub(super) trait LocalTransform: Copy + 'static {
     fn under(self, parent: &Self::Global) -> Self::Global;
 
     /// The local transform that gives the world transform `global` under `parent`, or under no
-    /// parent. This is Bevy's `GlobalTransform::reparented_to`.
-    fn reparented(global: &Self::Global, parent: Option<&Self::Global>) -> Self;
+    /// parent. This is Bevy's `GlobalTransform::reparented_to`. `None` when `global` or `parent`
+    /// has a scale of zero, because a local transform cannot give it.
+    fn reparented(global: &Self::Global, parent: Option<&Self::Global>) -> Option<Self>;
 }
 
 impl LocalTransform for Transform3D {
@@ -21,14 +22,23 @@ impl LocalTransform for Transform3D {
         GlobalTransform3D(parent.0 * GlobalTransform3D::from(self).0)
     }
 
-    fn reparented(global: &GlobalTransform3D, parent: Option<&GlobalTransform3D>) -> Self {
-        let relative = parent.map_or(global.0, |parent| parent.0.inverse() * global.0);
+    fn reparented(global: &GlobalTransform3D, parent: Option<&GlobalTransform3D>) -> Option<Self> {
+        let relative = match parent {
+            Some(parent) if invertible(parent.0.matrix3.determinant()) => {
+                parent.0.inverse() * global.0
+            }
+            Some(_) => return None,
+            None => global.0,
+        };
+        if !invertible(relative.matrix3.determinant()) {
+            return None;
+        }
         let (scale, rotation, position) = relative.to_scale_rotation_translation();
-        Self {
+        Some(Self {
             position,
             rotation,
             scale,
-        }
+        })
     }
 }
 
@@ -43,16 +53,27 @@ impl LocalTransform for Transform2D {
         }
     }
 
-    fn reparented(global: &GlobalTransform2D, parent: Option<&GlobalTransform2D>) -> Self {
-        let relative = parent.map_or(global.affine, |parent| {
-            parent.affine.inverse() * global.affine
-        });
+    fn reparented(global: &GlobalTransform2D, parent: Option<&GlobalTransform2D>) -> Option<Self> {
+        let relative = match parent {
+            Some(parent) if invertible(parent.affine.matrix2.determinant()) => {
+                parent.affine.inverse() * global.affine
+            }
+            Some(_) => return None,
+            None => global.affine,
+        };
+        if !invertible(relative.matrix2.determinant()) {
+            return None;
+        }
         let (scale, rotation, position) = relative.to_scale_angle_translation();
-        Self {
+        Some(Self {
             position,
             rotation,
             scale,
             z: parent.map_or(global.z, |parent| global.z - parent.z),
-        }
+        })
     }
+}
+
+fn invertible(determinant: f32) -> bool {
+    determinant.is_finite() && determinant != 0.0
 }

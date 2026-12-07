@@ -31,7 +31,7 @@ pub fn set_parent(
     match keep {
         KeepTransform::Local => link(world, child, parent),
         KeepTransform::World => {
-            keep_world_transform(world, child, |world| link(world, child, parent));
+            keep_world_transform(world, child, parent, |world| link(world, child, parent))?;
         }
     }
     Ok(())

@@ -9,4 +9,9 @@ pub enum HierarchyError {
     ParentNotFound(u64),
     #[error("entity {parent} is in the tree of entity {child}, so it cannot be its parent")]
     Cycle { child: u64, parent: u64 },
+    #[error(
+        "entity {0} cannot keep its world transform, because its world transform or that of the \
+         new parent has a scale of zero"
+    )]
+    SingularTransform(u64),
 }

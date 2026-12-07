@@ -16,7 +16,7 @@ pub use global_transform_3d::GlobalTransform3D;
 use local_transform::LocalTransform;
 use phi_core::{Entity, Transform2D, Transform3D, World};
 
-use crate::hierarchy::{ancestors, Children};
+use crate::hierarchy::{ancestors, Children, HierarchyError};
 
 /// Writes the `GlobalTransform3D` of each entity with a `Transform3D` and the
 /// `GlobalTransform2D` of each entity with a `Transform2D`. The chain of an entity stops at
@@ -38,30 +38,41 @@ pub fn world_transform_2d(world: &World, entity: Entity) -> Option<GlobalTransfo
     fresh::<Transform2D>(world, entity)
 }
 
-/// Runs `change` on the tree, then gives `entity` the local transforms that keep its world
-/// transforms. Both values are fresh, because a tool or an earlier command can change the world
-/// after the last `propagate_transforms`.
+/// Runs `link`, which gives `entity` the parent `parent`, then gives `entity` the local
+/// transforms that keep its world transforms. Both world transforms are calculated now, because
+/// a tool or an earlier command can change the world after the last `propagate_transforms`.
+/// The parent's world transform does not depend on the link, because the parent is not in the
+/// tree of `entity`. Nothing changes when a world transform has a scale of zero.
 pub(crate) fn keep_world_transform(
     world: &mut World,
     entity: Entity,
-    change: impl FnOnce(&mut World),
-) {
-    let kept_3d = world_transform_3d(world, entity);
-    let kept_2d = world_transform_2d(world, entity);
-    change(world);
-    if let Some(kept) = kept_3d {
-        reparent::<Transform3D>(world, entity, &kept);
+    parent: Option<Entity>,
+    link: impl FnOnce(&mut World),
+) -> Result<(), HierarchyError> {
+    let local_3d = reparent::<Transform3D>(world, entity, parent)?;
+    let local_2d = reparent::<Transform2D>(world, entity, parent)?;
+    link(world);
+    if let Some(local) = local_3d {
+        world.insert_component(entity, local);
     }
-    if let Some(kept) = kept_2d {
-        reparent::<Transform2D>(world, entity, &kept);
+    if let Some(local) = local_2d {
+        world.insert_component(entity, local);
     }
+    Ok(())
 }
 
-fn reparent<L: LocalTransform>(world: &mut World, entity: Entity, kept: &L::Global) {
-    let parent = ancestors(world, entity)
-        .next()
-        .and_then(|parent| fresh::<L>(world, parent));
-    world.insert_component(entity, L::reparented(kept, parent.as_ref()));
+fn reparent<L: LocalTransform>(
+    world: &World,
+    entity: Entity,
+    parent: Option<Entity>,
+) -> Result<Option<L>, HierarchyError> {
+    let Some(kept) = fresh::<L>(world, entity) else {
+        return Ok(None);
+    };
+    let parent = parent.and_then(|parent| fresh::<L>(world, parent));
+    L::reparented(&kept, parent.as_ref())
+        .map(Some)
+        .ok_or(HierarchyError::SingularTransform(entity.to_u64()))
 }
 
 fn propagate<L: LocalTransform>(world: &mut World) {
