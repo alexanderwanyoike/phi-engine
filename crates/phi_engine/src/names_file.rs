@@ -64,9 +64,15 @@ pub(crate) fn write_watched_names(
     }
 
     let paths = scene_paths(project_dir, &manifest.project.entry_scene)?;
-    let scenes = paths
-        .into_iter()
-        .filter_map(|(name, path)| path.is_file().then_some(name));
+    let mut scenes = Vec::with_capacity(paths.len());
+    for (name, path) in paths {
+        match path.metadata() {
+            Ok(metadata) if metadata.is_file() => scenes.push(name),
+            Ok(_) => {}
+            Err(source) if source.kind() == ErrorKind::NotFound => {}
+            Err(source) => return Err(ProjectError::Io { path, source }),
+        }
+    }
     let text = GameNames::from_paths(manifest, scenes).to_typescript();
     write_names_text(project_dir, &text)
 }
