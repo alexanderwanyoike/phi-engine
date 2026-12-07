@@ -1,9 +1,11 @@
 use phi_core::Vec2;
 use thiserror::Error;
 
-use super::{ColliderShape2D, ColliderShape3D};
+use super::collision_layer_names::DEFAULT_LAYER;
+use super::{ColliderShape2D, ColliderShape3D, CollisionLayerNames};
 use crate::EntitySnapshot;
 
+/// A physics field that the scene cannot use. The error includes its JSON path.
 #[derive(Debug, Error)]
 #[error("{path}: {message}")]
 pub struct ScenePhysicsError {
@@ -20,7 +22,9 @@ impl ScenePhysicsError {
     }
 }
 
-pub(crate) fn validate_physics(entities: &[EntitySnapshot]) -> Result<(), ScenePhysicsError> {
+pub(crate) fn validate_physics_shapes(
+    entities: &[EntitySnapshot],
+) -> Result<(), ScenePhysicsError> {
     for (index, entity) in entities.iter().enumerate() {
         if entity.character_body.is_some() {
             if entity.body.is_some() {
@@ -158,4 +162,48 @@ fn is_convex_polygon(points: &[Vec2]) -> bool {
         }
     }
     on_left || on_right
+}
+
+pub(crate) fn validate_collision_layers(
+    entities: &[EntitySnapshot],
+    layers: Option<&CollisionLayerNames>,
+) -> Result<(), ScenePhysicsError> {
+    for (index, entity) in entities.iter().enumerate() {
+        if let Some(collider) = &entity.collider2d {
+            check_layers(index, "collider2d", "layers", &collider.layers, layers)?;
+            if let Some(mask) = &collider.mask {
+                check_layers(index, "collider2d", "mask", mask, layers)?;
+            }
+        }
+        if let Some(collider) = &entity.collider3d {
+            check_layers(index, "collider3d", "layers", &collider.layers, layers)?;
+            if let Some(mask) = &collider.mask {
+                check_layers(index, "collider3d", "mask", mask, layers)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn check_layers(
+    index: usize,
+    collider: &str,
+    field: &str,
+    names: &[String],
+    layers: Option<&CollisionLayerNames>,
+) -> Result<(), ScenePhysicsError> {
+    for (position, name) in names.iter().enumerate() {
+        let known = match layers {
+            Some(layers) => layers.0.contains(name),
+            None => name == DEFAULT_LAYER,
+        };
+        if !known {
+            return Err(ScenePhysicsError::new(
+                index,
+                format_args!("{collider}.{field}[{position}]"),
+                format!("unknown collision layer {name:?}"),
+            ));
+        }
+    }
+    Ok(())
 }

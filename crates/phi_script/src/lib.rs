@@ -62,6 +62,8 @@ use crate::watched_scripts::WatchedScripts as ScriptLoader;
 
 #[derive(Debug, Error)]
 pub enum ScriptError {
+    #[error("the scripts cannot load the scene: {0}")]
+    ScenePhysics(#[from] phi_scene::ScenePhysicsError),
     #[error("I/O error reading script {path}: {source}")]
     Io {
         path: PathBuf,

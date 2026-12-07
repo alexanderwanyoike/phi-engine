@@ -27,12 +27,13 @@ pub use hierarchy::{
 };
 pub use physics::{
     Body, BodyKind, CharacterBody, Collider2D, Collider3D, ColliderShape2D, ColliderShape3D,
+    CollisionLayerNames, ScenePhysicsError,
 };
 pub use project_path::{ProjectPath, ProjectPathError};
 pub use scene_library::{SceneLibrary, SceneLibraryError};
 pub use snapshot::{
     export_scene, load_scene_from_file, load_scene_into_world, snapshot_entities, EntitySnapshot,
-    SceneDocument, SceneLoadError,
+    SceneDocument, SceneLoadError, SceneLoaded,
 };
 
 use phi_core::{App, Plugin, Stage};
@@ -53,6 +54,7 @@ impl Plugin for ScenePlugin {
         app.insert_resource(Environment::default());
         app.insert_resource(PostProcessSettings::default());
         app.insert_resource(CommandQueue::default());
+        app.world.resource_or_default::<CollisionLayerNames>();
         app.add_system(Stage::PreUpdate, |world| {
             let commands = {
                 let Some(q) = world.get_resource_mut::<CommandQueue>() else {

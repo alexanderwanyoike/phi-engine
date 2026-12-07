@@ -10,9 +10,12 @@ use crate::components::{
     Camera2D, Camera3D, DirectionalLight, Mesh3D, PointLight, PostProcessSettings,
     ScriptAttachment, ScriptComponents, Sprite2D,
 };
-use crate::physics::validate_physics;
+use crate::physics::{validate_collision_layers, validate_physics_shapes};
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
-use crate::{ancestors, despawn_tree, Body, CharacterBody, Collider2D, Collider3D, Environment};
+use crate::{
+    ancestors, despawn_tree, Body, CharacterBody, Collider2D, Collider3D, CollisionLayerNames,
+    Environment, ScenePhysicsError,
+};
 
 #[derive(Debug, Error)]
 pub enum SceneLoadError {
@@ -28,7 +31,17 @@ pub enum SceneLoadError {
         #[source]
         source: serde_json::Error,
     },
+    #[error("invalid scene physics in {path}: {source}")]
+    Physics {
+        path: std::path::PathBuf,
+        #[source]
+        source: ScenePhysicsError,
+    },
 }
+
+/// Sent after a scene replaces the entities and scene resources in the world.
+#[derive(Debug, Clone, Copy)]
+pub struct SceneLoaded;
 
 /// Serializable entity definition used both for `.scene.json` files and RPC/MCP inspection.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -100,8 +113,23 @@ impl<'de> Deserialize<'de> for SceneDocument {
             .map_err(|error| {
                 D::Error::custom(serde_path_to_error::Error::new(track.path(), error))
             })?;
-        validate_physics(&document.entities).map_err(D::Error::custom)?;
+        validate_physics_shapes(&document.entities).map_err(D::Error::custom)?;
         Ok(document)
+    }
+}
+
+impl SceneDocument {
+    /// Checks the physics fields with the given layers. With `None`, only `default` is known.
+    ///
+    /// # Errors
+    ///
+    /// Gives the JSON path of the first invalid physics field.
+    pub fn validate_physics(
+        &self,
+        layers: Option<&CollisionLayerNames>,
+    ) -> Result<(), ScenePhysicsError> {
+        validate_physics_shapes(&self.entities)?;
+        validate_collision_layers(&self.entities, layers)
     }
 }
 
@@ -158,9 +186,16 @@ pub fn export_scene(world: &World) -> SceneDocument {
     }
 }
 
-/// Clears the existing entities, and puts the cameras, the sun, the environment, the
-/// post-process settings and the entities of a `SceneDocument` into `world`.
-pub fn load_scene_into_world(world: &mut World, doc: &SceneDocument) -> Vec<Entity> {
+/// Replaces the scene in `world` and sends a [`SceneLoaded`] event.
+///
+/// # Errors
+///
+/// An invalid physics field gives its JSON path. The world stays as it was.
+pub fn load_scene_into_world(
+    world: &mut World,
+    doc: &SceneDocument,
+) -> Result<Vec<Entity>, ScenePhysicsError> {
+    doc.validate_physics(world.get_resource::<CollisionLayerNames>())?;
     let roots: Vec<Entity> = world
         .entities()
         .into_iter()
@@ -221,7 +256,8 @@ pub fn load_scene_into_world(world: &mut World, doc: &SceneDocument) -> Vec<Enti
         }
         spawned.push(entity);
     }
-    spawned
+    world.send_event(SceneLoaded);
+    Ok(spawned)
 }
 
 pub fn load_scene_from_file(world: &mut World, path: &Path) -> Result<Vec<Entity>, SceneLoadError> {
@@ -233,5 +269,8 @@ pub fn load_scene_from_file(world: &mut World, path: &Path) -> Result<Vec<Entity
         path: path.to_path_buf(),
         source,
     })?;
-    Ok(load_scene_into_world(world, &doc))
+    load_scene_into_world(world, &doc).map_err(|source| SceneLoadError::Physics {
+        path: path.to_path_buf(),
+        source,
+    })
 }

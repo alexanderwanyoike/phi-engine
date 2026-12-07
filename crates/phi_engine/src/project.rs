@@ -184,6 +184,14 @@ impl LoadedProject {
                 }),
             })
             .collect::<Result<_, _>>()?;
+        for (path, scene) in &scenes {
+            scene
+                .validate_physics(None)
+                .map_err(|source| SceneLoadError::Physics {
+                    path: PathBuf::from(path),
+                    source,
+                })?;
+        }
         if let Some(post_process) = manifest.post_process {
             for scene in scenes.values_mut() {
                 scene.post_process = post_process;
@@ -244,7 +252,12 @@ impl LoadedProject {
             .insert_resource(self.manifest.display)
             .insert_resource(self.manifest.render)
             .insert_resource(self.manifest.graphics);
-        load_scene_into_world(&mut app.world, self.entry_scene()?);
+        load_scene_into_world(&mut app.world, self.entry_scene()?).map_err(|source| {
+            SceneLoadError::Physics {
+                path: PathBuf::from(&self.manifest.project.entry_scene),
+                source,
+            }
+        })?;
         Ok(app)
     }
 }
