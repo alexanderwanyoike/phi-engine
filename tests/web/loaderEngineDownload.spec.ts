@@ -80,7 +80,7 @@ test('Full bindings that arrive late cannot change the Standard download progres
       ({ path }) =>
         path === 'phi_web.js' ||
         ['game/phi.toml', 'game/shim.js', 'game/scripts.js'].includes(path) ||
-        (path.startsWith('game/') && path.endsWith('.scene.json')),
+        (path.startsWith('game/') && path.endsWith('.scn')),
     )
     .reduce((total, { size }) => total + size, 0);
 

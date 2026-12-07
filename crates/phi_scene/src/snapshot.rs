@@ -1,5 +1,3 @@
-use std::path::Path;
-
 use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -19,12 +17,6 @@ use crate::{
 
 #[derive(Debug, Error)]
 pub enum SceneLoadError {
-    #[error("failed to read scene file {path}: {source}")]
-    Io {
-        path: std::path::PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
     #[error("failed to parse scene JSON {path}: {source}")]
     Json {
         path: std::path::PathBuf,
@@ -43,7 +35,7 @@ pub enum SceneLoadError {
 #[derive(Debug, Clone, Copy)]
 pub struct SceneLoaded;
 
-/// Serializable entity definition used both for `.scene.json` files and RPC/MCP inspection.
+/// Entity data in .scn files and in RPC and MCP results.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EntitySnapshot {
     #[serde(default)]
@@ -74,7 +66,8 @@ pub struct EntitySnapshot {
     pub scripts: Vec<ScriptAttachment>,
 }
 
-/// Full text-first scene document (`.scene.json`) — loadable at startup and exportable live.
+/// A full scene document, as in a `.scn` file. Phi loads it at the start, and RPC can export it
+/// while the game runs.
 /// With `remote = "Self"`, serde makes the derived code as inherent functions, so that the
 /// trait impls below can read each scene through the upgrade first.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -258,19 +251,4 @@ pub fn load_scene_into_world(
     }
     world.send_event(SceneLoaded);
     Ok(spawned)
-}
-
-pub fn load_scene_from_file(world: &mut World, path: &Path) -> Result<Vec<Entity>, SceneLoadError> {
-    let raw = std::fs::read_to_string(path).map_err(|source| SceneLoadError::Io {
-        path: path.to_path_buf(),
-        source,
-    })?;
-    let doc: SceneDocument = serde_json::from_str(&raw).map_err(|source| SceneLoadError::Json {
-        path: path.to_path_buf(),
-        source,
-    })?;
-    load_scene_into_world(world, &doc).map_err(|source| SceneLoadError::Physics {
-        path: path.to_path_buf(),
-        source,
-    })
 }

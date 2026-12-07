@@ -1,6 +1,6 @@
 [project]
 name = "Lampwarden"
-entry_scene = "scenes/title.scene.json"
+entry_scene = "scenes/title.scn"
 scripts_entry = "scripts/index.ts"
 
 [window]
