@@ -612,6 +612,35 @@ mod tests {
     use phi_scene::{set_parent, KeepTransform};
 
     #[test]
+    fn a_raw_sync_keeps_the_old_rotation_and_applies_position_and_scale() {
+        let mut world = World::new();
+        let entity = world.spawn();
+        let old_rotation = Quat::from_rotation_x(0.5);
+        world.insert_component(entity, Transform3D::default().with_rotation(old_rotation));
+        let command = serde_json::from_str(
+            r#"{"op":"sync_entity","id":1,"transform3d":{
+                "x":2,"y":3,"z":4,"rotation":[0,0,0,0],"scale_x":5,"scale_y":6,"scale_z":7
+            }}"#,
+        )
+        .unwrap();
+
+        let errors = apply_runtime_commands(
+            &mut world,
+            &mut HashMap::from([(1, entity)]),
+            &mut HashMap::from([(entity, 1)]),
+            &mut Vec::new(),
+            &mut ScriptUi::default(),
+            vec![command],
+        );
+
+        assert!(matches!(&errors[..], [CommandError::Rotation(error)] if error.id == 1));
+        let transform = world.get_component::<Transform3D>(entity).unwrap();
+        assert_eq!(transform.rotation, old_rotation);
+        assert_eq!(transform.position, Vec3::new(2.0, 3.0, 4.0));
+        assert_eq!(transform.scale, Vec3::new(5.0, 6.0, 7.0));
+    }
+
+    #[test]
     fn a_despawn_forgets_the_script_ids_of_the_removed_tree() {
         let mut world = World::new();
         let [root, child, grandchild] = [world.spawn(), world.spawn(), world.spawn()];
