@@ -7,12 +7,13 @@ use phi_engine::{check_names_file, NamesFileState};
 
 /// The fixtures that the tests load in place. A load writes a stale or missing names file, so
 /// each one commits a current file, and a test run changes no file of the repository.
-const FIXTURES: [&str; 5] = [
+const FIXTURES: [&str; 6] = [
     "crates/phi_engine/tests/fixtures/scene_change",
     "crates/phi_cli/tests/fixtures/screenshot_ok",
     "crates/phi_cli/tests/fixtures/screenshot_script_error",
     "crates/phi_cli/tests/fixtures/ui_hud",
     "crates/phi_cli/tests/fixtures/web_two_scenes",
+    "crates/phi_cli/tests/fixtures/web_other_protocol",
 ];
 
 fn in_repository(path: &str) -> PathBuf {
