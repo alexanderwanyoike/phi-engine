@@ -105,7 +105,7 @@ pub fn load_scene_into_world(world: &mut World, doc: &SceneDocument) -> Vec<Enti
         node.insert_components(world, entity);
         if parent.is_some() {
             set_parent(world, entity, parent, KeepTransform::Local)
-                .expect("a new entity under a live parent cannot make a cycle");
+                .expect("a new entity under a parent that this load made cannot fail");
         }
         spawned.push(entity);
         pending.extend(
