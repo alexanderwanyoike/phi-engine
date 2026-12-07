@@ -15,6 +15,8 @@ Each new or changed name of the public script API follows the [script API style 
 
 Each hook is optional. `Component` has no body for the hooks, so a class that extends `Component` directly must not call a hook on `super`.
 
+`entity.destroy()` sends one `despawn` command. Rust then removes the entity, all its children in the Rust world and their children, with `phi_scene::despawn_tree`. The scripts cannot read the tree yet. A child that Rust added leaves the copy of the scripts in the next step, as an entity that another tool removes.
+
 ### Pause
 
 The `pause` action pauses a running game and resumes a game that the game paused. Its keys are Escape and Start on a gamepad, unless the game binds `pause` in `phi.toml`. While a modal layer is visible, the `pause` action does not change the pause. Escape is also `ui_back`, so the menu decides what Escape does. Escape does not close the window. A game closes with `Game.quit()` or with the close button of the window.
@@ -139,6 +141,27 @@ Each module except `phi-engine/math` also exports the type of its service, such 
 `getComponent()` and `scene.findAllWith()` also accept an abstract base class, typed as `ComponentClass`. They find the components that are instances of that class. For example, Neon Survivors finds each `Hittable`.
 
 Register all component classes in `scripts/index.ts` via `registerComponents({ ... })`, then attach them to entities in `scenes/main.scene.json` with exported `props` or spawn them at runtime via `this.scene.spawn({ ..., components: [{ type: MyComponent, props: { ... } }] })`.
+
+### Named Values
+
+`phi-engine/math` has these named values: `Vector2.Zero`, `Vector2.One`, `Vector2.Right`, `Vector2.Up`, `Vector3.Zero`, `Vector3.One`, `Vector3.Up`, `Color.White` and `Color.Black`. All scripts use the same object for a named value, so the object is frozen and its type is read-only. A named value never changes:
+
+- A write such as `Vector3.Up.y = 2` is a TypeScript error.
+- At run time, a write in a class method throws a `TypeError`, because a class body is always strict code. On the desktop, a write in other code also throws, because the desktop runs the bundle in strict mode. In the browser, a write in other code fails with no error until scripts run in strict mode there (Bug card "Game scripts run in strict mode on the desktop and in the browser").
+- TypeScript does not check a write after you give a named value to a `Vector2`, `Vector3` or `Color` variable or argument, because `Readonly<T>` is assignable to `T`. Thus `const up: Vector3 = Vector3.Up; up.y = 2;` has no TypeScript error. Give a copy from `clone()` instead, as the example shows.
+
+To change a value, change a copy:
+
+```ts
+import { Color, Vector3 } from "phi-engine/math";
+
+const jump = Vector3.Up.scale(10.5); // a new Vector3
+const fade = Color.White.withAlpha(0.5); // a new Color
+const start = Vector3.Up.clone();
+start.y = 2; // the copy changes, Vector3.Up stays (0, 1, 0)
+```
+
+`Vector3.toArray()` gives `[x, y, z]`, as `Color.toArray()` gives `[r, g, b, a]`.
 
 ## Interface Elements
 

@@ -11,11 +11,11 @@ export class Vector3 {
     this.z = z;
   }
 
-  static readonly ZERO = new Vector3(0, 0, 0);
+  static readonly Zero = Object.freeze(new Vector3(0, 0, 0));
 
-  static readonly ONE = new Vector3(1, 1, 1);
+  static readonly One = Object.freeze(new Vector3(1, 1, 1));
 
-  static readonly UP = new Vector3(0, 1, 0);
+  static readonly Up = Object.freeze(new Vector3(0, 1, 0));
 
   clone(): Vector3 {
     return new Vector3(this.x, this.y, this.z);
@@ -57,7 +57,7 @@ export class Vector3 {
     );
   }
 
-  toTuple(): [number, number, number] {
+  toArray(): [number, number, number] {
     return [this.x, this.y, this.z];
   }
 }
