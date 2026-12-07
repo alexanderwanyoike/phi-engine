@@ -34,3 +34,44 @@ fn prefab_nodes_keep_depth_first_order_and_parent_indices() {
         ]
     );
 }
+
+#[test]
+fn prefab_version_must_match_the_entity_format() {
+    for version in [3, 5] {
+        let text = format!(r#"{{"version": {version}, "root": {{}}}}"#);
+        let error = serde_json::from_str::<PrefabDocument>(&text)
+            .expect_err("only version 4 has the current entity format")
+            .to_string();
+        assert!(
+            error.contains(&format!("the prefab has version {version}")),
+            "{error}"
+        );
+        assert!(error.contains("version 4"), "{error}");
+    }
+}
+
+#[test]
+fn prefab_references_are_refused_at_the_root_and_in_children() {
+    for text in [
+        r#"{"version":4,"root":{"prefab":"prefabs/other.pfb"}}"#,
+        r#"{"version":4,"root":{"children":[{"children":[{"prefab":null}]}]}}"#,
+    ] {
+        let error = serde_json::from_str::<PrefabDocument>(text)
+            .expect_err("prefabs cannot contain prefab references")
+            .to_string();
+        assert!(
+            error.contains("Prefabs inside prefabs are not in this version"),
+            "{error}"
+        );
+    }
+}
+
+#[test]
+fn prefab_errors_name_the_bad_entity_field() {
+    let error = serde_json::from_str::<PrefabDocument>(
+        r#"{"version":4,"root":{"children":[{"name":false}]}}"#,
+    )
+    .expect_err("the name must be a string")
+    .to_string();
+    assert!(error.contains("root.children[0].name"), "{error}");
+}
