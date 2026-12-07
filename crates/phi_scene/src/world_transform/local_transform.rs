@@ -12,7 +12,7 @@ pub(super) trait LocalTransform: Copy + 'static {
     /// The local transform that gives the world transform `global` under `parent`, or under no
     /// parent. This is Bevy's `GlobalTransform::reparented_to`. `None` when `global` or `parent`
     /// has a scale of zero, because a local transform cannot give it.
-    fn reparented(global: &Self::Global, parent: Option<&Self::Global>) -> Option<Self>;
+    fn local_for(global: &Self::Global, parent: Option<&Self::Global>) -> Option<Self>;
 }
 
 impl LocalTransform for Transform3D {
@@ -22,7 +22,7 @@ impl LocalTransform for Transform3D {
         GlobalTransform3D(parent.0 * GlobalTransform3D::from(self).0)
     }
 
-    fn reparented(global: &GlobalTransform3D, parent: Option<&GlobalTransform3D>) -> Option<Self> {
+    fn local_for(global: &GlobalTransform3D, parent: Option<&GlobalTransform3D>) -> Option<Self> {
         let relative = match parent {
             Some(parent) if invertible(parent.0.matrix3.determinant()) => {
                 parent.0.inverse() * global.0
@@ -54,7 +54,7 @@ impl LocalTransform for Transform2D {
         }
     }
 
-    fn reparented(global: &GlobalTransform2D, parent: Option<&GlobalTransform2D>) -> Option<Self> {
+    fn local_for(global: &GlobalTransform2D, parent: Option<&GlobalTransform2D>) -> Option<Self> {
         let relative = match parent {
             Some(parent) if invertible(parent.affine.matrix2.determinant()) => {
                 parent.affine.inverse() * global.affine

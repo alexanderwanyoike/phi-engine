@@ -29,13 +29,13 @@ pub fn propagate_transforms(world: &mut World) {
 /// The world transform of `entity` now, from its local transform and those of its ancestors.
 /// Use it where the world changed after the last `propagate_transforms`.
 pub fn world_transform_3d(world: &World, entity: Entity) -> Option<GlobalTransform3D> {
-    fresh::<Transform3D>(world, entity)
+    world_transform_now::<Transform3D>(world, entity)
 }
 
 /// The world transform of `entity` now, from its local transform and those of its ancestors.
 /// Use it where the world changed after the last `propagate_transforms`.
 pub fn world_transform_2d(world: &World, entity: Entity) -> Option<GlobalTransform2D> {
-    fresh::<Transform2D>(world, entity)
+    world_transform_now::<Transform2D>(world, entity)
 }
 
 /// Runs `link`, which gives `entity` the parent `parent`, then gives `entity` the local
@@ -49,8 +49,8 @@ pub(crate) fn keep_world_transform(
     parent: Option<Entity>,
     link: impl FnOnce(&mut World),
 ) -> Result<(), HierarchyError> {
-    let local_3d = reparent::<Transform3D>(world, entity, parent)?;
-    let local_2d = reparent::<Transform2D>(world, entity, parent)?;
+    let local_3d = local_keeping_world::<Transform3D>(world, entity, parent)?;
+    let local_2d = local_keeping_world::<Transform2D>(world, entity, parent)?;
     link(world);
     if let Some(local) = local_3d {
         world.insert_component(entity, local);
@@ -61,16 +61,16 @@ pub(crate) fn keep_world_transform(
     Ok(())
 }
 
-fn reparent<L: LocalTransform>(
+fn local_keeping_world<L: LocalTransform>(
     world: &World,
     entity: Entity,
     parent: Option<Entity>,
 ) -> Result<Option<L>, HierarchyError> {
-    let Some(kept) = fresh::<L>(world, entity) else {
+    let Some(kept) = world_transform_now::<L>(world, entity) else {
         return Ok(None);
     };
-    let parent = parent.and_then(|parent| fresh::<L>(world, parent));
-    L::reparented(&kept, parent.as_ref())
+    let parent = parent.and_then(|parent| world_transform_now::<L>(world, parent));
+    L::local_for(&kept, parent.as_ref())
         .map(Some)
         .ok_or(HierarchyError::SingularTransform(entity.to_u64()))
 }
@@ -95,7 +95,7 @@ fn propagate<L: LocalTransform>(world: &mut World) {
     }
 }
 
-fn fresh<L: LocalTransform>(world: &World, entity: Entity) -> Option<L::Global> {
+fn world_transform_now<L: LocalTransform>(world: &World, entity: Entity) -> Option<L::Global> {
     let local = *world.get_component::<L>(entity)?;
     let mut path = vec![local];
     path.extend(ancestors(world, entity).map_while(|a| world.get_component::<L>(a).copied()));
