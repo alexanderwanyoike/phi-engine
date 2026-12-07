@@ -2,21 +2,10 @@ use phi_core::{Entity, World};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
-use thiserror::Error;
 
 use crate::components::{Camera2D, Camera3D, DirectionalLight, PostProcessSettings};
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{ancestors, despawn_tree, set_parent, EntityNode, Environment, KeepTransform};
-
-#[derive(Debug, Error)]
-pub enum SceneLoadError {
-    #[error("failed to parse scene JSON {path}: {source}")]
-    Json {
-        path: std::path::PathBuf,
-        #[source]
-        source: serde_json::Error,
-    },
-}
 
 /// A full scene document, as in a `.scn` file. Phi loads it at the start, and RPC can export it
 /// while the game runs.
