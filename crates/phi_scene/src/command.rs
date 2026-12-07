@@ -161,6 +161,8 @@ pub enum SceneError {
     #[error("entity {0} does not exist or was despawned")]
     EntityNotFound(u64),
     #[error(transparent)]
+    Hierarchy(#[from] crate::HierarchyError),
+    #[error(transparent)]
     PrefabPlacement(#[from] crate::PrefabPlacementError),
 }
 

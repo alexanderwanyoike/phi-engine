@@ -2,8 +2,8 @@ use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
 use thiserror::Error;
 
 use crate::{
-    set_parent, KeepTransform, PrefabDocument, PrefabInstance, PrefabInstanceNode, PrefabLibrary,
-    PrefabLibraryError, ProjectPath, SceneError, ScriptComponents,
+    set_parent, HierarchyError, KeepTransform, PrefabDocument, PrefabInstance, PrefabInstanceNode,
+    PrefabLibrary, PrefabLibraryError, ProjectPath, SceneError, ScriptComponents,
 };
 
 #[derive(Debug, Error)]
@@ -18,8 +18,6 @@ pub enum PrefabPlacementError {
     UnknownRootComponent { path: String, component: String },
     #[error("the root rotation of prefab placement {0} must be finite and not zero")]
     InvalidRootRotation(String),
-    #[error("the prefab parent {0} does not exist")]
-    MissingParent(u64),
 }
 
 /// Places a prefab under an optional parent. Gives its root. An invalid instance leaves the
@@ -31,7 +29,7 @@ pub fn spawn_prefab(
     parent: Option<Entity>,
 ) -> Result<Entity, SceneError> {
     if let Some(parent) = parent.filter(|&parent| !world.is_alive(parent)) {
-        return Err(PrefabPlacementError::MissingParent(parent.to_u64()).into());
+        return Err(HierarchyError::ParentNotFound(parent.to_u64()).into());
     }
     let (path, prefab) = resolve_prefab(library, instance)?;
     Ok(spawn_resolved_prefab(world, path, prefab, instance, parent)[0])
