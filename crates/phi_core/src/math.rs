@@ -1,5 +1,5 @@
-use glam::{Mat4, Quat, Vec2, Vec3};
-use serde::{Deserialize, Serialize};
+use glam::{Mat4, Quat, Vec2, Vec3, Vec4};
+use serde::{Deserialize, Deserializer, Serialize};
 
 /// Linear RGBA color. Channel values > 1.0 are valid HDR colors for bloom emission.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -105,8 +105,32 @@ impl Transform2D {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Transform3D {
     pub position: Vec3,
+    #[serde(deserialize_with = "deserialize_rotation")]
     pub rotation: Quat,
     pub scale: Vec3,
+}
+
+/// Gives a unit rotation for finite, nonzero quaternion coordinates.
+pub fn normalized_rotation(rotation: Quat) -> Option<Quat> {
+    let numbers = Vec4::from_array(rotation.to_array());
+    if !numbers.is_finite() {
+        return None;
+    }
+    let largest = numbers.abs().max_element();
+    if largest == 0.0 {
+        return None;
+    }
+    // Dividing before squaring keeps the length of a finite quaternion in range.
+    (numbers / Vec4::splat(largest))
+        .try_normalize()
+        .map(Quat::from_vec4)
+}
+
+fn deserialize_rotation<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Quat, D::Error> {
+    let rotation = Quat::deserialize(deserializer)?;
+    normalized_rotation(rotation)
+        .map(|_| rotation)
+        .ok_or_else(|| serde::de::Error::custom("a 3D rotation must be finite and not zero"))
 }
 
 impl Default for Transform3D {
