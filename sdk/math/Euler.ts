@@ -56,8 +56,8 @@ function rotationColumns({ x, y, z, w }: Quaternion): number[][] {
  * ```
  *
  * The form of `Euler`, with three angles and an order, is from three.js `Euler` (MIT).
- * `Euler.fromQuaternion()` is copied from glam 0.29 `Quat::to_euler` (MIT or Apache-2.0), which is based on Ken Shoemake, "Euler angle
- * conversion", Graphics Gems IV, 1994. See THIRD_PARTY.md.
+ * `Euler.fromQuaternion()` copies glam 0.29 `Quat::to_euler` (MIT or Apache-2.0).
+ * It uses Ken Shoemake's "Euler angle conversion", Graphics Gems IV, 1994. See THIRD_PARTY.md.
  */
 export class Euler {
   /** The turn around the X axis (pitch). */
@@ -82,9 +82,16 @@ export class Euler {
     this.y = y;
     this.z = z;
     this.order = order;
+    Object.freeze(this);
   }
 
   static fromDegrees(x: number, y: number, z: number, order: EulerOrder = DEFAULT_ORDER): Euler {
+    if (![x, y, z].every(Number.isFinite)) {
+      throw new RangeError(
+        'Euler.fromDegrees needs finite angles in degrees, such as Euler.fromDegrees(0, 90, 0). ' +
+          `It got (${x}, ${y}, ${z}).`,
+      );
+    }
     const radians = Math.PI / 180;
     return new Euler(x * radians, y * radians, z * radians, order);
   }

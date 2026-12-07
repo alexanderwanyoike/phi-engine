@@ -1,5 +1,5 @@
 import { Euler } from '../math/Euler';
-import { Quaternion } from '../math/Quaternion';
+import { normalizedQuaternion, Quaternion, requireFiniteVector } from '../math/Quaternion';
 import { Vector3 } from '../math/Vector3';
 
 export class Transform3D {
@@ -34,14 +34,7 @@ export class Transform3D {
 
   /** Keeps the normalized rotation, which is the rotation that Rust gets. */
   set rotation(rotation: Quaternion) {
-    const { x, y, z, w } = rotation;
-    if (x === 0 && y === 0 && z === 0 && w === 0) {
-      throw new RangeError(
-        'Transform3D.rotation needs a quaternion with a length, such as Quaternion.Identity. ' +
-          `It got (${x}, ${y}, ${z}, ${w}).`,
-      );
-    }
-    this.#rotation = rotation.normalized();
+    this.#rotation = normalizedQuaternion(rotation, 'Transform3D.rotation');
   }
 
   get position(): Vector3 {
@@ -71,11 +64,18 @@ export class Transform3D {
 
   /** Turns `angle` radians around the world Y axis, as Bevy's `Transform::rotate_y`. */
   rotateY(angle: number): void {
+    if (!Number.isFinite(angle)) {
+      throw new RangeError(
+        `Transform3D.rotateY needs a finite angle in radians, such as Math.PI / 2. It got ${angle}.`,
+      );
+    }
     this.rotation = Quaternion.fromAxisAngle(Vector3.Up, angle).multiply(this.rotation);
   }
 
   /** Turns -Z to `target`, with the top of the entity to `up`. See `Quaternion.lookRotation()`. */
   lookAt(target: Vector3, up: Vector3 = Vector3.Up): void {
+    requireFiniteVector(target, 'Transform3D.lookAt needs a finite target', 'Vector3.Zero');
+    requireFiniteVector(up, 'Transform3D.lookAt needs a finite up vector', 'Vector3.Up');
     this.rotation = Quaternion.lookRotation(target.sub(this.position), up);
   }
 

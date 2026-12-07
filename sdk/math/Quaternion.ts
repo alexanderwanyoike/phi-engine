@@ -17,7 +17,7 @@ function tryNormalize(v: Axis): Axis | null {
   return [v[0] / length, v[1] / length, v[2] / length];
 }
 
-/** glam `Vec3::any_orthonormal_vector`, from https://graphics.pixar.com/library/OrthonormalB/paper.pdf */
+// glam `Vec3::any_orthonormal_vector`. See https://graphics.pixar.com/library/OrthonormalB/paper.pdf
 function anyOrthonormal(v: Axis): Axis {
   const sign = v[2] >= 0 ? 1 : -1;
   const a = -1 / (sign + v[2]);
@@ -59,9 +59,10 @@ export class Quaternion {
     this.y = y;
     this.z = z;
     this.w = w;
+    Object.freeze(this);
   }
 
-  static readonly Identity = Object.freeze(new Quaternion());
+  static readonly Identity = new Quaternion();
 
   /** The rotation of the angles of `euler`, in the order of `euler`. */
   static fromEuler(euler: Euler): Quaternion {
@@ -141,6 +142,12 @@ export class Quaternion {
    * gives -Z, and an `up` along `forward` gives another up, as Bevy's `Transform::look_to` does.
    */
   static lookRotation(forward: Vector3, up: Vector3 = Vector3.Up): Quaternion {
+    requireFiniteVector(
+      forward,
+      'Quaternion.lookRotation needs a finite forward vector',
+      'new Vector3(0, 0, -1)',
+    );
+    requireFiniteVector(up, 'Quaternion.lookRotation needs a finite up vector', 'Vector3.Up');
     const direction = tryNormalize([forward.x, forward.y, forward.z]) ?? [0, 0, -1];
     const back: Axis = [-direction[0], -direction[1], -direction[2]];
     const top = tryNormalize([up.x, up.y, up.z]) ?? [0, 1, 0];
@@ -211,6 +218,11 @@ export class Quaternion {
 
   /** The rotation at `t` (0 to 1) on the short way from this rotation to `to`. */
   slerp(to: Quaternion, t: number): Quaternion {
+    if (!Number.isFinite(t)) {
+      throw new RangeError(
+        `Quaternion.slerp needs a finite interpolation value, such as 0.5. It got ${t}.`,
+      );
+    }
     const dot = this.x * to.x + this.y * to.y + this.z * to.z + this.w * to.w;
     // `to` and `-to` are the same rotation. A positive dot gives the short way.
     const sign = dot < 0 ? -1 : 1;
@@ -246,28 +258,37 @@ export class Quaternion {
 
   /** The same rotation with a length of 1. A quaternion with no length throws a `RangeError`. */
   normalized(): Quaternion {
-    const largest = Math.max(
-      Math.abs(this.x),
-      Math.abs(this.y),
-      Math.abs(this.z),
-      Math.abs(this.w),
-    );
-    if (largest === 0) {
-      throw new RangeError(
-        'Quaternion.normalized needs a quaternion with a length, such as Quaternion.Identity. ' +
-          'It got (0, 0, 0, 0).',
-      );
-    }
-    // Division by the largest number first keeps the squared length of a large quaternion finite.
-    const x = this.x / largest;
-    const y = this.y / largest;
-    const z = this.z / largest;
-    const w = this.w / largest;
-    const length = Math.sqrt(x * x + y * y + z * z + w * w);
-    return new Quaternion(x / length, y / length, z / length, w / length);
+    return normalizedQuaternion(this, 'Quaternion.normalized');
   }
 
   toArray(): [number, number, number, number] {
     return [this.x, this.y, this.z, this.w];
+  }
+}
+
+export function normalizedQuaternion(rotation: Quaternion, call: string): Quaternion {
+  const { x, y, z, w } = rotation;
+  const largest = Math.max(Math.abs(x), Math.abs(y), Math.abs(z), Math.abs(w));
+  if (!Number.isFinite(largest) || largest === 0) {
+    const required = largest === 0 ? 'a quaternion with a length' : 'a finite quaternion';
+    throw new RangeError(
+      `${call} needs ${required}, such as Quaternion.Identity. It got (${x}, ${y}, ${z}, ${w}).`,
+    );
+  }
+  // Division by the largest number first keeps the squared length of a large quaternion finite.
+  const scaledX = x / largest;
+  const scaledY = y / largest;
+  const scaledZ = z / largest;
+  const scaledW = w / largest;
+  const length = Math.sqrt(
+    scaledX * scaledX + scaledY * scaledY + scaledZ * scaledZ + scaledW * scaledW,
+  );
+  return new Quaternion(scaledX / length, scaledY / length, scaledZ / length, scaledW / length);
+}
+
+export function requireFiniteVector(vector: Vector3, requirement: string, example: string): void {
+  const { x, y, z } = vector;
+  if (![x, y, z].every(Number.isFinite)) {
+    throw new RangeError(`${requirement}, such as ${example}. It got (${x}, ${y}, ${z}).`);
   }
 }
