@@ -17,8 +17,8 @@ export interface LastStep {
   elapsed: number;
   pause_reason: PauseReason | null;
   input: {
-    keys_down: string[];
-    actions_pressed: Record<string, boolean>;
+    keys: Record<string, { down: boolean }>;
+    actions: Record<string, { down: boolean }>;
     axes: Record<string, number>;
   };
 }

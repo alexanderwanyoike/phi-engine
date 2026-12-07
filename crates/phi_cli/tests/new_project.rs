@@ -137,7 +137,7 @@ fn template_chooses_the_template() {
     let work = work_folder("choose");
     let output = phi_new(&work, &["my-3d-game", "--template", "3d"]);
     assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
-    let scene = read_json(&work.join("my-3d-game/scenes/main.scene.json"));
+    let scene = read_json(&work.join("my-3d-game/scenes/main.scn"));
     assert!(scene.get("camera3d").is_some(), "not the 3D scene: {scene}");
 }
 
@@ -165,6 +165,7 @@ fn a_new_project_has_each_template_file() {
         .collect();
     assert_eq!(names(&project), template_files);
     assert!(project.join(".gitignore").is_file());
+    assert!(project.join(".gitattributes").is_file());
 }
 
 #[test]

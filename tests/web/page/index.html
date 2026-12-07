@@ -37,7 +37,7 @@
       };
 
       const canvas = document.getElementById('game');
-      const scenePaths = ['scenes/title.scene.json', 'scenes/main.scene.json'];
+      const scenePaths = ['scenes/title.scn', 'scenes/main.scn'];
       const lampwarden = async () => ({
         manifest: await text('build/game/phi.toml'),
         scenes: Object.fromEntries(

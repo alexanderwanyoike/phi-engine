@@ -28,7 +28,7 @@ test('the button and the stick of a gamepad give their action and axis to the sc
   await startLampwarden(page);
   const lightAndMove = async () => {
     const { input } = await lastStep(page);
-    return [input.actions_pressed.light, input.axes.move_x];
+    return [input.actions.light?.down ?? false, input.axes.move_x];
   };
   await expect.poll(lightAndMove).toEqual([false, 0]);
 

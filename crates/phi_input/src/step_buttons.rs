@@ -58,6 +58,11 @@ impl<T: Clone + Eq + Hash> StepButtons<T> {
         }
     }
 
+    /// Each button that a fixed step showed a press of.
+    pub(crate) fn pressed_buttons(&self) -> impl Iterator<Item = &T> {
+        self.pressed_steps.keys()
+    }
+
     pub(crate) fn record<Q>(&self, button: &Q) -> ButtonRecord
     where
         T: Borrow<Q>,
