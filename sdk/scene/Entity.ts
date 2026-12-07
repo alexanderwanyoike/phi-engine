@@ -42,7 +42,9 @@ export class Entity {
 
   private parentEntity: Entity | null = null;
 
-  private childEntities: readonly Entity[] = Object.freeze([]);
+  private readonly childEntities = new Set<Entity>();
+
+  private childList: readonly Entity[] | undefined;
 
   private readonly scene: SceneAccessor;
 
@@ -79,17 +81,19 @@ export class Entity {
   }
 
   get children(): readonly Entity[] {
-    return this.childEntities;
+    this.childList ??= Object.freeze([...this.childEntities]);
+    return this.childList;
   }
 
   /** Finds the first descendant with this name, in depth-first order as in Godot's find_child. */
   findChild(name: string): Entity | null {
-    const pending = [...this.childEntities].reverse();
+    const pending = [...this.children].reverse();
     let next = pending.pop();
     while (next) {
       if (next.name === name) return next;
-      for (let i = next.childEntities.length - 1; i >= 0; i -= 1) {
-        pending.push(next.childEntities[i]);
+      const { children } = next;
+      for (let i = children.length - 1; i >= 0; i -= 1) {
+        pending.push(children[i]);
       }
       next = pending.pop();
     }
@@ -98,14 +102,15 @@ export class Entity {
 
   /** @internal */
   [setEntityParent](parent: Entity | null): void {
+    if (this.parentEntity === parent) return;
     if (this.parentEntity) {
-      this.parentEntity.childEntities = Object.freeze(
-        this.parentEntity.childEntities.filter((child) => child !== this),
-      );
+      this.parentEntity.childEntities.delete(this);
+      this.parentEntity.childList = undefined;
     }
     this.parentEntity = parent;
     if (this.parentEntity) {
-      this.parentEntity.childEntities = Object.freeze([...this.parentEntity.childEntities, this]);
+      this.parentEntity.childEntities.add(this);
+      this.parentEntity.childList = undefined;
     }
   }
 
