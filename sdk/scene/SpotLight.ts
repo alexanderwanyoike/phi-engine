@@ -17,9 +17,9 @@ export class SpotLight {
 
   public range: number;
 
-  public innerAngle: number;
+  private inner: number;
 
-  public outerAngle: number;
+  private outer: number;
 
   public shadows: boolean;
 
@@ -27,8 +27,42 @@ export class SpotLight {
     this.color = options.color.clone();
     this.intensity = options.intensity;
     this.range = options.range;
-    this.innerAngle = options.innerAngle;
-    this.outerAngle = options.outerAngle;
+    checkAngle('SpotLight constructor innerAngle', options.innerAngle, 0, Math.PI / 2);
+    checkAngle('SpotLight constructor outerAngle', options.outerAngle, 0, Math.PI / 2);
+    if (options.innerAngle > options.outerAngle) {
+      throw new RangeError(
+        `SpotLight constructor needs innerAngle at or below outerAngle, such as 0.3 and 0.6. It got ${options.innerAngle} and ${options.outerAngle}.`,
+      );
+    }
+    this.inner = options.innerAngle;
+    this.outer = options.outerAngle;
     this.shadows = options.shadows ?? false;
+  }
+
+  get innerAngle(): number {
+    return this.inner;
+  }
+
+  set innerAngle(value: number) {
+    checkAngle('SpotLight.innerAngle', value, 0, this.outer);
+    this.inner = value;
+  }
+
+  get outerAngle(): number {
+    return this.outer;
+  }
+
+  set outerAngle(value: number) {
+    checkAngle('SpotLight.outerAngle', value, this.inner, Math.PI / 2);
+    this.outer = value;
+  }
+}
+
+function checkAngle(call: string, value: number, min: number, max: number): void {
+  if (!Number.isFinite(value) || value < min || value > max) {
+    const upper = max === Math.PI / 2 ? 'pi/2' : max;
+    throw new RangeError(
+      `${call} needs an angle from ${min} to ${upper} radians, such as ${min}. It got ${value}.`,
+    );
   }
 }
