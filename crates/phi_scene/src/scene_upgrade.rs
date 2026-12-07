@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 use crate::Environment;
 
 /// The version of the scene files that this version of Phi reads and writes.
-pub(crate) const SCENE_VERSION: u32 = 5;
+pub(crate) const SCENE_VERSION: u32 = 6;
 
 /// The look of each version 1 scene: the sky and the ambient light that a scene with no values
 /// got, and the glow and the fog that the shaders added to each scene.
@@ -42,8 +42,8 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
     if version < 4 {
         version_3_to_4(scene);
     }
-    if version < 5 {
-        version_4_to_5(scene);
+    if version < 6 {
+        add_tonemap(scene);
     }
     Ok(())
 }
@@ -89,15 +89,15 @@ fn version_3_to_4(scene: &mut Map<String, Value>) {
     scene.insert("version".to_owned(), Value::from(4_u32));
 }
 
-/// Version 5 adds the tone map choice without changing the look of older scenes.
-fn version_4_to_5(scene: &mut Map<String, Value>) {
+/// Version 6 adds the tone map choice without changing the look of older scenes.
+fn add_tonemap(scene: &mut Map<String, Value>) {
     let post = scene
         .entry("post_process".to_owned())
         .or_insert_with(|| Value::Object(Map::new()));
     if let Value::Object(post) = post {
         post.entry("tonemap").or_insert_with(|| Value::from("aces"));
     }
-    scene.insert("version".to_owned(), Value::from(5_u32));
+    scene.insert("version".to_owned(), Value::from(6_u32));
 }
 
 #[cfg(test)]
@@ -106,7 +106,7 @@ mod tests {
 
     #[test]
     fn the_upgrade_writes_aces_if_post_process_is_absent() {
-        for version in [1, 2, 3, 4] {
+        for version in [1, 2, 3, 4, 5] {
             let mut scene = serde_json::json!({"version": version});
             upgrade_scene(&mut scene).unwrap();
             assert_eq!(
@@ -148,7 +148,7 @@ mod tests {
                     serde_json::json!({"half_height": 8.0}),
                     "version {version}, grid enabled {enabled}"
                 );
-                assert_eq!(scene["version"], 5);
+                assert_eq!(scene["version"], 6);
             }
         }
     }
@@ -164,7 +164,7 @@ mod tests {
 
         assert_eq!(
             scene,
-            serde_json::json!({ "version": 5, "entities": [{ "name": "hero" }, {}], "post_process": {"tonemap": "aces"} })
+            serde_json::json!({ "version": 6, "entities": [{ "name": "hero" }, {}], "post_process": {"tonemap": "aces"} })
         );
     }
 }
