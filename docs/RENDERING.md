@@ -236,7 +236,7 @@ Version 4 puts trees of entities in scene files. An entity can hold `children`, 
 }
 ```
 
-`load_scene_into_world` makes each root in file order, then its children depth-first, and links each child with `set_parent`. `scene.export` writes version 4: each root in world order, with its children nested in `Children` order. A scene with a version that is later than 4 is an error.
+`load_scene_into_world` makes each root in file order, then its children depth-first, and links each child with `set_parent`. `scene.export` writes version 4. It writes each root in world order, with its children nested in `Children` order. A scene with a version that is later than 4 is an error.
 
 ## Interface Pass
 
