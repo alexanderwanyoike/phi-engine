@@ -276,7 +276,15 @@ fn an_invalid_engine_component_property_keeps_the_current_scene() {
         "version": 4,
         "root": { "point_light": PointLight::new(Color::WHITE, 2.0, 8.0) }
     })));
-    for props in [json!({ "radius": "far" }), json!({ "radius_m": 12 })] {
+    for (field, props) in [
+        ("radius", json!({ "radius": "far" })),
+        ("radius_m", json!({ "radius_m": 12 })),
+        ("intensity", json!({ "intensity": 1e100 })),
+        (
+            "color.alpha",
+            json!({ "color": { "r": 1, "g": 1, "b": 1, "a": 1, "alpha": 0 } }),
+        ),
+    ] {
         let scene = serde_json::from_value::<SceneDocument>(json!({
             "version": 8,
             "entities": [{ "prefab": "prefabs/door.pfb", "props": { "PointLight": props } }]
@@ -287,7 +295,10 @@ fn an_invalid_engine_component_property_keeps_the_current_scene() {
             .unwrap_err()
             .to_string();
 
-        assert!(error.contains("props.PointLight.radius"), "{error}");
+        assert!(
+            error.contains(&format!("props.PointLight.{field}")),
+            "{error}"
+        );
         assert_eq!(world.entities(), vec![old]);
     }
 }
