@@ -117,19 +117,21 @@ mod tests {
     }
 
     #[test]
-    fn version_4_upgrade_adds_only_the_tone_map() {
-        let mut scene = serde_json::json!({
-            "version": 4,
-            "entities": [{"name": "parent", "children": [{"name": "child"}]}],
-            "post_process": {"saturation": 0.5}
-        });
-        let mut expected = scene.clone();
-        expected["version"] = serde_json::json!(5);
-        expected["post_process"]["tonemap"] = serde_json::json!("aces");
+    fn versions_4_and_5_upgrade_by_adding_only_the_tone_map() {
+        for version in [4, 5] {
+            let mut scene = serde_json::json!({
+                "version": version,
+                "entities": [{"name": "parent", "children": [{"name": "child"}]}],
+                "post_process": {"saturation": 0.5}
+            });
+            let mut expected = scene.clone();
+            expected["version"] = serde_json::json!(6);
+            expected["post_process"]["tonemap"] = serde_json::json!("aces");
 
-        upgrade_scene(&mut scene).unwrap();
+            upgrade_scene(&mut scene).unwrap();
 
-        assert_eq!(scene, expected);
+            assert_eq!(scene, expected);
+        }
     }
 
     #[test]
