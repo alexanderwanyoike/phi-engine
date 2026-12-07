@@ -19,6 +19,7 @@ impl Default for CharacterBody {
         Self {
             floor_max_angle: std::f32::consts::FRAC_PI_4,
             floor_snap_length: 0.1,
+            // Rapier's character-offset example uses this gap (Apache 2.0).
             safe_margin: 0.01,
             max_step_height: 0.3,
             min_step_width: 0.1,

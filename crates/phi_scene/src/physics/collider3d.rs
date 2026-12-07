@@ -16,6 +16,7 @@ pub enum ColliderShape3D {
     // The full height follows Godot's CapsuleShape3D convention (MIT).
     /// A capsule with its long axis along Y. Height includes both rounded ends.
     Capsule { radius: f32, height: f32 },
+    // The full height follows Godot's CylinderShape3D convention (MIT).
     /// A cylinder with its long axis along Y. Height is the full length.
     Cylinder { radius: f32, height: f32 },
 }
