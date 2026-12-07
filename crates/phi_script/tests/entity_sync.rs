@@ -466,3 +466,45 @@ fn scripts_refuse_invalid_spot_cone_angles() {
     assert_eq!((light.inner_angle, light.outer_angle), (0.25, 0.5));
     assert_eq!(app.world.query::<SpotLight>().len(), 1);
 }
+
+fn check_script_spot_angles(inner: f32, outer: f32, expected: f64) {
+    let (mut app, entity) = start_with("spot_boundary", "SpotBoundary");
+    app.world
+        .get_component_mut::<ScriptComponents>(entity)
+        .unwrap()
+        .0[0]
+        .props
+        .insert("expectedAngle".to_owned(), serde_json::json!(expected));
+    app.world.insert_component(
+        entity,
+        SpotLight {
+            color: Color::WHITE,
+            intensity: 1.0,
+            range: 3.0,
+            inner_angle: inner,
+            outer_angle: outer,
+            shadows: false,
+        },
+    );
+    run(&mut app);
+    let light = app.world.get_component::<SpotLight>(entity).unwrap();
+    assert_eq!(light.intensity, 2.0);
+    assert_eq!(
+        (light.inner_angle, light.outer_angle),
+        (expected as f32, expected as f32)
+    );
+}
+
+#[test]
+fn scripts_receive_the_maximum_spot_angle_from_rust() {
+    check_script_spot_angles(
+        std::f32::consts::FRAC_PI_2,
+        std::f32::consts::FRAC_PI_2,
+        std::f64::consts::FRAC_PI_2,
+    );
+}
+
+#[test]
+fn scripts_receive_normalized_native_spot_angles() {
+    check_script_spot_angles(f32::NAN, f32::INFINITY, 0.0);
+}
