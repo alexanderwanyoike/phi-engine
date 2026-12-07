@@ -72,7 +72,7 @@ fn loading_and_exporting_a_scene_keeps_its_physics_data() {
     })))
     .unwrap();
     let mut world = World::new();
-    let _ = load_scene_into_world(&mut world, &scene);
+    load_scene_into_world(&mut world, &scene).unwrap();
 
     let expected = serde_json::to_value(scene).unwrap();
     let actual = serde_json::to_value(export_scene(&world)).unwrap();
@@ -154,4 +154,66 @@ fn polygon_points_must_form_a_convex_area() {
             "{error}"
         );
     }
+}
+
+#[test]
+fn the_scene_load_event_follows_a_successful_load() {
+    use phi_core::World;
+    use phi_scene::{load_scene_into_world, SceneLoaded};
+
+    let mut world = World::new();
+    let scene: SceneDocument = serde_json::from_value(scene_with(json!({
+        "character_body": {},
+        "collider3d": {}
+    })))
+    .unwrap();
+    assert!(world.read_events::<SceneLoaded>().is_empty());
+    let entities = load_scene_into_world(&mut world, &scene).unwrap();
+    assert!(world
+        .get_component::<phi_scene::CharacterBody>(entities[0])
+        .is_some());
+    assert_eq!(world.read_events::<SceneLoaded>().len(), 1);
+}
+
+#[test]
+fn a_scene_refuses_layer_names_that_the_world_does_not_have() {
+    use phi_core::World;
+    use phi_scene::{load_scene_into_world, CollisionLayerNames, SceneLoaded};
+
+    let cases = [
+        (
+            json!({"collider2d": {"layers": ["props"]}}),
+            "collider2d.layers[0]",
+        ),
+        (
+            json!({"collider3d": {"mask": ["default", "props"]}}),
+            "collider3d.mask[1]",
+        ),
+    ];
+    let mut world = World::new();
+    let survivor = world.spawn();
+    for (entity, path) in cases {
+        let scene: SceneDocument = serde_json::from_value(scene_with(entity)).unwrap();
+        let error = load_scene_into_world(&mut world, &scene)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains(&format!("entities[0].{path}")), "{error}");
+        assert!(error.contains("props"), "{error}");
+        assert_eq!(world.entities(), [survivor]);
+        assert!(world.read_events::<SceneLoaded>().is_empty());
+    }
+
+    world.insert_resource(CollisionLayerNames(vec!["default".into(), "props".into()]));
+    let scene: SceneDocument = serde_json::from_value(scene_with(json!({
+        "collider2d": {"layers": ["props"], "mask": ["default"]}
+    })))
+    .unwrap();
+    let entities = load_scene_into_world(&mut world, &scene).unwrap();
+    assert_eq!(
+        world
+            .get_component::<phi_scene::Collider2D>(entities[0])
+            .unwrap()
+            .layers,
+        ["props"]
+    );
 }

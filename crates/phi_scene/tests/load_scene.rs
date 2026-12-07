@@ -11,7 +11,7 @@ fn a_load_removes_a_child_that_its_parent_no_longer_lists() {
     world.remove_component::<Children>(parent);
     let empty_scene = export_scene(&World::new());
 
-    load_scene_into_world(&mut world, &empty_scene);
+    load_scene_into_world(&mut world, &empty_scene).unwrap();
 
     assert_eq!(world.entity_count(), 0);
 }
