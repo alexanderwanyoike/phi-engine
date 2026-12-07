@@ -1,6 +1,7 @@
 import type { Component, ComponentClass, ComponentConstructor, ComponentProps } from './Component';
 import type { Mesh3D } from './Mesh3D';
 import type { PointLight } from './PointLight';
+import type { SpotLight } from './SpotLight';
 import type { Sprite2D } from './Sprite2D';
 import type { Transform2D } from './Transform2D';
 import type { Transform3D } from './Transform3D';
@@ -18,6 +19,7 @@ export interface Entity {
   transform3d: Transform3D;
   mesh3d: Mesh3D | null;
   pointLight: PointLight | null;
+  spotLight: SpotLight | null;
   readonly isAlive: boolean;
   addComponent<T extends Component>(
     ComponentType: ComponentConstructor<T>,

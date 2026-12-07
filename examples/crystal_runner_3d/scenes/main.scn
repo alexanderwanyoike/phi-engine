@@ -24,6 +24,21 @@
   },
   "entities": [
     {
+      "name": "ArenaSpotlight",
+      "transform3d": {
+        "position": [0.0, 6.0, 0.0],
+        "rotation": [-0.70710678, 0.0, 0.0, 0.70710678],
+        "scale": [1.0, 1.0, 1.0]
+      },
+      "spot_light": {
+        "color": { "r": 0.3, "g": 0.65, "b": 1.0, "a": 1.0 },
+        "intensity": 9.0,
+        "range": 10.0,
+        "inner_angle": 0.3,
+        "outer_angle": 0.7
+      }
+    },
+    {
       "name": "ArenaFloor",
       "tag": "world",
       "transform3d": {

@@ -7,6 +7,7 @@ import type {
 import type { Entity } from '../scene/Entity';
 import type { Mesh3D } from '../scene/Mesh3D';
 import type { PointLight } from '../scene/PointLight';
+import type { SpotLight } from '../scene/SpotLight';
 import type { Sprite2D } from '../scene/Sprite2D';
 import { Transform2D } from '../scene/Transform2D';
 import { Transform3D } from '../scene/Transform3D';
@@ -35,6 +36,8 @@ export class RuntimeEntity implements Entity {
 
   public pointLight: PointLight | null;
 
+  public spotLight: SpotLight | null;
+
   public readonly components: Component[] = [];
 
   private alive = true;
@@ -52,6 +55,7 @@ export class RuntimeEntity implements Entity {
     this.hasTransform3d = false;
     this.mesh3d = null;
     this.pointLight = null;
+    this.spotLight = null;
     this.world = world;
   }
 

@@ -50,6 +50,19 @@ npm view phi-engine version
 
 On the `phi-engine` page on npmjs.com, the new version shows its provenance.
 
+## Update a template lockfile
+
+When a template dependency changes, update its `yarn.lock` outside the Yarn workspace. For example, use these commands for the 2D template:
+
+```bash
+template_work="$(mktemp -d)"
+cp templates/2d/{package.json,yarn.lock} "$template_work/"
+yarn --cwd "$template_work" install && cp "$template_work/yarn.lock" templates/2d/yarn.lock
+rm -r "$template_work"
+```
+
+Commit the updated lockfile with the manifest. If the SDK version changes, update its lock entry after npm publishes that version.
+
 ## Trusted publisher setup, one time only
 
 The owner does these steps one time, with their own npm login. Do not put an npm token in GitHub.

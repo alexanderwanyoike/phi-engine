@@ -3,6 +3,7 @@ import type { Component, ComponentClass, ComponentSpec } from './Component';
 import type { Entity } from './Entity';
 import type { MeshShape3D } from './Mesh3D';
 import type { Shape2D } from './Sprite2D';
+import type { SpotLightOptions } from './SpotLight';
 import type { Transform2D } from './Transform2D';
 import type { Transform3D } from './Transform3D';
 
@@ -32,6 +33,7 @@ export interface EntityBlueprint<C extends readonly Component[] = Component[]> {
     intensity: number;
     radius: number;
   };
+  spotLight?: SpotLightOptions;
   components?: { [K in keyof C]: ComponentSpec<C[K]> };
 }
 
