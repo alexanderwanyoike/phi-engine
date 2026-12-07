@@ -61,8 +61,8 @@ export class InputService {
     return this.snap.axes[name] ?? 0;
   }
 
-  vector(axisX: AxisName, axisY: AxisName): Vector2 {
-    const v = new Vector2(this.axis(axisX), this.axis(axisY));
+  vector(x: AxisName, y: AxisName): Vector2 {
+    const v = new Vector2(this.axis(x), this.axis(y));
     return v.lengthSquared() > 1.0 ? v.normalized() : v;
   }
 
