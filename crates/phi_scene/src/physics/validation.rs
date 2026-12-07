@@ -152,8 +152,7 @@ fn validate_2d(index: usize, shape: &ColliderShape2D) -> Result<(), ScenePhysics
             check_size(index, "collider2d.shape.circle.radius", *radius)
         }
         ColliderShape2D::Capsule { radius, height } => {
-            check_size(index, "collider2d.shape.capsule.radius", *radius)?;
-            check_size(index, "collider2d.shape.capsule.height", *height)
+            check_capsule(index, "collider2d.shape.capsule", *radius, *height)
         }
         ColliderShape2D::Polygon { points } => {
             if is_convex_polygon(points) {
@@ -178,14 +177,31 @@ fn validate_3d(index: usize, shape: &ColliderShape3D) -> Result<(), ScenePhysics
             check_size(index, "collider3d.shape.sphere.radius", *radius)
         }
         ColliderShape3D::Capsule { radius, height } => {
-            check_size(index, "collider3d.shape.capsule.radius", *radius)?;
-            check_size(index, "collider3d.shape.capsule.height", *height)
+            check_capsule(index, "collider3d.shape.capsule", *radius, *height)
         }
         ColliderShape3D::Cylinder { radius, height } => {
             check_size(index, "collider3d.shape.cylinder.radius", *radius)?;
             check_size(index, "collider3d.shape.cylinder.height", *height)
         }
     }
+}
+
+fn check_capsule(
+    index: usize,
+    shape: &str,
+    radius: f32,
+    height: f32,
+) -> Result<(), ScenePhysicsError> {
+    check_size(index, format_args!("{shape}.radius"), radius)?;
+    check_size(index, format_args!("{shape}.height"), height)?;
+    if f64::from(height) < 2.0 * f64::from(radius) {
+        return Err(ScenePhysicsError::new(
+            index,
+            format_args!("{shape}.height"),
+            "the capsule height must be at least twice its radius",
+        ));
+    }
+    Ok(())
 }
 
 fn check_extents<const N: usize>(
