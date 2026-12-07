@@ -307,7 +307,7 @@ fn tool_definitions() -> Value {
                     "saturation": { "type": "number" },
                     "vibrance": { "type": "number" },
                     "contrast": { "type": "number" },
-                    "vignette": { "type": "number", "description": "Strength of edge darkening. Zero disables it." }
+                    "vignette": { "type": "number", "minimum": 0, "description": "Strength of edge darkening. Zero disables it." }
                 },
                 "additionalProperties": false
             }
