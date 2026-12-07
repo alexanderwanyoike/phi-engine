@@ -12,7 +12,7 @@ use crate::physics::{validate_collision_layers, validate_physics_shapes};
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
     ancestors, despawn_tree, Body, CharacterBody, Collider2D, Collider3D, CollisionLayerNames,
-    Environment, ScenePhysicsError,
+    Environment, SceneJsonError, ScenePhysicsError,
 };
 
 #[derive(Debug, Error)]
@@ -21,7 +21,7 @@ pub enum SceneLoadError {
     Json {
         path: std::path::PathBuf,
         #[source]
-        source: serde_json::Error,
+        source: SceneJsonError,
     },
     #[error("invalid scene physics in {path}: {source}")]
     Physics {
@@ -99,8 +99,7 @@ impl<'de> Deserialize<'de> for SceneDocument {
     /// the upgrade of an older scene. A `Value` has no lines, so an error gives the path of the
     /// value in the scene in place of the line.
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let mut scene: Value =
-            serde_path_to_error::deserialize(deserializer).map_err(D::Error::custom)?;
+        let mut scene = Value::deserialize(deserializer)?;
         upgrade_scene(&mut scene).map_err(D::Error::custom)?;
         let mut track = serde_path_to_error::Track::new();
         let document = Self::deserialize(serde_path_to_error::Deserializer::new(scene, &mut track))

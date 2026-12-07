@@ -2,7 +2,7 @@ use std::fs;
 use std::io::{self, Read};
 use std::path::PathBuf;
 
-use phi_scene::{check_scene_file, ProjectPath, SceneDocument};
+use phi_scene::{check_scene_file, parse_scene_json, ProjectPath, SceneDocument};
 
 use crate::data_folder::{create_data_folder, create_real_folder, write_new_file};
 
@@ -75,7 +75,7 @@ impl ProjectFolder {
         }
         let mut json = Vec::new();
         open.take(MAX_SCENE_BYTES).read_to_end(&mut json)?;
-        serde_json::from_slice(&json).map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))
+        parse_scene_json(&json).map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))
     }
 }
 

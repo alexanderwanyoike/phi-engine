@@ -8,6 +8,7 @@ mod hierarchy;
 mod physics;
 mod project_path;
 mod scene_file;
+mod scene_json;
 mod scene_library;
 mod scene_upgrade;
 mod snapshot;
@@ -32,6 +33,7 @@ pub use physics::{
 };
 pub use project_path::{ProjectPath, ProjectPathError};
 pub use scene_file::{check_scene_file, SceneFileError};
+pub use scene_json::{parse_scene_json, SceneJsonError};
 pub use scene_library::{SceneLibrary, SceneLibraryError};
 pub use snapshot::{
     export_scene, load_scene_into_world, snapshot_entities, EntitySnapshot, SceneDocument,
