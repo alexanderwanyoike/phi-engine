@@ -89,6 +89,14 @@ export default [
     },
   },
   {
+    // phi-names.d.ts of each game adds its names to this interface by module augmentation,
+    // which needs an interface to add to. The SDK has no names of its own.
+    files: ['sdk/game/GameNames.ts'],
+    rules: {
+      '@typescript-eslint/no-empty-object-type': ['error', { allowInterfaces: 'always' }],
+    },
+  },
+  {
     // Browser and Node ESM imports need the file extension. The web build writes
     // phi_web.js next to loader.js, and phi_web.d.ts gives its types.
     files: ['crates/phi_cli/web/*.js', 'tests/web-unit/*.mjs'],
