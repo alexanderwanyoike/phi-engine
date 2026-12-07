@@ -91,3 +91,51 @@ impl TransformSync {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use phi_scene::{propagate_transforms, set_parent, KeepTransform};
+
+    use super::*;
+
+    #[test]
+    fn a_child_delta_is_sent_again_until_a_phase_accepts_it() {
+        let mut world = World::new();
+        let root = world.spawn();
+        let child = world.spawn();
+        world.insert_component(root, Transform2D::from_xy(2.0, 0.0));
+        world.insert_component(child, Transform2D::from_xy(3.0, 0.0));
+        set_parent(&mut world, child, Some(root), KeepTransform::Local).unwrap();
+        let ids = HashMap::from([(root, 1), (child, 2)]);
+        let entities = HashMap::from([(1, root), (2, child)]);
+        let mut sync = TransformSync::default();
+
+        propagate_transforms(&mut world);
+        let first = sync.prepare(&world, &ids, &entities, 0);
+        assert!(
+            first.world_updates.is_empty(),
+            "new children have their own data"
+        );
+        sync.accept(first);
+        assert!(sync
+            .prepare(&world, &ids, &entities, 2)
+            .world_updates
+            .is_empty());
+
+        world.insert_component(root, Transform2D::from_xy(7.0, 0.0));
+        propagate_transforms(&mut world);
+        for _ in 0..2 {
+            let phase = sync.prepare(&world, &ids, &entities, 2);
+            let [update] = &phase.world_updates[..] else {
+                panic!("send only the changed child");
+            };
+            assert_eq!(update.id, 2);
+            assert_eq!(update.transforms.transform2d.unwrap().x, 10.0);
+        }
+        sync.accept(sync.prepare(&world, &ids, &entities, 2));
+        assert!(sync
+            .prepare(&world, &ids, &entities, 2)
+            .world_updates
+            .is_empty());
+    }
+}
