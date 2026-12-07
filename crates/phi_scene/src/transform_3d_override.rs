@@ -18,6 +18,10 @@ pub struct Transform3DOverride {
 }
 
 impl Transform3DOverride {
+    pub(crate) fn is_empty(self) -> bool {
+        self.position.is_none() && self.rotation.is_none() && self.scale.is_none()
+    }
+
     pub(crate) fn has_valid_rotation(self) -> bool {
         self.rotation
             .is_none_or(|rotation| unit_rotation(rotation).is_some())

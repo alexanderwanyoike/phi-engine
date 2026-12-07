@@ -107,14 +107,14 @@ fn apply_root_changes(world: &mut World, root: Entity, instance: &PrefabInstance
     if let Some(tag) = &instance.tag {
         world.insert_component(root, Tag(tag.clone()));
     }
-    if let Some(patch) = instance.transform2d {
+    if let Some(patch) = instance.transform2d.filter(|patch| !patch.is_empty()) {
         let original = world
             .get_component::<Transform2D>(root)
             .copied()
             .unwrap_or_default();
         world.insert_component(root, patch.apply(original));
     }
-    if let Some(patch) = instance.transform3d {
+    if let Some(patch) = instance.transform3d.filter(|patch| !patch.is_empty()) {
         let original = world
             .get_component::<Transform3D>(root)
             .copied()

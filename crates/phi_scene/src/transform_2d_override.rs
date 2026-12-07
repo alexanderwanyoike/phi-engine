@@ -15,6 +15,13 @@ pub struct Transform2DOverride {
 }
 
 impl Transform2DOverride {
+    pub(crate) fn is_empty(self) -> bool {
+        self.position.is_none()
+            && self.rotation.is_none()
+            && self.scale.is_none()
+            && self.z.is_none()
+    }
+
     pub(crate) fn apply(self, current: Transform2D) -> Transform2D {
         Transform2D {
             position: self.position.unwrap_or(current.position),
