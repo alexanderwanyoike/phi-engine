@@ -15,6 +15,8 @@ Each new or changed name of the public script API follows the [script API style 
 
 Each hook is optional. `Component` has no body for the hooks, so a class that extends `Component` directly must not call a hook on `super`.
 
+`entity.destroy()` sends one `despawn` command. Rust then removes the entity, all its children in the Rust world and their children, with `phi_scene::despawn_tree`. The scripts cannot read the tree yet. A child that Rust added leaves the copy of the scripts in the next step, as an entity that another tool removes.
+
 ### Pause
 
 The `pause` action pauses a running game and resumes a game that the game paused. Its keys are Escape and Start on a gamepad, unless the game binds `pause` in `phi.toml`. While a modal layer is visible, the `pause` action does not change the pause. Escape is also `ui_back`, so the menu decides what Escape does. Escape does not close the window. A game closes with `Game.quit()` or with the close button of the window.

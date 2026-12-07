@@ -7,8 +7,8 @@ use std::time::{Duration, SystemTime};
 use phi_core::{App, Color, Entity, Tag, Transform2D, Transform3D, Vec2};
 use phi_input::InputPlugin;
 use phi_scene::{
-    Material3D, Mesh3D, MeshShape3D, PointLight, ScenePlugin, ScriptAttachment, ScriptComponents,
-    Sprite2D,
+    set_parent, KeepTransform, Material3D, Mesh3D, MeshShape3D, PointLight, ScenePlugin,
+    ScriptAttachment, ScriptComponents, Sprite2D,
 };
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
@@ -119,6 +119,28 @@ fn scripts_find_added_and_removed_entities() {
     app.world.despawn(first);
     run(&mut app);
     assert_eq!(position(&app, counter).x, 1.0);
+}
+
+#[test]
+fn a_script_that_destroys_an_entity_removes_its_tree() {
+    let (mut app, _) = start_with("tree_remover", "TreeRemover");
+    let doomed = add_item(&mut app);
+    app.world
+        .insert_component(doomed, Tag("doomed".to_string()));
+    let [child, grandchild] = [add_item(&mut app), add_item(&mut app)];
+    set_parent(&mut app.world, child, Some(doomed), KeepTransform::Local).unwrap();
+    set_parent(
+        &mut app.world,
+        grandchild,
+        Some(child),
+        KeepTransform::Local,
+    )
+    .unwrap();
+
+    run(&mut app);
+
+    assert!(!app.world.is_alive(doomed));
+    assert!(!app.world.is_alive(child) && !app.world.is_alive(grandchild));
 }
 
 /// Reads all the fields that scripts can change, in the order that `EntityChanger` changes them.

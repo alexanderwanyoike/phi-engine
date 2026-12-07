@@ -83,6 +83,17 @@ The scripts and the scene loader do not use `SceneCommand` for each change:
 
 `render.set_display` of RPC changes the `DisplaySettings` resource of `phi_render` and uses no `SceneCommand`. The display settings belong to the window of the player, not to the scene, and `phi_scene` cannot use the types of `phi_render`. `render.graphics` reads the game's `GraphicsSettings` resource. `render.set_graphics` changes the same resource, and the extract step copies it into `FrameDesc`. These settings are not scene data. `render.level` reads `RenderInfo` and can change `RenderSettings`. The window host makes the GPU device for the new level and puts its active information in the world. The host also writes the `FrameStats` resource after it submits a frame for presentation. `render.stats` reads it, and the extract step gives the renderer a separate debug layer in `FrameDesc` when the player enables the stats overlay.
 
+## The Entity Tree (`phi_scene`)
+
+An entity can have a parent and children, in 2D and 3D. [ADR 0012](adr/0012-entity-tree-and-prefabs.md) records the design. The tree is scene data, so it is in `phi_scene` and not in `phi_core`.
+
+* **`ChildOf`** is on each entity that has a parent. **`Children`** is on each entity that has children, in their order. Other crates can read the two components. Only the functions of the `hierarchy` module of `phi_scene` can make them, and other code cannot clone them. Other code must not move them with `World::remove_component` and `World::insert_component`. Thus a parent always has each of its children in `Children`, and each child has a `ChildOf` that points to its parent.
+* **`set_parent(world, child, parent, KeepTransform::Local)`** puts the child at the end of the children of the parent, also when the parent is the same as before. A parent of `None` makes the child a root. The function refuses a parent that is the child or one of its descendants (`HierarchyError::Cycle`), a child that does not exist (`EntityNotFound`) and a parent that does not exist (`ParentNotFound`). `KeepTransform::Local` keeps the local transform of the child.
+* **`despawn_tree(world, entity)`** removes the entity, all its descendants and the link from its parent. It removes each child before its parent.
+* **`ancestors(world, entity)`** and **`descendants(world, entity)`** walk the tree without recursion, so a deep tree cannot overflow the stack. `descendants` gives the entities depth-first, in child order.
+
+Each engine crate must remove an entity with `despawn_tree`. `SceneCommand::DespawnEntity` (and thus RPC and MCP), the `despawn` command of the scripts and the scene loader use it. `World::despawn` of `phi_core` removes only one entity. If code removes a parent with `World::despawn`, its children stay. The hierarchy functions skip a parent or a child that is not alive, so the children of a removed parent are roots for `ancestors`.
+
 ## Game Interface (`phi_ui`)
 
 `phi_ui` depends on `phi_core`, on `phi_input` for the UI actions, on `taffy` (MIT) for layout, on `cosmic-text` (MIT or Apache 2.0) for text, on `serde` for the element properties of the script commands and on `thiserror`. It does not use `wgpu`, so all its tests run without a GPU.
