@@ -18,6 +18,17 @@ pub struct ProjectSources {
 
 impl ProjectSources {
     pub fn read(project_dir: &Path) -> Result<Self, ProjectError> {
+        let mut sources = Self::read_without_prefabs(project_dir)?;
+        sources.prefabs = read_prefab_files(project_dir)?;
+        Ok(sources)
+    }
+
+    /// Reads the manifest, scenes and fonts for tools that use these files.
+    ///
+    /// # Errors
+    ///
+    /// Gives an error when a required file cannot be read or the manifest is invalid.
+    pub fn read_without_prefabs(project_dir: &Path) -> Result<Self, ProjectError> {
         let manifest_path = project_dir.join(MANIFEST_FILE);
         let manifest_text =
             std::fs::read_to_string(&manifest_path).map_err(|source| ProjectError::Io {
@@ -26,13 +37,12 @@ impl ProjectSources {
             })?;
         let manifest = parse_manifest(&manifest_text)?;
         let scenes = read_scene_files(project_dir, &manifest.project.entry_scene)?;
-        let prefabs = read_prefab_files(project_dir)?;
         let fonts = read_font_files(project_dir, &manifest.ui.fonts)?;
         Ok(Self {
             manifest_text,
             manifest,
             scenes,
-            prefabs,
+            prefabs: BTreeMap::new(),
             fonts,
         })
     }
