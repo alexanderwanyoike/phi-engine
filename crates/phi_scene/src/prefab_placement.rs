@@ -16,6 +16,8 @@ pub enum PrefabPlacementError {
     },
     #[error("prefab {path} has no script component {component} on its root")]
     UnknownRootComponent { path: String, component: String },
+    #[error("the root rotation of prefab placement {0} must be finite and not zero")]
+    InvalidRootRotation(String),
     #[error("the prefab parent {0} does not exist")]
     MissingParent(u64),
 }
@@ -46,6 +48,14 @@ pub(crate) fn resolve_prefab<'a>(
                 path: instance.prefab.clone(),
                 source,
             })?;
+    if instance
+        .transform3d
+        .is_some_and(|patch| !patch.has_valid_rotation())
+    {
+        return Err(PrefabPlacementError::InvalidRootRotation(
+            path.as_str().to_owned(),
+        ));
+    }
     for component in instance.props.keys() {
         if !prefab
             .root()
