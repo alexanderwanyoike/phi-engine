@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
-use phi_core::{Entity, Mat4, Time, Transform2D, Vec2, Vec3, World};
+use phi_core::{Entity, Mat4, Time, Transform2D, Transform3D, Vec2, Vec3, World};
 use phi_scene::{
-    world_transform_2d, world_transform_3d, Camera2D, Camera3D, DirectionalLight, Environment,
-    GlobalTransform2D, GlobalTransform3D, Mesh3D, PointLight, PostProcessSettings, SpotLight,
-    Sprite2D,
+    ancestors, world_transform_2d, world_transform_3d, Camera2D, Camera3D, DirectionalLight,
+    Environment, GlobalTransform2D, GlobalTransform3D, Mesh3D, PointLight, PostProcessSettings,
+    SpotLight, Sprite2D,
 };
 use phi_ui::{UiDrawList, UiFonts, UiLayout, UiViewport};
 
@@ -100,9 +100,17 @@ fn spot_lights(world: &World, transform: TransformLookup<GlobalTransform3D>) -> 
         .into_iter()
         .filter_map(|(entity, light)| {
             let GlobalTransform3D(affine) = transform(world, entity)?;
+            // Scaling the light itself changes neither its range nor its aim.
+            let forward = world.get_component::<Transform3D>(entity)?.rotation * Vec3::NEG_Z;
+            let direction = ancestors(world, entity)
+                .next()
+                .and_then(|parent| transform(world, parent))
+                .map_or(forward, |GlobalTransform3D(parent)| {
+                    parent.transform_vector3(forward)
+                });
             Some(SpotLightDesc {
                 position: affine.translation.into(),
-                direction: affine.transform_vector3(Vec3::NEG_Z).normalize_or_zero(),
+                direction: direction.normalize_or_zero(),
                 color: light.color,
                 intensity: light.intensity,
                 range: light.range.max(0.0),
