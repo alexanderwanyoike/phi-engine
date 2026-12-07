@@ -16,6 +16,7 @@ mod scene_load_error;
 mod scene_nodes;
 mod scene_upgrade;
 mod snapshot;
+mod world_transform;
 
 pub use command::{
     apply_scene_command, CommandQueue, PostProcessPatch, SceneCommand, SceneCommandResult,
@@ -43,11 +44,16 @@ pub use scene_json::{parse_scene_json, SceneJsonError};
 pub use scene_library::{SceneLibrary, SceneLibraryError};
 pub use scene_load_error::SceneLoadError;
 pub use snapshot::{snapshot_entities, EntitySnapshot};
+pub use world_transform::{
+    propagate_transforms, world_transform_2d, world_transform_3d, GlobalTransform2D,
+    GlobalTransform3D,
+};
 
 use phi_core::{App, Plugin, Stage};
 
 /// Core scene plugin registering 2D/3D cameras, lighting, the environment, post-process settings,
-/// and draining queued `SceneCommand` mutations each `PreUpdate`.
+/// draining queued `SceneCommand` mutations each `PreUpdate`, and calculating the world
+/// transforms each `PostUpdate`.
 pub struct ScenePlugin;
 
 impl Plugin for ScenePlugin {
@@ -74,6 +80,7 @@ impl Plugin for ScenePlugin {
                 let _ = apply_scene_command(world, cmd);
             }
         });
+        app.add_system(Stage::PostUpdate, propagate_transforms);
     }
 }
 

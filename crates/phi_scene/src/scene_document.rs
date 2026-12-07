@@ -7,8 +7,8 @@ use crate::components::{Camera2D, Camera3D, DirectionalLight, PostProcessSetting
 use crate::physics::{validate_collision_layers, validate_physics_fields};
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
-    ancestors, despawn_tree, set_parent, CollisionLayerNames, EntityNode, Environment,
-    KeepTransform, ScenePhysicsError,
+    ancestors, despawn_tree, propagate_transforms, set_parent, CollisionLayerNames, EntityNode,
+    Environment, KeepTransform, ScenePhysicsError,
 };
 
 /// Sent after a scene replaces the entities and scene resources in the world.
@@ -103,8 +103,8 @@ pub fn export_scene(world: &World) -> SceneDocument {
     }
 }
 
-/// Replaces the scene and sends a [`SceneLoaded`] event. Gives the new entities depth-first,
-/// each parent before its children.
+/// Replaces the scene and sets the world transforms before it sends [`SceneLoaded`].
+/// Gives the new entities depth-first, each parent before its children.
 ///
 /// # Errors
 ///
@@ -149,6 +149,7 @@ pub fn load_scene_into_world(
                 .map(|child| (child, Some(entity))),
         );
     }
+    propagate_transforms(world);
     world.send_event(SceneLoaded);
     Ok(spawned)
 }
