@@ -1,7 +1,7 @@
 import { Audio } from 'phi-engine/audio';
 import { Time } from 'phi-engine/game';
 import { Input } from 'phi-engine/input';
-import { Color, Euler, Quaternion, Vector3 } from 'phi-engine/math';
+import { Color, Euler, Vector3 } from 'phi-engine/math';
 import { Camera } from 'phi-engine/render';
 import { Component } from 'phi-engine/scene';
 
@@ -54,7 +54,7 @@ export class HoverCraftController extends Component {
 
   override onStart(): void {
     this.hp = this.maxHp;
-    this.yaw = Euler.fromQuaternion(this.transform3d.rotation).y;
+    this.yaw = this.transform3d.euler.y;
     this.log('Crystal Runner 3D ready — WASD/Arrows to pilot, Space to jump, Shift to boost');
   }
 
@@ -82,7 +82,7 @@ export class HoverCraftController extends Component {
     if (this.hp <= 0) {
       this.log(`Hull breached at Score ${this.score} — resetting shield!`);
       this.hp = this.maxHp;
-      this.yaw = Euler.fromQuaternion(this.transform3d.rotation).y;
+      this.yaw = this.transform3d.euler.y;
       this.score = Math.floor(this.score * 0.5);
     }
   }
@@ -151,7 +151,7 @@ export class HoverCraftController extends Component {
     if (horizSpeed > 0.4) {
       this.yaw = Math.atan2(this.vx, this.vz);
     }
-    this.transform3d.rotation = Quaternion.fromEuler(new Euler(0, this.yaw, -nx * 0.25));
+    this.transform3d.setEuler(new Euler(0, this.yaw, -nx * 0.25));
   }
 
   override onUpdate(dt: number): void {
