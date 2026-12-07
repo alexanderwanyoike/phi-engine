@@ -2,13 +2,13 @@ use phi_scene::SceneDocument;
 use serde_json::{json, Value};
 
 fn scene_with(entity: Value) -> Value {
-    json!({"version": 3, "entities": [entity]})
+    json!({"version": 4, "entities": [entity]})
 }
 
 #[test]
 fn a_scene_keeps_body_collider_and_character_data() {
     let scene: SceneDocument = serde_json::from_value(json!({
-        "version": 3,
+        "version": 4,
         "entities": [
             {
                 "name": "Crate",
@@ -47,7 +47,8 @@ fn a_scene_keeps_body_collider_and_character_data() {
 
 #[test]
 fn version_three_loads_with_no_physics_fields() {
-    let scene: SceneDocument = serde_json::from_value(scene_with(json!({"name": "Tree"}))).unwrap();
+    let legacy = json!({"version": 3, "entities": [{"name": "Tree"}]});
+    let scene: SceneDocument = serde_json::from_value(legacy).unwrap();
     let encoded = serde_json::to_value(scene).unwrap();
     assert_eq!(encoded["version"], 4);
     let entity = &encoded["entities"][0];
@@ -57,6 +58,25 @@ fn version_three_loads_with_no_physics_fields() {
             entity.get(key).is_none(),
             "{key} was added during the upgrade"
         );
+    }
+}
+
+#[test]
+fn a_legacy_version_cannot_declare_physics_components() {
+    for (field, physics) in [
+        ("body", json!({"kind": "dynamic"})),
+        ("collider2d", json!({})),
+        ("collider3d", json!({})),
+        ("character_body", json!({})),
+    ] {
+        let mut entity = json!({});
+        entity[field] = physics;
+        let scene = json!({"version": 3, "entities": [entity]});
+        let error = serde_json::from_value::<SceneDocument>(scene)
+            .expect_err("physics data needs scene version 4")
+            .to_string();
+        assert!(error.contains(&format!("entities[0].{field}")), "{error}");
+        assert!(error.contains("version 4"), "{error}");
     }
 }
 
