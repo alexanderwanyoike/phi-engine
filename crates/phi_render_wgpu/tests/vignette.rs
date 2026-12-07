@@ -1,21 +1,17 @@
-use std::path::Path;
-
 use image::RgbaImage;
 use phi_core::World;
 use phi_render::{FrameDesc, RenderLevel};
 use phi_render_wgpu::HeadlessRenderer;
-use phi_scene::{load_scene_from_file, PostProcessSettings};
+use phi_scene::{load_scene_into_world, PostProcessSettings, SceneDocument};
 
 const WIDTH: u32 = 256;
 const HEIGHT: u32 = 144;
 
 fn frames() -> (FrameDesc, FrameDesc) {
     let mut world = World::new();
-    load_scene_from_file(
-        &mut world,
-        &Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/vignette-off.scene.json"),
-    )
-    .unwrap();
+    let doc: SceneDocument =
+        serde_json::from_str(include_str!("fixtures/vignette-off.scn")).unwrap();
+    load_scene_into_world(&mut world, &doc);
     let off = FrameDesc::extract(&world);
 
     world.insert_resource(PostProcessSettings {
