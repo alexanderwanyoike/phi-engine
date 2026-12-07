@@ -1,44 +1,52 @@
 use serde::de::Error as _;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::value::RawValue;
 use serde_json::Value;
 
 use crate::scene_upgrade::SCENE_VERSION;
 use crate::EntityNode;
 
 /// A project prefab stores one entity tree, like a Godot PackedScene.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
+#[derive(Debug, Clone, Serialize)]
 pub struct PrefabDocument {
     pub version: u32,
     pub root: EntityNode,
 }
 
-impl Serialize for PrefabDocument {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        Self::serialize(self, serializer)
-    }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PrefabInput {
+    version: u64,
+    root: Box<RawValue>,
 }
 
 impl<'de> Deserialize<'de> for PrefabDocument {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let prefab = Value::deserialize(deserializer)?;
-        if let Some(version) = prefab
-            .get("version")
-            .and_then(Value::as_u64)
-            .filter(|&version| version != u64::from(SCENE_VERSION))
-        {
+        let PrefabInput { version, root } = PrefabInput::deserialize(deserializer)?;
+        if version != u64::from(SCENE_VERSION) {
             return Err(D::Error::custom(format!(
                 "the prefab has version {version}, but this version of Phi reads prefabs with version {SCENE_VERSION}"
             )));
         }
-        if prefab.get("root").is_some_and(has_prefab_reference) {
-            return Err(D::Error::custom(
-                "Prefabs inside prefabs are not in this version",
-            ));
-        }
-        let mut track = serde_path_to_error::Track::new();
-        Self::deserialize(serde_path_to_error::Deserializer::new(prefab, &mut track))
-            .map_err(|error| D::Error::custom(serde_path_to_error::Error::new(track.path(), error)))
+        // The typed parser can report duplicate fields if it reads the original JSON.
+        let json = root.get();
+        let mut deserializer = serde_json::Deserializer::from_str(json);
+        let root = serde_path_to_error::deserialize(&mut deserializer).map_err(|error| {
+            if serde_json::from_str(json).is_ok_and(|value| has_prefab_reference(&value)) {
+                return D::Error::custom("Prefabs inside prefabs are not in this version");
+            }
+            let path = error.path();
+            let source = error.inner();
+            if path.iter().next().is_none() {
+                D::Error::custom(format!("root: {source}"))
+            } else {
+                D::Error::custom(format!("root.{path}: {source}"))
+            }
+        })?;
+        Ok(Self {
+            version: SCENE_VERSION,
+            root,
+        })
     }
 }
 
