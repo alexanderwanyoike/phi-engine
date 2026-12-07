@@ -481,3 +481,35 @@ fn a_rotation_cannot_give_area_to_a_sprite_with_a_collapsed_parent() {
     assert!(scale.is_finite());
     assert_eq!(scale.x * scale.y, 0.0, "the sprite keeps its zero area");
 }
+
+#[test]
+fn several_rotations_cannot_give_area_to_a_sprite_with_a_collapsed_ancestor() {
+    use phi_render::with_current_frame;
+    use phi_scene::{set_parent, KeepTransform};
+
+    let mut world = World::new();
+    let mut parent = None;
+    for (rotation, scale) in [
+        (1.3, Vec2::new(0.0, 1.0)),
+        (0.63, Vec2::ONE),
+        (0.94, Vec2::ONE),
+    ] {
+        let entity = world.spawn();
+        world.insert_component(
+            entity,
+            Transform2D {
+                rotation,
+                scale,
+                ..Default::default()
+            },
+        );
+        set_parent(&mut world, entity, parent, KeepTransform::Local).unwrap();
+        parent = Some(entity);
+    }
+    world.insert_component(parent.unwrap(), Sprite2D::default());
+
+    let fresh_scale = FrameDesc::extract(&world).sprites[0].transform.scale;
+    let cached_scale = with_current_frame(&mut world, |frame, _| frame.sprites[0].transform.scale);
+    assert_eq!(fresh_scale, cached_scale);
+    assert_eq!(fresh_scale.x * fresh_scale.y, 0.0);
+}
