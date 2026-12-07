@@ -1,15 +1,12 @@
-use phi_core::{Entity, Name, Tag, World};
+use phi_core::{Entity, World};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 use thiserror::Error;
 
-use crate::components::{
-    Camera2D, Camera3D, DirectionalLight, PostProcessSettings, ScriptComponents,
-};
+use crate::components::{Camera2D, Camera3D, DirectionalLight, PostProcessSettings};
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
-use crate::snapshot::{snapshot_entities, EntitySnapshot};
-use crate::{ancestors, despawn_tree, Environment};
+use crate::{ancestors, despawn_tree, set_parent, EntityNode, Environment, KeepTransform};
 
 #[derive(Debug, Error)]
 pub enum SceneLoadError {
@@ -39,8 +36,9 @@ pub struct SceneDocument {
     pub environment: Environment,
     #[serde(default)]
     pub post_process: PostProcessSettings,
+    /// The roots, each with its children nested.
     #[serde(default)]
-    pub entities: Vec<EntitySnapshot>,
+    pub entities: Vec<EntityNode>,
 }
 
 impl Serialize for SceneDocument {
@@ -85,19 +83,18 @@ pub fn export_scene(world: &World) -> SceneDocument {
             .get_resource::<PostProcessSettings>()
             .copied()
             .unwrap_or_default(),
-        entities: snapshot_entities(world),
+        entities: roots(world)
+            .into_iter()
+            .map(|root| EntityNode::from_tree(world, root))
+            .collect(),
     }
 }
 
 /// Clears the existing entities, and puts the cameras, the sun, the environment, the
-/// post-process settings and the entities of a `SceneDocument` into `world`.
+/// post-process settings and the trees of entities of a `SceneDocument` into `world`. Gives the
+/// new entities depth-first, each parent before its children.
 pub fn load_scene_into_world(world: &mut World, doc: &SceneDocument) -> Vec<Entity> {
-    let roots: Vec<Entity> = world
-        .entities()
-        .into_iter()
-        .filter(|&entity| ancestors(world, entity).next().is_none())
-        .collect();
-    for root in roots {
+    for root in roots(world) {
         despawn_tree(world, root);
     }
     // A child that other code took out of `Children` is not in the tree of its root.
@@ -111,34 +108,32 @@ pub fn load_scene_into_world(world: &mut World, doc: &SceneDocument) -> Vec<Enti
     world.insert_resource(doc.environment);
     world.insert_resource(doc.post_process);
 
-    let mut spawned = Vec::with_capacity(doc.entities.len());
-    for def in &doc.entities {
+    let mut spawned = Vec::new();
+    let mut pending: Vec<(&EntityNode, Option<Entity>)> =
+        doc.entities.iter().rev().map(|node| (node, None)).collect();
+    while let Some((node, parent)) = pending.pop() {
         let entity = world.spawn();
-        if let Some(name) = &def.name {
-            world.insert_component(entity, Name(name.clone()));
-        }
-        if let Some(tag) = &def.tag {
-            world.insert_component(entity, Tag(tag.clone()));
-        }
-        if let Some(tr2) = def.transform2d {
-            world.insert_component(entity, tr2);
-        }
-        if let Some(sp2) = def.sprite2d {
-            world.insert_component(entity, sp2);
-        }
-        if let Some(tr3) = def.transform3d {
-            world.insert_component(entity, tr3);
-        }
-        if let Some(m3) = def.mesh3d {
-            world.insert_component(entity, m3);
-        }
-        if let Some(pl) = def.point_light {
-            world.insert_component(entity, pl);
-        }
-        if !def.scripts.is_empty() {
-            world.insert_component(entity, ScriptComponents(def.scripts.clone()));
+        node.insert_components(world, entity);
+        if parent.is_some() {
+            set_parent(world, entity, parent, KeepTransform::Local)
+                .expect("a new entity under a live parent cannot make a cycle");
         }
         spawned.push(entity);
+        pending.extend(
+            node.children
+                .iter()
+                .rev()
+                .map(|child| (child, Some(entity))),
+        );
     }
     spawned
+}
+
+/// The entities without a live parent, in world order.
+fn roots(world: &World) -> Vec<Entity> {
+    world
+        .entities()
+        .into_iter()
+        .filter(|&entity| ancestors(world, entity).next().is_none())
+        .collect()
 }

@@ -2,6 +2,7 @@
 
 mod command;
 mod components;
+mod entity_node;
 mod environment;
 mod environment_patch;
 mod hierarchy;
@@ -20,6 +21,7 @@ pub use components::{
     Camera2D, Camera3D, DirectionalLight, Material3D, Mesh3D, MeshShape3D, PointLight,
     PostProcessSettings, ScriptAttachment, ScriptComponents, Shape2D, Sprite2D,
 };
+pub use entity_node::EntityNode;
 pub use environment::Environment;
 pub use environment_patch::EnvironmentPatch;
 pub use hierarchy::{

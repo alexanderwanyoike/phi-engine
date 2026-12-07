@@ -1,28 +1,27 @@
 use phi_core::{Name, Tag, Transform2D, Transform3D, World};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::components::{Mesh3D, PointLight, ScriptAttachment, ScriptComponents, Sprite2D};
 
-/// Serializable entity definition used both for `.scn` files and RPC/MCP inspection.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// One entity of the RPC listing. Scene files use `EntityNode`.
+#[derive(Debug, Clone, Serialize)]
 pub struct EntitySnapshot {
-    #[serde(default)]
     pub id: u64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub tag: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub transform2d: Option<Transform2D>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub sprite2d: Option<Sprite2D>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub transform3d: Option<Transform3D>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub mesh3d: Option<Mesh3D>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub point_light: Option<PointLight>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub scripts: Vec<ScriptAttachment>,
 }
 
