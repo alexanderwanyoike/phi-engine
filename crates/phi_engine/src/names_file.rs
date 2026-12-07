@@ -117,7 +117,14 @@ pub(crate) fn report_names_file_update(
     result: Result<NamesFileState, ProjectError>,
     last_error: &mut Option<String>,
 ) {
-    let error = result.as_ref().err().map(ToString::to_string);
+    let error = result.as_ref().err().map(|error| match error {
+        ProjectError::Io { path, source } => {
+            // The loader and the file watcher can use different paths to the same project.
+            let path = path.strip_prefix(project_dir).unwrap_or(path);
+            format!("{}: {source}", path.display())
+        }
+        error => error.to_string(),
+    });
     if error.is_some() && error == *last_error {
         return;
     }
