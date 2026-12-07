@@ -1,18 +1,27 @@
 //! Tests that a fixed turned parent and child give the stated `f32` bits. The browser test of
 //! the web build checks the same bits, so the desktop and the browser agree.
 
-use glam::{EulerRot, Vec3};
+use glam::Vec3;
 use phi_core::{Quat, Transform2D, Transform3D, World};
 use phi_scene::{
     propagate_transforms, set_parent, GlobalTransform2D, GlobalTransform3D, KeepTransform,
 };
 
-fn parent_rotation() -> Quat {
-    Quat::from_euler(EulerRot::YXZ, 0.7, 0.3, -0.2)
+// The rotations come as bits, not from angles, so that these tests check only the arithmetic.
+// The test of sin and cos below checks the angles.
+
+fn quat_from_bits(bits: [u32; 4]) -> Quat {
+    Quat::from_array(bits.map(f32::from_bits))
 }
 
+/// The YXZ angles (0.7, 0.3, -0.2) as a quaternion.
+fn parent_rotation() -> Quat {
+    quat_from_bits([0x3dd8_bca2, 0x3eb3_e682, 0xbe13_29b2, 0x3f6b_4816])
+}
+
+/// The YXZ angles (-0.4, 1.1, 0.25) as a quaternion.
 fn child_rotation() -> Quat {
-    Quat::from_euler(EulerRot::YXZ, -0.4, 1.1, 0.25)
+    quat_from_bits([0x3ef9_6c69, 0xbe6d_7b5d, 0x3e54_2c94, 0x3f50_e9a7])
 }
 
 #[test]
