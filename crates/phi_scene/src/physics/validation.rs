@@ -26,7 +26,18 @@ pub(crate) fn validate_physics_shapes(
     entities: &[EntitySnapshot],
 ) -> Result<(), ScenePhysicsError> {
     for (index, entity) in entities.iter().enumerate() {
-        if entity.character_body.is_some() {
+        if let Some(body) = entity.body {
+            check_finite_fields(
+                index,
+                "body",
+                &[
+                    ("linear_damping", body.linear_damping),
+                    ("angular_damping", body.angular_damping),
+                    ("gravity_scale", body.gravity_scale),
+                ],
+            )?;
+        }
+        if let Some(character) = entity.character_body {
             if entity.body.is_some() {
                 return Err(ScenePhysicsError::new(
                     index,
@@ -41,6 +52,17 @@ pub(crate) fn validate_physics_shapes(
                     "a character body needs a collider",
                 ));
             }
+            check_finite_fields(
+                index,
+                "character_body",
+                &[
+                    ("floor_max_angle", character.floor_max_angle),
+                    ("floor_snap_length", character.floor_snap_length),
+                    ("safe_margin", character.safe_margin),
+                    ("max_step_height", character.max_step_height),
+                    ("min_step_width", character.min_step_width),
+                ],
+            )?;
         }
 
         if let Some(collider) = &entity.collider2d {
@@ -51,6 +73,16 @@ pub(crate) fn validate_physics_shapes(
                     "a 3D entity cannot use a 2D collider",
                 ));
             }
+            check_finite_fields(
+                index,
+                "collider2d",
+                &[
+                    ("friction", collider.friction),
+                    ("restitution", collider.restitution),
+                    ("density", collider.density),
+                ],
+            )?;
+            check_offset(index, "collider2d", collider.offset.to_array())?;
             validate_2d(index, &collider.shape)?;
         }
         if let Some(collider) = &entity.collider3d {
@@ -61,7 +93,51 @@ pub(crate) fn validate_physics_shapes(
                     "a 2D entity cannot use a 3D collider",
                 ));
             }
+            check_finite_fields(
+                index,
+                "collider3d",
+                &[
+                    ("friction", collider.friction),
+                    ("restitution", collider.restitution),
+                    ("density", collider.density),
+                ],
+            )?;
+            check_offset(index, "collider3d", collider.offset.to_array())?;
             validate_3d(index, &collider.shape)?;
+        }
+    }
+    Ok(())
+}
+
+fn check_finite_fields(
+    index: usize,
+    component: &str,
+    fields: &[(&str, f32)],
+) -> Result<(), ScenePhysicsError> {
+    for &(field, value) in fields {
+        if !value.is_finite() {
+            return Err(ScenePhysicsError::new(
+                index,
+                format_args!("{component}.{field}"),
+                "the value must be finite",
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn check_offset<const N: usize>(
+    index: usize,
+    component: &str,
+    offset: [f32; N],
+) -> Result<(), ScenePhysicsError> {
+    for (axis, value) in offset.into_iter().enumerate() {
+        if !value.is_finite() {
+            return Err(ScenePhysicsError::new(
+                index,
+                format_args!("{component}.offset[{axis}]"),
+                "the value must be finite",
+            ));
         }
     }
     Ok(())
