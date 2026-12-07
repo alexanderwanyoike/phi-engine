@@ -76,12 +76,20 @@ The RPC server (`phi_rpc`) changes the scene through **`phi_scene::SceneCommand`
 
 The scripts and the scene loader do not use `SceneCommand` for each change:
 
-* `load_scene_into_world` loads a `.scene.json` file into the `World`. `SceneDocument` reads an older scene file through an upgrade to the current version (see "Scene File Version 3" in [RENDERING.md](RENDERING.md#scene-file-version-3)).
+* `load_scene_into_world` checks the scene and replaces the scene data in the `World`. It sends `SceneLoaded` after it loads the new entities. `SceneDocument` upgrades older scene files. See [Scene File Versions](RENDERING.md#scene-file-versions).
 * The bridge of `phi_script` spawns, changes and removes the entities of the scripts in the `World`. It sends `SceneCommand::SetPostProcess` for `PostProcess` changes.
 * The interface commands of the scripts change `UiTree` (see "Game Interface" below).
 * `Scene.change()` loads a scene from `SceneLibrary` at the start of the next frame (see "Projects in Memory" below).
 
 `render.set_display` of RPC changes the `DisplaySettings` resource of `phi_render` and uses no `SceneCommand`. The display settings belong to the window of the player, not to the scene, and `phi_scene` cannot use the types of `phi_render`. `render.graphics` reads the game's `GraphicsSettings` resource. `render.set_graphics` changes the same resource, and the extract step copies it into `FrameDesc`. These settings are not scene data. `render.level` reads `RenderInfo` and can change `RenderSettings`. The window host makes the GPU device for the new level and puts its active information in the world. The host also writes the `FrameStats` resource after it submits a frame for presentation. `render.stats` reads it, and the extract step gives the renderer a separate debug layer in `FrameDesc` when the player enables the stats overlay.
+
+## Physics Data (`phi_scene`)
+
+A version 4 scene can give an entity a `body`, a `character_body`, a `collider2d` or a `collider3d`. The loader puts these fields in the world as components, and the export writes them back. A missing field leaves the entity without that component.
+
+A character body needs a collider and cannot share an entity with a body. The collider must match the dimension of the transform when the entity has one transform. Shape sizes must be positive and finite. The points of a polygon must follow the boundary of a convex area. Capsule and cylinder heights are full heights.
+
+The loader checks each collider's layer list and mask against `CollisionLayerNames`. The default layer is `default`. An empty layer list selects the first layer. An omitted mask selects all layers, and an empty mask selects none. A load error gives the path of the field, such as `entities[0].collider3d.mask[1]`.
 
 ## The Entity Tree (`phi_scene`)
 
