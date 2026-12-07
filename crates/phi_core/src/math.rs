@@ -182,7 +182,6 @@ impl Default for Time {
     }
 }
 
-
 impl Time {
     /// Gives the accumulated time in units of one fixed step.
     ///
