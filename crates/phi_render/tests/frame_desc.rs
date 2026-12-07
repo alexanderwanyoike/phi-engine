@@ -513,3 +513,25 @@ fn several_rotations_cannot_give_area_to_a_sprite_with_a_collapsed_ancestor() {
     assert_eq!(fresh_scale, cached_scale);
     assert_eq!(fresh_scale.x * fresh_scale.y, 0.0);
 }
+
+#[test]
+fn the_frame_preserves_finite_sprite_scales_at_both_ends_of_the_range() {
+    use phi_scene::{set_parent, KeepTransform};
+
+    for scale in [2.0_f32.powi(-77), 2.0_f32.powi(64)] {
+        let mut world = World::new();
+        let root = world.spawn();
+        world.insert_component(root, Transform2D::default().with_scale(scale, scale));
+        world.insert_component(root, Sprite2D::default());
+        let child = world.spawn();
+        world.insert_component(child, Transform2D::default());
+        world.insert_component(child, Sprite2D::default());
+        set_parent(&mut world, child, Some(root), KeepTransform::Local).unwrap();
+
+        let frame = FrameDesc::extract(&world);
+        assert_eq!(frame.sprites.len(), 2);
+        for sprite in frame.sprites {
+            assert_eq!(sprite.transform.scale, Vec2::splat(scale));
+        }
+    }
+}
