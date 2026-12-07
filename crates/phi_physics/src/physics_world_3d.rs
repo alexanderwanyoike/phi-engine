@@ -1,7 +1,7 @@
 use std::collections::{btree_map::Entry, BTreeMap};
 
 use phi_core::{Time, World};
-use phi_scene::SceneLoaded;
+use phi_scene::SceneRevision;
 use rapier3d::pipeline::PhysicsWorld;
 
 use crate::body_3d::{Body3D, BodyInput};
@@ -11,7 +11,7 @@ use crate::{rapier_math, PhysicsSettings};
 pub(crate) struct PhysicsWorld3D {
     rapier: PhysicsWorld,
     bodies: BTreeMap<u32, Body3D>,
-    scene_events_seen: (u64, usize),
+    scene_revision: SceneRevision,
 }
 
 impl PhysicsWorld3D {
@@ -55,14 +55,12 @@ impl PhysicsWorld3D {
     }
 
     pub fn reset_on_scene_load(&mut self, world: &World) {
-        let count = world.read_events::<SceneLoaded>().len();
-        if count == 0 {
-            return;
-        }
-        // Other systems can read the scene events until the end of the frame.
-        let frame = world.get_resource::<Time>().map_or(0, |time| time.frame);
-        if self.scene_events_seen != (frame, count) {
-            self.scene_events_seen = (frame, count);
+        let revision = world
+            .get_resource::<SceneRevision>()
+            .copied()
+            .unwrap_or_default();
+        if self.scene_revision != revision {
+            self.scene_revision = revision;
             self.rapier = PhysicsWorld::default();
             self.bodies.clear();
         }
