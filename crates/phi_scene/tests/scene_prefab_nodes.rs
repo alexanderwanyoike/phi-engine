@@ -179,6 +179,25 @@ fn a_bad_prefab_placement_keeps_the_old_scene() {
     }
 }
 
+#[test]
+fn empty_overrides_do_not_add_transforms_to_a_prefab() {
+    use phi_core::{Transform2D, Transform3D, World};
+    use phi_scene::load_scene_into_world;
+
+    let mut world = World::new();
+    world.insert_resource(prefab_library(json!({ "version": 4, "root": {} })));
+    let scene = serde_json::from_value::<SceneDocument>(json!({
+        "version": 8,
+        "entities": [{ "prefab": "prefabs/door.pfb", "transform2d": {}, "transform3d": {} }]
+    }))
+    .unwrap();
+
+    let root = load_scene_into_world(&mut world, &scene).unwrap()[0];
+
+    assert!(world.get_component::<Transform2D>(root).is_none());
+    assert!(world.get_component::<Transform3D>(root).is_none());
+}
+
 fn prefab_library(prefab: serde_json::Value) -> phi_scene::PrefabLibrary {
     phi_scene::PrefabLibrary::new(std::collections::BTreeMap::from([(
         "prefabs/door.pfb".to_owned(),
