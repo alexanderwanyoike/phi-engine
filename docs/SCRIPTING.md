@@ -145,8 +145,6 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/render` | `Camera`, `PostProcess` and the types `Tonemap` and `PostProcessPatch` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
 
-Use `PostProcess.set({ vignette: 0 })` to disable edge darkening. Values omitted from the patch keep their settings.
-
 The package root `phi-engine` exports nothing. ESLint refuses an import of the package root and a relative import of the `sdk/` folder. Each module has its own folder in `sdk/`, with one class in each file. The `exports` map in `sdk/package.json` lists only the `index.ts` file of each module, so the runtime in `sdk/runtime/` and the wire types stay internal.
 
 ```ts
@@ -449,9 +447,9 @@ export class Lamp extends Component {
 
 A component can also read and change `this.spotLight`. The `shadows` field defaults to false; shadows arrive in a later card.
 
-## Scene Tone Map
+## Scene Post-Process Settings
 
-Set the tone map from a component:
+Set the tone map and vignette from a component:
 
 ```ts
 import { Component } from 'phi-engine/scene';
@@ -459,9 +457,9 @@ import { PostProcess } from 'phi-engine/render';
 
 export class TonePicker extends Component {
   override onStart(): void {
-    PostProcess.set({ tonemap: 'pbr_neutral' });
+    PostProcess.set({ tonemap: 'pbr_neutral', vignette: 0 });
   }
 }
 ```
 
-The choices are `aces` (the default), `pbr_neutral` and `tony_mc_mapface`. Other post-process settings stay unchanged.
+The choices are `aces` (the default), `pbr_neutral` and `tony_mc_mapface`. A vignette strength of zero disables edge darkening. The call throws a `RangeError` if the strength is negative or non-finite. Omitted values keep their settings.

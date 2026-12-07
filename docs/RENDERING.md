@@ -449,6 +449,12 @@ All parameters live in `PostProcessSettings`. AI agents can change them while th
 | `contrast` | `1.06` | S-curve contrast around mid-gray |
 
 
+### Vignette
+
+For a pixel at normalized screen coordinates `uv`, let `p = 2 * uv - 1`. The renderer multiplies the graded scene colour by `clamp(1 - dot(p, p) * vignette, 0, 1)` before it draws the interface. The strength must be finite and zero or more.
+
+Set `post_process.vignette` in a scene file or set `vignette` in the `[post_process]` table of `phi.toml`. A manifest strength overrides the scene strength.
+
 ### Tone Map Choice
 
 Full applies the tone map after bloom. Standard applies it in the forward scene fragments and maps the bloom threshold through the same curve. It does not apply the tone map a second time in the composite pass. Basic uses the same formulas with trilinear sampling of the Tony lookup table on the CPU.
