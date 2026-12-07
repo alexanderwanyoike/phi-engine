@@ -164,7 +164,7 @@ impl SunShadowPass {
                         (self.size as f32).recip(),
                     ],
                     bias_quality: [
-                        frame.sun.shadow_normal_bias * projection.texel_size,
+                        projection.normal_offset(frame.sun.shadow_normal_bias),
                         frame.sun.shadow_depth_bias,
                         quality,
                         0.0,
