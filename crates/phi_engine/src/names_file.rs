@@ -1,7 +1,8 @@
-use std::io::ErrorKind;
+use std::io::{self, ErrorKind, Write};
 use std::path::Path;
 
 use phi_script::is_typescript;
+use tempfile::Builder;
 
 use crate::game_names::GameNames;
 use crate::names_file_state::NamesFileState;
@@ -74,9 +75,35 @@ fn write_names_text(project_dir: &Path, text: &str) -> Result<NamesFileState, Pr
     let path = project_dir.join(NAMES_FILE);
     let state = file_state(&path, text)?;
     if state != NamesFileState::Current {
-        std::fs::write(&path, text).map_err(|source| ProjectError::Io { path, source })?;
+        replace_names_file(project_dir, &path, text, state)
+            .map_err(|source| ProjectError::Io { path, source })?;
     }
     Ok(state)
+}
+
+fn replace_names_file(
+    project_dir: &Path,
+    path: &Path,
+    text: &str,
+    state: NamesFileState,
+) -> io::Result<()> {
+    let mut builder = Builder::new();
+    builder.prefix(".phi-names-");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+
+        builder.permissions(std::fs::Permissions::from_mode(0o666));
+    }
+    let mut file = builder.tempfile_in(project_dir)?;
+    file.write_all(text.as_bytes())?;
+    if state == NamesFileState::Stale {
+        file.as_file()
+            .set_permissions(path.metadata()?.permissions())?;
+    }
+    // Keep the last full file if writing the replacement fails.
+    file.persist(path).map_err(|failure| failure.error)?;
+    Ok(())
 }
 
 pub(crate) fn report_names_file_update(
