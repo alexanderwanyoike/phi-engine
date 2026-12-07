@@ -1,7 +1,6 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use phi_core::Vec2;
-use serde::{Deserialize, Serialize};
 
 use crate::action_map::{InputBinding, InputMap};
 use crate::button_record::ButtonRecord;
@@ -9,22 +8,12 @@ use crate::button_states::ButtonStates;
 use crate::devices::{GamepadAxis, GamepadButton, KeyCode, MouseButton};
 use crate::fixed_step_input::FixedStepInput;
 use crate::input_device::InputDevice;
+use crate::input_phase::InputPhase;
+use crate::input_snapshot::InputSnapshot;
 use crate::synthetic_actions::SyntheticActions;
 
 /// A stick that moves this far from the centre counts as a press.
 const STICK_PRESS: f32 = 0.5;
-
-/// Serializable frame input snapshot passed into scripts and RPC diagnostics.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct InputSnapshot {
-    pub actions_pressed: HashMap<String, bool>,
-    pub actions_just_pressed: HashMap<String, bool>,
-    pub actions_just_released: HashMap<String, bool>,
-    pub axes: HashMap<String, f32>,
-    pub keys_down: Vec<KeyCode>,
-    pub mouse_ndc: [f32; 2],
-    pub last_device: InputDevice,
-}
 
 /// Complete per-frame input state tracking raw hardware devices, previous-frame edges
 /// (`just_pressed` / `just_released`), data-driven `InputMap` bindings, and synthetic overrides.
@@ -374,23 +363,73 @@ impl InputState {
             .collect(&self.actions_curr, self.keys.down(), self.mouse_delta);
     }
 
-    pub fn snapshot(&self) -> InputSnapshot {
-        let mut actions_just_pressed = HashMap::new();
-        let mut actions_just_released = HashMap::new();
-        for name in self.actions_curr.keys() {
-            actions_just_pressed.insert(name.clone(), self.is_action_just_pressed(name));
-            actions_just_released.insert(name.clone(), self.is_action_just_released(name));
-        }
+    /// The input in the view of `phase`. Only a button that was pressed has a record.
+    pub fn snapshot(&self, phase: InputPhase) -> InputSnapshot {
+        let action_names = self
+            .actions_curr
+            .keys()
+            .chain(self.actions_prev.keys())
+            .chain(self.fixed_steps.pressed_actions());
+        let actions = action_names.map(|name| {
+            let record = phase_record(phase, self.step_action(name), || {
+                (
+                    self.is_action_pressed(name),
+                    self.is_action_just_pressed(name),
+                    self.is_action_just_released(name),
+                )
+            });
+            (name.clone(), record)
+        });
+        let keys = KeyCode::ALL.into_iter().map(|key| {
+            let record = phase_record(phase, self.step_key(key), || {
+                (
+                    self.is_key_down(key),
+                    self.is_key_just_pressed(key),
+                    self.is_key_just_released(key),
+                )
+            });
+            (key, record)
+        });
         InputSnapshot {
-            actions_pressed: self.actions_curr.clone(),
-            actions_just_pressed,
-            actions_just_released,
+            step: self.step(),
+            actions: pressed_records(actions),
+            keys: pressed_records(keys),
             axes: self.axes_curr.clone(),
-            keys_down: self.keys.down().copied().collect(),
             mouse_ndc: [self.mouse_ndc.x, self.mouse_ndc.y],
             last_device: self.last_device,
         }
     }
+}
+
+/// The record of a button in `phase`. The frame phase takes `down`, `pressed` and `released`
+/// from `frame`, and keeps the press and release steps of the fixed steps.
+fn phase_record(
+    phase: InputPhase,
+    step: ButtonRecord,
+    frame: impl FnOnce() -> (bool, bool, bool),
+) -> ButtonRecord {
+    match phase {
+        InputPhase::FixedStep => step,
+        InputPhase::Frame => {
+            let (down, pressed, released) = frame();
+            ButtonRecord {
+                down,
+                pressed,
+                released,
+                ..step
+            }
+        }
+    }
+}
+
+/// Keeps the records of the buttons that were pressed. A button that was never pressed has the
+/// default record.
+fn pressed_records<T: Ord>(
+    records: impl Iterator<Item = (T, ButtonRecord)>,
+) -> BTreeMap<T, ButtonRecord> {
+    records
+        .filter(|(_, record)| *record != ButtonRecord::default())
+        .collect()
 }
 
 /// Hides each named value that is not released and that `held` accepts.

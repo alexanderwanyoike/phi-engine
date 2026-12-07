@@ -54,9 +54,9 @@ An axis gives a number from -1 to 1. An action is on or off. You choose the name
 
 ## Edit the scene
 
-The scene file contains the camera, sun, colour settings and entities. An entity can have a transform, a mesh, a light and scripts.
+The scene file is a JSON file with the `.scn` extension. It contains the camera, sun, colour settings and entities. An entity can have a transform, a mesh, a light and scripts.
 
-Open `examples/lampwarden/scenes/main.scene.json` and find the entity with the name `Hearth`. This is the flame of the fire. Give its component a new value:
+Open `examples/lampwarden/scenes/main.scn` and find the entity with the name `Hearth`. This is the flame of the fire. Give its component a new value:
 
 ```json
 "scripts": [

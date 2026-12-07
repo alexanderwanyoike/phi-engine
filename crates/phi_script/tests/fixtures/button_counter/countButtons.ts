@@ -1,0 +1,12 @@
+import { Input } from "phi-engine/input";
+import type { Transform2D } from "phi-engine/scene";
+
+/**
+ * Counts what one phase sees of the jump action and the Space key. x counts the jump presses,
+ * y the jump releases, and the rotation the updates with Space down.
+ */
+export function countButtons(counts: Transform2D): void {
+  if (Input.actionJustPressed("jump")) counts.x += 1;
+  if (Input.actionJustReleased("jump")) counts.y += 1;
+  if (Input.keyDown("space")) counts.rotation += 1;
+}
