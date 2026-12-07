@@ -12,6 +12,7 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | :--- | :--- |
 | `phi_core` | None |
 | `phi_scene`, `phi_input`, `phi_audio`, `phi_net` | `phi_core` |
+| `phi_physics` | `phi_core`, `phi_scene` |
 | `phi_ui` | `phi_core`, `phi_input` |
 | `phi_render` | `phi_core`, `phi_scene`, `phi_ui` |
 | `phi_render_wgpu` | `phi_render`, `phi_core`, `phi_scene`, `phi_ui` |
@@ -42,7 +43,7 @@ Startup (runs once at boot)
 │                  onFixedUpdate, and the netcode  │
 │                  of NetServerPlugin (fixed       │
 │                  timestep, 60 Hz)                │
-│      FixedPostUpdate follows FixedUpdate.        │
+│      FixedPostUpdate runs the 3D physics step.   │
 │  3. Update:      Scripts onUpdate and UI events  │
 │  4. PostUpdate:  End the input frame, the UI     │
 │                  layout and draw list, the world │
@@ -92,6 +93,22 @@ A scene file with physics fields must declare version 5. It can give an entity a
 A character body needs a collider and cannot share an entity with a body. An entity can have a collider in only one dimension. The collider must match the dimension of the transform when the entity has one transform. Physics values must be finite. Shape sizes must be positive. Collider material values, body damping, character lengths and the maximum floor angle can be zero or greater. The points of a polygon must follow the boundary of a convex area. Capsule and cylinder heights are full heights. A capsule needs a height at least equal to its diameter.
 
 The loader checks each collider's layer list and mask against `CollisionLayerNames`. The default layer is `default`. An empty layer list selects the first layer. An omitted mask selects all layers, and an empty mask selects none. A load error gives the path of the field, such as `entities[0].children[1].collider3d.mask[1]`.
+
+## Fixed-Step Physics (`phi_physics`)
+
+The project loader adds `Physics3DPlugin` before the scripts on the desktop and in the browser.
+The plugin reads root 3D bodies and colliders in entity index order before and after `FixedUpdate`.
+It steps Rapier in `FixedPostUpdate` and writes dynamic poses to the world.
+A scene load starts a new Rapier world.
+
+```toml
+[physics]
+gravity = [0.0, -9.81, 0.0]
+```
+
+Gravity defaults to the value above. A root with a 3D collider and a transform is fixed by default.
+The entity scale changes the collision shape. A 3D dynamic body without a collider has unit mass.
+See [ADR 0013](adr/0013-rapier-physics.md) for the Rapier version and the determinism settings.
 
 ## The Entity Tree (`phi_scene`)
 

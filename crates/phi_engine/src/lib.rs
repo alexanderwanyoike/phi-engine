@@ -64,6 +64,7 @@ pub use phi_input as input;
 pub use phi_mcp as mcp;
 #[cfg(feature = "live_tools")]
 pub use phi_net as net;
+pub use phi_physics as physics;
 #[cfg(any(not(target_arch = "wasm32"), feature = "basic"))]
 pub use phi_render_cpu as render_cpu;
 #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
