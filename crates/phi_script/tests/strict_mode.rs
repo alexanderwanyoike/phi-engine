@@ -35,6 +35,13 @@ fn a_typescript_bundle_starts_with_the_strict_directive() {
 }
 
 #[test]
+fn a_javascript_bundle_starts_with_the_strict_directive() {
+    for style in [BundleStyle::Readable, BundleStyle::Minified] {
+        assert_strict_bundle(&fixture("throwing_step/index.js"), style);
+    }
+}
+
+#[test]
 fn a_module_level_function_that_writes_to_a_frozen_value_throws_a_type_error() {
     let entry_file = fixture("strict_mode/index.ts");
     let mut app = App::new();
