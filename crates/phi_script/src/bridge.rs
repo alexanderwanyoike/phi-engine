@@ -83,6 +83,7 @@ pub struct WireSpotLight {
 
 impl From<&SpotLight> for WireSpotLight {
     fn from(light: &SpotLight) -> Self {
+        let light = light.normalized();
         Self {
             color: light.color.to_array(),
             intensity: light.intensity,

@@ -423,8 +423,9 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
         color: new Color(color[0], color[1], color[2], color[3]),
         intensity,
         range,
-        innerAngle,
-        outerAngle,
+        // Rust's f32 pi/2 rounds above the JavaScript limit.
+        innerAngle: Math.min(innerAngle, Math.PI / 2),
+        outerAngle: Math.min(outerAngle, Math.PI / 2),
         shadows,
       });
     }
