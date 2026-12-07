@@ -106,7 +106,7 @@ Exit criteria:
 
 **Features:** Physics and collisions, Landscapes, Skeletal animation, Particles.
 
-Version 4 scenes can store body, collider and character settings.
+Version 5 scenes can store body, collider and character settings.
 
 Exit criteria:
 
