@@ -38,3 +38,25 @@ fn the_renderer_gets_the_frame_of_the_last_tick_and_the_fonts() {
         "the fonts did not go back into the world"
     );
 }
+
+#[test]
+fn a_capture_uses_the_latest_parent_transform_between_ticks() {
+    use phi_render::with_current_frame;
+    use phi_scene::{set_parent, KeepTransform};
+
+    let mut world = world_with_a_sprite();
+    let sprite = world.entities()[0];
+    let parent = world.spawn();
+    world.insert_component(parent, Transform2D::from_xy(3.0, 0.0));
+    set_parent(&mut world, sprite, Some(parent), KeepTransform::Local).unwrap();
+
+    let first = with_frame(&mut world, |frame, _| frame.clone());
+    assert_eq!(first.sprites[0].transform.position.x, 3.0);
+    world.insert_resource(first);
+    world.insert_component(parent, Transform2D::from_xy(6.0, 0.0));
+
+    let captured = with_current_frame(&mut world, |frame, _| frame.sprites[0].transform);
+    assert_eq!(captured.position.x, 6.0);
+    let drawn = with_frame(&mut world, |frame, _| frame.sprites[0].transform);
+    assert_eq!(drawn.position.x, 3.0);
+}
