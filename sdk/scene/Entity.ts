@@ -8,7 +8,7 @@ import type { Transform2D } from './Transform2D';
 import type { Transform3D } from './Transform3D';
 
 /**
- * An entity of the scene. It has transforms, a sprite or a mesh, a light, and the components of
+ * An entity of the scene. It can have transforms, a sprite or a mesh, a light, and the components of
  * the game. Make one with `this.scene.spawn()`.
  */
 export interface Entity {

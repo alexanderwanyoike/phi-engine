@@ -14,7 +14,7 @@ Import each name from its module, for example `import { Component } from 'phi-en
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`phi-engine/scene`](./reference/scene/)   | `Component`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and the type `Entity` |
 | [`phi-engine/math`](./reference/math/)     | `Vector2`, `Vector3`, `Color`                                                                                                                   |
-| [`phi-engine/game`](./reference/game/)     | `Game`, `Time`                                                                                                                                  |
+| [`phi-engine/game`](./reference/game/)     | `Game`, `Time` and the type `GameNames`                                                                                                         |
 | [`phi-engine/input`](./reference/input/)   | `Input`                                                                                                                                         |
 | [`phi-engine/audio`](./reference/audio/)   | `Audio`, `SoundName`                                                                                                                            |
 | [`phi-engine/render`](./reference/render/) | `Camera`, `PostProcess`                                                                                                                         |

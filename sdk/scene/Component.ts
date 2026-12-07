@@ -24,8 +24,8 @@ export interface ComponentSpec<T extends Component = Component> {
 }
 
 /**
- * Base class for all gameplay behaviors attached to an `Entity`
- * (analogous to Unity's `MonoBehaviour` or Godot's node script).
+ * The base class for a component of an entity. Use it as you use Unity's `MonoBehaviour`
+ * or a script on a Godot node.
  *
  * Lifecycle methods. Usually `onStart()` runs first. A component can get an update before
  * `onStart()` if another `onStart()` adds its entity, or if a script uses `addComponent()`
@@ -111,12 +111,11 @@ export abstract class Component {
   /** Called once when this component becomes active in the scene. */
   onStart?(): void;
 
-  /** Called on fixed-timestep simulation ticks (`Stage::FixedUpdate`, default 60 Hz). */
+  /** Phi calls this once in each fixed step. */
   onFixedUpdate?(dt: number): void;
 
-  /** Called once per rendered frame (`Stage::Update`). */
+  /** Phi calls this once in each frame it draws. */
   onUpdate?(dt: number): void;
 
-  /** Called immediately before the entity is despawned from the scene. */
   onDestroy?(): void;
 }
