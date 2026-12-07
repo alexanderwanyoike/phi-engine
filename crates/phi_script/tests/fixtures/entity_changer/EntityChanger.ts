@@ -11,8 +11,8 @@ export class EntityChanger extends Component {
   private readonly changes: Array<() => void> = [];
 
   override onStart(): void {
-    const { transform2d, sprite2d, transform3d, mesh3d, pointLight } = this;
-    if (!sprite2d || !mesh3d || !pointLight) throw new Error("The entity needs all its data");
+    const { transform2d, sprite2d, transform3d, mesh3d, pointLight, spotLight } = this;
+    if (!sprite2d || !mesh3d || !pointLight || !spotLight) throw new Error("The entity needs all its data");
 
     // A quaternion does not change, so each change of a rotation number makes a new rotation.
     const rotationChanges = [0, 1, 2, 3].map((index) => () => {
@@ -33,12 +33,15 @@ export class EntityChanger extends Component {
       ...fieldChanges(mesh3d, ["emissiveStrength"]),
       ...fieldChanges(pointLight.color, ["r", "g", "b", "a"]),
       ...fieldChanges(pointLight, ["intensity", "radius"]),
+      ...fieldChanges(spotLight.color, ["r", "g", "b", "a"]),
+      ...fieldChanges(spotLight, ["intensity", "range", "innerAngle", "outerAngle"]),
     );
     this.changes.push(
       () => { sprite2d.shape = "ring"; },
       () => { sprite2d.visible = false; },
       () => { mesh3d.shape = "sphere"; },
-      () => { mesh3d.visible = false; }
+      () => { mesh3d.visible = false; },
+      () => { spotLight.shadows = false; }
     );
   }
 

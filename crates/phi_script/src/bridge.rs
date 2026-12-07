@@ -8,7 +8,7 @@ use phi_input::InputSnapshot;
 use phi_scene::{
     apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D, Material3D, Mesh3D,
     MeshShape3D, PointLight, PostProcessPatch, SceneCommand, SceneLibrary, ScriptComponents,
-    Shape2D, Sprite2D,
+    Shape2D, SpotLight, Sprite2D,
 };
 use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
 use serde::{Deserialize, Serialize};
@@ -72,6 +72,48 @@ pub struct WirePointLight {
     pub radius: f32,
 }
 
+#[derive(Debug, Serialize, Deserialize)]
+pub struct WireSpotLight {
+    pub color: [f32; 4],
+    pub intensity: f32,
+    pub range: f32,
+    pub inner_angle: f32,
+    pub outer_angle: f32,
+    pub shadows: bool,
+}
+
+impl From<&SpotLight> for WireSpotLight {
+    fn from(light: &SpotLight) -> Self {
+        let light = light.normalized();
+        Self {
+            color: light.color.to_array(),
+            intensity: light.intensity,
+            range: light.range,
+            inner_angle: light.inner_angle,
+            outer_angle: light.outer_angle,
+            shadows: light.shadows,
+        }
+    }
+}
+
+impl From<WireSpotLight> for SpotLight {
+    fn from(light: WireSpotLight) -> Self {
+        Self {
+            color: Color::rgba(
+                light.color[0],
+                light.color[1],
+                light.color[2],
+                light.color[3],
+            ),
+            intensity: light.intensity,
+            range: light.range,
+            inner_angle: light.inner_angle,
+            outer_angle: light.outer_angle,
+            shadows: light.shadows,
+        }
+    }
+}
+
 #[derive(Debug, Serialize)]
 pub struct WireScriptAttachment<'a> {
     pub component: &'a str,
@@ -93,6 +135,8 @@ pub struct WireEntity<'a> {
     pub mesh3d: Option<WireMesh3D>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub point_light: Option<WirePointLight>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub spot_light: Option<WireSpotLight>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub scripts: Vec<WireScriptAttachment<'a>>,
 }
@@ -140,6 +184,8 @@ pub enum RuntimeCommand {
         mesh3d: Option<WireMesh3D>,
         #[serde(default)]
         point_light: Option<WirePointLight>,
+        #[serde(default)]
+        spot_light: Option<WireSpotLight>,
     },
     SyncEntity {
         id: i64,
@@ -153,6 +199,8 @@ pub enum RuntimeCommand {
         mesh3d: Option<WireMesh3D>,
         #[serde(default)]
         point_light: Option<WirePointLight>,
+        #[serde(default)]
+        spot_light: Option<WireSpotLight>,
     },
     Despawn {
         id: i64,
@@ -292,6 +340,9 @@ pub fn serialize_world_entities<'a>(
             transform3d,
             mesh3d,
             point_light,
+            spot_light: world
+                .get_component::<SpotLight>(entity)
+                .map(WireSpotLight::from),
             scripts,
         });
     }
@@ -330,6 +381,7 @@ pub fn apply_runtime_commands(
                 transform3d,
                 mesh3d,
                 point_light,
+                spot_light,
             } => {
                 let entity = world.spawn();
                 if let Some(n) = name {
@@ -343,6 +395,7 @@ pub fn apply_runtime_commands(
                     let error = apply_transform3d(world, entity, local_id, t).err();
                     errors.extend(error.map(CommandError::from));
                 }
+                apply_spot_light(world, entity, spot_light);
                 js_to_world.insert(local_id, entity);
                 world_to_js.insert(entity, local_id);
                 script_spawned.push(entity);
@@ -354,6 +407,7 @@ pub fn apply_runtime_commands(
                 transform3d,
                 mesh3d,
                 point_light,
+                spot_light,
             } => {
                 if let Some(&entity) = js_to_world.get(&id) {
                     if world.is_alive(entity) {
@@ -369,6 +423,7 @@ pub fn apply_runtime_commands(
                             let error = apply_transform3d(world, entity, id, t).err();
                             errors.extend(error.map(CommandError::from));
                         }
+                        apply_spot_light(world, entity, spot_light);
                     }
                 }
             }
@@ -457,6 +512,12 @@ pub fn apply_runtime_commands(
         }
     }
     errors
+}
+
+fn apply_spot_light(world: &mut World, entity: Entity, light: Option<WireSpotLight>) {
+    if let Some(light) = light {
+        world.insert_component(entity, SpotLight::from(light).normalized());
+    }
 }
 
 fn apply_entity_components(

@@ -59,7 +59,7 @@ use crate::script_phase::ScriptPhase;
 pub use crate::script_source::ScriptSource;
 use crate::session::ScriptSession;
 #[cfg(not(target_arch = "wasm32"))]
-pub use crate::transpile::bundle_script;
+pub use crate::transpile::{bundle_script, is_typescript};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::watched_scripts::WatchedScripts as ScriptLoader;
 

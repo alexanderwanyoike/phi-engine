@@ -137,9 +137,9 @@ Import each name from its module of the `phi-engine` package. In this repository
 
 | Module | Exports |
 | :--- | :--- |
-| `phi-engine/scene` | `Component`, `Entity`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight` and their types, such as `EntityBlueprint`, `SceneAccessor` and `SceneService` |
+| `phi-engine/scene` | `Component`, `Entity`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and their types, such as `EntityBlueprint`, `SceneAccessor` and `SceneService` |
 | `phi-engine/math` | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder` |
-| `phi-engine/game` | `Game`, `Time` and the type `PauseReason` |
+| `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input` and the type `InputDevice` |
 | `phi-engine/audio` | `Audio`, `SoundName` |
 | `phi-engine/render` | `Camera`, `PostProcess` |
@@ -246,6 +246,41 @@ export class Turret extends Component {
 - Near a pitch of 90 degrees in the default order, the yaw and the roll turn around the same axis. Then `Euler.fromQuaternion()` gives all of that turn to the yaw and a roll of 0, as glam does. The angles give the same rotation, but they can be different from the angles that you set.
 - Phi 0.5.0 and older gave `rotX`, `rotY` and `rotZ` in the `XYZ` order. A script that kept those angles gives `new Euler(rotX, rotY, rotZ, "XYZ")`.
 - `transform2d.rotation` stays one angle in radians.
+
+### The Names of the Game
+
+`phi types` writes `phi-names.d.ts` in the project folder. The file holds the names that the game defines: the actions and axes of `phi.toml`, the engine actions (`pause` and the `ui_` actions), and the scene files in the folder of the entry scene. It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
+
+```ts
+// phi-names.d.ts, made by `phi types`
+export {};
+
+declare module "phi-engine/game" {
+  interface GameNames {
+    actions:
+      | "jump"
+      | "pause"
+      | "ui_accept"
+      | "ui_back"
+      | "ui_down"
+      | "ui_left"
+      | "ui_right"
+      | "ui_up";
+    axes:
+      | "move_x";
+    scenes:
+      | "scenes/main.scn";
+  }
+}
+```
+
+```bash
+phi types            # write the file of the project in this folder, if its names changed
+phi types my-game    # write the file of the project in my-game
+phi types --check    # write nothing, and exit with 1 if the file is missing or out of date
+```
+
+Each kind of name is in sorted order, one name on each line, so a diff shows each added or removed name. A kind with no names is `never`. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
 
 ## Interface Elements
 
@@ -423,3 +458,33 @@ If a script changes any value of the entity, the scripts send all its data. This
 1. Add the field to the data types, `addWorldEntity()` and `serializeEntity()` in `sdk/runtime/PhiRuntime.ts`, and to `bridge.rs`. If a blueprint can set the field, make sure that `spawn()` copies it.
 2. Add the field to `sdk/runtime/EntityValues.ts`.
 3. Add it to `EntityChanger.ts` and to `fields()` in `entity_sync.rs`. Use the same order in both files. The test changes each field separately. It checks only the data from the scripts to Rust, so also test the data from Rust to the scripts.
+
+
+## Spot Lights
+
+A script can add a spot light to a scene. A spot light points along its local negative Z axis. The two cone half-angles are finite numbers in radians. The angles must satisfy 0 <= inner <= outer <= pi/2. A wrong angle throws a `RangeError` at the call. Its range is in world units. Intensity has the same units and distance falloff as a point light.
+
+```ts
+import { Color } from "phi-engine/math";
+import { Component } from "phi-engine/scene";
+
+export class Lamp extends Component {
+  override onStart(): void {
+    const entity = this.scene.spawn({
+      transform3d: { y: 3, rotX: -Math.PI / 2 },
+      spotLight: {
+        color: Color.White,
+        intensity: 8,
+        range: 6,
+        innerAngle: 0.25,
+        outerAngle: 0.5,
+      },
+    });
+    if (entity.spotLight) {
+      entity.spotLight.range = 8;
+    }
+  }
+}
+```
+
+A component can also read and change `this.spotLight`. The `shadows` field defaults to false; shadows arrive in a later card.

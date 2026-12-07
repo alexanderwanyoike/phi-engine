@@ -75,6 +75,7 @@ const MODULE_NAMES: [(&str, &[&str]); 7] = [
             "Entity",
             "Mesh3D",
             "PointLight",
+            "SpotLight",
             "Scene",
             "Sprite2D",
             "Transform2D",
@@ -351,8 +352,8 @@ fn the_root_typecheck_checks_each_example_as_its_own_project() {
         );
         assert_eq!(
             config["include"],
-            serde_json::json!(["scripts/**/*.ts"]),
-            "{} must check only the scripts of its example",
+            serde_json::json!(["scripts/**/*.ts", "phi-names.d.ts"]),
+            "{} must check only the scripts and the names file of its example",
             config_path.display()
         );
         let name = folder
