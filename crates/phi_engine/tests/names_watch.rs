@@ -75,6 +75,18 @@ fn the_load_writes_the_names_file() {
 }
 
 #[test]
+fn a_javascript_game_runs_without_a_names_file() {
+    let project = project("javascript");
+    fs::write(
+        project.join(MANIFEST_FILE),
+        MANIFEST.replace("scripts/index.ts", "scripts/index.js"),
+    )
+    .expect("a JavaScript entry");
+    start(&project);
+    assert!(!project.join(NAMES_FILE).exists());
+}
+
+#[test]
 fn a_save_between_load_and_watch_updates_the_names_and_scene_watch() {
     let project = project("startup_save");
     let loaded = LoadedProject::load(&project).expect("the project loads");
