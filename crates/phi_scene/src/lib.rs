@@ -6,6 +6,7 @@ mod environment;
 mod environment_patch;
 mod hierarchy;
 mod project_path;
+mod scene_document;
 mod scene_file;
 mod scene_library;
 mod scene_upgrade;
@@ -26,12 +27,10 @@ pub use hierarchy::{
     KeepTransform,
 };
 pub use project_path::{ProjectPath, ProjectPathError};
+pub use scene_document::{export_scene, load_scene_into_world, SceneDocument, SceneLoadError};
 pub use scene_file::{check_scene_file, SceneFileError};
 pub use scene_library::{SceneLibrary, SceneLibraryError};
-pub use snapshot::{
-    export_scene, load_scene_into_world, snapshot_entities, EntitySnapshot, SceneDocument,
-    SceneLoadError,
-};
+pub use snapshot::{snapshot_entities, EntitySnapshot};
 
 use phi_core::{App, Plugin, Stage};
 

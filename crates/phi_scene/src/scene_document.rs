@@ -1,0 +1,144 @@
+use phi_core::{Entity, Name, Tag, World};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde_json::Value;
+use thiserror::Error;
+
+use crate::components::{
+    Camera2D, Camera3D, DirectionalLight, PostProcessSettings, ScriptComponents,
+};
+use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
+use crate::snapshot::{snapshot_entities, EntitySnapshot};
+use crate::{ancestors, despawn_tree, Environment};
+
+#[derive(Debug, Error)]
+pub enum SceneLoadError {
+    #[error("failed to parse scene JSON {path}: {source}")]
+    Json {
+        path: std::path::PathBuf,
+        #[source]
+        source: serde_json::Error,
+    },
+}
+
+/// A full scene document, as in a `.scn` file. Phi loads it at the start, and RPC can export it
+/// while the game runs.
+/// With `remote = "Self"`, serde makes the derived code as inherent functions, so that the
+/// trait impls below can read each scene through the upgrade first.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+pub struct SceneDocument {
+    pub version: u32,
+    #[serde(default)]
+    pub camera2d: Camera2D,
+    #[serde(default)]
+    pub camera3d: Camera3D,
+    #[serde(default)]
+    pub directional_light: DirectionalLight,
+    #[serde(default)]
+    pub environment: Environment,
+    #[serde(default)]
+    pub post_process: PostProcessSettings,
+    #[serde(default)]
+    pub entities: Vec<EntitySnapshot>,
+}
+
+impl Serialize for SceneDocument {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        Self::serialize(self, serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for SceneDocument {
+    /// Each way in (a scene file, the web start and RPC) goes through here, so each one gets
+    /// the upgrade of an older scene. A `Value` has no lines, so an error gives the path of the
+    /// value in the scene in place of the line.
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let mut scene = Value::deserialize(deserializer)?;
+        upgrade_scene(&mut scene).map_err(D::Error::custom)?;
+        let mut track = serde_path_to_error::Track::new();
+        Self::deserialize(serde_path_to_error::Deserializer::new(scene, &mut track))
+            .map_err(|error| D::Error::custom(serde_path_to_error::Error::new(track.path(), error)))
+    }
+}
+
+pub fn export_scene(world: &World) -> SceneDocument {
+    SceneDocument {
+        version: SCENE_VERSION,
+        camera2d: world
+            .get_resource::<Camera2D>()
+            .copied()
+            .unwrap_or_default(),
+        camera3d: world
+            .get_resource::<Camera3D>()
+            .copied()
+            .unwrap_or_default(),
+        directional_light: world
+            .get_resource::<DirectionalLight>()
+            .copied()
+            .unwrap_or_default(),
+        environment: world
+            .get_resource::<Environment>()
+            .copied()
+            .unwrap_or_default(),
+        post_process: world
+            .get_resource::<PostProcessSettings>()
+            .copied()
+            .unwrap_or_default(),
+        entities: snapshot_entities(world),
+    }
+}
+
+/// Clears the existing entities, and puts the cameras, the sun, the environment, the
+/// post-process settings and the entities of a `SceneDocument` into `world`.
+pub fn load_scene_into_world(world: &mut World, doc: &SceneDocument) -> Vec<Entity> {
+    let roots: Vec<Entity> = world
+        .entities()
+        .into_iter()
+        .filter(|&entity| ancestors(world, entity).next().is_none())
+        .collect();
+    for root in roots {
+        despawn_tree(world, root);
+    }
+    // A child that other code took out of `Children` is not in the tree of its root.
+    for left in world.entities() {
+        world.despawn(left);
+    }
+
+    world.insert_resource(doc.camera2d);
+    world.insert_resource(doc.camera3d);
+    world.insert_resource(doc.directional_light);
+    world.insert_resource(doc.environment);
+    world.insert_resource(doc.post_process);
+
+    let mut spawned = Vec::with_capacity(doc.entities.len());
+    for def in &doc.entities {
+        let entity = world.spawn();
+        if let Some(name) = &def.name {
+            world.insert_component(entity, Name(name.clone()));
+        }
+        if let Some(tag) = &def.tag {
+            world.insert_component(entity, Tag(tag.clone()));
+        }
+        if let Some(tr2) = def.transform2d {
+            world.insert_component(entity, tr2);
+        }
+        if let Some(sp2) = def.sprite2d {
+            world.insert_component(entity, sp2);
+        }
+        if let Some(tr3) = def.transform3d {
+            world.insert_component(entity, tr3);
+        }
+        if let Some(m3) = def.mesh3d {
+            world.insert_component(entity, m3);
+        }
+        if let Some(pl) = def.point_light {
+            world.insert_component(entity, pl);
+        }
+        if !def.scripts.is_empty() {
+            world.insert_component(entity, ScriptComponents(def.scripts.clone()));
+        }
+        spawned.push(entity);
+    }
+    spawned
+}
