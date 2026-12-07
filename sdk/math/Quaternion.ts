@@ -199,20 +199,24 @@ export class Quaternion {
 
   /** The rotation at `t` (0 to 1) on the short way from this rotation to `to`. */
   slerp(to: Quaternion, t: number): Quaternion {
-    let dot = this.x * to.x + this.y * to.y + this.z * to.z + this.w * to.w;
+    const dot = this.x * to.x + this.y * to.y + this.z * to.z + this.w * to.w;
     // `to` and `-to` are the same rotation. A positive dot gives the short way.
     const sign = dot < 0 ? -1 : 1;
-    dot *= sign;
-    if (dot > SLERP_DOT_LIMIT) {
-      return this.mix(1 - t, to, t * sign).normalized();
+    const mix = (scale: number, toScale: number) =>
+      new Quaternion(
+        this.x * scale + to.x * toScale,
+        this.y * scale + to.y * toScale,
+        this.z * scale + to.z * toScale,
+        this.w * scale + to.w * toScale,
+      );
+    if (dot * sign > SLERP_DOT_LIMIT) {
+      const { x, y, z, w } = mix(1 - t, t * sign);
+      const length = Math.hypot(x, y, z, w);
+      return new Quaternion(x / length, y / length, z / length, w / length);
     }
-    const theta = Math.acos(dot);
+    const theta = Math.acos(dot * sign);
     const thetaSin = Math.sin(theta);
-    return this.mix(
-      Math.sin(theta * (1 - t)) / thetaSin,
-      to,
-      (Math.sin(theta * t) / thetaSin) * sign,
-    );
+    return mix(Math.sin(theta * (1 - t)) / thetaSin, (Math.sin(theta * t) / thetaSin) * sign);
   }
 
   /** `v` turned by this rotation. */
@@ -232,19 +236,5 @@ export class Quaternion {
 
   toArray(): [number, number, number, number] {
     return [this.x, this.y, this.z, this.w];
-  }
-
-  private mix(scale: number, other: Quaternion, otherScale: number): Quaternion {
-    return new Quaternion(
-      this.x * scale + other.x * otherScale,
-      this.y * scale + other.y * otherScale,
-      this.z * scale + other.z * otherScale,
-      this.w * scale + other.w * otherScale,
-    );
-  }
-
-  private normalized(): Quaternion {
-    const length = Math.hypot(this.x, this.y, this.z, this.w);
-    return new Quaternion(this.x / length, this.y / length, this.z / length, this.w / length);
   }
 }
