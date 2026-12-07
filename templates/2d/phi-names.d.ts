@@ -17,6 +17,6 @@ declare module "phi-engine/game" {
       | "move_x"
       | "move_y";
     scenes:
-      | "scenes/main.scene.json";
+      | "scenes/main.scn";
   }
 }
