@@ -25,7 +25,7 @@ fn child_rotation() -> Quat {
 }
 
 #[test]
-fn a_turned_parent_and_child_give_the_stated_world_transform_bits() {
+fn a_rotated_parent_and_child_give_the_stated_world_transform_bits() {
     let mut world = World::new();
     let parent = world.spawn();
     world.insert_component(

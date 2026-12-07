@@ -33,28 +33,28 @@ fn world_3d_now(world: &World, entity: Entity) -> Affine3A {
     world_transform_3d(world, entity).unwrap().0
 }
 
-/// A parent at (1, 2, 3), turned 90 degrees about z, with the scale (2, 1, 1).
-fn turned_scaled_parent_3d() -> Transform3D {
+/// A parent at (1, 2, 3), rotated 90 degrees about z, with the scale (2, 1, 1).
+fn rotated_scaled_parent_3d() -> Transform3D {
     Transform3D::from_xyz(1.0, 2.0, 3.0)
         .with_rotation(Quat::from_rotation_z(FRAC_PI_2))
         .with_scale(Vec3::new(2.0, 1.0, 1.0))
 }
 
-/// A child at (1, 0, 0), turned 90 degrees about z, with the scale (1, 3, 1).
-fn turned_scaled_child_3d() -> Transform3D {
+/// A child at (1, 0, 0), rotated 90 degrees about z, with the scale (1, 3, 1).
+fn rotated_scaled_child_3d() -> Transform3D {
     Transform3D::from_xyz(1.0, 0.0, 0.0)
         .with_rotation(Quat::from_rotation_z(FRAC_PI_2))
         .with_scale(Vec3::new(1.0, 3.0, 1.0))
 }
 
-fn turned_scaled_parent_2d() -> Transform2D {
+fn rotated_scaled_parent_2d() -> Transform2D {
     Transform2D::from_xy(1.0, 2.0)
         .with_rotation(FRAC_PI_2)
         .with_scale(2.0, 1.0)
         .with_z(1.0)
 }
 
-fn turned_scaled_child_2d() -> Transform2D {
+fn rotated_scaled_child_2d() -> Transform2D {
     Transform2D::from_xy(1.0, 0.0)
         .with_rotation(FRAC_PI_2)
         .with_scale(1.0, 3.0)
@@ -64,8 +64,8 @@ fn turned_scaled_child_2d() -> Transform2D {
 #[test]
 fn a_3d_child_follows_the_turn_and_the_non_uniform_scale_of_its_parent() {
     let mut world = World::new();
-    let parent = spawn_with(&mut world, turned_scaled_parent_3d());
-    let child = spawn_with(&mut world, turned_scaled_child_3d());
+    let parent = spawn_with(&mut world, rotated_scaled_parent_3d());
+    let child = spawn_with(&mut world, rotated_scaled_child_3d());
     attach(&mut world, child, parent);
 
     propagate_transforms(&mut world);
@@ -92,8 +92,8 @@ fn a_3d_child_follows_the_turn_and_the_non_uniform_scale_of_its_parent() {
 #[test]
 fn a_2d_child_follows_the_turn_and_the_non_uniform_scale_of_its_parent() {
     let mut world = World::new();
-    let parent = spawn_with(&mut world, turned_scaled_parent_2d());
-    let child = spawn_with(&mut world, turned_scaled_child_2d());
+    let parent = spawn_with(&mut world, rotated_scaled_parent_2d());
+    let child = spawn_with(&mut world, rotated_scaled_child_2d());
     attach(&mut world, child, parent);
 
     propagate_transforms(&mut world);
@@ -167,18 +167,18 @@ fn the_chain_stops_at_a_parent_that_is_not_alive() {
 }
 
 #[test]
-fn the_fresh_helpers_give_the_same_bits_as_propagation() {
+fn the_helpers_give_the_same_bits_as_propagation() {
     let mut world = World::new();
-    let root_3d = spawn_with(&mut world, turned_scaled_parent_3d());
-    let child_3d = spawn_with(&mut world, turned_scaled_child_3d());
+    let root_3d = spawn_with(&mut world, rotated_scaled_parent_3d());
+    let child_3d = spawn_with(&mut world, rotated_scaled_child_3d());
     let grandchild_3d = spawn_with(
         &mut world,
         Transform3D::from_xyz(0.3, -0.7, 2.0).with_rotation(Quat::from_rotation_x(0.4)),
     );
     attach(&mut world, child_3d, root_3d);
     attach(&mut world, grandchild_3d, child_3d);
-    let root_2d = spawn_with(&mut world, turned_scaled_parent_2d());
-    let child_2d = spawn_with(&mut world, turned_scaled_child_2d());
+    let root_2d = spawn_with(&mut world, rotated_scaled_parent_2d());
+    let child_2d = spawn_with(&mut world, rotated_scaled_child_2d());
     let grandchild_2d = spawn_with(
         &mut world,
         Transform2D::from_xy(0.3, -0.7).with_rotation(0.4),
@@ -203,7 +203,7 @@ fn the_fresh_helpers_give_the_same_bits_as_propagation() {
 }
 
 #[test]
-fn the_fresh_helpers_see_a_change_after_the_last_propagation() {
+fn the_helpers_see_a_change_after_the_last_propagation() {
     let mut world = World::new();
     let parent = spawn_with(&mut world, Transform3D::default());
     let child = spawn_with(&mut world, Transform3D::from_xyz(1.0, 0.0, 0.0));
@@ -226,7 +226,7 @@ fn the_fresh_helpers_see_a_change_after_the_last_propagation() {
 }
 
 #[test]
-fn an_entity_without_a_transform_has_no_fresh_world_transform() {
+fn an_entity_without_a_transform_has_no_world_transform_now() {
     let mut world = World::new();
     let entity = world.spawn();
 
@@ -330,7 +330,7 @@ fn a_2d_reparent_that_keeps_the_world_transform_changes_the_local_transform() {
 #[test]
 fn a_child_that_becomes_a_root_and_keeps_its_world_transform_gets_it_as_its_local_transform() {
     let mut world = World::new();
-    let parent = spawn_with(&mut world, turned_scaled_parent_3d());
+    let parent = spawn_with(&mut world, rotated_scaled_parent_3d());
     let child = spawn_with(&mut world, Transform3D::from_xyz(1.0, 0.0, 0.0));
     attach(&mut world, child, parent);
     let before = world_3d_now(&world, child);
@@ -347,7 +347,7 @@ fn a_child_that_becomes_a_root_and_keeps_its_world_transform_gets_it_as_its_loca
 #[test]
 fn a_reparent_under_a_parent_without_a_transform_keeps_the_world_transform() {
     let mut world = World::new();
-    let parent = spawn_with(&mut world, turned_scaled_parent_2d());
+    let parent = spawn_with(&mut world, rotated_scaled_parent_2d());
     let group = world.spawn();
     let child = spawn_with(&mut world, Transform2D::from_xy(1.0, 0.0).with_z(0.5));
     attach(&mut world, child, parent);
