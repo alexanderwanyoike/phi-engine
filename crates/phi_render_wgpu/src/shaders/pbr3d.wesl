@@ -54,16 +54,25 @@ struct VertexOut {
     @location(6) @interpolate(flat, either) light_count: u32,
 };
 
+fn max_component(v: vec3<f32>) -> f32 {
+    return max(v.x, max(v.y, v.z));
+}
+
 fn world_normal(normal: vec3<f32>, basis: mat3x3<f32>) -> vec3<f32> {
-    let cofactors = mat3x3<f32>(
-        cross(basis[1], basis[2]),
-        cross(basis[2], basis[0]),
-        cross(basis[0], basis[1]),
-    );
-    let determinant = dot(basis[0], cofactors[0]);
-    if determinant != 0.0 {
-        // Normalization removes the magnitude of the reciprocal determinant.
-        return normalize((cofactors * normal) * sign(determinant));
+    // A common positive scale preserves the normal direction and bounds the cross products.
+    let basis_scale = max_component(max(abs(basis[0]), max(abs(basis[1]), abs(basis[2]))));
+    if basis_scale > 0.0 {
+        let x = basis[0] / basis_scale;
+        let y = basis[1] / basis_scale;
+        let z = basis[2] / basis_scale;
+        let cofactors = mat3x3<f32>(cross(y, z), cross(z, x), cross(x, y));
+        let determinant = dot(x, cofactors[0]);
+        let direction = cofactors * normal;
+        let normal_scale = max_component(abs(direction));
+        if determinant != 0.0 && normal_scale > 0.0 {
+            // Rescaling before normalization prevents a tiny squared length after a shear.
+            return normalize((direction / normal_scale) * sign(determinant));
+        }
     }
 
     // A singular basis has no inverse. Keep the existing normal rule for that case.
