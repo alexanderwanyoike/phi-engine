@@ -266,3 +266,21 @@ fn physics_values_must_fit_in_finite_floats() {
         assert!(error.contains(&format!("entities[0].{path}")), "{error}");
     }
 }
+
+#[test]
+fn a_capsule_height_includes_both_rounded_ends() {
+    for dimension in ["collider2d", "collider3d"] {
+        let mut entity = json!({});
+        entity[dimension] = json!({"shape": {"capsule": {"radius": 2, "height": 1}}});
+        let error = serde_json::from_value::<SceneDocument>(scene_with(entity.clone()))
+            .expect_err("the capsule height must include its two ends")
+            .to_string();
+        assert!(
+            error.contains(&format!("entities[0].{dimension}.shape.capsule.height")),
+            "{error}"
+        );
+        entity[dimension]["shape"]["capsule"]["height"] = json!(4);
+        serde_json::from_value::<SceneDocument>(scene_with(entity))
+            .expect("the capsule may be as tall as its diameter");
+    }
+}
