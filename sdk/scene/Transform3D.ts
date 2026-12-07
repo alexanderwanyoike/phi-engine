@@ -1,3 +1,4 @@
+import { Euler } from '../math/Euler';
 import { Quaternion } from '../math/Quaternion';
 import { Vector3 } from '../math/Vector3';
 
@@ -41,6 +42,25 @@ export class Transform3D {
     this.x += dx;
     this.y += dy;
     this.z += dz;
+  }
+
+  /** The angles of the rotation in the default order of `Euler` (yaw, then pitch, then roll). */
+  get euler(): Euler {
+    return Euler.fromQuaternion(this.rotation);
+  }
+
+  setEuler(euler: Euler): void {
+    this.rotation = Quaternion.fromEuler(euler);
+  }
+
+  /** Turns `angle` radians around the world Y axis, as Bevy's `Transform::rotate_y`. */
+  rotateY(angle: number): void {
+    this.rotation = Quaternion.fromAxisAngle(Vector3.Up, angle).multiply(this.rotation);
+  }
+
+  /** Turns -Z to `target`, with the top of the entity to `up`. See `Quaternion.lookRotation()`. */
+  lookAt(target: Vector3, up: Vector3 = Vector3.Up): void {
+    this.rotation = Quaternion.lookRotation(target.sub(this.position), up);
   }
 
   setScale(sx: number, sy?: number, sz?: number): void {
