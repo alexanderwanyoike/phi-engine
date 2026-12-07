@@ -236,3 +236,31 @@ fn the_app_receives_the_graphics_settings_of_the_game() {
         })
     );
 }
+
+#[test]
+fn prefabs_supplied_as_text_are_available_in_the_app() {
+    let path = "prefabs/room.pfb";
+    let prefabs = BTreeMap::from([(
+        path.to_owned(),
+        r#"{"version":4,"root":{"name":"Room"}}"#.to_owned(),
+    )]);
+    let app = LoadedProject::from_sources(
+        &read("phi.toml"),
+        scenes(),
+        prefabs,
+        BTreeMap::new(),
+        scripts(),
+    )
+    .unwrap()
+    .build_app(true)
+    .unwrap();
+
+    let library = app
+        .world
+        .get_resource::<phi_scene::PrefabLibrary>()
+        .expect("the app has the prefab library");
+    assert_eq!(
+        library.get(path).unwrap().root.name.as_deref(),
+        Some("Room")
+    );
+}
