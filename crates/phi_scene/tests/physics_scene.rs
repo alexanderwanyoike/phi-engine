@@ -85,33 +85,30 @@ fn loading_and_exporting_a_scene_keeps_its_physics_data() {
     use phi_core::World;
     use phi_scene::{export_scene, load_scene_into_world};
 
-    let scene: SceneDocument = serde_json::from_value(json!({
-        "version": 4,
-        "entities": [
-            {
-                "body": {"kind": "kinematic", "lock_rotation": true},
-                "collider2d": {"shape": {"polygon": {"points": [[0, 0], [1, 0], [0, 1]]}}, "sensor": true, "mask": []},
-                "collider3d": {"shape": {"sphere": {"radius": 0.25}}, "contact_events": true}
-            },
-            {
-                "character_body": {"floor_snap_length": 0.25},
-                "collider3d": {"shape": {"capsule": {"radius": 0.25, "height": 1.5}}}
-            }
-        ]
-    }))
+    let scene: SceneDocument = serde_json::from_value(scene_with(json!({
+        "body": {"kind": "kinematic", "lock_rotation": true},
+        "collider2d": {"shape": {"polygon": {"points": [[0, 0], [1, 0], [0, 1]]}}, "sensor": true, "mask": []},
+        "collider3d": {"shape": {"sphere": {"radius": 0.25}}, "contact_events": true},
+        "children": [{
+            "character_body": {"floor_snap_length": 0.25},
+            "collider3d": {"shape": {"capsule": {"radius": 0.25, "height": 1.5}}}
+        }]
+    })))
     .unwrap();
     let mut world = World::new();
     load_scene_into_world(&mut world, &scene).unwrap();
 
     let expected = serde_json::to_value(scene).unwrap();
     let actual = serde_json::to_value(export_scene(&world)).unwrap();
-    let entities = actual["entities"].as_array().unwrap();
-    assert_eq!(entities.len(), 2);
-    for (index, entity) in entities.iter().enumerate() {
-        for field in ["body", "collider2d", "collider3d", "character_body"] {
-            assert_eq!(entity[field], expected["entities"][index][field]);
-        }
-    }
+    assert_eq!(actual["entities"], expected["entities"]);
+    let listing = phi_scene::snapshot_entities(&world);
+    assert_eq!(listing.len(), 2);
+    assert!(listing[1].character_body.is_some());
+    let collider = serde_json::to_value(&listing[1]).unwrap();
+    assert_eq!(
+        collider["collider3d"],
+        expected["entities"][0]["children"][0]["collider3d"]
+    );
 }
 
 #[test]
@@ -219,8 +216,8 @@ fn a_scene_refuses_layer_names_that_the_world_does_not_have() {
             "collider2d.layers[0]",
         ),
         (
-            json!({"collider3d": {"mask": ["default", "props"]}}),
-            "collider3d.mask[1]",
+            json!({"children": [{"collider3d": {"mask": ["default", "props"]}}]}),
+            "children[0].collider3d.mask[1]",
         ),
     ];
     let mut world = World::new();

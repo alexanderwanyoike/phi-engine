@@ -118,10 +118,24 @@ fn a_scene_from_a_later_version_of_phi_is_an_error() {
         .unwrap_err()
         .to_string();
 
-    assert!(
-        error.contains("version 5") && error.contains("version 4"),
-        "{error}"
+    assert_eq!(
+        error,
+        "the scene has version 5, but this version of Phi reads scenes up to version 4"
     );
+}
+
+#[test]
+fn a_scene_of_each_older_version_loads_as_version_4() {
+    for version in [1, 2, 3] {
+        let scene: SceneDocument = serde_json::from_value(serde_json::json!({
+            "version": version,
+            "entities": [{ "id": 7, "name": "hero" }]
+        }))
+        .unwrap_or_else(|error| panic!("version {version}: {error}"));
+
+        assert_eq!(scene.version, 4, "version {version}");
+        assert_eq!(scene.entities[0].name.as_deref(), Some("hero"));
+    }
 }
 
 #[test]

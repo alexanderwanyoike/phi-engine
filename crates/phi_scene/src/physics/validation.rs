@@ -3,7 +3,8 @@ use thiserror::Error;
 
 use super::collision_layer_names::DEFAULT_LAYER;
 use super::{ColliderShape2D, ColliderShape3D, CollisionLayerNames};
-use crate::EntitySnapshot;
+use crate::scene_nodes::visit_nodes;
+use crate::EntityNode;
 
 /// A physics field that the scene cannot use. The error includes its JSON path.
 #[derive(Debug, Error)]
@@ -14,110 +15,112 @@ pub struct ScenePhysicsError {
 }
 
 impl ScenePhysicsError {
-    fn new(entity: usize, field: impl std::fmt::Display, message: impl Into<String>) -> Self {
+    fn new(entity_path: &str, field: impl std::fmt::Display, message: impl Into<String>) -> Self {
         Self {
-            path: format!("entities[{entity}].{field}"),
+            path: format!("{entity_path}.{field}"),
             message: message.into(),
         }
     }
 }
 
-pub(crate) fn validate_physics_shapes(
-    entities: &[EntitySnapshot],
-) -> Result<(), ScenePhysicsError> {
-    for (index, entity) in entities.iter().enumerate() {
-        if let Some(body) = entity.body {
-            check_finite_fields(
-                index,
-                "body",
-                &[
-                    ("linear_damping", body.linear_damping),
-                    ("angular_damping", body.angular_damping),
-                    ("gravity_scale", body.gravity_scale),
-                ],
-            )?;
-        }
-        if let Some(character) = entity.character_body {
-            if entity.body.is_some() {
-                return Err(ScenePhysicsError::new(
-                    index,
-                    "character_body",
-                    "a character body cannot share an entity with a body",
-                ));
+pub(crate) fn validate_physics_shapes(entities: &[EntityNode]) -> Result<(), ScenePhysicsError> {
+    visit_nodes(
+        entities,
+        |entity| &entity.children,
+        |entity, path| {
+            if let Some(body) = entity.body {
+                check_finite_fields(
+                    path,
+                    "body",
+                    &[
+                        ("linear_damping", body.linear_damping),
+                        ("angular_damping", body.angular_damping),
+                        ("gravity_scale", body.gravity_scale),
+                    ],
+                )?;
             }
-            if entity.collider2d.is_none() && entity.collider3d.is_none() {
-                return Err(ScenePhysicsError::new(
-                    index,
+            if let Some(character) = entity.character_body {
+                if entity.body.is_some() {
+                    return Err(ScenePhysicsError::new(
+                        path,
+                        "character_body",
+                        "a character body cannot share an entity with a body",
+                    ));
+                }
+                if entity.collider2d.is_none() && entity.collider3d.is_none() {
+                    return Err(ScenePhysicsError::new(
+                        path,
+                        "character_body",
+                        "a character body needs a collider",
+                    ));
+                }
+                check_finite_fields(
+                    path,
                     "character_body",
-                    "a character body needs a collider",
-                ));
+                    &[
+                        ("floor_max_angle", character.floor_max_angle),
+                        ("floor_snap_length", character.floor_snap_length),
+                        ("safe_margin", character.safe_margin),
+                        ("max_step_height", character.max_step_height),
+                        ("min_step_width", character.min_step_width),
+                    ],
+                )?;
             }
-            check_finite_fields(
-                index,
-                "character_body",
-                &[
-                    ("floor_max_angle", character.floor_max_angle),
-                    ("floor_snap_length", character.floor_snap_length),
-                    ("safe_margin", character.safe_margin),
-                    ("max_step_height", character.max_step_height),
-                    ("min_step_width", character.min_step_width),
-                ],
-            )?;
-        }
 
-        if let Some(collider) = &entity.collider2d {
-            if entity.transform3d.is_some() && entity.transform2d.is_none() {
-                return Err(ScenePhysicsError::new(
-                    index,
+            if let Some(collider) = &entity.collider2d {
+                if entity.transform3d.is_some() && entity.transform2d.is_none() {
+                    return Err(ScenePhysicsError::new(
+                        path,
+                        "collider2d",
+                        "a 3D entity cannot use a 2D collider",
+                    ));
+                }
+                check_finite_fields(
+                    path,
                     "collider2d",
-                    "a 3D entity cannot use a 2D collider",
-                ));
+                    &[
+                        ("friction", collider.friction),
+                        ("restitution", collider.restitution),
+                        ("density", collider.density),
+                    ],
+                )?;
+                check_offset(path, "collider2d", collider.offset.to_array())?;
+                validate_2d(path, &collider.shape)?;
             }
-            check_finite_fields(
-                index,
-                "collider2d",
-                &[
-                    ("friction", collider.friction),
-                    ("restitution", collider.restitution),
-                    ("density", collider.density),
-                ],
-            )?;
-            check_offset(index, "collider2d", collider.offset.to_array())?;
-            validate_2d(index, &collider.shape)?;
-        }
-        if let Some(collider) = &entity.collider3d {
-            if entity.transform2d.is_some() && entity.transform3d.is_none() {
-                return Err(ScenePhysicsError::new(
-                    index,
+            if let Some(collider) = &entity.collider3d {
+                if entity.transform2d.is_some() && entity.transform3d.is_none() {
+                    return Err(ScenePhysicsError::new(
+                        path,
+                        "collider3d",
+                        "a 2D entity cannot use a 3D collider",
+                    ));
+                }
+                check_finite_fields(
+                    path,
                     "collider3d",
-                    "a 2D entity cannot use a 3D collider",
-                ));
+                    &[
+                        ("friction", collider.friction),
+                        ("restitution", collider.restitution),
+                        ("density", collider.density),
+                    ],
+                )?;
+                check_offset(path, "collider3d", collider.offset.to_array())?;
+                validate_3d(path, &collider.shape)?;
             }
-            check_finite_fields(
-                index,
-                "collider3d",
-                &[
-                    ("friction", collider.friction),
-                    ("restitution", collider.restitution),
-                    ("density", collider.density),
-                ],
-            )?;
-            check_offset(index, "collider3d", collider.offset.to_array())?;
-            validate_3d(index, &collider.shape)?;
-        }
-    }
-    Ok(())
+            Ok(())
+        },
+    )
 }
 
 fn check_finite_fields(
-    index: usize,
+    path: &str,
     component: &str,
     fields: &[(&str, f32)],
 ) -> Result<(), ScenePhysicsError> {
     for &(field, value) in fields {
         if !value.is_finite() {
             return Err(ScenePhysicsError::new(
-                index,
+                path,
                 format_args!("{component}.{field}"),
                 "the value must be finite",
             ));
@@ -127,14 +130,14 @@ fn check_finite_fields(
 }
 
 fn check_offset<const N: usize>(
-    index: usize,
+    path: &str,
     component: &str,
     offset: [f32; N],
 ) -> Result<(), ScenePhysicsError> {
     for (axis, value) in offset.into_iter().enumerate() {
         if !value.is_finite() {
             return Err(ScenePhysicsError::new(
-                index,
+                path,
                 format_args!("{component}.offset[{axis}]"),
                 "the value must be finite",
             ));
@@ -143,23 +146,23 @@ fn check_offset<const N: usize>(
     Ok(())
 }
 
-fn validate_2d(index: usize, shape: &ColliderShape2D) -> Result<(), ScenePhysicsError> {
+fn validate_2d(path: &str, shape: &ColliderShape2D) -> Result<(), ScenePhysicsError> {
     match shape {
         ColliderShape2D::Rectangle { half_extents } => {
-            check_extents(index, "collider2d.shape.rectangle", half_extents.to_array())
+            check_extents(path, "collider2d.shape.rectangle", half_extents.to_array())
         }
         ColliderShape2D::Circle { radius } => {
-            check_size(index, "collider2d.shape.circle.radius", *radius)
+            check_size(path, "collider2d.shape.circle.radius", *radius)
         }
         ColliderShape2D::Capsule { radius, height } => {
-            check_capsule(index, "collider2d.shape.capsule", *radius, *height)
+            check_capsule(path, "collider2d.shape.capsule", *radius, *height)
         }
         ColliderShape2D::Polygon { points } => {
             if is_convex_polygon(points) {
                 Ok(())
             } else {
                 Err(ScenePhysicsError::new(
-                    index,
+                    path,
                     "collider2d.shape.polygon.points",
                     "the points must form a convex polygon with positive area",
                 ))
@@ -168,35 +171,35 @@ fn validate_2d(index: usize, shape: &ColliderShape2D) -> Result<(), ScenePhysics
     }
 }
 
-fn validate_3d(index: usize, shape: &ColliderShape3D) -> Result<(), ScenePhysicsError> {
+fn validate_3d(path: &str, shape: &ColliderShape3D) -> Result<(), ScenePhysicsError> {
     match shape {
         ColliderShape3D::Box { half_extents } => {
-            check_extents(index, "collider3d.shape.box", half_extents.to_array())
+            check_extents(path, "collider3d.shape.box", half_extents.to_array())
         }
         ColliderShape3D::Sphere { radius } => {
-            check_size(index, "collider3d.shape.sphere.radius", *radius)
+            check_size(path, "collider3d.shape.sphere.radius", *radius)
         }
         ColliderShape3D::Capsule { radius, height } => {
-            check_capsule(index, "collider3d.shape.capsule", *radius, *height)
+            check_capsule(path, "collider3d.shape.capsule", *radius, *height)
         }
         ColliderShape3D::Cylinder { radius, height } => {
-            check_size(index, "collider3d.shape.cylinder.radius", *radius)?;
-            check_size(index, "collider3d.shape.cylinder.height", *height)
+            check_size(path, "collider3d.shape.cylinder.radius", *radius)?;
+            check_size(path, "collider3d.shape.cylinder.height", *height)
         }
     }
 }
 
 fn check_capsule(
-    index: usize,
+    path: &str,
     shape: &str,
     radius: f32,
     height: f32,
 ) -> Result<(), ScenePhysicsError> {
-    check_size(index, format_args!("{shape}.radius"), radius)?;
-    check_size(index, format_args!("{shape}.height"), height)?;
+    check_size(path, format_args!("{shape}.radius"), radius)?;
+    check_size(path, format_args!("{shape}.height"), height)?;
     if f64::from(height) < 2.0 * f64::from(radius) {
         return Err(ScenePhysicsError::new(
-            index,
+            path,
             format_args!("{shape}.height"),
             "the capsule height must be at least twice its radius",
         ));
@@ -205,18 +208,18 @@ fn check_capsule(
 }
 
 fn check_extents<const N: usize>(
-    index: usize,
+    path: &str,
     shape: &str,
     extents: [f32; N],
 ) -> Result<(), ScenePhysicsError> {
     for (axis, extent) in extents.into_iter().enumerate() {
-        check_size(index, format_args!("{shape}.half_extents[{axis}]"), extent)?;
+        check_size(path, format_args!("{shape}.half_extents[{axis}]"), extent)?;
     }
     Ok(())
 }
 
 fn check_size(
-    index: usize,
+    path: &str,
     field: impl std::fmt::Display,
     value: f32,
 ) -> Result<(), ScenePhysicsError> {
@@ -224,7 +227,7 @@ fn check_size(
         return Ok(());
     }
     Err(ScenePhysicsError::new(
-        index,
+        path,
         field,
         "the size must be positive and finite",
     ))
@@ -257,28 +260,32 @@ fn is_convex_polygon(points: &[Vec2]) -> bool {
 }
 
 pub(crate) fn validate_collision_layers(
-    entities: &[EntitySnapshot],
+    entities: &[EntityNode],
     layers: Option<&CollisionLayerNames>,
 ) -> Result<(), ScenePhysicsError> {
-    for (index, entity) in entities.iter().enumerate() {
-        if let Some(collider) = &entity.collider2d {
-            check_layers(index, "collider2d", "layers", &collider.layers, layers)?;
-            if let Some(mask) = &collider.mask {
-                check_layers(index, "collider2d", "mask", mask, layers)?;
+    visit_nodes(
+        entities,
+        |entity| &entity.children,
+        |entity, path| {
+            if let Some(collider) = &entity.collider2d {
+                check_layers(path, "collider2d", "layers", &collider.layers, layers)?;
+                if let Some(mask) = &collider.mask {
+                    check_layers(path, "collider2d", "mask", mask, layers)?;
+                }
             }
-        }
-        if let Some(collider) = &entity.collider3d {
-            check_layers(index, "collider3d", "layers", &collider.layers, layers)?;
-            if let Some(mask) = &collider.mask {
-                check_layers(index, "collider3d", "mask", mask, layers)?;
+            if let Some(collider) = &entity.collider3d {
+                check_layers(path, "collider3d", "layers", &collider.layers, layers)?;
+                if let Some(mask) = &collider.mask {
+                    check_layers(path, "collider3d", "mask", mask, layers)?;
+                }
             }
-        }
-    }
-    Ok(())
+            Ok(())
+        },
+    )
 }
 
 fn check_layers(
-    index: usize,
+    path: &str,
     collider: &str,
     field: &str,
     names: &[String],
@@ -291,7 +298,7 @@ fn check_layers(
         };
         if !known {
             return Err(ScenePhysicsError::new(
-                index,
+                path,
                 format_args!("{collider}.{field}[{position}]"),
                 format!("unknown collision layer {name:?}"),
             ));

@@ -215,9 +215,28 @@ flowchart LR
     D --> PBR[pbr3d.wesl: ambient light and fog]
 ```
 
-### Scene File Versions
+### Scene File Version 4
 
-Version 1 scene files kept the sky colours in `camera3d` and the ambient light in `directional_light`, and the shaders added a fixed glow and a fixed fog to each scene. Version 2 keeps them in `environment`. Phi reads each scene through the upgrade in `scene_upgrade.rs`, also from the web start and from RPC. The upgrade moves the four colours into `environment`, and gives the glow and the fog that the shaders added before. A value that a version 1 scene did not give gets the old default. Version 3 removes the obsolete `show_grid` field from `camera2d`. Any arena grid must come from the game scene. Version 4 adds optional [physics data](ARCHITECTURE.md#physics-data-phi_scene). The upgrade from version 3 changes only the version number. `scene.export` writes version 4. Phi refuses scene files with a version greater than 4.
+Version 1 scene files kept the sky colours in `camera3d` and the ambient light in `directional_light`, and the shaders added a fixed glow and a fixed fog to each scene. Version 2 keeps them in `environment`. Phi reads each scene through the upgrade in `scene_upgrade.rs`, also from the web start and from RPC. The upgrade moves the four colours into `environment`, and gives the glow and the fog that the shaders added before. A value that a version 1 scene did not give gets the old default. Version 3 removes the obsolete `show_grid` field from `camera2d`. Any arena grid must come from the game scene.
+
+Version 4 puts trees of entities in scene files and can store optional [physics data](ARCHITECTURE.md#physics-data-phi_scene). An entity can hold `children`, a list of entities in the same format. The order in the file is the order of `Children`. The `id` field is not in the file format any more. `scene.export` wrote it before, and the loader ignored it. The upgrade from version 3 removes it. An unknown field in an entity is an error with the path of the field, for example `entities[0].children[1]`, so a misspelt `children` cannot drop a tree.
+
+```json
+{
+  "version": 4,
+  "entities": [
+    {
+      "name": "ship",
+      "transform2d": { "position": [0.0, 0.0], "rotation": 0.0, "scale": [1.0, 1.0], "z": 0.0 },
+      "children": [
+        { "name": "turret", "transform2d": { "position": [0.0, 0.5], "rotation": 0.0, "scale": [0.5, 0.5], "z": 0.1 } }
+      ]
+    }
+  ]
+}
+```
+
+`load_scene_into_world` makes each root in file order, then its children depth-first, and links each child with `set_parent`. `scene.export` writes version 4. It writes each root in world order, with its children nested in `Children` order. A scene with a version that is later than 4 is an error.
 
 ## Interface Pass
 

@@ -76,7 +76,7 @@ The RPC server (`phi_rpc`) changes the scene through **`phi_scene::SceneCommand`
 
 The scripts and the scene loader do not use `SceneCommand` for each change:
 
-* `load_scene_into_world` checks the data of a `.scn` scene and replaces the scene data in the `World`. It sends `SceneLoaded` after it loads the new entities. `SceneDocument` upgrades older scene files. See [Scene File Versions](RENDERING.md#scene-file-versions).
+* `load_scene_into_world` checks the physics data of a scene and replaces the scene in the `World`. An `EntityNode` holds its `children`, and the loader links them with `set_parent`. The loader sends `SceneLoaded` after all entities load. `SceneDocument` upgrades older scene files. See [Scene File Version 4](RENDERING.md#scene-file-version-4).
 * The bridge of `phi_script` spawns, changes and removes the entities of the scripts in the `World`. It sends `SceneCommand::SetPostProcess` for `PostProcess` changes.
 * The interface commands of the scripts change `UiTree` (see "Game Interface" below).
 * `Scene.change()` loads a scene from `SceneLibrary` at the start of the next frame (see "Projects in Memory" below).
@@ -89,7 +89,7 @@ A scene file with physics fields must declare version 4. It can give an entity a
 
 A character body needs a collider and cannot share an entity with a body. The collider must match the dimension of the transform when the entity has one transform. Physics values must be finite. Shape sizes must also be positive. The points of a polygon must follow the boundary of a convex area. Capsule and cylinder heights are full heights. A capsule needs a height at least equal to its diameter.
 
-The loader checks each collider's layer list and mask against `CollisionLayerNames`. The default layer is `default`. An empty layer list selects the first layer. An omitted mask selects all layers, and an empty mask selects none. A load error gives the path of the field, such as `entities[0].collider3d.mask[1]`.
+The loader checks each collider's layer list and mask against `CollisionLayerNames`. The default layer is `default`. An empty layer list selects the first layer. An omitted mask selects all layers, and an empty mask selects none. A load error gives the path of the field, such as `entities[0].children[1].collider3d.mask[1]`.
 
 ## The Entity Tree (`phi_scene`)
 
