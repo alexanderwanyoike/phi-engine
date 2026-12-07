@@ -76,6 +76,8 @@ fn local_keeping_world<L: LocalTransform>(
 }
 
 fn propagate<L: LocalTransform>(world: &mut World) {
+    // The query has no fixed order. The result does not change with it, because each entity has
+    // one path from its root, and one root walk calculates it.
     let roots: Vec<(Entity, L)> = world
         .query::<L>()
         .into_iter()
