@@ -127,6 +127,10 @@ mod tests {
     }
 }
 
+mod shadow_atlas_layout;
+mod sun_projection;
+mod sun_shadow_pass;
+
 #[cfg(test)]
 mod shadow_atlas_tests;
 #[cfg(test)]

@@ -55,7 +55,7 @@ pub use graphics_settings::{AmbientOcclusion, GraphicsSettings, ShadowQuality};
 pub use image::RgbaImage;
 pub use light_list::{LightList, MAX_FRAME_LIGHTS, MAX_MESH_LIGHTS};
 pub use local_light_desc::LocalLightDesc;
-pub use mesh_gen::{generate_primitive, MeshData, Vertex3D};
+pub use mesh_gen::{generate_primitive, primitive_bounds, MeshData, Vertex3D};
 pub use mesh_instance_desc::MeshInstanceDesc;
 pub use msaa::{InvalidMsaa, Msaa};
 pub use point_light_desc::PointLightDesc;

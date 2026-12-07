@@ -1,4 +1,5 @@
 import super::scene_color::scene_color;
+import super::sun_shadow::sun_visibility;
 
 struct LocalLightGpu {
     pos_range: vec4<f32>,
@@ -181,7 +182,8 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     // 1. Directional Sunlight
     let sun_l = normalize(-scene.sun_dir_intensity.xyz);
     let sun_radiance = scene.sun_color.rgb * scene.sun_dir_intensity.w;
-    var lo = eval_pbr_light(n, v, sun_l, sun_radiance, in.albedo, metallic, roughness, f0);
+    let sun_shadow = sun_visibility(in.world_pos, n, sun_l);
+    var lo = sun_shadow * eval_pbr_light(n, v, sun_l, sun_radiance, in.albedo, metallic, roughness, f0);
 
     // 2. Point and spot lights. The light list design comes from Godot Engine 4.4-stable (MIT). See
     // THIRD_PARTY.md. As in Godot, the loop has a fixed bound and stops at the light count.

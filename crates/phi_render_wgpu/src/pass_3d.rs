@@ -2,18 +2,23 @@ use std::collections::HashMap;
 
 use bytemuck::{Pod, Zeroable};
 use phi_core::Mat4;
-use phi_render::{generate_primitive, FrameDesc, Vertex3D, MAX_FRAME_LIGHTS, MAX_MESH_LIGHTS};
+use phi_render::{
+    generate_primitive, FrameDesc, RenderLevel, Vertex3D, MAX_FRAME_LIGHTS, MAX_MESH_LIGHTS,
+};
 use phi_scene::MeshShape3D;
 use wgpu::util::DeviceExt;
 
 use crate::engine_shaders::EngineShaders;
 use crate::pipeline_hdr::scene_bind_groups;
+use crate::sun_shadow_pass::SunShadowPass;
 
 use crate::local_light_gpu::LocalLightGpu;
 use phi_render::LightList;
 
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const MAX_INSTANCES_3D: usize = 4_096;
+
+pub(crate) type MeshDrawRange = (MeshShape3D, std::ops::Range<u32>);
 
 // The shader reads the light indices of a mesh from one vec4<u32>, and its light loop stops
 // at 16.
@@ -70,6 +75,8 @@ pub struct Pass3D {
     lights_buf: wgpu::Buffer,
     scene_bg: wgpu::BindGroup,
     pbr_pipeline: wgpu::RenderPipeline,
+    shadows: SunShadowPass,
+    level: RenderLevel,
 
     instance_buf: wgpu::Buffer,
     meshes: HashMap<MeshShape3D, GpuMesh>,
@@ -215,9 +222,36 @@ impl Pass3D {
             source: wgpu::ShaderSource::Wgsl(shaders.pbr3d.into()),
         });
 
+        let mesh_vertices = [
+            Some(wgpu::VertexBufferLayout {
+                array_stride: std::mem::size_of::<Vertex3D>() as wgpu::BufferAddress,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes: &wgpu::vertex_attr_array![
+                    0 => Float32x3,
+                    1 => Float32x3,
+                ],
+            }),
+            Some(wgpu::VertexBufferLayout {
+                array_stride: std::mem::size_of::<MeshInstance3D>() as wgpu::BufferAddress,
+                step_mode: wgpu::VertexStepMode::Instance,
+                attributes: &wgpu::vertex_attr_array![
+                    2 => Float32x4,
+                    3 => Float32x4,
+                    4 => Float32x4,
+                    5 => Float32x4,
+                    6 => Float32x4,
+                    7 => Float32x4,
+                    8 => Float32x4,
+                    9 => Uint32x4,
+                    10 => Uint32,
+                ],
+            }),
+        ];
+        let shadows = SunShadowPass::new(device, shaders.sun_shadow_depth, &mesh_vertices);
+        let shadowed_scene_layout = [Some(&scene_bgl), forward_bgl, Some(&shadows.sample_layout)];
         let pbr_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_pbr3d_layout"),
-            bind_group_layouts: &scene_bind_groups(&scene_bgl, forward_bgl),
+            bind_group_layouts: &shadowed_scene_layout,
             immediate_size: 0,
         });
 
@@ -227,31 +261,7 @@ impl Pass3D {
             vertex: wgpu::VertexState {
                 module: &pbr_shader,
                 entry_point: Some("vs_main"),
-                buffers: &[
-                    Some(wgpu::VertexBufferLayout {
-                        array_stride: std::mem::size_of::<Vertex3D>() as wgpu::BufferAddress,
-                        step_mode: wgpu::VertexStepMode::Vertex,
-                        attributes: &wgpu::vertex_attr_array![
-                            0 => Float32x3,
-                            1 => Float32x3,
-                        ],
-                    }),
-                    Some(wgpu::VertexBufferLayout {
-                        array_stride: std::mem::size_of::<MeshInstance3D>() as wgpu::BufferAddress,
-                        step_mode: wgpu::VertexStepMode::Instance,
-                        attributes: &wgpu::vertex_attr_array![
-                            2 => Float32x4,
-                            3 => Float32x4,
-                            4 => Float32x4,
-                            5 => Float32x4,
-                            6 => Float32x4,
-                            7 => Float32x4,
-                            8 => Float32x4,
-                            9 => Uint32x4,
-                            10 => Uint32,
-                        ],
-                    }),
-                ],
+                buffers: &mesh_vertices,
                 compilation_options: Default::default(),
             },
             fragment: Some(wgpu::FragmentState {
@@ -325,17 +335,22 @@ impl Pass3D {
             lights_buf,
             scene_bg,
             pbr_pipeline,
+            shadows,
+            level: shaders.level,
             instance_buf,
             meshes,
         }
     }
 
     pub fn prepare(
-        &self,
+        &mut self,
+        device: &wgpu::Device,
         queue: &wgpu::Queue,
         frame: &FrameDesc,
         aspect: f32,
-    ) -> Vec<(MeshShape3D, std::ops::Range<u32>)> {
+    ) -> Vec<MeshDrawRange> {
+        self.shadows
+            .prepare(device, queue, frame, self.level, aspect);
         let cam = &frame.camera_3d;
         let sun = &frame.sun;
         let environment = &frame.environment;
@@ -398,7 +413,7 @@ impl Pass3D {
         }
 
         let mut flat_instances = Vec::new();
-        let mut draw_ranges: Vec<(MeshShape3D, std::ops::Range<u32>)> = Vec::new();
+        let mut draw_ranges = Vec::new();
         for (shape, list) in grouped {
             let start = flat_instances.len() as u32;
             for inst in list {
@@ -423,7 +438,7 @@ impl Pass3D {
     pub fn draw(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
-        draw_ranges: Vec<(MeshShape3D, std::ops::Range<u32>)>,
+        draw_ranges: &[MeshDrawRange],
         forward_bg: Option<&wgpu::BindGroup>,
     ) {
         // Sky dome background
@@ -440,12 +455,27 @@ impl Pass3D {
         if let Some(bg) = forward_bg {
             rpass.set_bind_group(1, bg, &[]);
         }
+        rpass.set_bind_group(2, &self.shadows.sample_group, &[]);
+        self.draw_meshes(rpass, draw_ranges);
+    }
+
+    pub(crate) fn draw_shadow(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        draw_ranges: &[MeshDrawRange],
+    ) {
+        if let Some(mut pass) = self.shadows.begin(encoder) {
+            self.draw_meshes(&mut pass, draw_ranges);
+        }
+    }
+
+    fn draw_meshes(&self, rpass: &mut wgpu::RenderPass<'_>, draw_ranges: &[MeshDrawRange]) {
         rpass.set_vertex_buffer(1, self.instance_buf.slice(..));
         for (shape, range) in draw_ranges {
-            if let Some(gpu_mesh) = self.meshes.get(&shape) {
+            if let Some(gpu_mesh) = self.meshes.get(shape) {
                 rpass.set_vertex_buffer(0, gpu_mesh.vb.slice(..));
                 rpass.set_index_buffer(gpu_mesh.ib.slice(..), wgpu::IndexFormat::Uint16);
-                rpass.draw_indexed(0..gpu_mesh.index_count, 0, range);
+                rpass.draw_indexed(0..gpu_mesh.index_count, 0, range.clone());
             }
         }
     }
