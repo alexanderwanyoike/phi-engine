@@ -336,3 +336,16 @@ fn each_collider_shape_round_trips_through_a_scene() {
         assert_eq!(exported["entities"][0][collider]["shape"], shape);
     }
 }
+
+#[test]
+fn a_physics_number_beyond_json_float_range_reports_its_path() {
+    let error = serde_json::from_str::<SceneDocument>(
+        r#"{"version":4,"entities":[{"collider3d":{"shape":{"sphere":{"radius":1e400}}}}]}"#,
+    )
+    .expect_err("the radius exceeds the JSON float range")
+    .to_string();
+    assert!(
+        error.contains("entities[0].collider3d.shape.sphere.radius"),
+        "{error}"
+    );
+}
