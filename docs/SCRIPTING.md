@@ -319,7 +319,7 @@ If a script changes any value of the entity, the scripts send all its data. This
 
 ## Spot Lights
 
-A script can add a spot light to a scene. A spot light points along its local negative Z axis. The two cone half-angles are finite numbers in radians. The engine limits them to 0 <= inner <= outer <= pi/2. The script keeps the values it sets; the limits apply when the engine receives the values. Its range is in world units. Intensity has the same units and distance falloff as a point light.
+A script can add a spot light to a scene. A spot light points along its local negative Z axis. The two cone half-angles are finite numbers in radians. The angles must satisfy 0 <= inner <= outer <= pi/2. A wrong angle throws a `RangeError` at the call. Its range is in world units. Intensity has the same units and distance falloff as a point light.
 
 ```ts
 import { Color } from "phi-engine/math";
