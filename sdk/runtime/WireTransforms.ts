@@ -6,6 +6,7 @@ import type { WorldTransform3D } from '../scene/WorldTransform3D';
 import { Quaternion } from '../math/Quaternion';
 import { Vector2 } from '../math/Vector2';
 import { Vector3 } from '../math/Vector3';
+import { setEntityWorldTransforms } from './internal';
 
 interface WireTransform2D {
   x: number;
@@ -47,7 +48,6 @@ export function setLocalTransforms(
     local.scaleX = transform2d.scale_x;
     local.scaleY = transform2d.scale_y;
     local.z = transform2d.z;
-    entity.hasTransform2d = true;
   }
   if (transform3d) {
     const local = entity.transform3d;
@@ -58,11 +58,10 @@ export function setLocalTransforms(
     local.scaleX = transform3d.scale_x;
     local.scaleY = transform3d.scale_y;
     local.scaleZ = transform3d.scale_z;
-    entity.hasTransform3d = true;
   }
 }
 
-export function worldSnapshot2d(
+function worldSnapshot2d(
   x: number,
   y: number,
   rotation: number,
@@ -78,7 +77,7 @@ export function worldSnapshot2d(
   });
 }
 
-export function worldSnapshot3d(
+function worldSnapshot3d(
   x: number,
   y: number,
   z: number,
@@ -102,11 +101,11 @@ export function worldFromLocal3d(t: Transform3D): WorldTransform3D {
   return worldSnapshot3d(t.x, t.y, t.z, t.rotation, t.scaleX, t.scaleY, t.scaleZ);
 }
 
-export function readWorld2d(t: WireTransform2D): WorldTransform2D {
+function readWorld2d(t: WireTransform2D): WorldTransform2D {
   return worldSnapshot2d(t.x, t.y, t.rotation, t.scale_x, t.scale_y, t.z);
 }
 
-export function readWorld3d(t: WireTransform3D): WorldTransform3D {
+function readWorld3d(t: WireTransform3D): WorldTransform3D {
   return worldSnapshot3d(
     t.x,
     t.y,
@@ -115,5 +114,12 @@ export function readWorld3d(t: WireTransform3D): WorldTransform3D {
     t.scale_x,
     t.scale_y,
     t.scale_z,
+  );
+}
+
+export function setWorldTransforms(entity: Entity, world?: WireTransforms): void {
+  entity[setEntityWorldTransforms](
+    world?.transform2d && readWorld2d(world.transform2d),
+    world?.transform3d && readWorld3d(world.transform3d),
   );
 }

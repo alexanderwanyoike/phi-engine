@@ -24,8 +24,8 @@ import { interfaceBridge } from './interfaceBridge';
 import { Settings } from '../ui/Settings';
 import type { ViewportWire } from './ViewportWire';
 import type { UiEventWire } from './UiEventWire';
-import { queueEntityWorldPosition, setEntityParent, setEntityWorldTransforms } from './internal';
-import { readWorld2d, readWorld3d, setLocalTransforms } from './WireTransforms';
+import { queueEntityWorldPosition, setEntityParent } from './internal';
+import { setLocalTransforms, setWorldTransforms } from './WireTransforms';
 import type { WireTransforms, WireTransformUpdate } from './WireTransforms';
 
 interface WireEntity extends WireTransforms {
@@ -354,39 +354,36 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     }
     for (const { id, parent, world_transform: worldTransform } of newEntities) {
       const entity = this.entities.get(id);
-      if (!entity) continue;
-      if (parent !== null) {
-        entity[setEntityParent](this.entities.get(parent) ?? null);
+      if (entity) {
+        if (parent !== null) {
+          entity[setEntityParent](this.entities.get(parent) ?? null);
+        }
+        setWorldTransforms(entity, worldTransform);
       }
-      this.syncWorldTransform(entity, worldTransform);
     }
-  }
-
-  private syncWorldTransform(entity: Entity, world?: WireTransforms): void {
-    entity[setEntityWorldTransforms](
-      world?.transform2d && readWorld2d(world.transform2d),
-      world?.transform3d && readWorld3d(world.transform3d),
-    );
   }
 
   private syncPhaseTransforms(payload: StepInputWire): void {
     for (const update of payload.world_transforms) {
       const entity = this.entities.get(update.id);
-      if (entity) this.syncWorldTransform(entity, update);
+      if (entity) setWorldTransforms(entity, update);
     }
     for (const update of payload.local_transforms) {
       const entity = this.entities.get(update.id);
-      if (!entity) continue;
-      setLocalTransforms(entity, update);
-      this.sharedValues
-        .get(entity.id)
-        ?.acceptTransforms(entity, Boolean(update.transform2d), Boolean(update.transform3d));
+      if (entity) {
+        setLocalTransforms(entity, update);
+        this.sharedValues
+          .get(entity.id)
+          ?.acceptTransforms(entity, Boolean(update.transform2d), Boolean(update.transform3d));
+      }
     }
   }
 
   private addWorldEntity(we: WireEntity): void {
     const entity = new Entity(we.id, we.name ?? '', we.tag ?? '', this, (m) => this.log(m));
     setLocalTransforms(entity, we);
+    entity.hasTransform2d = Boolean(we.transform2d);
+    entity.hasTransform3d = Boolean(we.transform3d);
     if (we.sprite2d) {
       const c = we.sprite2d.color;
       entity.sprite2d = new Sprite2D({
