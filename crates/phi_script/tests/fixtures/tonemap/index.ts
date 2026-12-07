@@ -1,5 +1,6 @@
 import { Component, registerComponents } from 'phi-engine/scene';
 import { PostProcess } from 'phi-engine/render';
+import { InvalidTonePicker } from './InvalidTonePicker.js';
 
 class TonePicker extends Component {
   override onStart(): void {
@@ -7,4 +8,4 @@ class TonePicker extends Component {
   }
 }
 
-registerComponents({ TonePicker });
+registerComponents({ TonePicker, InvalidTonePicker });
