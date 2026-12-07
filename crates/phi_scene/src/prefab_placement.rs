@@ -1,6 +1,9 @@
+use std::sync::Arc;
+
 use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
 use thiserror::Error;
 
+use crate::prefab_component_override::{PrefabComponentOverride, RootPropertyError};
 use crate::{
     set_parent, HierarchyError, KeepTransform, PrefabDocument, PrefabInstance, PrefabInstanceNode,
     PrefabLibrary, PrefabLibraryError, ProjectPath, SceneError, ScriptComponents,
@@ -14,10 +17,27 @@ pub enum PrefabPlacementError {
         #[source]
         source: PrefabLibraryError,
     },
-    #[error("prefab {path} has no script component {component} on its root")]
+    #[error("prefab {path} has no component {component} on its root")]
     UnknownRootComponent { path: String, component: String },
+    #[error(
+        "prefab {path} has both an engine and a script component named {component} on its root"
+    )]
+    AmbiguousRootComponent { path: String, component: String },
+    #[error("prefab {path} has invalid props.{component}{source}")]
+    InvalidRootProperty {
+        path: String,
+        component: String,
+        #[source]
+        source: RootPropertyError,
+    },
     #[error("the root rotation of prefab placement {0} must be finite and not zero")]
     InvalidRootRotation(String),
+}
+
+pub(crate) struct PreparedPrefab {
+    path: ProjectPath,
+    prefab: Arc<PrefabDocument>,
+    components: Vec<PrefabComponentOverride>,
 }
 
 /// Places a prefab under an optional parent. Gives its root. An invalid instance leaves the
@@ -31,14 +51,14 @@ pub fn spawn_prefab(
     if let Some(parent) = parent.filter(|&parent| !world.is_alive(parent)) {
         return Err(HierarchyError::ParentNotFound(parent.to_u64()).into());
     }
-    let (path, prefab) = resolve_prefab(library, instance)?;
-    Ok(spawn_resolved_prefab(world, path, prefab, instance, parent)[0])
+    let prepared = prepare_prefab(library, instance)?;
+    Ok(spawn_prepared_prefab(world, prepared, instance, parent)[0])
 }
 
-pub(crate) fn resolve_prefab<'a>(
-    library: &'a PrefabLibrary,
+pub(crate) fn prepare_prefab(
+    library: &PrefabLibrary,
     instance: &PrefabInstanceNode,
-) -> Result<(ProjectPath, &'a PrefabDocument), PrefabPlacementError> {
+) -> Result<PreparedPrefab, PrefabPlacementError> {
     let (path, prefab) =
         library
             .resolve(&instance.prefab)
@@ -54,30 +74,51 @@ pub(crate) fn resolve_prefab<'a>(
             path.as_str().to_owned(),
         ));
     }
-    for component in instance.props.keys() {
-        if !prefab
-            .root()
-            .scripts
-            .iter()
-            .any(|script| script.component == *component)
-        {
-            return Err(PrefabPlacementError::UnknownRootComponent {
+    let root = prefab.root();
+    let mut components = Vec::new();
+    for (component, props) in &instance.props {
+        let engine = PrefabComponentOverride::read(root, component, props).map_err(|source| {
+            PrefabPlacementError::InvalidRootProperty {
                 path: path.as_str().to_owned(),
                 component: component.clone(),
-            });
+                source,
+            }
+        })?;
+        let script = root
+            .scripts
+            .iter()
+            .any(|script| script.component == *component);
+        match (engine, script) {
+            (Some(engine), false) => components.push(engine),
+            (None, true) => {}
+            (Some(_), true) => {
+                return Err(PrefabPlacementError::AmbiguousRootComponent {
+                    path: path.as_str().to_owned(),
+                    component: component.clone(),
+                });
+            }
+            (None, false) => {
+                return Err(PrefabPlacementError::UnknownRootComponent {
+                    path: path.as_str().to_owned(),
+                    component: component.clone(),
+                });
+            }
         }
     }
-    Ok((path, prefab))
+    Ok(PreparedPrefab {
+        path,
+        prefab: Arc::clone(prefab),
+        components,
+    })
 }
 
-pub(crate) fn spawn_resolved_prefab(
+pub(crate) fn spawn_prepared_prefab(
     world: &mut World,
-    path: ProjectPath,
-    prefab: &PrefabDocument,
+    prepared: PreparedPrefab,
     instance: &PrefabInstanceNode,
     parent: Option<Entity>,
 ) -> Vec<Entity> {
-    let nodes = prefab.nodes();
+    let nodes = prepared.prefab.nodes();
     let mut spawned = Vec::with_capacity(nodes.len());
     for node in nodes {
         let entity = world.spawn();
@@ -89,10 +130,13 @@ pub(crate) fn spawn_resolved_prefab(
         spawned.push(entity);
     }
     apply_root_changes(world, spawned[0], instance);
+    for component in prepared.components {
+        component.insert(world, spawned[0]);
+    }
     world.insert_component(
         spawned[0],
         PrefabInstance {
-            path: path.as_str().to_owned(),
+            path: prepared.path.as_str().to_owned(),
         },
     );
     spawned

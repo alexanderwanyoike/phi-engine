@@ -160,7 +160,7 @@ fn a_bad_prefab_placement_keeps_the_old_scene() {
         ),
         (
             json!({ "prefab": "prefabs/door.pfb", "props": { "Door": { "speed": 4 } } }),
-            "no script component Door",
+            "no component Door",
         ),
     ] {
         let scene = serde_json::from_value::<SceneDocument>(json!({

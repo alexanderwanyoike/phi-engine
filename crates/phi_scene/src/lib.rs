@@ -6,6 +6,7 @@ mod entity_node;
 mod environment;
 mod environment_patch;
 mod hierarchy;
+mod prefab_component_override;
 mod prefab_document;
 mod prefab_instance;
 mod prefab_instance_node;
@@ -40,6 +41,7 @@ pub use hierarchy::{
     ancestors, descendants, despawn_tree, set_parent, ChildOf, Children, HierarchyError,
     KeepTransform,
 };
+pub use prefab_component_override::RootPropertyError;
 pub use prefab_document::{PrefabDocument, PrefabNode};
 pub use prefab_instance::PrefabInstance;
 pub use prefab_instance_node::PrefabInstanceNode;

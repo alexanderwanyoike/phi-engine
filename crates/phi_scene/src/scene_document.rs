@@ -4,7 +4,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
 use crate::components::{Camera2D, Camera3D, DirectionalLight, PostProcessSettings};
-use crate::prefab_placement::{resolve_prefab, spawn_resolved_prefab};
+use crate::prefab_placement::{prepare_prefab, spawn_prepared_prefab, PreparedPrefab};
 use crate::scene_node::read_at;
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
@@ -103,25 +103,31 @@ pub fn export_scene(world: &World) -> SceneDocument {
 impl SceneDocument {
     /// Checks every prefab placement before the scene can replace the current scene.
     pub fn check_prefabs(&self, library: &PrefabLibrary) -> Result<(), PrefabPlacementError> {
+        self.prepare_prefabs(library).map(drop)
+    }
+
+    fn prepare_prefabs(
+        &self,
+        library: &PrefabLibrary,
+    ) -> Result<Vec<PreparedPrefab>, PrefabPlacementError> {
+        let mut prefabs = Vec::new();
         let mut nodes: Vec<_> = self.entities.iter().rev().collect();
         while let Some(node) = nodes.pop() {
             match node {
                 SceneNode::Entity(entity) => nodes.extend(entity.children.iter().rev()),
                 SceneNode::Prefab(instance) => {
-                    resolve_prefab(library, instance)?;
+                    prefabs.push(prepare_prefab(library, instance)?);
                 }
             }
         }
-        Ok(())
+        Ok(prefabs)
     }
 
     /// Checks this scene against the world's prefabs before it ends the current scene.
     pub fn prepare(&self, world: &World) -> Result<PreparedScene<'_>, PrefabPlacementError> {
-        let prefabs = world
-            .get_resource::<PrefabLibrary>()
-            .cloned()
-            .unwrap_or_default();
-        self.check_prefabs(&prefabs)?;
+        let empty = PrefabLibrary::default();
+        let library = world.get_resource::<PrefabLibrary>().unwrap_or(&empty);
+        let prefabs = self.prepare_prefabs(library)?;
         Ok(PreparedScene { doc: self, prefabs })
     }
 }
@@ -129,13 +135,13 @@ impl SceneDocument {
 /// A scene and the prefab library that passed its placement checks.
 pub struct PreparedScene<'a> {
     doc: &'a SceneDocument,
-    prefabs: PrefabLibrary,
+    prefabs: Vec<PreparedPrefab>,
 }
 
 impl PreparedScene<'_> {
     /// Replaces the current scene. Gives the new entities depth-first, with world transforms.
     pub fn load(self, world: &mut World) -> Vec<Entity> {
-        load_prepared_scene(world, self.doc, &self.prefabs)
+        load_prepared_scene(world, self.doc, self.prefabs)
     }
 }
 
@@ -151,7 +157,7 @@ pub fn load_scene_into_world(
 fn load_prepared_scene(
     world: &mut World,
     doc: &SceneDocument,
-    prefabs: &PrefabLibrary,
+    prefabs: Vec<PreparedPrefab>,
 ) -> Vec<Entity> {
     for root in roots(world) {
         despawn_tree(world, root);
@@ -168,6 +174,7 @@ fn load_prepared_scene(
     world.insert_resource(doc.post_process);
 
     let mut spawned = Vec::new();
+    let mut prefabs = prefabs.into_iter();
     let mut pending: Vec<(&SceneNode, Option<Entity>)> =
         doc.entities.iter().rev().map(|node| (node, None)).collect();
     while let Some((node, parent)) = pending.pop() {
@@ -188,10 +195,10 @@ fn load_prepared_scene(
                 );
             }
             SceneNode::Prefab(instance) => {
-                let (path, prefab) = prefabs
-                    .resolve(&instance.prefab)
-                    .expect("the prepared scene uses this prefab library");
-                spawned.extend(spawn_resolved_prefab(world, path, prefab, instance, parent));
+                let prepared = prefabs
+                    .next()
+                    .expect("the scene prepared each prefab in order");
+                spawned.extend(spawn_prepared_prefab(world, prepared, instance, parent));
             }
         }
     }
