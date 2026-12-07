@@ -91,3 +91,10 @@ fn duplicate_fields_cannot_hide_a_prefab_reference() {
         );
     }
 }
+
+#[test]
+fn a_prefab_requires_named_top_level_fields() {
+    let error = serde_json::from_str::<PrefabDocument>(r#"[4,{}]"#)
+        .expect_err("a prefab document must be an object with a version and a root");
+    assert!(error.to_string().contains("object"), "{error}");
+}
