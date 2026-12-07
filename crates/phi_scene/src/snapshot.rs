@@ -10,6 +10,7 @@ use crate::components::{
     Camera2D, Camera3D, DirectionalLight, Mesh3D, PointLight, PostProcessSettings,
     ScriptAttachment, ScriptComponents, Sprite2D,
 };
+use crate::physics::validate_physics;
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{ancestors, despawn_tree, Body, CharacterBody, Collider2D, Collider3D, Environment};
 
@@ -95,8 +96,12 @@ impl<'de> Deserialize<'de> for SceneDocument {
         let mut scene = Value::deserialize(deserializer)?;
         upgrade_scene(&mut scene).map_err(D::Error::custom)?;
         let mut track = serde_path_to_error::Track::new();
-        Self::deserialize(serde_path_to_error::Deserializer::new(scene, &mut track))
-            .map_err(|error| D::Error::custom(serde_path_to_error::Error::new(track.path(), error)))
+        let document = Self::deserialize(serde_path_to_error::Deserializer::new(scene, &mut track))
+            .map_err(|error| {
+                D::Error::custom(serde_path_to_error::Error::new(track.path(), error))
+            })?;
+        validate_physics(&document.entities).map_err(D::Error::custom)?;
+        Ok(document)
     }
 }
 
@@ -198,6 +203,18 @@ pub fn load_scene_into_world(world: &mut World, doc: &SceneDocument) -> Vec<Enti
         }
         if let Some(pl) = def.point_light {
             world.insert_component(entity, pl);
+        }
+        if let Some(body) = def.body {
+            world.insert_component(entity, body);
+        }
+        if let Some(collider) = &def.collider2d {
+            world.insert_component(entity, collider.clone());
+        }
+        if let Some(collider) = &def.collider3d {
+            world.insert_component(entity, collider.clone());
+        }
+        if let Some(character) = def.character_body {
+            world.insert_component(entity, character);
         }
         if !def.scripts.is_empty() {
             world.insert_component(entity, ScriptComponents(def.scripts.clone()));

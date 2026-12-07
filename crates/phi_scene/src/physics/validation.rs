@@ -1,0 +1,161 @@
+use phi_core::Vec2;
+use thiserror::Error;
+
+use super::{ColliderShape2D, ColliderShape3D};
+use crate::EntitySnapshot;
+
+#[derive(Debug, Error)]
+#[error("{path}: {message}")]
+pub struct ScenePhysicsError {
+    path: String,
+    message: String,
+}
+
+impl ScenePhysicsError {
+    fn new(entity: usize, field: impl std::fmt::Display, message: impl Into<String>) -> Self {
+        Self {
+            path: format!("entities[{entity}].{field}"),
+            message: message.into(),
+        }
+    }
+}
+
+pub(crate) fn validate_physics(entities: &[EntitySnapshot]) -> Result<(), ScenePhysicsError> {
+    for (index, entity) in entities.iter().enumerate() {
+        if entity.character_body.is_some() {
+            if entity.body.is_some() {
+                return Err(ScenePhysicsError::new(
+                    index,
+                    "character_body",
+                    "a character body cannot share an entity with a body",
+                ));
+            }
+            if entity.collider2d.is_none() && entity.collider3d.is_none() {
+                return Err(ScenePhysicsError::new(
+                    index,
+                    "character_body",
+                    "a character body needs a collider",
+                ));
+            }
+        }
+
+        if let Some(collider) = &entity.collider2d {
+            if entity.transform3d.is_some() && entity.transform2d.is_none() {
+                return Err(ScenePhysicsError::new(
+                    index,
+                    "collider2d",
+                    "a 3D entity cannot use a 2D collider",
+                ));
+            }
+            validate_2d(index, &collider.shape)?;
+        }
+        if let Some(collider) = &entity.collider3d {
+            if entity.transform2d.is_some() && entity.transform3d.is_none() {
+                return Err(ScenePhysicsError::new(
+                    index,
+                    "collider3d",
+                    "a 2D entity cannot use a 3D collider",
+                ));
+            }
+            validate_3d(index, &collider.shape)?;
+        }
+    }
+    Ok(())
+}
+
+fn validate_2d(index: usize, shape: &ColliderShape2D) -> Result<(), ScenePhysicsError> {
+    match shape {
+        ColliderShape2D::Rectangle { half_extents } => {
+            check_extents(index, "collider2d.shape.rectangle", half_extents.to_array())
+        }
+        ColliderShape2D::Circle { radius } => {
+            check_size(index, "collider2d.shape.circle.radius", *radius)
+        }
+        ColliderShape2D::Capsule { radius, height } => {
+            check_size(index, "collider2d.shape.capsule.radius", *radius)?;
+            check_size(index, "collider2d.shape.capsule.height", *height)
+        }
+        ColliderShape2D::Polygon { points } => {
+            if is_convex_polygon(points) {
+                Ok(())
+            } else {
+                Err(ScenePhysicsError::new(
+                    index,
+                    "collider2d.shape.polygon.points",
+                    "the points must form a convex polygon with positive area",
+                ))
+            }
+        }
+    }
+}
+
+fn validate_3d(index: usize, shape: &ColliderShape3D) -> Result<(), ScenePhysicsError> {
+    match shape {
+        ColliderShape3D::Box { half_extents } => {
+            check_extents(index, "collider3d.shape.box", half_extents.to_array())
+        }
+        ColliderShape3D::Sphere { radius } => {
+            check_size(index, "collider3d.shape.sphere.radius", *radius)
+        }
+        ColliderShape3D::Capsule { radius, height } => {
+            check_size(index, "collider3d.shape.capsule.radius", *radius)?;
+            check_size(index, "collider3d.shape.capsule.height", *height)
+        }
+        ColliderShape3D::Cylinder { radius, height } => {
+            check_size(index, "collider3d.shape.cylinder.radius", *radius)?;
+            check_size(index, "collider3d.shape.cylinder.height", *height)
+        }
+    }
+}
+
+fn check_extents<const N: usize>(
+    index: usize,
+    shape: &str,
+    extents: [f32; N],
+) -> Result<(), ScenePhysicsError> {
+    for (axis, extent) in extents.into_iter().enumerate() {
+        check_size(index, format_args!("{shape}.half_extents[{axis}]"), extent)?;
+    }
+    Ok(())
+}
+
+fn check_size(
+    index: usize,
+    field: impl std::fmt::Display,
+    value: f32,
+) -> Result<(), ScenePhysicsError> {
+    if value.is_finite() && value > 0.0 {
+        return Ok(());
+    }
+    Err(ScenePhysicsError::new(
+        index,
+        field,
+        "the size must be positive and finite",
+    ))
+}
+
+fn is_convex_polygon(points: &[Vec2]) -> bool {
+    if points.len() < 3 {
+        return false;
+    }
+
+    let mut on_left = false;
+    let mut on_right = false;
+    // Each edge must have every other vertex on the same side. This also rejects crossed edges.
+    for (index, &start) in points.iter().enumerate() {
+        if !start.is_finite() || points[..index].contains(&start) {
+            return false;
+        }
+        let start = start.as_dvec2();
+        let edge = points[(index + 1) % points.len()].as_dvec2() - start;
+        for point in points {
+            let side = edge.perp_dot(point.as_dvec2() - start);
+            on_left |= side > 0.0;
+            on_right |= side < 0.0;
+        }
+        if on_left && on_right {
+            return false;
+        }
+    }
+    on_left || on_right
+}
