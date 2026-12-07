@@ -76,6 +76,20 @@ fn build_web_command(project: &Path, out: &Path) -> Command {
     command
 }
 
+/// Writes the phi-names.d.ts of a project after a test changes its names.
+fn write_names(project: &Path) {
+    let output = Command::new(env!("CARGO_BIN_EXE_phi"))
+        .arg("types")
+        .arg(project)
+        .output()
+        .expect("the phi binary runs");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
 /// The paths of all the files in a folder, relative to it, with `/` between the parts.
 fn files_in(folder: &Path) -> Vec<String> {
     let mut files = Vec::new();
@@ -265,6 +279,7 @@ fn a_large_build_succeeds_and_shows_the_sizes() {
         .collect();
     let scene = serde_json::json!({ "version": 1, "entities": entities });
     fs::write(project.join("scenes/large.scn"), scene.to_string()).expect("a large scene");
+    write_names(&project);
 
     let output = build_web(&project, &work.join("web"));
     let stderr = String::from_utf8_lossy(&output.stderr);
@@ -453,6 +468,7 @@ negative = [{ device = "key", code = "A" }, { device = "key", code = "Left" }]
 gamepad_axis = "LeftStickX"
 "#;
     fs::write(project.join("phi.toml"), manifest + input).expect("the project phi.toml");
+    write_names(&project);
     let out = work.join("web");
 
     let output = build_web(&project, &out);
