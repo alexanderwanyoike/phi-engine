@@ -103,3 +103,40 @@ fn spots_that_face_away_do_not_hide_the_light_reaching_a_mesh() {
         );
     }
 }
+
+#[test]
+fn an_equal_angle_spot_lights_its_centre_and_has_a_hard_edge() {
+    use phi_render::SpotCone;
+
+    let wide = spot_scene::frame(6.0);
+    let mut narrow = wide.clone();
+    narrow.spot_lights[0].cone = SpotCone::new(0.2, 0.2);
+    let mut dark = wide.clone();
+    dark.spot_lights.clear();
+
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_level(SIDE, SIDE, Some(level)).unwrap();
+        assert_eq!(renderer.caps().level, level);
+        let wide = renderer.render_to_rgba8(&wide, None).unwrap();
+        let narrow = renderer.render_to_rgba8(&narrow, None).unwrap();
+        let dark = renderer.render_to_rgba8(&dark, None).unwrap();
+        let sample =
+            |pixels: &[u8], dx: u32| pixels[((SIDE / 2 * SIDE + SIDE / 2 + dx) * 4) as usize];
+
+        let centre = sample(&narrow, 0);
+        assert_eq!(centre, sample(&wide, 0), "{level:?}: equal centre");
+        assert!(centre > sample(&dark, 0) + 20, "{level:?}: lit centre");
+
+        // In this view the 0.2 radian cone meets the plane about 17 pixels from the centre.
+        let outside = 18;
+        assert!(
+            sample(&wide, outside) > sample(&dark, outside) + 20,
+            "{level:?}: the wide cone reaches this pixel"
+        );
+        assert_eq!(
+            sample(&narrow, outside),
+            sample(&dark, outside),
+            "{level:?}: just outside the equal-angle cone"
+        );
+    }
+}
