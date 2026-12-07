@@ -1,5 +1,7 @@
 use phi_core::{Color, Quat, Transform3D, Vec3, World};
-use phi_scene::{apply_scene_command, SceneCommand, SetSpotLightArgs, SpawnSpotLightArgs, SpotLight};
+use phi_scene::{
+    apply_scene_command, SceneCommand, SetSpotLightArgs, SpawnSpotLightArgs, SpotLight,
+};
 use serde_json::json;
 
 #[test]
