@@ -16,7 +16,9 @@ const FIXTURES: [&str; 5] = [
 ];
 
 fn in_repository(path: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(path)
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(path)
 }
 
 fn projects_in(folder: &str) -> Vec<PathBuf> {

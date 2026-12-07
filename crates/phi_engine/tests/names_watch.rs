@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use phi_core::App;
-use phi_engine::{LoadedProject, MANIFEST_FILE, NAMES_FILE, write_names_file};
+use phi_engine::{write_names_file, LoadedProject, MANIFEST_FILE, NAMES_FILE};
 
 const FRAME: f32 = 1.0 / 60.0;
 const MANIFEST: &str = "[project]\nname = \"Names\"\nentry_scene = \"scenes/main.scn\"\nscripts_entry = \"scripts/index.ts\"\n";
