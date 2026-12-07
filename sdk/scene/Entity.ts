@@ -96,6 +96,7 @@ export class Entity {
     return null;
   }
 
+  /** @internal */
   [setEntityParent](parent: Entity | null): void {
     if (this.parentEntity) {
       this.parentEntity.childEntities = Object.freeze(
