@@ -111,3 +111,13 @@ fn a_prefab_keeps_the_json_nesting_limit_for_its_children() {
         "{error}"
     );
 }
+
+#[test]
+fn a_prefab_reports_the_first_bad_field() {
+    let text = r#"{"version":4,"root":{"name":false,"children":[{"prefab":null}]}}"#;
+    let error = serde_json::from_str::<PrefabDocument>(text).unwrap_err();
+    assert!(
+        error.to_string().contains("root.name: invalid type"),
+        "{error}"
+    );
+}
