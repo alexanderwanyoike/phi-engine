@@ -80,7 +80,7 @@ Exit criteria:
 - [ ] A user can select objects or an area, and the agent can read that selection and a marked screenshot through MCP.
 - [ ] The last feature of this milestone is released to `main`, and the owner accepts the result.
 
-## M3: Pro look (not started)
+## M3: Pro look (in progress)
 
 Full and Standard draw soft sun shadows. Lampwarden turns on moon shadows in the courtyard.
 
