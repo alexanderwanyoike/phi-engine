@@ -19,7 +19,7 @@ Each hook is optional. `Component` has no body for the hooks, so a class that ex
 
 ### Entity Trees
 
-`entity.parent` gives the parent, or `null` for a root. `entity.children` is a read-only list of the direct children in their scene order. `findChild(name)` searches descendants in depth-first child order and gives `null` when no name matches. Each script can read the tree in `onStart()`.
+`entity.parent` gives the parent, or `null` for a root. `entity.children` is a read-only list of the direct children in the script tree. The script keeps the order of accepted children and adds new children to the end. `findChild(name)` searches descendants in depth-first child order and gives `null` when no name matches. Each script can read the tree in `onStart()`.
 
 ```ts
 import { Component } from 'phi-engine/scene';
