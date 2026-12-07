@@ -82,19 +82,14 @@ impl Body3D {
             configure_body(rigid_body, input);
             self.settings = input.settings;
         }
-        // As in bevy_rapier, Rapier needs the next kinematic pose to infer its velocity.
         if changed_kind
             || self.transform.position != input.transform.position
             || self.transform.rotation != input.transform.rotation
         {
             let pose = rapier_math::pose(input.transform);
-            if rigid_body.is_kinematic() && !changed_kind {
-                rigid_body.set_next_kinematic_position(pose);
-            } else {
-                rigid_body.set_position(pose, true);
-                rigid_body.set_linvel(Vector::ZERO, true);
-                rigid_body.set_angvel(Vector::ZERO, true);
-            }
+            rigid_body.set_position(pose, true);
+            rigid_body.set_linvel(Vector::ZERO, true);
+            rigid_body.set_angvel(Vector::ZERO, true);
         }
         self.transform = input.transform;
 
