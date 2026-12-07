@@ -303,3 +303,28 @@ fn the_frame_has_the_draw_list_and_shares_the_shaped_text_of_the_layout() {
         "the frame has a copy of the text"
     );
 }
+
+#[test]
+fn a_spot_cone_points_along_the_rotated_local_negative_z_axis() {
+    let mut world = World::new();
+    let entity = world.spawn();
+    world.insert_component(
+        entity,
+        Transform3D::default().with_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
+    );
+    world.insert_component(
+        entity,
+        phi_scene::SpotLight {
+            color: Color::WHITE,
+            intensity: 1.0,
+            range: 3.0,
+            inner_angle: 0.25,
+            outer_angle: 0.5,
+            shadows: false,
+        },
+    );
+    let frame = FrameDesc::extract(&world);
+    assert!(frame.spot_lights[0]
+        .direction
+        .abs_diff_eq(Vec3::NEG_Y, 1e-6));
+}

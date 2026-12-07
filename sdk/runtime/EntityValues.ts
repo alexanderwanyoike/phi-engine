@@ -24,6 +24,7 @@ export class EntityValues {
     this.readTransform3D(entity);
     this.readMesh3D(entity);
     this.readPointLight(entity);
+    this.readSpotLight(entity);
 
     // An error above keeps the flag, so the next call still reports the change.
     const { hasChanged } = this;
@@ -83,6 +84,17 @@ export class EntityValues {
     this.readColor(p.color);
     this.read(p.intensity);
     this.read(p.radius);
+  }
+
+  private readSpotLight({ spotLight: s }: Entity): void {
+    this.read(s !== null);
+    if (!s) return;
+    this.readColor(s.color);
+    this.read(s.intensity);
+    this.read(s.range);
+    this.read(s.innerAngle);
+    this.read(s.outerAngle);
+    this.read(s.shadows);
   }
 
   private readColor({ r, g, b, a }: Color): void {

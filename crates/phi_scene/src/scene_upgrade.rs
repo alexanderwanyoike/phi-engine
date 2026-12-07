@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 use crate::Environment;
 
 /// The version of the scene files that this version of Phi reads and writes.
-pub(crate) const SCENE_VERSION: u32 = 3;
+pub(crate) const SCENE_VERSION: u32 = 4;
 
 /// The look of each version 1 scene: the sky and the ambient light that a scene with no values
 /// got, and the glow and the fog that the shaders added to each scene.
@@ -39,6 +39,9 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
     if version < 3 {
         version_2_to_3(scene);
     }
+    if version < 4 {
+        version_3_to_4(scene);
+    }
     Ok(())
 }
 
@@ -72,6 +75,17 @@ fn version_2_to_3(scene: &mut Map<String, Value>) {
     scene.insert("version".to_owned(), Value::from(3_u32));
 }
 
+/// Version 4 can nest entities in `children`. A version 3 scene has a flat list, so only the
+/// `id` of each entity goes. The loader never read it, and version 4 has no `id`.
+fn version_3_to_4(scene: &mut Map<String, Value>) {
+    if let Some(Value::Array(entities)) = scene.get_mut("entities") {
+        for entity in entities.iter_mut().filter_map(Value::as_object_mut) {
+            entity.remove("id");
+        }
+    }
+    scene.insert("version".to_owned(), Value::from(4_u32));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -90,8 +104,23 @@ mod tests {
                     serde_json::json!({"half_height": 8.0}),
                     "version {version}, grid enabled {enabled}"
                 );
-                assert_eq!(scene["version"], 3);
+                assert_eq!(scene["version"], 4);
             }
         }
+    }
+
+    #[test]
+    fn the_upgrade_from_version_3_removes_the_id_of_each_entity() {
+        let mut scene = serde_json::json!({
+            "version": 3,
+            "entities": [{ "id": 4, "name": "hero" }, { "id": 9 }]
+        });
+
+        upgrade_scene(&mut scene).expect("upgrade a version 3 scene");
+
+        assert_eq!(
+            scene,
+            serde_json::json!({ "version": 4, "entities": [{ "name": "hero" }, {}] })
+        );
     }
 }

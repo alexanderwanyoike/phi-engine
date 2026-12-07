@@ -16,6 +16,7 @@ mod frame_stats_overlay;
 mod graphics_patch;
 mod graphics_settings;
 mod light_list;
+mod local_light_desc;
 mod mesh_gen;
 mod mesh_instance_desc;
 mod msaa;
@@ -25,6 +26,8 @@ mod render_level;
 mod render_plugin;
 mod render_settings;
 mod shadow_settings;
+mod spot_cone;
+mod spot_light_desc;
 mod sprite_desc;
 mod sprite_shading;
 mod sun_desc;
@@ -50,7 +53,8 @@ pub use frame_stats_overlay::FrameStatsOverlay;
 pub use graphics_patch::GraphicsPatch;
 pub use graphics_settings::{AmbientOcclusion, GraphicsSettings, ShadowQuality};
 pub use image::RgbaImage;
-pub use light_list::{LightList, MAX_FRAME_POINT_LIGHTS, MAX_MESH_POINT_LIGHTS};
+pub use light_list::{LightList, MAX_FRAME_LIGHTS, MAX_MESH_LIGHTS};
+pub use local_light_desc::LocalLightDesc;
 pub use mesh_gen::{generate_primitive, MeshData, Vertex3D};
 pub use mesh_instance_desc::MeshInstanceDesc;
 pub use msaa::{InvalidMsaa, Msaa};
@@ -62,6 +66,8 @@ pub use render_settings::{ParseRenderPreferenceError, RenderPreference, RenderSe
 pub use shadow_settings::{
     InvalidShadowAtlasSize, InvalidShadowedLightLimit, ShadowAtlasSize, ShadowedLightLimit,
 };
+pub use spot_cone::SpotCone;
+pub use spot_light_desc::SpotLightDesc;
 pub use sprite_desc::SpriteDesc;
 pub use sprite_shading::{SPRITE_HOT_CORE_EMISSIVE_BOOST, SPRITE_HOT_CORE_SCALE};
 pub use sun_desc::SunDesc;

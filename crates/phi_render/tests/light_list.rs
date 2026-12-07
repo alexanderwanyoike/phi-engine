@@ -1,7 +1,7 @@
 //! The light list of each mesh, with no GPU.
 
 use phi_core::{Color, Mat4, Quat, Vec3};
-use phi_render::{LightList, MAX_FRAME_POINT_LIGHTS};
+use phi_render::{LightList, MAX_FRAME_LIGHTS};
 use phi_render::{MeshInstanceDesc, PointLightDesc};
 use phi_scene::{Material3D, MeshShape3D};
 
@@ -27,7 +27,10 @@ fn light(position: Vec3, intensity: f32, radius: f32) -> PointLightDesc {
 }
 
 fn lists(meshes: &[MeshInstanceDesc], lights: &[PointLightDesc]) -> Vec<Vec<u8>> {
-    LightList::for_each_mesh(meshes, lights)
+    let mut frame = phi_render::FrameDesc::extract(&phi_core::World::new());
+    frame.meshes = meshes.to_vec();
+    frame.point_lights = lights.to_vec();
+    LightList::for_frame(&frame)
         .iter()
         .map(|list| list.indices().to_vec())
         .collect()
@@ -118,7 +121,7 @@ fn a_mesh_gets_the_first_16_lights_that_reach_it() {
 
 #[test]
 fn only_the_first_256_lights_of_the_frame_are_in_lists() {
-    let mut lights: Vec<PointLightDesc> = (0..MAX_FRAME_POINT_LIGHTS)
+    let mut lights: Vec<PointLightDesc> = (0..MAX_FRAME_LIGHTS)
         .map(|_| light(Vec3::new(50.0, 0.0, 0.0), 4.0, 3.0))
         .collect();
     lights.extend((0..4).map(|_| light(Vec3::ZERO, 4.0, 3.0)));
@@ -127,4 +130,80 @@ fn only_the_first_256_lights_of_the_frame_are_in_lists() {
         lists(&[small_cube(Vec3::ZERO)], &lights),
         vec![Vec::<u8>::new()]
     );
+}
+
+fn spot(position: Vec3) -> phi_render::SpotLightDesc {
+    phi_render::SpotLightDesc {
+        position,
+        direction: Vec3::NEG_Y,
+        color: Color::WHITE,
+        intensity: 4.0,
+        range: 3.0,
+        cone: phi_render::SpotCone::new(0.25, 0.5),
+        shadows: false,
+    }
+}
+
+#[test]
+fn point_and_spot_lights_share_the_mesh_limit_and_indices() {
+    use phi_render::{FrameDesc, MAX_MESH_LIGHTS};
+    let mut frame = FrameDesc::extract(&phi_core::World::new());
+    frame.meshes.push(small_cube(Vec3::ZERO));
+    frame.point_lights = vec![light(Vec3::ZERO, 4.0, 3.0); MAX_MESH_LIGHTS - 1];
+    frame.spot_lights = vec![spot(Vec3::Y); 2];
+
+    let lists = LightList::for_frame(&frame);
+    assert_eq!(lists[0].indices(), (0..16).collect::<Vec<u8>>());
+    assert!(frame.local_light(14).unwrap().spot.is_none());
+    assert!(frame.local_light(15).unwrap().spot.is_some());
+}
+
+#[test]
+fn a_spot_can_use_the_last_frame_index_but_not_the_next_one() {
+    use phi_render::{FrameDesc, MAX_FRAME_LIGHTS};
+    let mut frame = FrameDesc::extract(&phi_core::World::new());
+    frame.meshes.push(small_cube(Vec3::ZERO));
+    frame.point_lights = vec![light(Vec3::X * 50.0, 4.0, 3.0); MAX_FRAME_LIGHTS - 1];
+    frame.spot_lights = vec![spot(Vec3::Y), spot(Vec3::Y)];
+
+    assert_eq!(LightList::for_frame(&frame)[0].indices(), &[u8::MAX]);
+    let selected = frame.local_light(usize::from(u8::MAX)).unwrap();
+    assert_eq!(selected.position, Vec3::Y);
+    assert!(selected.spot.is_some());
+}
+
+#[test]
+fn spots_pointing_away_do_not_fill_the_mesh_light_list() {
+    use phi_render::{FrameDesc, MAX_MESH_LIGHTS};
+    let mut frame = FrameDesc::extract(&phi_core::World::new());
+    frame.meshes.push(small_cube(Vec3::ZERO));
+    let mut away = spot(Vec3::Y);
+    away.direction = Vec3::Y;
+    frame.spot_lights = vec![away; MAX_MESH_LIGHTS];
+    frame.spot_lights.push(spot(Vec3::Y));
+
+    assert_eq!(LightList::for_frame(&frame)[0].indices(), &[16]);
+}
+
+#[test]
+fn a_spot_reaches_the_mesh_if_the_box_overlaps_the_cone() {
+    use phi_render::FrameDesc;
+    let mut frame = FrameDesc::extract(&phi_core::World::new());
+    frame.meshes.push(small_cube(Vec3::new(0.7, 0.0, 0.0)));
+    frame.meshes.push(small_cube(Vec3::new(2.0, 0.0, 0.0)));
+    frame.spot_lights = vec![spot(Vec3::Y)];
+
+    let lists = LightList::for_frame(&frame);
+    assert_eq!(lists[0].indices(), &[0]);
+    assert!(lists[1].indices().is_empty());
+}
+
+#[test]
+fn a_spot_with_a_nan_range_is_not_in_any_light_list() {
+    let mut frame = phi_render::FrameDesc::extract(&phi_core::World::new());
+    frame.meshes.push(small_cube(Vec3::ZERO));
+    let mut light = spot(Vec3::Y);
+    light.range = f32::NAN;
+    frame.spot_lights.push(light);
+    assert!(LightList::for_frame(&frame)[0].indices().is_empty());
 }

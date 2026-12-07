@@ -44,8 +44,9 @@ Startup (runs once at boot)
 │                  timestep, 60 Hz)                │
 │  3. Update:      Scripts onUpdate and UI events  │
 │  4. PostUpdate:  End the input frame, the UI     │
-│                  layout and draw list, audio,    │
-│                  and the extract step            │
+│                  layout and draw list, the world │
+│                  transforms, audio, and the      │
+│                  extract step                    │
 │  5. Render:      No system of the engine yet     │
 └──────────────────────────────────────────────────┘
    │
@@ -76,7 +77,7 @@ The RPC server (`phi_rpc`) changes the scene through **`phi_scene::SceneCommand`
 
 The scripts and the scene loader do not use `SceneCommand` for each change:
 
-* `load_scene_into_world` loads a `.scn` file into the `World`. `SceneDocument` reads an older scene file through an upgrade to the current version (see "Scene File Version 3" in [RENDERING.md](RENDERING.md#scene-file-version-3)).
+* `load_scene_into_world` loads a `.scn` file into the `World`. `SceneDocument` reads an older scene file through an upgrade to the current version (see "Scene File Version 4" in [RENDERING.md](RENDERING.md#scene-file-version-4)). A scene file holds trees of entities. An `EntityNode` holds its `children`, and the loader links them with `set_parent`.
 * The bridge of `phi_script` spawns, changes and removes the entities of the scripts in the `World`. It sends `SceneCommand::SetPostProcess` for `PostProcess` changes.
 * The interface commands of the scripts change `UiTree` (see "Game Interface" below).
 * `Scene.change()` loads a scene from `SceneLibrary` at the start of the next frame (see "Projects in Memory" below).
@@ -88,11 +89,29 @@ The scripts and the scene loader do not use `SceneCommand` for each change:
 An entity can have a parent and children, in 2D and 3D. [ADR 0012](adr/0012-entity-tree-and-prefabs.md) records the design. The tree is scene data, so it is in `phi_scene` and not in `phi_core`.
 
 * **`ChildOf`** is on each entity that has a parent. **`Children`** is on each entity that has children, in their order. Other crates can read the two components. Only the functions of the `hierarchy` module of `phi_scene` can make them, and other code cannot clone them. Other code must not move them with `World::remove_component` and `World::insert_component`. Thus a parent always has each of its children in `Children`, and each child has a `ChildOf` that points to its parent.
-* **`set_parent(world, child, parent, KeepTransform::Local)`** puts the child at the end of the children of the parent, also when the parent is the same as before. A parent of `None` makes the child a root. The function refuses a parent that is the child or one of its descendants (`HierarchyError::Cycle`), a child that does not exist (`EntityNotFound`) and a parent that does not exist (`ParentNotFound`). `KeepTransform::Local` keeps the local transform of the child.
+* **`set_parent(world, child, parent, KeepTransform::Local)`** puts the child at the end of the children of the parent, also when the parent is the same as before. A parent of `None` makes the child a root. The function refuses a parent that is the child or one of its descendants (`HierarchyError::Cycle`), a child that does not exist (`EntityNotFound`) and a parent that does not exist (`ParentNotFound`). `KeepTransform::Local` keeps the local transform of the child. `KeepTransform::World` keeps its world transform. Rust calculates a new local transform from the inverse of the world transform of the new parent. If that world transform or the world transform of the child has a scale of zero, or a scale so small that the matrix cannot be inverted, the function refuses the change (`SingularTransform`), and the tree and the transforms stay as they were.
 * **`despawn_tree(world, entity)`** removes the entity, all its descendants and the link from its parent. It removes each child before its parent.
 * **`ancestors(world, entity)`** and **`descendants(world, entity)`** walk the tree without recursion, so a deep tree cannot overflow the stack. `descendants` gives the entities depth-first, in child order.
 
 Each engine crate must remove an entity with `despawn_tree`. `SceneCommand::DespawnEntity` (and thus RPC and MCP), the `despawn` command of the scripts and the scene loader use it. `World::despawn` of `phi_core` removes only one entity. If code removes a parent with `World::despawn`, its children stay. The hierarchy functions skip a parent or a child that is not alive, so the children of a removed parent are roots for `ancestors`.
+
+### World Transforms
+
+Rust is the only place that calculates world transforms ([ADR 0012](adr/0012-entity-tree-and-prefabs.md)). The design comes from Bevy's `bevy_transform`.
+
+* **`GlobalTransform3D(Affine3A)`** is the world transform of an entity with a `Transform3D`. It is an affine matrix, so a rotated child of a parent with a non-uniform scale gets its shear.
+* **`GlobalTransform2D { affine: Affine2, z }`** is the world transform of an entity with a `Transform2D`. The world `z` is the sum of the `z` values on the path from the root.
+* **`propagate_transforms(world)`** writes both components for all entities, from the roots down. The world transform of an entity is the world transform of its parent times its local transform. `ScenePlugin` runs it in `PostUpdate`, after the UI and before audio and the extract step. `load_scene_into_world` also runs it at its end, so a loaded world has its world transforms before the first frame. There is no change detection. The extract step still reads the local transforms.
+* **The chain stops** at an ancestor without a transform of the same kind, or that is not alive. A 3D entity under a parent without a `Transform3D` is a root for its 3D world transform. Give a group entity a transform, so that its children move with it.
+* **`world_transform_3d(world, entity)`** and **`world_transform_2d(world, entity)`** calculate the world transform now, from the local transforms of the entity and its ancestors, as Bevy's `TransformHelper` does. Use them where the world changed after the last `propagate_transforms`. They multiply from the root down, as propagation does, so they give the same bits.
+* **A reparent with `KeepTransform::World`** cannot keep a shear, because a local transform has no shear. A rotated child under a parent with a non-uniform scale has a shear in its world transform. After the reparent, such a child can change its shape and its area, not only lose the shear. The kept rotation is a unit quaternion.
+
+The desktop and the browser must give the same bits for each transform, so the workspace turns on two features of `glam`:
+
+* **`scalar-math`**, because the SSE2 and NEON code of `glam` adds the terms of a quaternion product in another order than the scalar code of the web build. The affine products, the inverse and the split into scale, rotation and translation give the same bits in the two codes.
+* **`libm`**, because the platform libraries (glibc, macOS, MSVC) give other bits of `sin`, `cos` and `atan2` than the `libm` crate of the web build.
+
+`crates/phi_scene/tests/world_transform_bits.rs` states the bits of fixed cases on the desktop.
 
 ## Game Interface (`phi_ui`)
 
@@ -141,6 +160,7 @@ Each engine crate must remove an entity with `despawn_tree`. `SceneCommand::Desp
 * `build_app` puts all the scenes in the `SceneLibrary` resource of `phi_scene`. `SceneLibrary::get` finds a scene by its path in the project. It checks the path with `ProjectPath` and `check_scene_file`, which are also the path rules of `scene.load` in RPC. Thus `Scene.change()` and `scene.load` accept only a `.scn` file. A `.scene.json` path gives the rename error, and a path with another extension gives an error. `Scene.change()` of the scripts uses the library, so a scene change is the same on the desktop and on the web.
 * The post-process of `phi.toml` replaces the post-process of each scene, so it stays after a scene change.
 * `build_app` puts the `DisplaySettings` of the `[display]` table in the world. A desktop window then applies the settings file of the player (see [RENDERING.md](RENDERING.md#display-settings)).
+* On the desktop, `write_names_file(folder)` writes `phi-names.d.ts` from `ProjectSources`, and `check_names_file(folder)` compares the file with that text and writes nothing. `GameNames::from_sources` collects the actions of `phi.toml` and of `phi_ui::UiAction::names()`, the axes, and the scene keys. Both functions give a `NamesFileState`: `Current`, `Stale`, `Missing`, or `NotTypeScript` for a project whose scripts entry `phi_script::is_typescript` does not accept. `phi types` uses them (see [SCRIPTING.md](SCRIPTING.md#the-names-of-the-game)).
 * In a browser, `phi_web` gets the text from the page and uses `ScriptSource::Page`. A page gives no font files yet, so a font in `phi.toml` stops a web game with the `missing-file` error.
 
 ## Window Host

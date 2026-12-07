@@ -40,7 +40,7 @@ impl Scene3d {
         );
         let view = Mat4::look_at_rh(camera.position, camera.target, camera.up);
         let view_projection = projection * view;
-        let light_lists = LightList::for_each_mesh(&frame.meshes, &frame.point_lights);
+        let light_lists = LightList::for_frame(frame);
 
         for (mesh, lights) in frame.meshes.iter().zip(&light_lists) {
             let primitive = self

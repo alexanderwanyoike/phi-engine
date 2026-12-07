@@ -8,7 +8,8 @@ use phi_render_wgpu::RenderError;
 use phi_scene::{
     apply_scene_command, export_scene, load_scene_into_world, snapshot_entities, Camera2D,
     Camera3D, Environment, EnvironmentPatch, PostProcessPatch, PostProcessSettings, ProjectPath,
-    SceneCommand, SpawnEntityArgs, SpawnMesh3DArgs, UpdateEntityArgs,
+    SceneCommand, SetSpotLightArgs, SpawnEntityArgs, SpawnMesh3DArgs, SpawnSpotLightArgs,
+    UpdateEntityArgs,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -221,6 +222,20 @@ impl RpcDispatcher {
                 let res = apply_scene_command(&mut app.world, SceneCommand::SpawnMesh3D(spawn))
                     .map_err(|e| e.to_string())?;
                 serde_json::to_value(res).map_err(|e| e.to_string())
+            }
+            "scene.spawn_spot_light" => {
+                let spawn: SpawnSpotLightArgs = serde_json::from_value(params)
+                    .map_err(|error| format!("invalid spot light: {error}"))?;
+                let res = apply_scene_command(&mut app.world, SceneCommand::SpawnSpotLight(spawn))
+                    .map_err(|error| error.to_string())?;
+                serde_json::to_value(res).map_err(|error| error.to_string())
+            }
+            "scene.set_spot_light" => {
+                let update: SetSpotLightArgs = serde_json::from_value(params)
+                    .map_err(|error| format!("invalid spot light: {error}"))?;
+                let res = apply_scene_command(&mut app.world, SceneCommand::SetSpotLight(update))
+                    .map_err(|error| error.to_string())?;
+                serde_json::to_value(res).map_err(|error| error.to_string())
             }
             "scene.update" => {
                 let upd: UpdateEntityArgs = serde_json::from_value(params)
@@ -615,6 +630,42 @@ mod tests {
     }
 
     #[test]
+    fn rpc_spawns_and_changes_a_spot_light() {
+        let mut app = App::new();
+        let mut rpc = dispatcher();
+        let mut light = json!({
+            "color": {"r": 1.0, "g": 0.5, "b": 0.25, "a": 1.0},
+            "intensity": 8.0, "range": 6.0,
+            "inner_angle": 0.25, "outer_angle": 0.5, "shadows": false
+        });
+        let result = rpc
+            .dispatch(
+                &mut app,
+                "scene.spawn_spot_light",
+                json!({
+                    "name": "Lamp", "position": [0.0, 3.0, 0.0],
+                    "rotation": [-std::f32::consts::FRAC_PI_2, 0.0, 0.0], "light": light
+                }),
+            )
+            .unwrap();
+        let id = result["id"].as_u64().unwrap();
+        light["range"] = json!(8.0);
+        rpc.dispatch(
+            &mut app,
+            "scene.set_spot_light",
+            json!({"id": id, "light": light}),
+        )
+        .unwrap();
+
+        let list = rpc.dispatch(&mut app, "scene.list", json!({})).unwrap();
+        assert_eq!(list["entities"][0]["spot_light"], light);
+        assert_eq!(
+            list["entities"][0]["transform3d"]["position"],
+            json!([0.0, 3.0, 0.0])
+        );
+    }
+
+    #[test]
     fn graphics_settings_can_be_changed_and_read_while_the_game_runs() {
         let mut app = App::new();
         let mut rpc = dispatcher();
@@ -648,6 +699,36 @@ mod tests {
                 .unwrap(),
             changed
         );
+    }
+
+    #[test]
+    fn rpc_bounds_spot_angles_when_spawning_and_updating() {
+        let mut app = App::new();
+        let mut rpc = dispatcher();
+        let mut light = json!({
+            "color": {"r": 1.0, "g": 1.0, "b": 1.0, "a": 1.0},
+            "intensity": 8.0, "range": 6.0,
+            "inner_angle": 0.6, "outer_angle": 0.4, "shadows": false
+        });
+        let result = rpc
+            .dispatch(&mut app, "scene.spawn_spot_light", json!({"light": light}))
+            .unwrap();
+        let id = result["id"].as_u64().unwrap();
+        let list = rpc.dispatch(&mut app, "scene.list", json!({})).unwrap();
+        let spot = &list["entities"][0]["spot_light"];
+        assert_eq!(spot["inner_angle"], spot["outer_angle"]);
+        light["inner_angle"] = json!(-0.1);
+        light["outer_angle"] = json!(-0.2);
+        rpc.dispatch(
+            &mut app,
+            "scene.set_spot_light",
+            json!({"id": id, "light": light}),
+        )
+        .unwrap();
+        let list = rpc.dispatch(&mut app, "scene.list", json!({})).unwrap();
+        let spot = &list["entities"][0]["spot_light"];
+        assert_eq!(spot["inner_angle"], 0.0);
+        assert_eq!(spot["outer_angle"], 0.0);
     }
 
     #[test]
