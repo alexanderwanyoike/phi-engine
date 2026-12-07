@@ -8,8 +8,8 @@ use phi_core::App;
 use phi_input::{InputMap, InputPlugin};
 use phi_render::{DisplaySettings, GraphicsSettings, RenderPlugin, RenderSettings};
 use phi_scene::{
-    load_scene_into_world, PostProcessSettings, SceneDocument, SceneLibrary, SceneLoadError,
-    ScenePlugin,
+    check_scene_file, load_scene_into_world, PostProcessSettings, SceneDocument, SceneFileError,
+    SceneLibrary, SceneLoadError, ScenePlugin,
 };
 use phi_script::{ScriptPlugin, ScriptSource};
 use phi_ui::{UiFontError, UiFonts, UiPlugin};
@@ -43,6 +43,10 @@ pub enum ProjectError {
     Scene(#[from] SceneLoadError),
     #[error("the project has no scene file {0}")]
     MissingScene(String),
+    #[error(transparent)]
+    SceneFile(#[from] SceneFileError),
+    #[error("the entry scene in phi.toml is not valid: {0}")]
+    EntryScene(#[source] SceneFileError),
     #[error("the project has no font file {0}, which phi.toml lists")]
     MissingFont(String),
     #[cfg(feature = "live_tools")]
@@ -75,7 +79,7 @@ pub struct ProjectMeta {
 }
 
 fn default_entry_scene() -> String {
-    "scenes/main.scene.json".to_string()
+    "scenes/main.scn".to_string()
 }
 
 fn default_scripts_entry() -> String {
@@ -268,10 +272,12 @@ impl LoadedProject {
 }
 
 pub(crate) fn parse_manifest(text: &str) -> Result<ProjectManifest, ProjectError> {
-    toml::from_str(text).map_err(|source| ProjectError::Toml {
+    let manifest: ProjectManifest = toml::from_str(text).map_err(|source| ProjectError::Toml {
         path: PathBuf::from(MANIFEST_FILE),
         source,
-    })
+    })?;
+    check_scene_file(&manifest.project.entry_scene).map_err(ProjectError::EntryScene)?;
+    Ok(manifest)
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
@@ -284,6 +290,17 @@ mod tests {
         let manifest = parse_manifest("[project]\nname = 'Test'\n[web]\nmax_gzip_kb = 2000\n")
             .expect("the removed web setting does not affect game loading");
         assert_eq!(manifest.project.name, "Test");
+    }
+
+    #[test]
+    fn the_input_plugin_is_first_so_each_fixed_step_starts_with_the_input_step() {
+        let project = LoadedProject::load(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden"),
+        )
+        .unwrap();
+        let app = project.build_app(true).unwrap();
+        // The systems of a stage run in the order that the plugins add them.
+        assert_eq!(app.registered_plugins().first(), Some(&"phi_input"));
     }
 
     #[test]

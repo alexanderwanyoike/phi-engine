@@ -5,7 +5,7 @@
 
 A minimal, plugin-based **2D and 3D game engine** written in **Rust** targeting **Windows, macOS, Linux, and WebAssembly**.
 
-Game projects live in clean directories (`phi.toml`, `scenes/*.scene.json`, and object-oriented TypeScript `Component` classes) and run directly through the unified `phi` CLI with zero Rust boilerplate.
+Game projects live in clean directories (`phi.toml`, `scenes/*.scn`, and object-oriented TypeScript `Component` classes) and run directly through the unified `phi` CLI with zero Rust boilerplate.
 
 ![A Gloom beside the warden in Lampwarden, a game made with Phi](site/public/lampwarden/chase.webp)
 
@@ -43,7 +43,7 @@ Every game is a plain project directory with no Rust crate required:
 examples/crystal_runner_3d/
 ├── phi.toml                      # Window, HDR post-processing, and data-driven InputMap
 ├── scenes/
-│   └── main.scene.json           # Declarative entities, transforms, sprites/meshes, lights, scripts
+│   └── main.scn                  # Declarative entities, transforms, sprites/meshes, lights, scripts
 └── scripts/
     ├── index.ts                  # Registers Component classes
     ├── HoverCraftController.ts   # onStart / onFixedUpdate / onUpdate / onDestroy
@@ -78,7 +78,7 @@ phi-engine/
 ├── sdk/                  # TypeScript SDK modules: scene, math, game, input, audio and render
 ├── crates/
 │   ├── phi_core/         # Non-plugin ECS kernel, resources, events, deterministic stages, Plugin trait
-│   ├── phi_scene/        # Declarative 2D/3D .scene.json loader/exporter + unified SceneCommand bus
+│   ├── phi_scene/        # Declarative 2D/3D .scn loader/exporter + unified SceneCommand bus
 │   ├── phi_input/        # Raw keyboard/mouse/gamepad state + data-driven InputMap actions & axes
 │   ├── phi_audio/        # Procedural synth SFX over rodio with headless fallback
 │   ├── phi_render/       # Backend-independent frame description and renderer interface

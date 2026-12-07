@@ -1,2 +1,4 @@
+*.scn linguist-language=JSON
+*.pfb linguist-language=JSON
 # phi makes this file, so GitHub hides its diff.
 phi-names.d.ts linguist-generated=true

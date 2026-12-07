@@ -59,7 +59,7 @@ mod tests {
     use std::time::{Duration, SystemTime};
 
     use super::*;
-    use crate::scene_files::SCENE_SUFFIX;
+    const SCENE_SUFFIX: &str = ".scn";
 
     /// A new project folder with a phi.toml and empty scene files at the given paths.
     fn project(test: &str, manifest: &str, scenes: &[&str]) -> PathBuf {

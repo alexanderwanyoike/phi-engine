@@ -11,8 +11,8 @@ use phi_engine::{LoadedProject, ProjectError};
 use phi_scene::export_scene;
 use phi_script::{ScriptRuntime, ScriptSource};
 
-const ENTRY_SCENE: &str = "scenes/title.scene.json";
-const GAME_SCENE: &str = "scenes/main.scene.json";
+const ENTRY_SCENE: &str = "scenes/title.scn";
+const GAME_SCENE: &str = "scenes/main.scn";
 
 fn lampwarden() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden")
