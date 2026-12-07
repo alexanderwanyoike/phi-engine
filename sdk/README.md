@@ -53,6 +53,8 @@ An entity in a scene uses the component by its name. The `props` set the public 
 "scripts": [{ "component": "Spinner", "props": { "speed": 3 } }]
 ```
 
+Read the entity tree with `this.entity.parent`, `this.entity.children` and `this.entity.findChild(name)`.
+
 ## Learn more
 
 - [Website](https://alexanderwanyoike.github.io/phi-engine/)
