@@ -17,6 +17,7 @@ use serde_json::{Map, Value};
 use crate::command_error::CommandError;
 use crate::quit_control::QuitControl;
 use crate::scene_change::SceneChange;
+use crate::script_phase::ScriptPhase;
 use crate::script_ui::ScriptUi;
 use crate::ui_command_error::UiCommandError;
 use crate::wire_ui_create::WireUiCreate;
@@ -142,7 +143,7 @@ pub struct WireEntity<'a> {
 
 #[derive(Debug, Serialize)]
 pub struct StepPayload<'a> {
-    pub phase: &'static str,
+    pub phase: ScriptPhase,
     pub dt: f32,
     pub fixed_dt: f32,
     pub elapsed: f64,

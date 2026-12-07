@@ -1,5 +1,3 @@
-use std::path::Path;
-
 use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -15,12 +13,6 @@ use crate::{ancestors, despawn_tree, Environment, SpotLight};
 
 #[derive(Debug, Error)]
 pub enum SceneLoadError {
-    #[error("failed to read scene file {path}: {source}")]
-    Io {
-        path: std::path::PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
     #[error("failed to parse scene JSON {path}: {source}")]
     Json {
         path: std::path::PathBuf,
@@ -29,7 +21,7 @@ pub enum SceneLoadError {
     },
 }
 
-/// Serializable entity definition used both for `.scene.json` files and RPC/MCP inspection.
+/// Serializable entity definition used both for `.scn` files and RPC/MCP inspection.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EntitySnapshot {
     #[serde(default)]
@@ -54,7 +46,8 @@ pub struct EntitySnapshot {
     pub scripts: Vec<ScriptAttachment>,
 }
 
-/// Full text-first scene document (`.scene.json`) — loadable at startup and exportable live.
+/// A full scene document, as in a `.scn` file. Phi loads it at the start, and RPC can export it
+/// while the game runs.
 /// With `remote = "Self"`, serde makes the derived code as inherent functions, so that the
 /// trait impls below can read each scene through the upgrade first.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -199,16 +192,4 @@ pub fn load_scene_into_world(world: &mut World, doc: &SceneDocument) -> Vec<Enti
         spawned.push(entity);
     }
     spawned
-}
-
-pub fn load_scene_from_file(world: &mut World, path: &Path) -> Result<Vec<Entity>, SceneLoadError> {
-    let raw = std::fs::read_to_string(path).map_err(|source| SceneLoadError::Io {
-        path: path.to_path_buf(),
-        source,
-    })?;
-    let doc: SceneDocument = serde_json::from_str(&raw).map_err(|source| SceneLoadError::Json {
-        path: path.to_path_buf(),
-        source,
-    })?;
-    Ok(load_scene_into_world(world, &doc))
 }
