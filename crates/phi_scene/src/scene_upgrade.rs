@@ -90,7 +90,7 @@ mod tests {
                     serde_json::json!({"half_height": 8.0}),
                     "version {version}, grid enabled {enabled}"
                 );
-                assert_eq!(scene["version"], 3);
+                assert_eq!(scene["version"], SCENE_VERSION);
             }
         }
     }
