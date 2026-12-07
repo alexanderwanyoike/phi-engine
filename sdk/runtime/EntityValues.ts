@@ -58,9 +58,10 @@ export class EntityValues {
     this.read(t.x);
     this.read(t.y);
     this.read(t.z);
-    this.read(t.rotX);
-    this.read(t.rotY);
-    this.read(t.rotZ);
+    this.read(t.rotation.x);
+    this.read(t.rotation.y);
+    this.read(t.rotation.z);
+    this.read(t.rotation.w);
     this.read(t.scaleX);
     this.read(t.scaleY);
     this.read(t.scaleZ);
