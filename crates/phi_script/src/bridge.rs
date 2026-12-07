@@ -538,7 +538,7 @@ fn apply_transform3d(
         entity,
         Transform3D {
             position: Vec3::new(t.x, t.y, t.z),
-            rotation: *rotation.as_ref().unwrap_or(&old_rotation),
+            rotation: rotation.as_ref().copied().unwrap_or(old_rotation),
             scale: Vec3::new(t.scale_x, t.scale_y, t.scale_z),
         },
     );
