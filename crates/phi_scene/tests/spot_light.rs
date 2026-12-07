@@ -52,3 +52,52 @@ fn a_scene_with_reversed_spot_angles_loads_a_hard_edge() {
     assert_eq!(spot.inner_angle, 0.4);
     assert_eq!(spot.outer_angle, 0.4);
 }
+
+#[test]
+fn a_child_spot_light_survives_a_version_4_scene_load_and_export() {
+    use phi_scene::{snapshot_entities, ChildOf, SpotLight};
+
+    let spot = json!({
+        "color": {"r": 1.0, "g": 0.5, "b": 0.25, "a": 1.0},
+        "intensity": 8.0,
+        "range": 6.0,
+        "inner_angle": 0.25,
+        "outer_angle": 0.5,
+        "shadows": true
+    });
+    let entities = json!([{
+        "name": "Parent",
+        "children": [{
+            "name": "Lamp",
+            "spot_light": spot
+        }]
+    }]);
+    let scene: SceneDocument = serde_json::from_value(json!({
+        "version": 4,
+        "entities": entities
+    }))
+    .unwrap();
+
+    let mut world = World::new();
+    let spawned = load_scene_into_world(&mut world, &scene);
+    assert_eq!(spawned.len(), 2);
+    assert_eq!(
+        world.get_component::<ChildOf>(spawned[1]).unwrap().parent(),
+        spawned[0]
+    );
+    let light = world.get_component::<SpotLight>(spawned[1]).unwrap();
+    assert_eq!(serde_json::to_value(light).unwrap(), spot);
+
+    let exported = serde_json::to_value(export_scene(&world)).unwrap();
+    assert_eq!(exported["version"], 4);
+    assert_eq!(exported["entities"], entities);
+
+    let listing = serde_json::to_value(snapshot_entities(&world)).unwrap();
+    let child = listing
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entity| entity["id"] == spawned[1].to_u64())
+        .unwrap();
+    assert_eq!(child["spot_light"], spot);
+}
