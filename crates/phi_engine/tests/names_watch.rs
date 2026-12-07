@@ -70,6 +70,28 @@ fn the_load_writes_the_names_file() {
 }
 
 #[test]
+fn a_save_between_load_and_watch_updates_the_names_and_scene_watch() {
+    let project = project("startup_save");
+    let loaded = LoadedProject::load(&project).expect("the project loads");
+    fs::create_dir_all(project.join("new")).expect("the new scene folder");
+    fs::write(project.join("new/main.scn"), SCENE).expect("the new entry scene");
+    fs::write(
+        project.join(MANIFEST_FILE),
+        MANIFEST.replace("scenes/main.scn", "new/main.scn"),
+    )
+    .expect("an editor save before the watch starts");
+
+    let mut app = loaded.build_app(true).expect("the loaded scene starts");
+    app.startup();
+    let text = names(&project);
+    assert!(text.contains("new/main.scn"), "{text}");
+    assert!(!text.contains("scenes/main.scn"), "{text}");
+
+    fs::write(project.join("new/second.scn"), SCENE).expect("another scene");
+    wait_for_names(&mut app, &project, "new/second.scn");
+}
+
+#[test]
 fn the_running_game_writes_the_names_file_again_after_a_change() {
     let project = project("change");
     write_names_file(&project).expect("the first names file");
