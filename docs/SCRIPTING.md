@@ -462,4 +462,4 @@ export class TonePicker extends Component {
 }
 ```
 
-The choices are `aces` (the default), `pbr_neutral` and `tony_mc_mapface`. Other post-process settings stay unchanged.
+The choices are `aces` (the default), `pbr_neutral` and `tony_mc_mapface`. The call throws an error for any other choice. Other post-process settings stay unchanged.
