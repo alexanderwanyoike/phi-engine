@@ -1,0 +1,67 @@
+//! Tests that a fixed turned parent and child give the stated `f32` bits. The browser test of
+//! the web build checks the same bits, so the desktop and the browser agree.
+
+use glam::{EulerRot, Vec3};
+use phi_core::{Quat, Transform3D, World};
+use phi_scene::{propagate_transforms, set_parent, GlobalTransform3D, KeepTransform};
+
+fn parent_rotation() -> Quat {
+    Quat::from_euler(EulerRot::YXZ, 0.7, 0.3, -0.2)
+}
+
+fn child_rotation() -> Quat {
+    Quat::from_euler(EulerRot::YXZ, -0.4, 1.1, 0.25)
+}
+
+#[test]
+fn a_turned_parent_and_child_give_the_stated_world_transform_bits() {
+    let mut world = World::new();
+    let parent = world.spawn();
+    world.insert_component(
+        parent,
+        Transform3D::from_xyz(1.0, 2.0, 3.0)
+            .with_rotation(parent_rotation())
+            .with_scale(Vec3::new(2.0, 1.0, 0.5)),
+    );
+    let child = world.spawn();
+    world.insert_component(
+        child,
+        Transform3D::from_xyz(0.5, -1.0, 2.0)
+            .with_rotation(child_rotation())
+            .with_scale(Vec3::new(1.0, 3.0, 1.0)),
+    );
+    set_parent(&mut world, child, Some(parent), KeepTransform::Local).unwrap();
+
+    propagate_transforms(&mut world);
+
+    let global = world.get_component::<GlobalTransform3D>(child).unwrap();
+    assert_eq!(
+        global.0.to_cols_array().map(f32::to_bits),
+        [
+            0x3fae_b0f7,
+            0xbe92_de64,
+            0xbf5e_4ed5,
+            0xbfa8_a6bc,
+            0x3fc8_9590,
+            0x404b_6d09,
+            0xbed9_6490,
+            0xbf54_40cb,
+            0x3e9d_cb46,
+            0x3ffe_8d2c,
+            0x3f14_1164,
+            0x403d_7ed6,
+        ]
+    );
+}
+
+/// The SSE2 code of glam adds the terms of a quaternion product in another order than the
+/// scalar code that WebAssembly runs, so this product has other bits without `scalar-math`.
+#[test]
+fn the_parent_rotation_times_the_child_rotation_gives_the_bits_of_the_scalar_code() {
+    let product = parent_rotation() * child_rotation();
+
+    assert_eq!(
+        product.to_array().map(f32::to_bits),
+        [0x3f12_d542, 0xbc96_4aa0, 0xbdfb_0197, 0x3f4f_4a81]
+    );
+}
