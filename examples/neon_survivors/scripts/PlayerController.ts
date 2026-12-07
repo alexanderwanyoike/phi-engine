@@ -34,7 +34,7 @@ export class PlayerController extends Component {
 
   private dashTimer = 0;
 
-  private dashDir = Vector2.RIGHT;
+  private dashDir = Vector2.Right;
 
   private camX = 0;
 
