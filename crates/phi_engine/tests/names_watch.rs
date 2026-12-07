@@ -3,10 +3,15 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use phi_core::App;
 use phi_engine::{write_names_file, LoadedProject, MANIFEST_FILE, NAMES_FILE};
+use tracing::{Event, Level, Subscriber};
+use tracing_subscriber::layer::{Context, SubscriberExt};
+use tracing_subscriber::Layer;
 
 const FRAME: f32 = 1.0 / 60.0;
 const MANIFEST: &str = "[project]\nname = \"Names\"\nentry_scene = \"scenes/main.scn\"\nscripts_entry = \"scripts/index.ts\"\n";
@@ -116,6 +121,29 @@ fn the_running_game_writes_the_names_file_again_after_a_change() {
 }
 
 #[test]
+fn an_unavailable_font_does_not_block_a_name_change() {
+    let project = project("missing_font");
+    let mut app = start(&project);
+    fs::write(
+        project.join(MANIFEST_FILE),
+        format!("{MANIFEST}\n[ui]\nfonts = [\"missing.ttf\"]\n[input.actions]\ndash = []\n"),
+    )
+    .expect("an action and a font that is not ready");
+    wait_for_names(&mut app, &project, "dash");
+}
+
+struct NamesWarnings(Arc<AtomicUsize>);
+
+impl<S: Subscriber> Layer<S> for NamesWarnings {
+    fn on_event(&self, event: &Event<'_>, _context: Context<'_, S>) {
+        let meta = event.metadata();
+        if meta.level() == &Level::WARN && meta.target() == "phi_engine::names_file" {
+            self.0.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+}
+
+#[test]
 fn a_broken_phi_toml_keeps_the_old_names_file() {
     let project = project("broken");
     write_names_file(&project).expect("the first names file");
@@ -123,13 +151,25 @@ fn a_broken_phi_toml_keeps_the_old_names_file() {
     let old = names(&project);
 
     let manifest = project.join(MANIFEST_FILE);
-    fs::write(&manifest, "[project\nname = ").expect("a broken phi.toml");
-    let deadline = Instant::now() + Duration::from_millis(250);
-    while Instant::now() < deadline {
-        app.step_frames(1, FRAME);
+    let warnings = Arc::new(AtomicUsize::new(0));
+    let subscriber = tracing_subscriber::registry().with(NamesWarnings(warnings.clone()));
+    tracing::subscriber::with_default(subscriber, || {
+        fs::write(&manifest, "[project\nname = ").expect("a broken phi.toml");
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while warnings.load(Ordering::Relaxed) == 0 {
+            app.step_frames(1, FRAME);
+            assert!(Instant::now() < deadline, "the watcher did not warn");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        fs::write(project.join("scenes/another.scn"), SCENE).expect("a scene save");
+        let deadline = Instant::now() + Duration::from_millis(250);
+        while Instant::now() < deadline {
+            app.step_frames(1, FRAME);
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(warnings.load(Ordering::Relaxed), 1);
         assert_eq!(names(&project), old);
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    });
 
     fs::create_dir_all(project.join("new/scenes")).expect("the new scene folder");
     fs::write(project.join("new/scenes/entry.scn"), SCENE).expect("the new entry scene");
