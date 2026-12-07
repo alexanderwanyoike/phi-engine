@@ -261,3 +261,110 @@ fn the_scene_plugin_propagates_after_the_update_stage() {
         Vec3::new(1.0, 1.0, 0.0).into()
     );
 }
+
+fn world_3d_now(world: &World, entity: Entity) -> Affine3A {
+    world_transform_3d(world, entity).unwrap().0
+}
+
+#[test]
+fn a_3d_reparent_that_keeps_the_world_transform_changes_the_local_transform() {
+    let mut world = World::new();
+    let old_parent = spawn_3d(
+        &mut world,
+        Transform3D::from_xyz(5.0, 0.0, 0.0)
+            .with_rotation(Quat::from_rotation_y(0.6))
+            .with_uniform_scale(1.5),
+    );
+    let new_parent = spawn_3d(
+        &mut world,
+        Transform3D::from_xyz(1.0, 2.0, 3.0)
+            .with_rotation(Quat::from_rotation_z(FRAC_PI_2))
+            .with_uniform_scale(2.0),
+    );
+    let child = spawn_3d(
+        &mut world,
+        Transform3D::from_xyz(0.5, -1.0, 2.0)
+            .with_rotation(Quat::from_rotation_x(0.3))
+            .with_scale(Vec3::new(1.0, 3.0, 1.0)),
+    );
+    attach(&mut world, child, old_parent);
+    let before = world_3d_now(&world, child);
+
+    set_parent(&mut world, child, Some(new_parent), KeepTransform::World).unwrap();
+    propagate_transforms(&mut world);
+
+    assert!(global_3d(&world, child).abs_diff_eq(before, EPSILON));
+    let local = world.get_component::<Transform3D>(child).unwrap();
+    assert!(local
+        .scale
+        .abs_diff_eq(Vec3::new(0.75, 2.25, 0.75), EPSILON));
+}
+
+#[test]
+fn a_2d_reparent_that_keeps_the_world_transform_changes_the_local_transform() {
+    let mut world = World::new();
+    let old_parent = spawn_2d(
+        &mut world,
+        Transform2D::from_xy(5.0, 0.0)
+            .with_rotation(0.6)
+            .with_scale(1.5, 1.5)
+            .with_z(1.0),
+    );
+    let new_parent = spawn_2d(
+        &mut world,
+        Transform2D::from_xy(1.0, 2.0)
+            .with_rotation(FRAC_PI_2)
+            .with_scale(2.0, 2.0)
+            .with_z(-1.0),
+    );
+    let child = spawn_2d(
+        &mut world,
+        Transform2D::from_xy(0.5, -1.0)
+            .with_rotation(0.3)
+            .with_scale(1.0, 3.0)
+            .with_z(2.0),
+    );
+    attach(&mut world, child, old_parent);
+    let before = world_transform_2d(&world, child).unwrap();
+
+    set_parent(&mut world, child, Some(new_parent), KeepTransform::World).unwrap();
+    propagate_transforms(&mut world);
+
+    let after = global_2d(&world, child);
+    assert!(after.affine.abs_diff_eq(before.affine, EPSILON));
+    assert_eq!(after.z, 3.0);
+    assert_eq!(world.get_component::<Transform2D>(child).unwrap().z, 4.0);
+}
+
+#[test]
+fn a_child_that_becomes_a_root_and_keeps_its_world_transform_gets_it_as_its_local_transform() {
+    let mut world = World::new();
+    let parent = spawn_3d(&mut world, turned_scaled_parent_3d());
+    let child = spawn_3d(&mut world, Transform3D::from_xyz(1.0, 0.0, 0.0));
+    attach(&mut world, child, parent);
+    let before = world_3d_now(&world, child);
+
+    set_parent(&mut world, child, None, KeepTransform::World).unwrap();
+
+    let local = world.get_component::<Transform3D>(child).unwrap();
+    assert!(local
+        .position
+        .abs_diff_eq(Vec3::new(1.0, 4.0, 3.0), EPSILON));
+    assert!(world_3d_now(&world, child).abs_diff_eq(before, EPSILON));
+}
+
+#[test]
+fn a_reparent_under_a_parent_without_a_transform_keeps_the_world_transform() {
+    let mut world = World::new();
+    let parent = spawn_2d(&mut world, turned_scaled_parent_2d());
+    let group = world.spawn();
+    let child = spawn_2d(&mut world, Transform2D::from_xy(1.0, 0.0).with_z(0.5));
+    attach(&mut world, child, parent);
+    let before = world_transform_2d(&world, child).unwrap();
+
+    set_parent(&mut world, child, Some(group), KeepTransform::World).unwrap();
+
+    let after = world_transform_2d(&world, child).unwrap();
+    assert!(after.affine.abs_diff_eq(before.affine, EPSILON));
+    assert_eq!(after.z, 1.5);
+}
