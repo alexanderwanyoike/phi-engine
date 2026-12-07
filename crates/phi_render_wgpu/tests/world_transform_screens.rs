@@ -208,6 +208,56 @@ fn a_sheared_mesh_uses_its_surface_normal_on_gpu_levels() {
     }
 }
 
+#[test]
+fn a_lit_plane_keeps_its_normal_with_large_and_small_world_scales() {
+    let mut world = World::new();
+    world.insert_resource(Camera3D {
+        position: Vec3::new(0.0, 0.25, 0.0),
+        target: Vec3::ZERO,
+        up: Vec3::Z,
+        near: 0.01,
+        far: 0.8,
+        ..Default::default()
+    });
+    world.insert_resource(DirectionalLight {
+        direction: Vec3::NEG_Y,
+        intensity: 3.0,
+        ..Default::default()
+    });
+    world.insert_resource(PostProcessSettings {
+        bloom_enabled: false,
+        ..Default::default()
+    });
+    mesh(
+        &mut world,
+        Transform3D::default().with_scale(Vec3::new(1.4, 1.0, 1.4)),
+        Mesh3D::new(MeshShape3D::Plane, material(Color::rgb(0.5, 0.5, 0.5))),
+    );
+    let reference = FrameDesc::extract(&world);
+    let level = RenderLevel::Standard;
+    let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+    assert_eq!(renderer.caps().level, level);
+    for (name, span, height) in [
+        ("large-uniform-plane", 1e10, 1e10),
+        ("small-uniform-plane", 1e-12, 1e-12),
+        ("wide-plane", 2.0_f32.powi(64), 1.0),
+        ("tall-plane-axis", 1.0, 1e12),
+    ] {
+        let mut scaled = reference.clone();
+        scaled.meshes[0].transform.x_axis *= span;
+        scaled.meshes[0].transform.y_axis *= height;
+        scaled.meshes[0].transform.z_axis *= span;
+        scaled.camera_3d.position *= span;
+        scaled.camera_3d.near *= span;
+        scaled.camera_3d.far *= span;
+        // Scaling the camera and the plane by the same span keeps its projection fixed.
+        let scenes = [(name, (scaled, reference.clone()))];
+        compare(level, &scenes, |frame| {
+            renderer.render_to_rgba8(frame, None).unwrap()
+        });
+    }
+}
+
 fn compare(
     level: RenderLevel,
     scenes: &[(&str, (FrameDesc, FrameDesc))],
