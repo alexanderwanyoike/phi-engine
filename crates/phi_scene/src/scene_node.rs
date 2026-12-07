@@ -9,7 +9,7 @@ use crate::{EntityNode, PrefabInstanceNode};
 #[derive(Debug, Clone, Serialize)]
 #[serde(untagged)]
 pub enum SceneNode {
-    Entity(Box<EntityNode>),
+    Entity(EntityNode),
     Prefab(PrefabInstanceNode),
 }
 
@@ -30,7 +30,6 @@ impl SceneNode {
             .try_map_children(|index, child| {
                 Self::read_json(child, &field_path(path, &format!("children[{index}]")))
             })
-            .map(Box::new)
             .map(Self::Entity)
     }
 
@@ -42,7 +41,6 @@ impl SceneNode {
         let entity: EntityNode<Box<RawValue>> = read_at(&mut json, path)?;
         entity.try_map_children(|index, child| {
             Self::read_prefab_entity(&child, &field_path(path, &format!("children[{index}]")))
-                .map(Box::new)
                 .map(Self::Entity)
         })
     }
@@ -56,7 +54,7 @@ impl<'de> Deserialize<'de> for SceneNode {
 
 impl From<EntityNode> for SceneNode {
     fn from(entity: EntityNode) -> Self {
-        Self::Entity(Box::new(entity))
+        Self::Entity(entity)
     }
 }
 

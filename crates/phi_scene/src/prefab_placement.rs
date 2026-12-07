@@ -3,7 +3,7 @@ use thiserror::Error;
 
 use crate::{
     set_parent, KeepTransform, PrefabDocument, PrefabInstance, PrefabInstanceNode, PrefabLibrary,
-    PrefabLibraryError, ProjectPath, ScriptComponents,
+    PrefabLibraryError, ProjectPath, SceneError, ScriptComponents,
 };
 
 #[derive(Debug, Error)]
@@ -29,9 +29,9 @@ pub fn spawn_prefab(
     library: &PrefabLibrary,
     instance: &PrefabInstanceNode,
     parent: Option<Entity>,
-) -> Result<Entity, PrefabPlacementError> {
+) -> Result<Entity, SceneError> {
     if let Some(parent) = parent.filter(|&parent| !world.is_alive(parent)) {
-        return Err(PrefabPlacementError::MissingParent(parent.to_u64()));
+        return Err(PrefabPlacementError::MissingParent(parent.to_u64()).into());
     }
     let (path, prefab) = resolve_prefab(library, instance)?;
     Ok(spawn_resolved_prefab(world, path, prefab, instance, parent)[0])
