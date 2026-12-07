@@ -100,7 +100,7 @@ fn spot_lights(world: &World, transform: TransformLookup<GlobalTransform3D>) -> 
         .into_iter()
         .filter_map(|(entity, light)| {
             let GlobalTransform3D(affine) = transform(world, entity)?;
-            // Scaling the light itself changes neither its range nor its aim.
+            // The cone and its range are properties of the light, independent of its own scale.
             let forward = world.get_component::<Transform3D>(entity)?.rotation * Vec3::NEG_Z;
             let direction = ancestors(world, entity)
                 .next()
