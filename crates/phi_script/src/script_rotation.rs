@@ -20,3 +20,32 @@ pub(crate) fn script_rotation(id: i64, rotation: [f32; 4]) -> Result<Quat, Rotat
         .map(Quat::from_vec4)
         .ok_or(RotationError { id, rotation })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_finite_rotation_with_a_length_too_large_for_f32_is_normalized() {
+        let rotation = script_rotation(1, [3e38, 3e38, 0.0, 0.0]).unwrap();
+        let half = std::f32::consts::FRAC_1_SQRT_2;
+        assert!(rotation.abs_diff_eq(Quat::from_xyzw(half, half, 0.0, 0.0), 1e-6));
+    }
+
+    #[test]
+    fn a_zero_or_infinite_rotation_is_refused() {
+        for rotation in [
+            [0.0; 4],
+            [f32::INFINITY, 0.0, 0.0, 1.0],
+            [f32::NAN, 0.0, 0.0, 1.0],
+        ] {
+            let error = script_rotation(7, rotation).unwrap_err();
+            assert!(
+                error
+                    .to_string()
+                    .contains("a rotation must be finite and not zero"),
+                "{error}"
+            );
+        }
+    }
+}
