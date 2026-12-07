@@ -1,7 +1,8 @@
-use phi_core::{Name, Tag, Transform2D, Transform3D, World};
+use phi_core::{Transform2D, Transform3D, World};
 use serde::Serialize;
 
-use crate::components::{Mesh3D, PointLight, ScriptAttachment, ScriptComponents, Sprite2D};
+use crate::components::{Mesh3D, PointLight, ScriptAttachment, Sprite2D};
+use crate::EntityNode;
 
 /// One entity of the RPC listing. Scene files use `EntityNode`.
 #[derive(Debug, Clone, Serialize)]
@@ -26,23 +27,22 @@ pub struct EntitySnapshot {
 }
 
 pub fn snapshot_entities(world: &World) -> Vec<EntitySnapshot> {
-    let mut list = Vec::new();
-    for entity in world.entities() {
-        let scripts = world
-            .get_component::<ScriptComponents>(entity)
-            .map(|s| s.0.clone())
-            .unwrap_or_default();
-        list.push(EntitySnapshot {
-            id: entity.to_u64(),
-            name: world.get_component::<Name>(entity).map(|n| n.0.clone()),
-            tag: world.get_component::<Tag>(entity).map(|t| t.0.clone()),
-            transform2d: world.get_component::<Transform2D>(entity).copied(),
-            sprite2d: world.get_component::<Sprite2D>(entity).copied(),
-            transform3d: world.get_component::<Transform3D>(entity).copied(),
-            mesh3d: world.get_component::<Mesh3D>(entity).copied(),
-            point_light: world.get_component::<PointLight>(entity).copied(),
-            scripts,
-        });
-    }
-    list
+    world
+        .entities()
+        .into_iter()
+        .map(|entity| {
+            let node = EntityNode::from_entity(world, entity);
+            EntitySnapshot {
+                id: entity.to_u64(),
+                name: node.name,
+                tag: node.tag,
+                transform2d: node.transform2d,
+                sprite2d: node.sprite2d,
+                transform3d: node.transform3d,
+                mesh3d: node.mesh3d,
+                point_light: node.point_light,
+                scripts: node.scripts,
+            }
+        })
+        .collect()
 }

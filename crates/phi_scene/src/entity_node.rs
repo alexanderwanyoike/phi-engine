@@ -42,6 +42,14 @@ impl EntityNode {
             .map(|&child| Self::from_tree(world, child))
             .collect();
         Self {
+            children,
+            ..Self::from_entity(world, entity)
+        }
+    }
+
+    /// The node of the components of `entity`, without its children.
+    pub(crate) fn from_entity(world: &World, entity: Entity) -> Self {
+        Self {
             name: world.get_component::<Name>(entity).map(|n| n.0.clone()),
             tag: world.get_component::<Tag>(entity).map(|t| t.0.clone()),
             transform2d: world.get_component::<Transform2D>(entity).copied(),
@@ -53,7 +61,7 @@ impl EntityNode {
                 .get_component::<ScriptComponents>(entity)
                 .map(|s| s.0.clone())
                 .unwrap_or_default(),
-            children,
+            children: Vec::new(),
         }
     }
 
