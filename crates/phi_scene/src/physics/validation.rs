@@ -36,15 +36,15 @@ pub(crate) fn validate_physics_shapes(entities: &[EntityNode]) -> Result<(), Sce
                 ));
             }
             if let Some(body) = entity.body {
-                check_finite_fields(
+                check_nonnegative_fields(
                     path,
                     "body",
                     &[
                         ("linear_damping", body.linear_damping),
                         ("angular_damping", body.angular_damping),
-                        ("gravity_scale", body.gravity_scale),
                     ],
                 )?;
+                check_finite(path, "body.gravity_scale", body.gravity_scale)?;
             }
             if let Some(character) = entity.character_body {
                 if entity.body.is_some() {
@@ -61,7 +61,7 @@ pub(crate) fn validate_physics_shapes(entities: &[EntityNode]) -> Result<(), Sce
                         "a character body needs a collider",
                     ));
                 }
-                check_finite_fields(
+                check_nonnegative_fields(
                     path,
                     "character_body",
                     &[
@@ -82,7 +82,7 @@ pub(crate) fn validate_physics_shapes(entities: &[EntityNode]) -> Result<(), Sce
                         "a 3D entity cannot use a 2D collider",
                     ));
                 }
-                check_finite_fields(
+                check_nonnegative_fields(
                     path,
                     "collider2d",
                     &[
@@ -102,7 +102,7 @@ pub(crate) fn validate_physics_shapes(entities: &[EntityNode]) -> Result<(), Sce
                         "a 2D entity cannot use a 3D collider",
                     ));
                 }
-                check_finite_fields(
+                check_nonnegative_fields(
                     path,
                     "collider3d",
                     &[
@@ -119,19 +119,34 @@ pub(crate) fn validate_physics_shapes(entities: &[EntityNode]) -> Result<(), Sce
     )
 }
 
-fn check_finite_fields(
+fn check_nonnegative_fields(
     path: &str,
     component: &str,
     fields: &[(&str, f32)],
 ) -> Result<(), ScenePhysicsError> {
     for &(field, value) in fields {
-        if !value.is_finite() {
+        if !value.is_finite() || value < 0.0 {
             return Err(ScenePhysicsError::new(
                 path,
                 format_args!("{component}.{field}"),
-                "the value must be finite",
+                "the value must be finite and at least zero",
             ));
         }
+    }
+    Ok(())
+}
+
+fn check_finite(
+    path: &str,
+    field: impl std::fmt::Display,
+    value: f32,
+) -> Result<(), ScenePhysicsError> {
+    if !value.is_finite() {
+        return Err(ScenePhysicsError::new(
+            path,
+            field,
+            "the value must be finite",
+        ));
     }
     Ok(())
 }
@@ -142,13 +157,7 @@ fn check_offset<const N: usize>(
     offset: [f32; N],
 ) -> Result<(), ScenePhysicsError> {
     for (axis, value) in offset.into_iter().enumerate() {
-        if !value.is_finite() {
-            return Err(ScenePhysicsError::new(
-                path,
-                format_args!("{component}.offset[{axis}]"),
-                "the value must be finite",
-            ));
-        }
+        check_finite(path, format_args!("{component}.offset[{axis}]"), value)?;
     }
     Ok(())
 }
