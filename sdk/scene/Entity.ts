@@ -103,8 +103,8 @@ export class Entity {
       );
     }
     this.parentEntity = parent;
-    if (parent) {
-      parent.childEntities = Object.freeze([...parent.childEntities, this]);
+    if (this.parentEntity) {
+      this.parentEntity.childEntities = Object.freeze([...this.parentEntity.childEntities, this]);
     }
   }
 
