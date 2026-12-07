@@ -1,0 +1,250 @@
+import type { Euler } from './Euler';
+import { Vector3 } from './Vector3';
+
+type Axis = readonly [number, number, number];
+
+/** glam stops the slerp below this angle, because the sine of the angle is then almost 0. */
+const SLERP_DOT_LIMIT = 1 - 1.1920929e-7;
+
+function cross(a: Axis, b: Axis): Axis {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
+
+/** glam `try_normalize`: null for a vector with no length or with a length that is not finite. */
+function tryNormalize(v: Axis): Axis | null {
+  const length = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+  if (!(length > 0 && Number.isFinite(length))) return null;
+  return [v[0] / length, v[1] / length, v[2] / length];
+}
+
+/** glam `Vec3::any_orthonormal_vector`, from https://graphics.pixar.com/library/OrthonormalB/paper.pdf */
+function anyOrthonormal(v: Axis): Axis {
+  const sign = v[2] >= 0 ? 1 : -1;
+  const a = -1 / (sign + v[2]);
+  const b = v[0] * v[1] * a;
+  return [b, sign + v[1] * v[1] * a, -v[1]];
+}
+
+/**
+ * A 3D rotation as a unit quaternion. A quaternion does not change: each method gives a new one.
+ * Use `Euler` to write or read a rotation as angles.
+ *
+ * ```ts
+ * const turn = Quaternion.fromAxisAngle(Vector3.Up, Math.PI / 2);
+ * const forward = turn.rotate(new Vector3(0, 0, -1));
+ * ```
+ *
+ * The maths of `fromAxisAngle()`, `multiply()`, `slerp()` and `rotate()` is copied from glam 0.29
+ * `Quat`, and `lookRotation()` from Bevy 0.19 `Transform::look_to` (both MIT or Apache-2.0).
+ * `fromEuler()` is copied from three.js `Quaternion.setFromEuler` (MIT). See THIRD_PARTY.md.
+ */
+export class Quaternion {
+  readonly x: number;
+
+  readonly y: number;
+
+  readonly z: number;
+
+  readonly w: number;
+
+  /** The default is the identity, which does not turn. */
+  constructor(x = 0, y = 0, z = 0, w = 1) {
+    this.x = x;
+    this.y = y;
+    this.z = z;
+    this.w = w;
+  }
+
+  static readonly Identity = Object.freeze(new Quaternion());
+
+  /** The rotation of the angles of `euler`, in the order of `euler`. */
+  static fromEuler(euler: Euler): Quaternion {
+    const c1 = Math.cos(euler.x / 2);
+    const c2 = Math.cos(euler.y / 2);
+    const c3 = Math.cos(euler.z / 2);
+    const s1 = Math.sin(euler.x / 2);
+    const s2 = Math.sin(euler.y / 2);
+    const s3 = Math.sin(euler.z / 2);
+    switch (euler.order) {
+      case 'XYZ':
+        return new Quaternion(
+          s1 * c2 * c3 + c1 * s2 * s3,
+          c1 * s2 * c3 - s1 * c2 * s3,
+          c1 * c2 * s3 + s1 * s2 * c3,
+          c1 * c2 * c3 - s1 * s2 * s3,
+        );
+      case 'YXZ':
+        return new Quaternion(
+          s1 * c2 * c3 + c1 * s2 * s3,
+          c1 * s2 * c3 - s1 * c2 * s3,
+          c1 * c2 * s3 - s1 * s2 * c3,
+          c1 * c2 * c3 + s1 * s2 * s3,
+        );
+      case 'ZXY':
+        return new Quaternion(
+          s1 * c2 * c3 - c1 * s2 * s3,
+          c1 * s2 * c3 + s1 * c2 * s3,
+          c1 * c2 * s3 + s1 * s2 * c3,
+          c1 * c2 * c3 - s1 * s2 * s3,
+        );
+      case 'ZYX':
+        return new Quaternion(
+          s1 * c2 * c3 - c1 * s2 * s3,
+          c1 * s2 * c3 + s1 * c2 * s3,
+          c1 * c2 * s3 - s1 * s2 * c3,
+          c1 * c2 * c3 + s1 * s2 * s3,
+        );
+      case 'YZX':
+        return new Quaternion(
+          s1 * c2 * c3 + c1 * s2 * s3,
+          c1 * s2 * c3 + s1 * c2 * s3,
+          c1 * c2 * s3 - s1 * s2 * c3,
+          c1 * c2 * c3 - s1 * s2 * s3,
+        );
+      case 'XZY':
+        return new Quaternion(
+          s1 * c2 * c3 - c1 * s2 * s3,
+          c1 * s2 * c3 - s1 * c2 * s3,
+          c1 * c2 * s3 + s1 * s2 * c3,
+          c1 * c2 * c3 + s1 * s2 * s3,
+        );
+    }
+  }
+
+  /** A turn of `angle` radians around `axis`. The axis needs a length, but not a length of 1. */
+  static fromAxisAngle(axis: Vector3, angle: number): Quaternion {
+    const unit = tryNormalize([axis.x, axis.y, axis.z]);
+    if (!unit) {
+      throw new RangeError(
+        'Quaternion.fromAxisAngle needs an axis with a length, such as Vector3.Up. ' +
+          `It got (${axis.x}, ${axis.y}, ${axis.z}).`,
+      );
+    }
+    const s = Math.sin(angle / 2);
+    return new Quaternion(unit[0] * s, unit[1] * s, unit[2] * s, Math.cos(angle / 2));
+  }
+
+  /**
+   * The rotation that turns -Z to `forward`, with its top to `up`. A `forward` with no length
+   * gives -Z, and an `up` along `forward` gives another up, as Bevy's `Transform::look_to` does.
+   */
+  static lookRotation(forward: Vector3, up: Vector3 = Vector3.Up): Quaternion {
+    const direction = tryNormalize([forward.x, forward.y, forward.z]) ?? [0, 0, -1];
+    const back: Axis = [-direction[0], -direction[1], -direction[2]];
+    const top = tryNormalize([up.x, up.y, up.z]) ?? [0, 1, 0];
+    const right = tryNormalize(cross(top, back)) ?? anyOrthonormal(top);
+    return Quaternion.fromRotationAxes(right, cross(back, right), back);
+  }
+
+  /** glam `Quat::from_rotation_axes`, which is based on DirectXMath `XMQuaternionRotationMatrix`. */
+  private static fromRotationAxes(xAxis: Axis, yAxis: Axis, zAxis: Axis): Quaternion {
+    const [m00, m01, m02] = xAxis;
+    const [m10, m11, m12] = yAxis;
+    const [m20, m21, m22] = zAxis;
+    if (m22 <= 0) {
+      const dif10 = m11 - m00;
+      const omm22 = 1 - m22;
+      if (dif10 <= 0) {
+        const fourXSq = omm22 - dif10;
+        const inv4x = 0.5 / Math.sqrt(fourXSq);
+        return new Quaternion(
+          fourXSq * inv4x,
+          (m01 + m10) * inv4x,
+          (m02 + m20) * inv4x,
+          (m12 - m21) * inv4x,
+        );
+      }
+      const fourYSq = omm22 + dif10;
+      const inv4y = 0.5 / Math.sqrt(fourYSq);
+      return new Quaternion(
+        (m01 + m10) * inv4y,
+        fourYSq * inv4y,
+        (m12 + m21) * inv4y,
+        (m20 - m02) * inv4y,
+      );
+    }
+    const sum10 = m11 + m00;
+    const opm22 = 1 + m22;
+    if (sum10 <= 0) {
+      const fourZSq = opm22 - sum10;
+      const inv4z = 0.5 / Math.sqrt(fourZSq);
+      return new Quaternion(
+        (m02 + m20) * inv4z,
+        (m12 + m21) * inv4z,
+        fourZSq * inv4z,
+        (m01 - m10) * inv4z,
+      );
+    }
+    const fourWSq = opm22 + sum10;
+    const inv4w = 0.5 / Math.sqrt(fourWSq);
+    return new Quaternion(
+      (m12 - m21) * inv4w,
+      (m20 - m02) * inv4w,
+      (m01 - m10) * inv4w,
+      fourWSq * inv4w,
+    );
+  }
+
+  /** The rotation of `other` and then this rotation. */
+  multiply(other: Quaternion): Quaternion {
+    const { x: x0, y: y0, z: z0, w: w0 } = this;
+    const { x: x1, y: y1, z: z1, w: w1 } = other;
+    return new Quaternion(
+      w0 * x1 + x0 * w1 + y0 * z1 - z0 * y1,
+      w0 * y1 - x0 * z1 + y0 * w1 + z0 * x1,
+      w0 * z1 + x0 * y1 - y0 * x1 + z0 * w1,
+      w0 * w1 - x0 * x1 - y0 * y1 - z0 * z1,
+    );
+  }
+
+  /** The rotation at `t` (0 to 1) on the short way from this rotation to `to`. */
+  slerp(to: Quaternion, t: number): Quaternion {
+    let dot = this.x * to.x + this.y * to.y + this.z * to.z + this.w * to.w;
+    // `to` and `-to` are the same rotation. A positive dot gives the short way.
+    const sign = dot < 0 ? -1 : 1;
+    dot *= sign;
+    if (dot > SLERP_DOT_LIMIT) {
+      return this.mix(1 - t, to, t * sign).normalized();
+    }
+    const theta = Math.acos(dot);
+    const thetaSin = Math.sin(theta);
+    return this.mix(
+      Math.sin(theta * (1 - t)) / thetaSin,
+      to,
+      (Math.sin(theta * t) / thetaSin) * sign,
+    );
+  }
+
+  /** `v` turned by this rotation. */
+  rotate(v: Vector3): Vector3 {
+    const { x, y, z, w } = this;
+    const b: Axis = [x, y, z];
+    const b2 = x * x + y * y + z * z;
+    const vDotB2 = (v.x * x + v.y * y + v.z * z) * 2;
+    const c = cross(b, [v.x, v.y, v.z]);
+    const ww = w * w - b2;
+    return new Vector3(
+      v.x * ww + x * vDotB2 + c[0] * w * 2,
+      v.y * ww + y * vDotB2 + c[1] * w * 2,
+      v.z * ww + z * vDotB2 + c[2] * w * 2,
+    );
+  }
+
+  toArray(): [number, number, number, number] {
+    return [this.x, this.y, this.z, this.w];
+  }
+
+  private mix(scale: number, other: Quaternion, otherScale: number): Quaternion {
+    return new Quaternion(
+      this.x * scale + other.x * otherScale,
+      this.y * scale + other.y * otherScale,
+      this.z * scale + other.z * otherScale,
+      this.w * scale + other.w * otherScale,
+    );
+  }
+
+  private normalized(): Quaternion {
+    const length = Math.hypot(this.x, this.y, this.z, this.w);
+    return new Quaternion(this.x / length, this.y / length, this.z / length, this.w / length);
+  }
+}
