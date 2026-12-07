@@ -34,9 +34,10 @@ impl LocalTransform for Transform3D {
             return None;
         }
         let (scale, rotation, position) = relative.to_scale_rotation_translation();
+        // Under a shear the axes are not at right angles, so their quaternion is not unit length.
         Some(Self {
             position,
-            rotation,
+            rotation: rotation.normalize(),
             scale,
         })
     }
