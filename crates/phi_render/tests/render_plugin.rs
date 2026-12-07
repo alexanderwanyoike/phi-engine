@@ -56,10 +56,16 @@ fn removing_a_local_transform_removes_the_sprite_from_the_next_frame() {
     use phi_scene::{set_parent, GlobalTransform2D, KeepTransform, ScenePlugin};
 
     let mut app = App::new();
-    app.add_plugin(ScenePlugin).add_plugin(RenderPlugin);
     let parent = app.world.spawn();
-    app.world
-        .insert_component(parent, Transform2D::from_xy(3.0, 0.0));
+    app.world.insert_component(parent, Transform2D::default());
+    app.add_system(Stage::PostUpdate, move |world| {
+        world
+            .get_component_mut::<Transform2D>(parent)
+            .unwrap()
+            .position
+            .x = 3.0;
+    });
+    app.add_plugin(ScenePlugin).add_plugin(RenderPlugin);
     let sprite = app.world.spawn();
     app.world.insert_component(sprite, Transform2D::default());
     app.world.insert_component(sprite, Sprite2D::default());

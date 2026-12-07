@@ -7,6 +7,7 @@ use crate::{FrameDesc, FrameStatsOverlay};
 /// Adds the extract step, a `PostUpdate` system that writes the `FrameDesc` resource of each
 /// frame. Add it after the plugins whose `PostUpdate` systems change what the frame shows,
 /// such as the interface and scene plugins, so that the frame has their changes.
+/// Register `PostUpdate` systems that write local transforms before `ScenePlugin`.
 pub struct RenderPlugin;
 
 impl Plugin for RenderPlugin {
