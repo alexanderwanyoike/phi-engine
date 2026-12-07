@@ -11,6 +11,17 @@ export class PostProcessService {
   }
 
   set(patch: PostProcessPatch): void {
+    const { tonemap } = patch;
+    if (
+      tonemap !== undefined &&
+      tonemap !== 'aces' &&
+      tonemap !== 'pbr_neutral' &&
+      tonemap !== 'tony_mc_mapface'
+    ) {
+      throw new Error(
+        `PostProcess.set needs a tone map such as pbr_neutral. It got ${String(tonemap)}.`,
+      );
+    }
     this.bus?.setPostProcess(patch);
   }
 }
