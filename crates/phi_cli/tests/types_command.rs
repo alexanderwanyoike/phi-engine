@@ -96,6 +96,32 @@ fn the_check_passes_only_for_a_current_file_and_writes_nothing() {
     assert_eq!(fs::read_to_string(&file).unwrap(), "// old names\n");
 }
 
+#[cfg(unix)]
+#[test]
+fn an_incomplete_write_keeps_the_last_names_file() {
+    let project = project("partial_write");
+    let names = project.join(NAMES_FILE);
+    let previous = "// last good declaration\n";
+    fs::write(&names, previous).expect("the previous declaration");
+    let manifest = project.join("phi.toml");
+    let mut text_with_many_actions = fs::read_to_string(&manifest).expect("phi.toml");
+    for index in 0..100 {
+        text_with_many_actions.push_str(&format!("extra_long_action_name_{index} = []\n"));
+    }
+    fs::write(&manifest, text_with_many_actions).expect("many action names");
+
+    let output = Command::new("sh")
+        .args(["-c", "trap '' XFSZ; ulimit -f 1; exec \"$@\"", "sh"])
+        .args([env!("CARGO_BIN_EXE_phi"), "types"])
+        .current_dir(&project)
+        .output()
+        .expect("phi runs with a file size limit");
+
+    assert_eq!(output.status.code(), Some(1), "{}", text(&output.stderr));
+    assert!(text(&output.stderr).contains(NAMES_FILE), "{output:?}");
+    assert_eq!(fs::read_to_string(names).expect("the names file"), previous);
+}
+
 #[test]
 fn a_javascript_project_gets_no_names_file() {
     let project = project("javascript");
