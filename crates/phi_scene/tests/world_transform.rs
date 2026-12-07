@@ -1,0 +1,263 @@
+//! Tests the world transform of each entity: its parent's world transform times its own.
+
+use std::f32::consts::FRAC_PI_2;
+
+use glam::{Affine2, Affine3A, Vec2, Vec3};
+use phi_core::{App, Entity, Quat, Stage, Transform2D, Transform3D, World};
+use phi_scene::{
+    propagate_transforms, set_parent, world_transform_2d, world_transform_3d, GlobalTransform2D,
+    GlobalTransform3D, KeepTransform, ScenePlugin,
+};
+
+const EPSILON: f32 = 1e-5;
+
+fn spawn_3d(world: &mut World, transform: Transform3D) -> Entity {
+    let entity = world.spawn();
+    world.insert_component(entity, transform);
+    entity
+}
+
+fn spawn_2d(world: &mut World, transform: Transform2D) -> Entity {
+    let entity = world.spawn();
+    world.insert_component(entity, transform);
+    entity
+}
+
+fn attach(world: &mut World, child: Entity, parent: Entity) {
+    set_parent(world, child, Some(parent), KeepTransform::Local).unwrap();
+}
+
+fn global_3d(world: &World, entity: Entity) -> Affine3A {
+    world.get_component::<GlobalTransform3D>(entity).unwrap().0
+}
+
+fn global_2d(world: &World, entity: Entity) -> GlobalTransform2D {
+    *world.get_component::<GlobalTransform2D>(entity).unwrap()
+}
+
+/// A parent at (1, 2, 3), turned 90 degrees about z, with the scale (2, 1, 1).
+fn turned_scaled_parent_3d() -> Transform3D {
+    Transform3D::from_xyz(1.0, 2.0, 3.0)
+        .with_rotation(Quat::from_rotation_z(FRAC_PI_2))
+        .with_scale(Vec3::new(2.0, 1.0, 1.0))
+}
+
+/// A child at (1, 0, 0), turned 90 degrees about z, with the scale (1, 3, 1).
+fn turned_scaled_child_3d() -> Transform3D {
+    Transform3D::from_xyz(1.0, 0.0, 0.0)
+        .with_rotation(Quat::from_rotation_z(FRAC_PI_2))
+        .with_scale(Vec3::new(1.0, 3.0, 1.0))
+}
+
+fn turned_scaled_parent_2d() -> Transform2D {
+    Transform2D::from_xy(1.0, 2.0)
+        .with_rotation(FRAC_PI_2)
+        .with_scale(2.0, 1.0)
+        .with_z(1.0)
+}
+
+fn turned_scaled_child_2d() -> Transform2D {
+    Transform2D::from_xy(1.0, 0.0)
+        .with_rotation(FRAC_PI_2)
+        .with_scale(1.0, 3.0)
+        .with_z(0.5)
+}
+
+#[test]
+fn a_3d_child_follows_the_turn_and_the_non_uniform_scale_of_its_parent() {
+    let mut world = World::new();
+    let parent = spawn_3d(&mut world, turned_scaled_parent_3d());
+    let child = spawn_3d(&mut world, turned_scaled_child_3d());
+    attach(&mut world, child, parent);
+
+    propagate_transforms(&mut world);
+
+    // The parent scales the child's offset on its x axis to 2, then turns it onto y. The child's
+    // y axis (length 3) turns onto the parent's x axis, which the parent scales by 2.
+    let expected = Affine3A::from_cols(
+        Vec3::new(-1.0, 0.0, 0.0).into(),
+        Vec3::new(0.0, -6.0, 0.0).into(),
+        Vec3::Z.into(),
+        Vec3::new(1.0, 4.0, 3.0).into(),
+    );
+    assert!(global_3d(&world, child).abs_diff_eq(expected, EPSILON));
+    assert_eq!(
+        global_3d(&world, parent),
+        Affine3A::from_scale_rotation_translation(
+            Vec3::new(2.0, 1.0, 1.0),
+            Quat::from_rotation_z(FRAC_PI_2),
+            Vec3::new(1.0, 2.0, 3.0),
+        )
+    );
+}
+
+#[test]
+fn a_2d_child_follows_the_turn_and_the_non_uniform_scale_of_its_parent() {
+    let mut world = World::new();
+    let parent = spawn_2d(&mut world, turned_scaled_parent_2d());
+    let child = spawn_2d(&mut world, turned_scaled_child_2d());
+    attach(&mut world, child, parent);
+
+    propagate_transforms(&mut world);
+
+    let expected = Affine2::from_cols(
+        Vec2::new(-1.0, 0.0),
+        Vec2::new(0.0, -6.0),
+        Vec2::new(1.0, 4.0),
+    );
+    assert!(global_2d(&world, child)
+        .affine
+        .abs_diff_eq(expected, EPSILON));
+}
+
+#[test]
+fn the_world_z_is_the_sum_of_the_z_values_from_the_root() {
+    let mut world = World::new();
+    let root = spawn_2d(&mut world, Transform2D::default().with_z(1.0));
+    let child = spawn_2d(&mut world, Transform2D::default().with_z(0.5));
+    let grandchild = spawn_2d(&mut world, Transform2D::default().with_z(-2.0));
+    attach(&mut world, child, root);
+    attach(&mut world, grandchild, child);
+
+    propagate_transforms(&mut world);
+
+    assert_eq!(global_2d(&world, root).z, 1.0);
+    assert_eq!(global_2d(&world, child).z, 1.5);
+    assert_eq!(global_2d(&world, grandchild).z, -0.5);
+}
+
+#[test]
+fn the_chain_stops_at_a_parent_without_a_transform_of_the_same_kind() {
+    let mut world = World::new();
+    let root_3d = spawn_3d(&mut world, Transform3D::from_xyz(10.0, 0.0, 0.0));
+    let group = world.spawn();
+    let child_3d = spawn_3d(&mut world, Transform3D::from_xyz(1.0, 0.0, 0.0));
+    let child_2d = spawn_2d(&mut world, Transform2D::from_xy(2.0, 0.0));
+    attach(&mut world, group, root_3d);
+    attach(&mut world, child_3d, group);
+    attach(&mut world, child_2d, root_3d);
+
+    propagate_transforms(&mut world);
+
+    assert_eq!(
+        global_3d(&world, child_3d).translation,
+        Vec3::new(1.0, 0.0, 0.0).into()
+    );
+    assert_eq!(
+        global_2d(&world, child_2d).affine.translation,
+        Vec2::new(2.0, 0.0)
+    );
+    assert!(world.get_component::<GlobalTransform3D>(group).is_none());
+    assert!(world.get_component::<GlobalTransform2D>(root_3d).is_none());
+}
+
+#[test]
+fn the_chain_stops_at_a_parent_that_is_not_alive() {
+    let mut world = World::new();
+    let parent = spawn_3d(&mut world, Transform3D::from_xyz(10.0, 0.0, 0.0));
+    let child = spawn_3d(&mut world, Transform3D::from_xyz(1.0, 0.0, 0.0));
+    attach(&mut world, child, parent);
+    world.despawn(parent);
+
+    propagate_transforms(&mut world);
+
+    assert_eq!(
+        global_3d(&world, child).translation,
+        Vec3::new(1.0, 0.0, 0.0).into()
+    );
+    assert_eq!(
+        world_transform_3d(&world, child).unwrap().0,
+        global_3d(&world, child)
+    );
+}
+
+#[test]
+fn the_fresh_helpers_give_the_same_bits_as_propagation() {
+    let mut world = World::new();
+    let root_3d = spawn_3d(&mut world, turned_scaled_parent_3d());
+    let child_3d = spawn_3d(&mut world, turned_scaled_child_3d());
+    let grandchild_3d = spawn_3d(
+        &mut world,
+        Transform3D::from_xyz(0.3, -0.7, 2.0).with_rotation(Quat::from_rotation_x(0.4)),
+    );
+    attach(&mut world, child_3d, root_3d);
+    attach(&mut world, grandchild_3d, child_3d);
+    let root_2d = spawn_2d(&mut world, turned_scaled_parent_2d());
+    let child_2d = spawn_2d(&mut world, turned_scaled_child_2d());
+    let grandchild_2d = spawn_2d(
+        &mut world,
+        Transform2D::from_xy(0.3, -0.7).with_rotation(0.4),
+    );
+    attach(&mut world, child_2d, root_2d);
+    attach(&mut world, grandchild_2d, child_2d);
+
+    propagate_transforms(&mut world);
+
+    for entity in [root_3d, child_3d, grandchild_3d] {
+        assert_eq!(
+            world_transform_3d(&world, entity),
+            world.get_component::<GlobalTransform3D>(entity).copied()
+        );
+    }
+    for entity in [root_2d, child_2d, grandchild_2d] {
+        assert_eq!(
+            world_transform_2d(&world, entity),
+            world.get_component::<GlobalTransform2D>(entity).copied()
+        );
+    }
+}
+
+#[test]
+fn the_fresh_helpers_see_a_change_after_the_last_propagation() {
+    let mut world = World::new();
+    let parent = spawn_3d(&mut world, Transform3D::default());
+    let child = spawn_3d(&mut world, Transform3D::from_xyz(1.0, 0.0, 0.0));
+    attach(&mut world, child, parent);
+    propagate_transforms(&mut world);
+
+    world
+        .get_component_mut::<Transform3D>(parent)
+        .unwrap()
+        .position = Vec3::new(0.0, 5.0, 0.0);
+
+    assert_eq!(
+        world_transform_3d(&world, child).unwrap().0.translation,
+        Vec3::new(1.0, 5.0, 0.0).into()
+    );
+    assert_eq!(
+        global_3d(&world, child).translation,
+        Vec3::new(1.0, 0.0, 0.0).into()
+    );
+}
+
+#[test]
+fn an_entity_without_a_transform_has_no_fresh_world_transform() {
+    let mut world = World::new();
+    let entity = world.spawn();
+
+    assert_eq!(world_transform_3d(&world, entity), None);
+    assert_eq!(world_transform_2d(&world, entity), None);
+}
+
+#[test]
+fn the_scene_plugin_propagates_after_the_update_stage() {
+    let mut app = App::new();
+    app.add_plugin(ScenePlugin);
+    let parent = spawn_3d(&mut app.world, Transform3D::default());
+    let child = spawn_3d(&mut app.world, Transform3D::from_xyz(1.0, 0.0, 0.0));
+    attach(&mut app.world, child, parent);
+    app.add_system(Stage::Update, move |world| {
+        world
+            .get_component_mut::<Transform3D>(parent)
+            .unwrap()
+            .position
+            .y += 1.0;
+    });
+
+    app.tick(1.0 / 60.0);
+
+    assert_eq!(
+        global_3d(&app.world, child).translation,
+        Vec3::new(1.0, 1.0, 0.0).into()
+    );
+}
