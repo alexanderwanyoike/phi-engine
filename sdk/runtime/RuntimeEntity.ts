@@ -1,9 +1,5 @@
-import type {
-  Component,
-  ComponentClass,
-  ComponentConstructor,
-  ComponentProps,
-} from '../scene/Component';
+import type { Component, ComponentClass, ComponentConstructor } from '../scene/Component';
+import type { ComponentProps } from '../scene/ComponentProps';
 import type { Entity } from '../scene/Entity';
 import type { Mesh3D } from '../scene/Mesh3D';
 import type { PointLight } from '../scene/PointLight';

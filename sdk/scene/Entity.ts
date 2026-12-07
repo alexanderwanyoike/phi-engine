@@ -1,4 +1,5 @@
-import type { Component, ComponentClass, ComponentConstructor, ComponentProps } from './Component';
+import type { Component, ComponentClass, ComponentConstructor } from './Component';
+import type { ComponentProps } from './ComponentProps';
 import type { Mesh3D } from './Mesh3D';
 import type { PointLight } from './PointLight';
 import type { SpotLight } from './SpotLight';
