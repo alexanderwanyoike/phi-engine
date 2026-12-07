@@ -1,9 +1,12 @@
+import { Time } from '../game/Time';
 import { Vector2 } from '../math/Vector2';
 import type { ButtonFacts } from '../runtime/ButtonFacts';
 import type { ButtonRecordWire } from '../runtime/ButtonRecordWire';
+import { answer } from '../runtime/internal';
 import type { ActionName } from './ActionName';
 import type { AxisName } from './AxisName';
 import type { InputDevice } from './InputDevice';
+import type { PressQuestion } from './PressQuestion';
 
 export interface InputSnapshotWire {
   /** The number of this fixed step, or of the last fixed step in the frame phase. */
@@ -18,11 +21,15 @@ export interface InputSnapshotWire {
 }
 
 /** Rust sends no record for a button that was never pressed, so it is up. */
-function facts(record: ButtonRecordWire | undefined): ButtonFacts {
+function facts(record: ButtonRecordWire | undefined, step: number): ButtonFacts {
   return {
     down: record?.down ?? false,
     pressed: record?.pressed ?? false,
     released: record?.released ?? false,
+    pressedStep: record?.pressed_step ?? null,
+    releasedStep: record?.released_step ?? null,
+    step,
+    fixedDelta: Time.fixedDelta,
   };
 }
 
@@ -45,16 +52,8 @@ export class InputService {
     this.snap = snapshot;
   }
 
-  action(name: ActionName): boolean {
-    return facts(this.snap.actions[name]).down;
-  }
-
-  actionJustPressed(name: ActionName): boolean {
-    return facts(this.snap.actions[name]).pressed;
-  }
-
-  actionJustReleased(name: ActionName): boolean {
-    return facts(this.snap.actions[name]).released;
+  action<A extends boolean | number>(name: ActionName, question: PressQuestion<A>): A {
+    return question[answer](facts(this.snap.actions[name], this.snap.step));
   }
 
   axis(name: AxisName): number {
@@ -69,7 +68,7 @@ export class InputService {
   keyDown(keyName: string): boolean {
     const target = keyName.toLowerCase();
     return Object.entries(this.snap.keys).some(
-      ([key, record]) => key.toLowerCase() === target && facts(record).down,
+      ([key, record]) => key.toLowerCase() === target && record.down,
     );
   }
 

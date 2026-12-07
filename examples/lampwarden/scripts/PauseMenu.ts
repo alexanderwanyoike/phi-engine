@@ -1,5 +1,5 @@
 import { Game } from 'phi-engine/game';
-import { Input } from 'phi-engine/input';
+import { Input, Press } from 'phi-engine/input';
 import { Component, Scene } from 'phi-engine/scene';
 import { Button, type Layer, Text } from 'phi-engine/ui';
 import { findComponent } from './findComponent';
@@ -52,7 +52,7 @@ export class PauseMenu extends Component {
     const isOpen = this.menu.visible || this.settings.isOpen;
     if (!isOpen) {
       this.menu.visible = true;
-    } else if (Input.actionJustPressed('ui_back') || Input.actionJustPressed('pause')) {
+    } else if (Input.action('ui_back', Press.WasPressed) || Input.action('pause', Press.WasPressed)) {
       this.back();
     }
   }

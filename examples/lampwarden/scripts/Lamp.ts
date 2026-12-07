@@ -1,5 +1,5 @@
 import { Audio } from 'phi-engine/audio';
-import { Input } from 'phi-engine/input';
+import { Input, Press } from 'phi-engine/input';
 import { Component } from 'phi-engine/scene';
 import { groundDistance } from './distance';
 import { findComponent } from './findComponent';
@@ -70,7 +70,7 @@ export class Lamp extends Component {
     if (!this.playState.isActive) return;
 
     this.burn(dt);
-    if (this.canBeLit && Input.action('light')) {
+    if (this.canBeLit && Input.action('light', Press.IsDown)) {
       this.addOil(dt);
     } else {
       this.lightingSeconds = 0;

@@ -1,5 +1,5 @@
 import { Audio } from 'phi-engine/audio';
-import { Input } from 'phi-engine/input';
+import { Input, Press } from 'phi-engine/input';
 import { Vector3 } from 'phi-engine/math';
 import { Camera } from 'phi-engine/render';
 import { Component } from 'phi-engine/scene';
@@ -16,7 +16,7 @@ export class PlayerController extends Component {
     const iz = Input.axis('move_z');
     this.transform3d.translate(ix * this.speed * dt, 0, iz * this.speed * dt);
 
-    if (this.transform3d.y <= 0.81 && Input.actionJustPressed('jump')) {
+    if (this.transform3d.y <= 0.81 && Input.action('jump', Press.WasPressed)) {
       this.vy = this.jumpForce;
       Audio.play('jump');
     }

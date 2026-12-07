@@ -1,4 +1,4 @@
-import { Input } from "phi-engine/input";
+import { Input, Press } from "phi-engine/input";
 import type { Transform2D } from "phi-engine/scene";
 
 /**
@@ -6,7 +6,7 @@ import type { Transform2D } from "phi-engine/scene";
  * y the jump releases, and the rotation the updates with Space down.
  */
 export function countButtons(counts: Transform2D): void {
-  if (Input.actionJustPressed("jump")) counts.x += 1;
-  if (Input.actionJustReleased("jump")) counts.y += 1;
+  if (Input.action("jump", Press.WasPressed)) counts.x += 1;
+  if (Input.action("jump", Press.WasReleased)) counts.y += 1;
   if (Input.keyDown("space")) counts.rotation += 1;
 }
