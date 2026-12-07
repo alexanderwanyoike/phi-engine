@@ -47,6 +47,8 @@ fn pausing_in_a_fixed_step_lets_that_step_finish() {
         app.world.get_resource::<Vec<Stage>>().unwrap(),
         &[FixedUpdate, FixedPostUpdate, Update]
     );
+    let time = app.world.get_resource::<Time>().unwrap();
+    assert_eq!(time.fixed_fraction(), 1.5);
 }
 
 #[test]
