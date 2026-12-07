@@ -40,6 +40,10 @@ export class WrongNumber extends Component {
       case "Transform3D.lookAt":
         this.transform3d.lookAt(new Vector3(Number.NaN, 0, 0));
         break;
+      case "lookAt beyond finite distance":
+        this.transform3d.x = -Number.MAX_VALUE;
+        this.transform3d.lookAt(new Vector3(Number.MAX_VALUE, 0, 0));
+        break;
       case "write rotation":
         Object.assign(this.transform3d.rotation, { w: 0 });
         break;

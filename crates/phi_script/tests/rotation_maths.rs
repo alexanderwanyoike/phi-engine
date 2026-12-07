@@ -314,6 +314,26 @@ fn rotation_helpers_name_the_call_that_refuses_a_value() {
 }
 
 #[test]
+fn a_look_at_direction_that_overflows_names_look_at() {
+    let mut app = start(
+        "WrongNumber",
+        json!({ "call": "lookAt beyond finite distance" }),
+    );
+    app.step_frames(1, 1.0 / 60.0);
+    let error = last_error(&app).expect("the script did not throw");
+    assert!(error.contains("RangeError: Transform3D.lookAt"), "{error}");
+}
+
+#[test]
+fn a_finite_forward_vector_keeps_its_direction_at_extreme_lengths() {
+    let expected = bevy_look_to(Vec3::X, Vec3::Y);
+    for exponent in [-200.0, 200.0] {
+        let result = run_one(case("lookExtremeFinite", "", &[exponent]));
+        expect_quaternion(result, expected, "the extreme forward vector");
+    }
+}
+
+#[test]
 fn rotation_and_euler_values_refuse_writes_at_runtime() {
     for call in ["write rotation", "write Euler"] {
         let mut app = start("WrongNumber", json!({ "call": call }));

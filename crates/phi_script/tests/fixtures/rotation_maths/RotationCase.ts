@@ -46,6 +46,8 @@ export class RotationCase extends Component {
         return quaternionResult(Quaternion.lookRotation(vector(n, 0), vector(n, 3)));
       case "lookRotationDefaultUp":
         return quaternionResult(Quaternion.lookRotation(vector(n, 0)));
+      case "lookExtremeFinite":
+        return quaternionResult(Quaternion.lookRotation(new Vector3(10 ** n[0], 0, 0)));
       case "multiply":
         return quaternionResult(quaternion(n, 0).multiply(quaternion(n, 4)));
       case "slerp":
