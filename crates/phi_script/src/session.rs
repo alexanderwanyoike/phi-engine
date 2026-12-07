@@ -62,7 +62,10 @@ impl ScriptSession {
         world: &mut World,
         scene: &SceneDocument,
     ) -> Result<Vec<CommandError>, ScriptError> {
-        scene.validate_physics(world.get_resource::<CollisionLayerNames>())?;
+        world.get_resource::<CollisionLayerNames>().map_or_else(
+            || scene.validate_physics(&CollisionLayerNames::default()),
+            |layers| scene.validate_physics(layers),
+        )?;
         let ended = self.step(world, ScriptPhase::EndScene);
         // An onDestroy() cannot know that the scene ends, so its request for a scene, such as
         // the next level when a boss goes, must not replace the scene that loads now.

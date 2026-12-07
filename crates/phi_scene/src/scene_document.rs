@@ -62,15 +62,12 @@ impl<'de> Deserialize<'de> for SceneDocument {
 }
 
 impl SceneDocument {
-    /// Checks the physics fields with the given layers. With `None`, only `default` is known.
+    /// Checks the physics fields with the given layers.
     ///
     /// # Errors
     ///
     /// Gives the JSON path of the first invalid physics field.
-    pub fn validate_physics(
-        &self,
-        layers: Option<&CollisionLayerNames>,
-    ) -> Result<(), ScenePhysicsError> {
+    pub fn validate_physics(&self, layers: &CollisionLayerNames) -> Result<(), ScenePhysicsError> {
         validate_physics_fields(&self.entities)?;
         validate_collision_layers(&self.entities, layers)
     }
@@ -116,7 +113,10 @@ pub fn load_scene_into_world(
     world: &mut World,
     doc: &SceneDocument,
 ) -> Result<Vec<Entity>, ScenePhysicsError> {
-    doc.validate_physics(world.get_resource::<CollisionLayerNames>())?;
+    world.get_resource::<CollisionLayerNames>().map_or_else(
+        || doc.validate_physics(&CollisionLayerNames::default()),
+        |layers| doc.validate_physics(layers),
+    )?;
     for root in roots(world) {
         despawn_tree(world, root);
     }

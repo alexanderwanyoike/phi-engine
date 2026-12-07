@@ -1,7 +1,6 @@
 use phi_core::Vec2;
 use thiserror::Error;
 
-use super::collision_layer_names::DEFAULT_LAYER;
 use super::{ColliderShape2D, ColliderShape3D, CollisionLayerNames};
 use crate::scene_nodes::visit_nodes;
 use crate::EntityNode;
@@ -277,7 +276,7 @@ fn is_convex_polygon(points: &[Vec2]) -> bool {
 
 pub(crate) fn validate_collision_layers(
     entities: &[EntityNode],
-    layers: Option<&CollisionLayerNames>,
+    layers: &CollisionLayerNames,
 ) -> Result<(), ScenePhysicsError> {
     visit_nodes(
         entities,
@@ -305,14 +304,10 @@ fn check_layers(
     collider: &str,
     field: &str,
     names: &[String],
-    layers: Option<&CollisionLayerNames>,
+    layers: &CollisionLayerNames,
 ) -> Result<(), ScenePhysicsError> {
     for (position, name) in names.iter().enumerate() {
-        let known = match layers {
-            Some(layers) => layers.0.contains(name),
-            None => name == DEFAULT_LAYER,
-        };
-        if !known {
+        if !layers.0.contains(name) {
             return Err(ScenePhysicsError::new(
                 path,
                 format_args!("{collider}.{field}[{position}]"),
