@@ -423,6 +423,16 @@ fn a_script_can_set_the_scene_tonemap() {
 }
 
 #[test]
+fn post_process_set_refuses_an_unknown_tonemap_at_the_call() {
+    use phi_scene::{PostProcessSettings, Tonemap};
+
+    let (mut app, _) = start_with("tonemap", "InvalidTonePicker");
+    run(&mut app);
+    let settings = app.world.get_resource::<PostProcessSettings>().unwrap();
+    assert_eq!(settings.tonemap, Tonemap::PbrNeutral);
+}
+
+#[test]
 fn scripts_create_and_change_spot_lights() {
     use phi_core::Name;
 

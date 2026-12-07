@@ -43,7 +43,7 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
         version_3_to_4(scene);
     }
     if version < 6 {
-        add_tonemap(scene);
+        upgrade_to_version_6(scene);
     }
     if version < 7 {
         version_6_to_7(scene);
@@ -93,7 +93,7 @@ fn version_3_to_4(scene: &mut Map<String, Value>) {
 }
 
 /// Version 6 adds the tone map choice without changing the look of older scenes.
-fn add_tonemap(scene: &mut Map<String, Value>) {
+fn upgrade_to_version_6(scene: &mut Map<String, Value>) {
     let post = scene
         .entry("post_process".to_owned())
         .or_insert_with(|| Value::Object(Map::new()));

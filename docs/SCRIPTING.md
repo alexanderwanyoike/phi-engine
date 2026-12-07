@@ -462,4 +462,4 @@ export class TonePicker extends Component {
 }
 ```
 
-The choices are `aces` (the default), `pbr_neutral` and `tony_mc_mapface`. A vignette strength of zero disables edge darkening. The call throws a `RangeError` if the strength is negative or non-finite. Omitted values keep their settings.
+The choices are `aces` (the default), `pbr_neutral` and `tony_mc_mapface`. The call throws an error for any other choice. A vignette strength of zero disables edge darkening. The call throws a `RangeError` if the strength is negative or non-finite. Omitted values keep their settings.

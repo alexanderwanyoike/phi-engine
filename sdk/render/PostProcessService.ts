@@ -11,7 +11,17 @@ export class PostProcessService {
   }
 
   set(patch: PostProcessPatch): void {
-    const { vignette } = patch;
+    const { tonemap, vignette } = patch;
+    if (
+      tonemap !== undefined &&
+      tonemap !== 'aces' &&
+      tonemap !== 'pbr_neutral' &&
+      tonemap !== 'tony_mc_mapface'
+    ) {
+      throw new Error(
+        `PostProcess.set needs a tone map such as pbr_neutral. It got ${String(tonemap)}.`,
+      );
+    }
     if (vignette !== undefined && (vignette < 0 || !Number.isFinite(Math.fround(vignette)))) {
       throw new RangeError(
         `PostProcess.set needs a finite vignette of 0 or more, such as 0.14. It got ${vignette}.`,
