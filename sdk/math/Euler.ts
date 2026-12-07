@@ -55,8 +55,8 @@ function rotationColumns({ x, y, z, w }: Quaternion): number[][] {
  * this.transform3d.setEuler(Euler.fromDegrees(0, 90, 0));
  * ```
  *
- * `Quaternion.fromEuler()` is copied from three.js (MIT). `Euler.fromQuaternion()` is copied from
- * glam 0.29 `Quat::to_euler` (MIT or Apache-2.0), which is based on Ken Shoemake, "Euler angle
+ * The form of `Euler`, with three angles and an order, is from three.js `Euler` (MIT).
+ * `Euler.fromQuaternion()` is copied from glam 0.29 `Quat::to_euler` (MIT or Apache-2.0), which is based on Ken Shoemake, "Euler angle
  * conversion", Graphics Gems IV, 1994. See THIRD_PARTY.md.
  */
 export class Euler {

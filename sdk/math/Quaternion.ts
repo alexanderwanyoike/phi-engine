@@ -26,7 +26,7 @@ function anyOrthonormal(v: Axis): Axis {
 }
 
 /**
- * A 3D rotation as a unit quaternion. A quaternion does not change: each method gives a new one.
+ * A 3D rotation as a unit quaternion. A quaternion does not change, and each method gives a new one.
  * Use `Euler` to write or read a rotation as angles.
  *
  * ```ts
