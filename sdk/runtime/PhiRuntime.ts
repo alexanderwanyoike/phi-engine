@@ -24,9 +24,11 @@ import { interfaceBridge } from './interfaceBridge';
 import { Settings } from '../ui/Settings';
 import type { ViewportWire } from './ViewportWire';
 import type { UiEventWire } from './UiEventWire';
+import { setEntityParent } from './internal';
 
 interface WireEntity {
   id: number;
+  parent: number | null;
   name: string | null;
   tag: string | null;
   transform2d?: {
@@ -181,6 +183,8 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   /** Rust sends entities again if a step fails. This prevents the scripts from adding one twice. */
   private lastAddedWorldId = 0;
+
+  private readonly linkedEntities = new WeakSet<Entity>();
 
   private readonly sharedValues = new Map<number, EntityValues>();
 
@@ -351,6 +355,14 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
         this.lastAddedWorldId = entity.id;
       }
     }
+    // A parent added after a failed step can have a higher ID than its child.
+    for (const { id, parent } of newEntities) {
+      const entity = this.entities.get(id);
+      if (entity && !this.linkedEntities.has(entity)) {
+        entity[setEntityParent](parent === null ? null : (this.entities.get(parent) ?? null));
+        this.linkedEntities.add(entity);
+      }
+    }
   }
 
   private addWorldEntity(we: WireEntity): void {
@@ -448,13 +460,20 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   /** Removes the entities that another tool removed from the world. */
   private removeMissingEntities(liveIds: Set<number>): void {
+    const errors: unknown[] = [];
     for (const [id, ent] of Array.from(this.entities.entries())) {
       if (id > 0 && !liveIds.has(id)) {
-        ent.markDestroyed();
-        this.entities.delete(id);
-        this.sharedValues.delete(id);
+        try {
+          ent.markDestroyed();
+        } catch (error) {
+          errors.push(error);
+        } finally {
+          this.entities.delete(id);
+          this.sharedValues.delete(id);
+        }
       }
     }
+    if (errors.length > 0) throw errors[0];
   }
 
   /**

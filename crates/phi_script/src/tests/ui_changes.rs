@@ -71,6 +71,7 @@ fn step_with(
 fn entity_with<'a>(component: &'a str, props: &'a Map<String, Value>) -> WireEntity<'a> {
     WireEntity {
         id: 1,
+        parent: None,
         name: None,
         tag: None,
         transform2d: None,

@@ -1,3 +1,4 @@
+import { setEntityParent } from '../runtime/internal';
 import type { Component, ComponentClass, ComponentConstructor } from './Component';
 import type { Mesh3D } from './Mesh3D';
 import type { PointLight } from './PointLight';
@@ -39,6 +40,10 @@ export class Entity {
 
   private alive = true;
 
+  private parentEntity: Entity | null = null;
+
+  private childEntities: readonly Entity[] = Object.freeze([]);
+
   private readonly scene: SceneAccessor;
 
   private readonly logger: (msg: string) => void;
@@ -67,6 +72,40 @@ export class Entity {
 
   get isAlive(): boolean {
     return this.alive;
+  }
+
+  get parent(): Entity | null {
+    return this.parentEntity;
+  }
+
+  get children(): readonly Entity[] {
+    return this.childEntities;
+  }
+
+  /** Finds the first descendant with this name, in depth-first order as in Godot's find_child. */
+  findChild(name: string): Entity | null {
+    const pending = [...this.childEntities].reverse();
+    let next = pending.pop();
+    while (next) {
+      if (next.name === name) return next;
+      for (let i = next.childEntities.length - 1; i >= 0; i -= 1) {
+        pending.push(next.childEntities[i]);
+      }
+      next = pending.pop();
+    }
+    return null;
+  }
+
+  [setEntityParent](parent: Entity | null): void {
+    if (this.parentEntity) {
+      this.parentEntity.childEntities = Object.freeze(
+        this.parentEntity.childEntities.filter((child) => child !== this),
+      );
+    }
+    this.parentEntity = parent;
+    if (parent) {
+      parent.childEntities = Object.freeze([...parent.childEntities, this]);
+    }
   }
 
   addComponent<T extends Component>(ComponentType: ComponentConstructor<T>, props?: Partial<T>): T {
@@ -111,6 +150,10 @@ export class Entity {
         errors.push(error);
       }
       comp.removeUi();
+    }
+    this[setEntityParent](null);
+    for (const child of this.childEntities) {
+      child[setEntityParent](null);
     }
     if (errors.length > 0) throw errors[0];
   }

@@ -6,9 +6,9 @@ use phi_core::{
 };
 use phi_input::InputSnapshot;
 use phi_scene::{
-    apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D, Material3D, Mesh3D,
-    MeshShape3D, PointLight, PostProcessPatch, SceneCommand, SceneLibrary, ScriptComponents,
-    Shape2D, SpotLight, Sprite2D,
+    ancestors, apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D, Material3D,
+    Mesh3D, MeshShape3D, PointLight, PostProcessPatch, SceneCommand, SceneLibrary,
+    ScriptComponents, Shape2D, SpotLight, Sprite2D,
 };
 use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
 use serde::{Deserialize, Serialize};
@@ -123,6 +123,7 @@ pub struct WireScriptAttachment<'a> {
 #[derive(Debug, Serialize)]
 pub struct WireEntity<'a> {
     pub id: i64,
+    pub parent: Option<i64>,
     pub name: Option<&'a str>,
     pub tag: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -253,7 +254,7 @@ pub enum RuntimeCommand {
     },
 }
 
-/// Gives an ID to each new entity. Returns the full data of those after `last_accepted_id`.
+/// Gives each new entity an ID in tree order. Returns the data of IDs after `last_accepted_id`.
 /// Entities that scripts add have IDs below zero, so this does not include them.
 pub fn serialize_world_entities<'a>(
     world: &'a World,
@@ -263,7 +264,12 @@ pub fn serialize_world_entities<'a>(
     last_accepted_id: i64,
 ) -> Vec<WireEntity<'a>> {
     let mut out = Vec::new();
-    for entity in world.entities() {
+    let roots = world
+        .entities()
+        .into_iter()
+        .filter(|&entity| ancestors(world, entity).next().is_none());
+    let tree_order = roots.flat_map(|root| std::iter::once(root).chain(descendants(world, root)));
+    for entity in tree_order {
         let js_id = *world_to_js.entry(entity).or_insert_with(|| {
             let assigned = *next_world_js_id;
             *next_world_js_id += 1;
@@ -336,6 +342,9 @@ pub fn serialize_world_entities<'a>(
 
         out.push(WireEntity {
             id: js_id,
+            parent: ancestors(world, entity)
+                .next()
+                .and_then(|parent| world_to_js.get(&parent).copied()),
             name: world.get_component::<Name>(entity).map(|n| n.0.as_str()),
             tag: world.get_component::<Tag>(entity).map(|t| t.0.as_str()),
             transform2d,
@@ -349,7 +358,7 @@ pub fn serialize_world_entities<'a>(
             scripts,
         });
     }
-    // The world uses the slots of removed entities again, so its order is not the ID order.
+    // A new root can reuse a slot before an entity that the scripts have yet to accept.
     out.sort_by_key(|entity| entity.id);
     out
 }
