@@ -1,6 +1,6 @@
 # TypeScript Component Scripting (`sdk/` & `phi_script`)
 
-Phi Engine uses an **object-oriented Component model** similar to Unity (`MonoBehaviour`) and Godot node scripts. Games do not need a Rust crate: every game is a project folder containing `phi.toml`, `scenes/*.scene.json`, and TypeScript component classes under `scripts/`.
+Phi Engine uses an **object-oriented Component model** similar to Unity (`MonoBehaviour`) and Godot node scripts. Games do not need a Rust crate: every game is a project folder containing `phi.toml`, `scenes/*.scn`, and TypeScript component classes under `scripts/`.
 
 Each new or changed name of the public script API follows the [script API style guide](API_STYLE.md). The cards of the "Scripts that TypeScript checks" feature move the current API to it.
 
@@ -73,7 +73,7 @@ import { Button, Column, Layer, Theme } from "phi-engine/ui";
 export class TitleMenu extends Component {
   override onStart(): void {
     const column = new Column({ gap: 12, padding: 32, align: "stretch", background: Theme.panel }, [
-      new Button("Start", () => Scene.change("scenes/courtyard.scene.json")),
+      new Button("Start", () => Scene.change("scenes/courtyard.scn")),
     ]);
     this.ui.add(new Layer({ anchor: "center" }, [column]));
   }
@@ -83,10 +83,10 @@ export class TitleMenu extends Component {
 - `Scene.change()` sends a `change_scene` command. Rust changes the scene at the start of the next frame, so all components finish the frame, and the player sees the full old scene in that frame. If the scripts ask for more than one scene in a frame, the last valid scene loads.
 - Each component of the old scene gets `onDestroy()` once. An entity that an `onDestroy()` spawns at this time never starts. If an `onDestroy()` throws, the other components still get `onDestroy()`, and the script error gives the first error. A `Scene.change()` in `onDestroy()` at this time does nothing, because the scene already changes. Then Rust removes all entities, also the entities that scripts spawned, and all interface elements. Rust loads the new scene, and the scripts get its entities in the first step of the same frame, as at the start of the game. Thus the first frame of the new scene shows the elements that its `onStart()` makes.
 - A pause of the game ends. A focus pause stays, because the window host ends it when the window has the focus again.
-- The path must be a relative path in the project, without `..`. Rust checks it with the same rule as `scene.load` in RPC. A path outside the project, or a path that has no scene, gives a script error, and the scene does not change.
-- The scenes of a project are the `.scene.json` files in the folder of the entry scene. `phi build --web` puts the same files in the web build.
+- The path must be a relative path in the project, without `..`, to a `.scn` file. Rust checks it with the same rules as `scene.load` in RPC. A path outside the project, a path that does not end in `.scn`, or a path that has no scene, gives a script error, and the scene does not change. For a `.scene.json` path, the error tells you to rename the file to `.scn`.
+- The scenes of a project are the `.scn` files in the folder of the entry scene. A scene file is JSON. `phi build --web` puts the same files in the web build. Phi does not read the old `.scene.json` extension. If the folder has a `.scene.json` file, or `entry_scene` in `phi.toml` ends in `.scene.json`, `phi` stops with an error that tells you to rename it to `.scn`.
 - The text scale of the player, the input map and the post-process of `phi.toml` stay. The state of the components goes. The scripts do not load again, so the values of module variables stay.
-- Lampwarden starts at `scenes/title.scene.json`. Its `TitleMenu` starts the game scene, and the `PauseMenu` and the dawn, win and loss screens of `NightResult` go back to the title.
+- Lampwarden starts at `scenes/title.scn`. Its `TitleMenu` starts the game scene, and the `PauseMenu` and the dawn, win and loss screens of `NightResult` go back to the title.
 
 ## Writing a Component
 
@@ -140,7 +140,7 @@ Each module except `phi-engine/math` also exports the type of its service, such 
 
 `getComponent()` and `scene.findAllWith()` also accept an abstract base class, typed as `ComponentClass`. They find the components that are instances of that class. For example, Neon Survivors finds each `Hittable`.
 
-Register all component classes in `scripts/index.ts` via `registerComponents({ ... })`, then attach them to entities in `scenes/main.scene.json` with exported `props` or spawn them at runtime via `this.scene.spawn({ ..., components: [{ type: MyComponent, props: { ... } }] })`.
+Register all component classes in `scripts/index.ts` via `registerComponents({ ... })`, then attach them to entities in `scenes/main.scn` with exported `props` or spawn them at runtime via `this.scene.spawn({ ..., components: [{ type: MyComponent, props: { ... } }] })`.
 
 ### Named Values
 

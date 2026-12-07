@@ -70,7 +70,7 @@ test('a missing scene gives the missing-file error with its path', async ({ page
   });
 
   expect(error?.kind).toBe('missing-file');
-  expect(error?.message).toContain('scenes/title.scene.json');
+  expect(error?.message).toContain('scenes/title.scn');
 });
 
 test('a font in phi.toml gives the missing-file error with its path', async ({ page }) => {
@@ -96,7 +96,7 @@ test('scenes that are not an object give an error that says so', async ({ page }
   await openTestPage(page);
   const error = await page.evaluate(async () => {
     const { phi } = window;
-    const files = { ...(await phi.lampwarden()), scenes: 'scenes/title.scene.json' };
+    const files = { ...(await phi.lampwarden()), scenes: 'scenes/title.scn' };
     try {
       await phi.start(phi.canvas, files as unknown as GameFiles, { onError: () => {} });
       return null;
