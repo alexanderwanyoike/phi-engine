@@ -121,14 +121,17 @@ fn unlink(world: &mut World, child: Entity) {
     }
 }
 
-fn live_parent(world: &World, entity: Entity) -> Option<Entity> {
+pub(crate) fn live_parent(world: &World, entity: Entity) -> Option<Entity> {
     world
         .get_component::<ChildOf>(entity)
         .map(ChildOf::parent)
         .filter(|&parent| world.is_alive(parent))
 }
 
-fn live_children(world: &World, entity: Entity) -> impl DoubleEndedIterator<Item = Entity> + '_ {
+pub(crate) fn live_children(
+    world: &World,
+    entity: Entity,
+) -> impl DoubleEndedIterator<Item = Entity> + '_ {
     world
         .get_component::<Children>(entity)
         .map_or(&[][..], Children::as_slice)

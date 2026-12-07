@@ -16,7 +16,7 @@ pub use global_transform_3d::GlobalTransform3D;
 use local_transform::LocalTransform;
 use phi_core::{Entity, Transform2D, Transform3D, World};
 
-use crate::hierarchy::{ancestors, Children, HierarchyError};
+use crate::hierarchy::{ancestors, live_children, live_parent, HierarchyError};
 
 /// Writes the `GlobalTransform3D` of each entity with a `Transform3D` and the
 /// `GlobalTransform2D` of each entity with a `Transform2D`. The chain of an entity stops at
@@ -87,10 +87,7 @@ fn propagate<L: LocalTransform>(world: &mut World) {
         stack.push((root, L::Global::from(local)));
         while let Some((entity, global)) = stack.pop() {
             world.insert_component(entity, global);
-            let children = world
-                .get_component::<Children>(entity)
-                .map_or(&[][..], Children::as_slice);
-            stack.extend(children.iter().filter_map(|&child| {
+            stack.extend(live_children(world, entity).filter_map(|child| {
                 let local = world.get_component::<L>(child)?;
                 Some((child, local.under(&global)))
             }));
@@ -110,7 +107,5 @@ fn fresh<L: LocalTransform>(world: &World, entity: Entity) -> Option<L::Global> 
 }
 
 fn parent_local<L: LocalTransform>(world: &World, entity: Entity) -> Option<&L> {
-    ancestors(world, entity)
-        .next()
-        .and_then(|parent| world.get_component::<L>(parent))
+    live_parent(world, entity).and_then(|parent| world.get_component::<L>(parent))
 }
