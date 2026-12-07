@@ -9,6 +9,8 @@ pub enum Stage {
     Startup,
     PreUpdate,
     FixedUpdate,
+    /// Runs after `FixedUpdate` in each fixed step.
+    FixedPostUpdate,
     Update,
     PostUpdate,
     Render,
@@ -87,9 +89,9 @@ impl App {
 
     /// Advances the simulation by one frame of length `dt` seconds.
     ///
-    /// While `Time::paused` is `Some`, the frame runs no `FixedUpdate` and the game time does
-    /// not increase. The other stages still run. A pause during the fixed steps stops the steps
-    /// that are left.
+    /// While `Time::paused` is `Some`, the frame runs no fixed steps and the game time does
+    /// not increase. The other frame stages still run. A pause during a fixed step lets that
+    /// step finish and stops any later steps.
     pub fn tick(&mut self, dt: f32) {
         if !self.started {
             self.startup();
@@ -114,6 +116,7 @@ impl App {
             }
             time.accumulator -= time.fixed_dt;
             self.run_stage(Stage::FixedUpdate);
+            self.run_stage(Stage::FixedPostUpdate);
         }
         self.run_stage(Stage::Update);
         self.run_stage(Stage::PostUpdate);
