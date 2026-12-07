@@ -90,7 +90,7 @@ interface StepInputWire {
   /** The element events of this frame, in the update phase only. */
   ui_events: UiEventWire[];
   can_quit: boolean;
-  /** The current data of the entities that the scripts have not accepted, in ID order. */
+  /** The current data of the entities that the scripts have not accepted, in tree order. */
   new_entities: WireEntity[];
   /** All the entities in the world. */
   live_ids: number[];
@@ -183,8 +183,6 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   /** Rust sends entities again if a step fails. This prevents the scripts from adding one twice. */
   private lastAddedWorldId = 0;
-
-  private readonly linkedEntities = new WeakSet<Entity>();
 
   private readonly sharedValues = new Map<number, EntityValues>();
 
@@ -349,18 +347,21 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
   // --- Host Bridge Execution ---
 
   private addNewEntities(newEntities: WireEntity[]): void {
-    for (const entity of newEntities) {
+    // Creation advances an ID counter. Tree order can change before a retry.
+    const byId = [...newEntities].sort((a, b) => a.id - b.id);
+    for (const entity of byId) {
       if (entity.id > this.lastAddedWorldId) {
         this.addWorldEntity(entity);
         this.lastAddedWorldId = entity.id;
       }
     }
-    // A parent added after a failed step can have a higher ID than its child.
+    // Remove earlier links before restoring the child order from this step.
+    for (const { id } of newEntities) {
+      this.entities.get(id)?.[setEntityParent](null);
+    }
     for (const { id, parent } of newEntities) {
-      const entity = this.entities.get(id);
-      if (entity && !this.linkedEntities.has(entity)) {
-        entity[setEntityParent](parent === null ? null : (this.entities.get(parent) ?? null));
-        this.linkedEntities.add(entity);
+      if (parent !== null) {
+        this.entities.get(id)?.[setEntityParent](this.entities.get(parent) ?? null);
       }
     }
   }

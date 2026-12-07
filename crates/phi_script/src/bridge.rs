@@ -158,7 +158,7 @@ pub struct StepPayload<'a> {
     pub ui_events: Vec<UiEvent>,
     /// The host can close the game, so `Game.quit()` works.
     pub can_quit: bool,
-    /// The current data of the entities that the scripts have not accepted, in ID order.
+    /// The current data of the entities that the scripts have not accepted, in tree order.
     pub new_entities: Vec<WireEntity<'a>>,
     /// All the entities in the world, so that the scripts can find the removed ones.
     pub live_ids: Vec<i64>,
@@ -263,9 +263,17 @@ pub fn serialize_world_entities<'a>(
     next_world_js_id: &mut i64,
     last_accepted_id: i64,
 ) -> Vec<WireEntity<'a>> {
+    let entities = world.entities();
+    if entities.iter().all(|entity| {
+        world_to_js
+            .get(entity)
+            .is_some_and(|&id| id <= last_accepted_id)
+    }) {
+        return Vec::new();
+    }
+
     let mut out = Vec::new();
-    let roots = world
-        .entities()
+    let roots = entities
         .into_iter()
         .filter(|&entity| ancestors(world, entity).next().is_none());
     let tree_order = roots.flat_map(|root| std::iter::once(root).chain(descendants(world, root)));
@@ -358,8 +366,6 @@ pub fn serialize_world_entities<'a>(
             scripts,
         });
     }
-    // A new root can reuse a slot before an entity that the scripts have yet to accept.
-    out.sort_by_key(|entity| entity.id);
     out
 }
 
@@ -716,11 +722,11 @@ mod tests {
         assert_eq!(send(&world, 0), [1, 2]);
         assert!(send(&world, 2).is_empty());
 
-        // Entity 4 uses the first slot again, but the scripts must receive entity 3 first.
+        // Entity 4 uses the first slot again, so it comes before entity 3 in root order.
         world.spawn();
         assert_eq!(send(&world, 2), [3]);
         world.despawn(first);
         world.spawn();
-        assert_eq!(send(&world, 2), [3, 4]);
+        assert_eq!(send(&world, 2), [4, 3]);
     }
 }
