@@ -237,7 +237,9 @@ export class Turret extends Component {
 ```
 
 - A set of `transform3d.rotation` keeps the normalized quaternion, with a length of 1. Thus the script reads the same rotation that Rust gets. A quaternion with no length, such as `new Quaternion(0, 0, 0, 0)`, throws a `RangeError` at the set, and the entity keeps its rotation.
-- `new Quaternion()`, `new Euler()` and `Quaternion.fromAxisAngle()` throw a `RangeError` for a number that is not finite, such as `NaN`. `quaternion.normalized()` gives the same rotation with a length of 1.
+- Rotation helpers throw a `RangeError` for a number that is not finite, such as `NaN`. The message names the call. `quaternion.normalized()` gives the same rotation with a length of 1.
+- The rotation and angle values are frozen. Set a new value to change the rotation of an entity.
+- A scene file with a zero or non-finite 3D rotation reports the path of the field. Scene commands refuse such rotations before they change the entity.
 - `Quaternion.fromAxisAngle(axis, angle)` turns `angle` radians around `axis`. The axis needs a length, but not a length of 1. An axis with no length throws a `RangeError`.
 - `Quaternion.lookRotation(forward, up?)` turns -Z to `forward`, as Bevy and Godot do. A `forward` with no length gives -Z, and an `up` along `forward` gives another up.
 - `a.multiply(b)` is the rotation `b` and then `a`. `slerp(to, t)` goes the short way. `rotate(v)` turns a `Vector3`.
