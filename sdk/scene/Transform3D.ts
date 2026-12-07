@@ -1,5 +1,5 @@
 import { Euler } from '../math/Euler';
-import { normalizedQuaternion, Quaternion, requireFiniteVector } from '../math/Quaternion';
+import { normalizedQuaternionValues, Quaternion, requireFiniteVector } from '../math/Quaternion';
 import { Vector3 } from '../math/Vector3';
 
 export class Transform3D {
@@ -34,7 +34,9 @@ export class Transform3D {
 
   /** Keeps the normalized rotation, which is the rotation that Rust gets. */
   set rotation(rotation: Quaternion) {
-    this.#rotation = normalizedQuaternion(rotation, 'Transform3D.rotation');
+    this.#rotation = new Quaternion(
+      ...normalizedQuaternionValues(rotation, 'Transform3D.rotation'),
+    );
   }
 
   get position(): Vector3 {

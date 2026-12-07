@@ -29,6 +29,36 @@ function anyOrthonormal(v: Axis): Axis {
   return [b, sign + v[1] * v[1] * a, -v[1]];
 }
 
+export function normalizedQuaternionValues(
+  rotation: Readonly<{ x: number; y: number; z: number; w: number }>,
+  call: string,
+): [number, number, number, number] {
+  const { x, y, z, w } = rotation;
+  const largest = Math.max(Math.abs(x), Math.abs(y), Math.abs(z), Math.abs(w));
+  if (!Number.isFinite(largest) || largest === 0) {
+    const required = largest === 0 ? 'a quaternion with a length' : 'a finite quaternion';
+    throw new RangeError(
+      `${call} needs ${required}, such as Quaternion.Identity. It got (${x}, ${y}, ${z}, ${w}).`,
+    );
+  }
+  // Division by the largest number first keeps the squared length of a large quaternion finite.
+  const scaledX = x / largest;
+  const scaledY = y / largest;
+  const scaledZ = z / largest;
+  const scaledW = w / largest;
+  const length = Math.sqrt(
+    scaledX * scaledX + scaledY * scaledY + scaledZ * scaledZ + scaledW * scaledW,
+  );
+  return [scaledX / length, scaledY / length, scaledZ / length, scaledW / length];
+}
+
+export function requireFiniteVector(vector: Vector3, requirement: string, example: string): void {
+  const { x, y, z } = vector;
+  if (![x, y, z].every(Number.isFinite)) {
+    throw new RangeError(`${requirement}, such as ${example}. It got (${x}, ${y}, ${z}).`);
+  }
+}
+
 /**
  * A 3D rotation as a unit quaternion. A quaternion does not change, and each method gives a new one.
  * Use `Euler` to write or read a rotation as angles.
@@ -262,37 +292,10 @@ export class Quaternion {
 
   /** The same rotation with a length of 1. A quaternion with no length throws a `RangeError`. */
   normalized(): Quaternion {
-    return normalizedQuaternion(this, 'Quaternion.normalized');
+    return new Quaternion(...normalizedQuaternionValues(this, 'Quaternion.normalized'));
   }
 
   toArray(): [number, number, number, number] {
     return [this.x, this.y, this.z, this.w];
-  }
-}
-
-export function normalizedQuaternion(rotation: Quaternion, call: string): Quaternion {
-  const { x, y, z, w } = rotation;
-  const largest = Math.max(Math.abs(x), Math.abs(y), Math.abs(z), Math.abs(w));
-  if (!Number.isFinite(largest) || largest === 0) {
-    const required = largest === 0 ? 'a quaternion with a length' : 'a finite quaternion';
-    throw new RangeError(
-      `${call} needs ${required}, such as Quaternion.Identity. It got (${x}, ${y}, ${z}, ${w}).`,
-    );
-  }
-  // Division by the largest number first keeps the squared length of a large quaternion finite.
-  const scaledX = x / largest;
-  const scaledY = y / largest;
-  const scaledZ = z / largest;
-  const scaledW = w / largest;
-  const length = Math.sqrt(
-    scaledX * scaledX + scaledY * scaledY + scaledZ * scaledZ + scaledW * scaledW,
-  );
-  return new Quaternion(scaledX / length, scaledY / length, scaledZ / length, scaledW / length);
-}
-
-export function requireFiniteVector(vector: Vector3, requirement: string, example: string): void {
-  const { x, y, z } = vector;
-  if (![x, y, z].every(Number.isFinite)) {
-    throw new RangeError(`${requirement}, such as ${example}. It got (${x}, ${y}, ${z}).`);
   }
 }
