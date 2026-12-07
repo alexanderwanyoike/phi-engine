@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 use crate::Environment;
 
 /// The version of the scene files that this version of Phi reads and writes.
-pub(crate) const SCENE_VERSION: u32 = 3;
+pub(crate) const SCENE_VERSION: u32 = 4;
 
 /// The look of each version 1 scene: the sky and the ambient light that a scene with no values
 /// got, and the glow and the fog that the shaders added to each scene.
@@ -39,6 +39,9 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
     if version < 3 {
         version_2_to_3(scene);
     }
+    if version < 4 {
+        scene.insert("version".to_owned(), Value::from(4_u32));
+    }
     Ok(())
 }
 
@@ -69,7 +72,6 @@ fn version_2_to_3(scene: &mut Map<String, Value>) {
     if let Some(Value::Object(camera)) = scene.get_mut("camera2d") {
         camera.remove("show_grid");
     }
-    scene.insert("version".to_owned(), Value::from(3_u32));
 }
 
 #[cfg(test)]

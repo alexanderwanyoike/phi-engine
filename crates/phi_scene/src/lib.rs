@@ -5,6 +5,7 @@ mod components;
 mod environment;
 mod environment_patch;
 mod hierarchy;
+mod physics;
 mod project_path;
 mod scene_library;
 mod scene_upgrade;
@@ -23,6 +24,9 @@ pub use environment_patch::EnvironmentPatch;
 pub use hierarchy::{
     ancestors, descendants, despawn_tree, set_parent, ChildOf, Children, HierarchyError,
     KeepTransform,
+};
+pub use physics::{
+    Body, BodyKind, CharacterBody, Collider2D, Collider3D, ColliderShape2D, ColliderShape3D,
 };
 pub use project_path::{ProjectPath, ProjectPathError};
 pub use scene_library::{SceneLibrary, SceneLibraryError};

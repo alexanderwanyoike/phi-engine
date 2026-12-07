@@ -11,7 +11,7 @@ use crate::components::{
     ScriptAttachment, ScriptComponents, Sprite2D,
 };
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
-use crate::{ancestors, despawn_tree, Environment};
+use crate::{ancestors, despawn_tree, Body, CharacterBody, Collider2D, Collider3D, Environment};
 
 #[derive(Debug, Error)]
 pub enum SceneLoadError {
@@ -48,6 +48,14 @@ pub struct EntitySnapshot {
     pub mesh3d: Option<Mesh3D>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub point_light: Option<PointLight>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body: Option<Body>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub collider2d: Option<Collider2D>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub collider3d: Option<Collider3D>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub character_body: Option<CharacterBody>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scripts: Vec<ScriptAttachment>,
 }
@@ -108,6 +116,10 @@ pub fn snapshot_entities(world: &World) -> Vec<EntitySnapshot> {
             transform3d: world.get_component::<Transform3D>(entity).copied(),
             mesh3d: world.get_component::<Mesh3D>(entity).copied(),
             point_light: world.get_component::<PointLight>(entity).copied(),
+            body: world.get_component::<Body>(entity).copied(),
+            collider2d: world.get_component::<Collider2D>(entity).cloned(),
+            collider3d: world.get_component::<Collider3D>(entity).cloned(),
+            character_body: world.get_component::<CharacterBody>(entity).copied(),
             scripts,
         });
     }
