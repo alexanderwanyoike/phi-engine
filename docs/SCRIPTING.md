@@ -402,7 +402,7 @@ Each target compiles one script host, so `phi_script` has no host trait. `Script
 ## How Data Moves Between Rust and the Scripts
 
 1. Rust sends the full, current data of each new entity in each step until a step has no error. The data includes the script ID of the parent, or `null`. Rust assigns IDs from each root down, in depth-first child order. Rust then knows that the scripts accepted the entity. After that, Rust sends only the entity ID in each step.
-2. The scripts add a new entity once and keep that copy. If a later error makes the step fail, Rust sends the entity again, but the scripts ignore the new data. If an error occurs while the scripts add an entity, they try to add it again in the next step.
+2. The scripts add a new entity once and keep that copy. If a step fails, Rust sends the entity again. The scripts update its tree links and keep its other data. If an error occurs while the scripts add an entity, they try to add it again in the next step.
 3. The scripts use the IDs only to find the entities that Rust added and that are now gone. If another tool removes an entity that a script added, the scripts still keep it.
 4. The scripts send an entity back only when one of its values changed. `sdk/runtime/EntityValues.ts` finds these changes. There is one exception. When a script adds an entity, the scripts send its full data in the spawn command, and then again in the next update.
 5. If a step fails, the scripts send the current values of the entities that they sent in that step. They also send its interface commands again. They do not repeat its other commands, such as spawn, destroy, camera, post-process, pause and sound commands.
