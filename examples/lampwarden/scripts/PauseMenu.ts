@@ -52,7 +52,10 @@ export class PauseMenu extends Component {
     const isOpen = this.menu.visible || this.settings.isOpen;
     if (!isOpen) {
       this.menu.visible = true;
-    } else if (Input.action('ui_back', Press.WasPressed) || Input.action('pause', Press.WasPressed)) {
+    } else if (
+      Input.action('ui_back', Press.WasPressed) ||
+      Input.action('pause', Press.WasPressed)
+    ) {
       this.back();
     }
   }

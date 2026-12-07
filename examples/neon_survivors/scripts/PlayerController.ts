@@ -159,7 +159,8 @@ export class PlayerController extends Component {
 
     // Plasma blaster
     this.fireCooldown -= dt;
-    const shouldFire = Input.action('shoot', Press.IsDown) || (nearestPos !== null && nearestDist < 14.5);
+    const shouldFire =
+      Input.action('shoot', Press.IsDown) || (nearestPos !== null && nearestDist < 14.5);
     if (shouldFire && this.fireCooldown <= 0) {
       this.fireCooldown = Math.max(0.11, 0.24 - this.level * 0.015);
       const dir = Vector2.fromAngle(this.transform2d.rotation);
