@@ -59,3 +59,38 @@ fn a_collider_with_no_transform_starts_at_the_origin() {
         .expect("a collider at the origin");
     assert_eq!(collider.translation(), Vector::ZERO);
 }
+
+#[test]
+fn a_direct_kinematic_transform_edit_teleports_without_velocity() {
+    use phi_core::Transform3D;
+    use phi_scene::{Body, BodyKind, Collider3D};
+    use rapier3d::math::Vector;
+
+    let mut app = App::new();
+    app.add_plugin(Physics3DPlugin);
+    let entity = app.world.spawn();
+    app.world.insert_component(entity, Transform3D::default());
+    app.world.insert_component(entity, Collider3D::default());
+    app.world.insert_component(
+        entity,
+        Body {
+            kind: BodyKind::Kinematic,
+            ..Body::default()
+        },
+    );
+
+    let dt = Time::default().fixed_dt;
+    app.tick(dt);
+    app.world
+        .insert_component(entity, Transform3D::from_xyz(3.0, 0.0, 0.0));
+    app.tick(dt);
+
+    let physics = app.world.get_resource::<PhysicsWorld3D>().unwrap();
+    let body = &physics.rapier.bodies[physics.bodies[&entity.index].handle];
+    assert_eq!(body.translation(), Vector::new(3.0, 0.0, 0.0));
+    assert_eq!(
+        body.linvel(),
+        Vector::ZERO,
+        "a direct edit must not move other bodies"
+    );
+}
