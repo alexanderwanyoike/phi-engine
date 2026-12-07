@@ -19,4 +19,17 @@ class TreeReader extends Component {
   }
 }
 
-registerComponents({ TreeReader });
+class RemoveLeaf extends Component {
+  override onDestroy(): void {
+    this.entity.findChild('leaf')?.destroy();
+  }
+}
+
+class CountLeafRemoval extends Component {
+  override onDestroy(): void {
+    const reader = this.scene.findByName('reader');
+    if (reader) reader.transform2d.rotation += 1;
+  }
+}
+
+registerComponents({ TreeReader, RemoveLeaf, CountLeafRemoval });

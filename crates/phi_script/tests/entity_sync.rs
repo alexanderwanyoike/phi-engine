@@ -515,10 +515,14 @@ fn scripts_read_the_tree_and_forget_a_branch_removed_by_rust() {
     use phi_scene::despawn_tree;
 
     let (mut app, reader) = start_with("entity_tree", "TreeReader");
+    app.world
+        .insert_component(reader, Name("reader".to_owned()));
     let [second, leaf, first] = [app.world.spawn(), app.world.spawn(), app.world.spawn()];
     for (entity, name) in [(second, "second"), (leaf, "leaf"), (first, "first")] {
         app.world.insert_component(entity, Name(name.to_owned()));
     }
+    app.world.insert_component(first, script("RemoveLeaf"));
+    app.world.insert_component(leaf, script("CountLeafRemoval"));
     set_parent(&mut app.world, first, Some(reader), KeepTransform::Local).unwrap();
     set_parent(&mut app.world, leaf, Some(first), KeepTransform::Local).unwrap();
     set_parent(&mut app.world, second, Some(reader), KeepTransform::Local).unwrap();
@@ -529,4 +533,6 @@ fn scripts_read_the_tree_and_forget_a_branch_removed_by_rust() {
     assert!(despawn_tree(&mut app.world, first));
     run(&mut app);
     assert_eq!(position(&app, reader).y, 1.0);
+    let transform = app.world.get_component::<Transform2D>(reader).unwrap();
+    assert_eq!(transform.rotation, 1.0, "the leaf gets one onDestroy");
 }
