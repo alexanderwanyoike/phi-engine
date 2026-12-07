@@ -13,8 +13,8 @@ Import each name from its module, for example `import { Component } from 'phi-en
 | Module                                     | Exports                                                                                                                             |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
 | [`phi-engine/scene`](./reference/scene/)   | `Component`, `Entity`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` |
-| [`phi-engine/math`](./reference/math/)     | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color`                                                                                                       |
-| [`phi-engine/game`](./reference/game/)     | `Game`, `GameNames`, `Time`                                                                                                                      |
+| [`phi-engine/math`](./reference/math/)     | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color`                                                                                |
+| [`phi-engine/game`](./reference/game/)     | `Game`, `GameNames`, `Time`                                                                                                         |
 | [`phi-engine/input`](./reference/input/)   | `Input`                                                                                                                             |
 | [`phi-engine/audio`](./reference/audio/)   | `Audio`, `SoundName`                                                                                                                |
 | [`phi-engine/render`](./reference/render/) | `Camera`, `PostProcess`                                                                                                             |
@@ -62,6 +62,8 @@ Use `this.entity` to get the entity. Use `this.scene` to find, add and remove en
 | [`EntityBlueprint`](./reference/scene/interfaces/EntityBlueprint.md)                                                    | Describe an entity that `scene.spawn()` will make     |
 
 Use `entity.parent` and `entity.children` to read direct links. Use `entity.findChild('gun-pivot')` to find the first descendant with that name.
+
+Read a child's position, rotation and scale with `worldTransform2d` or `worldTransform3d`. These read-only values come from the start of the phase. A root shows its current local values. Use `setWorldPosition2d(position)` or `setWorldPosition3d(position)` to move an entity after the phase.
 
 ## Interface elements
 
