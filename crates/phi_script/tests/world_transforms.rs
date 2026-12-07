@@ -1,0 +1,79 @@
+//! Tests what scripts read and change when an entity has a parent.
+
+use std::f32::consts::FRAC_PI_2;
+use std::path::Path;
+
+use phi_core::{App, Entity, Name, Quat, Transform2D, Transform3D, Vec2, Vec3};
+use phi_scene::{set_parent, KeepTransform, ScenePlugin, ScriptAttachment, ScriptComponents};
+use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
+
+fn start(component: &str, root2d: Transform2D, root3d: Transform3D) -> (App, Entity, Entity) {
+    let entry =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/world_transforms/index.ts");
+    let mut app = App::new();
+    app.add_plugin(ScenePlugin)
+        .add_plugin(ScriptPlugin::new(ScriptSource::Watched(entry)));
+    let root = app.world.spawn();
+    let child = app.world.spawn();
+    app.world.insert_component(root, root2d);
+    app.world.insert_component(root, root3d);
+    app.world.insert_component(child, Name("child".into()));
+    app.world
+        .insert_component(child, Transform2D::from_xy(2.0, 0.0));
+    app.world.insert_component(child, Transform3D::default());
+    app.world.insert_component(
+        root,
+        ScriptComponents(vec![ScriptAttachment {
+            component: component.into(),
+            props: serde_json::Map::new(),
+        }]),
+    );
+    set_parent(&mut app.world, child, Some(root), KeepTransform::Local).unwrap();
+    (app, root, child)
+}
+
+fn assert_scripts_succeeded(app: &App) {
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(runtime.first_error(), None);
+}
+
+#[test]
+fn each_fixed_step_reads_the_child_at_the_start_of_its_phase() {
+    let (mut app, root, _) = start(
+        "ReadWorld",
+        Transform2D::from_xy(5.0, 0.0),
+        Transform3D::default(),
+    );
+    app.step_frames(1, 2.0 / 60.0);
+
+    assert_scripts_succeeded(&app);
+    let root = app.world.get_component::<Transform2D>(root).unwrap();
+    assert_eq!(root.position, Vec2::new(13.0, 11.0));
+}
+
+#[test]
+fn world_commands_use_the_fresh_parent_and_return_the_new_local_transforms() {
+    let (mut app, root, child) = start(
+        "MoveChild",
+        Transform2D::from_xy(3.0, 5.0)
+            .with_rotation(FRAC_PI_2)
+            .with_scale(2.0, 3.0),
+        Transform3D::from_xyz(1.0, 2.0, 3.0)
+            .with_rotation(Quat::from_rotation_z(FRAC_PI_2))
+            .with_scale(Vec3::new(2.0, 3.0, 4.0)),
+    );
+    app.step_frames(2, 1.0 / 60.0);
+
+    assert_scripts_succeeded(&app);
+    let child2d = app.world.get_component::<Transform2D>(child).unwrap();
+    let child3d = app.world.get_component::<Transform3D>(child).unwrap();
+    assert!(child2d.position.abs_diff_eq(Vec2::new(2.0, 2.0), 0.00001));
+    assert!(child3d
+        .position
+        .abs_diff_eq(Vec3::new(2.0, 2.0, 3.0), 0.00001));
+    let root = app.world.get_component::<Transform2D>(root).unwrap();
+    assert_eq!(
+        root.z, 1.0,
+        "the script did not get the new local and world transforms"
+    );
+}
