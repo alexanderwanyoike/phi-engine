@@ -185,7 +185,7 @@ declare module "phi-engine/game" {
     axes:
       | "move_x";
     scenes:
-      | "scenes/main.scene.json";
+      | "scenes/main.scn";
   }
 }
 ```
