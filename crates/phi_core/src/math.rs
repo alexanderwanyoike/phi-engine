@@ -183,10 +183,10 @@ impl Default for Time {
 }
 
 impl Time {
-    /// Gives the accumulated time in units of one fixed step.
+    /// Divides the time left by the duration of one fixed step.
     ///
-    /// The result can exceed 1 when a pause or the step limit leaves time for later steps.
+    /// If one full step or more is left, the result is 1.
     pub fn fixed_fraction(&self) -> f32 {
-        self.accumulator / self.fixed_dt
+        (self.accumulator / self.fixed_dt).min(1.0)
     }
 }
