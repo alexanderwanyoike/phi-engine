@@ -101,10 +101,9 @@ fn loading_and_exporting_a_scene_keeps_its_physics_data() {
     let scene: SceneDocument = serde_json::from_value(scene_with(json!({
         "body": {"kind": "kinematic", "lock_rotation": true},
         "collider2d": {"shape": {"polygon": {"points": [[0, 0], [1, 0], [0, 1]]}}, "sensor": true, "mask": []},
-        "collider3d": {"shape": {"sphere": {"radius": 0.25}}, "contact_events": true},
         "children": [{
             "character_body": {"floor_snap_length": 0.25},
-            "collider3d": {"shape": {"capsule": {"radius": 0.25, "height": 1.5}}}
+            "collider3d": {"shape": {"capsule": {"radius": 0.25, "height": 1.5}}, "contact_events": true}
         }]
     })))
     .unwrap();
@@ -122,6 +121,25 @@ fn loading_and_exporting_a_scene_keeps_its_physics_data() {
         collider["collider3d"],
         expected["entities"][0]["children"][0]["collider3d"]
     );
+}
+
+#[test]
+fn an_entity_cannot_use_both_collider_dimensions() {
+    let mut entity = json!({"collider2d": {}, "collider3d": {}});
+    let mut with_transforms = entity.clone();
+    with_transforms["transform2d"] =
+        json!({"position": [0, 0], "rotation": 0, "scale": [1, 1], "z": 0});
+    with_transforms["transform3d"] =
+        json!({"position": [0, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]});
+    let without_transforms = entity.clone();
+    entity["character_body"] = json!({});
+
+    for entity in [without_transforms, with_transforms, entity] {
+        let error = serde_json::from_value::<SceneDocument>(scene_with(entity))
+            .expect_err("an entity can have one collider dimension")
+            .to_string();
+        assert!(error.contains("entities[0].collider3d"), "{error}");
+    }
 }
 
 #[test]
