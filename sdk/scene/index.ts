@@ -2,6 +2,7 @@ export {
   Component,
   type ComponentClass,
   type ComponentConstructor,
+  type ComponentProps,
   type ComponentSpec,
 } from './Component';
 export type { Entity } from './Entity';

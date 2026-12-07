@@ -1,4 +1,4 @@
-import type { Component, ComponentClass, ComponentConstructor } from './Component';
+import type { Component, ComponentClass, ComponentConstructor, ComponentProps } from './Component';
 import type { Mesh3D } from './Mesh3D';
 import type { PointLight } from './PointLight';
 import type { Sprite2D } from './Sprite2D';
@@ -19,7 +19,10 @@ export interface Entity {
   mesh3d: Mesh3D | null;
   pointLight: PointLight | null;
   readonly isAlive: boolean;
-  addComponent<T extends Component>(ComponentType: ComponentConstructor<T>, props?: Partial<T>): T;
+  addComponent<T extends Component>(
+    ComponentType: ComponentConstructor<T>,
+    props?: ComponentProps<T>,
+  ): T;
   getComponent<T extends Component>(ctor: ComponentClass<T>): T | null;
   /** Removes the entity. Each of its components gets `onDestroy()`. */
   destroy(): void;

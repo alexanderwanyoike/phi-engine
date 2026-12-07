@@ -15,10 +15,16 @@ export type ComponentConstructor<T extends Component = Component> = new () => T;
 /** A component class, also an abstract one. Lookups need only `instanceof`, not `new`. */
 export type ComponentClass<T extends Component = Component> = abstract new () => T;
 
+/**
+ * The values of the fields of a game component that `addComponent()` and a blueprint can set.
+ * Phi sets the members of `Component`, so they are not in the props.
+ */
+export type ComponentProps<T extends Component> = Partial<Omit<T, keyof Component>>;
+
 export interface ComponentSpec<T extends Component = Component> {
   type: ComponentConstructor<T>;
   /** NoInfer makes `type` alone set T, so the props must agree with that component. */
-  props?: Partial<NoInfer<T>>;
+  props?: ComponentProps<NoInfer<T>>;
 }
 
 /**

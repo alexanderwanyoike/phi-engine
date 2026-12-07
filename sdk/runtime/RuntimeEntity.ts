@@ -1,4 +1,9 @@
-import type { Component, ComponentClass, ComponentConstructor } from '../scene/Component';
+import type {
+  Component,
+  ComponentClass,
+  ComponentConstructor,
+  ComponentProps,
+} from '../scene/Component';
 import type { Entity } from '../scene/Entity';
 import type { Mesh3D } from '../scene/Mesh3D';
 import type { PointLight } from '../scene/PointLight';
@@ -54,7 +59,10 @@ export class RuntimeEntity implements Entity {
     return this.alive;
   }
 
-  addComponent<T extends Component>(ComponentType: ComponentConstructor<T>, props?: Partial<T>): T {
+  addComponent<T extends Component>(
+    ComponentType: ComponentConstructor<T>,
+    props?: ComponentProps<T>,
+  ): T {
     const instance = new ComponentType();
     instance[internal.entity] = this;
     instance[internal.scene] = this.world;
