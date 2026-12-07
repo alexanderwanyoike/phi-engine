@@ -222,9 +222,7 @@ export class Quaternion {
         this.w * scale + to.w * toScale,
       );
     if (dot * sign > SLERP_DOT_LIMIT) {
-      const { x, y, z, w } = mix(1 - t, t * sign);
-      const length = Math.hypot(x, y, z, w);
-      return new Quaternion(x / length, y / length, z / length, w / length);
+      return mix(1 - t, t * sign).normalized();
     }
     const theta = Math.acos(dot * sign);
     const thetaSin = Math.sin(theta);
