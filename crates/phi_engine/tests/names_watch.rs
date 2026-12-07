@@ -156,6 +156,18 @@ impl<S: Subscriber> Layer<S> for NamesWarnings {
 }
 
 #[test]
+fn a_names_write_error_at_startup_warns_once() {
+    let project = project("names_path_is_directory");
+    fs::create_dir(project.join(NAMES_FILE)).expect("a directory at the names file path");
+    let warnings = Arc::new(AtomicUsize::new(0));
+    let subscriber = tracing_subscriber::registry().with(NamesWarnings(warnings.clone()));
+    tracing::subscriber::with_default(subscriber, || {
+        start(&project);
+    });
+    assert_eq!(warnings.load(Ordering::Relaxed), 1);
+}
+
+#[test]
 fn a_broken_phi_toml_keeps_the_old_names_file() {
     let project = project("broken");
     write_names_file(&project).expect("the first names file");
