@@ -1,6 +1,8 @@
 import { Vector2 } from '../math/Vector2';
 import type { ButtonFacts } from '../runtime/ButtonFacts';
 import type { ButtonRecordWire } from '../runtime/ButtonRecordWire';
+import type { ActionName } from './ActionName';
+import type { AxisName } from './AxisName';
 import type { InputDevice } from './InputDevice';
 
 export interface InputSnapshotWire {
@@ -43,23 +45,23 @@ export class InputService {
     this.snap = snapshot;
   }
 
-  action(name: string): boolean {
+  action(name: ActionName): boolean {
     return facts(this.snap.actions[name]).down;
   }
 
-  actionJustPressed(name: string): boolean {
+  actionJustPressed(name: ActionName): boolean {
     return facts(this.snap.actions[name]).pressed;
   }
 
-  actionJustReleased(name: string): boolean {
+  actionJustReleased(name: ActionName): boolean {
     return facts(this.snap.actions[name]).released;
   }
 
-  axis(name: string): number {
+  axis(name: AxisName): number {
     return this.snap.axes[name] ?? 0;
   }
 
-  vector(axisX: string, axisY: string): Vector2 {
+  vector(axisX: AxisName, axisY: AxisName): Vector2 {
     const v = new Vector2(this.axis(axisX), this.axis(axisY));
     return v.lengthSquared() > 1.0 ? v.normalized() : v;
   }
