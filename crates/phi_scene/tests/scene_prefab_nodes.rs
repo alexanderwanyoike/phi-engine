@@ -205,3 +205,23 @@ fn prefab_library(prefab: serde_json::Value) -> phi_scene::PrefabLibrary {
     )]))
     .unwrap()
 }
+
+#[test]
+fn spawning_a_prefab_under_a_removed_parent_gives_the_hierarchy_error() {
+    use phi_core::World;
+    use phi_scene::{spawn_prefab, HierarchyError};
+
+    let mut world = World::new();
+    let parent = world.spawn();
+    world.despawn(parent);
+    let library = prefab_library(json!({ "version": 4, "root": {} }));
+    let instance = serde_json::from_value(json!({ "prefab": "prefabs/door.pfb" })).unwrap();
+
+    let error = spawn_prefab(&mut world, &library, &instance, Some(parent)).unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        HierarchyError::ParentNotFound(parent.to_u64()).to_string()
+    );
+    assert!(world.entities().is_empty());
+}
