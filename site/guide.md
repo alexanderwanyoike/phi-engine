@@ -54,7 +54,15 @@ An axis gives a number from -1 to 1. An action is on or off. You choose the name
 
 ## Edit the scene
 
-The scene file is a JSON file with the `.scn` extension. It contains the camera, sun, colour settings and entities. An entity can have a transform, a mesh, a light, scripts and `children`, a list of entities in the same format.
+The scene file is a JSON file with the `.scn` extension. It contains the camera, sun, colour settings and entities. An entity can have a transform, a mesh, a light and scripts. The `entities` and `children` lists accept entities and prefab placements.
+
+Save a prefab as a JSON `.pfb` file under `prefabs/`. Use its project path in a scene to place its entity tree:
+
+```json
+{ "prefab": "prefabs/jump-pad.pfb", "transform3d": { "position": [4, 0, 2] } }
+```
+
+A placement can change its root. Use `props` for root component properties, such as `PointLight.intensity`. The [scene format reference](https://github.com/alexanderwanyoike/phi-engine/blob/dev/docs/RENDERING.md) describes the fields.
 
 Open `examples/lampwarden/scenes/main.scn` and find the entity with the name `Hearth`. This is the flame of the fire. Give its component a new value:
 
