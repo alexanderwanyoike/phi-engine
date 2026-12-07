@@ -109,7 +109,13 @@ fn replace_names_file(
 pub(crate) fn report_names_file_update(
     project_dir: &Path,
     result: Result<NamesFileState, ProjectError>,
+    last_error: &mut Option<String>,
 ) {
+    let error = result.as_ref().err().map(ToString::to_string);
+    if error.is_some() && error == *last_error {
+        return;
+    }
+    *last_error = error;
     match result {
         Ok(NamesFileState::Stale | NamesFileState::Missing) => {
             tracing::info!(folder = %project_dir.display(), "Wrote {NAMES_FILE}");

@@ -26,7 +26,11 @@ pub(crate) struct NamesWatch {
 }
 
 impl NamesWatch {
-    pub(crate) fn new(project_dir: &Path, entry_scene: &str) -> notify::Result<Self> {
+    pub(crate) fn new(
+        project_dir: &Path,
+        entry_scene: &str,
+        last_error: Option<String>,
+    ) -> notify::Result<Self> {
         let project_dir = project_dir.canonicalize()?;
         let (sender, events) = mpsc::channel();
         let mut debouncer = notify_debouncer_mini::new_debouncer(SAVE_DELAY, sender)?;
@@ -41,7 +45,7 @@ impl NamesWatch {
             scene_watches: Vec::new(),
             debouncer,
             events,
-            last_error: None,
+            last_error,
         };
         watch.watch_scene_dirs();
         // A save after project load can precede the first watch event.
@@ -81,11 +85,7 @@ impl NamesWatch {
 
     fn refresh(&mut self) {
         let result = self.refresh_names();
-        let error = result.as_ref().err().map(ToString::to_string);
-        if error.is_none() || error != self.last_error {
-            report_names_file_update(&self.project_dir, result);
-        }
-        self.last_error = error;
+        report_names_file_update(&self.project_dir, result, &mut self.last_error);
     }
 
     fn refresh_names(&mut self) -> Result<NamesFileState, ProjectError> {

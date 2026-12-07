@@ -157,6 +157,8 @@ pub struct LoadedProject {
     /// The folder that `load` read. A game from a folder keeps its `phi-names.d.ts` current.
     #[cfg(not(target_arch = "wasm32"))]
     folder: Option<PathBuf>,
+    #[cfg(not(target_arch = "wasm32"))]
+    last_names_error: Option<String>,
 }
 
 impl LoadedProject {
@@ -167,7 +169,12 @@ impl LoadedProject {
     pub fn load(project_dir: impl AsRef<Path>) -> Result<Self, ProjectError> {
         let project_dir = project_dir.as_ref();
         let sources = ProjectSources::read(project_dir)?;
-        report_names_file_update(project_dir, sources.write_names_file(project_dir));
+        let mut last_names_error = None;
+        report_names_file_update(
+            project_dir,
+            sources.write_names_file(project_dir),
+            &mut last_names_error,
+        );
         let scripts =
             ScriptSource::Watched(project_dir.join(&sources.manifest.project.scripts_entry));
         scripts.require_tools().map_err(ProjectError::ScriptTools)?;
@@ -179,6 +186,7 @@ impl LoadedProject {
         )?;
         if phi_script::is_typescript(Path::new(&project.manifest.project.scripts_entry)) {
             project.folder = Some(project_dir.to_path_buf());
+            project.last_names_error = last_names_error;
         }
         Ok(project)
     }
@@ -224,6 +232,8 @@ impl LoadedProject {
             scripts,
             #[cfg(not(target_arch = "wasm32"))]
             folder: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            last_names_error: None,
         };
         project.entry_scene()?;
         Ok(project)
@@ -267,7 +277,11 @@ impl LoadedProject {
             .insert_resource(self.manifest.graphics);
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(folder) = &self.folder {
-            match NamesWatch::new(folder, &self.manifest.project.entry_scene) {
+            match NamesWatch::new(
+                folder,
+                &self.manifest.project.entry_scene,
+                self.last_names_error.clone(),
+            ) {
                 Ok(mut names) => {
                     app.add_system(Stage::PreUpdate, move |_| names.check());
                 }
