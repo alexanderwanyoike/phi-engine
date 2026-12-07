@@ -2,12 +2,21 @@
 
 mod command;
 mod components;
+mod entity_node;
 mod environment;
 mod environment_patch;
+mod hierarchy;
 mod project_path;
+mod scene_document;
+mod scene_file;
 mod scene_library;
+mod scene_load_error;
 mod scene_upgrade;
 mod snapshot;
+mod spot_light;
+mod spot_light_command;
+mod tonemap;
+mod world_transform;
 
 pub use command::{
     apply_scene_command, CommandQueue, PostProcessPatch, SceneCommand, SceneCommandResult,
@@ -17,19 +26,34 @@ pub use components::{
     Camera2D, Camera3D, DirectionalLight, Material3D, Mesh3D, MeshShape3D, PointLight,
     PostProcessSettings, ScriptAttachment, ScriptComponents, Shape2D, Sprite2D,
 };
+pub use entity_node::EntityNode;
 pub use environment::Environment;
 pub use environment_patch::EnvironmentPatch;
-pub use project_path::{ProjectPath, ProjectPathError};
-pub use scene_library::{SceneLibrary, SceneLibraryError};
-pub use snapshot::{
-    export_scene, load_scene_from_file, load_scene_into_world, snapshot_entities, EntitySnapshot,
-    SceneDocument, SceneLoadError,
+pub use hierarchy::{
+    ancestors, descendants, despawn_tree, set_parent, ChildOf, Children, HierarchyError,
+    KeepTransform,
 };
+pub use project_path::{ProjectPath, ProjectPathError};
+pub use scene_document::{export_scene, load_scene_into_world, SceneDocument};
+pub use scene_file::{check_scene_file, SceneFileError};
+pub use scene_library::{SceneLibrary, SceneLibraryError};
+pub use scene_load_error::SceneLoadError;
+pub use snapshot::{snapshot_entities, EntitySnapshot};
+pub use world_transform::{
+    propagate_transforms, world_transform_2d, world_transform_3d, GlobalTransform2D,
+    GlobalTransform3D,
+};
+
+pub use spot_light::SpotLight;
+pub use spot_light_command::{SetSpotLightArgs, SpawnSpotLightArgs};
+
+pub use tonemap::Tonemap;
 
 use phi_core::{App, Plugin, Stage};
 
 /// Core scene plugin registering 2D/3D cameras, lighting, the environment, post-process settings,
-/// and draining queued `SceneCommand` mutations each `PreUpdate`.
+/// draining queued `SceneCommand` mutations each `PreUpdate`, and calculating the world
+/// transforms each `PostUpdate`.
 pub struct ScenePlugin;
 
 impl Plugin for ScenePlugin {
@@ -55,6 +79,7 @@ impl Plugin for ScenePlugin {
                 let _ = apply_scene_command(world, cmd);
             }
         });
+        app.add_system(Stage::PostUpdate, propagate_transforms);
     }
 }
 

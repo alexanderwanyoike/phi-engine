@@ -1,6 +1,6 @@
-import type { PostProcessPatch } from '../render/PostProcessService';
 import { Mesh3D } from '../scene/Mesh3D';
 import { PointLight } from '../scene/PointLight';
+import { SpotLight } from '../scene/SpotLight';
 import { Sprite2D } from '../scene/Sprite2D';
 import { Transform2D } from '../scene/Transform2D';
 import { Transform3D } from '../scene/Transform3D';
@@ -16,6 +16,7 @@ import { Audio } from '../audio/Audio';
 import { Camera } from '../render/Camera';
 import { Input } from '../input/Input';
 import { PostProcess } from '../render/PostProcess';
+import type { PostProcessPatch } from '../render/PostProcessPatch';
 import { Game } from '../game/Game';
 import { Scene } from '../scene/Scene';
 import type { PauseReason } from '../game/PauseReason';
@@ -64,6 +65,14 @@ interface WireEntity {
     visible: boolean;
   };
   point_light?: { color: [number, number, number, number]; intensity: number; radius: number };
+  spot_light?: {
+    color: [number, number, number, number];
+    intensity: number;
+    range: number;
+    inner_angle: number;
+    outer_angle: number;
+    shadows: boolean;
+  };
   scripts?: { component: string; props: Record<string, unknown> }[];
 }
 
@@ -143,6 +152,16 @@ function serializeEntity(e: Entity): Record<string, unknown> {
       radius: e.pointLight.radius,
     };
   }
+  if (e.spotLight) {
+    data.spot_light = {
+      color: e.spotLight.color.toArray(),
+      intensity: e.spotLight.intensity,
+      range: e.spotLight.range,
+      inner_angle: e.spotLight.innerAngle,
+      outer_angle: e.spotLight.outerAngle,
+      shadows: e.spotLight.shadows,
+    };
+  }
   return data;
 }
 
@@ -206,7 +225,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     if (blueprint.sprite2d) {
       entity.sprite2d = new Sprite2D(blueprint.sprite2d);
     }
-    if (blueprint.transform3d || blueprint.mesh3d || blueprint.pointLight) {
+    if (blueprint.transform3d || blueprint.mesh3d || blueprint.pointLight || blueprint.spotLight) {
       entity.transform3d = new Transform3D(blueprint.transform3d);
       entity.hasTransform3d = true;
     }
@@ -219,6 +238,10 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
         blueprint.pointLight.intensity,
         blueprint.pointLight.radius,
       );
+    }
+
+    if (blueprint.spotLight) {
+      entity.spotLight = new SpotLight(blueprint.spotLight);
     }
 
     if (blueprint.components) {
@@ -297,6 +320,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
       bloom_intensity: patch.bloomIntensity ?? null,
       saturation: patch.saturation ?? null,
       exposure: patch.exposure ?? null,
+      tonemap: patch.tonemap ?? null,
       vignette: patch.vignette ?? null,
     });
   }
@@ -388,6 +412,25 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
         we.point_light.intensity,
         we.point_light.radius,
       );
+    }
+    if (we.spot_light) {
+      const {
+        color,
+        intensity,
+        range,
+        inner_angle: innerAngle,
+        outer_angle: outerAngle,
+        shadows,
+      } = we.spot_light;
+      entity.spotLight = new SpotLight({
+        color: new Color(color[0], color[1], color[2], color[3]),
+        intensity,
+        range,
+        // Rust's f32 pi/2 rounds above the JavaScript limit.
+        innerAngle: Math.min(innerAngle, Math.PI / 2),
+        outerAngle: Math.min(outerAngle, Math.PI / 2),
+        shadows,
+      });
     }
     // Store the values from Rust now, because component properties can change them.
     const values = new EntityValues();

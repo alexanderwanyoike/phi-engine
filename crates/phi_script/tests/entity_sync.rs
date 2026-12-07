@@ -7,8 +7,8 @@ use std::time::{Duration, SystemTime};
 use phi_core::{App, Color, Entity, Tag, Transform2D, Transform3D, Vec2};
 use phi_input::InputPlugin;
 use phi_scene::{
-    Material3D, Mesh3D, MeshShape3D, PointLight, ScenePlugin, ScriptAttachment, ScriptComponents,
-    Sprite2D,
+    set_parent, KeepTransform, Material3D, Mesh3D, MeshShape3D, PointLight, ScenePlugin,
+    ScriptAttachment, ScriptComponents, SpotLight, Sprite2D,
 };
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
@@ -121,6 +121,28 @@ fn scripts_find_added_and_removed_entities() {
     assert_eq!(position(&app, counter).x, 1.0);
 }
 
+#[test]
+fn a_script_that_destroys_an_entity_removes_its_tree() {
+    let (mut app, _) = start_with("tree_remover", "TreeRemover");
+    let doomed = add_item(&mut app);
+    app.world
+        .insert_component(doomed, Tag("doomed".to_string()));
+    let [child, grandchild] = [add_item(&mut app), add_item(&mut app)];
+    set_parent(&mut app.world, child, Some(doomed), KeepTransform::Local).unwrap();
+    set_parent(
+        &mut app.world,
+        grandchild,
+        Some(child),
+        KeepTransform::Local,
+    )
+    .unwrap();
+
+    run(&mut app);
+
+    assert!(!app.world.is_alive(doomed));
+    assert!(!app.world.is_alive(child) && !app.world.is_alive(grandchild));
+}
+
 /// Reads all the fields that scripts can change, in the order that `EntityChanger` changes them.
 fn fields(app: &App, entity: Entity) -> Vec<f32> {
     let world = &app.world;
@@ -129,6 +151,7 @@ fn fields(app: &App, entity: Entity) -> Vec<f32> {
     let t3 = world.get_component::<Transform3D>(entity).unwrap();
     let m = world.get_component::<Mesh3D>(entity).unwrap();
     let light = world.get_component::<PointLight>(entity).unwrap();
+    let spot = world.get_component::<SpotLight>(entity).unwrap();
     let (rot_x, rot_y, rot_z) = t3.rotation.to_euler(glam::EulerRot::XYZ);
 
     let mut values = vec![t2.position.x, t2.position.y, t2.rotation];
@@ -144,10 +167,18 @@ fn fields(app: &App, entity: Entity) -> Vec<f32> {
     values.push(m.material.emissive_strength);
     values.extend(light.color.to_array());
     values.extend([light.intensity, light.radius]);
+    values.extend(spot.color.to_array());
+    values.extend([
+        spot.intensity,
+        spot.range,
+        spot.inner_angle,
+        spot.outer_angle,
+    ]);
     values.push(s.shape.as_u32() as f32);
     values.push(f32::from(s.visible));
     values.push(m.shape as u8 as f32);
     values.push(f32::from(m.visible));
+    values.push(f32::from(spot.shadows));
     values
 }
 
@@ -162,6 +193,17 @@ fn scripts_send_a_change_to_each_field() {
         Mesh3D::new(MeshShape3D::Cube, Material3D::default()),
     );
     world.insert_component(entity, PointLight::new(Color::WHITE, 1.0, 1.0));
+    world.insert_component(
+        entity,
+        SpotLight {
+            color: Color::WHITE,
+            intensity: 1.0,
+            range: 6.0,
+            inner_angle: 0.25,
+            outer_angle: 0.5,
+            shadows: true,
+        },
+    );
     app.step_frames(1, 1.0 / 60.0);
 
     // Only one field changes in each frame. Thus, a change to a different field cannot send it.
@@ -363,6 +405,123 @@ fn a_script_error_gives_the_message_that_the_script_threw() {
         error.contains("This error is part of the test"),
         "the error does not give the message: {error}"
     );
+}
+
+#[test]
+fn a_script_can_set_the_scene_tonemap() {
+    use phi_scene::{PostProcessSettings, Tonemap};
+
+    let (mut app, _) = start_with("tonemap", "TonePicker");
+    run(&mut app);
+    assert_eq!(
+        app.world
+            .get_resource::<PostProcessSettings>()
+            .unwrap()
+            .tonemap,
+        Tonemap::TonyMcMapface
+    );
+}
+
+#[test]
+fn scripts_create_and_change_spot_lights() {
+    use phi_core::Name;
+
+    let (mut app, entity) = start_with("spot_light", "SpotChanger");
+    app.world.insert_component(entity, Transform3D::default());
+    app.world.insert_component(
+        entity,
+        SpotLight {
+            color: Color::WHITE,
+            intensity: 1.0,
+            range: 6.0,
+            inner_angle: 0.25,
+            outer_angle: 0.5,
+            shadows: true,
+        },
+    );
+
+    run(&mut app);
+    assert_eq!(
+        app.world
+            .get_component::<SpotLight>(entity)
+            .unwrap()
+            .intensity,
+        4.0
+    );
+    let spawned = app
+        .world
+        .query::<SpotLight>()
+        .into_iter()
+        .find(|(id, _)| {
+            app.world
+                .get_component::<Name>(*id)
+                .is_some_and(|name| name.0 == "New lamp")
+        })
+        .expect("the script created a spot light");
+    assert_eq!(spawned.1.range, 8.0);
+    assert!(!spawned.1.shadows);
+}
+
+#[test]
+fn scripts_refuse_invalid_spot_cone_angles() {
+    let (mut app, entity) = start_with("spot_invalid", "InvalidSpot");
+    app.world.insert_component(
+        entity,
+        SpotLight {
+            color: Color::WHITE,
+            intensity: 1.0,
+            range: 3.0,
+            inner_angle: 0.25,
+            outer_angle: 0.5,
+            shadows: false,
+        },
+    );
+    run(&mut app);
+    let light = app.world.get_component::<SpotLight>(entity).unwrap();
+    assert_eq!((light.inner_angle, light.outer_angle), (0.25, 0.5));
+    assert_eq!(app.world.query::<SpotLight>().len(), 1);
+}
+
+fn check_script_spot_angles(inner: f32, outer: f32, expected: f64) {
+    let (mut app, entity) = start_with("spot_boundary", "SpotBoundary");
+    app.world
+        .get_component_mut::<ScriptComponents>(entity)
+        .unwrap()
+        .0[0]
+        .props
+        .insert("expectedAngle".to_owned(), serde_json::json!(expected));
+    app.world.insert_component(
+        entity,
+        SpotLight {
+            color: Color::WHITE,
+            intensity: 1.0,
+            range: 3.0,
+            inner_angle: inner,
+            outer_angle: outer,
+            shadows: false,
+        },
+    );
+    run(&mut app);
+    let light = app.world.get_component::<SpotLight>(entity).unwrap();
+    assert_eq!(light.intensity, 2.0);
+    assert_eq!(
+        (light.inner_angle, light.outer_angle),
+        (expected as f32, expected as f32)
+    );
+}
+
+#[test]
+fn scripts_receive_the_maximum_spot_angle_from_rust() {
+    check_script_spot_angles(
+        std::f32::consts::FRAC_PI_2,
+        std::f32::consts::FRAC_PI_2,
+        std::f64::consts::FRAC_PI_2,
+    );
+}
+
+#[test]
+fn scripts_receive_normalized_native_spot_angles() {
+    check_script_spot_angles(f32::NAN, f32::INFINITY, 0.0);
 }
 
 #[test]

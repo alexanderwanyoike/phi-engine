@@ -209,9 +209,9 @@ impl PointLight {
 
 /// Live-tunable HDR bloom and UE4-inspired color grading settings shared by 2D and 3D passes.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct PostProcessSettings {
-    #[serde(default = "default_vignette")]
-    pub vignette: f32,
+    pub tonemap: crate::Tonemap,
     pub bloom_enabled: bool,
     pub bloom_threshold: f32,
     pub bloom_intensity: f32,
@@ -220,16 +220,13 @@ pub struct PostProcessSettings {
     pub saturation: f32,
     pub vibrance: f32,
     pub contrast: f32,
-}
-
-pub(crate) const fn default_vignette() -> f32 {
-    0.14
+    pub vignette: f32,
 }
 
 impl Default for PostProcessSettings {
     fn default() -> Self {
         Self {
-            vignette: default_vignette(),
+            tonemap: crate::Tonemap::default(),
             bloom_enabled: true,
             bloom_threshold: 0.85,
             bloom_intensity: 0.55,
@@ -238,6 +235,7 @@ impl Default for PostProcessSettings {
             saturation: 1.28,
             vibrance: 0.22,
             contrast: 1.06,
+            vignette: 0.14,
         }
     }
 }

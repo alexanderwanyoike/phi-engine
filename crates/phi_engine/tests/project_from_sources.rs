@@ -11,8 +11,8 @@ use phi_engine::{LoadedProject, ProjectError};
 use phi_scene::export_scene;
 use phi_script::{ScriptRuntime, ScriptSource};
 
-const ENTRY_SCENE: &str = "scenes/title.scene.json";
-const GAME_SCENE: &str = "scenes/main.scene.json";
+const ENTRY_SCENE: &str = "scenes/title.scn";
+const GAME_SCENE: &str = "scenes/main.scn";
 
 fn lampwarden() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden")
@@ -184,5 +184,83 @@ fn the_render_table_sets_the_maximum_level() {
     assert_eq!(
         app.world.get_resource::<RenderSettings>().unwrap().level,
         RenderPreference::Standard
+    );
+}
+
+#[test]
+fn the_graphics_table_of_phi_toml_gives_the_graphics_settings_of_the_game() {
+    let manifest = format!(
+        "{}\n[graphics]\nmsaa = 1\nfxaa = true\nshadow_quality = \"low\"\nshadow_atlas_size = 2048\nmax_shadowed_point_lights = 3\nmax_shadowed_spot_lights = 2\nambient_occlusion = \"off\"\n",
+        read("phi.toml")
+    );
+    let project =
+        LoadedProject::from_sources(&manifest, scenes(), BTreeMap::new(), scripts()).unwrap();
+
+    assert_eq!(
+        serde_json::to_value(&project.manifest).unwrap()["graphics"],
+        serde_json::json!({
+            "msaa": 1,
+            "fxaa": true,
+            "shadow_quality": "low",
+            "shadow_atlas_size": 2048,
+            "max_shadowed_point_lights": 3,
+            "max_shadowed_spot_lights": 2,
+            "ambient_occlusion": "off"
+        })
+    );
+}
+
+#[test]
+fn a_game_with_an_invalid_msaa_count_is_rejected() {
+    let manifest = format!("{}\n[graphics]\nmsaa = 2\n", read("phi.toml"));
+    let error = LoadedProject::from_sources(&manifest, scenes(), BTreeMap::new(), scripts())
+        .expect_err("unsupported MSAA sample count must fail");
+
+    assert!(error.to_string().contains("msaa must be 1 or 4"), "{error}");
+}
+
+#[test]
+fn the_app_receives_the_graphics_settings_of_the_game() {
+    use phi_engine::render::GraphicsSettings;
+
+    let manifest = format!("{}\n[graphics]\nfxaa = true\n", read("phi.toml"));
+    let project =
+        LoadedProject::from_sources(&manifest, scenes(), BTreeMap::new(), scripts()).unwrap();
+    let app = project.build_app(true).unwrap();
+
+    assert_eq!(
+        app.world.get_resource::<GraphicsSettings>(),
+        Some(&GraphicsSettings {
+            fxaa: true,
+            ..GraphicsSettings::default()
+        })
+    );
+}
+
+#[test]
+fn a_misspelt_post_process_key_stops_the_project_load() {
+    use phi_engine::render::GraphicsSettings;
+    use phi_scene::{PostProcessSettings, Tonemap};
+
+    let manifest = format!(
+        "{}\n[graphics]\nfxaa = true\n[post_process]\ntoneamp = 'pbr_neutral'\n",
+        read("phi.toml")
+    );
+    let error = LoadedProject::from_sources(&manifest, scenes(), BTreeMap::new(), scripts())
+        .expect_err("a misspelt post-process key must fail");
+    assert!(matches!(&error, ProjectError::Toml { .. }), "{error}");
+    assert!(error.to_string().contains("toneamp"), "{error}");
+
+    let corrected = manifest.replace("toneamp", "tonemap");
+    let project =
+        LoadedProject::from_sources(&corrected, scenes(), BTreeMap::new(), scripts()).unwrap();
+    let app = project.build_app(true).unwrap();
+    assert!(app.world.get_resource::<GraphicsSettings>().unwrap().fxaa);
+    assert_eq!(
+        app.world
+            .get_resource::<PostProcessSettings>()
+            .unwrap()
+            .tonemap,
+        Tonemap::PbrNeutral
     );
 }

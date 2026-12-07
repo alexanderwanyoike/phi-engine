@@ -1,11 +1,6 @@
 import type { EngineOutputBus } from '../runtime/EngineOutputBus';
 
-export interface PostProcessPatch {
-  bloomIntensity?: number;
-  saturation?: number;
-  exposure?: number;
-  vignette?: number;
-}
+import type { PostProcessPatch } from './PostProcessPatch';
 
 export class PostProcessService {
   private bus: EngineOutputBus | null = null;

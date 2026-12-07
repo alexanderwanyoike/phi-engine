@@ -18,6 +18,8 @@ pub fn map_tool_to_rpc_method(tool_name: &str) -> Option<&'static str> {
         "scene_list_entities" => Some("scene.list"),
         "scene_spawn_entity" => Some("scene.spawn"),
         "scene_spawn_mesh3d" => Some("scene.spawn3d"),
+        "scene_spawn_spot_light" => Some("scene.spawn_spot_light"),
+        "scene_set_spot_light" => Some("scene.set_spot_light"),
         "scene_update_entity" => Some("scene.update"),
         "scene_despawn_entity" => Some("scene.despawn"),
         "scene_export_json" => Some("scene.export"),
@@ -25,6 +27,8 @@ pub fn map_tool_to_rpc_method(tool_name: &str) -> Option<&'static str> {
         "render_set_post_process" => Some("render.post_process"),
         "render_set_environment" => Some("render.environment"),
         "render_set_display" => Some("render.set_display"),
+        "render_graphics" => Some("render.graphics"),
+        "render_set_graphics" => Some("render.set_graphics"),
         "render_level" => Some("render.level"),
         "render_stats" => Some("render.stats"),
         "render_capture_viewport" => Some("render.capture"),
@@ -223,6 +227,37 @@ fn tool_definitions() -> Value {
             }
         },
         {
+            "name": "scene_spawn_spot_light",
+            "description": "Create a spot light that points along its local negative Z axis.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["light"],
+                "properties": {
+                    "name": { "type": "string" },
+                    "tag": { "type": "string" },
+                    "position": vec3_schema("Position in world units."),
+                    "rotation": vec3_schema("XYZ Euler angles in radians."),
+                    "light": spot_light_schema()
+                },
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "scene_set_spot_light",
+            "description": "Set the spot light on an existing entity and optionally change its position or rotation.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["id", "light"],
+                "properties": {
+                    "id": { "type": "integer" },
+                    "position": vec3_schema("Position in world units."),
+                    "rotation": vec3_schema("XYZ Euler angles in radians."),
+                    "light": spot_light_schema()
+                },
+                "additionalProperties": false
+            }
+        },
+        {
             "name": "scene_update_entity",
             "description": "Modify an existing 2D or 3D entity's transform, color, shape, visibility, or HDR emissive glow.",
             "inputSchema": {
@@ -245,7 +280,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "scene_despawn_entity",
-            "description": "Remove an entity from the live scene by ID.",
+            "description": "Remove an entity and all its descendants from the live scene by ID.",
             "inputSchema": {
                 "type": "object",
                 "required": ["id"],
@@ -254,15 +289,16 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "scene_export_json",
-            "description": "Export the active scene (cameras, lighting, post-process settings, and entities) as clean JSON.",
+            "description": "Export the active scene (cameras, lighting, post-process settings and entities) as a scene file of version 7. Each root has its children nested in `children`, in their order.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
             "name": "render_set_post_process",
-            "description": "Live-tune HDR bloom, exposure, saturation, vibrance, contrast, and vignette.",
+            "description": "Live-tune HDR bloom, exposure, saturation, vibrance, contrast, tone mapping and vignette.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
+                    "tonemap": { "type": "string", "enum": ["aces", "pbr_neutral", "tony_mc_mapface"] },
                     "bloom_enabled": { "type": "boolean" },
                     "bloom_threshold": { "type": "number" },
                     "bloom_intensity": { "type": "number" },
@@ -271,8 +307,9 @@ fn tool_definitions() -> Value {
                     "saturation": { "type": "number" },
                     "vibrance": { "type": "number" },
                     "contrast": { "type": "number" },
-                    "vignette": { "type": "number", "description": "Strength of the edge darkening. Zero disables it." }
-                }
+                    "vignette": { "type": "number", "description": "Strength of edge darkening. Zero disables it." }
+                },
+                "additionalProperties": false
             }
         },
         {
@@ -301,6 +338,32 @@ fn tool_definitions() -> Value {
                     "vsync": { "type": "boolean", "description": "True waits for each refresh of the display." },
                     "frame_limit": { "type": "integer", "minimum": 0, "description": "The largest number of frames in each second, 20 or more. 0 removes the limit." },
                     "window_mode": { "type": "string", "enum": ["windowed", "borderless", "fullscreen"], "description": "A window, a window with no frame that covers the display, or the display for the game only." }
+                },
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "render_graphics",
+            "description": "Read the current graphics settings of the game.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "render_set_graphics",
+            "description": "Change graphics settings while the game runs. A missing value keeps its setting. Effects do not use the settings yet.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "msaa": { "type": "integer", "enum": [1, 4] },
+                    "fxaa": { "type": "boolean" },
+                    "shadow_quality": { "type": "string", "enum": ["off", "low", "high"] },
+                    "shadow_atlas_size": { "type": "integer", "enum": [0, 256, 512, 1024, 2048, 4096], "description": "Size in pixels. Zero selects the level default." },
+                    "max_shadowed_point_lights": { "type": "integer", "minimum": 0, "maximum": 8, "description": "Zero selects the level default." },
+                    "max_shadowed_spot_lights": { "type": "integer", "minimum": 0, "maximum": 8, "description": "Zero selects the level default." },
+                    "ambient_occlusion": { "type": "string", "enum": ["off", "low", "medium", "high", "ultra"] }
                 },
                 "additionalProperties": false
             }
@@ -362,6 +425,25 @@ fn tool_definitions() -> Value {
     ])
 }
 
+fn vec3_schema(description: &str) -> Value {
+    json!({"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "description": description})
+}
+
+fn spot_light_schema() -> Value {
+    json!({
+        "type": "object",
+        "required": ["color", "intensity", "range", "inner_angle", "outer_angle"],
+        "properties": {
+            "color": color_schema("The spot light color."),
+            "intensity": {"type": "number"},
+            "range": {"type": "number", "description": "Maximum distance in world units."},
+            "inner_angle": {"type": "number", "description": "Fully lit cone half-angle in radians."},
+            "outer_angle": {"type": "number", "description": "Outer cone half-angle in radians."},
+            "shadows": {"type": "boolean", "description": "Reserved for the shadow renderer; defaults to false."}
+        }
+    })
+}
+
 /// The JSON schema of a linear RGBA `Color`.
 fn color_schema(description: &str) -> Value {
     json!({
@@ -398,7 +480,7 @@ mod tests {
     }
 
     #[test]
-    fn the_post_process_tool_exposes_vignette_strength() {
+    fn the_post_process_tool_lists_tonemap_choices() {
         let tools = tool_definitions();
         let tool = tools
             .as_array()
@@ -407,9 +489,75 @@ mod tests {
             .find(|tool| tool["name"] == "render_set_post_process")
             .unwrap();
         assert_eq!(
-            tool["inputSchema"]["properties"]["vignette"]["type"],
-            "number"
+            tool["inputSchema"]["properties"]["tonemap"]["enum"],
+            json!(["aces", "pbr_neutral", "tony_mc_mapface"])
         );
+        assert_eq!(tool["inputSchema"]["additionalProperties"], false);
+    }
+
+    #[test]
+    fn spot_light_tools_use_the_scene_rpc_methods() {
+        for (name, method) in [
+            ("scene_spawn_spot_light", "scene.spawn_spot_light"),
+            ("scene_set_spot_light", "scene.set_spot_light"),
+        ] {
+            assert_eq!(map_tool_to_rpc_method(name), Some(method));
+            let tools = tool_definitions();
+            let tool = tools
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|tool| tool["name"] == name)
+                .unwrap();
+            assert!(tool["inputSchema"]["required"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("light")));
+            assert_eq!(
+                tool["inputSchema"]["properties"]["light"]["properties"]["shadows"]["type"],
+                "boolean"
+            );
+        }
+    }
+
+    #[test]
+    fn graphics_tools_map_to_rpc_and_describe_the_settings() {
+        assert_eq!(
+            map_tool_to_rpc_method("render_graphics"),
+            Some("render.graphics")
+        );
+        assert_eq!(
+            map_tool_to_rpc_method("render_set_graphics"),
+            Some("render.set_graphics")
+        );
+
+        let tools = tool_definitions();
+        let tools = tools.as_array().unwrap();
+        let get = tools
+            .iter()
+            .find(|tool| tool["name"] == "render_graphics")
+            .unwrap();
+        assert_eq!(get["inputSchema"]["properties"], json!({}));
+        let set = tools
+            .iter()
+            .find(|tool| tool["name"] == "render_set_graphics")
+            .unwrap();
+        assert_eq!(
+            set["inputSchema"]["properties"]["msaa"]["enum"],
+            json!([1, 4])
+        );
+        assert_eq!(
+            set["inputSchema"]["properties"].as_object().unwrap().len(),
+            7
+        );
+        assert_eq!(set["inputSchema"]["additionalProperties"], false);
+        assert_eq!(
+            set["inputSchema"]["properties"]["shadow_atlas_size"]["enum"],
+            json!([0, 256, 512, 1024, 2048, 4096])
+        );
+        for field in ["max_shadowed_point_lights", "max_shadowed_spot_lights"] {
+            assert_eq!(set["inputSchema"]["properties"][field]["maximum"], 8);
+        }
     }
 
     #[test]

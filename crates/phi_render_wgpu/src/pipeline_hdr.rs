@@ -1,6 +1,7 @@
 use std::sync::Mutex;
 
 use crate::engine_shaders::EngineShaders;
+use crate::tonemap_bindings::TonemapBindings;
 use phi_render::{
     FrameDesc, RenderLevel, BLOOM_FILTER_RADIUS, FULL_BLOOM_FIRST_MIP_DIVISOR,
     FULL_BLOOM_MIP_COUNT, SPRITE_HOT_CORE_EMISSIVE_BOOST, SPRITE_HOT_CORE_SCALE,
@@ -19,6 +20,8 @@ use crate::ui_text_error::UiTextError;
 
 pub const HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const STANDARD_BLOOM_MIP_COUNT: usize = 4;
+// Reserve space below the f16 maximum for rounding in the additive bloom chain.
+const HDR_BLOOM_SUM_LIMIT: f32 = 65000.0;
 const MAX_SPRITES: usize = 16_384;
 
 #[repr(C)]
@@ -44,8 +47,9 @@ struct BloomParams {
     threshold: f32,
     knee: f32,
     filter_radius: f32,
-    exposure: f32,
-    _pad: [f32; 2],
+    _pad0: f32,
+    max_input: f32,
+    _pad1: f32,
 }
 
 #[repr(C)]
@@ -58,7 +62,7 @@ struct PostProcessUniform {
     contrast: f32,
     bloom_enabled: u32,
     grade_in_scene: u32,
-    _pad: u32,
+    tonemap: u32,
     target_size: [f32; 2],
     // WebGL2 requires a uniform buffer size divisible by 16.
     vignette: f32,
@@ -162,7 +166,7 @@ pub struct HdrPipeline {
     cam_bg: wgpu::BindGroup,
     instance_buf: wgpu::Buffer,
     pp_buf: wgpu::Buffer,
-    forward_bg: Option<wgpu::BindGroup>,
+    tonemap_bindings: TonemapBindings,
 
     bloom_bgl: wgpu::BindGroupLayout,
     post_bgl: wgpu::BindGroupLayout,
@@ -287,7 +291,7 @@ impl HdrPipeline {
                 contrast: 1.06,
                 bloom_enabled: 1,
                 grade_in_scene: 0,
-                _pad: 0,
+                tonemap: 0,
                 target_size: [width as f32, height as f32],
                 vignette: PostProcessSettings::default().vignette,
                 _pad_tail: 0,
@@ -295,32 +299,10 @@ impl HdrPipeline {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
 
-        let forward_bgl = (shaders.level == RenderLevel::Standard).then(|| {
-            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("phi_forward_color_bgl"),
-                entries: &[wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                }],
-            })
-        });
-        let forward_bg = forward_bgl.as_ref().map(|layout| {
-            device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("phi_forward_color_bg"),
-                layout,
-                entries: &[wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: pp_buf.as_entire_binding(),
-                }],
-            })
-        });
-        let pass_3d = Pass3D::new(device, &shaders, target_config.format, forward_bgl.as_ref());
+        let tonemap_bindings = TonemapBindings::new(device, queue, &pp_buf, &sampler);
+        let forward_bgl =
+            (shaders.level == RenderLevel::Standard).then_some(&tonemap_bindings.layout);
+        let pass_3d = Pass3D::new(device, &shaders, target_config.format, forward_bgl);
 
         let bloom_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("phi_bloom_bgl"),
@@ -410,7 +392,7 @@ impl HdrPipeline {
         });
         let scene_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_scene_layout"),
-            bind_group_layouts: &scene_bind_groups(&cam_bgl, forward_bgl.as_ref()),
+            bind_group_layouts: &scene_bind_groups(&cam_bgl, forward_bgl),
             immediate_size: 0,
         });
 
@@ -547,9 +529,10 @@ impl HdrPipeline {
         let downsample_pipeline = make_bloom_pipe("phi_bloom_downsample", "fs_downsample", false);
         let upsample_pipeline = make_bloom_pipe("phi_bloom_upsample", "fs_upsample", true);
 
+        let post_tonemap = (shaders.level == RenderLevel::Full).then_some(&tonemap_bindings.layout);
         let post_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_post_layout"),
-            bind_group_layouts: &[Some(&post_bgl)],
+            bind_group_layouts: &scene_bind_groups(&post_bgl, post_tonemap),
             immediate_size: 0,
         });
 
@@ -603,7 +586,7 @@ impl HdrPipeline {
             cam_bg,
             instance_buf,
             pp_buf,
-            forward_bg,
+            tonemap_bindings,
             bloom_bgl,
             post_bgl,
             background_pipeline,
@@ -748,8 +731,9 @@ impl HdrPipeline {
                         threshold: 0.85,
                         knee: 0.35,
                         filter_radius: BLOOM_FILTER_RADIUS,
-                        exposure: 1.0,
-                        _pad: [0.0; 2],
+                        _pad0: 0.0,
+                        max_input: HDR_BLOOM_SUM_LIMIT / mip_count as f32,
+                        _pad1: 0.0,
                     }),
                     usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 });
@@ -868,6 +852,16 @@ impl HdrPipeline {
             }),
         );
 
+        let (threshold, knee) = if self.target_config.level == RenderLevel::Standard {
+            let map = |value| {
+                phi_render::map_tone(phi_core::Vec3::splat(value * pp.exposure), pp.tonemap).x
+            };
+            let lower = map((pp.bloom_threshold - pp.bloom_knee).max(0.0));
+            let upper = map(pp.bloom_threshold + pp.bloom_knee);
+            (map(pp.bloom_threshold), (upper - lower) * 0.5)
+        } else {
+            (pp.bloom_threshold, pp.bloom_knee)
+        };
         queue.write_buffer(
             &self.targets.prefilter_buf,
             0,
@@ -876,11 +870,12 @@ impl HdrPipeline {
                     1.0 / self.targets.width.max(1) as f32,
                     1.0 / self.targets.height.max(1) as f32,
                 ],
-                threshold: pp.bloom_threshold,
-                knee: pp.bloom_knee,
+                threshold,
+                knee,
                 filter_radius: BLOOM_FILTER_RADIUS,
-                exposure: pp.exposure,
-                _pad: [0.0; 2],
+                _pad0: 0.0,
+                max_input: HDR_BLOOM_SUM_LIMIT / self.targets.bloom_mips.len() as f32,
+                _pad1: 0.0,
             }),
         );
 
@@ -895,7 +890,7 @@ impl HdrPipeline {
                 contrast: pp.contrast,
                 bloom_enabled: u32::from(bloom_enabled),
                 grade_in_scene: u32::from(direct),
-                _pad: 0,
+                tonemap: pp.tonemap as u32,
                 target_size: [self.targets.width as f32, self.targets.height as f32],
                 vignette: pp.vignette,
                 _pad_tail: 0,
@@ -1042,6 +1037,9 @@ impl HdrPipeline {
             });
             rpass.set_pipeline(&self.post_pipeline);
             rpass.set_bind_group(0, &self.targets.post_bg, &[]);
+            if self.target_config.level == RenderLevel::Full {
+                rpass.set_bind_group(1, &self.tonemap_bindings.group, &[]);
+            }
             rpass.draw(0..3, 0..1);
         }
 
@@ -1104,7 +1102,7 @@ impl HdrPipeline {
         let mut rpass = self.begin_3d_pass(encoder, scene_view);
         if let Some(draw_ranges) = draw_ranges {
             self.pass_3d
-                .draw(&mut rpass, draw_ranges, self.forward_bg.as_ref());
+                .draw(&mut rpass, draw_ranges, Some(&self.tonemap_bindings.group));
         } else {
             // Standard grades the camera color in the scene, just like its other fragments.
             let background = self
@@ -1113,9 +1111,7 @@ impl HdrPipeline {
                 .expect("Standard background pipeline");
             rpass.set_pipeline(background);
             rpass.set_bind_group(0, &self.cam_bg, &[]);
-            if let Some(bg) = &self.forward_bg {
-                rpass.set_bind_group(1, bg, &[]);
-            }
+            rpass.set_bind_group(1, &self.tonemap_bindings.group, &[]);
             rpass.draw(0..3, 0..1);
         }
         self.draw_2d(&mut rpass, instance_count);
@@ -1174,8 +1170,8 @@ impl HdrPipeline {
         if instance_count != 0 {
             rpass.set_pipeline(&self.sprite_pipeline);
             rpass.set_bind_group(0, &self.cam_bg, &[]);
-            if let Some(bg) = &self.forward_bg {
-                rpass.set_bind_group(1, bg, &[]);
+            if self.target_config.level == RenderLevel::Standard {
+                rpass.set_bind_group(1, &self.tonemap_bindings.group, &[]);
             }
             rpass.set_vertex_buffer(0, self.instance_buf.slice(..));
             rpass.draw(0..6, 0..instance_count);

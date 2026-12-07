@@ -5,11 +5,19 @@ use phi_core::{Color, Transform2D, Transform3D, Vec3, World};
 use phi_render::{FrameDesc, RenderLevel};
 use phi_render_cpu::CpuRenderer;
 use phi_scene::{
-    Camera2D, Camera3D, Material3D, Mesh3D, MeshShape3D, PointLight, Shape2D, Sprite2D,
+    Camera2D, Camera3D, DirectionalLight, Environment, Material3D, Mesh3D, MeshShape3D, PointLight,
+    PostProcessSettings, Shape2D, Sprite2D,
 };
 
 use super::HeadlessRenderer;
 use crate::gpu::HeadlessGpu;
+use phi_scene::Tonemap;
+
+#[path = "../tests/support/tonemap_scene.rs"]
+mod tonemap_scene;
+
+#[path = "../tests/support/spot_scene.rs"]
+mod spot_scene;
 
 const WIDTH: u32 = 256;
 const HEIGHT: u32 = 144;
@@ -41,7 +49,12 @@ fn full_and_standard_match_reference_images() {
         let mut renderer = HeadlessRenderer::new_with_adapter(WIDTH, HEIGHT, Some(level), &gpu)
             .expect("headless GPU renderer");
         assert_eq!(renderer.caps().level, level);
-        for (scene, frame) in scenes() {
+        let mut mesh_tonemap = mesh_scene();
+        mesh_tonemap.post.tonemap = Tonemap::TonyMcMapface;
+        for (scene, frame) in scenes()
+            .into_iter()
+            .chain([("tonemap-3d-tony", mesh_tonemap)])
+        {
             let pixels = renderer
                 .render_to_rgba8(&frame, None)
                 .expect("draw GPU frame");
@@ -203,8 +216,24 @@ fn a_small_color_change_across_the_frame_fails_the_comparison() {
     );
 }
 
-fn scenes() -> [(&'static str, FrameDesc); 2] {
-    [("2d", sprite_scene()), ("3d", mesh_scene())]
+fn scenes() -> [(&'static str, FrameDesc); 6] {
+    [
+        ("2d", sprite_scene()),
+        ("3d", mesh_scene()),
+        ("spot", spot_scene::frame(6.0)),
+        (
+            "tonemap-aces",
+            tonemap_scene::color_scene(Tonemap::Aces, true),
+        ),
+        (
+            "tonemap-neutral",
+            tonemap_scene::color_scene(Tonemap::PbrNeutral, true),
+        ),
+        (
+            "tonemap-tony",
+            tonemap_scene::color_scene(Tonemap::TonyMcMapface, true),
+        ),
+    ]
 }
 
 fn sprite_scene() -> FrameDesc {
@@ -263,3 +292,156 @@ fn mesh_scene() -> FrameDesc {
     world.insert_component(light, PointLight::new(Color::NEON_CYAN, 7.0, 6.0));
     FrameDesc::extract(&world)
 }
+
+#[test]
+fn the_sun_lights_rough_and_smooth_materials_at_both_gpu_levels() {
+    let Some(gpu) = screenshot_gpu() else {
+        return;
+    };
+    let frame = material_row();
+    let mut failures = Vec::new();
+    let mut images = Vec::new();
+    for (name, level) in [
+        ("full", RenderLevel::Full),
+        ("standard", RenderLevel::Standard),
+    ] {
+        let mut renderer = HeadlessRenderer::new_with_adapter(WIDTH, HEIGHT, Some(level), &gpu)
+            .expect("headless GPU renderer");
+        assert_eq!(renderer.caps().level, level);
+        let pixels = renderer
+            .render_to_rgba8(&frame, None)
+            .expect("draw material row");
+        let image = RgbaImage::from_raw(WIDTH, HEIGHT, pixels.clone()).expect("RGBA image");
+        let peak = (70..74)
+            .flat_map(|y| (126..130).map(move |x| (x, y)))
+            .map(|(x, y)| image.get_pixel(x, y)[0])
+            .max()
+            .unwrap();
+        if peak < 200 {
+            failures.push(format!(
+                "{name}: smooth metal highlight is too dim ({peak})"
+            ));
+        }
+        compare(name, "materials", pixels, &mut failures);
+        images.push(image);
+    }
+    compare_images(
+        "Full and Standard material row",
+        &images[0],
+        &images[1],
+        &mut failures,
+    );
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+fn material_row() -> FrameDesc {
+    let mut world = World::new();
+    world.insert_resource(Camera3D {
+        position: Vec3::new(0.0, 0.0, 9.0),
+        target: Vec3::ZERO,
+        fov_y_degrees: 35.0,
+        ..Default::default()
+    });
+    world.insert_resource(DirectionalLight {
+        direction: -Vec3::Z,
+        color: Color::WHITE,
+        intensity: 0.35,
+    });
+    world.insert_resource(Environment {
+        sky_ambient: Color::BLACK,
+        ground_ambient: Color::BLACK,
+        ..Default::default()
+    });
+    world.insert_resource(PostProcessSettings {
+        bloom_enabled: false,
+        exposure: 1.0,
+        saturation: 1.0,
+        vibrance: 0.0,
+        contrast: 1.0,
+        ..Default::default()
+    });
+    for (x, metallic, roughness) in [
+        (-3.0, 0.0, 0.85),
+        (-1.5, 0.0, 0.35),
+        (0.0, 1.0, 0.10),
+        (1.5, 1.0, 0.35),
+        (3.0, 1.0, 0.85),
+    ] {
+        let sphere = world.spawn();
+        world.insert_component(
+            sphere,
+            Transform3D::from_xyz(x, 0.0, 0.0).with_uniform_scale(1.4),
+        );
+        world.insert_component(
+            sphere,
+            Mesh3D::new(
+                MeshShape3D::Sphere,
+                Material3D::pbr(Color::rgb(0.8, 0.45, 0.22), metallic, roughness),
+            ),
+        );
+    }
+    FrameDesc::extract(&world)
+}
+
+#[test]
+fn bright_smooth_metal_stays_bright_with_or_without_bloom() {
+    let Some(gpu) = screenshot_gpu() else { return };
+    let mut world = World::new();
+    world.insert_resource(Camera3D {
+        position: Vec3::new(0.0, 0.0, 9.0),
+        target: Vec3::ZERO,
+        fov_y_degrees: 35.0,
+        ..Default::default()
+    });
+    world.insert_resource(DirectionalLight {
+        direction: -Vec3::Z,
+        color: Color::WHITE,
+        intensity: 100.0,
+    });
+    world.insert_resource(Environment {
+        sky_ambient: Color::BLACK,
+        ground_ambient: Color::BLACK,
+        ..Default::default()
+    });
+    world.insert_resource(PostProcessSettings {
+        exposure: 1.0,
+        saturation: 1.0,
+        vibrance: 0.0,
+        contrast: 1.0,
+        ..Default::default()
+    });
+    let metal = world.spawn();
+    world.insert_component(
+        metal,
+        Transform3D::from_xyz(0.0, 0.0, 0.0).with_uniform_scale(2.0),
+    );
+    world.insert_component(
+        metal,
+        Mesh3D::new(MeshShape3D::Cube, Material3D::pbr(Color::WHITE, 1.0, 0.089)),
+    );
+    let mut frame = FrameDesc::extract(&world);
+
+    // The odd-sized target gives one pixel with an aligned light, normal and view.
+    let (width, height) = (WIDTH + 1, HEIGHT + 1);
+    let mut failures = Vec::new();
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_adapter(width, height, Some(level), &gpu)
+            .expect("headless GPU renderer");
+        assert_eq!(renderer.caps().level, level);
+        for bloom in [false, true] {
+            frame.post.bloom_enabled = bloom;
+            let pixels = renderer.render_to_rgba8(&frame, None).unwrap();
+            let image = RgbaImage::from_raw(width, height, pixels).unwrap();
+            let center = image.get_pixel(width / 2, height / 2);
+            if center.0[..3].iter().any(|&channel| channel < 230) {
+                failures.push(format!(
+                    "{level:?}, bloom {bloom}: bright center {center:?}"
+                ));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[path = "hdr_storage_tests.rs"]
+mod hdr_storage_tests;

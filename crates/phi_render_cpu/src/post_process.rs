@@ -42,12 +42,9 @@ pub(crate) fn picture(
     Ok(picture)
 }
 
-// The Narkowicz ACES curve and color grading use the same formulas as the GPU shaders.
+// Tone mapping and color grading use the same formulas as the GPU shaders.
 fn tone_and_grade(hdr: Vec3, u: f32, v: f32, settings: &PostProcessSettings) -> Vec3 {
-    let x = hdr * settings.exposure;
-    let mut color = ((x * (x * 2.51 + Vec3::splat(0.03)))
-        / (x * (x * 2.43 + Vec3::splat(0.59)) + Vec3::splat(0.14)))
-    .clamp(Vec3::ZERO, Vec3::ONE);
+    let mut color = phi_render::map_tone(hdr * settings.exposure, settings.tonemap);
     let luma = Vec3::new(0.2126, 0.7152, 0.0722);
     let saturation = color.max_element() - color.min_element();
     color = Vec3::splat(color.dot(luma)).lerp(color, 1.0 + settings.vibrance * (1.0 - saturation));

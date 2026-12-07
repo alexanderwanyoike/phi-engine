@@ -6,14 +6,16 @@ use std::path::PathBuf;
 use phi_audio::AudioPlugin;
 use phi_core::App;
 use phi_input::{InputMap, InputPlugin};
-use phi_render::{DisplaySettings, RenderPlugin, RenderSettings};
-use phi_scene::{load_scene_into_world, SceneDocument, SceneLibrary, SceneLoadError, ScenePlugin};
+use phi_render::{DisplaySettings, GraphicsSettings, RenderPlugin, RenderSettings};
+use phi_scene::{
+    check_scene_file, load_scene_into_world, SceneDocument, SceneFileError, SceneLibrary,
+    SceneLoadError, ScenePlugin,
+};
 use phi_script::{ScriptPlugin, ScriptSource};
 use phi_ui::{UiFontError, UiFonts, UiPlugin};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::project_post_process::ProjectPostProcessSettings;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::project_sources::ProjectSources;
 use crate::window::WindowConfig;
@@ -41,6 +43,10 @@ pub enum ProjectError {
     Scene(#[from] SceneLoadError),
     #[error("the project has no scene file {0}")]
     MissingScene(String),
+    #[error(transparent)]
+    SceneFile(#[from] SceneFileError),
+    #[error("the entry scene in phi.toml is not valid: {0}")]
+    EntryScene(#[source] SceneFileError),
     #[error("the project has no font file {0}, which phi.toml lists")]
     MissingFont(String),
     #[cfg(feature = "live_tools")]
@@ -73,7 +79,7 @@ pub struct ProjectMeta {
 }
 
 fn default_entry_scene() -> String {
-    "scenes/main.scene.json".to_string()
+    "scenes/main.scn".to_string()
 }
 
 fn default_scripts_entry() -> String {
@@ -121,7 +127,7 @@ pub struct ProjectManifest {
     #[serde(default)]
     pub window: WindowMeta,
     #[serde(default)]
-    pub post_process: Option<ProjectPostProcessSettings>,
+    pub post_process: Option<phi_scene::PostProcessPatch>,
     #[serde(default)]
     pub input: InputMap,
     #[serde(default)]
@@ -130,6 +136,8 @@ pub struct ProjectManifest {
     pub display: DisplaySettings,
     #[serde(default)]
     pub render: RenderSettings,
+    #[serde(default)]
+    pub graphics: GraphicsSettings,
 }
 
 /// A project in memory: its manifest, its scenes and font files by path, and the place of its scripts.
@@ -180,9 +188,9 @@ impl LoadedProject {
                 }),
             })
             .collect::<Result<_, _>>()?;
-        if let Some(post_process) = manifest.post_process {
+        if let Some(post_process) = &manifest.post_process {
             for scene in scenes.values_mut() {
-                scene.post_process = post_process.apply(scene.post_process);
+                post_process.apply(&mut scene.post_process);
             }
         }
         let fonts = manifest
@@ -238,7 +246,8 @@ impl LoadedProject {
             .add_plugin(RenderPlugin)
             .insert_resource(SceneLibrary::new(self.scenes.clone()))
             .insert_resource(self.manifest.display)
-            .insert_resource(self.manifest.render);
+            .insert_resource(self.manifest.render)
+            .insert_resource(self.manifest.graphics);
         load_scene_into_world(&mut app.world, self.entry_scene()?);
         Ok(app)
     }
@@ -263,10 +272,12 @@ impl LoadedProject {
 }
 
 pub(crate) fn parse_manifest(text: &str) -> Result<ProjectManifest, ProjectError> {
-    toml::from_str(text).map_err(|source| ProjectError::Toml {
+    let manifest: ProjectManifest = toml::from_str(text).map_err(|source| ProjectError::Toml {
         path: PathBuf::from(MANIFEST_FILE),
         source,
-    })
+    })?;
+    check_scene_file(&manifest.project.entry_scene).map_err(ProjectError::EntryScene)?;
+    Ok(manifest)
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
@@ -279,6 +290,17 @@ mod tests {
         let manifest = parse_manifest("[project]\nname = 'Test'\n[web]\nmax_gzip_kb = 2000\n")
             .expect("the removed web setting does not affect game loading");
         assert_eq!(manifest.project.name, "Test");
+    }
+
+    #[test]
+    fn the_input_plugin_is_first_so_each_fixed_step_starts_with_the_input_step() {
+        let project = LoadedProject::load(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden"),
+        )
+        .unwrap();
+        let app = project.build_app(true).unwrap();
+        // The systems of a stage run in the order that the plugins add them.
+        assert_eq!(app.registered_plugins().first(), Some(&"phi_input"));
     }
 
     #[test]

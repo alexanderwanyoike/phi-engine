@@ -82,7 +82,8 @@ pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
 pub fn build_engine_files(out: &Path) -> Result<(), WebBuildError> {
     let source = EngineSource::of_this_phi()?;
     source.check_tools()?;
-    source.build(out)
+    source.build(out)?;
+    engine_files::write_tonemap_licenses(out)
 }
 
 fn check_removed_size_limit(manifest: &str) -> Result<(), WebBuildError> {

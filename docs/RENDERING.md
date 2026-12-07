@@ -41,7 +41,7 @@ Full solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `phi_re
 │ Stage 4: Composite + Filmic Tonemapping + Color Grading        │
 │   1. Add bloom * `bloom_intensity` to HDR scene                │
 │   2. Apply `exposure`                                          │
-│   3. Map HDR (>1.0) gracefully to [0..1] via ACES Filmic curve │
+│   3. Map HDR (>1.0) gracefully to [0..1] with the scene tone map │
 │   4. Boost `saturation`, `vibrance`, and `contrast`            │
 │   5. Output to swapchain surface OR headless PNG capture!      │
 └───────────────────────────────┬────────────────────────────────┘
@@ -55,11 +55,13 @@ Full solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `phi_re
 ```
 
 
+The Full scene writes to `Rgba16Float`, whose largest finite channel value is 65504. The shader limits each linear RGB value to that range before storage, after the direct-light formulas. The bloom prefilter shares 65000 of that range across the number of bloom mips. Each filter is a weighted average, and each upsample adds one mip to the next. The remaining headroom covers rounding in the half-float targets. Standard tone maps before its 8-bit target and does not need the Full HDR limit.
+
 ## Standard: One Forward Scene Pass
 
-Standard draws the sky, 3D meshes and 2D sprites in one render pass. Each scene fragment applies the same ACES tone map and exposure as Full. The color target has 8 bits per channel. The renderer uses sRGB unless the output specifies a compatible linear format. With bloom off or at zero intensity, each fragment also applies color grading and vignette, then writes directly to an 8-bit output. For other output formats, the scene pass writes to an 8-bit texture and the composite pass writes to the output.
+Standard draws the sky, 3D meshes and 2D sprites in one render pass. Each scene fragment applies the same scene tone map and exposure as Full (ACES by default). The color target has 8 bits per channel. The renderer uses sRGB unless the output specifies a compatible linear format. With bloom off or at zero intensity, each fragment also applies color grading and vignette, then writes directly to an 8-bit output. For other output formats, the scene pass writes to an 8-bit texture and the composite pass writes to the output.
 
-With bloom on, the scene pass writes to a sampleable 8-bit texture before color grading. Each bloom target also uses linear 8-bit color, which WebGL2 can render without a float color buffer extension. The first bloom target is one quarter of the scene width and height (half the corresponding Full dimensions). It uses four levels instead of five, with the same soft-knee threshold and downsample and upsample filters. The threshold and knee are mapped through the ACES curve and exposure before the filter. The composite pass adds bloom to the scene color and limits the result to the display range before color grading and vignette. It does not apply the tone map again.
+With bloom on, the scene pass writes to a sampleable 8-bit texture before color grading. Each bloom target also uses linear 8-bit color, which WebGL2 can render without a float color buffer extension. The first bloom target is one quarter of the scene width and height (half the corresponding Full dimensions). It uses four levels instead of five, with the same soft-knee threshold and downsample and upsample filters. The threshold and knee are mapped on the CPU through the selected tone map and exposure before the filter. The composite pass adds bloom to the scene color and limits the result to the display range before color grading and vignette. It does not apply the tone map again.
 
 | Property | Full | Standard |
 | :--- | :--- | :--- |
@@ -86,9 +88,9 @@ flowchart LR
 ```
 
 - **Extract step**: `RenderPlugin` adds `FrameDesc::extract` to `PostUpdate`. The systems of a stage run in the order that the plugins add them, so add `RenderPlugin` after `UiPlugin`. Then the frame has the draw list of the same tick. The project loader adds it last.
-- **Contents**: the 2D camera with its clear colour, the 3D camera, the `Environment` of the scene (the sky, the ambient light and the fog), the sun, the point lights, the visible meshes, the visible sprites, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun, no environment or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and point lights with no transform are not in the frame. A frame with no mesh does not draw the 3D scene.
+- **Contents**: the 2D camera with its clear colour, the 3D camera, the `Environment` of the scene (the sky, the ambient light and the fog), the sun, the point and spot lights, the visible meshes, the visible sprites, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun, no environment or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and lights with no transform are not in the frame. A frame with no mesh does not draw the 3D scene.
 - **Differences from the HLDD sketch**: all 2D shapes are `Sprite2D` shapes today, so one `sprites` list holds them. The frame has no viewport yet. The size comes from the render targets, as before, until the display settings and the render scale need it.
-- **Order**: the sprites are in draw order, from the lowest `z` to the highest. Sprites with the same `z` draw in ascending entity ID order. The meshes and the point lights are in the order of the world. The 3D pass uses the first 256 point lights (see "Light Lists" below).
+- **Order**: the sprites are in draw order, from the lowest `z` to the highest. Sprites with the same `z` draw in ascending entity ID order. The meshes and the lights of each type are in the order of the world. The 3D pass uses the first 256 local lights, with point lights before spot lights (see "Light Lists" below).
 - **No GPU types**: `FrameDesc` holds plain values, `glam` matrices and `cosmic_text` buffers. The tests in `crates/phi_render/tests/frame_desc.rs` build small worlds and check the frame with no GPU.
 - **Shared text**: the frame holds the same `Arc` of each shaped text as `UiLayout` (see `UiFrameDesc::texts`).
 - **Fonts**: the fonts are not part of the frame (see `&mut UiFonts` in "Interface Text" below). The renderers take a `FrameDesc` and the `UiFonts` as two values. `with_frame` gives a renderer the `FrameDesc` resource and the fonts of the world. The window host uses it for each frame. Before the first tick the world has no `FrameDesc`, so `with_frame` gives the frame of the world as it is now. Thus the web test hook mode, which does not tick on its own, draws the loaded scene before the first step.
@@ -105,7 +107,7 @@ CI builds `phi_render` and `phi_render_cpu` separately and rejects GPU, glyphon 
 
 ## Basic: Software Rendering
 
-The Basic renderer draws 2D and 3D scenes from `FrameDesc` with no graphics device. It draws the scene at half the output width and height, rounded up. [tiny-skia](https://github.com/RazrFalcon/tiny-skia) gives the sprite coverage and interface shape paths. The scene uses linear HDR colors, the sprite halo and hot core, and the same five-level soft-knee bloom, Narkowicz ACES curve, color grading and vignette as the Full shader. The bloom filter uses output pixel spacing and starts with a target at half the output width and height. It shares the Full mip count and filter radius. The renderer scales the scene up with bilinear filtering before drawing the interface at the physical output size. The interface takes the shaped text from the frame and draws its glyphs with the same font system and swash. Basic blends interface shapes and glyphs in sRGB. The GPU blends them in linear light, which can make translucent areas and edges brighter.
+The Basic renderer draws 2D and 3D scenes from `FrameDesc` with no graphics device. It draws the scene at half the output width and height, rounded up. [tiny-skia](https://github.com/RazrFalcon/tiny-skia) gives the sprite coverage and interface shape paths. The scene uses linear HDR colors, the sprite halo and hot core, and the same five-level soft-knee bloom, scene tone map, color grading and vignette as the Full shader. The bloom filter uses output pixel spacing and starts with a target at half the output width and height. It shares the Full mip count and filter radius. The renderer scales the scene up with bilinear filtering before drawing the interface at the physical output size. The interface takes the shaped text from the frame and draws its glyphs with the same font system and swash. Basic blends interface shapes and glyphs in sRGB. The GPU blends them in linear light, which can make translucent areas and edges brighter.
 
 On the desktop, [softbuffer](https://github.com/rust-windowing/softbuffer) presents the pixels directly to the window. Basic uses the host frame limit and window modes. When vsync is on, the host also limits redraws to the monitor refresh rate. The host uses 60 Hz when the monitor does not report a rate. This follows the [SDL timed fallback for software vsync](https://github.com/libsdl-org/SDL/blob/release-3.2.0/src/render/SDL_render.c#L4673-L4749). The Basic adapter is reported as CPU, including the F3 stats overlay.
 
@@ -113,7 +115,7 @@ Force Basic with `phi run <project> --render-level basic` or the `level = "basic
 
 The Basic browser build contains the same CPU renderer and no `wgpu`. It presents RGBA pixels with `putImageData` on the canvas 2D context. The browser uses the same game lifecycle, input and interface as the GPU builds.
 
-The 3D pass uses the same built-in meshes and per-mesh light lists as Full and Standard. It clips triangles to the camera frustum and uses a depth buffer for opaque surfaces. Lambert lighting uses the sun, point lights, and ambient light from the environment. Emissive materials light up independently of those lights. The environment supplies the sky gradient and distance fog. Basic does not use the metallic or roughness values for specular reflections. The 3D scene uses the same bloom, tonemap and interface passes as 2D.
+The 3D pass uses the same built-in meshes and per-mesh light lists as Full and Standard. It clips triangles to the camera frustum and uses a depth buffer for opaque surfaces. Lambert lighting uses the sun, point and spot lights, and ambient light from the environment. Emissive materials light up independently of those lights. The environment supplies the sky gradient and distance fog. Basic does not use the metallic or roughness values for specular reflections. The 3D scene uses the same bloom, tonemap and interface passes as 2D.
 
 The rasterizer starts from the Phi CPU renderer spike. Interpolation of world position and normals for each pixel lets a small point light reach the middle of a large triangle without subdividing the mesh.
 
@@ -151,22 +153,34 @@ Press F3 in the game window or browser canvas to turn the stats overlay on or of
 
 ## Light Lists
 
-The 3D pass gives each mesh a short list of the point lights that reach it. The shader loop of a mesh runs only for the lights in its list. Thus a scene with many lights stays fast when each light reaches only a few meshes. This design comes from the Compatibility renderer of Godot Engine 4 (MIT, see [THIRD_PARTY.md](../THIRD_PARTY.md)). It needs no compute shaders and no storage buffers, so it works on each level, also on WebGL2.
+The 3D pass gives each mesh a short list of the point and spot lights that reach it. The shader loop of a mesh runs only for the lights in its list. Thus a scene with many lights stays fast when each light reaches only a few meshes. This design comes from the Compatibility renderer of Godot Engine 4 (MIT, see [THIRD_PARTY.md](../THIRD_PARTY.md)). It needs no compute shaders and no storage buffers, so it works on each level, also on WebGL2.
 
 ```mermaid
 flowchart LR
-    F[FrameDesc meshes and point lights] --> L[LightList::for_each_mesh on the CPU]
+    F[FrameDesc meshes and local lights] --> L[LightList::for_frame on the CPU]
     L --> I[Light indices in each mesh instance]
-    F --> U[Scene uniform with up to 256 point lights]
+    F --> U[Light uniform with up to 256 point and spot lights]
     I --> S[Light loop in pbr3d.wesl]
     U --> S
 ```
 
-- **Reach**: the CPU makes a box around each mesh from the box of its primitive (`mesh_gen::primitive_bounds`) and its transform. A light is in the list of a mesh when it is nearer to that box than its range. The range is the radius of the light, but at least 0.5 (`PointLightDesc::range`). The shader uses the same range. Godot tests the box of the light against the box of the object. Phi tests the sphere of the light, so fewer lights go into each list.
+- **Reach**: the CPU makes a box around each mesh from the box of its primitive (`mesh_gen::primitive_bounds`) and its transform. A light is in the list of a mesh when it is nearer to that box than its range. For a point light, the range is its radius, but at least 0.5 (`PointLightDesc::range`). For a spot light, its range is the maximum distance along the cone. The shader uses the same range. Godot tests the box of the light against the box of the object. Phi tests the sphere of the light, so fewer lights go into each list. For a spot light, Phi also tests the bounding sphere of the mesh box against the outer cone. A mesh that is fully behind the light or outside the cone cannot use a place in the bounded list. The sphere can include space outside the box, so it can retain a light that reaches that space.
 - **Intensity 0**: a light with intensity 0 is in no list. Thus a game can turn a light off with intensity 0, and the light costs nothing.
-- **Limits**: the 3D pass sends the first 256 point lights of the frame to the GPU (`MAX_FRAME_POINT_LIGHTS`). They use 8 KiB of the scene uniform buffer, and WebGL2 gives 16 KiB. A mesh gets the first 16 lights that reach it, in the order of the frame (`MAX_MESH_POINT_LIGHTS`). Godot also keeps the first lights of each object, 8 by default.
+- **Limits**: the 3D pass sends the first 256 local lights of the frame to the GPU (`MAX_FRAME_LIGHTS`), with point lights before spot lights. They use a separate 16 KiB uniform buffer, the guaranteed WebGL2 limit. A mesh gets the first 16 lights that reach it, in the order of the frame (`MAX_MESH_LIGHTS`). Godot also keeps the first lights of each object, 8 by default.
 - **GPU data**: each mesh instance has its light count and 16 light indices of 8 bits in one `vec4<u32>`. The fragment shader gets them as flat values (`pbr3d.wesl` gives the sampling).
 - **Look**: a scene with 16 point lights or fewer looks the same as with the pass that sent the first 16 lights to each mesh, because a light that does not reach a mesh gives it no light. The tests in `crates/phi_render/tests/light_list.rs` check the lists with no GPU.
+
+### Spot lights
+
+A `SpotLight` entity points along the local negative Z axis of its `Transform3D`. Its `inner_angle` and `outer_angle` are cone half-angles in radians. Spot intensity has the same units and distance falloff as a point light. The light has full angular intensity inside the inner angle, fades to zero at the outer angle, and gives no light beyond its range. The cone uses Bevy 0.18.1's squared angular attenuation between both angle cosines. Phi tests the cone boundaries before division so a narrow cone still gets full intensity inside the inner angle. An equal-angle cone has a hard edge. Scene load, RPC and script updates in the engine limit the outer half-angle to 0 through pi/2 and the inner half-angle to 0 through the outer angle. The SDK throws a `RangeError` at a call that sets an angle outside these limits. Scene and RPC JSON and the script protocol require finite numbers. During frame extraction and before a script reads a native Rust component, a non-finite angle becomes zero and the engine limits both angles.
+
+Full and Standard use the same forward light loop with its fixed bound. Basic uses the same cone with Lambert lighting. The optional `shadows` field defaults to false and does not affect the picture yet.
+
+Scene files store the component as `spot_light`. Scripts and RPC can create and change it. See [Scripting](SCRIPTING.md#spot-lights) and [MCP tools](MCP_SPEC.md#available-mcp-tools-v01).
+
+## Lit Materials
+
+Full and Standard share the direct-light formulas in `pbr3d.wesl`: GGX distribution, height-correlated Smith visibility, Schlick Fresnel and Burley diffuse from [Bevy 0.18.1](https://github.com/bevyengine/bevy/blob/v0.18.1/crates/bevy_pbr/src/render/pbr_lighting.wgsl). The shader clamps perceptual roughness to 0.089 before it squares it for these formulas. The ambient light and the fixed light-list loop do not change. Bevy's F_AB multiscatter energy compensation is not part of this change. Basic keeps Lambert lighting, including diffuse light on metals.
 
 ## Scene Environment
 
@@ -209,13 +223,36 @@ flowchart LR
     D --> PBR[pbr3d.wesl: ambient light and fog]
 ```
 
-### Scene File Version 3
-
-Version 1 scene files kept the sky colours in `camera3d` and the ambient light in `directional_light`, and the shaders added a fixed glow and a fixed fog to each scene. Version 2 keeps them in `environment`. Phi reads each scene through the upgrade in `scene_upgrade.rs`, also from the web start and from RPC. The upgrade moves the four colours into `environment`, and gives the glow and the fog that the shaders added before. A value that a version 1 scene did not give gets the old default. Version 3 removes the obsolete `show_grid` field from `camera2d`. Any arena grid must come from the game scene. `scene.export` writes the current scene version. A scene with a later version is an error.
-
 ### Scene File Version 4
 
-Version 4 adds `post_process.vignette`. The upgrade gives older scenes the old strength of 0.14 if they do not give a value. Zero disables the vignette. `scene.export` writes version 4.
+Version 1 scene files kept the sky colours in `camera3d` and the ambient light in `directional_light`, and the shaders added a fixed glow and a fixed fog to each scene. Version 2 keeps them in `environment`. Phi reads each scene through the upgrade in `scene_upgrade.rs`, also from the web start and from RPC. The upgrade moves the four colours into `environment`, and gives the glow and the fog that the shaders added before. A value that a version 1 scene did not give gets the old default. Version 3 removes the obsolete `show_grid` field from `camera2d`. Any arena grid must come from the game scene.
+
+Version 4 puts trees of entities in scene files. An entity can hold `children`, a list of entities in the same format. The order in the file is the order of `Children`. The `id` field is not in the file format any more. `scene.export` wrote it before, and the loader ignored it. The upgrade from version 3 removes it. An unknown field in an entity is an error with the path of the field, for example `entities[0].children[1]`, so a misspelt `children` cannot drop a tree.
+
+```json
+{
+  "version": 4,
+  "entities": [
+    {
+      "name": "ship",
+      "transform2d": { "position": [0.0, 0.0], "rotation": 0.0, "scale": [1.0, 1.0], "z": 0.0 },
+      "children": [
+        { "name": "turret", "transform2d": { "position": [0.0, 0.5], "rotation": 0.0, "scale": [0.5, 0.5], "z": 0.1 } }
+      ]
+    }
+  ]
+}
+```
+
+`load_scene_into_world` makes each root in file order, then its children depth-first, and links each child with `set_parent`. `scene.export` writes each root in world order, with its children nested in `Children` order.
+
+### Scene File Version 6
+
+Version 6 adds `post_process.tonemap`. The upgrade gives older scenes ACES when they do not state a tone map, so there is no change to their look.
+
+### Scene File Version 7
+
+Version 7 adds `post_process.vignette`. Older scenes without a value keep the original strength of 0.14. `scene.export` writes version 7. A scene with a version later than 7 is an error.
 
 ## Interface Pass
 
@@ -330,12 +367,38 @@ window_mode = "borderless" # windowed, borderless or fullscreen
 ```
 
 - **Where the settings come from**: first the `[display]` table of `phi.toml`. Then the settings file of the player replaces each value that the file has. While the game runs, `render.set_display` of RPC (`render_set_display` in MCP, `phi rpc vsync <on|off>` and `phi rpc frame-limit <n>`) changes each value that it has. `phi rpc window-mode <windowed|borderless|fullscreen>` changes the window mode. The window host applies a change at the start of the next frame, and the window mode also when the window opens.
-- **Settings file of the player**: `phi/games/<game name>/settings.toml` in the configuration folder of the user that `etcetera` (MIT or Apache 2.0) gives: `$XDG_CONFIG_HOME` or `~/.config` on Linux, `~/Library/Preferences` on macOS and `%APPDATA%` on Windows. The game logs the path when its window opens. The file has the same `[display]` table as `phi.toml`. A missing file changes no settings. An unknown name or a wrong value stops the game with the path of the file. In the folder name, each character of the game name other than a letter, a digit, a space, `-` and `_` becomes `_`.
+- **Settings file of the player**: `phi/games/<game name>/settings.toml` in the configuration folder of the user that `etcetera` (MIT or Apache 2.0) gives: `$XDG_CONFIG_HOME` or `~/.config` on Linux, `~/Library/Preferences` on macOS and `%APPDATA%` on Windows. The game logs the path when its window opens. The file can have the `[display]` and `[graphics]` tables of `phi.toml`. A missing file changes no settings. An unknown name or a wrong value stops the game with the path of the file. In the folder name, each character of the game name other than a letter, a digit, a space, `-` and `_` becomes `_`.
 - **Frame limit**: before each frame, the window host waits until the planned start of the frame. The operating system can wake a sleeping thread more than 1 ms late, and up to 16 ms late on Windows. Thus `spin_sleep` (Apache 2.0) sleeps for most of the wait and spins for the last part. A frame that starts late by less than one interval keeps the plan, so the next frame is shorter and the rate stays at the limit. A frame that starts later than that makes a new plan, so the frames after a long frame, such as a scene load, do not run at once. With vsync on, the display rate is also a limit.
 - **Exclusive fullscreen**: the mode of the display has the size and the refresh rate of the display now, and of those the mode with the most bits for each pixel. Bevy chooses the current video mode in the same way. If the display has no such mode, and on Wayland, where winit ignores exclusive fullscreen, the window uses borderless fullscreen and logs this. The match must be exact, so a Retina Mac, where the list of modes often has no HiDPI mode, and a turned display on X11, where the width and the height can change places, can also get borderless fullscreen.
 - **Window mode at start**: a window for `"borderless"` or `"fullscreen"` opens as borderless fullscreen, so the player sees no window first. Exclusive fullscreen comes after the window opens, because it needs the display of the window.
 - **A change from the system**: when the system or the player changes the fullscreen state, for example with the green button of macOS or a key of the window manager, the host puts the new mode in `DisplaySettings` (`window_mode_now.rs`). A window that the system made fullscreen is `"borderless"`. Thus RPC gives the real mode, and a later change back works. winit 0.30 does not see a change of the window manager on X11, so there the setting keeps the old mode.
 - **Browser**: a page ignores the display settings, because the browser gives each frame (`requestAnimationFrame`) and a page can go fullscreen only after an action of the player.
+
+## Graphics Settings
+
+The `GraphicsSettings` resource sets the requested render effect quality. The renderer receives it in `FrameDesc`. The defaults are:
+
+```toml
+[graphics]
+msaa = 4
+fxaa = false
+shadow_quality = "high"
+shadow_atlas_size = 0
+max_shadowed_point_lights = 0
+max_shadowed_spot_lights = 0
+ambient_occlusion = "high"
+```
+
+- `msaa`: 1 or 4 samples.
+- `shadow_quality`: `off`, `low` or `high`.
+- `shadow_atlas_size` and the two light limits: the atlas accepts 0 or a power of two from 256 to 4096 pixels. Each light limit accepts 0 through 8. Zero selects the default for the rendering level. The rendering level can limit both requests further.
+- `ambient_occlusion`: `off`, `low`, `medium`, `high` or `ultra`.
+
+The game sets its defaults in `phi.toml`. The desktop player can override each value in the `[graphics]` table of the same player settings file as the display settings. A bad value in the player settings file stops the game and gives the path of the file. A browser reads only the graphics settings in `phi.toml`, not the player file or RPC. The RPC methods do not write to either file.
+
+Use `phi rpc graphics` to read the values of a running game, or `phi rpc set-graphics '{"fxaa":true}'` to change one. The corresponding RPC methods are `render.graphics` and `render.set_graphics`. An invalid update leaves all settings unchanged.
+
+No render effect uses the new settings yet. Full, Standard and Basic draw as before.
 
 ## High-Density Displays
 
@@ -374,6 +437,8 @@ All parameters live in `PostProcessSettings`. AI agents can change them while th
 
 | Parameter | Default | What it does |
 | :--- | :---: | :--- |
+| `vignette` | `0.14` | Strength of edge darkening. Zero disables it. |
+| `tonemap` | `aces` | `aces`, `pbr_neutral` or `tony_mc_mapface` |
 | `bloom_enabled` | `true` | Toggle bloom pass on/off |
 | `bloom_threshold` | `0.85` | Minimum HDR brightness before a pixel starts glowing |
 | `bloom_intensity` | `0.55` | Strength of the glow halo added back onto the scene |
@@ -382,13 +447,21 @@ All parameters live in `PostProcessSettings`. AI agents can change them while th
 | `saturation` | `1.28` | Global color saturation multiplier (>1.0 = punchier colors) |
 | `vibrance` | `0.22` | Smart saturation that boosts muted colors without clipping neon |
 | `contrast` | `1.06` | S-curve contrast around mid-gray |
-| `vignette` | `0.14` | Strength of edge darkening. Zero disables it on all three levels. |
+
+
+### Tone Map Choice
+
+Full applies the tone map after bloom. Standard applies it in the forward scene fragments and maps the bloom threshold through the same curve. It does not apply the tone map a second time in the composite pass. Basic uses the same formulas with trilinear sampling of the Tony lookup table on the CPU.
+
+ACES keeps the existing Narkowicz curve. Khronos PBR Neutral and TonyMcMapface retain more highlight color. TonyMcMapface uses the Bevy 0.18.1 RGB9E5 lookup table, uploaded once as a 3D texture on each GPU level. The asset comes from the engine, not the game. See [THIRD_PARTY.md](../THIRD_PARTY.md).
+
+The choice applies to 2D and 3D. The `[post_process]` table in `phi.toml` overrides only the settings it specifies. An unknown key in this table stops the project load. Set `post_process.tonemap` in a scene file, `PostProcess.set({ tonemap: "pbr_neutral" })` in a script, or `{"tonemap":"tony_mc_mapface"}` in the `render.post_process` RPC method.
 
 ## Extensibility: More 3D (M2 and M3) & Future Ray Tracing
 
 Full writes linear HDR light into its scene buffer before the bloom and color-grading passes. Standard applies the tone map in the scene shader. The levels share the frame description and the scene-shading functions:
 
-1. **Built now**: One `wgpu` adapter for all headless renderers in a process (each renderer has its own device), `Rgba16Float` HDR target, multi-pass mip-chain bloom, ACES filmic tonemapping + saturation/vibrance grading, the instanced 2D SDF/sprite renderer, and the interface pass with `glyphon` text. The 3D PBR pass (`pass_3d.rs`) draws the built-in meshes into the scene target of the selected level, with a `Depth32Float` buffer. It has one directional light, at most 256 point lights and a hemisphere ambient light from the `Environment` of the scene. It is a forward pass with a light list for each mesh (see "Light Lists" above) and no light clusters.
+1. **Built now**: One `wgpu` adapter for all headless renderers in a process (each renderer has its own device), `Rgba16Float` HDR target, multi-pass mip-chain bloom, scene-selected tone mapping + saturation/vibrance grading, the instanced 2D SDF/sprite renderer, and the interface pass with `glyphon` text. The 3D PBR pass (`pass_3d.rs`) draws the built-in meshes into the scene target of the selected level, with a `Depth32Float` buffer. It has one directional light, at most 256 point and spot lights and a hemisphere ambient light from the `Environment` of the scene. It is a forward pass with a light list for each mesh (see "Light Lists" above) and no light clusters.
 2. **More 3D (M2 and M3)**: It adds these parts to Stage 1:
    * glTF 2.0 mesh & material loading (albedo, metallic/roughness, normal, emissive maps), in Game assets (M2)
    * Directional sunlight with PCF soft shadows + clustered point/spot lights, in UE4-level visuals (M3)

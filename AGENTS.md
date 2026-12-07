@@ -19,6 +19,7 @@ Always keep these docs in sync when changing architecture or APIs:
 - `docs/PLUGINS.md` — Plugin contract and checklist
 - `docs/RENDERING.md` — `wgpu` HDR pipeline, bloom, color grading, 2D/3D passes
 - `docs/SCRIPTING.md` — TypeScript API surface & QuickJS / browser JS bridge
+- `docs/API_STYLE.md`: the rules for each public name of the script API. Each PRD, HLDD and review follows them.
 - `docs/MCP_SPEC.md` — JSON-RPC 2.0 MCP tool definitions and schemas
 - `docs/NETCODE.md` — Socket protocol for LAN, dedicated servers, and WASM clients
 - [Phi Project in Notion](https://app.notion.com/p/429b86307d1c8172b171d280de39d656): the only source for the plan, status and next tasks. Do not use `docs/ROADMAP.md` to plan work.

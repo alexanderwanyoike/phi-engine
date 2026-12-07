@@ -10,7 +10,7 @@ use phi_input::{GamepadButton, InputBinding, InputState, KeyCode};
 fn lampwarden() -> App {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden");
     let mut project = LoadedProject::load(folder).unwrap();
-    project.manifest.project.entry_scene = "scenes/main.scene.json".to_owned();
+    project.manifest.project.entry_scene = "scenes/main.scn".to_owned();
     let mut app = project.build_app(true).unwrap();
     app.startup();
     app

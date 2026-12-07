@@ -114,11 +114,13 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
             "full/phi_web_bg.wasm",
             "game/fonts/OFL.txt",
             "game/phi.toml",
-            "game/scenes/main.scene.json",
-            "game/scenes/second.scene.json",
+            "game/scenes/main.scn",
+            "game/scenes/second.scn",
             "game/scripts.js",
             "game/shim.js",
             "index.html",
+            "licenses/pbr-neutral-Apache-2.0.txt",
+            "licenses/tony-mc-mapface-MIT.txt",
             "loader.css",
             "loader.js",
             "phi_web.js",
@@ -156,6 +158,25 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
             .expect("the license of the bundled fonts"),
         "OFL.txt is not the license of the bundled fonts"
     );
+
+    for (packaged, source) in [
+        (
+            "licenses/pbr-neutral-Apache-2.0.txt",
+            "pbr_neutral.LICENSE-APACHE",
+        ),
+        (
+            "licenses/tony-mc-mapface-MIT.txt",
+            "tony_mc_mapface.LICENSE-MIT",
+        ),
+    ] {
+        let license = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../phi_render/assets/tonemaps")
+            .join(source);
+        assert_eq!(
+            fs::read(out.join(packaged)).unwrap(),
+            fs::read(license).unwrap()
+        );
+    }
 
     let files_json: Value =
         serde_json::from_str(&fs::read_to_string(out.join("files.json")).expect("files.json"))
@@ -264,14 +285,14 @@ fn a_large_build_succeeds_and_shows_the_sizes() {
         })
         .collect();
     let scene = serde_json::json!({ "version": 1, "entities": entities });
-    fs::write(project.join("scenes/large.scene.json"), scene.to_string()).expect("a large scene");
+    fs::write(project.join("scenes/large.scn"), scene.to_string()).expect("a large scene");
 
     let output = build_web(&project, &work.join("web"));
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
-        stdout.contains("game/scenes/large.scene.json"),
+        stdout.contains("game/scenes/large.scn"),
         "no large scene size: {stdout}"
     );
     assert!(
@@ -390,6 +411,29 @@ fn a_missing_font_in_phi_toml_stops_the_web_build_with_its_path() {
     assert!(
         stderr.contains("fonts/Missing.ttf"),
         "no font path: {stderr}"
+    );
+    assert!(!out.exists(), "the failed build made the output folder");
+}
+
+#[test]
+fn a_scene_file_with_the_old_extension_stops_the_web_build_with_the_new_name() {
+    let work = work_folder("old_scene_extension");
+    let project = work.join("game");
+    copy_fixture("web_two_scenes", &project);
+    fs::rename(
+        project.join("scenes/second.scn"),
+        project.join("scenes/second.scene.json"),
+    )
+    .expect("the old name of the second scene");
+    let out = work.join("web");
+
+    let output = build_web(&project, &out);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "stderr: {stderr}");
+    assert!(
+        stderr.contains("scenes/second.scene.json")
+            && stderr.contains("Rename it to scenes/second.scn"),
+        "no rename error: {stderr}"
     );
     assert!(!out.exists(), "the failed build made the output folder");
 }
@@ -574,6 +618,8 @@ printf '{"reason":"compiler-artifact","target":{"name":"phi_web"},"filenames":["
             "basic/phi_web_bg.wasm",
             "full/phi_web.js",
             "full/phi_web_bg.wasm",
+            "licenses/pbr-neutral-Apache-2.0.txt",
+            "licenses/tony-mc-mapface-MIT.txt",
             "phi_web.js",
             "phi_web_bg.wasm",
         ];

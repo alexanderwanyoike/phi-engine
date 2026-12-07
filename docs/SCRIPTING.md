@@ -1,6 +1,8 @@
 # TypeScript Component Scripting (`sdk/` & `phi_script`)
 
-Phi Engine uses an **object-oriented Component model** similar to Unity (`MonoBehaviour`) and Godot node scripts. Games do not need a Rust crate: every game is a project folder containing `phi.toml`, `scenes/*.scene.json`, and TypeScript component classes under `scripts/`.
+Phi Engine uses an **object-oriented Component model** similar to Unity (`MonoBehaviour`) and Godot node scripts. Games do not need a Rust crate: every game is a project folder containing `phi.toml`, `scenes/*.scn`, and TypeScript component classes under `scripts/`.
+
+Each new or changed name of the public script API follows the [script API style guide](API_STYLE.md). The cards of the "Scripts that TypeScript checks" feature move the current API to it.
 
 ## Lifecycle Execution Order
 
@@ -12,6 +14,51 @@ Phi Engine uses an **object-oriented Component model** similar to Unity (`MonoBe
 | Despawn | Once before removal, also at the end of a scene | `onDestroy()` | Death bursts, dropping loot, cleanup |
 
 Each hook is optional. `Component` has no body for the hooks, so a class that extends `Component` directly must not call a hook on `super`.
+
+`entity.destroy()` sends one `despawn` command. Rust then removes the entity, all its children in the Rust world and their children, with `phi_scene::despawn_tree`. The scripts cannot read the tree yet. A child that Rust added leaves the copy of the scripts in the next step, as an entity that another tool removes.
+
+### Input in Each Phase
+
+`onFixedUpdate()` and `onUpdate()` each see the buttons in their own phase. In `onFixedUpdate()`, `Input.action()`, `Input.actionJustPressed()`, `Input.actionJustReleased()` and `Input.keyDown()` follow the fixed steps. Each press and each release shows in one fixed step, also when a frame has two fixed steps or none. In `onUpdate()`, the same methods follow the frames. Thus use `Input.actionJustPressed()` in the hook that acts on the press.
+
+```ts
+import { Input } from "phi-engine/input";
+import { Component } from "phi-engine/scene";
+
+export class Jumper extends Component {
+  private vy = 0;
+
+  override onFixedUpdate(dt: number): void {
+    // The fixed steps see the press once, so the player jumps once.
+    if (Input.actionJustPressed("jump")) this.vy = 8;
+    this.vy -= 20 * dt;
+    this.transform2d.y = Math.max(0, this.transform2d.y + this.vy * dt);
+  }
+}
+```
+
+Rust computes the button facts of each phase (`InputState::snapshot(phase)` in `phi_input`) and sends them in the `input` part of the step data:
+
+```json
+"input": {
+  "step": 1204,
+  "actions": {
+    "jump": { "down": true, "pressed": false, "released": false, "pressed_step": 1201, "released_step": 1150 }
+  },
+  "keys": {
+    "Space": { "down": true, "pressed": false, "released": false, "pressed_step": 1201, "released_step": 1150 }
+  },
+  "axes": { "move_x": 0.5 },
+  "mouse_ndc": [0.1, -0.3],
+  "last_device": "keyboard"
+}
+```
+
+- `step` is the number of this fixed step. In the frame phase, it is the number of the last fixed step. The first fixed step is 1.
+- `down`, `pressed` and `released` follow the fixed steps in the `fixed_update` phase, and the frames in the `update` and `end_scene` phases.
+- `pressed_step` and `released_step` are the fixed steps that showed the last press and the last release, or `null`. They are the same in each phase.
+- Only a button that was pressed at least once has a record. The SDK reads a missing record as up and never pressed.
+- `keys` uses the names of `KeyCode` in `phi_input`, such as `Space` and `Digit1`.
 
 ### Pause
 
@@ -69,7 +116,7 @@ import { Button, Column, Layer, Theme } from "phi-engine/ui";
 export class TitleMenu extends Component {
   override onStart(): void {
     const column = new Column({ gap: 12, padding: 32, align: "stretch", background: Theme.panel }, [
-      new Button("Start", () => Scene.change("scenes/courtyard.scene.json")),
+      new Button("Start", () => Scene.change("scenes/courtyard.scn")),
     ]);
     this.ui.add(new Layer({ anchor: "center" }, [column]));
   }
@@ -79,10 +126,10 @@ export class TitleMenu extends Component {
 - `Scene.change()` sends a `change_scene` command. Rust changes the scene at the start of the next frame, so all components finish the frame, and the player sees the full old scene in that frame. If the scripts ask for more than one scene in a frame, the last valid scene loads.
 - Each component of the old scene gets `onDestroy()` once. An entity that an `onDestroy()` spawns at this time never starts. If an `onDestroy()` throws, the other components still get `onDestroy()`, and the script error gives the first error. A `Scene.change()` in `onDestroy()` at this time does nothing, because the scene already changes. Then Rust removes all entities, also the entities that scripts spawned, and all interface elements. Rust loads the new scene, and the scripts get its entities in the first step of the same frame, as at the start of the game. Thus the first frame of the new scene shows the elements that its `onStart()` makes.
 - A pause of the game ends. A focus pause stays, because the window host ends it when the window has the focus again.
-- The path must be a relative path in the project, without `..`. Rust checks it with the same rule as `scene.load` in RPC. A path outside the project, or a path that has no scene, gives a script error, and the scene does not change.
-- The scenes of a project are the `.scene.json` files in the folder of the entry scene. `phi build --web` puts the same files in the web build.
+- The path must be a relative path in the project, without `..`, to a `.scn` file. Rust checks it with the same rules as `scene.load` in RPC. A path outside the project, a path that does not end in `.scn`, or a path that has no scene, gives a script error, and the scene does not change. For a `.scene.json` path, the error tells you to rename the file to `.scn`.
+- The scenes of a project are the `.scn` files in the folder of the entry scene. A scene file is JSON. `phi build --web` puts the same files in the web build. Phi does not read the old `.scene.json` extension. If the folder has a `.scene.json` file, or `entry_scene` in `phi.toml` ends in `.scene.json`, `phi` stops with an error that tells you to rename it to `.scn`.
 - The text scale of the player, the input map and the post-process of `phi.toml` stay. The state of the components goes. The scripts do not load again, so the values of module variables stay.
-- Lampwarden starts at `scenes/title.scene.json`. Its `TitleMenu` starts the game scene, and the `PauseMenu` and the dawn, win and loss screens of `NightResult` go back to the title.
+- Lampwarden starts at `scenes/title.scn`. Its `TitleMenu` starts the game scene, and the `PauseMenu` and the dawn, win and loss screens of `NightResult` go back to the title.
 
 ## Writing a Component
 
@@ -90,12 +137,12 @@ Import each name from its module of the `phi-engine` package. In this repository
 
 | Module | Exports |
 | :--- | :--- |
-| `phi-engine/scene` | `Component`, `Entity`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight` and their types, such as `EntityBlueprint`, `SceneAccessor` and `SceneService` |
+| `phi-engine/scene` | `Component`, `Entity`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and their types, such as `EntityBlueprint`, `SceneAccessor` and `SceneService` |
 | `phi-engine/math` | `Vector2`, `Vector3`, `Color` |
-| `phi-engine/game` | `Game`, `Time` and the type `PauseReason` |
+| `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input` and the type `InputDevice` |
 | `phi-engine/audio` | `Audio`, `SoundName` |
-| `phi-engine/render` | `Camera`, `PostProcess` |
+| `phi-engine/render` | `Camera`, `PostProcess` and the types `Tonemap` and `PostProcessPatch` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
 
 Use `PostProcess.set({ vignette: 0 })` to disable edge darkening. Values omitted from the patch keep their settings.
@@ -138,7 +185,63 @@ Each module except `phi-engine/math` also exports the type of its service, such 
 
 `getComponent()` and `scene.findAllWith()` also accept an abstract base class, typed as `ComponentClass`. They find the components that are instances of that class. For example, Neon Survivors finds each `Hittable`.
 
-Register all component classes in `scripts/index.ts` via `registerComponents({ ... })`, then attach them to entities in `scenes/main.scene.json` with exported `props` or spawn them at runtime via `this.scene.spawn({ ..., components: [{ type: MyComponent, props: { ... } }] })`.
+Register all component classes in `scripts/index.ts` via `registerComponents({ ... })`, then attach them to entities in `scenes/main.scn` with exported `props` or spawn them at runtime via `this.scene.spawn({ ..., components: [{ type: MyComponent, props: { ... } }] })`.
+
+### Named Values
+
+`phi-engine/math` has these named values: `Vector2.Zero`, `Vector2.One`, `Vector2.Right`, `Vector2.Up`, `Vector3.Zero`, `Vector3.One`, `Vector3.Up`, `Color.White` and `Color.Black`. All scripts use the same object for a named value, so the object is frozen and its type is read-only. A named value never changes:
+
+- A write such as `Vector3.Up.y = 2` is a TypeScript error.
+- At run time, a write in a class method throws a `TypeError`, because a class body is always strict code. On the desktop, a write in other code also throws, because the desktop runs the bundle in strict mode. In the browser, a write in other code fails with no error until scripts run in strict mode there (Bug card "Game scripts run in strict mode on the desktop and in the browser").
+- TypeScript does not check a write after you give a named value to a `Vector2`, `Vector3` or `Color` variable or argument, because `Readonly<T>` is assignable to `T`. Thus `const up: Vector3 = Vector3.Up; up.y = 2;` has no TypeScript error. Give a copy from `clone()` instead, as the example shows.
+
+To change a value, change a copy:
+
+```ts
+import { Color, Vector3 } from "phi-engine/math";
+
+const jump = Vector3.Up.scale(10.5); // a new Vector3
+const fade = Color.White.withAlpha(0.5); // a new Color
+const start = Vector3.Up.clone();
+start.y = 2; // the copy changes, Vector3.Up stays (0, 1, 0)
+```
+
+`Vector3.toArray()` gives `[x, y, z]`, as `Color.toArray()` gives `[r, g, b, a]`.
+
+### The Names of the Game
+
+`phi types` writes `phi-names.d.ts` in the project folder. The file holds the names that the game defines: the actions and axes of `phi.toml`, the engine actions (`pause` and the `ui_` actions), and the scene files in the folder of the entry scene. It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
+
+```ts
+// phi-names.d.ts, made by `phi types`
+export {};
+
+declare module "phi-engine/game" {
+  interface GameNames {
+    actions:
+      | "jump"
+      | "pause"
+      | "ui_accept"
+      | "ui_back"
+      | "ui_down"
+      | "ui_left"
+      | "ui_right"
+      | "ui_up";
+    axes:
+      | "move_x";
+    scenes:
+      | "scenes/main.scn";
+  }
+}
+```
+
+```bash
+phi types            # write the file of the project in this folder, if its names changed
+phi types my-game    # write the file of the project in my-game
+phi types --check    # write nothing, and exit with 1 if the file is missing or out of date
+```
+
+Each kind of name is in sorted order, one name on each line, so a diff shows each added or removed name. A kind with no names is `never`. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
 
 ## Interface Elements
 
@@ -193,7 +296,7 @@ export class StatusDisplay extends Component {
 
 - The direction actions move the focus to the nearest control in that direction. At the last control, the focus stays. The first press of a direction gives the focus to the first control. On a focused slider or choice, left and right change the value and do not move the focus.
 - A held key or a held stick moves the focus again after 0.4 s, and then each 0.12 s.
-- A tap that goes down and up inside one frame is not lost. In that frame the action is pressed and `Input.actionJustPressed()` is true, and in the next frame `Input.actionJustReleased()` is true. Thus a quick tap moves the focus and presses a button. In a browser, a gamepad tap must last until the next frame, because the browser reads the gamepads once in each frame.
+- A tap that goes down and up inside one frame is not lost. In `onUpdate()`, the action is pressed and `Input.actionJustPressed()` is true in that frame, and `Input.actionJustReleased()` is true in the next frame. `onFixedUpdate()` sees the press and the release in two fixed steps (see [Input in Each Phase](#input-in-each-phase)). Thus a quick tap moves the focus and presses a button. In a browser, a gamepad tap must last until the next frame, because the browser reads the gamepads once in each frame.
 - Tab and Shift+Tab are never UI keys. In a browser they move the focus out of the canvas, so the canvas is not a keyboard trap. The desktop uses the same keys.
 - When the mouse moves over a control, that control gets the focus. A mouse that does not move does not change the focus.
 - While a modal layer is visible, only the controls of the top modal layer can take the focus, and the first one gets it. The scripts do not see the game actions and axes. An action that the player holds while the modal layer is visible stays hidden until the player releases it, so the press that selects Resume does not also act in the game. The UI actions and `pause` stay visible.
@@ -315,3 +418,50 @@ If a script changes any value of the entity, the scripts send all its data. This
 1. Add the field to the data types, `addWorldEntity()` and `serializeEntity()` in `sdk/runtime/PhiRuntime.ts`, and to `bridge.rs`. If a blueprint can set the field, make sure that `spawn()` copies it.
 2. Add the field to `sdk/runtime/EntityValues.ts`.
 3. Add it to `EntityChanger.ts` and to `fields()` in `entity_sync.rs`. Use the same order in both files. The test changes each field separately. It checks only the data from the scripts to Rust, so also test the data from Rust to the scripts.
+
+
+## Spot Lights
+
+A script can add a spot light to a scene. A spot light points along its local negative Z axis. The two cone half-angles are finite numbers in radians. The angles must satisfy 0 <= inner <= outer <= pi/2. A wrong angle throws a `RangeError` at the call. Its range is in world units. Intensity has the same units and distance falloff as a point light.
+
+```ts
+import { Color } from "phi-engine/math";
+import { Component } from "phi-engine/scene";
+
+export class Lamp extends Component {
+  override onStart(): void {
+    const entity = this.scene.spawn({
+      transform3d: { y: 3, rotX: -Math.PI / 2 },
+      spotLight: {
+        color: Color.White,
+        intensity: 8,
+        range: 6,
+        innerAngle: 0.25,
+        outerAngle: 0.5,
+      },
+    });
+    if (entity.spotLight) {
+      entity.spotLight.range = 8;
+    }
+  }
+}
+```
+
+A component can also read and change `this.spotLight`. The `shadows` field defaults to false; shadows arrive in a later card.
+
+## Scene Tone Map
+
+Set the tone map from a component:
+
+```ts
+import { Component } from 'phi-engine/scene';
+import { PostProcess } from 'phi-engine/render';
+
+export class TonePicker extends Component {
+  override onStart(): void {
+    PostProcess.set({ tonemap: 'pbr_neutral' });
+  }
+}
+```
+
+The choices are `aces` (the default), `pbr_neutral` and `tony_mc_mapface`. Other post-process settings stay unchanged.

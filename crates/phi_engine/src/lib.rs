@@ -16,6 +16,8 @@ mod frame_requests;
 mod fullscreen;
 #[cfg(target_arch = "wasm32")]
 mod game_control;
+#[cfg(not(target_arch = "wasm32"))]
+mod game_names;
 mod game_state;
 mod host_error;
 mod host_event;
@@ -25,10 +27,13 @@ mod key_map;
 #[cfg(feature = "live_tools")]
 mod live_tools;
 #[cfg(not(target_arch = "wasm32"))]
+mod names_file;
+#[cfg(not(target_arch = "wasm32"))]
+mod names_file_state;
+#[cfg(not(target_arch = "wasm32"))]
 mod player_settings;
 mod presentation_clock;
 mod project;
-mod project_post_process;
 #[cfg(not(target_arch = "wasm32"))]
 mod project_sources;
 mod quit_requested;
@@ -67,16 +72,19 @@ pub use phi_render_wgpu as render_wgpu;
 /// The frame interface and the default GPU backend.
 pub mod render {
     pub use phi_render::{
-        choose_level, with_current_frame, with_frame, Camera2DDesc, Camera3DDesc, CaptureCallback,
-        DisplayPatch, DisplaySettings, FrameDesc, FrameLimit, FrameLimitError, FramePresentation,
-        FrameRenderer, FrameStats, FrameStatsOverlay, MeshInstanceDesc, ParseRenderPreferenceError,
-        Platform, PointLightDesc, Probe, RenderInfo, RenderLevel, RenderPlugin, RenderPreference,
-        RenderSettings, RgbaImage, SpriteDesc, SunDesc, UiFrameDesc, UiOverlayDesc, WindowMode,
+        choose_level, with_current_frame, with_frame, AmbientOcclusion, Camera2DDesc, Camera3DDesc,
+        CaptureCallback, DisplayPatch, DisplaySettings, FrameDesc, FrameLimit, FrameLimitError,
+        FramePresentation, FrameRenderer, FrameStats, FrameStatsOverlay, GraphicsPatch,
+        GraphicsSettings, InvalidMsaa, InvalidShadowAtlasSize, InvalidShadowedLightLimit,
+        MeshInstanceDesc, Msaa, ParseRenderPreferenceError, Platform, PointLightDesc, Probe,
+        RenderInfo, RenderLevel, RenderPlugin, RenderPreference, RenderSettings, RgbaImage,
+        ShadowAtlasSize, ShadowQuality, ShadowedLightLimit, SpotCone, SpotLightDesc, SpriteDesc,
+        SunDesc, UiFrameDesc, UiOverlayDesc, WindowMode, PBR_NEUTRAL_LICENSE, TONY_LUT_LICENSE,
     };
     #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
     pub use phi_render_wgpu::{
         HdrPipeline, HeadlessRenderer, LightList, RenderCaps, RenderError, SurfaceFrameError,
-        WindowedRenderer, MAX_FRAME_POINT_LIGHTS, MAX_MESH_POINT_LIGHTS,
+        WindowedRenderer, MAX_FRAME_LIGHTS, MAX_MESH_LIGHTS,
     };
 }
 #[cfg(feature = "live_tools")]
@@ -89,13 +97,18 @@ pub use phi_ui as ui;
 pub use desktop_start::run_windowed;
 #[cfg(target_arch = "wasm32")]
 pub use game_control::GameControl;
+#[cfg(not(target_arch = "wasm32"))]
+pub use game_names::GameNames;
 pub use game_state::GameState;
 pub use host_error::HostError;
 pub use host_listener::HostListener;
+#[cfg(not(target_arch = "wasm32"))]
+pub use names_file::{check_names_file, write_names_file, NAMES_FILE};
+#[cfg(not(target_arch = "wasm32"))]
+pub use names_file_state::NamesFileState;
 pub use project::{
     LoadedProject, ProjectError, ProjectManifest, ProjectMeta, UiMeta, WindowMeta, MANIFEST_FILE,
 };
-pub use project_post_process::ProjectPostProcessSettings;
 #[cfg(not(target_arch = "wasm32"))]
 pub use project_sources::ProjectSources;
 pub use replay_input::ReplayInput;
@@ -122,8 +135,8 @@ pub mod prelude {
         Vec2, Vec3, World,
     };
     pub use phi_input::{
-        AxisConfig, GamepadAxis, GamepadButton, InputBinding, InputMap, InputPlugin, InputSnapshot,
-        InputState, KeyCode, MouseButton,
+        AxisConfig, GamepadAxis, GamepadButton, InputBinding, InputMap, InputPhase, InputPlugin,
+        InputSnapshot, InputState, KeyCode, MouseButton,
     };
     #[cfg(feature = "live_tools")]
     pub use phi_mcp::{McpProxy, McpServer};
@@ -138,7 +151,7 @@ pub mod prelude {
     pub use phi_scene::{
         Camera2D, Camera3D, DirectionalLight, Material3D, Mesh3D, MeshShape3D, PointLight,
         PostProcessPatch, PostProcessSettings, SceneCommand, SceneDocument, ScenePlugin,
-        ScriptAttachment, ScriptComponents, Shape2D, Sprite2D,
+        ScriptAttachment, ScriptComponents, Shape2D, SpotLight, Sprite2D, Tonemap,
     };
     pub use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 }

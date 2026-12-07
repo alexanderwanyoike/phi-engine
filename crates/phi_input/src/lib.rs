@@ -2,22 +2,30 @@
 //! per-game `InputMap` action/axis bindings (Godot/Unity style), and synthetic playtest overrides.
 
 mod action_map;
+mod button_record;
 mod button_states;
 mod devices;
+mod fixed_step_input;
 mod gamepad;
 mod input_device;
+mod input_phase;
+mod input_snapshot;
 mod state;
+mod step_buttons;
 mod stick_direction;
 mod synthetic_actions;
 
 pub use action_map::{AxisConfig, InputBinding, InputMap};
+pub use button_record::ButtonRecord;
 pub use devices::{GamepadAxis, GamepadButton, KeyCode, MouseButton};
 pub use gamepad::GamepadBackend;
 pub use input_device::InputDevice;
-pub use state::{InputSnapshot, InputState};
+pub use input_phase::InputPhase;
+pub use input_snapshot::InputSnapshot;
+pub use state::InputState;
 pub use stick_direction::StickDirection;
 
-use phi_core::{App, Plugin, Stage};
+use phi_core::{App, Plugin, Stage, Time};
 
 #[derive(Default)]
 pub struct InputPlugin {
@@ -40,15 +48,32 @@ impl Plugin for InputPlugin {
 
         app.insert_resource(GamepadBackend::new());
         app.add_system(Stage::PreUpdate, |world| {
+            // This system runs first in the frame, so `paused` is still the pause at the start
+            // of the frame.
+            let paused = world
+                .get_resource::<Time>()
+                .is_some_and(|time| time.paused.is_some());
             let mut backend = world.remove_resource::<GamepadBackend>();
             if let Some(input) = world.get_resource_mut::<InputState>() {
                 if let Some(b) = backend.as_mut() {
                     b.poll(input);
                 }
-                input.evaluate_frame();
+                if paused {
+                    input.evaluate_paused_frame();
+                } else {
+                    input.evaluate_frame();
+                }
             }
             if let Some(b) = backend {
                 world.insert_resource(b);
+            }
+        });
+
+        // The project loader adds this plugin first, so each fixed step starts before the
+        // systems that read the input.
+        app.add_system(Stage::FixedUpdate, |world| {
+            if let Some(input) = world.get_resource_mut::<InputState>() {
+                input.begin_fixed_step();
             }
         });
 

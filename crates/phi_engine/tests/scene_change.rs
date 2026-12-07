@@ -259,6 +259,82 @@ fn a_text_scale_that_a_script_sets_stays_after_its_scene_change() {
 }
 
 #[test]
+fn a_scene_keeps_its_tonemap_unless_the_manifest_sets_it() {
+    use phi_scene::SceneDocument;
+    use phi_script::ScriptSource;
+    use std::collections::BTreeMap;
+
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/scene_change");
+    let manifest = std::fs::read_to_string(fixture.join("phi.toml")).unwrap();
+    let scenes = BTreeMap::from([
+        (
+            "scenes/first.scn".to_string(),
+            phi_scene::Tonemap::PbrNeutral,
+        ),
+        (
+            "scenes/second.scn".to_string(),
+            phi_scene::Tonemap::TonyMcMapface,
+        ),
+    ])
+    .into_iter()
+    .map(|(path, choice)| {
+        let mut scene: SceneDocument =
+            serde_json::from_str(&std::fs::read_to_string(fixture.join(&path)).unwrap()).unwrap();
+        scene.post_process.tonemap = choice;
+        (path, serde_json::to_string(&scene).unwrap())
+    })
+    .collect::<BTreeMap<_, _>>();
+
+    for (manifest, choices) in [
+        (
+            manifest.replace(
+                "bloom_enabled = false\nbloom_threshold = 1.0\nbloom_intensity = 0.7\nbloom_knee = 0.3\nexposure = 1.4\n",
+                "",
+            ).replace("vibrance = 0.0\ncontrast = 1.0\n", ""),
+            [phi_scene::Tonemap::PbrNeutral, phi_scene::Tonemap::TonyMcMapface],
+        ),
+        (
+            manifest.clone(),
+            [
+                phi_scene::Tonemap::PbrNeutral,
+                phi_scene::Tonemap::TonyMcMapface,
+            ],
+        ),
+        (
+            manifest.replace(
+                "contrast = 1.0",
+                r#"contrast = 1.0
+tonemap = "aces""#,
+            ),
+            [phi_scene::Tonemap::Aces; 2],
+        ),
+    ] {
+        let project = LoadedProject::from_sources(
+            &manifest,
+            scenes.clone(),
+            BTreeMap::new(),
+            ScriptSource::Watched(fixture.join("scripts/index.ts")),
+        )
+        .unwrap();
+        let mut app = project.build_app(true).unwrap();
+        app.startup();
+        run(&mut app, 2);
+        for (index, choice) in choices.into_iter().enumerate() {
+            let settings = app.world.get_resource::<PostProcessSettings>().unwrap();
+            assert_eq!(settings.tonemap, choice);
+            assert_eq!(
+                settings.saturation, 0.5,
+                "the manifest still sets the older fields"
+            );
+            if index == 0 {
+                press_next(&mut app);
+                assert_eq!(names(&app), SECOND_SCENE);
+            }
+        }
+    }
+}
+
+#[test]
 fn a_scene_keeps_its_vignette_unless_the_manifest_sets_it() {
     use phi_scene::SceneDocument;
     use phi_script::ScriptSource;
@@ -267,8 +343,8 @@ fn a_scene_keeps_its_vignette_unless_the_manifest_sets_it() {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/scene_change");
     let manifest = std::fs::read_to_string(fixture.join("phi.toml")).unwrap();
     let scenes = BTreeMap::from([
-        ("scenes/first.scene.json".to_string(), 0.0),
-        ("scenes/second.scene.json".to_string(), 0.6),
+        ("scenes/first.scn".to_string(), 0.0),
+        ("scenes/second.scn".to_string(), 0.6),
     ])
     .into_iter()
     .map(|(path, choice)| {
@@ -357,7 +433,7 @@ fn a_scene_change_keeps_the_focus_pause_of_the_window() {
 
 #[test]
 fn a_path_outside_the_project_gives_an_error_and_keeps_the_scene() {
-    for path in ["../scene_change/scenes/second.scene.json", "/etc/hostname"] {
+    for path in ["../scene_change/scenes/second.scn", "/etc/hostname"] {
         let mut app = start_with_next(path);
 
         press_next(&mut app);
@@ -371,13 +447,13 @@ fn a_path_outside_the_project_gives_an_error_and_keeps_the_scene() {
 
 #[test]
 fn a_path_without_a_scene_gives_an_error_and_keeps_the_scene() {
-    let mut app = start_with_next("scenes/missing.scene.json");
+    let mut app = start_with_next("scenes/missing.scn");
 
     press_next(&mut app);
 
     let error = script_error(&app).expect("the scene change gives an error");
     assert!(
-        error.contains("the project has no scene file scenes/missing.scene.json"),
+        error.contains("the project has no scene file scenes/missing.scn"),
         "{error}"
     );
     assert_eq!(names(&app), FIRST_SCENE);

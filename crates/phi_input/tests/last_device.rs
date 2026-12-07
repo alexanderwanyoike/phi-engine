@@ -3,10 +3,12 @@
 use std::collections::{HashMap, HashSet};
 
 use phi_core::Vec2;
-use phi_input::{GamepadAxis, GamepadButton, InputDevice, InputState, KeyCode, MouseButton};
+use phi_input::{
+    GamepadAxis, GamepadButton, InputDevice, InputPhase, InputState, KeyCode, MouseButton,
+};
 
 fn last_device(input: &InputState) -> InputDevice {
-    input.snapshot().last_device
+    input.snapshot(InputPhase::Frame).last_device
 }
 
 fn pad(

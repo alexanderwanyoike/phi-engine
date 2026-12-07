@@ -20,7 +20,7 @@ fn check_lampwarden_warmup(level: RenderLevel) {
     let height = 100;
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden");
     let mut project = LoadedProject::load(folder).expect("Lampwarden loads");
-    project.manifest.project.entry_scene = "scenes/main.scene.json".to_owned();
+    project.manifest.project.entry_scene = "scenes/main.scn".to_owned();
     let mut app = project.build_app(true).expect("the game scene loads");
     app.world.remove_resource::<GamepadBackend>();
     app.world

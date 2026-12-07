@@ -12,7 +12,7 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "phi-engine": "^0.4.0"
+    "phi-engine": "^0.5.0"
   },
   "devDependencies": {
     "eslint": "9.39.5",

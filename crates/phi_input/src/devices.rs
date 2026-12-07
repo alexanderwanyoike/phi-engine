@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Engine-owned platform-independent keyboard keys.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub enum KeyCode {
     A,
@@ -57,6 +57,60 @@ pub enum KeyCode {
 }
 
 impl KeyCode {
+    /// Each key once, in the order of the enum.
+    pub const ALL: [KeyCode; 50] = [
+        Self::A,
+        Self::B,
+        Self::C,
+        Self::D,
+        Self::E,
+        Self::F,
+        Self::G,
+        Self::H,
+        Self::I,
+        Self::J,
+        Self::K,
+        Self::L,
+        Self::M,
+        Self::N,
+        Self::O,
+        Self::P,
+        Self::Q,
+        Self::R,
+        Self::S,
+        Self::T,
+        Self::U,
+        Self::V,
+        Self::W,
+        Self::X,
+        Self::Y,
+        Self::Z,
+        Self::Digit0,
+        Self::Digit1,
+        Self::Digit2,
+        Self::Digit3,
+        Self::Digit4,
+        Self::Digit5,
+        Self::Digit6,
+        Self::Digit7,
+        Self::Digit8,
+        Self::Digit9,
+        Self::Up,
+        Self::Down,
+        Self::Left,
+        Self::Right,
+        Self::Space,
+        Self::Shift,
+        Self::Control,
+        Self::Alt,
+        Self::Tab,
+        Self::Enter,
+        Self::Escape,
+        Self::Backspace,
+        Self::Plus,
+        Self::Minus,
+    ];
+
     pub fn from_name(name: &str) -> Option<Self> {
         match name.trim().to_ascii_lowercase().as_str() {
             "a" => Some(Self::A),
