@@ -155,6 +155,32 @@ impl<S: Subscriber> Layer<S> for NamesWarnings {
     }
 }
 
+fn wait_for_warning(app: &mut App, warnings: &AtomicUsize) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while warnings.load(Ordering::Relaxed) == 0 {
+        app.step_frames(1, FRAME);
+        assert!(Instant::now() < deadline, "the watcher did not warn");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_scene_metadata_error_preserves_the_current_declaration() {
+    use std::os::unix::fs::symlink;
+
+    let project = project("scene_metadata");
+    let mut app = start(&project);
+    let old = names(&project);
+    let warnings = Arc::new(AtomicUsize::new(0));
+    let subscriber = tracing_subscriber::registry().with(NamesWarnings(warnings.clone()));
+    tracing::subscriber::with_default(subscriber, || {
+        symlink("loop.scn", project.join("scenes/loop.scn")).expect("a circular scene path");
+        wait_for_warning(&mut app, &warnings);
+        assert_eq!(names(&project), old);
+    });
+}
+
 #[test]
 fn a_names_write_error_at_startup_warns_once() {
     let project = project("names_path_is_directory");
@@ -179,12 +205,7 @@ fn a_broken_phi_toml_keeps_the_old_names_file() {
     let subscriber = tracing_subscriber::registry().with(NamesWarnings(warnings.clone()));
     tracing::subscriber::with_default(subscriber, || {
         fs::write(&manifest, "[project\nname = ").expect("a broken phi.toml");
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while warnings.load(Ordering::Relaxed) == 0 {
-            app.step_frames(1, FRAME);
-            assert!(Instant::now() < deadline, "the watcher did not warn");
-            std::thread::sleep(Duration::from_millis(10));
-        }
+        wait_for_warning(&mut app, &warnings);
         fs::write(project.join("scenes/another.scn"), SCENE).expect("a scene save");
         let deadline = Instant::now() + Duration::from_millis(250);
         while Instant::now() < deadline {
