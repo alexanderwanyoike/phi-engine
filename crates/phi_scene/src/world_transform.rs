@@ -76,6 +76,15 @@ fn local_keeping_world<L: LocalTransform>(
 }
 
 fn propagate<L: LocalTransform>(world: &mut World) {
+    let stale: Vec<_> = world
+        .query::<L::Global>()
+        .into_iter()
+        .filter_map(|(entity, _)| world.get_component::<L>(entity).is_none().then_some(entity))
+        .collect();
+    for entity in stale {
+        world.remove_component::<L::Global>(entity);
+    }
+
     // The query has no fixed order. The result does not change with it, because each entity has
     // one path from its root, and one root walk calculates it.
     let roots: Vec<(Entity, L)> = world
