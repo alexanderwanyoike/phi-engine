@@ -166,9 +166,10 @@ fn sprites(world: &World, transform: TransformLookup<GlobalTransform2D>) -> Vec<
 }
 
 fn sprite_transform(GlobalTransform2D { affine, z }: GlobalTransform2D) -> Transform2D {
-    let (scale, rotation, position) = if affine.matrix2.determinant() == 0.0 {
-        // A collapsed quad must stay collapsed. glam's decomposition needs two nonzero axes.
-        let (x, y) = (affine.matrix2.x_axis, affine.matrix2.y_axis);
+    let (x, y) = (affine.matrix2.x_axis, affine.matrix2.y_axis);
+    // Rounding can make the determinant of parallel columns slightly nonzero.
+    let roundoff = ((x.x * y.y).abs() + (x.y * y.x).abs()) * (4.0 * f32::EPSILON);
+    let (scale, rotation, position) = if affine.matrix2.determinant().abs() <= roundoff {
         let (scale, rotation) = if y == Vec2::ZERO {
             (Vec2::new(x.length(), 0.0), x.to_angle())
         } else {
