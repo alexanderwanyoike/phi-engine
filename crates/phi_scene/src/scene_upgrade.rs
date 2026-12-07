@@ -3,8 +3,10 @@ use serde_json::{Map, Value};
 
 use crate::Environment;
 
+const PHYSICS_SCENE_VERSION: u32 = 4;
+
 /// The version of the scene files that this version of Phi reads and writes.
-pub(crate) const SCENE_VERSION: u32 = 4;
+pub(crate) const SCENE_VERSION: u32 = PHYSICS_SCENE_VERSION;
 
 /// The look of each version 1 scene: the sky and the ambient light that a scene with no values
 /// got, and the glow and the fog that the shaders added to each scene.
@@ -33,14 +35,33 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
             "the scene has version {version}, but this version of Phi reads scenes up to version {SCENE_VERSION}"
         ));
     }
+    if version < u64::from(PHYSICS_SCENE_VERSION) {
+        check_legacy_physics(scene)?;
+    }
     if version < 2 {
         version_1_to_2(scene);
     }
     if version < 3 {
         version_2_to_3(scene);
     }
-    if version < 4 {
-        scene.insert("version".to_owned(), Value::from(4_u32));
+    if version < u64::from(PHYSICS_SCENE_VERSION) {
+        scene.insert("version".to_owned(), Value::from(PHYSICS_SCENE_VERSION));
+    }
+    Ok(())
+}
+
+fn check_legacy_physics(scene: &Map<String, Value>) -> Result<(), String> {
+    let Some(entities) = scene.get("entities").and_then(Value::as_array) else {
+        return Ok(());
+    };
+    for (index, entity) in entities.iter().enumerate() {
+        for field in ["body", "collider2d", "collider3d", "character_body"] {
+            if entity.get(field).is_some_and(|value| !value.is_null()) {
+                return Err(format!(
+                    "entities[{index}].{field}: physics fields need scene version {PHYSICS_SCENE_VERSION}"
+                ));
+            }
+        }
     }
     Ok(())
 }
