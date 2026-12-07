@@ -53,17 +53,22 @@ fn each_tick_writes_the_frame_after_the_update_and_the_interface_layout() {
 
 #[test]
 fn removing_a_local_transform_removes_the_sprite_from_the_next_frame() {
-    use phi_scene::{GlobalTransform2D, ScenePlugin};
+    use phi_scene::{set_parent, GlobalTransform2D, KeepTransform, ScenePlugin};
 
     let mut app = App::new();
     app.add_plugin(ScenePlugin).add_plugin(RenderPlugin);
+    let parent = app.world.spawn();
+    app.world
+        .insert_component(parent, Transform2D::from_xy(3.0, 0.0));
     let sprite = app.world.spawn();
     app.world.insert_component(sprite, Transform2D::default());
     app.world.insert_component(sprite, Sprite2D::default());
+    set_parent(&mut app.world, sprite, Some(parent), KeepTransform::Local).unwrap();
     app.tick(1.0 / 60.0);
 
     let frame = app.world.get_resource::<FrameDesc>().unwrap();
     assert_eq!(frame.sprites.len(), 1);
+    assert_eq!(frame.sprites[0].transform.position.x, 3.0);
 
     app.world.remove_component::<Transform2D>(sprite);
     app.tick(1.0 / 60.0);
