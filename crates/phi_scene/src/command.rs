@@ -10,8 +10,8 @@ use crate::components::{
     Sprite2D,
 };
 use crate::{
-    despawn_tree, spot_light_command, Environment, EnvironmentPatch, SetSpotLightArgs,
-    SpawnSpotLightArgs,
+    despawn_tree, set_world_position_2d, set_world_position_3d, spot_light_command, Environment,
+    EnvironmentPatch, HierarchyError, SetSpotLightArgs, SpawnSpotLightArgs, WorldPosition,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -135,6 +135,10 @@ pub enum SceneCommand {
     DespawnEntity {
         id: u64,
     },
+    SetWorldPosition {
+        id: u64,
+        position: WorldPosition,
+    },
     SetPostProcess(PostProcessPatch),
     SetEnvironment(EnvironmentPatch),
     SetCamera2D {
@@ -167,6 +171,8 @@ pub enum SceneError {
     EntityNotFound(u64),
     #[error("a 3D rotation must be finite and not zero")]
     InvalidRotation,
+    #[error(transparent)]
+    Hierarchy(#[from] HierarchyError),
 }
 
 /// Queued commands drained each `PreUpdate` stage.
@@ -348,6 +354,14 @@ pub fn apply_scene_command(
                 return Err(SceneError::EntityNotFound(id));
             }
             Ok(SceneCommandResult::Despawned { id })
+        }
+        SceneCommand::SetWorldPosition { id, position } => {
+            let entity = Entity::from_u64(id);
+            match position {
+                WorldPosition::TwoD(position) => set_world_position_2d(world, entity, position)?,
+                WorldPosition::ThreeD(position) => set_world_position_3d(world, entity, position)?,
+            }
+            Ok(SceneCommandResult::Updated { id })
         }
         SceneCommand::SetPostProcess(patch) => {
             let pp = world.resource_or_default::<PostProcessSettings>();

@@ -15,3 +15,5 @@ export type { SceneService } from './SceneService';
 export { Sprite2D, type Shape2D } from './Sprite2D';
 export { Transform2D } from './Transform2D';
 export { Transform3D } from './Transform3D';
+export type { WorldTransform2D } from './WorldTransform2D';
+export type { WorldTransform3D } from './WorldTransform3D';

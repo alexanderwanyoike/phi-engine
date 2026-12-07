@@ -1,6 +1,8 @@
 use thiserror::Error;
 
-/// Why `set_parent` refused a change. The tree stays as it was.
+use super::TransformKind;
+
+/// Why a hierarchy operation refused a change.
 #[derive(Debug, Error)]
 pub enum HierarchyError {
     #[error("entity {0} does not exist or was despawned")]
@@ -14,4 +16,10 @@ pub enum HierarchyError {
          new parent has a scale of zero, or a scale so small that the matrix cannot be inverted"
     )]
     SingularTransform(u64),
+    #[error("entity {id} has no {kind} transform")]
+    NoTransform { id: u64, kind: TransformKind },
+    #[error("the {kind} position of entity {id} must be finite")]
+    NonFinitePosition { id: u64, kind: TransformKind },
+    #[error("the {kind} world transform of parent {id} cannot give a finite local position")]
+    SingularParent { id: u64, kind: TransformKind },
 }

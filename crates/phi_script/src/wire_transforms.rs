@@ -1,0 +1,149 @@
+use phi_core::{normalized_rotation, Entity, Quat, Transform2D, Transform3D, Vec2, Vec3, World};
+use phi_scene::{GlobalTransform2D, GlobalTransform3D};
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct WireTransform2D {
+    pub x: f32,
+    pub y: f32,
+    pub rotation: f32,
+    pub scale_x: f32,
+    pub scale_y: f32,
+    pub z: f32,
+}
+
+impl From<&Transform2D> for WireTransform2D {
+    fn from(value: &Transform2D) -> Self {
+        Self {
+            x: value.position.x,
+            y: value.position.y,
+            rotation: value.rotation,
+            scale_x: value.scale.x,
+            scale_y: value.scale.y,
+            z: value.z,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct WireTransform3D {
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+    pub rotation: [f32; 4],
+    pub scale_x: f32,
+    pub scale_y: f32,
+    pub scale_z: f32,
+}
+
+impl From<&Transform3D> for WireTransform3D {
+    fn from(value: &Transform3D) -> Self {
+        Self {
+            x: value.position.x,
+            y: value.position.y,
+            z: value.position.z,
+            rotation: value.rotation.to_array(),
+            scale_x: value.scale.x,
+            scale_y: value.scale.y,
+            scale_z: value.scale.z,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
+pub(crate) struct WireTransforms {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) transform2d: Option<WireTransform2D>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) transform3d: Option<WireTransform3D>,
+}
+
+impl WireTransforms {
+    pub(crate) fn world(world: &World, entity: Entity) -> Self {
+        Self {
+            // A removed local transform can leave a global component in the world.
+            transform2d: world
+                .get_component::<Transform2D>(entity)
+                .and_then(|_| read_world_2d(world.get_component::<GlobalTransform2D>(entity)?)),
+            transform3d: world
+                .get_component::<Transform3D>(entity)
+                .and_then(|_| read_world_3d(world.get_component::<GlobalTransform3D>(entity)?)),
+        }
+    }
+
+    pub(crate) fn is_empty(self) -> bool {
+        self.transform2d.is_none() && self.transform3d.is_none()
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub(crate) struct TransformUpdate {
+    pub(crate) id: i64,
+    #[serde(flatten)]
+    pub(crate) transforms: WireTransforms,
+}
+
+fn read_world_2d(global: &GlobalTransform2D) -> Option<WireTransform2D> {
+    let affine = global.affine;
+    if !affine.is_finite() || !global.z.is_finite() {
+        return None;
+    }
+    let x = affine.matrix2.x_axis;
+    let y = affine.matrix2.y_axis;
+    let scale = Vec2::new(x.length(), y.length());
+    if !scale.is_finite() {
+        return None;
+    }
+    let determinant = affine.matrix2.determinant();
+    let (scale, rotation, position) =
+        if determinant.is_finite() && determinant != 0.0 && scale.cmpgt(Vec2::ZERO).all() {
+            affine.to_scale_angle_translation()
+        } else {
+            let rotation = if y != Vec2::ZERO {
+                Vec2::new(y.y, -y.x).to_angle()
+            } else {
+                x.to_angle()
+            };
+            (scale, rotation, affine.translation)
+        };
+    Some(WireTransform2D::from(&Transform2D {
+        position,
+        rotation,
+        scale,
+        z: global.z,
+    }))
+}
+
+fn read_world_3d(global: &GlobalTransform3D) -> Option<WireTransform3D> {
+    let affine = global.0;
+    if !affine.is_finite() {
+        return None;
+    }
+    let basis = affine.matrix3;
+    let scale = Vec3::new(
+        basis.x_axis.length(),
+        basis.y_axis.length(),
+        basis.z_axis.length(),
+    );
+    if !scale.is_finite() {
+        return None;
+    }
+    let determinant = basis.determinant();
+    let (scale, rotation, position) =
+        if determinant.is_finite() && determinant != 0.0 && scale.cmpgt(Vec3::ZERO).all() {
+            affine.to_scale_rotation_translation()
+        } else {
+            // A singular basis has no unique rotation.
+            (scale, Quat::IDENTITY, affine.translation.into())
+        };
+    let rotation = if rotation.is_normalized() {
+        rotation
+    } else {
+        normalized_rotation(rotation)?
+    };
+    Some(WireTransform3D::from(&Transform3D {
+        position,
+        rotation,
+        scale,
+    }))
+}

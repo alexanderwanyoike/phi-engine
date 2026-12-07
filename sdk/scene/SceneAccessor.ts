@@ -1,4 +1,5 @@
 import type { Color } from '../math/Color';
+import { queueEntityWorldPosition } from '../runtime/internal';
 import type { Component, ComponentClass, ComponentSpec } from './Component';
 import type { Entity } from './Entity';
 import type { MeshShape3D } from './Mesh3D';
@@ -38,6 +39,10 @@ export interface EntityBlueprint<C extends readonly Component[] = Component[]> {
 }
 
 export interface SceneAccessor {
+  [queueEntityWorldPosition](
+    id: number,
+    position: [number, number] | [number, number, number],
+  ): void;
   spawn<const C extends readonly Component[]>(blueprint: EntityBlueprint<C>): Entity;
   destroy(entity: Entity): void;
   findByName(name: string): Entity | null;

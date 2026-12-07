@@ -28,11 +28,13 @@ mod script_ui;
 mod session;
 #[cfg(test)]
 mod tests;
+mod transform_sync;
 #[cfg(not(target_arch = "wasm32"))]
 mod transpile;
 mod ui_command_error;
 #[cfg(not(target_arch = "wasm32"))]
 mod watched_scripts;
+mod wire_transforms;
 mod wire_ui_create;
 mod wire_viewport;
 

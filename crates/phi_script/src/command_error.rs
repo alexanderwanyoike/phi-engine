@@ -1,4 +1,4 @@
-use phi_scene::SceneLibraryError;
+use phi_scene::{SceneError, SceneLibraryError};
 use thiserror::Error;
 
 use crate::script_rotation::RotationError;
@@ -13,4 +13,8 @@ pub enum CommandError {
     Rotation(#[from] RotationError),
     #[error("the scripts cannot change the scene: {0}")]
     Scene(#[from] SceneLibraryError),
+    #[error(transparent)]
+    WorldPosition(#[from] SceneError),
+    #[error("the world position cannot be set for unknown script entity {0}")]
+    UnknownTransformEntity(i64),
 }
