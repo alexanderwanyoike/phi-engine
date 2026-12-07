@@ -455,3 +455,28 @@ fn raw_json_errors_keep_their_parser_category() {
     let io_error = serde_json::from_reader::<_, SceneDocument>(TimedOutReader).unwrap_err();
     assert_eq!(io_error.io_error_kind(), Some(io::ErrorKind::TimedOut));
 }
+
+#[test]
+fn a_version_four_spot_light_exports_in_version_five_without_physics() {
+    use phi_core::World;
+    use phi_scene::{export_scene, load_scene_into_world};
+
+    let spot = json!({
+        "color": {"r": 1.0, "g": 0.5, "b": 0.25, "a": 1.0},
+        "intensity": 8.0,
+        "range": 6.0,
+        "inner_angle": 0.25,
+        "outer_angle": 0.5,
+        "shadows": true
+    });
+    let entities = json!([{"name": "Parent", "children": [{"spot_light": spot}]}]);
+    let scene: SceneDocument =
+        serde_json::from_value(json!({"version": 4, "entities": entities})).unwrap();
+    assert_eq!(serde_json::to_value(&scene).unwrap()["version"], 5);
+
+    let mut world = World::new();
+    load_scene_into_world(&mut world, &scene).unwrap();
+    let exported = serde_json::to_value(export_scene(&world)).unwrap();
+    assert_eq!(exported["version"], 5);
+    assert_eq!(exported["entities"], entities);
+}
