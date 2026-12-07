@@ -68,3 +68,6 @@ impl PhysicsWorld3D {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
