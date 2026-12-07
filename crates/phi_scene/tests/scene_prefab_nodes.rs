@@ -225,3 +225,69 @@ fn spawning_a_prefab_under_a_removed_parent_gives_the_hierarchy_error() {
     );
     assert!(world.entities().is_empty());
 }
+
+#[test]
+fn a_prefab_placement_sets_the_given_engine_component_properties() {
+    use phi_core::{Color, World};
+    use phi_scene::{load_scene_into_world, PointLight, Sprite2D};
+
+    let mut world = World::new();
+    world.insert_resource(prefab_library(json!({
+        "version": 4,
+        "root": {
+            "point_light": PointLight::new(Color::WHITE, 2.0, 8.0),
+            "sprite2d": Sprite2D::default()
+        }
+    })));
+    let scene = serde_json::from_value::<SceneDocument>(json!({
+        "version": 8,
+        "entities": [{
+            "prefab": "prefabs/door.pfb",
+            "props": {
+                "PointLight": { "intensity": 3.0 },
+                "Sprite2D": { "visible": false }
+            }
+        }, { "prefab": "prefabs/door.pfb" }]
+    }))
+    .unwrap();
+
+    let roots = load_scene_into_world(&mut world, &scene).unwrap();
+    let light = world.get_component::<PointLight>(roots[0]).unwrap();
+    assert_eq!(*light, PointLight::new(Color::WHITE, 3.0, 8.0));
+    assert!(!world.get_component::<Sprite2D>(roots[0]).unwrap().visible);
+    assert_eq!(
+        world
+            .get_component::<PointLight>(roots[1])
+            .unwrap()
+            .intensity,
+        2.0
+    );
+    assert!(world.get_component::<Sprite2D>(roots[1]).unwrap().visible);
+}
+
+#[test]
+fn an_invalid_engine_component_property_keeps_the_current_scene() {
+    use phi_core::{Color, World};
+    use phi_scene::{load_scene_into_world, PointLight};
+
+    let mut world = World::new();
+    let old = world.spawn();
+    world.insert_resource(prefab_library(json!({
+        "version": 4,
+        "root": { "point_light": PointLight::new(Color::WHITE, 2.0, 8.0) }
+    })));
+    for props in [json!({ "radius": "far" }), json!({ "radius_m": 12 })] {
+        let scene = serde_json::from_value::<SceneDocument>(json!({
+            "version": 8,
+            "entities": [{ "prefab": "prefabs/door.pfb", "props": { "PointLight": props } }]
+        }))
+        .unwrap();
+
+        let error = load_scene_into_world(&mut world, &scene)
+            .unwrap_err()
+            .to_string();
+
+        assert!(error.contains("props.PointLight.radius"), "{error}");
+        assert_eq!(world.entities(), vec![old]);
+    }
+}
