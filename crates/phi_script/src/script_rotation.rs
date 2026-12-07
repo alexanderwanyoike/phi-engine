@@ -15,7 +15,10 @@ pub struct RotationError {
 /// The unit quaternion of a rotation `[x, y, z, w]` from the scripts. The scripts calculate in
 /// `f64`, so Rust normalizes the `f32` numbers that it gets.
 pub(crate) fn script_rotation(id: i64, rotation: [f32; 4]) -> Result<Quat, RotationError> {
-    glam::Vec4::from_array(rotation)
+    let numbers = glam::Vec4::from_array(rotation);
+    // The squared length of a large finite quaternion overflows f32. Division by the largest
+    // number first keeps it finite, and a zero or infinite rotation still gives no length.
+    (numbers / numbers.abs().max_element())
         .try_normalize()
         .map(Quat::from_vec4)
         .ok_or(RotationError { id, rotation })
