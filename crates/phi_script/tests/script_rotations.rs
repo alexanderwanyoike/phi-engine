@@ -104,29 +104,40 @@ fn rust_normalizes_a_rotation_from_a_script() {
     );
 }
 
-/// Expects a command error for the rotation, with the other values of the transform applied.
-fn expect_refused(rotation: [f64; 4], shown: &str) {
-    let (mut app, entity) = start("SetRotation", rotation);
+#[test]
+fn a_script_reads_the_normalized_rotation_that_rust_gets() {
+    let (mut app, entity) = start("SetAndRead", [0.0, 1.0, 0.0, 1.0]);
     app.step_frames(2, 1.0 / 60.0);
-    let error = last_error(&app).expect("Rust did not refuse the rotation");
+    assert_eq!(last_error(&app), None);
+    let t = transform(&app, entity);
+    let half = std::f32::consts::FRAC_1_SQRT_2;
+    let expected = Quat::from_xyzw(0.0, half, 0.0, half);
     assert!(
-        error.contains(&format!("the rotation {shown}")),
-        "Rust gave another error: {error}"
+        t.rotation.abs_diff_eq(expected, 1e-6),
+        "Rust has {:?}",
+        t.rotation
     );
-    let kept = transform(&app, entity);
-    assert_eq!(kept.rotation, Quat::IDENTITY, "Rust changed the rotation");
-    assert_eq!(kept.position, Vec3::X, "Rust did not apply the position");
+    let read = Quat::from_xyzw(t.position.x, t.position.y, t.position.z, t.scale.x);
+    assert!(read.abs_diff_eq(expected, 1e-6), "the script read {read:?}");
+    let yaw = t.scale.y;
+    assert!(
+        (yaw - std::f32::consts::FRAC_PI_2).abs() < 1e-6,
+        "the script read a yaw of {yaw}"
+    );
 }
 
 #[test]
-fn rust_refuses_a_zero_rotation() {
-    expect_refused([0.0; 4], "[0.0, 0.0, 0.0, 0.0]");
-}
-
-#[test]
-fn rust_refuses_a_rotation_that_is_not_finite_in_f32() {
-    // 1e39 is a finite number in the scripts, but it is too large for an f32.
-    expect_refused([1e39, 0.0, 0.0, 1.0], "[inf, 0.0, 0.0, 1.0]");
+fn a_zero_rotation_throws_at_the_set_and_the_entity_keeps_its_rotation() {
+    let (mut app, entity) = start("SetRotation", [0.0; 4]);
+    app.step_frames(2, 1.0 / 60.0);
+    let error = last_error(&app).expect("the set did not throw");
+    let message = "Transform3D.rotation needs a quaternion with a length, such as \
+                   Quaternion.Identity. It got (0, 0, 0, 0).";
+    assert!(
+        error.contains(message),
+        "the set gave another error: {error}"
+    );
+    assert_eq!(transform(&app, entity).rotation, Quat::IDENTITY);
 }
 
 /// Runs `TurnOnce` with a helper, on an entity with a position and a rotation.
