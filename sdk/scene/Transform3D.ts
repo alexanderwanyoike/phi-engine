@@ -1,3 +1,4 @@
+import { Quaternion } from '../math/Quaternion';
 import { Vector3 } from '../math/Vector3';
 
 export class Transform3D {
@@ -7,12 +8,8 @@ export class Transform3D {
 
   public z: number;
 
-  /** Euler rotation in radians (XYZ). */
-  public rotX: number;
-
-  public rotY: number;
-
-  public rotZ: number;
+  /** The rotation of the entity. Set a new quaternion to turn it. */
+  public rotation: Quaternion;
 
   public scaleX: number;
 
@@ -24,9 +21,7 @@ export class Transform3D {
     this.x = init?.x ?? 0;
     this.y = init?.y ?? 0;
     this.z = init?.z ?? 0;
-    this.rotX = init?.rotX ?? 0;
-    this.rotY = init?.rotY ?? 0;
-    this.rotZ = init?.rotZ ?? 0;
+    this.rotation = init?.rotation ?? Quaternion.Identity;
     this.scaleX = init?.scaleX ?? 1;
     this.scaleY = init?.scaleY ?? 1;
     this.scaleZ = init?.scaleZ ?? 1;

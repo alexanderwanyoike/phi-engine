@@ -21,6 +21,7 @@ mod protocol;
 mod quickjs_host;
 mod quit_control;
 mod scene_change;
+mod script_rotation;
 mod script_source;
 mod script_ui;
 mod session;

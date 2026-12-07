@@ -1,4 +1,5 @@
 import { Time } from 'phi-engine/game';
+import { Quaternion, Vector3 } from 'phi-engine/math';
 import { Component } from 'phi-engine/scene';
 import { HoverCraftController } from './HoverCraftController';
 
@@ -37,6 +38,7 @@ export class PatrolSentinel extends Component {
   }
 
   override onUpdate(dt: number): void {
-    this.transform3d.rotY += 1.4 * dt;
+    const turn = Quaternion.fromAxisAngle(Vector3.Up, 1.4 * dt);
+    this.transform3d.rotation = turn.multiply(this.transform3d.rotation);
   }
 }

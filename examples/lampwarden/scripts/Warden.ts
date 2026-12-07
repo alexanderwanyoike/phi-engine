@@ -1,5 +1,5 @@
 import { Input } from 'phi-engine/input';
-import { Vector2 } from 'phi-engine/math';
+import { Quaternion, Vector2, Vector3 } from 'phi-engine/math';
 import { Component } from 'phi-engine/scene';
 import { Courtyard } from './Courtyard';
 import { findComponent } from './findComponent';
@@ -71,7 +71,10 @@ export class Warden extends Component {
     this.transform3d.z = y;
 
     if (isMoving) {
-      this.transform3d.rotY = Math.atan2(direction.x, direction.y);
+      this.transform3d.rotation = Quaternion.fromAxisAngle(
+        Vector3.Up,
+        Math.atan2(direction.x, direction.y),
+      );
     }
   }
 }

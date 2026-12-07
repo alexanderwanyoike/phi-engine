@@ -1,4 +1,5 @@
 import { Time } from 'phi-engine/game';
+import { Quaternion, Vector3 } from 'phi-engine/math';
 import { Component } from 'phi-engine/scene';
 import { HoverCraftController } from './HoverCraftController';
 
@@ -42,7 +43,8 @@ export class EnergyShard extends Component {
   }
 
   override onUpdate(dt: number): void {
-    this.transform3d.rotY += 2.2 * dt;
+    const turn = Quaternion.fromAxisAngle(Vector3.Up, 2.2 * dt);
+    this.transform3d.rotation = turn.multiply(this.transform3d.rotation);
     this.transform3d.y = this.baseY + Math.sin(Time.elapsed * 3.2 + this.phase) * 0.35;
   }
 }
