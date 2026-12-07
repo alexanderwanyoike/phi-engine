@@ -26,8 +26,38 @@ fn app() -> App {
     app
 }
 
-fn call(dispatcher: &mut RpcDispatcher, app: &mut App, method: &str, params: Value) {
-    dispatcher.dispatch(app, method, params).unwrap();
+fn call(dispatcher: &mut RpcDispatcher, app: &mut App, method: &str, params: Value) -> Value {
+    dispatcher.dispatch(app, method, params).unwrap()
+}
+
+#[test]
+fn the_result_gives_the_button_facts_of_the_last_frame() {
+    let mut app = app();
+    let folder = ProjectFolder::new(Path::new(env!("CARGO_TARGET_TMPDIR")));
+    let mut rpc = RpcDispatcher::new(64, 64, folder);
+
+    call(
+        &mut rpc,
+        &mut app,
+        "playtest.input",
+        json!({ "actions": { "jump": true } }),
+    );
+    call(&mut rpc, &mut app, "playtest.step", json!({ "count": 2 }));
+    let result = call(&mut rpc, &mut app, "playtest.input", json!({}));
+
+    assert_eq!(result["input"]["step"], json!(2));
+    assert_eq!(
+        result["input"]["actions"],
+        json!({
+            "jump": {
+                "down": true,
+                "pressed": false,
+                "released": false,
+                "pressed_step": 1,
+                "released_step": null,
+            }
+        })
+    );
 }
 
 #[test]

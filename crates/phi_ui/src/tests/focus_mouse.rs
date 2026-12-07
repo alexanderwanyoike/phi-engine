@@ -1,5 +1,5 @@
 use phi_core::{App, Vec2};
-use phi_input::{InputDevice, KeyCode, MouseButton};
+use phi_input::{InputDevice, InputPhase, KeyCode, MouseButton};
 
 use super::focus_support::{app_with, centre_of, events, focused, input, menu, tap_key, FRAME};
 use crate::{ElementId, UiEvent, UiEventKind, UiViewport};
@@ -28,7 +28,10 @@ fn the_mouse_moves_the_focus_to_the_button_under_it() {
 
     move_mouse_to(&mut app, 5);
     assert_eq!(focused(&app), Some(5));
-    assert_eq!(input(&mut app).snapshot().last_device, InputDevice::Mouse);
+    assert_eq!(
+        input(&mut app).snapshot(InputPhase::Frame).last_device,
+        InputDevice::Mouse
+    );
 
     tap_key(&mut app, KeyCode::Down);
     assert_eq!(
