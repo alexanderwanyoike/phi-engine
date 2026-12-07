@@ -465,7 +465,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     for (const [id, ent] of Array.from(this.entities.entries())) {
       if (id > 0 && !liveIds.has(id)) {
         try {
-          ent.markDestroyed();
+          if (ent.isAlive) ent.markDestroyed();
         } catch (error) {
           errors.push(error);
         } finally {
