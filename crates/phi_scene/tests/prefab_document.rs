@@ -37,16 +37,16 @@ fn prefab_nodes_keep_depth_first_order_and_parent_indices() {
 
 #[test]
 fn prefab_version_must_match_the_entity_format() {
-    for version in [3, 5] {
+    let current = phi_scene::export_scene(&phi_core::World::new()).version;
+    for version in [3, current + 1] {
         let text = format!(r#"{{"version": {version}, "root": {{}}}}"#);
         let error = serde_json::from_str::<PrefabDocument>(&text)
-            .expect_err("only version 4 has the current entity format")
+            .expect_err("the prefab version is outside the supported range")
             .to_string();
         assert!(
             error.contains(&format!("the prefab has version {version}")),
             "{error}"
         );
-        assert!(error.contains("version 4"), "{error}");
     }
 }
 

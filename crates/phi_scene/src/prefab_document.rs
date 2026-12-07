@@ -1,10 +1,14 @@
-use serde::de::Error as _;
+use std::fmt;
+
+use serde::de::{value::MapAccessDeserializer, Error as _, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::value::RawValue;
 use serde_json::Value;
 
 use crate::scene_upgrade::SCENE_VERSION;
 use crate::EntityNode;
+
+const FIRST_PREFAB_VERSION: u32 = 4;
 
 /// A project prefab stores one entity tree, like a Godot PackedScene.
 #[derive(Debug, Clone, Serialize)]
@@ -16,16 +20,35 @@ pub struct PrefabDocument {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PrefabInput {
-    version: u64,
+    version: u32,
     root: Box<RawValue>,
+}
+
+struct PrefabObject;
+
+impl<'de> Visitor<'de> for PrefabObject {
+    type Value = PrefabInput;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("a prefab object with a version and a root")
+    }
+
+    fn visit_map<M: MapAccess<'de>>(self, map: M) -> Result<PrefabInput, M::Error> {
+        PrefabInput::deserialize(MapAccessDeserializer::new(map))
+    }
 }
 
 impl<'de> Deserialize<'de> for PrefabDocument {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let PrefabInput { version, root } = PrefabInput::deserialize(deserializer)?;
-        if version != u64::from(SCENE_VERSION) {
+        let PrefabInput { version, root } = deserializer.deserialize_map(PrefabObject)?;
+        if version < FIRST_PREFAB_VERSION {
             return Err(D::Error::custom(format!(
-                "the prefab has version {version}, but this version of Phi reads prefabs with version {SCENE_VERSION}"
+                "the prefab has version {version}, but prefab files start at version {FIRST_PREFAB_VERSION}"
+            )));
+        }
+        if version > SCENE_VERSION {
+            return Err(D::Error::custom(format!(
+                "the prefab has version {version}, but this version of Phi reads prefabs up to version {SCENE_VERSION}"
             )));
         }
         // The typed parser can report duplicate fields if it reads the original JSON.
@@ -43,10 +66,7 @@ impl<'de> Deserialize<'de> for PrefabDocument {
                 D::Error::custom(format!("root.{path}: {source}"))
             }
         })?;
-        Ok(Self {
-            version: SCENE_VERSION,
-            root,
-        })
+        Ok(Self { version, root })
     }
 }
 
