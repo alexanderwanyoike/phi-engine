@@ -76,7 +76,7 @@ The RPC server (`phi_rpc`) changes the scene through **`phi_scene::SceneCommand`
 
 The scripts and the scene loader do not use `SceneCommand` for each change:
 
-* `load_scene_into_world` loads a `.scn` file into the `World`. `SceneDocument` reads an older scene file through an upgrade to the current version (see "Scene File Version 3" in [RENDERING.md](RENDERING.md#scene-file-version-3)).
+* `load_scene_into_world` loads a `.scn` file into the `World`. `SceneDocument` reads an older scene file through an upgrade to the current version (see "Scene File Version 4" in [RENDERING.md](RENDERING.md#scene-file-version-4)). A scene file holds trees of entities. An `EntityNode` holds its `children`, and the loader links them with `set_parent`.
 * The bridge of `phi_script` spawns, changes and removes the entities of the scripts in the `World`. It sends `SceneCommand::SetPostProcess` for `PostProcess` changes.
 * The interface commands of the scripts change `UiTree` (see "Game Interface" below).
 * `Scene.change()` loads a scene from `SceneLibrary` at the start of the next frame (see "Projects in Memory" below).
@@ -141,6 +141,7 @@ Each engine crate must remove an entity with `despawn_tree`. `SceneCommand::Desp
 * `build_app` puts all the scenes in the `SceneLibrary` resource of `phi_scene`. `SceneLibrary::get` finds a scene by its path in the project. It checks the path with `ProjectPath` and `check_scene_file`, which are also the path rules of `scene.load` in RPC. Thus `Scene.change()` and `scene.load` accept only a `.scn` file. A `.scene.json` path gives the rename error, and a path with another extension gives an error. `Scene.change()` of the scripts uses the library, so a scene change is the same on the desktop and on the web.
 * The post-process of `phi.toml` replaces the post-process of each scene, so it stays after a scene change.
 * `build_app` puts the `DisplaySettings` of the `[display]` table in the world. A desktop window then applies the settings file of the player (see [RENDERING.md](RENDERING.md#display-settings)).
+* On the desktop, `write_names_file(folder)` writes `phi-names.d.ts` from `ProjectSources`, and `check_names_file(folder)` compares the file with that text and writes nothing. `GameNames::from_sources` collects the actions of `phi.toml` and of `phi_ui::UiAction::names()`, the axes, and the scene keys. Both functions give a `NamesFileState`: `Current`, `Stale`, `Missing`, or `NotTypeScript` for a project whose scripts entry `phi_script::is_typescript` does not accept. `phi types` uses them (see [SCRIPTING.md](SCRIPTING.md#the-names-of-the-game)).
 * In a browser, `phi_web` gets the text from the page and uses `ScriptSource::Page`. A page gives no font files yet, so a font in `phi.toml` stops a web game with the `missing-file` error.
 
 ## Window Host

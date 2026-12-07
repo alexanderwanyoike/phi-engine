@@ -9,5 +9,5 @@
     "noImplicitReturns": true,
     "noEmit": true
   },
-  "include": ["scripts/**/*.ts"]
+  "include": ["scripts/**/*.ts", "phi-names.d.ts"]
 }

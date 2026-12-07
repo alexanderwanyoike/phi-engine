@@ -1,0 +1,130 @@
+//! Tests `phi types`, which writes the names of a project to phi-names.d.ts.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+const NAMES_FILE: &str = "phi-names.d.ts";
+const OUT_OF_DATE: &str = "phi-names.d.ts is out of date. Run phi types and commit the file.";
+const MISSING: &str = "phi-names.d.ts is missing. Run phi types and commit the file.";
+
+/// A copy of the phi.toml and the scenes of a fixture project, with a jump action.
+fn project(test: &str) -> PathBuf {
+    let project = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("types_command")
+        .join(test);
+    match fs::remove_dir_all(&project) {
+        Err(err) if err.kind() != std::io::ErrorKind::NotFound => {
+            panic!("cannot clear {}: {err}", project.display())
+        }
+        _ => {}
+    }
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/web_two_scenes");
+    fs::create_dir_all(project.join("scenes")).expect("the scene folder");
+    for entry in fs::read_dir(fixture.join("scenes")).expect("the fixture scenes") {
+        let scene = entry.expect("a fixture scene").path();
+        let name = scene.file_name().expect("a file name");
+        fs::copy(&scene, project.join("scenes").join(name)).expect("a copy of the scene");
+    }
+    let manifest = fs::read_to_string(fixture.join("phi.toml")).expect("phi.toml");
+    fs::write(
+        project.join("phi.toml"),
+        format!("{manifest}\n[input.actions]\njump = [{{ device = \"key\", code = \"Space\" }}]\n"),
+    )
+    .expect("phi.toml");
+    project
+}
+
+fn phi_types(dir: &Path, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_phi"))
+        .arg("types")
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .expect("the phi binary runs")
+}
+
+fn text(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(bytes).into_owned()
+}
+
+#[test]
+fn phi_types_writes_the_names_file_of_the_current_folder() {
+    let project = project("write");
+
+    let output = phi_types(&project, &[]);
+    assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+    assert_eq!(text(&output.stdout), "Wrote phi-names.d.ts.\n");
+    let names = fs::read_to_string(project.join(NAMES_FILE)).expect("the names file");
+    assert!(names.contains("| \"jump\""), "{names}");
+    assert!(names.contains("| \"ui_accept\""), "{names}");
+
+    let output = phi_types(&project, &[]);
+    assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+    assert_eq!(text(&output.stdout), "phi-names.d.ts is current.\n");
+}
+
+#[test]
+fn phi_types_takes_the_project_folder() {
+    let project = project("folder");
+    let parent = project.parent().expect("a parent folder");
+
+    let output = phi_types(parent, &["folder"]);
+    assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+    assert!(project.join(NAMES_FILE).is_file());
+}
+
+#[test]
+fn the_check_passes_only_for_a_current_file_and_writes_nothing() {
+    let project = project("check");
+    let file = project.join(NAMES_FILE);
+
+    let output = phi_types(&project, &["--check"]);
+    assert_eq!(output.status.code(), Some(1), "a missing file passed");
+    assert!(text(&output.stderr).contains(MISSING), "{output:?}");
+    assert!(!file.exists(), "the check wrote the file");
+
+    assert_eq!(phi_types(&project, &[]).status.code(), Some(0));
+    let output = phi_types(&project, &["--check"]);
+    assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+    assert_eq!(text(&output.stdout), "phi-names.d.ts is current.\n");
+
+    fs::write(&file, "// old names\n").expect("a stale file");
+    let output = phi_types(&project, &["--check"]);
+    assert_eq!(output.status.code(), Some(1), "a stale file passed");
+    assert!(text(&output.stderr).contains(OUT_OF_DATE), "{output:?}");
+    assert_eq!(fs::read_to_string(&file).unwrap(), "// old names\n");
+}
+
+#[test]
+fn a_javascript_project_gets_no_names_file() {
+    let project = project("javascript");
+    let manifest_path = project.join("phi.toml");
+    let manifest = fs::read_to_string(&manifest_path).expect("phi.toml");
+    let javascript = manifest.replace("scripts/index.ts", "scripts/index.js");
+    assert_ne!(javascript, manifest, "the fixture has no TypeScript entry");
+    fs::write(&manifest_path, javascript).expect("phi.toml");
+
+    for args in [&[][..], &["--check"]] {
+        let output = phi_types(&project, args);
+        assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+        assert!(
+            text(&output.stdout).contains("not TypeScript"),
+            "{args:?}: {output:?}"
+        );
+    }
+    assert!(!project.join(NAMES_FILE).exists());
+}
+
+#[test]
+fn phi_types_fails_without_a_project() {
+    let empty = project("empty");
+    fs::remove_file(empty.join("phi.toml")).expect("no phi.toml");
+
+    let output = phi_types(&empty, &[]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        text(&output.stderr).contains("failed to read the project file"),
+        "{output:?}"
+    );
+}
