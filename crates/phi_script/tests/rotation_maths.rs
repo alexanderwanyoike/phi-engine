@@ -296,6 +296,34 @@ fn a_number_that_is_not_finite_throws_at_the_call() {
 }
 
 #[test]
+fn rotation_helpers_name_the_call_that_refuses_a_value() {
+    for call in [
+        "Euler.fromDegrees",
+        "Transform3D.rotateY",
+        "Quaternion.slerp",
+        "Quaternion.lookRotation",
+        "Transform3D.lookAt",
+    ] {
+        let mut app = start("WrongNumber", json!({ "call": call }));
+        app.step_frames(1, 1.0 / 60.0);
+        let error = last_error(&app).unwrap_or_else(|| panic!("{call} did not throw"));
+        for part in ["RangeError", call, "NaN", "such as"] {
+            assert!(error.contains(part), "{call}: {error}");
+        }
+    }
+}
+
+#[test]
+fn rotation_and_euler_values_refuse_writes_at_runtime() {
+    for call in ["write rotation", "write Euler"] {
+        let mut app = start("WrongNumber", json!({ "call": call }));
+        app.step_frames(1, 1.0 / 60.0);
+        let error = last_error(&app).unwrap_or_else(|| panic!("{call} did not throw"));
+        assert!(error.contains("TypeError"), "{call}: {error}");
+    }
+}
+
+#[test]
 fn a_look_rotation_turns_minus_z_to_the_forward_direction_as_bevy_does() {
     let looks: [([f32; 3], [f32; 3]); 4] = [
         ([1.0, -0.5, -2.0], [0.0, 1.0, 0.0]),
