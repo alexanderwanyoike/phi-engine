@@ -54,7 +54,8 @@ fn start(component: &str) -> App {
     let mut app = app();
     let entity = app.world.spawn();
     app.world.insert_component(entity, Transform3D::default());
-    app.world.insert_component(entity, script(component, json!({})));
+    app.world
+        .insert_component(entity, script(component, json!({})));
     app
 }
 
@@ -237,7 +238,10 @@ fn a_pitch_of_90_degrees_gives_the_turn_to_the_yaw() {
     assert_eq!(roll, 0.0, "the roll");
     let back = glam_from_euler(EulerRot::YXZ, yxz, [pitch, yaw, roll]);
     let same_rotation = back.dot(Quat::from_array(q)).abs();
-    assert!(same_rotation > 1.0 - 1e-6, "the angles give another rotation");
+    assert!(
+        same_rotation > 1.0 - 1e-6,
+        "the angles give another rotation"
+    );
 }
 
 #[test]
