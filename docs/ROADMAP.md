@@ -102,8 +102,6 @@ Exit criteria:
 
 **Goal:** Games can have physics, large outdoor worlds, animated characters and effects.
 
-The fixed schedule has a post-update stage for systems that run after each fixed update.
-
 **Proof:** A small 3D game and a small 2D game that use all four features.
 
 **Features:** Physics and collisions, Landscapes, Skeletal animation, Particles.
