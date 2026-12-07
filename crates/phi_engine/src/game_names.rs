@@ -1,0 +1,173 @@
+use std::collections::BTreeSet;
+
+use phi_ui::UiAction;
+
+use crate::project_sources::ProjectSources;
+
+const HEADER: &str = r#"// Made by phi from phi.toml and the scene files. Do not change it by hand.
+// Run `phi types` to write it again.
+export {};
+
+declare module "phi-engine/game" {
+  interface GameNames {
+"#;
+
+const FOOTER: &str = "  }\n}\n";
+
+/// The names that a project defines, sorted. `phi-names.d.ts` gives them to TypeScript.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GameNames {
+    actions: BTreeSet<String>,
+    axes: BTreeSet<String>,
+    scenes: BTreeSet<String>,
+}
+
+impl GameNames {
+    /// The actions of `phi.toml` and of `phi_ui::UiAction::names()`, the axes of `phi.toml`, and
+    /// the scene keys.
+    pub fn from_sources(sources: &ProjectSources) -> Self {
+        let input = &sources.manifest.input;
+        Self {
+            actions: input
+                .actions
+                .keys()
+                .cloned()
+                .chain(UiAction::names().map(str::to_owned))
+                .collect(),
+            axes: input.axes.keys().cloned().collect(),
+            scenes: sources.scenes.keys().cloned().collect(),
+        }
+    }
+
+    /// The text of `phi-names.d.ts`. The same names always give the same text.
+    pub fn to_typescript(&self) -> String {
+        let mut text = String::from(HEADER);
+        for (kind, names) in [
+            ("actions", &self.actions),
+            ("axes", &self.axes),
+            ("scenes", &self.scenes),
+        ] {
+            text.push_str("    ");
+            text.push_str(kind);
+            text.push(':');
+            if names.is_empty() {
+                text.push_str(" never");
+            }
+            // A JSON string is also a TypeScript string literal.
+            for name in names {
+                text.push_str("\n      | ");
+                text.push_str(&serde_json::Value::from(name.as_str()).to_string());
+            }
+            text.push_str(";\n");
+        }
+        text.push_str(FOOTER);
+        text
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use super::*;
+    use crate::project::parse_manifest;
+
+    fn sources(manifest_text: &str, scenes: &[&str]) -> ProjectSources {
+        ProjectSources {
+            manifest_text: manifest_text.to_owned(),
+            manifest: parse_manifest(manifest_text).expect("a valid phi.toml"),
+            scenes: scenes
+                .iter()
+                .map(|&path| (path.to_owned(), String::new()))
+                .collect(),
+            fonts: BTreeMap::new(),
+        }
+    }
+
+    fn names(manifest_text: &str, scenes: &[&str]) -> String {
+        GameNames::from_sources(&sources(manifest_text, scenes)).to_typescript()
+    }
+
+    const GAME: &str = r#"
+[project]
+name = "Game"
+entry_scene = "scenes/main.scn"
+
+[input.actions]
+jump = [{ device = "key", code = "Space" }]
+dash = [{ device = "key", code = "Shift" }]
+
+[input.axes.move_x]
+positive = [{ device = "key", code = "D" }]
+negative = [{ device = "key", code = "A" }]
+"#;
+
+    #[test]
+    fn the_file_lists_each_kind_of_name_in_sorted_order() {
+        let text = names(GAME, &["scenes/title.scn", "scenes/main.scn"]);
+        assert_eq!(
+            text,
+            r#"// Made by phi from phi.toml and the scene files. Do not change it by hand.
+// Run `phi types` to write it again.
+export {};
+
+declare module "phi-engine/game" {
+  interface GameNames {
+    actions:
+      | "dash"
+      | "jump"
+      | "pause"
+      | "ui_accept"
+      | "ui_back"
+      | "ui_down"
+      | "ui_left"
+      | "ui_right"
+      | "ui_up";
+    axes:
+      | "move_x";
+    scenes:
+      | "scenes/main.scn"
+      | "scenes/title.scn";
+  }
+}
+"#
+        );
+    }
+
+    #[test]
+    fn the_ui_actions_are_names_also_when_phi_toml_has_no_actions() {
+        let text = names("[project]\nname = 'Game'\n", &[]);
+        for action in phi_ui::UiAction::names() {
+            assert!(
+                text.contains(&format!("| \"{action}\"")),
+                "{action}: {text}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_kind_with_no_names_is_never() {
+        let text = names("[project]\nname = 'Game'\n", &[]);
+        assert!(text.contains("    axes: never;\n"), "{text}");
+        assert!(text.contains("    scenes: never;\n"), "{text}");
+    }
+
+    #[test]
+    fn a_name_is_a_json_string() {
+        let manifest = "[project]\nname = 'Game'\n[input.actions]\n'say \"hi\" \\ now' = []\n";
+        let text = names(manifest, &[]);
+        assert!(
+            text.contains(r#"      | "say \"hi\" \\ now""#),
+            "the name is not escaped: {text}"
+        );
+    }
+
+    #[test]
+    fn the_same_project_always_gives_the_same_text() {
+        // phi.toml keeps the actions in a HashMap, so each parse can give another order.
+        let first = names(GAME, &["scenes/main.scn"]);
+        for _ in 0..8 {
+            assert_eq!(names(GAME, &["scenes/main.scn"]), first);
+        }
+    }
+}
