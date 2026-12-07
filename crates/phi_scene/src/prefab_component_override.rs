@@ -54,6 +54,8 @@ impl PrefabComponentOverride {
 pub enum RootPropertyError {
     #[error(".{0} is not a property of this component")]
     UnknownProperty(String),
+    #[error(".{0} must be a JSON object")]
+    ExpectedObject(String),
     #[error(".{0} must be a finite engine number")]
     NonFiniteNumber(String),
     #[error(".{path}: {source}")]
@@ -89,7 +91,10 @@ fn with_properties<T: Serialize + DeserializeOwned>(
 }
 
 fn validate_property(base: &Value, value: &Value, path: &str) -> Result<(), RootPropertyError> {
-    if let (Value::Object(base), Value::Object(value)) = (base, value) {
+    if let Value::Object(base) = base {
+        let Value::Object(value) = value else {
+            return Err(RootPropertyError::ExpectedObject(path.to_owned()));
+        };
         for (field, value) in value {
             let path = format!("{path}.{field}");
             let Some(base) = base.get(field) else {
@@ -98,10 +103,9 @@ fn validate_property(base: &Value, value: &Value, path: &str) -> Result<(), Root
             validate_property(base, value, &path)?;
         }
     }
-    if base.is_number()
-        && value
-            .as_f64()
-            .is_some_and(|value| !(value as f32).is_finite())
+    if value
+        .as_f64()
+        .is_some_and(|value| !(value as f32).is_finite())
     {
         return Err(RootPropertyError::NonFiniteNumber(path.to_owned()));
     }
