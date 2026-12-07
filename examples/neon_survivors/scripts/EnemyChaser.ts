@@ -52,7 +52,7 @@ export class EnemyChaser extends Hittable {
 
     if (this.hitFlash > 0) {
       this.hitFlash -= dt;
-      this.sprite2d.color = Color.WHITE.clone();
+      this.sprite2d.color = Color.White.clone();
       this.sprite2d.emissive = 5.0;
     } else if (this.kind === 'tank') {
       this.sprite2d.color = Color.NEON_ORANGE.clone();

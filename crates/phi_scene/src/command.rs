@@ -6,7 +6,7 @@ use crate::components::{
     Camera2D, Camera3D, Material3D, Mesh3D, MeshShape3D, PointLight, PostProcessSettings, Shape2D,
     Sprite2D,
 };
-use crate::{Environment, EnvironmentPatch};
+use crate::{despawn_tree, Environment, EnvironmentPatch};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SpawnEntityArgs {
@@ -313,7 +313,7 @@ pub fn apply_scene_command(
         }
         SceneCommand::DespawnEntity { id } => {
             let entity = Entity::from_u64(id);
-            if !world.despawn(entity) {
+            if !despawn_tree(world, entity) {
                 return Err(SceneError::EntityNotFound(id));
             }
             Ok(SceneCommandResult::Despawned { id })
