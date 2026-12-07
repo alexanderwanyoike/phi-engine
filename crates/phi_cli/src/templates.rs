@@ -76,7 +76,7 @@ pub fn create(target: &Path, template: &str) -> Result<(), NewProjectError> {
         return Err(NewProjectError::TargetNotEmpty(target.to_path_buf()));
     }
 
-    // An error in a template is found before the first write, so it leaves no files.
+    // Check the template metadata before the first write so a metadata error leaves no files.
     let prefix = format!("{template}/");
     let mut files = Vec::new();
     for path in TemplateFiles::iter() {
