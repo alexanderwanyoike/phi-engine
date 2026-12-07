@@ -2,12 +2,15 @@
 
 mod command;
 mod components;
+mod entity_node;
 mod environment;
 mod environment_patch;
 mod hierarchy;
 mod project_path;
+mod scene_document;
 mod scene_file;
 mod scene_library;
+mod scene_load_error;
 mod scene_upgrade;
 mod snapshot;
 
@@ -19,6 +22,7 @@ pub use components::{
     Camera2D, Camera3D, DirectionalLight, Material3D, Mesh3D, MeshShape3D, PointLight,
     PostProcessSettings, ScriptAttachment, ScriptComponents, Shape2D, Sprite2D,
 };
+pub use entity_node::EntityNode;
 pub use environment::Environment;
 pub use environment_patch::EnvironmentPatch;
 pub use hierarchy::{
@@ -26,12 +30,11 @@ pub use hierarchy::{
     KeepTransform,
 };
 pub use project_path::{ProjectPath, ProjectPathError};
+pub use scene_document::{export_scene, load_scene_into_world, SceneDocument};
 pub use scene_file::{check_scene_file, SceneFileError};
 pub use scene_library::{SceneLibrary, SceneLibraryError};
-pub use snapshot::{
-    export_scene, load_scene_into_world, snapshot_entities, EntitySnapshot, SceneDocument,
-    SceneLoadError,
-};
+pub use scene_load_error::SceneLoadError;
+pub use snapshot::{snapshot_entities, EntitySnapshot};
 
 use phi_core::{App, Plugin, Stage};
 
