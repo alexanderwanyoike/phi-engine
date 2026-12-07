@@ -42,8 +42,7 @@ pub fn bundle_script(entry_path: &Path, style: BundleStyle) -> Result<String, Sc
         .arg(entry_path)
         .arg("--target=browser")
         .arg("--format=cjs")
-        // A CommonJS bundle runs as a classic script, which is strict only with this directive.
-        // The modules of the game are strict as ES modules, so the bundle keeps their mode.
+        // docs/SCRIPTING.md ("Strict mode") gives the reason for this directive.
         .arg("--banner=\"use strict\";")
         .args((style == BundleStyle::Minified).then_some("--minify"))
         .output()

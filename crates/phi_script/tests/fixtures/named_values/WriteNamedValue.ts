@@ -3,8 +3,8 @@ import { Component } from "phi-engine/scene";
 import { copyToEntity, namedValue } from "./namedValues";
 
 /**
- * A plain write outside a class body. A class body is always strict code, but this function is
- * strict only because the bundle is strict code.
+ * A plain write outside a class body, so that it shows the mode of the bundle (docs/SCRIPTING.md,
+ * "Strict mode").
  */
 function writeFirstField(named: Vector2 | Vector3 | Color): void {
   if (named instanceof Color) named.r = 2;
