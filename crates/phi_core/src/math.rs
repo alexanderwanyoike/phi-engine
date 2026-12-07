@@ -128,8 +128,10 @@ pub fn normalized_rotation(rotation: Quat) -> Option<Quat> {
 
 fn deserialize_rotation<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Quat, D::Error> {
     let rotation = Quat::deserialize(deserializer)?;
+    if rotation.is_normalized() {
+        return Ok(rotation);
+    }
     normalized_rotation(rotation)
-        .map(|_| rotation)
         .ok_or_else(|| serde::de::Error::custom("a 3D rotation must be finite and not zero"))
 }
 
