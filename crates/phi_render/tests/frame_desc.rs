@@ -403,3 +403,81 @@ fn the_frame_draws_children_at_their_world_transforms() {
         .direction
         .abs_diff_eq(expected.transform_vector3(Vec3::NEG_Z).normalize(), 1e-5,));
 }
+
+#[test]
+fn a_spot_light_keeps_its_beam_when_its_own_scale_changes() {
+    use std::f32::consts::FRAC_PI_2;
+
+    use phi_scene::{set_parent, KeepTransform, SpotLight};
+
+    let mut world = World::new();
+    let parent = world.spawn();
+    world.insert_component(
+        parent,
+        Transform3D::default().with_rotation(Quat::from_rotation_y(FRAC_PI_2)),
+    );
+
+    for (scale_z, parent) in [(-1.0, None), (0.0, Some(parent))] {
+        let spot = world.spawn();
+        world.insert_component(
+            spot,
+            Transform3D::default().with_scale(Vec3::new(1.0, 1.0, scale_z)),
+        );
+        world.insert_component(
+            spot,
+            SpotLight {
+                color: Color::WHITE,
+                intensity: 1.0,
+                range: 3.0,
+                inner_angle: 0.25,
+                outer_angle: 0.5,
+                shadows: false,
+            },
+        );
+        set_parent(&mut world, spot, parent, KeepTransform::Local).unwrap();
+        let frame = FrameDesc::extract(&world);
+        let direction = if parent.is_some() {
+            Vec3::NEG_X
+        } else {
+            Vec3::NEG_Z
+        };
+        assert!(
+            frame
+                .spot_lights
+                .iter()
+                .any(|light| light.direction.abs_diff_eq(direction, 1e-5)),
+            "spot with local z scale {scale_z} must aim along {direction}"
+        );
+    }
+}
+
+#[test]
+fn a_rotation_cannot_give_area_to_a_sprite_with_a_collapsed_parent() {
+    use phi_scene::{set_parent, KeepTransform};
+
+    let mut world = World::new();
+    let parent = world.spawn();
+    world.insert_component(
+        parent,
+        Transform2D {
+            rotation: 0.5,
+            scale: Vec2::new(0.0, 1.0),
+            ..Default::default()
+        },
+    );
+    let child = world.spawn();
+    world.insert_component(
+        child,
+        Transform2D {
+            rotation: 0.5,
+            ..Default::default()
+        },
+    );
+    world.insert_component(child, Sprite2D::default());
+    set_parent(&mut world, child, Some(parent), KeepTransform::Local).unwrap();
+
+    let frame = FrameDesc::extract(&world);
+    let scale = frame.sprites[0].transform.scale;
+    assert!(scale.is_finite());
+    assert_eq!(scale.x * scale.y, 0.0, "the sprite keeps its zero area");
+}
