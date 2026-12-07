@@ -74,7 +74,7 @@ fn rotated_scaled_child_2d() -> Transform2D {
 }
 
 #[test]
-fn a_3d_child_follows_the_turn_and_the_non_uniform_scale_of_its_parent() {
+fn a_3d_child_follows_the_rotation_and_the_non_uniform_scale_of_its_parent() {
     let mut world = World::new();
     let parent = spawn_with(&mut world, rotated_scaled_parent_3d());
     let child = spawn_with(&mut world, rotated_scaled_child_3d());
@@ -82,8 +82,8 @@ fn a_3d_child_follows_the_turn_and_the_non_uniform_scale_of_its_parent() {
 
     propagate_transforms(&mut world);
 
-    // The parent scales the child's offset on its x axis to 2, then turns it onto y. The child's
-    // y axis (length 3) turns onto the parent's x axis, which the parent scales by 2.
+    // The parent scales the child's offset on its x axis to 2, then rotates it onto y. The child's
+    // y axis (length 3) rotates onto the parent's x axis, which the parent scales by 2.
     let expected = Affine3A::from_cols(
         Vec3::new(-1.0, 0.0, 0.0).into(),
         Vec3::new(0.0, -6.0, 0.0).into(),
@@ -102,7 +102,7 @@ fn a_3d_child_follows_the_turn_and_the_non_uniform_scale_of_its_parent() {
 }
 
 #[test]
-fn a_2d_child_follows_the_turn_and_the_non_uniform_scale_of_its_parent() {
+fn a_2d_child_follows_the_rotation_and_the_non_uniform_scale_of_its_parent() {
     let mut world = World::new();
     let parent = spawn_with(&mut world, rotated_scaled_parent_2d());
     let child = spawn_with(&mut world, rotated_scaled_child_2d());
