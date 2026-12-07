@@ -2,22 +2,23 @@ use std::collections::HashMap;
 
 use bytemuck::{Pod, Zeroable};
 use phi_core::Mat4;
-use phi_render::{generate_primitive, FrameDesc, Vertex3D};
+use phi_render::{generate_primitive, FrameDesc, Vertex3D, MAX_FRAME_LIGHTS, MAX_MESH_LIGHTS};
 use phi_scene::MeshShape3D;
 use wgpu::util::DeviceExt;
 
 use crate::engine_shaders::EngineShaders;
 use crate::pipeline_hdr::scene_bind_groups;
 
-use crate::{LightList, MAX_FRAME_POINT_LIGHTS, MAX_MESH_POINT_LIGHTS};
+use crate::local_light_gpu::LocalLightGpu;
+use phi_render::LightList;
 
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const MAX_INSTANCES_3D: usize = 4_096;
 
 // The shader reads the light indices of a mesh from one vec4<u32>, and its light loop stops
 // at 16.
-const _: () = assert!(MAX_MESH_POINT_LIGHTS == 16);
-const LIGHT_INDEX_WORDS: usize = MAX_MESH_POINT_LIGHTS / 4;
+const _: () = assert!(MAX_MESH_LIGHTS == 16);
+const LIGHT_INDEX_WORDS: usize = MAX_MESH_LIGHTS / 4;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -25,13 +26,6 @@ struct SkyUniform {
     zenith: [f32; 4],
     horizon: [f32; 4],
     horizon_glow: [f32; 4],
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-struct PointLightGpu {
-    pos_radius: [f32; 4],
-    color_intensity: [f32; 4],
 }
 
 #[repr(C)]
@@ -46,7 +40,6 @@ struct Scene3DUniform {
     fog_color: [f32; 4],
     /// x is the fog density. y, z and w are not used.
     fog_params: [f32; 4],
-    point_lights: [PointLightGpu; MAX_FRAME_POINT_LIGHTS],
 }
 
 #[repr(C)]
@@ -74,6 +67,7 @@ pub struct Pass3D {
     sky_pipeline: wgpu::RenderPipeline,
 
     scene_buf: wgpu::Buffer,
+    lights_buf: wgpu::Buffer,
     scene_bg: wgpu::BindGroup,
     pbr_pipeline: wgpu::RenderPipeline,
 
@@ -168,27 +162,52 @@ impl Pass3D {
             mapped_at_creation: false,
         });
 
+        let lights_buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("phi_local_lights_buf"),
+            size: std::mem::size_of::<[LocalLightGpu; MAX_FRAME_LIGHTS]>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+
         let scene_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("phi_scene3d_bgl"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
                 },
-                count: None,
-            }],
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
+            ],
         });
 
         let scene_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("phi_scene3d_bg"),
             layout: &scene_bgl,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: scene_buf.as_entire_binding(),
-            }],
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: scene_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: lights_buf.as_entire_binding(),
+                },
+            ],
         });
 
         let pbr_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -303,6 +322,7 @@ impl Pass3D {
             sky_bg,
             sky_pipeline,
             scene_buf,
+            lights_buf,
             scene_bg,
             pbr_pipeline,
             instance_buf,
@@ -339,21 +359,11 @@ impl Pass3D {
         );
         let view_proj = proj * view;
 
-        let mut point_lights = [PointLightGpu {
-            pos_radius: [0.0; 4],
-            color_intensity: [0.0; 4],
-        }; MAX_FRAME_POINT_LIGHTS];
-        for (slot, light) in point_lights.iter_mut().zip(&frame.point_lights) {
-            *slot = PointLightGpu {
-                pos_radius: [
-                    light.position.x,
-                    light.position.y,
-                    light.position.z,
-                    light.range(),
-                ],
-                color_intensity: [light.color.r, light.color.g, light.color.b, light.intensity],
-            };
+        let mut lights = [LocalLightGpu::zeroed(); MAX_FRAME_LIGHTS];
+        for (slot, light) in lights.iter_mut().zip(frame.local_lights()) {
+            *slot = light.into();
         }
+        queue.write_buffer(&self.lights_buf, 0, bytemuck::cast_slice(&lights));
 
         let dir = sun.direction.normalize_or_zero();
         let uniform = Scene3DUniform {
@@ -365,13 +375,12 @@ impl Pass3D {
             ground_ambient: environment.ground_ambient.to_array(),
             fog_color: environment.fog_color.to_array(),
             fog_params: [environment.fog_density, 0.0, 0.0, 0.0],
-            point_lights,
         };
         queue.write_buffer(&self.scene_buf, 0, bytemuck::bytes_of(&uniform));
 
         // Batch 3D mesh instances by primitive shape
         let mut grouped: HashMap<MeshShape3D, Vec<MeshInstance3D>> = HashMap::new();
-        let light_lists = LightList::for_each_mesh(&frame.meshes, &frame.point_lights);
+        let light_lists = LightList::for_frame(frame);
         for (mesh, light_list) in frame.meshes.iter().zip(&light_lists) {
             grouped.entry(mesh.shape).or_default().push(MeshInstance3D {
                 model: mesh.transform.to_cols_array_2d(),
