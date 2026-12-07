@@ -18,6 +18,8 @@ pub fn map_tool_to_rpc_method(tool_name: &str) -> Option<&'static str> {
         "scene_list_entities" => Some("scene.list"),
         "scene_spawn_entity" => Some("scene.spawn"),
         "scene_spawn_mesh3d" => Some("scene.spawn3d"),
+        "scene_spawn_spot_light" => Some("scene.spawn_spot_light"),
+        "scene_set_spot_light" => Some("scene.set_spot_light"),
         "scene_update_entity" => Some("scene.update"),
         "scene_despawn_entity" => Some("scene.despawn"),
         "scene_export_json" => Some("scene.export"),
@@ -225,6 +227,37 @@ fn tool_definitions() -> Value {
             }
         },
         {
+            "name": "scene_spawn_spot_light",
+            "description": "Create a spot light that points along its local negative Z axis.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["light"],
+                "properties": {
+                    "name": { "type": "string" },
+                    "tag": { "type": "string" },
+                    "position": vec3_schema("Position in world units."),
+                    "rotation": vec3_schema("XYZ Euler angles in radians."),
+                    "light": spot_light_schema()
+                },
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "scene_set_spot_light",
+            "description": "Set the spot light on an existing entity and optionally change its position or rotation.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["id", "light"],
+                "properties": {
+                    "id": { "type": "integer" },
+                    "position": vec3_schema("Position in world units."),
+                    "rotation": vec3_schema("XYZ Euler angles in radians."),
+                    "light": spot_light_schema()
+                },
+                "additionalProperties": false
+            }
+        },
+        {
             "name": "scene_update_entity",
             "description": "Modify an existing 2D or 3D entity's transform, color, shape, visibility, or HDR emissive glow.",
             "inputSchema": {
@@ -389,6 +422,25 @@ fn tool_definitions() -> Value {
     ])
 }
 
+fn vec3_schema(description: &str) -> Value {
+    json!({"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "description": description})
+}
+
+fn spot_light_schema() -> Value {
+    json!({
+        "type": "object",
+        "required": ["color", "intensity", "range", "inner_angle", "outer_angle"],
+        "properties": {
+            "color": color_schema("The spot light color."),
+            "intensity": {"type": "number"},
+            "range": {"type": "number", "description": "Maximum distance in world units."},
+            "inner_angle": {"type": "number", "description": "Fully lit cone half-angle in radians."},
+            "outer_angle": {"type": "number", "description": "Outer cone half-angle in radians."},
+            "shadows": {"type": "boolean", "description": "Reserved for the shadow renderer; defaults to false."}
+        }
+    })
+}
+
 /// The JSON schema of a linear RGBA `Color`.
 fn color_schema(description: &str) -> Value {
     json!({
@@ -422,6 +474,31 @@ mod tests {
             .find(|tool| tool["name"] == "render_stats")
             .expect("tools/list has render_stats");
         assert_eq!(tool["inputSchema"]["properties"], json!({}));
+    }
+
+    #[test]
+    fn spot_light_tools_use_the_scene_rpc_methods() {
+        for (name, method) in [
+            ("scene_spawn_spot_light", "scene.spawn_spot_light"),
+            ("scene_set_spot_light", "scene.set_spot_light"),
+        ] {
+            assert_eq!(map_tool_to_rpc_method(name), Some(method));
+            let tools = tool_definitions();
+            let tool = tools
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|tool| tool["name"] == name)
+                .unwrap();
+            assert!(tool["inputSchema"]["required"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("light")));
+            assert_eq!(
+                tool["inputSchema"]["properties"]["light"]["properties"]["shadows"]["type"],
+                "boolean"
+            );
+        }
     }
 
     #[test]

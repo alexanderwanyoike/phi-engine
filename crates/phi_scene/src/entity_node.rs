@@ -2,7 +2,7 @@ use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
 use serde::{Deserialize, Serialize};
 
 use crate::components::{Mesh3D, PointLight, ScriptAttachment, ScriptComponents, Sprite2D};
-use crate::{Body, CharacterBody, Children, Collider2D, Collider3D};
+use crate::{Body, CharacterBody, Children, Collider2D, Collider3D, SpotLight};
 
 /// One entity of a scene file, with its children nested in their order.
 ///
@@ -25,6 +25,8 @@ pub struct EntityNode {
     pub mesh3d: Option<Mesh3D>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub point_light: Option<PointLight>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spot_light: Option<SpotLight>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body: Option<Body>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -65,6 +67,7 @@ impl EntityNode {
             transform3d: world.get_component::<Transform3D>(entity).copied(),
             mesh3d: world.get_component::<Mesh3D>(entity).copied(),
             point_light: world.get_component::<PointLight>(entity).copied(),
+            spot_light: world.get_component::<SpotLight>(entity).copied(),
             body: world.get_component::<Body>(entity).copied(),
             collider2d: world.get_component::<Collider2D>(entity).cloned(),
             collider3d: world.get_component::<Collider3D>(entity).cloned(),
@@ -99,6 +102,9 @@ impl EntityNode {
         }
         if let Some(light) = self.point_light {
             world.insert_component(entity, light);
+        }
+        if let Some(light) = self.spot_light {
+            world.insert_component(entity, light.normalized());
         }
         if let Some(body) = self.body {
             world.insert_component(entity, body);
