@@ -81,6 +81,19 @@ fn a_legacy_version_cannot_declare_physics_components() {
 }
 
 #[test]
+fn a_version_four_child_cannot_declare_a_collider() {
+    let scene = json!({"version": 4, "entities": [{"children": [{}, {"collider3d": {}}]}]});
+    let error = serde_json::from_value::<SceneDocument>(scene)
+        .expect_err("physics data needs scene version 5")
+        .to_string();
+    assert!(
+        error.contains("entities[0].children[1].collider3d"),
+        "{error}"
+    );
+    assert!(error.contains("version 5"), "{error}");
+}
+
+#[test]
 fn loading_and_exporting_a_scene_keeps_its_physics_data() {
     use phi_core::World;
     use phi_scene::{export_scene, load_scene_into_world};

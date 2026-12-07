@@ -154,4 +154,18 @@ mod tests {
             serde_json::json!({ "version": 4, "entities": [{ "name": "hero" }, {}] })
         );
     }
+
+    #[test]
+    fn the_upgrade_from_version_4_only_changes_the_version() {
+        let mut scene = serde_json::json!({
+            "version": 4,
+            "entities": [{"name": "Parent", "children": [{"name": "Child"}]}]
+        });
+        let mut expected = scene.clone();
+        expected["version"] = Value::from(5);
+
+        upgrade_scene(&mut scene).expect("upgrade a version 4 scene");
+
+        assert_eq!(scene, expected);
+    }
 }
