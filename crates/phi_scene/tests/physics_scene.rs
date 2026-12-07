@@ -339,13 +339,45 @@ fn each_collider_shape_round_trips_through_a_scene() {
 
 #[test]
 fn a_physics_number_beyond_json_float_range_reports_its_path() {
-    let error = serde_json::from_str::<SceneDocument>(
-        r#"{"version":4,"entities":[{"collider3d":{"shape":{"sphere":{"radius":1e400}}}}]}"#,
+    use std::error::Error;
+
+    let error = phi_scene::parse_scene_json(
+        br#"{"version":4,"entities":[{"collider3d":{"shape":{"sphere":{"radius":1e400}}}}]}"#,
     )
-    .expect_err("the radius exceeds the JSON float range")
-    .to_string();
+    .expect_err("the radius exceeds the JSON float range");
+    let source = error
+        .source()
+        .unwrap()
+        .downcast_ref::<serde_json::Error>()
+        .unwrap();
+    assert!(source.is_syntax(), "{source}");
+    let error = error.to_string();
     assert!(
         error.contains("entities[0].collider3d.shape.sphere.radius"),
         "{error}"
     );
+}
+
+#[test]
+fn raw_json_errors_keep_their_parser_category() {
+    use std::io;
+
+    let truncated =
+        serde_json::from_str::<SceneDocument>(r#"{"version":4,"entities":["#).unwrap_err();
+    assert!(truncated.is_eof(), "{truncated}");
+
+    let malformed =
+        serde_json::from_str::<SceneDocument>(r#"{"version":4,"entities":[?]}"#).unwrap_err();
+    assert!(malformed.is_syntax(), "{malformed}");
+
+    struct TimedOutReader;
+
+    impl io::Read for TimedOutReader {
+        fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+            Err(io::ErrorKind::TimedOut.into())
+        }
+    }
+
+    let io_error = serde_json::from_reader::<_, SceneDocument>(TimedOutReader).unwrap_err();
+    assert_eq!(io_error.io_error_kind(), Some(io::ErrorKind::TimedOut));
 }
