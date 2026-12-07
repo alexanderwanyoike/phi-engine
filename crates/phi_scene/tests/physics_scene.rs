@@ -309,6 +309,52 @@ fn physics_values_must_fit_in_finite_floats() {
 }
 
 #[test]
+fn physics_lengths_materials_and_damping_can_be_zero_but_not_negative() {
+    let cases: [(&str, &[&str]); 4] = [
+        ("body", &["linear_damping", "angular_damping"]),
+        (
+            "character_body",
+            &[
+                "floor_max_angle",
+                "floor_snap_length",
+                "safe_margin",
+                "max_step_height",
+                "min_step_width",
+            ],
+        ),
+        ("collider2d", &["density", "friction", "restitution"]),
+        ("collider3d", &["density", "friction", "restitution"]),
+    ];
+    for (component, fields) in cases {
+        for field in fields {
+            let mut entity = json!({});
+            if component == "character_body" {
+                entity["collider3d"] = json!({});
+            }
+            entity[component] = json!({*field: -0.3});
+            let error = serde_json::from_value::<SceneDocument>(scene_with(entity.clone()))
+                .expect_err("the value must be at least zero")
+                .to_string();
+            assert!(
+                error.contains(&format!("entities[0].{component}.{field}")),
+                "{error}"
+            );
+
+            entity[component][*field] = json!(0);
+            serde_json::from_value::<SceneDocument>(scene_with(entity))
+                .expect("the value can be zero");
+        }
+    }
+
+    let signed_values = scene_with(json!({
+        "body": {"gravity_scale": -1},
+        "collider2d": {"offset": [-1, 0]}
+    }));
+    serde_json::from_value::<SceneDocument>(signed_values)
+        .expect("gravity scale and offsets can be negative");
+}
+
+#[test]
 fn a_capsule_height_includes_both_rounded_ends() {
     for dimension in ["collider2d", "collider3d"] {
         let mut entity = json!({});
