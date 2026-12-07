@@ -4,7 +4,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
 use crate::components::{Camera2D, Camera3D, DirectionalLight, PostProcessSettings};
-use crate::physics::{validate_collision_layers, validate_physics_shapes};
+use crate::physics::{validate_collision_layers, validate_physics_fields};
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
     ancestors, despawn_tree, set_parent, CollisionLayerNames, EntityNode, Environment,
@@ -56,7 +56,7 @@ impl<'de> Deserialize<'de> for SceneDocument {
             .map_err(|error| {
                 D::Error::custom(serde_path_to_error::Error::new(track.path(), error))
             })?;
-        validate_physics_shapes(&document.entities).map_err(D::Error::custom)?;
+        validate_physics_fields(&document.entities).map_err(D::Error::custom)?;
         Ok(document)
     }
 }
@@ -71,7 +71,7 @@ impl SceneDocument {
         &self,
         layers: Option<&CollisionLayerNames>,
     ) -> Result<(), ScenePhysicsError> {
-        validate_physics_shapes(&self.entities)?;
+        validate_physics_fields(&self.entities)?;
         validate_collision_layers(&self.entities, layers)
     }
 }

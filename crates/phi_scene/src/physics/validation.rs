@@ -23,7 +23,7 @@ impl ScenePhysicsError {
     }
 }
 
-pub(crate) fn validate_physics_shapes(entities: &[EntityNode]) -> Result<(), ScenePhysicsError> {
+pub(crate) fn validate_physics_fields(entities: &[EntityNode]) -> Result<(), ScenePhysicsError> {
     visit_nodes(
         entities,
         |entity| &entity.children,

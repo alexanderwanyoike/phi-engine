@@ -12,7 +12,7 @@ pub use collider3d::{Collider3D, ColliderShape3D};
 
 pub use collision_layer_names::CollisionLayerNames;
 pub use validation::ScenePhysicsError;
-pub(crate) use validation::{validate_collision_layers, validate_physics_shapes};
+pub(crate) use validation::{validate_collision_layers, validate_physics_fields};
 
 fn default_radius() -> f32 {
     0.5
