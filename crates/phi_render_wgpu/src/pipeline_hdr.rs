@@ -19,6 +19,8 @@ use crate::ui_text_error::UiTextError;
 
 pub const HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const STANDARD_BLOOM_MIP_COUNT: usize = 4;
+// Reserve space below the f16 maximum for rounding in the additive bloom chain.
+const HDR_BLOOM_SUM_LIMIT: f32 = 65000.0;
 const MAX_SPRITES: usize = 16_384;
 
 #[repr(C)]
@@ -44,7 +46,9 @@ struct BloomParams {
     threshold: f32,
     knee: f32,
     filter_radius: f32,
-    _pad: [f32; 3],
+    _pad0: f32,
+    max_input: f32,
+    _pad1: f32,
 }
 
 #[repr(C)]
@@ -724,7 +728,9 @@ impl HdrPipeline {
                         threshold: 0.85,
                         knee: 0.35,
                         filter_radius: BLOOM_FILTER_RADIUS,
-                        _pad: [0.0; 3],
+                        _pad0: 0.0,
+                        max_input: HDR_BLOOM_SUM_LIMIT / mip_count as f32,
+                        _pad1: 0.0,
                     }),
                     usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 });
@@ -864,7 +870,9 @@ impl HdrPipeline {
                 threshold,
                 knee,
                 filter_radius: BLOOM_FILTER_RADIUS,
-                _pad: [0.0; 3],
+                _pad0: 0.0,
+                max_input: HDR_BLOOM_SUM_LIMIT / self.targets.bloom_mips.len() as f32,
+                _pad1: 0.0,
             }),
         );
 

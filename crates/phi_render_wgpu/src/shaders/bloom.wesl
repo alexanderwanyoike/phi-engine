@@ -4,7 +4,7 @@ struct BloomParams {
     knee: f32,
     filter_radius: f32,
     _pad0: f32,
-    _pad1: f32,
+    max_input: f32,
     _pad2: f32,
 };
 
@@ -54,6 +54,9 @@ fn fs_prefilter(in: VertexOut) -> @location(0) vec4<f32> {
     let d = textureSample(src_tex, src_sampler, in.uv + vec2<f32>( ts.x,  ts.y) * 0.5).rgb;
     let avg = (a + b + c + d) * 0.25;
     let filtered = soft_threshold(max(avg, vec3<f32>(0.0)), params.threshold, params.knee);
+    @if(full_level)
+    return vec4<f32>(min(filtered, vec3<f32>(params.max_input)), 1.0);
+    @else
     return vec4<f32>(filtered, 1.0);
 }
 

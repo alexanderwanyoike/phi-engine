@@ -14,6 +14,6 @@ export class CameraService {
   }
 
   set3D(position: Vector3, target: Vector3, fovDegrees?: number): void {
-    this.bus?.setCamera3D(position.toTuple(), target.toTuple(), fovDegrees);
+    this.bus?.setCamera3D(position.toArray(), target.toArray(), fovDegrees);
   }
 }

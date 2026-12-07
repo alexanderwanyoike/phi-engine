@@ -3,6 +3,7 @@ import { interfaceBridge } from '../runtime/interfaceBridge';
 import type { Entity } from './Entity';
 import type { Mesh3D } from './Mesh3D';
 import type { PointLight } from './PointLight';
+import type { SpotLight } from './SpotLight';
 import type { SceneAccessor } from './SceneAccessor';
 import type { Sprite2D } from './Sprite2D';
 import type { Transform2D } from './Transform2D';
@@ -75,6 +76,10 @@ export abstract class Component {
 
   get pointLight(): PointLight | null {
     return this.entity.pointLight;
+  }
+
+  get spotLight(): SpotLight | null {
+    return this.entity.spotLight;
   }
 
   /** @internal */

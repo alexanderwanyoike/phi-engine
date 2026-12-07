@@ -1,7 +1,7 @@
 //! Tests the input that a menu holds back from the game, so that a press in the menu does
 //! not also act in the game.
 
-use phi_input::{AxisConfig, InputBinding, InputMap, InputState, KeyCode};
+use phi_input::{AxisConfig, InputBinding, InputMap, InputPhase, InputState, KeyCode};
 
 const MENU: &[&str] = &["ui_accept"];
 
@@ -55,7 +55,10 @@ fn a_held_back_axis_reads_zero_until_the_player_releases_it() {
     input.evaluate_frame();
     input.hold_back_actions(MENU);
     assert_eq!(input.axis("move_x"), 0.0);
-    assert_eq!(input.snapshot().axes.get("move_x"), Some(&0.0));
+    assert_eq!(
+        input.snapshot(InputPhase::Frame).axes.get("move_x"),
+        Some(&0.0)
+    );
     input.end_frame();
 
     input.evaluate_frame();
@@ -77,7 +80,6 @@ fn the_snapshot_does_not_show_a_held_back_action() {
     input.evaluate_frame();
     input.hold_back_actions(MENU);
 
-    let snapshot = input.snapshot();
-    assert_eq!(snapshot.actions_pressed.get("light"), Some(&false));
-    assert_eq!(snapshot.actions_just_pressed.get("light"), Some(&false));
+    let snapshot = input.snapshot(InputPhase::Frame);
+    assert_eq!(snapshot.actions.get("light"), None);
 }

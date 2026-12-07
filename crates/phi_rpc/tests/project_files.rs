@@ -139,7 +139,7 @@ fn load_scene(project: &Path, path: &Path) -> Result<Value, String> {
 
 #[test]
 fn scene_load_does_not_read_a_file_outside_the_project() {
-    let secret = project("scene_target").join("secret.json");
+    let secret = project("scene_target").join("secret.scn");
     fs::write(&secret, r#"{"version":"SECRET-VALUE"}"#).unwrap();
     let project = project("scene_outside");
     let error = load_scene(&project, &secret).unwrap_err();
@@ -150,7 +150,7 @@ fn scene_load_does_not_read_a_file_outside_the_project() {
 #[test]
 fn scene_load_does_not_wait_for_a_special_file() {
     let project = project("scene_fifo");
-    let fifo = project.join("scene.json");
+    let fifo = project.join("scene.scn");
     let made = std::process::Command::new("mkfifo")
         .arg(&fifo)
         .status()
@@ -169,12 +169,38 @@ fn scene_load_reads_a_scene_in_the_project() {
     let project = project("scene_inside");
     fs::create_dir_all(project.join("scenes")).unwrap();
     fs::write(
-        project.join("scenes/extra.json"),
+        project.join("scenes/extra.scn"),
         r#"{"entities":[{"name":"Extra"}]}"#,
     )
     .unwrap();
-    let result = load_scene(&project, Path::new("scenes/extra.json")).unwrap();
+    let result = load_scene(&project, Path::new("scenes/extra.scn")).unwrap();
     assert_eq!(result["loaded_entities"], 1);
+}
+
+#[test]
+fn scene_load_of_a_scene_file_with_the_old_extension_says_to_rename_it() {
+    let project = project("scene_old_extension");
+    fs::create_dir_all(project.join("scenes")).unwrap();
+    fs::write(
+        project.join("scenes/extra.scene.json"),
+        r#"{"entities":[]}"#,
+    )
+    .unwrap();
+
+    let error = load_scene(&project, Path::new("scenes/extra.scene.json")).unwrap_err();
+
+    assert!(error.contains("Rename it to scenes/extra.scn"), "{error}");
+}
+
+#[test]
+fn scene_load_reads_only_a_scn_file() {
+    let project = project("scene_other_extension");
+    fs::create_dir_all(project.join("scenes")).unwrap();
+    fs::write(project.join("scenes/extra.json"), r#"{"entities":[]}"#).unwrap();
+
+    let error = load_scene(&project, Path::new("scenes/extra.json")).unwrap_err();
+
+    assert!(error.contains("not a scene file"), "{error}");
 }
 
 #[test]
@@ -255,15 +281,15 @@ fn a_capture_needs_no_parameters() {
 #[test]
 fn scene_load_gives_one_error_for_links_to_outside_files() {
     let outside = project("scene_link_target");
-    fs::write(outside.join("exists.json"), "{}").unwrap();
+    fs::write(outside.join("exists.scn"), "{}").unwrap();
     let project = project("scene_link");
-    std::os::unix::fs::symlink(outside.join("exists.json"), project.join("a.json")).unwrap();
-    std::os::unix::fs::symlink(outside.join("missing.json"), project.join("b.json")).unwrap();
-    let existing = load_scene(&project, Path::new("a.json")).unwrap_err();
-    let missing = load_scene(&project, Path::new("b.json")).unwrap_err();
+    std::os::unix::fs::symlink(outside.join("exists.scn"), project.join("a.scn")).unwrap();
+    std::os::unix::fs::symlink(outside.join("missing.scn"), project.join("b.scn")).unwrap();
+    let existing = load_scene(&project, Path::new("a.scn")).unwrap_err();
+    let missing = load_scene(&project, Path::new("b.scn")).unwrap_err();
     assert_eq!(
-        existing.replace("a.json", "x"),
-        missing.replace("b.json", "x")
+        existing.replace("a.scn", "x"),
+        missing.replace("b.scn", "x")
     );
 }
 

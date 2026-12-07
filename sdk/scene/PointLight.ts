@@ -7,7 +7,7 @@ export class PointLight {
 
   public radius: number;
 
-  constructor(color: Color = Color.WHITE, intensity = 8.0, radius = 14.0) {
+  constructor(color: Color = Color.White, intensity = 8.0, radius = 14.0) {
     this.color = color.clone();
     this.intensity = intensity;
     this.radius = radius;

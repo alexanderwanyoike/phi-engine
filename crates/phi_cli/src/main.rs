@@ -1,24 +1,31 @@
 //! Unified `phi` CLI & game runner:
 //!   phi run <project_dir> [--screenshot out.png] [--frames N] [--size WxH] [--mcp] [--rpc]
 //!   phi new <dir> [--template <name>] | phi new --list
-//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|fog|vsync|frame-limit|window-mode|capture|step|mcp-bridge>
+//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|fog|vsync|frame-limit|window-mode|graphics|set-graphics|capture|step|mcp-bridge>
 //!   phi build --web <project_dir> --out <dir>
+//!   phi types [<project_dir>] [--check]
 //!   phi --version | phi -V
 
 mod new_project_error;
 mod package_name;
+mod rpc_request_error;
 mod screenshot_size;
 mod templates;
+mod types_args;
 mod web_build;
 
 use std::path::{Path, PathBuf};
 
 use phi_engine::render::{RenderPreference, WindowMode};
-use phi_engine::{run_project_with_level, RunMode};
+use phi_engine::{
+    check_names_file, run_project_with_level, write_names_file, NamesFileState, RunMode, NAMES_FILE,
+};
 use phi_mcp::McpProxy;
 use phi_rpc::{GameLock, RpcClient, RpcSession};
+use rpc_request_error::RpcRequestError;
 use screenshot_size::parse_screenshot_size;
 use serde_json::json;
+use types_args::TypesArgs;
 
 fn print_usage() {
     eprintln!(
@@ -30,6 +37,7 @@ fn print_usage() {
          \tphi new --list                      List the templates\n\
          \tphi rpc [--project <dir>] <cmd>     Control a game that uses --rpc (default: this directory)\n\
          \tphi build --web <dir> --out <out>   Make the static files of a web game in <out>\n\
+         \tphi types [<dir>] [--check]         Write the names of the project to phi-names.d.ts\n\
          \tphi --version | phi -V              Show the version of phi\n\
          \n\
          Run Options:\n\
@@ -43,7 +51,7 @@ fn print_usage() {
          RPC Subcommands:\n\
          \tstate | list | export | bloom <v> | saturation <v> | fog <density> | vsync <on|off>\n\
          \tframe-limit <n> | window-mode <windowed|borderless|fullscreen> | render-level [level] | render-stats | capture [name.png]\n\
-         \tstep <n> | mcp-bridge"
+         \tgraphics | set-graphics <json> | step <n> | mcp-bridge"
     );
 }
 
@@ -210,9 +218,13 @@ fn split_project(args: &[String]) -> Result<(&Path, Vec<&str>), String> {
 }
 
 /// Returns the RPC method and parameters for a `phi rpc` command.
-fn rpc_request(cmd: &str, arg: Option<&str>) -> Option<(&'static str, serde_json::Value)> {
+fn rpc_request(
+    cmd: &str,
+    arg: Option<&str>,
+) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
     let number = |default: f32| arg.and_then(|s| s.parse::<f32>().ok()).unwrap_or(default);
-    Some(match cmd {
+    use RpcRequestError::InvalidArguments;
+    Ok(match cmd {
         "state" => ("engine.state", json!({})),
         "list" => ("scene.list", json!({})),
         "export" => ("scene.export", json!({})),
@@ -222,7 +234,10 @@ fn rpc_request(cmd: &str, arg: Option<&str>) -> Option<(&'static str, serde_json
         ),
         "saturation" => ("render.post_process", json!({ "saturation": number(1.25) })),
         "fog" => {
-            let density: f32 = arg?.parse().ok()?;
+            let density: f32 = arg
+                .ok_or(InvalidArguments)?
+                .parse()
+                .map_err(|_| InvalidArguments)?;
             ("render.environment", json!({ "fog_density": density }))
         }
         // Without a name, the server uses its default name.
@@ -231,34 +246,49 @@ fn rpc_request(cmd: &str, arg: Option<&str>) -> Option<(&'static str, serde_json
             arg.map_or(json!({}), |name| json!({ "file_name": name })),
         ),
         "vsync" => {
-            let vsync = match arg? {
+            let vsync = match arg.ok_or(InvalidArguments)? {
                 "on" => true,
                 "off" => false,
-                _ => return None,
+                _ => return Err(InvalidArguments),
             };
             ("render.set_display", json!({ "vsync": vsync }))
         }
         "window-mode" => {
-            let mode: WindowMode = serde_json::from_value(json!(arg?)).ok()?;
+            let mode: WindowMode = serde_json::from_value(json!(arg.ok_or(InvalidArguments)?))
+                .map_err(|_| InvalidArguments)?;
             ("render.set_display", json!({ "window_mode": mode }))
         }
         "render-stats" if arg.is_none() => ("render.stats", json!({})),
+        "graphics" if arg.is_none() => ("render.graphics", json!({})),
+        "set-graphics" => {
+            let patch: serde_json::Value =
+                serde_json::from_str(arg.ok_or(RpcRequestError::MissingGraphics)?)?;
+            if !patch.is_object() {
+                return Err(RpcRequestError::GraphicsObject);
+            }
+            ("render.set_graphics", patch)
+        }
         "render-level" => (
             "render.level",
             match arg {
-                Some(value) => json!({ "level": value.parse::<RenderPreference>().ok()? }),
+                Some(value) => {
+                    json!({ "level": value.parse::<RenderPreference>().map_err(|_| InvalidArguments)? })
+                }
                 None => json!({}),
             },
         ),
         "frame-limit" => {
-            let limit: u32 = arg?.parse().ok()?;
+            let limit: u32 = arg
+                .ok_or(InvalidArguments)?
+                .parse()
+                .map_err(|_| InvalidArguments)?;
             ("render.set_display", json!({ "frame_limit": limit }))
         }
         "step" => {
             let count: u32 = arg.and_then(|s| s.parse().ok()).unwrap_or(1);
             ("playtest.step", json!({ "count": count }))
         }
-        _ => return None,
+        _ => return Err(InvalidArguments),
     })
 }
 
@@ -285,7 +315,8 @@ fn handle_rpc(args: &[String]) {
     };
     // No request means the MCP bridge.
     let request = (cmd != "mcp-bridge").then(|| {
-        rpc_request(cmd, rest.get(1).copied()).unwrap_or_else(|| {
+        rpc_request(cmd, rest.get(1).copied()).unwrap_or_else(|error| {
+            eprintln!("{error}");
             print_usage();
             std::process::exit(1);
         })
@@ -345,6 +376,37 @@ fn handle_build(args: &[String]) {
     }
 }
 
+fn handle_types(args: &[String]) {
+    let args = TypesArgs::parse(args).unwrap_or_else(|message| {
+        eprintln!("{message}\nUsage: phi types [<project_dir>] [--check]");
+        std::process::exit(1);
+    });
+    let state = if args.check {
+        check_names_file(&args.project)
+    } else {
+        write_names_file(&args.project)
+    };
+    match state {
+        Ok(NamesFileState::Current) => println!("{NAMES_FILE} is current."),
+        Ok(NamesFileState::NotTypeScript) => {
+            println!("The scripts entry is not TypeScript, so the project needs no {NAMES_FILE}.")
+        }
+        Ok(NamesFileState::Stale) if args.check => {
+            eprintln!("{NAMES_FILE} is out of date. Run phi types and commit the file.");
+            std::process::exit(1);
+        }
+        Ok(NamesFileState::Missing) if args.check => {
+            eprintln!("{NAMES_FILE} is missing. Run phi types and commit the file.");
+            std::process::exit(1);
+        }
+        Ok(NamesFileState::Stale | NamesFileState::Missing) => println!("Wrote {NAMES_FILE}."),
+        Err(err) => {
+            eprintln!("Could not make {NAMES_FILE}: {err}");
+            std::process::exit(1);
+        }
+    }
+}
+
 fn handle_build_web_engine(args: &[String]) {
     let [out] = args else {
         eprintln!("Usage: phi build-web-engine <dir>");
@@ -368,6 +430,7 @@ fn main() {
         "new" => handle_new(&args[1..]),
         "rpc" => handle_rpc(&args[1..]),
         "build" => handle_build(&args[1..]),
+        "types" => handle_types(&args[1..]),
         // Not in the usage text, because only scripts/build-web-engine.sh runs it.
         "build-web-engine" => handle_build_web_engine(&args[1..]),
         "--version" | "-V" => println!("phi {}", env!("CARGO_PKG_VERSION")),
@@ -385,10 +448,10 @@ mod tests {
     #[test]
     fn render_stats_command_uses_the_rpc_method() {
         assert_eq!(
-            rpc_request("render-stats", None),
+            rpc_request("render-stats", None).ok(),
             Some(("render.stats", json!({})))
         );
-        assert!(rpc_request("render-stats", Some("extra")).is_none());
+        assert!(rpc_request("render-stats", Some("extra")).is_err());
     }
 
     #[test]
@@ -416,17 +479,32 @@ mod tests {
     }
 
     #[test]
+    fn graphics_commands_use_the_graphics_rpc_methods() {
+        assert_eq!(
+            rpc_request("graphics", None).ok(),
+            Some(("render.graphics", json!({})))
+        );
+        assert_eq!(
+            rpc_request("set-graphics", Some(r#"{"fxaa":true,"msaa":1}"#)).ok(),
+            Some(("render.set_graphics", json!({"fxaa": true, "msaa": 1})))
+        );
+        assert!(rpc_request("graphics", Some("extra")).is_err());
+        assert!(rpc_request("set-graphics", Some("[]")).is_err());
+        assert!(rpc_request("set-graphics", None).is_err());
+    }
+
+    #[test]
     fn the_display_commands_change_the_display_settings() {
         assert_eq!(
-            rpc_request("vsync", Some("off")),
+            rpc_request("vsync", Some("off")).ok(),
             Some(("render.set_display", json!({ "vsync": false })))
         );
         assert_eq!(
-            rpc_request("vsync", Some("on")),
+            rpc_request("vsync", Some("on")).ok(),
             Some(("render.set_display", json!({ "vsync": true })))
         );
         assert_eq!(
-            rpc_request("frame-limit", Some("120")),
+            rpc_request("frame-limit", Some("120")).ok(),
             Some(("render.set_display", json!({ "frame_limit": 120 })))
         );
     }
@@ -434,30 +512,30 @@ mod tests {
     #[test]
     fn the_fog_command_changes_the_fog_density() {
         assert_eq!(
-            rpc_request("fog", Some("0.04")),
+            rpc_request("fog", Some("0.04")).ok(),
             Some(("render.environment", json!({ "fog_density": 0.04_f32 })))
         );
-        assert_eq!(rpc_request("fog", Some("thick")), None);
-        assert_eq!(rpc_request("fog", None), None);
+        assert!(rpc_request("fog", Some("thick")).is_err());
+        assert!(rpc_request("fog", None).is_err());
     }
 
     #[test]
     fn the_window_mode_command_changes_the_window_mode() {
         for mode in ["windowed", "borderless", "fullscreen"] {
             assert_eq!(
-                rpc_request("window-mode", Some(mode)),
+                rpc_request("window-mode", Some(mode)).ok(),
                 Some(("render.set_display", json!({ "window_mode": mode })))
             );
         }
-        assert_eq!(rpc_request("window-mode", Some("maximized")), None);
-        assert_eq!(rpc_request("window-mode", None), None);
+        assert!(rpc_request("window-mode", Some("maximized")).is_err());
+        assert!(rpc_request("window-mode", None).is_err());
     }
 
     #[test]
     fn a_display_command_without_a_correct_value_is_not_a_request() {
-        assert_eq!(rpc_request("vsync", Some("maybe")), None);
-        assert_eq!(rpc_request("vsync", None), None);
-        assert_eq!(rpc_request("frame-limit", Some("fast")), None);
+        assert!(rpc_request("vsync", Some("maybe")).is_err());
+        assert!(rpc_request("vsync", None).is_err());
+        assert!(rpc_request("frame-limit", Some("fast")).is_err());
     }
 
     #[test]

@@ -77,15 +77,10 @@ mod tests {
 
     #[test]
     fn a_missing_scene_is_a_missing_file_with_its_path() {
-        let error = GameError::from(ProjectError::MissingScene(
-            "scenes/main.scene.json".to_owned(),
-        ));
+        let error = GameError::from(ProjectError::MissingScene("scenes/main.scn".to_owned()));
 
         assert_eq!(error.kind, ErrorKind::MissingFile);
-        assert!(
-            error.message.contains("scenes/main.scene.json"),
-            "{error:?}"
-        );
+        assert!(error.message.contains("scenes/main.scn"), "{error:?}");
     }
 
     #[test]

@@ -42,7 +42,7 @@ Documentation and format changes do not need new tests.
 
 ### Change a template
 
-The 2D and 3D starter games are real projects in `templates/<name>/`. `phi new` copies them from the `phi` binary, so rebuild `phi` after you change a template. Change a template as a game: run it with `cargo run -p phi_cli -- run templates/<name>`. Each template has its own ESLint, Prettier and TypeScript setup, because it must work alone after `phi new` copies it. In the template folder, run `yarn format:check`, `yarn typecheck` and `yarn lint`. The `description` in its `package.json` is the text that `phi new --list` shows.
+The 2D and 3D starter games are real projects in `templates/<name>/`. `phi new` copies them from the `phi` binary, so rebuild `phi` after you change a template. Change a template as a game: run it with `cargo run -p phi_cli -- run templates/<name>`. Each template has its own ESLint, Prettier and TypeScript setup, because it must work alone after `phi new` copies it. Prettier formats the `.scn` scene files and the `.pfb` prefab files with its JSON parser, and `.gitattributes` tells GitHub to show them as JSON. In the template folder, run `yarn format:check`, `yarn typecheck` and `yarn lint`. The `description` in its `package.json` is the text that `phi new --list` shows. Each template and example commits a `phi-names.d.ts`. After you change `phi.toml` or a scene file of one of them, run `cargo run -p phi_cli -- types <folder>` and commit the file. A cargo test fails when the file is out of date.
 
 After you change a template or `phi new`, check a new project from each template as CI does. The script needs an empty folder outside the repository, and `mktemp -d` makes a new one for each run:
 
@@ -54,6 +54,7 @@ scripts/check-new-projects.sh target/debug/phi "$(mktemp -d)"
 ## Meet the quality rules
 
 - Correct the cause of a problem. Do not add a workaround.
+- Follow the [script API style guide](docs/API_STYLE.md) for each new or changed public name in `sdk/` and each new script example.
 - Do not merge `TODO` comments, code that is not used, or code that only looks complete. Put later work on a card.
 - Do not hide errors or turn off a check to make CI pass.
 - Say that something works only if a test or recorded manual check proves it. Keep the docs and website in agreement with the code.
@@ -81,6 +82,10 @@ cargo build --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 ```
+
+`yarn typecheck` checks the SDK with the root `tsconfig.json`, and each example with the `tsconfig.json` in its folder. Each example is a separate program, so a name that one game adds to the SDK types is not visible in the other games. ESLint uses the `tsconfig.json` that is nearest to each file. When you add an example, give it a `tsconfig.json` and add `tsc -p examples/<name>` to the `typecheck` script in the root `package.json`.
+
+`yarn typecheck` also checks the type tests of the SDK in `tests/sdk-types/`. A line that the SDK types must refuse has a `// @ts-expect-error` comment with the reason. If the types accept that line, `tsc` gives an error, so the test fails. The package does not include these tests.
 
 If the change affects the web build, also run the browser tests. They need the tools above, Bun, and Chromium for Playwright:
 
