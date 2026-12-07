@@ -63,6 +63,8 @@ Exit criteria:
 | Game assets | To do |
 | Editor core | To do |
 
+The Full, Standard and Basic renderers draw child entities at their world transforms.
+
 Exit criteria:
 
 - [ ] One web release runs in Chrome, Edge, Firefox and Safari on Windows, macOS and Linux. The desktop build runs on all three systems.
