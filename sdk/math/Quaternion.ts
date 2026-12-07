@@ -49,6 +49,12 @@ export class Quaternion {
 
   /** The default is the identity, which does not turn. */
   constructor(x = 0, y = 0, z = 0, w = 1) {
+    if (![x, y, z, w].every(Number.isFinite)) {
+      throw new RangeError(
+        'new Quaternion needs finite numbers, such as new Quaternion(0, 0, 0, 1). ' +
+          `It got (${x}, ${y}, ${z}, ${w}).`,
+      );
+    }
     this.x = x;
     this.y = y;
     this.z = z;
@@ -113,6 +119,12 @@ export class Quaternion {
 
   /** A turn of `angle` radians around `axis`. The axis needs a length, but not a length of 1. */
   static fromAxisAngle(axis: Vector3, angle: number): Quaternion {
+    if (!Number.isFinite(angle)) {
+      throw new RangeError(
+        'Quaternion.fromAxisAngle needs a finite angle in radians, such as Math.PI / 2. ' +
+          `It got ${angle}.`,
+      );
+    }
     const unit = tryNormalize([axis.x, axis.y, axis.z]);
     if (!unit) {
       throw new RangeError(

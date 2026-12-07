@@ -72,6 +72,12 @@ export class Euler {
   readonly order: EulerOrder;
 
   constructor(x = 0, y = 0, z = 0, order: EulerOrder = DEFAULT_ORDER) {
+    if (![x, y, z].every(Number.isFinite)) {
+      throw new RangeError(
+        'new Euler needs finite angles in radians, such as new Euler(0, Math.PI / 2, 0). ' +
+          `It got (${x}, ${y}, ${z}).`,
+      );
+    }
     this.x = x;
     this.y = y;
     this.z = z;
