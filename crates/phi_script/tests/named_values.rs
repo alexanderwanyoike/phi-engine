@@ -112,8 +112,8 @@ fn a_change_to_a_named_value_throws_and_keeps_the_value() {
     }
 }
 
-/// The bundle is strict code, so a write outside a class body also throws. The browser test
-/// `tests/web/loaderPage.spec.ts` shows the same `TypeError` for the same bundle.
+/// The bundle is strict code, so a write outside a class body also throws. The browser test in
+/// `tests/web/loaderPage.spec.ts` adds such a write to the Lampwarden bundle and gets a `TypeError`.
 #[test]
 fn a_write_outside_a_class_body_throws_on_the_desktop_and_keeps_the_value() {
     for (name, fields) in NAMED_VALUES {

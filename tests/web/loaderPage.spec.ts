@@ -346,7 +346,7 @@ test('a module-level function of the scripts that writes to a frozen value throw
 }) => {
   await page.route('**/game/scripts.js', async (route) => {
     const response = await route.fetch();
-    // Code at the end of the bundle file runs in the mode of the bundle, as a module of the game.
+    // This code is at the top level of the bundle file, so it runs in the mode of the bundle.
     const writeFrozenValue = `
       const strictTestLimits = Object.freeze({ speed: 1 });
       function changeStrictTestSpeed() {
