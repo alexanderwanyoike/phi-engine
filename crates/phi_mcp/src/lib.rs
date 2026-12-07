@@ -496,6 +496,20 @@ mod tests {
     }
 
     #[test]
+    fn the_post_process_tool_requires_non_negative_vignette_strength() {
+        let tools = tool_definitions();
+        let tool = tools
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == "render_set_post_process")
+            .unwrap();
+        let schema = &tool["inputSchema"]["properties"]["vignette"];
+        assert_eq!(schema["type"], "number");
+        assert_eq!(schema["minimum"], 0);
+    }
+
+    #[test]
     fn spot_light_tools_use_the_scene_rpc_methods() {
         for (name, method) in [
             ("scene_spawn_spot_light", "scene.spawn_spot_light"),
