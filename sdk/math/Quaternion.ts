@@ -246,6 +246,29 @@ export class Quaternion {
     );
   }
 
+  /** The same rotation with a length of 1. A quaternion with no length throws a `RangeError`. */
+  normalized(): Quaternion {
+    const largest = Math.max(
+      Math.abs(this.x),
+      Math.abs(this.y),
+      Math.abs(this.z),
+      Math.abs(this.w),
+    );
+    if (largest === 0) {
+      throw new RangeError(
+        'Quaternion.normalized needs a quaternion with a length, such as Quaternion.Identity. ' +
+          'It got (0, 0, 0, 0).',
+      );
+    }
+    // Division by the largest number first keeps the squared length of a large quaternion finite.
+    const x = this.x / largest;
+    const y = this.y / largest;
+    const z = this.z / largest;
+    const w = this.w / largest;
+    const length = Math.sqrt(x * x + y * y + z * z + w * w);
+    return new Quaternion(x / length, y / length, z / length, w / length);
+  }
+
   toArray(): [number, number, number, number] {
     return [this.x, this.y, this.z, this.w];
   }

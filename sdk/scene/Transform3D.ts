@@ -9,14 +9,13 @@ export class Transform3D {
 
   public z: number;
 
-  /** The rotation of the entity. Set a new quaternion to turn it. */
-  public rotation: Quaternion;
-
   public scaleX: number;
 
   public scaleY: number;
 
   public scaleZ: number;
+
+  #rotation = Quaternion.Identity;
 
   constructor(init?: Partial<Transform3D>) {
     this.x = init?.x ?? 0;
@@ -26,6 +25,23 @@ export class Transform3D {
     this.scaleX = init?.scaleX ?? 1;
     this.scaleY = init?.scaleY ?? 1;
     this.scaleZ = init?.scaleZ ?? 1;
+  }
+
+  /** The rotation of the entity, with a length of 1. Set a new quaternion to turn it. */
+  get rotation(): Quaternion {
+    return this.#rotation;
+  }
+
+  /** Keeps the normalized rotation, which is the rotation that Rust gets. */
+  set rotation(rotation: Quaternion) {
+    const { x, y, z, w } = rotation;
+    if (x === 0 && y === 0 && z === 0 && w === 0) {
+      throw new RangeError(
+        'Transform3D.rotation needs a quaternion with a length, such as Quaternion.Identity. ' +
+          `It got (${x}, ${y}, ${z}, ${w}).`,
+      );
+    }
+    this.#rotation = rotation.normalized();
   }
 
   get position(): Vector3 {
