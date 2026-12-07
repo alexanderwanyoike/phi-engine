@@ -1,4 +1,4 @@
-//! Bun, which bundles the TypeScript scripts of a project.
+//! Bun, which bundles the scripts of a project.
 
 use std::io::ErrorKind;
 use std::process::Command;

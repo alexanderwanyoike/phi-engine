@@ -32,25 +32,10 @@ pub fn latest_script_mtime(entry_path: &Path) -> Option<SystemTime> {
     Some(newest)
 }
 
-/// Bun bundles a TypeScript entry file. A JavaScript entry file loads as it is.
-pub(crate) fn is_typescript(entry_path: &Path) -> bool {
-    entry_path
-        .extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("ts"))
-}
-
 /// Compiles and bundles a TypeScript (or multi-file JS) entry module into standard CommonJS
 /// (`module.exports.onInit` / `module.exports.onUpdate`) via `bun build --target=browser --format=cjs`.
 /// The bundle starts with a `"use strict"` directive, so all of it runs in strict mode on each target.
 pub fn bundle_script(entry_path: &Path, style: BundleStyle) -> Result<String, ScriptError> {
-    if !is_typescript(entry_path) {
-        return std::fs::read_to_string(entry_path).map_err(|source| ScriptError::Io {
-            path: entry_path.to_path_buf(),
-            source,
-        });
-    }
-
     require_bun()?;
     let output = std::process::Command::new("bun")
         .arg("build")

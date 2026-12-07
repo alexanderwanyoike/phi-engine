@@ -34,8 +34,6 @@ mod watched_scripts;
 mod wire_ui_create;
 mod wire_viewport;
 
-use std::path::PathBuf;
-
 use phi_core::{App, Plugin, Stage, World};
 use thiserror::Error;
 
@@ -62,17 +60,11 @@ use crate::watched_scripts::WatchedScripts as ScriptLoader;
 
 #[derive(Debug, Error)]
 pub enum ScriptError {
-    #[error("I/O error reading script {path}: {source}")]
-    Io {
-        path: PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
-    #[error("TypeScript bundling failed: {0}")]
+    #[error("script bundling failed: {0}")]
     Transpile(String),
     #[cfg(not(target_arch = "wasm32"))]
     #[error(
-        "Phi needs Bun {} or later to bundle TypeScript scripts, and `bun` is not on PATH. Install Bun with the command for your system, then open a new terminal.\n  Linux and macOS: curl -fsSL https://bun.com/install | bash\n  Windows: powershell -c \"irm bun.sh/install.ps1|iex\"",
+        "Phi needs Bun {} or later to bundle the scripts, and `bun` is not on PATH. Install Bun with the command for your system, then open a new terminal.\n  Linux and macOS: curl -fsSL https://bun.com/install | bash\n  Windows: powershell -c \"irm bun.sh/install.ps1|iex\"",
         bun::MIN_BUN_VERSION
     )]
     BunMissing,
