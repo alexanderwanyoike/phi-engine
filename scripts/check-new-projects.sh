@@ -43,6 +43,7 @@ for template in "${templates[@]}"; do
   echo "== $template"
   project="$work/$template/game"
   "$phi" new "$project" --template "$template"
+  "$phi" types --check "$project"
   (
     cd "$project"
     yarn add --silent "phi-engine@file:${package[0]}"
