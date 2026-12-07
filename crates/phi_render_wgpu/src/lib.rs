@@ -135,3 +135,5 @@ mod sun_shadow_pass;
 mod shadow_atlas_tests;
 #[cfg(test)]
 mod sun_projection_tests;
+#[cfg(test)]
+mod sun_cascade_tests;
