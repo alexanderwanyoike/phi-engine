@@ -33,7 +33,7 @@ pub fn latest_script_mtime(entry_path: &Path) -> Option<SystemTime> {
 }
 
 /// Bun bundles a TypeScript entry file. A JavaScript entry file loads as it is.
-pub(crate) fn is_typescript(entry_path: &Path) -> bool {
+pub fn is_typescript(entry_path: &Path) -> bool {
     entry_path
         .extension()
         .and_then(|e| e.to_str())

@@ -3,6 +3,7 @@
 //!   phi new <dir> [--template <name>] | phi new --list
 //!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|fog|vsync|frame-limit|window-mode|graphics|set-graphics|capture|step|mcp-bridge>
 //!   phi build --web <project_dir> --out <dir>
+//!   phi types [<project_dir>] [--check]
 //!   phi --version | phi -V
 
 mod new_project_error;
@@ -10,17 +11,21 @@ mod package_name;
 mod rpc_request_error;
 mod screenshot_size;
 mod templates;
+mod types_args;
 mod web_build;
 
 use std::path::{Path, PathBuf};
 
 use phi_engine::render::{RenderPreference, WindowMode};
-use phi_engine::{run_project_with_level, RunMode};
+use phi_engine::{
+    check_names_file, run_project_with_level, write_names_file, NamesFileState, RunMode, NAMES_FILE,
+};
 use phi_mcp::McpProxy;
 use phi_rpc::{GameLock, RpcClient, RpcSession};
 use rpc_request_error::RpcRequestError;
 use screenshot_size::parse_screenshot_size;
 use serde_json::json;
+use types_args::TypesArgs;
 
 fn print_usage() {
     eprintln!(
@@ -32,6 +37,7 @@ fn print_usage() {
          \tphi new --list                      List the templates\n\
          \tphi rpc [--project <dir>] <cmd>     Control a game that uses --rpc (default: this directory)\n\
          \tphi build --web <dir> --out <out>   Make the static files of a web game in <out>\n\
+         \tphi types [<dir>] [--check]         Write the names of the project to phi-names.d.ts\n\
          \tphi --version | phi -V              Show the version of phi\n\
          \n\
          Run Options:\n\
@@ -370,6 +376,37 @@ fn handle_build(args: &[String]) {
     }
 }
 
+fn handle_types(args: &[String]) {
+    let args = TypesArgs::parse(args).unwrap_or_else(|message| {
+        eprintln!("{message}\nUsage: phi types [<project_dir>] [--check]");
+        std::process::exit(1);
+    });
+    let state = if args.check {
+        check_names_file(&args.project)
+    } else {
+        write_names_file(&args.project)
+    };
+    match state {
+        Ok(NamesFileState::Current) => println!("{NAMES_FILE} is current."),
+        Ok(NamesFileState::NotTypeScript) => {
+            println!("The scripts entry is not TypeScript, so the project needs no {NAMES_FILE}.")
+        }
+        Ok(NamesFileState::Stale) if args.check => {
+            eprintln!("{NAMES_FILE} is out of date. Run phi types and commit the file.");
+            std::process::exit(1);
+        }
+        Ok(NamesFileState::Missing) if args.check => {
+            eprintln!("{NAMES_FILE} is missing. Run phi types and commit the file.");
+            std::process::exit(1);
+        }
+        Ok(NamesFileState::Stale | NamesFileState::Missing) => println!("Wrote {NAMES_FILE}."),
+        Err(err) => {
+            eprintln!("Could not make {NAMES_FILE}: {err}");
+            std::process::exit(1);
+        }
+    }
+}
+
 fn handle_build_web_engine(args: &[String]) {
     let [out] = args else {
         eprintln!("Usage: phi build-web-engine <dir>");
@@ -393,6 +430,7 @@ fn main() {
         "new" => handle_new(&args[1..]),
         "rpc" => handle_rpc(&args[1..]),
         "build" => handle_build(&args[1..]),
+        "types" => handle_types(&args[1..]),
         // Not in the usage text, because only scripts/build-web-engine.sh runs it.
         "build-web-engine" => handle_build_web_engine(&args[1..]),
         "--version" | "-V" => println!("phi {}", env!("CARGO_PKG_VERSION")),

@@ -14,7 +14,7 @@ Import each name from its module. The package root `phi-engine` exports nothing.
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `phi-engine/scene`  | `Component`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight` and the type `Entity` |
 | `phi-engine/math`   | `Vector2`, `Vector3`, `Color`                                                                                                      |
-| `phi-engine/game`   | `Game`, `Time`                                                                                                                     |
+| `phi-engine/game`   | `Game`, `GameNames`, `Time`                                                                                                        |
 | `phi-engine/input`  | `Input`                                                                                                                            |
 | `phi-engine/audio`  | `Audio`, `SoundName`                                                                                                               |
 | `phi-engine/render` | `Camera`, `PostProcess`                                                                                                            |

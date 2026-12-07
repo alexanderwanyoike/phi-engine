@@ -17,5 +17,5 @@
     "../sdk/scene/index.ts",
     "../sdk/ui/index.ts"
   ],
-  "include": ["../examples/lampwarden/scripts/**/*.ts"]
+  "include": ["../examples/lampwarden/scripts/**/*.ts", "../examples/lampwarden/phi-names.d.ts"]
 }
