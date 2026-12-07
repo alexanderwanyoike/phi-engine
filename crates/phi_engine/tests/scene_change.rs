@@ -300,7 +300,7 @@ fn a_scene_change_keeps_the_focus_pause_of_the_window() {
 
 #[test]
 fn a_path_outside_the_project_gives_an_error_and_keeps_the_scene() {
-    for path in ["../scene_change/scenes/second.scene.json", "/etc/hostname"] {
+    for path in ["../scene_change/scenes/second.scn", "/etc/hostname"] {
         let mut app = start_with_next(path);
 
         press_next(&mut app);
@@ -314,13 +314,13 @@ fn a_path_outside_the_project_gives_an_error_and_keeps_the_scene() {
 
 #[test]
 fn a_path_without_a_scene_gives_an_error_and_keeps_the_scene() {
-    let mut app = start_with_next("scenes/missing.scene.json");
+    let mut app = start_with_next("scenes/missing.scn");
 
     press_next(&mut app);
 
     let error = script_error(&app).expect("the scene change gives an error");
     assert!(
-        error.contains("the project has no scene file scenes/missing.scene.json"),
+        error.contains("the project has no scene file scenes/missing.scn"),
         "{error}"
     );
     assert_eq!(names(&app), FIRST_SCENE);

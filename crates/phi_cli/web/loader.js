@@ -354,7 +354,7 @@ const replaceCanvas = () => {
 const loadAndStart = async () => {
   const sizes = new Map((await listedFiles()).map(({ path, size }) => [path, size]));
   const scenePaths = [...sizes.keys()].filter(
-    (path) => path.startsWith(GAME_FOLDER) && path.endsWith('.scene.json'),
+    (path) => path.startsWith(GAME_FOLDER) && path.endsWith('.scn'),
   );
   const manifestPath = `${GAME_FOLDER}phi.toml`;
   const sharedSize = [manifestPath, ...SCRIPT_FILES, ...scenePaths].reduce(

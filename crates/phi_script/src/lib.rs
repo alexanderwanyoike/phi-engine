@@ -21,6 +21,7 @@ mod protocol;
 mod quickjs_host;
 mod quit_control;
 mod scene_change;
+mod script_phase;
 mod script_source;
 mod script_ui;
 mod session;
@@ -50,7 +51,8 @@ use crate::page_scripts::PageScripts as ScriptLoader;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::quickjs_host::QuickJsHost as ScriptHost;
 pub use crate::quit_control::QuitControl;
-use crate::scene_change::{SceneChange, END_SCENE_PHASE};
+use crate::scene_change::SceneChange;
+use crate::script_phase::ScriptPhase;
 pub use crate::script_source::ScriptSource;
 use crate::session::ScriptSession;
 #[cfg(not(target_arch = "wasm32"))]
@@ -170,7 +172,7 @@ impl ScriptRuntime {
         self.session.as_mut()
     }
 
-    pub fn step_phase(&mut self, world: &mut World, phase: &'static str) {
+    pub(crate) fn step_phase(&mut self, world: &mut World, phase: ScriptPhase) {
         let Some(session) = self.running_session() else {
             return;
         };
@@ -187,19 +189,19 @@ impl ScriptRuntime {
             return;
         };
         let result = session.change_scene(world, &scene);
-        self.record_step(END_SCENE_PHASE, result);
+        self.record_step(ScriptPhase::EndScene, result);
     }
 
-    fn record_step(&mut self, phase: &'static str, result: Result<Vec<CommandError>, ScriptError>) {
+    fn record_step(&mut self, phase: ScriptPhase, result: Result<Vec<CommandError>, ScriptError>) {
         match result {
             Ok(command_errors) => {
                 for error in command_errors {
-                    tracing::error!(%error, phase, "Script command failed");
+                    tracing::error!(%error, ?phase, "Script command failed");
                     self.record_error(error.to_string());
                 }
             }
             Err(err) => {
-                tracing::error!(%err, phase, "Component script step failed");
+                tracing::error!(%err, ?phase, "Component script step failed");
                 self.record_error(err.to_string());
             }
         }
@@ -239,7 +241,7 @@ impl Plugin for ScriptPlugin {
             let Some(mut rt) = world.remove_resource::<ScriptRuntime>() else {
                 return;
             };
-            rt.step_phase(world, "fixed_update");
+            rt.step_phase(world, ScriptPhase::FixedUpdate);
             world.insert_resource(rt);
         });
 
@@ -247,7 +249,7 @@ impl Plugin for ScriptPlugin {
             let Some(mut rt) = world.remove_resource::<ScriptRuntime>() else {
                 return;
             };
-            rt.step_phase(world, "update");
+            rt.step_phase(world, ScriptPhase::Update);
             world.insert_resource(rt);
         });
     }

@@ -3,7 +3,7 @@
 //! is lost and no movement counts twice.
 
 use phi_core::{App, PauseReason, Stage, Time, Vec2, World};
-use phi_input::{GamepadBackend, InputDevice, InputPlugin, InputState};
+use phi_input::{GamepadBackend, InputDevice, InputPhase, InputPlugin, InputState};
 
 const FIXED_DT: f32 = 1.0 / 60.0;
 
@@ -155,19 +155,28 @@ fn a_modal_layer_hides_all_the_movement() {
 fn movement_makes_the_mouse_the_last_device() {
     let mut input = InputState::default();
     input.add_mouse_motion(Vec2::ZERO);
-    assert_eq!(input.snapshot().last_device, InputDevice::Keyboard);
+    assert_eq!(
+        input.snapshot(InputPhase::Frame).last_device,
+        InputDevice::Keyboard
+    );
     input.add_mouse_motion(v(0.0, 1.0));
-    assert_eq!(input.snapshot().last_device, InputDevice::Mouse);
+    assert_eq!(
+        input.snapshot(InputPhase::Frame).last_device,
+        InputDevice::Mouse
+    );
 
     let mut input = InputState::default();
     input.add_synthetic_mouse_motion(v(1.0, 0.0));
-    assert_eq!(input.snapshot().last_device, InputDevice::Mouse);
+    assert_eq!(
+        input.snapshot(InputPhase::Frame).last_device,
+        InputDevice::Mouse
+    );
 
     let mut input = InputState::default();
     input.set_focused(false);
     input.add_mouse_motion(v(1.0, 0.0));
     assert_eq!(
-        input.snapshot().last_device,
+        input.snapshot(InputPhase::Frame).last_device,
         InputDevice::Keyboard,
         "dropped movement is no input"
     );

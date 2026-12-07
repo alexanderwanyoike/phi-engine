@@ -1,14 +1,27 @@
 import { Vector2 } from '../math/Vector2';
+import type { ButtonFacts } from '../runtime/ButtonFacts';
+import type { ButtonRecordWire } from '../runtime/ButtonRecordWire';
 import type { InputDevice } from './InputDevice';
 
 export interface InputSnapshotWire {
-  actions_pressed: Record<string, boolean>;
-  actions_just_pressed: Record<string, boolean>;
-  actions_just_released: Record<string, boolean>;
+  /** The number of this fixed step, or of the last fixed step in the frame phase. */
+  step: number;
+  /** A record for each action that was pressed at least once, in the view of the phase. */
+  actions: Record<string, ButtonRecordWire>;
+  /** A record for each key that was pressed at least once, in the view of the phase. */
+  keys: Record<string, ButtonRecordWire>;
   axes: Record<string, number>;
-  keys_down: string[];
   mouse_ndc: [number, number];
   last_device: InputDevice;
+}
+
+/** Rust sends no record for a button that was never pressed, so it is up. */
+function facts(record: ButtonRecordWire | undefined): ButtonFacts {
+  return {
+    down: record?.down ?? false,
+    pressed: record?.pressed ?? false,
+    released: record?.released ?? false,
+  };
 }
 
 /**
@@ -17,11 +30,10 @@ export interface InputSnapshotWire {
  */
 export class InputService {
   private snap: InputSnapshotWire = {
-    actions_pressed: {},
-    actions_just_pressed: {},
-    actions_just_released: {},
+    step: 0,
+    actions: {},
+    keys: {},
     axes: {},
-    keys_down: [],
     mouse_ndc: [0, 0],
     last_device: 'keyboard',
   };
@@ -32,15 +44,15 @@ export class InputService {
   }
 
   action(name: string): boolean {
-    return Boolean(this.snap.actions_pressed[name]);
+    return facts(this.snap.actions[name]).down;
   }
 
   actionJustPressed(name: string): boolean {
-    return Boolean(this.snap.actions_just_pressed[name]);
+    return facts(this.snap.actions[name]).pressed;
   }
 
   actionJustReleased(name: string): boolean {
-    return Boolean(this.snap.actions_just_released[name]);
+    return facts(this.snap.actions[name]).released;
   }
 
   axis(name: string): number {
@@ -54,7 +66,9 @@ export class InputService {
 
   keyDown(keyName: string): boolean {
     const target = keyName.toLowerCase();
-    return this.snap.keys_down.some((k) => k.toLowerCase() === target);
+    return Object.entries(this.snap.keys).some(
+      ([key, record]) => key.toLowerCase() === target && facts(record).down,
+    );
   }
 
   /**
