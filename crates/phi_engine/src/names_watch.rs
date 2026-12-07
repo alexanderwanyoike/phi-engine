@@ -42,6 +42,9 @@ impl NamesWatch {
             events,
         };
         watch.watch_scene_dirs();
+        // A save after project load can precede the first watch event.
+        let result = watch.refresh_names();
+        report_names_file_update(&watch.project_dir, result);
         Ok(watch)
     }
 
