@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use phi_engine::{ProjectError, NAMES_FILE};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -17,6 +18,8 @@ pub enum NewProjectError {
     InvalidName { name: String, reason: String },
     #[error("the {template} template is not valid: {reason}")]
     InvalidTemplate { template: String, reason: String },
+    #[error("could not write {NAMES_FILE}: {0}")]
+    NamesFile(#[source] ProjectError),
     #[error("could not write {}: {source}", path.display())]
     Io {
         path: PathBuf,

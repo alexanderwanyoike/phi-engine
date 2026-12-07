@@ -4,6 +4,7 @@ use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use phi_engine::{ProjectSources, NAMES_FILE};
 use rust_embed::RustEmbed;
 use serde_json::Value;
 
@@ -18,6 +19,7 @@ pub const DEFAULT_TEMPLATE: &str = "2d";
 #[folder = "../../templates/"]
 #[exclude = "*/node_modules/*"]
 #[exclude = "*/.phi/*"]
+#[exclude = "*/phi-names.d.ts"]
 struct TemplateFiles;
 
 pub struct TemplateInfo {
@@ -90,6 +92,10 @@ pub fn create(target: &Path, template: &str) -> Result<(), NewProjectError> {
     }
     for (path, content) in files {
         write_new_file(&path, &content)?;
+    }
+    let project = ProjectSources::read(target).map_err(NewProjectError::NamesFile)?;
+    if let Some(text) = project.names_text() {
+        write_new_file(&target.join(NAMES_FILE), text.as_bytes())?;
     }
     Ok(())
 }
@@ -198,7 +204,7 @@ fn invalid_template(template: &str, reason: String) -> NewProjectError {
 
 #[cfg(test)]
 mod tests {
-    use super::{DEFAULT_TEMPLATE, TemplateFiles, list, template_names};
+    use super::{list, template_names, TemplateFiles, DEFAULT_TEMPLATE};
 
     #[test]
     fn the_default_template_is_in_the_binary() {
