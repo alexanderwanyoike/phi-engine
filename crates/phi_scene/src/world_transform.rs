@@ -38,6 +38,32 @@ pub fn world_transform_2d(world: &World, entity: Entity) -> Option<GlobalTransfo
     fresh::<Transform2D>(world, entity)
 }
 
+/// Runs `change` on the tree, then gives `entity` the local transforms that keep its world
+/// transforms. Both values are fresh, because a tool or an earlier command can change the world
+/// after the last `propagate_transforms`.
+pub(crate) fn keep_world_transform(
+    world: &mut World,
+    entity: Entity,
+    change: impl FnOnce(&mut World),
+) {
+    let kept_3d = world_transform_3d(world, entity);
+    let kept_2d = world_transform_2d(world, entity);
+    change(world);
+    if let Some(kept) = kept_3d {
+        reparent::<Transform3D>(world, entity, &kept);
+    }
+    if let Some(kept) = kept_2d {
+        reparent::<Transform2D>(world, entity, &kept);
+    }
+}
+
+fn reparent<L: LocalTransform>(world: &mut World, entity: Entity, kept: &L::Global) {
+    let parent = ancestors(world, entity)
+        .next()
+        .and_then(|parent| fresh::<L>(world, parent));
+    world.insert_component(entity, L::reparented(kept, parent.as_ref()));
+}
+
 fn propagate<L: LocalTransform>(world: &mut World) {
     let roots: Vec<(Entity, L)> = world
         .query::<L>()

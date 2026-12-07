@@ -16,6 +16,8 @@ pub use keep_transform::KeepTransform;
 
 use phi_core::{Entity, World};
 
+use crate::world_transform::keep_world_transform;
+
 /// Makes `parent` the parent of `child`, or makes `child` a root when `parent` is `None`.
 /// The child goes at the end of the children of its new parent, also when the parent is the
 /// same as before.
@@ -28,6 +30,9 @@ pub fn set_parent(
     check_parent(world, child, parent)?;
     match keep {
         KeepTransform::Local => link(world, child, parent),
+        KeepTransform::World => {
+            keep_world_transform(world, child, |world| link(world, child, parent));
+        }
     }
     Ok(())
 }
