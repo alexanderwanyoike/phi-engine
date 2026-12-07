@@ -28,6 +28,13 @@ pub(crate) fn validate_physics_shapes(entities: &[EntityNode]) -> Result<(), Sce
         entities,
         |entity| &entity.children,
         |entity, path| {
+            if entity.collider2d.is_some() && entity.collider3d.is_some() {
+                return Err(ScenePhysicsError::new(
+                    path,
+                    "collider3d",
+                    "an entity cannot have both a 2D collider and a 3D collider",
+                ));
+            }
             if let Some(body) = entity.body {
                 check_finite_fields(
                     path,
