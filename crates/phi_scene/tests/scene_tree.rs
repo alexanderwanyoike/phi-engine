@@ -135,7 +135,11 @@ fn a_load_links_each_child_to_its_parent_in_the_order_of_the_file() {
 
     let loaded = load_scene_into_world(&mut world, &scene_with(&entities));
 
-    assert_eq!(loaded.len(), 5);
+    let loaded_names: Vec<&str> = loaded.iter().map(|&entity| name(&world, entity)).collect();
+    assert_eq!(
+        loaded_names,
+        ["parent", "first", "second", "grandchild", "third"]
+    );
     let parent = find(&world, "parent");
     assert_eq!(child_names(&world, parent), ["first", "second", "third"]);
     let second = find(&world, "second");
