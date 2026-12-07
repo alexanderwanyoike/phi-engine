@@ -17,8 +17,15 @@ pub struct ProjectSources {
 
 impl ProjectSources {
     pub fn read(project_dir: &Path) -> Result<Self, ProjectError> {
-        let (text, manifest) = Self::read_manifest(project_dir)?;
-        Self::read_with_manifest(project_dir, text, manifest)
+        let (manifest_text, manifest) = Self::read_manifest(project_dir)?;
+        let scenes = read_scene_files(project_dir, &manifest.project.entry_scene)?;
+        let fonts = read_font_files(project_dir, &manifest.ui.fonts)?;
+        Ok(Self {
+            manifest_text,
+            manifest,
+            scenes,
+            fonts,
+        })
     }
 
     pub(crate) fn read_manifest(
@@ -32,20 +39,5 @@ impl ProjectSources {
             })?;
         let manifest = parse_manifest(&manifest_text)?;
         Ok((manifest_text, manifest))
-    }
-
-    pub(crate) fn read_with_manifest(
-        project_dir: &Path,
-        manifest_text: String,
-        manifest: ProjectManifest,
-    ) -> Result<Self, ProjectError> {
-        let scenes = read_scene_files(project_dir, &manifest.project.entry_scene)?;
-        let fonts = read_font_files(project_dir, &manifest.ui.fonts)?;
-        Ok(Self {
-            manifest_text,
-            manifest,
-            scenes,
-            fonts,
-        })
     }
 }

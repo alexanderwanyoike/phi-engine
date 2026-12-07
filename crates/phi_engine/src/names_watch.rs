@@ -7,7 +7,7 @@ use notify_debouncer_mini::{
     DebounceEventResult, DebouncedEventBatch, DebouncedEventKind, Debouncer,
 };
 
-use crate::names_file::report_names_file_update;
+use crate::names_file::{report_names_file_update, write_watched_names};
 use crate::project::{ProjectError, MANIFEST_FILE};
 use crate::project_sources::ProjectSources;
 use crate::scene_files::scene_folder;
@@ -22,6 +22,7 @@ pub(crate) struct NamesWatch {
     scene_watches: Vec<PathBuf>,
     debouncer: Debouncer<RecommendedWatcher>,
     events: Receiver<DebounceEventResult>,
+    last_error: Option<String>,
 }
 
 impl NamesWatch {
@@ -40,11 +41,11 @@ impl NamesWatch {
             scene_watches: Vec::new(),
             debouncer,
             events,
+            last_error: None,
         };
         watch.watch_scene_dirs();
         // A save after project load can precede the first watch event.
-        let result = watch.refresh_names();
-        report_names_file_update(&watch.project_dir, result);
+        watch.refresh();
         Ok(watch)
     }
 
@@ -74,13 +75,21 @@ impl NamesWatch {
             self.watch_scene_dirs();
         }
         if refresh || rewatch {
-            let result = self.refresh_names();
-            report_names_file_update(&self.project_dir, result);
+            self.refresh();
         }
     }
 
+    fn refresh(&mut self) {
+        let result = self.refresh_names();
+        let error = result.as_ref().err().map(ToString::to_string);
+        if error.is_none() || error != self.last_error {
+            report_names_file_update(&self.project_dir, result);
+        }
+        self.last_error = error;
+    }
+
     fn refresh_names(&mut self) -> Result<NamesFileState, ProjectError> {
-        let (text, manifest) = ProjectSources::read_manifest(&self.project_dir)?;
+        let (_, manifest) = ProjectSources::read_manifest(&self.project_dir)?;
         let scene_dir = self
             .project_dir
             .join(scene_folder(&manifest.project.entry_scene));
@@ -88,8 +97,7 @@ impl NamesWatch {
             self.scene_dir = scene_dir;
             self.watch_scene_dirs();
         }
-        ProjectSources::read_with_manifest(&self.project_dir, text, manifest)?
-            .write_names_file(&self.project_dir)
+        write_watched_names(&self.project_dir, &manifest)
     }
 
     fn watch_scene_dirs(&mut self) {

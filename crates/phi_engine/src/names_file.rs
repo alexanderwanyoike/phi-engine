@@ -5,8 +5,9 @@ use phi_script::is_typescript;
 
 use crate::game_names::GameNames;
 use crate::names_file_state::NamesFileState;
-use crate::project::ProjectError;
+use crate::project::{ProjectError, ProjectManifest};
 use crate::project_sources::ProjectSources;
+use crate::scene_files::scene_paths;
 
 /// The file name of the names file in a project root.
 pub const NAMES_FILE: &str = "phi-names.d.ts";
@@ -42,12 +43,7 @@ impl ProjectSources {
         let Some(text) = self.names_text() else {
             return Ok(NamesFileState::NotTypeScript);
         };
-        let path = project_dir.join(NAMES_FILE);
-        let state = file_state(&path, &text)?;
-        if state != NamesFileState::Current {
-            std::fs::write(&path, text).map_err(|source| ProjectError::Io { path, source })?;
-        }
-        Ok(state)
+        write_names_text(project_dir, &text)
     }
 
     /// Gives the declaration text for a TypeScript project.
@@ -55,6 +51,32 @@ impl ProjectSources {
         let scripts_entry = Path::new(&self.manifest.project.scripts_entry);
         is_typescript(scripts_entry).then(|| GameNames::from_sources(self).to_typescript())
     }
+}
+
+pub(crate) fn write_watched_names(
+    project_dir: &Path,
+    manifest: &ProjectManifest,
+) -> Result<NamesFileState, ProjectError> {
+    let scripts_entry = Path::new(&manifest.project.scripts_entry);
+    if !is_typescript(scripts_entry) {
+        return Ok(NamesFileState::NotTypeScript);
+    }
+
+    let paths = scene_paths(project_dir, &manifest.project.entry_scene)?;
+    let scenes = paths
+        .into_iter()
+        .filter_map(|(name, path)| path.is_file().then_some(name));
+    let text = GameNames::from_paths(manifest, scenes).to_typescript();
+    write_names_text(project_dir, &text)
+}
+
+fn write_names_text(project_dir: &Path, text: &str) -> Result<NamesFileState, ProjectError> {
+    let path = project_dir.join(NAMES_FILE);
+    let state = file_state(&path, text)?;
+    if state != NamesFileState::Current {
+        std::fs::write(&path, text).map_err(|source| ProjectError::Io { path, source })?;
+    }
+    Ok(state)
 }
 
 pub(crate) fn report_names_file_update(

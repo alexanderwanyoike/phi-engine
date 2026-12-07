@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 
 use phi_ui::UiAction;
 
+use crate::project::ProjectManifest;
 use crate::project_sources::ProjectSources;
 
 const HEADER: &str = r#"// Made by phi from phi.toml and the scene files. Do not change it by hand.
@@ -26,7 +27,14 @@ impl GameNames {
     /// The actions of `phi.toml` and of `phi_ui::UiAction::names()`, the axes of `phi.toml`, and
     /// the scene keys.
     pub fn from_sources(sources: &ProjectSources) -> Self {
-        let input = &sources.manifest.input;
+        Self::from_paths(&sources.manifest, sources.scenes.keys().cloned())
+    }
+
+    pub(crate) fn from_paths(
+        manifest: &ProjectManifest,
+        scenes: impl IntoIterator<Item = String>,
+    ) -> Self {
+        let input = &manifest.input;
         Self {
             actions: input
                 .actions
@@ -35,7 +43,7 @@ impl GameNames {
                 .chain(UiAction::names().map(str::to_owned))
                 .collect(),
             axes: input.axes.keys().cloned().collect(),
-            scenes: sources.scenes.keys().cloned().collect(),
+            scenes: scenes.into_iter().collect(),
         }
     }
 
