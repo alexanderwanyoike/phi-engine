@@ -48,10 +48,10 @@ export abstract class Component {
    */
   static runsWhenPaused = false;
 
-  /** Phi sets it when it adds the component to an entity. */
+  /** @hidden */
   [internal.entity]!: Entity;
 
-  /** Phi sets it when it adds the component to an entity. */
+  /** @hidden */
   [internal.scene]!: EntityWorld;
 
   private interfaceElements: ComponentUi | null = null;
@@ -95,6 +95,7 @@ export abstract class Component {
     return this.entity.pointLight;
   }
 
+  /** @hidden */
   [internal.removeUi](): void {
     this.interfaceElements?.removeAll();
   }
