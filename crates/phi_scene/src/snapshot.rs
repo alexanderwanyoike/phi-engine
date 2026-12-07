@@ -9,7 +9,7 @@ use crate::components::{
     ScriptAttachment, ScriptComponents, Sprite2D,
 };
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
-use crate::{ancestors, despawn_tree, Environment};
+use crate::{ancestors, despawn_tree, propagate_transforms, Environment};
 
 #[derive(Debug, Error)]
 pub enum SceneLoadError {
@@ -135,7 +135,8 @@ pub fn export_scene(world: &World) -> SceneDocument {
 }
 
 /// Clears the existing entities, and puts the cameras, the sun, the environment, the
-/// post-process settings and the entities of a `SceneDocument` into `world`.
+/// post-process settings and the entities of a `SceneDocument` into `world`. The entities get
+/// their world transforms, so a capture before the first frame has them.
 pub fn load_scene_into_world(world: &mut World, doc: &SceneDocument) -> Vec<Entity> {
     let roots: Vec<Entity> = world
         .entities()
@@ -185,5 +186,6 @@ pub fn load_scene_into_world(world: &mut World, doc: &SceneDocument) -> Vec<Enti
         }
         spawned.push(entity);
     }
+    propagate_transforms(world);
     spawned
 }
