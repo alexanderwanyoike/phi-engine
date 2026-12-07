@@ -75,3 +75,19 @@ fn prefab_errors_name_the_bad_entity_field() {
     .to_string();
     assert!(error.contains("root.children[0].name"), "{error}");
 }
+
+#[test]
+fn duplicate_fields_cannot_hide_a_prefab_reference() {
+    for text in [
+        r#"{"version":4,"root":{"prefab":"prefabs/other.pfb"},"root":{}}"#,
+        r#"{"version":4,"root":{"children":[{"prefab":"prefabs/other.pfb"}],"children":[]}}"#,
+    ] {
+        let error = serde_json::from_str::<PrefabDocument>(text)
+            .expect_err("a repeated field must not overwrite a prefab reference");
+        let message = error.to_string();
+        assert!(
+            message.contains("duplicate field") || message.contains("prefab"),
+            "{error}"
+        );
+    }
+}
