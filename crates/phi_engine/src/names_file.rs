@@ -14,30 +14,62 @@ pub const NAMES_FILE: &str = "phi-names.d.ts";
 /// Writes `phi-names.d.ts` when its text is different from the names of the project. Gives
 /// the state of the file before the write.
 pub fn write_names_file(project_dir: &Path) -> Result<NamesFileState, ProjectError> {
-    let Some(text) = names_text(project_dir)? else {
-        return Ok(NamesFileState::NotTypeScript);
-    };
-    let path = project_dir.join(NAMES_FILE);
-    let state = file_state(&path, &text)?;
-    if state != NamesFileState::Current {
-        std::fs::write(&path, text).map_err(|source| ProjectError::Io { path, source })?;
-    }
-    Ok(state)
+    ProjectSources::read(project_dir)?.write_names_file(project_dir)
 }
 
-/// Compares `phi-names.d.ts` with the text that `write_names_file` makes, and writes nothing.
+/// Compares the names file with the project on disk.
 pub fn check_names_file(project_dir: &Path) -> Result<NamesFileState, ProjectError> {
-    match names_text(project_dir)? {
-        Some(text) => file_state(&project_dir.join(NAMES_FILE), &text),
-        None => Ok(NamesFileState::NotTypeScript),
+    ProjectSources::read(project_dir)?.check_names_file(project_dir)
+}
+
+impl ProjectSources {
+    /// Checks the names file against these sources. Does not write the file.
+    ///
+    /// # Errors
+    ///
+    /// Returns an I/O error if the names file exists but cannot be read.
+    pub fn check_names_file(&self, project_dir: &Path) -> Result<NamesFileState, ProjectError> {
+        match self.names_text() {
+            Some(text) => file_state(&project_dir.join(NAMES_FILE), &text),
+            None => Ok(NamesFileState::NotTypeScript),
+        }
+    }
+
+    pub(crate) fn write_names_file(
+        &self,
+        project_dir: &Path,
+    ) -> Result<NamesFileState, ProjectError> {
+        let Some(text) = self.names_text() else {
+            return Ok(NamesFileState::NotTypeScript);
+        };
+        let path = project_dir.join(NAMES_FILE);
+        let state = file_state(&path, &text)?;
+        if state != NamesFileState::Current {
+            std::fs::write(&path, text).map_err(|source| ProjectError::Io { path, source })?;
+        }
+        Ok(state)
+    }
+
+    /// Gives the declaration text for a TypeScript project.
+    pub fn names_text(&self) -> Option<String> {
+        let scripts_entry = Path::new(&self.manifest.project.scripts_entry);
+        is_typescript(scripts_entry).then(|| GameNames::from_sources(self).to_typescript())
     }
 }
 
-/// The text of the names file, or `None` when the scripts are not TypeScript.
-fn names_text(project_dir: &Path) -> Result<Option<String>, ProjectError> {
-    let sources = ProjectSources::read(project_dir)?;
-    let scripts_entry = Path::new(&sources.manifest.project.scripts_entry);
-    Ok(is_typescript(scripts_entry).then(|| GameNames::from_sources(&sources).to_typescript()))
+pub(crate) fn report_names_file_update(
+    project_dir: &Path,
+    result: Result<NamesFileState, ProjectError>,
+) {
+    match result {
+        Ok(NamesFileState::Stale | NamesFileState::Missing) => {
+            tracing::info!(folder = %project_dir.display(), "Wrote {NAMES_FILE}");
+        }
+        Ok(NamesFileState::Current | NamesFileState::NotTypeScript) => {}
+        Err(error) => {
+            tracing::warn!(folder = %project_dir.display(), %error, "Could not write {NAMES_FILE}")
+        }
+    }
 }
 
 fn file_state(path: &Path, text: &str) -> Result<NamesFileState, ProjectError> {

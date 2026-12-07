@@ -5,6 +5,8 @@ use std::path::PathBuf;
 
 use phi_audio::AudioPlugin;
 use phi_core::App;
+#[cfg(not(target_arch = "wasm32"))]
+use phi_core::Stage;
 use phi_input::{InputMap, InputPlugin};
 use phi_render::{DisplaySettings, GraphicsSettings, RenderPlugin, RenderSettings};
 use phi_scene::{
@@ -16,6 +18,10 @@ use phi_ui::{UiFontError, UiFonts, UiPlugin};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+#[cfg(not(target_arch = "wasm32"))]
+use crate::names_file::report_names_file_update;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::names_watch::NamesWatch;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::project_sources::ProjectSources;
 use crate::window::WindowConfig;
@@ -148,24 +154,33 @@ pub struct LoadedProject {
     /// The font files by path, in the order of `phi.toml`.
     fonts: Vec<(String, Vec<u8>)>,
     scripts: ScriptSource,
+    /// The folder that `load` read. A game from a folder keeps its `phi-names.d.ts` current.
+    #[cfg(not(target_arch = "wasm32"))]
+    folder: Option<PathBuf>,
 }
 
 impl LoadedProject {
-    /// Reads the project files of a folder, and watches its scripts for changes. It fails when
-    /// a program that the scripts need, such as Bun, is missing or too old.
+    /// Reads the project files of a folder, writes its `phi-names.d.ts`, and watches its
+    /// scripts for changes. It fails when a program that the scripts need, such as Bun, is
+    /// missing or too old.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn load(project_dir: impl AsRef<Path>) -> Result<Self, ProjectError> {
         let project_dir = project_dir.as_ref();
         let sources = ProjectSources::read(project_dir)?;
+        report_names_file_update(project_dir, sources.write_names_file(project_dir));
         let scripts =
             ScriptSource::Watched(project_dir.join(&sources.manifest.project.scripts_entry));
         scripts.require_tools().map_err(ProjectError::ScriptTools)?;
-        Self::from_sources(
+        let mut project = Self::from_sources(
             &sources.manifest_text,
             sources.scenes,
             sources.fonts,
             scripts,
-        )
+        )?;
+        if phi_script::is_typescript(Path::new(&project.manifest.project.scripts_entry)) {
+            project.folder = Some(project_dir.to_path_buf());
+        }
+        Ok(project)
     }
 
     /// Makes a project from the text of `phi.toml`, the text of its scenes and the bytes of its
@@ -207,6 +222,8 @@ impl LoadedProject {
             scenes,
             fonts,
             scripts,
+            #[cfg(not(target_arch = "wasm32"))]
+            folder: None,
         };
         project.entry_scene()?;
         Ok(project)
@@ -248,6 +265,17 @@ impl LoadedProject {
             .insert_resource(self.manifest.display)
             .insert_resource(self.manifest.render)
             .insert_resource(self.manifest.graphics);
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(folder) = &self.folder {
+            match NamesWatch::new(folder, &self.manifest.project.entry_scene) {
+                Ok(mut names) => {
+                    app.add_system(Stage::PreUpdate, move |_| names.check());
+                }
+                Err(error) => {
+                    tracing::warn!(%error, folder = %folder.display(), "Could not watch project files");
+                }
+            }
+        }
         load_scene_into_world(&mut app.world, self.entry_scene()?);
         Ok(app)
     }

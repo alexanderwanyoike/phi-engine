@@ -17,6 +17,13 @@ pub struct ProjectSources {
 
 impl ProjectSources {
     pub fn read(project_dir: &Path) -> Result<Self, ProjectError> {
+        let (text, manifest) = Self::read_manifest(project_dir)?;
+        Self::read_with_manifest(project_dir, text, manifest)
+    }
+
+    pub(crate) fn read_manifest(
+        project_dir: &Path,
+    ) -> Result<(String, ProjectManifest), ProjectError> {
         let manifest_path = project_dir.join(MANIFEST_FILE);
         let manifest_text =
             std::fs::read_to_string(&manifest_path).map_err(|source| ProjectError::Io {
@@ -24,6 +31,14 @@ impl ProjectSources {
                 source,
             })?;
         let manifest = parse_manifest(&manifest_text)?;
+        Ok((manifest_text, manifest))
+    }
+
+    pub(crate) fn read_with_manifest(
+        project_dir: &Path,
+        manifest_text: String,
+        manifest: ProjectManifest,
+    ) -> Result<Self, ProjectError> {
         let scenes = read_scene_files(project_dir, &manifest.project.entry_scene)?;
         let fonts = read_font_files(project_dir, &manifest.ui.fonts)?;
         Ok(Self {

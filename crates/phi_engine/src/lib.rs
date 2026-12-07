@@ -31,6 +31,8 @@ mod names_file;
 #[cfg(not(target_arch = "wasm32"))]
 mod names_file_state;
 #[cfg(not(target_arch = "wasm32"))]
+mod names_watch;
+#[cfg(not(target_arch = "wasm32"))]
 mod player_settings;
 mod presentation_clock;
 mod project;
