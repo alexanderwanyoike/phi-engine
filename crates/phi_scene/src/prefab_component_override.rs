@@ -54,6 +54,8 @@ impl PrefabComponentOverride {
 pub enum RootPropertyError {
     #[error(".{0} is not a property of this component")]
     UnknownProperty(String),
+    #[error(".{0} must be a finite engine number")]
+    NonFiniteNumber(String),
     #[error(".{path}: {source}")]
     InvalidProperty {
         path: String,
@@ -75,6 +77,7 @@ fn with_properties<T: Serialize + DeserializeOwned>(
         let field = fields
             .get_mut(name)
             .ok_or_else(|| RootPropertyError::UnknownProperty(name.clone()))?;
+        validate_property(field, value, name)?;
         *field = value.clone();
     }
     serde_path_to_error::deserialize(Value::Object(fields)).map_err(|error| {
@@ -83,4 +86,24 @@ fn with_properties<T: Serialize + DeserializeOwned>(
             source: error.into_inner(),
         }
     })
+}
+
+fn validate_property(base: &Value, value: &Value, path: &str) -> Result<(), RootPropertyError> {
+    if let (Value::Object(base), Value::Object(value)) = (base, value) {
+        for (field, value) in value {
+            let path = format!("{path}.{field}");
+            let Some(base) = base.get(field) else {
+                return Err(RootPropertyError::UnknownProperty(path));
+            };
+            validate_property(base, value, &path)?;
+        }
+    }
+    if base.is_number()
+        && value
+            .as_f64()
+            .is_some_and(|value| !(value as f32).is_finite())
+    {
+        return Err(RootPropertyError::NonFiniteNumber(path.to_owned()));
+    }
+    Ok(())
 }
