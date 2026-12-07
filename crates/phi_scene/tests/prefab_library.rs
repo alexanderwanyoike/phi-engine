@@ -11,7 +11,7 @@ fn a_prefab_is_found_by_its_normalized_project_path() {
     )]))
     .unwrap();
     let prefab = library.get("prefabs//rooms/room.pfb").unwrap();
-    assert_eq!(prefab.root.name.as_deref(), Some("Room"));
+    assert_eq!(prefab.root().name.as_deref(), Some("Room"));
 }
 
 #[test]
@@ -41,7 +41,7 @@ fn supplied_prefab_paths_are_normalized_before_lookup() {
         library
             .get("prefabs/room.pfb")
             .unwrap()
-            .root
+            .root()
             .name
             .as_deref(),
         Some("Room")

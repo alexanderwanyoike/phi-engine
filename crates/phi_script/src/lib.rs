@@ -92,6 +92,8 @@ pub enum ScriptError {
     BunStart(#[source] std::io::Error),
     #[error("JavaScript runtime error: {0}")]
     Runtime(String),
+    #[error("the scripts cannot change the scene: {0}")]
+    PrefabPlacement(#[from] phi_scene::PrefabPlacementError),
     #[error("{}", protocol::mismatch_message(*found))]
     ProtocolMismatch { found: Option<u32> },
 }

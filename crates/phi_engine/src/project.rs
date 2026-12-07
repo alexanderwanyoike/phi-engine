@@ -9,7 +9,8 @@ use phi_input::{InputMap, InputPlugin};
 use phi_render::{DisplaySettings, GraphicsSettings, RenderPlugin, RenderSettings};
 use phi_scene::{
     check_scene_file, load_scene_into_world, PostProcessSettings, PrefabLibrary,
-    PrefabLibraryError, SceneDocument, SceneFileError, SceneLibrary, SceneLoadError, ScenePlugin,
+    PrefabLibraryError, PrefabPlacementError, SceneDocument, SceneFileError, SceneLibrary,
+    SceneLoadError, ScenePlugin,
 };
 use phi_script::{ScriptPlugin, ScriptSource};
 use phi_ui::{UiFontError, UiFonts, UiPlugin};
@@ -55,6 +56,14 @@ pub enum ProjectError {
     },
     #[error(transparent)]
     PrefabLibrary(#[from] PrefabLibraryError),
+    #[error("scene {scene} needs the missing prefab {prefab}")]
+    MissingPrefab { scene: String, prefab: String },
+    #[error("scene {scene} has an invalid prefab placement: {source}")]
+    PrefabPlacement {
+        scene: String,
+        #[source]
+        source: PrefabPlacementError,
+    },
     #[error("the project has no font file {0}, which phi.toml lists")]
     MissingFont(String),
     #[cfg(feature = "live_tools")]
@@ -213,6 +222,12 @@ impl LoadedProject {
                 Err(source) => Err(ProjectError::PrefabJson { path, source }),
             })
             .collect::<Result<_, _>>()?;
+        let prefabs = PrefabLibrary::new(prefabs)?;
+        for (path, scene) in &scenes {
+            scene
+                .check_prefabs(&prefabs)
+                .map_err(|error| prefab_error(path, error))?;
+        }
         let fonts = manifest
             .ui
             .fonts
@@ -225,7 +240,7 @@ impl LoadedProject {
         let project = Self {
             manifest,
             scenes,
-            prefabs: PrefabLibrary::new(prefabs)?,
+            prefabs,
             fonts,
             scripts,
         };
@@ -270,8 +285,25 @@ impl LoadedProject {
             .insert_resource(self.manifest.display)
             .insert_resource(self.manifest.render)
             .insert_resource(self.manifest.graphics);
-        load_scene_into_world(&mut app.world, self.entry_scene()?);
+        load_scene_into_world(&mut app.world, self.entry_scene()?)
+            .map_err(|error| prefab_error(&self.manifest.project.entry_scene, error))?;
         Ok(app)
+    }
+}
+
+fn prefab_error(scene: &str, error: PrefabPlacementError) -> ProjectError {
+    match error {
+        PrefabPlacementError::Lookup {
+            source: PrefabLibraryError::Missing(prefab),
+            ..
+        } => ProjectError::MissingPrefab {
+            scene: scene.to_owned(),
+            prefab,
+        },
+        source => ProjectError::PrefabPlacement {
+            scene: scene.to_owned(),
+            source,
+        },
     }
 }
 

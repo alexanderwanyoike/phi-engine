@@ -18,7 +18,7 @@ fn prefab_nodes_keep_depth_first_order_and_parent_indices() {
     .expect("a prefab uses the same entities as a scene");
 
     assert_eq!(prefab.version, 4);
-    assert!(prefab.root.transform3d.is_some());
+    assert!(prefab.root().transform3d.is_some());
     let nodes = prefab.nodes();
     let order: Vec<_> = nodes
         .iter()

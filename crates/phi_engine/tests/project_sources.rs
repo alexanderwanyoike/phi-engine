@@ -100,7 +100,14 @@ fn a_desktop_project_loads_prefabs_from_subfolders_by_project_path() {
         .get_resource::<phi_scene::PrefabLibrary>()
         .expect("the project puts its prefabs in the world");
     let prefab = library.get("prefabs/rooms/entrance.pfb").unwrap();
-    assert_eq!(prefab.root.children[0].name.as_deref(), Some("Door"));
+    assert_eq!(
+        prefab.root().children[0]
+            .as_entity()
+            .unwrap()
+            .name
+            .as_deref(),
+        Some("Door")
+    );
 }
 
 #[test]

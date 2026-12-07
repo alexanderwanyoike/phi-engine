@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use thiserror::Error;
 
@@ -7,7 +8,7 @@ use crate::{PrefabDocument, ProjectPath, ProjectPathError};
 /// Holds the project prefabs by path, with `/` between path parts.
 #[derive(Debug, Clone, Default)]
 pub struct PrefabLibrary {
-    prefabs: BTreeMap<String, PrefabDocument>,
+    prefabs: Arc<BTreeMap<String, PrefabDocument>>,
 }
 
 impl PrefabLibrary {
@@ -30,7 +31,7 @@ impl PrefabLibrary {
             }
         }
         Ok(Self {
-            prefabs: normalized,
+            prefabs: Arc::new(normalized),
         })
     }
 
@@ -40,10 +41,19 @@ impl PrefabLibrary {
     ///
     /// Gives an error if the path is outside the project or has no prefab.
     pub fn get(&self, path: &str) -> Result<&PrefabDocument, PrefabLibraryError> {
+        self.resolve(path).map(|(_, prefab)| prefab)
+    }
+
+    pub(crate) fn resolve(
+        &self,
+        path: &str,
+    ) -> Result<(ProjectPath, &PrefabDocument), PrefabLibraryError> {
         let path = ProjectPath::new(path)?;
-        self.prefabs
+        let prefab = self
+            .prefabs
             .get(path.as_str())
-            .ok_or_else(|| PrefabLibraryError::Missing(path.as_str().to_owned()))
+            .ok_or_else(|| PrefabLibraryError::Missing(path.as_str().to_owned()))?;
+        Ok((path, prefab))
     }
 }
 

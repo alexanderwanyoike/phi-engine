@@ -13,7 +13,10 @@ fn library() -> SceneLibrary {
 fn a_scene_of_the_project_is_found_by_its_path() {
     let library = library();
     let scene = library.get("scenes/title.scn").unwrap();
-    assert_eq!(scene.entities[0].name.as_deref(), Some("Title"));
+    assert_eq!(
+        scene.entities[0].as_entity().unwrap().name.as_deref(),
+        Some("Title")
+    );
 }
 
 #[test]
