@@ -307,7 +307,8 @@ fn tool_definitions() -> Value {
                     "saturation": { "type": "number" },
                     "vibrance": { "type": "number" },
                     "contrast": { "type": "number" }
-                }
+                },
+                "additionalProperties": false
             }
         },
         {
