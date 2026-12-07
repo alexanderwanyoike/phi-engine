@@ -1,0 +1,22 @@
+import { Component, registerComponents, type Entity } from 'phi-engine/scene';
+
+class TreeReader extends Component {
+  private leaf: Entity | null = null;
+
+  override onStart(): void {
+    const [first, second] = this.entity.children;
+    this.leaf = this.entity.findChild('leaf');
+    const ordered = first?.name === 'first' && second?.name === 'second';
+    const linked = first?.parent === this.entity && this.entity.parent === null;
+    const found = this.leaf?.parent === first && this.entity.findChild('missing') === null;
+    this.transform2d.x = Number(ordered && linked && found);
+  }
+
+  override onUpdate(): void {
+    if (this.leaf && !this.leaf.isAlive && this.entity.findChild('leaf') === null) {
+      this.transform2d.y = this.entity.children.length;
+    }
+  }
+}
+
+registerComponents({ TreeReader });

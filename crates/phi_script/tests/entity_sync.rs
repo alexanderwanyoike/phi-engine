@@ -508,3 +508,25 @@ fn scripts_receive_the_maximum_spot_angle_from_rust() {
 fn scripts_receive_normalized_native_spot_angles() {
     check_script_spot_angles(f32::NAN, f32::INFINITY, 0.0);
 }
+
+#[test]
+fn scripts_read_the_tree_and_forget_a_branch_removed_by_rust() {
+    use phi_core::Name;
+    use phi_scene::despawn_tree;
+
+    let (mut app, reader) = start_with("entity_tree", "TreeReader");
+    let [second, leaf, first] = [app.world.spawn(), app.world.spawn(), app.world.spawn()];
+    for (entity, name) in [(second, "second"), (leaf, "leaf"), (first, "first")] {
+        app.world.insert_component(entity, Name(name.to_owned()));
+    }
+    set_parent(&mut app.world, first, Some(reader), KeepTransform::Local).unwrap();
+    set_parent(&mut app.world, leaf, Some(first), KeepTransform::Local).unwrap();
+    set_parent(&mut app.world, second, Some(reader), KeepTransform::Local).unwrap();
+
+    run(&mut app);
+    assert_eq!(position(&app, reader).x, 1.0);
+
+    assert!(despawn_tree(&mut app.world, first));
+    run(&mut app);
+    assert_eq!(position(&app, reader).y, 1.0);
+}

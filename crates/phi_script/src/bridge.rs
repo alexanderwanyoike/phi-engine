@@ -627,6 +627,41 @@ mod tests {
     }
 
     #[test]
+    fn script_entity_tree_ids_follow_child_order_when_slots_are_reused() {
+        let mut world = World::new();
+        let earlier = world.spawn();
+        let free = world.spawn();
+        let parent = world.spawn();
+        let sibling = world.spawn();
+        assert!(world.despawn(free));
+        let child = world.spawn();
+        set_parent(&mut world, sibling, Some(parent), KeepTransform::Local).unwrap();
+        set_parent(&mut world, child, Some(parent), KeepTransform::Local).unwrap();
+        let mut world_to_js = HashMap::new();
+        let mut js_to_world = HashMap::new();
+        let mut next_id = 1;
+
+        for _ in 0..2 {
+            let wire = serialize_world_entities(
+                &world,
+                &mut world_to_js,
+                &mut js_to_world,
+                &mut next_id,
+                0,
+            );
+            let wire = serde_json::to_value(wire).unwrap();
+            assert_eq!(
+                [1, 2, 3, 4].map(|id| js_to_world[&id]),
+                [earlier, parent, sibling, child]
+            );
+            assert_eq!(wire[0]["parent"], serde_json::Value::Null);
+            assert_eq!(wire[1]["parent"], serde_json::Value::Null);
+            assert_eq!(wire[2]["parent"], 2);
+            assert_eq!(wire[3]["parent"], 2);
+        }
+    }
+
+    #[test]
     fn each_entity_is_sent_in_full_until_the_scripts_accept_it() {
         let mut world = World::new();
         let mut world_to_js = HashMap::new();
