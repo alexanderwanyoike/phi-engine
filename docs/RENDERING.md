@@ -450,7 +450,7 @@ Full applies the tone map after bloom. Standard applies it in the forward scene 
 
 ACES keeps the existing Narkowicz curve. Khronos PBR Neutral and TonyMcMapface retain more highlight color. TonyMcMapface uses the Bevy 0.18.1 RGB9E5 lookup table, uploaded once as a 3D texture on each GPU level. The asset comes from the engine, not the game. See [THIRD_PARTY.md](../THIRD_PARTY.md).
 
-The choice applies to 2D and 3D. Set `post_process.tonemap` in a scene file, `PostProcess.set({ tonemap: "pbr_neutral" })` in a script, or `{"tonemap":"tony_mc_mapface"}` in the `render.post_process` RPC method.
+The choice applies to 2D and 3D. The `[post_process]` table in `phi.toml` overrides only the settings it specifies. An unknown key in this table stops the project load. Set `post_process.tonemap` in a scene file, `PostProcess.set({ tonemap: "pbr_neutral" })` in a script, or `{"tonemap":"tony_mc_mapface"}` in the `render.post_process` RPC method.
 
 ## Extensibility: More 3D (M2 and M3) & Future Ray Tracing
 

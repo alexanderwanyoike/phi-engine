@@ -449,4 +449,17 @@ A component can also read and change `this.spotLight`. The `shadows` field defau
 
 ## Scene Tone Map
 
-Use `PostProcess.set({ tonemap: "pbr_neutral" })` from a component. The choices are `aces` (the default), `pbr_neutral` and `tony_mc_mapface`. Other post-process settings stay unchanged.
+Set the tone map from a component:
+
+```ts
+import { Component } from 'phi-engine/scene';
+import { PostProcess } from 'phi-engine/render';
+
+export class TonePicker extends Component {
+  override onStart(): void {
+    PostProcess.set({ tonemap: 'pbr_neutral' });
+  }
+}
+```
+
+The choices are `aces` (the default), `pbr_neutral` and `tony_mc_mapface`. Other post-process settings stay unchanged.
