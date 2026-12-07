@@ -19,7 +19,7 @@ The owner approved the PRD recommendations and decided the design on 2026-12-06.
 2. **An empty set without the file.** Each name type (`ActionName`, `AxisName`, `ScenePath`, `PrefabPath`) reads one key of `GameNames`. Without the file, the type is `never`, so each name is a type error. The JSDoc of each name type tells the developer to run `phi types`.
 3. **Questions that carry their answer type.** `Input.action(name, question)` is the one call for actions, and `Input.key(key, question)` is the one call for keys. A question is a frozen value of `PressQuestion<A>`, for example `Press.IsDown` (a `boolean`) or `Press.HeldTime` (a `number`). The call is generic over `A`, so the return type follows the question with no cast. A new case is a new entry in `Press`, and `Input` does not change.
 
-   Planned API (cards 8 and 10):
+   Action queries use the question to choose the return type.
 
    ```ts
    if (grounded && Input.action('jump', Press.PressedWithin(0.12))) jump();

@@ -19,10 +19,23 @@ Each hook is optional. `Component` has no body for the hooks, so a class that ex
 
 ### Input in Each Phase
 
-`onFixedUpdate()` and `onUpdate()` each see the buttons in their own phase. In `onFixedUpdate()`, `Input.action()`, `Input.actionJustPressed()`, `Input.actionJustReleased()` and `Input.keyDown()` follow the fixed steps. Each press and each release shows in one fixed step, also when a frame has two fixed steps or none. In `onUpdate()`, the same methods follow the frames. Thus use `Input.actionJustPressed()` in the hook that acts on the press.
+Use `Input.action(name, question)` to read an action from `phi.toml`. Use a question from `Press`. The question gives the return type.
+
+| Question | Answer |
+| :--- | :--- |
+| `Press.IsDown` | True while the action is down. |
+| `Press.WasPressed` | True when this phase shows the press. |
+| `Press.WasReleased` | True when this phase shows the release. |
+| `Press.HeldTime` | Game seconds since the press. Gives zero while the action is up. |
+| `Press.HeldFor(seconds)` | True while the action is down and the player held it for at least this time. |
+| `Press.PressedWithin(seconds)` | True if the last press was within this time. The action can be up. |
+
+The first three questions follow the fixed steps in `onFixedUpdate()` and the frames in `onUpdate()`. Each press and release shows in one fixed step, even when a frame has two fixed steps or none. `Input.keyDown()` also follows the current phase.
+
+The time questions use fixed steps in both phases. In `onUpdate()`, they give the value of the last fixed step. Ask them in `onFixedUpdate()` for game rules such as a jump buffer. Phi rounds the given seconds to whole steps. At 60 steps per second, `Press.PressedWithin(0.12)` allows seven steps. `HeldFor` and `PressedWithin` throw a `RangeError` for negative or non-finite times.
 
 ```ts
-import { Input } from "phi-engine/input";
+import { Input, Press } from "phi-engine/input";
 import { Component } from "phi-engine/scene";
 
 export class Jumper extends Component {
@@ -30,7 +43,7 @@ export class Jumper extends Component {
 
   override onFixedUpdate(dt: number): void {
     // The fixed steps see the press once, so the player jumps once.
-    if (Input.actionJustPressed("jump")) this.vy = 8;
+    if (Input.action("jump", Press.WasPressed)) this.vy = 8;
     this.vy -= 20 * dt;
     this.transform2d.y = Math.max(0, this.transform2d.y + this.vy * dt);
   }
@@ -72,7 +85,7 @@ While the game is paused, Rust runs no `FixedUpdate` and the game time (`Time.el
 
 ```ts
 import { Game } from "phi-engine/game";
-import { Input } from "phi-engine/input";
+import { Input, Press } from "phi-engine/input";
 import { Component } from "phi-engine/scene";
 import { Button, Column, Layer, Text, Theme } from "phi-engine/ui";
 
@@ -92,7 +105,7 @@ export class PauseMenu extends Component {
 
   override onUpdate(_dt: number): void {
     // While the menu is visible, it handles Escape, B and Start.
-    if (this.menu.visible && (Input.actionJustPressed("ui_back") || Input.actionJustPressed("pause"))) {
+    if (this.menu.visible && (Input.action("ui_back", Press.WasPressed) || Input.action("pause", Press.WasPressed))) {
       Game.resume();
     }
     // The window host ends a focus pause by itself, so the menu shows only in a pause of the game.
@@ -140,7 +153,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/scene` | `Component`, `Entity`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and their types, such as `EntityBlueprint`, `ScenePath`, `SceneAccessor` and `SceneService` |
 | `phi-engine/math` | `Vector2`, `Vector3`, `Color` |
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
-| `phi-engine/input` | `Input` and the types `ActionName`, `AxisName` and `InputDevice` |
+| `phi-engine/input` | `Input`, `Press` and the types `ActionName`, `AxisName`, `InputDevice` and `PressQuestion` |
 | `phi-engine/audio` | `Audio`, `SoundName` |
 | `phi-engine/render` | `Camera`, `PostProcess` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
@@ -149,7 +162,7 @@ The package root `phi-engine` exports nothing. ESLint refuses an import of the p
 
 ```ts
 import { Audio } from "phi-engine/audio";
-import { Input } from "phi-engine/input";
+import { Input, Press } from "phi-engine/input";
 import { Vector3 } from "phi-engine/math";
 import { Camera } from "phi-engine/render";
 import { Component } from "phi-engine/scene";
@@ -164,7 +177,7 @@ export class HoverCraftController extends Component {
     const iz = Input.axis("move_z");
     this.transform3d.translate(ix * this.maxSpeed * dt, 0, iz * this.maxSpeed * dt);
 
-    if (this.transform3d.y <= 0.86 && Input.actionJustPressed("jump")) {
+    if (this.transform3d.y <= 0.86 && Input.action("jump", Press.WasPressed)) {
       this.vy = this.jumpForce;
       Audio.play("jump");
     }
@@ -246,12 +259,12 @@ The SDK calls take these names as types, so TypeScript finds a wrong name before
 
 | Type | Module | Names | Calls |
 | :--- | :--- | :--- | :--- |
-| `ActionName` | `phi-engine/input` | `actions` | `Input.action()`, `Input.actionJustPressed()`, `Input.actionJustReleased()` |
+| `ActionName` | `phi-engine/input` | `actions` | `Input.action(name, question)` |
 | `AxisName` | `phi-engine/input` | `axes` | `Input.axis()`, `Input.vector()` |
 | `ScenePath` | `phi-engine/scene` | `scenes` | `Scene.change()` |
 
 ```ts
-import { Input } from "phi-engine/input";
+import { Input, Press } from "phi-engine/input";
 import { Component, Scene, type ScenePath } from "phi-engine/scene";
 
 const TITLE_SCENE: ScenePath = "scenes/title.scn";
@@ -261,8 +274,8 @@ export class Walker extends Component {
 
   override onUpdate(dt: number): void {
     this.transform2d.x += Input.axis("move_x") * this.speed * dt;
-    if (Input.actionJustPressed("pause")) Scene.change(TITLE_SCENE);
-    // Input.actionJustPressed("jmup") is a TypeScript error, because "jmup" is not an ActionName.
+    if (Input.action("pause", Press.WasPressed)) Scene.change(TITLE_SCENE);
+    // Input.action("jmup", Press.WasPressed) is a TypeScript error, because "jmup" is not an ActionName.
   }
 }
 ```
@@ -322,7 +335,7 @@ export class StatusDisplay extends Component {
 
 - The direction actions move the focus to the nearest control in that direction. At the last control, the focus stays. The first press of a direction gives the focus to the first control. On a focused slider or choice, left and right change the value and do not move the focus.
 - A held key or a held stick moves the focus again after 0.4 s, and then each 0.12 s.
-- A tap that goes down and up inside one frame is not lost. In `onUpdate()`, the action is pressed and `Input.actionJustPressed()` is true in that frame, and `Input.actionJustReleased()` is true in the next frame. `onFixedUpdate()` sees the press and the release in two fixed steps (see [Input in Each Phase](#input-in-each-phase)). Thus a quick tap moves the focus and presses a button. In a browser, a gamepad tap must last until the next frame, because the browser reads the gamepads once in each frame.
+- For a tap inside one frame, `onUpdate()` sees `Press.WasPressed` in that frame and `Press.WasReleased` in the next frame. `onFixedUpdate()` sees them in two fixed steps. See [Input in Each Phase](#input-in-each-phase). A quick tap can move the focus or press a button. In a browser, a gamepad tap must last until the next frame. The browser reads the gamepads once in each frame.
 - Tab and Shift+Tab are never UI keys. In a browser they move the focus out of the canvas, so the canvas is not a keyboard trap. The desktop uses the same keys.
 - When the mouse moves over a control, that control gets the focus. A mouse that does not move does not change the focus.
 - While a modal layer is visible, only the controls of the top modal layer can take the focus, and the first one gets it. The scripts do not see the game actions and axes. An action that the player holds while the modal layer is visible stays hidden until the player releases it, so the press that selects Resume does not also act in the game. The UI actions and `pause` stay visible.
