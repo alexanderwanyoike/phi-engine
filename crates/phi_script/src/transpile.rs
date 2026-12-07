@@ -32,9 +32,9 @@ pub fn latest_script_mtime(entry_path: &Path) -> Option<SystemTime> {
     Some(newest)
 }
 
-/// Compiles and bundles a TypeScript (or multi-file JS) entry module into standard CommonJS
-/// (`module.exports.onInit` / `module.exports.onUpdate`) via `bun build --target=browser --format=cjs`.
-/// The bundle starts with a `"use strict"` directive, so all of it runs in strict mode on each target.
+/// Bundles the entry file, TypeScript or JavaScript, and the modules that it imports into one
+/// CommonJS file with `bun build --target=browser --format=cjs`. The bundle starts with a
+/// `"use strict"` directive, so all of it runs in strict mode on each target.
 pub fn bundle_script(entry_path: &Path, style: BundleStyle) -> Result<String, ScriptError> {
     require_bun()?;
     let output = std::process::Command::new("bun")
