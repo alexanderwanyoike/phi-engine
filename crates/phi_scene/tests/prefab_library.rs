@@ -30,3 +30,18 @@ fn a_bad_path_is_distinct_from_a_missing_prefab() {
         "{error}"
     );
 }
+
+#[test]
+fn supplied_prefab_paths_are_normalized_before_lookup() {
+    let document = serde_json::from_str(r#"{"version":4,"root":{"name":"Room"}}"#).unwrap();
+    let library = PrefabLibrary::new(BTreeMap::from([("prefabs//room.pfb".into(), document)]));
+    assert_eq!(
+        library
+            .get("prefabs/room.pfb")
+            .unwrap()
+            .root
+            .name
+            .as_deref(),
+        Some("Room")
+    );
+}
