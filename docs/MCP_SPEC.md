@@ -11,11 +11,12 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. `phi_mcp` expose
 | Tool Name | Purpose |
 | :--- | :--- |
 | `engine_get_state` | Returns frame count, elapsed time, entity count, camera state, the current `PostProcessSettings` and the current `Environment`. |
-| `scene_list_entities` | Lists all entities in the active world with IDs, names, tags, 2D/3D transforms, and sprite/emissive properties. |
+| `scene_list_entities` | Lists all entities in the active world with IDs, names, tags, 2D and 3D transforms, sprite settings and optional physics components. |
 | `scene_spawn_entity` | Spawns a new entity with name, tag, position, scale, rotation, shape (`quad`, `circle`, `ring`, `diamond`, `triangle`), RGBA color, and HDR `emissive` glow intensity. |
 | `scene_update_entity` | Updates transform, color, shape, or emissive intensity of an existing entity live. |
 | `scene_despawn_entity` | Removes an entity, all its descendants and the link from its parent, by ID (`phi_scene::despawn_tree`). |
-| `scene_export_json` | Exports the entire active scene as a clean JSON document. |
+| `scene_export_json` | Exports the active scene as version 4 JSON, including physics data. |
+| `scene_load_file` | Loads a scene file from the project. An invalid physics field gives its JSON path, and the active scene stays as it was. |
 | `render_set_post_process` | Live-tunes `bloom_enabled`, `bloom_threshold`, `bloom_intensity`, `saturation`, `vibrance`, `exposure`, and `contrast`. |
 | `render_set_environment` | Changes the sky, the ambient light and the fog of the 3D scene while the game runs (RPC method `render.environment`, `SceneCommand::SetEnvironment`). The values are `sky_zenith`, `sky_horizon`, `sky_horizon_glow`, `sky_ambient`, `ground_ambient` and `fog_color` (linear RGBA objects such as `{"r": 0.1, "g": 0.1, "b": 0.2, "a": 1.0}`), and `fog_density`. A missing value keeps its setting, and an unknown name is an error. The result gives all the environment. See "Scene Environment" in [RENDERING.md](RENDERING.md#scene-environment). |
 | `render_level` | Gives the active rendering level, adapter name and requested maximum (RPC method `render.level`). An optional `level` of `auto`, `full`, `standard` or `basic` requests a maximum. Another query gives the active level after the device starts. Basic uses the CPU renderer on the desktop and in headless MCP. |
