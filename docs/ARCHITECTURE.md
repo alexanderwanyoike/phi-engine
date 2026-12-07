@@ -42,6 +42,7 @@ Startup (runs once at boot)
 │                  onFixedUpdate, and the netcode  │
 │                  of NetServerPlugin (fixed       │
 │                  timestep, 60 Hz)                │
+│      FixedPostUpdate runs after each fixed step. │
 │  3. Update:      Scripts onUpdate and UI events  │
 │  4. PostUpdate:  End the input frame, the UI     │
 │                  layout and draw list, audio,    │
@@ -55,7 +56,7 @@ After the frame, the host draws the FrameDesc: the Full HDR scene or the Standar
 
 The systems of a stage run in the order that the plugins add them. The project loader adds the plugins in this order: input, interface, scene, audio, scripts, render. The render plugin is last, so the `FrameDesc` has the changes of all the other systems of the frame.
 
-While `Time::paused` is `Some`, a frame runs no `FixedUpdate` and the game time (`Time::elapsed`) does not increase. If a system pauses the game during the fixed steps of a frame, the other steps of that frame do not run. The fixed update time that is left stays for the frames after the pause. Thus a pause does not change the result of the fixed updates. The other stages still run, so menus and the interface work while the game is paused. The value of `paused` gives the `PauseReason`.
+While `Time::paused` is `Some`, the frame starts no fixed steps and `Time::elapsed` does not increase. If a system pauses the game in `FixedUpdate`, `FixedPostUpdate` still finishes that step. The time for later steps stays in the accumulator until the game resumes. The other frame stages still run, so menus and the interface work while the game is paused. The value of `paused` gives the `PauseReason`. `Time::fixed_fraction()` divides the time in the accumulator by the fixed step time.
 
 Because `App::tick(dt)` is completely decoupled from OS windowing, the exact same engine runs in four modes:
 1. **Windowed Desktop Game** (`winit` + `wgpu` + QuickJS + `gilrs` + audio)
