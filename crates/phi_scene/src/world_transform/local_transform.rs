@@ -11,7 +11,7 @@ pub(super) trait LocalTransform: Copy + 'static {
 
     /// The local transform that gives the world transform `global` under `parent`, or under no
     /// parent. This is Bevy's `GlobalTransform::reparented_to`. `None` when `global` or `parent`
-    /// has a scale of zero, because a local transform cannot give it.
+    /// has a scale of zero, or a scale so small that the matrix cannot be inverted.
     fn local_for(global: &Self::Global, parent: Option<&Self::Global>) -> Option<Self>;
 }
 

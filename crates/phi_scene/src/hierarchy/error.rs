@@ -11,7 +11,7 @@ pub enum HierarchyError {
     Cycle { child: u64, parent: u64 },
     #[error(
         "entity {0} cannot keep its world transform, because its world transform or that of the \
-         new parent has a scale of zero"
+         new parent has a scale of zero, or a scale so small that the matrix cannot be inverted"
     )]
     SingularTransform(u64),
 }

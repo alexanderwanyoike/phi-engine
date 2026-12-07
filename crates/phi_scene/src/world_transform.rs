@@ -42,7 +42,7 @@ pub fn world_transform_2d(world: &World, entity: Entity) -> Option<GlobalTransfo
 /// transforms that keep its world transforms. Both world transforms are calculated now, because
 /// a tool or an earlier command can change the world after the last `propagate_transforms`.
 /// The parent's world transform does not depend on the link, because the parent is not in the
-/// tree of `entity`. Nothing changes when a world transform has a scale of zero.
+/// tree of `entity`. Nothing changes when a world transform cannot be inverted.
 pub(crate) fn keep_world_transform(
     world: &mut World,
     entity: Entity,
