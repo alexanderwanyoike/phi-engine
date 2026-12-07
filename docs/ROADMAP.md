@@ -82,6 +82,8 @@ Exit criteria:
 
 ## M3: Pro look (not started)
 
+Full and Standard draw soft sun shadows. Lampwarden turns on moon shadows in the courtyard.
+
 **Goal:** 3D and 2D scenes look better than Godot 4 at the frame budget.
 
 **Proof:** The approved visual target scene and a lit 2D tilemap scene, at the frame budget on the reference machines.
