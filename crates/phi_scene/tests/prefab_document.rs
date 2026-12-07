@@ -98,3 +98,16 @@ fn a_prefab_requires_named_top_level_fields() {
         .expect_err("a prefab document must be an object with a version and a root");
     assert!(error.to_string().contains("object"), "{error}");
 }
+
+#[test]
+fn a_prefab_keeps_the_json_nesting_limit_for_its_children() {
+    let tree = format!("{}{{}}{}", r#"{"children":["#.repeat(80), "]}".repeat(80));
+    let text = format!(r#"{{"version":4,"root":{tree}}}"#);
+    let Err(error) = serde_json::from_str::<PrefabDocument>(&text) else {
+        panic!("the prefab exceeds the JSON nesting limit");
+    };
+    assert!(
+        error.to_string().contains("recursion limit exceeded"),
+        "{error}"
+    );
+}
