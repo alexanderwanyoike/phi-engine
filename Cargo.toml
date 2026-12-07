@@ -25,7 +25,10 @@ rust-version = "1.97.1"
 license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
-glam = { version = "0.29", features = ["serde"] }
+# scalar-math: the SSE2 and NEON code of glam adds the terms of a quaternion product in another
+# order than the scalar code that the web build runs. With scalar-math, the desktop and the browser
+# give the same bits for each world transform.
+glam = { version = "0.29", features = ["serde", "scalar-math"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_path_to_error = "0.1"
