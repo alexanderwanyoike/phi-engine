@@ -21,7 +21,7 @@ export class TurnOnce extends Component {
         t.setEuler(Euler.fromDegrees(a, b, c));
         break;
       case "euler": {
-        const { x, y, z } = t.euler;
+        const { x, y, z } = t.euler();
         t.position = new Vector3(x, y, z);
         break;
       }
