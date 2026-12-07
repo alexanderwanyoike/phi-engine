@@ -59,3 +59,99 @@ fn version_three_loads_with_no_physics_fields() {
         );
     }
 }
+
+#[test]
+fn loading_and_exporting_a_scene_keeps_its_physics_data() {
+    use phi_core::World;
+    use phi_scene::{export_scene, load_scene_into_world};
+
+    let scene: SceneDocument = serde_json::from_value(scene_with(json!({
+        "body": {"kind": "kinematic", "lock_rotation": true},
+        "collider2d": {"shape": {"polygon": {"points": [[0, 0], [1, 0], [0, 1]]}}, "sensor": true, "mask": []},
+        "collider3d": {"shape": {"sphere": {"radius": 0.25}}, "contact_events": true}
+    })))
+    .unwrap();
+    let mut world = World::new();
+    let _ = load_scene_into_world(&mut world, &scene);
+
+    let expected = serde_json::to_value(scene).unwrap();
+    let actual = serde_json::to_value(export_scene(&world)).unwrap();
+    for field in ["body", "collider2d", "collider3d"] {
+        assert_eq!(actual["entities"][0][field], expected["entities"][0][field]);
+    }
+}
+
+#[test]
+fn invalid_physics_data_reports_the_field_in_the_scene() {
+    let transform2d = json!({"position": [0, 0], "rotation": 0, "scale": [1, 1], "z": 0});
+    let transform3d = json!({"position": [0, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]});
+    let cases = [
+        (
+            json!({"body": {"kind": "dynamic"}, "character_body": {}, "collider3d": {}}),
+            "character_body",
+        ),
+        (json!({"character_body": {}}), "character_body"),
+        (
+            json!({"collider3d": {}, "transform2d": transform2d}),
+            "collider3d",
+        ),
+        (
+            json!({"collider2d": {}, "transform3d": transform3d}),
+            "collider2d",
+        ),
+        (
+            json!({"collider3d": {"shape": {"box": {"half_extents": [1, -1, 1]}}}}),
+            "collider3d.shape.box.half_extents[1]",
+        ),
+        (
+            json!({"collider3d": {"shape": {"sphere": {"radius": 0}}}}),
+            "collider3d.shape.sphere.radius",
+        ),
+        (
+            json!({"collider3d": {"shape": {"capsule": {"radius": 0.25, "height": -1}}}}),
+            "collider3d.shape.capsule.height",
+        ),
+        (
+            json!({"collider3d": {"shape": {"cylinder": {"radius": -1, "height": 1}}}}),
+            "collider3d.shape.cylinder.radius",
+        ),
+        (
+            json!({"collider2d": {"shape": {"rectangle": {"half_extents": [0, 1]}}}}),
+            "collider2d.shape.rectangle.half_extents[0]",
+        ),
+        (
+            json!({"collider2d": {"shape": {"circle": {"radius": -1}}}}),
+            "collider2d.shape.circle.radius",
+        ),
+        (
+            json!({"collider2d": {"shape": {"capsule": {"radius": 0.25, "height": 0}}}}),
+            "collider2d.shape.capsule.height",
+        ),
+    ];
+    for (entity, path) in cases {
+        let error = serde_json::from_value::<SceneDocument>(scene_with(entity))
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains(&format!("entities[0].{path}")), "{error}");
+    }
+}
+
+#[test]
+fn polygon_points_must_form_a_convex_area() {
+    for points in [
+        json!([]),
+        json!([[0, 0], [1, 0]]),
+        json!([[0, 0], [1, 0], [2, 0]]),
+        json!([[0, 0], [2, 0], [1, 0.5], [2, 1], [0, 1]]),
+        json!([[0, 0], [2, 1], [0, 1], [2, 0]]),
+    ] {
+        let entity = json!({"collider2d": {"shape": {"polygon": {"points": points}}}});
+        let error = serde_json::from_value::<SceneDocument>(scene_with(entity))
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("entities[0].collider2d.shape.polygon.points"),
+            "{error}"
+        );
+    }
+}
