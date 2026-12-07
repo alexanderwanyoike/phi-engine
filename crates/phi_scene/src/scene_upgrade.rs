@@ -90,8 +90,23 @@ mod tests {
                     serde_json::json!({"half_height": 8.0}),
                     "version {version}, grid enabled {enabled}"
                 );
-                assert_eq!(scene["version"], 3);
+                assert_eq!(scene["version"], 4);
             }
         }
+    }
+
+    #[test]
+    fn the_upgrade_from_version_3_removes_the_id_of_each_entity() {
+        let mut scene = serde_json::json!({
+            "version": 3,
+            "entities": [{ "id": 4, "name": "hero" }, { "id": 9 }]
+        });
+
+        upgrade_scene(&mut scene).expect("upgrade a version 3 scene");
+
+        assert_eq!(
+            scene,
+            serde_json::json!({ "version": 4, "entities": [{ "name": "hero" }, {}] })
+        );
     }
 }
