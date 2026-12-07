@@ -36,7 +36,14 @@
     "shadows": true
   },
   "post_process": {
-    "bloom_enabled": false
+    "bloom_enabled": false,
+    "bloom_threshold": 0.85,
+    "bloom_intensity": 0.55,
+    "bloom_knee": 0.35,
+    "exposure": 1.12,
+    "saturation": 1.28,
+    "vibrance": 0.22,
+    "contrast": 1.06
   },
   "entities": [
     {

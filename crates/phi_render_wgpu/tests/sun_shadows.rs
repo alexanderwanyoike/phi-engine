@@ -4,15 +4,16 @@ use image::RgbaImage;
 use phi_core::World;
 use phi_render::{FrameDesc, RenderLevel, ShadowAtlasSize, ShadowQuality};
 use phi_render_wgpu::HeadlessRenderer;
-use phi_scene::load_scene_from_file;
+use phi_scene::{load_scene_into_world, SceneDocument};
 
 const WIDTH: u32 = 320;
 const HEIGHT: u32 = 192;
 
 fn frame() -> FrameDesc {
     let mut world = World::new();
-    let scene = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/sun-shadow.scn");
-    load_scene_from_file(&mut world, &scene).expect("load the sun shadow scene");
+    let doc: SceneDocument = serde_json::from_str(include_str!("fixtures/sun-shadow.scn"))
+        .expect("load the sun shadow scene");
+    load_scene_into_world(&mut world, &doc);
     FrameDesc::extract(&world)
 }
 

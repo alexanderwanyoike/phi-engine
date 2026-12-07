@@ -325,6 +325,7 @@ fn material_row() -> FrameDesc {
         direction: -Vec3::Z,
         color: Color::WHITE,
         intensity: 0.35,
+        ..Default::default()
     });
     world.insert_resource(Environment {
         sky_ambient: Color::BLACK,
@@ -376,6 +377,7 @@ fn bright_smooth_metal_stays_bright_with_or_without_bloom() {
         direction: -Vec3::Z,
         color: Color::WHITE,
         intensity: 100.0,
+        ..Default::default()
     });
     world.insert_resource(Environment {
         sky_ambient: Color::BLACK,

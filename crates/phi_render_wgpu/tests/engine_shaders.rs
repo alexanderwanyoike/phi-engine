@@ -9,6 +9,7 @@ fn engine_shader_variants_are_valid_wgsl() {
         for shader in [
             "bloom",
             "pbr3d",
+            "sun_shadow_depth",
             "postprocess",
             "sky3d",
             "sprite2d",
