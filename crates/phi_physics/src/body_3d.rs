@@ -20,8 +20,11 @@ impl<'a> BodyInput<'a> {
         {
             return None;
         }
-        let transform = *world.get_component::<Transform3D>(entity)?;
         let collider = world.get_component::<Collider3D>(entity);
+        let transform = world
+            .get_component::<Transform3D>(entity)
+            .copied()
+            .or_else(|| collider.map(|_| Transform3D::default()))?;
         let settings = world.get_component::<Body>(entity);
         let is_character = world.get_component::<CharacterBody>(entity).is_some();
         if collider.is_none() && settings.is_none() && !is_character {
@@ -113,10 +116,8 @@ impl Body3D {
         if !body.is_dynamic() {
             return;
         }
-        if let Some(transform) = world.get_component_mut::<Transform3D>(self.entity) {
-            rapier_math::write_pose(transform, body.position());
-            self.transform = *transform;
-        }
+        rapier_math::write_pose(&mut self.transform, body.position());
+        world.insert_component(self.entity, self.transform);
     }
 }
 

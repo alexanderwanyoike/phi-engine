@@ -106,7 +106,7 @@ A scene load changes the scene revision. Physics starts a new Rapier world when 
 gravity = [0.0, -9.81, 0.0]
 ```
 
-Gravity defaults to the value above. A root with a 3D collider and a transform is fixed by default.
+Gravity defaults to the value above. A root with a 3D collider is fixed by default. With no transform, it starts at the origin.
 The entity scale changes the collision shape. A 3D dynamic body without a collider has unit mass.
 See [ADR 0013](adr/0013-rapier-physics.md) for the Rapier version and the determinism settings.
 
