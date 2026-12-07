@@ -107,6 +107,7 @@ pub struct UpdateEntityArgs {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
 pub struct PostProcessPatch {
     pub tonemap: Option<Tonemap>,
     pub bloom_enabled: Option<bool>,
