@@ -22,7 +22,7 @@ fn a_scene_reads_and_writes_instance_nodes_among_entity_nodes() {
 
 #[test]
 fn a_scene_places_a_prefab_under_a_parent_and_changes_only_its_root() {
-    use phi_core::{Name, Tag, Transform2D, Transform3D, Vec2, Vec3, World};
+    use phi_core::{Name, Quat, Tag, Transform2D, Transform3D, Vec2, Vec3, World};
     use phi_scene::{
         load_scene_into_world, ChildOf, GlobalTransform2D, PrefabInstance, ScriptComponents,
     };
@@ -49,7 +49,7 @@ fn a_scene_places_a_prefab_under_a_parent_and_changes_only_its_root() {
                 "name": "Entrance",
                 "tag": "exit",
                 "transform2d": { "z": 4 },
-                "transform3d": { "scale": [2, 3, 4] },
+                "transform3d": { "rotation": [0, 2, 0, 0], "scale": [2, 3, 4] },
                 "props": { "Door": { "speed": 5 } }
             }, { "name": "Light" }]
         }]
@@ -89,6 +89,7 @@ fn a_scene_places_a_prefab_under_a_parent_and_changes_only_its_root() {
     assert_eq!(global2.z, 5.0);
     let local3 = world.get_component::<Transform3D>(root).unwrap();
     assert_eq!(local3.position, Vec3::new(0.0, 2.0, 0.0));
+    assert_eq!(local3.rotation, Quat::from_xyzw(0.0, 1.0, 0.0, 0.0));
     assert_eq!(local3.scale, Vec3::new(2.0, 3.0, 4.0));
     let props = |entity| &world.get_component::<ScriptComponents>(entity).unwrap().0[0].props;
     assert_eq!(props(root)["speed"], 5);
@@ -99,6 +100,10 @@ fn a_scene_places_a_prefab_under_a_parent_and_changes_only_its_root() {
 #[test]
 fn a_bad_instance_field_reports_its_path_in_the_scene() {
     for (node, field) in [
+        (
+            json!({ "prefab": "prefabs/door.pfb", "transform3d": { "rotation": [0, 0, 0, 0] } }),
+            "transform3d.rotation",
+        ),
         (json!({ "prefab": null }), "prefab"),
         (
             json!({ "prefab": "prefabs/door.pfb", "children": [] }),
