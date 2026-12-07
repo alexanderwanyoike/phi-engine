@@ -5,7 +5,10 @@ use serde_json::Value;
 
 use crate::components::{Camera2D, Camera3D, DirectionalLight, PostProcessSettings};
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
-use crate::{ancestors, despawn_tree, set_parent, EntityNode, Environment, KeepTransform};
+use crate::{
+    ancestors, despawn_tree, propagate_transforms, set_parent, EntityNode, Environment,
+    KeepTransform,
+};
 
 /// A full scene document, as in a `.scn` file. Phi loads it at the start, and RPC can export it
 /// while the game runs.
@@ -81,7 +84,8 @@ pub fn export_scene(world: &World) -> SceneDocument {
 
 /// Clears the existing entities, and puts the cameras, the sun, the environment, the
 /// post-process settings and the trees of entities of a `SceneDocument` into `world`. Gives the
-/// new entities depth-first, each parent before its children.
+/// new entities depth-first, each parent before its children. The entities get their world
+/// transforms, so a capture before the first frame has them.
 pub fn load_scene_into_world(world: &mut World, doc: &SceneDocument) -> Vec<Entity> {
     for root in roots(world) {
         despawn_tree(world, root);
@@ -115,6 +119,7 @@ pub fn load_scene_into_world(world: &mut World, doc: &SceneDocument) -> Vec<Enti
                 .map(|child| (child, Some(entity))),
         );
     }
+    propagate_transforms(world);
     spawned
 }
 
