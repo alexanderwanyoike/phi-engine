@@ -50,3 +50,32 @@ fn each_tick_writes_the_frame_after_the_update_and_the_interface_layout() {
         "the frame is from before the interface layout"
     );
 }
+
+#[test]
+fn removing_a_local_transform_removes_the_sprite_from_the_next_frame() {
+    use phi_scene::{GlobalTransform2D, ScenePlugin};
+
+    let mut app = App::new();
+    app.add_plugin(ScenePlugin).add_plugin(RenderPlugin);
+    let sprite = app.world.spawn();
+    app.world.insert_component(sprite, Transform2D::default());
+    app.world.insert_component(sprite, Sprite2D::default());
+    app.tick(1.0 / 60.0);
+
+    let frame = app.world.get_resource::<FrameDesc>().unwrap();
+    assert_eq!(frame.sprites.len(), 1);
+
+    app.world.remove_component::<Transform2D>(sprite);
+    app.tick(1.0 / 60.0);
+
+    assert!(app
+        .world
+        .get_component::<GlobalTransform2D>(sprite)
+        .is_none());
+    assert!(app
+        .world
+        .get_resource::<FrameDesc>()
+        .unwrap()
+        .sprites
+        .is_empty());
+}
