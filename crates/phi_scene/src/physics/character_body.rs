@@ -15,6 +15,7 @@ pub struct CharacterBody {
 
 impl Default for CharacterBody {
     fn default() -> Self {
+        // The floor angle and snap length use Godot's CharacterBody3D defaults (MIT).
         Self {
             floor_max_angle: std::f32::consts::FRAC_PI_4,
             floor_snap_length: 0.1,

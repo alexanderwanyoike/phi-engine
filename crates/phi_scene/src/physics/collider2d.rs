@@ -13,6 +13,7 @@ pub enum ColliderShape2D {
         #[serde(default = "super::default_radius")]
         radius: f32,
     },
+    // The full height follows Godot's CapsuleShape2D convention (MIT).
     /// A capsule with its long axis along Y. Height includes both rounded ends.
     Capsule { radius: f32, height: f32 },
     /// The vertices of a convex polygon in boundary order.

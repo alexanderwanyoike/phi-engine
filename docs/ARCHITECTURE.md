@@ -85,9 +85,9 @@ The scripts and the scene loader do not use `SceneCommand` for each change:
 
 ## Physics Data (`phi_scene`)
 
-A version 4 scene can give an entity a `body`, a `character_body`, a `collider2d` or a `collider3d`. The loader puts these fields in the world as components, and the export writes them back. A missing field leaves the entity without that component.
+A scene with physics fields must use version 4. It can give an entity a `body`, a `character_body`, a `collider2d` or a `collider3d`. The loader puts these fields in the world as components, and the export writes them back. A missing field leaves the entity without that component.
 
-A character body needs a collider and cannot share an entity with a body. The collider must match the dimension of the transform when the entity has one transform. Shape sizes must be positive and finite. The points of a polygon must follow the boundary of a convex area. Capsule and cylinder heights are full heights.
+A character body needs a collider and cannot share an entity with a body. The collider must match the dimension of the transform when the entity has one transform. Physics values must be finite. Shape sizes must also be positive. The points of a polygon must follow the boundary of a convex area. Capsule and cylinder heights are full heights. A capsule needs a height at least equal to its diameter.
 
 The loader checks each collider's layer list and mask against `CollisionLayerNames`. The default layer is `default`. An empty layer list selects the first layer. An omitted mask selects all layers, and an empty mask selects none. A load error gives the path of the field, such as `entities[0].collider3d.mask[1]`.
 
