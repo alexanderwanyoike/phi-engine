@@ -280,7 +280,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "scene_despawn_entity",
-            "description": "Remove an entity from the live scene by ID.",
+            "description": "Remove an entity and all its descendants from the live scene by ID.",
             "inputSchema": {
                 "type": "object",
                 "required": ["id"],

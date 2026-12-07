@@ -4,8 +4,10 @@ use phi_core::Vec2;
 use serde::{Deserialize, Serialize};
 
 use crate::action_map::{InputBinding, InputMap};
+use crate::button_record::ButtonRecord;
 use crate::button_states::ButtonStates;
 use crate::devices::{GamepadAxis, GamepadButton, KeyCode, MouseButton};
+use crate::fixed_step_input::FixedStepInput;
 use crate::input_device::InputDevice;
 use crate::synthetic_actions::SyntheticActions;
 
@@ -33,6 +35,9 @@ pub struct InputState {
     keys: ButtonStates<KeyCode>,
     mouse_buttons: ButtonStates<MouseButton>,
     mouse_ndc: Vec2,
+    /// The mouse movement since the last frame, which the next frame takes.
+    incoming_mouse_delta: Vec2,
+    mouse_delta: Vec2,
     gamepad_buttons: ButtonStates<GamepadButton>,
     gamepad_axes: HashMap<GamepadAxis, f32>,
     /// gilrs reads the gamepads also while the window has no focus, and such a window must
@@ -50,6 +55,8 @@ pub struct InputState {
     /// Actions and axes that read as released until the player releases them.
     held_back_actions: HashSet<String>,
     held_back_axes: HashSet<String>,
+
+    fixed_steps: FixedStepInput,
 }
 
 impl InputState {
@@ -82,6 +89,14 @@ impl InputState {
             self.last_device = InputDevice::Mouse;
         }
         self.mouse_ndc = ndc;
+    }
+
+    /// Adds the movement of the mouse device, in pixels with +y down. A window without the
+    /// focus gets no device movement.
+    pub fn add_mouse_motion(&mut self, delta: Vec2) {
+        if !self.unfocused {
+            self.add_synthetic_mouse_motion(delta);
+        }
     }
 
     /// Without the focus, the window gets no key or button release, so this releases all
@@ -128,6 +143,16 @@ impl InputState {
             .insert(name.into(), value.clamp(-1.0, 1.0));
     }
 
+    /// Adds mouse movement from a replay or a test, in pixels with +y down. The movement counts
+    /// also without the focus, so that an agent can move the camera of a game in a background
+    /// window.
+    pub fn add_synthetic_mouse_motion(&mut self, delta: Vec2) {
+        if delta != Vec2::ZERO {
+            self.last_device = InputDevice::Mouse;
+        }
+        self.incoming_mouse_delta += delta;
+    }
+
     /// Removes all synthetic overrides at once, also the changes that wait for the next frames.
     pub fn clear_synthetic(&mut self) {
         self.synthetic_actions.clear();
@@ -162,6 +187,11 @@ impl InputState {
 
     pub fn mouse_ndc(&self) -> Vec2 {
         self.mouse_ndc
+    }
+
+    /// The mouse movement of this frame, in pixels with +y down.
+    pub fn mouse_delta(&self) -> Vec2 {
+        self.mouse_delta
     }
 
     pub fn gamepad_axis(&self, axis: GamepadAxis) -> f32 {
@@ -212,8 +242,11 @@ impl InputState {
     }
 
     /// Evaluates all mapped actions and axes from current hardware & synthetic state.
-    /// Must be called once per frame during `Stage::PreUpdate`.
+    /// Must be called once per frame during `Stage::PreUpdate`, for a frame that starts while
+    /// the game runs.
     pub fn evaluate_frame(&mut self) {
+        self.fixed_steps.start_frame();
+        self.mouse_delta = std::mem::take(&mut self.incoming_mouse_delta);
         self.actions_prev = self.actions_curr.clone();
         self.actions_curr.clear();
 
@@ -266,8 +299,11 @@ impl InputState {
 
     /// Hides each action and axis of this frame that the player holds, except the named
     /// actions. A hidden action reads as released until the player releases it, so the press
-    /// that closes a menu does not also act in the game. Call it after `evaluate_frame`.
+    /// that closes a menu does not also act in the game. It also drops the mouse movement of
+    /// this frame and of the fixed steps. Call it after `evaluate_frame`.
     pub fn hold_back_actions(&mut self, except: &[&str]) {
+        self.mouse_delta = Vec2::ZERO;
+        self.fixed_steps.hold_back_mouse();
         let held = |name: &str| !except.contains(&name);
         hold_back(
             &mut self.held_back_actions,
@@ -278,13 +314,64 @@ impl InputState {
         hold_back(&mut self.held_back_axes, &mut self.axes_curr, 0.0, |_| true);
     }
 
+    /// Evaluates the frame as `evaluate_frame` does, for a frame that starts while the game is
+    /// paused. The frame has no mouse movement, and no fixed step gets the action and key levels
+    /// of this frame.
+    pub fn evaluate_paused_frame(&mut self) {
+        self.evaluate_frame();
+        self.mouse_delta = Vec2::ZERO;
+        self.fixed_steps.skip_frame();
+    }
+
     /// Keeps this frame as the last frame, and shows the next waiting change of each button.
-    /// Call it at the end of each frame (`PostUpdate`).
+    /// Call it at the end of each frame (`PostUpdate`). If the frame had no fixed step, the
+    /// next fixed step gets the action and key levels of this frame, unless the frame started
+    /// paused.
     pub fn end_frame(&mut self) {
-        self.keys.end_frame();
-        self.mouse_buttons.end_frame();
-        self.gamepad_buttons.end_frame();
+        self.collect_frame_levels();
+        self.keys.end_update();
+        self.mouse_buttons.end_update();
+        self.gamepad_buttons.end_update();
         self.synthetic_actions.end_frame();
+    }
+
+    // --- Fixed steps ---
+
+    /// Starts a fixed step. The first fixed step of a frame takes the action and key levels of
+    /// the frame, and all the mouse movement that no step took yet. Each fixed step shows at
+    /// most one change of a button, and records the step of each press and release that it
+    /// shows. Call it at the start of each fixed step (`FixedUpdate`), before the systems that
+    /// read the input.
+    pub fn begin_fixed_step(&mut self) {
+        self.collect_frame_levels();
+        self.fixed_steps.begin();
+    }
+
+    /// The number of the last fixed step. The first fixed step is 1.
+    pub fn step(&self) -> u64 {
+        self.fixed_steps.step()
+    }
+
+    /// The facts of an action in the last fixed step. They are for the fixed step view of the
+    /// input snapshot, so that `onFixedUpdate` sees each press and release once.
+    pub fn step_action(&self, action: &str) -> ButtonRecord {
+        self.fixed_steps.action(action)
+    }
+
+    /// The facts of a key in the last fixed step. They are for the fixed step view of the input
+    /// snapshot, so that `onFixedUpdate` sees each press and release once.
+    pub fn step_key(&self, key: KeyCode) -> ButtonRecord {
+        self.fixed_steps.key(key)
+    }
+
+    /// The mouse movement of the last fixed step, in pixels with +y down.
+    pub fn step_mouse_delta(&self) -> Vec2 {
+        self.fixed_steps.mouse_delta()
+    }
+
+    fn collect_frame_levels(&mut self) {
+        self.fixed_steps
+            .collect(&self.actions_curr, self.keys.down(), self.mouse_delta);
     }
 
     pub fn snapshot(&self) -> InputSnapshot {

@@ -12,7 +12,7 @@ export class Sprite2D {
   public visible: boolean;
 
   constructor(init?: { color?: Color; emissive?: number; shape?: Shape2D; visible?: boolean }) {
-    this.color = init?.color ? init.color.clone() : Color.WHITE.clone();
+    this.color = init?.color ? init.color.clone() : Color.White.clone();
     this.emissive = init?.emissive ?? 1.0;
     this.shape = init?.shape ?? 'quad';
     this.visible = init?.visible ?? true;

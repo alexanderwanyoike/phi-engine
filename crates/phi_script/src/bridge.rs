@@ -6,8 +6,9 @@ use phi_core::{
 };
 use phi_input::InputSnapshot;
 use phi_scene::{
-    apply_scene_command, Camera2D, Camera3D, Material3D, Mesh3D, MeshShape3D, PointLight,
-    PostProcessPatch, SceneCommand, SceneLibrary, ScriptComponents, Shape2D, SpotLight, Sprite2D,
+    apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D, Material3D, Mesh3D,
+    MeshShape3D, PointLight, PostProcessPatch, SceneCommand, SceneLibrary, ScriptComponents,
+    Shape2D, SpotLight, Sprite2D,
 };
 use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
 use serde::{Deserialize, Serialize};
@@ -429,9 +430,13 @@ pub fn apply_runtime_commands(
                 }
             }
             RuntimeCommand::Despawn { id } => {
-                if let Some(entity) = js_to_world.remove(&id) {
-                    world_to_js.remove(&entity);
-                    world.despawn(entity);
+                if let Some(&entity) = js_to_world.get(&id) {
+                    for removed in descendants(world, entity).into_iter().chain([entity]) {
+                        if let Some(removed_id) = world_to_js.remove(&removed) {
+                            js_to_world.remove(&removed_id);
+                        }
+                    }
+                    despawn_tree(world, entity);
                 }
             }
             RuntimeCommand::SetCamera2d { x, y, half_height } => {
@@ -594,6 +599,30 @@ fn apply_entity_components(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use phi_scene::{set_parent, KeepTransform};
+
+    #[test]
+    fn a_despawn_forgets_the_script_ids_of_the_removed_tree() {
+        let mut world = World::new();
+        let [root, child, grandchild] = [world.spawn(), world.spawn(), world.spawn()];
+        set_parent(&mut world, child, Some(root), KeepTransform::Local).unwrap();
+        set_parent(&mut world, grandchild, Some(child), KeepTransform::Local).unwrap();
+        let mut js_to_world = HashMap::from([(1, root), (2, child), (3, grandchild)]);
+        let mut world_to_js = HashMap::from([(root, 1), (child, 2), (grandchild, 3)]);
+
+        let errors = apply_runtime_commands(
+            &mut world,
+            &mut js_to_world,
+            &mut world_to_js,
+            &mut Vec::new(),
+            &mut ScriptUi::default(),
+            vec![RuntimeCommand::Despawn { id: 1 }],
+        );
+
+        assert!(errors.is_empty());
+        assert!(js_to_world.is_empty());
+        assert!(world_to_js.is_empty());
+    }
 
     #[test]
     fn each_entity_is_sent_in_full_until_the_scripts_accept_it() {

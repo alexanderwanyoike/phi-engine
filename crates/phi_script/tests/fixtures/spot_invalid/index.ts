@@ -23,7 +23,7 @@ class InvalidSpot extends Component {
     const light = this.spotLight;
     if (!light) throw new Error('A spot light must reach the script');
     const options = {
-      color: Color.WHITE,
+      color: Color.White,
       intensity: 1,
       range: 3,
       innerAngle: 0.25,

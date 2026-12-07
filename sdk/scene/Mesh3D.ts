@@ -27,7 +27,7 @@ export class Mesh3D {
     visible?: boolean;
   }) {
     this.shape = init?.shape ?? 'cube';
-    this.albedo = init?.albedo ? init.albedo.clone() : Color.WHITE.clone();
+    this.albedo = init?.albedo ? init.albedo.clone() : Color.White.clone();
     this.metallic = init?.metallic ?? 0.2;
     this.roughness = init?.roughness ?? 0.4;
     this.emissive = init?.emissive ? init.emissive.clone() : this.albedo.clone();

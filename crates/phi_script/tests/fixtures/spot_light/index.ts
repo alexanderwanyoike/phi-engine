@@ -15,7 +15,7 @@ class SpotChanger extends Component {
       name: 'New lamp',
       transform3d: { y: 3, rotX: -Math.PI / 2 },
       spotLight: {
-        color: Color.WHITE,
+        color: Color.White,
         intensity: 8,
         range: 6,
         innerAngle: 0.25,

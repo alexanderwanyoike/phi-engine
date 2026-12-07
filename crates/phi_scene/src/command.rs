@@ -7,7 +7,8 @@ use crate::components::{
     Sprite2D,
 };
 use crate::{
-    spot_light_command, Environment, EnvironmentPatch, SetSpotLightArgs, SpawnSpotLightArgs,
+    despawn_tree, spot_light_command, Environment, EnvironmentPatch, SetSpotLightArgs,
+    SpawnSpotLightArgs,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -319,7 +320,7 @@ pub fn apply_scene_command(
         }
         SceneCommand::DespawnEntity { id } => {
             let entity = Entity::from_u64(id);
-            if !world.despawn(entity) {
+            if !despawn_tree(world, entity) {
                 return Err(SceneError::EntityNotFound(id));
             }
             Ok(SceneCommandResult::Despawned { id })
