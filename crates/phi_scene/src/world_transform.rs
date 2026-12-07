@@ -38,6 +38,14 @@ pub fn world_transform_2d(world: &World, entity: Entity) -> Option<GlobalTransfo
     world_transform_now::<Transform2D>(world, entity)
 }
 
+/// Reports whether a local scale collapses the area of the 2D world transform.
+pub fn has_zero_scale_in_2d_chain(world: &World, entity: Entity) -> bool {
+    std::iter::once(entity)
+        .chain(ancestors(world, entity))
+        .map_while(|entity| world.get_component::<Transform2D>(entity))
+        .any(|local| local.scale.x == 0.0 || local.scale.y == 0.0)
+}
+
 /// Runs `link`, which gives `entity` the parent `parent`, then gives `entity` the local
 /// transforms that keep its world transforms. Both world transforms are calculated now, because
 /// a tool or an earlier command can change the world after the last `propagate_transforms`.

@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use phi_core::{Entity, Mat4, Time, Transform2D, Transform3D, Vec2, Vec3, World};
 use phi_scene::{
-    ancestors, world_transform_2d, world_transform_3d, Camera2D, Camera3D, DirectionalLight,
-    Environment, GlobalTransform2D, GlobalTransform3D, Mesh3D, PointLight, PostProcessSettings,
-    SpotLight, Sprite2D,
+    ancestors, has_zero_scale_in_2d_chain, world_transform_2d, world_transform_3d, Camera2D,
+    Camera3D, DirectionalLight, Environment, GlobalTransform2D, GlobalTransform3D, Mesh3D,
+    PointLight, PostProcessSettings, SpotLight, Sprite2D,
 };
 use phi_ui::{UiDrawList, UiFonts, UiLayout, UiViewport};
 
@@ -147,7 +147,7 @@ fn sprites(world: &World, transform: TransformLookup<GlobalTransform2D>) -> Vec<
             Some((
                 entity.to_u64(),
                 SpriteDesc {
-                    transform: sprite_transform(global),
+                    transform: sprite_transform(world, entity, global),
                     shape: sprite.shape,
                     color: sprite.color,
                     emissive: sprite.emissive,
@@ -165,11 +165,13 @@ fn sprites(world: &World, transform: TransformLookup<GlobalTransform2D>) -> Vec<
     sprites.into_iter().map(|(_, sprite)| sprite).collect()
 }
 
-fn sprite_transform(GlobalTransform2D { affine, z }: GlobalTransform2D) -> Transform2D {
-    let (x, y) = (affine.matrix2.x_axis, affine.matrix2.y_axis);
-    // Rounding can make the determinant of parallel columns slightly nonzero.
-    let roundoff = ((x.x * y.y).abs() + (x.y * y.x).abs()) * (4.0 * f32::EPSILON);
-    let (scale, rotation, position) = if affine.matrix2.determinant().abs() <= roundoff {
+fn sprite_transform(world: &World, entity: Entity, global: GlobalTransform2D) -> Transform2D {
+    let GlobalTransform2D { affine, z } = global;
+    // Matrix products can leave a nonzero determinant after a local scale collapses the area.
+    let collapsed =
+        affine.matrix2.determinant() == 0.0 || has_zero_scale_in_2d_chain(world, entity);
+    let (scale, rotation, position) = if collapsed {
+        let (x, y) = (affine.matrix2.x_axis, affine.matrix2.y_axis);
         let (scale, rotation) = if y == Vec2::ZERO {
             (Vec2::new(x.length(), 0.0), x.to_angle())
         } else {
