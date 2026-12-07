@@ -99,7 +99,8 @@ impl<'de> Deserialize<'de> for SceneDocument {
     /// the upgrade of an older scene. A `Value` has no lines, so an error gives the path of the
     /// value in the scene in place of the line.
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let mut scene = Value::deserialize(deserializer)?;
+        let mut scene: Value =
+            serde_path_to_error::deserialize(deserializer).map_err(D::Error::custom)?;
         upgrade_scene(&mut scene).map_err(D::Error::custom)?;
         let mut track = serde_path_to_error::Track::new();
         let document = Self::deserialize(serde_path_to_error::Deserializer::new(scene, &mut track))
