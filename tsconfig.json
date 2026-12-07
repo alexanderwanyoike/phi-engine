@@ -9,5 +9,5 @@
     "noImplicitReturns": true,
     "noEmit": true
   },
-  "include": ["sdk/**/*.ts", "examples/*/scripts/**/*.ts"]
+  "include": ["sdk/**/*.ts"]
 }

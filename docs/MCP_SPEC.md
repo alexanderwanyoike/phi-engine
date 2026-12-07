@@ -14,7 +14,7 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. `phi_mcp` expose
 | `scene_list_entities` | Lists all entities in the active world with IDs, names, tags, 2D/3D transforms, and sprite/emissive properties. |
 | `scene_spawn_entity` | Spawns a new entity with name, tag, position, scale, rotation, shape (`quad`, `circle`, `ring`, `diamond`, `triangle`), RGBA color, and HDR `emissive` glow intensity. |
 | `scene_update_entity` | Updates transform, color, shape, or emissive intensity of an existing entity live. |
-| `scene_despawn_entity` | Removes an entity from the world by ID. |
+| `scene_despawn_entity` | Removes an entity, all its descendants and the link from its parent, by ID (`phi_scene::despawn_tree`). |
 | `scene_export_json` | Exports the entire active scene as a clean JSON document. |
 | `scene_load_file` | Loads a scene file of the project into the world (RPC method `scene.load`). `path` is a relative path in the project, without `..`, to a `.scn` file. A path with another extension is an error. For a `.scene.json` path, the error tells you to rename the file to `.scn`. |
 | `render_set_post_process` | Live-tunes `bloom_enabled`, `bloom_threshold`, `bloom_intensity`, `saturation`, `vibrance`, `exposure`, and `contrast`. |

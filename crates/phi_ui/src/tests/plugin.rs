@@ -1,4 +1,8 @@
-use phi_core::App;
+use std::cell::Cell;
+use std::rc::Rc;
+
+use phi_core::{App, Stage, Vec2};
+use phi_input::{GamepadBackend, InputPlugin, InputState};
 
 use super::support::{bar, child, layer};
 use crate::{
@@ -84,4 +88,40 @@ fn the_plugin_binds_the_ui_actions_also_when_the_input_comes_after_it() {
     for action in crate::UiAction::names() {
         assert!(input.map.actions.contains_key(action), "{action}");
     }
+}
+
+#[test]
+fn a_modal_layer_hides_the_mouse_movement_before_the_first_fixed_step_of_the_frame() {
+    let mut app = App::new();
+    app.add_plugin(InputPlugin::default()).add_plugin(UiPlugin);
+    app.world.remove_resource::<GamepadBackend>();
+    let step_movement = Rc::new(Cell::new(None));
+    let seen = Rc::clone(&step_movement);
+    app.add_system(Stage::FixedUpdate, move |world| {
+        seen.set(
+            world
+                .get_resource::<InputState>()
+                .map(InputState::step_mouse_delta),
+        );
+    });
+    app.world
+        .get_resource_mut::<UiTree>()
+        .unwrap()
+        .insert(
+            ElementId(1),
+            layer(LayerProps {
+                modal: true,
+                ..LayerProps::default()
+            }),
+        )
+        .expect("the layer is valid");
+    app.tick(1.0 / 60.0);
+
+    app.world
+        .get_resource_mut::<InputState>()
+        .unwrap()
+        .add_mouse_motion(Vec2::new(5.0, 0.0));
+    step_movement.set(None);
+    app.tick(1.0 / 60.0);
+    assert_eq!(step_movement.get(), Some(Vec2::ZERO));
 }
