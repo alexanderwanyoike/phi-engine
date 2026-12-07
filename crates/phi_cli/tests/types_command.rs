@@ -2,7 +2,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 
 const NAMES_FILE: &str = "phi-names.d.ts";
 const OUT_OF_DATE: &str = "phi-names.d.ts is out of date. Run phi types and commit the file.";
@@ -140,6 +140,25 @@ fn a_javascript_project_gets_no_names_file() {
         );
     }
     assert!(!project.join(NAMES_FILE).exists());
+}
+
+#[test]
+fn a_names_error_with_a_relative_project_path_warns_once() {
+    let project = project("relative_names_error");
+    fs::create_dir(project.join(NAMES_FILE)).expect("a directory at the names file path");
+    let output = Command::new(env!("CARGO_BIN_EXE_phi"))
+        .args(["run", ".", "--mcp", "--level", "basic"])
+        .current_dir(&project)
+        .stdin(Stdio::null())
+        .output()
+        .expect("phi starts the game");
+    let stderr = text(&output.stderr);
+    assert_eq!(output.status.code(), Some(0), "{stderr}");
+    assert_eq!(
+        stderr.matches("Could not write phi-names.d.ts").count(),
+        1,
+        "{stderr}"
+    );
 }
 
 #[test]
