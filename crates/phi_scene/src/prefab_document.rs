@@ -3,9 +3,8 @@ use std::{convert::Infallible, fmt};
 use serde::de::{value::MapAccessDeserializer, Error as _, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::value::RawValue;
-use serde_json::Value;
+use serde_path_to_error::{Path, Segment};
 
-use crate::scene_node::read_at;
 use crate::scene_upgrade::SCENE_VERSION;
 use crate::{EntityNode, SceneNode};
 
@@ -68,16 +67,17 @@ impl<'de> Deserialize<'de> for PrefabDocument {
         }
         // One typed parse keeps the depth limit and reports duplicate fields in the tree.
         let mut json = serde_json::Deserializer::from_str(root.get());
-        let root: PrefabEntity = read_at(&mut json, "root").map_err(|error| {
-            if let Some(path) = serde_json::from_str(root.get())
-                .ok()
-                .and_then(|value| prefab_reference_path(&value))
-            {
+        let root: PrefabEntity = serde_path_to_error::deserialize(&mut json).map_err(|error| {
+            let path = error.path();
+            if is_prefab_reference(path) {
                 return D::Error::custom(format!(
-                    "{path}: Prefabs inside prefabs are not in this version"
+                    "root.{path}: Prefabs inside prefabs are not in this version"
                 ));
             }
-            D::Error::custom(error)
+            if path.iter().len() == 0 {
+                return D::Error::custom(format!("root: {}", error.inner()));
+            }
+            D::Error::custom(format!("root.{error}"))
         })?;
         Ok(Self {
             version,
@@ -86,23 +86,17 @@ impl<'de> Deserialize<'de> for PrefabDocument {
     }
 }
 
-fn prefab_reference_path(root: &Value) -> Option<String> {
-    let mut nodes = vec![(root, "root".to_owned())];
-    while let Some((node, path)) = nodes.pop() {
-        if node.get("prefab").is_some() {
-            return Some(format!("{path}.prefab"));
+fn is_prefab_reference(path: &Path) -> bool {
+    let mut parts = path.iter();
+    while let Some(Segment::Map { key }) = parts.next() {
+        if key == "prefab" {
+            return parts.next().is_none();
         }
-        if let Some(children) = node.get("children").and_then(Value::as_array) {
-            nodes.extend(
-                children
-                    .iter()
-                    .enumerate()
-                    .rev()
-                    .map(|(index, child)| (child, format!("{path}.children[{index}]"))),
-            );
+        if key != "children" || !matches!(parts.next(), Some(Segment::Seq { .. })) {
+            return false;
         }
     }
-    None
+    false
 }
 
 /// An entity in depth-first order and the index of its parent in the same list.
