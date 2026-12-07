@@ -1,13 +1,6 @@
 import type { EngineOutputBus } from '../runtime/EngineOutputBus';
 
-export type Tonemap = 'aces' | 'pbr_neutral' | 'tony_mc_mapface';
-
-export interface PostProcessPatch {
-  bloomIntensity?: number;
-  saturation?: number;
-  exposure?: number;
-  tonemap?: Tonemap;
-}
+import type { PostProcessPatch } from './PostProcessPatch';
 
 export class PostProcessService {
   private bus: EngineOutputBus | null = null;

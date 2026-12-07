@@ -16,7 +16,7 @@ import { Audio } from '../audio/Audio';
 import { Camera } from '../render/Camera';
 import { Input } from '../input/Input';
 import { PostProcess } from '../render/PostProcess';
-import type { PostProcessPatch } from '../render/PostProcessService';
+import type { PostProcessPatch } from '../render/PostProcessPatch';
 import { Game } from '../game/Game';
 import { Scene } from '../scene/Scene';
 import type { PauseReason } from '../game/PauseReason';

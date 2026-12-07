@@ -1,5 +1,5 @@
 import type { SoundName } from '../audio/SoundName';
-import type { PostProcessPatch } from '../render/PostProcessService';
+import type { PostProcessPatch } from '../render/PostProcessPatch';
 
 export interface EngineOutputBus {
   playSound(sound: SoundName): void;
