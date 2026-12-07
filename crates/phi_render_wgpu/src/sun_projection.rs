@@ -10,6 +10,11 @@ pub(crate) struct SunProjection {
 }
 
 impl SunProjection {
+    pub(crate) fn normal_offset(self, normal_bias: f32) -> f32 {
+        // Bevy 0.18.1 uses the longest distance across a texel (MIT or Apache-2.0).
+        normal_bias * self.texel_size * std::f32::consts::SQRT_2
+    }
+
     pub(crate) fn fit(
         frame: &FrameDesc,
         aspect: f32,
