@@ -167,22 +167,27 @@ fn sprites(world: &World, transform: TransformLookup<GlobalTransform2D>) -> Vec<
 
 fn sprite_transform(world: &World, entity: Entity, global: GlobalTransform2D) -> Transform2D {
     let GlobalTransform2D { affine, z } = global;
+    let (x, y) = (affine.matrix2.x_axis, affine.matrix2.y_axis);
+    // A finite f32 axis can overflow or underflow when squared at the same precision.
+    let (wide_x, wide_y) = (x.as_dvec2(), y.as_dvec2());
+    let determinant = wide_x.perp_dot(wide_y);
     // Matrix products can leave a nonzero determinant after a local scale collapses the area.
-    let collapsed =
-        affine.matrix2.determinant() == 0.0 || has_zero_scale_in_2d_chain(world, entity);
-    let (scale, rotation, position) = if collapsed {
-        let (x, y) = (affine.matrix2.x_axis, affine.matrix2.y_axis);
-        let (scale, rotation) = if y == Vec2::ZERO {
-            (Vec2::new(x.length(), 0.0), x.to_angle())
-        } else {
-            (Vec2::new(0.0, y.length()), Vec2::new(y.y, -y.x).to_angle())
-        };
-        (scale, rotation, affine.translation)
+    let collapsed = determinant == 0.0 || has_zero_scale_in_2d_chain(world, entity);
+    let (scale, rotation) = if y == Vec2::ZERO {
+        (Vec2::new(wide_x.length() as f32, 0.0), x.to_angle())
     } else {
-        affine.to_scale_angle_translation()
+        let scale_x = if collapsed {
+            0.0
+        } else {
+            (wide_x.length() * determinant.signum()) as f32
+        };
+        (
+            Vec2::new(scale_x, wide_y.length() as f32),
+            Vec2::new(y.y, -y.x).to_angle(),
+        )
     };
     Transform2D {
-        position,
+        position: affine.translation,
         rotation,
         scale,
         z,
