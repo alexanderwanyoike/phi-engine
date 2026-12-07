@@ -237,3 +237,32 @@ fn a_scene_refuses_layer_names_that_the_world_does_not_have() {
         ["props"]
     );
 }
+
+#[test]
+fn physics_values_must_fit_in_finite_floats() {
+    let overflow = 1e39;
+    let cases = [
+        (
+            json!({"body": {"gravity_scale": overflow}}),
+            "body.gravity_scale",
+        ),
+        (
+            json!({"collider2d": {"offset": [0, overflow]}}),
+            "collider2d.offset[1]",
+        ),
+        (
+            json!({"collider3d": {"density": overflow}}),
+            "collider3d.density",
+        ),
+        (
+            json!({"character_body": {"safe_margin": overflow}, "collider3d": {}}),
+            "character_body.safe_margin",
+        ),
+    ];
+    for (entity, path) in cases {
+        let error = serde_json::from_value::<SceneDocument>(scene_with(entity))
+            .expect_err("physics data must have finite values")
+            .to_string();
+        assert!(error.contains(&format!("entities[0].{path}")), "{error}");
+    }
+}
