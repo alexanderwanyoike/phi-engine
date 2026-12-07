@@ -9,6 +9,15 @@ export interface SpotLightOptions {
   shadows?: boolean;
 }
 
+function checkAngle(call: string, value: number, min: number, max: number): void {
+  if (!Number.isFinite(value) || value < min || value > max) {
+    const upper = max === Math.PI / 2 ? 'pi/2' : max;
+    throw new RangeError(
+      `${call} needs an angle from ${min} to ${upper} radians, such as ${min}. It got ${value}.`,
+    );
+  }
+}
+
 /** A light pointing along its local negative Z axis. The cone half-angles are finite radians with 0 <= innerAngle <= outerAngle <= pi/2. A wrong angle throws a RangeError. */
 export class SpotLight {
   public color: Color;
@@ -55,14 +64,5 @@ export class SpotLight {
   set outerAngle(value: number) {
     checkAngle('SpotLight.outerAngle', value, this.inner, Math.PI / 2);
     this.outer = value;
-  }
-}
-
-function checkAngle(call: string, value: number, min: number, max: number): void {
-  if (!Number.isFinite(value) || value < min || value > max) {
-    const upper = max === Math.PI / 2 ? 'pi/2' : max;
-    throw new RangeError(
-      `${call} needs an angle from ${min} to ${upper} radians, such as ${min}. It got ${value}.`,
-    );
   }
 }
