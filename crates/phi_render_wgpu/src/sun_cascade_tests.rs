@@ -29,7 +29,9 @@ fn the_sun_projection_stays_on_its_texels_when_the_camera_moves() {
     let fit = |frame: &FrameDesc| SunProjection::fit(frame, 1.0, 0.1..10.0, 1024).unwrap();
     let first = fit(&frame);
     let uv = |projection: SunProjection| {
-        let clip = projection.clip_from_world.project_point3(Vec3::new(1.0, 1.0, -4.0));
+        let clip = projection
+            .clip_from_world
+            .project_point3(Vec3::new(1.0, 1.0, -4.0));
         Vec2::new(clip.x, clip.y)
     };
 
