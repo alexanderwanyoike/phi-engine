@@ -91,7 +91,7 @@ mod tests {
     const GAME: &str = r#"
 [project]
 name = "Game"
-entry_scene = "scenes/main.json"
+entry_scene = "scenes/main.scn"
 
 [input.actions]
 jump = [{ device = "key", code = "Space" }]
@@ -104,7 +104,7 @@ negative = [{ device = "key", code = "A" }]
 
     #[test]
     fn the_file_lists_each_kind_of_name_in_sorted_order() {
-        let text = names(GAME, &["scenes/title.json", "scenes/main.json"]);
+        let text = names(GAME, &["scenes/title.scn", "scenes/main.scn"]);
         assert_eq!(
             text,
             r#"// Made by phi from phi.toml and the scene files. Do not change it by hand.
@@ -126,8 +126,8 @@ declare module "phi-engine/game" {
     axes:
       | "move_x";
     scenes:
-      | "scenes/main.json"
-      | "scenes/title.json";
+      | "scenes/main.scn"
+      | "scenes/title.scn";
   }
 }
 "#
@@ -165,9 +165,9 @@ declare module "phi-engine/game" {
     #[test]
     fn the_same_project_always_gives_the_same_text() {
         // phi.toml keeps the actions in a HashMap, so each parse can give another order.
-        let first = names(GAME, &["scenes/main.json"]);
+        let first = names(GAME, &["scenes/main.scn"]);
         for _ in 0..8 {
-            assert_eq!(names(GAME, &["scenes/main.json"]), first);
+            assert_eq!(names(GAME, &["scenes/main.scn"]), first);
         }
     }
 }
