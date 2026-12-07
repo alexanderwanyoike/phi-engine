@@ -2,7 +2,7 @@ use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
 use serde::{Deserialize, Serialize};
 
 use crate::components::{Mesh3D, PointLight, ScriptAttachment, ScriptComponents, Sprite2D};
-use crate::Children;
+use crate::{Children, SpotLight};
 
 /// One entity of a scene file, with its children nested in their order.
 ///
@@ -25,6 +25,8 @@ pub struct EntityNode {
     pub mesh3d: Option<Mesh3D>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub point_light: Option<PointLight>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spot_light: Option<SpotLight>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scripts: Vec<ScriptAttachment>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -57,6 +59,7 @@ impl EntityNode {
             transform3d: world.get_component::<Transform3D>(entity).copied(),
             mesh3d: world.get_component::<Mesh3D>(entity).copied(),
             point_light: world.get_component::<PointLight>(entity).copied(),
+            spot_light: world.get_component::<SpotLight>(entity).copied(),
             scripts: world
                 .get_component::<ScriptComponents>(entity)
                 .map(|s| s.0.clone())
@@ -87,6 +90,9 @@ impl EntityNode {
         }
         if let Some(light) = self.point_light {
             world.insert_component(entity, light);
+        }
+        if let Some(light) = self.spot_light {
+            world.insert_component(entity, light.normalized());
         }
         if !self.scripts.is_empty() {
             world.insert_component(entity, ScriptComponents(self.scripts.clone()));
