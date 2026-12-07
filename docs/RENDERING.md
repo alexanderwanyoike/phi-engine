@@ -246,9 +246,9 @@ Version 4 puts trees of entities in scene files. An entity can hold `children`, 
 
 `load_scene_into_world` makes each root in file order, then its children depth-first, and links each child with `set_parent`. `scene.export` writes each root in world order, with its children nested in `Children` order.
 
-### Scene File Version 5
+### Scene File Version 6
 
-Version 5 adds `post_process.tonemap`. The upgrade gives older scenes ACES when they do not state a tone map, so there is no change to their look. `scene.export` writes version 5. A scene with a version that is later than 5 is an error.
+Version 6 adds `post_process.tonemap`. The upgrade gives older scenes ACES when they do not state a tone map, so there is no change to their look. `scene.export` writes version 6. A scene with a version that is later than 6 is an error.
 
 ## Interface Pass
 
