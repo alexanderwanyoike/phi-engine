@@ -50,12 +50,11 @@ fn app() -> App {
     app
 }
 
-fn start(component: &str) -> App {
+fn start(component: &str, props: serde_json::Value) -> App {
     let mut app = app();
     let entity = app.world.spawn();
     app.world.insert_component(entity, Transform3D::default());
-    app.world
-        .insert_component(entity, script(component, json!({})));
+    app.world.insert_component(entity, script(component, props));
     app
 }
 
@@ -258,7 +257,7 @@ fn an_axis_and_an_angle_give_the_glam_quaternion() {
 
 #[test]
 fn an_axis_with_no_length_throws() {
-    let mut app = start("ZeroAxis");
+    let mut app = start("ZeroAxis", json!({}));
     app.step_frames(1, 1.0 / 60.0);
     let error = last_error(&app).expect("the script did not throw");
     assert!(
@@ -267,6 +266,33 @@ fn an_axis_with_no_length_throws() {
         ),
         "the script gave another error: {error}"
     );
+}
+
+#[test]
+fn a_number_that_is_not_finite_throws_at_the_call() {
+    let calls = [
+        (
+            "new Quaternion",
+            "new Quaternion needs finite numbers, such as new Quaternion(0, 0, 0, 1). It got (NaN, 0, 0, 1).",
+        ),
+        (
+            "Quaternion.fromAxisAngle",
+            "Quaternion.fromAxisAngle needs a finite angle in radians, such as Math.PI / 2. It got Infinity.",
+        ),
+        (
+            "new Euler",
+            "new Euler needs finite angles in radians, such as new Euler(0, Math.PI / 2, 0). It got (0, NaN, 0).",
+        ),
+    ];
+    for (call, message) in calls {
+        let mut app = start("WrongNumber", json!({ "call": call }));
+        app.step_frames(1, 1.0 / 60.0);
+        let error = last_error(&app).unwrap_or_else(|| panic!("{call} did not throw"));
+        assert!(
+            error.contains(message),
+            "{call} gave another error: {error}"
+        );
+    }
 }
 
 #[test]
