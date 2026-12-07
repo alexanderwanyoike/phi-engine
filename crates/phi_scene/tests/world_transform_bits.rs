@@ -2,8 +2,10 @@
 //! the web build checks the same bits, so the desktop and the browser agree.
 
 use glam::{EulerRot, Vec3};
-use phi_core::{Quat, Transform3D, World};
-use phi_scene::{propagate_transforms, set_parent, GlobalTransform3D, KeepTransform};
+use phi_core::{Quat, Transform2D, Transform3D, World};
+use phi_scene::{
+    propagate_transforms, set_parent, GlobalTransform2D, GlobalTransform3D, KeepTransform,
+};
 
 fn parent_rotation() -> Quat {
     Quat::from_euler(EulerRot::YXZ, 0.7, 0.3, -0.2)
@@ -64,4 +66,31 @@ fn the_parent_rotation_times_the_child_rotation_gives_the_bits_of_the_scalar_cod
         product.to_array().map(f32::to_bits),
         [0x3f12_d542, 0xbc96_4aa0, 0xbdfb_0197, 0x3f4f_4a81]
     );
+}
+
+/// The platform library of the desktop and the `libm` crate that WebAssembly uses give other
+/// bits of `sin` and `cos` for these angles.
+#[test]
+fn a_rotated_2d_entity_gives_the_libm_bits_of_sin_and_cos() {
+    // Each case: the angle, then the bits of its sin and cos from libm 0.2.16.
+    let cases = [
+        (-9.99757_f32, 0x3f0a_bf3e_u32, 0xbf57_23dd_u32),
+        (-8.639355, 0xbf35_061d, 0xbf35_03ca),
+    ];
+    let mut world = World::new();
+    let entities = cases.map(|(angle, _, _)| {
+        let entity = world.spawn();
+        world.insert_component(entity, Transform2D::default().with_rotation(angle));
+        entity
+    });
+
+    propagate_transforms(&mut world);
+
+    for (entity, (_, sin, cos)) in entities.into_iter().zip(cases) {
+        let global = world.get_component::<GlobalTransform2D>(entity).unwrap();
+        assert_eq!(
+            global.affine.matrix2.to_cols_array().map(f32::to_bits),
+            [cos, sin, sin ^ 0x8000_0000, cos]
+        );
+    }
 }
