@@ -85,19 +85,32 @@ fn loading_and_exporting_a_scene_keeps_its_physics_data() {
     use phi_core::World;
     use phi_scene::{export_scene, load_scene_into_world};
 
-    let scene: SceneDocument = serde_json::from_value(scene_with(json!({
-        "body": {"kind": "kinematic", "lock_rotation": true},
-        "collider2d": {"shape": {"polygon": {"points": [[0, 0], [1, 0], [0, 1]]}}, "sensor": true, "mask": []},
-        "collider3d": {"shape": {"sphere": {"radius": 0.25}}, "contact_events": true}
-    })))
+    let scene: SceneDocument = serde_json::from_value(json!({
+        "version": 4,
+        "entities": [
+            {
+                "body": {"kind": "kinematic", "lock_rotation": true},
+                "collider2d": {"shape": {"polygon": {"points": [[0, 0], [1, 0], [0, 1]]}}, "sensor": true, "mask": []},
+                "collider3d": {"shape": {"sphere": {"radius": 0.25}}, "contact_events": true}
+            },
+            {
+                "character_body": {"floor_snap_length": 0.25},
+                "collider3d": {"shape": {"capsule": {"radius": 0.25, "height": 1.5}}}
+            }
+        ]
+    }))
     .unwrap();
     let mut world = World::new();
     load_scene_into_world(&mut world, &scene).unwrap();
 
     let expected = serde_json::to_value(scene).unwrap();
     let actual = serde_json::to_value(export_scene(&world)).unwrap();
-    for field in ["body", "collider2d", "collider3d"] {
-        assert_eq!(actual["entities"][0][field], expected["entities"][0][field]);
+    let entities = actual["entities"].as_array().unwrap();
+    assert_eq!(entities.len(), 2);
+    for (index, entity) in entities.iter().enumerate() {
+        for field in ["body", "collider2d", "collider3d", "character_body"] {
+            assert_eq!(entity[field], expected["entities"][index][field]);
+        }
     }
 }
 
@@ -282,5 +295,44 @@ fn a_capsule_height_includes_both_rounded_ends() {
         entity[dimension]["shape"]["capsule"]["height"] = json!(4);
         serde_json::from_value::<SceneDocument>(scene_with(entity))
             .expect("the capsule may be as tall as its diameter");
+    }
+}
+
+#[test]
+fn each_collider_shape_round_trips_through_a_scene() {
+    let shapes = [
+        (
+            "collider2d",
+            json!({"rectangle": {"half_extents": [1.0, 2.0]}}),
+        ),
+        ("collider2d", json!({"circle": {"radius": 0.25}})),
+        (
+            "collider2d",
+            json!({"capsule": {"radius": 0.25, "height": 1.5}}),
+        ),
+        (
+            "collider2d",
+            json!({"polygon": {"points": [[0.0, 0.0], [0.0, 1.0], [1.0, 1.0], [1.0, 0.0]]}}),
+        ),
+        (
+            "collider3d",
+            json!({"box": {"half_extents": [1.0, 2.0, 3.0]}}),
+        ),
+        ("collider3d", json!({"sphere": {"radius": 0.25}})),
+        (
+            "collider3d",
+            json!({"capsule": {"radius": 0.25, "height": 1.5}}),
+        ),
+        (
+            "collider3d",
+            json!({"cylinder": {"radius": 0.25, "height": 1.5}}),
+        ),
+    ];
+    for (collider, shape) in shapes {
+        let mut entity = json!({});
+        entity[collider] = json!({"shape": shape});
+        let scene: SceneDocument = serde_json::from_value(scene_with(entity)).unwrap();
+        let exported = serde_json::to_value(scene).unwrap();
+        assert_eq!(exported["entities"][0][collider]["shape"], shape);
     }
 }
