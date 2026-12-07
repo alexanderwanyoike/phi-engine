@@ -32,4 +32,19 @@ class CountLeafRemoval extends Component {
   }
 }
 
-registerComponents({ TreeReader, RemoveLeaf, CountLeafRemoval });
+class RetryOrderReader extends Component {
+  private originalFirst: Entity | null = null;
+
+  override onStart(): void {
+    const [first] = this.entity.children;
+    this.originalFirst = first ?? null;
+    throw new Error('The first step fails after the tree links arrive.');
+  }
+
+  override onUpdate(): void {
+    const [first, second] = this.entity.children;
+    this.transform2d.x = Number(first?.name === 'second' && second === this.originalFirst);
+  }
+}
+
+registerComponents({ TreeReader, RemoveLeaf, CountLeafRemoval, RetryOrderReader });

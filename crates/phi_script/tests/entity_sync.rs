@@ -536,3 +536,27 @@ fn scripts_read_the_tree_and_forget_a_branch_removed_by_rust() {
     let transform = app.world.get_component::<Transform2D>(reader).unwrap();
     assert_eq!(transform.rotation, 1.0, "the leaf gets one onDestroy");
 }
+
+#[test]
+fn scripts_read_the_new_sibling_order_after_a_failed_step() {
+    use phi_core::Name;
+
+    let (mut app, root) = start_with("entity_tree", "RetryOrderReader");
+    let first = app.world.spawn();
+    let second = app.world.spawn();
+    for (child, name) in [(first, "first"), (second, "second")] {
+        app.world.insert_component(child, Name(name.to_owned()));
+        set_parent(&mut app.world, child, Some(root), KeepTransform::Local).unwrap();
+    }
+
+    app.tick(0.0);
+    assert!(
+        last_error(&app).is_some_and(|error| error.contains("The first step fails")),
+        "the first update must fail after it links the tree"
+    );
+
+    set_parent(&mut app.world, first, Some(root), KeepTransform::Local).unwrap();
+    app.tick(0.0);
+
+    assert_eq!(position(&app, root).x, 1.0);
+}
