@@ -22,10 +22,9 @@ pub struct LightList {
 }
 
 impl LightList {
-    /// The light list of each mesh, in the order of the meshes. A light is in the list of a
-    /// mesh when its range reaches the box, its intensity is not 0, and its spot cone
-    /// can reach the box.
-    /// The light lists of the frame, including both point and spot lights.
+    /// The point and spot light list of each mesh, in the order of the meshes. A light is
+    /// in a mesh list when its range reaches the box, its intensity is not 0, and its
+    /// spot cone can reach the box.
     pub fn for_frame(frame: &FrameDesc) -> Vec<Self> {
         let lights: Vec<_> = frame.local_lights().take(MAX_FRAME_LIGHTS).collect();
         Self::for_local_lights(&frame.meshes, &lights)
