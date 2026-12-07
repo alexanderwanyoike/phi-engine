@@ -12,9 +12,7 @@ pub(crate) fn read_scene_files(
     project_dir: &Path,
     entry_scene: &str,
 ) -> Result<BTreeMap<String, String>, ProjectError> {
-    let folder = entry_scene
-        .rsplit_once('/')
-        .map_or("", |(folder, _)| folder);
+    let folder = scene_folder(entry_scene);
     let folder_path = project_dir.join(folder);
     let io_error = |path: &Path| {
         let path = path.to_path_buf();
@@ -45,4 +43,11 @@ pub(crate) fn read_scene_files(
         scenes.insert(path, text);
     }
     Ok(scenes)
+}
+
+/// The folder of the entry scene, as a path in the project. It holds the scene files.
+pub(crate) fn scene_folder(entry_scene: &str) -> &str {
+    entry_scene
+        .rsplit_once('/')
+        .map_or("", |(folder, _)| folder)
 }
