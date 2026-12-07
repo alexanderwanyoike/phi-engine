@@ -228,7 +228,8 @@ declare module "phi-engine/game" {
     axes:
       | "move_x";
     scenes:
-      | "scenes/main.scn";
+      | "scenes/main.scn"
+      | "scenes/title.scn";
   }
 }
 ```
@@ -266,7 +267,7 @@ export class Walker extends Component {
 }
 ```
 
-Without `phi-names.d.ts`, each of these types is `never`, so each name is a TypeScript error, such as `Argument of type '"jump"' is not assignable to parameter of type 'never'`. Run `phi types` to write the file. Entity names and tags stay `string`, because the scripts make them while the game runs.
+Without `phi-names.d.ts`, each name type is `never`. TypeScript rejects each name. Run `phi types` to write the file. Entity names and tags stay `string`, because the scripts make them while the game runs.
 
 ## Interface Elements
 

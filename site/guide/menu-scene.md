@@ -42,5 +42,6 @@ The scenes of a project are the `.scn` files in the folder of the entry scene. `
 
 1. Make a scene file for the menu next to your game scene, such as `scenes/title.scn`. Give one entity your menu component.
 2. Set `entry_scene` in `phi.toml` to the menu scene.
-3. In the menu component, call `Scene.change()` with the path of your game scene.
-4. Run the game. Select Start, and the game scene starts.
+3. Run `phi types` to add the menu path to `phi-names.d.ts`.
+4. In the menu component, call `Scene.change()` with the path of your game scene.
+5. Run the game. Select Start, and the game scene starts.
