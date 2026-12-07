@@ -2,13 +2,13 @@ use phi_scene::SceneDocument;
 use serde_json::{json, Value};
 
 fn scene_with(entity: Value) -> Value {
-    json!({"version": 4, "entities": [entity]})
+    json!({"version": 5, "entities": [entity]})
 }
 
 #[test]
 fn a_scene_keeps_body_collider_and_character_data() {
     let scene: SceneDocument = serde_json::from_value(json!({
-        "version": 4,
+        "version": 5,
         "entities": [
             {
                 "name": "Crate",
@@ -50,7 +50,7 @@ fn version_three_loads_with_no_physics_fields() {
     let legacy = json!({"version": 3, "entities": [{"name": "Tree"}]});
     let scene: SceneDocument = serde_json::from_value(legacy).unwrap();
     let encoded = serde_json::to_value(scene).unwrap();
-    assert_eq!(encoded["version"], 4);
+    assert_eq!(encoded["version"], 5);
     let entity = &encoded["entities"][0];
     assert_eq!(entity["name"], "Tree");
     for key in ["body", "collider2d", "collider3d", "character_body"] {
@@ -73,10 +73,10 @@ fn a_legacy_version_cannot_declare_physics_components() {
         entity[field] = physics;
         let scene = json!({"version": 3, "entities": [entity]});
         let error = serde_json::from_value::<SceneDocument>(scene)
-            .expect_err("physics data needs scene version 4")
+            .expect_err("physics data needs scene version 5")
             .to_string();
         assert!(error.contains(&format!("entities[0].{field}")), "{error}");
-        assert!(error.contains("version 4"), "{error}");
+        assert!(error.contains("version 5"), "{error}");
     }
 }
 
@@ -352,7 +352,7 @@ fn a_physics_number_beyond_json_float_range_reports_its_path() {
     use std::error::Error;
 
     let error = phi_scene::parse_scene_json(
-        br#"{"version":4,"entities":[{"collider3d":{"shape":{"sphere":{"radius":1e400}}}}]}"#,
+        br#"{"version":5,"entities":[{"collider3d":{"shape":{"sphere":{"radius":1e400}}}}]}"#,
     )
     .expect_err("the radius exceeds the JSON float range");
     let source = error

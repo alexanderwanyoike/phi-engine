@@ -135,7 +135,7 @@ mod tests {
                     serde_json::json!({"half_height": 8.0}),
                     "version {version}, grid enabled {enabled}"
                 );
-                assert_eq!(scene["version"], 4);
+                assert_eq!(scene["version"], 5);
             }
         }
     }
@@ -151,7 +151,7 @@ mod tests {
 
         assert_eq!(
             scene,
-            serde_json::json!({ "version": 4, "entities": [{ "name": "hero" }, {}] })
+            serde_json::json!({ "version": 5, "entities": [{ "name": "hero" }, {}] })
         );
     }
 
