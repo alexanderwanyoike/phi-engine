@@ -1,15 +1,15 @@
 use std::sync::Arc;
 
-use phi_core::{Time, Transform2D, Transform3D, World};
+use phi_core::{Time, Transform2D, Transform3D, Vec3, World};
 use phi_scene::{
     Camera2D, Camera3D, DirectionalLight, Environment, Mesh3D, PointLight, PostProcessSettings,
-    Sprite2D,
+    SpotLight, Sprite2D,
 };
 use phi_ui::{UiDrawList, UiFonts, UiLayout, UiViewport};
 
 use crate::{
     Camera2DDesc, Camera3DDesc, FrameDesc, FrameStats, FrameStatsOverlay, GraphicsSettings,
-    MeshInstanceDesc, PointLightDesc, SpriteDesc, SunDesc, UiFrameDesc,
+    MeshInstanceDesc, PointLightDesc, SpotCone, SpotLightDesc, SpriteDesc, SunDesc, UiFrameDesc,
 };
 
 impl FrameDesc {
@@ -40,6 +40,7 @@ impl FrameDesc {
                 intensity: sun.intensity,
             },
             point_lights: point_lights(world),
+            spot_lights: spot_lights(world),
             meshes: meshes(world),
             sprites: sprites(world),
             ui: ui(world),
@@ -67,6 +68,25 @@ fn point_lights(world: &World) -> Vec<PointLightDesc> {
                 color: light.color,
                 intensity: light.intensity,
                 radius: light.radius,
+            })
+        })
+        .collect()
+}
+
+fn spot_lights(world: &World) -> Vec<SpotLightDesc> {
+    world
+        .query::<SpotLight>()
+        .into_iter()
+        .filter_map(|(entity, light)| {
+            let transform = world.get_component::<Transform3D>(entity)?;
+            Some(SpotLightDesc {
+                position: transform.position,
+                direction: (transform.rotation * Vec3::NEG_Z).normalize_or_zero(),
+                color: light.color,
+                intensity: light.intensity,
+                range: light.range.max(0.0),
+                cone: SpotCone::new(light.inner_angle, light.outer_angle),
+                shadows: light.shadows,
             })
         })
         .collect()

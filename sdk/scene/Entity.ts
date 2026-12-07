@@ -1,6 +1,7 @@
 import type { Component, ComponentClass, ComponentConstructor } from './Component';
 import type { Mesh3D } from './Mesh3D';
 import type { PointLight } from './PointLight';
+import type { SpotLight } from './SpotLight';
 import type { SceneAccessor } from './SceneAccessor';
 import type { Sprite2D } from './Sprite2D';
 import { Transform2D } from './Transform2D';
@@ -31,6 +32,8 @@ export class Entity {
 
   public pointLight: PointLight | null;
 
+  public spotLight: SpotLight | null;
+
   /** @internal */
   public readonly components: Component[] = [];
 
@@ -57,6 +60,7 @@ export class Entity {
     this.hasTransform3d = false;
     this.mesh3d = null;
     this.pointLight = null;
+    this.spotLight = null;
     this.scene = scene;
     this.logger = logger;
   }
