@@ -42,7 +42,7 @@ Startup (runs once at boot)
 │                  onFixedUpdate, and the netcode  │
 │                  of NetServerPlugin (fixed       │
 │                  timestep, 60 Hz)                │
-│      FixedPostUpdate runs after each fixed step. │
+│      FixedPostUpdate follows FixedUpdate.       │
 │  3. Update:      Scripts onUpdate and UI events  │
 │  4. PostUpdate:  End the input frame, the UI     │
 │                  layout and draw list, audio,    │
