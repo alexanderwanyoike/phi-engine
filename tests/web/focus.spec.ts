@@ -6,7 +6,8 @@ import { lastStep, startLampwarden } from './lampwardenSteps';
 /** The pause reason and the held keys that the scripts got in their last step. */
 const pauseAndKeys = async (page: Page): Promise<[PauseReason | null, string[]]> => {
   const step = await lastStep(page);
-  return [step.pause_reason, step.input.keys_down];
+  const down = Object.entries(step.input.keys).filter(([, record]) => record.down);
+  return [step.pause_reason, down.map(([key]) => key)];
 };
 
 test('Tab moves the focus from the canvas to the next element of the page', async ({ page }) => {
