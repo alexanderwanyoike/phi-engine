@@ -1,5 +1,6 @@
-//! Tests that a fixed turned parent and child give the stated `f32` bits. The browser test of
-//! the web build checks the same bits, so the desktop and the browser agree.
+//! Tests that fixed cases give the stated `f32` bits on the desktop. Card 13 of the scene
+//! hierarchy HLDD adds a browser test with the same bits, so that the desktop and the browser
+//! agree.
 
 use glam::Vec3;
 use phi_core::{Quat, Transform2D, Transform3D, World};

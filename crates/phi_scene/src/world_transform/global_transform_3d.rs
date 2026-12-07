@@ -4,7 +4,7 @@ use phi_core::Transform3D;
 /// The world transform of an entity that has a `Transform3D`. `propagate_transforms` writes it.
 ///
 /// It is an affine matrix, as Bevy's `GlobalTransform` is (see the credit in
-/// `world_transform.rs`), so a turned child of a parent with a non-uniform scale gets its shear.
+/// `world_transform.rs`), so a rotated child of a parent with a non-uniform scale gets its shear.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GlobalTransform3D(pub Affine3A);
 

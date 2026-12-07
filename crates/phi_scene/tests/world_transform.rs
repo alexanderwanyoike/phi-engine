@@ -1,4 +1,5 @@
-//! Tests the world transform of each entity: its parent's world transform times its own.
+//! Tests the world transform of each entity, which is its parent's world transform times its
+//! own transform.
 
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
 

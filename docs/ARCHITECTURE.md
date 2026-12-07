@@ -89,7 +89,7 @@ The scripts and the scene loader do not use `SceneCommand` for each change:
 An entity can have a parent and children, in 2D and 3D. [ADR 0012](adr/0012-entity-tree-and-prefabs.md) records the design. The tree is scene data, so it is in `phi_scene` and not in `phi_core`.
 
 * **`ChildOf`** is on each entity that has a parent. **`Children`** is on each entity that has children, in their order. Other crates can read the two components. Only the functions of the `hierarchy` module of `phi_scene` can make them, and other code cannot clone them. Other code must not move them with `World::remove_component` and `World::insert_component`. Thus a parent always has each of its children in `Children`, and each child has a `ChildOf` that points to its parent.
-* **`set_parent(world, child, parent, KeepTransform::Local)`** puts the child at the end of the children of the parent, also when the parent is the same as before. A parent of `None` makes the child a root. The function refuses a parent that is the child or one of its descendants (`HierarchyError::Cycle`), a child that does not exist (`EntityNotFound`) and a parent that does not exist (`ParentNotFound`). `KeepTransform::Local` keeps the local transform of the child. `KeepTransform::World` keeps its world transform: Rust calculates a new local transform from the inverse of the new parent's world transform.
+* **`set_parent(world, child, parent, KeepTransform::Local)`** puts the child at the end of the children of the parent, also when the parent is the same as before. A parent of `None` makes the child a root. The function refuses a parent that is the child or one of its descendants (`HierarchyError::Cycle`), a child that does not exist (`EntityNotFound`) and a parent that does not exist (`ParentNotFound`). `KeepTransform::Local` keeps the local transform of the child. `KeepTransform::World` keeps its world transform. Rust calculates a new local transform from the inverse of the world transform of the new parent. If that world transform or the world transform of the child has a scale of zero, the function refuses the change (`SingularTransform`), and the tree and the transforms stay as they were.
 * **`despawn_tree(world, entity)`** removes the entity, all its descendants and the link from its parent. It removes each child before its parent.
 * **`ancestors(world, entity)`** and **`descendants(world, entity)`** walk the tree without recursion, so a deep tree cannot overflow the stack. `descendants` gives the entities depth-first, in child order.
 
@@ -99,14 +99,19 @@ Each engine crate must remove an entity with `despawn_tree`. `SceneCommand::Desp
 
 Rust is the only place that calculates world transforms ([ADR 0012](adr/0012-entity-tree-and-prefabs.md)). The design comes from Bevy's `bevy_transform`.
 
-* **`GlobalTransform3D(Affine3A)`** is the world transform of an entity with a `Transform3D`. It is an affine matrix, so a turned child of a parent with a non-uniform scale gets its shear.
+* **`GlobalTransform3D(Affine3A)`** is the world transform of an entity with a `Transform3D`. It is an affine matrix, so a rotated child of a parent with a non-uniform scale gets its shear.
 * **`GlobalTransform2D { affine: Affine2, z }`** is the world transform of an entity with a `Transform2D`. The world `z` is the sum of the `z` values on the path from the root.
-* **`propagate_transforms(world)`** writes both components for all entities, from the roots down: the parent world transform times the local transform. `ScenePlugin` runs it in `PostUpdate`, after the UI and before audio and the extract step. There is no change detection. The extract step still reads the local transforms.
+* **`propagate_transforms(world)`** writes both components for all entities, from the roots down. The world transform of an entity is the world transform of its parent times its local transform. `ScenePlugin` runs it in `PostUpdate`, after the UI and before audio and the extract step. `load_scene_into_world` also runs it at its end, so a loaded world has its world transforms before the first frame. There is no change detection. The extract step still reads the local transforms.
 * **The chain stops** at an ancestor without a transform of the same kind, or that is not alive. A 3D entity under a parent without a `Transform3D` is a root for its 3D world transform. Give a group entity a transform, so that its children move with it.
-* **`world_transform_3d(world, entity)`** and **`world_transform_2d(world, entity)`** calculate a fresh world transform from the local transforms of the entity and its ancestors, as Bevy's `TransformHelper` does. Use them where the world changed after the last `propagate_transforms`. They multiply from the root down, as propagation does, so they give the same bits.
-* **A reparent with `KeepTransform::World`** cannot keep a shear, because a local transform has no shear. A turned child under a parent with a non-uniform scale can thus lose its shear.
+* **`world_transform_3d(world, entity)`** and **`world_transform_2d(world, entity)`** calculate the world transform now, from the local transforms of the entity and its ancestors, as Bevy's `TransformHelper` does. Use them where the world changed after the last `propagate_transforms`. They multiply from the root down, as propagation does, so they give the same bits.
+* **A reparent with `KeepTransform::World`** cannot keep a shear, because a local transform has no shear. A rotated child under a parent with a non-uniform scale has a shear in its world transform. After the reparent, such a child can change its shape and its area, not only lose the shear. The kept rotation is a unit quaternion.
 
-The workspace turns on the `scalar-math` feature of `glam`. The SSE2 and NEON code of `glam` adds the terms of a quaternion product in another order than the scalar code that the web build runs, so the desktop and the browser could give different bits. `crates/phi_scene/tests/world_transform_bits.rs` states the bits of a fixed case.
+The desktop and the browser must give the same bits for each transform, so the workspace turns on two features of `glam`:
+
+* **`scalar-math`**, because the SSE2 and NEON code of `glam` adds the terms of a quaternion product in another order than the scalar code of the web build. The affine products, the inverse and the split into scale, rotation and translation give the same bits in the two codes.
+* **`libm`**, because the platform libraries (glibc, macOS, MSVC) give other bits of `sin`, `cos` and `atan2` than the `libm` crate of the web build.
+
+`crates/phi_scene/tests/world_transform_bits.rs` states the bits of fixed cases on the desktop.
 
 ## Game Interface (`phi_ui`)
 
