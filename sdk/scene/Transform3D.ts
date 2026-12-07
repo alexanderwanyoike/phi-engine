@@ -74,9 +74,10 @@ export class Transform3D {
 
   /** Turns -Z to `target`, with the top of the entity to `up`. See `Quaternion.lookRotation()`. */
   lookAt(target: Vector3, up: Vector3 = Vector3.Up): void {
-    requireFiniteVector(target, 'Transform3D.lookAt needs a finite target', 'Vector3.Zero');
+    const direction = target.sub(this.position);
+    requireFiniteVector(direction, 'Transform3D.lookAt needs a finite direction', 'Vector3.Zero');
     requireFiniteVector(up, 'Transform3D.lookAt needs a finite up vector', 'Vector3.Up');
-    this.rotation = Quaternion.lookRotation(target.sub(this.position), up);
+    this.rotation = Quaternion.lookRotation(direction, up);
   }
 
   setScale(sx: number, sy?: number, sz?: number): void {

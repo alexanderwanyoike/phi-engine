@@ -12,9 +12,13 @@ function cross(a: Axis, b: Axis): Axis {
 
 /** glam `try_normalize`: null for a vector with no length or with a length that is not finite. */
 function tryNormalize(v: Axis): Axis | null {
-  const length = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-  if (!(length > 0 && Number.isFinite(length))) return null;
-  return [v[0] / length, v[1] / length, v[2] / length];
+  const largest = Math.max(Math.abs(v[0]), Math.abs(v[1]), Math.abs(v[2]));
+  if (largest === 0 || !Number.isFinite(largest)) return null;
+  const x = v[0] / largest;
+  const y = v[1] / largest;
+  const z = v[2] / largest;
+  const length = Math.sqrt(x * x + y * y + z * z);
+  return [x / length, y / length, z / length];
 }
 
 // glam `Vec3::any_orthonormal_vector`. See https://graphics.pixar.com/library/OrthonormalB/paper.pdf
