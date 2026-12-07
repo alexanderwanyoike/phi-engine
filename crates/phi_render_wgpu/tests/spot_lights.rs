@@ -120,8 +120,9 @@ fn an_equal_angle_spot_lights_its_centre_and_has_a_hard_edge() {
         let wide = renderer.render_to_rgba8(&wide, None).unwrap();
         let narrow = renderer.render_to_rgba8(&narrow, None).unwrap();
         let dark = renderer.render_to_rgba8(&dark, None).unwrap();
-        let sample =
-            |pixels: &[u8], dx: u32| pixels[((SIDE / 2 * SIDE + SIDE / 2 + dx) * 4) as usize];
+        let sample = |pixels: &[u8], dx: u32| {
+            u16::from(pixels[((SIDE / 2 * SIDE + SIDE / 2 + dx) * 4) as usize])
+        };
 
         let centre = sample(&narrow, 0);
         assert_eq!(centre, sample(&wide, 0), "{level:?}: equal centre");
