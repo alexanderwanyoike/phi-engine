@@ -1,10 +1,11 @@
-use std::fmt;
+use std::{convert::Infallible, fmt};
 
 use serde::de::{value::MapAccessDeserializer, Error as _, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::value::RawValue;
 use serde_json::Value;
 
+use crate::scene_node::read_at;
 use crate::scene_upgrade::SCENE_VERSION;
 use crate::{EntityNode, SceneNode};
 
@@ -22,6 +23,20 @@ pub struct PrefabDocument {
 struct PrefabInput {
     version: u32,
     root: Box<RawValue>,
+}
+
+#[derive(Deserialize)]
+#[serde(transparent)]
+struct PrefabEntity(EntityNode<PrefabEntity>);
+
+impl PrefabEntity {
+    fn into_scene_entity(self) -> EntityNode {
+        self.0
+            .try_map_children(|_, child| {
+                Ok::<_, Infallible>(SceneNode::from(child.into_scene_entity()))
+            })
+            .unwrap_or_else(|never| match never {})
+    }
 }
 
 struct PrefabObject;
@@ -51,28 +66,43 @@ impl<'de> Deserialize<'de> for PrefabDocument {
                 "the prefab has version {version}, but this version of Phi reads prefabs up to version {SCENE_VERSION}"
             )));
         }
-        // The typed parser can report duplicate fields if it reads the original JSON.
-        let root = SceneNode::read_prefab_entity(&root, "root").map_err(|error| {
-            if serde_json::from_str(root.get()).is_ok_and(|value| has_prefab_reference(&value)) {
-                return D::Error::custom("Prefabs inside prefabs are not in this version");
+        // One typed parse keeps the depth limit and reports duplicate fields in the tree.
+        let mut json = serde_json::Deserializer::from_str(root.get());
+        let root: PrefabEntity = read_at(&mut json, "root").map_err(|error| {
+            if let Some(path) = serde_json::from_str(root.get())
+                .ok()
+                .and_then(|value| prefab_reference_path(&value))
+            {
+                return D::Error::custom(format!(
+                    "{path}: Prefabs inside prefabs are not in this version"
+                ));
             }
             D::Error::custom(error)
         })?;
-        Ok(Self { version, root })
+        Ok(Self {
+            version,
+            root: root.into_scene_entity(),
+        })
     }
 }
 
-fn has_prefab_reference(root: &Value) -> bool {
-    let mut nodes = vec![root];
-    while let Some(node) = nodes.pop() {
+fn prefab_reference_path(root: &Value) -> Option<String> {
+    let mut nodes = vec![(root, "root".to_owned())];
+    while let Some((node, path)) = nodes.pop() {
         if node.get("prefab").is_some() {
-            return true;
+            return Some(format!("{path}.prefab"));
         }
         if let Some(children) = node.get("children").and_then(Value::as_array) {
-            nodes.extend(children);
+            nodes.extend(
+                children
+                    .iter()
+                    .enumerate()
+                    .rev()
+                    .map(|(index, child)| (child, format!("{path}.children[{index}]"))),
+            );
         }
     }
-    false
+    None
 }
 
 /// An entity in depth-first order and the index of its parent in the same list.

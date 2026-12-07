@@ -1,6 +1,6 @@
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
-use serde_json::{value::RawValue, Value};
+use serde_json::Value;
 use thiserror::Error;
 
 use crate::{EntityNode, PrefabInstanceNode};
@@ -31,18 +31,6 @@ impl SceneNode {
                 Self::read_json(child, &field_path(path, &format!("children[{index}]")))
             })
             .map(Self::Entity)
-    }
-
-    pub(crate) fn read_prefab_entity(
-        raw: &RawValue,
-        path: &str,
-    ) -> Result<EntityNode, NodeJsonError> {
-        let mut json = serde_json::Deserializer::from_str(raw.get());
-        let entity: EntityNode<Box<RawValue>> = read_at(&mut json, path)?;
-        entity.try_map_children(|index, child| {
-            Self::read_prefab_entity(&child, &field_path(path, &format!("children[{index}]")))
-                .map(Self::Entity)
-        })
     }
 }
 
