@@ -1,6 +1,6 @@
 //! Tests the world transform of each entity: its parent's world transform times its own.
 
-use std::f32::consts::FRAC_PI_2;
+use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
 
 use glam::{Affine2, Affine3A, Vec2, Vec3};
 use phi_core::{App, Entity, Quat, Stage, Transform2D, Transform3D, World};
@@ -436,4 +436,28 @@ fn a_2d_child_with_a_zero_scale_cannot_keep_its_world_transform_as_a_root() {
         Some(parent)
     );
     assert_eq!(world.get_component::<Transform2D>(child), Some(&local));
+}
+
+#[test]
+fn a_reparent_under_a_parent_with_a_non_uniform_scale_keeps_a_unit_rotation() {
+    let mut world = World::new();
+    let stretched_parent = spawn_3d(
+        &mut world,
+        Transform3D::default().with_scale(Vec3::new(2.0, 1.0, 1.0)),
+    );
+    let child = spawn_3d(
+        &mut world,
+        Transform3D::default().with_rotation(Quat::from_rotation_z(FRAC_PI_4)),
+    );
+
+    set_parent(
+        &mut world,
+        child,
+        Some(stretched_parent),
+        KeepTransform::World,
+    )
+    .unwrap();
+
+    let rotation = world.get_component::<Transform3D>(child).unwrap().rotation;
+    assert!((rotation.length() - 1.0).abs() < EPSILON);
 }
