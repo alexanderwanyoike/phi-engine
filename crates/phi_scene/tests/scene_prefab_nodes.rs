@@ -280,6 +280,7 @@ fn an_invalid_engine_component_property_keeps_the_current_scene() {
         ("radius", json!({ "radius": "far" })),
         ("radius_m", json!({ "radius_m": 12 })),
         ("intensity", json!({ "intensity": 1e100 })),
+        ("color", json!({ "color": [1e100, 1, 1, 1] })),
         (
             "color.alpha",
             json!({ "color": { "r": 1, "g": 1, "b": 1, "a": 1, "alpha": 0 } }),
