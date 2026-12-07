@@ -470,7 +470,7 @@ pub fn apply_runtime_commands(
                 tonemap,
                 vignette,
             } => {
-                let _ = apply_scene_command(
+                let result = apply_scene_command(
                     world,
                     SceneCommand::SetPostProcess(PostProcessPatch {
                         bloom_intensity,
@@ -481,6 +481,7 @@ pub fn apply_runtime_commands(
                         ..Default::default()
                     }),
                 );
+                errors.extend(result.err().map(CommandError::PostProcess));
             }
             RuntimeCommand::PlaySound { sound } => {
                 if let Some(sfx) = SoundEffect::from_name(&sound) {

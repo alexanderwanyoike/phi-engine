@@ -8,8 +8,8 @@ use phi_core::App;
 use phi_input::{InputMap, InputPlugin};
 use phi_render::{DisplaySettings, GraphicsSettings, RenderPlugin, RenderSettings};
 use phi_scene::{
-    check_scene_file, load_scene_into_world, SceneDocument, SceneFileError, SceneLibrary,
-    SceneLoadError, ScenePlugin,
+    check_scene_file, load_scene_into_world, SceneDocument, SceneError, SceneFileError,
+    SceneLibrary, SceneLoadError, ScenePlugin,
 };
 use phi_script::{ScriptPlugin, ScriptSource};
 use phi_ui::{UiFontError, UiFonts, UiPlugin};
@@ -43,6 +43,8 @@ pub enum ProjectError {
     Scene(#[from] SceneLoadError),
     #[error("the project has no scene file {0}")]
     MissingScene(String),
+    #[error("invalid [post_process] settings in phi.toml: {0}")]
+    PostProcess(#[source] SceneError),
     #[error(transparent)]
     SceneFile(#[from] SceneFileError),
     #[error("the entry scene in phi.toml is not valid: {0}")]
@@ -190,7 +192,9 @@ impl LoadedProject {
             .collect::<Result<_, _>>()?;
         if let Some(post_process) = &manifest.post_process {
             for scene in scenes.values_mut() {
-                post_process.apply(&mut scene.post_process);
+                post_process
+                    .apply(&mut scene.post_process)
+                    .map_err(ProjectError::PostProcess)?;
             }
         }
         let fonts = manifest

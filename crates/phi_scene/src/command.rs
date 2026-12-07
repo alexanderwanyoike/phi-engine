@@ -122,7 +122,10 @@ pub struct PostProcessPatch {
 }
 
 impl PostProcessPatch {
-    pub fn apply(&self, pp: &mut PostProcessSettings) {
+    pub fn apply(&self, pp: &mut PostProcessSettings) -> Result<(), SceneError> {
+        if let Some(value) = self.vignette {
+            validate_vignette(value)?;
+        }
         if let Some(tonemap) = self.tonemap {
             pp.tonemap = tonemap;
         }
@@ -153,6 +156,7 @@ impl PostProcessPatch {
         if let Some(v) = self.vignette {
             pp.vignette = v;
         }
+        Ok(())
     }
 }
 
@@ -198,6 +202,16 @@ pub enum SceneCommandResult {
 pub enum SceneError {
     #[error("entity {0} does not exist or was despawned")]
     EntityNotFound(u64),
+    #[error("vignette must be finite and non-negative, such as 0.14. It got {0}.")]
+    InvalidVignette(f32),
+}
+
+pub(crate) fn validate_vignette(value: f32) -> Result<(), SceneError> {
+    if value.is_finite() && value >= 0.0 {
+        Ok(())
+    } else {
+        Err(SceneError::InvalidVignette(value))
+    }
 }
 
 /// Queued commands drained each `PreUpdate` stage.
@@ -364,9 +378,13 @@ pub fn apply_scene_command(
             Ok(SceneCommandResult::Despawned { id })
         }
         SceneCommand::SetPostProcess(patch) => {
-            let pp = world.resource_or_default::<PostProcessSettings>();
-            patch.apply(pp);
-            Ok(SceneCommandResult::PostProcessUpdated(*pp))
+            let mut pp = world
+                .get_resource::<PostProcessSettings>()
+                .copied()
+                .unwrap_or_default();
+            patch.apply(&mut pp)?;
+            world.insert_resource(pp);
+            Ok(SceneCommandResult::PostProcessUpdated(pp))
         }
         SceneCommand::SetEnvironment(patch) => {
             let environment = world.resource_or_default::<Environment>();
