@@ -41,6 +41,25 @@ fn transform3d(x: f32, y: f32, z: f32) -> Value {
     json!({ "position": [x, y, z], "rotation": [0.0, 0.0, 0.0, 1.0], "scale": [1.0, 2.0, 1.0] })
 }
 
+#[test]
+fn a_scene_refuses_an_invalid_3d_rotation_at_its_field_path() {
+    for rotation in [json!([0, 0, 0, 0]), json!([1e39, 0, 0, 1])] {
+        let mut transform = transform3d(0.0, 0.0, 0.0);
+        transform["rotation"] = rotation;
+        let error = serde_json::from_value::<SceneDocument>(json!({
+            "version": 4,
+            "entities": [{ "children": [{}, { "transform3d": transform }] }]
+        }))
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.contains("entities[0].children[1].transform3d.rotation"),
+            "{error}"
+        );
+        assert!(error.contains("finite and not zero"), "{error}");
+    }
+}
+
 fn color() -> Value {
     json!({ "r": 0.5, "g": 0.25, "b": 1.0, "a": 1.0 })
 }
