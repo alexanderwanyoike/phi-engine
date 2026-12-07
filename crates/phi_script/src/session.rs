@@ -10,7 +10,8 @@ use crate::bridge::{
 };
 use crate::command_error::CommandError;
 use crate::quit_control::QuitControl;
-use crate::scene_change::{SceneChange, END_SCENE_PHASE};
+use crate::scene_change::SceneChange;
+use crate::script_phase::ScriptPhase;
 use crate::script_ui::ScriptUi;
 use crate::wire_viewport::WireViewport;
 use crate::{ScriptError, ScriptHost};
@@ -62,7 +63,7 @@ impl ScriptSession {
         scene: &SceneDocument,
     ) -> Result<Vec<CommandError>, ScriptError> {
         scene.validate_physics(world.get_resource::<CollisionLayerNames>())?;
-        let ended = self.step(world, END_SCENE_PHASE);
+        let ended = self.step(world, ScriptPhase::EndScene);
         // An onDestroy() cannot know that the scene ends, so its request for a scene, such as
         // the next level when a boss goes, must not replace the scene that loads now.
         world.remove_resource::<SceneChange>();
@@ -85,19 +86,19 @@ impl ScriptSession {
     pub fn step(
         &mut self,
         world: &mut World,
-        phase: &'static str,
+        phase: ScriptPhase,
     ) -> Result<Vec<CommandError>, ScriptError> {
         let time = world.get_resource::<Time>().copied().unwrap_or_default();
         let input = world
             .get_resource::<InputState>()
-            .map(InputState::snapshot)
+            .map(|input| input.snapshot(phase.input_phase()))
             .unwrap_or_default();
         let viewport = world
             .get_resource::<UiViewport>()
             .copied()
             .unwrap_or_default();
         let ui_events = match world.get_resource_mut::<UiEvents>() {
-            Some(events) if phase == "update" => events.take(),
+            Some(events) if phase == ScriptPhase::Update => events.take(),
             _ => Vec::new(),
         };
 

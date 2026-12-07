@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Engine-owned platform-independent keyboard keys.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub enum KeyCode {
     A,

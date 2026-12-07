@@ -1,5 +1,5 @@
 use phi_core::{App, Time};
-use phi_input::InputState;
+use phi_input::{InputPhase, InputState};
 use phi_render::{
     with_current_frame, DisplayPatch, DisplaySettings, FrameStats, GraphicsPatch, GraphicsSettings,
     RenderInfo, RenderLevel, RenderPreference, RenderSettings,
@@ -372,7 +372,7 @@ impl RpcDispatcher {
                         }
                     }
                 }
-                Ok(json!({ "input": input.snapshot() }))
+                Ok(json!({ "input": input.snapshot(InputPhase::Frame) }))
             }
             "playtest.step" => {
                 let count = params.get("count").and_then(|v| v.as_u64()).unwrap_or(1) as u32;
