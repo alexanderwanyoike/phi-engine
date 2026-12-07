@@ -147,3 +147,28 @@ fn read_world_3d(global: &GlobalTransform3D) -> Option<WireTransform3D> {
         scale,
     }))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_world_snapshot_keeps_a_turn_at_large_and_small_finite_scales() {
+        for scale in [1e-30, 1e30] {
+            let local2d = Transform2D::default()
+                .with_rotation(0.5)
+                .with_scale(scale, scale);
+            let world2d = read_world_2d(&local2d.into()).expect("the 2D transform is finite");
+            assert!((world2d.scale_x / scale - 1.0).abs() < 0.00001);
+            assert!((world2d.rotation - local2d.rotation).abs() < 0.00001);
+
+            let turned = Quat::from_rotation_z(0.5);
+            let local3d = Transform3D::default()
+                .with_rotation(turned)
+                .with_uniform_scale(scale);
+            let world3d = read_world_3d(&local3d.into()).expect("the 3D transform is finite");
+            assert!((world3d.scale_x / scale - 1.0).abs() < 0.00001);
+            assert!(Quat::from_array(world3d.rotation).dot(turned).abs() > 0.99999);
+        }
+    }
+}
