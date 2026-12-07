@@ -4,10 +4,10 @@ use serde_json::{Map, Value};
 use crate::scene_nodes::visit_nodes;
 use crate::Environment;
 
-const PHYSICS_SCENE_VERSION: u32 = 4;
+const PHYSICS_SCENE_VERSION: u32 = 5;
 
 /// The version of the scene files that this version of Phi reads and writes.
-pub(crate) const SCENE_VERSION: u32 = 4;
+pub(crate) const SCENE_VERSION: u32 = 5;
 
 /// The look of each version 1 scene: the sky and the ambient light that a scene with no values
 /// got, and the glow and the fog that the shaders added to each scene.
@@ -47,6 +47,9 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
     }
     if version < 4 {
         version_3_to_4(scene);
+    }
+    if version < 5 {
+        version_4_to_5(scene);
     }
     Ok(())
 }
@@ -115,6 +118,10 @@ fn version_3_to_4(scene: &mut Map<String, Value>) {
         }
     }
     scene.insert("version".to_owned(), Value::from(4_u32));
+}
+
+fn version_4_to_5(scene: &mut Map<String, Value>) {
+    scene.insert("version".to_owned(), Value::from(5_u32));
 }
 
 #[cfg(test)]
