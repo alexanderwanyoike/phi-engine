@@ -426,7 +426,7 @@ fn scripts_create_and_change_spot_lights() {
 }
 
 #[test]
-fn script_created_and_updated_spots_use_bounded_angles() {
+fn scripts_refuse_invalid_spot_cone_angles() {
     let (mut app, entity) = start_with("spot_invalid", "InvalidSpot");
     app.world.insert_component(
         entity,
@@ -441,13 +441,6 @@ fn script_created_and_updated_spots_use_bounded_angles() {
     );
     run(&mut app);
     let light = app.world.get_component::<SpotLight>(entity).unwrap();
-    assert_eq!((light.inner_angle, light.outer_angle), (0.0, 0.0));
-    let other = app
-        .world
-        .query::<SpotLight>()
-        .into_iter()
-        .find(|(id, _)| *id != entity)
-        .unwrap()
-        .1;
-    assert_eq!((other.inner_angle, other.outer_angle), (0.4, 0.4));
+    assert_eq!((light.inner_angle, light.outer_angle), (0.25, 0.5));
+    assert_eq!(app.world.query::<SpotLight>().len(), 1);
 }
