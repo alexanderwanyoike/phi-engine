@@ -13,16 +13,17 @@ pub(crate) fn read_prefab_files(
         move |source| ProjectError::Io { path, source }
     };
     let mut prefabs = BTreeMap::new();
+    let root = project_dir.join("prefabs");
+    match fs::symlink_metadata(&root) {
+        Ok(metadata) if metadata.file_type().is_symlink() => return Ok(prefabs),
+        Ok(_) => {}
+        Err(source) if source.kind() == ErrorKind::NotFound => return Ok(prefabs),
+        Err(source) => return Err(io_error(&root)(source)),
+    }
     let mut folders = vec![String::from("prefabs")];
     while let Some(folder) = folders.pop() {
         let folder_path = project_dir.join(&folder);
-        let entries = match fs::read_dir(&folder_path) {
-            Ok(entries) => entries,
-            Err(source) if folder == "prefabs" && source.kind() == ErrorKind::NotFound => {
-                return Ok(prefabs);
-            }
-            Err(source) => return Err(io_error(&folder_path)(source)),
-        };
+        let entries = fs::read_dir(&folder_path).map_err(io_error(&folder_path))?;
         for entry in entries {
             let entry = entry.map_err(io_error(&folder_path))?;
             let name = entry.file_name();
