@@ -671,6 +671,27 @@ mod tests {
     }
 
     #[test]
+    fn a_failed_step_resends_pending_children_in_the_current_tree_order() {
+        let mut world = World::new();
+        let [root, first, second] = [world.spawn(), world.spawn(), world.spawn()];
+        set_parent(&mut world, first, Some(root), KeepTransform::Local).unwrap();
+        set_parent(&mut world, second, Some(root), KeepTransform::Local).unwrap();
+        let mut world_to_js = HashMap::new();
+        let mut js_to_world = HashMap::new();
+        let mut next_id = 1;
+        let mut send = |world: &World| -> Vec<i64> {
+            serialize_world_entities(world, &mut world_to_js, &mut js_to_world, &mut next_id, 0)
+                .iter()
+                .map(|wire| wire.id)
+                .collect()
+        };
+
+        assert_eq!(send(&world), [1, 2, 3]);
+        set_parent(&mut world, first, Some(root), KeepTransform::Local).unwrap();
+        assert_eq!(send(&world), [1, 3, 2]);
+    }
+
+    #[test]
     fn each_entity_is_sent_in_full_until_the_scripts_accept_it() {
         let mut world = World::new();
         let mut world_to_js = HashMap::new();
