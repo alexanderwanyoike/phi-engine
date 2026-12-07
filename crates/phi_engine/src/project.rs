@@ -8,8 +8,8 @@ use phi_core::App;
 use phi_input::{InputMap, InputPlugin};
 use phi_render::{DisplaySettings, GraphicsSettings, RenderPlugin, RenderSettings};
 use phi_scene::{
-    check_scene_file, load_scene_into_world, PostProcessSettings, PrefabLibrary, SceneDocument,
-    SceneFileError, SceneLibrary, SceneLoadError, ScenePlugin,
+    check_scene_file, load_scene_into_world, PostProcessSettings, PrefabLibrary,
+    PrefabLibraryError, SceneDocument, SceneFileError, SceneLibrary, SceneLoadError, ScenePlugin,
 };
 use phi_script::{ScriptPlugin, ScriptSource};
 use phi_ui::{UiFontError, UiFonts, UiPlugin};
@@ -53,6 +53,8 @@ pub enum ProjectError {
         #[source]
         source: serde_json::Error,
     },
+    #[error(transparent)]
+    PrefabLibrary(#[from] PrefabLibraryError),
     #[error("the project has no font file {0}, which phi.toml lists")]
     MissingFont(String),
     #[cfg(feature = "live_tools")]
@@ -180,7 +182,7 @@ impl LoadedProject {
     ///
     /// # Errors
     ///
-    /// Gives an error if it cannot parse the text or if the entry scene or a listed font is missing.
+    /// Gives an error for invalid text or prefab paths, a missing entry scene, or a missing font.
     pub fn from_sources(
         manifest: &str,
         scenes: BTreeMap<String, String>,
@@ -223,7 +225,7 @@ impl LoadedProject {
         let project = Self {
             manifest,
             scenes,
-            prefabs: PrefabLibrary::new(prefabs),
+            prefabs: PrefabLibrary::new(prefabs)?,
             fonts,
             scripts,
         };

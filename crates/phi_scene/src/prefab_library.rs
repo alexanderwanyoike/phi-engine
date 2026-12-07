@@ -11,10 +11,27 @@ pub struct PrefabLibrary {
 }
 
 impl PrefabLibrary {
-    /// Makes a library from prefabs keyed by normalized project paths.
-    #[must_use]
-    pub fn new(prefabs: BTreeMap<String, PrefabDocument>) -> Self {
-        Self { prefabs }
+    /// Makes a library from prefabs keyed by project paths.
+    ///
+    /// # Errors
+    ///
+    /// Gives an error if a key is not a `.pfb` path under `prefabs/` or repeats a normalized key.
+    pub fn new(prefabs: BTreeMap<String, PrefabDocument>) -> Result<Self, PrefabLibraryError> {
+        let mut normalized = BTreeMap::new();
+        for (path, prefab) in prefabs {
+            let project_path = ProjectPath::new(&path)?;
+            let file = project_path.as_path();
+            if !file.starts_with("prefabs") || file.extension().is_none_or(|ext| ext != "pfb") {
+                return Err(PrefabLibraryError::NotAPrefab(path));
+            }
+            let key = project_path.as_str().to_owned();
+            if normalized.insert(key.clone(), prefab).is_some() {
+                return Err(PrefabLibraryError::Duplicate(key));
+            }
+        }
+        Ok(Self {
+            prefabs: normalized,
+        })
     }
 
     /// Finds a prefab by its project path.
@@ -30,11 +47,15 @@ impl PrefabLibrary {
     }
 }
 
-/// The path of a requested prefab is invalid or absent from the project.
+/// A prefab path is invalid, repeated, or absent from the project.
 #[derive(Debug, Error)]
 pub enum PrefabLibraryError {
     #[error(transparent)]
     NotInProject(#[from] ProjectPathError),
+    #[error("'{0}' is not a prefab path. Use a .pfb file in prefabs/")]
+    NotAPrefab(String),
+    #[error("the project has more than one prefab file with path {0}")]
+    Duplicate(String),
     #[error("the project has no prefab file {0}")]
     Missing(String),
 }
