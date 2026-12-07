@@ -8,8 +8,8 @@ use phi_render::{with_current_frame, FrameDesc, RenderLevel};
 use phi_render_cpu::CpuRenderer;
 use phi_render_wgpu::HeadlessRenderer;
 use phi_scene::{
-    set_parent, Camera2D, Camera3D, KeepTransform, Material3D, Mesh3D, MeshShape3D,
-    PostProcessSettings, Shape2D, Sprite2D,
+    set_parent, Camera2D, Camera3D, DirectionalLight, KeepTransform, Material3D, Mesh3D,
+    MeshShape3D, PostProcessSettings, Shape2D, Sprite2D,
 };
 
 const WIDTH: u32 = 480;
@@ -159,6 +159,52 @@ fn trees_match_their_flat_references_on_all_render_levels() {
                 renderer.render_to_rgba8(frame, None).unwrap()
             });
         }
+    }
+}
+
+#[test]
+fn a_sheared_mesh_uses_its_surface_normal_on_gpu_levels() {
+    let mut world = World::new();
+    let parent = world.spawn();
+    let scale = Vec3::new(4.0, 0.7, 3.0);
+    let turn = Quat::from_rotation_z(0.67);
+    world.insert_component(parent, Transform3D::default().with_scale(scale));
+    let child = mesh(
+        &mut world,
+        Transform3D::default().with_rotation(turn),
+        Mesh3D::new(MeshShape3D::Plane, material(Color::rgb(0.5, 0.5, 0.5))),
+    );
+    set_parent(&mut world, child, Some(parent), KeepTransform::Local).unwrap();
+
+    let tangent_x = scale * (turn * Vec3::X);
+    let tangent_z = scale * (turn * Vec3::Z);
+    let normal = tangent_z.cross(tangent_x).normalize();
+    world.insert_resource(Camera3D {
+        position: normal * 4.0 + Vec3::Z,
+        target: Vec3::ZERO,
+        ..Default::default()
+    });
+    world.insert_resource(DirectionalLight {
+        direction: -normal,
+        intensity: 3.0,
+        ..Default::default()
+    });
+    world.insert_resource(PostProcessSettings {
+        bloom_enabled: false,
+        ..Default::default()
+    });
+    let tree = with_current_frame(&mut world, |frame, _| frame.clone());
+    let mut reference = tree.clone();
+    // A plane's vertices all have y = 0. Replacing its Y column keeps the geometry fixed.
+    reference.meshes[0].transform.y_axis = normal.extend(0.0);
+
+    let scenes = [("sheared-plane", (tree, reference))];
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        assert_eq!(renderer.caps().level, level);
+        compare(level, &scenes, |frame| {
+            renderer.render_to_rgba8(frame, None).unwrap()
+        });
     }
 }
 
