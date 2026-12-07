@@ -490,6 +490,7 @@ mod tests {
             tool["inputSchema"]["properties"]["tonemap"]["enum"],
             json!(["aces", "pbr_neutral", "tony_mc_mapface"])
         );
+        assert_eq!(tool["inputSchema"]["additionalProperties"], false);
     }
 
     #[test]
