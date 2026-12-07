@@ -3,10 +3,10 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use phi_core::App;
-use phi_engine::{write_names_file, LoadedProject, MANIFEST_FILE, NAMES_FILE};
+use phi_engine::{LoadedProject, MANIFEST_FILE, NAMES_FILE, write_names_file};
 
 const FRAME: f32 = 1.0 / 60.0;
 const MANIFEST: &str = "[project]\nname = \"Names\"\nentry_scene = \"scenes/main.scn\"\nscripts_entry = \"scripts/index.ts\"\n";
@@ -44,16 +44,18 @@ fn names(project: &Path) -> String {
     fs::read_to_string(project.join(NAMES_FILE)).expect("the names file")
 }
 
-/// Moves the modified time of a file or folder one second later. The clock of the file system
-/// can give two changes in a short time the same modified time.
-fn mark_changed(path: &Path) {
-    let file = fs::File::open(path).expect("the changed path");
-    let modified = file
-        .metadata()
-        .and_then(|metadata| metadata.modified())
-        .expect("a modified time");
-    file.set_modified(modified + Duration::from_secs(1))
-        .expect("a later modified time");
+fn wait_for_names(app: &mut App, project: &Path, name: &str) -> String {
+    let line = format!("| \"{name}\"");
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        app.step_frames(1, FRAME);
+        let text = names(project);
+        if text.contains(&line) {
+            return text;
+        }
+        assert!(Instant::now() < deadline, "{line} is missing from {text}");
+        std::thread::sleep(Duration::from_millis(10));
+    }
 }
 
 #[test]
@@ -73,34 +75,49 @@ fn the_running_game_writes_the_names_file_again_after_a_change() {
     write_names_file(&project).expect("the first names file");
     let mut app = start(&project);
 
-    let manifest = project.join(MANIFEST_FILE);
+    let replacement = project.join("phi.toml.new");
     fs::write(
-        &manifest,
+        &replacement,
         format!("{MANIFEST}\n[input.actions]\ndash = [{{ device = \"key\", code = \"Shift\" }}]\n"),
     )
     .expect("a new action in phi.toml");
-    mark_changed(&manifest);
-    app.step_frames(1, FRAME);
-    let text = names(&project);
-    assert!(text.contains("| \"dash\""), "{text}");
+    fs::rename(replacement, project.join(MANIFEST_FILE)).expect("an atomic editor save");
+    wait_for_names(&mut app, &project, "dash");
 
-    fs::write(project.join("scenes/second.scn"), SCENE).expect("a new scene");
-    mark_changed(&project.join("scenes"));
-    app.step_frames(1, FRAME);
-    let text = names(&project);
-    assert!(text.contains("| \"scenes/second.scn\""), "{text}");
+    fs::rename(
+        project.join("scenes/main.scn"),
+        project.join("scenes/second.scn"),
+    )
+    .expect("a renamed scene");
+    let text = wait_for_names(&mut app, &project, "scenes/second.scn");
+    assert!(!text.contains("scenes/main.scn"), "{text}");
 }
 
 #[test]
 fn a_broken_phi_toml_keeps_the_old_names_file() {
     let project = project("broken");
+    write_names_file(&project).expect("the first names file");
     let mut app = start(&project);
     let old = names(&project);
 
     let manifest = project.join(MANIFEST_FILE);
     fs::write(&manifest, "[project\nname = ").expect("a broken phi.toml");
-    mark_changed(&manifest);
-    app.step_frames(2, FRAME);
+    let deadline = Instant::now() + Duration::from_millis(250);
+    while Instant::now() < deadline {
+        app.step_frames(1, FRAME);
+        assert_eq!(names(&project), old);
+        std::thread::sleep(Duration::from_millis(10));
+    }
 
-    assert_eq!(names(&project), old);
+    fs::create_dir_all(project.join("new/scenes")).expect("the new scene folder");
+    fs::write(project.join("new/scenes/entry.scn"), SCENE).expect("the new entry scene");
+    fs::write(
+        &manifest,
+        MANIFEST.replace("scenes/main.scn", "new/scenes/entry.scn"),
+    )
+    .expect("a repaired phi.toml with a new scene folder");
+    wait_for_names(&mut app, &project, "new/scenes/entry.scn");
+
+    fs::write(project.join("new/scenes/added.scn"), SCENE).expect("another scene");
+    wait_for_names(&mut app, &project, "new/scenes/added.scn");
 }

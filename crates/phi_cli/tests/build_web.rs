@@ -90,6 +90,36 @@ fn write_names(project: &Path) {
     );
 }
 
+#[test]
+fn a_missing_or_stale_names_file_stops_a_web_build_without_writing_it() {
+    let work = work_folder("names_file");
+    let project = work.join("game");
+    copy_fixture("web_two_scenes", &project);
+    let names = project.join("phi-names.d.ts");
+    let out = work.join("web");
+    fs::remove_file(&names).expect("a project with no names file");
+
+    for (contents, problem) in [(None, "missing"), (Some("old names"), "out of date")] {
+        if let Some(text) = contents {
+            fs::write(&names, text).expect("a stale names file");
+        }
+        let output = build_web(&project, &out);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{stderr}");
+        assert!(
+            stderr.contains(&format!(
+                "phi-names.d.ts is {problem}. Run phi types and commit the file."
+            )),
+            "{stderr}"
+        );
+        assert!(!out.exists(), "the failed build made the output folder");
+        match contents {
+            Some(text) => assert_eq!(fs::read_to_string(&names).expect("the old file"), text),
+            None => assert!(!names.exists(), "the build wrote the missing file"),
+        }
+    }
+}
+
 /// The paths of all the files in a folder, relative to it, with `/` between the parts.
 fn files_in(folder: &Path) -> Vec<String> {
     let mut files = Vec::new();
@@ -482,7 +512,10 @@ gamepad_axis = "LeftStickX"
         "<th scope=\"row\">Light</th><td>Space</td><td>South button</td>",
         "<th scope=\"row\">Move x</th><td>A, Left arrow, D, Right arrow</td><td>Left stick, left and right</td>",
     ] {
-        assert!(page.contains(expected), "no {expected} in index.html:\n{page}");
+        assert!(
+            page.contains(expected),
+            "no {expected} in index.html:\n{page}"
+        );
     }
     assert!(
         !page.contains("{{"),

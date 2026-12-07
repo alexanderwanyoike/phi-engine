@@ -198,12 +198,20 @@ fn invalid_template(template: &str, reason: String) -> NewProjectError {
 
 #[cfg(test)]
 mod tests {
-    use super::{list, template_names, TemplateFiles, DEFAULT_TEMPLATE};
+    use super::{DEFAULT_TEMPLATE, TemplateFiles, list, template_names};
 
     #[test]
     fn the_default_template_is_in_the_binary() {
         let templates = list().expect("valid templates");
         assert!(templates.iter().any(|info| info.name == DEFAULT_TEMPLATE));
+    }
+
+    #[test]
+    fn the_binary_has_no_generated_names_files() {
+        for template in template_names() {
+            let path = format!("{template}/{}", phi_engine::NAMES_FILE);
+            assert!(TemplateFiles::get(&path).is_none(), "{path} is embedded");
+        }
     }
 
     /// `phi build --web` stops without `screenshot.webp`, so a new project needs one from its
