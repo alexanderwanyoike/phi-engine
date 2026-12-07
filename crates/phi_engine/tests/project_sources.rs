@@ -143,3 +143,54 @@ fn a_bad_prefab_names_its_file_when_the_project_loads() {
         "{error}"
     );
 }
+
+#[test]
+fn commands_that_use_scene_names_do_not_read_prefab_files() {
+    let project = project("scene-names-only", MANIFEST, &["scenes/main.scn"]);
+    fs::create_dir(project.join("prefabs")).unwrap();
+    fs::write(project.join("prefabs/unreadable.pfb"), [0xff]).unwrap();
+
+    assert!(ProjectSources::read(&project).is_err());
+    phi_engine::write_names_file(&project).expect("the names depend on the scenes");
+}
+
+#[cfg(unix)]
+#[test]
+fn discovery_skips_a_symbolic_link_to_the_prefabs_folder() {
+    use std::os::unix::fs::symlink;
+
+    let game = project("prefab-link", MANIFEST, &["scenes/main.scn"]);
+    let other = project("prefabs-outside-project", MANIFEST, &["scenes/main.scn"]);
+    fs::write(other.join("outside.pfb"), r#"{"version":4,"root":{}}"#).unwrap();
+    symlink(&other, game.join("prefabs")).unwrap();
+
+    assert!(ProjectSources::read(&game).unwrap().prefabs.is_empty());
+}
+
+#[test]
+fn supplied_prefabs_use_the_same_path_rules_as_project_files() {
+    use std::collections::BTreeMap;
+
+    for (paths, expected) in [
+        (vec!["prefabs/room.txt"], "prefabs/room.txt"),
+        (vec!["other/room.pfb"], "other/room.pfb"),
+        (
+            vec!["prefabs/room.pfb", "prefabs//room.pfb"],
+            "prefabs/room.pfb",
+        ),
+    ] {
+        let prefabs = paths
+            .into_iter()
+            .map(|path| (path.to_owned(), r#"{"version":4,"root":{}}"#.to_owned()))
+            .collect();
+        let error = phi_engine::LoadedProject::from_sources(
+            MANIFEST,
+            BTreeMap::from([("scenes/main.scn".to_owned(), SCENE.to_owned())]),
+            prefabs,
+            BTreeMap::new(),
+            phi_script::ScriptSource::Watched(PathBuf::from("scripts/index.ts")),
+        )
+        .expect_err("each source must have a distinct .pfb path under prefabs");
+        assert!(error.to_string().contains(expected), "{error}");
+    }
+}
