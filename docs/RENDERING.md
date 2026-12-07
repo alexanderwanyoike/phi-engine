@@ -398,9 +398,9 @@ ambient_occlusion = "high"
 
 The game sets its defaults in `phi.toml`. The desktop player can override each value in the `[graphics]` table of the same player settings file as the display settings. A bad value in the player settings file stops the game and gives the path of the file. A browser reads only the graphics settings in `phi.toml`, not the player file or RPC. The RPC methods do not write to either file.
 
-Use `phi rpc graphics` to read the values of a running game, or `phi rpc set-graphics '{"fxaa":true}'` to change one. The corresponding RPC methods are `render.graphics` and `render.set_graphics`. An invalid update leaves all settings unchanged.
+Use `phi rpc graphics` to read the settings of a running game. Use `phi rpc set-graphics '{"shadow_quality":"low"}'` to change the shadow quality. The corresponding RPC methods are `render.graphics` and `render.set_graphics`. An invalid update leaves all settings unchanged.
 
-No render effect uses the new settings yet. Full, Standard and Basic draw as before.
+On Full and Standard, changes to `shadow_quality` and `shadow_atlas_size` take effect on the next frame. Basic draws without sun shadows.
 
 ## High-Density Displays
 
