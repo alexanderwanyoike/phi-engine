@@ -5,8 +5,8 @@ use std::f32::consts::FRAC_PI_2;
 use glam::{Affine2, Affine3A, Vec2, Vec3};
 use phi_core::{App, Entity, Quat, Stage, Transform2D, Transform3D, World};
 use phi_scene::{
-    propagate_transforms, set_parent, world_transform_2d, world_transform_3d, GlobalTransform2D,
-    GlobalTransform3D, KeepTransform, ScenePlugin,
+    propagate_transforms, set_parent, world_transform_2d, world_transform_3d, ChildOf,
+    GlobalTransform2D, GlobalTransform3D, HierarchyError, KeepTransform, ScenePlugin,
 };
 
 const EPSILON: f32 = 1e-5;
@@ -367,4 +367,73 @@ fn a_reparent_under_a_parent_without_a_transform_keeps_the_world_transform() {
     let after = world_transform_2d(&world, child).unwrap();
     assert!(after.affine.abs_diff_eq(before.affine, EPSILON));
     assert_eq!(after.z, 1.5);
+}
+
+#[test]
+fn a_3d_reparent_that_keeps_the_world_transform_refuses_a_parent_with_a_zero_scale() {
+    let mut world = World::new();
+    let flat_parent = spawn_3d(
+        &mut world,
+        Transform3D::default().with_scale(Vec3::new(0.0, 1.0, 1.0)),
+    );
+    let local = Transform3D::from_xyz(1.0, 2.0, 3.0);
+    let child = spawn_3d(&mut world, local);
+
+    let error = set_parent(&mut world, child, Some(flat_parent), KeepTransform::World).unwrap_err();
+
+    assert!(matches!(error, HierarchyError::SingularTransform(id) if id == child.to_u64()));
+    assert!(world.get_component::<ChildOf>(child).is_none());
+    assert_eq!(world.get_component::<Transform3D>(child), Some(&local));
+}
+
+#[test]
+fn a_3d_child_with_a_zero_scale_cannot_keep_its_world_transform_as_a_root() {
+    let mut world = World::new();
+    let parent = spawn_3d(&mut world, Transform3D::from_xyz(5.0, 0.0, 0.0));
+    let local = Transform3D::default().with_uniform_scale(0.0);
+    let child = spawn_3d(&mut world, local);
+    attach(&mut world, child, parent);
+
+    let error = set_parent(&mut world, child, None, KeepTransform::World).unwrap_err();
+
+    assert!(matches!(error, HierarchyError::SingularTransform(id) if id == child.to_u64()));
+    assert_eq!(
+        world.get_component::<ChildOf>(child).map(ChildOf::parent),
+        Some(parent)
+    );
+    assert_eq!(world.get_component::<Transform3D>(child), Some(&local));
+}
+
+#[test]
+fn a_2d_reparent_that_keeps_the_world_transform_refuses_a_parent_with_a_zero_scale() {
+    let mut world = World::new();
+    let flat_parent = spawn_2d(&mut world, Transform2D::default().with_scale(0.0, 1.0));
+    let local = Transform2D::from_xy(1.0, 2.0);
+    let child = spawn_2d(&mut world, local);
+
+    let error = set_parent(&mut world, child, Some(flat_parent), KeepTransform::World).unwrap_err();
+
+    assert!(matches!(error, HierarchyError::SingularTransform(id) if id == child.to_u64()));
+    assert!(world.get_component::<ChildOf>(child).is_none());
+    assert_eq!(world.get_component::<Transform2D>(child), Some(&local));
+}
+
+#[test]
+fn a_2d_child_with_a_zero_scale_cannot_keep_its_world_transform_as_a_root() {
+    let mut world = World::new();
+    let parent = spawn_2d(&mut world, Transform2D::from_xy(5.0, 0.0));
+    let local = Transform2D::default()
+        .with_rotation(0.5)
+        .with_scale(1.0, 0.0);
+    let child = spawn_2d(&mut world, local);
+    attach(&mut world, child, parent);
+
+    let error = set_parent(&mut world, child, None, KeepTransform::World).unwrap_err();
+
+    assert!(matches!(error, HierarchyError::SingularTransform(id) if id == child.to_u64()));
+    assert_eq!(
+        world.get_component::<ChildOf>(child).map(ChildOf::parent),
+        Some(parent)
+    );
+    assert_eq!(world.get_component::<Transform2D>(child), Some(&local));
 }
