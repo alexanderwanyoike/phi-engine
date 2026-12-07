@@ -15,7 +15,7 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. `phi_mcp` expose
 | `scene_spawn_entity` | Spawns a new entity with name, tag, position, scale, rotation, shape (`quad`, `circle`, `ring`, `diamond`, `triangle`), RGBA color, and HDR `emissive` glow intensity. |
 | `scene_update_entity` | Updates transform, color, shape, or emissive intensity of an existing entity live. |
 | `scene_despawn_entity` | Removes an entity, all its descendants and the link from its parent, by ID (`phi_scene::despawn_tree`). |
-| `scene_export_json` | Exports the entire active scene as a clean JSON document. |
+| `scene_export_json` | Exports the entire active scene as a scene file of version 4. Each root has its children nested in `children`, in their order. |
 | `scene_load_file` | Loads a scene file of the project into the world (RPC method `scene.load`). `path` is a relative path in the project, without `..`, to a `.scn` file. A path with another extension is an error. For a `.scene.json` path, the error tells you to rename the file to `.scn`. |
 | `render_set_post_process` | Live-tunes `bloom_enabled`, `bloom_threshold`, `bloom_intensity`, `saturation`, `vibrance`, `exposure`, and `contrast`. |
 | `render_set_environment` | Changes the sky, the ambient light and the fog of the 3D scene while the game runs (RPC method `render.environment`, `SceneCommand::SetEnvironment`). The values are `sky_zenith`, `sky_horizon`, `sky_horizon_glow`, `sky_ambient`, `ground_ambient` and `fog_color` (linear RGBA objects such as `{"r": 0.1, "g": 0.1, "b": 0.2, "a": 1.0}`), and `fog_density`. A missing value keeps its setting, and an unknown name is an error. The result gives all the environment. See "Scene Environment" in [RENDERING.md](RENDERING.md#scene-environment). |

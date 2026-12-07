@@ -16,6 +16,8 @@ pub use keep_transform::KeepTransform;
 
 use phi_core::{Entity, World};
 
+use crate::world_transform::keep_world_transform;
+
 /// Makes `parent` the parent of `child`, or makes `child` a root when `parent` is `None`.
 /// The child goes at the end of the children of its new parent, also when the parent is the
 /// same as before.
@@ -28,6 +30,9 @@ pub fn set_parent(
     check_parent(world, child, parent)?;
     match keep {
         KeepTransform::Local => link(world, child, parent),
+        KeepTransform::World => {
+            keep_world_transform(world, child, parent, |world| link(world, child, parent))?;
+        }
     }
     Ok(())
 }
@@ -116,14 +121,17 @@ fn unlink(world: &mut World, child: Entity) {
     }
 }
 
-fn live_parent(world: &World, entity: Entity) -> Option<Entity> {
+pub(crate) fn live_parent(world: &World, entity: Entity) -> Option<Entity> {
     world
         .get_component::<ChildOf>(entity)
         .map(ChildOf::parent)
         .filter(|&parent| world.is_alive(parent))
 }
 
-fn live_children(world: &World, entity: Entity) -> impl DoubleEndedIterator<Item = Entity> + '_ {
+pub(crate) fn live_children(
+    world: &World,
+    entity: Entity,
+) -> impl DoubleEndedIterator<Item = Entity> + '_ {
     world
         .get_component::<Children>(entity)
         .map_or(&[][..], Children::as_slice)
