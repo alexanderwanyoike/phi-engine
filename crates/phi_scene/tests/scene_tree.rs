@@ -1,6 +1,6 @@
 //! Tests how scene files hold trees of entities.
 
-use phi_core::{Entity, Name, World};
+use phi_core::{Entity, Name, Quat, Transform3D, World};
 use phi_scene::{export_scene, load_scene_into_world, ChildOf, Children, SceneDocument};
 use serde_json::{json, Value};
 
@@ -58,6 +58,18 @@ fn a_scene_refuses_an_invalid_3d_rotation_at_its_field_path() {
         );
         assert!(error.contains("finite and not zero"), "{error}");
     }
+}
+
+#[test]
+fn a_scene_uses_the_unit_rotation_of_a_nonunit_quaternion() {
+    let mut transform = transform3d(0.0, 0.0, 0.0);
+    transform["rotation"] = json!([2, 0, 0, 2]);
+    let scene = scene_with(&json!([{ "transform3d": transform }]));
+    let mut world = World::new();
+    let entities = load_scene_into_world(&mut world, &scene);
+    let actual = world.get_component::<Transform3D>(entities[0]).unwrap();
+    let half = std::f32::consts::FRAC_1_SQRT_2;
+    assert_eq!(actual.rotation, Quat::from_xyzw(half, 0.0, 0.0, half));
 }
 
 fn color() -> Value {
