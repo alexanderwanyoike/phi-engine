@@ -254,3 +254,30 @@ fn an_action_pressed_after_a_lock_is_not_held_back() {
     assert!(!input.is_action_pressed("fire"));
     assert!(input.is_action_just_pressed("pause"));
 }
+
+#[test]
+fn a_lock_hides_both_the_current_and_a_later_queued_press() {
+    let mut input = input();
+    input
+        .map
+        .bind_action("fire", vec![InputBinding::Mouse(MouseButton::Left)]);
+    input.set_mouse_button(MouseButton::Left, true);
+    input.set_mouse_button(MouseButton::Left, false);
+    input.set_mouse_button(MouseButton::Left, true);
+    input.hold_back_next_frame();
+
+    for _ in 0..3 {
+        input.evaluate_frame();
+        assert!(!input.is_action_pressed("fire"));
+        input.begin_fixed_step();
+        assert!(!input.step_action("fire").down);
+        input.end_frame();
+    }
+
+    input.set_mouse_button(MouseButton::Left, false);
+    input.evaluate_frame();
+    input.end_frame();
+    input.set_mouse_button(MouseButton::Left, true);
+    input.evaluate_frame();
+    assert!(input.is_action_just_pressed("fire"));
+}
