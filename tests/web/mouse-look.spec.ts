@@ -98,7 +98,13 @@ test('a browser lock end gives exactly one pause press', async ({ page }) => {
   await page.evaluate(() => document.exitPointerLock());
   await expect.poll(() => pauseState(page)).toEqual([1, 1, 1]);
   await expect.poll(() => page.evaluate(() => document.pointerLockElement)).toBeNull();
-  await expect.poll(() => pauseState(page)).toEqual([1, 1, 1]);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
+  expect(await pauseState(page)).toEqual([1, 1, 1]);
 });
 
 test('a blur while locked causes a focus pause without an Escape press', async ({ page }) => {
