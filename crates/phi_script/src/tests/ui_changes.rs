@@ -54,6 +54,7 @@ fn step_with(
         live_ids: vec![1],
         new_entities,
         body_poses: Vec::new(),
+        physics_events: Vec::new(),
         last_step_failed,
     };
     host.step(&payload)

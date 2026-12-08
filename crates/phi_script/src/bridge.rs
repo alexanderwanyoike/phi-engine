@@ -24,6 +24,7 @@ use crate::script_rotation::{script_rotation, RotationError};
 use crate::script_ui::ScriptUi;
 use crate::ui_command_error::UiCommandError;
 use crate::wire_body_pose::WireBodyPose3D;
+use crate::wire_physics_event::WirePhysicsEvent;
 use crate::wire_ui_create::WireUiCreate;
 use crate::wire_viewport::WireViewport;
 
@@ -172,6 +173,8 @@ pub struct StepPayload<'a> {
     /// The current data of the entities that the scripts have not accepted, in ID order.
     pub new_entities: Vec<WireEntity<'a>>,
     pub body_poses: Vec<WireBodyPose3D>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub physics_events: Vec<WirePhysicsEvent>,
     /// All the entities in the world, so that the scripts can find the removed ones.
     pub live_ids: Vec<i64>,
     /// The last step failed, so the world may not have its changes.

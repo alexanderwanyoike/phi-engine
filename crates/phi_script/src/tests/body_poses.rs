@@ -32,6 +32,7 @@ fn step<'a>(
         live_ids: vec![1],
         new_entities,
         body_poses,
+        physics_events: Vec::new(),
         collision_layers: std::borrow::Cow::Owned(vec!["default".to_owned()]),
         last_step_failed: false,
     })

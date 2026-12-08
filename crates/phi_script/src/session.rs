@@ -15,6 +15,7 @@ use crate::scene_change::SceneChange;
 use crate::script_phase::ScriptPhase;
 use crate::script_ui::ScriptUi;
 use crate::wire_body_pose::{read_body_poses, WireBodyPose3D};
+use crate::wire_physics_event::read_physics_events;
 use crate::wire_viewport::WireViewport;
 use crate::{ScriptError, ScriptHost};
 
@@ -145,6 +146,11 @@ impl ScriptSession {
                 ),
                 new_entities,
                 body_poses,
+                physics_events: if phase == ScriptPhase::Physics {
+                    read_physics_events(world, &self.world_to_js)
+                } else {
+                    Vec::new()
+                },
                 live_ids: live_script_ids(world, &self.world_to_js),
                 last_step_failed: self.last_step_failed,
             };

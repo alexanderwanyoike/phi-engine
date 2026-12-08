@@ -6,6 +6,7 @@ mod physics_3d_plugin;
 mod physics_settings;
 mod physics_world_3d;
 mod rapier_math;
+mod trigger_collector_3d;
 
 pub use physics_3d_plugin::Physics3DPlugin;
 pub use physics_settings::PhysicsSettings;

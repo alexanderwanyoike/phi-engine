@@ -95,8 +95,14 @@ interface WireBodyPose3D {
   angular_velocity: [number, number, number];
 }
 
+interface WirePhysicsEvent {
+  kind: 'trigger_enter' | 'trigger_exit';
+  first: number;
+  second: number;
+}
+
 interface StepInputWire {
-  phase: 'fixed_update' | 'update' | 'end_scene';
+  phase: 'fixed_update' | 'physics' | 'update' | 'end_scene';
   dt: number;
   fixed_dt: number;
   elapsed: number;
@@ -112,6 +118,7 @@ interface StepInputWire {
   /** The current data of the entities that the scripts have not accepted, in ID order. */
   new_entities: WireEntity[];
   body_poses: WireBodyPose3D[];
+  physics_events?: WirePhysicsEvent[];
   /** All the entities in the world. */
   live_ids: number[];
   last_step_failed: boolean;
@@ -565,7 +572,29 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     return values.update(e);
   }
 
-  /** Called by `phi_script` on `Stage::FixedUpdate` and `Stage::Update`. */
+  private dispatchPhysicsEvents(events: WirePhysicsEvent[]): void {
+    for (const event of events) {
+      const first = this.entities.get(event.first);
+      const second = this.entities.get(event.second);
+      if (!first?.isAlive || !second?.isAlive) continue;
+      this.dispatchTrigger(first, second, event.kind);
+      this.dispatchTrigger(second, first, event.kind);
+    }
+  }
+
+  private dispatchTrigger(
+    entity: RuntimeEntity,
+    other: RuntimeEntity,
+    kind: WirePhysicsEvent['kind'],
+  ): void {
+    for (const component of entity.components) {
+      if (!entity.isAlive) break;
+      if (kind === 'trigger_enter') component.onTriggerEnter?.(other);
+      else component.onTriggerExit?.(other);
+    }
+  }
+
+  /** Called by phi_script in each active script phase. */
   step(payloadJson: string): string {
     const payload = JSON.parse(payloadJson) as StepInputWire;
     this.pendingCommands = [];
@@ -603,14 +632,17 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     // The callbacks of the interface run also while the game is paused, as a pause menu needs.
     interfaceBridge.dispatch(payload.ui_events);
 
-    // 2. Execute phase lifecycle hook on all active components
-    for (const ent of Array.from(this.entities.values())) {
-      for (const comp of ent.components) {
-        if (!ent.isAlive) break;
-        if (payload.phase === 'fixed_update') {
-          comp.onFixedUpdate?.(payload.fixed_dt);
-        } else if (!Game.paused || (comp.constructor as typeof Component).runsWhenPaused) {
-          comp.onUpdate?.(payload.dt);
+    if (payload.phase === 'physics') {
+      this.dispatchPhysicsEvents(payload.physics_events ?? []);
+    } else {
+      for (const ent of Array.from(this.entities.values())) {
+        for (const comp of ent.components) {
+          if (!ent.isAlive) break;
+          if (payload.phase === 'fixed_update') {
+            comp.onFixedUpdate?.(payload.fixed_dt);
+          } else if (!Game.paused || (comp.constructor as typeof Component).runsWhenPaused) {
+            comp.onUpdate?.(payload.dt);
+          }
         }
       }
     }
