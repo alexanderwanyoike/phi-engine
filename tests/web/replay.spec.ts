@@ -102,3 +102,26 @@ test('stepFixed rejects an input that is not JSON, with the error that JSON.stri
   expect(message).toContain('not a ReplayInput');
   expect(message).toContain('BigInt');
 });
+
+test('a held load does not consume the next recorded replay input', async ({ page }) => {
+  const recording = await readLampwardenRecording();
+  await openTestPage(page, { hooks: true });
+  const states = await page.evaluate(async (inputs) => {
+    const game = await window.phi.steppedLampwarden();
+    const observed = [];
+    for (const [index, input] of inputs.entries()) {
+      if (index === 2) await game.holdTestAsset();
+      await game.stepFixed(input);
+      const state = await game.state();
+      observed.push({ texts: state.texts, bars: state.bars, warden: state.positions.Warden });
+    }
+    game.stop();
+    return observed;
+  }, recording.inputs.slice(0, 12));
+  const expected = recording.states.slice(0, 12).map((state) => ({
+    texts: state.texts,
+    bars: state.bars,
+    warden: state.positions.Warden,
+  }));
+  expect(states).toEqual(expected);
+});
