@@ -1,10 +1,10 @@
 /** Fields shared by colliders in both dimensions. */
-export interface ColliderOptions {
+import type { ColliderLayerOptions } from './ColliderLayerOptions';
+
+export interface ColliderOptions extends ColliderLayerOptions {
   sensor?: boolean;
   friction?: number;
   restitution?: number;
   density?: number;
-  layers?: string[];
-  mask?: string[] | null;
   contactEvents?: boolean;
 }

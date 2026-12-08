@@ -14,6 +14,7 @@ export { SpotLight, type SpotLightOptions } from './SpotLight';
 export { registerComponents } from './registerComponents';
 export { Scene } from './Scene';
 export type { EntityBlueprint, SceneAccessor } from './SceneAccessor';
+export type { ScenePath } from './ScenePath';
 export type { SceneService } from './SceneService';
 export { Sprite2D, type Shape2D } from './Sprite2D';
 export { Transform2D } from './Transform2D';

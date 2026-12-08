@@ -17,4 +17,6 @@ pub enum CommandError {
     UnknownImpulseBody(i64),
     #[error("the scripts cannot change the scene: {0}")]
     Scene(#[from] SceneLibraryError),
+    #[error("script spawn {local_id}: {source}")]
+    SpawnCollider { local_id: i64, source: SceneError },
 }

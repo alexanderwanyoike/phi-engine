@@ -75,7 +75,7 @@ Because `App::tick(dt)` is completely decoupled from OS windowing, the exact sam
 
 ## Scene Commands (`phi_scene`)
 
-The RPC server (`phi_rpc`) changes the scene through **`phi_scene::SceneCommand`**, so `phi rpc`, MCP (`phi_mcp`) and agents have the same operations. A later visual editor must use the same commands.
+The RPC server (`phi_rpc`) changes the scene through **`phi_scene::SceneCommand`**, so `phi rpc`, MCP (`phi_mcp`) and agents have the same operations. A later visual editor must use the same commands. A rejected command in the scene command queue sends a `SceneError` event.
 
 The scripts and the scene loader do not use `SceneCommand` for each change:
 
@@ -92,7 +92,7 @@ A scene file with physics fields must declare version 5. It can give an entity a
 
 A character body needs a collider and cannot share an entity with a body. An entity can have a collider in only one dimension. The collider must match the dimension of the transform when the entity has one transform. Physics values must be finite. Shape sizes must be positive. Collider material values, body damping, character lengths and the maximum floor angle can be zero or greater. The points of a polygon must follow the boundary of a convex area. Capsule and cylinder heights are full heights. A capsule needs a height at least equal to its diameter.
 
-The loader checks each collider's layer list and mask against `CollisionLayerNames`. The default layer is `default`. An empty layer list selects the first layer. An omitted mask selects all layers, and an empty mask selects none. A load error gives the path of the field, such as `entities[0].children[1].collider3d.mask[1]`.
+The loader checks each collider's layer list and mask against `CollisionLayerNames`. `CollisionLayerNames::new` and the project loader reject invalid names with the same rules. The default layer is `default`. An empty layer list selects the first layer. An omitted mask selects all layers, and an empty mask selects none. A load error gives the path of the field, such as `entities[0].children[1].collider3d.mask[1]`.
 
 ## Fixed-Step Physics (`phi_physics`)
 
@@ -106,10 +106,13 @@ A scene load clears the body poses and pending impulses and changes the scene re
 ```toml
 [physics]
 gravity = [0.0, -9.81, 0.0]
+layers = ["world", "props"]
 ```
 
 Gravity defaults to the value above. A root with a 3D collider is fixed by default. With no transform, it starts at the origin.
 The entity scale changes the collision shape. A 3D dynamic body without a collider has unit mass.
+The names in `layers` select up to 32 bits in order. The default is `["default"]`.
+Rapier uses a symmetric collision rule. The mask of each collider must include a layer of the other collider.
 See [ADR 0013](adr/0013-rapier-physics.md) for the Rapier version and the determinism settings.
 
 ## The Entity Tree (`phi_scene`)
@@ -188,7 +191,7 @@ The desktop and the browser must give the same bits for each transform, so the w
 * `build_app` puts all the scenes in the `SceneLibrary` resource of `phi_scene`. `SceneLibrary::get` finds a scene by its path in the project. It checks the path with `ProjectPath` and `check_scene_file`, which are also the path rules of `scene.load` in RPC. Thus `Scene.change()` and `scene.load` accept only a `.scn` file. A `.scene.json` path gives the rename error, and a path with another extension gives an error. `Scene.change()` of the scripts uses the library, so a scene change is the same on the desktop and on the web.
 * The post-process of `phi.toml` replaces the post-process of each scene, so it stays after a scene change.
 * `build_app` puts the `DisplaySettings` of the `[display]` table in the world. A desktop window then applies the settings file of the player (see [RENDERING.md](RENDERING.md#display-settings)).
-* On the desktop, `write_names_file(folder)` writes `phi-names.d.ts` from `ProjectSources`, and `check_names_file(folder)` compares the file with that text and writes nothing. `GameNames::from_sources` collects the actions of `phi.toml` and of `phi_ui::UiAction::names()`, the axes, and the scene keys. Both functions give a `NamesFileState`: `Current`, `Stale`, `Missing`, or `NotTypeScript` for a project whose scripts entry `phi_script::is_typescript` does not accept. `phi types` uses them (see [SCRIPTING.md](SCRIPTING.md#the-names-of-the-game)).
+* On the desktop, `write_names_file(folder)` writes `phi-names.d.ts` from `ProjectSources`, and `check_names_file(folder)` compares the file with that text and writes nothing. `GameNames::from_sources` collects the actions of `phi.toml` and of `phi_ui::UiAction::names()`, the axes, the scene keys and the collision layers. Both functions give a `NamesFileState`: `Current`, `Stale`, `Missing`, or `NotTypeScript` for a project whose scripts entry `phi_script::is_typescript` does not accept. `phi types` uses them (see [SCRIPTING.md](SCRIPTING.md#the-names-of-the-game)).
 * In a browser, `phi_web` gets the text from the page and uses `ScriptSource::Page`. A page gives no font files yet, so a font in `phi.toml` stops a web game with the `missing-file` error.
 
 ## Window Host

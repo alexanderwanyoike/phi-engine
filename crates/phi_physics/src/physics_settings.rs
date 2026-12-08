@@ -1,20 +1,23 @@
 use phi_core::Vec3;
+use phi_scene::CollisionLayerNames;
 use serde::de::Error;
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// The physics settings in the project manifest.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct PhysicsSettings {
     /// The 3D acceleration from gravity in world units per second squared.
     #[serde(deserialize_with = "finite_gravity")]
     pub gravity: Vec3,
+    pub layers: CollisionLayerNames,
 }
 
 impl Default for PhysicsSettings {
     fn default() -> Self {
         Self {
             gravity: Vec3::new(0.0, -9.81, 0.0),
+            layers: CollisionLayerNames::default(),
         }
     }
 }

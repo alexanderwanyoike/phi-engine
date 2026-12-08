@@ -15,9 +15,9 @@ Import each name from its module, for example `import { Component } from 'phi-en
 | [`phi-engine/scene`](./reference/scene/)     | `Component`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and the type `Entity` |
 | [`phi-engine/math`](./reference/math/)       | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color`                                                                                            |
 | [`phi-engine/game`](./reference/game/)       | `Game`, `Time` and the type `GameNames`                                                                                                         |
-| [`phi-engine/input`](./reference/input/)     | `Input`                                                                                                                                         |
+| [`phi-engine/input`](./reference/input/)     | `Input`, `ActionName`, `AxisName`                                                                                                                                         |
 | [`phi-engine/audio`](./reference/audio/)     | `Audio`, `SoundName`                                                                                                                            |
-| [`phi-engine/physics`](./reference/physics/) | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics`                                                             |
+| [`phi-engine/physics`](./reference/physics/) | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics`, `LayerName`                                                             |
 | [`phi-engine/render`](./reference/render/)   | `Camera`, `PostProcess`                                                                                                                         |
 | [`phi-engine/ui`](./reference/ui/)           | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings`                          |
 

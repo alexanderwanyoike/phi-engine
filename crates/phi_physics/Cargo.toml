@@ -9,4 +9,5 @@ license.workspace = true
 phi_core.workspace = true
 phi_scene.workspace = true
 serde.workspace = true
+tracing.workspace = true
 rapier3d = { version = "=0.36.1", default-features = false, features = ["dim3", "f32", "std", "enhanced-determinism", "debug-render"] }

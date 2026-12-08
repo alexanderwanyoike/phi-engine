@@ -1,4 +1,5 @@
 import { Vector2 } from '../math/Vector2';
+import type { LayerName } from './LayerName';
 import type { ColliderOptions } from './ColliderOptions';
 import type { ColliderShape2D } from './ColliderShape2D';
 
@@ -31,9 +32,9 @@ export class Collider2D {
 
   public density: number;
 
-  public layers: string[];
+  public layers: LayerName[];
 
-  public mask: string[] | null;
+  public mask: LayerName[] | null;
 
   public contactEvents: boolean;
 

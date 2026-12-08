@@ -314,7 +314,7 @@ fn check_layers(
     layers: &CollisionLayerNames,
 ) -> Result<(), ScenePhysicsError> {
     for (position, name) in names.iter().enumerate() {
-        if !layers.0.contains(name) {
+        if layers.bit(name).is_none() {
             return Err(ScenePhysicsError::new(
                 path,
                 format_args!("{collider}.{field}[{position}]"),

@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 use phi_audio::{PlaySoundEvent, SoundEffect};
@@ -167,6 +168,7 @@ pub struct StepPayload<'a> {
     pub ui_events: Vec<UiEvent>,
     /// The host can close the game, so `Game.quit()` works.
     pub can_quit: bool,
+    pub collision_layers: Cow<'a, [String]>,
     /// The current data of the entities that the scripts have not accepted, in ID order.
     pub new_entities: Vec<WireEntity<'a>>,
     pub body_poses: Vec<WireBodyPose3D>,
@@ -421,7 +423,10 @@ pub fn apply_runtime_commands(
                 }
                 apply_spot_light(world, entity, spot_light);
                 if let Err(error) = apply_physics_fields(world, entity, physics) {
-                    errors.push(error.into());
+                    errors.push(CommandError::SpawnCollider {
+                        local_id,
+                        source: error,
+                    });
                     world.despawn(entity);
                     continue;
                 }
@@ -710,6 +715,36 @@ mod tests {
         assert_eq!(transform.rotation, old_rotation);
         assert_eq!(transform.position, Vec3::new(2.0, 3.0, 4.0));
         assert_eq!(transform.scale, Vec3::new(5.0, 6.0, 7.0));
+    }
+
+    #[test]
+    fn a_spawn_with_an_unknown_collider_layer_does_not_make_an_entity() {
+        let mut world = World::new();
+        let mut js_to_world = HashMap::new();
+        let mut world_to_js = HashMap::new();
+        let mut spawned = Vec::new();
+        let command: RuntimeCommand = serde_json::from_value(serde_json::json!({
+            "op": "spawn",
+            "local_id": -1,
+            "name": "Bad spawn",
+            "collider3d": {"layers": ["ghost"]}
+        }))
+        .unwrap();
+        let errors = apply_runtime_commands(
+            &mut world,
+            &mut js_to_world,
+            &mut world_to_js,
+            &mut spawned,
+            &mut ScriptUi::default(),
+            vec![command],
+        );
+        assert_eq!(errors.len(), 1, "a spawn with an unknown layer must fail");
+        let error = errors[0].to_string();
+        assert!(error.contains("ghost"), "{error}");
+        assert!(error.contains("spawn"), "{error}");
+        assert!(error.contains("collider3d.layers[0]"), "{error}");
+        assert_eq!(world.entity_count(), 0);
+        assert!(js_to_world.is_empty() && world_to_js.is_empty() && spawned.is_empty());
     }
 
     #[test]

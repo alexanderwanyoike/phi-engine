@@ -7,6 +7,7 @@ import { Collider2D } from '../physics/Collider2D';
 import { Collider3D } from '../physics/Collider3D';
 import type { ColliderShape2D } from '../physics/ColliderShape2D';
 import type { ColliderShape3D } from '../physics/ColliderShape3D';
+import type { LayerName } from '../physics/LayerName';
 import type { EntityBlueprint } from '../scene/SceneAccessor';
 import { engineData } from './internal';
 import type { RuntimeEntity } from './RuntimeEntity';
@@ -33,8 +34,8 @@ interface WireCollider {
   friction: number;
   restitution: number;
   density: number;
-  layers: string[];
-  mask: string[] | null;
+  layers: LayerName[];
+  mask: LayerName[] | null;
   contact_events: boolean;
 }
 

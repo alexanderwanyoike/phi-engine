@@ -1,4 +1,5 @@
 import { Vector3 } from '../math/Vector3';
+import type { LayerName } from './LayerName';
 import type { ColliderOptions } from './ColliderOptions';
 import type { ColliderShape3D } from './ColliderShape3D';
 
@@ -28,9 +29,9 @@ export class Collider3D {
 
   public density: number;
 
-  public layers: string[];
+  public layers: LayerName[];
 
-  public mask: string[] | null;
+  public mask: LayerName[] | null;
 
   public contactEvents: boolean;
 
