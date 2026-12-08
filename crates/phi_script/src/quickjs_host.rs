@@ -1,4 +1,4 @@
-use rquickjs::{function::This, CatchResultExt, CaughtError, Function};
+use rquickjs::{CatchResultExt, CaughtError, Coerced, FromJs, Object, Value};
 
 use crate::bridge::{RuntimeCommand, StepPayload};
 use crate::commonjs_shim::COMMONJS_SHIM;
@@ -19,9 +19,15 @@ impl QuickJsHost {
 
         context.with(|ctx| -> Result<(), ScriptError> {
             ctx.eval::<(), _>(COMMONJS_SHIM)
-                .map_err(|e| ScriptError::Runtime(format!("CommonJS shim failed: {e}")))?;
-            ctx.eval::<(), _>(bundled_js).map_err(|e| {
-                ScriptError::Runtime(format!("script bundle evaluation failed: {e}"))
+                .catch(&ctx)
+                .map_err(|error| {
+                    ScriptError::Runtime(format!("CommonJS shim failed: {}", exception_text(error)))
+                })?;
+            ctx.eval::<(), _>(bundled_js).catch(&ctx).map_err(|error| {
+                ScriptError::Runtime(format!(
+                    "script bundle evaluation failed: {}",
+                    exception_text(error)
+                ))
             })?;
             // Scripts that never load the runtime have no version either, and need this hint more.
             ctx.globals()
@@ -63,22 +69,39 @@ fn missing_step_function(err: rquickjs::Error) -> ScriptError {
     ))
 }
 
-/// Uses JavaScript's error text, like the browser host, and keeps the QuickJS stack.
+/// Formats the error name and message as `Error.prototype.toString` does. Reading the stack
+/// first and not calling a script-defined formatter keeps the original diagnostic intact.
 fn exception_text(error: CaughtError<'_>) -> String {
     let CaughtError::Exception(exception) = &error else {
         return error.to_string();
     };
+    let stack = exception.stack();
     let object = exception.as_object();
-    let text: Result<String, _> = object
-        .get::<_, Function>("toString")
-        .and_then(|method| method.call((This(object.clone()),)))
-        .catch(object.ctx());
-    let Ok(mut text) = text else {
-        return error.to_string();
+    let name = error_field(object, "name", "Error");
+    let message = error_field(object, "message", "");
+    let mut text = if name.is_empty() {
+        message
+    } else if message.is_empty() {
+        name
+    } else {
+        format!("{name}: {message}")
     };
-    if let Some(stack) = exception.stack() {
+    if let Some(stack) = stack {
         text.push('\n');
         text.push_str(&stack);
     }
     text
+}
+
+fn error_field(object: &Object<'_>, key: &str, default: &str) -> String {
+    let Ok(value) = object.get::<_, Value>(key).catch(object.ctx()) else {
+        return default.to_owned();
+    };
+    if value.is_undefined() {
+        return default.to_owned();
+    }
+    Coerced::<String>::from_js(object.ctx(), value)
+        .catch(object.ctx())
+        .map(|text| text.0)
+        .unwrap_or_else(|_| default.to_owned())
 }
