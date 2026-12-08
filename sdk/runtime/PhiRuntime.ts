@@ -34,9 +34,9 @@ import { PostProcess } from '../render/PostProcess';
 import { Game } from '../game/Game';
 import { Scene } from '../scene/Scene';
 import type { PauseReason } from '../game/PauseReason';
-import { Time } from '../game/Time';
+import { Time, runtimeTime } from '../game/Time';
 import { interfaceBridge } from './interfaceBridge';
-import { engineData, physicsRotation, physicsVelocity } from './internal';
+import { timeSync, engineData, physicsRotation, physicsVelocity } from './internal';
 import { Settings } from '../ui/Settings';
 import type { ViewportWire } from './ViewportWire';
 import type { UiEventWire } from './UiEventWire';
@@ -617,7 +617,13 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.pendingImpulses = [];
     this.pendingInterpolationResets.clear();
     this.interpolation.sync(payload.interpolated_poses);
-    Time.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame, payload.fixed_fraction);
+    runtimeTime[timeSync](
+      payload.elapsed,
+      payload.dt,
+      payload.fixed_dt,
+      payload.frame,
+      payload.fixed_fraction,
+    );
     Game.sync(payload.pause_reason, payload.can_quit);
     Input.sync(payload.input);
     interfaceBridge.sync(payload.viewport);
