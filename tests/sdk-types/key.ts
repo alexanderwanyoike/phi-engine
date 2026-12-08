@@ -14,6 +14,6 @@ Input.key('space', Press.IsDown);
 Input.key(Key.Space);
 
 // @ts-expect-error A key query uses Input.key with a Press question.
-Input.keyDown('space');
+export type RemovedKeyDown = (typeof Input)['keyDown'];
 
 export const answers = { heldTime, pressed };
