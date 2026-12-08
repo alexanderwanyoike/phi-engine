@@ -365,14 +365,14 @@ mod tests {
     }
 
     #[test]
-    fn the_input_plugin_is_first_so_each_fixed_step_starts_with_the_input_step() {
+    fn the_asset_plugin_sets_the_loading_pause_before_input() {
         let project = LoadedProject::load(
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden"),
         )
         .unwrap();
         let app = project.build_app(true).unwrap();
         // The systems of a stage run in the order that the plugins add them.
-        assert_eq!(app.registered_plugins().first(), Some(&"phi_input"));
+        assert_eq!(&app.registered_plugins()[..2], &["phi_asset", "phi_input"]);
     }
 
     #[test]
