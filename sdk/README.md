@@ -23,6 +23,8 @@ Import each name from its module. The package root `phi-engine` exports nothing.
 
 Use the version of the package that is the same as the version of `phi`. The package and `phi` must use the same script protocol. If the protocols are different, `phi` stops the scripts. The error tells you to run `yarn add phi-engine@<phi version>` or to update `phi`, and then to start the game again.
 
+Collider shapes and offsets are read-only values. Set a new shape or offset to change it. The setter checks the replacement before it stores it.
+
 ## Install
 
 ```bash

@@ -59,9 +59,9 @@ export class Body {
 
   constructor(init?: BodyOptions) {
     this.kind = init?.kind ?? 'static';
-    this.linearDamping = init?.linearDamping ?? 0;
-    this.angularDamping = init?.angularDamping ?? 0;
-    this.gravityScale = init?.gravityScale ?? 1;
+    this.linearDamping = init?.linearDamping ?? this.#linearDamping;
+    this.angularDamping = init?.angularDamping ?? this.#angularDamping;
+    this.gravityScale = init?.gravityScale ?? this.#gravityScale;
     this.ccd = init?.ccd ?? false;
     this.lockRotation = init?.lockRotation ?? false;
   }
