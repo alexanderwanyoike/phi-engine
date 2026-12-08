@@ -50,6 +50,19 @@ export class Jumper extends Component {
 }
 ```
 
+The 3D template uses the buffer to jump on the landing step. First it tests whether the next position touches the floor. It then uses `Press.PressedWithin(0.12)` to decide whether to jump.
+
+```ts
+this.vy -= gravity * dt;
+const nextY = this.transform3d.y + this.vy * dt;
+if (nextY <= floorHeight && Input.action("jump", Press.PressedWithin(0.12))) {
+  this.vy = this.jumpForce - gravity * dt;
+  this.transform3d.y = floorHeight + this.vy * dt;
+}
+```
+
+The press is not used up by the question. In the template, the jump moves the player off the floor in the same step. A jump that does not leave the floor needs its own flag to use the press only once.
+
 Rust computes the button facts of each phase (`InputState::snapshot(phase)` in `phi_input`) and sends them in the `input` part of the step data:
 
 ```json

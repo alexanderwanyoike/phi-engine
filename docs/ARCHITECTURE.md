@@ -207,12 +207,14 @@ The `test_hooks` feature of `phi_web` (and of `phi_engine`) adds functions for t
 
 * `startStepped(canvas, files, callbacks)` starts a game as `start` does, but the game takes no steps of its own. The host still draws each frame. A stepped game never takes a focus pause.
 * `stepFixed(input)` gives the game only this synthetic input (`ReplayInput`) and steps one fixed update. A script error rejects the promise.
-* `state()` gives `GameState`: the position of each named entity, the intensity of each named point light, and the texts and bar values of the visible interface layers.
+* `state()` gives `GameState`, which contains named entity positions, named point light intensities, and the texts and bar values of visible interface layers. A 2D position has a z coordinate of zero.
 * `capture()` draws a frame and gives it as a PNG file. Standard reads the frame back from a GPU texture. Basic encodes the pixels from the CPU renderer.
 
 Each hook runs in the event loop of the page (`GameControl::run_test_hook`), so each hook gives a promise.
 
 `crates/phi_engine/tests/lampwarden/replay.rs` records a careful player who starts Lampwarden at the title and wins it: the input and the `GameState` of each fixed update, in `tests/replay/lampwarden.jsonl`. The player presses the buttons of the menus with the synthetic `ui_accept` action. The desktop test plays the recorded input and requires the same text for each state. `PHI_RECORD_REPLAY=1` records again, for example after a change to the rules of the game. `tests/web/replay.spec.ts` plays the same input with `stepFixed` and compares each state with the limits in `replayComparison.ts`. [SCRIPTING.md](SCRIPTING.md#the-same-game-on-both-targets) gives the rules that keep the two targets equal.
+
+`crates/phi_engine/tests/jump_buffer.rs` checks a 2D project in `tests/replay/jump-buffer`. A press nine fixed steps before landing expires. A press five fixed steps before landing makes the player jump again. `PHI_RECORD_JUMP_BUFFER=1` writes the desktop recording to `tests/replay/jump-buffer.jsonl`. The browser test `tests/web/jump-buffer.spec.ts` plays all 24 steps on Standard and Basic and requires exact equality of each state.
 
 ## Web Build (`phi build --web`)
 
