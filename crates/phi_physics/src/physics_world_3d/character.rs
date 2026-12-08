@@ -61,7 +61,7 @@ impl PhysicsWorld3D {
                 min_width: CharacterLength::Absolute(settings.min_step_width),
                 include_dynamic_bodies: true,
             }),
-            snap_to_ground: (settings.floor_snap_length > 0.0)
+            snap_to_ground: (settings.floor_snap_length > 0.0 && request.velocity.y <= 0.0)
                 .then_some(CharacterLength::Absolute(settings.floor_snap_length)),
             ..Default::default()
         };
@@ -94,10 +94,7 @@ impl PhysicsWorld3D {
                 } else {
                     output.wall_normal = Some(normal);
                 }
-                let inward = output.velocity.dot(normal);
-                if inward < 0.0 {
-                    output.velocity -= inward * normal;
-                }
+                slide_velocity(&mut output.velocity, normal);
                 output.collisions.push(SlideCollision3D {
                     entity: Entity::from_u64(pipeline.colliders[collision.handle].user_data as u64),
                     point: Vec3::from_array(collision.hit.witness1.to_array()),
@@ -108,32 +105,50 @@ impl PhysicsWorld3D {
         output.position += Vec3::from_array(movement.translation.to_array());
         if movement.grounded && output.floor_normal.is_none() && request.velocity.y <= 0.0 {
             let end = Pose::from_translation(movement.translation) * pose;
-            output.floor_normal = find_floor_normal(
+            if let Some(floor) = find_floor_contact(
                 &pipeline,
                 shape.as_ref(),
                 &end,
                 settings.safe_margin,
                 floor_threshold,
-            )?;
+            )? {
+                output.floor_normal = Some(floor.normal);
+                // Ground prediction can precede actual contact. Only a contact removes velocity.
+                if floor.distance <= settings.safe_margin + controller.normal_nudge_factor {
+                    slide_velocity(&mut output.velocity, floor.normal);
+                }
+            }
         }
         Ok(output)
     }
 }
 
-fn find_floor_normal(
+fn slide_velocity(velocity: &mut Vec3, normal: Vec3) {
+    let inward = velocity.dot(normal);
+    if inward < 0.0 {
+        *velocity -= inward * normal;
+    }
+}
+
+struct FloorContact {
+    normal: Vec3,
+    distance: f32,
+}
+
+fn find_floor_contact(
     pipeline: &QueryPipeline<'_>,
     shape: &dyn Shape,
     pose: &Pose,
     margin: f32,
     floor_threshold: f32,
-) -> Result<Option<Vec3>, CharacterMoveError> {
+) -> Result<Option<FloorContact>, CharacterMoveError> {
     // Rapier's ground prediction uses contact manifolds within the offset plus 0.05 (Apache-2.0).
     let prediction = margin + 0.05;
     let bounds = shape.compute_aabb(pose).loosened(prediction);
     let mut colliders: Vec<_> = pipeline.intersect_aabb_conservative(bounds).collect();
     colliders.sort_by_key(|(_, collider)| Entity::from_u64(collider.user_data as u64).index);
     let mut manifolds: Vec<ContactManifold> = Vec::new();
-    let mut floor = None::<Vec3>;
+    let mut floor = None::<FloorContact>;
     for (_, collider) in colliders {
         manifolds.clear();
         DefaultQueryDispatcher
@@ -152,11 +167,22 @@ fn find_floor_normal(
             })?;
         for manifold in &manifolds {
             let normal = Vec3::from_array((-(pose.rotation * manifold.local_n1)).to_array());
-            if normal.y >= floor_threshold
-                && manifold.points.iter().any(|point| point.dist <= prediction)
-                && floor.is_none_or(|best| normal.y > best.y)
-            {
-                floor = Some(normal);
+            if normal.y < floor_threshold {
+                continue;
+            }
+            let distance = manifold
+                .points
+                .iter()
+                .map(|point| point.dist)
+                .filter(|distance| *distance <= prediction)
+                .min_by(f32::total_cmp);
+            if let Some(distance) = distance {
+                if floor.as_ref().is_none_or(|best| {
+                    normal.y > best.normal.y
+                        || (normal.y == best.normal.y && distance < best.distance)
+                }) {
+                    floor = Some(FloorContact { normal, distance });
+                }
             }
         }
     }
