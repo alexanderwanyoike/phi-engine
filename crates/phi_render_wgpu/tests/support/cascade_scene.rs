@@ -24,6 +24,8 @@ pub fn frame() -> FrameDesc {
         transform: Mat4::from_translation(Vec3::new(0.0, 0.0, -90.0))
             * Mat4::from_scale(Vec3::new(50.0, 1.0, 200.0)),
         material,
+        not_shadow_caster: false,
+        not_shadow_receiver: false,
     });
     for (z, length) in [
         (-2.5, 3.0),
@@ -41,6 +43,8 @@ pub fn frame() -> FrameDesc {
             transform: Mat4::from_translation(Vec3::new(0.0, 3.0, z))
                 * Mat4::from_scale(Vec3::new(3.0, 6.0, length)),
             material,
+            not_shadow_caster: false,
+            not_shadow_receiver: false,
         });
     }
     frame
