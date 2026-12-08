@@ -111,13 +111,25 @@ class SnapProbe extends Component {
     body.moveAndSlide();
     record(this.scene.findByName('No snap result'), this.entity, body);
 
-    this.transform3d.position = new Vector3(-0.5, 0.58, 8);
-    body.velocity = new Vector3(78, -0.5, 0);
+    this.transform3d.position = new Vector3(4, 0.55, 8);
+    body.velocity = new Vector3(0, -0.5, 0);
     body.moveAndSlide();
     const noSnapVelocity = this.scene.findByName('No snap velocity');
     if (!noSnapVelocity) throw new Error('Expected the disabled snap velocity witness.');
-    noSnapVelocity.transform3d.position = new Vector3(body.velocity.y, this.transform3d.y, 0);
+    noSnapVelocity.transform3d.position = new Vector3(body.velocity.y, this.transform3d.y, body.isOnFloor() ? 1 : 0);
   }
 }
 
-registerComponents({ StepProbe, SlopeProbe, SnapProbe });
+class ContactProbe extends Component {
+  override onFixedUpdate(): void {
+    const body = requireBody(this.entity);
+    this.transform3d.position = new Vector3(0, 0.558, 28);
+    body.velocity = new Vector3();
+    body.moveAndSlide();
+    const witness = this.scene.findByName('Seam normal');
+    if (!witness) throw new Error('Expected the seam normal witness.');
+    witness.transform3d.position = body.getFloorNormal();
+  }
+}
+
+registerComponents({ StepProbe, SlopeProbe, SnapProbe, ContactProbe });

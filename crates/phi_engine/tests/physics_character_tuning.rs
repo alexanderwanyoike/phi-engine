@@ -117,6 +117,13 @@ fn a_snap_landing_removes_downward_velocity() {
         snap.x.abs() < 0.001,
         "downward velocity after snap: {snap:?}"
     );
+    let prediction = result(&app, "No snap velocity");
+    assert!((prediction.x + 0.5).abs() < 0.001, "{prediction:?}");
+    assert!(
+        (prediction.y - (0.55 - 0.5 / 60.0)).abs() < 0.001,
+        "{prediction:?}"
+    );
+    assert_eq!(prediction.z, 1.0);
 }
 
 #[test]
@@ -124,4 +131,12 @@ fn a_jump_blocked_by_a_ceiling_does_not_snap_down() {
     let app = run("SnapProbe");
     let jump = result(&app, "Blocked jump result");
     assert!(jump.x > 0.25 && jump.y > 0.54, "blocked jump: {jump:?}");
+}
+
+#[test]
+fn an_actual_floor_contact_precedes_a_predicted_flat_floor() {
+    let app = run("ContactProbe");
+    let normal = result(&app, "Seam normal");
+    assert!((normal.x + 0.5).abs() < 0.02, "{normal:?}");
+    assert!((normal.y - 0.866).abs() < 0.02, "{normal:?}");
 }

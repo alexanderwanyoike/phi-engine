@@ -17,7 +17,8 @@ for (const basic of [false, true]) {
     const width = state.positions['Width result'];
     const zero = state.positions['Zero step result'];
     expect(low[0]).toBeGreaterThan(0.8);
-    expect(Math.abs(low[1] - 0.81)).toBeLessThan(0.03);
+    expect(low[1]).toBeGreaterThanOrEqual(0.78);
+    expect(low[1]).toBeLessThan(0.84);
     expect(low[2]).toBe(1);
     expect(high[0]).toBeLessThan(0.35);
     expect(high[1]).toBeLessThan(0.58);
@@ -59,6 +60,12 @@ for (const basic of [false, true]) {
     expect(blocked[0]).toBeGreaterThan(0.25);
     expect(blocked[1]).toBeGreaterThan(0.54);
     expect(Math.abs(noSnapVelocity[0] + 0.5)).toBeLessThan(0.001);
-    expect(noSnapVelocity[1]).toBeGreaterThan(0.56);
+    expect(Math.abs(noSnapVelocity[1] - (0.55 - 0.5 / 60))).toBeLessThan(0.001);
+    expect(noSnapVelocity[2]).toBe(1);
+
+    const contact = await runCharacter(page, basic, fixture, 'StepProbe', 'ContactProbe');
+    const normal = contact.positions['Seam normal'];
+    expect(Math.abs(normal[0] + 0.5)).toBeLessThan(0.02);
+    expect(Math.abs(normal[1] - 0.866)).toBeLessThan(0.02);
   });
 }
