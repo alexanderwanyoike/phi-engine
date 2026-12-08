@@ -208,3 +208,71 @@ fn the_collider_joins_the_nearest_explicit_body_and_can_change_parent() {
     assert_eq!(physics.rapier.colliders[attached].translation().x, 2.0);
     assert!(physics.rapier.bodies[inner_handle].colliders().is_empty());
 }
+
+#[test]
+fn a_scaled_rotated_part_keeps_its_relative_pose_and_updates_live_queries() {
+    use phi_core::Quat;
+
+    let mut world = World::new();
+    let parent = spawn(&mut world, Vec3::new(10.0, 0.0, 0.0));
+    body(&mut world, parent, BodyKind::Static);
+    let initial_rotation = Quat::from_rotation_y(0.7);
+    world.insert_component(
+        parent,
+        Transform3D::from_xyz(10.0, 0.0, 0.0)
+            .with_rotation(initial_rotation)
+            .with_scale(Vec3::new(2.0, 1.0, 3.0)),
+    );
+    let child = child_collider(&mut world, parent, Vec3::X);
+    let child_rotation = Quat::from_rotation_z(0.5);
+    world.insert_component(
+        child,
+        Transform3D::from_xyz(1.0, 0.0, 0.0).with_rotation(child_rotation),
+    );
+    let offset = Vec3::new(0.25, 0.0, 0.0);
+    world.get_component_mut::<Collider3D>(child).unwrap().offset = offset;
+
+    let mut physics = PhysicsWorld3D::default();
+    physics.prepare_queries(&world);
+    let handle = collider_for(&physics, child);
+    let initial_local_pose = *physics.rapier.colliders[handle]
+        .position_wrt_parent()
+        .unwrap();
+    let check_pose = |world: &World, physics: &PhysicsWorld3D, rotation: Quat| {
+        let global = world_transform_3d(world, child).unwrap().0;
+        let scale = Vec3::new(
+            global.matrix3.x_axis.length(),
+            global.matrix3.y_axis.length(),
+            global.matrix3.z_axis.length(),
+        );
+        let expected = Vec3::from(global.translation)
+            + (rotation * child_rotation).normalize() * (offset * scale);
+        let actual = Vec3::from_array(physics.rapier.colliders[handle].translation().to_array());
+        assert!(
+            actual.abs_diff_eq(expected, 1e-5),
+            "{actual:?} != {expected:?}"
+        );
+    };
+    check_pose(&world, &physics, initial_rotation);
+
+    let new_rotation = Quat::from_rotation_y(-0.4);
+    world
+        .get_component_mut::<Transform3D>(parent)
+        .unwrap()
+        .rotation = new_rotation;
+    physics.prepare_queries(&world);
+    assert_eq!(collider_for(&physics, child), handle);
+    assert_eq!(
+        physics.rapier.colliders[handle].position_wrt_parent(),
+        Some(&initial_local_pose)
+    );
+    check_pose(&world, &physics, new_rotation);
+
+    world
+        .get_component_mut::<Transform3D>(child)
+        .unwrap()
+        .position = Vec3::X * 3.0;
+    physics.prepare_queries(&world);
+    assert_eq!(collider_for(&physics, child), handle);
+    check_pose(&world, &physics, new_rotation);
+}
