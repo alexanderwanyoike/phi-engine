@@ -119,10 +119,6 @@ impl ScriptSession {
         if let Some(physics) = &mut physics {
             physics.prepare_queries(world);
         }
-        let layers = world
-            .get_resource::<CollisionLayerNames>()
-            .cloned()
-            .unwrap_or_default();
         let current_body_poses;
         let (cmds_result, context) = {
             let new_entities = serialize_world_entities(
@@ -164,7 +160,6 @@ impl ScriptSession {
             };
             let context = PhysicsCallContext {
                 physics,
-                layers,
                 js_to_world: std::mem::take(&mut self.js_to_world),
                 world_to_js: std::mem::take(&mut self.world_to_js),
             };

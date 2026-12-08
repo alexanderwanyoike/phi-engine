@@ -14,15 +14,18 @@ pub struct PhysicsWorld3D {
     bodies: BTreeMap<u32, Body3D>,
     scene_revision: SceneRevision,
     query_bvh: Option<Bvh>,
+    query_layers: CollisionLayerNames,
 }
 
 impl PhysicsWorld3D {
     pub(crate) fn sync(&mut self, world: &World) {
         self.query_bvh = None;
         self.reset_on_scene_load(world);
-        let layers = world
+        self.query_layers = world
             .get_resource::<CollisionLayerNames>()
-            .expect("the physics plugin installs its layer names");
+            .cloned()
+            .unwrap_or_default();
+        let layers = &self.query_layers;
         self.bodies.retain(|_, body| {
             if BodyInput::read(world, body.entity).is_some() {
                 true

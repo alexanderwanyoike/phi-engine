@@ -80,7 +80,7 @@ fn invalid_queries_do_not_stop_valid_queries_in_the_same_phase() {
     let mut app = app_with("RayValidationProbe");
     app.step_frames(1, 1.0 / 60.0);
     assert_no_script_error(&app);
-    assert_eq!(position(&app, "Results"), Vec3::new(4.0, 1.0, 3.5));
+    assert_eq!(position(&app, "Results"), Vec3::new(7.0, 1.0, 3.5));
 }
 
 #[test]
@@ -90,4 +90,33 @@ fn a_query_uses_the_phase_start_pose_until_the_next_phase() {
     assert_no_script_error(&app);
     assert_eq!(position(&app, "Fixed hit").x, 1.5);
     assert_eq!(position(&app, "Update hit").x, 3.5);
+}
+
+#[test]
+fn an_end_scene_ray_sees_a_collider_added_after_the_last_phase() {
+    let mut app = app_with("RayEndSceneProbe");
+    app.step_frames(1, 1.0 / 60.0);
+    assert_no_script_error(&app);
+    let wall = app.world.spawn();
+    app.world
+        .insert_component(wall, Name("Scene wall".to_owned()));
+    app.world
+        .insert_component(wall, Transform3D::from_xyz(1.0, 0.0, 3.0));
+    app.world.insert_component(wall, Collider3D::default());
+    app.step_frames(1, 1.0 / 60.0);
+    assert_no_script_error(&app);
+}
+
+#[test]
+fn a_failed_despawn_keeps_the_phase_start_entity_for_rays_until_rust_removes_it() {
+    let mut app = app_with("RayFailedDespawnProbe");
+    app.step_frames(1, 1.0 / 60.0);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert!(runtime
+        .first_error()
+        .unwrap()
+        .contains("Expected failed phase."));
+    assert_eq!(position(&app, "Update hit").x, 1.5);
+    app.step_frames(1, 1.0 / 60.0);
+    assert_eq!(position(&app, "Update hit").y, 3.5);
 }

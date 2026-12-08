@@ -40,6 +40,7 @@ import { Settings } from '../ui/Settings';
 import type { ViewportWire } from './ViewportWire';
 import type { UiEventWire } from './UiEventWire';
 import { validateCollisionLayers } from './validateCollisionLayers';
+import { validateRayOptions } from './validateRayOptions';
 
 interface WireEntity extends WirePhysicsData {
   id: number;
@@ -323,7 +324,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     maxDistance: number,
     options: RayOptions,
   ): RayHit | null {
-    validateCollisionLayers(options, 'Physics.intersectRay options', this.collisionLayers);
+    validateRayOptions(options, this.collisionLayers);
     return intersectRay(
       from,
       direction,
@@ -572,9 +573,9 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
    * other entities, and the step then gives the first error. An entity that an onDestroy()
    * spawns now never starts. Rust removes all entities and elements after this step.
    */
-  private endScene(): void {
+  private endScene(entities: readonly RuntimeEntity[]): void {
     const errors: unknown[] = [];
-    Array.from(this.entities.values()).forEach((entity) => {
+    entities.forEach((entity) => {
       // An earlier onDestroy() can destroy an entity of this list.
       if (!entity.isAlive) return;
       try {
@@ -623,7 +624,14 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     const payload = JSON.parse(payloadJson) as StepInputWire;
     this.pendingCommands = [];
     this.pendingImpulses = [];
-    this.destroyedDuringPhase.clear();
+    const liveIds = new Set(payload.live_ids);
+    for (const id of this.destroyedDuringPhase.keys()) {
+      if (liveIds.has(id)) {
+        this.pendingCommands.push({ op: 'despawn', id });
+      } else {
+        this.destroyedDuringPhase.delete(id);
+      }
+    }
     this.collisionLayers = payload.collision_layers;
     Time.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
     Game.sync(payload.pause_reason, payload.can_quit);
@@ -635,12 +643,15 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     // A script error can end this step before the flush, so clear the list here.
     this.lastSentIds = [];
     if (payload.phase === 'end_scene') {
-      this.endScene();
+      const endingEntities = Array.from(this.entities.values());
+      this.addNewEntities(payload.new_entities);
+      this.endScene(endingEntities);
+      this.destroyedDuringPhase.clear();
       return JSON.stringify(this.pendingCommands);
     }
     this.removeRejectedSpawns(payload.rejected_spawns);
     this.addNewEntities(payload.new_entities);
-    this.removeMissingEntities(new Set(payload.live_ids));
+    this.removeMissingEntities(liveIds);
     this.applyBodyPoses(payload.body_poses);
 
     // 1. Run onStart() for all newly attached components
