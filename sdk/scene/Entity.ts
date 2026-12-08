@@ -176,16 +176,23 @@ export class Entity {
   setParent(parent: Entity | null, options?: { keepWorldTransform?: boolean }): void {
     const keepWorld = options?.keepWorldTransform ?? true;
     if (typeof keepWorld !== 'boolean') {
-      throw new Error('setParent needs keepWorldTransform to be true or false.');
+      throw new Error(
+        `setParent needs keepWorldTransform to be true or false. It got ${String(keepWorld)}. Use { keepWorldTransform: false } to keep the local transform.`,
+      );
     }
-    if (!this.isAlive) throw new Error(`entity ${this.id} does not exist or was despawned`);
+    if (!this.isAlive)
+      throw new Error(
+        `setParent: entity ${this.id} does not exist or was despawned. Use a live entity, such as this.entity.`,
+      );
     if (parent && (!parent.isAlive || parent.scene !== this.scene)) {
-      throw new Error(`the parent ${parent.id} does not exist or was despawned`);
+      throw new Error(
+        `setParent: the parent ${parent.id} does not exist or was despawned. Use a live parent or null.`,
+      );
     }
     for (let ancestor = parent; ancestor; ancestor = ancestor.parent) {
       if (ancestor === this) {
         throw new Error(
-          `entity ${parent?.id} is in the tree of entity ${this.id}, so it cannot be its parent`,
+          `entity ${parent?.id} is in the tree of entity ${this.id}, so it cannot be its parent. Use an unrelated entity or null.`,
         );
       }
     }

@@ -146,6 +146,8 @@ pub struct StepPayload<'a> {
     pub new_entities: Vec<WireEntity<'a>>,
     pub(crate) world_transforms: &'a [TransformUpdate],
     pub(crate) local_transforms: &'a [TransformUpdate],
+    pub(crate) stale_tree: bool,
+    pub(crate) removed_ids: &'a [i64],
     pub(crate) parent_updates: &'a [crate::transform_sync::ParentUpdate],
     /// All the entities in the world, so that the scripts can find the removed ones.
     pub live_ids: Vec<i64>,
@@ -467,10 +469,11 @@ pub fn apply_runtime_commands(
             }
             RuntimeCommand::Despawn { id } => {
                 if let Some(&entity) = js_to_world.get(&id) {
-                    for removed in descendants(world, entity).into_iter().chain([entity]) {
+                    for removed in descendants(world, entity).into_iter().rev().chain([entity]) {
                         if let Some(removed_id) = world_to_js.remove(&removed) {
                             js_to_world.remove(&removed_id);
                             despawned_ids.insert(removed_id);
+                            transforms.removed(removed_id);
                         }
                     }
                     despawn_tree(world, entity);
@@ -488,7 +491,7 @@ pub fn apply_runtime_commands(
                     .get(&id)
                     .filter(|&&entity| world.is_alive(entity))
                 else {
-                    errors.push(CommandError::UnknownTransformEntity(id));
+                    errors.push(CommandError::UnknownHierarchyEntity(id));
                     continue;
                 };
                 match script_parent(world, js_to_world, parent).and_then(|parent_entity| {

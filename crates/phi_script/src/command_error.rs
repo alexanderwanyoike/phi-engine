@@ -17,6 +17,8 @@ pub enum CommandError {
     WorldPosition(#[from] SceneError),
     #[error("the world position cannot be set for unknown script entity {0}")]
     UnknownTransformEntity(i64),
+    #[error("the parent cannot be set for unknown script entity {0}")]
+    UnknownHierarchyEntity(i64),
     #[error("the parent {0} does not exist or was despawned")]
     UnknownParent(i64),
     #[error("set_world_position needs exactly one of position2d and position3d")]
