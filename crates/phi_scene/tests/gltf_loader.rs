@@ -313,3 +313,103 @@ fn desktop_loads_a_glb_from_the_project_folder() {
         [0, 1, 2]
     );
 }
+
+#[test]
+fn flat_normals_discard_the_supplied_tangents() {
+    use serde_json::json;
+    let (mut root, mut bin) = gltf_fixture::indexed_mesh(3, &[0, 1, 2]);
+    let offset = bin.len();
+    for _ in 0..3 {
+        bin.extend(
+            [1.0_f32, 0.0, 0.0, 1.0]
+                .into_iter()
+                .flat_map(f32::to_le_bytes),
+        );
+    }
+    root["buffers"][0]["byteLength"] = json!(bin.len());
+    root["bufferViews"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"buffer": 0, "byteOffset": offset, "byteLength": 48}));
+    root["accessors"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"bufferView": 3, "componentType": 5126, "count": 3, "type": "VEC4"}));
+    let attributes = root["meshes"][0]["primitives"][0]["attributes"]
+        .as_object_mut()
+        .unwrap();
+    attributes.remove("NORMAL");
+    attributes.insert("TANGENT".into(), json!(3));
+    let mut server = load_fixture(root, bin);
+    let handle = server.load::<Mesh>(MESH).unwrap();
+    server.poll();
+    let assets = server.assets::<Mesh>();
+    let mesh = assets.get(handle).unwrap();
+    assert_eq!(mesh.normals, [[0.0, 0.0, 1.0]; 3]);
+    assert!(mesh.tangents.is_none());
+}
+
+#[test]
+fn matrix_nodes_preserve_zero_scale_axes() {
+    use glam::{Mat4, Quat, Vec3};
+    use phi_scene::Model;
+    use serde_json::json;
+    let (mut root, bin) = gltf_fixture::indexed_mesh(3, &[0, 1, 2]);
+    let rotation = Quat::from_rotation_z(0.7) * Quat::from_rotation_x(0.4);
+    let position = Vec3::new(1.0, 2.0, 3.0);
+    let scales = [
+        Vec3::new(-2.0, 3.0, 4.0),
+        Vec3::new(0.0, 3.0, 4.0),
+        Vec3::new(2.0, 0.0, -4.0),
+        Vec3::new(2.0, 3.0, 0.0),
+        Vec3::new(0.0, 0.0, -4.0),
+        Vec3::new(0.0, 3.0, 0.0),
+        Vec3::new(-2.0, 0.0, 0.0),
+        Vec3::ZERO,
+    ];
+    let matrices =
+        scales.map(|scale| Mat4::from_scale_rotation_translation(scale, rotation, position));
+    root["nodes"] = json!(matrices.map(|matrix| json!({"matrix": matrix.to_cols_array()})));
+    root["scenes"][0]["nodes"] = json!([0, 1, 2, 3, 4, 5, 6, 7]);
+    let mut server = load_fixture(root, bin);
+    let handle = server.load::<Model>(FILE).unwrap();
+    server.poll();
+    let models = server.assets::<Model>();
+    let nodes = models.get(handle).unwrap().nodes();
+    for (node, matrix) in nodes.iter().zip(matrices) {
+        assert!(
+            node.transform.matrix().abs_diff_eq(matrix, 1e-5),
+            "{:?}",
+            node.transform
+        );
+        assert!(node.transform.rotation.is_normalized());
+    }
+}
+
+#[test]
+fn matrix_node_scales_do_not_overflow_or_underflow() {
+    use glam::{Mat4, Vec3};
+    use phi_scene::Model;
+    use serde_json::json;
+
+    for scale in [1e20_f32, 1e-24_f32] {
+        let (mut root, bin) = gltf_fixture::indexed_mesh(3, &[0, 1, 2]);
+        let matrix = Mat4::from_scale(Vec3::new(scale, 1.0, 1.0));
+        root["nodes"] = json!([{"matrix": matrix.to_cols_array()}]);
+        let mut server = load_fixture(root, bin);
+        let handle = server.load::<Model>(FILE).unwrap();
+        server.poll();
+        assert_eq!(
+            server.handle_state(handle),
+            Some(LoadState::Ready),
+            "{scale}"
+        );
+        let models = server.assets::<Model>();
+        let transform = models.get(handle).unwrap().nodes()[0].transform;
+        assert!(
+            (transform.scale.x / scale - 1.0).abs() < 1e-6,
+            "{scale}: {transform:?}"
+        );
+        assert!(transform.rotation.is_normalized());
+    }
+}

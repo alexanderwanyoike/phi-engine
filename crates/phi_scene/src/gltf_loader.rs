@@ -1,6 +1,7 @@
 mod accessors;
 mod buffers;
 mod geometry;
+mod node_transform;
 mod tree;
 
 use phi_asset::{AssetError, AssetKind, AssetLoader, AssetPath, DependencyBytes, LoadContext};

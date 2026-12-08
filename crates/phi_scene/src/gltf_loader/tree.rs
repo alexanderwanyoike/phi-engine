@@ -1,7 +1,6 @@
 use std::collections::BTreeSet;
 
 use phi_asset::{AssetError, AssetPath};
-use phi_core::Transform3D;
 
 use crate::{Model, ModelNode, ModelPrimitive};
 
@@ -19,12 +18,8 @@ pub(super) fn read(scene: gltf::Scene<'_>, path: &AssetPath) -> Result<Model, As
                 format!("Node{} has more than one parent or a cycle", node.index()),
             ));
         }
-        let (position, rotation, scale) = node.transform().decomposed();
-        let transform = Transform3D {
-            position: position.into(),
-            rotation: glam::Quat::from_array(rotation),
-            scale: scale.into(),
-        };
+        let transform = super::node_transform::read(node.transform())
+            .map_err(|reason| invalid(path, format!("Node{}: {reason}", node.index())))?;
         let primitives = match node.mesh() {
             Some(mesh) => mesh
                 .primitives()

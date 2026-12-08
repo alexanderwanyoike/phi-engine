@@ -86,9 +86,9 @@ The store exposes the default model at the file path. Explicit scene labels use 
 The loader reads external buffers and images as dependencies. It decodes embedded buffer data URIs without a file read.
 Mesh indices are 32-bit. The loader calculates flat normals when normals are absent.
 Only triangle lists load. Skins, animations, morph targets, cameras and unsupported optional extensions give warnings. Unsupported required extensions prevent the load.
-The loader keeps the glTF axes (+Y up, +Z front). Material import follows in a later card.
-The scene plugin registers the PNG and JPEG loader. An image holds RGBA8 mip levels and sampler values. The extract step shares an `Arc<RenderAssets>` in `FrameDesc`. It replaces the view when an image or mesh version changes. Scene files name a mesh with a path. The live mesh component holds a typed handle.
+The loader keeps the glTF axes (+Y up, +Z front). Turn a model 180 degrees about Y to face -Z, the forward direction of `Quaternion.lookRotation()`. Material import follows in a later card.
 
+The scene plugin registers the PNG and JPEG loader. An image holds RGBA8 mip levels and sampler values. The extract step shares an `Arc<RenderAssets>` in `FrameDesc`. It replaces the view when an image or mesh version changes. Scene files name a mesh with a path. The live mesh component holds a typed handle.
 
 ## Scene Commands (`phi_scene`)
 

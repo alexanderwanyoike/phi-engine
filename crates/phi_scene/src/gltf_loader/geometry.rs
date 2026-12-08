@@ -94,10 +94,8 @@ fn flat_normals(mesh: &mut Mesh) -> Result<(), String> {
     mesh.positions = expand(&mesh.positions, &mesh.indices);
     mesh.uv0 = mesh.uv0.take().map(|values| expand(&values, &mesh.indices));
     mesh.uv1 = mesh.uv1.take().map(|values| expand(&values, &mesh.indices));
-    mesh.tangents = mesh
-        .tangents
-        .take()
-        .map(|values| expand(&values, &mesh.indices));
+    // glTF defines new normals independently of any supplied tangent basis.
+    mesh.tangents = None;
     mesh.normals = mesh
         .positions
         .chunks_exact(3)
