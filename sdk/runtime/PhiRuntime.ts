@@ -386,7 +386,13 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   interpolatedPosition(id: number): Vector3 | null {
     const entity = this.entities.get(id);
     if (!this.canInterpolate(entity)) return null;
-    if (!this.interpolation.enabled) return entity.transform3d.position;
+    if (!this.interpolation.enabled) {
+      // A script edit made in this phase takes precedence over the incoming world position.
+      if (this.sharedValues.get(id)?.hasPositionChange(entity) !== false) {
+        return entity.transform3d.position;
+      }
+      return this.interpolation.position(id, 1) ?? entity.transform3d.position;
+    }
     return this.interpolation.position(id, Time.fixedFraction) ?? entity.transform3d.position;
   }
 

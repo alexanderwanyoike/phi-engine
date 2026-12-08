@@ -10,6 +10,14 @@ export class InterpolationProbe extends Component {
     if (position) this.transform3d.position = position.scale(fraction);
     // @ts-expect-error The read-only fraction comes from the engine.
     Time.fixedFraction = 1;
+    // @ts-expect-error The engine owns elapsed time.
+    Time.elapsed = 0;
+    // @ts-expect-error The engine owns frame time.
+    Time.delta = 0;
+    // @ts-expect-error The engine owns fixed step time.
+    Time.fixedDelta = 0;
+    // @ts-expect-error The engine owns the frame number.
+    Time.frame = 0;
     // @ts-expect-error Game code cannot synchronize the engine clock.
     Time.sync = () => undefined;
   }

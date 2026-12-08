@@ -98,6 +98,12 @@ export class EntityValues {
     old.rotation = t.rotation;
   }
 
+  hasPositionChange({ hasTransform3d, transform3d: t }: RuntimeEntity): boolean {
+    const old = this.transform3d;
+    if (!old) return hasTransform3d;
+    return !hasTransform3d || old.x !== t.x || old.y !== t.y || old.z !== t.z;
+  }
+
   private readTransform3D({ hasTransform3d, transform3d: t }: RuntimeEntity): void {
     const old = this.transform3d;
     if (!hasTransform3d) {

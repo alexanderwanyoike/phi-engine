@@ -335,3 +335,26 @@ fn disabled_interpolation_reads_a_frame_move_without_a_fixed_step() {
     assert_eq!(render_position(&app).y, 9.0);
     assert_eq!(position(&app, "Witness").x, 9.0);
 }
+
+#[cfg(feature = "live_tools")]
+#[test]
+fn disabled_interpolation_follows_rpc_teleports_between_fixed_steps() {
+    for kind in [BodyKind::Dynamic, BodyKind::Kinematic] {
+        let mut app = app(Some("InterpolationProbe"), false);
+        let crate_id = entity(&app, "Crate");
+        app.world.get_component_mut::<Body>(crate_id).unwrap().kind = kind;
+        app.tick(FIXED_DT);
+        let mut rpc = RpcDispatcher::new(64, 64, ProjectFolder::new(env!("CARGO_MANIFEST_DIR")));
+        rpc.dispatch(
+            &mut app,
+            "scene.update",
+            json!({"id": crate_id.to_u64(), "y": 9}),
+        )
+        .unwrap();
+        app.tick(FIXED_DT / 2.0);
+        assert_no_script_error(&app);
+        assert_eq!(position(&app, "Crate").y, 9.0);
+        assert_eq!(render_position(&app).y, 9.0);
+        assert_eq!(position(&app, "Witness").x, 9.0, "{kind:?}");
+    }
+}
