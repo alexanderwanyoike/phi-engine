@@ -3,7 +3,8 @@ use std::sync::Arc;
 use phi_core::{Entity, Time, Transform2D, Transform3D, Vec3, World};
 use phi_scene::{
     has_interpolated_body_3d, Camera2D, Camera3D, DirectionalLight, Environment,
-    InterpolatedPose3D, Mesh3D, PointLight, PostProcessSettings, SpotLight, Sprite2D,
+    InterpolatedPose3D, Mesh3D, PhysicsInterpolationEnabled, PointLight, PostProcessSettings,
+    SpotLight, Sprite2D,
 };
 use phi_ui::{UiDrawList, UiFonts, UiLayout, UiViewport};
 
@@ -59,6 +60,9 @@ fn resource_or_default<R: Copy + Default + 'static>(world: &World) -> R {
 
 fn render_transform(world: &World, entity: Entity) -> Option<Transform3D> {
     let transform = *world.get_component::<Transform3D>(entity)?;
+    if !resource_or_default::<PhysicsInterpolationEnabled>(world).0 {
+        return Some(transform);
+    }
     let Some(pose) = world.get_component::<InterpolatedPose3D>(entity) else {
         return Some(transform);
     };

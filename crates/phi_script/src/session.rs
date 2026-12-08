@@ -133,6 +133,11 @@ impl ScriptSession {
                 dt: time.delta,
                 fixed_dt: time.fixed_dt,
                 fixed_fraction: time.fixed_fraction(),
+                interpolation_enabled: world
+                    .get_resource::<phi_scene::PhysicsInterpolationEnabled>()
+                    .copied()
+                    .unwrap_or_default()
+                    .0,
                 elapsed: time.elapsed,
                 frame: time.frame,
                 paused: time.paused.is_some(),

@@ -28,6 +28,7 @@ import { runtimePhysics } from '../physics/Physics';
 import { Body } from '../physics/Body';
 import { CharacterBody3D } from '../physics/CharacterBody3D';
 import { Collider2D } from '../physics/Collider2D';
+import { Collider3D } from '../physics/Collider3D';
 import { InterpolationHistory, type WireInterpolatedPose3D } from './InterpolationHistory';
 import { Input } from '../input/Input';
 import { PostProcess } from '../render/PostProcess';
@@ -103,6 +104,7 @@ interface StepInputWire {
   dt: number;
   fixed_dt: number;
   fixed_fraction: number;
+  interpolation_enabled: boolean;
   elapsed: number;
   frame: number;
   paused: boolean;
@@ -201,7 +203,12 @@ function serializeSpawn(e: RuntimeEntity): OutCommand {
 }
 
 function isMoving3D(entity: RuntimeEntity | undefined): entity is RuntimeEntity {
-  if (!entity?.isAlive || entity.get(Collider2D) || !entity.hasTransform3d) return false;
+  if (
+    !entity?.isAlive ||
+    entity.get(Collider2D) ||
+    (!entity.hasTransform3d && !entity.get(Collider3D))
+  )
+    return false;
   const body = entity.get(Body);
   return (body !== null && body.kind !== 'static') || entity.get(CharacterBody3D) !== null;
 }
@@ -384,17 +391,26 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.pendingCommands.push({ op: 'quit' });
   }
 
+  private canInterpolate(entity: RuntimeEntity | undefined): entity is RuntimeEntity {
+    if (!isMoving3D(entity)) return false;
+    if (this.interpolation.has(entity.id)) return true;
+    return this.pendingCommands.some(
+      (command) => command.op === 'spawn' && command.local_id === entity.id,
+    );
+  }
+
   interpolatedPosition(id: number): Vector3 | null {
     const entity = this.entities.get(id);
-    if (!isMoving3D(entity)) return null;
+    if (!this.canInterpolate(entity)) return null;
+    if (!this.interpolation.enabled) return entity.transform3d.position;
     return this.interpolation.position(id, Time.fixedFraction) ?? entity.transform3d.position;
   }
 
   resetPhysicsInterpolation(id: number): void {
     const entity = this.entities.get(id);
-    if (!isMoving3D(entity)) {
+    if (!this.canInterpolate(entity)) {
       throw new RangeError(
-        `Physics.resetPhysicsInterpolation needs a moving 3D body, such as a dynamic crate. It got entity ${id}.`,
+        `Physics.resetPhysicsInterpolation needs a moving root 3D body, such as a dynamic crate. It got entity ${id}.`,
       );
     }
     this.interpolation.reset(id, entity.transform3d.position);
@@ -616,7 +632,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.pendingCommands = [];
     this.pendingImpulses = [];
     this.pendingInterpolationResets.clear();
-    this.interpolation.sync(payload.interpolated_poses);
+    this.interpolation.sync(payload.interpolated_poses, payload.interpolation_enabled);
     runtimeTime[timeSync](
       payload.elapsed,
       payload.dt,
@@ -671,7 +687,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     // 3. Emit synchronized entity component state back to Rust ECS World
     this.flushEntityStateUpdates();
     for (const id of this.pendingInterpolationResets) {
-      if (isMoving3D(this.entities.get(id)))
+      if (this.canInterpolate(this.entities.get(id)))
         this.pendingCommands.push({ op: 'reset_interpolation', id });
     }
     const impulses = this.pendingImpulses.filter(({ id }) => {

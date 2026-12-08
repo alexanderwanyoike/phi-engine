@@ -158,6 +158,7 @@ pub struct StepPayload<'a> {
     pub dt: f32,
     pub fixed_dt: f32,
     pub fixed_fraction: f32,
+    pub interpolation_enabled: bool,
     pub elapsed: f64,
     pub frame: u64,
     pub paused: bool,

@@ -59,12 +59,19 @@ fn blend(previous: f32, current: f32, fraction: f32) -> f32 {
     }
 }
 
-/// The root bodies that the current 3D physics plugin can interpolate.
-pub fn has_interpolated_body_3d(world: &World, entity: Entity) -> bool {
+/// Root 3D physics bodies, including ones that scripts can change to a moving kind.
+pub fn has_root_body_3d(world: &World, entity: Entity) -> bool {
     world.get_component::<ChildOf>(entity).is_none()
         && world.get_component::<Collider2D>(entity).is_none()
         && (world.get_component::<Transform3D>(entity).is_some()
             || world.get_component::<Collider3D>(entity).is_some())
+        && (world.get_component::<Body>(entity).is_some()
+            || world.get_component::<CharacterBody>(entity).is_some())
+}
+
+/// The root bodies that the current 3D physics plugin can interpolate.
+pub fn has_interpolated_body_3d(world: &World, entity: Entity) -> bool {
+    has_root_body_3d(world, entity)
         && (world
             .get_component::<Body>(entity)
             .is_some_and(|body| body.kind != BodyKind::Static)

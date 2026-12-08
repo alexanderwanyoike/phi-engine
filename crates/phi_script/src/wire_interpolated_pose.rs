@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
-use phi_core::{Entity, World};
-use phi_scene::{has_interpolated_body_3d, InterpolatedPose3D};
+use phi_core::{Entity, Transform3D, World};
+use phi_scene::{has_root_body_3d, Body, CharacterBody, InterpolatedPose3D};
 use serde::Serialize;
 
 #[derive(Debug, Clone, Copy, Serialize)]
@@ -15,13 +15,32 @@ pub(crate) fn read_interpolated_poses(
     world: &World,
     ids: &HashMap<Entity, i64>,
 ) -> Vec<WireInterpolatedPose3D> {
-    let mut poses: Vec<_> = world
-        .query::<InterpolatedPose3D>()
+    let candidates = world
+        .query::<Body>()
         .into_iter()
-        .filter_map(|(entity, pose)| {
-            if !has_interpolated_body_3d(world, entity) {
+        .map(|(entity, _)| entity)
+        .chain(
+            world
+                .query::<CharacterBody>()
+                .into_iter()
+                .map(|(entity, _)| entity),
+        );
+    let mut poses: Vec<_> = candidates
+        .filter_map(|entity| {
+            if !has_root_body_3d(world, entity) {
                 return None;
             }
+            let pose = world
+                .get_component::<InterpolatedPose3D>(entity)
+                .copied()
+                .unwrap_or_else(|| {
+                    InterpolatedPose3D::new(
+                        world
+                            .get_component::<Transform3D>(entity)
+                            .copied()
+                            .unwrap_or_default(),
+                    )
+                });
             Some(WireInterpolatedPose3D {
                 id: *ids.get(&entity)?,
                 previous_position: pose.previous_position.to_array(),
@@ -30,5 +49,6 @@ pub(crate) fn read_interpolated_poses(
         })
         .collect();
     poses.sort_unstable_by_key(|pose| pose.id);
+    poses.dedup_by_key(|pose| pose.id);
     poses
 }

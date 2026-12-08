@@ -18,9 +18,20 @@ function interpolate(previous: number, current: number, fraction: number): numbe
 export class InterpolationHistory {
   private readonly poses = new Map<number, WireInterpolatedPose3D>();
 
-  sync(poses: readonly WireInterpolatedPose3D[]): void {
+  private active = true;
+
+  get enabled(): boolean {
+    return this.active;
+  }
+
+  sync(poses: readonly WireInterpolatedPose3D[], enabled: boolean): void {
+    this.active = enabled;
     this.poses.clear();
     for (const pose of poses) this.poses.set(pose.id, pose);
+  }
+
+  has(id: number): boolean {
+    return this.poses.has(id);
   }
 
   reset(id: number, position: Vector3): void {
