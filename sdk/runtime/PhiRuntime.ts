@@ -23,6 +23,7 @@ import { Scene } from '../scene/Scene';
 import type { PauseReason } from '../game/PauseReason';
 import { Time } from '../game/Time';
 import { interfaceBridge } from './interfaceBridge';
+import { engineData } from './internal';
 import { Settings } from '../ui/Settings';
 import type { ViewportWire } from './ViewportWire';
 import type { UiEventWire } from './UiEventWire';
@@ -103,6 +104,7 @@ interface OutCommand {
 }
 
 function serializeEntity(e: RuntimeEntity): Record<string, unknown> {
+  const { sprite2d, mesh3d, pointLight, spotLight } = e[engineData];
   const data: Record<string, unknown> = {};
   if (e.hasTransform2d) {
     data.transform2d = {
@@ -114,12 +116,12 @@ function serializeEntity(e: RuntimeEntity): Record<string, unknown> {
       z: e.transform2d.z,
     };
   }
-  if (e.sprite2d) {
+  if (sprite2d) {
     data.sprite2d = {
-      color: e.sprite2d.color.toArray(),
-      emissive: e.sprite2d.emissive,
-      shape: e.sprite2d.shape,
-      visible: e.sprite2d.visible,
+      color: sprite2d.color.toArray(),
+      emissive: sprite2d.emissive,
+      shape: sprite2d.shape,
+      visible: sprite2d.visible,
     };
   }
   if (e.hasTransform3d) {
@@ -135,32 +137,32 @@ function serializeEntity(e: RuntimeEntity): Record<string, unknown> {
       scale_z: e.transform3d.scaleZ,
     };
   }
-  if (e.mesh3d) {
+  if (mesh3d) {
     data.mesh3d = {
-      shape: e.mesh3d.shape,
-      albedo: e.mesh3d.albedo.toArray(),
-      metallic: e.mesh3d.metallic,
-      roughness: e.mesh3d.roughness,
-      emissive: e.mesh3d.emissive.toArray(),
-      emissive_strength: e.mesh3d.emissiveStrength,
-      visible: e.mesh3d.visible,
+      shape: mesh3d.shape,
+      albedo: mesh3d.albedo.toArray(),
+      metallic: mesh3d.metallic,
+      roughness: mesh3d.roughness,
+      emissive: mesh3d.emissive.toArray(),
+      emissive_strength: mesh3d.emissiveStrength,
+      visible: mesh3d.visible,
     };
   }
-  if (e.pointLight) {
+  if (pointLight) {
     data.point_light = {
-      color: e.pointLight.color.toArray(),
-      intensity: e.pointLight.intensity,
-      radius: e.pointLight.radius,
+      color: pointLight.color.toArray(),
+      intensity: pointLight.intensity,
+      radius: pointLight.radius,
     };
   }
-  if (e.spotLight) {
+  if (spotLight) {
     data.spot_light = {
-      color: e.spotLight.color.toArray(),
-      intensity: e.spotLight.intensity,
-      range: e.spotLight.range,
-      inner_angle: e.spotLight.innerAngle,
-      outer_angle: e.spotLight.outerAngle,
-      shadows: e.spotLight.shadows,
+      color: spotLight.color.toArray(),
+      intensity: spotLight.intensity,
+      range: spotLight.range,
+      inner_angle: spotLight.innerAngle,
+      outer_angle: spotLight.outerAngle,
+      shadows: spotLight.shadows,
     };
   }
   return data;
@@ -222,17 +224,17 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       entity.hasTransform2d = true;
     }
     if (blueprint.sprite2d) {
-      entity.sprite2d = new Sprite2D(blueprint.sprite2d);
+      entity[engineData].sprite2d = new Sprite2D(blueprint.sprite2d);
     }
     if (blueprint.transform3d || blueprint.mesh3d || blueprint.pointLight || blueprint.spotLight) {
       entity.transform3d = new Transform3D(blueprint.transform3d);
       entity.hasTransform3d = true;
     }
     if (blueprint.mesh3d) {
-      entity.mesh3d = new Mesh3D(blueprint.mesh3d);
+      entity[engineData].mesh3d = new Mesh3D(blueprint.mesh3d);
     }
     if (blueprint.pointLight) {
-      entity.pointLight = new PointLight(
+      entity[engineData].pointLight = new PointLight(
         blueprint.pointLight.color,
         blueprint.pointLight.intensity,
         blueprint.pointLight.radius,
@@ -240,7 +242,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
 
     if (blueprint.spotLight) {
-      entity.spotLight = new SpotLight(blueprint.spotLight);
+      entity[engineData].spotLight = new SpotLight(blueprint.spotLight);
     }
 
     if (blueprint.components) {
@@ -368,7 +370,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
     if (we.sprite2d) {
       const c = we.sprite2d.color;
-      entity.sprite2d = new Sprite2D({
+      entity[engineData].sprite2d = new Sprite2D({
         color: new Color(c[0], c[1], c[2], c[3]),
         emissive: we.sprite2d.emissive,
         shape: we.sprite2d.shape as Sprite2D['shape'],
@@ -392,7 +394,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     if (we.mesh3d) {
       const a = we.mesh3d.albedo;
       const em = we.mesh3d.emissive;
-      entity.mesh3d = new Mesh3D({
+      entity[engineData].mesh3d = new Mesh3D({
         shape: we.mesh3d.shape as Mesh3D['shape'],
         albedo: new Color(a[0], a[1], a[2], a[3]),
         metallic: we.mesh3d.metallic,
@@ -404,7 +406,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
     if (we.point_light) {
       const pc = we.point_light.color;
-      entity.pointLight = new PointLight(
+      entity[engineData].pointLight = new PointLight(
         new Color(pc[0], pc[1], pc[2], pc[3]),
         we.point_light.intensity,
         we.point_light.radius,
@@ -419,7 +421,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
         outer_angle: outerAngle,
         shadows,
       } = we.spot_light;
-      entity.spotLight = new SpotLight({
+      entity[engineData].spotLight = new SpotLight({
         color: new Color(color[0], color[1], color[2], color[3]),
         intensity,
         range,

@@ -1,4 +1,9 @@
 import type { Color } from '../math/Color';
+import type { Mesh3D } from '../scene/Mesh3D';
+import type { PointLight } from '../scene/PointLight';
+import type { SpotLight } from '../scene/SpotLight';
+import type { Sprite2D } from '../scene/Sprite2D';
+import { engineData } from './internal';
 import type { RuntimeEntity } from './RuntimeEntity';
 
 type Value = number | string | boolean;
@@ -18,13 +23,14 @@ export class EntityValues {
 
   /** Stores the current values. Returns true if one is different from the last call. */
   update(entity: RuntimeEntity): boolean {
+    const { sprite2d, mesh3d, pointLight, spotLight } = entity[engineData];
     this.index = 0;
     this.readTransform2D(entity);
-    this.readSprite2D(entity);
+    this.readSprite2D(sprite2d);
     this.readTransform3D(entity);
-    this.readMesh3D(entity);
-    this.readPointLight(entity);
-    this.readSpotLight(entity);
+    this.readMesh3D(mesh3d);
+    this.readPointLight(pointLight);
+    this.readSpotLight(spotLight);
 
     // An error above keeps the flag, so the next call still reports the change.
     const { hasChanged } = this;
@@ -43,7 +49,7 @@ export class EntityValues {
     this.read(t.z);
   }
 
-  private readSprite2D({ sprite2d: s }: RuntimeEntity): void {
+  private readSprite2D(s: Sprite2D | null): void {
     this.read(s !== null);
     if (!s) return;
     this.readColor(s.color);
@@ -66,7 +72,7 @@ export class EntityValues {
     this.read(t.scaleZ);
   }
 
-  private readMesh3D({ mesh3d: m }: RuntimeEntity): void {
+  private readMesh3D(m: Mesh3D | null): void {
     this.read(m !== null);
     if (!m) return;
     this.read(m.shape);
@@ -78,7 +84,7 @@ export class EntityValues {
     this.read(m.visible);
   }
 
-  private readPointLight({ pointLight: p }: RuntimeEntity): void {
+  private readPointLight(p: PointLight | null): void {
     this.read(p !== null);
     if (!p) return;
     this.readColor(p.color);
@@ -86,7 +92,7 @@ export class EntityValues {
     this.read(p.radius);
   }
 
-  private readSpotLight({ spotLight: s }: RuntimeEntity): void {
+  private readSpotLight(s: SpotLight | null): void {
     this.read(s !== null);
     if (!s) return;
     this.readColor(s.color);

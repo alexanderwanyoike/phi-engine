@@ -1,5 +1,5 @@
 import { Time } from 'phi-engine/game';
-import { Component } from 'phi-engine/scene';
+import { Component, PointLight } from 'phi-engine/scene';
 import { groundDistance } from './distance';
 import { findComponent } from './findComponent';
 import { Lantern } from './Lantern';
@@ -33,9 +33,10 @@ export class Hearth extends Component {
   }
 
   override onUpdate(_dt: number): void {
-    if (this.pointLight) {
+    const light = this.get(PointLight);
+    if (light) {
       const flicker = Math.sin(Time.elapsed * 9) * 0.05 + Math.sin(Time.elapsed * 23) * 0.03;
-      this.pointLight.intensity = this.brightness * (1 + flicker);
+      light.intensity = this.brightness * (1 + flicker);
     }
   }
 }

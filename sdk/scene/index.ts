@@ -5,6 +5,7 @@ export {
   type ComponentSpec,
 } from './Component';
 export type { ComponentProps } from './ComponentProps';
+export type { EngineComponent, EngineComponentClass } from './EngineComponentClass';
 export type { Entity } from './Entity';
 export { Mesh3D, type MeshShape3D } from './Mesh3D';
 export { PointLight } from './PointLight';

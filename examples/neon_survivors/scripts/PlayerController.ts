@@ -3,7 +3,7 @@ import { Time } from 'phi-engine/game';
 import { Input } from 'phi-engine/input';
 import { Color, Vector2 } from 'phi-engine/math';
 import { Camera } from 'phi-engine/render';
-import { Component } from 'phi-engine/scene';
+import { Component, Sprite2D } from 'phi-engine/scene';
 import { spawnBurst } from './ParticleFx';
 import { Projectile } from './Projectile';
 
@@ -147,13 +147,14 @@ export class PlayerController extends Component {
       this.transform2d.rotation = move.angle();
     }
 
-    if (this.sprite2d) {
+    const sprite = this.get(Sprite2D);
+    if (sprite) {
       if (this.invulnTimer > 0 && Math.floor(Time.elapsed * 24) % 2 === 0) {
-        this.sprite2d.color = Color.DANGER_RED.clone();
-        this.sprite2d.emissive = 4.5;
+        sprite.color = Color.DANGER_RED.clone();
+        sprite.emissive = 4.5;
       } else {
-        this.sprite2d.color = Color.NEON_CYAN.clone();
-        this.sprite2d.emissive = 3.4;
+        sprite.color = Color.NEON_CYAN.clone();
+        sprite.emissive = 3.4;
       }
     }
 
