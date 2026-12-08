@@ -104,8 +104,8 @@ impl ScriptSession {
         ended
     }
 
-    /// Runs one phase of the scripts, and applies their commands. Gives the errors of the
-    /// commands that Rust refused.
+    /// Runs one phase of the scripts, and applies their commands. Gives the errors of
+    /// refused commands and reports from the scripts.
     pub fn step(
         &mut self,
         world: &mut World,

@@ -11,7 +11,7 @@ Each new or changed name of the public script API follows the [script API style 
 | `Startup` / spawn | Once per component | `onStart()` | Initial state, spawning starting entities |
 | `FixedUpdate` | Fixed 60 Hz (`dt = 1/60`), never while paused | `onFixedUpdate(dt)` | Movement, gravity, collisions, physics |
 | `Update` | Every rendered frame. While paused, only on components with `runsWhenPaused` | `onUpdate(dt)` | Camera smoothing, animations, hit-flash, HUD, menus |
-| Despawn | Once before removal, also at the end of a scene | `onDestroy()` | Death bursts, dropping loot, cleanup |
+| Despawn | Once at removal, also at the end of a scene | `onDestroy()` | Death bursts, dropping loot, cleanup |
 
 Each hook is optional. `Component` has no body for the hooks, so a class that extends `Component` directly must not call a hook on `super`.
 
@@ -51,7 +51,7 @@ export class CarryMarker extends Component {
 }
 ```
 
-`entity.destroy()` removes the tree. Each descendant gets `onDestroy()` before its parent. If a parent change is pending in this phase or Rust knows that the script tree has an old link, the runtime waits for Rust to confirm which entities it removed before it runs the hooks. If a hook throws, the other hooks and scripts continue. The entity is removed, and Phi reports the component name and error in the log. The browser reports it in the console without stopping the game.
+`entity.destroy()` removes the tree. Each descendant gets `onDestroy()` before its parent. If a parent change is pending in this phase or Rust knows that the script tree has an old link, the runtime waits for Rust to confirm which entities it removed before it runs the hooks. This rule also applies when another tool removes an entity. If a hook throws, the other destroy hooks and scripts continue. The entity is removed, and Phi reports the component name and error in the log. For a registered component it reports its registered name. The browser reports it in the console without stopping the game. If a later script throws in the same phase, Phi includes the cleanup error in that exception report.
 
 ### Spawn a Prefab
 

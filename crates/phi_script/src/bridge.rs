@@ -400,8 +400,8 @@ pub(crate) fn script_parent(
     .transpose()
 }
 
-/// Applies the commands in order. Gives the errors of the commands that Rust refused. The other
-/// commands still apply.
+/// Applies the commands in order. Gives the errors of refused commands and the
+/// recoverable errors that the scripts reported. The other commands still apply.
 pub fn apply_runtime_commands(
     world: &mut World,
     js_to_world: &mut HashMap<i64, Entity>,
