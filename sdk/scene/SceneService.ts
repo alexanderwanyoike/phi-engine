@@ -38,7 +38,7 @@ export class SceneService {
     for (const [key, value] of Object.entries(markers)) {
       if (
         (key !== 'notShadowCaster' && key !== 'notShadowReceiver') ||
-        typeof value !== 'boolean'
+        (value !== undefined && typeof value !== 'boolean')
       ) {
         throw new TypeError(
           `Scene.setShadowMarkers needs a boolean field such as { notShadowCaster: true }. It got ${key}: ${String(value)}.`,
