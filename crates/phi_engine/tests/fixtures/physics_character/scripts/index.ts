@@ -92,4 +92,22 @@ class NewCharacterProbe extends Component {
   }
 }
 
-registerComponents({ CharacterProbe, WrongPhaseProbe, IdleCharacterProbe, NewCharacterProbe });
+class CharacterSettingsProbe extends Component {
+  override onStart(): void {
+    const body = this.get(CharacterBody3D);
+    if (!body) throw new Error('Expected a character.');
+    const margin = body.safeMargin;
+    const angle = body.floorMaxAngle;
+    let rejected = 0;
+    for (const check of [() => { body.safeMargin = 0; }, () => { body.floorMaxAngle = Math.PI; }]) {
+      try { check(); } catch (error) {
+        if (error instanceof RangeError) rejected += 1;
+      }
+    }
+    if (rejected !== 2 || body.safeMargin !== margin || body.floorMaxAngle !== angle) {
+      throw new Error('Invalid character settings must fail before they are stored.');
+    }
+  }
+}
+
+registerComponents({ CharacterProbe, WrongPhaseProbe, IdleCharacterProbe, NewCharacterProbe, CharacterSettingsProbe });

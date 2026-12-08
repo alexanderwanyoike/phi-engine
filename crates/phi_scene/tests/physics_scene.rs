@@ -151,6 +151,14 @@ fn invalid_physics_data_reports_the_field_in_the_scene() {
             json!({"body": {"kind": "dynamic"}, "character_body": {}, "collider3d": {}}),
             "character_body",
         ),
+        (
+            json!({"character_body": {"safe_margin": 0}, "collider3d": {}}),
+            "character_body.safe_margin",
+        ),
+        (
+            json!({"character_body": {"floor_max_angle": 2}, "collider3d": {}}),
+            "character_body.floor_max_angle",
+        ),
         (json!({"character_body": {}}), "character_body"),
         (
             json!({"collider3d": {}, "transform2d": transform2d}),
