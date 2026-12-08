@@ -191,3 +191,44 @@ fn a_new_sound_file_changes_the_names_file() {
     );
     assert_eq!(phi_types(&project, &["--check"]).status.code(), Some(0));
 }
+
+#[test]
+fn phi_types_lists_usable_asset_files_by_kind() {
+    let project = project("asset_kinds");
+    for name in [
+        "assets/models/z.glb",
+        "assets/models/a.gltf",
+        "assets/models/a.bin",
+        "assets/images/hero.PNG",
+        "assets/images/hero.jpg",
+        "assets/images/hero.jpeg",
+        "assets/sounds/music.ogg",
+        "assets/sounds/step.wav",
+        "assets/sounds/notes.txt",
+        "assets/.hidden/secret.png",
+        "assets/images/.private.png",
+        "assets/sounds/not-a-file.wav/ignored.txt",
+    ] {
+        let path = project.join(name);
+        fs::create_dir_all(path.parent().expect("the asset folder")).unwrap();
+        fs::write(path, []).unwrap();
+    }
+    let output = phi_types(&project, &[]);
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let names = fs::read_to_string(project.join(NAMES_FILE)).expect("the names file");
+    assert!(
+        names.contains(concat!(
+            "    models:\n",
+            "      | \"assets/models/a.gltf\"\n",
+            "      | \"assets/models/z.glb\";\n",
+            "    images:\n",
+            "      | \"assets/images/hero.PNG\"\n",
+            "      | \"assets/images/hero.jpeg\"\n",
+            "      | \"assets/images/hero.jpg\";\n",
+            "    sounds:\n",
+            "      | \"assets/sounds/music.ogg\"\n",
+            "      | \"assets/sounds/step.wav\";\n",
+        )),
+        "{names}"
+    );
+}

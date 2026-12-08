@@ -136,6 +136,9 @@ declare module "phi-engine/game" {
     scenes:
       | "scenes/main.scn"
       | "scenes/title.scn";
+    models: never;
+    images: never;
+    sounds: never;
   }
 }
 "#
