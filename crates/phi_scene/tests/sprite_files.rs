@@ -138,3 +138,22 @@ fn a_prefab_image_override_is_included_in_the_hold_and_resolved() {
         OTHER
     );
 }
+
+#[test]
+fn a_shape_change_on_an_image_sprite_is_rejected_before_other_changes() {
+    use phi_scene::{apply_scene_command, SceneCommand, UpdateEntityArgs};
+
+    let mut app = app();
+    let entity = load_scene_into_world(&mut app.world, &scene(sprite(PATH, 1, "quad"))).unwrap()[0];
+    let before = *app.world.get_component::<Sprite2D>(entity).unwrap();
+    let patch: UpdateEntityArgs = serde_json::from_value(json!({
+        "id": entity.to_u64(), "shape": "circle", "emissive": 4.0
+    }))
+    .unwrap();
+    let error = apply_scene_command(&mut app.world, SceneCommand::UpdateEntity(patch)).unwrap_err();
+    assert!(error.to_string().contains("quad"));
+    assert_eq!(
+        *app.world.get_component::<Sprite2D>(entity).unwrap(),
+        before
+    );
+}

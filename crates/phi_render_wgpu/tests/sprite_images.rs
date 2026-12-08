@@ -5,7 +5,10 @@ use phi_asset::{AssetPath, AssetServer, MemoryReader};
 use phi_core::{App, Color};
 use phi_render::{FrameDesc, RenderLevel};
 use phi_render_wgpu::HeadlessRenderer;
-use phi_scene::{load_scene_into_world, Camera2D, PostProcessSettings, SceneDocument, ScenePlugin};
+use phi_scene::{
+    load_scene_into_world, Camera2D, ImageFilter, ImageRegion, PostProcessSettings, SceneDocument,
+    ScenePlugin,
+};
 
 const SIZE: u32 = 64;
 const PATH: &str = "assets/images/sheet.png";
@@ -71,5 +74,63 @@ fn a_pixelated_sprite_draws_the_selected_sheet_region_on_both_gpu_levels() {
             pixel[1] > 180 && pixel[0] < 20 && pixel[2] < 20,
             "{level:?}: {pixel:?}"
         );
+    }
+}
+
+#[test]
+fn extraction_keeps_the_image_handle_region_and_filter() {
+    let frame = frame();
+    let sprite = &frame.sprites[0];
+    let handle = sprite.image.expect("an extracted image handle");
+    assert!(frame.assets.images.get(handle).is_some());
+    assert_eq!(
+        sprite.region,
+        Some(ImageRegion {
+            x: 1,
+            y: 0,
+            width: 1,
+            height: 1
+        })
+    );
+    assert_eq!(sprite.filter, ImageFilter::Pixelated);
+}
+
+fn pixel(rgba: &[u8], x: u32, y: u32) -> &[u8] {
+    let index = ((y * SIZE + x) * 4) as usize;
+    &rgba[index..index + 4]
+}
+
+#[test]
+fn tint_filter_and_draw_order_are_preserved_on_both_gpu_levels() {
+    let selected = frame();
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_level(SIZE, SIZE, Some(level)).unwrap();
+        let full = renderer.render_to_rgba8(&selected, None).unwrap();
+        let mut tinted = selected.clone();
+        tinted.sprites[0].color = Color::rgba(1.0, 0.25, 1.0, 1.0);
+        let dim = renderer.render_to_rgba8(&tinted, None).unwrap();
+        assert!(pixel(&dim, 32, 32)[1] < pixel(&full, 32, 32)[1]);
+
+        let mut whole = selected.clone();
+        whole.sprites[0].region = None;
+        let crisp = renderer.render_to_rgba8(&whole, None).unwrap();
+        assert!(pixel(&crisp, 24, 32)[0] > 180 && pixel(&crisp, 24, 32)[1] < 20);
+        assert!(pixel(&crisp, 40, 32)[1] > 180 && pixel(&crisp, 40, 32)[0] < 20);
+        whole.sprites[0].filter = ImageFilter::Smooth;
+        let smooth = renderer.render_to_rgba8(&whole, None).unwrap();
+        let mixed = pixel(&smooth, 32, 32);
+        assert!(mixed[0] > 80 && mixed[1] > 80, "{level:?}: {mixed:?}");
+
+        let mut layered = selected.clone();
+        let mut shape = layered.sprites[0];
+        shape.image = None;
+        shape.region = None;
+        shape.color = Color::rgb(0.0, 0.0, 1.0);
+        layered.sprites.push(shape);
+        let over = renderer.render_to_rgba8(&layered, None).unwrap();
+        assert!(pixel(&over, 32, 32)[2] > 180);
+        layered.sprites.reverse();
+        let under = renderer.render_to_rgba8(&layered, None).unwrap();
+        assert!(pixel(&under, 32, 32)[1] > 180 && pixel(&under, 32, 32)[2] < 20);
     }
 }

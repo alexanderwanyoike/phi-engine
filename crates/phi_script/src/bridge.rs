@@ -664,3 +664,7 @@ mod tests {
         assert_eq!(send(&world, 2), [3, 4]);
     }
 }
+
+#[cfg(test)]
+#[path = "sprite_image_sync_tests.rs"]
+mod sprite_image_sync_tests;
