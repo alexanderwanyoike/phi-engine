@@ -23,6 +23,24 @@ class ThrowError extends Component {
         error.stack = '  first frame\n  second frame\n';
         throw error;
       }
+      case 'StackMutation': {
+        const error = new TypeError('Stack mutation.');
+        error.stack = 'original stack\n';
+        error.toString = () => {
+          error.stack = 'changed stack\n';
+          return 'TypeError: Stack mutation.';
+        };
+        throw error;
+      }
+      case 'FormatterThrows': {
+        const error = new ReferenceError('Original error.');
+        error.stack = 'original stack';
+        error.toString = () => {
+          error.stack = 'changed stack';
+          throw new Error('Formatter failed.');
+        };
+        throw error;
+      }
       case 'Error':
         throw new Error('General error.');
       default:

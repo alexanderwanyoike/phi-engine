@@ -55,3 +55,40 @@ fn a_custom_error_keeps_its_exact_stack_text() {
         "JavaScript runtime error: component step error: CustomError: Custom error.\n  first frame\n  second frame\n"
     );
 }
+
+#[test]
+fn the_error_formatter_cannot_change_the_reported_stack() {
+    assert_eq!(
+        step_error("StackMutation"),
+        "JavaScript runtime error: component step error: TypeError: Stack mutation.\noriginal stack\n"
+    );
+}
+
+#[test]
+fn a_script_error_during_bundle_evaluation_keeps_its_type_and_stack() {
+    let path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/desktop_error_type/startup.ts");
+    let mut app = App::new();
+    app.add_plugin(ScenePlugin)
+        .add_plugin(ScriptPlugin::new(ScriptSource::Watched(path)));
+    app.tick(1.0 / 60.0);
+    let error = app
+        .world
+        .get_resource::<ScriptRuntime>()
+        .unwrap()
+        .last_error()
+        .expect("bundle evaluation must fail");
+    assert!(
+        error.contains("script bundle evaluation failed: RangeError: Setup failed."),
+        "{error}"
+    );
+    assert!(error.contains("startup stack"), "{error}");
+}
+
+#[test]
+fn a_throwing_error_formatter_does_not_hide_the_original_error() {
+    assert_eq!(
+        step_error("FormatterThrows"),
+        "JavaScript runtime error: component step error: ReferenceError: Original error.\noriginal stack"
+    );
+}
