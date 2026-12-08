@@ -169,3 +169,43 @@ fn a_project_can_turn_interpolation_off() {
     assert_eq!(render_position(&app), current);
     assert_eq!(position(&app, "Witness").x, current.y);
 }
+
+#[test]
+fn a_falling_body_has_no_lateral_render_drift_at_a_fractional_step() {
+    let mut app = app(Some("SideProbe"), true);
+    let crate_id = entity(&app, "Crate");
+    let x = 0.123_456_7;
+    app.world
+        .get_component_mut::<Transform3D>(crate_id)
+        .unwrap()
+        .position
+        .x = x;
+    app.tick(FIXED_DT);
+    app.tick(FIXED_DT / 5.0);
+    assert_no_script_error(&app);
+    assert_eq!(render_position(&app).x, x);
+    assert_eq!(position(&app, "Witness"), render_position(&app));
+}
+
+#[test]
+fn a_144_hz_display_moves_the_render_pose_between_fixed_steps() {
+    let mut app = app(None, true);
+    let mut last_world = position(&app, "Crate");
+    let mut last_render = render_position(&app);
+    let mut held_world_frames = 0;
+    for frame in 0..100 {
+        app.tick(1.0 / 144.0);
+        let current = position(&app, "Crate");
+        let shown = render_position(&app);
+        if frame >= 3 {
+            assert!(shown.y < last_render.y);
+            if current == last_world {
+                held_world_frames += 1;
+            }
+        }
+        assert!(shown.y >= current.y);
+        last_world = current;
+        last_render = shown;
+    }
+    assert!(held_world_frames > 30);
+}

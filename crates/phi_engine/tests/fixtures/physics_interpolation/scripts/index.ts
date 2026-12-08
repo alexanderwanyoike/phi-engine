@@ -25,4 +25,15 @@ class TeleportProbe extends Component {
   }
 }
 
-registerComponents({ InterpolationProbe, TeleportProbe });
+
+class SideProbe extends Component {
+  override onUpdate(): void {
+    const witness = this.scene.findByName('Witness');
+    if (!witness) return;
+    if (Physics.interpolatedPosition(witness) !== null) throw new Error('A static entity has no interpolated pose.');
+    const pose = Physics.interpolatedPosition(this.entity);
+    if (pose) witness.transform3d.position = pose;
+  }
+}
+
+registerComponents({ InterpolationProbe, TeleportProbe, SideProbe });
