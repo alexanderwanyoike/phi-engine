@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use phi_core::App;
 use phi_engine::{GameState, LoadedProject, ReplayInput};
 use phi_script::ScriptRuntime;
 use serde::{Deserialize, Serialize};
@@ -14,28 +15,30 @@ fn replay_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/replay")
 }
 
+fn step_jump(app: &mut App, pressed: bool) -> ReplayInput {
+    let input = ReplayInput {
+        actions: [("jump".to_owned(), pressed)].into(),
+        ..Default::default()
+    };
+    input.step_fixed(app);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert!(
+        runtime.last_error().is_none(),
+        "{:?}",
+        runtime.first_error()
+    );
+    input
+}
+
 fn play() -> Vec<Update> {
     let mut app = LoadedProject::load(replay_dir().join("jump-buffer"))
         .unwrap()
         .build_app(true)
         .unwrap();
     (1..=24)
-        .map(|step| {
-            let input = ReplayInput {
-                actions: [("jump".to_owned(), matches!(step, 1 | 2 | 11 | 12 | 18 | 19))].into(),
-                ..Default::default()
-            };
-            input.step_fixed(&mut app);
-            let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
-            assert!(
-                runtime.last_error().is_none(),
-                "{:?}",
-                runtime.first_error()
-            );
-            Update {
-                input,
-                state: GameState::of(&app.world),
-            }
+        .map(|step| Update {
+            input: step_jump(&mut app, matches!(step, 1 | 2 | 11 | 12 | 18 | 19)),
+            state: GameState::of(&app.world),
         })
         .collect()
 }
@@ -72,20 +75,9 @@ fn template_landing(buffered_press: usize) -> [f32; 2] {
         .unwrap();
     let mut heights = [0.0; 2];
     for step in 1..=48 {
-        let input = ReplayInput {
-            actions: [(
-                "jump".to_owned(),
-                step == 1 || step == buffered_press || step == buffered_press + 1,
-            )]
-            .into(),
-            ..Default::default()
-        };
-        input.step_fixed(&mut app);
-        let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
-        assert!(
-            runtime.last_error().is_none(),
-            "{:?}",
-            runtime.first_error()
+        step_jump(
+            &mut app,
+            step == 1 || step == buffered_press || step == buffered_press + 1,
         );
         if step >= 47 {
             heights[step - 47] = GameState::of(&app.world).positions["Player"][1];
