@@ -462,3 +462,17 @@ export class Lamp extends Component {
 ```
 
 A component can also read and change `this.spotLight`. The `shadows` field defaults to false; shadows arrive in a later card.
+
+## Point light shadows
+
+Set the fields on a point light to change its shadow settings during play:
+
+```ts
+if (this.pointLight) {
+  this.pointLight.shadows = true;
+  this.pointLight.shadowDepthBias = 0.08;
+  this.pointLight.shadowNormalBias = 0.6;
+}
+```
+
+The same fields are optional in the point light of a scene spawn. Full and Standard draw the shadows. Basic ignores the shadow settings.

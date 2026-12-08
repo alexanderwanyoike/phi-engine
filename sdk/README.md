@@ -59,3 +59,5 @@ An entity in a scene uses the component by its name. The `props` set the public 
 - [Game guide](https://alexanderwanyoike.github.io/phi-engine/guide)
 - [SDK reference](https://alexanderwanyoike.github.io/phi-engine/sdk)
 - [Repository](https://github.com/alexanderwanyoike/phi-engine)
+
+Point lights can cast shadows on Full and Standard. In a component, set `this.pointLight.shadows = true` when the entity has a point light.

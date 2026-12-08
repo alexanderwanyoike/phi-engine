@@ -310,7 +310,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "scene_export_json",
-            "description": "Export the active scene (cameras, lighting, post-process settings and entities) as a scene file of version 9. Each root has its children nested in `children`, in their order.",
+            "description": "Export the active scene (cameras, lighting, post-process settings and entities) as a scene file of version 10. Each root has its children nested in `children`, in their order.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {

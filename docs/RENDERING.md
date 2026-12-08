@@ -248,7 +248,7 @@ Version 4 puts trees of entities in scene files. An entity can hold `children`, 
 
 #### Scene File Version 9
 
-Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. `scene.export` writes version 9. A scene with a version later than 9 gives an error.
+Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. `scene.export` writes version 10. A scene with a version later than 10 gives an error.
 
 ## Interface Pass
 
@@ -382,9 +382,15 @@ The default atlas size is 4096 on Full and 2048 on Standard. The `shadow_atlas_s
 
 `directional_light.shadow_depth_bias` defaults to 0.02 world units. It moves the point towards the sun for the depth test. `directional_light.shadow_normal_bias` defaults to 1.8 times the diagonal of a shadow texel. It moves the point along its surface normal. Shadows reduce direct sun light. The scene keeps its ambient and local light.
 
+### Point light shadows
+
+A shadowed point light draws six 90-degree views into the same atlas. Full reserves up to eight point lights, and Standard reserves up to four. Each view uses its own square slot below the sun slots. The renderer selects the nearest emitting lights with shadows on, up to the level limit and the requested limit. The face with the largest absolute axis of the light-to-surface direction supplies the depth sample. The shader uses the same comparison filter as the sun. The normal offset scales with distance from the point light.
+
+Scene files use `shadows` (false by default), `shadow_depth_bias` (0.08) and `shadow_normal_bias` (0.6) in `point_light`. Scripts use `PointLight.shadows`, `shadowDepthBias` and `shadowNormalBias`. The Lampwarden light emitters use the caster marker because the light is inside the mesh.
+
 See [ADR 0014](adr/0014-one-shadow-atlas.md) for the atlas layout.
 
-A mesh casts and receives shadows by default. The `NotShadowCaster` marker removes a mesh from the atlas depth pass. `NotShadowReceiver` lets the surface keep its full direct sun light. In a scene file, set `not_shadow_caster` or `not_shadow_receiver` to `true` on the entity. See [Scripting](SCRIPTING.md#mesh-shadow-markers) for live changes from a game.
+A mesh casts and receives shadows by default. The `NotShadowCaster` marker removes a mesh from the atlas depth pass. `NotShadowReceiver` lets the surface keep its full direct light. In a scene file, set `not_shadow_caster` or `not_shadow_receiver` to `true` on the entity. See [Scripting](SCRIPTING.md#mesh-shadow-markers) for live changes from a game.
 
 ## Graphics Settings
 
@@ -410,7 +416,7 @@ The game sets its defaults in `phi.toml`. The desktop player can override each v
 
 Use `phi rpc graphics` to read the settings of a running game. Use `phi rpc set-graphics '{"shadow_quality":"low"}'` to change the shadow quality. The corresponding RPC methods are `render.graphics` and `render.set_graphics`. An invalid update leaves all settings unchanged.
 
-On Full and Standard, changes to `shadow_quality` and `shadow_atlas_size` take effect on the next frame. Basic draws without sun shadows.
+On Full and Standard, changes to `shadow_quality`, `shadow_atlas_size` and `max_shadowed_point_lights` take effect on the next frame. Basic draws without shadows.
 
 ## High-Density Displays
 

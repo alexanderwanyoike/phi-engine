@@ -11,7 +11,7 @@ The Pro look design needs shadow maps for the sun and for local lights. Standard
 
 Use a single 2D depth texture with square slots. Each receiver uses one comparison sampler. Full defaults to 4096 by 4096 pixels. Standard defaults to 2048 by 2048 pixels. A graphics setting can change the size.
 
-Full uses four sun slots in the top quarter of the texture. Standard uses two sun slots in the top half. This leaves a rectangle for the point and spot light maps. The depth pass clears the atlas once, then draws each cascade into its slot.
+Full uses four sun slots in the top quarter of the texture. Standard uses two sun slots in the top half. This leaves a rectangle for the point and spot light maps. The depth pass clears the atlas once, then draws each cascade and each point light face into its slot. Full uses ten columns of local slots below the sun slots. Standard uses eight columns. Six slots per selected point light leave room for spot lights.
 
 Each filter tap stays inside its slot so it cannot read from a different shadow map. The shadow pass writes depth before the main 3D pass reads it. The Basic renderer skips shadows.
 
