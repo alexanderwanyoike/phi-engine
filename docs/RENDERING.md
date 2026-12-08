@@ -390,7 +390,7 @@ Scene files use `shadows` (false by default), `shadow_depth_bias` (0.08) and `sh
 
 ### Spot light shadows
 
-Each shadowed spot light draws one perspective map around the outer cone. The receiver uses the same comparison filter and a normal offset that scales with distance, as Bevy does. The projection reserves a border for bias and filter taps. It limits the normal offset so at least half of each slot covers the lit cone. Full draws up to eight emitting spot lights with shadows. Standard draws up to four. The renderer selects the nearest lights within the requested limit. The slots follow the reserved point light faces and cannot overlap them.
+Each shadowed spot light draws one perspective map around the outer cone. The receiver uses the same comparison filter and a normal offset that scales with distance, as Bevy does. The projection reserves a border for bias and filter taps. It limits the normal offset so at least half of each slot covers the lit cone. On wide cones, the normal offset cannot move the receiver behind the light. Full draws up to eight emitting spot lights with shadows. Standard draws up to four. The renderer selects the nearest lights within the requested limit. The slots follow the reserved point light faces and cannot overlap them.
 
 The spot light has `shadows` (false), `shadow_depth_bias` (0.02) and `shadow_normal_bias` (1.8). These fields can change with a script or RPC. Basic keeps spot light illumination without shadows.
 
