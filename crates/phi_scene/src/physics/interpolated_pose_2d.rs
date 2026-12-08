@@ -36,7 +36,7 @@ impl InterpolatedPose2D {
         let rotation = if fraction == 1.0 {
             self.current_rotation
         } else {
-            self.previous_rotation + delta.sin().atan2(delta.cos()) * fraction
+            self.previous_rotation + Vec2::from_angle(delta).to_angle() * fraction
         };
         Transform2D {
             position: if self.previous_position == self.current_position {
