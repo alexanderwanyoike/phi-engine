@@ -73,3 +73,38 @@ impl PhysicsWorld3D {
             }))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::QueryOptions3D;
+    use phi_core::Transform3D;
+    use phi_scene::Collider3D;
+
+    #[test]
+    fn a_world_without_project_settings_uses_default_layer_names() {
+        let mut world = World::new();
+        let wall = world.spawn();
+        world.insert_component(wall, Transform3D::from_xyz(2.0, 0.0, 0.0));
+        world.insert_component(wall, Collider3D::default());
+        let mut physics = PhysicsWorld3D::default();
+        physics.prepare_queries(&world);
+        let query = RayQuery3D {
+            from: Vec3::ZERO,
+            direction: Vec3::X,
+            max_distance: 10.0,
+            options: QueryOptions3D {
+                mask: Some(vec!["default".to_owned()]),
+                ..Default::default()
+            },
+        };
+        assert_eq!(
+            physics
+                .intersect_ray(&query, &CollisionLayerNames::default())
+                .unwrap()
+                .unwrap()
+                .entity,
+            wall
+        );
+    }
+}
