@@ -1,3 +1,4 @@
-import { CameraService } from './CameraService';
+import { runtimeCamera } from '../runtime/RuntimeCamera';
+import type { CameraService } from './CameraService';
 
-export const Camera = new CameraService();
+export const Camera: CameraService = runtimeCamera;
