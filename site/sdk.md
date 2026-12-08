@@ -10,15 +10,16 @@ The SDK connects your TypeScript code to the engine. Each time we build this web
 
 Import each name from its module, for example `import { Component } from 'phi-engine/scene'`. The package root `phi-engine` exports nothing.
 
-| Module                                     | Exports                                                                                                                                         |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`phi-engine/scene`](./reference/scene/)   | `Component`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and the type `Entity` |
-| [`phi-engine/math`](./reference/math/)     | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color`                                                                                            |
-| [`phi-engine/game`](./reference/game/)     | `Game`, `Time` and the type `GameNames`                                                                                                         |
-| [`phi-engine/input`](./reference/input/)   | `Input`                                                                                                                                         |
-| [`phi-engine/audio`](./reference/audio/)   | `Audio`, `SoundName`                                                                                                                            |
-| [`phi-engine/render`](./reference/render/) | `Camera`, `PostProcess`                                                                                                                         |
-| [`phi-engine/ui`](./reference/ui/)         | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings`                          |
+| Module                                       | Exports                                                                                                                                         |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`phi-engine/scene`](./reference/scene/)     | `Component`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and the type `Entity` |
+| [`phi-engine/math`](./reference/math/)       | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color`                                                                                            |
+| [`phi-engine/game`](./reference/game/)       | `Game`, `Time` and the type `GameNames`                                                                                                         |
+| [`phi-engine/input`](./reference/input/)     | `Input`                                                                                                                                         |
+| [`phi-engine/audio`](./reference/audio/)     | `Audio`, `SoundName`                                                                                                                            |
+| [`phi-engine/physics`](./reference/physics/) | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics`                                                             |
+| [`phi-engine/render`](./reference/render/)   | `Camera`, `PostProcess`                                                                                                                         |
+| [`phi-engine/ui`](./reference/ui/)           | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings`                          |
 
 Use the version of the package that is the same as the version of `phi`. The package and `phi` must use the same script protocol. If the protocols are different, `phi` stops the scripts. The error tells you to run `yarn add phi-engine@<phi version>` or to update `phi`, and then to start the game again.
 
@@ -62,6 +63,10 @@ Use `entity.get(Mesh3D)` or `this.get(Mesh3D)` in a script component to get the 
 | [`PointLight`](./reference/scene/classes/PointLight.md)                                                                 | Set the light colour, strength and radius             |
 | [`SpotLight`](./reference/scene/classes/SpotLight.md)                                                                   | Set the light colour, strength, range and cone angles |
 | [`EntityBlueprint`](./reference/scene/interfaces/EntityBlueprint.md)                                                    | Describe an entity that `scene.spawn()` will make     |
+
+## Physics
+
+Use `this.get(Body)` and `this.get(Collider3D)` to read physics data in a component. Read the latest body pose with `this.transform3d`. `Physics.applyImpulse(entity, impulse)` applies an impulse to a dynamic 3D body on the next fixed step. See the [physics reference](./reference/physics/).
 
 ## Interface elements
 

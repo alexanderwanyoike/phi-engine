@@ -137,6 +137,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 
 | Module | Exports |
 | :--- | :--- |
+| `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape types |
 | `phi-engine/scene` | `Component`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and their types, such as `Entity`, `EntityBlueprint`, `SceneAccessor` and `SceneService` |
 | `phi-engine/math` | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder` |
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
@@ -446,10 +447,10 @@ Each target compiles one script host, so `phi_script` has no host trait. `Script
 
 ## How Data Moves Between Rust and the Scripts
 
-1. Rust sends the full, current data of each new entity in each step until a step has no error. Rust then knows that the scripts accepted the entity. After that, Rust sends only the entity ID in each step.
+1. Rust sends the full, current data of each new entity in each step until a step has no error. Rust then knows that the scripts accepted the entity. After that, Rust sends only the entity ID in each step, except for the dynamic body poses.
 2. The scripts add a new entity once and keep that copy. If a later error makes the step fail, Rust sends the entity again, but the scripts ignore the new data. If an error occurs while the scripts add an entity, they try to add it again in the next step.
 3. The scripts use the IDs only to find the entities that Rust added and that are now gone. If another tool removes an entity that a script added, the scripts still keep it.
-4. A 3D rotation moves as the four numbers `[x, y, z, w]` of a quaternion, with no conversion. The scripts send only normalized rotations, because `transform3d.rotation` refuses a wrong value at the set (see "3D Rotations"). Rust also normalizes each rotation that it gets, as a guard. If a rotation has no length, or if a number is too large for a 32-bit number, Rust gives a command error. The entity then keeps its old rotation, and its other values still change.
+4. A 3D rotation moves as the four numbers `[x, y, z, w]` of a quaternion, with no conversion. The scripts send only normalized rotations, because `transform3d.rotation` refuses a wrong value at the set (see "3D Rotations"). Rust normalizes a changed rotation as a guard. It keeps an unchanged quaternion exactly as it was. If a rotation has no length, or if a number is too large for a 32-bit number, Rust gives a command error. The entity then keeps its old rotation, and its other values still change.
 5. The scripts send an entity back only when one of its values changed. `sdk/runtime/EntityValues.ts` finds these changes. There is one exception. When a script adds an entity, the scripts send its full data in the spawn command, and then again in the next update.
 6. If a step fails, the scripts send the current values of the entities that they sent in that step. They also send its interface commands again. They do not repeat its other commands, such as spawn, destroy, camera, post-process, pause and sound commands.
 
@@ -463,18 +464,40 @@ In a browser, the page loads the bundle before `start`. The browser script host 
 
 Change `SCRIPT_PROTOCOL_VERSION` in `crates/phi_script/src/protocol.rs` and `PROTOCOL_VERSION` in `sdk/runtime/protocol.ts` together. Change them when one side can no longer read the data of the other side.
 
+### Physics Data
+
+Import physics data classes from `phi-engine/physics`. Use `entity.get(Body)` or `this.get(Collider3D)` to read the data of an entity. The calls give `null` if the data is absent. The character class matches the dimension of its collider.
+
+```typescript
+import { Vector3 } from "phi-engine/math";
+import { Body, Physics } from "phi-engine/physics";
+import { Component } from "phi-engine/scene";
+
+export class Crate extends Component {
+  override onStart(): void {
+    if (this.get(Body)?.kind === "dynamic") {
+      Physics.applyImpulse(this.entity, new Vector3(0, 2, 0));
+    }
+  }
+}
+```
+
+Use `body`, `collider2d`, `collider3d` and `characterBody` in an entity blueprint. A character needs a collider and cannot have a body. The shape has a `kind` field, for example `{ kind: "sphere", radius: 0.5 }`. Shape sizes and offsets use engine units. An impulse needs a dynamic root 3D body and applies on the next fixed step. It does not repeat after a failed script step.
+
+Physics sends changed dynamic 3D poses and velocities before each script phase. In `onFixedUpdate()`, the transform has the result of the last fixed step. In `onUpdate()`, it has the latest result. `Body.linearVelocity` and `Body.angularVelocity` give copies of the latest 3D velocities. The runtime accepts the pose as shared data, so a colour change does not move a body.
+
 ### Changes from Other Tools
 
 Scripts do not replace a change that another tool makes to an entity that no script changed. There are two limits after the scripts add an entity:
 
-- Scripts do not see changes that other tools make to its data.
+- Scripts do not see changes that other tools make to its data, except for poses that physics moves.
 - The scripts compare new values with their own old values, not with the values in Rust. If a script sets its old value again, the scripts do not send it. For example, the scripts last had an x value of 0, and another tool changes it to 3. If a script sets x to 0, it stays at 3 in Rust.
 
 If a script changes any value of the entity, the scripts send all its data. This replaces all the changes that other tools made to the same data.
 
 ### Add a Field That Scripts Can Change
 
-1. Add the field to its engine component. Give a new engine data class a private type-only member. Include the class in `EngineData`, the scene module exports and `RuntimeEntity.get()`. Add its data to the runtime and Rust wire types. If a blueprint can set the field, make sure that `spawn()` copies it.
+1. Add the field to its engine component. Give a new engine data class a private type-only member. Include the class in `EngineData`, its module exports and `RuntimeEntity.get()`. Add its data to the runtime and Rust wire types. If a blueprint can set the field, make sure that `spawn()` copies it.
 2. Add the field to `sdk/runtime/EntityValues.ts`.
 3. Add it to `EntityChanger.ts` and to `fields()` in `entity_sync.rs`. Use the same order in both files. The test changes each field separately. It checks only the data from the scripts to Rust, so also test the data from Rust to the scripts.
 
