@@ -212,3 +212,60 @@ fn a_queued_impulse_is_cancelled_if_its_body_is_no_longer_dynamic() {
         .0
         .is_empty());
 }
+
+#[test]
+fn a_kinematic_body_moving_during_a_fixed_step_pushes_a_dynamic_body() {
+    use crate::PhysicsSettings;
+    use phi_core::Transform3D;
+    use phi_scene::{Body, BodyKind, Collider3D};
+
+    let mut app = App::new();
+    app.add_plugin(Physics3DPlugin);
+    app.insert_resource(PhysicsSettings {
+        gravity: phi_core::Vec3::ZERO,
+    });
+    let pusher = app.world.spawn();
+    app.world.insert_component(pusher, Transform3D::default());
+    app.world.insert_component(pusher, Collider3D::default());
+    app.world.insert_component(
+        pusher,
+        Body {
+            kind: BodyKind::Kinematic,
+            ..Body::default()
+        },
+    );
+    let pushed = app.world.spawn();
+    app.world
+        .insert_component(pushed, Transform3D::from_xyz(1.0, 0.0, 0.0));
+    app.world.insert_component(pushed, Collider3D::default());
+    app.world.insert_component(
+        pushed,
+        Body {
+            kind: BodyKind::Dynamic,
+            ..Body::default()
+        },
+    );
+
+    let dt = Time::default().fixed_dt;
+    app.tick(dt);
+    app.add_system(Stage::FixedUpdate, move |world| {
+        world
+            .get_component_mut::<Transform3D>(pusher)
+            .unwrap()
+            .position
+            .x += 0.1;
+    });
+    app.step_frames(5, dt);
+
+    let physics = app.world.get_resource::<PhysicsWorld3D>().unwrap();
+    let kinematic = &physics.rapier.bodies[physics.bodies[&pusher.index].handle];
+    assert!(
+        (kinematic.linvel().x - 0.1 / dt).abs() < 0.01,
+        "motion must give the body velocity"
+    );
+    let dynamic = &physics.rapier.bodies[physics.bodies[&pushed.index].handle];
+    assert!(
+        dynamic.translation().x > 1.2,
+        "the kinematic body must push the dynamic body"
+    );
+}

@@ -7,6 +7,12 @@ use rapier3d::pipeline::PhysicsWorld;
 
 use crate::{collider_3d::collider, rapier_math};
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum KinematicSync {
+    Teleport,
+    Move,
+}
+
 pub(crate) struct BodyInput<'a> {
     pub settings: Body,
     pub transform: Transform3D,
@@ -72,7 +78,12 @@ impl Body3D {
         }
     }
 
-    pub fn sync(&mut self, input: &BodyInput<'_>, rapier: &mut PhysicsWorld) {
+    pub fn sync(
+        &mut self,
+        input: &BodyInput<'_>,
+        rapier: &mut PhysicsWorld,
+        motion: KinematicSync,
+    ) {
         let rigid_body = &mut rapier.bodies[self.handle];
         let changed_kind = self.settings.kind != input.settings.kind;
         if changed_kind {
@@ -87,9 +98,16 @@ impl Body3D {
             || self.transform.rotation != input.transform.rotation
         {
             let pose = rapier_math::pose(input.transform);
-            rigid_body.set_position(pose, true);
-            rigid_body.set_linvel(Vector::ZERO, true);
-            rigid_body.set_angvel(Vector::ZERO, true);
+            if !changed_kind
+                && input.settings.kind == BodyKind::Kinematic
+                && motion == KinematicSync::Move
+            {
+                rigid_body.set_next_kinematic_position(pose);
+            } else {
+                rigid_body.set_position(pose, true);
+                rigid_body.set_linvel(Vector::ZERO, true);
+                rigid_body.set_angvel(Vector::ZERO, true);
+            }
         }
         self.transform = input.transform;
 
