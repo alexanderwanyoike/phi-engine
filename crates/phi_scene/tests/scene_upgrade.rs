@@ -238,3 +238,15 @@ fn an_unknown_top_level_field_is_an_error_in_every_scene_version() {
         assert!(error.contains("entites"), "version {version}: {error}");
     }
 }
+
+#[test]
+fn all_known_top_level_fields_load_in_every_scene_version() {
+    let scene: SceneDocument = serde_json::from_str(r#"{"version":4}"#).unwrap();
+    let mut document = serde_json::to_value(&scene).unwrap();
+    for version in [1, 2, 3, 4] {
+        document["version"] = serde_json::json!(version);
+        let decoded: SceneDocument = serde_json::from_value(document.clone())
+            .unwrap_or_else(|error| panic!("version {version}: {error}"));
+        assert_eq!(decoded.version, 4);
+    }
+}
