@@ -24,3 +24,248 @@ fn glb_preserves_indices_above_u16() {
     assert_eq!(mesh.positions.len(), 70_000);
     assert_eq!(mesh.indices, vec![69_996_u32, 69_997, 69_998]);
 }
+
+fn load_fixture(root: serde_json::Value, bin: Vec<u8>) -> AssetServer {
+    let reader = MemoryReader::default();
+    reader.insert(FILE, gltf_fixture::glb(root, bin)).unwrap();
+    let mut server = AssetServer::new(reader);
+    server.add_loader(phi_scene::GltfLoader);
+    server
+}
+
+#[test]
+fn missing_normals_are_flat_across_shared_vertices() {
+    let (mut root, mut bin) = gltf_fixture::indexed_mesh(4, &[0, 1, 2, 1, 0, 3]);
+    root["meshes"][0]["primitives"][0]["attributes"]
+        .as_object_mut()
+        .unwrap()
+        .remove("NORMAL");
+    bin[36..48].copy_from_slice(
+        &[0.0_f32, 0.0, 1.0]
+            .into_iter()
+            .flat_map(f32::to_le_bytes)
+            .collect::<Vec<_>>(),
+    );
+    root["accessors"][0]["max"] = serde_json::json!([1, 1, 1]);
+    let mut server = load_fixture(root, bin);
+    let handle = server.load::<Mesh>(MESH).unwrap();
+    server.poll();
+    let assets = server.assets::<Mesh>();
+    let mesh = assets.get(handle).unwrap();
+    assert_eq!(mesh.indices, [0, 1, 2, 3, 4, 5]);
+    assert_eq!(mesh.positions.len(), 6);
+    assert_eq!(mesh.normals[..3], [[0.0, 0.0, 1.0]; 3]);
+    assert_eq!(mesh.normals[3..], [[0.0, 1.0, 0.0]; 3]);
+    assert_eq!(mesh.bounds, (glam::Vec3::ZERO, glam::Vec3::ONE));
+}
+
+#[test]
+fn unindexed_primitive_gets_sequential_indices() {
+    let (mut root, bin) = gltf_fixture::indexed_mesh(3, &[0, 1, 2]);
+    root["meshes"][0]["primitives"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("indices");
+    let mut server = load_fixture(root, bin);
+    let handle = server.load::<Mesh>(MESH).unwrap();
+    server.poll();
+    assert_eq!(
+        server.assets::<Mesh>().get(handle).unwrap().indices,
+        [0, 1, 2]
+    );
+}
+
+#[test]
+fn default_and_explicit_scenes_keep_depth_first_nodes() {
+    use phi_scene::Model;
+    use serde_json::json;
+    let (mut root, bin) = gltf_fixture::indexed_mesh(3, &[0, 1, 2]);
+    root["scenes"] = json!([{"nodes": [3]}, {"nodes": [0]}]);
+    root["scene"] = json!(1);
+    root["nodes"] = json!([
+        {"name": "Root", "children": [2,1], "translation": [1,2,3]},
+        {"name": "Last"},
+        {"name": "First", "mesh": 0, "scale": [2,3,4], "rotation": [0,1,0,0]},
+        {"name": "Other"}
+    ]);
+    let mut server = load_fixture(root, bin);
+    let model = server.load::<Model>(FILE).unwrap();
+    let alternate = server.load::<Model>(&format!("{FILE}#Scene0")).unwrap();
+    let explicit = server.load::<Model>(&format!("{FILE}#Scene1")).unwrap();
+    server.poll();
+    let assets = server.assets::<Model>();
+    let nodes = assets.get(model).unwrap().nodes();
+    assert_eq!(
+        nodes.iter().map(|n| n.name.as_str()).collect::<Vec<_>>(),
+        ["Root", "First", "Last"]
+    );
+    assert_eq!(
+        nodes.iter().map(|n| n.parent).collect::<Vec<_>>(),
+        [None, Some(0), Some(0)]
+    );
+    assert_eq!(nodes[0].transform.position, glam::Vec3::new(1.0, 2.0, 3.0));
+    assert_eq!(nodes[1].transform.scale, glam::Vec3::new(2.0, 3.0, 4.0));
+    assert_eq!(
+        nodes[1].transform.rotation,
+        glam::Quat::from_xyzw(0.0, 1.0, 0.0, 0.0)
+    );
+    assert_eq!(nodes[1].primitives[0].mesh.to_string(), MESH);
+    assert_eq!(assets.get(explicit), assets.get(model));
+    assert_eq!(assets.get(alternate).unwrap().nodes()[0].name, "Other");
+    let unknown = server.load::<Model>(&format!("{FILE}#Scene4")).unwrap();
+    assert!(matches!(
+        server.handle_state(unknown),
+        Some(LoadState::Failed(
+            phi_asset::AssetError::UnknownLabel { .. }
+        ))
+    ));
+}
+
+#[test]
+fn external_buffers_and_images_are_read_before_the_model_is_ready() {
+    use phi_scene::Model;
+    use serde_json::json;
+    let (mut root, bin) = gltf_fixture::indexed_mesh(3, &[0, 1, 2]);
+    root["buffers"][0]["uri"] = json!("mesh%20data.bin");
+    root["images"] = json!([{"uri": "../textures/paint.png"}]);
+    let file = "assets/models/test.gltf";
+    let reader = MemoryReader::default();
+    reader
+        .insert(file, serde_json::to_vec(&root).unwrap())
+        .unwrap();
+    reader.insert("assets/models/mesh data.bin", bin).unwrap();
+    reader.insert("assets/textures/paint.png", vec![1]).unwrap();
+    let mut server = AssetServer::new(reader);
+    server.add_loader(phi_scene::GltfLoader);
+    let handle = server.load::<Model>(file).unwrap();
+    server.poll();
+    assert_eq!(server.handle_state(handle), Some(LoadState::Loading));
+    server.poll();
+    assert_eq!(server.handle_state(handle), Some(LoadState::Ready));
+    let mesh = server
+        .load::<Mesh>(&format!("{file}#Mesh0/Primitive0"))
+        .unwrap();
+    assert_eq!(
+        server.assets::<Mesh>().get(mesh).unwrap().indices,
+        [0, 1, 2]
+    );
+}
+
+#[test]
+fn a_data_uri_buffer_needs_no_external_file() {
+    use base64::prelude::{Engine, BASE64_STANDARD};
+    let (mut root, bin) = gltf_fixture::indexed_mesh(3, &[0, 1, 2]);
+    root["buffers"][0]["uri"] = serde_json::json!(format!(
+        "data:application/octet-stream;base64,{}",
+        BASE64_STANDARD.encode(bin)
+    ));
+    let file = "assets/models/test.gltf";
+    let reader = MemoryReader::default();
+    reader
+        .insert(file, serde_json::to_vec(&root).unwrap())
+        .unwrap();
+    let mut server = AssetServer::new(reader);
+    server.add_loader(phi_scene::GltfLoader);
+    let mesh = server
+        .load::<Mesh>(&format!("{file}#Mesh0/Primitive0"))
+        .unwrap();
+    server.poll();
+    assert_eq!(server.handle_state(mesh), Some(LoadState::Ready));
+    assert_eq!(
+        server.assets::<Mesh>().get(mesh).unwrap().indices,
+        [0, 1, 2]
+    );
+}
+
+#[test]
+fn required_draco_is_named_in_the_error() {
+    let (mut root, bin) = gltf_fixture::indexed_mesh(3, &[0, 1, 2]);
+    root["extensionsUsed"] = serde_json::json!(["KHR_draco_mesh_compression"]);
+    root["extensionsRequired"] = root["extensionsUsed"].clone();
+    let mut server = load_fixture(root, bin);
+    let handle = server.load::<Mesh>(MESH).unwrap();
+    server.poll();
+    assert_eq!(
+        server.handle_state(handle),
+        Some(LoadState::Failed(
+            phi_asset::AssetError::UnsupportedExtension {
+                path: FILE.into(),
+                extension: "KHR_draco_mesh_compression".into()
+            }
+        ))
+    );
+}
+
+#[test]
+fn nontriangle_primitive_reports_its_label() {
+    let (mut root, bin) = gltf_fixture::indexed_mesh(3, &[0, 1, 2]);
+    root["meshes"][0]["primitives"][0]["mode"] = serde_json::json!(1);
+    let mut server = load_fixture(root, bin);
+    let handle = server.load::<Mesh>(MESH).unwrap();
+    server.poll();
+    assert!(
+        matches!(server.handle_state(handle), Some(LoadState::Failed(phi_asset::AssetError::Parse {path, ..})) if path == MESH)
+    );
+}
+
+#[test]
+fn unsupported_parts_warn_once_and_the_mesh_still_loads() {
+    use serde_json::json;
+    use std::io::{self, Write};
+    use std::sync::{Arc, Mutex};
+
+    struct Log(Arc<Mutex<Vec<u8>>>);
+    impl Write for Log {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.0.lock().unwrap().write(bytes)
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    let (mut root, mut bin) = gltf_fixture::indexed_mesh(3, &[0, 1, 2]);
+    let offset = bin.len();
+    bin.extend([0.0_f32, 1.0, 2.0].into_iter().flat_map(f32::to_le_bytes));
+    root["buffers"][0]["byteLength"] = json!(bin.len());
+    root["bufferViews"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"buffer": 0, "byteOffset": offset, "byteLength": 12}));
+    root["accessors"].as_array_mut().unwrap().push(json!({"bufferView": 3, "componentType": 5126, "count": 3, "type": "SCALAR", "min": [0], "max": [2]}));
+    root["nodes"] = json!([{"mesh": 0, "children": [1]}, {"camera": 0}]);
+    root["skins"] = json!([{"joints": [1]}]);
+    root["animations"] = json!([
+        {"channels": [{"sampler": 0, "target": {"node": 1, "path": "translation"}}], "samplers": [{"input": 3, "output": 0}]}
+    ]);
+    root["cameras"] = json!([{"type": "perspective", "perspective": {"yfov": 1.0, "znear": 0.1}}]);
+    root["meshes"][0]["primitives"][0]["targets"] = json!([{"POSITION": 0}]);
+    root["extensionsUsed"] = json!(["KHR_lights_punctual"]);
+    let mut server = load_fixture(root, bin);
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let output = log.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .without_time()
+        .with_ansi(false)
+        .with_writer(move || Log(output.clone()))
+        .finish();
+    let handle = server.load::<Mesh>(MESH).unwrap();
+    tracing::subscriber::with_default(subscriber, || {
+        server.poll();
+        assert_eq!(server.handle_state(handle), Some(LoadState::Ready));
+        server.reload(phi_asset::AssetPath::new(FILE).unwrap().file());
+        server.poll();
+        assert_eq!(server.handle_state(handle), Some(LoadState::Ready));
+    });
+    let logs = String::from_utf8(log.lock().unwrap().clone()).unwrap();
+    for warning in [
+        "skins",
+        "animations",
+        "cameras",
+        "morph targets",
+        "KHR_lights_punctual",
+    ] {
+        assert_eq!(logs.matches(warning).count(), 1, "{logs}");
+    }
+    assert!(logs.contains(FILE));
+}
