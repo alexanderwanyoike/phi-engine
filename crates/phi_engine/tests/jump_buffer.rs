@@ -55,17 +55,26 @@ fn a_buffered_jump_starts_on_landing_and_replays_exactly() {
 
     let path = replay_dir().join("jump-buffer.jsonl");
     let header = serde_json::json!({"positions":["Player"], "lights":[]});
-    let mut lines = vec![header.to_string()];
-    lines.extend(
-        updates
-            .iter()
-            .map(|update| serde_json::to_string(update).unwrap()),
-    );
-    let recorded = lines.join("\n") + "\n";
     if std::env::var_os("PHI_RECORD_JUMP_BUFFER").is_some() {
-        std::fs::write(&path, &recorded).unwrap();
+        let mut lines = vec![header.to_string()];
+        lines.extend(
+            updates
+                .iter()
+                .map(|update| serde_json::to_string(update).unwrap()),
+        );
+        std::fs::write(&path, lines.join("\n") + "\n").unwrap();
     }
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), recorded);
+    let recorded = std::fs::read_to_string(&path).unwrap();
+    let mut lines = recorded.lines();
+    let recorded_header: serde_json::Value = serde_json::from_str(lines.next().unwrap()).unwrap();
+    assert_eq!(recorded_header, header);
+    let recorded_updates: Vec<Update> = lines
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(recorded_updates.len(), updates.len());
+    for (index, (recorded, played)) in recorded_updates.iter().zip(&updates).enumerate() {
+        assert_eq!(recorded, played, "step {}", index + 1);
+    }
 }
 
 fn template_landing(buffered_press: usize) -> [f32; 2] {
