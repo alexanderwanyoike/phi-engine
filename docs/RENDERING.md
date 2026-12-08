@@ -246,7 +246,7 @@ Version 5 adds optional [physics data](ARCHITECTURE.md#physics-data-phi_scene) t
 }
 ```
 
-Version 8 adds prefab placements. Place a prefab at a root or in `children` with its path in the project. The given values replace fields on the prefab root.
+Version 8 adds prefab placements. Place a prefab at a root or in `children` with its path in the project. The given values replace fields on the prefab root. A prefab of version 5 or later can contain physics data on any node. The same field and layer checks apply to scenes and prefabs. Version 4 prefabs cannot contain physics fields.
 
 ```json
 {
