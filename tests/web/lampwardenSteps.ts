@@ -30,6 +30,7 @@ interface StepGlobals {
   time: number;
   titleReady: boolean;
   titleEnded: boolean;
+  exposure: number;
   game: GameHandle | HookedGame;
 }
 
@@ -64,12 +65,22 @@ export const startLampwarden = async (
     globals.time = 0;
     globals.titleReady = false;
     globals.titleEnded = false;
+    globals.exposure = 0;
     globals.__phiStep = (payload) => {
       globals.lastStep = JSON.parse(payload) as LastStep;
       globals.time = globals.lastStep.elapsed;
       globals.titleReady ||= globals.lastStep.phase === 'update';
       globals.titleEnded ||= globals.lastStep.phase === 'end_scene';
-      return step(payload);
+      const result = step(payload);
+      if (globals.titleEnded && globals.lastStep.phase === 'update') {
+        const commands = JSON.parse(result) as { op: string; exposure?: number | null }[];
+        for (const command of commands) {
+          if (command.op === 'set_post_process' && command.exposure != null) {
+            globals.exposure = command.exposure;
+          }
+        }
+      }
+      return result;
     };
     globals.game = await phi.start(phi.canvas, await phi.lampwarden(), {
       onError: (error) => {
@@ -109,3 +120,7 @@ export const gameState = (page: Page): Promise<GameState> =>
 /** Stops the game that `startLampwarden` started. */
 export const stopLampwarden = (page: Page): Promise<void> =>
   page.evaluate(() => (globalThis as unknown as StepGlobals).game.stop());
+
+/** The exposure that Sky gives to the renderer in the main scene. */
+export const mainSceneExposure = (page: Page): Promise<number> =>
+  page.evaluate(() => (globalThis as unknown as StepGlobals).exposure);
