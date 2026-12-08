@@ -134,3 +134,26 @@ fn tint_filter_and_draw_order_are_preserved_on_both_gpu_levels() {
         assert!(pixel(&under, 32, 32)[1] > 180 && pixel(&under, 32, 32)[2] < 20);
     }
 }
+
+#[test]
+fn basic_draws_the_same_sprite_sheet_region_as_full() {
+    use phi_render_cpu::CpuRenderer;
+
+    let selected = frame();
+    let mut full = HeadlessRenderer::new_with_level(SIZE, SIZE, Some(RenderLevel::Full)).unwrap();
+    let mut basic = CpuRenderer::new(SIZE, SIZE).unwrap();
+    let gpu = full.render_to_rgba8(&selected, None).unwrap();
+    basic.render(&selected, None).unwrap();
+    let cpu = basic.rgba();
+    for (x, y) in [(24, 24), (32, 32), (39, 39)] {
+        let expected = pixel(&gpu, x, y);
+        let actual = pixel(cpu, x, y);
+        assert!(
+            actual[..3]
+                .iter()
+                .zip(&expected[..3])
+                .all(|(a, b)| a.abs_diff(*b) <= 8),
+            "({x},{y}) Basic {actual:?}, Full {expected:?}"
+        );
+    }
+}
