@@ -77,3 +77,61 @@ fn world_commands_use_the_fresh_parent_and_return_the_new_local_transforms() {
         "the script did not get the new local and world transforms"
     );
 }
+
+#[test]
+fn retry_restores_world_data_that_returned_to_the_previous_value() {
+    let (mut app, root, _) = start(
+        "RetryWorld",
+        Transform2D::from_xy(5.0, 0.0),
+        Transform3D::default(),
+    );
+    app.tick(0.0);
+    app.world
+        .get_component_mut::<Transform2D>(root)
+        .unwrap()
+        .position
+        .x = 9.0;
+    app.tick(0.0);
+    assert_step_failed(&app, "retry world snapshot");
+    app.world
+        .get_component_mut::<Transform2D>(root)
+        .unwrap()
+        .position
+        .x = 5.0;
+    app.tick(0.0);
+
+    assert_eq!(app.world.get_component::<Transform2D>(root).unwrap().z, 1.0);
+}
+
+#[test]
+fn retry_preserves_a_script_edit_after_a_local_acknowledgment() {
+    let (mut app, _, child) = start(
+        "RetryLocal",
+        Transform2D::from_xy(5.0, 0.0),
+        Transform3D::default(),
+    );
+    app.tick(0.0);
+    app.tick(0.0);
+    assert_step_failed(&app, "retry local acknowledgment");
+    app.tick(0.0);
+
+    assert_eq!(
+        app.world
+            .get_component::<Transform2D>(child)
+            .unwrap()
+            .position
+            .x,
+        19.0
+    );
+}
+
+fn assert_step_failed(app: &App, message: &str) {
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert!(
+        runtime
+            .last_error()
+            .is_some_and(|error| error.contains(message)),
+        "{:?}",
+        runtime.last_error()
+    );
+}

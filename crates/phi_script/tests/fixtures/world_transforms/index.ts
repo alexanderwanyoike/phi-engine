@@ -1,16 +1,20 @@
 import { registerComponents } from 'phi-engine/scene';
 import { MoveChild } from './MoveChild';
 import { ReadWorld } from './ReadWorld';
+import { RetryWorld } from './RetryWorld';
+import { RetryLocal } from './RetryLocal';
 
-registerComponents({ MoveChild, ReadWorld });
+registerComponents({ MoveChild, ReadWorld, RetryWorld, RetryLocal });
 
 const bridge = globalThis as typeof globalThis & { __phiStep: (payload: string) => string };
 const step = bridge.__phiStep;
 bridge.__phiStep = (payload) => {
-  const { local_transforms: applied } = JSON.parse(payload) as {
+  const { local_transforms: applied, last_step_failed: retry } = JSON.parse(payload) as {
     local_transforms: { id: number }[];
+    last_step_failed: boolean;
   };
   const result = step(payload);
+  if (retry) return result;
   const commands = JSON.parse(result) as { op: string; id?: number }[];
   for (const { id } of applied) {
     if (commands.some((command) => command.op === 'sync_entity' && command.id === id)) {
