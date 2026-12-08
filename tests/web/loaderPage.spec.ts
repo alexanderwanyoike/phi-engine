@@ -180,12 +180,25 @@ test('the loader displays a Standard frame', async ({ page }) => {
     const path = new URL(response.url()).pathname;
     if (path.endsWith('.wasm') && response.ok()) wasm.push(path);
   });
+  await page.addInitScript(() => {
+    const frames = globalThis as typeof globalThis & { freezeFrame: boolean };
+    const request = window.requestAnimationFrame.bind(window);
+    frames.freezeFrame = false;
+    window.requestAnimationFrame = (callback) =>
+      request((time) => {
+        if (!frames.freezeFrame) callback(time);
+      });
+  });
   await countSteps(page);
   await page.goto(`${LOADER}?play&level=standard`);
   await expectGameRuns(page);
 
   const canvas = page.locator('canvas');
   await expect(canvas).toBeFocused();
+  // Keep the last complete frame so that the screenshot does not compete with software rendering.
+  await page.evaluate(() => {
+    (globalThis as typeof globalThis & { freezeFrame: boolean }).freezeFrame = true;
+  });
   const picture = await decodePng(page, await captureCanvas(page));
   expect(colourCount(picture)).toBeGreaterThanOrEqual(FEWEST_COLOURS);
   expect(wasm).toEqual(['/build/phi_web_bg.wasm']);
