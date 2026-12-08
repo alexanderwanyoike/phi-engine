@@ -70,7 +70,9 @@ impl TransformSync {
         }
         // External reparenting preserves the script link while its old parent is alive.
         for (&id, &parent_id) in &self.script_parents {
-            if !script_knows_parent(world, js_to_world, parent_id) {
+            if !script_knows_parent(world, js_to_world, parent_id)
+                || self.rejected_parents.contains_key(&id)
+            {
                 continue;
             }
             if let Some(&entity) = js_to_world
@@ -128,11 +130,14 @@ impl TransformSync {
             .collect();
         let mut parent_updates: Vec<_> = self.rejected_parents.values().copied().collect();
         for update in &mut parent_updates {
-            if let (Some(&entity), Some(&parent)) = (
-                js_to_world.get(&update.id),
-                update.parent.and_then(|id| js_to_world.get(&id)),
-            ) {
-                update.parent_index = sibling_index(world, parent, entity).or(update.parent_index);
+            if let Some(&entity) = js_to_world
+                .get(&update.id)
+                .filter(|&&entity| world.is_alive(entity))
+            {
+                let actual_parent = world.get_component::<ChildOf>(entity).map(ChildOf::parent);
+                update.parent = actual_parent.and_then(|parent| world_to_js.get(&parent).copied());
+                update.parent_index =
+                    actual_parent.and_then(|parent| sibling_index(world, parent, entity));
             }
         }
         parent_updates.sort_by_key(|update| (update.parent, update.parent_index));
@@ -158,6 +163,13 @@ impl TransformSync {
                 && script_knows_parent(world, js_to_world, parent_id)
         });
         self.script_parents.extend(phase.new_parents);
+        for update in phase.parent_updates {
+            if let Some(parent) = update.parent {
+                self.script_parents.insert(update.id, parent);
+            } else {
+                self.script_parents.remove(&update.id);
+            }
+        }
         self.accepted_world = phase.world_values;
         self.unaccepted_world.clear();
         self.pending_local.clear();
@@ -209,13 +221,7 @@ impl TransformSync {
         let parent = self.script_parents.get(&id).copied();
         let parent_index = parent
             .and_then(|parent| js_to_world.get(&parent))
-            .and_then(|&parent| world.get_component::<Children>(parent))
-            .and_then(|children| {
-                children
-                    .as_slice()
-                    .iter()
-                    .position(|&child| child == entity)
-            });
+            .and_then(|&parent| sibling_index(world, parent, entity));
         self.rejected_parents.insert(
             id,
             ParentUpdate {
