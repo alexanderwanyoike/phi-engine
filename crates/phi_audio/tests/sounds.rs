@@ -179,3 +179,36 @@ fn invalid_volume_does_not_count_as_a_play_and_legacy_synth_still_counts() {
     assert_eq!(stats.total_played, 1);
     assert_eq!(stats.last_sound, None);
 }
+
+#[test]
+fn a_wav_format_the_player_cannot_decode_fails_at_load() {
+    let path = "assets/sounds/unsupported.wav";
+    let mut bytes = Vec::new();
+    bytes.extend_from_slice(b"RIFF");
+    bytes.extend_from_slice(&42u32.to_le_bytes());
+    bytes.extend_from_slice(b"WAVEfmt ");
+    bytes.extend_from_slice(&16u32.to_le_bytes());
+    bytes.extend_from_slice(&1u16.to_le_bytes());
+    bytes.extend_from_slice(&1u16.to_le_bytes());
+    bytes.extend_from_slice(&8000u32.to_le_bytes());
+    bytes.extend_from_slice(&48000u32.to_le_bytes());
+    bytes.extend_from_slice(&6u16.to_le_bytes());
+    bytes.extend_from_slice(&48u16.to_le_bytes());
+    bytes.extend_from_slice(b"data");
+    bytes.extend_from_slice(&6u32.to_le_bytes());
+    bytes.extend_from_slice(&[0; 6]);
+    let reader = MemoryReader::default();
+    reader.insert(path, bytes).unwrap();
+    let mut app = App::new();
+    app.insert_resource(AssetServer::new(reader))
+        .add_plugin(AudioPlugin { headless: true });
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    let asset_path = AssetPath::new(path).unwrap();
+    server.hold([asset_path.clone()]);
+    assert!(server
+        .wait_ready(std::slice::from_ref(&asset_path), Duration::from_secs(2))
+        .is_err());
+    assert!(
+        matches!(server.state(&asset_path), Some(LoadState::Failed(AssetError::Parse { path: failed, .. })) if failed == path)
+    );
+}
