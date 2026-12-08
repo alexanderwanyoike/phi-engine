@@ -35,6 +35,8 @@ fn rpc_can_add_and_remove_each_shadow_marker() {
     let invalid =
         json!({ "id": id, "patch": { "not_shadow_caster": false, "not_shadow_receiver": "off" } });
     assert!(rpc.dispatch(&mut app, set, invalid).is_err());
+    let invalid_patch = json!({ "id": id, "patch": null });
+    assert!(rpc.dispatch(&mut app, set, invalid_patch).is_err());
     let unchanged = rpc.dispatch(&mut app, "scene.export", json!({})).unwrap();
     assert_eq!(marked, unchanged);
 
