@@ -61,6 +61,34 @@ fn a_collider_with_no_transform_starts_at_the_origin() {
 }
 
 #[test]
+fn a_dynamic_collider_without_a_transform_writes_its_falling_pose() {
+    use phi_core::Transform3D;
+    use phi_scene::{Body, BodyKind, Collider3D};
+
+    let mut app = App::new();
+    app.add_plugin(Physics3DPlugin);
+    let entity = app.world.spawn();
+    app.world.insert_component(entity, Collider3D::default());
+    app.world.insert_component(
+        entity,
+        Body {
+            kind: BodyKind::Dynamic,
+            ..Body::default()
+        },
+    );
+
+    app.step_frames(3, Time::default().fixed_dt);
+    let pose = app
+        .world
+        .get_component::<Transform3D>(entity)
+        .expect("a dynamic body writes its transform");
+    assert!(
+        pose.position.y < 0.0,
+        "the body started falling at the origin"
+    );
+}
+
+#[test]
 fn a_direct_kinematic_transform_edit_teleports_without_velocity() {
     use phi_core::Transform3D;
     use phi_scene::{Body, BodyKind, Collider3D};
