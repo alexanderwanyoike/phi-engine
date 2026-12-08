@@ -230,3 +230,51 @@ fn a_wav_format_the_player_cannot_decode_fails_at_load() {
         matches!(server.state(&asset_path), Some(LoadState::Failed(AssetError::Parse { path: failed, .. })) if failed == path)
     );
 }
+
+#[test]
+fn a_sound_that_is_not_ready_plays_after_the_load_unless_stopped() {
+    use phi_audio::{AudioOutput, AudioStats, PlaySound, Sound, SoundId, StopSound};
+
+    let reader = MemoryReader::default();
+    let path = "assets/sounds/tone.wav";
+    reader.insert(path, wav()).unwrap();
+    let mut app = App::new();
+    app.insert_resource(AssetServer::new(reader))
+        .add_plugin(AudioPlugin { headless: true });
+    let sound = app
+        .world
+        .get_resource_mut::<AssetServer>()
+        .unwrap()
+        .load::<Sound>(path)
+        .unwrap();
+    let playing = SoundId::new(1);
+    let cancelled = SoundId::new(2);
+    for id in [playing, cancelled] {
+        app.world.send_event(PlaySound {
+            id,
+            sound,
+            volume: 0.5,
+            looped: true,
+        });
+    }
+    app.tick(0.016);
+    assert_eq!(
+        app.world.get_resource::<AudioStats>().unwrap().total_played,
+        0
+    );
+    app.world.send_event(StopSound { id: cancelled });
+    app.tick(0.016);
+    app.world
+        .get_resource_mut::<AssetServer>()
+        .unwrap()
+        .wait_ready(&[AssetPath::new(path).unwrap()], Duration::from_secs(2))
+        .unwrap();
+    app.tick(0.016);
+
+    let stats = app.world.get_resource::<AudioStats>().unwrap();
+    assert_eq!(stats.total_played, 1);
+    assert_eq!(stats.last_sound.as_deref(), Some(path));
+    let output = app.world.get_resource::<AudioOutput>().unwrap();
+    assert!(output.is_playing(playing));
+    assert!(!output.is_playing(cancelled));
+}
