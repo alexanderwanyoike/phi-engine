@@ -60,9 +60,12 @@ impl SpotProjection {
         let projection = Mat4::perspective_rh(2.0 * tangent.atan(), 1.0, near, light.range);
         Some(Self {
             clip_from_world: projection * Mat4::look_to_rh(light.position, direction, up),
-            normal_offset_per_unit: normal_bias
+            // With a wide cone, one texel can be wider than the axial distance.
+            // Limit the offset so the normal cannot move a receiver behind the light.
+            normal_offset_per_unit: (normal_bias
                 * (2.0 * tangent / resolution as f32)
-                * std::f32::consts::SQRT_2,
+                * std::f32::consts::SQRT_2)
+                .clamp(-0.5, 0.5),
         })
     }
 }
