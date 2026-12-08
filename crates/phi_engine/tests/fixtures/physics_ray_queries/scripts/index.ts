@@ -54,4 +54,45 @@ class RayProbe extends Component {
   }
 }
 
-registerComponents({ RayProbe });
+
+class RayValidationProbe extends Component {
+  override onFixedUpdate(): void {
+    const witness = this.scene.findByName('Results');
+    const direction = new Vector3(1, 0, 0);
+    const checks = [
+      () => Physics.intersectRay(new Vector3(Number.NaN, 0, 0), direction, 10),
+      () => Physics.intersectRay(Vector3.Zero, Vector3.Zero, 10),
+      () => Physics.intersectRay(Vector3.Zero, direction, -1),
+      () => Physics.intersectRay(Vector3.Zero, direction, 10, { mask: ['ghost'] }),
+    ];
+    let rejected = 0;
+    for (const check of checks) {
+      try {
+        check();
+      } catch (error) {
+        if (error instanceof Error && error.message.includes('Physics.intersectRay')) rejected += 1;
+      }
+    }
+    const empty = Physics.intersectRay(Vector3.Zero, direction, 10, { mask: [] });
+    const valid = Physics.intersectRay(Vector3.Zero, direction, 10, { mask: ['world'] });
+    if (witness) witness.transform3d.position = new Vector3(rejected, empty === null ? 1 : 0, valid?.distance ?? 0);
+  }
+}
+
+class RayRemovalProbe extends Component {
+  override onFixedUpdate(): void {
+    const prop = this.scene.findByName('Prop');
+    prop?.destroy();
+    const hit = Physics.intersectRay(Vector3.Zero, new Vector3(1, 0, 0), 10);
+    const witness = this.scene.findByName('Fixed hit');
+    if (witness && hit?.entity === prop) witness.transform3d.x = hit.distance;
+  }
+
+  override onUpdate(): void {
+    const hit = Physics.intersectRay(Vector3.Zero, new Vector3(1, 0, 0), 10);
+    const witness = this.scene.findByName('Update hit');
+    if (witness && hit?.entity.name === 'Wall') witness.transform3d.x = hit.distance;
+  }
+}
+
+registerComponents({ RayProbe, RayValidationProbe, RayRemovalProbe });

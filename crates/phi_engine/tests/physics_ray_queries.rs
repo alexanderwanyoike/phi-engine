@@ -9,18 +9,25 @@ use phi_script::{ScriptRuntime, ScriptSource};
 const MANIFEST: &str = include_str!("fixtures/physics_ray_queries/phi.toml");
 const SCENE: &str = include_str!("fixtures/physics_ray_queries/scenes/main.scn");
 
-fn app() -> App {
+fn app_with(component: &str) -> App {
     let scripts = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/physics_ray_queries/scripts/index.ts");
     LoadedProject::from_sources(
         MANIFEST,
-        BTreeMap::from([("scenes/main.scn".to_owned(), SCENE.to_owned())]),
+        BTreeMap::from([(
+            "scenes/main.scn".to_owned(),
+            SCENE.replace("RayProbe", component),
+        )]),
         BTreeMap::new(),
         ScriptSource::Watched(scripts),
     )
     .unwrap()
     .build_app(true)
     .unwrap()
+}
+
+fn app() -> App {
+    app_with("RayProbe")
 }
 
 fn position(app: &App, name: &str) -> Vec3 {
@@ -66,4 +73,21 @@ fn an_update_without_a_fixed_step_sees_a_new_scene_body() {
     app.step_frames(1, 1.0 / 120.0);
     assert_no_script_error(&app);
     assert_eq!(position(&app, "Results").y, 0.5);
+}
+
+#[test]
+fn invalid_queries_do_not_stop_valid_queries_in_the_same_phase() {
+    let mut app = app_with("RayValidationProbe");
+    app.step_frames(1, 1.0 / 60.0);
+    assert_no_script_error(&app);
+    assert_eq!(position(&app, "Results"), Vec3::new(4.0, 1.0, 3.5));
+}
+
+#[test]
+fn a_query_uses_the_phase_start_pose_until_the_next_phase() {
+    let mut app = app_with("RayRemovalProbe");
+    app.step_frames(1, 1.0 / 60.0);
+    assert_no_script_error(&app);
+    assert_eq!(position(&app, "Fixed hit").x, 1.5);
+    assert_eq!(position(&app, "Update hit").x, 3.5);
 }
