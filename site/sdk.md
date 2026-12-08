@@ -87,7 +87,6 @@ class Player extends Component {
 
 The call updates the position and velocity. The floor, wall, ceiling and slide collision results are available on the next line.
 
-
 Use `Physics.intersectRay()` to find the first 3D collider along a ray.
 
 ```typescript
