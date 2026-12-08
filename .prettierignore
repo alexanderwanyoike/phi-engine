@@ -10,6 +10,7 @@
 !/examples/*/tsconfig.json
 !/tests/
 /tests/web/page/build/
+/tests/web/page/mouse-look/
 /tests/web/page/hooks/
 !/crates/
 /crates/*
@@ -21,3 +22,5 @@
 !/.prettierrc.json
 # The names file of the type tests keeps the form that `phi types` writes.
 /tests/sdk-types/phi-names.d.ts
+
+/tests/web/mouse-look-project/phi-names.d.ts

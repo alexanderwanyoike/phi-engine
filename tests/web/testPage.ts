@@ -42,5 +42,6 @@ export interface TestPage {
 declare global {
   interface Window {
     phi: TestPage;
+    mouseLook: HookedGame;
   }
 }

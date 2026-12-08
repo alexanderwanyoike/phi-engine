@@ -26,6 +26,7 @@ mod key_input;
 mod key_map;
 #[cfg(feature = "live_tools")]
 mod live_tools;
+mod mouse_motion;
 #[cfg(not(target_arch = "wasm32"))]
 mod names_file;
 #[cfg(not(target_arch = "wasm32"))]
