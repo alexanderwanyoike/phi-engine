@@ -227,7 +227,7 @@ export class HoverCraftController extends Component {
 }
 ```
 
-Each service has a public TypeScript interface, such as `InputService` and `CameraService`. It contains only the members that game scripts use. The game cannot call the methods that connect a service to the engine or update its state. The four properties of `Time` are read-only.
+Each service has a public TypeScript interface, such as `InputService` and `CameraService`. It contains only the members that game scripts use. TypeScript refuses calls to the methods that connect a service to the engine or update its state. The four properties of `Time` are read-only.
 
 `getComponent()` and `scene.findAllWith()` also accept an abstract base class, typed as `ComponentClass`. They find the components that are instances of that class. For example, Neon Survivors finds each `Hittable`.
 
