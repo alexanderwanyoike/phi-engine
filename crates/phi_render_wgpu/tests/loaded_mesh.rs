@@ -75,13 +75,13 @@ fn a_new_world_with_the_same_handle_does_not_reuse_old_mesh_data() {
 
 #[test]
 fn full_standard_and_basic_draw_the_same_mesh_silhouette() {
-    let frame = frame(0.0);
+    let visible_frame = frame(0.0);
     let empty = frame(100.0);
     let center = ((SIDE / 2 * SIDE + SIDE / 2) * 4) as usize;
     for level in [RenderLevel::Full, RenderLevel::Standard, RenderLevel::Basic] {
         let (image, background) = if level == RenderLevel::Basic {
             let mut renderer = phi_render_cpu::CpuRenderer::new(SIDE, SIDE).unwrap();
-            renderer.render(&frame, None).unwrap();
+            renderer.render(&visible_frame, None).unwrap();
             let image = renderer.rgba().to_vec();
             renderer.render(&empty, None).unwrap();
             (image, renderer.rgba().to_vec())
@@ -89,7 +89,7 @@ fn full_standard_and_basic_draw_the_same_mesh_silhouette() {
             let mut renderer = HeadlessRenderer::new_with_level(SIDE, SIDE, Some(level)).unwrap();
             assert_eq!(renderer.caps().level, level);
             (
-                renderer.render_to_rgba8(&frame, None).unwrap(),
+                renderer.render_to_rgba8(&visible_frame, None).unwrap(),
                 renderer.render_to_rgba8(&empty, None).unwrap(),
             )
         };
