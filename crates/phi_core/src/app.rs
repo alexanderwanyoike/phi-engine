@@ -100,13 +100,17 @@ impl App {
             let time = self.world.resource_or_default::<Time>();
             time.delta = clamped_dt;
             time.frame += 1;
+        }
+
+        self.run_stage(Stage::PreUpdate);
+        {
+            let time = self.world.resource_or_default::<Time>();
+            // PreUpdate can start or end a held load before this frame has game time.
             if time.paused.is_none() {
                 time.elapsed += clamped_dt as f64;
                 time.accumulator += clamped_dt;
             }
         }
-
-        self.run_stage(Stage::PreUpdate);
         for _ in 0..8 {
             let time = self.world.resource_or_default::<Time>();
             if time.paused.is_some() || time.accumulator < time.fixed_dt {

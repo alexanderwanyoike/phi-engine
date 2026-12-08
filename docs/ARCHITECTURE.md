@@ -17,7 +17,7 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | `phi_render` | `phi_core`, `phi_scene`, `phi_ui` |
 | `phi_render_wgpu` | `phi_render`, `phi_core`, `phi_scene`, `phi_ui` |
 | `phi_render_cpu` | `phi_render`, `phi_core`, `phi_scene`, `phi_ui` |
-| `phi_script` | `phi_core`, `phi_scene`, `phi_input`, `phi_ui`, `phi_audio` |
+| `phi_script` | `phi_core`, `phi_asset`, `phi_scene`, `phi_input`, `phi_ui`, `phi_audio` |
 | `phi_rpc` | `phi_core`, `phi_scene`, `phi_input`, `phi_ui`, `phi_render`, `phi_render_wgpu`, `phi_render_cpu` |
 | `phi_mcp` | `phi_core`, `phi_rpc` |
 | `phi_engine` | All of the crates above. `phi_net`, `phi_rpc` and `phi_mcp` only with the `live_tools` feature |

@@ -62,7 +62,7 @@ impl FocusPause {
             if time.paused == Some(PauseReason::Focus) {
                 time.paused = None;
             }
-        } else if time.paused.is_none() {
+        } else if matches!(time.paused, None | Some(PauseReason::Loading)) {
             time.paused = Some(PauseReason::Focus);
         }
     }

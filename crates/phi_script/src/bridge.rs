@@ -481,7 +481,12 @@ pub fn apply_runtime_commands(
                 }
             }
             RuntimeCommand::SetPaused { paused } => {
-                world.resource_or_default::<Time>().paused = paused.then_some(PauseReason::Game);
+                let time = world.resource_or_default::<Time>();
+                if paused {
+                    time.paused = Some(PauseReason::Game);
+                } else if time.paused != Some(PauseReason::Loading) {
+                    time.paused = None;
+                }
             }
             RuntimeCommand::SetTextScale { scale } => {
                 let viewport = world.resource_or_default::<UiViewport>();

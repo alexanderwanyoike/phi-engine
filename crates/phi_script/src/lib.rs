@@ -192,6 +192,12 @@ impl ScriptRuntime {
 
     /// Changes the scene if a script asked for it in the last frame.
     fn finish_scene_change(&mut self, world: &mut World) {
+        if world
+            .get_resource::<phi_asset::AssetServer>()
+            .is_some_and(phi_asset::AssetServer::is_holding)
+        {
+            return;
+        }
         let Some(SceneChange(scene)) = world.remove_resource::<SceneChange>() else {
             return;
         };

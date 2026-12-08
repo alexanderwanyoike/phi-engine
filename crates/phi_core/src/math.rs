@@ -155,6 +155,8 @@ pub enum PauseReason {
     Game,
     /// The window lost the focus, or the player cannot see it.
     Focus,
+    /// A held asset load must finish before the next fixed step.
+    Loading,
 }
 
 /// Frame timing resource automatically updated by `App::tick`.
