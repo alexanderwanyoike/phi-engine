@@ -5,7 +5,10 @@ mod components;
 mod entity_node;
 mod environment;
 mod environment_patch;
+mod gltf_loader;
 mod hierarchy;
+mod mesh;
+mod model;
 mod scene_document;
 mod scene_file;
 mod scene_library;
@@ -27,10 +30,13 @@ pub use components::{
 pub use entity_node::EntityNode;
 pub use environment::Environment;
 pub use environment_patch::EnvironmentPatch;
+pub use gltf_loader::GltfLoader;
 pub use hierarchy::{
     ancestors, descendants, despawn_tree, set_parent, ChildOf, Children, HierarchyError,
     KeepTransform,
 };
+pub use mesh::Mesh;
+pub use model::{Model, ModelNode, ModelPrimitive};
 pub use phi_asset::{ProjectPath, ProjectPathError};
 pub use scene_document::{export_scene, load_scene_into_world, SceneDocument};
 pub use scene_file::{check_scene_file, SceneFileError};
@@ -58,6 +64,9 @@ impl Plugin for ScenePlugin {
     }
 
     fn build(&self, app: &mut App) {
+        app.world
+            .resource_or_default::<phi_asset::AssetServer>()
+            .add_loader(GltfLoader);
         app.insert_resource(Camera2D::default());
         app.insert_resource(Camera3D::default());
         app.insert_resource(DirectionalLight::default());

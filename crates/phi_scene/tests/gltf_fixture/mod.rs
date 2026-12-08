@@ -40,10 +40,10 @@ pub fn indexed_mesh(count: u32, indices: &[u32]) -> (Value, Vec<u8>) {
 pub fn glb(root: Value, mut bin: Vec<u8>) -> Vec<u8> {
     let root: gltf_json::Root = serde_json::from_value(root).unwrap();
     let mut json = serde_json::to_vec(&root).unwrap();
-    while json.len() % 4 != 0 {
+    while !json.len().is_multiple_of(4) {
         json.push(b' ');
     }
-    while bin.len() % 4 != 0 {
+    while !bin.len().is_multiple_of(4) {
         bin.push(0);
     }
     let length = 12 + 8 + json.len() + 8 + bin.len();

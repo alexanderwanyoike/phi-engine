@@ -80,6 +80,14 @@ A loader registers its file extensions, requests file dependencies and sets the 
 
 `MemoryReader` supplies files to headless tests. `DirReader` reads project files from `assets/`. `wait_ready` waits for a load without a game tick.
 
+`ScenePlugin` registers the glTF loader. It reads GLB and glTF files through the asset store.
+A model contains a list of nodes in depth-first order with local transforms and paths to mesh primitives.
+The store exposes the default model at the file path. Explicit scene labels use `#Scene0`. Mesh labels use `#Mesh0/Primitive0`.
+The loader reads external buffers and images as dependencies. It decodes embedded buffer data URIs without a file read.
+Mesh indices are 32-bit. The loader calculates flat normals when normals are absent.
+Only triangle lists load. Skins, animations, morph targets, cameras and unsupported optional extensions give warnings. Unsupported required extensions prevent the load.
+The loader keeps the glTF axes (+Y up, +Z front). Materials and rendering of loaded meshes follow in later cards.
+
 ## Scene Commands (`phi_scene`)
 
 The RPC server (`phi_rpc`) changes the scene through **`phi_scene::SceneCommand`**, so `phi rpc`, MCP (`phi_mcp`) and agents have the same operations. A later visual editor must use the same commands.
