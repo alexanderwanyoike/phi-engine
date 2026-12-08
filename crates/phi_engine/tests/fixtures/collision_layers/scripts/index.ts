@@ -8,6 +8,16 @@ class LayerSpawner extends Component {
     } catch (error) {
       this.scene.spawn({ name: String(error) });
     }
+    try {
+      this.scene.spawn({ collider3d: null });
+    } catch (error) {
+      this.scene.spawn({ name: String(error) });
+    }
+    try {
+      this.scene.spawn({ collider2d: {}, collider3d: {} });
+    } catch (error) {
+      this.scene.spawn({ name: String(error) });
+    }
   }
 }
 

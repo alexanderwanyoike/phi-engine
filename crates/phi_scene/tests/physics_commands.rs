@@ -1,5 +1,8 @@
-use phi_core::{Transform2D, Transform3D, World};
-use phi_scene::{apply_scene_command, Collider2D, Collider3D, CollisionLayerNames, SceneCommand};
+use phi_core::{App, Stage, Transform2D, Transform3D, World};
+use phi_scene::{
+    apply_scene_command, Collider2D, Collider3D, CollisionLayerNames, CommandQueue, SceneCommand,
+    SceneError, ScenePlugin,
+};
 use serde_json::json;
 
 #[test]
@@ -9,6 +12,7 @@ fn a_collider_command_refuses_an_unknown_layer_before_it_changes_the_entity() {
         "world".to_owned(),
         "props".to_owned(),
     ]));
+    world.spawn();
     let entity = world.spawn();
     world.insert_component(entity, Transform3D::default());
     world.insert_component(entity, Collider3D::default());
@@ -24,10 +28,46 @@ fn a_collider_command_refuses_an_unknown_layer_before_it_changes_the_entity() {
         .to_string();
     assert!(error.contains("ghost"), "{error}");
     assert!(error.contains("collider3d.mask[0]"), "{error}");
+    assert!(
+        error.contains(&format!("entity {}", entity.to_u64())),
+        "{error}"
+    );
     assert_eq!(
         world.get_component::<Collider3D>(entity),
         Some(&Collider3D::default())
     );
+}
+
+#[test]
+fn a_queued_collider_command_reports_its_rejection() {
+    let mut app = App::new();
+    app.add_plugin(ScenePlugin);
+    let entity = app.world.spawn();
+    app.world.insert_component(entity, Collider3D::default());
+    let collider = Collider3D {
+        mask: Some(vec!["ghost".to_owned()]),
+        ..Collider3D::default()
+    };
+    app.world
+        .resource_or_default::<CommandQueue>()
+        .push(SceneCommand::SetCollider3D {
+            id: entity.to_u64(),
+            collider: Some(collider),
+        });
+    app.add_system(Stage::Update, move |world| {
+        let rejected = world.read_events::<SceneError>();
+        assert_eq!(rejected.len(), 1, "the command queue reports its rejection");
+        let error = rejected[0].to_string();
+        assert!(
+            error.contains("ghost") && error.contains("collider3d.mask[0]"),
+            "{error}"
+        );
+        assert_eq!(
+            world.get_component::<Collider3D>(entity),
+            Some(&Collider3D::default())
+        );
+    });
+    app.tick(1.0 / 60.0);
 }
 
 #[test]

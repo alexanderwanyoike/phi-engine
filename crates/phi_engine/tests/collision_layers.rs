@@ -147,6 +147,18 @@ fn a_script_spawn_refuses_an_unknown_layer_at_the_call() {
             .any(|(_, name)| name.0.contains("ghost") && name.0.contains("collider3d.layers")),
         "the caught error names the bad layer and its place"
     );
+    assert!(
+        entities
+            .iter()
+            .any(|(_, name)| name.0.contains("collider3d") && name.0.contains("It got null")),
+        "the collider options error names the rejected value"
+    );
+    assert!(
+        entities
+            .iter()
+            .any(|(_, name)| name.0.contains("both collider2d and collider3d")),
+        "the conflicting collider error names both fields"
+    );
     let (valid, _) = entities
         .iter()
         .find(|(_, name)| name.0 == "Valid collider")
