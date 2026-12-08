@@ -235,3 +235,22 @@ fn a_click_after_the_locking_click_is_released_reaches_the_game() {
     input.begin_fixed_step();
     assert!(input.step_action("fire").pressed);
 }
+
+#[test]
+fn an_action_pressed_after_a_lock_is_not_held_back() {
+    let mut input = input();
+    input
+        .map
+        .bind_action("fire", vec![InputBinding::Mouse(MouseButton::Left)]);
+    input
+        .map
+        .bind_action("pause", vec![InputBinding::Key(KeyCode::Escape)]);
+
+    input.set_mouse_button(MouseButton::Left, true);
+    input.hold_back_next_frame();
+    input.set_key(KeyCode::Escape, true);
+    input.evaluate_frame();
+
+    assert!(!input.is_action_pressed("fire"));
+    assert!(input.is_action_just_pressed("pause"));
+}
