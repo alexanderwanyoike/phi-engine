@@ -282,3 +282,34 @@ fn empty_accessor_fails_the_load() {
         Some(LoadState::Failed(phi_asset::AssetError::Parse { .. }))
     ));
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn desktop_loads_a_glb_from_the_project_folder() {
+    use phi_asset::{AssetPath, DirReader};
+    use phi_scene::Model;
+    use std::time::Duration;
+    let root_dir = std::env::temp_dir().join(format!("phi-gltf-loader-{}", std::process::id()));
+    let path = root_dir.join(FILE);
+    let (root, bin) = gltf_fixture::indexed_mesh(3, &[0, 1, 2]);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, gltf_fixture::glb(root, bin)).unwrap();
+    let mut server = AssetServer::new(DirReader::new(&root_dir).unwrap());
+    server.add_loader(phi_scene::GltfLoader);
+    let model = server.load::<Model>(FILE).unwrap();
+    let mesh = server.load::<Mesh>(MESH).unwrap();
+    let result = server.wait_ready(
+        &[AssetPath::new(FILE).unwrap(), AssetPath::new(MESH).unwrap()],
+        Duration::from_secs(5),
+    );
+    std::fs::remove_dir_all(root_dir).unwrap();
+    result.unwrap();
+    assert_eq!(
+        server.assets::<Model>().get(model).unwrap().nodes().len(),
+        1
+    );
+    assert_eq!(
+        server.assets::<Mesh>().get(mesh).unwrap().indices,
+        [0, 1, 2]
+    );
+}
