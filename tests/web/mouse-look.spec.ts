@@ -41,3 +41,20 @@ test('the browser waits for a click before it locks the cursor', async ({ page }
   await expect.poll(() => cursorState(page)).toBe(0);
   await expect.poll(() => page.evaluate(() => document.pointerLockElement?.id)).toBeUndefined();
 });
+
+test('a key press starts the lock and hidden mode releases it', async ({ page }) => {
+  await page.goto('/mouse-look.html');
+  await page.waitForFunction(() => window.mouseLook !== undefined);
+  const canvas = page.locator('canvas');
+  await canvas.focus();
+  await page.evaluate(() => window.mouseLook.stepFixed({ actions: { ui_accept: true } }));
+  await expect.poll(() => cursorState(page)).toBe(1);
+  await page.keyboard.press('KeyL');
+  await expect.poll(() => cursorState(page)).toBe(2);
+  expect(await page.evaluate(() => document.pointerLockElement?.id)).toBe('game');
+
+  await page.evaluate(() => window.mouseLook.stepFixed({ actions: { ui_up: true } }));
+  await expect.poll(() => cursorState(page)).toBe(3);
+  await expect.poll(() => page.evaluate(() => document.pointerLockElement?.id)).toBeUndefined();
+  await expect(canvas).toHaveCSS('cursor', 'none');
+});
