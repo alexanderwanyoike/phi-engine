@@ -173,3 +173,50 @@ fn smooth_filter_samples_original_texels_at_native_size() {
     assert!(left[0] > 180 && left[1] < 20, "{left:?}");
     assert!(right[1] > 180 && right[0] < 20, "{right:?}");
 }
+
+#[test]
+fn basic_samples_both_colours_and_blends_tint_in_draw_order() {
+    use phi_render_cpu::CpuRenderer;
+
+    let mut frame = frame();
+    let mut basic = CpuRenderer::new(SIZE, SIZE).unwrap();
+    frame.sprites[0].region = None;
+    basic.render(&frame, None).unwrap();
+    assert!(pixel(basic.rgba(), 24, 32)[0] > 180 && pixel(basic.rgba(), 24, 32)[1] < 20);
+    assert!(pixel(basic.rgba(), 40, 32)[1] > 180 && pixel(basic.rgba(), 40, 32)[0] < 20);
+    frame.sprites[0].filter = ImageFilter::Smooth;
+    basic.render(&frame, None).unwrap();
+    assert!(pixel(basic.rgba(), 32, 32)[0] > 80 && pixel(basic.rgba(), 32, 32)[1] > 80);
+
+    frame.sprites[0].region = Some(ImageRegion {
+        x: 1,
+        y: 0,
+        width: 1,
+        height: 1,
+    });
+    frame.sprites[0].color = Color::rgba(1.0, 0.25, 1.0, 0.5);
+    let mut full = HeadlessRenderer::new_with_level(SIZE, SIZE, Some(RenderLevel::Full)).unwrap();
+    let gpu = full.render_to_rgba8(&frame, None).unwrap();
+    basic.render(&frame, None).unwrap();
+    let cpu = basic.rgba();
+    let expected = pixel(&gpu, 32, 32);
+    let actual = pixel(cpu, 32, 32);
+    assert!(
+        actual[..3]
+            .iter()
+            .zip(&expected[..3])
+            .all(|(a, b)| a.abs_diff(*b) <= 8),
+        "Basic {actual:?}, Full {expected:?}"
+    );
+
+    let mut shape = frame.sprites[0];
+    shape.image = None;
+    shape.region = None;
+    shape.color = Color::rgb(0.0, 0.0, 1.0);
+    frame.sprites.push(shape);
+    basic.render(&frame, None).unwrap();
+    assert!(pixel(basic.rgba(), 32, 32)[2] > 180 && pixel(basic.rgba(), 32, 32)[1] < 20);
+    frame.sprites.reverse();
+    basic.render(&frame, None).unwrap();
+    assert!(pixel(basic.rgba(), 32, 32)[1] > 40 && pixel(basic.rgba(), 32, 32)[2] > 120);
+}
