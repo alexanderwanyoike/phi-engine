@@ -169,6 +169,29 @@ fn a_new_project_has_each_template_file() {
 }
 
 #[test]
+fn a_new_project_copies_the_template_lockfile() {
+    let work = work_folder("lockfile");
+    for template in ["2d", "3d"] {
+        let output = phi_new(&work, &[template, "--template", template]);
+        assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+        let project_lockfile = work.join(template).join("yarn.lock");
+        assert!(
+            project_lockfile.is_file(),
+            "{template} project has no yarn.lock"
+        );
+        let template_lockfile = repository()
+            .join("templates")
+            .join(template)
+            .join("yarn.lock");
+        assert_eq!(
+            fs::read(project_lockfile).expect("the project lockfile"),
+            fs::read(template_lockfile).expect("the template lockfile"),
+            "{template} project lockfile differs from the template",
+        );
+    }
+}
+
+#[test]
 fn phi_new_sets_only_the_project_name_in_phi_toml() {
     let work = work_folder("manifest");
     let output = phi_new(&work, &["My Game", "--template", "2d"]);
