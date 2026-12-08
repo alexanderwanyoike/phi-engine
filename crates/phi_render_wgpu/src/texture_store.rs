@@ -92,3 +92,15 @@ fn first_fitting_mip(mut width: u32, mut height: u32, limit: u32) -> u32 {
     }
     mip
 }
+
+#[cfg(test)]
+mod tests {
+    use super::first_fitting_mip;
+
+    #[test]
+    fn picks_the_first_mip_that_fits_both_dimensions() {
+        assert_eq!(first_fitting_mip(4097, 2048, 2048), 1);
+        assert_eq!(first_fitting_mip(2048, 2048, 2048), 0);
+        assert_eq!(first_fitting_mip(1, 8192, 2048), 2);
+    }
+}
