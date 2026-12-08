@@ -31,6 +31,7 @@ Extend [`Component`](./reference/scene/classes/Component.md) and add the methods
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `onStart()`         | One time, usually before the first update of the component                                                                                   |
 | `onFixedUpdate(dt)` | 60 times for each second of game time, for movement and game rules                                                                           |
+| `onTriggerEnter(other)`, `onTriggerExit(other)` | After a fixed step when this entity enters or leaves a sensor, or detects another collider |
 | `onUpdate(dt)`      | One time for each frame, for the camera and visual changes. While the game is paused, only on components with `static runsWhenPaused = true` |
 | `onDestroy()`       | When a script destroys the entity, or after another tool removes it                                                                          |
 

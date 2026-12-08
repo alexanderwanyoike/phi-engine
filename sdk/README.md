@@ -48,6 +48,8 @@ export class Spinner extends Component {
 registerComponents({ Spinner });
 ```
 
+A component can use `onTriggerEnter(other)` and `onTriggerExit(other)` to react to a 3D sensor.
+
 An entity in a scene uses the component by its name. The `props` set the public fields.
 
 ```json

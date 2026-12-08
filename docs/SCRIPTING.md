@@ -10,6 +10,7 @@ Each new or changed name of the public script API follows the [script API style 
 | :--- | :--- | :--- | :--- |
 | `Startup` / spawn | Once per component | `onStart()` | Initial state, spawning starting entities |
 | `FixedUpdate` | Fixed 60 Hz (`dt = 1/60`), never while paused | `onFixedUpdate(dt)` | Movement, gravity, collisions, physics |
+| `FixedPostUpdate` | After a fixed physics step with trigger events | `onTriggerEnter(other)`, `onTriggerExit(other)` | React to sensors |
 | `Update` | Every rendered frame. While paused, only on components with `runsWhenPaused` | `onUpdate(dt)` | Camera smoothing, animations, hit-flash, HUD, menus |
 | Despawn | Once before removal, also at the end of a scene | `onDestroy()` | Death bursts, dropping loot, cleanup |
 
@@ -55,7 +56,7 @@ Rust computes the button facts of each phase (`InputState::snapshot(phase)` in `
 ```
 
 - `step` is the number of this fixed step. In the frame phase, it is the number of the last fixed step. The first fixed step is 1.
-- `down`, `pressed` and `released` follow the fixed steps in the `fixed_update` phase, and the frames in the `update` and `end_scene` phases.
+- `down`, `pressed` and `released` follow the fixed steps in the `fixed_update` and `physics` phases, and the frames in the `update` and `end_scene` phases.
 - `pressed_step` and `released_step` are the fixed steps that showed the last press and the last release, or `null`. They are the same in each phase.
 - Only a button that was pressed at least once has a record. The SDK reads a missing record as up and never pressed.
 - `keys` uses the names of `KeyCode` in `phi_input`, such as `Space` and `Digit1`.
@@ -542,6 +543,22 @@ export class Crate extends Component {
 Use `body`, `collider2d`, `collider3d` and `characterBody` in an entity blueprint. A character needs a collider and cannot have a body. The shape has a `kind` field, for example `{ kind: "sphere", radius: 0.5 }`. Shape sizes and offsets use engine units. An impulse needs a dynamic root 3D body and applies on the next fixed step. It does not repeat after a failed script step.
 
 Physics sends changed dynamic 3D poses and velocities before each script phase. In `onFixedUpdate()`, the transform has the result of the last fixed step. In `onUpdate()`, it has the latest result. `Body.linearVelocity` and `Body.angularVelocity` give copies of the latest 3D velocities. The runtime accepts the pose as shared data, so a colour change does not move a body.
+
+### Trigger Events
+
+A 3D collider with `sensor: true` detects overlaps without applying force. The layer masks must match. Sensors can detect fixed, kinematic and dynamic colliders. After the fixed step, Phi sends enter and exit events to both entities.
+
+```typescript
+import { Component, type Entity } from "phi-engine/scene";
+
+export class Pickup extends Component {
+  override onTriggerEnter(other: Entity): void {
+    if (other.tag === "player") this.entity.destroy();
+  }
+}
+```
+
+The hooks receive the other entity. Phi sorts events by kind, then by the entity indices. If a collider is removed, both live entities receive the exit. Phi skips an entity that is destroyed before its callback. A step with no trigger events calls no physics script phase.
 
 ### Changes from Other Tools
 
