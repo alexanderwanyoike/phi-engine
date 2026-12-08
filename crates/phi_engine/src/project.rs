@@ -42,6 +42,8 @@ pub enum ProjectError {
         #[source]
         source: toml::de::Error,
     },
+    #[error(transparent)]
+    ScenePlacement(#[from] phi_scene::SceneError),
     #[error("failed to load entry scene: {0}")]
     Scene(#[from] SceneLoadError),
     #[error("the project has no scene file {0}")]
@@ -266,7 +268,7 @@ impl LoadedProject {
             .insert_resource(self.manifest.display)
             .insert_resource(self.manifest.render)
             .insert_resource(self.manifest.graphics);
-        load_scene_into_world(&mut app.world, self.entry_scene()?);
+        load_scene_into_world(&mut app.world, self.entry_scene()?)?;
         Ok(app)
     }
 }

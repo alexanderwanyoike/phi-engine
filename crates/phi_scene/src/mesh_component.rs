@@ -1,0 +1,174 @@
+use phi_asset::{AssetKind, AssetPath, AssetPathError, AssetServer, Handle};
+use phi_core::World;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+use crate::{Material3D, Mesh, MeshShape3D, SceneError};
+
+/// Geometry of a live mesh component.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum MeshSource3D {
+    Shape(MeshShape3D),
+    Asset(Handle<Mesh>),
+}
+
+/// Path to one mesh primitive in a model file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MeshPath(AssetPath);
+
+impl MeshPath {
+    /// Accepts a model path with a primitive label.
+    ///
+    /// # Errors
+    /// Returns an error for a wrong path, format or label.
+    pub fn new(path: &str) -> Result<Self, AssetPathError> {
+        let path = AssetPath::new(path)?;
+        let valid_label = path.label().is_some_and(|label| {
+            let Some((mesh, primitive)) = label
+                .strip_prefix("Mesh")
+                .and_then(|tail| tail.split_once("/Primitive"))
+            else {
+                return false;
+            };
+            match (mesh.parse::<u32>(), primitive.parse::<u32>()) {
+                (Ok(mesh), Ok(primitive)) => label == format!("Mesh{mesh}/Primitive{primitive}"),
+                _ => false,
+            }
+        });
+        if path.kind()? != AssetKind::Model || !valid_label {
+            return Err(AssetPathError::WrongType(path.to_string()));
+        }
+        Ok(Self(path))
+    }
+
+    /// The project path and primitive label.
+    pub fn asset_path(&self) -> &AssetPath {
+        &self.0
+    }
+}
+
+impl Serialize for MeshPath {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.0.to_string())
+    }
+}
+
+impl<'de> Deserialize<'de> for MeshPath {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Self::new(&String::deserialize(deserializer)?).map_err(serde::de::Error::custom)
+    }
+}
+
+/// Geometry of a mesh in a scene file.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MeshFileSource {
+    Shape(MeshShape3D),
+    #[serde(rename = "mesh")]
+    Asset(MeshPath),
+}
+
+impl<'de> Deserialize<'de> for MeshFileSource {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Fields {
+            #[serde(default, deserialize_with = "present")]
+            shape: Option<MeshShape3D>,
+            #[serde(default, deserialize_with = "present")]
+            mesh: Option<MeshPath>,
+        }
+
+        let Fields { shape, mesh } = Fields::deserialize(deserializer)?;
+        match (shape, mesh) {
+            (Some(shape), None) => Ok(Self::Shape(shape)),
+            (None, Some(mesh)) => Ok(Self::Asset(mesh)),
+            _ => Err(serde::de::Error::custom(
+                "mesh3d needs exactly one of shape or mesh",
+            )),
+        }
+    }
+}
+
+fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    deserializer: D,
+) -> Result<Option<T>, D::Error> {
+    T::deserialize(deserializer).map(Some)
+}
+
+impl MeshFileSource {
+    /// Converts live geometry to its file form.
+    ///
+    /// # Panics
+    /// An asset handle must belong to the world asset server and name a mesh primitive.
+    pub fn from_runtime(source: MeshSource3D, world: &World) -> Self {
+        match source {
+            MeshSource3D::Shape(shape) => Self::Shape(shape),
+            MeshSource3D::Asset(handle) => {
+                let path = world
+                    .get_resource::<AssetServer>()
+                    .and_then(|server| server.path(handle))
+                    .expect("the mesh handle belongs to the world asset server");
+                Self::Asset(
+                    MeshPath::new(&path.to_string()).expect("the mesh handle names a primitive"),
+                )
+            }
+        }
+    }
+
+    /// Requests the file if necessary and gives its typed handle.
+    ///
+    /// # Errors
+    /// Returns an error if the world cannot resolve the path.
+    pub fn resolve(&self, world: &mut World) -> Result<MeshSource3D, SceneError> {
+        match self {
+            Self::Shape(shape) => Ok(MeshSource3D::Shape(*shape)),
+            Self::Asset(path) => {
+                let path = path.asset_path().to_string();
+                let server = world
+                    .get_resource_mut::<AssetServer>()
+                    .ok_or_else(|| SceneError::MeshAssetStore(path.clone()))?;
+                Ok(MeshSource3D::Asset(server.load::<Mesh>(&path)?))
+            }
+        }
+    }
+}
+
+/// A mesh component has the same material and visibility in a file and at runtime.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct MeshComponent<S> {
+    #[serde(flatten)]
+    pub source: S,
+    pub material: Material3D,
+    pub visible: bool,
+}
+
+/// Live geometry must use a handle from the asset server of the same world.
+pub type Mesh3D = MeshComponent<MeshSource3D>;
+
+/// Scene geometry names a path rather than a handle.
+pub type MeshFile = MeshComponent<MeshFileSource>;
+
+impl<S> MeshComponent<S> {
+    pub(crate) fn map_source<T>(self, map: impl FnOnce(S) -> T) -> MeshComponent<T> {
+        MeshComponent {
+            source: map(self.source),
+            material: self.material,
+            visible: self.visible,
+        }
+    }
+}
+
+impl Mesh3D {
+    /// Makes a visible built-in mesh.
+    pub fn new(shape: MeshShape3D, material: Material3D) -> Self {
+        Self {
+            source: MeshSource3D::Shape(shape),
+            material,
+            visible: true,
+        }
+    }
+
+    pub(crate) fn to_file(self, world: &World) -> MeshFile {
+        self.map_source(|source| MeshFileSource::from_runtime(source, world))
+    }
+}

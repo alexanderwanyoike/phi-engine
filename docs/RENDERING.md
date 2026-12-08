@@ -15,6 +15,14 @@ Phi decodes PNG and JPEG files to RGBA8 and generates mip levels with a 2 x 2 bo
 
 GPU uploads release decoded CPU pixels. The compressed source stays with the image, so a later renderer or a fallback can decode the same data. Basic keeps decoded pixels. The shared frame view does not change when only the upload state changes.
 
+## Mesh Assets
+
+A scene file gives either a built-in `shape` or a glTF `mesh` path on a `mesh3d` component. The path names one primitive, for example `assets/models/crate.glb#Mesh0/Primitive0`. The other fields of the component do not change.
+
+Full and Standard use the same vertex layout for both sources. Each vertex has a position, normal, UV0 and tangent. The GPU keeps built-in index buffers as 16-bit values. It uploads 32-bit index buffers for loaded meshes and replaces them when their asset data or version changes.
+
+Basic reads the shared mesh data and draws the triangles with the material's base colour. It does not sample textures. Light selection and shadow depth bounds use the box of the loaded mesh. A mesh that is not ready does not draw.
+
 ## Full: HDR Scene Pipeline
 
 Normally, colors on your monitor go from `0.0` (black) to `1.0` (full brightness). If we draw directly to the screen, a "glowing neon laser" and a "white paper sheet" both top out at `1.0` — the GPU can't tell which one should glow!
@@ -170,7 +178,7 @@ flowchart LR
     U --> S
 ```
 
-- **Reach**: the CPU makes a box around each mesh from the box of its primitive (`mesh_gen::primitive_bounds`) and its transform. A light is in the list of a mesh when it is nearer to that box than its range. For a point light, the range is its radius, but at least 0.5 (`PointLightDesc::range`). For a spot light, its range is the maximum distance along the cone. The shader uses the same range. Godot tests the box of the light against the box of the object. Phi tests the sphere of the light, so fewer lights go into each list. For a spot light, Phi also tests the bounding sphere of the mesh box against the outer cone. A mesh that is fully behind the light or outside the cone cannot use a place in the bounded list. The sphere can include space outside the box, so it can retain a light that reaches that space.
+- **Reach**: the CPU makes a box around each mesh from the box of its built-in or loaded mesh and its transform. A light is in the list of a mesh when it is nearer to that box than its range. For a point light, the range is its radius, but at least 0.5 (`PointLightDesc::range`). For a spot light, its range is the maximum distance along the cone. The shader uses the same range. Godot tests the box of the light against the box of the object. Phi tests the sphere of the light, so fewer lights go into each list. For a spot light, Phi also tests the bounding sphere of the mesh box against the outer cone. A mesh that is fully behind the light or outside the cone cannot use a place in the bounded list. The sphere can include space outside the box, so it can retain a light that reaches that space.
 - **Intensity 0**: a light with intensity 0 is in no list. Thus a game can turn a light off with intensity 0, and the light costs nothing.
 - **Limits**: the 3D pass sends the first 256 local lights of the frame to the GPU (`MAX_FRAME_LIGHTS`), with point lights before spot lights. They use a separate 16 KiB uniform buffer, the guaranteed WebGL2 limit. A mesh gets the first 16 lights that reach it, in the order of the frame (`MAX_MESH_LIGHTS`). Godot also keeps the first lights of each object, 8 by default.
 - **GPU data**: each mesh instance has its light count and 16 light indices of 8 bits in one `vec4<u32>`. The fragment shader gets them as flat values (`pbr3d.wesl` gives the sampling).
@@ -261,7 +269,7 @@ Version 4 puts trees of entities in scene files. An entity can hold `children`, 
 
 #### Scene File Version 9
 
-Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes. `scene.export` writes version 12. A scene with a version later than 12 gives an error.
+Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes. Version 14 adds the `mesh` path as an alternative to `shape`. `scene.export` writes version 14. A scene with a version later than 14 gives an error.
 
 ## Interface Pass
 

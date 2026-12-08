@@ -1,3 +1,4 @@
+import { MeshSource, type MeshSourceWire } from './MeshSource';
 import { Mesh3D } from '../scene/Mesh3D';
 import { PointLight } from '../scene/PointLight';
 import { SpotLight } from '../scene/SpotLight';
@@ -70,8 +71,7 @@ interface WireEntity {
     scale_y: number;
     scale_z: number;
   };
-  mesh3d?: {
-    shape: string;
+  mesh3d?: MeshSourceWire & {
     albedo: [number, number, number, number];
     metallic: number;
     roughness: number;
@@ -151,7 +151,7 @@ function serializeEntity(e: Entity): Record<string, unknown> {
   }
   if (e.mesh3d) {
     data.mesh3d = {
-      shape: e.mesh3d.shape,
+      ...e.mesh3d[MeshSource],
       albedo: e.mesh3d.albedo.toArray(),
       metallic: e.mesh3d.metallic,
       roughness: e.mesh3d.roughness,
@@ -432,7 +432,6 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
       const a = we.mesh3d.albedo;
       const em = we.mesh3d.emissive;
       entity.mesh3d = new Mesh3D({
-        shape: we.mesh3d.shape as Mesh3D['shape'],
         albedo: new Color(a[0], a[1], a[2], a[3]),
         metallic: we.mesh3d.metallic,
         roughness: we.mesh3d.roughness,
@@ -440,6 +439,8 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
         emissiveStrength: we.mesh3d.emissive_strength,
         visible: we.mesh3d.visible,
       });
+      entity.mesh3d[MeshSource] =
+        'mesh' in we.mesh3d ? { mesh: we.mesh3d.mesh } : { shape: we.mesh3d.shape };
     }
     if (we.point_light) {
       const pc = we.point_light.color;

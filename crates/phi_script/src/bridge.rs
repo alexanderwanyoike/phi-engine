@@ -6,15 +6,16 @@ use phi_core::{
 };
 use phi_input::InputSnapshot;
 use phi_scene::{
-    apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D, EnvironmentPatch,
-    Material3D, Mesh3D, MeshShape3D, PointLight, PostProcessPatch, SceneCommand, SceneLibrary,
-    ScriptComponents, ShadowMarkerPatch, Shape2D, SpotLight, Sprite2D,
+    apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D, EnvironmentPatch, Mesh3D,
+    PointLight, PostProcessPatch, SceneCommand, SceneLibrary, ScriptComponents, ShadowMarkerPatch,
+    Shape2D, SpotLight, Sprite2D,
 };
 use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::command_error::CommandError;
+pub use crate::mesh_wire::WireMesh3D;
 use crate::quit_control::QuitControl;
 use crate::scene_change::SceneChange;
 use crate::script_phase::ScriptPhase;
@@ -52,17 +53,6 @@ pub struct WireTransform3D {
     pub scale_x: f32,
     pub scale_y: f32,
     pub scale_z: f32,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct WireMesh3D {
-    pub shape: MeshShape3D,
-    pub albedo: [f32; 4],
-    pub metallic: f32,
-    pub roughness: f32,
-    pub emissive: [f32; 4],
-    pub emissive_strength: f32,
-    pub visible: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -276,15 +266,9 @@ pub fn serialize_world_entities<'a>(
                 scale_z: t.scale.z,
             }
         });
-        let mesh3d = world.get_component::<Mesh3D>(entity).map(|m| WireMesh3D {
-            shape: m.shape,
-            albedo: m.material.albedo.to_array(),
-            metallic: m.material.metallic,
-            roughness: m.material.roughness,
-            emissive: m.material.emissive.to_array(),
-            emissive_strength: m.material.emissive_strength,
-            visible: m.visible,
-        });
+        let mesh3d = world
+            .get_component::<Mesh3D>(entity)
+            .map(|mesh| WireMesh3D::from_component(mesh, world));
         let point_light = world
             .get_component::<PointLight>(entity)
             .map(|p| WirePointLight {
@@ -359,6 +343,13 @@ pub fn apply_runtime_commands(
                 point_light,
                 spot_light,
             } => {
+                let mesh3d = match mesh3d.map(|mesh| mesh.resolve(world)).transpose() {
+                    Ok(mesh) => mesh,
+                    Err(error) => {
+                        errors.push(error.into());
+                        continue;
+                    }
+                };
                 let entity = world.spawn();
                 if let Some(n) = name {
                     world.insert_component(entity, Name(n));
@@ -391,6 +382,13 @@ pub fn apply_runtime_commands(
             } => {
                 if let Some(&entity) = js_to_world.get(&id) {
                     if world.is_alive(entity) {
+                        let mesh3d = match mesh3d.map(|mesh| mesh.resolve(world)).transpose() {
+                            Ok(mesh) => mesh,
+                            Err(error) => {
+                                errors.push(error.into());
+                                continue;
+                            }
+                        };
                         apply_entity_components(
                             world,
                             entity,
@@ -530,7 +528,7 @@ fn apply_entity_components(
     transform2d: Option<WireTransform2D>,
     sprite2d: Option<WireSprite2D>,
     transform3d: Option<WireTransform3D>,
-    mesh3d: Option<WireMesh3D>,
+    mesh3d: Option<Mesh3D>,
     point_light: Option<WirePointLight>,
 ) {
     if let Some(t) = transform2d {
@@ -565,26 +563,8 @@ fn apply_entity_components(
             },
         );
     }
-    if let Some(m) = mesh3d {
-        world.insert_component(
-            entity,
-            Mesh3D {
-                shape: m.shape,
-                material: Material3D {
-                    albedo: Color::rgba(m.albedo[0], m.albedo[1], m.albedo[2], m.albedo[3]),
-                    metallic: m.metallic,
-                    roughness: m.roughness,
-                    emissive: Color::rgba(
-                        m.emissive[0],
-                        m.emissive[1],
-                        m.emissive[2],
-                        m.emissive[3],
-                    ),
-                    emissive_strength: m.emissive_strength,
-                },
-                visible: m.visible,
-            },
-        );
+    if let Some(mesh) = mesh3d {
+        world.insert_component(entity, mesh);
     }
     if let Some(p) = point_light {
         world.insert_component(

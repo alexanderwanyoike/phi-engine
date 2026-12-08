@@ -229,7 +229,10 @@ fn fields(app: &App, entity: Entity) -> Vec<f32> {
     ]);
     values.push(s.shape.as_u32() as f32);
     values.push(f32::from(s.visible));
-    values.push(m.shape as u8 as f32);
+    let phi_scene::MeshSource3D::Shape(shape) = m.source else {
+        panic!("expected a built-in shape");
+    };
+    values.push(shape as u8 as f32);
     values.push(f32::from(m.visible));
     values.push(f32::from(spot.shadows));
     values

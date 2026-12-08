@@ -162,6 +162,12 @@ pub enum SceneCommandResult {
 
 #[derive(Debug, Error)]
 pub enum SceneError {
+    #[error("the world has no asset store for mesh {0}")]
+    MeshAssetStore(String),
+    #[error("the prepared mesh {0} does not belong to this world")]
+    PreparedMeshMismatch(String),
+    #[error(transparent)]
+    MeshAsset(#[from] phi_asset::AssetPathError),
     #[error("entity {0} does not exist or was despawned")]
     EntityNotFound(u64),
 }

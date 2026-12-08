@@ -15,7 +15,7 @@ fn shadow_markers_survive_a_scene_round_trip_and_default_to_false() {
     }))
     .unwrap();
     let mut world = World::new();
-    load_scene_into_world(&mut world, &document);
+    load_scene_into_world(&mut world, &document).unwrap();
     let exported = serde_json::to_value(export_scene(&world)).unwrap();
 
     assert_eq!(exported["version"], 14);

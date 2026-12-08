@@ -14,6 +14,7 @@ mod bun;
 mod bundle_style;
 mod command_error;
 mod commonjs_shim;
+mod mesh_wire;
 #[cfg(target_arch = "wasm32")]
 mod page_scripts;
 mod protocol;
@@ -64,6 +65,8 @@ use crate::watched_scripts::WatchedScripts as ScriptLoader;
 
 #[derive(Debug, Error)]
 pub enum ScriptError {
+    #[error(transparent)]
+    ScenePlacement(#[from] phi_scene::SceneError),
     #[error("I/O error reading script {path}: {source}")]
     Io {
         path: PathBuf,

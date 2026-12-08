@@ -110,7 +110,7 @@ fn meshes(world: &World) -> Vec<MeshInstanceDesc> {
         .filter_map(|(entity, mesh)| {
             let transform = world.get_component::<Transform3D>(entity)?;
             Some(MeshInstanceDesc {
-                shape: mesh.shape,
+                mesh: mesh.source,
                 transform: transform.matrix(),
                 material: mesh.material,
                 not_shadow_caster: world.get_component::<NotShadowCaster>(entity).is_some(),

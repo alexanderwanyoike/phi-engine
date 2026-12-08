@@ -2,7 +2,8 @@ use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
 use serde::{Deserialize, Serialize};
 
 use crate::components::{Mesh3D, PointLight, ScriptAttachment, ScriptComponents, Sprite2D};
-use crate::{Children, NotShadowCaster, NotShadowReceiver, SpotLight};
+use crate::prepared_meshes::PreparedMeshes;
+use crate::{Children, MeshFile, NotShadowCaster, NotShadowReceiver, SpotLight};
 
 /// One entity of a scene file, with its children nested in their order.
 ///
@@ -22,7 +23,7 @@ pub struct EntityNode {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transform3d: Option<Transform3D>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub mesh3d: Option<Mesh3D>,
+    pub mesh3d: Option<MeshFile>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub not_shadow_caster: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -61,7 +62,10 @@ impl EntityNode {
             transform2d: world.get_component::<Transform2D>(entity).copied(),
             sprite2d: world.get_component::<Sprite2D>(entity).copied(),
             transform3d: world.get_component::<Transform3D>(entity).copied(),
-            mesh3d: world.get_component::<Mesh3D>(entity).copied(),
+            mesh3d: world
+                .get_component::<Mesh3D>(entity)
+                .copied()
+                .map(|mesh| mesh.to_file(world)),
             not_shadow_caster: world.get_component::<NotShadowCaster>(entity).is_some(),
             not_shadow_receiver: world.get_component::<NotShadowReceiver>(entity).is_some(),
             point_light: world.get_component::<PointLight>(entity).copied(),
@@ -75,7 +79,12 @@ impl EntityNode {
     }
 
     /// Puts the components of this node, but not its children, on `entity`.
-    pub(crate) fn insert_components(&self, world: &mut World, entity: Entity) {
+    pub(crate) fn insert_components(
+        &self,
+        world: &mut World,
+        entity: Entity,
+        meshes: &PreparedMeshes,
+    ) {
         if let Some(name) = &self.name {
             world.insert_component(entity, Name(name.clone()));
         }
@@ -91,8 +100,8 @@ impl EntityNode {
         if let Some(transform) = self.transform3d {
             world.insert_component(entity, transform);
         }
-        if let Some(mesh) = self.mesh3d {
-            world.insert_component(entity, mesh);
+        if let Some(mesh) = &self.mesh3d {
+            world.insert_component(entity, meshes.resolve(mesh));
         }
         if self.not_shadow_caster {
             world.insert_component(entity, NotShadowCaster);

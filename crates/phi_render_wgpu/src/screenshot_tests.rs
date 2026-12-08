@@ -242,7 +242,7 @@ fn scenes() -> Vec<(&'static str, FrameDesc)> {
     let sun_scene: SceneDocument =
         serde_json::from_str(include_str!("../tests/fixtures/sun-shadow.scn"))
             .expect("load the sun shadow scene");
-    phi_scene::load_scene_into_world(&mut world, &sun_scene);
+    phi_scene::load_scene_into_world(&mut world, &sun_scene).unwrap();
     let mut previous = [
         ("2d", sprite_scene()),
         ("3d", mesh_scene()),

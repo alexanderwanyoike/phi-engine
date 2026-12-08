@@ -1,3 +1,4 @@
+import { MeshSource } from './MeshSource';
 import type { Entity } from '../scene/Entity';
 import type { Color } from '../math/Color';
 
@@ -69,7 +70,8 @@ export class EntityValues {
   private readMesh3D({ mesh3d: m }: Entity): void {
     this.read(m !== null);
     if (!m) return;
-    this.read(m.shape);
+    const source = m[MeshSource];
+    this.read('shape' in source ? source.shape : source.mesh);
     this.readColor(m.albedo);
     this.read(m.metallic);
     this.read(m.roughness);

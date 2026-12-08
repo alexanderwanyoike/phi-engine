@@ -131,6 +131,10 @@ export class TitleMenu extends Component {
 - The text scale of the player, the input map and the post-process of `phi.toml` stay. The state of the components goes. The scripts do not load again, so the values of module variables stay.
 - Lampwarden starts at `scenes/title.scn`. Its `TitleMenu` starts the game scene, and the `PauseMenu` and the dawn, win and loss screens of `NightResult` go back to the title.
 
+### File Meshes
+
+A scene can give a mesh path in place of a built-in shape. The `shape` of its script mesh is `null` until a script selects a built-in shape. Scripts can still change the material.
+
 ### Mesh Shadow Markers
 
 Use `Scene.setShadowMarkers` to add or remove a mesh shadow marker during play. `true` adds the marker and `false` removes it. An omitted key keeps its value.

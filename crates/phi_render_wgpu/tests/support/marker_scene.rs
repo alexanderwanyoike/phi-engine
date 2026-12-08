@@ -26,7 +26,7 @@ pub fn frame(skip_casting: bool, skip_receiving: bool) -> FrameDesc {
     scene["entities"].as_array_mut().unwrap().push(caster);
     let doc: SceneDocument = serde_json::from_value(scene).expect("read the two cube scene");
     let mut world = World::new();
-    load_scene_into_world(&mut world, &doc);
+    load_scene_into_world(&mut world, &doc).unwrap();
     let mut frame = FrameDesc::extract(&world);
     frame.graphics.shadow_quality = ShadowQuality::High;
     frame

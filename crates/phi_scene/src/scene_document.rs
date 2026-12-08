@@ -4,10 +4,11 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
 use crate::components::{Camera2D, Camera3D, DirectionalLight, PostProcessSettings};
+use crate::prepared_meshes::PreparedMeshes;
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
     ancestors, despawn_tree, propagate_transforms, set_parent, EntityNode, Environment,
-    KeepTransform,
+    KeepTransform, SceneError,
 };
 
 /// A full scene document, as in a `.scn` file. Phi loads it at the start, and RPC can export it
@@ -86,7 +87,48 @@ pub fn export_scene(world: &World) -> SceneDocument {
 /// post-process settings and the trees of entities of a `SceneDocument` into `world`. Gives the
 /// new entities depth-first, each parent before its children. The entities get their world
 /// transforms, so a capture before the first frame has them.
-pub fn load_scene_into_world(world: &mut World, doc: &SceneDocument) -> Vec<Entity> {
+pub fn load_scene_into_world(
+    world: &mut World,
+    doc: &SceneDocument,
+) -> Result<Vec<Entity>, SceneError> {
+    doc.prepare(world)?.load(world)
+}
+
+impl SceneDocument {
+    /// Resolves mesh paths before the world changes.
+    ///
+    /// # Errors
+    /// Returns an error for a mesh path that the asset store cannot resolve.
+    pub fn prepare(&self, world: &mut World) -> Result<PreparedScene<'_>, SceneError> {
+        Ok(PreparedScene {
+            doc: self,
+            meshes: PreparedMeshes::new(world, &self.entities)?,
+        })
+    }
+}
+
+/// A scene with resolved asset handles.
+pub struct PreparedScene<'a> {
+    doc: &'a SceneDocument,
+    meshes: PreparedMeshes,
+}
+
+impl PreparedScene<'_> {
+    /// Replaces the entities and gives the new entities in depth-first order.
+    ///
+    /// # Errors
+    /// Returns an error if a prepared handle does not belong to this world.
+    pub fn load(self, world: &mut World) -> Result<Vec<Entity>, SceneError> {
+        self.meshes.check_target(world)?;
+        Ok(load_prepared_scene(world, self.doc, &self.meshes))
+    }
+}
+
+fn load_prepared_scene(
+    world: &mut World,
+    doc: &SceneDocument,
+    meshes: &PreparedMeshes,
+) -> Vec<Entity> {
     for root in roots(world) {
         despawn_tree(world, root);
     }
@@ -106,7 +148,7 @@ pub fn load_scene_into_world(world: &mut World, doc: &SceneDocument) -> Vec<Enti
         doc.entities.iter().rev().map(|node| (node, None)).collect();
     while let Some((node, parent)) = pending.pop() {
         let entity = world.spawn();
-        node.insert_components(world, entity);
+        node.insert_components(world, entity, meshes);
         if parent.is_some() {
             set_parent(world, entity, parent, KeepTransform::Local)
                 .expect("a new entity under a parent that this load made cannot fail");
