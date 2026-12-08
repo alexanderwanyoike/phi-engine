@@ -99,7 +99,7 @@ The loader checks each collider's layer list and mask against `CollisionLayerNam
 The project loader adds `Physics3DPlugin` before the scripts on the desktop and in the browser.
 The plugin reads root 3D bodies and colliders in entity index order before and after `FixedUpdate`.
 It steps Rapier in `FixedPostUpdate` and writes dynamic poses to the world.
-A direct change to a body transform sets its pose and clears its velocity.
+A direct edit to a body sets its pose and clears its velocity. A script that moves a kinematic body in the fixed step sets its next Rapier pose. Rapier gives that body a velocity for the step.
 A scene load changes the scene revision. Physics starts a new Rapier world when the revision changes.
 
 ```toml
