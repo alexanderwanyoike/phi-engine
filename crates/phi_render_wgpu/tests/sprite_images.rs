@@ -308,3 +308,29 @@ fn basic_keeps_the_linear_precision_of_dark_emissive_images() {
         "Basic {actual:?}, Full {expected:?}"
     );
 }
+
+#[test]
+fn basic_rotates_a_nonuniform_image_sprite_like_full() {
+    use phi_render_cpu::CpuRenderer;
+
+    let mut frame = frame();
+    frame.sprites[0].region = None;
+    frame.sprites[0].transform.scale.y = 0.5;
+    frame.sprites[0].transform.rotation = std::f32::consts::FRAC_PI_2;
+    let mut full = HeadlessRenderer::new_with_level(SIZE, SIZE, Some(RenderLevel::Full)).unwrap();
+    let gpu = full.render_to_rgba8(&frame, None).unwrap();
+    let mut basic = CpuRenderer::new(SIZE, SIZE).unwrap();
+    basic.render(&frame, None).unwrap();
+    for (y, channel) in [(24, 1), (40, 0)] {
+        let expected = pixel(&gpu, 32, y);
+        let actual = pixel(basic.rgba(), 32, y);
+        assert!(expected[channel] > 180 && actual[channel] > 180);
+        assert!(
+            actual[..3]
+                .iter()
+                .zip(&expected[..3])
+                .all(|(a, b)| a.abs_diff(*b) <= 8),
+            "Basic {actual:?}, Full {expected:?}"
+        );
+    }
+}

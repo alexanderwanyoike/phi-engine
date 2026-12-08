@@ -98,7 +98,7 @@ mod tests {
         let reader = MemoryReader::default();
         reader.insert(path, png).unwrap();
         let mut app = App::new();
-        app.insert_resource(AssetServer::new(reader))
+        app.insert_resource(AssetServer::new(reader.clone()))
             .add_plugin(ScenePlugin);
         let server = app.world.get_resource_mut::<AssetServer>().unwrap();
         let handle = server.load::<Image>(path).unwrap();
@@ -106,24 +106,43 @@ mod tests {
         server.complete_held().unwrap();
         let assets = server.assets::<Image>();
         let mut images = CpuImages::default();
+        let mut sprite = SpriteDesc {
+            transform: Transform2D::default(),
+            shape: Shape2D::Quad,
+            color: Color::WHITE,
+            emissive: 1.0,
+            image: Some(handle),
+            region: None,
+            filter: ImageFilter::Smooth,
+        };
         for x in 0..8 {
             images.prepare(&assets);
-            let sprite = SpriteDesc {
-                transform: Transform2D::default(),
-                shape: Shape2D::Quad,
-                color: Color::WHITE,
-                emissive: 1.0,
-                image: Some(handle),
-                region: Some(ImageRegion {
-                    x,
-                    y: 0,
-                    width: 1,
-                    height: 1,
-                }),
-                filter: ImageFilter::Smooth,
-            };
+            sprite.region = Some(ImageRegion {
+                x,
+                y: 0,
+                width: 1,
+                height: 1,
+            });
             assert!(images.region(&assets, &sprite).unwrap().is_some());
             assert!(images.images[&handle].regions.len() <= 2);
         }
+        images.prepare(&assets);
+        let last = images.region(&assets, &sprite).unwrap().unwrap();
+        assert_eq!(last.upper.pixels()[0].red(), 255);
+        assert_eq!(images.images[&handle].regions.len(), 1);
+
+        let mut png = Vec::new();
+        PngEncoder::new(&mut png)
+            .write_image(&[0; 32], 8, 1, ExtendedColorType::Rgba8)
+            .unwrap();
+        reader.insert(path, png).unwrap();
+        let path = AssetPath::new(path).unwrap();
+        server.reload(path.file());
+        server.hold([path]);
+        server.complete_held().unwrap();
+        let reloaded = server.assets::<Image>();
+        images.prepare(&reloaded);
+        let last = images.region(&reloaded, &sprite).unwrap().unwrap();
+        assert_eq!(last.upper.pixels()[0].red(), 0);
     }
 }
