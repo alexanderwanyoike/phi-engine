@@ -83,6 +83,37 @@ fn a_project_error_names_the_layer_and_its_scene_path() {
 }
 
 #[test]
+fn a_project_accepts_all_32_collision_layer_bits() {
+    let names: Vec<_> = (0..32).map(|index| format!("layer{index}")).collect();
+    let settings = format!("[physics]\nlayers = {}\n", json!(names));
+    let project = load(&settings, json!({"version": 5, "entities": []})).unwrap();
+    let layers = &project.manifest.physics.layers;
+    assert_eq!(layers.bit("layer0"), Some(1));
+    assert_eq!(layers.bit("layer31"), Some(1 << 31));
+    assert_eq!(layers.bits(&layers.0), Ok(u32::MAX));
+}
+
+#[test]
+fn a_project_refuses_invalid_collision_layer_names() {
+    let too_many: Vec<_> = (0..33).map(|index| format!("layer{index}")).collect();
+    for (names, expected) in [
+        (json!([]), "1 to 32 names"),
+        (json!(too_many), "1 to 32 names"),
+        (json!([""]), "empty name"),
+        (json!(["world", "world"]), "duplicate"),
+    ] {
+        let settings = format!("[physics]\nlayers = {names}\n");
+        let error = load(&settings, json!({"version": 5, "entities": []}))
+            .expect_err("invalid layer names")
+            .to_string();
+        assert!(
+            error.contains("physics.layers") && error.contains(expected),
+            "{error}"
+        );
+    }
+}
+
+#[test]
 fn a_script_spawn_refuses_an_unknown_layer_at_the_call() {
     use phi_scene::Collider3D;
 

@@ -73,4 +73,6 @@ impl PhysicsWorld3D {
 }
 
 #[cfg(test)]
+mod layer_tests;
+#[cfg(test)]
 mod tests;
