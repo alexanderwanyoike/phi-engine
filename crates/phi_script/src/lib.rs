@@ -16,6 +16,7 @@ mod command_error;
 mod commonjs_shim;
 #[cfg(target_arch = "wasm32")]
 mod page_scripts;
+mod physics_calls;
 mod protocol;
 #[cfg(not(target_arch = "wasm32"))]
 mod quickjs_host;

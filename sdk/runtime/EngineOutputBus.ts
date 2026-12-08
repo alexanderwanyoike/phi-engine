@@ -1,7 +1,16 @@
 import type { SoundName } from '../audio/SoundName';
+import type { Vector3 } from '../math/Vector3';
+import type { RayHit } from '../physics/RayHit';
+import type { RayOptions } from '../physics/RayOptions';
 
 export interface EngineOutputBus {
   playSound(sound: SoundName): void;
+  intersectRay(
+    from: Vector3,
+    direction: Vector3,
+    maxDistance: number,
+    options: RayOptions,
+  ): RayHit | null;
   applyImpulse(id: number, impulse: [number, number, number]): void;
   setCamera2D(x: number, y: number, halfHeight?: number): void;
   setCamera3D(

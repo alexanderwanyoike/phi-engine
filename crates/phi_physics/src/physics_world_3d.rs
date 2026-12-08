@@ -2,20 +2,23 @@ use std::collections::{btree_map::Entry, BTreeMap};
 
 use phi_core::{Time, World};
 use phi_scene::{BodyImpulses3D, BodyPoses3D, CollisionLayerNames, SceneRevision};
+use rapier3d::parry::partitioning::Bvh;
 use rapier3d::pipeline::PhysicsWorld;
 
 use crate::body_3d::{Body3D, BodyInput};
 use crate::{rapier_math, PhysicsSettings};
 
 #[derive(Default)]
-pub(crate) struct PhysicsWorld3D {
+pub struct PhysicsWorld3D {
     rapier: PhysicsWorld,
     bodies: BTreeMap<u32, Body3D>,
     scene_revision: SceneRevision,
+    query_bvh: Option<Bvh>,
 }
 
 impl PhysicsWorld3D {
-    pub fn sync(&mut self, world: &World) {
+    pub(crate) fn sync(&mut self, world: &World) {
+        self.query_bvh = None;
         self.reset_on_scene_load(world);
         let layers = world
             .get_resource::<CollisionLayerNames>()
@@ -45,7 +48,7 @@ impl PhysicsWorld3D {
         }
     }
 
-    pub fn step(&mut self, world: &mut World) {
+    pub(crate) fn step(&mut self, world: &mut World) {
         self.sync(world);
         let mut impulses = world
             .remove_resource::<BodyImpulses3D>()
@@ -81,7 +84,7 @@ impl PhysicsWorld3D {
         world.insert_resource(poses);
     }
 
-    pub fn reset_on_scene_load(&mut self, world: &World) {
+    pub(crate) fn reset_on_scene_load(&mut self, world: &World) {
         let revision = world
             .get_resource::<SceneRevision>()
             .copied()
@@ -90,9 +93,12 @@ impl PhysicsWorld3D {
             self.scene_revision = revision;
             self.rapier = PhysicsWorld::default();
             self.bodies.clear();
+            self.query_bvh = None;
         }
     }
 }
+
+mod queries;
 
 #[cfg(test)]
 mod layer_tests;

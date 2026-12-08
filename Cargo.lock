@@ -2491,6 +2491,7 @@ dependencies = [
  "phi_scene",
  "rapier3d",
  "serde",
+ "thiserror 2.0.21",
  "tracing",
 ]
 
@@ -2595,6 +2596,7 @@ dependencies = [
  "phi_audio",
  "phi_core",
  "phi_input",
+ "phi_physics",
  "phi_scene",
  "phi_ui",
  "rquickjs",

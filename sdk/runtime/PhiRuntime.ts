@@ -25,6 +25,9 @@ import type { InputSnapshotWire } from '../input/InputService';
 import { Audio } from '../audio/Audio';
 import { Camera } from '../render/Camera';
 import { runtimePhysics } from '../physics/Physics';
+import type { RayHit } from '../physics/RayHit';
+import type { RayOptions } from '../physics/RayOptions';
+import { intersectRay } from './intersectRay';
 import { Input } from '../input/Input';
 import { PostProcess } from '../render/PostProcess';
 import { Game } from '../game/Game';
@@ -201,6 +204,8 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   private readonly entities = new Map<number, RuntimeEntity>();
 
+  private readonly destroyedDuringPhase = new Map<number, RuntimeEntity>();
+
   /** Rust sends entities again if a step fails. This prevents the scripts from adding one twice. */
   private lastAddedWorldId = 0;
 
@@ -306,9 +311,26 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   destroy(entity: RuntimeEntity): void {
     if (!entity.isAlive) return;
     entity.markDestroyed();
+    this.destroyedDuringPhase.set(entity.id, entity);
     this.entities.delete(entity.id);
     this.sharedValues.delete(entity.id);
     this.pendingCommands.push({ op: 'despawn', id: entity.id });
+  }
+
+  intersectRay(
+    from: Vector3,
+    direction: Vector3,
+    maxDistance: number,
+    options: RayOptions,
+  ): RayHit | null {
+    validateCollisionLayers(options, 'Physics.intersectRay options', this.collisionLayers);
+    return intersectRay(
+      from,
+      direction,
+      maxDistance,
+      options,
+      (id) => this.entities.get(id) ?? this.destroyedDuringPhase.get(id),
+    );
   }
 
   findByName(name: string): Entity | null {
@@ -601,6 +623,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     const payload = JSON.parse(payloadJson) as StepInputWire;
     this.pendingCommands = [];
     this.pendingImpulses = [];
+    this.destroyedDuringPhase.clear();
     this.collisionLayers = payload.collision_layers;
     Time.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
     Game.sync(payload.pause_reason, payload.can_quit);

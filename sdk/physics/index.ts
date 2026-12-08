@@ -11,3 +11,5 @@ export type { ColliderOptions } from './ColliderOptions';
 export type { PhysicsService } from './PhysicsService';
 export type { LayerName } from './LayerName';
 export type { ColliderLayerOptions } from './ColliderLayerOptions';
+export type { RayHit } from './RayHit';
+export type { RayOptions } from './RayOptions';

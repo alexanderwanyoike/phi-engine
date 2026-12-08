@@ -3,6 +3,7 @@ use std::collections::HashMap;
 
 use phi_core::{Entity, PauseReason, Time, World};
 use phi_input::InputState;
+use phi_physics::PhysicsWorld3D;
 use phi_scene::{load_scene_into_world, CollisionLayerNames, SceneDocument};
 use phi_ui::{UiEvents, UiTree, UiViewport};
 
@@ -10,6 +11,7 @@ use crate::bridge::{
     apply_runtime_commands, live_script_ids, serialize_world_entities, StepPayload,
 };
 use crate::command_error::CommandError;
+use crate::physics_calls::PhysicsCallContext;
 use crate::quit_control::QuitControl;
 use crate::scene_change::SceneChange;
 use crate::script_phase::ScriptPhase;
@@ -113,8 +115,16 @@ impl ScriptSession {
             _ => Vec::new(),
         };
 
+        let mut physics = world.remove_resource::<PhysicsWorld3D>();
+        if let Some(physics) = &mut physics {
+            physics.prepare_queries(world);
+        }
+        let layers = world
+            .get_resource::<CollisionLayerNames>()
+            .cloned()
+            .unwrap_or_default();
         let current_body_poses;
-        let cmds_result = {
+        let (cmds_result, context) = {
             let new_entities = serialize_world_entities(
                 world,
                 &mut self.world_to_js,
@@ -152,8 +162,21 @@ impl ScriptSession {
                 live_ids: live_script_ids(world, &self.world_to_js),
                 last_step_failed: self.last_step_failed,
             };
-            self.host.step(&payload)
+            let context = PhysicsCallContext {
+                physics,
+                layers,
+                js_to_world: std::mem::take(&mut self.js_to_world),
+                world_to_js: std::mem::take(&mut self.world_to_js),
+            };
+            self.host
+                .physics()
+                .with_context(context, || self.host.step(&payload))
         };
+        self.js_to_world = context.js_to_world;
+        self.world_to_js = context.world_to_js;
+        if let Some(physics) = context.physics {
+            world.insert_resource(physics);
+        }
 
         self.last_step_failed = cmds_result.is_err();
         let cmds = cmds_result?;

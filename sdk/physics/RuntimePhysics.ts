@@ -4,12 +4,24 @@ import type { Entity } from '../scene/Entity';
 import { Body } from './Body';
 import { Collider2D } from './Collider2D';
 import type { PhysicsService } from './PhysicsService';
+import type { RayHit } from './RayHit';
+import type { RayOptions } from './RayOptions';
 
 export class RuntimePhysics implements PhysicsService {
   private bus: EngineOutputBus | null = null;
 
   attach(bus: EngineOutputBus): void {
     this.bus = bus;
+  }
+
+  intersectRay(
+    from: Vector3,
+    direction: Vector3,
+    maxDistance: number,
+    options: RayOptions = {},
+  ): RayHit | null {
+    if (!this.bus) throw new Error('Physics.intersectRay needs an active physics script phase.');
+    return this.bus.intersectRay(from, direction, maxDistance, options);
   }
 
   /** Applies an impulse to a dynamic 3D body on the next fixed step. */
