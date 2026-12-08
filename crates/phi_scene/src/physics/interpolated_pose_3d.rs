@@ -2,7 +2,7 @@ use phi_core::{Entity, Quat, Transform3D, Vec3, World};
 
 use crate::{Body, BodyKind, CharacterBody, ChildOf, Collider2D, Collider3D};
 
-/// The last two fixed poses of a moving 3D body. The world transform stays authoritative.
+/// Render-only pose history follows Godot physics interpolation (MIT). The world stays authoritative.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct InterpolatedPose3D {
     pub previous_position: Vec3,

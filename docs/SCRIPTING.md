@@ -486,6 +486,28 @@ Use `body`, `collider2d`, `collider3d` and `characterBody` in an entity blueprin
 
 Physics sends changed dynamic 3D poses and velocities before each script phase. In `onFixedUpdate()`, the transform has the result of the last fixed step. In `onUpdate()`, it has the latest result. `Body.linearVelocity` and `Body.angularVelocity` give copies of the latest 3D velocities. The runtime accepts the pose as shared data, so a colour change does not move a body. This also applies to the initial quaternion of a new entity. If Rust rejects a physics spawn, its next step tells the runtime to remove the script copy.
 
+### Physics Interpolation
+
+The renderer blends the last two fixed poses of a moving 3D body. The script transform and RPC reads give the authoritative physics pose. Use `Physics.interpolatedPosition(entity)` to follow the shown position, or read `Time.fixedFraction` for the fraction of a fixed step.
+
+```typescript
+import { Vector3 } from "phi-engine/math";
+import { Physics } from "phi-engine/physics";
+import { Camera } from "phi-engine/render";
+import { Component } from "phi-engine/scene";
+
+export class FollowCamera extends Component {
+  override onUpdate(): void {
+    const position = Physics.interpolatedPosition(this.entity);
+    if (position) Camera.set3D(position.add(new Vector3(0, 4, 6)), position);
+  }
+}
+```
+
+The position is `null` for an entity without a moving 3D body. After a teleport, call `Physics.resetPhysicsInterpolation(this.entity)` to set both render poses to the new transform. The new render position is available on the next line.
+
+Interpolation is on by default. Set `interpolation = false` in the `[physics]` section of `phi.toml` to turn it off. The render pose can be one fixed step behind the simulation when interpolation is on.
+
 ### Changes from Other Tools
 
 Scripts do not replace a change that another tool makes to an entity that no script changed. There are two limits after the scripts add an entity:

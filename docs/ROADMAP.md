@@ -106,7 +106,7 @@ Exit criteria:
 
 **Features:** Physics and collisions, Landscapes, Skeletal animation, Particles.
 
-Version 5 scenes can store body, collider and character settings. The project loader runs fixed-step physics for root 3D bodies. Scripts read physics data and dynamic poses, and can apply impulses to 3D bodies.
+Version 5 scenes can store body, collider and character settings. The project loader runs fixed-step physics for root 3D bodies. Scripts read physics data and dynamic poses, and can apply impulses to 3D bodies. Render poses interpolate between fixed steps for root 3D bodies.
 
 Exit criteria:
 
