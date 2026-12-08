@@ -12,7 +12,7 @@ use phi_scene::{
     SpawnSpotLightArgs, UpdateEntityArgs,
 };
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
 use crate::capture_renderer::{CaptureError, CaptureRenderer};
 use crate::project_folder::ProjectFolder;
@@ -34,7 +34,7 @@ struct RenderLevelArgs {
 #[serde(deny_unknown_fields)]
 struct ShadowMarkerArgs {
     id: u64,
-    patch: Value,
+    patch: Map<String, Value>,
 }
 
 fn default_capture_name() -> String {
@@ -254,7 +254,8 @@ impl RpcDispatcher {
             "scene.set_shadow_markers" => {
                 let args: ShadowMarkerArgs = serde_json::from_value(params)
                     .map_err(|error| format!("invalid shadow marker arguments: {error}"))?;
-                let patch: ShadowMarkerPatch = parse_settings_patch(args.patch, "shadow marker")?;
+                let patch: ShadowMarkerPatch =
+                    parse_settings_patch(Value::Object(args.patch), "shadow marker")?;
                 let command = SceneCommand::SetShadowMarkers { id: args.id, patch };
                 let result = apply_scene_command(&mut app.world, command)
                     .map_err(|error| error.to_string())?;
