@@ -10,15 +10,17 @@ pub(crate) struct ShadowSlot {
 pub(crate) struct ShadowAtlasLayout {
     side: u32,
     sun_slots: u32,
+    local_limit: u32,
+    local_columns: u32,
 }
 
 impl ShadowAtlasLayout {
     // The shared atlas follows the Godot 4.5.1 compatibility renderer (MIT). See THIRD_PARTY.md.
     pub(crate) fn new(level: RenderLevel, request: ShadowAtlasSize, limit: u32) -> Self {
-        let (default_side, sun_slots) = match level {
-            RenderLevel::Full => (4096, 4),
-            RenderLevel::Standard => (2048, 2),
-            RenderLevel::Basic => (1, 0),
+        let (default_side, sun_slots, local_columns) = match level {
+            RenderLevel::Full => (4096, 4, 10),
+            RenderLevel::Standard => (2048, 2, 8),
+            RenderLevel::Basic => (1, 0, 0),
         };
         let side = match u32::from(request) {
             0 => default_side,
@@ -27,6 +29,8 @@ impl ShadowAtlasLayout {
         Self {
             side: side.min(limit),
             sun_slots,
+            local_limit: local_light_limit(level),
+            local_columns,
         }
     }
 
@@ -47,5 +51,28 @@ impl ShadowAtlasLayout {
             origin: [index * side, 0],
             side,
         })
+    }
+    pub(crate) fn point_slot(self, light: u32, face: u32) -> Option<ShadowSlot> {
+        if light >= self.local_limit || face >= 6 {
+            return None;
+        }
+        let index = light * 6 + face;
+        let top = self.side / self.sun_slots;
+        let side = self.side / self.local_columns;
+        (side > 0).then_some(ShadowSlot {
+            origin: [
+                (index % self.local_columns) * side,
+                top + (index / self.local_columns) * side,
+            ],
+            side,
+        })
+    }
+}
+
+pub(crate) fn local_light_limit(level: RenderLevel) -> u32 {
+    match level {
+        RenderLevel::Full => 8,
+        RenderLevel::Standard => 4,
+        RenderLevel::Basic => 0,
     }
 }

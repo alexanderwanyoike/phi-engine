@@ -127,6 +127,7 @@ mod tests {
     }
 }
 
+mod point_shadow;
 mod shadow_atlas_layout;
 mod sun_projection;
 mod sun_shadow_pass;

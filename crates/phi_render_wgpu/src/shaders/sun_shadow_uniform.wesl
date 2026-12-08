@@ -10,6 +10,23 @@ struct CascadeUniform {
 
 const MAX_CASCADES: u32 = 4u;
 
+const MAX_POINT_SHADOWS: u32 = 8u;
+
+struct PointFaceUniform {
+    clip_from_world: mat4x4<f32>,
+    atlas_origin: vec2<f32>,
+    slot_side: f32,
+    padding: f32,
+};
+
+struct PointShadowUniform {
+    light_index: u32,
+    depth_bias: f32,
+    normal_bias: f32,
+    padding: f32,
+    faces: array<PointFaceUniform, 6>,
+};
+
 struct SunShadowUniform {
     camera_depth: vec4<f32>,
     inverse_atlas_size: f32,
@@ -17,4 +34,6 @@ struct SunShadowUniform {
     quality: u32,
     cascade_count: u32,
     cascades: array<CascadeUniform, MAX_CASCADES>,
+    point_count: vec4<u32>,
+    points: array<PointShadowUniform, MAX_POINT_SHADOWS>,
 };

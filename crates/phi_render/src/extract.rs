@@ -71,6 +71,9 @@ fn point_lights(world: &World) -> Vec<PointLightDesc> {
                 color: light.color,
                 intensity: light.intensity,
                 radius: light.radius,
+                shadows: light.shadows,
+                shadow_depth_bias: light.shadow_depth_bias,
+                shadow_normal_bias: light.shadow_normal_bias,
             })
         })
         .collect()
