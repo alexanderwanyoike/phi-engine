@@ -1,8 +1,11 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use phi_core::{Entity, PauseReason, Time, World};
 use phi_input::InputState;
-use phi_scene::{load_scene_into_world, propagate_transforms, SceneDocument};
+use phi_scene::{
+    despawn_tree, load_scene_into_world, propagate_transforms, set_parent, Children, KeepTransform,
+    SceneDocument,
+};
 use phi_ui::{UiEvents, UiTree, UiViewport};
 
 use crate::bridge::{
@@ -48,8 +51,20 @@ impl ScriptSession {
 
     /// Removes what the scripts of this session made in the world.
     pub fn stop(self, world: &mut World) {
+        let spawned: HashSet<_> = self.script_spawned.iter().copied().collect();
+        for &entity in &self.script_spawned {
+            let children = world
+                .get_component::<Children>(entity)
+                .map_or_else(Vec::new, |children| children.as_slice().to_vec());
+            for child in children {
+                if world.is_alive(child) && !spawned.contains(&child) {
+                    set_parent(world, child, None, KeepTransform::Local)
+                        .expect("a live entity can become a root");
+                }
+            }
+        }
         for entity in self.script_spawned {
-            world.despawn(entity);
+            despawn_tree(world, entity);
         }
         if let Some(tree) = world.get_resource_mut::<UiTree>() {
             self.ui.remove_all(tree);

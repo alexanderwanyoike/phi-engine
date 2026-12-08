@@ -542,10 +542,11 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   /** Removes the entities that another tool removed from the world. */
   private removeMissingEntities(liveIds: Set<number>): void {
-    const missing = new Set(
-      [...this.entities.values()].filter((entity) => entity.id > 0 && !liveIds.has(entity.id)),
-    );
-    this.destroyEntities(missing);
+    const missing = new Set<Entity>();
+    for (const entity of this.entities.values()) {
+      if (entity.id > 0 && !liveIds.has(entity.id)) missing.add(entity);
+    }
+    if (missing.size) this.destroyEntities(missing);
   }
 
   private endScene(): void {
