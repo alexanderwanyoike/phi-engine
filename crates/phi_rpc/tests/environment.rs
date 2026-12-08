@@ -68,3 +68,30 @@ fn the_state_of_the_engine_has_the_environment() {
         serde_json::to_value(Environment::default()).unwrap()
     );
 }
+
+#[test]
+fn the_environment_method_changes_and_preserves_sky_light_settings() {
+    let (mut app, mut rpc) = game();
+    rpc.dispatch(
+        &mut app,
+        "render.environment",
+        json!({
+            "sky_light_intensity": 0.8, "sky_light_rotation": 1.0
+        }),
+    )
+    .unwrap();
+    rpc.dispatch(
+        &mut app,
+        "render.environment",
+        json!({"sky_light_intensity": 1.2}),
+    )
+    .unwrap();
+    let state = rpc.dispatch(&mut app, "engine.state", json!({})).unwrap();
+    assert_eq!(
+        state["environment"]["sky_light_intensity"]
+            .as_f64()
+            .unwrap() as f32,
+        1.2
+    );
+    assert_eq!(state["environment"]["sky_light_rotation"], 1.0);
+}

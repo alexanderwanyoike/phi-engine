@@ -225,3 +225,18 @@ fn a_version_2_scene_removes_the_enabled_grid() {
 fn a_version_2_scene_removes_the_disabled_grid() {
     assert_legacy_grid_is_removed(false);
 }
+
+#[test]
+fn sky_light_fields_round_trip_and_old_scenes_keep_their_look() {
+    let old: SceneDocument = serde_json::from_str(r#"{"version":11}"#).unwrap();
+    let old = serde_json::to_value(old).unwrap();
+    assert_eq!(old["environment"]["sky_light_intensity"], 0.0);
+    assert_eq!(old["environment"]["sky_light_rotation"], 0.0);
+    let scene: SceneDocument = serde_json::from_str(
+        r#"{"version":12,"environment":{"sky_light_intensity":2.0,"sky_light_rotation":1.5}}"#,
+    )
+    .unwrap();
+    let saved = serde_json::to_value(scene).unwrap();
+    assert_eq!(saved["environment"]["sky_light_intensity"], 2.0);
+    assert_eq!(saved["environment"]["sky_light_rotation"], 1.5);
+}
