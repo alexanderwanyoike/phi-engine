@@ -58,3 +58,25 @@ test('a key press starts the lock and hidden mode releases it', async ({ page })
   await expect.poll(() => page.evaluate(() => document.pointerLockElement?.id)).toBeUndefined();
   await expect(canvas).toHaveCSS('cursor', 'none');
 });
+
+test('a modal menu frees the pointer and its close key restores the lock', async ({ page }) => {
+  await page.goto('/mouse-look.html');
+  await page.waitForFunction(() => window.mouseLook !== undefined);
+  await page.evaluate(() => window.mouseLook.stepFixed({ actions: { ui_accept: true } }));
+  await expect.poll(() => cursorState(page)).toBe(1);
+  await page.locator('canvas').click();
+  await expect.poll(() => cursorState(page)).toBe(2);
+
+  await page.evaluate(() => window.mouseLook.stepFixed({ actions: { ui_down: true } }));
+  await expect.poll(() => cursorState(page)).toBe(0);
+  await expect.poll(() => page.evaluate(() => document.pointerLockElement?.id)).toBeUndefined();
+  await expect
+    .poll(() => page.evaluate(async () => (await window.mouseLook.state()).texts))
+    .toContain('Close');
+
+  await page.keyboard.down('Enter');
+  await page.evaluate(() => window.mouseLook.stepFixed({}));
+  await page.keyboard.up('Enter');
+  await expect.poll(() => cursorState(page)).toBe(2);
+  expect(await page.evaluate(() => document.pointerLockElement?.id)).toBe('game');
+});
