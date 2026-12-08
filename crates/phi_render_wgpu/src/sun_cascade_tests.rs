@@ -47,3 +47,25 @@ fn the_sun_projection_stays_on_its_texels_when_the_camera_moves() {
     assert!((shift.x - 2.0 / 1024.0).abs() < 0.000001);
     assert_eq!(shift.y, 0.0);
 }
+
+#[test]
+fn the_smallest_full_slot_contains_the_frustum_after_snapping() {
+    let mut frame = FrameDesc::extract(&World::new());
+    frame.sun.direction = Vec3::new(0.49026124, -0.87157554, 0.0);
+    let camera = &mut frame.camera_3d;
+    camera.position = Vec3::new(0.87157554, 0.49026124, 0.0) * 0.35;
+    camera.target = camera.position + Vec3::NEG_Z;
+    camera.up = Vec3::Y;
+    camera.fov_y_degrees = 60.0;
+    let aspect = 16.0 / 9.0;
+    let half_height = 10.0 * 30.0_f32.to_radians().tan();
+    let far_corner = camera.position + Vec3::new(half_height * aspect, half_height, -10.0);
+
+    let projection = SunProjection::fit(&frame, aspect, 0.1..10.0, 64).unwrap();
+    let clip = projection.clip_from_world.project_point3(far_corner);
+
+    assert!(
+        clip.x.abs().max(clip.y.abs()) <= 1.0,
+        "snapping clipped the far corner: {clip:?}"
+    );
+}
