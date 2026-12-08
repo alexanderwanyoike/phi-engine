@@ -5,4 +5,21 @@ import { RetryTree } from './RetryTree';
 import { ObserveMissing } from './ObserveMissing';
 import { SpawnUnderOwner } from './SpawnUnderOwner';
 
-registerComponents({ BuildTree, RejectParent, RetryTree, ObserveMissing, SpawnUnderOwner });
+import { ReparentAndRetry } from './ReparentAndRetry';
+import { SpawnDetach } from './SpawnDetach';
+import { RejectAndDestroy } from './RejectAndDestroy';
+import { RejectSibling } from './RejectSibling';
+import { SpawnOwnTree } from './SpawnOwnTree';
+
+registerComponents({
+  BuildTree,
+  RejectParent,
+  RetryTree,
+  ObserveMissing,
+  SpawnUnderOwner,
+  ReparentAndRetry,
+  SpawnDetach,
+  RejectAndDestroy,
+  RejectSibling,
+  SpawnOwnTree,
+});
