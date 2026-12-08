@@ -9,7 +9,7 @@ const fixture = join(
   '../../crates/phi_engine/tests/fixtures/physics_character',
 );
 
-async function runCharacter(page: Page, basic: boolean, component: string, steps = 1) {
+async function runCharacter(page: Page, basic: boolean, component: string, secondStep = false) {
   const manifestText = await readFile(join(fixture, 'phi.toml'), 'utf8');
   const sceneText = (await readFile(join(fixture, 'scenes/main.scn'), 'utf8')).replace(
     'CharacterProbe',
@@ -23,19 +23,20 @@ async function runCharacter(page: Page, basic: boolean, component: string, steps
   await openTestPage(page, { hooks: true, basic });
   await page.addScriptTag({ content: scripts });
   return page.evaluate(
-    async ({ manifest, scene, count }) => {
+    async ({ manifest, scene, second }) => {
       const game = await window.phi.steppedGame({
         manifest,
         scenes: { 'scenes/main.scn': scene },
       });
       try {
-        for (let step = 0; step < count; step += 1) await game.stepFixed({});
+        await game.stepFixed({});
+        if (second) await game.stepFixed({});
         return await game.state();
       } finally {
         game.stop();
       }
     },
-    { manifest: manifestText, scene: sceneText, count: steps },
+    { manifest: manifestText, scene: sceneText, second: secondStep },
   );
 }
 
@@ -56,7 +57,7 @@ for (const basic of [false, true]) {
     expect(corner.positions.Results[0]).toBe(1);
   });
   test(`new character joins physics on ${level}`, async ({ page }) => {
-    const state = await runCharacter(page, basic, 'NewCharacterProbe', 2);
+    const state = await runCharacter(page, basic, 'NewCharacterProbe', true);
     expect(state.positions['New character'][1]).toBeCloseTo(0.51, 1);
   });
 }
