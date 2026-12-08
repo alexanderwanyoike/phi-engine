@@ -53,6 +53,7 @@ impl PhysicsWorld3D {
             {
                 let rigid_body = &mut self.rapier.bodies[body.handle];
                 if rigid_body.is_dynamic() {
+                    rigid_body.recompute_mass_properties_from_colliders(&self.rapier.colliders);
                     rigid_body.apply_impulse(rapier_math::vector(command.impulse), true);
                 }
             }
