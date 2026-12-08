@@ -70,7 +70,7 @@ fn screenshot_gpu() -> Option<HeadlessGpu> {
             .expect("Windows screenshot tests need the DX12 WARP adapter");
         assert_eq!(adapter.get_info().device_type, wgpu::DeviceType::Cpu);
         assert_eq!(adapter.get_info().backend, wgpu::Backend::Dx12);
-        HeadlessGpu { instance, adapter }
+        HeadlessGpu::new(instance, adapter)
     } else {
         let primary = if cfg!(target_os = "macos") {
             wgpu::Backends::METAL
