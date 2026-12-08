@@ -1,13 +1,11 @@
 import type { Color } from '../math/Color';
+import { checkShadowBias } from './checkShadowBias';
 
-export interface SpotLightOptions {
-  color: Color;
-  intensity: number;
-  range: number;
-  innerAngle: number;
-  outerAngle: number;
-  shadows?: boolean;
-}
+export type SpotLightOptions = Pick<
+  SpotLight,
+  'color' | 'intensity' | 'range' | 'innerAngle' | 'outerAngle'
+> &
+  Partial<Pick<SpotLight, 'shadows' | 'shadowDepthBias' | 'shadowNormalBias'>>;
 
 function checkAngle(call: string, value: number, min: number, max: number): void {
   if (!Number.isFinite(value) || value < min || value > max) {
@@ -32,6 +30,10 @@ export class SpotLight {
 
   public shadows: boolean;
 
+  private depthBias = 0.02;
+
+  private normalBias = 1.8;
+
   constructor(options: SpotLightOptions) {
     this.color = options.color.clone();
     this.intensity = options.intensity;
@@ -46,6 +48,8 @@ export class SpotLight {
     this.inner = options.innerAngle;
     this.outer = options.outerAngle;
     this.shadows = options.shadows ?? false;
+    this.shadowDepthBias = options.shadowDepthBias ?? this.depthBias;
+    this.shadowNormalBias = options.shadowNormalBias ?? this.normalBias;
   }
 
   get innerAngle(): number {
@@ -64,5 +68,23 @@ export class SpotLight {
   set outerAngle(value: number) {
     checkAngle('SpotLight.outerAngle', value, this.inner, Math.PI / 2);
     this.outer = value;
+  }
+
+  get shadowDepthBias(): number {
+    return this.depthBias;
+  }
+
+  set shadowDepthBias(value: number) {
+    checkShadowBias('SpotLight.shadowDepthBias', value, 0.02);
+    this.depthBias = value;
+  }
+
+  get shadowNormalBias(): number {
+    return this.normalBias;
+  }
+
+  set shadowNormalBias(value: number) {
+    checkShadowBias('SpotLight.shadowNormalBias', value, 1.8);
+    this.normalBias = value;
   }
 }

@@ -79,6 +79,8 @@ interface WireEntity {
     inner_angle: number;
     outer_angle: number;
     shadows: boolean;
+    shadow_depth_bias: number;
+    shadow_normal_bias: number;
   };
   scripts?: { component: string; props: Record<string, unknown> }[];
 }
@@ -170,6 +172,8 @@ function serializeEntity(e: Entity): Record<string, unknown> {
       inner_angle: e.spotLight.innerAngle,
       outer_angle: e.spotLight.outerAngle,
       shadows: e.spotLight.shadows,
+      shadow_depth_bias: e.spotLight.shadowDepthBias,
+      shadow_normal_bias: e.spotLight.shadowNormalBias,
     };
   }
   return data;
@@ -448,6 +452,8 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
         inner_angle: innerAngle,
         outer_angle: outerAngle,
         shadows,
+        shadow_depth_bias: shadowDepthBias,
+        shadow_normal_bias: shadowNormalBias,
       } = we.spot_light;
       entity.spotLight = new SpotLight({
         color: new Color(color[0], color[1], color[2], color[3]),
@@ -457,6 +463,8 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
         innerAngle: Math.min(innerAngle, Math.PI / 2),
         outerAngle: Math.min(outerAngle, Math.PI / 2),
         shadows,
+        shadowDepthBias,
+        shadowNormalBias,
       });
     }
     // Store the values from Rust now, because component properties can change them.

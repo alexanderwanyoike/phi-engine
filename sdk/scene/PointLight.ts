@@ -1,10 +1,6 @@
 import { Color } from '../math/Color';
 
-function checkBias(call: string, value: number, example: number): void {
-  if (!Number.isFinite(value) || !Number.isFinite(Math.fround(value))) {
-    throw new RangeError(`${call} needs a finite number, such as ${example}. It got ${value}.`);
-  }
-}
+import { checkShadowBias } from './checkShadowBias';
 
 export class PointLight {
   public color: Color;
@@ -30,7 +26,7 @@ export class PointLight {
   }
 
   set shadowDepthBias(value: number) {
-    checkBias('PointLight.shadowDepthBias', value, 0.08);
+    checkShadowBias('PointLight.shadowDepthBias', value, 0.08);
     this.depthBias = value;
   }
 
@@ -39,7 +35,7 @@ export class PointLight {
   }
 
   set shadowNormalBias(value: number) {
-    checkBias('PointLight.shadowNormalBias', value, 0.6);
+    checkShadowBias('PointLight.shadowNormalBias', value, 0.6);
     this.normalBias = value;
   }
 }

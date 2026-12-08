@@ -83,6 +83,8 @@ pub struct WireSpotLight {
     pub inner_angle: f32,
     pub outer_angle: f32,
     pub shadows: bool,
+    pub shadow_depth_bias: f32,
+    pub shadow_normal_bias: f32,
 }
 
 impl From<&SpotLight> for WireSpotLight {
@@ -95,6 +97,8 @@ impl From<&SpotLight> for WireSpotLight {
             inner_angle: light.inner_angle,
             outer_angle: light.outer_angle,
             shadows: light.shadows,
+            shadow_depth_bias: light.shadow_depth_bias,
+            shadow_normal_bias: light.shadow_normal_bias,
         }
     }
 }
@@ -113,8 +117,8 @@ impl From<WireSpotLight> for SpotLight {
             inner_angle: light.inner_angle,
             outer_angle: light.outer_angle,
             shadows: light.shadows,
-            shadow_depth_bias: 0.02,
-            shadow_normal_bias: 1.8,
+            shadow_depth_bias: light.shadow_depth_bias,
+            shadow_normal_bias: light.shadow_normal_bias,
         }
     }
 }
