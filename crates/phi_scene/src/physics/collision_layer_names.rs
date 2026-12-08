@@ -46,3 +46,23 @@ fn valid_names<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<String>
     }
     Ok(names)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::CollisionLayerNames;
+
+    #[test]
+    fn the_constructor_checks_programmatic_layer_names() {
+        for invalid in [
+            vec![],
+            vec!["".to_owned()],
+            vec!["world".to_owned(), "world".to_owned()],
+            (0..33).map(|index| index.to_string()).collect(),
+        ] {
+            assert!(CollisionLayerNames::new(invalid).is_err());
+        }
+        let names = CollisionLayerNames::new(vec!["world".to_owned(), "props".to_owned()]).unwrap();
+        assert_eq!(names.names(), &["world", "props"]);
+        assert_eq!(names.bit("props"), Some(2));
+    }
+}
