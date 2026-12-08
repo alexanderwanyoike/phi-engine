@@ -165,7 +165,7 @@ impl ScriptSession {
             }
         };
         if phase != ScriptPhase::EndScene {
-            self.transforms.accept(transforms, self.last_accepted_id);
+            self.transforms.accept(world, transforms);
             self.last_accepted_id = self.next_world_js_id - 1;
         }
         Ok(apply_runtime_commands(

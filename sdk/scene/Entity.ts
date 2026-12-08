@@ -17,6 +17,10 @@ import { Transform3D } from './Transform3D';
 import type { WorldTransform2D } from './WorldTransform2D';
 import type { WorldTransform3D } from './WorldTransform3D';
 
+function isEngineCoordinate(value: number): boolean {
+  return Number.isFinite(value) && Number.isFinite(Math.fround(value));
+}
+
 /**
  * Live scene entity holding spatial transforms, visual/light components,
  * and attached TypeScript `Component` behaviors.
@@ -117,8 +121,9 @@ export class Entity {
   /** Moves the entity after the phase. The local transform changes in the next phase. */
   setWorldPosition2d(position: Vector2): void {
     if (!this.hasTransform2d) throw new Error(`Entity "${this.name}" has no 2D transform.`);
-    const { x, y } = position;
-    if (!Number.isFinite(Math.fround(x)) || !Number.isFinite(Math.fround(y))) {
+    const x = position?.x;
+    const y = position?.y;
+    if (!isEngineCoordinate(x) || !isEngineCoordinate(y)) {
       throw new RangeError(
         `setWorldPosition2d needs finite engine coordinates, such as new Vector2(1, 2). It got (${x}, ${y}).`,
       );
@@ -129,8 +134,10 @@ export class Entity {
   /** Moves the entity after the phase. The local transform changes in the next phase. */
   setWorldPosition3d(position: Vector3): void {
     if (!this.hasTransform3d) throw new Error(`Entity "${this.name}" has no 3D transform.`);
-    const { x, y, z } = position;
-    if (![x, y, z].every((value) => Number.isFinite(Math.fround(value)))) {
+    const x = position?.x;
+    const y = position?.y;
+    const z = position?.z;
+    if (![x, y, z].every(isEngineCoordinate)) {
       throw new RangeError(
         `setWorldPosition3d needs finite engine coordinates, such as new Vector3(1, 2, 3). It got (${x}, ${y}, ${z}).`,
       );

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use phi_audio::{PlaySoundEvent, SoundEffect};
 use phi_core::{
@@ -365,6 +365,7 @@ pub fn apply_runtime_commands(
     cmds: Vec<RuntimeCommand>,
 ) -> Vec<CommandError> {
     let mut errors = Vec::new();
+    let mut despawned_ids = HashSet::new();
     for cmd in cmds {
         match cmd {
             RuntimeCommand::Spawn {
@@ -427,6 +428,7 @@ pub fn apply_runtime_commands(
                     for removed in descendants(world, entity).into_iter().chain([entity]) {
                         if let Some(removed_id) = world_to_js.remove(&removed) {
                             js_to_world.remove(&removed_id);
+                            despawned_ids.insert(removed_id);
                         }
                     }
                     despawn_tree(world, entity);
@@ -445,6 +447,9 @@ pub fn apply_runtime_commands(
                         continue;
                     }
                 };
+                if despawned_ids.contains(&id) {
+                    continue;
+                }
                 let Some(&entity) = js_to_world.get(&id) else {
                     errors.push(CommandError::UnknownTransformEntity(id));
                     continue;
@@ -454,7 +459,7 @@ pub fn apply_runtime_commands(
                     position,
                 };
                 match apply_scene_command(world, command) {
-                    Ok(_) => transforms.moved(id, position),
+                    Ok(_) => transforms.moved(world, entity, id, position),
                     Err(error) => errors.push(error.into()),
                 }
             }

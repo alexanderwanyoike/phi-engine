@@ -71,10 +71,6 @@ impl WireTransforms {
                 .and_then(|_| read_world_3d(world.get_component::<GlobalTransform3D>(entity)?)),
         }
     }
-
-    pub(crate) fn is_empty(self) -> bool {
-        self.transform2d.is_none() && self.transform3d.is_none()
-    }
 }
 
 #[derive(Debug, Serialize)]
