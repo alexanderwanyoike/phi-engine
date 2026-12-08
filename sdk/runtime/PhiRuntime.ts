@@ -742,6 +742,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
       }
       return false;
     });
+    // A refused request for a live entity must reach Rust so it can return the actual parent.
     this.pendingTreeCommands = this.pendingTreeCommands.filter(
       (command) =>
         !ids.has(command.id) &&

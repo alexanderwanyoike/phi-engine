@@ -73,7 +73,7 @@ export class RoomBuilder extends Component {
 }
 ```
 
-`PrefabSpawnOptions` accepts `name`, `tag`, `parent`, `transform2d` and `transform3d`. The transform options replace only the given fields on the root and are local to the parent. A new child gets its world transform from Rust in the next phase. Each instance has its own component properties.
+`PrefabSpawnOptions` accepts `name`, `tag`, `parent`, `transform2d` and `transform3d`. The transform options replace only the given fields on the root and are local to the parent. Invalid transform values throw an error before the runtime makes the instance. A new child gets its world transform from Rust in the next phase. Each instance has its own component properties.
 
 Run `phi types` after adding or removing a prefab file. The generated `PrefabPath` type accepts only prefab paths in the project. An unknown path from runtime data throws an error at the call.
 
