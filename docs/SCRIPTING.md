@@ -461,7 +461,17 @@ export class Lamp extends Component {
 }
 ```
 
-A component can also read and change `this.spotLight`. The `shadows` field defaults to false; shadows arrive in a later card.
+A component can also read and change `this.spotLight`. On Full and Standard, set `shadows` to true to cast shadows. It defaults to false.
+
+```ts
+if (this.spotLight) {
+  this.spotLight.shadows = true;
+  this.spotLight.shadowDepthBias = 0.02;
+  this.spotLight.shadowNormalBias = 1.8;
+}
+```
+
+The bias setters reject non-finite values at the call. The bias fields are also optional in the spot light of a scene spawn.
 
 ## Point light shadows
 
