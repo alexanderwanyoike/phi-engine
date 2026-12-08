@@ -150,22 +150,14 @@ fn rust_reparenting_changes_world_reads_even_when_the_script_link_stays_fixed() 
     set_parent(&mut app.world, child, None, KeepTransform::World).unwrap();
     app.tick(0.0);
     assert_eq!(
-        app.world
-            .get_component::<Transform2D>(reader)
-            .unwrap()
-            .position
-            .x,
+        app.world.get_component::<Transform2D>(reader).unwrap().z,
         7.0
     );
 
     set_parent(&mut app.world, child, Some(parent), KeepTransform::Local).unwrap();
     app.tick(0.0);
     assert_eq!(
-        app.world
-            .get_component::<Transform2D>(reader)
-            .unwrap()
-            .position
-            .x,
+        app.world.get_component::<Transform2D>(reader).unwrap().z,
         27.0
     );
 }
