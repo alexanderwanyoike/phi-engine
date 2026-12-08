@@ -9,7 +9,7 @@ playing.stop();
 Audio.play('assets/images/hero.png');
 // @ts-expect-error The old names are not asset paths.
 Audio.play('jump');
-// @ts-expect-error PlayingSound does not expose device-dependent playback state.
-playing.isPlaying;
-// @ts-expect-error The audio service does not expose its engine attachment to game code.
-Audio.attach(null);
+type HasPlaybackState = 'isPlaying' extends keyof PlayingSound ? true : false;
+type HasAttach = 'attach' extends keyof typeof Audio ? true : false;
+export const hasPlaybackState: HasPlaybackState = false;
+export const hasAttach: HasAttach = false;
