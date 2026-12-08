@@ -2,6 +2,7 @@ use phi_asset::Handle;
 
 use crate::Sound;
 
+/// Assign a new ID to each playback. A stop for that ID in the same frame cancels it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SoundId(u64);
 
