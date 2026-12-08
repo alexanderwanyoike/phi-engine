@@ -7,6 +7,8 @@ export default defineConfig({
   globalSetup: './serve.ts',
   forbidOnly: Boolean(process.env.CI),
   reporter: 'list',
+  // Each software renderer uses the CPU cores of the hosted runner.
+  workers: process.env.CI ? 1 : undefined,
   timeout: 60_000,
   use: {
     ...devices['Desktop Chrome'],
