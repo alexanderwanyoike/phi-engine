@@ -15,6 +15,7 @@ use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
 use crate::capture_renderer::{CaptureError, CaptureRenderer};
+use crate::graphics_status::GraphicsStatus;
 use crate::project_folder::ProjectFolder;
 
 #[derive(Deserialize)]
@@ -312,7 +313,9 @@ impl RpcDispatcher {
                 let patch: GraphicsPatch = parse_settings_patch(params, "graphics")?;
                 let settings = app.world.resource_or_default::<GraphicsSettings>();
                 patch.apply(settings);
-                serde_json::to_value(*settings).map_err(|error| error.to_string())
+                let settings = *settings;
+                serde_json::to_value(GraphicsStatus::new(&app.world, settings))
+                    .map_err(|error| error.to_string())
             }
             "render.graphics" => {
                 if !object_params(params)
@@ -326,7 +329,8 @@ impl RpcDispatcher {
                     .get_resource::<GraphicsSettings>()
                     .copied()
                     .unwrap_or_default();
-                serde_json::to_value(settings).map_err(|error| error.to_string())
+                serde_json::to_value(GraphicsStatus::new(&app.world, settings))
+                    .map_err(|error| error.to_string())
             }
             "render.level" => {
                 let args: RenderLevelArgs = serde_json::from_value(object_params(params))
