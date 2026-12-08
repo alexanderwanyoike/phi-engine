@@ -91,10 +91,10 @@ impl TransformUpdate {
         }
     }
 
-    pub(crate) fn use_local(id: i64) -> Self {
+    pub(crate) fn use_local(id: i64, transforms: WireTransforms) -> Self {
         Self {
             id,
-            transforms: WireTransforms::default(),
+            transforms,
             use_local: Some(true),
         }
     }
@@ -208,6 +208,11 @@ fn collapsed_rotation(right: Vec3, up: Vec3, forward: Vec3) -> Quat {
         axes[(index + 2) % 3] = normal;
         let [right, up, forward] = axes;
         return Quat::from_mat3(&Mat3::from_cols(right, up, forward));
+    }
+    for (axis, direction) in [(Vec3::X, right), (Vec3::Y, up), (Vec3::Z, forward)] {
+        if direction != Vec3::ZERO {
+            return Quat::from_rotation_arc(axis, direction);
+        }
     }
     Quat::IDENTITY
 }

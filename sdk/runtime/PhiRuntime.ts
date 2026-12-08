@@ -373,7 +373,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
   private syncPhaseTransforms(payload: StepInputWire): void {
     for (const update of payload.world_transforms) {
       const entity = this.entities.get(update.id);
-      if (entity) setWorldTransforms(entity, update, !update.use_local);
+      if (entity) setWorldTransforms(entity, update, !update.use_local || entity.parent !== null);
     }
     for (const update of payload.local_transforms) {
       const entity = this.entities.get(update.id);
@@ -545,7 +545,17 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     }
     this.addNewEntities(payload.new_entities);
     this.syncPhaseTransforms(payload);
-    this.removeMissingEntities(new Set(payload.live_ids));
+    try {
+      this.removeMissingEntities(new Set(payload.live_ids));
+    } finally {
+      // A removed parent's onDestroy still reads the snapshot until the runtime unlinks the child.
+      for (const update of payload.world_transforms) {
+        if (update.use_local) {
+          const entity = this.entities.get(update.id);
+          if (entity) setWorldTransforms(entity, {}, false);
+        }
+      }
+    }
 
     // 1. Run onStart() for all newly attached components
     for (const ent of Array.from(this.entities.values())) {

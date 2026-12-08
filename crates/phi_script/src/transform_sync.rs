@@ -9,7 +9,7 @@ use crate::wire_transforms::{TransformUpdate, WireTransforms};
 pub(crate) struct TransformSync {
     accepted_world: HashMap<i64, WireTransforms>,
     pending_local: BTreeMap<i64, WireTransforms>,
-    script_parents: HashMap<i64, Entity>,
+    script_parents: HashMap<i64, i64>,
     unaccepted_world: HashSet<i64>,
 }
 
@@ -18,7 +18,7 @@ pub(crate) struct PhaseTransforms {
     pub(crate) world_updates: Vec<TransformUpdate>,
     pub(crate) local_updates: Vec<TransformUpdate>,
     world_values: HashMap<i64, WireTransforms>,
-    new_parents: HashMap<i64, Entity>,
+    new_parents: HashMap<i64, i64>,
 }
 
 impl PhaseTransforms {
@@ -47,12 +47,14 @@ impl TransformSync {
             };
             world_values.insert(id, WireTransforms::world(world, entity));
             if id > last_accepted_id {
-                new_parents.insert(id, parent);
+                if let Some(&parent_id) = world_to_js.get(&parent) {
+                    new_parents.insert(id, parent_id);
+                }
             }
         }
         // External reparenting preserves the script link while its old parent is alive.
-        for (&id, &parent) in &self.script_parents {
-            if !world.is_alive(parent) {
+        for (&id, &parent_id) in &self.script_parents {
+            if !script_knows_parent(world, js_to_world, parent_id) {
                 continue;
             }
             if let Some(&entity) = js_to_world
@@ -85,7 +87,14 @@ impl TransformSync {
                         .is_some_and(|&entity| world.is_alive(entity))
             })
             .collect();
-        world_updates.extend(roots.into_iter().map(TransformUpdate::use_local));
+        world_updates.extend(roots.into_iter().map(|id| {
+            let latest = if self.script_parents.contains_key(&id) {
+                WireTransforms::world(world, js_to_world[&id])
+            } else {
+                WireTransforms::default()
+            };
+            TransformUpdate::use_local(id, latest)
+        }));
         world_updates.sort_unstable_by_key(|update| update.id);
 
         let local_updates = self
@@ -106,9 +115,16 @@ impl TransformSync {
         }
     }
 
-    pub(crate) fn accept(&mut self, world: &World, phase: PhaseTransforms) {
-        self.script_parents
-            .retain(|id, parent| world.is_alive(*parent) && phase.world_values.contains_key(id));
+    pub(crate) fn accept(
+        &mut self,
+        world: &World,
+        js_to_world: &HashMap<i64, Entity>,
+        phase: PhaseTransforms,
+    ) {
+        self.script_parents.retain(|id, &mut parent_id| {
+            phase.world_values.contains_key(id)
+                && script_knows_parent(world, js_to_world, parent_id)
+        });
         self.script_parents.extend(phase.new_parents);
         self.accepted_world = phase.world_values;
         self.unaccepted_world.clear();
@@ -140,6 +156,13 @@ impl TransformSync {
     }
 }
 
+fn script_knows_parent(world: &World, js_to_world: &HashMap<i64, Entity>, id: i64) -> bool {
+    // External deletion removes only the entities that Rust first supplied to the scripts.
+    js_to_world
+        .get(&id)
+        .is_some_and(|&entity| id < 0 || world.is_alive(entity))
+}
+
 #[cfg(test)]
 mod tests {
     use phi_scene::{propagate_transforms, set_parent, KeepTransform};
@@ -162,7 +185,7 @@ mod tests {
         let entities = HashMap::from([(1, root), (2, child), (3, sibling)]);
         let mut sync = TransformSync::default();
         propagate_transforms(&mut world);
-        sync.accept(&world, sync.prepare(&world, &ids, &entities, 0));
+        sync.accept(&world, &entities, sync.prepare(&world, &ids, &entities, 0));
 
         world.insert_component(child, Transform2D::from_xy(2.0, 0.0));
         propagate_transforms(&mut world);
@@ -196,7 +219,7 @@ mod tests {
             first.world_updates.is_empty(),
             "new children have their own data"
         );
-        sync.accept(&world, first);
+        sync.accept(&world, &entities, first);
         assert!(sync
             .prepare(&world, &ids, &entities, 2)
             .world_updates
@@ -212,7 +235,7 @@ mod tests {
             assert_eq!(update.id, 2);
             assert_eq!(update.transforms.transform2d.unwrap().x, 10.0);
         }
-        sync.accept(&world, sync.prepare(&world, &ids, &entities, 2));
+        sync.accept(&world, &entities, sync.prepare(&world, &ids, &entities, 2));
         assert!(sync
             .prepare(&world, &ids, &entities, 2)
             .world_updates
