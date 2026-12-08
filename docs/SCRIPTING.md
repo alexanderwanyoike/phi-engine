@@ -338,7 +338,7 @@ export class Turret extends Component {
 
 ### The Names of the Game
 
-`phi types` writes `phi-names.d.ts` in the project folder. The file holds the names that the game defines: the actions and axes of `phi.toml`, the engine actions (`pause` and the `ui_` actions), the scene files in the folder of the entry scene, and the prefab paths under `prefabs/`. It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
+`phi types` writes `phi-names.d.ts` in the project folder. The file holds the actions and axes of `phi.toml` and the engine actions (`pause` and the `ui_` actions). It also holds the scene paths in the folder of the entry scene and the prefab paths under `prefabs/`. It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
 
 ```ts
 // phi-names.d.ts, made by `phi types`
