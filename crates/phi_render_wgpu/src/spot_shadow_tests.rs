@@ -84,3 +84,16 @@ fn spot_slots_stay_after_all_reserved_point_faces() {
         assert!(layout.spot_slot(count).is_none());
     }
 }
+
+#[test]
+fn a_large_finite_normal_bias_keeps_the_shadow_projection_on_small_atlases() {
+    let mut light = light(Vec3::new(1.0, 2.0, 3.0));
+    light.shadow_normal_bias = 10.0;
+    for resolution in [25, 32] {
+        let projection = SpotProjection::fit(&light, resolution, ShadowQuality::High)
+            .expect("a finite bias must not disable the shadow");
+        assert!(projection.clip_from_world.is_finite());
+        assert!(projection.normal_offset_per_unit.is_finite());
+        assert!(projection.normal_offset_per_unit > 0.0);
+    }
+}
