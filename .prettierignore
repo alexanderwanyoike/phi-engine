@@ -19,3 +19,5 @@
 !/eslint.config.js
 !/tsconfig.json
 !/.prettierrc.json
+# The names file of the type tests keeps the form that `phi types` writes.
+/tests/sdk-types/phi-names.d.ts

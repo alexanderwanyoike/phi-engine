@@ -21,6 +21,8 @@ use phi_engine::script::{bundle_script, check_bundle, require_bun, BundleStyle, 
 use phi_engine::ui::BUNDLED_FONT_LICENSE;
 use phi_engine::{ProjectError, ProjectSources, MANIFEST_FILE};
 
+use crate::names_file_error::NamesFileError;
+
 use engine_files::EngineFiles;
 use engine_source::EngineSource;
 use file_list::FileList;
@@ -44,6 +46,7 @@ pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
     let project = ProjectSources::read_without_prefabs(&args.project)?;
     check_removed_size_limit(&project.manifest_text)?;
     require_sdk_package(&args.project)?;
+    NamesFileError::check(project.check_names_file(&args.project)?)?;
     let scripts_entry = args.project.join(&project.manifest.project.scripts_entry);
     let scripts = bundle_script(&scripts_entry, BundleStyle::Minified)?;
     check_bundle(&scripts)?;

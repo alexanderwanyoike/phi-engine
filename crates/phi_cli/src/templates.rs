@@ -4,6 +4,7 @@ use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use phi_engine::{ProjectSources, NAMES_FILE};
 use rust_embed::RustEmbed;
 use serde_json::Value;
 
@@ -18,6 +19,7 @@ pub const DEFAULT_TEMPLATE: &str = "2d";
 #[folder = "../../templates/"]
 #[exclude = "*/node_modules/*"]
 #[exclude = "*/.phi/*"]
+#[exclude = "*/phi-names.d.ts"]
 struct TemplateFiles;
 
 pub struct TemplateInfo {
@@ -74,7 +76,7 @@ pub fn create(target: &Path, template: &str) -> Result<(), NewProjectError> {
         return Err(NewProjectError::TargetNotEmpty(target.to_path_buf()));
     }
 
-    // An error in a template is found before the first write, so it leaves no files.
+    // Check the template metadata before the first write so a metadata error leaves no files.
     let prefix = format!("{template}/");
     let mut files = Vec::new();
     for path in TemplateFiles::iter() {
@@ -90,6 +92,10 @@ pub fn create(target: &Path, template: &str) -> Result<(), NewProjectError> {
     }
     for (path, content) in files {
         write_new_file(&path, &content)?;
+    }
+    let project = ProjectSources::read(target).map_err(NewProjectError::NamesFile)?;
+    if let Some(text) = project.names_text() {
+        write_new_file(&target.join(NAMES_FILE), text.as_bytes())?;
     }
     Ok(())
 }
@@ -204,6 +210,14 @@ mod tests {
     fn the_default_template_is_in_the_binary() {
         let templates = list().expect("valid templates");
         assert!(templates.iter().any(|info| info.name == DEFAULT_TEMPLATE));
+    }
+
+    #[test]
+    fn the_binary_has_no_generated_names_files() {
+        for template in template_names() {
+            let path = format!("{template}/{}", phi_engine::NAMES_FILE);
+            assert!(TemplateFiles::get(&path).is_none(), "{path} is embedded");
+        }
     }
 
     /// `phi build --web` stops without `screenshot.webp`, so a new project needs one from its
