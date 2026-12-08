@@ -4,11 +4,21 @@ import { FilledEngineData } from './FilledEngineData';
 
 export class EngineDataProbe extends Component {
   override onStart(): void {
-    if (this.get(Sprite2D) || this.get(Mesh3D) || this.get(PointLight) || this.get(SpotLight)) {
+    if (
+      this.get(Sprite2D) !== null ||
+      this.get(Mesh3D) !== null ||
+      this.get(PointLight) !== null ||
+      this.get(SpotLight) !== null
+    ) {
       throw new Error('The component must report absent engine data.');
     }
     const empty = this.entity;
-    if (empty.get(Sprite2D) || empty.get(Mesh3D) || empty.get(PointLight) || empty.get(SpotLight)) {
+    if (
+      empty.get(Sprite2D) !== null ||
+      empty.get(Mesh3D) !== null ||
+      empty.get(PointLight) !== null ||
+      empty.get(SpotLight) !== null
+    ) {
       throw new Error('The entity must report absent engine data.');
     }
     this.scene.spawn({
