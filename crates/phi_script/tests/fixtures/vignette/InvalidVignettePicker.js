@@ -22,6 +22,13 @@ export class InvalidVignettePicker extends Component {
       }
       throw new Error(`PostProcess.set accepted ${description}`);
     }
-    PostProcess.set({ vignette: 0.6 });
+    let reads = 0;
+    PostProcess.set({
+      get vignette() {
+        reads += 1;
+        return reads === 1 ? 0.6 : -1;
+      },
+    });
+    if (reads !== 1) throw new Error("PostProcess.set read the vignette again");
   }
 }
