@@ -156,7 +156,7 @@ fn a_child_sprite_preserves_z_and_follows_the_shortest_blended_parent_rotation()
     use phi_core::{Transform2D, Vec2};
     use phi_scene::{
         set_parent, world_transform_2d, GlobalTransform2D, InterpolatedPose2D, KeepTransform,
-        ScenePlugin, Sprite2D,
+        PhysicsInterpolationEnabled, ScenePlugin, Sprite2D,
     };
 
     let mut app = App::new();
@@ -192,4 +192,18 @@ fn a_child_sprite_preserves_z_and_follows_the_shortest_blended_parent_rotation()
         1e-5
     ));
     assert_eq!(physics.z, 7.0);
+
+    app.world
+        .insert_resource(PhysicsInterpolationEnabled(false));
+    app.tick(0.0);
+    let cached = &app.world.get_resource::<FrameDesc>().unwrap().sprites[0].transform;
+    let fresh = FrameDesc::extract(&app.world);
+    assert!(cached
+        .position
+        .abs_diff_eq(physics.affine.translation, 1e-5));
+    assert!(fresh.sprites[0]
+        .transform
+        .position
+        .abs_diff_eq(physics.affine.translation, 1e-5));
+    assert_eq!(cached.z, 7.0);
 }
