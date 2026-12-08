@@ -65,8 +65,8 @@ fn collision_requires_both_masks_to_allow_the_other_layer() {
         .expect("manifest and scene use configured layers")
         .build_app(true)
         .unwrap();
-    let layers = &app.world.get_resource::<CollisionLayerNames>().unwrap().0;
-    assert_eq!(layers, &["world", "props"]);
+    let layers = app.world.get_resource::<CollisionLayerNames>().unwrap();
+    assert_eq!(layers.names(), &["world", "props"]);
     app.step_frames(180, 1.0 / 60.0);
     assert!(height(&app, "Passing box") < -2.0);
     assert!((height(&app, "Resting box") - 0.5).abs() < 0.02);
@@ -90,7 +90,7 @@ fn a_project_accepts_all_32_collision_layer_bits() {
     let layers = &project.manifest.physics.layers;
     assert_eq!(layers.bit("layer0"), Some(1));
     assert_eq!(layers.bit("layer31"), Some(1 << 31));
-    assert_eq!(layers.bits(&layers.0), Ok(u32::MAX));
+    assert_eq!(layers.bits(layers.names()), Ok(u32::MAX));
 }
 
 #[test]

@@ -11,11 +11,12 @@ fn app() -> App {
     let mut app = App::new();
     app.insert_resource(PhysicsSettings {
         gravity: Vec3::ZERO,
-        layers: CollisionLayerNames(
+        layers: CollisionLayerNames::new(
             ["world", "player", "trigger", "props"]
                 .map(str::to_owned)
                 .to_vec(),
-        ),
+        )
+        .unwrap(),
     });
     app.add_plugin(Physics3DPlugin);
     app

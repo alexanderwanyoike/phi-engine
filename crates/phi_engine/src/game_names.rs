@@ -37,7 +37,14 @@ impl GameNames {
                 .collect(),
             axes: input.axes.keys().cloned().collect(),
             scenes: sources.scenes.keys().cloned().collect(),
-            layers: sources.manifest.physics.layers.0.iter().cloned().collect(),
+            layers: sources
+                .manifest
+                .physics
+                .layers
+                .names()
+                .iter()
+                .cloned()
+                .collect(),
         }
     }
 

@@ -8,10 +8,9 @@ use serde_json::json;
 #[test]
 fn a_collider_command_refuses_an_unknown_layer_before_it_changes_the_entity() {
     let mut world = World::new();
-    world.insert_resource(CollisionLayerNames(vec![
-        "world".to_owned(),
-        "props".to_owned(),
-    ]));
+    world.insert_resource(
+        CollisionLayerNames::new(vec!["world".to_owned(), "props".to_owned()]).unwrap(),
+    );
     world.spawn();
     let entity = world.spawn();
     world.insert_component(entity, Transform3D::default());
@@ -73,10 +72,9 @@ fn a_queued_collider_command_reports_its_rejection() {
 #[test]
 fn a_collider_command_sets_a_known_2d_layer_and_removes_the_collider() {
     let mut world = World::new();
-    world.insert_resource(CollisionLayerNames(vec![
-        "world".to_owned(),
-        "props".to_owned(),
-    ]));
+    world.insert_resource(
+        CollisionLayerNames::new(vec!["world".to_owned(), "props".to_owned()]).unwrap(),
+    );
     let entity = world.spawn();
     world.insert_component(entity, Transform2D::default());
     let collider = Collider2D {

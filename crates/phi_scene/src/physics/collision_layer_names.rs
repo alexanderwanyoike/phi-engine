@@ -1,14 +1,44 @@
 use std::collections::HashSet;
 
-use serde::de::Error;
+use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// Layer names in bit order, from the first layer to the last.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(transparent)]
-pub struct CollisionLayerNames(#[serde(deserialize_with = "valid_names")] pub Vec<String>);
+pub struct CollisionLayerNames(Vec<String>);
+
+#[derive(Debug, thiserror::Error)]
+pub enum CollisionLayerNamesError {
+    #[error("physics.layers must have 1 to 32 names")]
+    Count,
+    #[error("physics.layers has an empty name")]
+    EmptyName,
+    #[error("duplicate physics.layers name {0:?}")]
+    Duplicate(String),
+}
 
 impl CollisionLayerNames {
+    pub fn new(names: Vec<String>) -> Result<Self, CollisionLayerNamesError> {
+        if names.is_empty() || names.len() > 32 {
+            return Err(CollisionLayerNamesError::Count);
+        }
+        let mut unique = HashSet::new();
+        for name in &names {
+            if name.trim().is_empty() {
+                return Err(CollisionLayerNamesError::EmptyName);
+            }
+            if !unique.insert(name) {
+                return Err(CollisionLayerNamesError::Duplicate(name.clone()));
+            }
+        }
+        Ok(Self(names))
+    }
+
+    pub fn names(&self) -> &[String] {
+        &self.0
+    }
+
     pub fn bit(&self, name: &str) -> Option<u32> {
         let index = self.0.iter().position(|candidate| candidate == name)?;
         1_u32.checked_shl(index as u32)
@@ -28,23 +58,10 @@ impl Default for CollisionLayerNames {
     }
 }
 
-fn valid_names<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<String>, D::Error> {
-    let names = Vec::<String>::deserialize(deserializer)?;
-    if names.is_empty() || names.len() > 32 {
-        return Err(D::Error::custom("physics.layers must have 1 to 32 names"));
+impl<'de> Deserialize<'de> for CollisionLayerNames {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Self::new(Vec::deserialize(deserializer)?).map_err(D::Error::custom)
     }
-    let mut unique = HashSet::new();
-    for name in &names {
-        if name.trim().is_empty() {
-            return Err(D::Error::custom("physics.layers has an empty name"));
-        }
-        if !unique.insert(name) {
-            return Err(D::Error::custom(format!(
-                "duplicate physics.layers name {name:?}"
-            )));
-        }
-    }
-    Ok(names)
 }
 
 #[cfg(test)]
