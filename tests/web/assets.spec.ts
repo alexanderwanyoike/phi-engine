@@ -45,3 +45,24 @@ test('a path absent from the asset list gives a missing-file error', async ({ pa
   expect(error?.kind).toBe('missing-file');
   expect(error?.message).toContain(path);
 });
+
+test('the loader does not download unrequested files from the assets folder', async ({ page }) => {
+  const paths = ['game/assets/data.scn', 'game/assets/data.pfb', 'game/assets/music.ogg'];
+  await page.route('**/build/files.json', async (route) => {
+    const response = await route.fetch();
+    const list = (await response.json()) as { files: { path: string; size: number }[] };
+    list.files.push(...paths.map((path) => ({ path, size: 1 })));
+    await route.fulfill({ response, json: list });
+  });
+  const requested: string[] = [];
+  await page.route('**/build/game/assets/**', (route) => {
+    requested.push(route.request().url());
+    return route.fulfill({ body: 'x' });
+  });
+
+  await page.goto('/build/index.html?level=standard');
+  await page.getByRole('button', { name: 'Play' }).click();
+  await expect(page.locator('canvas')).toBeFocused();
+  await expect(page.getByRole('alert')).toBeHidden();
+  expect(requested).toEqual([]);
+});
