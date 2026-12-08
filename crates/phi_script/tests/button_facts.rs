@@ -182,6 +182,40 @@ fn each_phase_sees_a_key_tap_of_a_frame_with_no_fixed_step() {
 }
 
 #[test]
+fn key_values_match_key_codes_in_order() {
+    let mut game = Game::start();
+    let entity = add(&mut game.app, "KeyVocabulary");
+    let scripts = game
+        .app
+        .world
+        .get_component_mut::<ScriptComponents>(entity)
+        .unwrap();
+    scripts.0[0].props.insert(
+        "expected".to_owned(),
+        serde_json::json!(KeyCode::ALL.as_slice()),
+    );
+    game.tick(FIXED_DT);
+}
+
+#[test]
+fn both_phases_read_the_key_time_from_fixed_steps() {
+    let mut game = Game::start();
+    game.input().set_key(KeyCode::Space, true);
+    game.tick(2.0 * FIXED_DT);
+    assert_eq!(
+        game.transform(game.steps).scale.x,
+        FIXED_DT,
+        "onFixedUpdate"
+    );
+    assert_eq!(game.transform(game.frames).scale.x, FIXED_DT, "onUpdate");
+
+    game.input().set_key(KeyCode::Space, false);
+    game.tick(FIXED_DT);
+    assert_eq!(game.transform(game.steps).scale.x, 0.0, "onFixedUpdate");
+    assert_eq!(game.transform(game.frames).scale.x, 0.0, "onUpdate");
+}
+
+#[test]
 fn action_times_use_whole_steps_in_both_phases() {
     let mut game = Game::with_fixture("press_questions", "StepReader", "FrameReader");
     let up = Answers::default();

@@ -1,4 +1,4 @@
-import { Input, Press } from "phi-engine/input";
+import { Input, Key, Press } from "phi-engine/input";
 import type { Transform2D } from "phi-engine/scene";
 
 /**
@@ -9,4 +9,5 @@ export function countButtons(counts: Transform2D): void {
   if (Input.action("jump", Press.WasPressed)) counts.x += 1;
   if (Input.action("jump", Press.WasReleased)) counts.y += 1;
   if (Input.keyDown("space")) counts.rotation += 1;
+  counts.scaleX = Input.key(Key.Space, Press.HeldTime);
 }
