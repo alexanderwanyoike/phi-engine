@@ -87,3 +87,60 @@ fn sound_headers_select_the_format_and_keep_the_original_bytes() {
         matches!(server.state(&bad), Some(LoadState::Failed(AssetError::Parse { path, .. })) if path == "assets/sounds/broken.ogg")
     );
 }
+
+#[test]
+fn headless_playback_keeps_loop_ids_and_path_stats_until_stop() {
+    use phi_audio::{AudioOutput, AudioStats, PlaySound, Sound, SoundId, StopSound};
+
+    let reader = MemoryReader::default();
+    let path = "assets/sounds/tone.wav";
+    reader.insert(path, wav()).unwrap();
+    let mut app = App::new();
+    app.insert_resource(AssetServer::new(reader))
+        .add_plugin(AudioPlugin { headless: true });
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    let sound = server.load::<Sound>(path).unwrap();
+    server
+        .wait_ready(&[AssetPath::new(path).unwrap()], Duration::from_secs(2))
+        .unwrap();
+    let once = SoundId::new(1);
+    let repeating = SoundId::new(2);
+    app.world.send_event(PlaySound {
+        id: once,
+        sound,
+        volume: 0.5,
+        looped: false,
+    });
+    app.world.send_event(PlaySound {
+        id: repeating,
+        sound,
+        volume: 0.7,
+        looped: true,
+    });
+    app.tick(0.016);
+    let stats = app.world.get_resource::<AudioStats>().unwrap();
+    assert!(!stats.hardware_available);
+    assert_eq!(stats.total_played, 2);
+    assert_eq!(stats.last_sound.as_deref(), Some(path));
+    let output = app.world.get_resource::<AudioOutput>().unwrap();
+    assert!(!output.is_playing(once));
+    assert!(output.is_playing(repeating));
+
+    app.tick(0.016);
+    assert!(app
+        .world
+        .get_resource::<AudioOutput>()
+        .unwrap()
+        .is_playing(repeating));
+    app.world.send_event(StopSound { id: repeating });
+    app.tick(0.016);
+    assert!(!app
+        .world
+        .get_resource::<AudioOutput>()
+        .unwrap()
+        .is_playing(repeating));
+    assert_eq!(
+        app.world.get_resource::<AudioStats>().unwrap().total_played,
+        2
+    );
+}
