@@ -14,6 +14,7 @@ import type {
   SceneAccessor,
 } from '../scene/SceneAccessor';
 import { EntityValues } from './EntityValues';
+import { withCleanupErrors } from './scriptErrors';
 import { applyPrefabTransforms } from './applyPrefabTransforms';
 import { validatePrefabTransforms } from './validatePrefabTransforms';
 import { Color } from '../math/Color';
@@ -32,7 +33,14 @@ import { interfaceBridge } from './interfaceBridge';
 import { Settings } from '../ui/Settings';
 import type { ViewportWire } from './ViewportWire';
 import type { UiEventWire } from './UiEventWire';
-import { queueEntityParent, queueEntityWorldPosition, setEntityParent } from './internal';
+import {
+  attachComponent,
+  componentName,
+  markEntityDestroyed,
+  queueEntityParent,
+  queueEntityWorldPosition,
+  setEntityParent,
+} from './internal';
 import { setLocalTransforms, setWorldTransforms } from './WireTransforms';
 import type { WireTransforms, WireTransformUpdate } from './WireTransforms';
 
@@ -248,6 +256,13 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
   }
 
   // --- SceneAccessor ---
+
+  [componentName](type: ComponentConstructor): string {
+    for (const [name, ctor] of this.registry) {
+      if (ctor === type) return name;
+    }
+    return type.name;
+  }
 
   spawn<const B extends EntityBlueprintInput>(blueprint: B & CheckedEntityBlueprint<B>): Entity {
     return this.spawnOne(blueprint, blueprint.parent ?? null);
@@ -661,7 +676,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
       for (const s of we.scripts) {
         const ctor = this.registry.get(s.component);
         if (ctor) {
-          entity.addComponent(ctor, s.props);
+          entity[attachComponent](ctor, s.component, s.props);
         } else {
           this.log(`Warning: component '${s.component}' is not registered`);
         }
@@ -697,7 +712,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     for (const entity of destructionOrder) {
       try {
         if (entity.isAlive) {
-          for (const message of entity.markDestroyed()) {
+          for (const message of entity[markEntityDestroyed]()) {
             this.pendingCommands.push({ op: 'lifecycle_error', message });
           }
         }
@@ -804,8 +819,22 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   /** Called by `phi_script` on `Stage::FixedUpdate` and `Stage::Update`. */
   step(payloadJson: string): string {
-    const payload = JSON.parse(payloadJson) as StepInputWire;
     this.pendingCommands = [];
+    try {
+      return this.runPhase(payloadJson);
+    } catch (error) {
+      const reports = this.pendingCommands.flatMap((command) =>
+        command.op === 'lifecycle_error' && typeof command.message === 'string'
+          ? [command.message]
+          : [],
+      );
+      if (!reports.length) throw error;
+      throw withCleanupErrors(error, reports);
+    }
+  }
+
+  private runPhase(payloadJson: string): string {
+    const payload = JSON.parse(payloadJson) as StepInputWire;
 
     Time.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
     Game.sync(payload.pause_reason, payload.can_quit);

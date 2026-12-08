@@ -1,9 +1,13 @@
 import {
+  attachComponent,
+  componentName,
+  markEntityDestroyed,
   queueEntityParent,
   queueEntityWorldPosition,
   setEntityParent,
   setEntityWorldTransforms,
 } from '../runtime/internal';
+import { errorText } from '../runtime/scriptErrors';
 import { worldFromLocal2d, worldFromLocal3d } from '../runtime/WireTransforms';
 import type { Vector2 } from '../math/Vector2';
 import type { Vector3 } from '../math/Vector3';
@@ -51,6 +55,8 @@ export class Entity {
 
   /** @internal */
   public readonly components: Component[] = [];
+
+  private readonly componentNames = new WeakMap<Component, string>();
 
   private alive = true;
 
@@ -226,12 +232,21 @@ export class Entity {
   }
 
   addComponent<T extends Component>(ComponentType: ComponentConstructor<T>, props?: Partial<T>): T {
+    return this[attachComponent](ComponentType, this.scene[componentName](ComponentType), props);
+  }
+
+  [attachComponent]<T extends Component>(
+    ComponentType: ComponentConstructor<T>,
+    name: string,
+    props?: Partial<T>,
+  ): T {
     const instance = new ComponentType();
     instance.entity = this;
     instance.scene = this.scene;
     if (props) {
       Object.assign(instance, props);
     }
+    this.componentNames.set(instance, name);
     this.components.push(instance);
     return instance;
   }
@@ -257,20 +272,16 @@ export class Entity {
    * the runtime reports each error after cleanup.
    * @internal
    */
-  markDestroyed(): string[] {
+  [markEntityDestroyed](): string[] {
     this.alive = false;
     const errors: string[] = [];
     for (const comp of this.components) {
       try {
         comp.onDestroy?.();
       } catch (error) {
-        let message: string;
-        try {
-          message = String(error);
-        } catch {
-          message = 'The thrown value cannot be converted to text.';
-        }
-        errors.push(`onDestroy() in ${comp.constructor.name}: ${message}`);
+        errors.push(
+          `onDestroy() in ${this.componentNames.get(comp) ?? comp.constructor.name}: ${errorText(error)}`,
+        );
       }
       comp.removeUi();
     }

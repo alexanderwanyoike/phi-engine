@@ -1,5 +1,5 @@
 import type { Color } from '../math/Color';
-import { queueEntityParent, queueEntityWorldPosition } from '../runtime/internal';
+import { componentName, queueEntityParent, queueEntityWorldPosition } from '../runtime/internal';
 import type { Component, ComponentClass, ComponentConstructor, ComponentSpec } from './Component';
 import type { Entity } from './Entity';
 import type { MeshShape3D } from './Mesh3D';
@@ -69,6 +69,7 @@ export type CheckedEntityBlueprint<B> = {
 };
 
 export interface SceneAccessor {
+  [componentName](type: ComponentConstructor): string;
   [queueEntityParent](entity: Entity, parent: Entity | null, keepWorld: boolean): void;
   [queueEntityWorldPosition](
     id: number,
