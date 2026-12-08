@@ -12,6 +12,7 @@ hound = "3.5"
 lewton = "0.10"
 serde.workspace = true
 tracing.workspace = true
+thiserror.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 rodio.workspace = true

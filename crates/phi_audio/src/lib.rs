@@ -1,9 +1,15 @@
 //! Procedural synth & audio playback plugin with graceful headless fallback.
 
 mod backend;
+mod events;
+mod playback_system;
+#[cfg(not(target_arch = "wasm32"))]
+mod player;
 mod sound;
 mod synth;
 
+pub use backend::AudioOutput;
+pub use events::{PlaySound, SoundId, StopSound};
 pub use sound::{Sound, SoundFormat};
 pub use synth::synthesize_sfx;
 
@@ -47,7 +53,7 @@ pub struct PlaySoundEvent(pub SoundEffect);
 pub struct AudioStats {
     pub hardware_available: bool,
     pub total_played: u64,
-    pub last_sound: Option<SoundEffect>,
+    pub last_sound: Option<String>,
 }
 
 #[derive(Default)]
@@ -64,38 +70,14 @@ impl Plugin for AudioPlugin {
         app.world
             .resource_or_default::<phi_asset::AssetServer>()
             .add_loader(sound::SoundLoader);
-        #[cfg(not(target_arch = "wasm32"))]
-        let hardware_available = {
-            let output = backend::AudioOutput::try_open(self.headless);
-            let ok = output.is_available();
-            app.insert_resource(output);
-            ok
-        };
-        #[cfg(target_arch = "wasm32")]
-        let hardware_available = false;
-
+        let output = AudioOutput::try_open(self.headless);
         app.insert_resource(AudioStats {
-            hardware_available,
+            hardware_available: output.is_available(),
             total_played: 0,
             last_sound: None,
         });
-
-        app.add_system(Stage::PostUpdate, |world| {
-            let events = world.drain_events::<PlaySoundEvent>();
-            if events.is_empty() {
-                return;
-            }
-            for PlaySoundEvent(sfx) in events {
-                #[cfg(not(target_arch = "wasm32"))]
-                if let Some(output) = world.get_resource::<backend::AudioOutput>() {
-                    output.play(sfx);
-                }
-                if let Some(stats) = world.get_resource_mut::<AudioStats>() {
-                    stats.total_played += 1;
-                    stats.last_sound = Some(sfx);
-                }
-            }
-        });
+        app.insert_resource(output);
+        app.add_system(Stage::PostUpdate, playback_system::update_audio);
     }
 }
 
