@@ -22,9 +22,12 @@ export class PostProcessService {
         `PostProcess.set needs a tone map such as pbr_neutral. It got ${String(tonemap)}.`,
       );
     }
-    if (vignette !== undefined && (vignette < 0 || !Number.isFinite(Math.fround(vignette)))) {
+    if (
+      vignette !== undefined &&
+      (typeof vignette !== 'number' || vignette < 0 || !Number.isFinite(Math.fround(vignette)))
+    ) {
       throw new RangeError(
-        `PostProcess.set needs a finite vignette of 0 or more, such as 0.14. It got ${vignette}.`,
+        `PostProcess.set needs a finite vignette of 0 or more, such as 0.14. It got ${String(vignette)}.`,
       );
     }
     this.bus?.setPostProcess(patch);
