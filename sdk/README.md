@@ -12,8 +12,8 @@ Import each name from its module. The package root `phi-engine` exports nothing.
 
 | Module              | Exports                                                                                                                             |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `phi-engine/scene`  | `Component`, `Entity`, `Scene`, `ScenePath`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight` |
-| `phi-engine/math`   | `Vector2`, `Vector3`, `Color`                                                                                                       |
+| `phi-engine/scene`  | `Component`, `Entity`, `Scene`, `ScenePath`, `PrefabPath`, `PrefabSpawnOptions`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` |
+| `phi-engine/math`   | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color`                                                                                                       |
 | `phi-engine/game`   | `Game`, `GameNames`, `Time`                                                                                                         |
 | `phi-engine/input`  | `Input`, `ActionName`, `AxisName`                                                                                                   |
 | `phi-engine/assets` | `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath`                                                                      |
@@ -53,6 +53,12 @@ An entity in a scene uses the component by its name. The `props` set the public 
 ```json
 "scripts": [{ "component": "Spinner", "props": { "speed": 3 } }]
 ```
+
+Read the entity tree with `this.entity.parent`, `this.entity.children` and `this.entity.findChild(name)`.
+
+Use `this.scene.spawnPrefab('prefabs/room.pfb', { parent: this.entity })` to add a prefab tree. The root, its children and components are ready to read at once. Run `phi types` to update the prefab paths that TypeScript accepts.
+
+Read a child's world position, rotation and scale with `worldTransform2d` or `worldTransform3d`. These values come from the start of the phase. Roots show the current local values. `setWorldPosition2d(position)` and `setWorldPosition3d(position)` move the entity after the phase.
 
 ## Learn more
 

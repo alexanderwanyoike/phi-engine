@@ -1,7 +1,10 @@
 import type { Color } from '../math/Color';
-import type { Component, ComponentClass, ComponentSpec } from './Component';
+import { queueEntityParent, queueEntityWorldPosition } from '../runtime/internal';
+import type { Component, ComponentClass, ComponentConstructor, ComponentSpec } from './Component';
 import type { Entity } from './Entity';
 import type { MeshShape3D } from './Mesh3D';
+import type { PrefabPath } from './PrefabPath';
+import type { PrefabSpawnOptions } from './PrefabSpawnOptions';
 import type { Shape2D } from './Sprite2D';
 import type { SpotLightOptions } from './SpotLight';
 import type { Transform2D } from './Transform2D';
@@ -11,6 +14,8 @@ import type { Transform3D } from './Transform3D';
 export interface EntityBlueprint<C extends readonly Component[] = Component[]> {
   name?: string;
   tag?: string;
+  parent?: Entity;
+  children?: readonly EntityBlueprintInput[];
   transform2d?: Partial<Transform2D>;
   sprite2d?: {
     color?: Color;
@@ -37,8 +42,40 @@ export interface EntityBlueprint<C extends readonly Component[] = Component[]> {
   components?: { [K in keyof C]: ComponentSpec<C[K]> };
 }
 
+/** The recursive shape that spawn infers before it checks each component. */
+export type EntityBlueprintInput = Omit<EntityBlueprint, 'components' | 'children'> & {
+  components?: readonly { type: ComponentConstructor; props?: object }[];
+  children?: readonly EntityBlueprintInput[];
+};
+
+type CheckComponent<S> = S extends { type: ComponentConstructor<infer C>; props: infer P }
+  ? S & { props: { [K in keyof P]: K extends keyof C ? C[K] : never } }
+  : S;
+
+type CheckComponents<S> = S extends readonly unknown[]
+  ? { [K in keyof S]: CheckComponent<S[K]> }
+  : S;
+
+type CheckChildren<S> = S extends readonly unknown[]
+  ? { [K in keyof S]: CheckedEntityBlueprint<S[K]> }
+  : S;
+
+export type CheckedEntityBlueprint<B> = {
+  [K in keyof B]: K extends 'components'
+    ? CheckComponents<B[K]>
+    : K extends 'children'
+      ? CheckChildren<B[K]>
+      : B[K];
+};
+
 export interface SceneAccessor {
-  spawn<const C extends readonly Component[]>(blueprint: EntityBlueprint<C>): Entity;
+  [queueEntityParent](entity: Entity, parent: Entity | null, keepWorld: boolean): void;
+  [queueEntityWorldPosition](
+    id: number,
+    position: [number, number] | [number, number, number],
+  ): void;
+  spawn<const B extends EntityBlueprintInput>(blueprint: B & CheckedEntityBlueprint<B>): Entity;
+  spawnPrefab(path: PrefabPath, options?: PrefabSpawnOptions): Entity;
   destroy(entity: Entity): void;
   findByName(name: string): Entity | null;
   findByTag(tag: string): Entity[];

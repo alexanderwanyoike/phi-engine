@@ -38,7 +38,7 @@ pub use environment::Environment;
 pub use environment_patch::EnvironmentPatch;
 pub use hierarchy::{
     ancestors, descendants, despawn_tree, set_parent, ChildOf, Children, HierarchyError,
-    KeepTransform,
+    KeepTransform, TransformKind,
 };
 pub use phi_asset::{ProjectPath, ProjectPathError};
 pub use prefab_component_override::RootPropertyError;
@@ -54,8 +54,8 @@ pub use scene_load_error::SceneLoadError;
 pub use scene_node::SceneNode;
 pub use snapshot::{snapshot_entities, EntitySnapshot};
 pub use world_transform::{
-    propagate_transforms, world_transform_2d, world_transform_3d, GlobalTransform2D,
-    GlobalTransform3D,
+    propagate_transforms, set_world_position_2d, set_world_position_3d, world_transform_2d,
+    world_transform_3d, GlobalTransform2D, GlobalTransform3D, WorldPosition,
 };
 
 pub use spot_light::SpotLight;

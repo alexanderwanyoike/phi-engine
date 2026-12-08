@@ -6,8 +6,16 @@ import { Transform2D } from '../scene/Transform2D';
 import { Transform3D } from '../scene/Transform3D';
 import type { Component, ComponentClass, ComponentConstructor } from '../scene/Component';
 import { Entity } from '../scene/Entity';
-import type { EntityBlueprint, SceneAccessor } from '../scene/SceneAccessor';
+import type { PrefabPath } from '../scene/PrefabPath';
+import type { PrefabSpawnOptions } from '../scene/PrefabSpawnOptions';
+import type {
+  CheckedEntityBlueprint,
+  EntityBlueprintInput,
+  SceneAccessor,
+} from '../scene/SceneAccessor';
 import { EntityValues } from './EntityValues';
+import { applyPrefabTransforms } from './applyPrefabTransforms';
+import { validatePrefabTransforms } from './validatePrefabTransforms';
 import { Color } from '../math/Color';
 import type { EngineOutputBus } from './EngineOutputBus';
 import type { SoundName } from '../audio/SoundName';
@@ -24,35 +32,22 @@ import { interfaceBridge } from './interfaceBridge';
 import { Settings } from '../ui/Settings';
 import type { ViewportWire } from './ViewportWire';
 import type { UiEventWire } from './UiEventWire';
+import { queueEntityParent, queueEntityWorldPosition, setEntityParent } from './internal';
+import { setLocalTransforms, setWorldTransforms } from './WireTransforms';
+import type { WireTransforms, WireTransformUpdate } from './WireTransforms';
 
-interface WireEntity {
+interface WireEntity extends WireTransforms {
   id: number;
+  parent: number | null;
+  world_transform2d?: WireTransforms['transform2d'];
+  world_transform3d?: WireTransforms['transform3d'];
   name: string | null;
   tag: string | null;
-  transform2d?: {
-    x: number;
-    y: number;
-    rotation: number;
-    scale_x: number;
-    scale_y: number;
-    z: number;
-  };
   sprite2d?: {
     color: [number, number, number, number];
     emissive: number;
     shape: string;
     visible: boolean;
-  };
-  transform3d?: {
-    x: number;
-    y: number;
-    z: number;
-    rot_x: number;
-    rot_y: number;
-    rot_z: number;
-    scale_x: number;
-    scale_y: number;
-    scale_z: number;
   };
   mesh3d?: {
     shape: string;
@@ -75,6 +70,13 @@ interface WireEntity {
   scripts?: { component: string; props: Record<string, unknown> }[];
 }
 
+type WirePrefabNode = Omit<
+  WireEntity,
+  'id' | 'parent' | 'world_transform2d' | 'world_transform3d'
+> & {
+  parent_index: number | null;
+};
+
 interface StepInputWire {
   phase: 'fixed_update' | 'update' | 'end_scene';
   dt: number;
@@ -88,8 +90,14 @@ interface StepInputWire {
   /** The element events of this frame, in the update phase only. */
   ui_events: UiEventWire[];
   can_quit: boolean;
-  /** The current data of the entities that the scripts have not accepted, in ID order. */
+  /** The current data of the entities that the scripts have not accepted, in tree order. */
   new_entities: WireEntity[];
+  prefabs: Record<string, WirePrefabNode[]> | null;
+  world_transforms: WireTransformUpdate[];
+  local_transforms: WireTransformUpdate[];
+  stale_tree: boolean;
+  removed_ids: number[];
+  parent_updates: { id: number; parent: number | null; parent_index: number | null }[];
   /** All the entities in the world. */
   live_ids: number[];
   last_step_failed: boolean;
@@ -99,6 +107,20 @@ interface OutCommand {
   op: string;
   [key: string]: unknown;
 }
+
+type SpawnCommand =
+  | (OutCommand & { op: 'spawn'; local_id: number; parent: number | null })
+  | (OutCommand & { op: 'spawn_prefab'; local_ids: number[]; parent: number | null; path: string });
+
+function spawnIds(command: SpawnCommand): number[] {
+  return command.op === 'spawn' ? [command.local_id] : command.local_ids;
+}
+
+type TreeCommand =
+  | { op: 'despawn'; id: number }
+  | { op: 'set_parent'; id: number; parent: number | null; keep_world: boolean }
+  | { op: 'set_world_position'; id: number; position2d: [number, number] }
+  | { op: 'set_world_position'; id: number; position3d: [number, number, number] };
 
 function serializeEntity(e: Entity): Record<string, unknown> {
   const data: Record<string, unknown> = {};
@@ -125,9 +147,7 @@ function serializeEntity(e: Entity): Record<string, unknown> {
       x: e.transform3d.x,
       y: e.transform3d.y,
       z: e.transform3d.z,
-      rot_x: e.transform3d.rotX,
-      rot_y: e.transform3d.rotY,
-      rot_z: e.transform3d.rotZ,
+      rotation: e.transform3d.rotation.toArray(),
       scale_x: e.transform3d.scaleX,
       scale_y: e.transform3d.scaleY,
       scale_z: e.transform3d.scaleZ,
@@ -164,10 +184,11 @@ function serializeEntity(e: Entity): Record<string, unknown> {
   return data;
 }
 
-function serializeSpawn(e: Entity): OutCommand {
+function serializeSpawn(e: Entity): SpawnCommand {
   return {
     op: 'spawn',
     local_id: e.id,
+    parent: e.parent?.id ?? null,
     name: e.name || null,
     tag: e.tag || null,
     ...serializeEntity(e),
@@ -187,6 +208,24 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
   private lastSentIds: number[] = [];
 
   private pendingCommands: OutCommand[] = [];
+
+  private pendingSpawns: SpawnCommand[] = [];
+
+  private prefabs = new Map<string, WirePrefabNode[]>();
+
+  private pendingTreeCommands: TreeCommand[] = [];
+
+  private readonly destroying = new Set<Entity>();
+
+  private staleTree = false;
+
+  private readonly deferredDestructions = new Set<Entity>();
+
+  private readonly acceptedLocalIds = new Set<number>();
+
+  private readonly appliedParentUpdates = new Set<number>();
+
+  private readonly appliedLocalTransforms = new Set<number>();
 
   private nextLocalId = -1;
 
@@ -210,7 +249,85 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   // --- SceneAccessor ---
 
-  spawn<const C extends readonly Component[]>(blueprint: EntityBlueprint<C>): Entity {
+  spawn<const B extends EntityBlueprintInput>(blueprint: B & CheckedEntityBlueprint<B>): Entity {
+    return this.spawnOne(blueprint, blueprint.parent ?? null);
+  }
+
+  spawnPrefab(path: PrefabPath, options: PrefabSpawnOptions = {}): Entity {
+    const nodes = this.prefabs.get(path);
+    if (!nodes) {
+      const example = this.prefabs.keys().next().value ?? 'prefabs/room.pfb';
+      throw new Error(
+        `spawnPrefab: the project has no prefab file ${String(path)}. Use a project prefab path, such as '${example}'.`,
+      );
+    }
+    const parent = options.parent ?? null;
+    this.requireSpawnParent(parent, 'spawnPrefab');
+    validatePrefabTransforms(options);
+    const entities: Entity[] = [];
+    try {
+      for (const node of nodes) {
+        const id = this.nextLocalId;
+        this.nextLocalId -= 1;
+        const nodeParent = node.parent_index === null ? parent : entities[node.parent_index];
+        const entity = this.addWorldEntity({
+          ...node,
+          id,
+          parent: nodeParent?.id ?? null,
+          scripts: node.scripts?.map(({ component, props }) => ({
+            component,
+            props: JSON.parse(JSON.stringify(props)) as Record<string, unknown>,
+          })),
+        });
+        entities.push(entity);
+        entity[setEntityParent](nodeParent);
+        if (nodeParent) setWorldTransforms(entity, {}, true);
+        this.sharedValues.delete(id);
+      }
+      const [root] = entities;
+      if (options.name !== undefined) root.name = options.name;
+      if (options.tag !== undefined) root.tag = options.tag;
+      applyPrefabTransforms(root, options);
+      if (options.transform2d) root.hasTransform2d = true;
+      if (options.transform3d) root.hasTransform3d = true;
+      const data = serializeEntity(root);
+      this.pendingSpawns.push({
+        op: 'spawn_prefab',
+        path,
+        local_ids: entities.map((entity) => entity.id),
+        parent: parent?.id ?? null,
+        name: options.name,
+        tag: options.tag,
+        transform2d: options.transform2d && data.transform2d,
+        transform3d: options.transform3d && data.transform3d,
+      });
+      return root;
+    } catch (error) {
+      for (const entity of entities.reverse()) {
+        entity[setEntityParent](null);
+        this.entities.delete(entity.id);
+        this.sharedValues.delete(entity.id);
+      }
+      throw error;
+    }
+  }
+
+  private requireSpawnParent(parent: Entity | null, call: string): void {
+    if (
+      parent &&
+      (!parent.isAlive ||
+        this.destroying.has(parent) ||
+        this.deferredDestructions.has(parent) ||
+        this.entities.get(parent.id) !== parent)
+    ) {
+      throw new Error(
+        `${call}: the parent ${parent.id} does not exist or was despawned. Use a live parent, such as this.entity.`,
+      );
+    }
+  }
+
+  private spawnOne(blueprint: EntityBlueprintInput, parent: Entity | null): Entity {
+    this.requireSpawnParent(parent, 'spawn');
     const id = this.nextLocalId;
     this.nextLocalId -= 1;
     const entity = new Entity(id, blueprint.name ?? '', blueprint.tag ?? '', this, (m) =>
@@ -245,21 +362,69 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
     if (blueprint.components) {
       for (const spec of blueprint.components) {
-        entity.addComponent(spec.type, spec.props);
+        const component = entity.addComponent(spec.type);
+        if (spec.props) Object.assign(component, spec.props);
       }
     }
 
     this.entities.set(id, entity);
-    this.pendingCommands.push(serializeSpawn(entity));
+    entity[setEntityParent](parent);
+    if (parent) setWorldTransforms(entity, {}, true);
+    this.pendingSpawns.push(serializeSpawn(entity));
+    for (const child of blueprint.children ?? []) {
+      this.spawnOne(child, entity);
+    }
     return entity;
   }
 
   destroy(entity: Entity): void {
-    if (!entity.isAlive) return;
-    entity.markDestroyed();
-    this.entities.delete(entity.id);
-    this.sharedValues.delete(entity.id);
-    this.pendingCommands.push({ op: 'despawn', id: entity.id });
+    if (!entity.isAlive || this.destroying.has(entity) || this.deferredDestructions.has(entity))
+      return;
+    this.pendingTreeCommands.push({ op: 'despawn', id: entity.id });
+    if (this.staleTree || this.pendingTreeCommands.some((command) => command.op === 'set_parent')) {
+      this.deferredDestructions.add(entity);
+      return;
+    }
+    const tree = new Set<Entity>();
+    const pending = [entity];
+    while (pending.length) {
+      const node = pending.pop();
+      if (node && !tree.has(node) && node.isAlive) {
+        tree.add(node);
+        pending.push(...node.children);
+      }
+    }
+    this.destroyEntities(tree);
+  }
+
+  [queueEntityParent](entity: Entity, parent: Entity | null, keepWorld: boolean): void {
+    if (this.deferredDestructions.has(entity)) {
+      throw new Error(
+        `setParent: entity ${entity.id} does not exist or was despawned. Use a live entity, such as this.entity.`,
+      );
+    }
+    if (parent && (this.destroying.has(parent) || this.deferredDestructions.has(parent))) {
+      throw new Error(
+        `setParent: the parent ${parent.id} does not exist or was despawned. Use a live parent or null.`,
+      );
+    }
+    this.pendingTreeCommands.push({
+      op: 'set_parent',
+      id: entity.id,
+      parent: parent?.id ?? null,
+      keep_world: keepWorld,
+    });
+  }
+
+  [queueEntityWorldPosition](
+    id: number,
+    position: [number, number] | [number, number, number],
+  ): void {
+    this.pendingTreeCommands.push(
+      position.length === 2
+        ? { op: 'set_world_position', id, position2d: position }
+        : { op: 'set_world_position', id, position3d: position },
+    );
   }
 
   findByName(name: string): Entity | null {
@@ -345,27 +510,101 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
   // --- Host Bridge Execution ---
 
   private addNewEntities(newEntities: WireEntity[]): void {
-    for (const entity of newEntities) {
+    // Creation advances an ID counter. Tree order can change before a retry.
+    const byId = [...newEntities].sort((a, b) => a.id - b.id);
+    for (const entity of byId) {
       if (entity.id > this.lastAddedWorldId) {
         this.addWorldEntity(entity);
         this.lastAddedWorldId = entity.id;
       }
     }
+    // Remove earlier links before restoring the child order from this step.
+    for (const { id } of newEntities) {
+      this.entities.get(id)?.[setEntityParent](null);
+    }
+    for (const { id, parent, world_transform2d: twoD, world_transform3d: threeD } of newEntities) {
+      const entity = this.entities.get(id);
+      if (entity) {
+        if (parent !== null) {
+          entity[setEntityParent](this.entities.get(parent) ?? null);
+        }
+        setWorldTransforms(entity, { transform2d: twoD, transform3d: threeD }, parent !== null);
+      }
+    }
   }
 
-  private addWorldEntity(we: WireEntity): void {
-    const entity = new Entity(we.id, we.name ?? '', we.tag ?? '', this, (m) => this.log(m));
-    if (we.transform2d) {
-      entity.transform2d = new Transform2D({
-        x: we.transform2d.x,
-        y: we.transform2d.y,
-        rotation: we.transform2d.rotation,
-        scaleX: we.transform2d.scale_x,
-        scaleY: we.transform2d.scale_y,
-        z: we.transform2d.z,
-      });
-      entity.hasTransform2d = true;
+  private syncPhaseTransforms(payload: StepInputWire): void {
+    const parentUpdates = payload.parent_updates.filter(
+      ({ id }) => !this.appliedParentUpdates.has(id),
+    );
+    for (const { id } of parentUpdates) this.entities.get(id)?.[setEntityParent](null);
+    for (const update of parentUpdates) {
+      const entity = this.entities.get(update.id);
+      if (entity) {
+        const parent = update.parent === null ? null : (this.entities.get(update.parent) ?? null);
+        entity[setEntityParent](parent, update.parent_index ?? undefined);
+        this.appliedParentUpdates.add(update.id);
+      }
     }
+    for (const update of payload.world_transforms) {
+      const entity = this.entities.get(update.id);
+      if (entity) setWorldTransforms(entity, update, !update.use_local || entity.parent !== null);
+    }
+    for (const update of payload.local_transforms) {
+      const entity = this.entities.get(update.id);
+      // Replaying an acknowledgment could erase a local edit made before a script threw.
+      if (entity && !this.appliedLocalTransforms.has(update.id)) {
+        setLocalTransforms(entity, update);
+        this.sharedValues
+          .get(entity.id)
+          ?.acceptTransforms(entity, Boolean(update.transform2d), Boolean(update.transform3d));
+        this.appliedLocalTransforms.add(update.id);
+      }
+    }
+  }
+
+  private restorePendingParents(excluded?: ReadonlySet<number>): void {
+    for (const command of this.pendingTreeCommands) {
+      if (
+        command.op === 'set_parent' &&
+        (command.parent === null || !excluded?.has(command.parent))
+      ) {
+        const entity = this.entities.get(command.id);
+        const parent = command.parent === null ? null : this.entities.get(command.parent);
+        if (entity && parent !== undefined) entity[setEntityParent](parent);
+      }
+    }
+  }
+
+  private restorePendingSpawnParents(): void {
+    // Original spawn commands make a forest, regardless of optimistic parent changes.
+    for (const command of this.pendingSpawns) {
+      for (const id of spawnIds(command)) this.entities.get(id)?.[setEntityParent](null);
+    }
+    for (const command of this.pendingSpawns) {
+      const parent = command.parent === null ? null : (this.entities.get(command.parent) ?? null);
+      if (command.op === 'spawn') {
+        this.entities.get(command.local_id)?.[setEntityParent](parent);
+      } else {
+        const nodes = this.prefabs.get(command.path);
+        if (!nodes)
+          throw new Error(`The pending prefab ${command.path} is not in the project library.`);
+        nodes.forEach((node, index) => {
+          const nodeParent =
+            node.parent_index === null
+              ? parent
+              : (this.entities.get(command.local_ids[node.parent_index]) ?? null);
+          this.entities.get(command.local_ids[index])?.[setEntityParent](nodeParent);
+        });
+      }
+    }
+  }
+
+  private addWorldEntity(we: WireEntity): Entity {
+    const entity = new Entity(we.id, we.name ?? '', we.tag ?? '', this, (m) => this.log(m));
+    setLocalTransforms(entity, we);
+    entity.hasTransform2d = Boolean(we.transform2d);
+    entity.hasTransform3d = Boolean(we.transform3d);
     if (we.sprite2d) {
       const c = we.sprite2d.color;
       entity.sprite2d = new Sprite2D({
@@ -374,20 +613,6 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
         shape: we.sprite2d.shape as Sprite2D['shape'],
         visible: we.sprite2d.visible,
       });
-    }
-    if (we.transform3d) {
-      entity.transform3d = new Transform3D({
-        x: we.transform3d.x,
-        y: we.transform3d.y,
-        z: we.transform3d.z,
-        rotX: we.transform3d.rot_x,
-        rotY: we.transform3d.rot_y,
-        rotZ: we.transform3d.rot_z,
-        scaleX: we.transform3d.scale_x,
-        scaleY: we.transform3d.scale_y,
-        scaleZ: we.transform3d.scale_z,
-      });
-      entity.hasTransform3d = true;
     }
     if (we.mesh3d) {
       const a = we.mesh3d.albedo;
@@ -444,39 +669,108 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     }
     this.entities.set(we.id, entity);
     this.sharedValues.set(we.id, values);
+    return entity;
+  }
+
+  private destroyEntities(entities: Set<Entity>, removedIds: number[] = []): void {
+    const pending = [...entities].filter(
+      (entity) => !entity.parent || !entities.has(entity.parent),
+    );
+    const order: Entity[] = [];
+    while (pending.length) {
+      const entity = pending.pop();
+      if (entity) {
+        order.push(entity);
+        pending.push(...entity.children.filter((child) => entities.has(child)));
+      }
+    }
+    const confirmed = removedIds
+      .map((id) => this.entities.get(id))
+      .filter((entity): entity is Entity => entity !== undefined && entities.has(entity));
+    const confirmedSet = new Set(confirmed);
+    const destructionOrder = [
+      ...confirmed,
+      ...order.reverse().filter((entity) => !confirmedSet.has(entity)),
+    ];
+    for (const entity of destructionOrder) this.destroying.add(entity);
+    const errors: unknown[] = [];
+    for (const entity of destructionOrder) {
+      try {
+        if (entity.isAlive) entity.markDestroyed();
+      } catch (error) {
+        errors.push(error);
+      } finally {
+        this.entities.delete(entity.id);
+        this.sharedValues.delete(entity.id);
+        this.acceptedLocalIds.delete(entity.id);
+        this.deferredDestructions.delete(entity);
+        this.destroying.delete(entity);
+      }
+    }
+    if (errors.length > 0) throw errors[0];
   }
 
   /** Removes the entities that another tool removed from the world. */
-  private removeMissingEntities(liveIds: Set<number>): void {
-    for (const [id, ent] of Array.from(this.entities.entries())) {
-      if (id > 0 && !liveIds.has(id)) {
-        ent.markDestroyed();
-        this.entities.delete(id);
-        this.sharedValues.delete(id);
+  private removeMissingEntities(liveIds: Set<number>, removedIds: number[]): void {
+    const missing = new Set<Entity>();
+    for (const entity of this.entities.values()) {
+      if ((entity.id > 0 || this.acceptedLocalIds.has(entity.id)) && !liveIds.has(entity.id))
+        missing.add(entity);
+    }
+    if (!missing.size) return;
+    const pendingIds = new Set(this.pendingSpawns.flatMap(spawnIds));
+    const pending = [...missing];
+    while (pending.length) {
+      const entity = pending.pop();
+      if (entity) {
+        for (const child of entity.children) {
+          if (!liveIds.has(child.id) && !pendingIds.has(child.id) && !missing.has(child)) {
+            missing.add(child);
+            pending.push(child);
+          }
+        }
       }
     }
+    const ids = new Set([...missing].map((entity) => entity.id));
+    this.pendingSpawns = this.pendingSpawns.filter((command) => {
+      if (command.parent === null || !ids.has(command.parent)) return true;
+      // Cancel the original spawn, not the tree that a failed step moved optimistically.
+      for (const id of spawnIds(command)) {
+        ids.add(id);
+        const entity = this.entities.get(id);
+        if (entity) missing.add(entity);
+      }
+      return false;
+    });
+    // A refused request for a live entity must reach Rust so it can return the actual parent.
+    this.pendingTreeCommands = this.pendingTreeCommands.filter(
+      (command) =>
+        !ids.has(command.id) &&
+        !(
+          command.op === 'set_parent' &&
+          pendingIds.has(command.id) &&
+          command.parent !== null &&
+          ids.has(command.parent)
+        ),
+    );
+    this.restorePendingSpawnParents();
+    this.restorePendingParents(ids);
+    this.destroyEntities(missing, removedIds);
   }
 
-  /**
-   * Gives onDestroy() to each entity of the scene. An error in one entity does not stop the
-   * other entities, and the step then gives the first error. An entity that an onDestroy()
-   * spawns now never starts. Rust removes all entities and elements after this step.
-   */
   private endScene(): void {
-    const errors: unknown[] = [];
-    Array.from(this.entities.values()).forEach((entity) => {
-      // An earlier onDestroy() can destroy an entity of this list.
-      if (!entity.isAlive) return;
-      try {
-        entity.markDestroyed();
-      } catch (error) {
-        errors.push(error);
-      }
-    });
-    this.entities.clear();
-    this.sharedValues.clear();
-    interfaceBridge.clear();
-    if (errors.length > 0) throw errors[0];
+    try {
+      this.destroyEntities(new Set(this.entities.values()));
+    } finally {
+      this.entities.clear();
+      this.sharedValues.clear();
+      this.pendingSpawns = [];
+      this.pendingTreeCommands = [];
+      this.acceptedLocalIds.clear();
+      this.prefabs.clear();
+      this.deferredDestructions.clear();
+      interfaceBridge.clear();
+    }
   }
 
   /** Sends each entity that a script changed. */
@@ -508,6 +802,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
   step(payloadJson: string): string {
     const payload = JSON.parse(payloadJson) as StepInputWire;
     this.pendingCommands = [];
+
     Time.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
     Game.sync(payload.pause_reason, payload.can_quit);
     Input.sync(payload.input);
@@ -515,14 +810,40 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     Settings.sync(payload.viewport.text_scale);
     interfaceBridge.begin(payload.last_step_failed);
     if (payload.last_step_failed) this.forgetLastSentValues();
+    else {
+      this.appliedLocalTransforms.clear();
+      this.appliedParentUpdates.clear();
+      for (const command of this.pendingSpawns) {
+        for (const id of spawnIds(command)) {
+          if (this.entities.has(id)) this.acceptedLocalIds.add(id);
+        }
+      }
+      this.deferredDestructions.clear();
+      this.pendingSpawns = [];
+      this.pendingTreeCommands = [];
+    }
     // A script error can end this step before the flush, so clear the list here.
     this.lastSentIds = [];
     if (payload.phase === 'end_scene') {
       this.endScene();
       return JSON.stringify(this.pendingCommands);
     }
+    if (payload.prefabs) this.prefabs = new Map(Object.entries(payload.prefabs));
+    this.staleTree = payload.stale_tree;
     this.addNewEntities(payload.new_entities);
-    this.removeMissingEntities(new Set(payload.live_ids));
+    this.syncPhaseTransforms(payload);
+    if (payload.last_step_failed) this.restorePendingParents();
+    try {
+      this.removeMissingEntities(new Set(payload.live_ids), payload.removed_ids);
+    } finally {
+      // A removed parent's onDestroy still reads the snapshot until the runtime unlinks the child.
+      for (const update of payload.world_transforms) {
+        if (update.use_local) {
+          const entity = this.entities.get(update.id);
+          if (entity) setWorldTransforms(entity, {}, false);
+        }
+      }
+    }
 
     // 1. Run onStart() for all newly attached components
     for (const ent of Array.from(this.entities.values())) {
@@ -552,7 +873,10 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     }
 
     // 3. Emit synchronized entity component state back to Rust ECS World
+    this.pendingCommands.unshift(...this.pendingSpawns);
     this.flushEntityStateUpdates();
+    // All local changes must reach Rust before tree and world position commands.
+    this.pendingCommands.push(...this.pendingTreeCommands);
     this.pendingCommands.push(...interfaceBridge.flush());
     return JSON.stringify(this.pendingCommands);
   }

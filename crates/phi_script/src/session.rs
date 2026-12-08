@@ -1,8 +1,11 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use phi_core::{Entity, PauseReason, Time, World};
 use phi_input::InputState;
-use phi_scene::SceneDocument;
+use phi_scene::{
+    despawn_tree, propagate_transforms, set_parent, Children, KeepTransform, PrefabLibrary,
+    SceneDocument,
+};
 use phi_ui::{UiEvents, UiTree, UiViewport};
 
 use crate::bridge::{
@@ -13,6 +16,8 @@ use crate::quit_control::QuitControl;
 use crate::scene_change::SceneChange;
 use crate::script_phase::ScriptPhase;
 use crate::script_ui::ScriptUi;
+use crate::transform_sync::{PhaseTransforms, TransformSync};
+use crate::wire_prefab::WirePrefabNode;
 use crate::wire_viewport::WireViewport;
 use crate::{ScriptError, ScriptHost};
 
@@ -23,10 +28,12 @@ pub struct ScriptSession {
     world_to_js: HashMap<Entity, i64>,
     script_spawned: Vec<Entity>,
     ui: ScriptUi,
+    transforms: TransformSync,
     next_world_js_id: i64,
     /// The scripts have accepted the world entities with IDs up to this one.
     last_accepted_id: i64,
     last_step_failed: bool,
+    prefabs_accepted: bool,
 }
 
 impl ScriptSession {
@@ -37,16 +44,30 @@ impl ScriptSession {
             world_to_js: HashMap::new(),
             script_spawned: Vec::new(),
             ui: ScriptUi::default(),
+            transforms: TransformSync::default(),
             next_world_js_id: 1,
             last_accepted_id: 0,
             last_step_failed: false,
+            prefabs_accepted: false,
         }
     }
 
     /// Removes what the scripts of this session made in the world.
     pub fn stop(self, world: &mut World) {
+        let spawned: HashSet<_> = self.script_spawned.iter().copied().collect();
+        for &entity in &self.script_spawned {
+            let children = world
+                .get_component::<Children>(entity)
+                .map_or_else(Vec::new, |children| children.as_slice().to_vec());
+            for child in children {
+                if world.is_alive(child) && !spawned.contains(&child) {
+                    set_parent(world, child, None, KeepTransform::Local)
+                        .expect("a live entity can become a root");
+                }
+            }
+        }
         for entity in self.script_spawned {
-            world.despawn(entity);
+            despawn_tree(world, entity);
         }
         if let Some(tree) = world.get_resource_mut::<UiTree>() {
             self.ui.remove_all(tree);
@@ -74,6 +95,8 @@ impl ScriptSession {
         self.js_to_world.clear();
         self.world_to_js.clear();
         self.script_spawned.clear();
+        self.transforms = TransformSync::default();
+        self.prefabs_accepted = false;
         let time = world.resource_or_default::<Time>();
         if time.paused == Some(PauseReason::Game) {
             time.resume();
@@ -88,6 +111,9 @@ impl ScriptSession {
         world: &mut World,
         phase: ScriptPhase,
     ) -> Result<Vec<CommandError>, ScriptError> {
+        if phase != ScriptPhase::EndScene {
+            propagate_transforms(world);
+        }
         let time = world.get_resource::<Time>().copied().unwrap_or_default();
         let input = world
             .get_resource::<InputState>()
@@ -102,14 +128,50 @@ impl ScriptSession {
             _ => Vec::new(),
         };
 
-        let cmds_result = {
-            let new_entities = serialize_world_entities(
-                world,
-                &mut self.world_to_js,
-                &mut self.js_to_world,
-                &mut self.next_world_js_id,
-                self.last_accepted_id,
-            );
+        let (cmds_result, transforms) = {
+            let (new_entities, transforms, live_ids) = if phase == ScriptPhase::EndScene {
+                (Vec::new(), PhaseTransforms::default(), Vec::new())
+            } else {
+                let mut new_entities = serialize_world_entities(
+                    world,
+                    &mut self.world_to_js,
+                    &mut self.js_to_world,
+                    &mut self.next_world_js_id,
+                    self.last_accepted_id,
+                );
+                let transforms = self.transforms.prepare(
+                    world,
+                    &self.world_to_js,
+                    &self.js_to_world,
+                    self.last_accepted_id,
+                );
+                for entity in &mut new_entities {
+                    let value = transforms.world_value(entity.id);
+                    entity.world_transform2d = value.transform2d;
+                    entity.world_transform3d = value.transform3d;
+                }
+                let live_ids = live_script_ids(world, &self.world_to_js);
+                (new_entities, transforms, live_ids)
+            };
+            let prefabs = (phase != ScriptPhase::EndScene && !self.prefabs_accepted).then(|| {
+                world
+                    .get_resource::<PrefabLibrary>()
+                    .map_or_else(Default::default, |library| {
+                        library
+                            .iter()
+                            .map(|(path, prefab)| {
+                                (
+                                    path,
+                                    prefab
+                                        .nodes()
+                                        .into_iter()
+                                        .map(WirePrefabNode::from)
+                                        .collect(),
+                                )
+                            })
+                            .collect()
+                    })
+            });
             let payload = StepPayload {
                 phase,
                 dt: time.delta,
@@ -125,21 +187,38 @@ impl ScriptSession {
                     .get_resource::<QuitControl>()
                     .is_some_and(QuitControl::can_quit),
                 new_entities,
-                live_ids: live_script_ids(world, &self.world_to_js),
+                prefabs,
+                world_transforms: &transforms.world_updates,
+                local_transforms: &transforms.local_updates,
+                stale_tree: transforms.stale_tree,
+                removed_ids: &transforms.removed_ids,
+                parent_updates: &transforms.parent_updates,
+                live_ids,
                 last_step_failed: self.last_step_failed,
             };
-            self.host.step(&payload)
+            (self.host.step(&payload), transforms)
         };
 
         self.last_step_failed = cmds_result.is_err();
-        let cmds = cmds_result?;
-        self.last_accepted_id = self.next_world_js_id - 1;
+        let cmds = match cmds_result {
+            Ok(cmds) => cmds,
+            Err(error) => {
+                self.transforms.retry(transforms);
+                return Err(error);
+            }
+        };
+        if phase != ScriptPhase::EndScene {
+            self.transforms.accept(world, &self.js_to_world, transforms);
+            self.last_accepted_id = self.next_world_js_id - 1;
+            self.prefabs_accepted = true;
+        }
         let mut errors = apply_runtime_commands(
             world,
             &mut self.js_to_world,
             &mut self.world_to_js,
             &mut self.script_spawned,
             &mut self.ui,
+            &mut self.transforms,
             cmds,
         );
         if phase != ScriptPhase::EndScene {

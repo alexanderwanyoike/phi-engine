@@ -6,6 +6,8 @@ export interface GameFiles {
   manifest: string;
   /** The text of each scene by project path, with the entry scene. */
   scenes: Record<string, string>;
+  /** The text of each prefab by project path. */
+  prefabs: Record<string, string>;
 }
 
 export type ErrorKind = 'missing-file' | 'no-graphics' | 'script' | 'engine';

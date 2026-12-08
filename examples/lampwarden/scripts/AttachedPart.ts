@@ -1,3 +1,4 @@
+import { Vector3 } from 'phi-engine/math';
 import { Component, type Entity } from 'phi-engine/scene';
 
 /** Moves with another entity. The offset turns with its owner. */
@@ -21,12 +22,9 @@ export class AttachedPart extends Component {
   }
 
   override onFixedUpdate(_dt: number): void {
-    const { x, y, z, rotY } = this.owner.transform3d;
-    const cos = Math.cos(rotY);
-    const sin = Math.sin(rotY);
-    this.transform3d.x = x + this.offsetX * cos + this.offsetZ * sin;
-    this.transform3d.y = y + this.offsetY;
-    this.transform3d.z = z - this.offsetX * sin + this.offsetZ * cos;
-    this.transform3d.rotY = rotY;
+    const { position, rotation } = this.owner.transform3d;
+    const offset = rotation.rotate(new Vector3(this.offsetX, this.offsetY, this.offsetZ));
+    this.transform3d.position = position.add(offset);
+    this.transform3d.rotation = rotation;
   }
 }
