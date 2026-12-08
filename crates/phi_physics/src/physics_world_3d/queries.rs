@@ -1,5 +1,4 @@
 use phi_core::{Entity, Vec3, World};
-use phi_scene::CollisionLayerNames;
 use rapier3d::geometry::{Collider, ColliderHandle, Ray};
 use rapier3d::parry::partitioning::Bvh;
 use rapier3d::pipeline::{QueryFilter, QueryPipeline};
@@ -10,7 +9,7 @@ use crate::{rapier_math, PhysicsQueryError, RayHit3D, RayQuery3D};
 impl PhysicsWorld3D {
     /// Synchronizes scene edits before scripts can query them.
     pub fn prepare_queries(&mut self, world: &World) {
-        self.sync(world);
+        self.sync(world, crate::body_3d::KinematicSync::Teleport);
         self.rapier
             .bodies
             .propagate_modified_body_positions_to_colliders(&mut self.rapier.colliders);
@@ -19,14 +18,13 @@ impl PhysicsWorld3D {
     pub fn intersect_ray(
         &mut self,
         query: &RayQuery3D,
-        layers: &CollisionLayerNames,
     ) -> Result<Option<RayHit3D>, PhysicsQueryError> {
         let direction = query.unit_direction()?;
         let mask = query
             .options
             .mask
             .as_ref()
-            .map(|names| layers.bits(names))
+            .map(|names| self.query_layers.bits(names))
             .transpose()
             .map_err(|name| PhysicsQueryError::UnknownLayer(name.to_owned()))?
             .unwrap_or(u32::MAX);
@@ -71,5 +69,33 @@ impl PhysicsWorld3D {
                 normal: Vec3::from_array(hit.normal.to_array()),
                 distance: hit.time_of_impact,
             }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::QueryOptions3D;
+    use phi_core::Transform3D;
+    use phi_scene::Collider3D;
+
+    #[test]
+    fn a_world_without_project_settings_uses_default_layer_names() {
+        let mut world = World::new();
+        let wall = world.spawn();
+        world.insert_component(wall, Transform3D::from_xyz(2.0, 0.0, 0.0));
+        world.insert_component(wall, Collider3D::default());
+        let mut physics = PhysicsWorld3D::default();
+        physics.prepare_queries(&world);
+        let query = RayQuery3D {
+            from: Vec3::ZERO,
+            direction: Vec3::X,
+            max_distance: 10.0,
+            options: QueryOptions3D {
+                mask: Some(vec!["default".to_owned()]),
+                ..Default::default()
+            },
+        };
+        assert_eq!(physics.intersect_ray(&query).unwrap().unwrap().entity, wall);
     }
 }
