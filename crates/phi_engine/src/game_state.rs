@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use phi_core::{Name, Transform3D, World};
+use phi_core::{Name, Transform2D, Transform3D, World};
 use phi_scene::PointLight;
 use phi_ui::{ElementId, ElementProps, UiTree};
 use serde::{Deserialize, Serialize};
@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 /// is in the state by its name, so the names that a replay compares must be unique.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameState {
-    /// The position of each named entity that has a 3D transform.
+    /// The position of each named entity. A 2D position has a Z coordinate of zero.
     pub positions: BTreeMap<String, [f32; 3]>,
     /// The intensity of each named point light.
     pub lights: BTreeMap<String, f32>,
@@ -27,6 +27,11 @@ impl GameState {
                 state
                     .positions
                     .insert(name.clone(), transform.position.to_array());
+            } else if let Some(transform) = world.get_component::<Transform2D>(entity) {
+                state.positions.insert(
+                    name.clone(),
+                    [transform.position.x, transform.position.y, 0.0],
+                );
             }
             if let Some(light) = world.get_component::<PointLight>(entity) {
                 state.lights.insert(name.clone(), light.intensity);
