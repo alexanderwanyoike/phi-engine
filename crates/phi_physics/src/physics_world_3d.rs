@@ -31,10 +31,10 @@ impl PhysicsWorld3D {
             .into_iter()
             .filter_map(|entity| match BodyInput::read(world, entity) {
                 Ok(input) => input.map(|input| (entity.index, (entity, input))),
-                Err(parent) => {
+                Err(error) => {
                     tracing::warn!(
                         ?entity,
-                        ?parent,
+                        %error,
                         "Physics body disabled by a singular parent transform"
                     );
                     None

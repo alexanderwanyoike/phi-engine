@@ -1,6 +1,7 @@
 use phi_core::{Entity, Quat, Transform3D, Vec3, World};
 use phi_scene::{
     Body, BodyKind, BodyPose3D, CharacterBody, Collider2D, Collider3D, CollisionLayerNames,
+    SingularParentTransform3D,
 };
 use rapier3d::dynamics::{RigidBody, RigidBodyBuilder, RigidBodyHandle, RigidBodyType};
 use rapier3d::geometry::ColliderHandle;
@@ -29,7 +30,10 @@ pub(crate) struct BodyInput<'a> {
 }
 
 impl<'a> BodyInput<'a> {
-    pub fn read(world: &'a World, entity: Entity) -> Result<Option<Self>, Entity> {
+    pub fn read(
+        world: &'a World,
+        entity: Entity,
+    ) -> Result<Option<Self>, SingularParentTransform3D> {
         if world.get_component::<Collider2D>(entity).is_some() {
             return Ok(None);
         }
@@ -211,10 +215,14 @@ impl Body3D {
         if self.settings.kind != BodyKind::Kinematic || self.is_character || self.parent.is_none() {
             return;
         }
-        if let Ok(Some(input)) = BodyInput::read(world, self.entity) {
-            if input.world_transform != self.world_transform {
+        match BodyInput::read(world, self.entity) {
+            Ok(Some(input)) if input.world_transform != self.world_transform => {
                 self.inherited_target = Some(input.world_transform);
             }
+            Err(error) => {
+                tracing::warn!(entity = ?self.entity, %error, "Cannot record inherited motion")
+            }
+            Ok(_) => {}
         }
     }
 
@@ -248,18 +256,18 @@ impl Body3D {
 
     pub fn remember_character_move(
         &mut self,
-        position: Vec3,
-        rotation: Quat,
+        world_position: Vec3,
+        world_rotation: Quat,
         local_rotation: Quat,
     ) -> Vec3 {
-        let local_position = self
-            .parent
-            .map_or(position, |parent| parent.local_position(position));
+        let local_position = self.parent.map_or(world_position, |parent| {
+            parent.local_position(world_position)
+        });
         self.character_target = Some(CharacterTarget {
             local_position,
             local_rotation,
-            world_position: position,
-            world_rotation: rotation,
+            world_position,
+            world_rotation,
         });
         local_position
     }
@@ -272,8 +280,8 @@ impl Body3D {
         rapier_math::write_pose(&mut self.world_transform, body.position());
         let parent = match ParentSpace3D::read(world, self.entity) {
             Ok(parent) => parent,
-            Err(parent) => {
-                tracing::warn!(entity = ?self.entity, ?parent, "Cannot write a body pose under a singular parent");
+            Err(error) => {
+                tracing::warn!(entity = ?self.entity, %error, "Cannot write a body pose under a singular parent");
                 return None;
             }
         };

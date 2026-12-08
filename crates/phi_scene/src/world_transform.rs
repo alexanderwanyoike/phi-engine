@@ -11,7 +11,7 @@ mod global_transform_3d;
 mod local_transform;
 
 pub use global_transform_2d::GlobalTransform2D;
-pub use global_transform_3d::GlobalTransform3D;
+pub use global_transform_3d::{GlobalTransform3D, SingularParentTransform3D};
 
 use local_transform::LocalTransform;
 use phi_core::{Entity, Transform2D, Transform3D, World};
@@ -39,7 +39,7 @@ pub fn world_transform_3d(world: &World, entity: Entity) -> Option<GlobalTransfo
 pub fn invertible_parent_transform_3d(
     world: &World,
     entity: Entity,
-) -> Result<Option<(Entity, GlobalTransform3D)>, Entity> {
+) -> Result<Option<(Entity, GlobalTransform3D)>, SingularParentTransform3D> {
     let Some(parent) = live_parent(world, entity) else {
         return Ok(None);
     };
@@ -47,7 +47,7 @@ pub fn invertible_parent_transform_3d(
         return Ok(None);
     };
     if !local_transform::invertible(global.0.matrix3.determinant()) {
-        return Err(parent);
+        return Err(SingularParentTransform3D { parent });
     }
     Ok(Some((parent, global)))
 }
