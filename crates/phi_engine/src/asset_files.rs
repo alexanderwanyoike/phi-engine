@@ -1,15 +1,29 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::io::{self, ErrorKind};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::ProjectError;
 
+struct Folder {
+    path: String,
+    ancestors: Vec<PathBuf>,
+}
+
+fn io_error(path: &Path) -> impl FnOnce(io::Error) -> ProjectError {
+    let path = path.to_path_buf();
+    move |source| ProjectError::Io { path, source }
+}
+
+fn visible_target(root: &Path, target: &Path) -> bool {
+    target.strip_prefix(root).is_ok_and(|relative| {
+        relative
+            .components()
+            .all(|part| !part.as_os_str().to_string_lossy().starts_with('.'))
+    })
+}
+
 pub(crate) fn read_asset_paths(project_dir: &Path) -> Result<BTreeSet<String>, ProjectError> {
-    let io_error = |path: &Path| {
-        let path = path.to_path_buf();
-        move |source| ProjectError::Io { path, source }
-    };
     let mut paths = BTreeSet::new();
     let root = project_dir.join("assets");
     match fs::symlink_metadata(&root) {
@@ -18,9 +32,13 @@ pub(crate) fn read_asset_paths(project_dir: &Path) -> Result<BTreeSet<String>, P
         Err(source) if source.kind() == ErrorKind::NotFound => return Ok(paths),
         Err(source) => return Err(io_error(&root)(source)),
     }
-    let mut folders = vec!["assets".to_owned()];
+    let canonical_root = root.canonicalize().map_err(io_error(&root))?;
+    let mut folders = vec![Folder {
+        path: "assets".to_owned(),
+        ancestors: vec![canonical_root.clone()],
+    }];
     while let Some(folder) = folders.pop() {
-        let directory = project_dir.join(&folder);
+        let directory = project_dir.join(&folder.path);
         for entry in fs::read_dir(&directory).map_err(io_error(&directory))? {
             let entry = entry.map_err(io_error(&directory))?;
             let file = entry.path();
@@ -34,16 +52,59 @@ pub(crate) fn read_asset_paths(project_dir: &Path) -> Result<BTreeSet<String>, P
                     "asset name is not UTF-8",
                 ))
             })?;
-            let path = format!("{folder}/{name}");
-            let kind = entry.file_type().map_err(io_error(&file))?;
-            if kind.is_dir() {
-                folders.push(path);
+            let path = format!("{}/{name}", folder.path);
+            let mut kind = entry.file_type().map_err(io_error(&file))?;
+            let target = if kind.is_symlink() {
+                let target = match file.canonicalize() {
+                    Ok(target) => target,
+                    Err(error) if error.kind() == ErrorKind::NotFound => continue,
+                    Err(error) => return Err(io_error(&file)(error)),
+                };
+                if !visible_target(&canonical_root, &target) {
+                    continue;
+                }
+                kind = fs::metadata(&target)
+                    .map_err(io_error(&target))?
+                    .file_type();
+                target
+            } else {
+                folder
+                    .ancestors
+                    .last()
+                    .expect("the folder has its canonical path")
+                    .join(&name)
+            };
+            if kind.is_dir() && !folder.ancestors.contains(&target) {
+                let mut ancestors = folder.ancestors.clone();
+                ancestors.push(target);
+                folders.push(Folder { path, ancestors });
             } else if kind.is_file() {
                 paths.insert(path);
             }
         }
     }
     Ok(paths)
+}
+
+pub(crate) fn read_asset_bytes(project_dir: &Path, path: &str) -> Result<Vec<u8>, ProjectError> {
+    let root = project_dir.join("assets");
+    let canonical_root = root.canonicalize().map_err(io_error(&root))?;
+    let canonical_project = project_dir.canonicalize().map_err(io_error(project_dir))?;
+    if canonical_root != canonical_project.join("assets") {
+        return Err(io_error(&root)(io::Error::new(
+            ErrorKind::PermissionDenied,
+            "assets must be a project directory",
+        )));
+    }
+    let file = project_dir.join(path);
+    let target = file.canonicalize().map_err(io_error(&file))?;
+    if !visible_target(&canonical_root, &target) {
+        return Err(io_error(&file)(io::Error::new(
+            ErrorKind::PermissionDenied,
+            "asset is outside the visible asset folder",
+        )));
+    }
+    fs::read(&target).map_err(io_error(&file))
 }
 
 #[cfg(all(test, unix))]

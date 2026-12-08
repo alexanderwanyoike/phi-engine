@@ -64,8 +64,7 @@ pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
         out.write(&format!("{GAME_FOLDER}/{path}"), bytes)?;
     }
     for path in &project.assets {
-        let source = args.project.join(path);
-        let bytes = std::fs::read(&source).map_err(WebBuildError::io(&source))?;
+        let bytes = project.read_asset(&args.project, path)?;
         out.write(&format!("{GAME_FOLDER}/{path}"), bytes)?;
     }
     out.write(
@@ -79,7 +78,7 @@ pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
     engine.write(&out)?;
 
     let files = FileList::of(&out)?;
-    files.write(&out)?;
+    files.write(&out, &project)?;
     let report = GzipReport::measure(&out)?;
     println!("{report}");
     Ok(())
