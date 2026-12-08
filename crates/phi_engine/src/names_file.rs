@@ -5,6 +5,7 @@ use phi_script::is_typescript;
 
 use crate::game_names::GameNames;
 use crate::names_file_state::NamesFileState;
+use crate::prefab_files::prefab_paths;
 use crate::project::ProjectError;
 use crate::project_sources::ProjectSources;
 
@@ -37,7 +38,13 @@ pub fn check_names_file(project_dir: &Path) -> Result<NamesFileState, ProjectErr
 fn names_text(project_dir: &Path) -> Result<Option<String>, ProjectError> {
     let sources = ProjectSources::read_without_prefabs(project_dir)?;
     let scripts_entry = Path::new(&sources.manifest.project.scripts_entry);
-    Ok(is_typescript(scripts_entry).then(|| GameNames::from_sources(&sources).to_typescript()))
+    if !is_typescript(scripts_entry) {
+        return Ok(None);
+    }
+    let prefabs = prefab_paths(project_dir)?;
+    Ok(Some(
+        GameNames::from_sources(&sources, prefabs).to_typescript(),
+    ))
 }
 
 fn file_state(path: &Path, text: &str) -> Result<NamesFileState, ProjectError> {

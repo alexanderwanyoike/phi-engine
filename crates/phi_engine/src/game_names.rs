@@ -4,7 +4,7 @@ use phi_ui::UiAction;
 
 use crate::project_sources::ProjectSources;
 
-const HEADER: &str = r#"// Made by phi from phi.toml and the scene files. Do not change it by hand.
+const HEADER: &str = r#"// Made by phi from phi.toml, scene files and prefab paths. Do not change it by hand.
 // Run `phi types` to write it again.
 export {};
 
@@ -20,12 +20,13 @@ pub struct GameNames {
     actions: BTreeSet<String>,
     axes: BTreeSet<String>,
     scenes: BTreeSet<String>,
+    prefabs: BTreeSet<String>,
 }
 
 impl GameNames {
     /// The actions of `phi.toml` and of `phi_ui::UiAction::names()`, the axes of `phi.toml`, and
-    /// the scene keys.
-    pub fn from_sources(sources: &ProjectSources) -> Self {
+    /// the scene keys and the prefab paths.
+    pub fn from_sources(sources: &ProjectSources, prefabs: BTreeSet<String>) -> Self {
         let input = &sources.manifest.input;
         Self {
             actions: input
@@ -36,6 +37,7 @@ impl GameNames {
                 .collect(),
             axes: input.axes.keys().cloned().collect(),
             scenes: sources.scenes.keys().cloned().collect(),
+            prefabs,
         }
     }
 
@@ -46,6 +48,7 @@ impl GameNames {
             ("actions", &self.actions),
             ("axes", &self.axes),
             ("scenes", &self.scenes),
+            ("prefabs", &self.prefabs),
         ] {
             text.push_str("    ");
             text.push_str(kind);
@@ -86,7 +89,7 @@ mod tests {
     }
 
     fn names(manifest_text: &str, scenes: &[&str]) -> String {
-        GameNames::from_sources(&sources(manifest_text, scenes)).to_typescript()
+        GameNames::from_sources(&sources(manifest_text, scenes), BTreeSet::new()).to_typescript()
     }
 
     const GAME: &str = r#"
@@ -108,7 +111,7 @@ negative = [{ device = "key", code = "A" }]
         let text = names(GAME, &["scenes/title.scn", "scenes/main.scn"]);
         assert_eq!(
             text,
-            r#"// Made by phi from phi.toml and the scene files. Do not change it by hand.
+            r#"// Made by phi from phi.toml, scene files and prefab paths. Do not change it by hand.
 // Run `phi types` to write it again.
 export {};
 
@@ -129,6 +132,7 @@ declare module "phi-engine/game" {
     scenes:
       | "scenes/main.scn"
       | "scenes/title.scn";
+    prefabs: never;
   }
 }
 "#
@@ -151,6 +155,7 @@ declare module "phi-engine/game" {
         let text = names("[project]\nname = 'Game'\n", &[]);
         assert!(text.contains("    axes: never;\n"), "{text}");
         assert!(text.contains("    scenes: never;\n"), "{text}");
+        assert!(text.contains("    prefabs: never;\n"), "{text}");
     }
 
     #[test]
