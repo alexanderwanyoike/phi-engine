@@ -18,13 +18,14 @@ export class PostProcessService {
         `PostProcess.set needs an object such as { tonemap: 'pbr_neutral' }. It got ${String(patch)}.`,
       );
     }
-    const unknownField = Object.keys(patch).find((field) => !fields.has(field));
+    const settings = { ...patch };
+    const unknownField = Object.keys(settings).find((field) => !fields.has(field));
     if (unknownField !== undefined) {
       throw new Error(
         `PostProcess.set does not know ${unknownField}. Use a setting such as { tonemap: 'pbr_neutral' }.`,
       );
     }
-    const { tonemap, vignette } = patch;
+    const { tonemap, vignette } = settings;
     if (
       tonemap !== undefined &&
       tonemap !== 'aces' &&
@@ -43,9 +44,9 @@ export class PostProcessService {
       const value =
         vignette !== null && (type === 'object' || type === 'function') ? type : String(vignette);
       throw new RangeError(
-        `PostProcess.set needs a finite vignette of 0 or more, such as 0.14. It got ${value}.`,
+        `PostProcess.set needs a non-negative 32-bit float for vignette, such as 0.14. It got ${value}.`,
       );
     }
-    this.bus?.setPostProcess(patch);
+    this.bus?.setPostProcess(settings);
   }
 }
