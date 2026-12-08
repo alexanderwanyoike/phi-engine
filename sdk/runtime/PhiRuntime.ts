@@ -109,8 +109,8 @@ interface OutCommand {
 }
 
 type SpawnCommand =
-  | (OutCommand & { op: 'spawn'; local_id: number })
-  | (OutCommand & { op: 'spawn_prefab'; local_ids: number[] });
+  | (OutCommand & { op: 'spawn'; local_id: number; parent: number | null })
+  | (OutCommand & { op: 'spawn_prefab'; local_ids: number[]; parent: number | null; path: string });
 
 function spawnIds(command: SpawnCommand): number[] {
   return command.op === 'spawn' ? [command.local_id] : command.local_ids;
@@ -563,12 +563,39 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     }
   }
 
-  private restorePendingParents(): void {
+  private restorePendingParents(excluded?: ReadonlySet<number>): void {
     for (const command of this.pendingTreeCommands) {
-      if (command.op === 'set_parent') {
+      if (
+        command.op === 'set_parent' &&
+        (command.parent === null || !excluded?.has(command.parent))
+      ) {
         const entity = this.entities.get(command.id);
         const parent = command.parent === null ? null : this.entities.get(command.parent);
         if (entity && parent !== undefined) entity[setEntityParent](parent);
+      }
+    }
+  }
+
+  private restorePendingSpawnParents(): void {
+    // Original spawn commands make a forest, regardless of optimistic parent changes.
+    for (const command of this.pendingSpawns) {
+      for (const id of spawnIds(command)) this.entities.get(id)?.[setEntityParent](null);
+    }
+    for (const command of this.pendingSpawns) {
+      const parent = command.parent === null ? null : (this.entities.get(command.parent) ?? null);
+      if (command.op === 'spawn') {
+        this.entities.get(command.local_id)?.[setEntityParent](parent);
+      } else {
+        const nodes = this.prefabs.get(command.path);
+        if (!nodes)
+          throw new Error(`The pending prefab ${command.path} is not in the project library.`);
+        nodes.forEach((node, index) => {
+          const nodeParent =
+            node.parent_index === null
+              ? parent
+              : (this.entities.get(command.local_ids[node.parent_index]) ?? null);
+          this.entities.get(command.local_ids[index])?.[setEntityParent](nodeParent);
+        });
       }
     }
   }
@@ -691,36 +718,42 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
         missing.add(entity);
     }
     if (!missing.size) return;
-    const collectChildren = (pending: Entity[]) => {
-      while (pending.length) {
-        const entity = pending.pop();
-        if (entity) {
-          for (const child of entity.children) {
-            if (!liveIds.has(child.id) && !missing.has(child)) {
-              missing.add(child);
-              pending.push(child);
-            }
+    const pendingIds = new Set(this.pendingSpawns.flatMap(spawnIds));
+    const pending = [...missing];
+    while (pending.length) {
+      const entity = pending.pop();
+      if (entity) {
+        for (const child of entity.children) {
+          if (!liveIds.has(child.id) && !pendingIds.has(child.id) && !missing.has(child)) {
+            missing.add(child);
+            pending.push(child);
           }
         }
       }
-    };
-    collectChildren([...missing]);
+    }
+    const ids = new Set([...missing].map((entity) => entity.id));
     this.pendingSpawns = this.pendingSpawns.filter((command) => {
-      const localIds = spawnIds(command);
-      const root = this.entities.get(localIds[0]);
-      if (!root || !missing.has(root)) return true;
-      // Rust cannot place any node of a canceled prefab, even after an optimistic reparent.
-      for (const id of localIds) {
+      if (command.parent === null || !ids.has(command.parent)) return true;
+      // Cancel the original spawn, not the tree that a failed step moved optimistically.
+      for (const id of spawnIds(command)) {
+        ids.add(id);
         const entity = this.entities.get(id);
-        if (entity && !missing.has(entity)) {
-          missing.add(entity);
-          collectChildren([entity]);
-        }
+        if (entity) missing.add(entity);
       }
       return false;
     });
-    const ids = new Set([...missing].map((entity) => entity.id));
-    this.pendingTreeCommands = this.pendingTreeCommands.filter((command) => !ids.has(command.id));
+    this.pendingTreeCommands = this.pendingTreeCommands.filter(
+      (command) =>
+        !ids.has(command.id) &&
+        !(
+          command.op === 'set_parent' &&
+          pendingIds.has(command.id) &&
+          command.parent !== null &&
+          ids.has(command.parent)
+        ),
+    );
+    this.restorePendingSpawnParents();
+    this.restorePendingParents(ids);
     this.destroyEntities(missing, removedIds);
   }
 
