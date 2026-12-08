@@ -55,15 +55,26 @@ fn full_and_standard_match_reference_images() {
         let mut renderer = HeadlessRenderer::new_with_adapter(WIDTH, HEIGHT, Some(level), &gpu)
             .expect("headless GPU renderer");
         assert_eq!(renderer.caps().level, level);
-        for (scene, frame) in scenes() {
-            // The previous references have FXAA off. A fallback adapter draws the FXAA fixture.
-            if !renderer.caps().msaa4_available && scene != "fxaa" {
-                continue;
-            }
+        for (scene, mut frame) in scenes() {
+            let supported = renderer.caps().msaa4_available;
+            let fallback_name = match scene {
+                "msaa-1" | "msaa-4" | "fxaa" => "fxaa".to_owned(),
+                _ => format!("{scene}-fxaa"),
+            };
             let pixels = renderer
                 .render_to_rgba8(&frame, None)
                 .expect("draw GPU frame");
-            compare(name, scene, pixels, &mut failures);
+            let expected = if supported { scene } else { &fallback_name };
+            compare(name, expected, pixels, &mut failures);
+
+            if supported && fallback_name != "fxaa" {
+                frame.graphics.msaa = Msaa::Off;
+                frame.graphics.fxaa = true;
+                let pixels = renderer
+                    .render_to_rgba8(&frame, None)
+                    .expect("draw FXAA frame");
+                compare(name, &fallback_name, pixels, &mut failures);
+            }
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
@@ -320,6 +331,9 @@ fn the_sun_lights_rough_and_smooth_materials_at_both_gpu_levels() {
     frame.graphics.msaa = Msaa::Off;
     let mut failures = Vec::new();
     let mut images = Vec::new();
+    let mut fallback_images = Vec::new();
+    let mut fallback = frame.clone();
+    fallback.graphics.fxaa = true;
     for (name, level) in [
         ("full", RenderLevel::Full),
         ("standard", RenderLevel::Standard),
@@ -341,10 +355,17 @@ fn the_sun_lights_rough_and_smooth_materials_at_both_gpu_levels() {
                 "{name}: smooth metal highlight is too dim ({peak})"
             ));
         }
-        if renderer.caps().msaa4_available {
+        let fallback_pixels = if renderer.caps().msaa4_available {
             compare(name, "materials", pixels, &mut failures);
             images.push(image);
-        }
+            renderer
+                .render_to_rgba8(&fallback, None)
+                .expect("draw materials with FXAA")
+        } else {
+            pixels
+        };
+        fallback_images.push(RgbaImage::from_raw(WIDTH, HEIGHT, fallback_pixels.clone()).unwrap());
+        compare(name, "materials-fxaa", fallback_pixels, &mut failures);
     }
     if let [full, standard] = images.as_slice() {
         compare_images(
@@ -354,6 +375,12 @@ fn the_sun_lights_rough_and_smooth_materials_at_both_gpu_levels() {
             &mut failures,
         );
     }
+    compare_images(
+        "Full and Standard FXAA material row",
+        &fallback_images[0],
+        &fallback_images[1],
+        &mut failures,
+    );
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
