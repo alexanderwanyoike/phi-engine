@@ -1,4 +1,6 @@
 use phi_core::{PauseReason, Time, World};
+#[cfg(not(target_arch = "wasm32"))]
+use phi_input::Cursor;
 use phi_input::InputState;
 
 /// Pauses the game while its window is hidden or has lost the focus, and resumes the game when
@@ -53,6 +55,12 @@ impl FocusPause {
         let has_focus = self.visible && (self.focused || !self.had_focus);
         if let Some(input) = world.get_resource_mut::<InputState>() {
             input.set_focused(has_focus);
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if !has_focus {
+            if let Some(cursor) = world.get_resource_mut::<Cursor>() {
+                cursor.lock_ended();
+            }
         }
         if !self.pauses_game {
             return;

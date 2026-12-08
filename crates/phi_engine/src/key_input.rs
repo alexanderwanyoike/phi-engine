@@ -1,4 +1,6 @@
 use phi_core::World;
+#[cfg(not(target_arch = "wasm32"))]
+use phi_input::Cursor;
 use phi_input::InputState;
 use phi_render::FrameStatsOverlay;
 use phi_scene::PostProcessSettings;
@@ -15,6 +17,12 @@ pub(crate) fn key_input(
     repeat: bool,
     synthetic: bool,
 ) {
+    #[cfg(not(target_arch = "wasm32"))]
+    if code == WinitKey::Escape && pressed && !repeat && !synthetic {
+        if let Some(cursor) = world.get_resource_mut::<Cursor>() {
+            cursor.lock_ended();
+        }
+    }
     if code == WinitKey::F3 {
         if pressed && !repeat && !synthetic {
             world.resource_or_default::<FrameStatsOverlay>().toggle();
