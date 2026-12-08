@@ -9,9 +9,9 @@ use phi_input::{InputMap, InputPlugin};
 use phi_physics::{Physics3DPlugin, PhysicsSettings};
 use phi_render::{DisplaySettings, GraphicsSettings, RenderPlugin, RenderSettings};
 use phi_scene::{
-    check_scene_file, load_scene_into_world, parse_scene_json, PostProcessSettings, PrefabLibrary,
-    PrefabLibraryError, PrefabPlacementError, SceneDocument, SceneFileError, SceneLibrary,
-    SceneLoadError, ScenePlugin, ScenePrepareError,
+    check_scene_file, load_scene_into_world, parse_scene_json, PostProcessSettings, PrefabDocument,
+    PrefabLibrary, PrefabLibraryError, PrefabPlacementError, SceneDocument, SceneFileError,
+    SceneLibrary, SceneLoadError, ScenePhysicsError, ScenePlugin, ScenePrepareError,
 };
 use phi_script::{ScriptPlugin, ScriptSource};
 use phi_ui::{UiFontError, UiFonts, UiPlugin};
@@ -54,6 +54,12 @@ pub enum ProjectError {
         path: String,
         #[source]
         source: serde_json::Error,
+    },
+    #[error("invalid prefab physics in {path}: {source}")]
+    PrefabPhysics {
+        path: String,
+        #[source]
+        source: ScenePhysicsError,
     },
     #[error(transparent)]
     PrefabLibrary(#[from] PrefabLibraryError),
@@ -226,13 +232,21 @@ impl LoadedProject {
                 scene.post_process = post_process;
             }
         }
-        let prefabs = prefabs
+        let prefabs: BTreeMap<String, PrefabDocument> = prefabs
             .into_iter()
             .map(|(path, text)| match serde_json::from_str(&text) {
                 Ok(prefab) => Ok((path, prefab)),
                 Err(source) => Err(ProjectError::PrefabJson { path, source }),
             })
             .collect::<Result<_, _>>()?;
+        for (path, prefab) in &prefabs {
+            prefab
+                .validate_physics(&manifest.physics.layers)
+                .map_err(|source| ProjectError::PrefabPhysics {
+                    path: path.clone(),
+                    source,
+                })?;
+        }
         let prefabs = PrefabLibrary::new(prefabs)?;
         for (path, scene) in &scenes {
             scene

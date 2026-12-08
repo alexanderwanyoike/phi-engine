@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 use crate::scene_nodes::visit_nodes;
 use crate::Environment;
 
-const PHYSICS_SCENE_VERSION: u32 = 5;
+pub(crate) const PHYSICS_SCENE_VERSION: u32 = 5;
 
 /// The version of the scene files that this version of Phi reads and writes.
 pub(crate) const SCENE_VERSION: u32 = 8;

@@ -2,7 +2,7 @@ use phi_core::Vec2;
 use thiserror::Error;
 
 use super::{ColliderShape2D, ColliderShape3D, CollisionLayerNames};
-use crate::scene_nodes::visit_nodes;
+use crate::scene_nodes::visit_scene_entities;
 use crate::{EntityNode, SceneNode};
 
 /// A physics field that the scene cannot use. The error includes its JSON path.
@@ -15,7 +15,11 @@ pub struct ScenePhysicsError {
 }
 
 impl ScenePhysicsError {
-    fn new(entity_path: &str, field: impl std::fmt::Display, message: impl Into<String>) -> Self {
+    pub(crate) fn new(
+        entity_path: &str,
+        field: impl std::fmt::Display,
+        message: impl Into<String>,
+    ) -> Self {
         Self {
             entity_path: entity_path.to_owned(),
             field: field.to_string(),
@@ -30,7 +34,7 @@ impl ScenePhysicsError {
 }
 
 pub(crate) fn validate_physics_fields(entities: &[SceneNode]) -> Result<(), ScenePhysicsError> {
-    visit_scene_entities(entities, validate_physics_entity)
+    visit_scene_entities(entities, "entities", validate_physics_entity)
 }
 
 pub(crate) fn validate_physics_entity(
@@ -83,14 +87,13 @@ pub(crate) fn validate_physics_entity(
         )?;
     }
 
+    validate_physics_dimensions(
+        entity,
+        path,
+        entity.transform2d.is_some(),
+        entity.transform3d.is_some(),
+    )?;
     if let Some(collider) = &entity.collider2d {
-        if entity.transform3d.is_some() && entity.transform2d.is_none() {
-            return Err(ScenePhysicsError::new(
-                path,
-                "collider2d",
-                "a 3D entity cannot use a 2D collider",
-            ));
-        }
         check_nonnegative_fields(
             path,
             "collider2d",
@@ -104,13 +107,6 @@ pub(crate) fn validate_physics_entity(
         validate_2d(path, &collider.shape)?;
     }
     if let Some(collider) = &entity.collider3d {
-        if entity.transform2d.is_some() && entity.transform3d.is_none() {
-            return Err(ScenePhysicsError::new(
-                path,
-                "collider3d",
-                "a 2D entity cannot use a 3D collider",
-            ));
-        }
         check_nonnegative_fields(
             path,
             "collider3d",
@@ -122,6 +118,29 @@ pub(crate) fn validate_physics_entity(
         )?;
         check_offset(path, "collider3d", collider.offset.to_array())?;
         validate_3d(path, &collider.shape)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn validate_physics_dimensions(
+    entity: &EntityNode,
+    path: &str,
+    has_2d: bool,
+    has_3d: bool,
+) -> Result<(), ScenePhysicsError> {
+    if entity.collider2d.is_some() && has_3d && !has_2d {
+        return Err(ScenePhysicsError::new(
+            path,
+            "collider2d",
+            "a 3D entity cannot use a 2D collider",
+        ));
+    }
+    if entity.collider3d.is_some() && has_2d && !has_3d {
+        return Err(ScenePhysicsError::new(
+            path,
+            "collider3d",
+            "a 2D entity cannot use a 3D collider",
+        ));
     }
     Ok(())
 }
@@ -286,7 +305,7 @@ pub(crate) fn validate_collision_layers(
     entities: &[SceneNode],
     layers: &CollisionLayerNames,
 ) -> Result<(), ScenePhysicsError> {
-    visit_scene_entities(entities, |entity, path| {
+    visit_scene_entities(entities, "entities", |entity, path| {
         validate_entity_layers(entity, path, layers)
     })
 }
@@ -309,25 +328,6 @@ pub(crate) fn validate_entity_layers(
         }
     }
     Ok(())
-}
-
-fn visit_scene_entities(
-    nodes: &[SceneNode],
-    mut check: impl FnMut(&EntityNode, &str) -> Result<(), ScenePhysicsError>,
-) -> Result<(), ScenePhysicsError> {
-    visit_nodes(
-        nodes,
-        |node| {
-            node.as_entity()
-                .map_or(&[], |entity| entity.children.as_slice())
-        },
-        |node, path| {
-            if let Some(entity) = node.as_entity() {
-                check(entity, path)?;
-            }
-            Ok(())
-        },
-    )
 }
 
 fn check_layers(

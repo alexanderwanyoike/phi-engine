@@ -21,8 +21,8 @@ pub use events::{PhysicsEvent, PhysicsEventKind, PhysicsEvents};
 pub use fields::PhysicsFields;
 pub use validation::ScenePhysicsError;
 pub(crate) use validation::{
-    validate_collision_layers, validate_entity_layers, validate_physics_entity,
-    validate_physics_fields,
+    validate_collision_layers, validate_entity_layers, validate_physics_dimensions,
+    validate_physics_entity, validate_physics_fields,
 };
 
 fn default_radius() -> f32 {
