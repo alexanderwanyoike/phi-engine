@@ -12,6 +12,8 @@ export interface InputService {
   key<A extends boolean | number>(key: KeyName, question: PressQuestion<A>): A;
   axis(name: AxisName): number;
   vector(x: AxisName, y: AxisName): Vector2;
+  /** The mouse movement in pixels, with +y down. Each phase gives its own sum. */
+  mouseDelta(): Vector2;
   /** The mouse position from -1 to 1 on each axis. The centre is 0, and +y is up. */
   mousePosition(): Vector2;
   /**

@@ -395,7 +395,9 @@ impl InputState {
             actions: pressed_records(actions),
             keys: pressed_records(keys),
             axes: self.axes_curr.clone(),
-            mouse_ndc: [self.mouse_ndc.x, self.mouse_ndc.y],
+            mouse_ndc: self.mouse_ndc.to_array(),
+            mouse_delta: self.mouse_delta().to_array(),
+            step_mouse_delta: self.step_mouse_delta().to_array(),
             last_device: self.last_device,
         }
     }

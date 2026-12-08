@@ -31,11 +31,16 @@ export class RuntimeInput implements InputService {
     keys: {},
     axes: {},
     mouse_ndc: [0, 0],
+    mouse_delta: [0, 0],
+    step_mouse_delta: [0, 0],
     last_device: 'keyboard',
   };
 
-  sync(snapshot: InputSnapshotWire): void {
+  private fixedStep = false;
+
+  sync(snapshot: InputSnapshotWire, fixedStep: boolean): void {
     this.snap = snapshot;
+    this.fixedStep = fixedStep;
   }
 
   action<A extends boolean | number>(name: ActionName, question: PressQuestion<A>): A {
@@ -57,6 +62,11 @@ export class RuntimeInput implements InputService {
 
   get lastDevice(): InputDevice {
     return this.snap.last_device;
+  }
+
+  mouseDelta(): Vector2 {
+    const [x, y] = this.fixedStep ? this.snap.step_mouse_delta : this.snap.mouse_delta;
+    return new Vector2(x, y);
   }
 
   mousePosition(): Vector2 {
