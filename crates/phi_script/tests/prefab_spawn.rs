@@ -222,3 +222,41 @@ fn removing_the_parent_of_a_pending_prefab_retires_all_of_its_unborn_entities() 
     );
     assert_eq!(app.world.query::<PrefabInstance>().len(), 0);
 }
+
+#[test]
+fn removing_a_pending_childs_optimistic_parent_preserves_the_prefab_copy() {
+    let (mut app, actor) = start(fixture("prefab_spawn"), "KeepPendingPrefab");
+    let old = app.world.spawn();
+    app.world.insert_component(old, Name("old".into()));
+    app.world.insert_component(old, Transform2D::default());
+    app.tick(0.0);
+    assert!(runtime(&app)
+        .first_error()
+        .unwrap()
+        .contains("retry the moved prefab child"));
+    app.world.despawn(old);
+    app.tick(0.0);
+    app.tick(0.0);
+    assert_eq!(
+        app.world.get_component::<Transform2D>(actor).unwrap().z,
+        1.0
+    );
+    let room = named(&app, "room");
+    let leaf = named(&app, "leaf");
+    assert_eq!(
+        app.world.get_component::<ChildOf>(leaf).unwrap().parent(),
+        room
+    );
+}
+
+#[test]
+fn wrong_prefab_transform_values_fail_at_the_call_without_stopping_a_valid_spawn() {
+    let (mut app, actor) = start(fixture("prefab_spawn"), "RejectPrefabOptions");
+    app.tick(0.0);
+    assert_eq!(runtime(&app).first_error(), None);
+    assert_eq!(
+        app.world.get_component::<Transform2D>(actor).unwrap().z,
+        1.0
+    );
+    assert_eq!(app.world.query::<PrefabInstance>().len(), 1);
+}
