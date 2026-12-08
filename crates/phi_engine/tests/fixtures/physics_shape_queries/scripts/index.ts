@@ -25,15 +25,26 @@ class ShapeProbe extends Component {
     const box = { kind: 'box', halfExtents: new Vector3(2.1, 1, 1) } as const;
     const hits = Physics.intersectShape(box, new Vector3(2.5, 0, 0));
     const withSensor = Physics.intersectShape(box, new Vector3(2.5, 0, 0), { includeSensors: true });
-    const masked = Physics.intersectShape(box, new Vector3(2.5, 0, 0), {
-      mask: ['world'], exclude: [player],
-    });
+    const masked = Physics.intersectShape(box, new Vector3(2.5, 0, 0), { mask: ['world'] });
+    const excluded = Physics.intersectShape(box, new Vector3(2.5, 0, 0), { exclude: [player] });
     if (hits.map((entity) => entity.name).join(',') !== 'Player,Wall' ||
         withSensor.map((entity) => entity.name).join(',') !== 'Sensor,Player,Wall' ||
-        masked.map((entity) => entity.name).join(',') !== 'Wall') {
+        masked.map((entity) => entity.name).join(',') !== 'Wall' ||
+        excluded.map((entity) => entity.name).join(',') !== 'Wall') {
       throw new Error('Expected sorted shape overlaps and filters.');
     }
     overlap.transform3d.position = new Vector3(hits.length, withSensor.length, masked.length);
+
+    this.scene.spawn({
+      name: 'Phase wall',
+      transform3d: { x: 3, z: 3 },
+      collider3d: {},
+    });
+    const start = new Vector3(0, 0, 3);
+    if (Physics.castShape(sphere, start, direction, 10) !== null ||
+        Physics.intersectShape(sphere, new Vector3(3, 0, 3)).length !== 0) {
+      throw new Error('A same-phase spawn must not affect shape queries.');
+    }
   }
 
   override onUpdate(): void {
@@ -58,6 +69,12 @@ class ShapeProbe extends Component {
     const wall = Physics.castShape(sphere, Vector3.Zero, direction, 10, { mask: ['world'] });
     if (wall?.entity.name !== 'Wall') throw new Error('The frame update must see the wall.');
     const empty = Physics.intersectShape(sphere, Vector3.Zero, { mask: [] });
+    const next = Physics.castShape(sphere, new Vector3(0, 0, 3), direction, 10);
+    const overlap = Physics.intersectShape(sphere, new Vector3(3, 0, 3));
+    if (next?.entity.name !== 'Phase wall' || Math.abs(next.distance - 2.3) > 0.01 ||
+        overlap.length !== 1 || overlap[0].name !== 'Phase wall') {
+      throw new Error('The next phase must see the spawned collider.');
+    }
     witness.transform3d.position = new Vector3(rejected, wall.distance, empty.length);
   }
 }
