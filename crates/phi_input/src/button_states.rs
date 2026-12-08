@@ -72,10 +72,14 @@ impl<T: Clone + Eq + Hash> ButtonStates<T> {
         }
     }
 
-    pub(crate) fn has_waiting_press(&self, button: &T) -> bool {
-        self.waiting
-            .get(button)
-            .is_some_and(|changes| changes.contains(&true))
+    /// Bit n marks a press that appears after n + 1 frame ends.
+    pub(crate) fn waiting_press_frames(&self, button: &T) -> u8 {
+        self.waiting.get(button).map_or(0, |changes| {
+            changes
+                .iter()
+                .enumerate()
+                .fold(0, |frames, (n, pressed)| frames | (u8::from(*pressed) << n))
+        })
     }
 
     /// Releases all buttons at once, with no waiting change.

@@ -44,6 +44,9 @@ pub struct InputState {
     /// Actions and axes that read as released until the player releases them.
     held_back_actions: HashSet<String>,
     held_back_axes: HashSet<String>,
+    // Bit offsets of presses already queued when input was held back.
+    queued_held_back_actions: HashMap<String, u8>,
+    queued_held_back_axes: HashMap<String, u8>,
     hold_back_next_frame: bool,
 
     fixed_steps: FixedStepInput,
@@ -231,42 +234,51 @@ impl InputState {
         }
     }
 
-    fn binding_has_waiting_press(&self, binding: &InputBinding) -> bool {
+    fn binding_waiting_press_frames(&self, binding: &InputBinding) -> u8 {
         match binding {
-            InputBinding::Key(key) => self.keys.has_waiting_press(key),
-            InputBinding::Mouse(button) => self.mouse_buttons.has_waiting_press(button),
-            InputBinding::Gamepad(button) => self.gamepad_buttons.has_waiting_press(button),
-            InputBinding::GamepadStick(_) => false,
+            InputBinding::Key(key) => self.keys.waiting_press_frames(key),
+            InputBinding::Mouse(button) => self.mouse_buttons.waiting_press_frames(button),
+            InputBinding::Gamepad(button) => self.gamepad_buttons.waiting_press_frames(button),
+            InputBinding::GamepadStick(_) => 0,
         }
     }
 
-    fn waiting_action_presses(&self) -> HashSet<String> {
-        let hardware = self.map.actions.iter().filter(|(name, bindings)| {
-            self.synthetic_actions.get(name).is_none()
-                && bindings
-                    .iter()
-                    .any(|binding| self.binding_has_waiting_press(binding))
+    fn waiting_action_presses(&self) -> HashMap<String, u8> {
+        let hardware = self.map.actions.iter().filter_map(|(name, bindings)| {
+            if self.synthetic_actions.get(name).is_some() {
+                return None;
+            }
+            let frames = bindings.iter().fold(0, |frames, binding| {
+                frames | self.binding_waiting_press_frames(binding)
+            });
+            (frames != 0).then(|| (name.clone(), frames))
         });
         hardware
-            .map(|(name, _)| name)
-            .chain(self.synthetic_actions.waiting_presses())
-            .cloned()
+            .chain(
+                self.synthetic_actions
+                    .waiting_presses()
+                    .map(|(name, frames)| (name.clone(), frames)),
+            )
             .collect()
     }
 
-    fn waiting_axis_presses(&self) -> HashSet<String> {
+    fn waiting_axis_presses(&self) -> HashMap<String, u8> {
         self.map
             .axes
             .iter()
-            .filter(|(name, config)| {
-                !self.synthetic_axes.contains_key(*name)
-                    && config
-                        .positive
-                        .iter()
-                        .chain(&config.negative)
-                        .any(|binding| self.binding_has_waiting_press(binding))
+            .filter_map(|(name, config)| {
+                if self.synthetic_axes.contains_key(name) {
+                    return None;
+                }
+                let frames = config
+                    .positive
+                    .iter()
+                    .chain(&config.negative)
+                    .fold(0, |frames, binding| {
+                        frames | self.binding_waiting_press_frames(binding)
+                    });
+                (frames != 0).then(|| (name.clone(), frames))
             })
-            .map(|(name, _)| name.clone())
             .collect()
     }
 
@@ -322,19 +334,20 @@ impl InputState {
             self.axes_curr.entry(name.clone()).or_insert(val);
         }
 
-        if !self.held_back_actions.is_empty() {
-            let waiting = self.waiting_action_presses();
-            keep_held_back(
-                &mut self.held_back_actions,
-                &mut self.actions_curr,
-                false,
-                &waiting,
-            );
-        }
-        if !self.held_back_axes.is_empty() {
-            let waiting = self.waiting_axis_presses();
-            keep_held_back(&mut self.held_back_axes, &mut self.axes_curr, 0.0, &waiting);
-        }
+        keep_held_back(&mut self.held_back_actions, &mut self.actions_curr, false);
+        keep_held_back(&mut self.held_back_axes, &mut self.axes_curr, 0.0);
+        hold_back_queued(
+            &mut self.queued_held_back_actions,
+            &mut self.held_back_actions,
+            &mut self.actions_curr,
+            false,
+        );
+        hold_back_queued(
+            &mut self.queued_held_back_axes,
+            &mut self.held_back_axes,
+            &mut self.axes_curr,
+            0.0,
+        );
         if std::mem::take(&mut self.hold_back_next_frame) {
             self.hold_back_actions(&[]);
         }
@@ -362,10 +375,12 @@ impl InputState {
         hold_back(&mut self.held_back_axes, &mut self.axes_curr, 0.0, |_| true);
         // The press that closed a menu or started a cursor lock can wait behind a release.
         let waiting_actions = self.waiting_action_presses();
-        self.held_back_actions
-            .extend(waiting_actions.into_iter().filter(|name| held(name)));
+        queue_hold_back(
+            &mut self.queued_held_back_actions,
+            waiting_actions.into_iter().filter(|(name, _)| held(name)),
+        );
         let waiting_axes = self.waiting_axis_presses();
-        self.held_back_axes.extend(waiting_axes);
+        queue_hold_back(&mut self.queued_held_back_axes, waiting_axes);
     }
 
     /// Evaluates the frame as `evaluate_frame` does, for a frame that starts while the game is
@@ -516,18 +531,47 @@ fn hold_back<T: Copy + PartialEq>(
     }
 }
 
-/// Keeps a held-back value hidden until both its level and queued presses are released.
+/// Keeps each held back value hidden while it is not released, and forgets the released ones.
 fn keep_held_back<T: Copy + PartialEq>(
     held_back: &mut HashSet<String>,
     values: &mut HashMap<String, T>,
     released: T,
-    waiting: &HashSet<String>,
 ) {
     held_back.retain(|name| match values.get_mut(name) {
         Some(value) if *value != released => {
             *value = released;
             true
         }
-        _ => waiting.contains(name),
+        _ => false,
+    });
+}
+
+fn queue_hold_back(
+    queued: &mut HashMap<String, u8>,
+    waiting: impl IntoIterator<Item = (String, u8)>,
+) {
+    for (name, frames) in waiting {
+        *queued.entry(name).or_default() |= frames;
+    }
+}
+
+// Only presses already in the queue at hold-back are hidden, not new presses after a release.
+fn hold_back_queued<T: Copy + PartialEq>(
+    queued: &mut HashMap<String, u8>,
+    held_back: &mut HashSet<String>,
+    values: &mut HashMap<String, T>,
+    released: T,
+) {
+    queued.retain(|name, frames| {
+        if *frames & 1 != 0 {
+            if let Some(value) = values.get_mut(name) {
+                if *value != released {
+                    *value = released;
+                    held_back.insert(name.clone());
+                }
+            }
+        }
+        *frames >>= 1;
+        *frames != 0
     });
 }
