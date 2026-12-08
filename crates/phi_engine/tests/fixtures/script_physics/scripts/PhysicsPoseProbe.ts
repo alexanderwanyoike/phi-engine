@@ -5,6 +5,8 @@ export class PhysicsPoseProbe extends Component {
   override onFixedUpdate(): void {
     const witness = this.scene.findByName("Witness");
     if (witness) witness.transform3d.y = this.transform3d.y;
+    const mesh = this.get(Mesh3D);
+    if (Time.frame === 1 && mesh) mesh.albedo.r = 0.4;
   }
 
   override onUpdate(): void {

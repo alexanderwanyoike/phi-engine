@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use phi_core::{App, Name, Transform3D, Vec3};
+use phi_core::{App, Name, Quat, Transform3D, Vec3};
 use phi_engine::LoadedProject;
 use phi_script::ScriptSource;
 use serde_json::{json, Value};
@@ -143,5 +143,33 @@ fn a_script_impulse_in_update_moves_a_crate_on_the_next_fixed_step() {
     assert!(
         position(&app, "Witness").z > 2.0,
         "the script reads the resulting velocity"
+    );
+}
+
+#[test]
+fn first_fixed_colour_edit_keeps_the_exact_initial_quaternion() {
+    let mut scripted = build_app(true);
+    let mut control = build_app(false);
+    let rotation = Quat::from_xyzw(0.7071067, 0.0, 0.0, 0.7071067);
+    assert!(rotation.is_normalized());
+    for app in [&mut scripted, &mut control] {
+        let entity = app
+            .world
+            .query::<Name>()
+            .into_iter()
+            .find(|(_, name)| name.0 == "Crate")
+            .unwrap()
+            .0;
+        app.world
+            .get_component_mut::<Transform3D>(entity)
+            .unwrap()
+            .rotation = rotation;
+    }
+    scripted.step_frames(1, DT);
+    control.step_frames(1, DT);
+    assert_eq!(
+        transform(&scripted, "Crate"),
+        transform(&control, "Crate"),
+        "an edit before the first simulated pose must preserve the quaternion"
     );
 }
