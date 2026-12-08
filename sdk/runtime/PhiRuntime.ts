@@ -6,7 +6,11 @@ import { Transform2D } from '../scene/Transform2D';
 import { Transform3D } from '../scene/Transform3D';
 import type { Component, ComponentClass, ComponentConstructor } from '../scene/Component';
 import { Entity } from '../scene/Entity';
-import type { EntityBlueprint, SceneAccessor } from '../scene/SceneAccessor';
+import type {
+  CheckedEntityBlueprint,
+  EntityBlueprintInput,
+  SceneAccessor,
+} from '../scene/SceneAccessor';
 import { EntityValues } from './EntityValues';
 import { Color } from '../math/Color';
 import type { EngineOutputBus } from './EngineOutputBus';
@@ -225,14 +229,11 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   // --- SceneAccessor ---
 
-  spawn<const C extends readonly Component[]>(blueprint: EntityBlueprint<C>): Entity {
+  spawn<const B extends EntityBlueprintInput>(blueprint: B & CheckedEntityBlueprint<B>): Entity {
     return this.spawnOne(blueprint, blueprint.parent ?? null);
   }
 
-  private spawnOne<const C extends readonly Component[]>(
-    blueprint: EntityBlueprint<C>,
-    parent: Entity | null,
-  ): Entity {
+  private spawnOne(blueprint: EntityBlueprintInput, parent: Entity | null): Entity {
     if (
       parent &&
       (!parent.isAlive ||
@@ -278,7 +279,8 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
     if (blueprint.components) {
       for (const spec of blueprint.components) {
-        entity.addComponent(spec.type, spec.props);
+        const component = entity.addComponent(spec.type);
+        if (spec.props) Object.assign(component, spec.props);
       }
     }
 
