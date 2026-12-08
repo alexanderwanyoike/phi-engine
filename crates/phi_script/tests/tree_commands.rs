@@ -110,3 +110,24 @@ fn a_failed_step_retries_the_new_tree() {
     );
     assert_eq!(app.world.entities().len(), 3);
 }
+
+#[test]
+fn an_external_tree_removal_also_removes_the_scripts_children_of_the_tree() {
+    let (mut app, counter) = start("ObserveMissing");
+    let owner = app.world.spawn();
+    app.world.insert_component(
+        owner,
+        ScriptComponents(vec![ScriptAttachment {
+            component: "SpawnUnderOwner".into(),
+            props: serde_json::Map::new(),
+        }]),
+    );
+    app.tick(0.0);
+    assert_eq!(app.world.entities().len(), 3);
+    phi_scene::despawn_tree(&mut app.world, owner);
+    app.tick(0.0);
+    assert_eq!(
+        app.world.get_component::<Transform2D>(counter).unwrap().z,
+        1.0
+    );
+}
