@@ -1,7 +1,7 @@
 use phi_core::{Entity, Vec3, World};
 use phi_scene::CollisionLayerNames;
 use rapier3d::geometry::{Collider, ColliderHandle, Ray};
-use rapier3d::parry::partitioning::{Bvh, BvhBuildStrategy};
+use rapier3d::parry::partitioning::Bvh;
 use rapier3d::pipeline::{QueryFilter, QueryPipeline};
 
 use super::PhysicsWorld3D;
@@ -43,17 +43,14 @@ impl PhysicsWorld3D {
         }
         // The simulation broad phase also tracks collision pairs. Queries must not change it.
         let bvh = self.query_bvh.get_or_insert_with(|| {
-            Bvh::from_iter(
-                BvhBuildStrategy::Binned,
-                self.rapier
-                    .colliders
-                    .iter()
-                    .filter_map(|(handle, collider)| {
-                        collider
-                            .is_enabled()
-                            .then(|| (handle.into_raw_parts().0 as usize, collider.compute_aabb()))
-                    }),
-            )
+            let mut bvh = Bvh::new();
+            for (handle, collider) in self.rapier.colliders.iter() {
+                if collider.is_enabled() {
+                    // Collider handles can have gaps after removal.
+                    bvh.insert(collider.compute_aabb(), handle.into_raw_parts().0);
+                }
+            }
+            bvh
         });
         let pipeline = QueryPipeline {
             dispatcher: self.rapier.narrow_phase.query_dispatcher(),
