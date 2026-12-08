@@ -135,3 +135,87 @@ fn assert_step_failed(app: &App, message: &str) {
         runtime.last_error()
     );
 }
+
+#[test]
+fn rust_reparenting_changes_world_reads_even_when_the_script_link_stays_fixed() {
+    let (mut app, reader, child) = start(
+        "ObserveExternalTree",
+        Transform2D::from_xy(5.0, 0.0),
+        Transform3D::default(),
+    );
+    let parent = app.world.spawn();
+    app.world
+        .insert_component(parent, Transform2D::from_xy(20.0, 0.0));
+    app.tick(0.0);
+    set_parent(&mut app.world, child, None, KeepTransform::World).unwrap();
+    app.tick(0.0);
+    assert_eq!(
+        app.world
+            .get_component::<Transform2D>(reader)
+            .unwrap()
+            .position
+            .x,
+        7.0
+    );
+
+    set_parent(&mut app.world, child, Some(parent), KeepTransform::Local).unwrap();
+    app.tick(0.0);
+    assert_eq!(
+        app.world
+            .get_component::<Transform2D>(reader)
+            .unwrap()
+            .position
+            .x,
+        27.0
+    );
+}
+
+#[test]
+fn a_script_root_uses_world_data_only_while_it_is_a_rust_child() {
+    let (mut app, reader, child) = start(
+        "ObserveExternalTree",
+        Transform2D::from_xy(20.0, 0.0),
+        Transform3D::default(),
+    );
+    set_parent(&mut app.world, child, None, KeepTransform::Local).unwrap();
+    app.tick(0.0);
+    set_parent(&mut app.world, child, Some(reader), KeepTransform::Local).unwrap();
+    app.tick(0.0);
+    assert_eq!(
+        app.world.get_component::<Transform2D>(reader).unwrap().z,
+        22.0
+    );
+    set_parent(&mut app.world, child, None, KeepTransform::Local).unwrap();
+    app.tick(0.0);
+    assert_eq!(
+        app.world.get_component::<Transform2D>(reader).unwrap().z,
+        2.0
+    );
+}
+
+#[test]
+fn on_destroy_reads_the_surviving_child_at_the_start_of_the_phase() {
+    let (mut app, root, child) = start(
+        "ReadOnDestroy",
+        Transform2D::default(),
+        Transform3D::default(),
+    );
+    let parent = app.world.spawn();
+    app.world
+        .insert_component(parent, Transform2D::from_xy(5.0, 0.0));
+    app.world.insert_component(child, Name("survivor".into()));
+    set_parent(&mut app.world, child, Some(parent), KeepTransform::Local).unwrap();
+    app.tick(0.0);
+    app.world
+        .get_component_mut::<Transform2D>(parent)
+        .unwrap()
+        .position
+        .x = 9.0;
+    app.world.despawn(root);
+    app.tick(0.0);
+
+    assert_eq!(
+        app.world.get_component::<Transform2D>(child).unwrap().z,
+        11.0
+    );
+}

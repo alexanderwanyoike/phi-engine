@@ -205,6 +205,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_world_snapshot_keeps_a_turn_when_one_scale_axis_is_zero() {
+        let turned = Quat::from_rotation_z(0.5);
+        for scale in [
+            Vec3::new(0.0, 2.0, 3.0),
+            Vec3::new(1.0, 0.0, 3.0),
+            Vec3::new(1.0, 2.0, 0.0),
+        ] {
+            let local = Transform3D::default()
+                .with_rotation(turned)
+                .with_scale(scale);
+            let world = read_world_3d(&local.into()).unwrap();
+            assert!(Quat::from_array(world.rotation).dot(turned).abs() > 0.99999);
+        }
+    }
+
+    #[test]
     fn a_world_snapshot_keeps_a_turn_at_large_and_small_finite_scales() {
         for scale in [1e-30, 1e30] {
             let local2d = Transform2D::default()
