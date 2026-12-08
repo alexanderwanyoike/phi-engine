@@ -10,9 +10,9 @@ use crate::components::{
     Sprite2D,
 };
 use crate::{
-    collider_command, despawn_tree, spot_light_command, Body, BodyImpulse3D, BodyImpulses3D,
-    BodyKind, Collider2D, Collider3D, Environment, EnvironmentPatch, PhysicsFields,
-    ScenePhysicsError, SetSpotLightArgs, SpawnSpotLightArgs,
+    ancestors, collider_command, despawn_tree, spot_light_command, world_transform_3d, Body,
+    BodyImpulse3D, BodyImpulses3D, BodyKind, Collider2D, Collider3D, Environment, EnvironmentPatch,
+    PhysicsFields, ScenePhysicsError, SetSpotLightArgs, SpawnSpotLightArgs,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -190,6 +190,8 @@ pub enum SceneError {
     Physics(#[from] ScenePhysicsError),
     #[error("entity {0} needs a dynamic 3D body to receive an impulse")]
     ImpulseBody(u64),
+    #[error("entity {id} cannot receive an impulse under singular parent {parent}")]
+    ImpulseParent { id: u64, parent: u64 },
     #[error("entity {0} needs a finite impulse")]
     ImpulseValue(u64),
 }
@@ -401,6 +403,17 @@ pub fn apply_scene_command(
                     && world.get_component::<Collider3D>(entity).is_none())
             {
                 return Err(SceneError::ImpulseBody(id));
+            }
+            if let Some(parent) = ancestors(world, entity).next() {
+                if let Some(global) = world_transform_3d(world, parent) {
+                    let determinant = global.0.matrix3.determinant();
+                    if !determinant.is_finite() || determinant == 0.0 {
+                        return Err(SceneError::ImpulseParent {
+                            id,
+                            parent: parent.to_u64(),
+                        });
+                    }
+                }
             }
             world
                 .resource_or_default::<BodyImpulses3D>()

@@ -25,44 +25,37 @@ pub(crate) struct BodyInput<'a> {
 }
 
 impl<'a> BodyInput<'a> {
-    pub fn read(world: &'a World, entity: Entity) -> Option<Self> {
+    pub fn read(world: &'a World, entity: Entity) -> Result<Option<Self>, Entity> {
         if world.get_component::<Collider2D>(entity).is_some() {
-            return None;
+            return Ok(None);
         }
         let collider = world.get_component::<Collider3D>(entity);
-        let local = world
+        let Some(local) = world
             .get_component::<Transform3D>(entity)
             .copied()
-            .or_else(|| collider.map(|_| Transform3D::default()))?;
+            .or_else(|| collider.map(|_| Transform3D::default()))
+        else {
+            return Ok(None);
+        };
         let settings = world.get_component::<Body>(entity);
         let is_character = world.get_component::<CharacterBody>(entity).is_some();
         if collider.is_none() && settings.is_none() && !is_character {
-            return None;
+            return Ok(None);
         }
         let mut settings = settings.copied().unwrap_or_default();
         if is_character {
             settings.kind = BodyKind::Kinematic;
         }
-        let parent = match ParentSpace3D::read(world, entity) {
-            Ok(parent) => parent,
-            Err(parent) => {
-                tracing::warn!(
-                    ?entity,
-                    ?parent,
-                    "Cannot put a body under a singular parent transform"
-                );
-                return None;
-            }
-        };
+        let parent = ParentSpace3D::read(world, entity)?;
         let transform = parent.map_or(local, |parent| parent.to_world(local));
-        Some(Self {
+        Ok(Some(Self {
             transform,
             local,
             parent,
             settings,
             collider,
             is_character,
-        })
+        }))
     }
 }
 
