@@ -51,7 +51,7 @@ export class CarryMarker extends Component {
 }
 ```
 
-`entity.destroy()` removes the tree. Each descendant gets `onDestroy()` before its parent. If a parent change is pending in this phase or Rust knows that the script tree has an old link, the runtime waits for Rust to confirm which entities it removed before it runs the hooks.
+`entity.destroy()` removes the tree. Each descendant gets `onDestroy()` before its parent. If a parent change is pending in this phase or Rust knows that the script tree has an old link, the runtime waits for Rust to confirm which entities it removed before it runs the hooks. If a hook throws, the other hooks and scripts continue. The entity is removed, and Phi reports the component name and error in the log. The browser reports it in the console without stopping the game.
 
 ### Spawn a Prefab
 
@@ -210,7 +210,7 @@ export class TitleMenu extends Component {
 ```
 
 - `Scene.change()` sends a `change_scene` command. Rust changes the scene at the start of the next frame, so all components finish the frame, and the player sees the full old scene in that frame. If the scripts ask for more than one scene in a frame, the last valid scene loads.
-- Each component of the old scene gets `onDestroy()` once. An entity that an `onDestroy()` spawns at this time never starts. If an `onDestroy()` throws, the other components still get `onDestroy()`, and the script error gives the first error. A `Scene.change()` in `onDestroy()` at this time does nothing, because the scene already changes. Then Rust removes all entities, also the entities that scripts spawned, and all interface elements. Rust loads the new scene, and the scripts get its entities in the first step of the same frame, as at the start of the game. Thus the first frame of the new scene shows the elements that its `onStart()` makes.
+- Each component of the old scene gets `onDestroy()` once. An entity that an `onDestroy()` spawns at this time never starts. If an `onDestroy()` throws, the other components still get `onDestroy()`, and Phi reports each error with the component name. The next scene still starts. A `Scene.change()` in `onDestroy()` at this time does nothing, because the scene already changes. Then Rust removes all entities, also the entities that scripts spawned, and all interface elements. Rust loads the new scene, and the scripts get its entities in the first step of the same frame, as at the start of the game. Thus the first frame of the new scene shows the elements that its `onStart()` makes.
 - A pause of the game ends. A focus pause stays, because the window host ends it when the window has the focus again.
 - The path must be a relative path in the project, without `..`, to a `.scn` file. Rust checks it with the same rules as `scene.load` in RPC. A path outside the project, a path that does not end in `.scn`, or a path that has no scene, gives a script error, and the scene does not change. For a `.scene.json` path, the error tells you to rename the file to `.scn`.
 - The scenes of a project are the `.scn` files in the folder of the entry scene. A scene file is JSON. `phi build --web` puts the same files in the web build. Phi does not read the old `.scene.json` extension. If the folder has a `.scene.json` file, or `entry_scene` in `phi.toml` ends in `.scene.json`, `phi` stops with an error that tells you to rename it to `.scn`.
