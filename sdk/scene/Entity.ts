@@ -194,14 +194,22 @@ export class Entity {
   }
 
   /** @internal */
-  [setEntityParent](parent: Entity | null): void {
+  [setEntityParent](parent: Entity | null, index?: number): void {
     if (this.parentEntity) {
       this.parentEntity.childEntities.delete(this);
       this.parentEntity.childList = undefined;
     }
     this.parentEntity = parent;
     if (this.parentEntity) {
-      this.parentEntity.childEntities.add(this);
+      const siblings = this.parentEntity.childEntities;
+      if (index === undefined || index >= siblings.size) {
+        siblings.add(this);
+      } else {
+        const children = [...siblings];
+        children.splice(index, 0, this);
+        siblings.clear();
+        for (const child of children) siblings.add(child);
+      }
       this.parentEntity.childList = undefined;
     }
   }

@@ -297,7 +297,7 @@ fn a_bad_script_position_is_refused_before_the_command_is_queued() {
 }
 
 #[test]
-fn a_child_keeps_snapshots_if_its_script_spawned_parent_stays_in_the_copy() {
+fn a_surviving_child_reads_local_values_when_its_script_spawned_parent_dies() {
     let (mut app, reader, original_child) = start(
         "ReadRetainedChild",
         Transform2D::default(),
@@ -323,7 +323,7 @@ fn a_child_keeps_snapshots_if_its_script_spawned_parent_stays_in_the_copy() {
 
     assert_eq!(
         app.world.get_component::<Transform2D>(reader).unwrap().z,
-        2.0
+        19.0
     );
 }
 

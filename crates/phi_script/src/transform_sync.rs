@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use phi_core::{Entity, Transform2D, Transform3D, World};
-use phi_scene::{ChildOf, WorldPosition};
+use phi_scene::{ChildOf, Children, WorldPosition};
 use serde::Serialize;
 
 use crate::wire_transforms::{TransformUpdate, WireTransforms};
@@ -11,7 +11,7 @@ pub(crate) struct TransformSync {
     accepted_world: HashMap<i64, WireTransforms>,
     pending_local: BTreeMap<i64, WireTransforms>,
     script_parents: HashMap<i64, i64>,
-    rejected_parents: BTreeMap<i64, Option<i64>>,
+    rejected_parents: BTreeMap<i64, ParentUpdate>,
     unaccepted_world: HashSet<i64>,
 }
 
@@ -24,10 +24,11 @@ pub(crate) struct PhaseTransforms {
     new_parents: HashMap<i64, i64>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Copy, Debug, Serialize)]
 pub(crate) struct ParentUpdate {
     id: i64,
     parent: Option<i64>,
+    parent_index: Option<usize>,
 }
 
 impl PhaseTransforms {
@@ -116,14 +117,12 @@ impl TransformSync {
             })
             .map(|(&id, &transforms)| TransformUpdate::snapshot(id, transforms))
             .collect();
+        let mut parent_updates: Vec<_> = self.rejected_parents.values().copied().collect();
+        parent_updates.sort_by_key(|update| (update.parent, update.parent_index));
         PhaseTransforms {
             world_updates,
             local_updates,
-            parent_updates: self
-                .rejected_parents
-                .iter()
-                .map(|(&id, &parent)| ParentUpdate { id, parent })
-                .collect(),
+            parent_updates,
             world_values,
             new_parents,
         }
@@ -166,7 +165,9 @@ impl TransformSync {
                 self.script_parents.insert(id, parent);
             }
             None => {
-                self.script_parents.remove(&id);
+                if self.script_parents.remove(&id).is_some() {
+                    self.unaccepted_world.insert(id);
+                }
             }
         }
         if keep_world {
@@ -178,9 +179,31 @@ impl TransformSync {
         }
     }
 
-    pub(crate) fn reject_parent(&mut self, id: i64) {
-        self.rejected_parents
-            .insert(id, self.script_parents.get(&id).copied());
+    pub(crate) fn reject_parent(
+        &mut self,
+        world: &World,
+        js_to_world: &HashMap<i64, Entity>,
+        entity: Entity,
+        id: i64,
+    ) {
+        let parent = self.script_parents.get(&id).copied();
+        let parent_index = parent
+            .and_then(|parent| js_to_world.get(&parent))
+            .and_then(|&parent| world.get_component::<Children>(parent))
+            .and_then(|children| {
+                children
+                    .as_slice()
+                    .iter()
+                    .position(|&child| child == entity)
+            });
+        self.rejected_parents.insert(
+            id,
+            ParentUpdate {
+                id,
+                parent,
+                parent_index,
+            },
+        );
     }
 
     pub(crate) fn moved(
@@ -203,10 +226,9 @@ impl TransformSync {
 }
 
 fn script_knows_parent(world: &World, js_to_world: &HashMap<i64, Entity>, id: i64) -> bool {
-    // External deletion removes only the entities that Rust first supplied to the scripts.
     js_to_world
         .get(&id)
-        .is_some_and(|&entity| id < 0 || world.is_alive(entity))
+        .is_some_and(|&entity| world.is_alive(entity))
 }
 
 #[cfg(test)]

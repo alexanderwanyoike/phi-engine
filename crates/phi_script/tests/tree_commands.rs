@@ -131,3 +131,97 @@ fn an_external_tree_removal_also_removes_the_scripts_children_of_the_tree() {
         1.0
     );
 }
+
+#[test]
+fn retry_preserves_an_optimistic_parent_of_a_new_scene_entity() {
+    let (mut app, child) = start("ReparentAndRetry");
+    let first = app.world.spawn();
+    let other = app.world.spawn();
+    app.world.insert_component(other, Name("other".into()));
+    phi_scene::set_parent(
+        &mut app.world,
+        child,
+        Some(first),
+        phi_scene::KeepTransform::Local,
+    )
+    .unwrap();
+    app.tick(0.0);
+    app.tick(0.0);
+    assert_eq!(
+        app.world.get_component::<ChildOf>(child).unwrap().parent(),
+        other
+    );
+    assert_eq!(
+        app.world.get_component::<Transform2D>(child).unwrap().z,
+        1.0
+    );
+}
+
+#[test]
+fn detaching_a_new_child_before_its_first_snapshot_restores_root_world_reads() {
+    let (mut app, counter) = start("SpawnDetach");
+    app.tick(0.0);
+    app.tick(0.0);
+    assert_eq!(
+        app.world.get_component::<Transform2D>(counter).unwrap().z,
+        1.0
+    );
+}
+
+#[test]
+fn a_rejected_parent_change_cannot_change_which_entities_destruction_removes() {
+    let (mut app, counter) = start("RejectAndDestroy");
+    app.tick(0.0);
+    app.tick(0.0);
+    assert_eq!(
+        app.world.get_component::<Transform2D>(counter).unwrap().z,
+        1.0
+    );
+    assert!(app
+        .world
+        .query::<Name>()
+        .iter()
+        .any(|(_, name)| name.0 == "survivor"));
+    assert!(!app
+        .world
+        .query::<Name>()
+        .iter()
+        .any(|(_, name)| name.0 == "doomed child"));
+}
+
+#[test]
+fn a_rejected_parent_change_restores_the_sibling_order() {
+    let (mut app, counter) = start("RejectSibling");
+    app.tick(0.0);
+    app.tick(0.0);
+    assert_eq!(
+        app.world.get_component::<Transform2D>(counter).unwrap().z,
+        1.0
+    );
+}
+
+#[test]
+fn an_external_removal_of_a_script_owned_tree_retires_its_script_copies() {
+    let (mut app, counter) = start("ObserveMissing");
+    let actor = app.world.spawn();
+    app.world.insert_component(
+        actor,
+        ScriptComponents(vec![ScriptAttachment {
+            component: "SpawnOwnTree".into(),
+            props: serde_json::Map::new(),
+        }]),
+    );
+    app.tick(0.0);
+    let (root, _) = app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .find(|(_, name)| name.0 == "script root")
+        .unwrap();
+    phi_scene::despawn_tree(&mut app.world, root);
+    app.tick(0.0);
+    assert_eq!(
+        app.world.get_component::<Transform2D>(counter).unwrap().z,
+        1.0
+    );
+}

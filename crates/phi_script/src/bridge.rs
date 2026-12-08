@@ -501,7 +501,7 @@ pub fn apply_runtime_commands(
                 }) {
                     Ok(_) => transforms.reparented(world, entity, id, parent, keep_world),
                     Err(error) => {
-                        transforms.reject_parent(id);
+                        transforms.reject_parent(world, js_to_world, entity, id);
                         errors.push(error);
                     }
                 }
