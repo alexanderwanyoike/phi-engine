@@ -105,3 +105,13 @@ fn a_script_pauses_and_resumes_the_game() {
     assert_eq!(paused(&app), None);
     assert_eq!(counts(&app, menu), Vec2::ZERO);
 }
+
+#[test]
+fn a_script_cannot_resume_a_loading_pause() {
+    let mut app = start("pause_menu");
+    add(&mut app, "PauseMenu");
+    run(&mut app, 2);
+    set_paused(&mut app, Some(PauseReason::Loading));
+    press(&mut app, "resume");
+    assert_eq!(paused(&app), Some(PauseReason::Loading));
+}
