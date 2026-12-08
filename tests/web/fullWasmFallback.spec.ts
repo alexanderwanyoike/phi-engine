@@ -121,6 +121,7 @@ test('the saved Linux setting starts the packaged Full engine', async ({ page })
       return getContext.call(element, 'webgpu') !== null;
     }),
   ).toBe(true);
+  await expect(page.getByRole('alert')).toBeHidden();
   expect(wasm).toEqual(['/build/full/phi_web_bg.wasm']);
 });
 
@@ -214,6 +215,7 @@ test('a lost first WebGPU frame starts the packaged Standard engine in a new can
   await page.waitForFunction(
     () => (globalThis as typeof globalThis & BrowserGlobals).fallbackProbe.steps > 1,
   );
+  await expect(page.getByRole('alert')).toBeHidden();
   expect(
     await canvas.evaluate((element: HTMLCanvasElement) => {
       const { fallbackProbe } = globalThis as typeof globalThis & BrowserGlobals;
