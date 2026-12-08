@@ -111,7 +111,7 @@ fn a_reload_with_another_protocol_version_stops_the_old_scripts() {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/other_protocol/index.js");
     let other_protocol = fs::read_to_string(fixture).unwrap();
     let this_protocol =
-        other_protocol.replace("__phiProtocolVersion = 999", "__phiProtocolVersion = 15");
+        other_protocol.replace("__phiProtocolVersion = 999", "__phiProtocolVersion = 16");
     fs::write(&entry_file, this_protocol).unwrap();
 
     let mut app = App::new();
