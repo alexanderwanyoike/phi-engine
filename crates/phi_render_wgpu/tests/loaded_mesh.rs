@@ -9,9 +9,15 @@ mod gltf_fixture;
 
 const SIDE: u32 = 256;
 
-fn frame() -> FrameDesc {
+fn frame(offset: f32) -> FrameDesc {
     let file = "assets/models/triangle.glb";
-    let (root, bin) = gltf_fixture::indexed_mesh(3, &[0, 1, 2]);
+    let (mut root, mut bin) = gltf_fixture::indexed_mesh(70_000, &[69_996, 69_997, 69_998]);
+    for vertex in bin[..70_000 * 12].chunks_exact_mut(12) {
+        let x = f32::from_le_bytes(vertex[..4].try_into().unwrap()) + offset;
+        vertex[..4].copy_from_slice(&x.to_le_bytes());
+    }
+    root["accessors"][0]["min"] = serde_json::json!([offset, 0.0, 0.0]);
+    root["accessors"][0]["max"] = serde_json::json!([offset + 1.0, 1.0, 0.0]);
     let reader = MemoryReader::default();
     reader.insert(file, gltf_fixture::glb(root, bin)).unwrap();
     let mut server = AssetServer::new(reader);
@@ -48,11 +54,21 @@ fn frame() -> FrameDesc {
 fn full_draws_the_triangle_from_a_glb() {
     let mut renderer =
         HeadlessRenderer::new_with_level(SIDE, SIDE, Some(RenderLevel::Full)).unwrap();
-    let mut frame = frame();
+    let mut frame = frame(0.0);
     let image = renderer.render_to_rgba8(&frame, None).unwrap();
     frame.meshes[0].transform = phi_core::Mat4::from_translation(Vec3::new(1000.0, 0.0, 0.0));
     let empty = renderer.render_to_rgba8(&frame, None).unwrap();
     let center = ((SIDE / 2 * SIDE + SIDE / 2) * 4) as usize;
     assert!(image[center] > empty[center] + 40);
     assert_eq!(&image[0..4], &empty[0..4]);
+}
+
+#[test]
+fn a_new_world_with_the_same_handle_does_not_reuse_old_mesh_data() {
+    let mut renderer =
+        HeadlessRenderer::new_with_level(SIDE, SIDE, Some(RenderLevel::Full)).unwrap();
+    let visible = renderer.render_to_rgba8(&frame(0.0), None).unwrap();
+    let shifted = renderer.render_to_rgba8(&frame(100.0), None).unwrap();
+    let center = ((SIDE / 2 * SIDE + SIDE / 2) * 4) as usize;
+    assert!(visible[center] > shifted[center] + 40);
 }
