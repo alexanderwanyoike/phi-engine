@@ -136,8 +136,8 @@ fn a_cursor_lock_hides_a_click_that_waits_behind_a_release() {
     input.end_frame();
 
     input.set_mouse_button(MouseButton::Left, false);
-    input.hold_back_next_frame();
     input.set_mouse_button(MouseButton::Left, true);
+    input.hold_back_next_frame();
     input.evaluate_frame();
     assert!(!input.is_action_pressed("fire"));
     assert_eq!(input.axis("click_axis"), 0.0);
