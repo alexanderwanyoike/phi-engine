@@ -269,3 +269,16 @@ fn unsupported_parts_warn_once_and_the_mesh_still_loads() {
     }
     assert!(logs.contains(FILE));
 }
+
+#[test]
+fn empty_accessor_fails_the_load() {
+    let (mut root, bin) = gltf_fixture::indexed_mesh(3, &[0, 1, 2]);
+    root["accessors"][0]["count"] = serde_json::json!(0);
+    let mut server = load_fixture(root, bin);
+    let handle = server.load::<Mesh>(MESH).unwrap();
+    server.poll();
+    assert!(matches!(
+        server.handle_state(handle),
+        Some(LoadState::Failed(phi_asset::AssetError::Parse { .. }))
+    ));
+}
