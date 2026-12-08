@@ -66,7 +66,7 @@ fn a_scene_uses_the_unit_rotation_of_a_nonunit_quaternion() {
     transform["rotation"] = json!([2, 0, 0, 2]);
     let scene = scene_with(&json!([{ "transform3d": transform }]));
     let mut world = World::new();
-    let entities = load_scene_into_world(&mut world, &scene);
+    let entities = load_scene_into_world(&mut world, &scene).unwrap();
     let actual = world.get_component::<Transform3D>(entities[0]).unwrap();
     let half = std::f32::consts::FRAC_1_SQRT_2;
     assert_eq!(actual.rotation, Quat::from_xyzw(half, 0.0, 0.0, half));
