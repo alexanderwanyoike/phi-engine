@@ -143,6 +143,24 @@ fn headless_playback_keeps_loop_ids_and_path_stats_until_stop() {
         app.world.get_resource::<AudioStats>().unwrap().total_played,
         2
     );
+    let cancelled = SoundId::new(3);
+    app.world.send_event(StopSound { id: cancelled });
+    app.world.send_event(PlaySound {
+        id: cancelled,
+        sound,
+        volume: 1.0,
+        looped: true,
+    });
+    app.tick(0.016);
+    assert!(!app
+        .world
+        .get_resource::<AudioOutput>()
+        .unwrap()
+        .is_playing(cancelled));
+    assert_eq!(
+        app.world.get_resource::<AudioStats>().unwrap().total_played,
+        3
+    );
 }
 
 #[test]
