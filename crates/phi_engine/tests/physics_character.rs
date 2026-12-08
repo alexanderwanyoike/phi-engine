@@ -4,24 +4,17 @@ use std::path::Path;
 use phi_core::{App, Name, Transform3D, Vec3};
 use phi_engine::LoadedProject;
 use phi_script::{ScriptRuntime, ScriptSource};
-use serde_json::json;
 
 fn app(component: &str) -> App {
-    let scene = json!({
-        "version": 5,
-        "entities": [
-            {"name":"Floor","transform3d":{"position":[0,-0.5,0],"rotation":[0,0,0,1],"scale":[12,1,12]},"collider3d":{}},
-            {"name":"Wall","transform3d":{"position":[3,2,0],"rotation":[0,0,0,1],"scale":[1,4,12]},"collider3d":{}},
-            {"name":"Ceiling","transform3d":{"position":[-2,3.5,0],"rotation":[0,0,0,1],"scale":[2,1,2]},"collider3d":{}},
-            {"name":"Player","transform3d":{"position":[0,2,0],"rotation":[0,0,0,1],"scale":[1,1,1]},"character_body":{},"collider3d":{},"scripts":[{"component":component,"props":{}}]},
-            {"name":"Results","transform3d":{"position":[0,0,0],"rotation":[0,0,0,1],"scale":[1,1,1]}}
-        ]
-    });
     let scripts = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/physics_character/scripts/index.ts");
     LoadedProject::from_sources(
-        "[project]\nname = 'Character movement'\n",
-        BTreeMap::from([("scenes/main.scn".to_owned(), scene.to_string())]),
+        include_str!("fixtures/physics_character/phi.toml"),
+        BTreeMap::from([(
+            "scenes/main.scn".to_owned(),
+            include_str!("fixtures/physics_character/scenes/main.scn")
+                .replace("CharacterProbe", component),
+        )]),
         BTreeMap::new(),
         ScriptSource::Watched(scripts),
     )
@@ -66,4 +59,32 @@ fn a_character_cannot_move_and_slide_in_update() {
         error.contains("moveAndSlide") && error.contains("onFixedUpdate"),
         "{error}"
     );
+}
+
+#[test]
+fn a_character_can_stand_still_on_a_floor() {
+    let mut app = app("IdleCharacterProbe");
+    app.step_frames(1, 1.0 / 60.0);
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .first_error(),
+        None
+    );
+    assert!((position(&app, "Results").x - 0.51).abs() < 0.03);
+}
+
+#[test]
+fn a_character_spawned_in_the_phase_can_move_at_the_next_sync() {
+    let mut app = app("NewCharacterProbe");
+    app.step_frames(2, 1.0 / 60.0);
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .first_error(),
+        None
+    );
+    assert!((position(&app, "New character").y - 0.51).abs() < 0.03);
 }

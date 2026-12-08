@@ -1,0 +1,121 @@
+{
+  "version": 5,
+  "entities": [
+    {
+      "name": "Floor",
+      "transform3d": {
+        "position": [
+          0,
+          -0.5,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          12,
+          1,
+          12
+        ]
+      },
+      "collider3d": {}
+    },
+    {
+      "name": "Wall",
+      "transform3d": {
+        "position": [
+          3,
+          2,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          4,
+          12
+        ]
+      },
+      "collider3d": {}
+    },
+    {
+      "name": "Ceiling",
+      "transform3d": {
+        "position": [
+          -2,
+          3.5,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          2,
+          1,
+          2
+        ]
+      },
+      "collider3d": {}
+    },
+    {
+      "name": "Player",
+      "transform3d": {
+        "position": [
+          0,
+          2,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "character_body": {},
+      "collider3d": {},
+      "scripts": [
+        {
+          "component": "CharacterProbe",
+          "props": {}
+        }
+      ]
+    },
+    {
+      "name": "Results",
+      "transform3d": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    }
+  ]
+}

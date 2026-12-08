@@ -50,4 +50,46 @@ class WrongPhaseProbe extends Component {
   }
 }
 
-registerComponents({ CharacterProbe, WrongPhaseProbe });
+class IdleCharacterProbe extends Component {
+  override onFixedUpdate(): void {
+    const body = this.get(CharacterBody3D);
+    if (!body) throw new Error('Expected a character.');
+    body.velocity = new Vector3(0, -120, 0);
+    body.moveAndSlide();
+    body.velocity = new Vector3();
+    body.moveAndSlide();
+    if (!body.isOnFloor() || body.getFloorNormal().y < 0.99) {
+      throw new Error('A stationary character must stay on the floor.');
+    }
+    const witness = this.scene.findByName('Results');
+    if (witness) witness.transform3d.x = this.transform3d.y;
+  }
+}
+
+class NewCharacterProbe extends Component {
+  override onFixedUpdate(): void {
+    const existing = this.scene.findByName('New character');
+    if (existing) {
+      const body = existing.get(CharacterBody3D);
+      if (!body) throw new Error('Expected a new character.');
+      body.velocity = new Vector3(0, -120, 0);
+      body.moveAndSlide();
+      return;
+    }
+    const spawned = this.scene.spawn({
+      name: 'New character',
+      transform3d: { x: -4, y: 2 },
+      characterBody: {},
+      collider3d: {},
+    });
+    try {
+      spawned.get(CharacterBody3D)?.moveAndSlide();
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('next sync')) return;
+      throw error;
+    }
+    throw new Error('A same-phase character spawn must wait for physics sync.');
+  }
+}
+
+registerComponents({ CharacterProbe, WrongPhaseProbe, IdleCharacterProbe, NewCharacterProbe });
