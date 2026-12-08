@@ -11,11 +11,8 @@ pub(crate) fn check_paths(
 ) -> Result<(), ProjectError> {
     for path in paths {
         let file = root.join(path.file().as_path());
-        match std::fs::metadata(&file) {
-            Ok(metadata) if metadata.is_file() => continue,
-            Ok(_) => {}
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(source) => return Err(ProjectError::Io { path: file, source }),
+        if is_file(&file, std::fs::metadata(&file))? {
+            continue;
         }
         return Err(ProjectError::MissingAsset {
             scene: document.to_owned(),
@@ -23,6 +20,20 @@ pub(crate) fn check_paths(
         });
     }
     Ok(())
+}
+
+fn is_file(
+    path: &Path,
+    metadata: std::io::Result<std::fs::Metadata>,
+) -> Result<bool, ProjectError> {
+    match metadata {
+        Ok(metadata) => Ok(metadata.is_file()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(source) => Err(ProjectError::Io {
+            path: path.to_path_buf(),
+            source,
+        }),
+    }
 }
 
 #[cfg(test)]
