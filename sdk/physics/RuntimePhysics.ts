@@ -1,3 +1,4 @@
+import type { CharacterBodyOptions } from './CharacterBodyOptions';
 import type { Vector3 } from '../math/Vector3';
 import type { CharacterMovement } from '../runtime/moveCharacter';
 import type { EngineOutputBus } from '../runtime/EngineOutputBus';
@@ -28,12 +29,11 @@ export class RuntimePhysics implements PhysicsService {
   moveCharacter(
     entity: Entity,
     velocity: Vector3,
-    safeMargin: number,
-    floorMaxAngle: number,
+    settings: Required<CharacterBodyOptions>,
   ): CharacterMovement {
     if (!this.bus)
       throw new Error('CharacterBody3D.moveAndSlide needs an active physics script phase.');
-    return this.bus.moveCharacter(entity, velocity, safeMargin, floorMaxAngle);
+    return this.bus.moveCharacter(entity, velocity, settings);
   }
 
   /** Applies an impulse to a dynamic 3D body on the next fixed step. */

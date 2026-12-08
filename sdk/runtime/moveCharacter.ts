@@ -1,7 +1,9 @@
+import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
 import { Vector3 } from '../math/Vector3';
 import type { Entity } from '../scene/Entity';
 import type { SlideCollision3D } from '../physics/SlideCollision3D';
-import { physicsNumber, physicsVector3 } from '../physics/PhysicsValidation';
+import { physicsVector3 } from '../physics/PhysicsValidation';
+import { writeCharacter } from './PhysicsWire';
 import { callPhysics } from './callPhysics';
 
 export interface CharacterMovement {
@@ -31,22 +33,19 @@ interface WireMovement {
 export function moveCharacter(
   entity: Entity,
   velocity: Vector3,
-  safeMargin: number,
-  floorMaxAngle: number,
+  settings: Required<CharacterBodyOptions>,
   findEntity: (id: number) => Entity | undefined,
 ): CharacterMovement {
   const call = 'CharacterBody3D.moveAndSlide';
   physicsVector3(entity.transform3d.position, `${call} position`, 'finite');
   physicsVector3(velocity, `${call} velocity`, 'finite');
-  physicsNumber(safeMargin, `${call} safeMargin`, 'positive');
   const output = callPhysics<WireMovement>(call, {
     op: 'move_and_slide',
     entity: entity.id,
     position: entity.transform3d.position.toArray(),
     rotation: entity.transform3d.rotation.toArray(),
     velocity: velocity.toArray(),
-    safe_margin: safeMargin,
-    floor_max_angle: floorMaxAngle,
+    settings: writeCharacter(settings),
   });
   return {
     position: new Vector3(...output.position),

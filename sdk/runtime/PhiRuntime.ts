@@ -1,3 +1,4 @@
+import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
 import { Mesh3D } from '../scene/Mesh3D';
 import { PointLight } from '../scene/PointLight';
 import { SpotLight } from '../scene/SpotLight';
@@ -343,14 +344,12 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   moveCharacter(
     entity: Entity,
     velocity: Vector3,
-    safeMargin: number,
-    floorMaxAngle: number,
+    settings: Required<CharacterBodyOptions>,
   ): CharacterMovement {
     return moveCharacter(
       entity,
       velocity,
-      safeMargin,
-      floorMaxAngle,
+      settings,
       (id) => this.entities.get(id) ?? this.destroyedDuringPhase.get(id),
     );
   }

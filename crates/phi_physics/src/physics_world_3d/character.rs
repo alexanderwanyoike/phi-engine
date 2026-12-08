@@ -1,5 +1,5 @@
 use phi_core::{Entity, Transform3D, Vec3};
-use rapier3d::control::{CharacterLength, KinematicCharacterController};
+use rapier3d::control::{CharacterAutostep, CharacterLength, KinematicCharacterController};
 use rapier3d::geometry::{ContactManifold, Shape};
 use rapier3d::math::Pose;
 use rapier3d::parry::bounding_volume::BoundingVolume;
@@ -26,16 +26,8 @@ impl PhysicsWorld3D {
         if !request.rotation.is_normalized() {
             return Err(CharacterMoveError::InvalidRotation(request.rotation));
         }
-        if !request.safe_margin.is_finite() || request.safe_margin <= 0.0 {
-            return Err(CharacterMoveError::InvalidSafeMargin(request.safe_margin));
-        }
-        if !request.floor_max_angle.is_finite()
-            || !(0.0..=std::f32::consts::FRAC_PI_2).contains(&request.floor_max_angle)
-        {
-            return Err(CharacterMoveError::InvalidFloorMaxAngle(
-                request.floor_max_angle,
-            ));
-        }
+        let settings = request.settings;
+        settings.validate()?;
         if !request.fixed_dt.is_finite() || request.fixed_dt <= 0.0 {
             return Err(CharacterMoveError::InvalidFixedDt(request.fixed_dt));
         }
@@ -61,10 +53,16 @@ impl PhysicsWorld3D {
             scale: Vec3::ONE,
         }) * local_pose;
         let controller = KinematicCharacterController {
-            offset: CharacterLength::Absolute(request.safe_margin),
-            max_slope_climb_angle: request.floor_max_angle,
-            min_slope_slide_angle: request.floor_max_angle,
-            snap_to_ground: None,
+            offset: CharacterLength::Absolute(settings.safe_margin),
+            max_slope_climb_angle: settings.floor_max_angle,
+            min_slope_slide_angle: settings.floor_max_angle,
+            autostep: (settings.max_step_height > 0.0).then_some(CharacterAutostep {
+                max_height: CharacterLength::Absolute(settings.max_step_height),
+                min_width: CharacterLength::Absolute(settings.min_step_width),
+                include_dynamic_bodies: true,
+            }),
+            snap_to_ground: (settings.floor_snap_length > 0.0)
+                .then_some(CharacterLength::Absolute(settings.floor_snap_length)),
             ..Default::default()
         };
         let filter = QueryFilter::default()
@@ -80,7 +78,7 @@ impl PhysicsWorld3D {
             on_ceiling: false,
             collisions: Vec::new(),
         };
-        let floor_threshold = floor_dot(request.floor_max_angle);
+        let floor_threshold = floor_dot(settings.floor_max_angle);
         let movement = controller.move_shape(
             request.fixed_dt,
             &pipeline,
@@ -114,7 +112,7 @@ impl PhysicsWorld3D {
                 &pipeline,
                 shape.as_ref(),
                 &end,
-                request.safe_margin,
+                settings.safe_margin,
                 floor_threshold,
             )?;
         }

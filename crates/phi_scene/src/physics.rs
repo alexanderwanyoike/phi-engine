@@ -11,7 +11,7 @@ mod validation;
 pub use body::{Body, BodyKind};
 pub use body_impulse::{BodyImpulse3D, BodyImpulses3D};
 pub use body_pose_3d::{BodyPose3D, BodyPoses3D};
-pub use character_body::CharacterBody;
+pub use character_body::{CharacterBody, CharacterSettingsError};
 pub use collider2d::{Collider2D, ColliderShape2D};
 pub use collider3d::{Collider3D, ColliderShape3D};
 
