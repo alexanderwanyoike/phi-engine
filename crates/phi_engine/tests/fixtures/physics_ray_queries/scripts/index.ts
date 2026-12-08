@@ -61,12 +61,18 @@ class RayValidationProbe extends Component {
     const direction = new Vector3(1, 0, 0);
     const sparse: Entity[] = [];
     sparse.length = 1;
+    const circular: { self?: unknown } = {};
+    circular.self = circular;
     const checks: [() => unknown, string?][] = [
       [() => Physics.intersectRay(new Vector3(Number.NaN, 0, 0), direction, 10)],
       [() => Physics.intersectRay(Vector3.Zero, Vector3.Zero, 10)],
       [() => Physics.intersectRay(Vector3.Zero, direction, -1)],
       [() => Physics.intersectRay(Vector3.Zero, direction, 10, { mask: ['ghost'] })],
       [() => Physics.intersectRay(Vector3.Zero, direction, 10, { mask: null })],
+      [() => Physics.intersectRay(Vector3.Zero, direction, 10, { mask: [Number.NaN] }), 'It got NaN'],
+      [() => Physics.intersectRay(Vector3.Zero, direction, 10, { mask: Infinity }), 'It got Infinity'],
+      [() => Physics.intersectRay(Vector3.Zero, direction, 10, { mask: [1n] }), 'It got 1n'],
+      [() => Physics.intersectRay(Vector3.Zero, direction, 10, { mask: circular }), 'It got an object'],
       [() => Physics.intersectRay(Vector3.Zero, direction, 10, null), 'It got null'],
       [() => Physics.intersectRay(Vector3.Zero, direction, 10, { exclude: [null] }), 'It got null'],
       [() => Physics.intersectRay(Vector3.Zero, direction, 10, { exclude: sparse }), 'It got undefined'],
