@@ -11,9 +11,9 @@ export class CameraArm extends Component {
     });
     if (hit) this.entity.name = hit.entity.name;
     const hits: Entity[] = Physics.intersectShape(sphere, Vector3.Zero);
-    hits.forEach((entity) => {
+    for (const entity of hits) {
       entity.tag = 'overlap';
-    });
+    }
     // @ts-expect-error 'ghost' is not a layer of phi-names.d.ts.
     Physics.intersectShape(sphere, Vector3.Zero, { mask: ['ghost'] });
     // @ts-expect-error A 3D shape cannot be a circle.
