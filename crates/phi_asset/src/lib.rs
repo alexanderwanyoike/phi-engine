@@ -1,1 +1,28 @@
-// Asset store.
+//! Project asset loading, typed handles and shared data.
+
+mod assets;
+#[cfg(not(target_arch = "wasm32"))]
+mod dir_reader;
+mod error;
+mod handle;
+mod job;
+mod loader;
+mod path;
+mod plugin;
+mod project_path;
+mod reader;
+mod server;
+
+pub use assets::Assets;
+#[cfg(not(target_arch = "wasm32"))]
+pub use dir_reader::DirReader;
+#[cfg(not(target_arch = "wasm32"))]
+pub use error::WaitError;
+pub use error::{AssetError, LoadState, ReadError};
+pub use handle::Handle;
+pub use loader::{Asset, AssetLoader, DependencyBytes, LoadContext};
+pub use path::{AssetKind, AssetPath, AssetPathError};
+pub use plugin::AssetPlugin;
+pub use project_path::{ProjectPath, ProjectPathError};
+pub use reader::{FileReader, MemoryReader, ReadResult};
+pub use server::{AssetListing, AssetServer};

@@ -3,6 +3,9 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::path::PathBuf;
 
+use phi_asset::AssetPlugin;
+#[cfg(not(target_arch = "wasm32"))]
+use phi_asset::AssetServer;
 use phi_audio::AudioPlugin;
 use phi_core::App;
 use phi_input::{InputMap, InputPlugin};
@@ -148,6 +151,8 @@ pub struct LoadedProject {
     /// The font files by path, in the order of `phi.toml`.
     fonts: Vec<(String, Vec<u8>)>,
     scripts: ScriptSource,
+    #[cfg(not(target_arch = "wasm32"))]
+    project_dir: Option<PathBuf>,
 }
 
 impl LoadedProject {
@@ -160,12 +165,14 @@ impl LoadedProject {
         let scripts =
             ScriptSource::Watched(project_dir.join(&sources.manifest.project.scripts_entry));
         scripts.require_tools().map_err(ProjectError::ScriptTools)?;
-        Self::from_sources(
+        let mut project = Self::from_sources(
             &sources.manifest_text,
             sources.scenes,
             sources.fonts,
             scripts,
-        )
+        )?;
+        project.project_dir = Some(project_dir.to_path_buf());
+        Ok(project)
     }
 
     /// Makes a project from the text of `phi.toml`, the text of its scenes and the bytes of its
@@ -207,6 +214,8 @@ impl LoadedProject {
             scenes,
             fonts,
             scripts,
+            #[cfg(not(target_arch = "wasm32"))]
+            project_dir: None,
         };
         project.entry_scene()?;
         Ok(project)
@@ -235,9 +244,18 @@ impl LoadedProject {
             .iter()
             .map(|(path, data)| (path.as_str(), data.as_slice()));
         let mut app = App::new();
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(path) = &self.project_dir {
+            let reader = phi_asset::DirReader::new(path).map_err(|source| ProjectError::Io {
+                path: path.clone(),
+                source,
+            })?;
+            app.insert_resource(AssetServer::new(reader));
+        }
         app.insert_resource(UiFonts::with_fonts(fonts)?)
             .add_plugin(InputPlugin::with_map(self.manifest.input.clone()))
             .add_plugin(UiPlugin)
+            .add_plugin(AssetPlugin)
             .add_plugin(ScenePlugin)
             .add_plugin(AudioPlugin {
                 headless: headless_audio,
