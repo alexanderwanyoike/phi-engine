@@ -14,14 +14,13 @@ const SIZE: u32 = 64;
 const PATH: &str = "assets/images/sheet.png";
 
 fn frame() -> FrameDesc {
+    frame_from_sheet(2, &[255, 0, 0, 255, 0, 255, 0, 255])
+}
+
+fn frame_from_sheet(width: u32, pixels: &[u8]) -> FrameDesc {
     let mut png = Vec::new();
     PngEncoder::new(&mut png)
-        .write_image(
-            &[255, 0, 0, 255, 0, 255, 0, 255],
-            2,
-            1,
-            ExtendedColorType::Rgba8,
-        )
+        .write_image(pixels, width, 1, ExtendedColorType::Rgba8)
         .unwrap();
     let reader = MemoryReader::default();
     reader.insert(PATH, png).unwrap();
@@ -149,4 +148,29 @@ fn smooth_filter_samples_original_texels_at_native_size() {
     let right = pixel(&rgba, 32, 32);
     assert!(left[0] > 180 && left[1] < 20, "{left:?}");
     assert!(right[1] > 180 && right[0] < 20, "{right:?}");
+}
+
+#[test]
+fn a_region_narrower_than_a_reduced_texel_samples_its_center() {
+    let mut renderer =
+        HeadlessRenderer::new_with_level(SIZE, SIZE, Some(RenderLevel::Standard)).unwrap();
+    let width = renderer.caps().limits.max_texture_dimension_2d * 2;
+    let mut pixels = [255, 0, 0, 255].repeat(width as usize);
+    pixels[8..16].copy_from_slice(&[0, 255, 0, 255, 0, 255, 0, 255]);
+    let mut frame = frame_from_sheet(width, &pixels);
+    frame.sprites[0].region = Some(ImageRegion {
+        x: 2,
+        y: 0,
+        width: 1,
+        height: 1,
+    });
+    frame.sprites[0].filter = ImageFilter::Smooth;
+    let rgba = renderer.render_to_rgba8(&frame, None).unwrap();
+    let center = pixel(&rgba, 32, 32);
+    assert!(
+        (140..195).contains(&center[0])
+            && center[1] > 200
+            && center[1].saturating_sub(center[0]) > 30,
+        "{center:?}"
+    );
 }
