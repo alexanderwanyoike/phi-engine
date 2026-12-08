@@ -1,2 +1,5 @@
 *.scn linguist-language=JSON
 *.pfb linguist-language=JSON
+yarn.lock text eol=lf
+# phi makes this file, so GitHub hides its diff.
+phi-names.d.ts linguist-generated=true

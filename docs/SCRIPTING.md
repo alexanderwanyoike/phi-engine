@@ -17,6 +17,49 @@ Each hook is optional. `Component` has no body for the hooks, so a class that ex
 
 `entity.destroy()` sends one `despawn` command. Rust then removes the entity, all its children in the Rust world and their children, with `phi_scene::despawn_tree`. The scripts cannot read the tree yet. A child that Rust added leaves the copy of the scripts in the next step, as an entity that another tool removes.
 
+### Input in Each Phase
+
+`onFixedUpdate()` and `onUpdate()` each see the buttons in their own phase. In `onFixedUpdate()`, `Input.action()`, `Input.actionJustPressed()`, `Input.actionJustReleased()` and `Input.keyDown()` follow the fixed steps. Each press and each release shows in one fixed step, also when a frame has two fixed steps or none. In `onUpdate()`, the same methods follow the frames. Thus use `Input.actionJustPressed()` in the hook that acts on the press.
+
+```ts
+import { Input } from "phi-engine/input";
+import { Component } from "phi-engine/scene";
+
+export class Jumper extends Component {
+  private vy = 0;
+
+  override onFixedUpdate(dt: number): void {
+    // The fixed steps see the press once, so the player jumps once.
+    if (Input.actionJustPressed("jump")) this.vy = 8;
+    this.vy -= 20 * dt;
+    this.transform2d.y = Math.max(0, this.transform2d.y + this.vy * dt);
+  }
+}
+```
+
+Rust computes the button facts of each phase (`InputState::snapshot(phase)` in `phi_input`) and sends them in the `input` part of the step data:
+
+```json
+"input": {
+  "step": 1204,
+  "actions": {
+    "jump": { "down": true, "pressed": false, "released": false, "pressed_step": 1201, "released_step": 1150 }
+  },
+  "keys": {
+    "Space": { "down": true, "pressed": false, "released": false, "pressed_step": 1201, "released_step": 1150 }
+  },
+  "axes": { "move_x": 0.5 },
+  "mouse_ndc": [0.1, -0.3],
+  "last_device": "keyboard"
+}
+```
+
+- `step` is the number of this fixed step. In the frame phase, it is the number of the last fixed step. The first fixed step is 1.
+- `down`, `pressed` and `released` follow the fixed steps in the `fixed_update` phase, and the frames in the `update` and `end_scene` phases.
+- `pressed_step` and `released_step` are the fixed steps that showed the last press and the last release, or `null`. They are the same in each phase.
+- Only a button that was pressed at least once has a record. The SDK reads a missing record as up and never pressed.
+- `keys` uses the names of `KeyCode` in `phi_input`, such as `Space` and `Digit1`.
+
 ### Pause
 
 The `pause` action pauses a running game and resumes a game that the game paused. Its keys are Escape and Start on a gamepad, unless the game binds `pause` in `phi.toml`. While a modal layer is visible, the `pause` action does not change the pause. Escape is also `ui_back`, so the menu decides what Escape does. Escape does not close the window. A game closes with `Game.quit()` or with the close button of the window.
@@ -94,9 +137,9 @@ Import each name from its module of the `phi-engine` package. In this repository
 
 | Module | Exports |
 | :--- | :--- |
-| `phi-engine/scene` | `Component`, `Entity`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight` and their types, such as `EntityBlueprint`, `SceneAccessor` and `SceneService` |
+| `phi-engine/scene` | `Component`, `Entity`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and their types, such as `EntityBlueprint`, `SceneAccessor` and `SceneService` |
 | `phi-engine/math` | `Vector2`, `Vector3`, `Color` |
-| `phi-engine/game` | `Game`, `Time` and the type `PauseReason` |
+| `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input` and the type `InputDevice` |
 | `phi-engine/audio` | `Audio`, `SoundName` |
 | `phi-engine/render` | `Camera`, `PostProcess` |
@@ -163,6 +206,41 @@ start.y = 2; // the copy changes, Vector3.Up stays (0, 1, 0)
 
 `Vector3.toArray()` gives `[x, y, z]`, as `Color.toArray()` gives `[r, g, b, a]`.
 
+### The Names of the Game
+
+`phi types` writes `phi-names.d.ts` in the project folder. The file holds the names that the game defines: the actions and axes of `phi.toml`, the engine actions (`pause` and the `ui_` actions), and the scene files in the folder of the entry scene. It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
+
+```ts
+// phi-names.d.ts, made by `phi types`
+export {};
+
+declare module "phi-engine/game" {
+  interface GameNames {
+    actions:
+      | "jump"
+      | "pause"
+      | "ui_accept"
+      | "ui_back"
+      | "ui_down"
+      | "ui_left"
+      | "ui_right"
+      | "ui_up";
+    axes:
+      | "move_x";
+    scenes:
+      | "scenes/main.scn";
+  }
+}
+```
+
+```bash
+phi types            # write the file of the project in this folder, if its names changed
+phi types my-game    # write the file of the project in my-game
+phi types --check    # write nothing, and exit with 1 if the file is missing or out of date
+```
+
+Each kind of name is in sorted order, one name on each line, so a diff shows each added or removed name. A kind with no names is `never`. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
+
 ## Interface Elements
 
 `phi-engine/ui` makes HUDs and menus from elements. A `Layer` is the root of a tree. `Row` and `Column` hold other elements. The controls `Button`, `Toggle`, `Slider` and `Choice` hold their label. `Text`, `Bar`, `Icon` and `Spacer` are the leaves.
@@ -216,7 +294,7 @@ export class StatusDisplay extends Component {
 
 - The direction actions move the focus to the nearest control in that direction. At the last control, the focus stays. The first press of a direction gives the focus to the first control. On a focused slider or choice, left and right change the value and do not move the focus.
 - A held key or a held stick moves the focus again after 0.4 s, and then each 0.12 s.
-- A tap that goes down and up inside one frame is not lost. In that frame the action is pressed and `Input.actionJustPressed()` is true, and in the next frame `Input.actionJustReleased()` is true. Thus a quick tap moves the focus and presses a button. In a browser, a gamepad tap must last until the next frame, because the browser reads the gamepads once in each frame.
+- A tap that goes down and up inside one frame is not lost. In `onUpdate()`, the action is pressed and `Input.actionJustPressed()` is true in that frame, and `Input.actionJustReleased()` is true in the next frame. `onFixedUpdate()` sees the press and the release in two fixed steps (see [Input in Each Phase](#input-in-each-phase)). Thus a quick tap moves the focus and presses a button. In a browser, a gamepad tap must last until the next frame, because the browser reads the gamepads once in each frame.
 - Tab and Shift+Tab are never UI keys. In a browser they move the focus out of the canvas, so the canvas is not a keyboard trap. The desktop uses the same keys.
 - When the mouse moves over a control, that control gets the focus. A mouse that does not move does not change the focus.
 - While a modal layer is visible, only the controls of the top modal layer can take the focus, and the first one gets it. The scripts do not see the game actions and axes. An action that the player holds while the modal layer is visible stays hidden until the player releases it, so the press that selects Resume does not also act in the game. The UI actions and `pause` stay visible.
@@ -338,3 +416,33 @@ If a script changes any value of the entity, the scripts send all its data. This
 1. Add the field to the data types, `addWorldEntity()` and `serializeEntity()` in `sdk/runtime/PhiRuntime.ts`, and to `bridge.rs`. If a blueprint can set the field, make sure that `spawn()` copies it.
 2. Add the field to `sdk/runtime/EntityValues.ts`.
 3. Add it to `EntityChanger.ts` and to `fields()` in `entity_sync.rs`. Use the same order in both files. The test changes each field separately. It checks only the data from the scripts to Rust, so also test the data from Rust to the scripts.
+
+
+## Spot Lights
+
+A script can add a spot light to a scene. A spot light points along its local negative Z axis. The two cone half-angles are finite numbers in radians. The angles must satisfy 0 <= inner <= outer <= pi/2. A wrong angle throws a `RangeError` at the call. Its range is in world units. Intensity has the same units and distance falloff as a point light.
+
+```ts
+import { Color } from "phi-engine/math";
+import { Component } from "phi-engine/scene";
+
+export class Lamp extends Component {
+  override onStart(): void {
+    const entity = this.scene.spawn({
+      transform3d: { y: 3, rotX: -Math.PI / 2 },
+      spotLight: {
+        color: Color.White,
+        intensity: 8,
+        range: 6,
+        innerAngle: 0.25,
+        outerAngle: 0.5,
+      },
+    });
+    if (entity.spotLight) {
+      entity.spotLight.range = 8;
+    }
+  }
+}
+```
+
+A component can also read and change `this.spotLight`. The `shadows` field defaults to false; shadows arrive in a later card.

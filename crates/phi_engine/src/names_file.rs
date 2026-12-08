@@ -1,0 +1,173 @@
+use std::io::ErrorKind;
+use std::path::Path;
+
+use phi_script::is_typescript;
+
+use crate::game_names::GameNames;
+use crate::names_file_state::NamesFileState;
+use crate::project::ProjectError;
+use crate::project_sources::ProjectSources;
+
+/// The file name of the names file in a project root.
+pub const NAMES_FILE: &str = "phi-names.d.ts";
+
+/// Writes `phi-names.d.ts` when its text is different from the names of the project. Gives
+/// the state of the file before the write.
+pub fn write_names_file(project_dir: &Path) -> Result<NamesFileState, ProjectError> {
+    let Some(text) = names_text(project_dir)? else {
+        return Ok(NamesFileState::NotTypeScript);
+    };
+    let path = project_dir.join(NAMES_FILE);
+    let state = file_state(&path, &text)?;
+    if state != NamesFileState::Current {
+        std::fs::write(&path, text).map_err(|source| ProjectError::Io { path, source })?;
+    }
+    Ok(state)
+}
+
+/// Compares `phi-names.d.ts` with the text that `write_names_file` makes, and writes nothing.
+pub fn check_names_file(project_dir: &Path) -> Result<NamesFileState, ProjectError> {
+    match names_text(project_dir)? {
+        Some(text) => file_state(&project_dir.join(NAMES_FILE), &text),
+        None => Ok(NamesFileState::NotTypeScript),
+    }
+}
+
+/// The text of the names file, or `None` when the scripts are not TypeScript.
+fn names_text(project_dir: &Path) -> Result<Option<String>, ProjectError> {
+    let sources = ProjectSources::read(project_dir)?;
+    let scripts_entry = Path::new(&sources.manifest.project.scripts_entry);
+    Ok(is_typescript(scripts_entry).then(|| GameNames::from_sources(&sources).to_typescript()))
+}
+
+fn file_state(path: &Path, text: &str) -> Result<NamesFileState, ProjectError> {
+    match std::fs::read(path) {
+        Ok(old) if old == text.as_bytes() => Ok(NamesFileState::Current),
+        Ok(_) => Ok(NamesFileState::Stale),
+        Err(err) if err.kind() == ErrorKind::NotFound => Ok(NamesFileState::Missing),
+        Err(source) => Err(ProjectError::Io {
+            path: path.to_path_buf(),
+            source,
+        }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::PathBuf;
+    use std::time::{Duration, SystemTime};
+
+    use super::*;
+    const SCENE_SUFFIX: &str = ".scn";
+
+    /// A new project folder with a phi.toml and empty scene files at the given paths.
+    fn project(test: &str, manifest: &str, scenes: &[&str]) -> PathBuf {
+        let folder =
+            std::env::temp_dir().join(format!("phi-names-file-{test}-{}", std::process::id()));
+        match fs::remove_dir_all(&folder) {
+            Err(err) if err.kind() != std::io::ErrorKind::NotFound => {
+                panic!("cannot clear {}: {err}", folder.display())
+            }
+            _ => {}
+        }
+        fs::create_dir_all(&folder).expect("a project folder");
+        fs::write(folder.join(crate::MANIFEST_FILE), manifest).expect("phi.toml");
+        for scene in scenes {
+            let path = folder.join(scene);
+            fs::create_dir_all(path.parent().expect("a scene folder")).expect("a scene folder");
+            fs::write(path, "{}").expect("a scene file");
+        }
+        folder
+    }
+
+    fn typescript_project(test: &str) -> PathBuf {
+        let main = format!("scenes/main{SCENE_SUFFIX}");
+        let manifest = format!(
+            "[project]\nname = 'Game'\nentry_scene = '{main}'\nscripts_entry = 'scripts/index.ts'\n"
+        );
+        project(test, &manifest, &[&main])
+    }
+
+    fn modified(path: &Path) -> SystemTime {
+        fs::metadata(path)
+            .and_then(|metadata| metadata.modified())
+            .expect("a modified time")
+    }
+
+    #[test]
+    fn the_scene_names_are_the_scenes_in_the_folder_of_the_entry_scene() {
+        let entry = format!("levels/one{SCENE_SUFFIX}");
+        let second = format!("levels/two{SCENE_SUFFIX}");
+        let other = format!("other/three{SCENE_SUFFIX}");
+        let manifest = format!("[project]\nname = 'Game'\nentry_scene = '{entry}'\n");
+        let dir = project("scenes", &manifest, &[&entry, &second, &other]);
+
+        write_names_file(&dir).expect("the names file");
+
+        let text = fs::read_to_string(dir.join(NAMES_FILE)).expect("the names file");
+        assert!(text.contains(&format!("| \"{entry}\"")), "{text}");
+        assert!(text.contains(&format!("| \"{second}\"")), "{text}");
+        assert!(!text.contains("other/"), "{text}");
+    }
+
+    #[test]
+    fn a_write_changes_the_file_only_when_the_text_is_different() {
+        let dir = typescript_project("write");
+        let file = dir.join(NAMES_FILE);
+
+        assert_eq!(write_names_file(&dir).unwrap(), NamesFileState::Missing);
+        let text = fs::read_to_string(&file).expect("the names file");
+
+        let old_time = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000);
+        fs::File::options()
+            .write(true)
+            .open(&file)
+            .and_then(|handle| handle.set_modified(old_time))
+            .expect("an old modified time");
+        assert_eq!(write_names_file(&dir).unwrap(), NamesFileState::Current);
+        assert_eq!(modified(&file), old_time, "phi wrote the same text again");
+
+        fs::write(&file, "// old names\n").expect("a changed file");
+        assert_eq!(write_names_file(&dir).unwrap(), NamesFileState::Stale);
+        assert_eq!(fs::read_to_string(&file).expect("the names file"), text);
+    }
+
+    #[test]
+    fn a_check_finds_a_current_stale_or_missing_file_and_writes_nothing() {
+        let dir = typescript_project("check");
+        let file = dir.join(NAMES_FILE);
+
+        assert_eq!(check_names_file(&dir).unwrap(), NamesFileState::Missing);
+        assert!(!file.exists(), "the check wrote the file");
+
+        write_names_file(&dir).expect("the names file");
+        assert_eq!(check_names_file(&dir).unwrap(), NamesFileState::Current);
+
+        fs::write(&file, "// old names\n").expect("a changed file");
+        assert_eq!(check_names_file(&dir).unwrap(), NamesFileState::Stale);
+        assert_eq!(
+            fs::read_to_string(&file).expect("the names file"),
+            "// old names\n"
+        );
+    }
+
+    #[test]
+    fn a_javascript_project_gets_no_names_file() {
+        let main = format!("scenes/main{SCENE_SUFFIX}");
+        let manifest = format!(
+            "[project]\nname = 'Game'\nentry_scene = '{main}'\nscripts_entry = 'scripts/index.js'\n"
+        );
+        let dir = project("javascript", &manifest, &[&main]);
+
+        assert_eq!(
+            write_names_file(&dir).unwrap(),
+            NamesFileState::NotTypeScript
+        );
+        assert_eq!(
+            check_names_file(&dir).unwrap(),
+            NamesFileState::NotTypeScript
+        );
+        assert!(!dir.join(NAMES_FILE).exists());
+    }
+}
