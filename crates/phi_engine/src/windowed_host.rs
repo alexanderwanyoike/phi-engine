@@ -147,21 +147,16 @@ impl<L: HostListener> WindowedHost<L> {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    fn apply_desktop_cursor(&mut self) {
+    fn apply_desktop_cursor(&mut self) -> bool {
         let Some(window) = self.window.as_ref() else {
-            return;
+            return false;
         };
-        let started = self.cursor_grab.apply(
+        self.cursor_grab.apply(
             self.app.world.resource_or_default::<Cursor>(),
             window.has_focus(),
             |mode| window.set_cursor_grab(mode),
             |visible| window.set_cursor_visible(visible),
-        );
-        if started {
-            if let Some(input) = self.app.world.get_resource_mut::<InputState>() {
-                input.hold_back_next_frame();
-            }
-        }
+        )
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -169,7 +164,12 @@ impl<L: HostListener> WindowedHost<L> {
         let cursor = self.app.world.resource_or_default::<Cursor>();
         if cursor.state() == CursorState::Pending {
             cursor.try_lock_again();
-            self.apply_desktop_cursor();
+            // Only a player press that starts a lock needs to be held back.
+            if self.apply_desktop_cursor() {
+                if let Some(input) = self.app.world.get_resource_mut::<InputState>() {
+                    input.hold_back_next_frame();
+                }
+            }
         }
     }
 
@@ -315,12 +315,6 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             } => {
                 if let PhysicalKey::Code(code) = event.physical_key {
                     let pressed = event.state == ElementState::Pressed;
-                    #[cfg(not(target_arch = "wasm32"))]
-                    let real_press = pressed && !event.repeat && !is_synthetic;
-                    #[cfg(not(target_arch = "wasm32"))]
-                    if real_press && code != winit::keyboard::KeyCode::Escape {
-                        self.retry_desktop_cursor();
-                    }
                     key_input(
                         &mut self.app.world,
                         code,
@@ -329,6 +323,12 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                         is_synthetic,
                     );
                     #[cfg(not(target_arch = "wasm32"))]
+                    let real_press = pressed && !event.repeat && !is_synthetic;
+                    #[cfg(not(target_arch = "wasm32"))]
+                    if real_press && code != winit::keyboard::KeyCode::Escape {
+                        self.retry_desktop_cursor();
+                    }
+                    #[cfg(not(target_arch = "wasm32"))]
                     if real_press && code == winit::keyboard::KeyCode::Escape {
                         self.apply_desktop_cursor();
                     }
@@ -336,10 +336,6 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             }
             WindowEvent::MouseInput { state, button, .. } => {
                 let pressed = state == ElementState::Pressed;
-                #[cfg(not(target_arch = "wasm32"))]
-                if pressed {
-                    self.retry_desktop_cursor();
-                }
                 let mapped = match button {
                     MouseButton::Left => Some(PhiMouseButton::Left),
                     MouseButton::Right => Some(PhiMouseButton::Right),
@@ -350,6 +346,10 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     (mapped, self.app.world.get_resource_mut::<InputState>())
                 {
                     input.set_mouse_button(btn, pressed);
+                }
+                #[cfg(not(target_arch = "wasm32"))]
+                if pressed {
+                    self.retry_desktop_cursor();
                 }
             }
             WindowEvent::CursorMoved { position, .. } => {
