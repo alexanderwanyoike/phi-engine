@@ -194,3 +194,24 @@ fn impulse_uses_a_collider_mass_changed_in_the_same_phase() {
         "an impulse must use the changed density of the crate"
     );
 }
+
+#[test]
+fn a_rejected_physics_spawn_is_removed_from_the_script_scene() {
+    let mut app = build_app_with_script(Some("RejectedPhysicsSpawn"), false);
+    app.step_frames(2, DT);
+    assert!(!app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .any(|(_, name)| name.0 == "Rejected"));
+    let witness = position(&app, "Witness");
+    assert_eq!(
+        witness.z, 1.0,
+        "the script continues after the rejected command"
+    );
+    assert_eq!(
+        [witness.x, witness.y],
+        [0.0, 0.0],
+        "a rejected spawn must not remain live in the script scene"
+    );
+}
