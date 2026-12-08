@@ -11,6 +11,8 @@ import { RejectAndDestroy } from './RejectAndDestroy';
 import { RejectSibling } from './RejectSibling';
 import { SpawnOwnTree } from './SpawnOwnTree';
 import { DestroyStaleTree } from './DestroyStaleTree';
+import { RetryCycle } from './RetryCycle';
+import { RejectStaleCycle } from './RejectStaleCycle';
 
 registerComponents({
   BuildTree,
@@ -24,4 +26,6 @@ registerComponents({
   RejectSibling,
   SpawnOwnTree,
   DestroyStaleTree,
+  RetryCycle,
+  RejectStaleCycle,
 });

@@ -202,6 +202,10 @@ export class Entity {
 
   /** @internal */
   [setEntityParent](parent: Entity | null, index?: number): void {
+    // A retry can contain newer Rust links than the script originally checked.
+    for (let ancestor = parent; ancestor; ancestor = ancestor.parent) {
+      if (ancestor === this) return;
+    }
     if (this.parentEntity) {
       this.parentEntity.childEntities.delete(this);
       this.parentEntity.childList = undefined;

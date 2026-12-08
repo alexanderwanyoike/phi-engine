@@ -266,3 +266,42 @@ fn destroying_a_tree_with_stale_script_links_keeps_the_real_survivors() {
     assert_eq!(counter.z, 1.0);
     assert_eq!(counter.position.x, 23.0);
 }
+
+fn named_pair(app: &mut App) -> (Entity, Entity) {
+    let a = app.world.spawn();
+    let b = app.world.spawn();
+    for (entity, name) in [(a, "a"), (b, "b")] {
+        app.world.insert_component(entity, Name(name.into()));
+        app.world.insert_component(entity, Transform2D::default());
+    }
+    (a, b)
+}
+
+#[test]
+fn retrying_parent_changes_after_an_external_edit_does_not_make_a_cycle() {
+    let (mut app, counter) = start("RetryCycle");
+    let (a, b) = named_pair(&mut app);
+    app.tick(0.0);
+    phi_scene::set_parent(&mut app.world, b, Some(a), phi_scene::KeepTransform::Local).unwrap();
+    app.tick(0.0);
+    app.tick(0.0);
+    assert_eq!(
+        app.world.get_component::<Transform2D>(counter).unwrap().z,
+        1.0
+    );
+}
+
+#[test]
+fn correction_after_an_external_edit_does_not_make_a_cycle() {
+    let (mut app, counter) = start("RejectStaleCycle");
+    let (a, b) = named_pair(&mut app);
+    phi_scene::set_parent(&mut app.world, a, Some(b), phi_scene::KeepTransform::Local).unwrap();
+    app.tick(0.0);
+    phi_scene::set_parent(&mut app.world, a, None, phi_scene::KeepTransform::Local).unwrap();
+    app.tick(0.0);
+    app.tick(0.0);
+    assert_eq!(
+        app.world.get_component::<Transform2D>(counter).unwrap().z,
+        1.0
+    );
+}
