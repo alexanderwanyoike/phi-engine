@@ -85,7 +85,29 @@ export class PointerReader extends Component {
 }
 ```
 
-Rust computes the button facts of each phase (`InputState::snapshot(phase)` in `phi_input`) and sends them in the `input` part of the step data:
+Use `Input.setCursor(mode)` to set the cursor that the game needs. Use one of `Cursor.Free`, `Cursor.Hidden` or `Cursor.Locked`. `Cursor.Pending` is a state, not a mode.
+
+`Input.cursor()` gives the current state. A mode request changes the state on the next script step. By default, the cursor is free while a modal menu is open. To keep the lock in a menu, pass `{ freeInMenus: false }` to `Input.setCursor()`.
+
+```ts
+import { Cursor, Input } from "phi-engine/input";
+import { Component } from "phi-engine/scene";
+
+export class MouseTurn extends Component {
+  override onStart(): void {
+    Input.setCursor(Cursor.Locked);
+  }
+
+  override onUpdate(): void {
+    if (Input.cursor() !== Cursor.Locked) return;
+    this.transform2d.rotation += Input.mouseDelta().x * 0.01;
+  }
+}
+```
+
+A headless game needs no platform confirmation of the cursor lock. The window and menu integration connects the cursor state to the operating system and visible modal layers.
+
+Rust computes the button facts of each phase in `phi_input`. `InputSnapshot::of` also reads the cursor resource. The engine sends this snapshot in the `input` part of the step data:
 
 ```json
 "input": {
@@ -100,6 +122,8 @@ Rust computes the button facts of each phase (`InputState::snapshot(phase)` in `
   "mouse_ndc": [0.1, -0.3],
   "mouse_delta": [5, -3],
   "step_mouse_delta": [0, 0],
+  "cursor_mode": "locked",
+  "cursor_state": "pending",
   "last_device": "keyboard"
 }
 ```
