@@ -263,7 +263,17 @@ impl BrowserLock {
                 self.set_wanted(false, state.cancel_reason);
             }
         } else if state.acquired || state.releasing.is_some() {
-            let reason = state.releasing.unwrap_or(ReleaseReason::Unrequested);
+            let reason = state.releasing.unwrap_or_else(|| {
+                if self.has_focus()
+                    && self.document.active_element().is_some_and(|element| {
+                        element == self.canvas.clone().unchecked_into::<Element>()
+                    })
+                {
+                    ReleaseReason::Unrequested
+                } else {
+                    ReleaseReason::Focus
+                }
+            });
             state.acquired = false;
             state.releasing = None;
             self.state.set(state);

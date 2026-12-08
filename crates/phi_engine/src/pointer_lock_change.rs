@@ -30,6 +30,39 @@ impl PointerLockChange {
     }
 }
 
+/// The browser can end a lock without giving the game an Escape key event.
+#[derive(Default)]
+pub(crate) struct BrowserEscape {
+    locked: bool,
+    ended_this_frame: bool,
+}
+
+impl BrowserEscape {
+    /// Returns true once for a lock end that the player caused.
+    pub(crate) fn changed(&mut self, change: PointerLockChange) -> bool {
+        match change {
+            PointerLockChange::Acquired => {
+                self.locked = true;
+                false
+            }
+            PointerLockChange::Released(reason) => {
+                let was_locked = std::mem::take(&mut self.locked);
+                self.ended_this_frame |= was_locked;
+                was_locked && reason == ReleaseReason::Unrequested
+            }
+            PointerLockChange::Failed => false,
+        }
+    }
+
+    pub(crate) fn drops_escape(&self) -> bool {
+        self.locked || self.ended_this_frame
+    }
+
+    pub(crate) fn end_frame(&mut self) {
+        self.ended_this_frame = false;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use phi_input::{Cursor, CursorMode, CursorState};
