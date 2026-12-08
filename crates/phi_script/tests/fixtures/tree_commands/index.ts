@@ -10,6 +10,7 @@ import { SpawnDetach } from './SpawnDetach';
 import { RejectAndDestroy } from './RejectAndDestroy';
 import { RejectSibling } from './RejectSibling';
 import { SpawnOwnTree } from './SpawnOwnTree';
+import { DestroyStaleTree } from './DestroyStaleTree';
 
 registerComponents({
   BuildTree,
@@ -22,4 +23,5 @@ registerComponents({
   RejectAndDestroy,
   RejectSibling,
   SpawnOwnTree,
+  DestroyStaleTree,
 });
