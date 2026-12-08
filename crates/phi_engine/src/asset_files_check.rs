@@ -30,6 +30,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_web_file_list_reports_the_document_and_label() {
+        let paths = [
+            AssetPath::new("assets/images/sky.png#face").unwrap(),
+            AssetPath::new("assets/images/missing.png#face").unwrap(),
+        ];
+        let available = std::collections::BTreeSet::from(["assets/images/sky.png".to_owned()]);
+        let error = check_list(&available, "scenes/main.scn", paths).unwrap_err();
+        assert!(matches!(
+            error,
+            ProjectError::MissingAsset { scene, path }
+                if scene == "scenes/main.scn" && path == "assets/images/missing.png#face"
+        ));
+    }
+
+    #[test]
     fn metadata_failure_is_not_a_missing_asset() {
         let root = std::env::current_exe().unwrap();
         let asset = AssetPath::new("assets/images/sky.png").unwrap();
