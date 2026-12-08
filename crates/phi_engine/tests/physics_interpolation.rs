@@ -4,7 +4,10 @@ use std::path::Path;
 use phi_core::{App, Entity, Name, Stage, Transform3D, Vec3};
 use phi_engine::LoadedProject;
 use phi_render::FrameDesc;
-use phi_scene::{apply_scene_command, Body, BodyKind, SceneCommand, UpdateEntityArgs};
+use phi_scene::{
+    apply_scene_command, set_parent, Body, BodyKind, Collider3D, KeepTransform, SceneCommand,
+    UpdateEntityArgs,
+};
 use phi_script::{ScriptRuntime, ScriptSource};
 use serde_json::json;
 
@@ -234,4 +237,49 @@ fn a_kinematic_first_step_blends_from_the_initial_pose() {
     assert_eq!(position(&app, "Witness"), render_position(&app));
     assert_eq!(render_position(&app).x, 0.01);
     assert!((0.0108..0.011).contains(&render_position(&app).y));
+}
+
+#[test]
+fn interpolation_eligibility_matches_root_physics_bodies() {
+    let mut app = app(Some("EligibilityProbe"), true);
+    let parent = entity(&app, "Crate");
+    let child = app.world.spawn();
+    app.world.insert_component(child, Name("Child".to_owned()));
+    app.world.insert_component(child, Transform3D::default());
+    app.world.insert_component(
+        child,
+        Body {
+            kind: BodyKind::Kinematic,
+            ..Body::default()
+        },
+    );
+    app.world.insert_component(child, Collider3D::default());
+    set_parent(&mut app.world, child, Some(parent), KeepTransform::Local).unwrap();
+
+    let implicit = app.world.spawn();
+    app.world
+        .insert_component(implicit, Name("Implicit".to_owned()));
+    app.world.insert_component(
+        implicit,
+        Body {
+            kind: BodyKind::Kinematic,
+            ..Body::default()
+        },
+    );
+    app.world.insert_component(implicit, Collider3D::default());
+    app.tick(FIXED_DT);
+    assert_no_script_error(&app);
+}
+
+#[test]
+fn disabled_interpolation_reads_a_frame_move_without_a_fixed_step() {
+    let mut app = app(Some("DisabledMoveProbe"), false);
+    let crate_id = entity(&app, "Crate");
+    app.world.get_component_mut::<Body>(crate_id).unwrap().kind = BodyKind::Kinematic;
+    app.tick(FIXED_DT);
+    app.tick(FIXED_DT / 2.0);
+    assert_no_script_error(&app);
+    assert_eq!(position(&app, "Crate").y, 9.0);
+    assert_eq!(render_position(&app).y, 9.0);
+    assert_eq!(position(&app, "Witness").x, 9.0);
 }
