@@ -20,6 +20,7 @@ declare module "phi-engine/game" {
       | "scenes/main.scn";
     models: never;
     images: never;
-    sounds: never;
+    sounds:
+      | "assets/sounds/jump.wav";
   }
 }
