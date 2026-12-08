@@ -20,7 +20,7 @@ pub use collider3d::{Collider3D, ColliderShape3D};
 pub use collision_layer_names::CollisionLayerNames;
 pub use fields::PhysicsFields;
 pub use interpolated_pose_2d::InterpolatedPose2D;
-pub(crate) use interpolated_pose_3d::reset_interpolation;
+pub(crate) use interpolated_pose_3d::{can_render_interpolated_body_3d, reset_interpolation};
 pub use interpolated_pose_3d::{has_interpolated_body_3d, InterpolatedPose3D, PhysicsTeleport3D};
 pub use validation::ScenePhysicsError;
 pub(crate) use validation::{validate_collision_layers, validate_physics_fields};
