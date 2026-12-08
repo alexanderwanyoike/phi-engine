@@ -82,7 +82,7 @@ Exit criteria:
 
 ## M3: Pro look (in progress)
 
-Full and Standard draw soft sun shadows. Lampwarden turns on moon shadows in the courtyard.
+Full and Standard draw soft sun shadows. Lampwarden turns on moon shadows in the courtyard. Mesh markers can skip casting or receiving a shadow.
 
 **Goal:** 3D and 2D scenes look better than Godot 4 at the frame budget.
 
