@@ -14,10 +14,11 @@ pub(crate) fn mouse_motion(world: &mut World, event: DeviceEvent) {
 #[cfg(test)]
 mod tests {
     use phi_core::{App, Vec2};
-    use phi_input::{InputPlugin, InputState};
+    use phi_input::{Cursor, CursorMode, InputPlugin, InputState};
+    use winit::dpi::{PhysicalPosition, PhysicalSize};
     use winit::event::{DeviceEvent, MouseScrollDelta};
 
-    use super::mouse_motion;
+    use super::{mouse_motion, mouse_position};
 
     #[test]
     fn device_mouse_motion_adds_to_the_next_frame() {
@@ -40,5 +41,46 @@ mod tests {
         app.tick(1.0 / 60.0);
         let input = app.world.get_resource::<InputState>().unwrap();
         assert_eq!(input.mouse_delta(), Vec2::new(5.5, -1.0));
+    }
+    #[test]
+    fn pending_cursor_drops_device_motion_and_locked_cursor_keeps_its_position() {
+        let mut app = App::new();
+        app.add_plugin(InputPlugin::default());
+        mouse_position(
+            &mut app.world,
+            PhysicalPosition::new(50.0, 50.0),
+            PhysicalSize::new(100, 100),
+        );
+        let cursor = app.world.get_resource_mut::<Cursor>().unwrap();
+        cursor.use_window_host();
+        cursor.set_mode(CursorMode::Locked, true);
+        mouse_motion(
+            &mut app.world,
+            DeviceEvent::MouseMotion { delta: (5.0, 2.0) },
+        );
+        app.tick(1.0 / 60.0);
+        assert_eq!(
+            app.world
+                .get_resource::<InputState>()
+                .unwrap()
+                .mouse_delta(),
+            Vec2::ZERO
+        );
+        let cursor = app.world.get_resource_mut::<Cursor>().unwrap();
+        assert!(cursor.take_lock_request());
+        cursor.lock_started();
+        mouse_position(
+            &mut app.world,
+            PhysicalPosition::new(20.0, 80.0),
+            PhysicalSize::new(100, 100),
+        );
+        mouse_motion(
+            &mut app.world,
+            DeviceEvent::MouseMotion { delta: (5.0, 2.0) },
+        );
+        app.tick(1.0 / 60.0);
+        let input = app.world.get_resource::<InputState>().unwrap();
+        assert_eq!(input.mouse_ndc(), Vec2::ZERO);
+        assert_eq!(input.mouse_delta(), Vec2::new(5.0, 2.0));
     }
 }

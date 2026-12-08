@@ -1,7 +1,8 @@
 //! Tests the input that a menu holds back from the game, so that a press in the menu does
 //! not also act in the game.
 
-use phi_input::{AxisConfig, InputBinding, InputMap, InputPhase, InputState, KeyCode};
+use phi_core::Vec2;
+use phi_input::{AxisConfig, InputBinding, InputMap, InputPhase, InputState, KeyCode, MouseButton};
 
 const MENU: &[&str] = &["ui_accept"];
 
@@ -82,4 +83,34 @@ fn the_snapshot_does_not_show_a_held_back_action() {
 
     let snapshot = input.snapshot(InputPhase::Frame);
     assert_eq!(snapshot.actions.get("light"), None);
+}
+
+#[test]
+fn a_cursor_lock_hides_the_next_held_actions_and_mouse_movement() {
+    let mut input = input();
+    input
+        .map
+        .bind_action("fire", vec![InputBinding::Mouse(MouseButton::Left)]);
+    input.set_mouse_button(MouseButton::Left, true);
+    input.set_key(KeyCode::Space, true);
+    input.add_mouse_motion(Vec2::new(5.0, 2.0));
+    input.hold_back_next_frame();
+    input.evaluate_frame();
+    assert!(!input.is_action_pressed("fire"));
+    assert!(!input.is_action_pressed("ui_accept"));
+    assert_eq!(input.mouse_delta(), Vec2::ZERO);
+    input.begin_fixed_step();
+    assert!(!input.step_action("fire").down);
+    assert_eq!(input.step_mouse_delta(), Vec2::ZERO);
+    input.end_frame();
+
+    input.evaluate_frame();
+    assert!(!input.is_action_pressed("fire"));
+    input.end_frame();
+    input.set_mouse_button(MouseButton::Left, false);
+    input.evaluate_frame();
+    input.end_frame();
+    input.set_mouse_button(MouseButton::Left, true);
+    input.evaluate_frame();
+    assert!(input.is_action_just_pressed("fire"));
 }
