@@ -84,6 +84,7 @@ test('the loader downloads the listed prefab before starting the game', async ({
   await page.goto('/build/index.html?level=standard');
   await page.getByRole('button', { name: 'Play' }).click();
   await expect(page.locator('canvas')).toHaveAttribute('alt', 'web_two_scenes');
+  await expect(page.locator('canvas')).toBeFocused();
   await expect(page.getByRole('alert')).toBeHidden();
   expect(downloaded).toEqual([prefabPath]);
 });
