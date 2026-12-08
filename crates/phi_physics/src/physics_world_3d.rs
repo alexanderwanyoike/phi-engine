@@ -4,7 +4,7 @@ use phi_core::{Time, World};
 use phi_scene::{BodyImpulses3D, BodyPoses3D, CollisionLayerNames, PhysicsEvents, SceneRevision};
 use rapier3d::pipeline::PhysicsWorld;
 
-use crate::body_3d::{Body3D, BodyInput};
+use crate::body_3d::{Body3D, BodyInput, KinematicSync};
 use crate::trigger_collector_3d::TriggerCollector3D;
 use crate::{rapier_math, PhysicsSettings};
 
@@ -17,7 +17,7 @@ pub(crate) struct PhysicsWorld3D {
 }
 
 impl PhysicsWorld3D {
-    pub fn sync(&mut self, world: &World) {
+    pub fn sync(&mut self, world: &World, motion: KinematicSync) {
         self.reset_on_scene_load(world);
         let layers = world
             .get_resource::<CollisionLayerNames>()
@@ -38,7 +38,9 @@ impl PhysicsWorld3D {
             };
             match self.bodies.entry(entity.index) {
                 Entry::Occupied(mut entry) => {
-                    entry.get_mut().sync(&input, &mut self.rapier, layers)
+                    entry
+                        .get_mut()
+                        .sync(&input, &mut self.rapier, layers, motion)
                 }
                 Entry::Vacant(entry) => {
                     entry.insert(Body3D::insert(entity, &input, &mut self.rapier, layers));
@@ -48,7 +50,7 @@ impl PhysicsWorld3D {
     }
 
     pub fn step(&mut self, world: &mut World) {
-        self.sync(world);
+        self.sync(world, KinematicSync::Move);
         let mut impulses = world
             .remove_resource::<BodyImpulses3D>()
             .unwrap_or_default();
