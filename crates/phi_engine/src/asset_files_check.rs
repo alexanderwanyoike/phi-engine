@@ -1,9 +1,12 @@
+use std::collections::BTreeSet;
+#[cfg(not(target_arch = "wasm32"))]
 use std::path::Path;
 
 use phi_asset::AssetPath;
 
 use crate::ProjectError;
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn check_paths(
     root: &Path,
     document: &str,
@@ -25,7 +28,23 @@ pub(crate) fn check_paths(
     Ok(())
 }
 
-#[cfg(test)]
+pub(crate) fn check_list(
+    available: &BTreeSet<String>,
+    document: &str,
+    paths: impl IntoIterator<Item = AssetPath>,
+) -> Result<(), ProjectError> {
+    for path in paths {
+        if !available.contains(path.file().as_str()) {
+            return Err(ProjectError::MissingAsset {
+                scene: document.to_owned(),
+                path: path.to_string(),
+            });
+        }
+    }
+    Ok(())
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
 

@@ -94,6 +94,7 @@ async fn start_game(
         BTreeMap::new(),
         ScriptSource::Page,
     )?;
+    project.check_assets(&files.assets)?;
     #[cfg(feature = "test_hooks")]
     let hook_assets = files.assets.clone();
     let server = AssetServer::new(FetchReader::new(files.assets));
