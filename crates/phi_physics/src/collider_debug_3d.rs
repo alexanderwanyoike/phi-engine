@@ -70,16 +70,18 @@ impl DebugRenderBackend for LineCollector<'_> {
 }
 
 fn linear_colour([hue, saturation, lightness, opacity]: DebugColor) -> Color {
-    // Rapier gives CSS HSL values. The scene uses linear RGB.
-    let amplitude = saturation * lightness.min(1.0 - lightness);
-    let channel = |offset: f32| {
-        let phase = (offset + hue / 30.0).rem_euclid(12.0);
-        let srgb = lightness - amplitude * (phase - 3.0).min(9.0 - phase).clamp(-1.0, 1.0);
-        if srgb <= 0.04045 {
-            srgb / 12.92
-        } else {
-            ((srgb + 0.055) / 1.055).powf(2.4)
-        }
+    // The HSL sectors follow Palette 0.7.6 (MIT, copyright 2015 Erik Hedvall).
+    let sector = hue.rem_euclid(360.0) / 60.0;
+    let chroma = (1.0 - (2.0 * lightness - 1.0).abs()) * saturation;
+    let intermediate = chroma * (1.0 - (sector % 2.0 - 1.0).abs());
+    let offset = lightness - chroma * 0.5;
+    let [red, green, blue] = match sector as u8 {
+        1 => [intermediate, chroma, 0.0],
+        2 => [0.0, chroma, intermediate],
+        3 => [0.0, intermediate, chroma],
+        4 => [intermediate, 0.0, chroma],
+        5 => [chroma, 0.0, intermediate],
+        _ => [chroma, intermediate, 0.0],
     };
-    Color::rgba(channel(0.0), channel(8.0), channel(4.0), opacity)
+    Color::from_srgba(red + offset, green + offset, blue + offset, opacity)
 }

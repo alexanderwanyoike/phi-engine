@@ -29,6 +29,11 @@ impl Color {
         Self { r, g, b, a: 1.0 }
     }
 
+    /// Converts sRGB channels to linear values and keeps alpha.
+    pub fn from_srgba(r: f32, g: f32, b: f32, a: f32) -> Self {
+        Self::rgba(srgb_to_linear(r), srgb_to_linear(g), srgb_to_linear(b), a)
+    }
+
     pub fn to_array(self) -> [f32; 4] {
         [self.r, self.g, self.b, self.a]
     }
@@ -40,6 +45,14 @@ impl Color {
     pub fn scaled_hdr(self, emissive: f32) -> [f32; 4] {
         let boost = emissive.max(0.0);
         [self.r * boost, self.g * boost, self.b * boost, self.a]
+    }
+}
+
+fn srgb_to_linear(channel: f32) -> f32 {
+    if channel <= 0.04045 {
+        channel / 12.92
+    } else {
+        ((channel + 0.055) / 1.055).powf(2.4)
     }
 }
 
