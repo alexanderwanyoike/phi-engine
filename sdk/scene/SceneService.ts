@@ -31,7 +31,8 @@ export class SceneService {
         `Scene.setShadowMarkers needs an object such as { notShadowCaster: true }. It got ${String(patch)}.`,
       );
     }
-    for (const [key, value] of Object.entries(patch)) {
+    const markers = { ...patch };
+    for (const [key, value] of Object.entries(markers)) {
       if (
         (key !== 'notShadowCaster' && key !== 'notShadowReceiver') ||
         typeof value !== 'boolean'
@@ -41,6 +42,6 @@ export class SceneService {
         );
       }
     }
-    this.bus?.setShadowMarkers(entity.id, patch);
+    this.bus?.setShadowMarkers(entity.id, markers);
   }
 }
