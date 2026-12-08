@@ -190,6 +190,7 @@ export class TitleMenu extends Component {
 - A pause of the game ends. A focus pause stays, because the window host ends it when the window has the focus again.
 - The path must be a relative path in the project, without `..`, to a `.scn` file. Rust checks it with the same rules as `scene.load` in RPC. A path outside the project, a path that does not end in `.scn`, or a path that has no scene, gives a script error, and the scene does not change. For a `.scene.json` path, the error tells you to rename the file to `.scn`.
 - The scenes of a project are the `.scn` files in the folder of the entry scene. A scene file is JSON. `phi build --web` puts the same files in the web build. Phi does not read the old `.scene.json` extension. If the folder has a `.scene.json` file, or `entry_scene` in `phi.toml` ends in `.scene.json`, `phi` stops with an error that tells you to rename it to `.scn`.
+- The entities of a prefab placement enter the scene with their root overrides. The components see the new properties when they start.
 - The text scale of the player, the input map and the post-process of `phi.toml` stay. The state of the components goes. The scripts do not load again, so the values of module variables stay.
 - Lampwarden starts at `scenes/title.scn`. Its `TitleMenu` starts the game scene, and the `PauseMenu` and the dawn, win and loss screens of `NightResult` go back to the title.
 

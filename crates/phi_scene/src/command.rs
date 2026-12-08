@@ -179,6 +179,8 @@ pub enum SceneError {
     InvalidRotation,
     #[error(transparent)]
     Hierarchy(#[from] HierarchyError),
+    #[error(transparent)]
+    PrefabPlacement(#[from] crate::PrefabPlacementError),
 }
 
 /// Queued commands drained each `PreUpdate` stage.

@@ -112,7 +112,7 @@ fn a_2d_tree_is_the_same_after_a_load_and_an_export() {
     ]);
     let mut world = World::new();
 
-    load_scene_into_world(&mut world, &scene_with(&entities));
+    load_scene_into_world(&mut world, &scene_with(&entities)).unwrap();
 
     assert_eq!(exported_entities(&world), entities);
 }
@@ -141,7 +141,7 @@ fn a_3d_tree_with_grandchildren_is_the_same_after_a_load_and_an_export() {
     ]);
     let mut world = World::new();
 
-    load_scene_into_world(&mut world, &scene_with(&entities));
+    load_scene_into_world(&mut world, &scene_with(&entities)).unwrap();
 
     assert_eq!(exported_entities(&world), entities);
 }
@@ -164,7 +164,7 @@ fn a_load_links_each_child_to_its_parent_in_the_order_of_the_file() {
         world.spawn();
     }
 
-    let loaded = load_scene_into_world(&mut world, &scene_with(&entities));
+    let loaded = load_scene_into_world(&mut world, &scene_with(&entities)).unwrap();
 
     let loaded_names: Vec<&str> = loaded.iter().map(|&entity| name(&world, entity)).collect();
     assert_eq!(

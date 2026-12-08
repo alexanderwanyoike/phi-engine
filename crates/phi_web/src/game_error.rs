@@ -28,7 +28,9 @@ impl GameError {
 impl From<ProjectError> for GameError {
     fn from(error: ProjectError) -> Self {
         let kind = match error {
-            ProjectError::MissingScene(_) | ProjectError::MissingFont(_) => ErrorKind::MissingFile,
+            ProjectError::MissingScene(_)
+            | ProjectError::MissingFont(_)
+            | ProjectError::MissingPrefab { .. } => ErrorKind::MissingFile,
             _ => ErrorKind::Engine,
         };
         Self::new(kind, error.to_string())

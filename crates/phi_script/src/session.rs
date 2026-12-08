@@ -3,8 +3,7 @@ use std::collections::{HashMap, HashSet};
 use phi_core::{Entity, PauseReason, Time, World};
 use phi_input::InputState;
 use phi_scene::{
-    despawn_tree, load_scene_into_world, propagate_transforms, set_parent, Children, KeepTransform,
-    SceneDocument,
+    despawn_tree, propagate_transforms, set_parent, Children, KeepTransform, SceneDocument,
 };
 use phi_ui::{UiEvents, UiTree, UiViewport};
 
@@ -80,6 +79,7 @@ impl ScriptSession {
         world: &mut World,
         scene: &SceneDocument,
     ) -> Result<Vec<CommandError>, ScriptError> {
+        let prepared = scene.prepare(world)?;
         let ended = self.step(world, ScriptPhase::EndScene);
         // An onDestroy() cannot know that the scene ends, so its request for a scene, such as
         // the next level when a boss goes, must not replace the scene that loads now.
@@ -87,7 +87,7 @@ impl ScriptSession {
         if let Some(tree) = world.get_resource_mut::<UiTree>() {
             std::mem::take(&mut self.ui).remove_all(tree);
         }
-        load_scene_into_world(world, scene);
+        prepared.load(world);
         self.js_to_world.clear();
         self.world_to_js.clear();
         self.script_spawned.clear();
