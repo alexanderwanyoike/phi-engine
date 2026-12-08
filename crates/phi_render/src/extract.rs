@@ -1,10 +1,11 @@
 use std::sync::Arc;
 
-use phi_core::{Entity, Mat4, Time, Transform2D, Transform3D, Vec2, Vec3, World};
+use phi_core::{Entity, Mat4, Time, Transform2D, Vec2, Vec3, World};
 use phi_scene::{
-    ancestors, has_zero_scale_in_2d_chain, world_transform_2d, world_transform_3d, Camera2D,
-    Camera3D, DirectionalLight, Environment, GlobalTransform2D, GlobalTransform3D, Mesh3D,
-    PointLight, PostProcessSettings, SpotLight, Sprite2D,
+    ancestors, has_zero_scale_in_2d_chain, render_local_transform_3d, render_world_transform_2d,
+    render_world_transform_3d, Camera2D, Camera3D, DirectionalLight, Environment,
+    GlobalTransform2D, GlobalTransform3D, Mesh3D, PointLight, PostProcessSettings, SpotLight,
+    Sprite2D,
 };
 use phi_ui::{UiDrawList, UiFonts, UiLayout, UiViewport};
 
@@ -18,7 +19,7 @@ type TransformLookup<T> = fn(&World, Entity) -> Option<T>;
 impl FrameDesc {
     /// Reads a fresh frame from the world without changing the cached transforms.
     pub fn extract(world: &World) -> Self {
-        Self::read(world, world_transform_2d, world_transform_3d)
+        Self::read(world, render_world_transform_2d, render_world_transform_3d)
     }
 
     pub(crate) fn extract_propagated(world: &World) -> Self {
@@ -101,7 +102,7 @@ fn spot_lights(world: &World, transform: TransformLookup<GlobalTransform3D>) -> 
         .filter_map(|(entity, light)| {
             let GlobalTransform3D(affine) = transform(world, entity)?;
             // The cone and its range are properties of the light, independent of its own scale.
-            let forward = world.get_component::<Transform3D>(entity)?.rotation * Vec3::NEG_Z;
+            let forward = render_local_transform_3d(world, entity)?.rotation * Vec3::NEG_Z;
             let direction = ancestors(world, entity)
                 .next()
                 .and_then(|parent| transform(world, parent))

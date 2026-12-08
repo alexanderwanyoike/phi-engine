@@ -39,7 +39,8 @@ pub use hierarchy::{
 pub use physics::{
     has_interpolated_body_3d, Body, BodyImpulse3D, BodyImpulses3D, BodyKind, BodyPose3D,
     BodyPoses3D, CharacterBody, Collider2D, Collider3D, ColliderShape2D, ColliderShape3D,
-    CollisionLayerNames, InterpolatedPose3D, PhysicsFields, PhysicsTeleport3D, ScenePhysicsError,
+    CollisionLayerNames, InterpolatedPose2D, InterpolatedPose3D, PhysicsFields, PhysicsTeleport3D,
+    ScenePhysicsError,
 };
 pub use project_path::{ProjectPath, ProjectPathError};
 pub use scene_document::{export_scene, load_scene_into_world, SceneDocument, SceneLoaded};
@@ -50,7 +51,8 @@ pub use scene_load_error::SceneLoadError;
 pub use scene_revision::SceneRevision;
 pub use snapshot::{snapshot_entities, EntitySnapshot};
 pub use world_transform::{
-    has_zero_scale_in_2d_chain, propagate_transforms, world_transform_2d, world_transform_3d,
+    has_zero_scale_in_2d_chain, propagate_transforms, render_local_transform_3d,
+    render_world_transform_2d, render_world_transform_3d, world_transform_2d, world_transform_3d,
     GlobalTransform2D, GlobalTransform3D,
 };
 
