@@ -1,6 +1,7 @@
 import { Vector3 } from 'phi-engine/math';
 import { CharacterBody3D } from 'phi-engine/physics';
 import { Component, registerComponents } from 'phi-engine/scene';
+import { ParentCharacterProbe } from './ParentCharacterProbe';
 
 class CharacterProbe extends Component {
   private ran = false;
@@ -92,4 +93,4 @@ class NewCharacterProbe extends Component {
   }
 }
 
-registerComponents({ CharacterProbe, WrongPhaseProbe, IdleCharacterProbe, NewCharacterProbe });
+registerComponents({ CharacterProbe, WrongPhaseProbe, IdleCharacterProbe, NewCharacterProbe, ParentCharacterProbe });
