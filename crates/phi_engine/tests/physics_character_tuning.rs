@@ -57,7 +57,7 @@ fn a_character_steps_up_03_but_not_05_or_a_step_above_its_limit() {
     let high = result(&app, "High result");
     let limited = result(&app, "Limited result");
     assert!(
-        low.x > 0.5 && (0.78..0.86).contains(&low.y),
+        low.x > 0.8 && (0.78..0.84).contains(&low.y) && low.z == 1.0,
         "low step: {low:?}"
     );
     assert!(high.x < 0.35 && high.y < 0.58, "high step: {high:?}");

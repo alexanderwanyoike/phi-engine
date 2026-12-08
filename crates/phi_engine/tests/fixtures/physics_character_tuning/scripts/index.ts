@@ -21,6 +21,10 @@ class StepProbe extends Component {
     this.transform3d.position = new Vector3(0, 0.51, -4);
     body.velocity = new Vector3(45, 0, 0);
     body.moveAndSlide();
+    for (let i = 0; i < 3; i += 1) {
+      body.velocity = new Vector3(12, -6, 0);
+      body.moveAndSlide();
+    }
     record(this.scene.findByName('Low result'), this.entity, body);
 
     this.transform3d.position = new Vector3(0, 0.51, 0);
