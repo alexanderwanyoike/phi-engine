@@ -114,3 +114,45 @@ fn a_cursor_lock_hides_the_next_held_actions_and_mouse_movement() {
     input.evaluate_frame();
     assert!(input.is_action_just_pressed("fire"));
 }
+
+#[test]
+fn a_cursor_lock_hides_a_click_that_waits_behind_a_release() {
+    let mut input = input();
+    input
+        .map
+        .bind_action("fire", vec![InputBinding::Mouse(MouseButton::Left)]);
+    input.map.bind_axis(
+        "click_axis",
+        AxisConfig {
+            positive: vec![InputBinding::Mouse(MouseButton::Left)],
+            ..AxisConfig::default()
+        },
+    );
+    input.set_mouse_button(MouseButton::Left, true);
+    input.evaluate_frame();
+    assert!(input.is_action_pressed("fire"));
+    input.end_frame();
+
+    input.set_mouse_button(MouseButton::Left, false);
+    input.hold_back_next_frame();
+    input.set_mouse_button(MouseButton::Left, true);
+    input.evaluate_frame();
+    assert!(!input.is_action_pressed("fire"));
+    assert_eq!(input.axis("click_axis"), 0.0);
+    input.end_frame();
+
+    input.evaluate_frame();
+    assert!(!input.is_action_pressed("fire"));
+    assert_eq!(input.axis("click_axis"), 0.0);
+    input.begin_fixed_step();
+    assert!(!input.step_action("fire").down);
+    input.end_frame();
+
+    input.set_mouse_button(MouseButton::Left, false);
+    input.evaluate_frame();
+    input.end_frame();
+    input.set_mouse_button(MouseButton::Left, true);
+    input.evaluate_frame();
+    assert!(input.is_action_just_pressed("fire"));
+    assert_eq!(input.axis("click_axis"), 1.0);
+}
