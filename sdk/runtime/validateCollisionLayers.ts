@@ -1,3 +1,4 @@
+import { describeOption } from './describeOption';
 import type { ColliderLayerOptions } from '../physics/ColliderLayerOptions';
 
 export function validateNames(value: unknown, field: string, allowed: readonly string[]): void {
@@ -5,14 +6,14 @@ export function validateNames(value: unknown, field: string, allowed: readonly s
   const example = JSON.stringify(allowed[0]);
   if (!Array.isArray(value)) {
     throw new Error(
-      `${field} must be a list of layer names, such as [${example}]. It got ${JSON.stringify(value)}.`,
+      `${field} must be a list of layer names, such as [${example}]. It got ${describeOption(value)}.`,
     );
   }
   const names: readonly unknown[] = value;
   for (const [index, name] of names.entries()) {
     if (typeof name !== 'string' || !allowed.includes(name)) {
       throw new Error(
-        `${field}[${index}] must be a layer from phi.toml, such as ${example}. It got ${JSON.stringify(name)}.`,
+        `${field}[${index}] must be a layer from phi.toml, such as ${example}. It got ${describeOption(name)}.`,
       );
     }
   }
@@ -26,7 +27,7 @@ export function validateCollisionLayers(
   if (options === undefined) return;
   const input: unknown = options;
   if (input === null || typeof input !== 'object' || Array.isArray(input)) {
-    throw new Error(`${field} must be an object, such as {}. It got ${JSON.stringify(input)}.`);
+    throw new Error(`${field} must be an object, such as {}. It got ${describeOption(input)}.`);
   }
   const { layers, mask } = options;
   validateNames(layers, `${field}.layers`, allowed);
