@@ -1,0 +1,169 @@
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver};
+use std::time::Duration;
+
+use notify_debouncer_mini::notify::{self, ErrorKind, RecommendedWatcher, RecursiveMode};
+use notify_debouncer_mini::{
+    DebounceEventResult, DebouncedEventBatch, DebouncedEventKind, Debouncer,
+};
+
+use crate::names_file::{report_names_file_update, write_watched_names};
+use crate::project::{ProjectError, MANIFEST_FILE};
+use crate::project_sources::ProjectSources;
+use crate::scene_files::scene_folder;
+use crate::NamesFileState;
+
+const SAVE_DELAY: Duration = Duration::from_millis(100);
+
+pub(crate) struct NamesWatch {
+    project_dir: PathBuf,
+    manifest_path: PathBuf,
+    scene_dir: PathBuf,
+    asset_dir: PathBuf,
+    folder_watches: Vec<PathBuf>,
+    debouncer: Debouncer<RecommendedWatcher>,
+    events: Receiver<DebounceEventResult>,
+    last_error: Option<String>,
+}
+
+impl NamesWatch {
+    pub(crate) fn new(
+        project_dir: &Path,
+        entry_scene: &str,
+        last_error: Option<String>,
+    ) -> notify::Result<Self> {
+        let project_dir = project_dir.canonicalize()?;
+        let (sender, events) = mpsc::channel();
+        let mut debouncer = notify_debouncer_mini::new_debouncer(SAVE_DELAY, sender)?;
+        // An editor can replace phi.toml with a rename. A watch on the file can then end.
+        debouncer
+            .watcher()
+            .watch(&project_dir, RecursiveMode::NonRecursive)?;
+        let mut watch = Self {
+            manifest_path: project_dir.join(MANIFEST_FILE),
+            scene_dir: project_dir.join(scene_folder(entry_scene)),
+            asset_dir: project_dir.join("assets"),
+            project_dir,
+            folder_watches: Vec::new(),
+            debouncer,
+            events,
+            last_error,
+        };
+        watch.watch_dirs();
+        // A save after project load can precede the first watch event.
+        watch.refresh();
+        Ok(watch)
+    }
+
+    pub(crate) fn check(&mut self) {
+        let mut refresh = false;
+        let mut rewatch = false;
+        for batch in self.events.try_iter() {
+            match batch {
+                Ok(DebouncedEventBatch::Events(events)) => {
+                    for event in events {
+                        if event.kind != DebouncedEventKind::Any {
+                            continue;
+                        }
+                        let path = event.path.as_path();
+                        rewatch |= path == self.asset_dir
+                            || (path != self.project_dir && self.scene_dir.starts_with(path));
+                        refresh |= path == self.manifest_path
+                            || path.starts_with(&self.asset_dir)
+                            || (path.parent() == Some(self.scene_dir.as_path())
+                                && is_scene_path(path));
+                    }
+                }
+                Ok(DebouncedEventBatch::Rescan) => rewatch = true,
+                Ok(_) => {}
+                Err(error) => tracing::warn!(%error, "Could not watch project files"),
+            }
+        }
+        if rewatch {
+            self.watch_dirs();
+        }
+        if refresh || rewatch {
+            self.refresh();
+        }
+    }
+
+    fn refresh(&mut self) {
+        let result = self.refresh_names();
+        report_names_file_update(&self.project_dir, result, &mut self.last_error);
+    }
+
+    fn refresh_names(&mut self) -> Result<NamesFileState, ProjectError> {
+        let (_, manifest) = ProjectSources::read_manifest(&self.project_dir)?;
+        let scene_dir = self
+            .project_dir
+            .join(scene_folder(&manifest.project.entry_scene));
+        if scene_dir != self.scene_dir {
+            self.scene_dir = scene_dir;
+            self.watch_dirs();
+        }
+        write_watched_names(&self.project_dir, &manifest)
+    }
+
+    fn watch_dirs(&mut self) {
+        let watcher = self.debouncer.watcher();
+        for path in self.folder_watches.drain(..).rev() {
+            if let Err(error) = watcher.unwatch(&path) {
+                if !matches!(error.kind, ErrorKind::WatchNotFound) {
+                    tracing::warn!(%error, folder = %path.display(), "Could not stop the folder watch");
+                }
+            }
+        }
+
+        let asset_watched = if self
+            .asset_dir
+            .symlink_metadata()
+            .is_ok_and(|metadata| metadata.is_dir())
+        {
+            match watcher.watch(&self.asset_dir, RecursiveMode::Recursive) {
+                Ok(()) => {
+                    self.folder_watches.push(self.asset_dir.clone());
+                    true
+                }
+                Err(error) => {
+                    tracing::warn!(%error, folder = %self.asset_dir.display(), "Could not watch the asset folder");
+                    false
+                }
+            }
+        } else {
+            false
+        };
+
+        // Watch each parent so that a replaced or newly created scene folder can be found.
+        let mut ancestors: Vec<_> = self
+            .scene_dir
+            .ancestors()
+            .take_while(|path| *path != self.project_dir && path.starts_with(&self.project_dir))
+            .collect();
+        ancestors.reverse();
+        for path in ancestors {
+            if asset_watched && path.starts_with(&self.asset_dir) {
+                break;
+            }
+            if !path.is_dir() {
+                break;
+            }
+            match watcher.watch(path, RecursiveMode::NonRecursive) {
+                Ok(()) => self.folder_watches.push(path.to_path_buf()),
+                Err(error) => {
+                    tracing::warn!(%error, folder = %path.display(), "Could not watch the scene folder");
+                    break;
+                }
+            }
+        }
+    }
+}
+
+fn is_scene_path(path: &Path) -> bool {
+    let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+        return false;
+    };
+    !matches!(
+        phi_scene::check_scene_file(name),
+        Err(phi_scene::SceneFileError::NotAScene(_))
+    )
+}

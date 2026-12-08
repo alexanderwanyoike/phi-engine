@@ -3,6 +3,8 @@
 
 mod active_renderer;
 #[cfg(not(target_arch = "wasm32"))]
+mod asset_files;
+#[cfg(not(target_arch = "wasm32"))]
 mod desktop_listener;
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop_start;
@@ -30,6 +32,8 @@ mod live_tools;
 mod names_file;
 #[cfg(not(target_arch = "wasm32"))]
 mod names_file_state;
+#[cfg(not(target_arch = "wasm32"))]
+mod names_watch;
 #[cfg(not(target_arch = "wasm32"))]
 mod player_settings;
 mod presentation_clock;
