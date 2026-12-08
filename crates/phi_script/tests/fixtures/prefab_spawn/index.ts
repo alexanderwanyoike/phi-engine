@@ -4,6 +4,7 @@ import { BuildPrefab } from './BuildPrefab';
 import { Marker } from './Marker';
 import { RejectPrefab } from './RejectPrefab';
 import { RetryPrefab } from './RetryPrefab';
+import { SeparateProps } from './SeparateProps';
 
 declare module 'phi-engine/game' {
   interface GameNames {
@@ -11,7 +12,7 @@ declare module 'phi-engine/game' {
   }
 }
 
-registerComponents({ BuildPrefab, Marker, RejectPrefab, RetryPrefab });
+registerComponents({ BuildPrefab, Marker, RejectPrefab, RetryPrefab, SeparateProps });
 
 const bridge = globalThis as typeof globalThis & { __phiStep: (payload: string) => string };
 const step = bridge.__phiStep;
@@ -29,10 +30,9 @@ bridge.__phiStep = (payload) => {
   const result = step(payload);
   accepted = true;
   const commands = JSON.parse(result) as { op: string; local_ids?: number[]; id?: number }[];
-  const spawn = commands.find((command) => command.op === 'spawn_prefab');
-  if (spawn) {
-    if (commands.filter((command) => command.op === 'spawn_prefab').length !== 1 ||
-        commands.some((command) => command.op === 'spawn') ||
+  const spawns = commands.filter((command) => command.op === 'spawn_prefab');
+  for (const spawn of spawns) {
+    if (commands.some((command) => command.op === 'spawn') ||
         !spawn.local_ids?.every((id) => commands.some((command) => command.op === 'sync_entity' && command.id === id))) {
       throw new Error('the prefab command does not contain one tree and all entity syncs');
     }

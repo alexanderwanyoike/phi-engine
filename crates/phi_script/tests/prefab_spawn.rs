@@ -14,7 +14,7 @@ const PREFAB: &str = r#"{"version":4,"root":{
   "name":"room","tag":"authored",
   "transform2d":{"position":[1,2],"rotation":0.5,"scale":[2,3],"z":3},
   "transform3d":{"position":[4,5,6],"rotation":[0,0,0,1],"scale":[2,3,4]},
-  "scripts":[{"component":"Marker","props":{"value":8}}],
+  "scripts":[{"component":"Marker","props":{"value":8,"settings":{"values":[8]}}}],
   "children":[{"name":"leaf","transform2d":{"position":[2,3],"rotation":0,"scale":[1,1],"z":0},
   "scripts":[{"component":"Marker","props":{"value":42}}]}]
 }}"#;
@@ -181,4 +181,16 @@ fn the_wrong_local_id_count_refuses_the_command_without_spawning() {
         runtime(&app).first_error()
     );
     assert_eq!(app.world.query::<PrefabInstance>().len(), 0);
+}
+
+#[test]
+fn two_instances_have_separate_script_component_props() {
+    let (mut app, actor) = start(fixture("prefab_spawn"), "SeparateProps");
+    app.tick(0.0);
+    assert_eq!(runtime(&app).first_error(), None);
+    assert_eq!(
+        app.world.get_component::<Transform2D>(actor).unwrap().z,
+        1.0
+    );
+    assert_eq!(app.world.query::<PrefabInstance>().len(), 2);
 }
