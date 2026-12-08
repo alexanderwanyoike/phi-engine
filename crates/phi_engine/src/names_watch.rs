@@ -19,7 +19,8 @@ pub(crate) struct NamesWatch {
     project_dir: PathBuf,
     manifest_path: PathBuf,
     scene_dir: PathBuf,
-    scene_watches: Vec<PathBuf>,
+    asset_dir: PathBuf,
+    folder_watches: Vec<PathBuf>,
     debouncer: Debouncer<RecommendedWatcher>,
     events: Receiver<DebounceEventResult>,
     last_error: Option<String>,
@@ -41,13 +42,14 @@ impl NamesWatch {
         let mut watch = Self {
             manifest_path: project_dir.join(MANIFEST_FILE),
             scene_dir: project_dir.join(scene_folder(entry_scene)),
+            asset_dir: project_dir.join("assets"),
             project_dir,
-            scene_watches: Vec::new(),
+            folder_watches: Vec::new(),
             debouncer,
             events,
             last_error,
         };
-        watch.watch_scene_dirs();
+        watch.watch_dirs();
         // A save after project load can precede the first watch event.
         watch.refresh();
         Ok(watch)
@@ -64,8 +66,10 @@ impl NamesWatch {
                             continue;
                         }
                         let path = event.path.as_path();
-                        rewatch |= path != self.project_dir && self.scene_dir.starts_with(path);
+                        rewatch |= path == self.asset_dir
+                            || (path != self.project_dir && self.scene_dir.starts_with(path));
                         refresh |= path == self.manifest_path
+                            || path.starts_with(&self.asset_dir)
                             || (path.parent() == Some(self.scene_dir.as_path())
                                 && is_scene_path(path));
                     }
@@ -76,7 +80,7 @@ impl NamesWatch {
             }
         }
         if rewatch {
-            self.watch_scene_dirs();
+            self.watch_dirs();
         }
         if refresh || rewatch {
             self.refresh();
@@ -95,20 +99,39 @@ impl NamesWatch {
             .join(scene_folder(&manifest.project.entry_scene));
         if scene_dir != self.scene_dir {
             self.scene_dir = scene_dir;
-            self.watch_scene_dirs();
+            self.watch_dirs();
         }
         write_watched_names(&self.project_dir, &manifest)
     }
 
-    fn watch_scene_dirs(&mut self) {
+    fn watch_dirs(&mut self) {
         let watcher = self.debouncer.watcher();
-        for path in self.scene_watches.drain(..).rev() {
+        for path in self.folder_watches.drain(..).rev() {
             if let Err(error) = watcher.unwatch(&path) {
                 if !matches!(error.kind, ErrorKind::WatchNotFound) {
-                    tracing::warn!(%error, folder = %path.display(), "Could not stop the scene watch");
+                    tracing::warn!(%error, folder = %path.display(), "Could not stop the folder watch");
                 }
             }
         }
+
+        let asset_watched = if self
+            .asset_dir
+            .symlink_metadata()
+            .is_ok_and(|metadata| metadata.is_dir())
+        {
+            match watcher.watch(&self.asset_dir, RecursiveMode::Recursive) {
+                Ok(()) => {
+                    self.folder_watches.push(self.asset_dir.clone());
+                    true
+                }
+                Err(error) => {
+                    tracing::warn!(%error, folder = %self.asset_dir.display(), "Could not watch the asset folder");
+                    false
+                }
+            }
+        } else {
+            false
+        };
 
         // Watch each parent so that a replaced or newly created scene folder can be found.
         let mut ancestors: Vec<_> = self
@@ -118,11 +141,14 @@ impl NamesWatch {
             .collect();
         ancestors.reverse();
         for path in ancestors {
+            if asset_watched && path.starts_with(&self.asset_dir) {
+                break;
+            }
             if !path.is_dir() {
                 break;
             }
             match watcher.watch(path, RecursiveMode::NonRecursive) {
-                Ok(()) => self.scene_watches.push(path.to_path_buf()),
+                Ok(()) => self.folder_watches.push(path.to_path_buf()),
                 Err(error) => {
                     tracing::warn!(%error, folder = %path.display(), "Could not watch the scene folder");
                     break;
