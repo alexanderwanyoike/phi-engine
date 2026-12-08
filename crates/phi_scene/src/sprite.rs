@@ -58,6 +58,9 @@ pub struct Sprite<I> {
     pub filter: ImageFilter,
 }
 
+/// Runtime sprite. When set directly by a Rust plugin, `image` must be a handle
+/// to a PNG or JPEG path in the same world's asset server, without a label.
+/// The scene export relies on this invariant.
 pub type Sprite2D = Sprite<Handle<Image>>;
 pub type SpriteFile = Sprite<ImagePath>;
 
