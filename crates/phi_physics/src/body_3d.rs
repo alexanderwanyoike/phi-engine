@@ -99,7 +99,7 @@ impl Body3D {
             .pose(rapier_math::pose(input.world_transform))
             .build();
         configure_body(&mut rigid_body, input);
-        rigid_body.set_additional_mass(1.0, true);
+        rigid_body.set_additional_mass(if parts.is_empty() { 1.0 } else { 0.0 }, true);
         let handle = rapier.insert_body(rigid_body);
         let mut colliders = ColliderBindings::default();
         colliders.sync(rapier, handle, layers, parts);

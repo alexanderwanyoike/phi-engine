@@ -2,8 +2,6 @@ use phi_core::{Entity, Vec3};
 use phi_scene::{Collider3D, ColliderShape3D, CollisionLayerNames};
 use rapier3d::geometry::{ColliderBuilder, Group, InteractionGroups, InteractionTestMode};
 
-use crate::rapier_math::vector;
-
 pub(crate) fn collider(
     entity: Entity,
     data: &Collider3D,
@@ -27,7 +25,6 @@ pub(crate) fn collider(
         }
     };
     shape
-        .translation(vector(data.offset * scale))
         .sensor(data.sensor)
         .friction(data.friction)
         .restitution(data.restitution)
