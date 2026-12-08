@@ -8,6 +8,8 @@ import { Collider3D } from '../physics/Collider3D';
 import type { ColliderShape2D } from '../physics/ColliderShape2D';
 import type { ColliderShape3D } from '../physics/ColliderShape3D';
 import type { LayerName } from '../physics/LayerName';
+import { checkShape2D, checkShape3D } from '../physics/ColliderShapeValidation';
+import { physicsVector2, physicsVector3 } from '../physics/PhysicsValidation';
 import type { EntityBlueprint } from '../scene/SceneAccessor';
 import { engineData } from './internal';
 import type { RuntimeEntity } from './RuntimeEntity';
@@ -84,8 +86,6 @@ function writeShape2D(shape: ColliderShape2D): WireShape2D {
       return { capsule: { radius: shape.radius, height: shape.height } };
     case 'polygon':
       return { polygon: { points: shape.points.map((point) => [point.x, point.y]) } };
-    default:
-      throw new RangeError('Collider2D.shape needs a supported 2D shape.');
   }
 }
 
@@ -99,8 +99,6 @@ function writeShape3D(shape: ColliderShape3D): WireShape3D {
       return { capsule: { radius: shape.radius, height: shape.height } };
     case 'cylinder':
       return { cylinder: { radius: shape.radius, height: shape.height } };
-    default:
-      throw new RangeError('Collider3D.shape needs a supported 3D shape.');
   }
 }
 
@@ -175,14 +173,14 @@ export function spawnPhysicsData(
   blueprint: Pick<EntityBlueprint, 'body' | 'collider2d' | 'collider3d' | 'characterBody'>,
 ): void {
   const data = entity[engineData];
-  if (blueprint.collider2d && blueprint.collider3d) {
-    throw new RangeError('Scene.spawn needs either collider2d or collider3d, not both.');
-  }
   if (
     blueprint.characterBody &&
     (blueprint.body || (!blueprint.collider2d && !blueprint.collider3d))
   ) {
-    throw new RangeError('Scene.spawn with characterBody needs a collider and no body.');
+    throw new RangeError(
+      'this.scene.spawn with characterBody needs a collider and no body, such as { characterBody: {}, collider3d: {} }. ' +
+        `It got body ${Boolean(blueprint.body)}, collider2d ${Boolean(blueprint.collider2d)}, collider3d ${Boolean(blueprint.collider3d)}.`,
+    );
   }
   if (blueprint.body) data.body = new Body(blueprint.body);
   if (blueprint.collider2d) data.collider2d = new Collider2D(blueprint.collider2d);
@@ -212,6 +210,8 @@ export function serializePhysicsData(
   }
   if (collider2d) {
     validateCollisionLayers(collider2d, 'Collider2D', layers);
+    checkShape2D(collider2d.shape);
+    physicsVector2(collider2d.offset, 'Collider2D.offset', 'finite');
     data.collider2d = {
       ...writeCollider(collider2d),
       shape: writeShape2D(collider2d.shape),
@@ -220,6 +220,8 @@ export function serializePhysicsData(
   }
   if (collider3d) {
     validateCollisionLayers(collider3d, 'Collider3D', layers);
+    checkShape3D(collider3d.shape);
+    physicsVector3(collider3d.offset, 'Collider3D.offset', 'finite');
     data.collider3d = {
       ...writeCollider(collider3d),
       shape: writeShape3D(collider3d.shape),

@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use phi_core::{App, Name, Transform3D, Vec3};
+use phi_core::{App, Name, Quat, Transform3D, Vec3};
 use phi_engine::LoadedProject;
 use phi_script::ScriptSource;
 use serde_json::{json, Value};
@@ -143,5 +143,92 @@ fn a_script_impulse_in_update_moves_a_crate_on_the_next_fixed_step() {
     assert!(
         position(&app, "Witness").z > 2.0,
         "the script reads the resulting velocity"
+    );
+}
+
+#[test]
+fn first_fixed_colour_edit_keeps_the_exact_initial_quaternion() {
+    let mut scripted = build_app(true);
+    let mut control = build_app(false);
+    let component = std::f32::consts::FRAC_1_SQRT_2.next_down();
+    let rotation = Quat::from_xyzw(component, 0.0, 0.0, component);
+    assert!(rotation.is_normalized());
+    for app in [&mut scripted, &mut control] {
+        let entity = app
+            .world
+            .query::<Name>()
+            .into_iter()
+            .find(|(_, name)| name.0 == "Crate")
+            .unwrap()
+            .0;
+        app.world
+            .get_component_mut::<Transform3D>(entity)
+            .unwrap()
+            .rotation = rotation;
+    }
+    scripted.step_frames(1, DT);
+    control.step_frames(1, DT);
+    assert_eq!(
+        transform(&scripted, "Crate"),
+        transform(&control, "Crate"),
+        "an edit before the first simulated pose must preserve the quaternion"
+    );
+}
+
+#[test]
+fn impulse_uses_the_mass_of_a_new_colliderless_body() {
+    let mut app = build_app_with_script(Some("MassImpulseProbe"), false);
+    app.step_frames(1, DT);
+    assert!(
+        (position(&app, "Colliderless").x - 10.05).abs() < 0.001,
+        "an impulse on a new colliderless body must use its unit mass"
+    );
+}
+
+#[test]
+fn impulse_uses_a_collider_mass_changed_in_the_same_phase() {
+    let mut app = build_app_with_script(Some("MassImpulseProbe"), false);
+    app.step_frames(1, DT);
+    let expected = 2.0 + 2.0 * DT;
+    assert!(
+        (position(&app, "Crate").x - expected).abs() < 0.001,
+        "an impulse must use the changed density of the crate"
+    );
+}
+
+#[test]
+fn a_rejected_physics_spawn_is_removed_from_the_script_scene() {
+    let mut app = build_app_with_script(Some("RejectedPhysicsSpawn"), false);
+    app.step_frames(2, DT);
+    assert!(!app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .any(|(_, name)| name.0 == "Rejected"));
+    let witness = position(&app, "Witness");
+    assert_eq!(
+        witness.z, 1.0,
+        "the script continues after the rejected command"
+    );
+    assert_eq!(
+        [witness.x, witness.y],
+        [0.0, 0.0],
+        "a rejected spawn must not remain live in the script scene"
+    );
+}
+
+#[test]
+fn invalid_physics_values_are_refused_at_the_script_call() {
+    let mut app = build_app_with_script(Some("PhysicsValidationProbe"), false);
+    app.step_frames(1, DT);
+    let witness = position(&app, "Witness");
+    assert_eq!(
+        witness.x, 14.0,
+        "each invalid physics input reports its field, value and example"
+    );
+    assert_eq!(witness.y, 1.0, "invalid assignments keep the old settings");
+    assert_eq!(
+        witness.z, 1.0,
+        "an invalid blueprint does not enter the script scene"
     );
 }

@@ -119,6 +119,7 @@ interface StepInputWire {
   new_entities: WireEntity[];
   body_poses: WireBodyPose3D[];
   physics_events?: WirePhysicsEvent[];
+  rejected_spawns: number[];
   /** All the entities in the world. */
   live_ids: number[];
   last_step_failed: boolean;
@@ -267,7 +268,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       this.collisionLayers,
     );
     if (blueprint.collider2d && blueprint.collider3d) {
-      throw new Error(
+      throw new RangeError(
         'this.scene.spawn accepts one collider, such as { collider3d: {} }. It got both collider2d and collider3d.',
       );
     }
@@ -315,8 +316,9 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       }
     }
 
+    const command = serializeSpawn(entity, this.collisionLayers);
     this.entities.set(id, entity);
-    this.pendingCommands.push(serializeSpawn(entity, this.collisionLayers));
+    this.pendingCommands.push(command);
     return entity;
   }
 
@@ -401,6 +403,13 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   }
 
   applyImpulse(id: number, impulse: [number, number, number]): void {
+    const entity = this.entities.get(id);
+    if (!entity || (!entity.hasTransform3d && !entity[engineData].collider3d)) {
+      throw new RangeError(
+        'Physics.applyImpulse needs a 3D entity, such as one with transform3d. ' +
+          `It got entity ${id} with no 3D transform or collider.`,
+      );
+    }
     this.pendingImpulses.push({ op: 'apply_impulse', id, impulse });
   }
 
@@ -470,11 +479,11 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
         x: we.transform3d.x,
         y: we.transform3d.y,
         z: we.transform3d.z,
-        rotation: new Quaternion(...we.transform3d.rotation),
         scaleX: we.transform3d.scale_x,
         scaleY: we.transform3d.scale_y,
         scaleZ: we.transform3d.scale_z,
       });
+      entity.transform3d[physicsRotation](new Quaternion(...we.transform3d.rotation));
       entity.hasTransform3d = true;
     }
     if (we.mesh3d) {
@@ -533,6 +542,15 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
     this.entities.set(we.id, entity);
     this.sharedValues.set(we.id, values);
+  }
+
+  private removeRejectedSpawns(ids: number[]): void {
+    for (const id of ids) {
+      const entity = this.entities.get(id);
+      this.entities.delete(id);
+      this.sharedValues.delete(id);
+      if (entity?.isAlive) entity.markDestroyed();
+    }
   }
 
   /** Removes the entities that another tool removed from the world. */
@@ -627,6 +645,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       this.endScene();
       return JSON.stringify(this.pendingCommands);
     }
+    this.removeRejectedSpawns(payload.rejected_spawns);
     this.addNewEntities(payload.new_entities);
     this.removeMissingEntities(new Set(payload.live_ids));
     this.applyBodyPoses(payload.body_poses);

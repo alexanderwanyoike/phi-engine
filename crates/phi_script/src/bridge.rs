@@ -175,6 +175,7 @@ pub struct StepPayload<'a> {
     pub body_poses: Vec<WireBodyPose3D>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub physics_events: Vec<WirePhysicsEvent>,
+    pub rejected_spawns: &'a [i64],
     /// All the entities in the world, so that the scripts can find the removed ones.
     pub live_ids: Vec<i64>,
     /// The last step failed, so the world may not have its changes.
@@ -426,7 +427,7 @@ pub fn apply_runtime_commands(
                 }
                 apply_spot_light(world, entity, spot_light);
                 if let Err(error) = apply_physics_fields(world, entity, physics) {
-                    errors.push(CommandError::SpawnCollider {
+                    errors.push(CommandError::SpawnPhysics {
                         local_id,
                         source: error,
                     });

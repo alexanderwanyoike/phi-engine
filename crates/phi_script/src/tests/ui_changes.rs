@@ -55,6 +55,7 @@ fn step_with(
         new_entities,
         body_poses: Vec::new(),
         physics_events: Vec::new(),
+        rejected_spawns: &[],
         last_step_failed,
     };
     host.step(&payload)

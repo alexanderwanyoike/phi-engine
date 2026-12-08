@@ -2,6 +2,8 @@ import { Vector3 } from '../math/Vector3';
 import type { LayerName } from './LayerName';
 import type { ColliderOptions } from './ColliderOptions';
 import type { ColliderShape3D } from './ColliderShape3D';
+import { checkShape3D } from './ColliderShapeValidation';
+import { physicsNumber, physicsVector3 } from './PhysicsValidation';
 
 export interface Collider3DOptions extends ColliderOptions {
   shape?: ColliderShape3D;
@@ -17,17 +19,59 @@ function copyShape(shape: ColliderShape3D): ColliderShape3D {
 export class Collider3D {
   declare private readonly engineDataBrand: void;
 
-  public shape: ColliderShape3D;
+  #shape: ColliderShape3D = { kind: 'box', halfExtents: new Vector3(0.5, 0.5, 0.5) };
 
-  public offset: Vector3;
+  get shape(): ColliderShape3D {
+    return this.#shape;
+  }
+
+  set shape(value: ColliderShape3D) {
+    checkShape3D(value);
+    this.#shape = copyShape(value);
+  }
+
+  #offset = Vector3.Zero.clone();
+
+  get offset(): Vector3 {
+    return this.#offset;
+  }
+
+  set offset(value: Vector3) {
+    physicsVector3(value, 'Collider3D.offset', 'finite');
+    this.#offset = value.clone();
+  }
 
   public sensor: boolean;
 
-  public friction: number;
+  #friction = 0.5;
 
-  public restitution: number;
+  get friction(): number {
+    return this.#friction;
+  }
 
-  public density: number;
+  set friction(value: number) {
+    this.#friction = physicsNumber(value, 'Collider3D.friction');
+  }
+
+  #restitution = 0;
+
+  get restitution(): number {
+    return this.#restitution;
+  }
+
+  set restitution(value: number) {
+    this.#restitution = physicsNumber(value, 'Collider3D.restitution');
+  }
+
+  #density = 1;
+
+  get density(): number {
+    return this.#density;
+  }
+
+  set density(value: number) {
+    this.#density = physicsNumber(value, 'Collider3D.density');
+  }
 
   public layers: LayerName[];
 
@@ -36,10 +80,8 @@ export class Collider3D {
   public contactEvents: boolean;
 
   constructor(init?: Collider3DOptions) {
-    this.shape = init?.shape
-      ? copyShape(init.shape)
-      : { kind: 'box', halfExtents: new Vector3(0.5, 0.5, 0.5) };
-    this.offset = init?.offset?.clone() ?? Vector3.Zero.clone();
+    if (init?.shape) this.shape = init.shape;
+    if (init?.offset) this.offset = init.offset;
     this.sensor = init?.sensor ?? false;
     this.friction = init?.friction ?? 0.5;
     this.restitution = init?.restitution ?? 0;

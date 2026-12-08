@@ -31,6 +31,7 @@ pub struct ScriptSession {
     last_accepted_id: i64,
     last_step_failed: bool,
     last_body_poses: HashMap<i64, WireBodyPose3D>,
+    rejected_spawns: Vec<i64>,
 }
 
 impl ScriptSession {
@@ -45,6 +46,7 @@ impl ScriptSession {
             last_accepted_id: 0,
             last_step_failed: false,
             last_body_poses: HashMap::new(),
+            rejected_spawns: Vec::new(),
         }
     }
 
@@ -82,6 +84,7 @@ impl ScriptSession {
         self.js_to_world.clear();
         self.world_to_js.clear();
         self.last_body_poses.clear();
+        self.rejected_spawns.clear();
         self.script_spawned.clear();
         let time = world.resource_or_default::<Time>();
         if time.paused == Some(PauseReason::Game) {
@@ -151,6 +154,7 @@ impl ScriptSession {
                 } else {
                     Vec::new()
                 },
+                rejected_spawns: &self.rejected_spawns,
                 live_ids: live_script_ids(world, &self.world_to_js),
                 last_step_failed: self.last_step_failed,
             };
@@ -163,13 +167,20 @@ impl ScriptSession {
         self.last_body_poses.clear();
         self.last_body_poses
             .extend(current_body_poses.into_iter().map(|pose| (pose.id, pose)));
-        Ok(apply_runtime_commands(
+        self.rejected_spawns.clear();
+        let errors = apply_runtime_commands(
             world,
             &mut self.js_to_world,
             &mut self.world_to_js,
             &mut self.script_spawned,
             &mut self.ui,
             cmds,
-        ))
+        );
+        self.rejected_spawns
+            .extend(errors.iter().filter_map(|error| match error {
+                CommandError::SpawnPhysics { local_id, .. } => Some(*local_id),
+                _ => None,
+            }));
+        Ok(errors)
     }
 }

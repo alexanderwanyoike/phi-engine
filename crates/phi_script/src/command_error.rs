@@ -13,10 +13,10 @@ pub enum CommandError {
     Rotation(#[from] RotationError),
     #[error(transparent)]
     Mutation(#[from] SceneError),
+    #[error("script spawn {local_id}: {source}")]
+    SpawnPhysics { local_id: i64, source: SceneError },
     #[error("the scripts cannot apply an impulse to unknown entity {0}")]
     UnknownImpulseBody(i64),
     #[error("the scripts cannot change the scene: {0}")]
     Scene(#[from] SceneLibraryError),
-    #[error("script spawn {local_id}: {source}")]
-    SpawnCollider { local_id: i64, source: SceneError },
 }

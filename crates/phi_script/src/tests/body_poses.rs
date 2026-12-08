@@ -34,6 +34,7 @@ fn step<'a>(
         body_poses,
         physics_events: Vec::new(),
         collision_layers: std::borrow::Cow::Owned(vec!["default".to_owned()]),
+        rejected_spawns: &[],
         last_step_failed: false,
     })
     .unwrap()
@@ -77,5 +78,68 @@ fn a_physics_pose_does_not_echo_even_when_it_adds_an_implicit_transform() {
     assert!(
         commands.is_empty(),
         "the pose came from physics: {commands:?}"
+    );
+}
+
+#[test]
+fn a_visual_edit_keeps_the_initial_quaternion_bits() {
+    use crate::bridge::{WireMesh3D, WireScriptAttachment, WireTransform3D};
+    use phi_scene::MeshShape3D;
+
+    let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/initial_pose/index.ts");
+    let host = QuickJsHost::new(&bundle_script(&entry, BundleStyle::Readable).unwrap()).unwrap();
+    let props = serde_json::Map::new();
+    let component = std::f32::consts::FRAC_1_SQRT_2.next_down();
+    let rotation = [component, 0.0, 0.0, component];
+    let body = Body {
+        kind: BodyKind::Dynamic,
+        ..Body::default()
+    };
+    let entity = WireEntity {
+        id: 1,
+        name: None,
+        tag: None,
+        transform2d: None,
+        sprite2d: None,
+        transform3d: Some(WireTransform3D {
+            x: 0.0,
+            y: 2.0,
+            z: 0.0,
+            rotation,
+            scale_x: 1.0,
+            scale_y: 1.0,
+            scale_z: 1.0,
+        }),
+        mesh3d: Some(WireMesh3D {
+            shape: MeshShape3D::Cube,
+            albedo: [0.25, 0.3, 0.4, 1.0],
+            metallic: 0.0,
+            roughness: 0.5,
+            emissive: [0.0; 4],
+            emissive_strength: 0.0,
+            visible: true,
+        }),
+        point_light: None,
+        spot_light: None,
+        body: Some(&body),
+        collider2d: None,
+        collider3d: None,
+        character_body: None,
+        scripts: vec![WireScriptAttachment {
+            component: "ColourOnStart",
+            props: &props,
+        }],
+    };
+    let commands = step(&host, 1, vec![entity], Vec::new());
+    let [RuntimeCommand::SyncEntity {
+        transform3d: Some(transform),
+        ..
+    }] = commands.as_slice()
+    else {
+        panic!("the script sends its colour change: {commands:?}");
+    };
+    assert_eq!(
+        transform.rotation, rotation,
+        "a visual edit cannot normalize an accepted quaternion again"
     );
 }
