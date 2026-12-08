@@ -68,7 +68,7 @@ impl PhysicsWorld3D {
             on_ceiling: false,
             collisions: Vec::new(),
         };
-        let floor_threshold = request.floor_max_angle.cos();
+        let floor_threshold = floor_dot(request.floor_max_angle);
         let movement = controller.move_shape(
             request.fixed_dt,
             &pipeline,
@@ -118,4 +118,8 @@ impl PhysicsWorld3D {
         }
         Ok(output)
     }
+}
+
+fn floor_dot(angle: f32) -> f32 {
+    angle.cos()
 }
