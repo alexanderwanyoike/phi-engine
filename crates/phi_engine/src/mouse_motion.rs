@@ -1,0 +1,31 @@
+#[cfg(test)]
+mod tests {
+    use phi_core::{App, Vec2};
+    use phi_input::{InputPlugin, InputState};
+    use winit::event::{DeviceEvent, MouseScrollDelta};
+
+    use super::mouse_motion;
+
+    #[test]
+    fn device_mouse_motion_adds_to_the_next_frame() {
+        let mut app = App::new();
+        app.add_plugin(InputPlugin::default());
+        mouse_motion(
+            &mut app.world,
+            DeviceEvent::MouseMotion { delta: (3.5, -2.0) },
+        );
+        mouse_motion(
+            &mut app.world,
+            DeviceEvent::MouseMotion { delta: (2.0, 1.0) },
+        );
+        mouse_motion(
+            &mut app.world,
+            DeviceEvent::MouseWheel {
+                delta: MouseScrollDelta::LineDelta(4.0, 4.0),
+            },
+        );
+        app.tick(1.0 / 60.0);
+        let input = app.world.get_resource::<InputState>().unwrap();
+        assert_eq!(input.mouse_delta(), Vec2::new(5.5, -1.0));
+    }
+}
