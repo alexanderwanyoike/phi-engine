@@ -362,7 +362,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "render_graphics",
-            "description": "Read the current graphics settings of the game.",
+            "description": "Read the requested graphics settings and the effective MSAA count of the game.",
             "inputSchema": {
                 "type": "object",
                 "properties": {},
@@ -371,7 +371,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "render_set_graphics",
-            "description": "Change graphics settings while the game runs. A missing value keeps its setting. Shadow quality and atlas size take effect on Full and Standard.",
+            "description": "Change graphics settings while the game runs. A missing value keeps its setting. MSAA, shadow quality and atlas size take effect on Full and Standard.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
