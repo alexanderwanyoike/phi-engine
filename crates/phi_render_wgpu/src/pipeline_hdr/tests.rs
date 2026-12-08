@@ -105,6 +105,11 @@ fn the_public_pipeline_keeps_a_filterable_scene_with_a_float_output() {
         error.is_none(),
         "a float output must not require float scene filtering: {error:?}"
     );
+    assert_eq!(
+        pipeline.attachments.samples,
+        Msaa::Off,
+        "a public pipeline without adapter capabilities must not assume four samples"
+    );
     assert_eq!(pipeline.output_format(), format);
     assert_eq!(
         pipeline.targets._scene_texture.format(),
