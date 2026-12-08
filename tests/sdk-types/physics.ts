@@ -39,3 +39,6 @@ export const crate: EntityBlueprint = {
   body: { kind: 'dynamic', gravityScale: 1 },
   collider3d: { shape: { kind: 'box', halfExtents: new Vector3(1, 1, 1) } },
 };
+
+// @ts-expect-error Game scripts cannot attach engine services.
+export const engineAttach = Physics.attach;
