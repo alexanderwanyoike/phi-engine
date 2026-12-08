@@ -12,12 +12,12 @@ export function physicsNumber(
     (range === 'nonnegative' && value < 0) ||
     (range === 'positive' && !(rounded > 0))
   ) {
-    const requirement =
-      range === 'finite'
-        ? 'a finite number'
-        : range === 'positive'
-          ? 'a finite positive number'
-          : 'a finite number of 0 or more';
+    const requirements = {
+      finite: 'a finite number',
+      positive: 'a finite positive number',
+      nonnegative: 'a finite number of 0 or more',
+    };
+    const requirement = requirements[range];
     throw new RangeError(`${field} needs ${requirement}, such as 0.5. It got ${String(value)}.`);
   }
   return value;
