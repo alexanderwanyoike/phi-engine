@@ -1,12 +1,16 @@
 import { Time } from "phi-engine/game";
-import { Component } from "phi-engine/scene";
+import { Component, Mesh3D, PointLight, SpotLight, Sprite2D } from "phi-engine/scene";
 
 /** Changes one field in each frame, starting with frame 2. */
 export class EntityChanger extends Component {
   private readonly changes: Array<() => void> = [];
 
   override onStart(): void {
-    const { transform2d, sprite2d, transform3d, mesh3d, pointLight, spotLight } = this;
+    const { transform2d, transform3d } = this;
+    const sprite2d = this.get(Sprite2D);
+    const mesh3d = this.get(Mesh3D);
+    const pointLight = this.get(PointLight);
+    const spotLight = this.get(SpotLight);
     if (!sprite2d || !mesh3d || !pointLight || !spotLight) throw new Error("The entity needs all its data");
 
     const numbers: Array<[object, string[]]> = [
