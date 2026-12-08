@@ -80,7 +80,7 @@ The RPC server (`phi_rpc`) changes the scene through **`phi_scene::SceneCommand`
 The scripts and the scene loader do not use `SceneCommand` for each change:
 
 * `load_scene_into_world` loads a `.scn` file into the `World`. Scene version 8 adds prefab placements. Each root and child is a `SceneNode` that holds an entity or a prefab placement. The [scene file format](RENDERING.md#scene-files) gives the upgrade rules.
-* The loader checks the physics fields, prefab paths and root properties before it removes the old scene. It then places the prefab entities in depth-first order and marks each instance root with `PrefabInstance`. It sends `SceneLoaded` after all entities load.
+* The loader checks the physics fields, prefab paths and root properties before it removes the old scene. Placement overrides can change the fields of an existing Body, Collider2D, Collider3D or CharacterBody on the root. The loader checks the resulting fields and layer names before placement. It then places the prefab entities in depth-first order and marks each instance root with `PrefabInstance`. It sends `SceneLoaded` after all entities load.
 * The bridge of `phi_script` spawns, changes and removes the entities of the scripts in the `World`. It sends `SceneCommand::SetPostProcess` for `PostProcess` changes.
 * The interface commands of the scripts change `UiTree` (see "Game Interface" below).
 * `Scene.change()` loads a scene from `SceneLibrary` at the start of the next frame (see "Projects in Memory" below).
