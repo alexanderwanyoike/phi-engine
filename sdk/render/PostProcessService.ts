@@ -2,6 +2,8 @@ import type { EngineOutputBus } from '../runtime/EngineOutputBus';
 
 import type { PostProcessPatch } from './PostProcessPatch';
 
+const fields = new Set(['bloomIntensity', 'saturation', 'exposure', 'tonemap', 'vignette']);
+
 export class PostProcessService {
   private bus: EngineOutputBus | null = null;
 
@@ -11,6 +13,17 @@ export class PostProcessService {
   }
 
   set(patch: PostProcessPatch): void {
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
+      throw new TypeError(
+        `PostProcess.set needs an object such as { tonemap: 'pbr_neutral' }. It got ${String(patch)}.`,
+      );
+    }
+    const unknownField = Object.keys(patch).find((field) => !fields.has(field));
+    if (unknownField !== undefined) {
+      throw new Error(
+        `PostProcess.set does not know ${unknownField}. Use a setting such as { tonemap: 'pbr_neutral' }.`,
+      );
+    }
     const { tonemap, vignette } = patch;
     if (
       tonemap !== undefined &&
