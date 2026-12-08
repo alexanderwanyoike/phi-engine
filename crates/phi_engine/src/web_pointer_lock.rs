@@ -120,6 +120,8 @@ struct LockState {
     activated: bool,
     cancel_reason: ReleaseReason,
     requesting: bool,
+    // A DOM request can finish after the host changes its desired cursor.
+    cancelled_request: Option<ReleaseReason>,
     awaits_promise: bool,
     acquired: bool,
     releasing: Option<ReleaseReason>,
@@ -170,9 +172,16 @@ impl BrowserLock {
             if reason == ReleaseReason::Focus {
                 state.activated = false;
             }
+            if state.requesting
+                && (state.cancelled_request.is_none() || reason == ReleaseReason::Focus)
+            {
+                state.cancelled_request = Some(reason);
+            }
             if self.owns_lock() {
                 let start_release = state.releasing.is_none();
-                state.releasing = Some(reason);
+                if state.releasing.is_none() || reason == ReleaseReason::Focus {
+                    state.releasing = Some(reason);
+                }
                 self.state.set(state);
                 if start_release {
                     self.document.exit_pointer_lock();
@@ -196,6 +205,7 @@ impl BrowserLock {
             return;
         }
         state.requesting = true;
+        state.cancelled_request = None;
         state.activated = false;
         self.state.set(state);
         self.start_request(true);
@@ -240,6 +250,7 @@ impl BrowserLock {
         self.state.set(state);
         if raw
             && state.wanted
+            && state.cancelled_request.is_none()
             && error
                 .dyn_ref::<DomException>()
                 .is_some_and(|error| error.name() == "NotSupportedError")
@@ -256,16 +267,26 @@ impl BrowserLock {
             state.acquired = true;
             state.requesting = false;
             state.awaits_promise = false;
+            let cancelled = state.cancelled_request.take().or_else(|| {
+                if !self.has_focus() {
+                    Some(ReleaseReason::Focus)
+                } else {
+                    (!state.wanted).then_some(state.cancel_reason)
+                }
+            });
             self.state.set(state);
-            if state.wanted {
-                self.send(PointerLockChange::Acquired);
+            if let Some(reason) = cancelled {
+                self.set_wanted(false, reason);
             } else {
-                self.set_wanted(false, state.cancel_reason);
+                self.send(PointerLockChange::Acquired);
             }
         } else if state.acquired || state.releasing.is_some() {
             let reason = state.releasing.unwrap_or(ReleaseReason::Unrequested);
             state.acquired = false;
             state.releasing = None;
+            if reason != ReleaseReason::Mode {
+                state.activated = false;
+            }
             self.state.set(state);
             self.send(PointerLockChange::Released(reason));
         }
@@ -277,6 +298,7 @@ impl BrowserLock {
             return;
         }
         state.requesting = false;
+        state.cancelled_request = None;
         state.awaits_promise = false;
         self.state.set(state);
         self.send(PointerLockChange::Failed);
