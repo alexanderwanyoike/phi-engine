@@ -156,6 +156,7 @@ pub struct HdrPipeline {
     device: wgpu::Device,
     pipeline_counts: Mutex<(isize, u64)>,
     sampler: wgpu::Sampler,
+    textures: crate::TextureStore,
 
     pass_3d: Pass3D,
 
@@ -598,6 +599,7 @@ impl HdrPipeline {
             device: device.clone(),
             pipeline_counts: Mutex::new((warm_pipeline_count, 0)),
             sampler,
+            textures: crate::TextureStore::default(),
             pass_3d,
             cam_buf,
             cam_bg,
@@ -839,6 +841,14 @@ impl HdrPipeline {
         }
     }
 
+    pub fn textures(&self) -> &crate::TextureStore {
+        &self.textures
+    }
+
+    pub fn textures_mut(&mut self) -> &mut crate::TextureStore {
+        &mut self.textures
+    }
+
     /// Draws the frame with the selected GPU level and the interface into `output_view`.
     /// The interface pass draws only shapes when the fonts are absent.
     pub fn render(
@@ -848,7 +858,8 @@ impl HdrPipeline {
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
         output_view: &wgpu::TextureView,
-    ) {
+    ) -> Result<(), RenderError> {
+        self.textures.prepare(device, queue, &frame.assets.images)?;
         let camera = &frame.camera_2d;
         let pp = &frame.post;
         let standard = self.target_config.level == RenderLevel::Standard;
@@ -1057,6 +1068,7 @@ impl HdrPipeline {
         self.keep_text_error(drawn);
 
         queue.submit(Some(encoder.finish()));
+        Ok(())
     }
 
     fn begin_3d_pass<'a>(
@@ -1229,13 +1241,15 @@ mod tests {
             });
             pipeline.resize(&device, width, height);
             let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
-            pipeline.render(
-                &device,
-                &queue,
-                &frame,
-                None,
-                &output.create_view(&Default::default()),
-            );
+            pipeline
+                .render(
+                    &device,
+                    &queue,
+                    &frame,
+                    None,
+                    &output.create_view(&Default::default()),
+                )
+                .unwrap();
             let error = pollster::block_on(scope.pop());
             assert!(
                 error.is_none(),
@@ -1280,13 +1294,15 @@ mod tests {
         });
         let mut frame = FrameDesc::extract(&phi_core::World::new());
         frame.post.bloom_enabled = false;
-        pipeline.render(
-            &device,
-            &queue,
-            &frame,
-            None,
-            &output.create_view(&Default::default()),
-        );
+        pipeline
+            .render(
+                &device,
+                &queue,
+                &frame,
+                None,
+                &output.create_view(&Default::default()),
+            )
+            .unwrap();
         let error = pollster::block_on(scope.pop());
         assert!(
             error.is_none(),
