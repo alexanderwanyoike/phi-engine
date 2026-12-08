@@ -9,6 +9,7 @@ mod gpu_fallback;
 mod headless;
 mod local_light_gpu;
 mod pass_3d;
+mod sky_light;
 mod pipeline_hdr;
 mod png_file;
 mod present_mode;
