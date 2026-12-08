@@ -546,7 +546,7 @@ Physics sends changed dynamic 3D poses and velocities before each script phase. 
 
 ### Character movement
 
-Use a 3D character body with a collider and no separate body. Set its `velocity` and call `moveAndSlide()` in `onFixedUpdate()`. The script adds gravity.
+Use a 3D character body with a collider and no separate body. The safe margin must be positive. The maximum floor angle is from 0 to Math.PI / 2. Set its `velocity` and call `moveAndSlide()` in `onFixedUpdate()`. The script adds gravity.
 
 ```typescript
 import { CharacterBody3D } from "phi-engine/physics";
