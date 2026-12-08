@@ -390,6 +390,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       const entity = this.entities.get(pose.id);
       if (entity) {
         const [x, y, z] = pose.position;
+        if (!entity.hasTransform3d) entity.transform3d = new Transform3D();
         entity.hasTransform3d = true;
         entity.transform3d.x = x;
         entity.transform3d.y = y;

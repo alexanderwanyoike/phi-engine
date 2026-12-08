@@ -4,6 +4,7 @@ import type { Collider3D } from '../physics/Collider3D';
 import type { CharacterBody2D } from '../physics/CharacterBody2D';
 import type { CharacterBody3D } from '../physics/CharacterBody3D';
 import type { Color } from '../math/Color';
+import type { Transform3D } from '../scene/Transform3D';
 import type { Mesh3D } from '../scene/Mesh3D';
 import type { PointLight } from '../scene/PointLight';
 import type { SpotLight } from '../scene/SpotLight';
@@ -12,6 +13,23 @@ import { engineData } from './internal';
 import type { RuntimeEntity } from './RuntimeEntity';
 
 type Value = number | string | boolean;
+
+type Transform3DValues = Pick<
+  Transform3D,
+  'x' | 'y' | 'z' | 'rotation' | 'scaleX' | 'scaleY' | 'scaleZ'
+>;
+
+function transform3DValues(t: Transform3D): Transform3DValues {
+  return {
+    x: t.x,
+    y: t.y,
+    z: t.z,
+    rotation: t.rotation,
+    scaleX: t.scaleX,
+    scaleY: t.scaleY,
+    scaleZ: t.scaleZ,
+  };
+}
 
 /**
  * The last values of an entity that Rust and the scripts both had.
@@ -22,6 +40,8 @@ type Value = number | string | boolean;
 export class EntityValues {
   private readonly values: Value[] = [];
 
+  private transform3d: Transform3DValues | null = null;
+
   private index = 0;
 
   private hasChanged = false;
@@ -31,7 +51,6 @@ export class EntityValues {
     const { sprite2d, mesh3d, pointLight, spotLight, body, collider2d, collider3d, characterBody } =
       entity[engineData];
     this.index = 0;
-    this.readTransform3DPose(entity);
     this.readTransform2D(entity);
     this.readSprite2D(sprite2d);
     this.readTransform3D(entity);
@@ -69,27 +88,41 @@ export class EntityValues {
     this.read(s.visible);
   }
 
-  /** A physics pose is shared state, not a change made by a script. */
+  /** Accept the pose without accepting scale changes that the script has not sent. */
   acceptPhysicsPose({ transform3d: t }: RuntimeEntity): void {
-    this.values.splice(0, 8, true, t.x, t.y, t.z, ...t.rotation.toArray());
-  }
-
-  private readTransform3DPose({ hasTransform3d, transform3d: t }: RuntimeEntity): void {
-    this.read(hasTransform3d);
-    this.read(t.x);
-    this.read(t.y);
-    this.read(t.z);
-    this.read(t.rotation.x);
-    this.read(t.rotation.y);
-    this.read(t.rotation.z);
-    this.read(t.rotation.w);
+    this.transform3d ??= transform3DValues(t);
+    const old = this.transform3d;
+    old.x = t.x;
+    old.y = t.y;
+    old.z = t.z;
+    old.rotation = t.rotation;
   }
 
   private readTransform3D({ hasTransform3d, transform3d: t }: RuntimeEntity): void {
-    if (!hasTransform3d) return;
-    this.read(t.scaleX);
-    this.read(t.scaleY);
-    this.read(t.scaleZ);
+    const old = this.transform3d;
+    if (!hasTransform3d) {
+      if (old) {
+        this.transform3d = null;
+        this.hasChanged = true;
+      }
+      return;
+    }
+    if (
+      old &&
+      old.x === t.x &&
+      old.y === t.y &&
+      old.z === t.z &&
+      old.rotation.x === t.rotation.x &&
+      old.rotation.y === t.rotation.y &&
+      old.rotation.z === t.rotation.z &&
+      old.rotation.w === t.rotation.w &&
+      old.scaleX === t.scaleX &&
+      old.scaleY === t.scaleY &&
+      old.scaleZ === t.scaleZ
+    )
+      return;
+    this.transform3d = transform3DValues(t);
+    this.hasChanged = true;
   }
 
   private readMesh3D(m: Mesh3D | null): void {
