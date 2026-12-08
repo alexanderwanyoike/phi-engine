@@ -152,3 +152,31 @@ fn the_project_rejects_non_finite_gravity() {
         "{error}"
     );
 }
+
+#[test]
+fn a_dynamic_box_from_a_prefab_lands_on_the_floor() {
+    let mut document = serde_json::to_value(physics_scene()).unwrap();
+    let root = document["entities"][1].take();
+    document["entities"][1] = json!({"prefab":"prefabs/box.pfb"});
+    let script_path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/scene_change/scripts/index.ts");
+    let mut app = LoadedProject::from_sources(
+        "[project]\nname='Physics prefab'\n",
+        BTreeMap::from([("scenes/main.scn".to_owned(), document.to_string())]),
+        BTreeMap::from([(
+            "prefabs/box.pfb".to_owned(),
+            json!({"version":5,"root":root}).to_string(),
+        )]),
+        BTreeMap::new(),
+        ScriptSource::Watched(script_path),
+    )
+    .unwrap()
+    .build_app(true)
+    .unwrap();
+    let body = named(&app.world, "Box");
+    app.step_frames(30, FIXED_DT);
+    assert!(position(&app, body).y < 3.0);
+    app.step_frames(180, FIXED_DT);
+    let resting_y = position(&app, body).y;
+    assert!((resting_y - 0.5).abs() < 0.02, "resting height {resting_y}");
+}
