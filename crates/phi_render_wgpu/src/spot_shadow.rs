@@ -18,17 +18,10 @@ impl SpotProjection {
         resolution: u32,
         quality: ShadowQuality,
     ) -> Option<Self> {
-        let direction = light.direction.try_normalize()?;
-        if !light.position.is_finite()
-            || !light.range.is_finite()
-            || light.range <= 0.0001
-            || !light.cone.cos_outer.is_finite()
-            || !light.shadow_depth_bias.is_finite()
-            || !light.shadow_normal_bias.is_finite()
-            || resolution == 0
-        {
+        if resolution == 0 {
             return None;
         }
+        let direction = projection_direction(light)?;
         // Bevy 0.18.1 light.rs (MIT or Apache-2.0): the perspective view covers the outer cone.
         let half_angle = light
             .cone
@@ -70,6 +63,19 @@ impl SpotProjection {
     }
 }
 
+fn projection_direction(light: &SpotLightDesc) -> Option<Vec3> {
+    if !light.position.is_finite()
+        || !light.range.is_finite()
+        || light.range <= 0.0001
+        || !light.cone.cos_outer.is_finite()
+        || !light.shadow_depth_bias.is_finite()
+        || !light.shadow_normal_bias.is_finite()
+    {
+        return None;
+    }
+    light.direction.try_normalize()
+}
+
 pub(crate) fn selected_spot_lights(frame: &FrameDesc, level: RenderLevel) -> Vec<usize> {
     let eligible = frame
         .spot_lights
@@ -77,13 +83,7 @@ pub(crate) fn selected_spot_lights(frame: &FrameDesc, level: RenderLevel) -> Vec
         .take(MAX_FRAME_LIGHTS.saturating_sub(frame.point_lights.len()))
         .enumerate()
         .filter(|(_, light)| {
-            light.shadows
-                && light.intensity > 0.0
-                && light.position.is_finite()
-                && light.direction.is_finite()
-                && light.direction.length_squared() > 0.0
-                && light.range.is_finite()
-                && light.range > 0.0001
+            light.shadows && light.intensity > 0.0 && projection_direction(light).is_some()
         })
         .map(|(index, light)| (index, light.position));
     nearest_light_indices(

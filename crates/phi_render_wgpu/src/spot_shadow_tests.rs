@@ -112,3 +112,15 @@ fn a_wide_cone_keeps_a_front_facing_receiver_in_front_of_the_light() {
         );
     }
 }
+
+#[test]
+fn an_invalid_near_light_cannot_use_a_valid_light_shadow_slot() {
+    let mut frame = FrameDesc::extract(&World::new());
+    frame.camera_3d.position = Vec3::ZERO;
+    frame.graphics.max_shadowed_spot_lights = ShadowedLightLimit::try_from(1).unwrap();
+    let mut invalid = light(Vec3::X);
+    invalid.shadow_normal_bias = f32::NAN;
+    frame.spot_lights.push(invalid);
+    frame.spot_lights.push(light(Vec3::X * 2.0));
+    assert_eq!(selected_spot_lights(&frame, RenderLevel::Standard), [1]);
+}
