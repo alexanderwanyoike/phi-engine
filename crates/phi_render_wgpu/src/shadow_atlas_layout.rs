@@ -1,4 +1,6 @@
-use phi_render::{RenderLevel, ShadowAtlasSize};
+use phi_render::{RenderLevel, ShadowAtlasSize, ShadowedLightLimit};
+
+pub(crate) const POINT_FACE_COUNT: usize = 6;
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct ShadowSlot {
@@ -53,10 +55,10 @@ impl ShadowAtlasLayout {
         })
     }
     pub(crate) fn point_slot(self, light: u32, face: u32) -> Option<ShadowSlot> {
-        if light >= self.local_limit || face >= 6 {
+        if light >= self.local_limit || face >= POINT_FACE_COUNT as u32 {
             return None;
         }
-        let index = light * 6 + face;
+        let index = light * POINT_FACE_COUNT as u32 + face;
         let top = self.side / self.sun_slots;
         let side = self.side / self.local_columns;
         (side > 0).then_some(ShadowSlot {
@@ -71,7 +73,7 @@ impl ShadowAtlasLayout {
 
 pub(crate) fn local_light_limit(level: RenderLevel) -> u32 {
     match level {
-        RenderLevel::Full => 8,
+        RenderLevel::Full => ShadowedLightLimit::MAX,
         RenderLevel::Standard => 4,
         RenderLevel::Basic => 0,
     }

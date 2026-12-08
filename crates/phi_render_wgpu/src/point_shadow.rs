@@ -1,10 +1,9 @@
 use phi_core::{Mat4, Vec3};
-use phi_render::{FrameDesc, RenderLevel, MAX_FRAME_LIGHTS};
+use phi_render::{FrameDesc, RenderLevel, ShadowedLightLimit, MAX_FRAME_LIGHTS};
 
-use crate::shadow_atlas_layout::local_light_limit;
+use crate::shadow_atlas_layout::{local_light_limit, POINT_FACE_COUNT};
 
-pub(crate) const MAX_POINT_SHADOWS: usize = 8;
-pub(crate) const POINT_FACE_COUNT: usize = 6;
+pub(crate) const MAX_POINT_SHADOWS: usize = ShadowedLightLimit::MAX as usize;
 pub(crate) const POINT_FACE_AXES: [Vec3; POINT_FACE_COUNT] = [
     Vec3::X,
     Vec3::NEG_X,

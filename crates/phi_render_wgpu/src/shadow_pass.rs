@@ -1,10 +1,8 @@
 use bytemuck::{Pod, Zeroable};
 use phi_render::{FrameDesc, RenderLevel, ShadowQuality};
 
-use crate::point_shadow::{
-    point_shadow_projections, selected_point_lights, MAX_POINT_SHADOWS, POINT_FACE_COUNT,
-};
-use crate::shadow_atlas_layout::{ShadowAtlasLayout, ShadowSlot};
+use crate::point_shadow::{point_shadow_projections, selected_point_lights, MAX_POINT_SHADOWS};
+use crate::shadow_atlas_layout::{ShadowAtlasLayout, ShadowSlot, POINT_FACE_COUNT};
 use crate::sun_projection::{cascade_depths, SunProjection, MAX_CASCADES};
 
 const MAX_SHADOW_SLOTS: usize = MAX_CASCADES + MAX_POINT_SHADOWS * POINT_FACE_COUNT;
