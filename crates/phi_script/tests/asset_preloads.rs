@@ -233,3 +233,27 @@ fn a_preload_from_a_failed_script_step_is_not_repeated() {
     assert_eq!(server.state(&AssetPath::new(PATH).unwrap()), None);
     assert!(!server.is_holding());
 }
+
+#[test]
+fn an_invalid_prefab_does_not_start_a_partial_preload_or_stop_other_commands() {
+    let (mut app, _) = start("preload_invalid", "index.js");
+    app.tick(FRAME);
+    let server = app.world.get_resource::<AssetServer>().unwrap();
+    assert_eq!(server.state(&AssetPath::new(PATH).unwrap()), None);
+    assert!(!server.is_holding());
+    assert_eq!(
+        app.world
+            .get_resource::<phi_scene::Camera2D>()
+            .unwrap()
+            .position
+            .x,
+        3.0
+    );
+    let error = app
+        .world
+        .get_resource::<ScriptRuntime>()
+        .unwrap()
+        .last_error()
+        .unwrap();
+    assert!(error.contains("prefabs/missing.pfb"), "{error}");
+}

@@ -95,3 +95,48 @@ fn prefab_state(server: Option<&AssetServer>, paths: &BTreeSet<AssetPath>) -> St
     }
     state
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use phi_asset::{AssetError, AssetLoader, DependencyBytes, LoadContext, MemoryReader};
+
+    struct Loader;
+    impl AssetLoader for Loader {
+        fn extensions(&self) -> &'static [&'static str] {
+            &["png"]
+        }
+
+        fn load(
+            &self,
+            bytes: &[u8],
+            _: &DependencyBytes,
+            context: &mut LoadContext,
+        ) -> Result<(), AssetError> {
+            context.set_asset(bytes.to_vec());
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn prefab_readiness_requires_all_assets_and_reports_failure() {
+        let ready = AssetPath::new("assets/images/ready.png").unwrap();
+        let missing = AssetPath::new("assets/images/missing.png").unwrap();
+        let reader = MemoryReader::default();
+        reader.insert(&ready.to_string(), vec![42]).unwrap();
+        let mut server = AssetServer::new(reader);
+        server.add_loader(Loader);
+        let assets = BTreeSet::from([ready.clone(), missing.clone()]);
+        assert_eq!(prefab_state(Some(&server), &assets), State::Loading);
+        server.hold([ready.clone()]);
+        server.poll();
+        assert_eq!(
+            prefab_state(Some(&server), &BTreeSet::from([ready])),
+            State::Ready
+        );
+        assert_eq!(prefab_state(Some(&server), &assets), State::Loading);
+        server.hold([missing]);
+        server.poll();
+        assert_eq!(prefab_state(Some(&server), &assets), State::Failed);
+    }
+}
