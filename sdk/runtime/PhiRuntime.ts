@@ -25,6 +25,10 @@ import type { InputSnapshotWire } from '../input/InputService';
 import { Audio } from '../audio/Audio';
 import { Camera } from '../render/Camera';
 import { runtimePhysics } from '../physics/Physics';
+import { Body } from '../physics/Body';
+import { CharacterBody3D } from '../physics/CharacterBody3D';
+import { Collider2D } from '../physics/Collider2D';
+import { InterpolationHistory, type WireInterpolatedPose3D } from './InterpolationHistory';
 import { Input } from '../input/Input';
 import { PostProcess } from '../render/PostProcess';
 import { Game } from '../game/Game';
@@ -98,6 +102,7 @@ interface StepInputWire {
   phase: 'fixed_update' | 'update' | 'end_scene';
   dt: number;
   fixed_dt: number;
+  fixed_fraction: number;
   elapsed: number;
   frame: number;
   paused: boolean;
@@ -110,6 +115,7 @@ interface StepInputWire {
   /** The current data of the entities that the scripts have not accepted, in ID order. */
   new_entities: WireEntity[];
   body_poses: WireBodyPose3D[];
+  interpolated_poses: WireInterpolatedPose3D[];
   rejected_spawns: number[];
   /** All the entities in the world. */
   live_ids: number[];
@@ -194,6 +200,12 @@ function serializeSpawn(e: RuntimeEntity): OutCommand {
   };
 }
 
+function isMoving3D(entity: RuntimeEntity | undefined): entity is RuntimeEntity {
+  if (!entity?.isAlive || entity.get(Collider2D) || !entity.hasTransform3d) return false;
+  const body = entity.get(Body);
+  return (body !== null && body.kind !== 'static') || entity.get(CharacterBody3D) !== null;
+}
+
 export class PhiRuntime implements EntityWorld, EngineOutputBus {
   private readonly registry = new Map<string, ComponentConstructor>();
 
@@ -209,6 +221,10 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   private pendingCommands: OutCommand[] = [];
 
   private pendingImpulses: OutCommand[] = [];
+
+  private readonly interpolation = new InterpolationHistory();
+
+  private readonly pendingInterpolationResets = new Set<number>();
 
   private nextLocalId = -1;
 
@@ -362,6 +378,23 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   quit(): void {
     this.pendingCommands.push({ op: 'quit' });
+  }
+
+  interpolatedPosition(id: number): Vector3 | null {
+    const entity = this.entities.get(id);
+    if (!isMoving3D(entity)) return null;
+    return this.interpolation.position(id, Time.fixedFraction) ?? entity.transform3d.position;
+  }
+
+  resetPhysicsInterpolation(id: number): void {
+    const entity = this.entities.get(id);
+    if (!isMoving3D(entity)) {
+      throw new RangeError(
+        `Physics.resetPhysicsInterpolation needs a moving 3D body, such as a dynamic crate. It got entity ${id}.`,
+      );
+    }
+    this.interpolation.reset(id, entity.transform3d.position);
+    this.pendingInterpolationResets.add(id);
   }
 
   applyImpulse(id: number, impulse: [number, number, number]): void {
@@ -578,7 +611,9 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     const payload = JSON.parse(payloadJson) as StepInputWire;
     this.pendingCommands = [];
     this.pendingImpulses = [];
-    Time.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
+    this.pendingInterpolationResets.clear();
+    this.interpolation.sync(payload.interpolated_poses);
+    Time.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame, payload.fixed_fraction);
     Game.sync(payload.pause_reason, payload.can_quit);
     Input.sync(payload.input);
     interfaceBridge.sync(payload.viewport);
@@ -625,6 +660,10 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
     // 3. Emit synchronized entity component state back to Rust ECS World
     this.flushEntityStateUpdates();
+    for (const id of this.pendingInterpolationResets) {
+      if (isMoving3D(this.entities.get(id)))
+        this.pendingCommands.push({ op: 'reset_interpolation', id });
+    }
     this.pendingCommands.push(...this.pendingImpulses, ...interfaceBridge.flush());
     return JSON.stringify(this.pendingCommands);
   }

@@ -1,7 +1,10 @@
 import type { SoundName } from '../audio/SoundName';
+import type { Vector3 } from '../math/Vector3';
 
 export interface EngineOutputBus {
   playSound(sound: SoundName): void;
+  interpolatedPosition(id: number): Vector3 | null;
+  resetPhysicsInterpolation(id: number): void;
   applyImpulse(id: number, impulse: [number, number, number]): void;
   setCamera2D(x: number, y: number, halfHeight?: number): void;
   setCamera3D(

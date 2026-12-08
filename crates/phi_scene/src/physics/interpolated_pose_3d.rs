@@ -1,0 +1,72 @@
+use phi_core::{Entity, Quat, Transform3D, Vec3, World};
+
+use crate::{Body, BodyKind, CharacterBody, ChildOf, Collider2D, Collider3D};
+
+/// The last two fixed poses of a moving 3D body. The world transform stays authoritative.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct InterpolatedPose3D {
+    pub previous_position: Vec3,
+    pub previous_rotation: Quat,
+    pub current_position: Vec3,
+    pub current_rotation: Quat,
+}
+
+impl InterpolatedPose3D {
+    pub fn new(transform: Transform3D) -> Self {
+        Self {
+            previous_position: transform.position,
+            previous_rotation: transform.rotation,
+            current_position: transform.position,
+            current_rotation: transform.rotation,
+        }
+    }
+
+    pub fn advance(&mut self, transform: Transform3D, enabled: bool) {
+        if enabled {
+            self.previous_position = self.current_position;
+            self.previous_rotation = self.current_rotation;
+            self.current_position = transform.position;
+            self.current_rotation = transform.rotation;
+        } else {
+            *self = Self::new(transform);
+        }
+    }
+
+    pub fn transform(self, fraction: f32, scale: Vec3) -> Transform3D {
+        Transform3D {
+            position: if self.previous_position == self.current_position {
+                self.current_position
+            } else {
+                self.previous_position.lerp(self.current_position, fraction)
+            },
+            rotation: self
+                .previous_rotation
+                .slerp(self.current_rotation, fraction),
+            scale,
+        }
+    }
+}
+
+/// The root bodies that the current 3D physics plugin can interpolate.
+pub fn has_interpolated_body_3d(world: &World, entity: Entity) -> bool {
+    world.get_component::<ChildOf>(entity).is_none()
+        && world.get_component::<Collider2D>(entity).is_none()
+        && (world.get_component::<Transform3D>(entity).is_some()
+            || world.get_component::<Collider3D>(entity).is_some())
+        && (world
+            .get_component::<Body>(entity)
+            .is_some_and(|body| body.kind != BodyKind::Static)
+            || world.get_component::<CharacterBody>(entity).is_some())
+}
+
+pub(crate) fn reset_interpolation(world: &mut World, entity: Entity) -> bool {
+    if !has_interpolated_body_3d(world, entity) {
+        return false;
+    }
+    let transform = world
+        .get_component::<Transform3D>(entity)
+        .copied()
+        .unwrap_or_default();
+    world.insert_component(entity, InterpolatedPose3D::new(transform));
+    true
+}

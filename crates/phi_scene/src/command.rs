@@ -137,6 +137,9 @@ pub enum SceneCommand {
         id: u64,
         fields: Box<PhysicsFields>,
     },
+    ResetPhysicsInterpolation {
+        id: u64,
+    },
     ApplyImpulse {
         id: u64,
         impulse: Vec3,
@@ -180,6 +183,8 @@ pub enum SceneError {
     Physics(#[from] ScenePhysicsError),
     #[error("entity {0} needs a dynamic root 3D body to receive an impulse")]
     ImpulseBody(u64),
+    #[error("entity {0} needs a moving root 3D body to reset physics interpolation")]
+    InterpolationBody(u64),
     #[error("entity {0} needs a finite impulse")]
     ImpulseValue(u64),
 }
@@ -315,7 +320,9 @@ pub fn apply_scene_command(
                     tr.scale.y = sy;
                 }
             }
+            let mut pose_changed = false;
             if let Some(tr3) = world.get_component_mut::<Transform3D>(entity) {
+                let old = *tr3;
                 if let Some(x) = args.x {
                     tr3.position.x = x;
                 }
@@ -328,6 +335,10 @@ pub fn apply_scene_command(
                 if let Some(rotation) = rotation3d {
                     tr3.rotation = rotation;
                 }
+                pose_changed = old.position != tr3.position || old.rotation != tr3.rotation;
+            }
+            if pose_changed {
+                crate::physics::reset_interpolation(world, entity);
             }
             if let Some(sprite) = world.get_component_mut::<Sprite2D>(entity) {
                 if let Some(c) = args.color {
@@ -363,6 +374,19 @@ pub fn apply_scene_command(
                 return Err(SceneError::EntityNotFound(id));
             }
             fields.apply(world, entity)?;
+            if !crate::has_interpolated_body_3d(world, entity) {
+                world.remove_component::<crate::InterpolatedPose3D>(entity);
+            }
+            Ok(SceneCommandResult::Updated { id })
+        }
+        SceneCommand::ResetPhysicsInterpolation { id } => {
+            let entity = Entity::from_u64(id);
+            if !world.is_alive(entity) {
+                return Err(SceneError::EntityNotFound(id));
+            }
+            if !crate::physics::reset_interpolation(world, entity) {
+                return Err(SceneError::InterpolationBody(id));
+            }
             Ok(SceneCommandResult::Updated { id })
         }
         SceneCommand::ApplyImpulse { id, impulse } => {

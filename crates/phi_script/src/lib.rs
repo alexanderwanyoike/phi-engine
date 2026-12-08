@@ -34,6 +34,7 @@ mod ui_command_error;
 #[cfg(not(target_arch = "wasm32"))]
 mod watched_scripts;
 mod wire_body_pose;
+mod wire_interpolated_pose;
 mod wire_ui_create;
 mod wire_viewport;
 

@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
-use phi_core::{Time, Transform2D, Transform3D, Vec3, World};
+use phi_core::{Entity, Time, Transform2D, Transform3D, Vec3, World};
 use phi_scene::{
-    Camera2D, Camera3D, DirectionalLight, Environment, Mesh3D, PointLight, PostProcessSettings,
-    SpotLight, Sprite2D,
+    has_interpolated_body_3d, Camera2D, Camera3D, DirectionalLight, Environment,
+    InterpolatedPose3D, Mesh3D, PointLight, PostProcessSettings, SpotLight, Sprite2D,
 };
 use phi_ui::{UiDrawList, UiFonts, UiLayout, UiViewport};
 
@@ -57,12 +57,26 @@ fn resource_or_default<R: Copy + Default + 'static>(world: &World) -> R {
     world.get_resource::<R>().copied().unwrap_or_default()
 }
 
+fn render_transform(world: &World, entity: Entity) -> Option<Transform3D> {
+    let transform = *world.get_component::<Transform3D>(entity)?;
+    let Some(pose) = world.get_component::<InterpolatedPose3D>(entity) else {
+        return Some(transform);
+    };
+    if !has_interpolated_body_3d(world, entity) {
+        return Some(transform);
+    }
+    let fraction = world
+        .get_resource::<Time>()
+        .map_or(0.0, Time::fixed_fraction);
+    Some(pose.transform(fraction, transform.scale))
+}
+
 fn point_lights(world: &World) -> Vec<PointLightDesc> {
     world
         .query::<PointLight>()
         .into_iter()
         .filter_map(|(entity, light)| {
-            let transform = world.get_component::<Transform3D>(entity)?;
+            let transform = render_transform(world, entity)?;
             Some(PointLightDesc {
                 position: transform.position,
                 color: light.color,
@@ -78,7 +92,7 @@ fn spot_lights(world: &World) -> Vec<SpotLightDesc> {
         .query::<SpotLight>()
         .into_iter()
         .filter_map(|(entity, light)| {
-            let transform = world.get_component::<Transform3D>(entity)?;
+            let transform = render_transform(world, entity)?;
             Some(SpotLightDesc {
                 position: transform.position,
                 direction: (transform.rotation * Vec3::NEG_Z).normalize_or_zero(),
@@ -98,7 +112,7 @@ fn meshes(world: &World) -> Vec<MeshInstanceDesc> {
         .into_iter()
         .filter(|(_, mesh)| mesh.visible)
         .filter_map(|(entity, mesh)| {
-            let transform = world.get_component::<Transform3D>(entity)?;
+            let transform = render_transform(world, entity)?;
             Some(MeshInstanceDesc {
                 shape: mesh.shape,
                 transform: transform.matrix(),

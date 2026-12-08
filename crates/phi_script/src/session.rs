@@ -14,6 +14,7 @@ use crate::scene_change::SceneChange;
 use crate::script_phase::ScriptPhase;
 use crate::script_ui::ScriptUi;
 use crate::wire_body_pose::{read_body_poses, WireBodyPose3D};
+use crate::wire_interpolated_pose::read_interpolated_poses;
 use crate::wire_viewport::WireViewport;
 use crate::{ScriptError, ScriptHost};
 
@@ -131,6 +132,7 @@ impl ScriptSession {
                 phase,
                 dt: time.delta,
                 fixed_dt: time.fixed_dt,
+                fixed_fraction: time.fixed_fraction(),
                 elapsed: time.elapsed,
                 frame: time.frame,
                 paused: time.paused.is_some(),
@@ -143,6 +145,7 @@ impl ScriptSession {
                     .is_some_and(QuitControl::can_quit),
                 new_entities,
                 body_poses,
+                interpolated_poses: read_interpolated_poses(world, &self.world_to_js),
                 rejected_spawns: &self.rejected_spawns,
                 live_ids: live_script_ids(world, &self.world_to_js),
                 last_step_failed: self.last_step_failed,

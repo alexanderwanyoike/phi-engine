@@ -42,6 +42,7 @@ fn step_with(
         phase: ScriptPhase::Update,
         dt: 1.0 / 60.0,
         fixed_dt: 1.0 / 60.0,
+        fixed_fraction: 0.0,
         elapsed: frame as f64 / 60.0,
         frame,
         paused: false,
@@ -53,6 +54,7 @@ fn step_with(
         live_ids: vec![1],
         new_entities,
         body_poses: Vec::new(),
+        interpolated_poses: Vec::new(),
         rejected_spawns: &[],
         last_step_failed,
     };

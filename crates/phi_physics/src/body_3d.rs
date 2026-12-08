@@ -106,6 +106,14 @@ impl Body3D {
         }
     }
 
+    pub fn transform(&self) -> Transform3D {
+        self.transform
+    }
+
+    pub fn is_moving(&self) -> bool {
+        self.settings.kind != BodyKind::Static
+    }
+
     pub fn write_pose(&mut self, rapier: &PhysicsWorld, world: &mut World) -> Option<BodyPose3D> {
         let body = &rapier.bodies[self.handle];
         if !body.is_dynamic() {
