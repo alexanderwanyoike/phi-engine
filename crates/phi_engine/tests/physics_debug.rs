@@ -83,8 +83,10 @@ fn check_capture(level: RenderLevel) {
     let plain = capture(&mut without_lines, &mut renderer);
     let marked = capture(&mut with_lines, &mut renderer);
     let changed = plain
-        .chunks_exact(4)
-        .zip(marked.chunks_exact(4))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(marked.as_chunks::<4>().0)
         .filter(|(before, after)| before != after)
         .count();
     assert!(changed > 30, "{level:?} drew only {changed} line pixels");
