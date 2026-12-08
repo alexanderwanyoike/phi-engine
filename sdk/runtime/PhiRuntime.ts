@@ -482,10 +482,11 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   private restorePendingParents(): void {
     for (const command of this.pendingTreeCommands) {
-      if (command.op !== 'set_parent') continue;
-      const entity = this.entities.get(command.id);
-      const parent = command.parent === null ? null : this.entities.get(command.parent);
-      if (entity && parent !== undefined) entity[setEntityParent](parent);
+      if (command.op === 'set_parent') {
+        const entity = this.entities.get(command.id);
+        const parent = command.parent === null ? null : this.entities.get(command.parent);
+        if (entity && parent !== undefined) entity[setEntityParent](parent);
+      }
     }
   }
 
