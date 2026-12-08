@@ -200,3 +200,38 @@ fn a_queued_menu_press_keeps_only_the_menu_action_visible() {
     assert!(!input.is_action_pressed("light"));
     assert!(input.is_action_just_pressed("ui_accept"));
 }
+
+#[test]
+fn a_click_after_the_locking_click_is_released_reaches_the_game() {
+    let mut input = input();
+    input
+        .map
+        .bind_action("fire", vec![InputBinding::Mouse(MouseButton::Left)]);
+    input.map.bind_axis(
+        "click_axis",
+        AxisConfig {
+            positive: vec![InputBinding::Mouse(MouseButton::Left)],
+            ..AxisConfig::default()
+        },
+    );
+    input.set_mouse_button(MouseButton::Left, true);
+    input.set_mouse_button(MouseButton::Left, false);
+    input.hold_back_next_frame();
+    input.evaluate_frame();
+    assert!(!input.is_action_pressed("fire"));
+    input.begin_fixed_step();
+    assert!(!input.step_action("fire").down);
+    input.end_frame();
+
+    input.set_mouse_button(MouseButton::Left, true);
+    input.evaluate_frame();
+    assert!(!input.is_action_pressed("fire"));
+    input.begin_fixed_step();
+    input.end_frame();
+
+    input.evaluate_frame();
+    assert!(input.is_action_just_pressed("fire"));
+    assert_eq!(input.axis("click_axis"), 1.0);
+    input.begin_fixed_step();
+    assert!(input.step_action("fire").pressed);
+}
