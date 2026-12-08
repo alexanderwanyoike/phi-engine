@@ -15,6 +15,8 @@ import type { SoundName } from '../audio/SoundName';
 import type { InputSnapshotWire } from '../input/InputService';
 import { Audio } from '../audio/Audio';
 import { Camera } from '../render/Camera';
+import { Environment } from '../render/Environment';
+import type { SkyLightPatch } from '../render/SkyLightPatch';
 import { Input } from '../input/Input';
 import { PostProcess } from '../render/PostProcess';
 import { Game } from '../game/Game';
@@ -206,6 +208,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
   constructor() {
     Audio.attach(this);
     Camera.attach(this);
+    Environment.attach(this);
     Game.attach(this);
     PostProcess.attach(this);
     Scene.attach(this);
@@ -334,6 +337,16 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
       bloom_intensity: patch.bloomIntensity ?? null,
       saturation: patch.saturation ?? null,
       exposure: patch.exposure ?? null,
+    });
+  }
+
+  setEnvironment(patch: SkyLightPatch): void {
+    this.pendingCommands.push({
+      op: 'set_environment',
+      patch: {
+        sky_light_intensity: patch.skyLightIntensity ?? null,
+        sky_light_rotation: patch.skyLightRotation ?? null,
+      },
     });
   }
 

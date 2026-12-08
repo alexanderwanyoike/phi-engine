@@ -6,9 +6,9 @@ use phi_core::{
 };
 use phi_input::InputSnapshot;
 use phi_scene::{
-    apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D, Material3D, Mesh3D,
-    MeshShape3D, PointLight, PostProcessPatch, SceneCommand, SceneLibrary, ScriptComponents,
-    ShadowMarkerPatch, Shape2D, SpotLight, Sprite2D,
+    apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D, EnvironmentPatch,
+    Material3D, Mesh3D, MeshShape3D, PointLight, PostProcessPatch, SceneCommand, SceneLibrary,
+    ScriptComponents, ShadowMarkerPatch, Shape2D, SpotLight, Sprite2D,
 };
 use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
 use serde::{Deserialize, Serialize};
@@ -193,6 +193,9 @@ pub enum RuntimeCommand {
         saturation: Option<f32>,
         #[serde(default)]
         exposure: Option<f32>,
+    },
+    SetEnvironment {
+        patch: EnvironmentPatch,
     },
     PlaySound {
         sound: String,
@@ -458,6 +461,13 @@ pub fn apply_runtime_commands(
                         exposure,
                         ..Default::default()
                     }),
+                );
+            }
+            RuntimeCommand::SetEnvironment { patch } => {
+                errors.extend(
+                    apply_scene_command(world, SceneCommand::SetEnvironment(patch))
+                        .err()
+                        .map(CommandError::from),
                 );
             }
             RuntimeCommand::PlaySound { sound } => {
