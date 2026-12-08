@@ -11,10 +11,14 @@ export class PlayerController extends Component {
 
   private vy = 0;
 
+  private jumpUsed = false;
+
   override onFixedUpdate(dt: number): void {
     const ix = Input.axis('move_x');
     const iz = Input.axis('move_z');
     this.transform3d.translate(ix * this.speed * dt, 0, iz * this.speed * dt);
+
+    if (Input.action('jump', Press.WasPressed)) this.jumpUsed = false;
 
     const gravity = 24.0;
     const floorHeight = 0.8;
@@ -22,8 +26,9 @@ export class PlayerController extends Component {
     const nextY = this.transform3d.y + this.vy * dt;
     if (nextY > floorHeight) {
       this.transform3d.y = nextY;
-    } else if (Input.action('jump', Press.PressedWithin(0.12))) {
-      this.vy = this.jumpForce - gravity * dt;
+    } else if (!this.jumpUsed && Input.action('jump', Press.PressedWithin(0.12))) {
+      this.jumpUsed = true;
+      this.vy = Math.max(0, this.jumpForce - gravity * dt);
       this.transform3d.y = floorHeight + this.vy * dt;
       Audio.play('jump');
     } else {
