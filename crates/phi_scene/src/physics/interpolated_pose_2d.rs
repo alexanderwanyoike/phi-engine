@@ -1,6 +1,6 @@
 use phi_core::{Transform2D, Vec2};
 
-/// The two render poses of a 2D body. Its local transform remains authoritative.
+/// Render-only pose history follows Godot physics interpolation (MIT). The local pose stays authoritative.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct InterpolatedPose2D {
     pub previous_position: Vec2,
