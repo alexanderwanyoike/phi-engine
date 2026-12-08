@@ -26,6 +26,19 @@ import { Settings } from '../ui/Settings';
 import type { ViewportWire } from './ViewportWire';
 import type { UiEventWire } from './UiEventWire';
 
+function serializeSpotLight(light: SpotLight) {
+  return {
+    color: light.color.toArray(),
+    intensity: light.intensity,
+    range: light.range,
+    inner_angle: light.innerAngle,
+    outer_angle: light.outerAngle,
+    shadows: light.shadows,
+    shadow_depth_bias: light.shadowDepthBias,
+    shadow_normal_bias: light.shadowNormalBias,
+  };
+}
+
 interface WireEntity {
   id: number;
   name: string | null;
@@ -159,19 +172,6 @@ function serializeEntity(e: Entity): Record<string, unknown> {
     data.spot_light = serializeSpotLight(e.spotLight);
   }
   return data;
-}
-
-function serializeSpotLight(light: SpotLight) {
-  return {
-    color: light.color.toArray(),
-    intensity: light.intensity,
-    range: light.range,
-    inner_angle: light.innerAngle,
-    outer_angle: light.outerAngle,
-    shadows: light.shadows,
-    shadow_depth_bias: light.shadowDepthBias,
-    shadow_normal_bias: light.shadowNormalBias,
-  };
 }
 
 function serializeSpawn(e: Entity): OutCommand {
