@@ -235,3 +235,38 @@ fn an_impulse_to_a_dynamic_child_changes_its_world_pose() {
 
     assert!(world_position(&world, child).x > 3.1);
 }
+
+#[test]
+fn parent_rotation_uses_the_local_quaternion_chain_even_with_shear() {
+    let mut world = world();
+    let outer_rotation = Quat::from_rotation_y(0.7);
+    let inner_rotation = Quat::from_rotation_x(0.8);
+    let body_rotation = Quat::from_rotation_z(-0.4);
+    let outer = spawn(
+        &mut world,
+        Transform3D::default()
+            .with_rotation(outer_rotation)
+            .with_scale(Vec3::new(1.0, 2.0, 3.0)),
+    );
+    let inner = spawn(
+        &mut world,
+        Transform3D::default().with_rotation(inner_rotation),
+    );
+    let child = spawn(
+        &mut world,
+        Transform3D::default().with_rotation(body_rotation),
+    );
+    attach(&mut world, inner, outer);
+    attach(&mut world, child, inner);
+    body(&mut world, child, BodyKind::Dynamic);
+
+    let mut physics = PhysicsWorld3D::default();
+    physics.prepare_queries(&world);
+    let handle = physics.bodies[&child.index].handle;
+    let actual = Quat::from_array(physics.rapier.bodies[handle].rotation().to_array());
+    let expected = (outer_rotation * inner_rotation * body_rotation).normalize();
+    assert!(
+        actual.abs_diff_eq(expected, 1e-6),
+        "{actual:?} != {expected:?}"
+    );
+}
