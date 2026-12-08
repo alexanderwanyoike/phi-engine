@@ -109,7 +109,9 @@ impl App {
         }
 
         self.run_stage(Stage::PreUpdate);
-        for _ in 0..8 {
+        const MAX_FIXED_STEPS: usize = 8;
+        let mut fixed_steps = 0;
+        for _ in 0..MAX_FIXED_STEPS {
             let time = self.world.resource_or_default::<Time>();
             if time.paused.is_some() || time.accumulator < time.fixed_dt {
                 break;
@@ -117,6 +119,12 @@ impl App {
             time.accumulator -= time.fixed_dt;
             self.run_stage(Stage::FixedUpdate);
             self.run_stage(Stage::FixedPostUpdate);
+            fixed_steps += 1;
+        }
+        if fixed_steps == MAX_FIXED_STEPS {
+            let time = self.world.resource_or_default::<Time>();
+            // Like Godot, drop whole steps above the limit instead of catching up later.
+            time.accumulator %= time.fixed_dt;
         }
         self.run_stage(Stage::Update);
         self.run_stage(Stage::PostUpdate);
