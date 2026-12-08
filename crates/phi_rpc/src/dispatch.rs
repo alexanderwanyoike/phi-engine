@@ -8,13 +8,14 @@ use phi_render_wgpu::RenderError;
 use phi_scene::{
     apply_scene_command, export_scene, load_scene_into_world, snapshot_entities, Camera2D,
     Camera3D, Environment, EnvironmentPatch, PostProcessPatch, PostProcessSettings, ProjectPath,
-    SceneCommand, SetSpotLightArgs, SpawnEntityArgs, SpawnMesh3DArgs, SpawnSpotLightArgs,
-    UpdateEntityArgs,
+    SceneCommand, SetSpotLightArgs, ShadowMarkerPatch, SpawnEntityArgs, SpawnMesh3DArgs,
+    SpawnSpotLightArgs, UpdateEntityArgs,
 };
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
 use crate::capture_renderer::{CaptureError, CaptureRenderer};
+use crate::graphics_status::GraphicsStatus;
 use crate::project_folder::ProjectFolder;
 
 #[derive(Deserialize)]
@@ -28,6 +29,13 @@ struct CaptureArgs {
 #[serde(deny_unknown_fields)]
 struct RenderLevelArgs {
     level: Option<RenderPreference>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ShadowMarkerArgs {
+    id: u64,
+    patch: Map<String, Value>,
 }
 
 fn default_capture_name() -> String {
@@ -244,6 +252,16 @@ impl RpcDispatcher {
                     .map_err(|e| e.to_string())?;
                 serde_json::to_value(res).map_err(|e| e.to_string())
             }
+            "scene.set_shadow_markers" => {
+                let args: ShadowMarkerArgs = serde_json::from_value(params)
+                    .map_err(|error| format!("invalid shadow marker arguments: {error}"))?;
+                let patch: ShadowMarkerPatch =
+                    parse_settings_patch(Value::Object(args.patch), "shadow marker")?;
+                let command = SceneCommand::SetShadowMarkers { id: args.id, patch };
+                let result = apply_scene_command(&mut app.world, command)
+                    .map_err(|error| error.to_string())?;
+                serde_json::to_value(result).map_err(|error| error.to_string())
+            }
             "scene.despawn" => {
                 let id = params
                     .get("id")
@@ -295,7 +313,9 @@ impl RpcDispatcher {
                 let patch: GraphicsPatch = parse_settings_patch(params, "graphics")?;
                 let settings = app.world.resource_or_default::<GraphicsSettings>();
                 patch.apply(settings);
-                serde_json::to_value(*settings).map_err(|error| error.to_string())
+                let settings = *settings;
+                serde_json::to_value(GraphicsStatus::new(&app.world, settings))
+                    .map_err(|error| error.to_string())
             }
             "render.graphics" => {
                 if !object_params(params)
@@ -309,7 +329,8 @@ impl RpcDispatcher {
                     .get_resource::<GraphicsSettings>()
                     .copied()
                     .unwrap_or_default();
-                serde_json::to_value(settings).map_err(|error| error.to_string())
+                serde_json::to_value(GraphicsStatus::new(&app.world, settings))
+                    .map_err(|error| error.to_string())
             }
             "render.level" => {
                 let args: RenderLevelArgs = serde_json::from_value(object_params(params))
@@ -636,7 +657,8 @@ mod tests {
         let mut light = json!({
             "color": {"r": 1.0, "g": 0.5, "b": 0.25, "a": 1.0},
             "intensity": 8.0, "range": 6.0,
-            "inner_angle": 0.25, "outer_angle": 0.5, "shadows": false
+            "inner_angle": 0.25, "outer_angle": 0.5, "shadows": false,
+            "shadow_depth_bias": 0.02_f32, "shadow_normal_bias": 1.8_f32
         });
         let result = rpc
             .dispatch(
@@ -650,6 +672,8 @@ mod tests {
             .unwrap();
         let id = result["id"].as_u64().unwrap();
         light["range"] = json!(8.0);
+        light["shadow_depth_bias"] = json!(0.125);
+        light["shadow_normal_bias"] = json!(0.75);
         rpc.dispatch(
             &mut app,
             "scene.set_spot_light",

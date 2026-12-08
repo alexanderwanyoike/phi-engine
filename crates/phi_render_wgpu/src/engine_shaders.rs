@@ -5,9 +5,12 @@ use crate::RenderError;
 pub(crate) struct EngineShaders {
     pub(crate) level: RenderLevel,
     pub(crate) bloom: &'static str,
+    pub(crate) fxaa: &'static str,
     pub(crate) background2d: Option<&'static str>,
+    pub(crate) shadow_depth: &'static str,
     pub(crate) pbr3d: &'static str,
     pub(crate) postprocess: &'static str,
+    pub(crate) sky_cube_filter: &'static str,
     pub(crate) sky3d: &'static str,
     pub(crate) sprite2d: &'static str,
     pub(crate) ui_shapes: &'static str,
@@ -17,9 +20,12 @@ impl EngineShaders {
     const FULL: Self = Self {
         level: RenderLevel::Full,
         bloom: include_str!(concat!(env!("OUT_DIR"), "/bloom-full.wgsl")),
+        fxaa: include_str!(concat!(env!("OUT_DIR"), "/fxaa-full.wgsl")),
         background2d: None,
         pbr3d: include_str!(concat!(env!("OUT_DIR"), "/pbr3d-full.wgsl")),
+        shadow_depth: include_str!(concat!(env!("OUT_DIR"), "/shadow_depth-full.wgsl")),
         postprocess: include_str!(concat!(env!("OUT_DIR"), "/postprocess-full.wgsl")),
+        sky_cube_filter: include_str!(concat!(env!("OUT_DIR"), "/sky_cube_filter-full.wgsl")),
         sky3d: include_str!(concat!(env!("OUT_DIR"), "/sky3d-full.wgsl")),
         sprite2d: include_str!(concat!(env!("OUT_DIR"), "/sprite2d-full.wgsl")),
         ui_shapes: include_str!(concat!(env!("OUT_DIR"), "/ui_shapes-full.wgsl")),
@@ -27,12 +33,15 @@ impl EngineShaders {
     pub(crate) const STANDARD: Self = Self {
         level: RenderLevel::Standard,
         bloom: include_str!(concat!(env!("OUT_DIR"), "/bloom-standard.wgsl")),
+        fxaa: include_str!(concat!(env!("OUT_DIR"), "/fxaa-standard.wgsl")),
         background2d: Some(include_str!(concat!(
             env!("OUT_DIR"),
             "/background2d-standard.wgsl"
         ))),
         pbr3d: include_str!(concat!(env!("OUT_DIR"), "/pbr3d-standard.wgsl")),
+        shadow_depth: include_str!(concat!(env!("OUT_DIR"), "/shadow_depth-standard.wgsl")),
         postprocess: include_str!(concat!(env!("OUT_DIR"), "/postprocess-standard.wgsl")),
+        sky_cube_filter: include_str!(concat!(env!("OUT_DIR"), "/sky_cube_filter-standard.wgsl")),
         sky3d: include_str!(concat!(env!("OUT_DIR"), "/sky3d-standard.wgsl")),
         sprite2d: include_str!(concat!(env!("OUT_DIR"), "/sprite2d-standard.wgsl")),
         ui_shapes: include_str!(concat!(env!("OUT_DIR"), "/ui_shapes-standard.wgsl")),

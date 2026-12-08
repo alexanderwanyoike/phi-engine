@@ -117,6 +117,7 @@ impl WindowedRenderer {
         let formats =
             SurfaceFormats::choose(&caps.formats).ok_or(RenderError::UnsupportedSurface)?;
 
+        let render_caps = render_caps.with_output_format(&adapter, formats.view);
         let config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             format: formats.surface,
@@ -137,10 +138,11 @@ impl WindowedRenderer {
             width,
             height,
             render_caps.level,
+            render_caps.msaa4_available,
         )?;
         status.check()?;
         crate::gpu::log_adapter(&adapter, &render_caps, "window");
-        let stats = FrameStats::new(render_caps.info());
+        let stats = render_caps.frame_stats();
         Ok(Self {
             caps: render_caps,
             status,

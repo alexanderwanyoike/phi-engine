@@ -186,7 +186,7 @@ Scene files store the component as `spot_light`. Scripts and RPC can create and 
 
 ## Lit Materials
 
-Full and Standard share the direct-light formulas in `pbr3d.wesl`: GGX distribution, height-correlated Smith visibility, Schlick Fresnel and Burley diffuse from [Bevy 0.18.1](https://github.com/bevyengine/bevy/blob/v0.18.1/crates/bevy_pbr/src/render/pbr_lighting.wgsl). The shader clamps perceptual roughness to 0.089 before it squares it for these formulas. The ambient light and the fixed light-list loop do not change. Bevy's F_AB multiscatter energy compensation is not part of this change. Basic keeps Lambert lighting, including diffuse light on metals.
+Full and Standard share the direct-light formulas in `pbr3d.wesl`: GGX distribution, height-correlated Smith visibility, Schlick Fresnel and Burley diffuse from [Bevy 0.18.1](https://github.com/bevyengine/bevy/blob/v0.18.1/crates/bevy_pbr/src/render/pbr_lighting.wgsl). The shader clamps perceptual roughness to 0.089 before it squares it for these formulas. The ambient light and the fixed light-list loop do not change. The direct light keeps the existing energy model; procedural image-based light uses Bevy's analytic F_AB and multiscatter compensation. Basic keeps Lambert lighting, including diffuse light on metals.
 
 ## Scene Environment
 
@@ -201,6 +201,8 @@ The `Environment` resource of `phi_scene` holds the sky, the ambient light and t
 | `sky_horizon_glow` | black | A band of light that the sky adds at the horizon. Black adds no band. |
 | `sky_ambient` | `(0.12, 0.17, 0.26)` | The ambient light from above |
 | `ground_ambient` | `(0.04, 0.035, 0.03)` | The ambient light from below |
+| `sky_light_intensity` | `0` | Procedural image-based light intensity; zero keeps the legacy ambient light |
+| `sky_light_rotation` | `0` | Tilt of the sky light about world X, in radians |
 | `fog_color` | the horizon colour | The colour of the fog. The alpha is the part of the colour that the fog gives to a surface at a very large distance. |
 | `fog_density` | `0` | How fast the fog increases with the distance from the camera, for each world unit. `0` gives no fog. |
 
@@ -210,14 +212,17 @@ The colours are linear RGBA values. The defaults give a plain day sky with no gl
 "environment": {
   "sky_zenith": { "r": 0.012, "g": 0.016, "b": 0.026, "a": 1.0 },
   "fog_color": { "r": 0.06, "g": 0.05, "b": 0.14, "a": 0.55 },
-  "fog_density": 0.016
+  "fog_density": 0.016,
+  "sky_light_intensity": 0.8,
+  "sky_light_rotation": 0.0
 }
 ```
 
 - **Sky**: `sky3d.wesl` mixes the horizon colour and the zenith colour from the bottom of the picture to the top, and adds the horizon glow in a band at 52% of the height.
 - **Ambient light**: `pbr3d.wesl` mixes the ground ambient and the sky ambient by the direction of the surface normal (a hemisphere light).
+- **Procedural sky light**: Full and Standard draw a cube of the sky colours (128 and 64 pixels per face). The sky gradient is evaluated by world direction, from the horizon to the zenith; the glow is centred at the horizon. Fragment passes create the diffuse irradiance cube and the GGX specular cube with one mip per roughness step. The shader uses Bevy's split-sum light and Karis's analytic environment BRDF; no BRDF lookup texture. Standard stores linear scaled values in an 8-bit cube, so WebGL2 needs no floating-point colour attachment. The three sky colours alone invalidate the cubes. Intensity and rotation change the sample values and directions without a rebuild. Rotation tilts about world X because the procedural sky has no azimuthal variation about Y. The contribution is added to the existing ambient light. Basic keeps its ambient light. This path uses no file assets.
 - **Fog**: `pbr3d.wesl` uses the exponential distance fog of the `DistanceFog` of Bevy. The fog part is `1 - exp(-distance * fog_density)`, and the pixel moves to `fog_color` by that part times the alpha of `fog_color`. The fog does not change the sky.
-- **Changes while the game runs**: `SceneCommand::SetEnvironment` with an `EnvironmentPatch` changes the values that the patch has. RPC gives it as `render.environment` (`render_set_environment` in MCP, and `phi rpc fog <density>` for the fog density). An unknown name is an error, and a negative fog density gives no fog. `engine.state` gives the environment.
+- **Changes while the game runs**: `SceneCommand::SetEnvironment` with an `EnvironmentPatch` changes the values that the patch has. RPC gives it as `render.environment` (`render_set_environment` in MCP, and `phi rpc fog <density>` for the fog density). An unknown name is an error. A negative fog density gives no fog. A negative sky light intensity gives no sky light. `engine.state` gives the environment.
 
 ```mermaid
 flowchart LR
@@ -226,7 +231,9 @@ flowchart LR
     E --> X[Extract step]
     X --> D[Environment in FrameDesc]
     D --> SKY[sky3d.wesl: sky and glow]
-    D --> PBR[pbr3d.wesl: ambient light and fog]
+    D --> IBL[Procedural sky cubes]
+    IBL --> PBR[pbr3d.wesl: indirect light and fog]
+    D --> PBR
 ```
 
 ### Scene File Version 4
@@ -250,7 +257,11 @@ Version 4 puts trees of entities in scene files. An entity can hold `children`, 
 }
 ```
 
-`load_scene_into_world` makes each root in file order, then its children depth-first, and links each child with `set_parent`. `scene.export` writes version 4. It writes each root in world order, with its children nested in `Children` order. A scene with a version that is later than 4 is an error.
+`load_scene_into_world` makes each root in file order, then its children depth-first, and links each child with `set_parent`. `scene.export` writes each root in world order, with its children nested in `Children` order.
+
+#### Scene File Version 9
+
+Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes. `scene.export` writes version 12. A scene with a version later than 12 gives an error.
 
 ## Interface Pass
 
@@ -372,6 +383,34 @@ window_mode = "borderless" # windowed, borderless or fullscreen
 - **A change from the system**: when the system or the player changes the fullscreen state, for example with the green button of macOS or a key of the window manager, the host puts the new mode in `DisplaySettings` (`window_mode_now.rs`). A window that the system made fullscreen is `"borderless"`. Thus RPC gives the real mode, and a later change back works. winit 0.30 does not see a change of the window manager on X11, so there the setting keeps the old mode.
 - **Browser**: a page ignores the display settings, because the browser gives each frame (`requestAnimationFrame`) and a page can go fullscreen only after an action of the player.
 
+## Sun Shadows
+
+A scene turns on sun shadows with `directional_light.shadows`. The default is false. Full and Standard draw the visible meshes into a `Depth32Float` shadow atlas before the 3D scene pass. The atlas reserves part of its area for local lights.
+
+Full draws four sun cascades, and Standard draws two, including on WebGL2. Each cascade covers part of the camera view with its own orthographic projection. The first range is 0.1 to 10 world units from the camera. The remaining far bounds grow by a constant ratio up to 150 units. Adjacent maps overlap over 20 percent of the previous far bound. The renderer blends both samples in that range.
+
+Each projection has a fixed width for its camera range and field of view. Its centre moves in whole texels in light space so small camera movements keep the same shadow grid. A border reserves one texel for the snap, the receiver normal bias in texels, and room for the comparison filter. This keeps biased receivers and their filter taps inside the projection. See [NVIDIA's Cascaded Shadow Maps paper](https://developer.download.nvidia.com/SDK/10.5/opengl/src/cascaded_shadow_maps/doc/cascaded_shadow_maps.pdf) for the depth ranges and [Bevy's cascade code](https://github.com/bevyengine/bevy/blob/v0.18.1/crates/bevy_light/src/cascade.rs) for the texel snap.
+
+The default atlas size is 4096 on Full and 2048 on Standard. The `shadow_atlas_size` setting applies up to the device limit. The renderer uses a comparison sampler. `shadow_quality` of `high` uses the Bevy nine-tap Gaussian filter, `low` uses one bilinear comparison, and `off` skips the shadow pass. Basic draws without shadows.
+
+`directional_light.shadow_depth_bias` defaults to 0.02 world units. It moves the point towards the sun for the depth test. `directional_light.shadow_normal_bias` defaults to 1.8 times the diagonal of a shadow texel. It moves the point along its surface normal. Shadows reduce direct sun light. The scene keeps its ambient and local light.
+
+### Point light shadows
+
+A shadowed point light draws six 90-degree views into the same atlas. Full reserves up to eight point lights, and Standard reserves up to four. Each view uses its own square slot below the sun slots. The renderer selects the nearest emitting lights with shadows on, up to the level limit and the requested limit. The face with the largest absolute axis of the light-to-surface direction supplies the depth sample. The shader uses the same comparison filter as the sun. The normal offset scales with distance from the point light.
+
+Scene files use `shadows` (false by default), `shadow_depth_bias` (0.08) and `shadow_normal_bias` (0.6) in `point_light`. Scripts use `PointLight.shadows`, `shadowDepthBias` and `shadowNormalBias`. The Lampwarden light emitters use the caster marker because the light is inside the mesh.
+
+### Spot light shadows
+
+Each shadowed spot light draws one perspective map around the outer cone. The receiver uses the same comparison filter and a normal offset that scales with distance, as Bevy does. The projection reserves a border for bias and filter taps. It limits the normal offset so at least half of each slot covers the lit cone. On wide cones, the normal offset cannot move the receiver behind the light. Full draws up to eight emitting spot lights with shadows. Standard draws up to four. The renderer selects the nearest lights within the requested limit. The slots follow the reserved point light faces and cannot overlap them.
+
+The spot light has `shadows` (false), `shadow_depth_bias` (0.02) and `shadow_normal_bias` (1.8). These fields can change with a script or RPC. Basic keeps spot light illumination without shadows.
+
+See [ADR 0014](adr/0014-one-shadow-atlas.md) for the atlas layout.
+
+A mesh casts and receives shadows by default. The `NotShadowCaster` marker removes a mesh from the atlas depth pass. `NotShadowReceiver` lets the surface keep its full direct light. In a scene file, set `not_shadow_caster` or `not_shadow_receiver` to `true` on the entity. See [Scripting](SCRIPTING.md#mesh-shadow-markers) for live changes from a game.
+
 ## Graphics Settings
 
 The `GraphicsSettings` resource sets the requested render effect quality. The renderer receives it in `FrameDesc`. The defaults are:
@@ -387,16 +426,25 @@ max_shadowed_spot_lights = 0
 ambient_occlusion = "high"
 ```
 
-- `msaa`: 1 or 4 samples.
+- `msaa`: 1 or 4 samples. Full and Standard use four samples by default when the colour and depth formats permit them.
+- `fxaa`: true turns on the FXAA filter. The default is false. Full and Standard also turn it on if four samples are not available.
 - `shadow_quality`: `off`, `low` or `high`.
 - `shadow_atlas_size` and the two light limits: the atlas accepts 0 or a power of two from 256 to 4096 pixels. Each light limit accepts 0 through 8. Zero selects the default for the rendering level. The rendering level can limit both requests further.
-- `ambient_occlusion`: `off`, `low`, `medium`, `high` or `ultra`.
+- `ambient_occlusion`: `off`, `low`, `medium`, `high` (default) or `ultra`. Full only.
 
 The game sets its defaults in `phi.toml`. The desktop player can override each value in the `[graphics]` table of the same player settings file as the display settings. A bad value in the player settings file stops the game and gives the path of the file. A browser reads only the graphics settings in `phi.toml`, not the player file or RPC. The RPC methods do not write to either file.
 
-Use `phi rpc graphics` to read the values of a running game, or `phi rpc set-graphics '{"fxaa":true}'` to change one. The corresponding RPC methods are `render.graphics` and `render.set_graphics`. An invalid update leaves all settings unchanged.
+Use `phi rpc graphics` to read the settings of a running game. Use `phi rpc set-graphics '{"shadow_quality":"low"}'` to change the shadow quality. The corresponding RPC methods are `render.graphics` and `render.set_graphics`. An invalid update leaves all settings unchanged.
 
-No render effect uses the new settings yet. Full, Standard and Basic draw as before.
+Both GPU levels use multisampled colour and depth targets when four samples are available. The last scene pass resolves to a single-sample texture with the hardware resolve, as in Bevy. Standard keeps its 8-bit colour target. The interface and text draw after the resolve.
+
+FXAA uses Bevy's FXAA 3.11 shader with the high edge thresholds. It draws the tonemapped scene into the output before the interface. If it is off, it makes no extra render pass.
+
+Full screen-space ambient occlusion uses Bevy's visibility bitmask technique (XeGTAO). A single-sample depth and normal prepass supplies a five-mip depth compute pass, an AO compute pass and a 3x3 edge-preserving denoise. The main scene keeps its requested MSAA. Low, Medium, High and Ultra use 1, 2, 3 and 9 slices respectively. Low and Medium use two samples on each side per slice; High and Ultra use three. The visibility term affects only indirect light. Off makes no prepass or compute dispatch. Full disables the effect if the device has fewer than five storage textures per shader stage. Standard and Basic never run the compute passes.
+
+The graphics RPC results include `ambient_occlusion_available` and `effective_ambient_occlusion`, in addition to `msaa4_available`, `effective_msaa` and `effective_fxaa`. `effective_msaa` is 1 if the adapter cannot use four samples. `effective_fxaa` is true if FXAA is active. These values are null before a renderer starts. Basic always uses one sample and no FXAA. The requested `msaa` value does not change when the renderer uses one sample.
+
+On Full and Standard, changes to `msaa`, `fxaa`, `shadow_quality`, `shadow_atlas_size`, `max_shadowed_point_lights` and `max_shadowed_spot_lights` take effect on the next frame. On an AO-capable Full renderer, changes to `ambient_occlusion` also take effect on the next frame. Basic draws without shadows.
 
 ## High-Density Displays
 

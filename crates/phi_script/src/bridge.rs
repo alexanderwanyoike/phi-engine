@@ -6,9 +6,9 @@ use phi_core::{
 };
 use phi_input::InputSnapshot;
 use phi_scene::{
-    apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D, Material3D, Mesh3D,
-    MeshShape3D, PointLight, PostProcessPatch, SceneCommand, SceneLibrary, ScriptComponents,
-    Shape2D, SpotLight, Sprite2D,
+    apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D, EnvironmentPatch,
+    Material3D, Mesh3D, MeshShape3D, PointLight, PostProcessPatch, SceneCommand, SceneLibrary,
+    ScriptComponents, ShadowMarkerPatch, Shape2D, SpotLight, Sprite2D,
 };
 use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
 use serde::{Deserialize, Serialize};
@@ -70,49 +70,12 @@ pub struct WirePointLight {
     pub color: [f32; 4],
     pub intensity: f32,
     pub radius: f32,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct WireSpotLight {
-    pub color: [f32; 4],
-    pub intensity: f32,
-    pub range: f32,
-    pub inner_angle: f32,
-    pub outer_angle: f32,
     pub shadows: bool,
+    pub shadow_depth_bias: f32,
+    pub shadow_normal_bias: f32,
 }
 
-impl From<&SpotLight> for WireSpotLight {
-    fn from(light: &SpotLight) -> Self {
-        let light = light.normalized();
-        Self {
-            color: light.color.to_array(),
-            intensity: light.intensity,
-            range: light.range,
-            inner_angle: light.inner_angle,
-            outer_angle: light.outer_angle,
-            shadows: light.shadows,
-        }
-    }
-}
-
-impl From<WireSpotLight> for SpotLight {
-    fn from(light: WireSpotLight) -> Self {
-        Self {
-            color: Color::rgba(
-                light.color[0],
-                light.color[1],
-                light.color[2],
-                light.color[3],
-            ),
-            intensity: light.intensity,
-            range: light.range,
-            inner_angle: light.inner_angle,
-            outer_angle: light.outer_angle,
-            shadows: light.shadows,
-        }
-    }
-}
+pub type WireSpotLight = SpotLight<[f32; 4]>;
 
 #[derive(Debug, Serialize)]
 pub struct WireScriptAttachment<'a> {
@@ -205,6 +168,10 @@ pub enum RuntimeCommand {
     Despawn {
         id: i64,
     },
+    SetShadowMarkers {
+        id: i64,
+        patch: ShadowMarkerPatch,
+    },
     #[serde(rename = "set_camera_2d")]
     SetCamera2d {
         x: f32,
@@ -226,6 +193,9 @@ pub enum RuntimeCommand {
         saturation: Option<f32>,
         #[serde(default)]
         exposure: Option<f32>,
+    },
+    SetEnvironment {
+        patch: EnvironmentPatch,
     },
     PlaySound {
         sound: String,
@@ -321,6 +291,9 @@ pub fn serialize_world_entities<'a>(
                 color: p.color.to_array(),
                 intensity: p.intensity,
                 radius: p.radius,
+                shadows: p.shadows,
+                shadow_depth_bias: p.shadow_depth_bias,
+                shadow_normal_bias: p.shadow_normal_bias,
             });
         let scripts = world
             .get_component::<ScriptComponents>(entity)
@@ -345,7 +318,7 @@ pub fn serialize_world_entities<'a>(
             point_light,
             spot_light: world
                 .get_component::<SpotLight>(entity)
-                .map(WireSpotLight::from),
+                .map(|light| light.normalized().map_color(|color| color.to_array())),
             scripts,
         });
     }
@@ -441,6 +414,21 @@ pub fn apply_runtime_commands(
                     despawn_tree(world, entity);
                 }
             }
+            RuntimeCommand::SetShadowMarkers { id, patch } => {
+                let Some(entity) = js_to_world.get(&id) else {
+                    errors.push(CommandError::MissingShadowMarkerEntity(id));
+                    continue;
+                };
+                let command = SceneCommand::SetShadowMarkers {
+                    id: entity.to_u64(),
+                    patch,
+                };
+                errors.extend(
+                    apply_scene_command(world, command)
+                        .err()
+                        .map(CommandError::from),
+                );
+            }
             RuntimeCommand::SetCamera2d { x, y, half_height } => {
                 let cam = world.resource_or_default::<Camera2D>();
                 cam.position = Vec2::new(x, y);
@@ -473,6 +461,13 @@ pub fn apply_runtime_commands(
                         exposure,
                         ..Default::default()
                     }),
+                );
+            }
+            RuntimeCommand::SetEnvironment { patch } => {
+                errors.extend(
+                    apply_scene_command(world, SceneCommand::SetEnvironment(patch))
+                        .err()
+                        .map(CommandError::from),
                 );
             }
             RuntimeCommand::PlaySound { sound } => {
@@ -520,7 +515,12 @@ pub fn apply_runtime_commands(
 
 fn apply_spot_light(world: &mut World, entity: Entity, light: Option<WireSpotLight>) {
     if let Some(light) = light {
-        world.insert_component(entity, SpotLight::from(light).normalized());
+        world.insert_component(
+            entity,
+            light
+                .map_color(|[r, g, b, a]| Color::rgba(r, g, b, a))
+                .normalized(),
+        );
     }
 }
 
@@ -593,6 +593,9 @@ fn apply_entity_components(
                 color: Color::rgba(p.color[0], p.color[1], p.color[2], p.color[3]),
                 intensity: p.intensity,
                 radius: p.radius,
+                shadows: p.shadows,
+                shadow_depth_bias: p.shadow_depth_bias,
+                shadow_normal_bias: p.shadow_normal_bias,
             },
         );
     }

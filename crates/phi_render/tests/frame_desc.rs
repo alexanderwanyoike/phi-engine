@@ -34,6 +34,9 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
         direction: Vec3::new(0.0, -1.0, 0.0),
         color: Color::rgb(1.0, 0.9, 0.8),
         intensity: 3.5,
+        shadows: true,
+        shadow_depth_bias: 0.1,
+        shadow_normal_bias: 2.0,
     };
     let environment = Environment {
         sky_zenith: Color::rgb(0.0, 0.1, 0.4),
@@ -43,6 +46,8 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
         ground_ambient: Color::rgb(0.05, 0.04, 0.03),
         fog_color: Color::rgba(0.4, 0.5, 0.6, 0.7),
         fog_density: 0.03,
+        sky_light_intensity: 1.5,
+        sky_light_rotation: 0.2,
     };
     let post = PostProcessSettings {
         exposure: 1.4,
@@ -88,6 +93,9 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
             direction: sun.direction,
             color: sun.color,
             intensity: sun.intensity,
+            shadows: sun.shadows,
+            shadow_depth_bias: sun.shadow_depth_bias,
+            shadow_normal_bias: sun.shadow_normal_bias,
         }
     );
     assert_eq!(frame.post, post);
@@ -229,6 +237,8 @@ fn the_frame_has_the_visible_meshes_with_a_position() {
             shape: MeshShape3D::Cylinder,
             transform: transform.matrix(),
             material: mesh.material,
+            not_shadow_caster: false,
+            not_shadow_receiver: false,
         }]
     );
 }
@@ -252,6 +262,9 @@ fn the_frame_has_the_point_lights_with_a_position() {
             color: light.color,
             intensity: light.intensity,
             radius: light.radius,
+            shadows: false,
+            shadow_depth_bias: 0.08,
+            shadow_normal_bias: 0.6,
         }]
     );
 }
@@ -321,6 +334,8 @@ fn a_spot_cone_points_along_the_rotated_local_negative_z_axis() {
             inner_angle: 0.25,
             outer_angle: 0.5,
             shadows: false,
+            shadow_depth_bias: 0.02,
+            shadow_normal_bias: 1.8,
         },
     );
     let frame = FrameDesc::extract(&world);

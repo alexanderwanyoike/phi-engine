@@ -1,4 +1,6 @@
 import super::scene_color::scene_color;
+import super::ibl_sampling::ibl_light;
+import super::shadow_sampling::{point_visibility, spot_visibility, sun_visibility};
 
 struct LocalLightGpu {
     pos_range: vec4<f32>,
@@ -16,6 +18,7 @@ struct Scene3DUniform {
     ground_ambient: vec4<f32>,
     fog_color: vec4<f32>,
     fog_params: vec4<f32>, // x: density
+    sky_light: vec4<f32>, // intensity, sin, cos, last mip
 };
 
 @group(0) @binding(0)
@@ -23,6 +26,10 @@ var<uniform> scene: Scene3DUniform;
 
 @group(0) @binding(1)
 var<uniform> lights: array<LocalLightGpu, 256>;
+
+@if(full_level)
+@group(3) @binding(0)
+var ao_visibility: texture_2d<f32>;
 
 struct VertexIn {
     @location(0) position: vec3<f32>,
@@ -36,7 +43,7 @@ struct InstanceIn {
     @location(5) model_3: vec4<f32>,
     @location(6) albedo: vec4<f32>,
     @location(7) emissive_str: vec4<f32>,  // rgb, emissive_strength
-    @location(8) pbr_params: vec4<f32>,    // metallic, roughness, pad, pad
+    @location(8) pbr_params: vec4<f32>,    // metallic, roughness, skip shadows, pad
     @location(9) light_indices: vec4<u32>, // four 8-bit point light indices in each word
     @location(10) light_count: u32,
 };
@@ -47,7 +54,7 @@ struct VertexOut {
     @location(1) world_normal: vec3<f32>,
     @location(2) albedo: vec3<f32>,
     @location(3) emissive: vec3<f32>,
-    @location(4) pbr: vec2<f32>, // metallic, roughness
+    @location(4) pbr: vec3<f32>, // metallic, roughness, skip shadows
     // The GLSL back end of naga cannot use the first vertex, and all vertices of an instance
     // have the same light list, so any vertex is correct.
     @location(5) @interpolate(flat, either) light_indices: vec4<u32>,
@@ -82,7 +89,7 @@ fn vs_main(v: VertexIn, inst: InstanceIn) -> VertexOut {
     out.world_normal = normalize(n_mat * v.normal);
     out.albedo = inst.albedo.rgb;
     out.emissive = inst.emissive_str.rgb * inst.emissive_str.w;
-    out.pbr = inst.pbr_params.xy;
+    out.pbr = inst.pbr_params.xyz;
     out.light_indices = inst.light_indices;
     out.light_count = inst.light_count;
     return out;
@@ -181,7 +188,11 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     // 1. Directional Sunlight
     let sun_l = normalize(-scene.sun_dir_intensity.xyz);
     let sun_radiance = scene.sun_color.rgb * scene.sun_dir_intensity.w;
-    var lo = eval_pbr_light(n, v, sun_l, sun_radiance, in.albedo, metallic, roughness, f0);
+    var sun_shadow = 1.0;
+    if in.pbr.z < 0.5 {
+        sun_shadow = sun_visibility(in.world_pos, n, sun_l);
+    }
+    var lo = sun_shadow * eval_pbr_light(n, v, sun_l, sun_radiance, in.albedo, metallic, roughness, f0);
 
     // 2. Point and spot lights. The light list design comes from Godot Engine 4.4-stable (MIT). See
     // THIRD_PARTY.md. As in Godot, the loop has a fixed bound and stops at the light count.
@@ -213,7 +224,15 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
                 }
             }
             let radiance = pl.color_intensity.rgb * pl.color_intensity.w * attenuation * spot_attenuation;
-            lo += eval_pbr_light(n, v, l, radiance, in.albedo, metallic, roughness, f0);
+            var visibility = 1.0;
+            if in.pbr.z < 0.5 {
+                if pl.spot_direction.w > 0.0 {
+                    visibility = spot_visibility(index, in.world_pos, n, pl.pos_range.xyz, pl.spot_direction.xyz);
+                } else {
+                    visibility = point_visibility(index, in.world_pos, n, pl.pos_range.xyz);
+                }
+            }
+            lo += visibility * eval_pbr_light(n, v, l, radiance, in.albedo, metallic, roughness, f0);
         }
     }
 
@@ -228,7 +247,17 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     let fresnel_env = F_Schlick_vec(f0, 1.0, clamp(dot(n, v), 0.0, 1.0));
     let ambient_spec = env_spec * fresnel_env * (1.0 - roughness * 0.85);
 
-    var color = ambient_diffuse + ambient_spec + lo + in.emissive;
+    let sky_light = ibl_light(n, v, in.albedo, f0, metallic, roughness, scene.sky_light);
+    @if(full_level)
+    var indirect_visibility = 1.0;
+    @if(full_level)
+    if any(textureDimensions(ao_visibility) > vec2<u32>(1u)) {
+        indirect_visibility = textureLoad(ao_visibility, vec2<i32>(in.clip_pos.xy), 0).r;
+    }
+    @if(full_level)
+    var color = (ambient_diffuse + ambient_spec + sky_light) * indirect_visibility + lo + in.emissive;
+    @if(!full_level)
+    var color = ambient_diffuse + ambient_spec + sky_light + lo + in.emissive;
 
     // Exponential distance fog, as the DistanceFog of Bevy (MIT or Apache 2.0). See Environment.
     let cam_dist = length(scene.camera_pos.xyz - in.world_pos);
@@ -236,4 +265,10 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     color = mix(color, scene.fog_color.rgb, clamp(fog_t * scene.fog_color.a, 0.0, 1.0));
 
     return scene_color(max(color, vec3<f32>(0.0)), 1.0, in.clip_pos.xy);
+}
+
+@if(full_level)
+@fragment
+fn fs_ao_prepass(in: VertexOut) -> @location(0) vec4<f32> {
+    return vec4<f32>(normalize(in.world_normal) * 0.5 + 0.5, 1.0);
 }

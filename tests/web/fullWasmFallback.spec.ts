@@ -35,37 +35,52 @@ test.use({
   },
 });
 
-const permitFullProbe = (page: Page, permitSoftwareStartup = true): Promise<void> =>
-  page.evaluate(async (permitSoftware) => {
-    interface AdapterOptions {
-      powerPreference: 'high-performance';
-    }
-    interface Adapter {
-      info: { isFallbackAdapter: boolean };
-    }
-    const { gpu } = navigator as Navigator & {
-      gpu?: { requestAdapter(options: AdapterOptions): Promise<Adapter | null> };
-    };
-    if (!gpu) throw new Error('Chromium must provide WebGPU for this test.');
-    const request = gpu.requestAdapter.bind(gpu);
-    const software = await request({ powerPreference: 'high-performance' });
-    if (!software?.info.isFallbackAdapter) {
-      throw new Error('Chromium must provide a SwiftShader fallback adapter for this test.');
-    }
-    if (permitSoftware) {
-      const infoPrototype = Object.getPrototypeOf(software.info) as object;
-      // Exercise the engine with SwiftShader while simulating a hardware adapter report.
-      Object.defineProperty(infoPrototype, 'isFallbackAdapter', { value: false });
-    }
-    let isLoaderProbe = true;
-    Object.defineProperty(gpu, 'requestAdapter', {
-      value: (options: AdapterOptions) => {
-        if (!isLoaderProbe) return request(options);
-        isLoaderProbe = false;
-        return Promise.resolve({ info: { isFallbackAdapter: false } });
-      },
-    });
-  }, permitSoftwareStartup);
+const permitFullProbe = (
+  page: Page,
+  permitSoftwareStartup = true,
+  storageTextureLimit?: number,
+): Promise<void> =>
+  page.evaluate(
+    async ({ permitSoftware, storageLimit }) => {
+      interface AdapterOptions {
+        powerPreference: 'high-performance';
+      }
+      interface Adapter {
+        info: { isFallbackAdapter: boolean };
+        limits: { maxStorageTexturesPerShaderStage: number };
+      }
+      const { gpu } = navigator as Navigator & {
+        gpu?: { requestAdapter(options: AdapterOptions): Promise<Adapter | null> };
+      };
+      if (!gpu) throw new Error('Chromium must provide WebGPU for this test.');
+      const request = gpu.requestAdapter.bind(gpu);
+      const software = await request({ powerPreference: 'high-performance' });
+      if (!software?.info.isFallbackAdapter) {
+        throw new Error('Chromium must provide a SwiftShader fallback adapter for this test.');
+      }
+      if (permitSoftware) {
+        const infoPrototype = Object.getPrototypeOf(software.info) as object;
+        // Exercise the engine with SwiftShader while simulating a hardware adapter report.
+        Object.defineProperty(infoPrototype, 'isFallbackAdapter', { value: false });
+      }
+      if (storageLimit !== undefined) {
+        Object.defineProperty(
+          Object.getPrototypeOf(software.limits) as object,
+          'maxStorageTexturesPerShaderStage',
+          { value: storageLimit },
+        );
+      }
+      let isLoaderProbe = true;
+      Object.defineProperty(gpu, 'requestAdapter', {
+        value: (options: AdapterOptions) => {
+          if (!isLoaderProbe) return request(options);
+          isLoaderProbe = false;
+          return Promise.resolve({ info: { isFallbackAdapter: false } });
+        },
+      });
+    },
+    { permitSoftware: permitSoftwareStartup, storageLimit: storageTextureLimit },
+  );
 
 test('the saved Linux setting starts the packaged Full engine', async ({ page }) => {
   await page.addInitScript(() => {
@@ -82,6 +97,30 @@ test('the saved Linux setting starts the packaged Full engine', async ({ page })
   await permitFullProbe(page);
   await page.getByRole('button', { name: 'Play' }).click();
 
+  const canvas = page.locator('canvas');
+  await expect(canvas).toBeFocused({ timeout: 30_000 });
+  expect(
+    await canvas.evaluate((element: HTMLCanvasElement) => {
+      const getContext = Reflect.get(element, 'getContext') as (
+        this: HTMLCanvasElement,
+        kind: string,
+      ) => unknown;
+      return getContext.call(element, 'webgpu') !== null;
+    }),
+  ).toBe(true);
+  await expect(page.getByRole('alert')).toBeHidden();
+  expect(wasm).toEqual(['/build/full/phi_web_bg.wasm']);
+});
+
+test('Full starts with a four-storage-texture WebGPU adapter', async ({ page }) => {
+  const wasm: string[] = [];
+  page.on('response', (response) => {
+    const { pathname } = new URL(response.url());
+    if (pathname.endsWith('.wasm') && response.ok()) wasm.push(pathname);
+  });
+  await page.goto('/build/index.html?level=full');
+  await permitFullProbe(page, true, 4);
+  await page.getByRole('button', { name: 'Play' }).click();
   const canvas = page.locator('canvas');
   await expect(canvas).toBeFocused({ timeout: 30_000 });
   expect(

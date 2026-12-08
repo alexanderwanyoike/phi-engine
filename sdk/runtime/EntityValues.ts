@@ -84,6 +84,9 @@ export class EntityValues {
     this.readColor(p.color);
     this.read(p.intensity);
     this.read(p.radius);
+    this.read(p.shadows);
+    this.read(p.shadowDepthBias);
+    this.read(p.shadowNormalBias);
   }
 
   private readSpotLight({ spotLight: s }: Entity): void {
@@ -95,6 +98,8 @@ export class EntityValues {
     this.read(s.innerAngle);
     this.read(s.outerAngle);
     this.read(s.shadows);
+    this.read(s.shadowDepthBias);
+    this.read(s.shadowNormalBias);
   }
 
   private readColor({ r, g, b, a }: Color): void {

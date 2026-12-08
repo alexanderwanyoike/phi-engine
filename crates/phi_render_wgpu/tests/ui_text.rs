@@ -274,3 +274,40 @@ fn text_with_no_fonts_is_a_text_error_of_the_renderer() {
         text_error(&renderer)
     );
 }
+
+#[test]
+fn text_keeps_the_same_pixels_at_both_sample_counts() {
+    use phi_render::{GraphicsSettings, Msaa, RenderLevel};
+
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut app = text_app(320, 180, &TOKENS);
+        let mut renderer = HeadlessRenderer::new_with_level(320, 180, Some(level)).unwrap();
+        app.world.insert_resource(GraphicsSettings {
+            msaa: Msaa::Off,
+            ..Default::default()
+        });
+        let plain = draw(&mut renderer, &mut app);
+        app.world.resource_or_default::<GraphicsSettings>().msaa = Msaa::X4;
+        let smooth = draw(&mut renderer, &mut app);
+        assert_eq!(plain, smooth, "{level:?} text");
+    }
+}
+
+#[test]
+fn text_keeps_the_same_pixels_with_fxaa_on_and_off() {
+    use phi_render::{GraphicsSettings, Msaa, RenderLevel};
+
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut app = text_app(320, 180, &TOKENS);
+        let mut renderer = HeadlessRenderer::new_with_level(320, 180, Some(level)).unwrap();
+        app.world.insert_resource(GraphicsSettings {
+            msaa: Msaa::Off,
+            fxaa: false,
+            ..Default::default()
+        });
+        let plain = draw(&mut renderer, &mut app);
+        app.world.resource_or_default::<GraphicsSettings>().fxaa = true;
+        let smooth = draw(&mut renderer, &mut app);
+        assert_eq!(plain, smooth, "{level:?} text");
+    }
+}

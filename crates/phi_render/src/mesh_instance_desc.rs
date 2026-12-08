@@ -8,4 +8,6 @@ pub struct MeshInstanceDesc {
     /// From the space of the mesh to the world.
     pub transform: Mat4,
     pub material: Material3D,
+    pub not_shadow_caster: bool,
+    pub not_shadow_receiver: bool,
 }

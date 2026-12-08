@@ -2,18 +2,33 @@ use std::path::PathBuf;
 
 use image::RgbaImage;
 use phi_core::{Color, Transform2D, Transform3D, Vec3, World};
-use phi_render::{FrameDesc, RenderLevel};
+use phi_render::{FrameDesc, Msaa, RenderLevel};
 use phi_render_cpu::CpuRenderer;
 use phi_scene::{
     Camera2D, Camera3D, DirectionalLight, Environment, Material3D, Mesh3D, MeshShape3D, PointLight,
-    PostProcessSettings, Shape2D, Sprite2D,
+    PostProcessSettings, SceneDocument, Shape2D, Sprite2D,
 };
 
 use super::HeadlessRenderer;
 use crate::gpu::HeadlessGpu;
 
+#[path = "../tests/support/cascade_scene.rs"]
+mod cascade_scene;
+#[path = "../tests/support/marker_scene.rs"]
+mod marker_scene;
+#[path = "../tests/support/msaa_scene.rs"]
+mod msaa_scene;
+#[path = "../tests/support/point_shadow_scene.rs"]
+mod point_shadow_scene;
 #[path = "../tests/support/spot_scene.rs"]
 mod spot_scene;
+#[path = "../tests/support/spot_shadow_scene.rs"]
+mod spot_shadow_scene;
+
+#[path = "ao_screenshots.rs"]
+mod ao_screenshots;
+#[path = "sky_screenshots.rs"]
+mod sky_screenshots;
 
 const WIDTH: u32 = 256;
 const HEIGHT: u32 = 144;
@@ -45,11 +60,26 @@ fn full_and_standard_match_reference_images() {
         let mut renderer = HeadlessRenderer::new_with_adapter(WIDTH, HEIGHT, Some(level), &gpu)
             .expect("headless GPU renderer");
         assert_eq!(renderer.caps().level, level);
-        for (scene, frame) in scenes() {
+        for (scene, mut frame) in scenes() {
+            let supported = renderer.caps().msaa4_available;
+            let fallback_name = match scene {
+                "msaa-1" | "msaa-4" | "fxaa" => "fxaa".to_owned(),
+                _ => format!("{scene}-fxaa"),
+            };
             let pixels = renderer
                 .render_to_rgba8(&frame, None)
                 .expect("draw GPU frame");
-            compare(name, scene, pixels, &mut failures);
+            let expected = if supported { scene } else { &fallback_name };
+            compare(name, expected, pixels, &mut failures);
+
+            if supported && fallback_name != "fxaa" {
+                frame.graphics.msaa = Msaa::Off;
+                frame.graphics.fxaa = true;
+                let pixels = renderer
+                    .render_to_rgba8(&frame, None)
+                    .expect("draw FXAA frame");
+                compare(name, &fallback_name, pixels, &mut failures);
+            }
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
@@ -68,7 +98,7 @@ fn screenshot_gpu() -> Option<HeadlessGpu> {
             .expect("Windows screenshot tests need the DX12 WARP adapter");
         assert_eq!(adapter.get_info().device_type, wgpu::DeviceType::Cpu);
         assert_eq!(adapter.get_info().backend, wgpu::Backend::Dx12);
-        HeadlessGpu { instance, adapter }
+        HeadlessGpu::new(instance, adapter)
     } else {
         let primary = if cfg!(target_os = "macos") {
             wgpu::Backends::METAL
@@ -207,12 +237,41 @@ fn a_small_color_change_across_the_frame_fails_the_comparison() {
     );
 }
 
-fn scenes() -> [(&'static str, FrameDesc); 3] {
-    [
+fn scenes() -> Vec<(&'static str, FrameDesc)> {
+    let mut world = World::new();
+    let sun_scene: SceneDocument =
+        serde_json::from_str(include_str!("../tests/fixtures/sun-shadow.scn"))
+            .expect("load the sun shadow scene");
+    phi_scene::load_scene_into_world(&mut world, &sun_scene);
+    let mut previous = [
         ("2d", sprite_scene()),
         ("3d", mesh_scene()),
         ("spot", spot_scene::frame(6.0)),
-    ]
+        ("sun-shadow", FrameDesc::extract(&world)),
+        ("sun-cascades", cascade_scene::frame()),
+        ("shadow-markers", marker_scene::frame(true, true)),
+        ("point-shadow", point_shadow_scene::frame(true)),
+        ("spot-shadow", spot_shadow_scene::frame(true)),
+    ];
+    for (_, frame) in &mut previous {
+        frame.graphics.msaa = Msaa::Off;
+    }
+    previous
+        .into_iter()
+        .chain([
+            ("msaa-1", msaa_scene::frame(Msaa::Off)),
+            ("msaa-4", msaa_scene::frame(Msaa::X4)),
+            ("fxaa", {
+                let mut frame = msaa_scene::frame(Msaa::Off);
+                frame.graphics.fxaa = true;
+                frame
+            }),
+        ])
+        .map(|(name, mut frame)| {
+            frame.graphics.ambient_occlusion = phi_render::AmbientOcclusion::Off;
+            (name, frame)
+        })
+        .collect()
 }
 
 fn sprite_scene() -> FrameDesc {
@@ -277,9 +336,14 @@ fn the_sun_lights_rough_and_smooth_materials_at_both_gpu_levels() {
     let Some(gpu) = screenshot_gpu() else {
         return;
     };
-    let frame = material_row();
+    let mut frame = material_row();
+    frame.graphics.ambient_occlusion = phi_render::AmbientOcclusion::Off;
+    frame.graphics.msaa = Msaa::Off;
     let mut failures = Vec::new();
     let mut images = Vec::new();
+    let mut fallback_images = Vec::new();
+    let mut fallback = frame.clone();
+    fallback.graphics.fxaa = true;
     for (name, level) in [
         ("full", RenderLevel::Full),
         ("standard", RenderLevel::Standard),
@@ -301,13 +365,30 @@ fn the_sun_lights_rough_and_smooth_materials_at_both_gpu_levels() {
                 "{name}: smooth metal highlight is too dim ({peak})"
             ));
         }
-        compare(name, "materials", pixels, &mut failures);
-        images.push(image);
+        let fallback_pixels = if renderer.caps().msaa4_available {
+            compare(name, "materials", pixels, &mut failures);
+            images.push(image);
+            renderer
+                .render_to_rgba8(&fallback, None)
+                .expect("draw materials with FXAA")
+        } else {
+            pixels
+        };
+        fallback_images.push(RgbaImage::from_raw(WIDTH, HEIGHT, fallback_pixels.clone()).unwrap());
+        compare(name, "materials-fxaa", fallback_pixels, &mut failures);
+    }
+    if let [full, standard] = images.as_slice() {
+        compare_images(
+            "Full and Standard material row",
+            full,
+            standard,
+            &mut failures,
+        );
     }
     compare_images(
-        "Full and Standard material row",
-        &images[0],
-        &images[1],
+        "Full and Standard FXAA material row",
+        &fallback_images[0],
+        &fallback_images[1],
         &mut failures,
     );
     assert!(failures.is_empty(), "{}", failures.join("\n"));
@@ -325,6 +406,7 @@ fn material_row() -> FrameDesc {
         direction: -Vec3::Z,
         color: Color::WHITE,
         intensity: 0.35,
+        ..Default::default()
     });
     world.insert_resource(Environment {
         sky_ambient: Color::BLACK,
@@ -376,6 +458,7 @@ fn bright_smooth_metal_stays_bright_with_or_without_bloom() {
         direction: -Vec3::Z,
         color: Color::WHITE,
         intensity: 100.0,
+        ..Default::default()
     });
     world.insert_resource(Environment {
         sky_ambient: Color::BLACK,

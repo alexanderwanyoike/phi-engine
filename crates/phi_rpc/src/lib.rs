@@ -9,6 +9,7 @@ mod client;
 mod data_folder;
 mod dispatch;
 mod game_lock;
+mod graphics_status;
 mod line_reader;
 mod project_folder;
 mod protocol;

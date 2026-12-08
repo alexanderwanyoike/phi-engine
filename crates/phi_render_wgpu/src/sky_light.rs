@@ -1,0 +1,425 @@
+use bytemuck::{Pod, Zeroable};
+use phi_core::{Color, Vec3};
+use phi_render::RenderLevel;
+use phi_scene::Environment;
+use wgpu::util::DeviceExt;
+
+mod cube;
+use cube::{last_mip, roughness_for_mip, CubeFace, CubeMap, FaceTarget};
+
+const SAMPLES: u32 = 64;
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct FaceUniform {
+    direction: [f32; 4],
+    right: [f32; 4],
+    down: [f32; 4],
+    roughness: f32,
+    samples: u32,
+    padding: [u32; 2],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct SkyUniform {
+    zenith: [f32; 4],
+    horizon: [f32; 4],
+    glow: [f32; 4],
+    scale: [f32; 4],
+}
+
+#[derive(Clone, Copy, PartialEq)]
+struct SkyKey {
+    zenith: Color,
+    horizon: Color,
+    glow: Color,
+}
+
+impl From<&Environment> for SkyKey {
+    fn from(env: &Environment) -> Self {
+        Self {
+            zenith: env.sky_zenith,
+            horizon: env.sky_horizon,
+            glow: env.sky_horizon_glow,
+        }
+    }
+}
+
+impl SkyKey {
+    fn scale(self) -> f32 {
+        let max = |color: Color| color.r.max(color.g).max(color.b).max(0.0);
+        (max(self.zenith).max(max(self.horizon)) + max(self.glow)).max(1.0)
+    }
+}
+
+struct FilterPipelines {
+    sky: wgpu::RenderPipeline,
+    diffuse: wgpu::RenderPipeline,
+    specular: wgpu::RenderPipeline,
+}
+
+struct SkyMaps {
+    source: CubeMap,
+    diffuse: CubeMap,
+    specular: CubeMap,
+    source_faces: Vec<FaceTarget>,
+    diffuse_faces: Vec<FaceTarget>,
+    specular_faces: Vec<FaceTarget>,
+}
+
+pub(crate) struct SkyLight {
+    maps: SkyMaps,
+    filters: FilterPipelines,
+    sampler: wgpu::Sampler,
+    sky_uniform: wgpu::Buffer,
+    sky_group: wgpu::BindGroup,
+    source_group: wgpu::BindGroup,
+    key: Option<SkyKey>,
+    last_mip: u32,
+    dirty: bool,
+    #[cfg(test)]
+    generations: u32,
+}
+
+impl SkyLight {
+    pub(crate) fn new(device: &wgpu::Device, level: RenderLevel, shader_source: &str) -> Self {
+        let (size, format) = match level {
+            RenderLevel::Full => (128, wgpu::TextureFormat::Rgba16Float),
+            _ => (64, wgpu::TextureFormat::Rgba8Unorm),
+        };
+        let last_mip = last_mip(size);
+        let face_layout = uniform_layout(device, "phi_sky_face_layout");
+        let sky_layout = uniform_layout(device, "phi_sky_colors_layout");
+        let source_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("phi_sky_source_layout"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: cube_texture_binding(),
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
+        });
+        let source = CubeMap::new(device, size, 1, format);
+        let diffuse = CubeMap::new(device, size, 1, format);
+        let specular = CubeMap::new(device, size, last_mip + 1, format);
+        let maps = SkyMaps {
+            source_faces: targets(device, &face_layout, &source, 1, 0),
+            diffuse_faces: targets(device, &face_layout, &diffuse, 1, 0),
+            specular_faces: targets(device, &face_layout, &specular, last_mip + 1, last_mip),
+            source,
+            diffuse,
+            specular,
+        };
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("phi_sky_cube_sampler"),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
+            address_mode_u: wgpu::AddressMode::ClampToEdge,
+            address_mode_v: wgpu::AddressMode::ClampToEdge,
+            address_mode_w: wgpu::AddressMode::ClampToEdge,
+            ..Default::default()
+        });
+        let source_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("phi_sky_source"),
+            layout: &source_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&maps.source.view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&sampler),
+                },
+            ],
+        });
+        let sky_uniform = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("phi_sky_colors"),
+            size: size_of::<SkyUniform>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let sky_group = uniform_group(device, &sky_layout, &sky_uniform);
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("phi_sky_cube_filter"),
+            source: wgpu::ShaderSource::Wgsl(shader_source.into()),
+        });
+        let sky_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("phi_sky_cube_layout"),
+            bind_group_layouts: &[Some(&face_layout), Some(&sky_layout)],
+            immediate_size: 0,
+        });
+        let filter_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("phi_sky_prefilter_layout"),
+            bind_group_layouts: &[Some(&face_layout), None, Some(&source_layout)],
+            immediate_size: 0,
+        });
+        let filters = FilterPipelines {
+            sky: pipeline(device, &shader, &sky_pipeline_layout, format, "fs_sky"),
+            diffuse: pipeline(device, &shader, &filter_layout, format, "fs_diffuse"),
+            specular: pipeline(device, &shader, &filter_layout, format, "fs_specular"),
+        };
+        Self {
+            maps,
+            filters,
+            sampler,
+            sky_uniform,
+            sky_group,
+            source_group,
+            key: None,
+            last_mip,
+            dirty: false,
+            #[cfg(test)]
+            generations: 0,
+        }
+    }
+
+    pub(crate) fn prepare(&mut self, queue: &wgpu::Queue, environment: &Environment) -> [f32; 4] {
+        let key = SkyKey::from(environment);
+        let scale = key.scale();
+        let intensity = if environment.sky_light_intensity.is_finite() {
+            environment.sky_light_intensity.max(0.0)
+        } else {
+            0.0
+        };
+        if intensity > 0.0 && self.key != Some(key) {
+            self.key = Some(key);
+            self.dirty = true;
+            queue.write_buffer(
+                &self.sky_uniform,
+                0,
+                bytemuck::bytes_of(&SkyUniform {
+                    zenith: key.zenith.to_array(),
+                    horizon: key.horizon.to_array(),
+                    glow: key.glow.to_array(),
+                    scale: [scale, 0.0, 0.0, 0.0],
+                }),
+            );
+        }
+        let rotation = environment.sky_light_rotation;
+        let (sin, cos) = if rotation.is_finite() {
+            rotation.sin_cos()
+        } else {
+            (0.0, 1.0)
+        };
+        [intensity * scale, sin, cos, self.last_mip as f32]
+    }
+
+    pub(crate) fn sample_entries(&self) -> [wgpu::BindGroupEntry<'_>; 3] {
+        [
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: wgpu::BindingResource::TextureView(&self.maps.diffuse.view),
+            },
+            wgpu::BindGroupEntry {
+                binding: 3,
+                resource: wgpu::BindingResource::TextureView(&self.maps.specular.view),
+            },
+            wgpu::BindGroupEntry {
+                binding: 4,
+                resource: wgpu::BindingResource::Sampler(&self.sampler),
+            },
+        ]
+    }
+
+    pub(crate) fn sample_layout_entries() -> [wgpu::BindGroupLayoutEntry; 3] {
+        let texture = cube_texture_binding();
+        [
+            wgpu::BindGroupLayoutEntry {
+                binding: 2,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: texture,
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 3,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: texture,
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 4,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                count: None,
+            },
+        ]
+    }
+
+    pub(crate) fn update(&mut self, encoder: &mut wgpu::CommandEncoder) {
+        if !self.dirty {
+            return;
+        }
+        self.dirty = false;
+        #[cfg(test)]
+        {
+            self.generations += 1;
+        }
+        for target in &self.maps.source_faces {
+            draw_face(encoder, target, &self.filters.sky, 1, &self.sky_group);
+        }
+        for target in &self.maps.diffuse_faces {
+            draw_face(
+                encoder,
+                target,
+                &self.filters.diffuse,
+                2,
+                &self.source_group,
+            );
+        }
+        for target in &self.maps.specular_faces {
+            draw_face(
+                encoder,
+                target,
+                &self.filters.specular,
+                2,
+                &self.source_group,
+            );
+        }
+    }
+}
+
+fn cube_texture_binding() -> wgpu::BindingType {
+    wgpu::BindingType::Texture {
+        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+        view_dimension: wgpu::TextureViewDimension::Cube,
+        multisampled: false,
+    }
+}
+
+fn uniform_layout(device: &wgpu::Device, label: &str) -> wgpu::BindGroupLayout {
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some(label),
+        entries: &[wgpu::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Uniform,
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        }],
+    })
+}
+
+fn uniform_group(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    buffer: &wgpu::Buffer,
+) -> wgpu::BindGroup {
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: None,
+        layout,
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: buffer.as_entire_binding(),
+        }],
+    })
+}
+
+fn targets(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    map: &CubeMap,
+    mip_count: u32,
+    last: u32,
+) -> Vec<FaceTarget> {
+    let mut targets = Vec::new();
+    for mip in 0..mip_count {
+        for index in 0..6 {
+            let face = CubeFace::at(index);
+            let vector = |v: Vec3| v.extend(0.0).to_array();
+            let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("phi_sky_filter_face"),
+                contents: bytemuck::bytes_of(&FaceUniform {
+                    direction: vector(face.direction),
+                    right: vector(face.right),
+                    down: vector(face.down),
+                    roughness: roughness_for_mip(mip, last),
+                    samples: SAMPLES,
+                    padding: [0; 2],
+                }),
+                usage: wgpu::BufferUsages::UNIFORM,
+            });
+            targets.push(FaceTarget {
+                view: map.face_view(index as u32, mip),
+                group: uniform_group(device, layout, &buffer),
+            });
+        }
+    }
+    targets
+}
+
+fn pipeline(
+    device: &wgpu::Device,
+    module: &wgpu::ShaderModule,
+    layout: &wgpu::PipelineLayout,
+    format: wgpu::TextureFormat,
+    entry: &str,
+) -> wgpu::RenderPipeline {
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some(entry),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module,
+            entry_point: Some("vs_main"),
+            buffers: &[],
+            compilation_options: Default::default(),
+        },
+        fragment: Some(wgpu::FragmentState {
+            module,
+            entry_point: Some(entry),
+            targets: &[Some(wgpu::ColorTargetState {
+                format,
+                blend: None,
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+            compilation_options: Default::default(),
+        }),
+        primitive: Default::default(),
+        depth_stencil: None,
+        multisample: Default::default(),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+fn draw_face(
+    encoder: &mut wgpu::CommandEncoder,
+    target: &FaceTarget,
+    pipeline: &wgpu::RenderPipeline,
+    group_index: u32,
+    group: &wgpu::BindGroup,
+) {
+    let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("phi_sky_cube_face"),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view: &target.view,
+            resolve_target: None,
+            depth_slice: None,
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                store: wgpu::StoreOp::Store,
+            },
+        })],
+        ..Default::default()
+    });
+    pass.set_pipeline(pipeline);
+    pass.set_bind_group(0, &target.group, &[]);
+    pass.set_bind_group(group_index, group, &[]);
+    pass.draw(0..3, 0..1);
+}
+
+#[cfg(test)]
+mod cube_tests;

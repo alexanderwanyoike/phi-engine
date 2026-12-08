@@ -131,18 +131,34 @@ export class TitleMenu extends Component {
 - The text scale of the player, the input map and the post-process of `phi.toml` stay. The state of the components goes. The scripts do not load again, so the values of module variables stay.
 - Lampwarden starts at `scenes/title.scn`. Its `TitleMenu` starts the game scene, and the `PauseMenu` and the dawn, win and loss screens of `NightResult` go back to the title.
 
+### Mesh Shadow Markers
+
+Use `Scene.setShadowMarkers` to add or remove a mesh shadow marker during play. `true` adds the marker and `false` removes it. An omitted key keeps its value.
+
+```ts
+import { Component, Scene } from 'phi-engine/scene';
+
+export class LampGlass extends Component {
+  override onStart(): void {
+    Scene.setShadowMarkers(this.entity, { notShadowCaster: true });
+  }
+}
+```
+
+The mesh keeps its normal lighting when it stops casting shadows. To stop it from receiving a sun shadow, set `notShadowReceiver` to `true`.
+
 ## Writing a Component
 
 Import each name from its module of the `phi-engine` package. In this repository, `yarn install` at the root links the package to `sdk/`:
 
 | Module | Exports |
 | :--- | :--- |
-| `phi-engine/scene` | `Component`, `Entity`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and their types, such as `EntityBlueprint`, `SceneAccessor` and `SceneService` |
+| `phi-engine/scene` | `Component`, `Entity`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and their types, such as `EntityBlueprint`, `SceneAccessor`, `SceneService` and `ShadowMarkerPatch` |
 | `phi-engine/math` | `Vector2`, `Vector3`, `Color` |
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input` and the type `InputDevice` |
 | `phi-engine/audio` | `Audio`, `SoundName` |
-| `phi-engine/render` | `Camera`, `PostProcess` |
+| `phi-engine/render` | `Camera`, `Environment`, `PostProcess` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
 
 The package root `phi-engine` exports nothing. ESLint refuses an import of the package root and a relative import of the `sdk/` folder. Each module has its own folder in `sdk/`, with one class in each file. The `exports` map in `sdk/package.json` lists only the `index.ts` file of each module, so the runtime in `sdk/runtime/` and the wire types stay internal.
@@ -445,4 +461,46 @@ export class Lamp extends Component {
 }
 ```
 
-A component can also read and change `this.spotLight`. The `shadows` field defaults to false; shadows arrive in a later card.
+A component can also read and change `this.spotLight`. On Full and Standard, set `shadows` to true to cast shadows. It defaults to false.
+
+```ts
+if (this.spotLight) {
+  this.spotLight.shadows = true;
+  this.spotLight.shadowDepthBias = 0.02;
+  this.spotLight.shadowNormalBias = 1.8;
+}
+```
+
+The bias setters reject non-finite values at the call. The bias fields are also optional in the spot light of a scene spawn.
+
+## Point light shadows
+
+Set the fields on a point light to change its shadow settings during play:
+
+```ts
+if (this.pointLight) {
+  this.pointLight.shadows = true;
+  this.pointLight.shadowDepthBias = 0.08;
+  this.pointLight.shadowNormalBias = 0.6;
+}
+```
+
+The same fields are optional in the point light of a scene spawn. Full and Standard draw the shadows. Basic ignores the shadow settings.
+
+
+### Procedural sky light
+
+```ts
+import { Component, registerComponents } from 'phi-engine/scene';
+import { Environment } from 'phi-engine/render';
+
+class Daylight extends Component {
+  override onStart(): void {
+    Environment.set({ skyLightIntensity: 0.8, skyLightRotation: Math.PI / 6 });
+  }
+}
+
+registerComponents({ Daylight });
+```
+
+A missing field keeps its value. Both values must be finite numbers that fit a Rust `f32`. The intensity controls the sky light contribution on Full and Standard; zero disables it. Rotation tilts the procedural gradient about world X in radians. Basic keeps the ambient light.

@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use phi_core::{Time, Transform2D, Transform3D, Vec3, World};
 use phi_scene::{
-    Camera2D, Camera3D, DirectionalLight, Environment, Mesh3D, PointLight, PostProcessSettings,
-    SpotLight, Sprite2D,
+    Camera2D, Camera3D, DirectionalLight, Environment, Mesh3D, NotShadowCaster, NotShadowReceiver,
+    PointLight, PostProcessSettings, SpotLight, Sprite2D,
 };
 use phi_ui::{UiDrawList, UiFonts, UiLayout, UiViewport};
 
@@ -40,6 +40,9 @@ impl FrameDesc {
                 direction: sun.direction,
                 color: sun.color,
                 intensity: sun.intensity,
+                shadows: sun.shadows,
+                shadow_depth_bias: sun.shadow_depth_bias,
+                shadow_normal_bias: sun.shadow_normal_bias,
             },
             point_lights: point_lights(world),
             spot_lights: spot_lights(world),
@@ -70,6 +73,9 @@ fn point_lights(world: &World) -> Vec<PointLightDesc> {
                 color: light.color,
                 intensity: light.intensity,
                 radius: light.radius,
+                shadows: light.shadows,
+                shadow_depth_bias: light.shadow_depth_bias,
+                shadow_normal_bias: light.shadow_normal_bias,
             })
         })
         .collect()
@@ -89,6 +95,8 @@ fn spot_lights(world: &World) -> Vec<SpotLightDesc> {
                 range: light.range.max(0.0),
                 cone: SpotCone::new(light.inner_angle, light.outer_angle),
                 shadows: light.shadows,
+                shadow_depth_bias: light.shadow_depth_bias,
+                shadow_normal_bias: light.shadow_normal_bias,
             })
         })
         .collect()
@@ -105,6 +113,8 @@ fn meshes(world: &World) -> Vec<MeshInstanceDesc> {
                 shape: mesh.shape,
                 transform: transform.matrix(),
                 material: mesh.material,
+                not_shadow_caster: world.get_component::<NotShadowCaster>(entity).is_some(),
+                not_shadow_receiver: world.get_component::<NotShadowReceiver>(entity).is_some(),
             })
         })
         .collect()

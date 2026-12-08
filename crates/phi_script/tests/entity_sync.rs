@@ -7,13 +7,66 @@ use std::time::{Duration, SystemTime};
 use phi_core::{App, Color, Entity, Tag, Transform2D, Transform3D, Vec2};
 use phi_input::InputPlugin;
 use phi_scene::{
-    set_parent, KeepTransform, Material3D, Mesh3D, MeshShape3D, PointLight, ScenePlugin,
-    ScriptAttachment, ScriptComponents, SpotLight, Sprite2D,
+    set_parent, KeepTransform, Material3D, Mesh3D, MeshShape3D, NotShadowCaster, NotShadowReceiver,
+    PointLight, ScenePlugin, ScriptAttachment, ScriptComponents, SpotLight, Sprite2D,
 };
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
 fn start() -> (App, Entity) {
     start_with("item_counter", "ItemCounter")
+}
+
+#[test]
+fn scripts_add_and_remove_shadow_markers() {
+    let (mut app, entity) = start_with("shadow_markers", "ShadowMarkerExample");
+    app.step_frames(1, 1.0 / 60.0);
+    expect_no_error(&app);
+    assert!(app
+        .world
+        .get_component::<NotShadowReceiver>(entity)
+        .is_some());
+    let casters = app.world.query::<NotShadowCaster>();
+    assert_eq!(casters.len(), 1);
+    assert_ne!(casters[0].0, entity);
+
+    app.step_frames(1, 1.0 / 60.0);
+    expect_no_error(&app);
+    assert!(app
+        .world
+        .get_component::<NotShadowReceiver>(entity)
+        .is_none());
+    assert_eq!(app.world.query::<NotShadowCaster>().len(), 1);
+}
+
+#[test]
+fn scripts_read_and_change_point_light_shadow_settings() {
+    let (mut app, entity) = start_with("point_light_shadows", "PointShadowExample");
+    app.world.insert_component(entity, Transform3D::default());
+    app.world.insert_component(
+        entity,
+        PointLight {
+            shadows: true,
+            ..PointLight::new(Color::WHITE, 12.0, 8.0)
+        },
+    );
+    app.step_frames(1, 1.0 / 60.0);
+    expect_no_error(&app);
+    let lights = app.world.query::<PointLight>();
+    assert_eq!(lights.len(), 2);
+    let current = app.world.get_component::<PointLight>(entity).unwrap();
+    assert_eq!(current.shadow_depth_bias, 0.25);
+    assert_eq!(current.shadow_normal_bias, 0.5);
+    let spawned = lights.iter().find(|(id, _)| *id != entity).unwrap().1;
+    assert!(spawned.shadows);
+    assert_eq!(spawned.shadow_depth_bias, 0.08);
+    app.step_frames(1, 1.0 / 60.0);
+    assert!(
+        !app.world
+            .get_component::<PointLight>(entity)
+            .unwrap()
+            .shadows
+    );
+    expect_no_error(&app);
 }
 
 /// Starts the scripts in a fixture folder, with the component on one entity.
@@ -202,6 +255,8 @@ fn scripts_send_a_change_to_each_field() {
             inner_angle: 0.25,
             outer_angle: 0.5,
             shadows: true,
+            shadow_depth_bias: 0.02,
+            shadow_normal_bias: 1.8,
         },
     );
     app.step_frames(1, 1.0 / 60.0);
@@ -422,6 +477,8 @@ fn scripts_create_and_change_spot_lights() {
             inner_angle: 0.25,
             outer_angle: 0.5,
             shadows: true,
+            shadow_depth_bias: 0.25,
+            shadow_normal_bias: 0.5,
         },
     );
 
@@ -433,6 +490,9 @@ fn scripts_create_and_change_spot_lights() {
             .intensity,
         4.0
     );
+    let updated = app.world.get_component::<SpotLight>(entity).unwrap();
+    assert_eq!(updated.shadow_depth_bias, 0.125);
+    assert_eq!(updated.shadow_normal_bias, 0.75);
     let spawned = app
         .world
         .query::<SpotLight>()
@@ -445,6 +505,8 @@ fn scripts_create_and_change_spot_lights() {
         .expect("the script created a spot light");
     assert_eq!(spawned.1.range, 8.0);
     assert!(!spawned.1.shadows);
+    assert_eq!(spawned.1.shadow_depth_bias, 0.5);
+    assert_eq!(spawned.1.shadow_normal_bias, 0.25);
 }
 
 #[test]
@@ -459,6 +521,8 @@ fn scripts_refuse_invalid_spot_cone_angles() {
             inner_angle: 0.25,
             outer_angle: 0.5,
             shadows: false,
+            shadow_depth_bias: 0.02,
+            shadow_normal_bias: 1.8,
         },
     );
     run(&mut app);
@@ -484,6 +548,8 @@ fn check_script_spot_angles(inner: f32, outer: f32, expected: f64) {
             inner_angle: inner,
             outer_angle: outer,
             shadows: false,
+            shadow_depth_bias: 0.02,
+            shadow_normal_bias: 1.8,
         },
     );
     run(&mut app);

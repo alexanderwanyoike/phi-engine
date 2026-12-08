@@ -7,6 +7,7 @@ import { Transform3D } from '../scene/Transform3D';
 import type { Component, ComponentClass, ComponentConstructor } from '../scene/Component';
 import { Entity } from '../scene/Entity';
 import type { EntityBlueprint, SceneAccessor } from '../scene/SceneAccessor';
+import type { ShadowMarkerPatch } from '../scene/ShadowMarkerPatch';
 import { EntityValues } from './EntityValues';
 import { Color } from '../math/Color';
 import type { EngineOutputBus } from './EngineOutputBus';
@@ -14,6 +15,8 @@ import type { SoundName } from '../audio/SoundName';
 import type { InputSnapshotWire } from '../input/InputService';
 import { Audio } from '../audio/Audio';
 import { Camera } from '../render/Camera';
+import { runtimeEnvironment } from '../render/Environment';
+import type { SkyLightPatch } from '../render/SkyLightPatch';
 import { Input } from '../input/Input';
 import { PostProcess } from '../render/PostProcess';
 import { Game } from '../game/Game';
@@ -24,6 +27,19 @@ import { interfaceBridge } from './interfaceBridge';
 import { Settings } from '../ui/Settings';
 import type { ViewportWire } from './ViewportWire';
 import type { UiEventWire } from './UiEventWire';
+
+function serializeSpotLight(light: SpotLight) {
+  return {
+    color: light.color.toArray(),
+    intensity: light.intensity,
+    range: light.range,
+    inner_angle: light.innerAngle,
+    outer_angle: light.outerAngle,
+    shadows: light.shadows,
+    shadow_depth_bias: light.shadowDepthBias,
+    shadow_normal_bias: light.shadowNormalBias,
+  };
+}
 
 interface WireEntity {
   id: number;
@@ -63,15 +79,15 @@ interface WireEntity {
     emissive_strength: number;
     visible: boolean;
   };
-  point_light?: { color: [number, number, number, number]; intensity: number; radius: number };
-  spot_light?: {
+  point_light?: {
     color: [number, number, number, number];
     intensity: number;
-    range: number;
-    inner_angle: number;
-    outer_angle: number;
+    radius: number;
     shadows: boolean;
+    shadow_depth_bias: number;
+    shadow_normal_bias: number;
   };
+  spot_light?: ReturnType<typeof serializeSpotLight>;
   scripts?: { component: string; props: Record<string, unknown> }[];
 }
 
@@ -149,17 +165,13 @@ function serializeEntity(e: Entity): Record<string, unknown> {
       color: e.pointLight.color.toArray(),
       intensity: e.pointLight.intensity,
       radius: e.pointLight.radius,
+      shadows: e.pointLight.shadows,
+      shadow_depth_bias: e.pointLight.shadowDepthBias,
+      shadow_normal_bias: e.pointLight.shadowNormalBias,
     };
   }
   if (e.spotLight) {
-    data.spot_light = {
-      color: e.spotLight.color.toArray(),
-      intensity: e.spotLight.intensity,
-      range: e.spotLight.range,
-      inner_angle: e.spotLight.innerAngle,
-      outer_angle: e.spotLight.outerAngle,
-      shadows: e.spotLight.shadows,
-    };
+    data.spot_light = serializeSpotLight(e.spotLight);
   }
   return data;
 }
@@ -196,6 +208,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
   constructor() {
     Audio.attach(this);
     Camera.attach(this);
+    runtimeEnvironment.attach(this);
     Game.attach(this);
     PostProcess.attach(this);
     Scene.attach(this);
@@ -237,6 +250,11 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
         blueprint.pointLight.intensity,
         blueprint.pointLight.radius,
       );
+      entity.pointLight.shadows = blueprint.pointLight.shadows ?? entity.pointLight.shadows;
+      entity.pointLight.shadowDepthBias =
+        blueprint.pointLight.shadowDepthBias ?? entity.pointLight.shadowDepthBias;
+      entity.pointLight.shadowNormalBias =
+        blueprint.pointLight.shadowNormalBias ?? entity.pointLight.shadowNormalBias;
     }
 
     if (blueprint.spotLight) {
@@ -322,6 +340,16 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     });
   }
 
+  setEnvironment(patch: SkyLightPatch): void {
+    this.pendingCommands.push({
+      op: 'set_environment',
+      patch: {
+        sky_light_intensity: patch.skyLightIntensity ?? null,
+        sky_light_rotation: patch.skyLightRotation ?? null,
+      },
+    });
+  }
+
   setPaused(paused: boolean): void {
     this.pendingCommands.push({ op: 'set_paused', paused });
   }
@@ -336,6 +364,17 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   changeScene(path: string): void {
     this.pendingCommands.push({ op: 'change_scene', path });
+  }
+
+  setShadowMarkers(id: number, patch: ShadowMarkerPatch): void {
+    this.pendingCommands.push({
+      op: 'set_shadow_markers',
+      id,
+      patch: {
+        not_shadow_caster: patch.notShadowCaster,
+        not_shadow_receiver: patch.notShadowReceiver,
+      },
+    });
   }
 
   log(message: string): void {
@@ -409,6 +448,9 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
         we.point_light.intensity,
         we.point_light.radius,
       );
+      entity.pointLight.shadows = we.point_light.shadows;
+      entity.pointLight.shadowDepthBias = we.point_light.shadow_depth_bias;
+      entity.pointLight.shadowNormalBias = we.point_light.shadow_normal_bias;
     }
     if (we.spot_light) {
       const {
@@ -418,6 +460,8 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
         inner_angle: innerAngle,
         outer_angle: outerAngle,
         shadows,
+        shadow_depth_bias: shadowDepthBias,
+        shadow_normal_bias: shadowNormalBias,
       } = we.spot_light;
       entity.spotLight = new SpotLight({
         color: new Color(color[0], color[1], color[2], color[3]),
@@ -427,6 +471,8 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
         innerAngle: Math.min(innerAngle, Math.PI / 2),
         outerAngle: Math.min(outerAngle, Math.PI / 2),
         shadows,
+        shadowDepthBias,
+        shadowNormalBias,
       });
     }
     // Store the values from Rust now, because component properties can change them.
