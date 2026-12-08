@@ -276,3 +276,61 @@ fn a_scaled_rotated_part_keeps_its_relative_pose_and_updates_live_queries() {
     assert_eq!(collider_for(&physics, child), handle);
     check_pose(&world, &physics, new_rotation);
 }
+
+#[test]
+fn a_missing_3d_transform_stops_collider_attachment_to_ancestors() {
+    let mut world = World::new();
+    let parent = spawn(&mut world, Vec3::new(0.0, 3.0, 0.0));
+    body(&mut world, parent, BodyKind::Dynamic);
+    let group = world.spawn();
+    set_parent(&mut world, group, Some(parent), KeepTransform::Local).unwrap();
+    let child = child_collider(&mut world, group, Vec3::ZERO);
+    let mut physics = PhysicsWorld3D::default();
+
+    physics.prepare_queries(&world);
+    let child_handle = collider_for(&physics, child);
+    assert_eq!(
+        physics.rapier.colliders[child_handle].parent(),
+        Some(physics.bodies[&child.index].handle)
+    );
+    assert!(physics.rapier.bodies[physics.bodies[&parent.index].handle]
+        .colliders()
+        .is_empty());
+    physics.step(&mut world);
+    assert_eq!(physics.rapier.colliders[child_handle].translation().y, 0.0);
+}
+
+#[test]
+fn a_nested_body_keeps_its_collider_handle_during_rigid_ancestor_motion() {
+    use phi_core::Quat;
+
+    let mut world = World::new();
+    let root = spawn(&mut world, Vec3::new(1.0, 0.0, 0.0));
+    let owner = spawn(&mut world, Vec3::new(2.0, 0.0, 0.0));
+    body(&mut world, owner, BodyKind::Kinematic);
+    set_parent(&mut world, owner, Some(root), KeepTransform::Local).unwrap();
+    let child = child_collider(&mut world, owner, Vec3::new(1.0, 0.0, 0.0));
+    let mut physics = PhysicsWorld3D::default();
+    physics.prepare_queries(&world);
+    let handle = collider_for(&physics, child);
+    let relative = *physics.rapier.colliders[handle]
+        .position_wrt_parent()
+        .unwrap();
+
+    for angle in [0.3, 0.6, 1.0] {
+        world.insert_component(
+            root,
+            Transform3D::from_xyz(20.0, 0.0, 30.0).with_rotation(Quat::from_rotation_y(angle)),
+        );
+        physics.prepare_queries(&world);
+        assert_eq!(collider_for(&physics, child), handle);
+        assert_eq!(
+            physics.rapier.colliders[handle]
+                .position_wrt_parent()
+                .unwrap(),
+            &relative
+        );
+        let actual = Vec3::from_array(physics.rapier.colliders[handle].translation().to_array());
+        assert!(actual.abs_diff_eq(world_position(&world, child), 1e-5));
+    }
+}
