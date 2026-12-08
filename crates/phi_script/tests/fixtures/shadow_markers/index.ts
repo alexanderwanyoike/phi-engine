@@ -12,6 +12,7 @@ class ShadowMarkerExample extends Component {
       },
     });
     if (reads !== 1) throw new Error('Scene.setShadowMarkers read the marker again');
+    Scene.setShadowMarkers(this.entity, { notShadowReceiver: undefined });
     const lamp = this.scene.spawn({ name: 'Script lamp' });
     Scene.setShadowMarkers(lamp, { notShadowCaster: true });
   }
