@@ -67,3 +67,16 @@ fn a_builtin_shape_keeps_the_shape_field() {
     assert_eq!(exported["entities"][0]["mesh3d"]["shape"], "cube");
     assert!(exported["entities"][0]["mesh3d"].get("mesh").is_none());
 }
+
+#[test]
+fn a_mesh_source_field_cannot_be_null() {
+    for source in [
+        json!({"shape": null, "mesh": MESH}),
+        json!({"shape": "cube", "mesh": null}),
+    ] {
+        let error = serde_json::from_value::<SceneDocument>(scene(source))
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("entities[0].mesh3d"), "{error}");
+    }
+}
