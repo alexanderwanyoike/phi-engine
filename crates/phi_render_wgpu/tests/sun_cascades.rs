@@ -33,13 +33,21 @@ fn pillars() -> FrameDesc {
             * Mat4::from_scale(Vec3::new(50.0, 1.0, 200.0)),
         material,
     });
-    for z in [
-        -2.5, -9.0, -18.0, -34.0, -58.0, -89.0, -121.0, -138.0, -160.0,
+    for (z, length) in [
+        (-2.5, 3.0),
+        (-9.0, 3.0),
+        (-18.0, 3.0),
+        (-34.0, 4.0),
+        (-58.0, 6.0),
+        (-89.0, 9.0),
+        (-121.0, 18.0),
+        (-138.0, 10.0),
+        (-160.0, 12.0),
     ] {
         frame.meshes.push(MeshInstanceDesc {
             shape: MeshShape3D::Cube,
             transform: Mat4::from_translation(Vec3::new(0.0, 3.0, z))
-                * Mat4::from_scale(Vec3::new(3.0, 6.0, 3.0)),
+                * Mat4::from_scale(Vec3::new(3.0, 6.0, length)),
             material,
         });
     }

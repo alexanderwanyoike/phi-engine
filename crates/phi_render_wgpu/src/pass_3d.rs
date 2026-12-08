@@ -465,7 +465,10 @@ impl Pass3D {
         draw_ranges: &[MeshDrawRange],
     ) {
         if let Some(mut pass) = self.shadows.begin(encoder) {
-            self.draw_meshes(&mut pass, draw_ranges);
+            for index in 0..self.shadows.slot_count() {
+                self.shadows.set_slot(&mut pass, index);
+                self.draw_meshes(&mut pass, draw_ranges);
+            }
         }
     }
 

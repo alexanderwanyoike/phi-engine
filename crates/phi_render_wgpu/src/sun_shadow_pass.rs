@@ -2,28 +2,44 @@ use bytemuck::{Pod, Zeroable};
 use phi_render::{FrameDesc, RenderLevel, ShadowQuality};
 
 use crate::shadow_atlas_layout::{ShadowAtlasLayout, ShadowSlot};
-use crate::sun_projection::SunProjection;
+use crate::sun_projection::{cascade_depths, SunProjection, MAX_CASCADES};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
-struct ShadowUniform {
+struct CascadeUniform {
     clip_from_world: [[f32; 4]; 4],
-    atlas: [f32; 4],
-    bias_quality: [f32; 4],
+    atlas_origin: [f32; 2],
+    slot_side: f32,
+    normal_offset: f32,
+    near: f32,
+    far: f32,
+    padding: [f32; 2],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct ShadowUniform {
+    camera_depth: [f32; 4],
+    inverse_atlas_size: f32,
+    depth_bias: f32,
+    quality: u32,
+    cascade_count: u32,
+    cascades: [CascadeUniform; MAX_CASCADES],
 }
 
 pub(crate) struct SunShadowPass {
     buffer: wgpu::Buffer,
-    depth_group: wgpu::BindGroup,
+    depth_buffers: [wgpu::Buffer; MAX_CASCADES],
+    depth_groups: [wgpu::BindGroup; MAX_CASCADES],
     depth_pipeline: wgpu::RenderPipeline,
     pub(crate) sample_layout: wgpu::BindGroupLayout,
     pub(crate) sample_group: wgpu::BindGroup,
     sampler: wgpu::Sampler,
     atlas: wgpu::TextureView,
     size: u32,
-    slot: Option<ShadowSlot>,
+    slots: Vec<ShadowSlot>,
 }
 
 impl SunShadowPass {
@@ -40,15 +56,25 @@ impl SunShadowPass {
         });
         let depth_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("phi_sun_shadow_depth_layout"),
-            entries: &[uniform_entry(wgpu::ShaderStages::VERTEX)],
+            entries: &[uniform_entry::<[[f32; 4]; 4]>(wgpu::ShaderStages::VERTEX)],
         });
-        let depth_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("phi_sun_shadow_depth_group"),
-            layout: &depth_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: buffer.as_entire_binding(),
-            }],
+        let depth_buffers = std::array::from_fn(|_| {
+            device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("phi_sun_shadow_depth_uniform"),
+                size: std::mem::size_of::<[[f32; 4]; 4]>() as u64,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            })
+        });
+        let depth_groups = std::array::from_fn(|index| {
+            device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("phi_sun_shadow_depth_group"),
+                layout: &depth_layout,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: depth_buffers[index].as_entire_binding(),
+                }],
+            })
         });
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("phi_sun_shadow_depth_shader"),
@@ -85,7 +111,7 @@ impl SunShadowPass {
         let sample_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("phi_sun_shadow_sample_layout"),
             entries: &[
-                uniform_entry(wgpu::ShaderStages::FRAGMENT),
+                uniform_entry::<ShadowUniform>(wgpu::ShaderStages::FRAGMENT),
                 wgpu::BindGroupLayoutEntry {
                     binding: 1,
                     visibility: wgpu::ShaderStages::FRAGMENT,
@@ -116,14 +142,15 @@ impl SunShadowPass {
         let sample_group = sample_group(device, &sample_layout, &buffer, &atlas, &sampler);
         Self {
             buffer,
-            depth_group,
+            depth_buffers,
+            depth_groups,
             depth_pipeline,
             sample_layout,
             sample_group,
             sampler,
             atlas,
             size,
-            slot: None,
+            slots: Vec::with_capacity(MAX_CASCADES),
         }
     }
 
@@ -135,41 +162,55 @@ impl SunShadowPass {
         level: RenderLevel,
         aspect: f32,
     ) {
-        self.slot = None;
+        self.slots.clear();
         let quality = match frame.graphics.shadow_quality {
-            ShadowQuality::Off => 0.0,
-            ShadowQuality::Low => 1.0,
-            ShadowQuality::High => 2.0,
+            ShadowQuality::Off => 0,
+            ShadowQuality::Low => 1,
+            ShadowQuality::High => 2,
         };
         let mut uniform = ShadowUniform::zeroed();
-        if frame.sun.shadows && quality > 0.0 {
+        if frame.sun.shadows && quality > 0 {
             let layout = ShadowAtlasLayout::new(
                 level,
                 frame.graphics.shadow_atlas_size,
                 device.limits().max_texture_dimension_2d,
             );
-            let cam = frame.camera_3d;
-            if let Some((slot, projection)) = layout.sun_slot(0).and_then(|slot| {
-                SunProjection::fit(frame, aspect, cam.near..cam.far, slot.side)
-                    .map(|projection| (slot, projection))
-            }) {
-                self.resize(device, layout.side());
-                self.slot = Some(slot);
-                uniform = ShadowUniform {
-                    clip_from_world: projection.clip_from_world.to_cols_array_2d(),
-                    atlas: [
-                        slot.origin[0] as f32,
-                        slot.origin[1] as f32,
-                        slot.side as f32,
-                        (self.size as f32).recip(),
-                    ],
-                    bias_quality: [
-                        projection.normal_offset(frame.sun.shadow_normal_bias),
-                        frame.sun.shadow_depth_bias,
-                        quality,
-                        0.0,
-                    ],
+            let camera = frame.camera_3d;
+            let camera_forward = (camera.target - camera.position).normalize_or_zero();
+            uniform.camera_depth = camera_forward
+                .extend(-camera_forward.dot(camera.position))
+                .to_array();
+            uniform.depth_bias = frame.sun.shadow_depth_bias;
+            uniform.quality = quality;
+            for (index, depth) in cascade_depths(layout.sun_slot_count()).enumerate() {
+                let Some(slot) = layout.sun_slot(index as u32) else {
+                    break;
                 };
+                let Some(projection) = SunProjection::fit(frame, aspect, depth.clone(), slot.side)
+                else {
+                    break;
+                };
+                let clip_from_world = projection.clip_from_world.to_cols_array_2d();
+                uniform.cascades[index] = CascadeUniform {
+                    clip_from_world,
+                    atlas_origin: slot.origin.map(|coordinate| coordinate as f32),
+                    slot_side: slot.side as f32,
+                    normal_offset: projection.normal_offset(frame.sun.shadow_normal_bias),
+                    near: depth.start,
+                    far: depth.end,
+                    padding: [0.0; 2],
+                };
+                queue.write_buffer(
+                    &self.depth_buffers[index],
+                    0,
+                    bytemuck::bytes_of(&clip_from_world),
+                );
+                self.slots.push(slot);
+            }
+            if !self.slots.is_empty() {
+                self.resize(device, layout.side());
+                uniform.inverse_atlas_size = (self.size as f32).recip();
+                uniform.cascade_count = self.slots.len() as u32;
             }
         }
         queue.write_buffer(&self.buffer, 0, bytemuck::bytes_of(&uniform));
@@ -179,7 +220,9 @@ impl SunShadowPass {
         &self,
         encoder: &'a mut wgpu::CommandEncoder,
     ) -> Option<wgpu::RenderPass<'a>> {
-        let slot = self.slot?;
+        if self.slots.is_empty() {
+            return None;
+        }
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("phi_sun_shadow_depth_pass"),
             color_attachments: &[],
@@ -193,6 +236,16 @@ impl SunShadowPass {
             }),
             ..Default::default()
         });
+        pass.set_pipeline(&self.depth_pipeline);
+        Some(pass)
+    }
+
+    pub(crate) fn slot_count(&self) -> usize {
+        self.slots.len()
+    }
+
+    pub(crate) fn set_slot(&self, pass: &mut wgpu::RenderPass<'_>, index: usize) {
+        let slot = self.slots[index];
         pass.set_viewport(
             slot.origin[0] as f32,
             slot.origin[1] as f32,
@@ -201,9 +254,7 @@ impl SunShadowPass {
             0.0,
             1.0,
         );
-        pass.set_pipeline(&self.depth_pipeline);
-        pass.set_bind_group(0, &self.depth_group, &[]);
-        Some(pass)
+        pass.set_bind_group(0, &self.depth_groups[index], &[]);
     }
 
     fn resize(&mut self, device: &wgpu::Device, size: u32) {
@@ -221,14 +272,14 @@ impl SunShadowPass {
     }
 }
 
-fn uniform_entry(visibility: wgpu::ShaderStages) -> wgpu::BindGroupLayoutEntry {
+fn uniform_entry<T>(visibility: wgpu::ShaderStages) -> wgpu::BindGroupLayoutEntry {
     wgpu::BindGroupLayoutEntry {
         binding: 0,
         visibility,
         ty: wgpu::BindingType::Buffer {
             ty: wgpu::BufferBindingType::Uniform,
             has_dynamic_offset: false,
-            min_binding_size: wgpu::BufferSize::new(std::mem::size_of::<ShadowUniform>() as u64),
+            min_binding_size: wgpu::BufferSize::new(std::mem::size_of::<T>() as u64),
         },
         count: None,
     }

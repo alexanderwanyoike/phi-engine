@@ -3,6 +3,29 @@ use std::ops::Range;
 use phi_core::{Mat4, Vec3};
 use phi_render::{primitive_bounds, FrameDesc, MeshInstanceDesc};
 
+pub(crate) const MAX_CASCADES: usize = 4;
+pub(crate) const OVERLAP_FACTOR: f32 = 0.8;
+
+// Bevy 0.18.1, cascade.rs (MIT or Apache-2.0). See THIRD_PARTY.md.
+pub(crate) fn cascade_depths(count: usize) -> impl Iterator<Item = Range<f32>> {
+    const NEAR: f32 = 0.1;
+    const FIRST_FAR: f32 = 10.0;
+    const LAST_FAR: f32 = 150.0;
+
+    let ratio = (LAST_FAR / FIRST_FAR).powf(1.0 / count.saturating_sub(1).max(1) as f32);
+    let mut near = NEAR;
+    (0..count).map(move |index| {
+        let far = if index + 1 == count {
+            LAST_FAR
+        } else {
+            FIRST_FAR * ratio.powi(index as i32)
+        };
+        let depth = near..far;
+        near = far * OVERLAP_FACTOR;
+        depth
+    })
+}
+
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct SunProjection {
     pub(crate) clip_from_world: Mat4,
@@ -66,7 +89,9 @@ impl SunProjection {
         if !min.is_finite() || !max.is_finite() || !diameter.is_finite() || diameter <= 0.0 {
             return None;
         }
-        let centre = (min + max) * 0.5;
+        let texel_size = diameter / resolution as f32;
+        // Move the box only by whole texels so sub-texel camera motion keeps the same grid.
+        let centre = ((((min + max) * 0.5) / texel_size).floor()) * texel_size;
         let half = diameter * 0.5;
         let caster_near = frame
             .meshes
@@ -83,7 +108,7 @@ impl SunProjection {
         );
         Some(Self {
             clip_from_world: clip_from_light * light_from_world,
-            texel_size: diameter / resolution as f32,
+            texel_size,
         })
     }
 }
