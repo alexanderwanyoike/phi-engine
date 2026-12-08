@@ -1,9 +1,7 @@
 use phi_core::Vec3;
 use phi_render::SpriteDesc;
 use phi_scene::ImageFilter;
-use tiny_skia::{
-    FilterQuality, Paint, Pattern, Pixmap, PremultipliedColorU8, Rect, SpreadMode, Transform,
-};
+use tiny_skia::{FilterQuality, Paint, Pattern, Pixmap, Point, Rect, SpreadMode, Transform};
 
 use crate::{
     hdr_image::HdrImage, linear_region::LinearRegion, sprite_placement::SpritePlacement,
@@ -17,63 +15,27 @@ pub(crate) fn draw(
     region: &LinearRegion,
 ) -> Result<(), CpuRenderError> {
     let SpritePlacement {
-        left, top, width, ..
+        left,
+        top,
+        width,
+        height,
+        transform,
     } = *placement;
     let quality = match sprite.filter {
         ImageFilter::Smooth => FilterQuality::Bilinear,
         ImageFilter::Pixelated => FilterQuality::Nearest,
     };
-    let upper = sample(&region.upper, placement, quality)?;
-    let lower = sample(&region.lower, placement, quality)?;
-    let alpha = region
-        .alpha
-        .as_ref()
-        .map(|plane| sample(plane, placement, quality))
-        .transpose()?;
-    let tint_alpha = sprite.color.a.clamp(0.0, 1.0);
-    let tint = Vec3::from(sprite.color.to_rgb_array()) * sprite.emissive;
-    for (index, high) in upper.pixels().iter().enumerate() {
-        let coverage = f32::from(high.alpha()) / 255.0;
-        if coverage == 0.0 {
-            continue;
-        }
-        let low = lower.pixels()[index];
-        let opacity = alpha.as_ref().map_or(coverage, |mask| {
-            f32::from(mask.pixels()[index].red()) / 255.0
-        }) * tint_alpha;
-        let rgb = ((channels(*high) * 256.0 + channels(low)) / (65535.0 * coverage))
-            .clamp(Vec3::ZERO, Vec3::ONE);
-        let x = left + index as u32 % width;
-        let y = top + index as u32 / width;
-        scene.set(x, y, scene.at(x, y).lerp(rgb * tint, opacity));
-    }
-    Ok(())
-}
-
-fn channels(pixel: PremultipliedColorU8) -> Vec3 {
-    Vec3::new(
-        f32::from(pixel.red()),
-        f32::from(pixel.green()),
-        f32::from(pixel.blue()),
-    )
-}
-
-fn sample(
-    source: &Pixmap,
-    placement: &SpritePlacement,
-    quality: FilterQuality,
-) -> Result<Pixmap, CpuRenderError> {
-    let SpritePlacement {
-        width,
-        height,
-        transform,
-        ..
-    } = *placement;
-    let mut layer =
+    let (w, h) = (region.alpha.width() as f32, region.alpha.height() as f32);
+    let source_to_local = Transform::from_row(2.0 / w, 0.0, 0.0, -2.0 / h, -1.0, 1.0);
+    let source_to_screen = transform.pre_concat(source_to_local);
+    let Some(screen_to_source) = source_to_screen.invert() else {
+        return Ok(());
+    };
+    let mut mask =
         Pixmap::new(width, height).ok_or(CpuRenderError::TargetSize { width, height })?;
     let paint = Paint {
         shader: Pattern::new(
-            source.as_ref(),
+            region.alpha.as_ref(),
             SpreadMode::Pad,
             quality,
             1.0,
@@ -82,9 +44,28 @@ fn sample(
         anti_alias: true,
         ..Default::default()
     };
-    let (w, h) = (source.width() as f32, source.height() as f32);
-    let source_to_local = Transform::from_row(2.0 / w, 0.0, 0.0, -2.0 / h, -1.0, 1.0);
     let rect = Rect::from_xywh(0.0, 0.0, w, h).expect("region pixmap is nonempty");
-    layer.fill_rect(rect, &paint, transform.pre_concat(source_to_local), None);
-    Ok(layer)
+    mask.fill_rect(rect, &paint, source_to_screen, None);
+
+    let tint_alpha = sprite.color.a.clamp(0.0, 1.0);
+    let tint = Vec3::from(sprite.color.to_rgb_array()) * sprite.emissive;
+    for (index, pixel) in mask.pixels().iter().enumerate() {
+        let opacity = f32::from(pixel.red()) / 255.0 * tint_alpha;
+        if opacity == 0.0 {
+            continue;
+        }
+        let x = index as u32 % width;
+        let y = index as u32 / width;
+        let mut point = Point::from_xy(x as f32 + 0.5, y as f32 + 0.5);
+        screen_to_source.map_point(&mut point);
+        // Keep the linear RGB sample in float precision. The pattern's eight-bit output
+        // is sufficient for coverage, but can lose dark colors before an emissive tint.
+        let rgb = region.rgb(point, sprite.filter) * tint;
+        scene.set(
+            left + x,
+            top + y,
+            scene.at(left + x, top + y).lerp(rgb, opacity),
+        );
+    }
+    Ok(())
 }

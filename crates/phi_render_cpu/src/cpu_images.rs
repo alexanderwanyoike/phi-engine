@@ -71,7 +71,7 @@ impl CpuImages {
         let entry = match cache.regions.entry(key) {
             std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
             std::collections::btree_map::Entry::Vacant(entry) => entry.insert(CachedRegion {
-                pixels: LinearRegion::new(&cache.mips[0], image.width(), region)?,
+                pixels: LinearRegion::new(cache.mips.clone(), image.width(), region)?,
                 used: true,
             }),
         };
@@ -128,7 +128,10 @@ mod tests {
         }
         images.prepare(&assets);
         let last = images.region(&assets, &sprite).unwrap().unwrap();
-        assert_eq!(last.upper.pixels()[0].red(), 255);
+        assert_eq!(
+            last.rgb(tiny_skia::Point::from_xy(0.5, 0.5), ImageFilter::Pixelated),
+            phi_core::Vec3::ONE
+        );
         assert_eq!(images.images[&handle].regions.len(), 1);
 
         let mut png = Vec::new();
@@ -143,6 +146,9 @@ mod tests {
         let reloaded = server.assets::<Image>();
         images.prepare(&reloaded);
         let last = images.region(&reloaded, &sprite).unwrap().unwrap();
-        assert_eq!(last.upper.pixels()[0].red(), 0);
+        assert_eq!(
+            last.rgb(tiny_skia::Point::from_xy(0.5, 0.5), ImageFilter::Pixelated),
+            phi_core::Vec3::ZERO
+        );
     }
 }

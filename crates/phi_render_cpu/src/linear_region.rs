@@ -1,67 +1,86 @@
-use phi_scene::ImageRegion;
-use tiny_skia::{ColorU8, Pixmap, PremultipliedColorU8};
+use std::sync::Arc;
+
+use phi_core::Vec3;
+use phi_scene::{ImageFilter, ImageRegion};
+use tiny_skia::{ColorU8, Pixmap, Point};
 
 use crate::CpuRenderError;
 
 pub(crate) struct LinearRegion {
-    pub upper: Pixmap,
-    pub lower: Pixmap,
-    pub alpha: Option<Pixmap>,
+    pub alpha: Pixmap,
+    source: Arc<[Vec<u8>]>,
+    image_width: u32,
+    region: ImageRegion,
+    linear: [f32; 256],
 }
 
 impl LinearRegion {
-    pub fn new(rgba: &[u8], image_width: u32, region: ImageRegion) -> Result<Self, CpuRenderError> {
+    pub fn new(
+        source: Arc<[Vec<u8>]>,
+        image_width: u32,
+        region: ImageRegion,
+    ) -> Result<Self, CpuRenderError> {
         let ImageRegion {
             x,
             y,
             width,
             height,
         } = region;
-        let offset = |index: usize| {
+        let mut alpha =
+            Pixmap::new(width, height).ok_or(CpuRenderError::TargetSize { width, height })?;
+        for (index, pixel) in alpha.pixels_mut().iter_mut().enumerate() {
             let row = index / width as usize + y as usize;
             let col = index % width as usize + x as usize;
-            (row * image_width as usize + col) * 4
-        };
-        let allocate =
-            || Pixmap::new(width, height).ok_or(CpuRenderError::TargetSize { width, height });
-        let mut upper = allocate()?;
-        let mut lower = allocate()?;
-        let count = upper.pixels().len();
-        let mut alpha = (0..count)
-            .any(|i| rgba[offset(i) + 3] != 255)
-            .then(allocate)
-            .transpose()?;
-        let linear: [u16; 256] = std::array::from_fn(|i| {
+            let a = source[0][(row * image_width as usize + col) * 4 + 3];
+            *pixel = ColorU8::from_rgba(a, a, a, 255).premultiply();
+        }
+        let linear = std::array::from_fn(|i| {
             let s = i as f32 / 255.0;
-            let light = if s <= 0.04045 {
+            if s <= 0.04045 {
                 s / 12.92
             } else {
                 ((s + 0.055) / 1.055).powf(2.4)
-            };
-            (light * 65535.0).round() as u16
-        });
-
-        // tiny-skia patterns sample eight-bit premultiplied pixels. Opaque planes retain
-        // the linear RGB precision and keep straight alpha separate, as on the GPU.
-        for index in 0..count {
-            let source = offset(index);
-            let [r, g, b] = [rgba[source], rgba[source + 1], rgba[source + 2]]
-                .map(|byte| linear[byte as usize]);
-            upper.pixels_mut()[index] = opaque((r >> 8) as u8, (g >> 8) as u8, (b >> 8) as u8);
-            lower.pixels_mut()[index] = opaque(r as u8, g as u8, b as u8);
-            if let Some(alpha) = &mut alpha {
-                let a = rgba[source + 3];
-                alpha.pixels_mut()[index] = opaque(a, a, a);
             }
-        }
+        });
         Ok(Self {
-            upper,
-            lower,
             alpha,
+            source,
+            image_width,
+            region,
+            linear,
         })
     }
-}
 
-fn opaque(r: u8, g: u8, b: u8) -> PremultipliedColorU8 {
-    ColorU8::from_rgba(r, g, b, 255).premultiply()
+    pub fn rgb(&self, point: Point, filter: ImageFilter) -> Vec3 {
+        let (w, h) = (self.region.width, self.region.height);
+        match filter {
+            ImageFilter::Pixelated => {
+                let x = (point.x.floor() as u32).min(w - 1);
+                let y = (point.y.floor() as u32).min(h - 1);
+                self.texel(x, y)
+            }
+            ImageFilter::Smooth => {
+                // Match the half-texel centers and edge padding of the image pattern.
+                let x = point.x.clamp(0.5, w as f32 - 0.5) - 0.5;
+                let y = point.y.clamp(0.5, h as f32 - 0.5) - 0.5;
+                let (x0, y0) = (x as u32, y as u32);
+                let (x1, y1) = ((x0 + 1).min(w - 1), (y0 + 1).min(h - 1));
+                let upper = self.texel(x0, y0).lerp(self.texel(x1, y0), x.fract());
+                let lower = self.texel(x0, y1).lerp(self.texel(x1, y1), x.fract());
+                upper.lerp(lower, y.fract())
+            }
+        }
+    }
+
+    fn texel(&self, x: u32, y: u32) -> Vec3 {
+        let offset = (((self.region.y + y) as usize) * self.image_width as usize
+            + (self.region.x + x) as usize)
+            * 4;
+        let rgba = &self.source[0][offset..offset + 4];
+        Vec3::new(
+            self.linear[rgba[0] as usize],
+            self.linear[rgba[1] as usize],
+            self.linear[rgba[2] as usize],
+        )
+    }
 }
