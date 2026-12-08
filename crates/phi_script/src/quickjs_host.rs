@@ -1,4 +1,4 @@
-use rquickjs::CatchResultExt;
+use rquickjs::{function::This, CatchResultExt, CaughtError, Function};
 
 use crate::bridge::{RuntimeCommand, StepPayload};
 use crate::commonjs_shim::COMMONJS_SHIM;
@@ -48,10 +48,9 @@ impl QuickJsHost {
                 .globals()
                 .get(STEP_GLOBAL)
                 .map_err(missing_step_function)?;
-            step_fn
-                .call((payload_json,))
-                .catch(&ctx)
-                .map_err(|e| ScriptError::Runtime(format!("component step error: {e}")))
+            step_fn.call((payload_json,)).catch(&ctx).map_err(|error| {
+                ScriptError::Runtime(format!("component step error: {}", exception_text(error)))
+            })
         })?;
 
         decode_commands(&out_json)
@@ -62,4 +61,24 @@ fn missing_step_function(err: rquickjs::Error) -> ScriptError {
     ScriptError::Runtime(format!(
         "missing {STEP_GLOBAL} runtime bridge (did scripts/index.ts call registerComponents from phi-engine/scene?): {err}"
     ))
+}
+
+/// Uses JavaScript's error text, like the browser host, and keeps the QuickJS stack.
+fn exception_text(error: CaughtError<'_>) -> String {
+    let CaughtError::Exception(exception) = &error else {
+        return error.to_string();
+    };
+    let object = exception.as_object();
+    let text: Result<String, _> = object
+        .get::<_, Function>("toString")
+        .and_then(|method| method.call((This(object.clone()),)))
+        .catch(object.ctx());
+    let Ok(mut text) = text else {
+        return error.to_string();
+    };
+    if let Some(stack) = exception.stack() {
+        text.push('\n');
+        text.push_str(&stack);
+    }
+    text
 }
