@@ -1,7 +1,7 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use phi_asset::{AssetPath, AssetPlugin, AssetServer, MemoryReader};
+use phi_asset::{AssetPath, AssetPlugin, AssetServer, Handle, MemoryReader};
 use phi_audio::{AudioPlugin, PlaySound, Sound};
 use phi_core::{App, Stage};
 use phi_scene::{ScenePlugin, ScriptAttachment, ScriptComponents};
@@ -9,8 +9,7 @@ use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
 const JUMP: &str = "assets/sounds/jump.wav";
 
-#[test]
-fn a_script_plays_the_handle_of_a_sound_file() {
+fn app_with_sound(entry: PathBuf) -> (App, Handle<Sound>) {
     let reader = MemoryReader::default();
     reader
         .insert(
@@ -18,7 +17,6 @@ fn a_script_plays_the_handle_of_a_sound_file() {
             include_bytes!("../../../templates/3d/assets/sounds/jump.wav").to_vec(),
         )
         .unwrap();
-    let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/sound_player/index.ts");
     let mut app = App::new();
     app.insert_resource(AssetServer::new(reader))
         .add_plugin(AssetPlugin)
@@ -30,14 +28,25 @@ fn a_script_plays_the_handle_of_a_sound_file() {
     server
         .wait_ready(&[AssetPath::new(JUMP).unwrap()], Duration::from_secs(2))
         .unwrap();
+    (app, handle)
+}
+
+fn attach(app: &mut App, component: &str) {
     let entity = app.world.spawn();
     app.world.insert_component(
         entity,
         ScriptComponents(vec![ScriptAttachment {
-            component: "SoundPlayer".to_owned(),
+            component: component.to_owned(),
             props: serde_json::Map::new(),
         }]),
     );
+}
+
+#[test]
+fn a_script_plays_the_handle_of_a_sound_file() {
+    let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/sound_player/index.ts");
+    let (mut app, handle) = app_with_sound(entry);
+    attach(&mut app, "SoundPlayer");
     app.add_system(Stage::Update, |world| {
         let sounds = world.drain_events::<PlaySound>();
         world.insert_resource(sounds);
@@ -61,34 +70,10 @@ fn a_script_plays_the_handle_of_a_sound_file() {
 fn scripts_check_volume_and_stop_the_sound_by_its_id() {
     use phi_audio::{AudioOutput, AudioStats, StopSound};
 
-    let reader = MemoryReader::default();
-    reader
-        .insert(
-            JUMP,
-            include_bytes!("../../../templates/3d/assets/sounds/jump.wav").to_vec(),
-        )
-        .unwrap();
     let entry =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/sound_controls/index.ts");
-    let mut app = App::new();
-    app.insert_resource(AssetServer::new(reader))
-        .add_plugin(AssetPlugin)
-        .add_plugin(AudioPlugin { headless: true })
-        .add_plugin(ScenePlugin)
-        .add_plugin(ScriptPlugin::new(ScriptSource::Watched(entry)));
-    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
-    server.load::<Sound>(JUMP).unwrap();
-    server
-        .wait_ready(&[AssetPath::new(JUMP).unwrap()], Duration::from_secs(2))
-        .unwrap();
-    let entity = app.world.spawn();
-    app.world.insert_component(
-        entity,
-        ScriptComponents(vec![ScriptAttachment {
-            component: "SoundControls".to_owned(),
-            props: serde_json::Map::new(),
-        }]),
-    );
+    let (mut app, _) = app_with_sound(entry);
+    attach(&mut app, "SoundControls");
     app.add_system(Stage::Update, |world| {
         let plays = world.drain_events::<PlaySound>();
         let stops = world.drain_events::<StopSound>();
@@ -156,24 +141,7 @@ globalThis.__phiStep = () => {
     )
     .unwrap();
 
-    let reader = MemoryReader::default();
-    reader
-        .insert(
-            JUMP,
-            include_bytes!("../../../templates/3d/assets/sounds/jump.wav").to_vec(),
-        )
-        .unwrap();
-    let mut app = App::new();
-    app.insert_resource(AssetServer::new(reader))
-        .add_plugin(AssetPlugin)
-        .add_plugin(AudioPlugin { headless: true })
-        .add_plugin(ScenePlugin)
-        .add_plugin(ScriptPlugin::new(ScriptSource::Watched(entry.clone())));
-    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
-    server.load::<Sound>(JUMP).unwrap();
-    server
-        .wait_ready(&[AssetPath::new(JUMP).unwrap()], Duration::from_secs(2))
-        .unwrap();
+    let (mut app, _) = app_with_sound(entry.clone());
     let scene: SceneDocument =
         serde_json::from_str(r#"{"version":4,"entities":[{"name":"Title"}]}"#).unwrap();
     app.insert_resource(SceneLibrary::new(BTreeMap::from([(
