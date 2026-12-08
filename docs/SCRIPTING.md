@@ -141,6 +141,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/math` | `Vector2`, `Vector3`, `Color` |
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input` and the types `ActionName`, `AxisName` and `InputDevice` |
+| `phi-engine/assets` | `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath` |
 | `phi-engine/audio` | `Audio`, `SoundName` |
 | `phi-engine/render` | `Camera`, `PostProcess` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
@@ -208,10 +209,10 @@ start.y = 2; // the copy changes, Vector3.Up stays (0, 1, 0)
 
 ### The Names of the Game
 
-Phi writes `phi-names.d.ts` in the project folder. The file holds the names that the game defines: the actions and axes of `phi.toml`, the engine actions (`pause` and the `ui_` actions), and the scene files in the folder of the entry scene. It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
+Phi writes `phi-names.d.ts` in the project folder. The file holds the names that the game defines, such as actions, axes, scenes and asset paths. It also holds the engine actions (`pause` and the `ui_` actions). It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
 
 * `phi new` writes the file of the new project.
-* `phi run` writes the file at the start. It uses desktop file events to update the names after a change to `phi.toml` or the scene folder. The running game uses its input map and scenes from startup. If `phi.toml` does not parse, Phi logs one warning for the error and keeps the last names file.
+* `phi run` writes the file at the start. It uses desktop file events to update the names after a change to `phi.toml`, the scene folder or `assets/`. The running game uses its input map and scenes from startup. If `phi.toml` does not parse, Phi logs one warning for the error and keeps the last names file.
 * `phi types` writes the file now, for example before a commit with no game run.
 * `phi build --web` checks the file and leaves it as it was. A missing or stale file gives the error of `phi types --check`.
 
@@ -235,6 +236,12 @@ declare module "phi-engine/game" {
     scenes:
       | "scenes/main.scn"
       | "scenes/title.scn";
+    models:
+      | "assets/models/hero.glb";
+    images:
+      | "assets/images/hero.png";
+    sounds:
+      | "assets/sounds/step.wav";
   }
 }
 ```
@@ -270,6 +277,25 @@ export class Walker extends Component {
     // Input.actionJustPressed("jmup") is a TypeScript error, because "jmup" is not an ActionName.
   }
 }
+```
+
+The `phi-engine/assets` module has a type for each asset kind. Phi lists files in `assets/` and its subfolders. It does not list hidden files or folders.
+
+| Type | File extensions |
+| :--- | :--- |
+| `ModelPath` | `.glb`, `.gltf` |
+| `ImagePath` | `.png`, `.jpg`, `.jpeg` |
+| `SoundPath` | `.wav`, `.ogg` |
+
+`AssetPath` is the union of these three types. Other files, such as `.bin` files, are not names. `MeshPath` adds a mesh and primitive number to a `ModelPath`. TypeScript checks the model path and the form of the label, not the numbers in the file.
+
+```ts
+import type { ImagePath, MeshPath, SoundPath } from "phi-engine/assets";
+
+export const hero: ImagePath = "assets/images/hero.png";
+export const step: SoundPath = "assets/sounds/step.wav";
+export const heroMesh: MeshPath = "assets/models/hero.glb#Mesh0/Primitive0";
+// An ImagePath cannot take the step sound path.
 ```
 
 Without `phi-names.d.ts`, each name type is `never`. TypeScript rejects each name. Run `phi types` to write the file. Entity names and tags stay `string`, because the scripts make them while the game runs.
