@@ -25,6 +25,7 @@ import type { InputSnapshotWire } from '../input/InputService';
 import { Audio } from '../audio/Audio';
 import { Camera } from '../render/Camera';
 import { runtimePhysics } from '../physics/Physics';
+import { Body } from '../physics/Body';
 import { Input } from '../input/Input';
 import { PostProcess } from '../render/PostProcess';
 import { Game } from '../game/Game';
@@ -208,7 +209,11 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   private pendingCommands: OutCommand[] = [];
 
-  private pendingImpulses: OutCommand[] = [];
+  private pendingImpulses: {
+    op: 'apply_impulse';
+    id: number;
+    impulse: [number, number, number];
+  }[] = [];
 
   private nextLocalId = -1;
 
@@ -625,7 +630,11 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
     // 3. Emit synchronized entity component state back to Rust ECS World
     this.flushEntityStateUpdates();
-    this.pendingCommands.push(...this.pendingImpulses, ...interfaceBridge.flush());
+    const impulses = this.pendingImpulses.filter(({ id }) => {
+      const entity = this.entities.get(id);
+      return entity?.isAlive && entity.get(Body)?.kind === 'dynamic';
+    });
+    this.pendingCommands.push(...impulses, ...interfaceBridge.flush());
     return JSON.stringify(this.pendingCommands);
   }
 }
