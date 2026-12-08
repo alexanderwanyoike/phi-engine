@@ -1,8 +1,10 @@
 use phi_core::{Entity, Transform3D, Vec3};
 use rapier3d::control::{CharacterLength, KinematicCharacterController};
-use rapier3d::math::{Pose, Vector};
-use rapier3d::parry::query::ShapeCastOptions;
-use rapier3d::pipeline::QueryFilter;
+use rapier3d::geometry::{ContactManifold, Shape};
+use rapier3d::math::Pose;
+use rapier3d::parry::bounding_volume::BoundingVolume;
+use rapier3d::parry::query::{DefaultQueryDispatcher, PersistentQueryDispatcher};
+use rapier3d::pipeline::{QueryFilter, QueryPipeline};
 
 use super::PhysicsWorld3D;
 use crate::{
@@ -107,27 +109,60 @@ impl PhysicsWorld3D {
         );
         output.position += Vec3::from_array(movement.translation.to_array());
         if movement.grounded && output.floor_normal.is_none() && request.velocity.y <= 0.0 {
-            // Rapier reports a grounded contact even when there is no movement into the floor.
             let end = Pose::from_translation(movement.translation) * pose;
-            if let Some((_, hit)) = pipeline.cast_shape(
-                &end,
-                -Vector::Y,
+            output.floor_normal = find_floor_normal(
+                &pipeline,
                 shape.as_ref(),
-                ShapeCastOptions {
-                    max_time_of_impact: request.safe_margin + 0.05,
-                    target_distance: request.safe_margin,
-                    stop_at_penetration: true,
-                    compute_impact_geometry_on_penetration: true,
-                },
-            ) {
-                let normal = Vec3::from_array(hit.normal1.to_array());
-                if normal.y >= floor_threshold {
-                    output.floor_normal = Some(normal);
-                }
-            }
+                &end,
+                request.safe_margin,
+                floor_threshold,
+            )?;
         }
         Ok(output)
     }
+}
+
+fn find_floor_normal(
+    pipeline: &QueryPipeline<'_>,
+    shape: &dyn Shape,
+    pose: &Pose,
+    margin: f32,
+    floor_threshold: f32,
+) -> Result<Option<Vec3>, CharacterMoveError> {
+    // Rapier's ground prediction uses contact manifolds within the offset plus 0.05 (Apache-2.0).
+    let prediction = margin + 0.05;
+    let bounds = shape.compute_aabb(pose).loosened(prediction);
+    let mut colliders: Vec<_> = pipeline.intersect_aabb_conservative(bounds).collect();
+    colliders.sort_by_key(|(_, collider)| Entity::from_u64(collider.user_data as u64).index);
+    let mut manifolds: Vec<ContactManifold> = Vec::new();
+    let mut floor = None::<Vec3>;
+    for (_, collider) in colliders {
+        manifolds.clear();
+        DefaultQueryDispatcher
+            .contact_manifolds(
+                &pose.inv_mul(collider.position()),
+                shape,
+                collider.shape(),
+                prediction,
+                &mut manifolds,
+                &mut None,
+            )
+            .map_err(|_| {
+                CharacterMoveError::UnsupportedGroundContact(Entity::from_u64(
+                    collider.user_data as u64,
+                ))
+            })?;
+        for manifold in &manifolds {
+            let normal = Vec3::from_array((-(pose.rotation * manifold.local_n1)).to_array());
+            if normal.y >= floor_threshold
+                && manifold.points.iter().any(|point| point.dist <= prediction)
+                && floor.is_none_or(|best| normal.y > best.y)
+            {
+                floor = Some(normal);
+            }
+        }
+    }
+    Ok(floor)
 }
 
 fn floor_dot(angle: f32) -> f32 {

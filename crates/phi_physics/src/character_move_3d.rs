@@ -50,4 +50,6 @@ pub enum CharacterMoveError {
     InvalidFloorMaxAngle(f32),
     #[error("CharacterBody3D.moveAndSlide needs a positive fixed step time, such as 0.0167. It got {0}.")]
     InvalidFixedDt(f32),
+    #[error("CharacterBody3D.moveAndSlide cannot calculate the ground contact of entity {0:?}.")]
+    UnsupportedGroundContact(Entity),
 }
