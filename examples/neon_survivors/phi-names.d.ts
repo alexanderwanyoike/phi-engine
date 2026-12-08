@@ -1,4 +1,4 @@
-// Made by phi from phi.toml and the scene files. Do not change it by hand.
+// Made by phi from phi.toml, scene files and prefab paths. Do not change it by hand.
 // Run `phi types` to write it again.
 export {};
 
@@ -19,5 +19,6 @@ declare module "phi-engine/game" {
       | "move_y";
     scenes:
       | "scenes/main.scn";
+    prefabs: never;
   }
 }
