@@ -185,7 +185,8 @@ impl Default for Time {
 impl Time {
     /// Divides the time left by the duration of one fixed step.
     ///
-    /// If one full step or more is left, the result is 1.
+    /// A frame that reaches the fixed step limit keeps only a fraction of a step.
+    /// If a pause leaves one full step or more, the result is 1.
     pub fn fixed_fraction(&self) -> f32 {
         (self.accumulator / self.fixed_dt).min(1.0)
     }
