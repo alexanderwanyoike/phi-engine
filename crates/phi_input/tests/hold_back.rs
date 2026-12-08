@@ -160,3 +160,43 @@ fn a_cursor_lock_hides_a_click_that_waits_behind_a_release() {
     assert!(input.is_action_just_pressed("fire"));
     assert_eq!(input.axis("click_axis"), 1.0);
 }
+
+#[test]
+fn a_cursor_lock_hides_a_queued_synthetic_tap() {
+    let mut input = input();
+    input.set_synthetic_action("fire", true);
+    input.evaluate_frame();
+    input.end_frame();
+
+    input.set_synthetic_action("fire", false);
+    input.set_synthetic_action("fire", true);
+    input.set_synthetic_action("fire", false);
+    input.hold_back_next_frame();
+    for _ in 0..3 {
+        input.evaluate_frame();
+        assert!(!input.is_action_pressed("fire"));
+        input.end_frame();
+    }
+
+    input.set_synthetic_action("fire", true);
+    input.evaluate_frame();
+    assert!(input.is_action_just_pressed("fire"));
+}
+
+#[test]
+fn a_queued_menu_press_keeps_only_the_menu_action_visible() {
+    let mut input = input();
+    input.set_key(KeyCode::Space, true);
+    input.evaluate_frame();
+    input.end_frame();
+
+    input.set_key(KeyCode::Space, false);
+    input.set_key(KeyCode::Space, true);
+    input.evaluate_frame();
+    input.hold_back_actions(MENU);
+    input.end_frame();
+
+    input.evaluate_frame();
+    assert!(!input.is_action_pressed("light"));
+    assert!(input.is_action_just_pressed("ui_accept"));
+}
