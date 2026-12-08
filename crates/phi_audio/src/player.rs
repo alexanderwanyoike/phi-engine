@@ -10,7 +10,7 @@ pub(crate) fn start(
     volume: f32,
     looped: bool,
 ) -> Result<Player, DecoderError> {
-    let player = Player::connect_new(mixer);
+    let (player, source) = Player::new();
     player.set_volume(volume);
     let data = Cursor::new(sound.bytes().clone());
     if looped {
@@ -23,6 +23,7 @@ pub(crate) fn start(
         };
         player.append(decoder);
     }
+    mixer.add(source);
     Ok(player)
 }
 
