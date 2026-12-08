@@ -1,3 +1,4 @@
+mod accessors;
 mod buffers;
 mod geometry;
 mod tree;

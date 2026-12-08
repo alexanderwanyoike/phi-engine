@@ -7,6 +7,7 @@ pub(super) fn read(primitive: &gltf::Primitive<'_>, buffers: &[Vec<u8>]) -> Resu
     if primitive.mode() != Mode::Triangles {
         return Err("Only triangle lists are supported".into());
     }
+    super::accessors::validate(primitive, buffers)?;
     let reader = primitive.reader(|buffer| buffers.get(buffer.index()).map(Vec::as_slice));
     let positions: Vec<_> = reader
         .read_positions()
