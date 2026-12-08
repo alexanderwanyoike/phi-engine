@@ -167,11 +167,21 @@ pub mod prelude {
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
+    use std::time::Duration;
 
     use crate::project::LoadedProject;
-    use phi_audio::AudioStats;
+    use phi_asset::{AssetPath, AssetServer};
+    use phi_audio::{AudioStats, Sound};
     use phi_core::{Tag, Transform2D, Transform3D};
     use phi_input::InputState;
+
+    fn ready_sound(app: &mut phi_core::App, path: &str) {
+        let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+        server.load::<Sound>(path).unwrap();
+        server
+            .wait_ready(&[AssetPath::new(path).unwrap()], Duration::from_secs(5))
+            .unwrap();
+    }
 
     fn repo_root() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -186,6 +196,7 @@ mod tests {
     fn neon_survivors_2d_project_loads_runs_oop_components_and_responds_to_input_map() {
         let project = LoadedProject::load(repo_root().join("examples/neon_survivors")).unwrap();
         let mut app = project.build_app(true).unwrap();
+        ready_sound(&mut app, "assets/sounds/shoot.wav");
         app.startup();
 
         app.world
@@ -231,6 +242,7 @@ mod tests {
     fn crystal_runner_3d_project_loads_runs_3d_physics_and_jump_action() {
         let project = LoadedProject::load(repo_root().join("examples/crystal_runner_3d")).unwrap();
         let mut app = project.build_app(true).unwrap();
+        ready_sound(&mut app, "assets/sounds/jump.wav");
         app.startup();
 
         // Trigger jump + forward movement through the game's own phi.toml InputMap
