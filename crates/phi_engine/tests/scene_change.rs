@@ -412,10 +412,22 @@ fn a_scene_change_waits_for_a_held_asset_before_the_first_fixed_step() {
         observed_steps.set(observed_steps.get() + 1);
     });
 
-    for _ in 0..3 {
+    for frame in 0..3 {
+        if frame == 1 {
+            app.world.resource_or_default::<Time>().paused = Some(PauseReason::Focus);
+        } else if frame == 2 {
+            app.world.resource_or_default::<Time>().paused = None;
+        }
         app.tick(FRAME);
         assert_eq!(names(&app), FIRST_SCENE);
-        assert_eq!(app.world.get_resource::<Time>().unwrap().elapsed, before);
+        let time = app.world.get_resource::<Time>().unwrap();
+        assert_eq!(time.elapsed, before);
+        let reason = if frame == 1 {
+            PauseReason::Focus
+        } else {
+            PauseReason::Loading
+        };
+        assert_eq!(time.paused, Some(reason));
         assert_eq!(fixed_steps.get(), 0);
     }
     ready.set(true);
