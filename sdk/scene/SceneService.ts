@@ -23,16 +23,22 @@ export class SceneService {
 
   /** True adds a shadow marker. False removes it. Omit a marker to keep its state. */
   setShadowMarkers(entity: Entity, patch: ShadowMarkerPatch): void {
-    if (!entity.isAlive) throw new Error('The entity no longer exists');
+    if (!entity?.isAlive) {
+      throw new Error('Scene.setShadowMarkers needs a live entity, such as this.entity.');
+    }
     if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
-      throw new TypeError('Expected a shadow marker patch');
+      throw new TypeError(
+        `Scene.setShadowMarkers needs an object such as { notShadowCaster: true }. It got ${String(patch)}.`,
+      );
     }
     for (const [key, value] of Object.entries(patch)) {
       if (
         (key !== 'notShadowCaster' && key !== 'notShadowReceiver') ||
         typeof value !== 'boolean'
       ) {
-        throw new TypeError(`Invalid shadow marker ${key}`);
+        throw new TypeError(
+          `Scene.setShadowMarkers needs a boolean field such as { notShadowCaster: true }. It got ${key}: ${String(value)}.`,
+        );
       }
     }
     this.bus?.setShadowMarkers(entity.id, patch);
