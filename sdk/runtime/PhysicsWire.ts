@@ -7,6 +7,8 @@ import { Collider2D } from '../physics/Collider2D';
 import { Collider3D } from '../physics/Collider3D';
 import type { ColliderShape2D } from '../physics/ColliderShape2D';
 import type { ColliderShape3D } from '../physics/ColliderShape3D';
+import { checkShape2D, checkShape3D } from '../physics/ColliderShapeValidation';
+import { physicsVector2, physicsVector3 } from '../physics/PhysicsValidation';
 import type { EntityBlueprint } from '../scene/SceneAccessor';
 import { engineData } from './internal';
 import type { RuntimeEntity } from './RuntimeEntity';
@@ -174,13 +176,18 @@ export function spawnPhysicsData(
 ): void {
   const data = entity[engineData];
   if (blueprint.collider2d && blueprint.collider3d) {
-    throw new RangeError('Scene.spawn needs either collider2d or collider3d, not both.');
+    throw new RangeError(
+      'this.scene.spawn accepts one collider, such as { collider3d: {} }. It got both collider2d and collider3d.',
+    );
   }
   if (
     blueprint.characterBody &&
     (blueprint.body || (!blueprint.collider2d && !blueprint.collider3d))
   ) {
-    throw new RangeError('Scene.spawn with characterBody needs a collider and no body.');
+    throw new RangeError(
+      'this.scene.spawn with characterBody needs a collider and no body, such as { characterBody: {}, collider3d: {} }. ' +
+        `It got body ${Boolean(blueprint.body)}, collider2d ${Boolean(blueprint.collider2d)}, collider3d ${Boolean(blueprint.collider3d)}.`,
+    );
   }
   if (blueprint.body) data.body = new Body(blueprint.body);
   if (blueprint.collider2d) data.collider2d = new Collider2D(blueprint.collider2d);
@@ -206,6 +213,8 @@ export function serializePhysicsData(entity: RuntimeEntity): WirePhysicsData {
     };
   }
   if (collider2d) {
+    checkShape2D(collider2d.shape);
+    physicsVector2(collider2d.offset, 'Collider2D.offset', 'finite');
     data.collider2d = {
       ...writeCollider(collider2d),
       shape: writeShape2D(collider2d.shape),
@@ -213,6 +222,8 @@ export function serializePhysicsData(entity: RuntimeEntity): WirePhysicsData {
     };
   }
   if (collider3d) {
+    checkShape3D(collider3d.shape);
+    physicsVector3(collider3d.offset, 'Collider3D.offset', 'finite');
     data.collider3d = {
       ...writeCollider(collider3d),
       shape: writeShape3D(collider3d.shape),

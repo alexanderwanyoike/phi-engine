@@ -1,5 +1,6 @@
 import { Vector3 } from '../math/Vector3';
 import { physicsVelocity } from '../runtime/internal';
+import { physicsNumber } from './PhysicsValidation';
 
 export type BodyKind = 'static' | 'kinematic' | 'dynamic';
 
@@ -18,11 +19,35 @@ export class Body {
 
   public kind: BodyKind;
 
-  public linearDamping: number;
+  #linearDamping = 0;
 
-  public angularDamping: number;
+  get linearDamping(): number {
+    return this.#linearDamping;
+  }
 
-  public gravityScale: number;
+  set linearDamping(value: number) {
+    this.#linearDamping = physicsNumber(value, 'Body.linearDamping');
+  }
+
+  #angularDamping = 0;
+
+  get angularDamping(): number {
+    return this.#angularDamping;
+  }
+
+  set angularDamping(value: number) {
+    this.#angularDamping = physicsNumber(value, 'Body.angularDamping');
+  }
+
+  #gravityScale = 1;
+
+  get gravityScale(): number {
+    return this.#gravityScale;
+  }
+
+  set gravityScale(value: number) {
+    this.#gravityScale = physicsNumber(value, 'Body.gravityScale', 'finite');
+  }
 
   public ccd: boolean;
 
