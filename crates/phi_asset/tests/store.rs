@@ -221,3 +221,60 @@ fn directory_reader_loads_a_real_file_without_a_game_tick() {
     );
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn an_incorrect_label_type_does_not_prevent_other_parts_from_loading() {
+    let (mut server, reader) = server();
+    reader.insert(IMAGE, vec![1]).unwrap();
+    let main = server.load::<Vec<u8>>(IMAGE).unwrap();
+    let wrong = server.load::<String>(&format!("{IMAGE}#Size")).unwrap();
+    server.poll();
+    assert_eq!(
+        server.assets::<Vec<u8>>().get(main).unwrap().as_slice(),
+        &[1]
+    );
+    assert!(server.assets::<String>().get(wrong).is_none());
+    let correct = server.load::<usize>(&format!("{IMAGE}#Size")).unwrap();
+    assert_eq!(**server.assets::<usize>().get(correct).unwrap(), 1);
+}
+
+#[test]
+fn a_second_load_does_not_read_the_file_again() {
+    use phi_asset::{FileReader, ReadResult};
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    struct CountReads {
+        memory: MemoryReader,
+        count: Rc<Cell<u32>>,
+    }
+    impl FileReader for CountReads {
+        fn start(&mut self, path: &AssetPath) {
+            self.count.set(self.count.get() + 1);
+            self.memory.start(path);
+        }
+        fn poll(&mut self) -> Vec<ReadResult> {
+            self.memory.poll()
+        }
+    }
+
+    let memory = MemoryReader::default();
+    memory.insert(IMAGE, vec![1]).unwrap();
+    let count = Rc::new(Cell::new(0));
+    let mut server = AssetServer::new(CountReads {
+        memory,
+        count: count.clone(),
+    });
+    server.add_loader(ImageLoader);
+    let first = server.load::<Vec<u8>>(IMAGE).unwrap();
+    let second = server.load::<Vec<u8>>(IMAGE).unwrap();
+    let label = server.load::<usize>(&format!("{IMAGE}#Size")).unwrap();
+    server.poll();
+    assert_eq!(count.get(), 1);
+    assert_eq!(first, second);
+    assert_eq!(
+        server.load::<usize>(&format!("{IMAGE}#Size")).unwrap(),
+        label
+    );
+    assert_eq!(count.get(), 1);
+}
