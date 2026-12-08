@@ -398,13 +398,14 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "playtest_inject_input",
-            "description": "Set synthetic input for the actions and axes of phi.toml and the UI actions (ui_up, ui_down, ui_left, ui_right, ui_accept, ui_back, pause). The game reads it in the next frame, as the input of a device. To press the focused menu button, set ui_accept to true, step one frame, set it to false, step one frame, and then clear, so that the devices control the action again. The result gives the input of the last frame.",
+            "description": "Set synthetic input for the actions and axes of phi.toml and the UI actions (ui_up, ui_down, ui_left, ui_right, ui_accept, ui_back, pause). Add mouse movement once to the next frame. The game reads it as device input. To press the focused menu button, set ui_accept to true, step one frame, set it to false, step one frame, and then clear, so that the devices control the action again. The result gives the input of the last frame.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "clear": { "type": "boolean", "description": "First remove all synthetic input, so that the devices control the game again." },
+                    "clear": { "type": "boolean", "description": "First remove synthetic actions and axes. Mouse movement that waits for the next frame stays." },
                     "actions": { "type": "object", "additionalProperties": { "type": "boolean" }, "description": "Action name to pressed (true) or released (false)." },
-                    "axes": { "type": "object", "additionalProperties": { "type": "number" }, "description": "Axis name to a value. Phi clamps the value to -1 to 1." }
+                    "axes": { "type": "object", "additionalProperties": { "type": "number" }, "description": "Axis name to a value. Phi clamps the value to -1 to 1." },
+                    "mouse_delta": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2, "description": "Mouse movement in pixels, with positive x right and positive y down. Added once to the next frame." }
                 }
             }
         },

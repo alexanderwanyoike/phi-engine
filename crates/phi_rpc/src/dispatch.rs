@@ -1,4 +1,4 @@
-use phi_core::{App, Time};
+use phi_core::{App, Time, Vec2};
 use phi_input::{InputPhase, InputState};
 use phi_render::{
     with_current_frame, DisplayPatch, DisplaySettings, FrameStats, GraphicsPatch, GraphicsSettings,
@@ -364,6 +364,17 @@ impl RpcDispatcher {
                 }))
             }
             "playtest.input" => {
+                let mouse_delta = params
+                    .get("mouse_delta")
+                    .map(|value| {
+                        serde_json::from_value::<[f32; 2]>(value.clone())
+                            .map(Vec2::from_array)
+                            .map_err(|error| format!("invalid mouse_delta: {error}"))
+                    })
+                    .transpose()?;
+                if mouse_delta.is_some_and(|delta| !delta.is_finite()) {
+                    return Err("invalid mouse_delta: expected two finite pixels".to_owned());
+                }
                 let input = app.world.resource_or_default::<InputState>();
                 if params
                     .get("clear")
@@ -385,6 +396,9 @@ impl RpcDispatcher {
                             input.set_synthetic_axis(name.clone(), num as f32);
                         }
                     }
+                }
+                if let Some(delta) = mouse_delta {
+                    input.add_synthetic_mouse_motion(delta);
                 }
                 Ok(json!({ "input": input.snapshot(InputPhase::Frame) }))
             }

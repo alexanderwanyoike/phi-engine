@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use phi_core::{App, Time};
+use phi_core::{App, Time, Vec2};
 use phi_input::InputState;
 use serde::{Deserialize, Serialize};
 
@@ -12,6 +12,12 @@ pub struct ReplayInput {
     pub axes: BTreeMap<String, f32>,
     #[serde(default)]
     pub actions: BTreeMap<String, bool>,
+    #[serde(default, skip_serializing_if = "mouse_delta_is_zero")]
+    pub mouse_delta: [f32; 2],
+}
+
+fn mouse_delta_is_zero(delta: &[f32; 2]) -> bool {
+    *delta == [0.0, 0.0]
 }
 
 impl ReplayInput {
@@ -29,6 +35,7 @@ impl ReplayInput {
         for (name, &pressed) in &self.actions {
             input.set_synthetic_action(name.as_str(), pressed);
         }
+        input.add_synthetic_mouse_motion(Vec2::from_array(self.mouse_delta));
         let fixed_dt = app.world.resource_or_default::<Time>().fixed_dt;
         app.tick(fixed_dt);
     }
@@ -60,6 +67,7 @@ mod tests {
         ReplayInput {
             axes: [("move_x".to_owned(), 0.5)].into(),
             actions: [("light".to_owned(), true)].into(),
+            ..Default::default()
         }
     }
 
