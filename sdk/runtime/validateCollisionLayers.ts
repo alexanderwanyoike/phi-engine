@@ -1,7 +1,12 @@
 import type { ColliderLayerOptions } from '../physics/ColliderLayerOptions';
 
-function validateNames(value: unknown, field: string, allowed: readonly string[]): void {
-  if (value === undefined) return;
+function validateNames(
+  value: unknown,
+  field: string,
+  allowed: readonly string[],
+  required = false,
+): void {
+  if (value === undefined && !required) return;
   const example = JSON.stringify(allowed[0]);
   if (!Array.isArray(value)) {
     throw new Error(
@@ -31,4 +36,13 @@ export function validateCollisionLayers(
   const { layers, mask } = options;
   validateNames(layers, `${field}.layers`, allowed);
   if (mask !== null) validateNames(mask, `${field}.mask`, allowed);
+}
+
+export function validateColliderLayers(
+  collider: Required<ColliderLayerOptions>,
+  field: string,
+  allowed: readonly string[],
+): void {
+  validateNames(collider.layers, `${field}.layers`, allowed, true);
+  if (collider.mask !== null) validateNames(collider.mask, `${field}.mask`, allowed, true);
 }

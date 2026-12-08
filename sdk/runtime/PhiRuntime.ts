@@ -529,7 +529,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     hydratePhysicsData(entity, we);
     // Store the values from Rust now, because component properties can change them.
     const values = new EntityValues();
-    values.update(entity);
+    values.update(entity, this.collisionLayers);
     if (we.scripts) {
       for (const s of we.scripts) {
         const ctor = this.registry.get(s.component);
@@ -612,7 +612,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       values = new EntityValues();
       this.sharedValues.set(e.id, values);
     }
-    return values.update(e);
+    return values.update(e, this.collisionLayers);
   }
 
   private dispatchPhysicsEvents(events: WirePhysicsEvent[]): void {
