@@ -141,3 +141,6 @@ mod sun_projection_tests;
 
 #[cfg(test)]
 mod point_shadow_tests;
+
+#[cfg(test)]
+mod spot_shadow_tests;
