@@ -4,6 +4,7 @@ use std::path::Path;
 use phi_core::{App, Entity, Name, Stage, Transform3D, Vec3};
 use phi_engine::LoadedProject;
 use phi_render::FrameDesc;
+#[cfg(feature = "live_tools")]
 use phi_rpc::{ProjectFolder, RpcDispatcher};
 use phi_scene::{
     apply_scene_command, set_parent, Body, BodyKind, Collider3D, KeepTransform, SceneCommand,
@@ -118,18 +119,21 @@ fn the_render_pose_blends_but_the_world_pose_remains_exact() {
         render_position(&app),
         Vec3::new(0.0, 4.0, 0.0).lerp(current, 0.5)
     );
-    let mut rpc = RpcDispatcher::new(64, 64, ProjectFolder::new(env!("CARGO_MANIFEST_DIR")));
-    let snapshot = rpc.dispatch(&mut app, "scene.list", json!({})).unwrap();
-    let crate_snapshot = snapshot["entities"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|value| value["name"] == "Crate")
-        .unwrap();
-    let rpc_position: Vec3 =
-        serde_json::from_value(crate_snapshot["transform3d"]["position"].clone()).unwrap();
-    assert_eq!(rpc_position, current);
-    assert_ne!(rpc_position, render_position(&app));
+    #[cfg(feature = "live_tools")]
+    {
+        let mut rpc = RpcDispatcher::new(64, 64, ProjectFolder::new(env!("CARGO_MANIFEST_DIR")));
+        let snapshot = rpc.dispatch(&mut app, "scene.list", json!({})).unwrap();
+        let crate_snapshot = snapshot["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|value| value["name"] == "Crate")
+            .unwrap();
+        let rpc_position: Vec3 =
+            serde_json::from_value(crate_snapshot["transform3d"]["position"].clone()).unwrap();
+        assert_eq!(rpc_position, current);
+        assert_ne!(rpc_position, render_position(&app));
+    }
     assert_eq!(
         FrameDesc::extract(&app.world).meshes[0]
             .transform
@@ -297,6 +301,7 @@ fn disabled_interpolation_reads_a_frame_move_without_a_fixed_step() {
     assert_eq!(position(&app, "Witness").x, 9.0);
 }
 
+#[cfg(feature = "live_tools")]
 #[test]
 fn disabled_interpolation_follows_rpc_teleports_between_fixed_steps() {
     for kind in [BodyKind::Dynamic, BodyKind::Kinematic] {
