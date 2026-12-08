@@ -2,7 +2,7 @@ use std::sync::Mutex;
 
 use crate::engine_shaders::EngineShaders;
 use phi_render::{
-    FrameDesc, RenderLevel, BLOOM_FILTER_RADIUS, FULL_BLOOM_FIRST_MIP_DIVISOR,
+    FrameDesc, Msaa, RenderLevel, BLOOM_FILTER_RADIUS, FULL_BLOOM_FIRST_MIP_DIVISOR,
     FULL_BLOOM_MIP_COUNT, SPRITE_HOT_CORE_EMISSIVE_BOOST, SPRITE_HOT_CORE_SCALE,
 };
 
@@ -12,9 +12,11 @@ use phi_ui::{UiFonts, UiStatus};
 use wgpu::util::DeviceExt;
 
 use crate::pass_3d::{MeshDrawRange, Pass3D, DEPTH_FORMAT};
+use crate::sampled_pipeline::SampledPipeline;
 use crate::ui_pass::UiPass;
 use crate::ui_target::UiTarget;
 use crate::ui_text_error::UiTextError;
+use scene_attachments::SceneAttachments;
 
 pub const HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const STANDARD_BLOOM_MIP_COUNT: usize = 4;
@@ -74,13 +76,13 @@ struct BloomMip {
 }
 
 #[derive(Clone, Copy)]
-struct SceneTargetConfig {
+pub(crate) struct SceneTargetConfig {
     level: RenderLevel,
-    format: wgpu::TextureFormat,
+    pub(crate) format: wgpu::TextureFormat,
 }
 
 impl SceneTargetConfig {
-    fn new(level: RenderLevel, output_format: wgpu::TextureFormat) -> Self {
+    pub(crate) fn new(level: RenderLevel, output_format: wgpu::TextureFormat) -> Self {
         let format = if level == RenderLevel::Full {
             HDR_FORMAT
         } else if matches!(
@@ -139,8 +141,6 @@ struct RenderTargets {
     height: u32,
     _scene_texture: wgpu::Texture,
     scene_view: wgpu::TextureView,
-    _depth_texture: wgpu::Texture,
-    depth_view: wgpu::TextureView,
     bloom_mips: Vec<BloomMip>,
     prefilter_bg: wgpu::BindGroup,
     prefilter_buf: wgpu::Buffer,
@@ -168,8 +168,8 @@ pub struct HdrPipeline {
     bloom_bgl: wgpu::BindGroupLayout,
     post_bgl: wgpu::BindGroupLayout,
 
-    background_pipeline: Option<wgpu::RenderPipeline>,
-    sprite_pipeline: wgpu::RenderPipeline,
+    background_pipeline: Option<SampledPipeline>,
+    sprite_pipeline: SampledPipeline,
     prefilter_pipeline: wgpu::RenderPipeline,
     downsample_pipeline: wgpu::RenderPipeline,
     upsample_pipeline: wgpu::RenderPipeline,
@@ -178,6 +178,8 @@ pub struct HdrPipeline {
     ui_status: UiStatus,
 
     targets: RenderTargets,
+    attachments: SceneAttachments,
+    msaa4_available: bool,
 }
 
 impl HdrPipeline {
@@ -188,6 +190,11 @@ impl HdrPipeline {
         width: u32,
         height: u32,
     ) -> Self {
+        let format = SceneTargetConfig::new(RenderLevel::Standard, output_format).format;
+        let msaa4_available = crate::render_caps::supports_msaa4(
+            format.guaranteed_format_features(device.features()),
+            DEPTH_FORMAT.guaranteed_format_features(device.features()),
+        );
         Self::new_with_shaders(
             device,
             queue,
@@ -195,6 +202,7 @@ impl HdrPipeline {
             width,
             height,
             EngineShaders::STANDARD,
+            msaa4_available,
         )
     }
 
@@ -205,6 +213,7 @@ impl HdrPipeline {
         width: u32,
         height: u32,
         level: RenderLevel,
+        msaa4_available: bool,
     ) -> Result<Self, RenderError> {
         Ok(Self::new_with_shaders(
             device,
@@ -213,6 +222,7 @@ impl HdrPipeline {
             width,
             height,
             EngineShaders::for_level(level)?,
+            msaa4_available,
         ))
     }
 
@@ -223,6 +233,7 @@ impl HdrPipeline {
         width: u32,
         height: u32,
         shaders: EngineShaders,
+        msaa4_available: bool,
     ) -> Self {
         tracing::debug!(level = ?shaders.level, "Preparing engine shaders");
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -320,7 +331,13 @@ impl HdrPipeline {
                 }],
             })
         });
-        let pass_3d = Pass3D::new(device, &shaders, target_config.format, forward_bgl.as_ref());
+        let pass_3d = Pass3D::new(
+            device,
+            &shaders,
+            target_config.format,
+            forward_bgl.as_ref(),
+            msaa4_available,
+        );
 
         let bloom_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("phi_bloom_bgl"),
@@ -426,72 +443,80 @@ impl HdrPipeline {
                 label: Some("phi_2d_background_shader"),
                 source: wgpu::ShaderSource::Wgsl(source.into()),
             });
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some("phi_2d_background_pipeline"),
+            SampledPipeline::new(
+                device,
+                wgpu::RenderPipelineDescriptor {
+                    label: Some("phi_2d_background_pipeline"),
+                    layout: Some(&scene_layout),
+                    vertex: wgpu::VertexState {
+                        module: &shader,
+                        entry_point: Some("vs_main"),
+                        buffers: &[],
+                        compilation_options: Default::default(),
+                    },
+                    fragment: Some(wgpu::FragmentState {
+                        module: &shader,
+                        entry_point: Some("fs_main"),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format: target_config.format,
+                            blend: None,
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
+                        compilation_options: Default::default(),
+                    }),
+                    primitive: wgpu::PrimitiveState::default(),
+                    depth_stencil: forward_2d_depth.clone(),
+                    multisample: wgpu::MultisampleState::default(),
+                    multiview_mask: None,
+                    cache: None,
+                },
+                msaa4_available,
+            )
+        });
+
+        let sprite_pipeline = SampledPipeline::new(
+            device,
+            wgpu::RenderPipelineDescriptor {
+                label: Some("phi_sprite_pipeline"),
                 layout: Some(&scene_layout),
                 vertex: wgpu::VertexState {
-                    module: &shader,
+                    module: &sprite_shader,
                     entry_point: Some("vs_main"),
-                    buffers: &[],
+                    buffers: &[Some(wgpu::VertexBufferLayout {
+                        array_stride: std::mem::size_of::<SpriteInstance>() as wgpu::BufferAddress,
+                        step_mode: wgpu::VertexStepMode::Instance,
+                        attributes: &wgpu::vertex_attr_array![
+                            0 => Float32x4,
+                            1 => Float32x4,
+                            2 => Float32x4,
+                        ],
+                    })],
                     compilation_options: Default::default(),
                 },
                 fragment: Some(wgpu::FragmentState {
-                    module: &shader,
+                    module: &sprite_shader,
                     entry_point: Some("fs_main"),
                     targets: &[Some(wgpu::ColorTargetState {
                         format: target_config.format,
-                        blend: None,
+                        blend: Some(wgpu::BlendState::ALPHA_BLENDING),
                         write_mask: wgpu::ColorWrites::ALL,
                     })],
-                    compilation_options: Default::default(),
+                    compilation_options: wgpu::PipelineCompilationOptions {
+                        constants: &[
+                            ("0", f64::from(SPRITE_HOT_CORE_SCALE)),
+                            ("1", f64::from(SPRITE_HOT_CORE_EMISSIVE_BOOST)),
+                        ],
+                        ..Default::default()
+                    },
                 }),
                 primitive: wgpu::PrimitiveState::default(),
-                depth_stencil: forward_2d_depth.clone(),
+                depth_stencil: forward_2d_depth,
                 multisample: wgpu::MultisampleState::default(),
                 multiview_mask: None,
                 cache: None,
-            })
-        });
-
-        let sprite_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("phi_sprite_pipeline"),
-            layout: Some(&scene_layout),
-            vertex: wgpu::VertexState {
-                module: &sprite_shader,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: std::mem::size_of::<SpriteInstance>() as wgpu::BufferAddress,
-                    step_mode: wgpu::VertexStepMode::Instance,
-                    attributes: &wgpu::vertex_attr_array![
-                        0 => Float32x4,
-                        1 => Float32x4,
-                        2 => Float32x4,
-                    ],
-                })],
-                compilation_options: Default::default(),
             },
-            fragment: Some(wgpu::FragmentState {
-                module: &sprite_shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: target_config.format,
-                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: wgpu::PipelineCompilationOptions {
-                    constants: &[
-                        ("0", f64::from(SPRITE_HOT_CORE_SCALE)),
-                        ("1", f64::from(SPRITE_HOT_CORE_EMISSIVE_BOOST)),
-                    ],
-                    ..Default::default()
-                },
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: forward_2d_depth,
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        });
+            msaa4_available,
+        );
 
         let bloom_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_bloom_layout"),
@@ -591,6 +616,12 @@ impl HdrPipeline {
             target_config,
         );
 
+        let attachments = SceneAttachments::new(
+            device,
+            target_config.target_size(width, height),
+            target_config.format,
+            Msaa::Off,
+        );
         let warm_pipeline_count = device.get_internal_counters().hal.render_pipelines.read();
         Self {
             output_format,
@@ -615,6 +646,8 @@ impl HdrPipeline {
             ui_pass,
             ui_status: UiStatus::default(),
             targets,
+            attachments,
+            msaa4_available,
         }
     }
 
@@ -672,6 +705,12 @@ impl HdrPipeline {
             (w, h),
             self.target_config,
         );
+        self.attachments = SceneAttachments::new(
+            device,
+            (w, h),
+            self.target_config.format,
+            self.attachments.samples,
+        );
     }
 
     /// Draws the frame with the selected GPU level and the interface into `output_view`.
@@ -684,6 +723,15 @@ impl HdrPipeline {
         fonts: Option<&mut UiFonts>,
         output_view: &wgpu::TextureView,
     ) {
+        let samples = frame.graphics.msaa.effective(self.msaa4_available);
+        if self.attachments.samples != samples {
+            self.attachments = SceneAttachments::new(
+                device,
+                (self.targets.width, self.targets.height),
+                self.target_config.format,
+                samples,
+            );
+        }
         let camera = &frame.camera_2d;
         let pp = &frame.post;
         let standard = self.target_config.level == RenderLevel::Standard;
@@ -901,6 +949,7 @@ impl HdrPipeline {
 }
 
 mod render_targets;
+mod scene_attachments;
 mod scene_pass;
 
 #[cfg(test)]

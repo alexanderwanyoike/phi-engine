@@ -1,4 +1,7 @@
-use phi_render::{choose_level, Platform, Probe, RenderInfo, RenderLevel};
+use phi_render::{choose_level, FrameStats, Platform, Probe, RenderInfo, RenderLevel};
+
+use crate::pass_3d::DEPTH_FORMAT;
+use crate::pipeline_hdr::SceneTargetConfig;
 
 use crate::RenderError;
 
@@ -9,6 +12,7 @@ pub struct RenderCaps {
     pub limits: wgpu::Limits,
     pub available_features: wgpu::Features,
     pub adapter: String,
+    pub msaa4_available: bool,
 }
 
 impl RenderCaps {
@@ -17,6 +21,26 @@ impl RenderCaps {
             level: self.level,
             adapter: self.adapter.clone(),
         }
+    }
+
+    pub(crate) fn with_output_format(
+        mut self,
+        adapter: &wgpu::Adapter,
+        output_format: wgpu::TextureFormat,
+    ) -> Self {
+        let scene_format = SceneTargetConfig::new(self.level, output_format).format;
+        self.msaa4_available = self.level != RenderLevel::Basic
+            && supports_msaa4(
+                adapter.get_texture_format_features(scene_format),
+                adapter.get_texture_format_features(DEPTH_FORMAT),
+            );
+        self
+    }
+
+    pub(crate) fn frame_stats(&self) -> FrameStats {
+        let mut stats = FrameStats::new(self.info());
+        stats.msaa4_available = self.msaa4_available;
+        stats
     }
 
     pub(crate) fn from_adapter(
@@ -54,8 +78,22 @@ impl RenderCaps {
             limits: crate::gpu::required_limits(level, limits)?,
             available_features: adapter.features(),
             adapter: info.name,
+            msaa4_available: false,
         })
     }
+}
+
+pub(crate) fn supports_msaa4(
+    color: wgpu::TextureFormatFeatures,
+    depth: wgpu::TextureFormatFeatures,
+) -> bool {
+    use wgpu::{TextureFormatFeatureFlags as Flags, TextureUsages};
+    [color, depth].iter().all(|format| {
+        format
+            .allowed_usages
+            .contains(TextureUsages::RENDER_ATTACHMENT)
+            && format.flags.sample_count_supported(4)
+    }) && color.flags.contains(Flags::MULTISAMPLE_RESOLVE)
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]

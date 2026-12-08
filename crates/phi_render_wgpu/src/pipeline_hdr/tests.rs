@@ -20,7 +20,7 @@ fn standard_draws_directly_to_a_window_with_a_small_side() {
     .expect("headless GPU device");
     let format = wgpu::TextureFormat::Rgba8UnormSrgb;
     let mut pipeline =
-        HdrPipeline::new_with_level(&device, &queue, format, 1, 3, RenderLevel::Standard)
+        HdrPipeline::new_with_level(&device, &queue, format, 1, 3, RenderLevel::Standard, true)
             .expect("a GPU pipeline");
     let mut frame = FrameDesc::extract(&phi_core::World::new());
     frame.post.bloom_enabled = false;
@@ -130,6 +130,7 @@ fn standard_uses_an_eight_bit_scene_and_smaller_bloom_targets() {
             160,
             100,
             level,
+            true,
         )
         .expect("a GPU pipeline")
     };

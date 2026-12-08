@@ -7,20 +7,17 @@ impl HdrPipeline {
         &self,
         encoder: &'a mut wgpu::CommandEncoder,
         scene_view: &wgpu::TextureView,
+        last_scene_pass: bool,
     ) -> wgpu::RenderPass<'a> {
         encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("phi_forward_scene_pass"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: scene_view,
-                depth_slice: None,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
+            color_attachments: &[Some(self.attachments.color(
+                scene_view,
+                wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                last_scene_pass,
+            ))],
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &self.targets.depth_view,
+                view: &self.attachments.depth,
                 depth_ops: Some(wgpu::Operations {
                     load: wgpu::LoadOp::Clear(1.0),
                     store: wgpu::StoreOp::Store,
@@ -42,17 +39,21 @@ impl HdrPipeline {
     ) {
         // Godot Compatibility uses an 8-bit forward scene target with tonemapping
         // in the scene fragments. See THIRD_PARTY.md.
-        let mut rpass = self.begin_3d_pass(encoder, scene_view);
+        let mut rpass = self.begin_3d_pass(encoder, scene_view, true);
         if let Some(draw_ranges) = draw_ranges {
-            self.pass_3d
-                .draw(&mut rpass, draw_ranges, self.forward_bg.as_ref());
+            self.pass_3d.draw(
+                &mut rpass,
+                draw_ranges,
+                self.forward_bg.as_ref(),
+                self.attachments.samples,
+            );
         } else {
             // Standard grades the camera color in the scene, just like its other fragments.
             let background = self
                 .background_pipeline
                 .as_ref()
                 .expect("Standard background pipeline");
-            rpass.set_pipeline(background);
+            rpass.set_pipeline(background.for_samples(self.attachments.samples));
             rpass.set_bind_group(0, &self.cam_bg, &[]);
             if let Some(bg) = &self.forward_bg {
                 rpass.set_bind_group(1, bg, &[]);
@@ -71,8 +72,10 @@ impl HdrPipeline {
     ) {
         let has_3d = draw_ranges.is_some();
         if let Some(draw_ranges) = draw_ranges {
-            let mut rpass = self.begin_3d_pass(encoder, &self.targets.scene_view);
-            self.pass_3d.draw(&mut rpass, draw_ranges, None);
+            let mut rpass =
+                self.begin_3d_pass(encoder, &self.targets.scene_view, instance_count == 0);
+            self.pass_3d
+                .draw(&mut rpass, draw_ranges, None, self.attachments.samples);
         }
 
         // Stage 1B: Instanced Analytical SDF/Sprite Pass (blends over 3D if both active)
@@ -90,15 +93,11 @@ impl HdrPipeline {
             };
             let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("phi_hdr_2d_pass"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &self.targets.scene_view,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: load_op,
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
+                color_attachments: &[Some(self.attachments.color(
+                    &self.targets.scene_view,
+                    load_op,
+                    true,
+                ))],
                 depth_stencil_attachment: None,
                 timestamp_writes: None,
                 occlusion_query_set: None,
@@ -111,7 +110,7 @@ impl HdrPipeline {
 
     fn draw_2d(&self, rpass: &mut wgpu::RenderPass<'_>, instance_count: u32) {
         if instance_count != 0 {
-            rpass.set_pipeline(&self.sprite_pipeline);
+            rpass.set_pipeline(self.sprite_pipeline.for_samples(self.attachments.samples));
             rpass.set_bind_group(0, &self.cam_bg, &[]);
             if let Some(bg) = &self.forward_bg {
                 rpass.set_bind_group(1, bg, &[]);

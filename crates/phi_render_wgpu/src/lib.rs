@@ -14,6 +14,7 @@ mod present_mode;
 mod readback;
 mod render_caps;
 mod render_error;
+mod sampled_pipeline;
 mod surface_formats;
 mod surface_frame;
 mod surface_frame_error;

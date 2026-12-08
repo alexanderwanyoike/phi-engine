@@ -9,6 +9,16 @@ pub enum Msaa {
     X4,
 }
 
+impl Msaa {
+    pub fn effective(self, msaa4_available: bool) -> Self {
+        if msaa4_available {
+            self
+        } else {
+            Self::Off
+        }
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 #[error("msaa must be 1 or 4, got {0}")]
 pub struct InvalidMsaa(u32);

@@ -2,7 +2,7 @@ use wgpu::util::DeviceExt;
 
 use super::{
     BloomMip, BloomParams, HdrPipeline, RenderTargets, SceneTargetConfig, BLOOM_FILTER_RADIUS,
-    DEPTH_FORMAT, HDR_BLOOM_SUM_LIMIT,
+    HDR_BLOOM_SUM_LIMIT,
 };
 
 impl HdrPipeline {
@@ -37,22 +37,6 @@ impl HdrPipeline {
         };
 
         let (scene_texture, scene_view) = make_color_tex("phi_scene", width, height, config.format);
-
-        let depth_texture = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("phi_depth_3d"),
-            size: wgpu::Extent3d {
-                width: width.max(1),
-                height: height.max(1),
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: DEPTH_FORMAT,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            view_formats: &[],
-        });
-        let depth_view = depth_texture.create_view(&wgpu::TextureViewDescriptor::default());
 
         let (bloom_divisor, mip_count) = config.bloom_levels();
         let mut bloom_mips = Vec::with_capacity(mip_count);
@@ -160,8 +144,6 @@ impl HdrPipeline {
             height,
             _scene_texture: scene_texture,
             scene_view,
-            _depth_texture: depth_texture,
-            depth_view,
             bloom_mips,
             prefilter_bg,
             prefilter_buf,
