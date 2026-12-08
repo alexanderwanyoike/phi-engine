@@ -29,12 +29,7 @@ impl LocalTransform for Transform3D {
     }
 
     fn for_render(self, world: &World, entity: Entity, fraction: f32) -> Self {
-        if !world
-            .get_resource::<PhysicsInterpolationEnabled>()
-            .copied()
-            .unwrap_or_default()
-            .0
-        {
+        if !interpolation_enabled(world) {
             return self;
         }
         world
@@ -76,12 +71,7 @@ impl LocalTransform for Transform2D {
     }
 
     fn for_render(self, world: &World, entity: Entity, fraction: f32) -> Self {
-        if !world
-            .get_resource::<PhysicsInterpolationEnabled>()
-            .copied()
-            .unwrap_or_default()
-            .0
-        {
+        if !interpolation_enabled(world) {
             return self;
         }
         world
@@ -108,6 +98,14 @@ impl LocalTransform for Transform2D {
             z: parent.map_or(global.z, |parent| global.z - parent.z),
         })
     }
+}
+
+fn interpolation_enabled(world: &World) -> bool {
+    world
+        .get_resource::<PhysicsInterpolationEnabled>()
+        .copied()
+        .unwrap_or_default()
+        .0
 }
 
 fn invertible(determinant: f32) -> bool {
