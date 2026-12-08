@@ -10,7 +10,7 @@ use wgpu::util::DeviceExt;
 
 use crate::engine_shaders::EngineShaders;
 use crate::pipeline_hdr::scene_bind_groups;
-use crate::sun_shadow_pass::SunShadowPass;
+use crate::shadow_pass::ShadowPass;
 
 use crate::local_light_gpu::LocalLightGpu;
 use phi_render::LightList;
@@ -79,7 +79,7 @@ pub struct Pass3D {
     lights_buf: wgpu::Buffer,
     scene_bg: wgpu::BindGroup,
     pbr_pipeline: wgpu::RenderPipeline,
-    shadows: SunShadowPass,
+    shadows: ShadowPass,
     level: RenderLevel,
 
     instance_buf: wgpu::Buffer,
@@ -251,7 +251,7 @@ impl Pass3D {
                 ],
             }),
         ];
-        let shadows = SunShadowPass::new(device, shaders.sun_shadow_depth, &mesh_vertices);
+        let shadows = ShadowPass::new(device, shaders.shadow_depth, &mesh_vertices);
         let shadowed_scene_layout = [Some(&scene_bgl), forward_bgl, Some(&shadows.sample_layout)];
         let pbr_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_pbr3d_layout"),

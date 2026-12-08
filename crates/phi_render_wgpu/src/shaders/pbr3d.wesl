@@ -1,5 +1,5 @@
 import super::scene_color::scene_color;
-import super::sun_shadow::{point_visibility, sun_visibility};
+import super::shadow_sampling::{point_visibility, sun_visibility};
 
 struct LocalLightGpu {
     pos_range: vec4<f32>,

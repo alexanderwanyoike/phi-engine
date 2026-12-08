@@ -9,7 +9,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         for shader in [
             "bloom",
             "pbr3d",
-            "sun_shadow_depth",
+            "shadow_depth",
             "postprocess",
             "sky3d",
             "sprite2d",

@@ -55,7 +55,7 @@ struct ShadowUniform {
     points: [PointShadowUniform; MAX_POINT_SHADOWS],
 }
 
-pub(crate) struct SunShadowPass {
+pub(crate) struct ShadowPass {
     buffer: wgpu::Buffer,
     depth_buffers: [wgpu::Buffer; MAX_SHADOW_SLOTS],
     depth_groups: [wgpu::BindGroup; MAX_SHADOW_SLOTS],
@@ -68,25 +68,25 @@ pub(crate) struct SunShadowPass {
     slots: Vec<ShadowSlot>,
 }
 
-impl SunShadowPass {
+impl ShadowPass {
     pub(crate) fn new(
         device: &wgpu::Device,
         source: &str,
         vertices: &[Option<wgpu::VertexBufferLayout<'_>>],
     ) -> Self {
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("phi_sun_shadow_uniform"),
+            label: Some("phi_shadow_uniform"),
             size: std::mem::size_of::<ShadowUniform>() as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
         let depth_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("phi_sun_shadow_depth_layout"),
+            label: Some("phi_shadow_depth_layout"),
             entries: &[uniform_entry::<[[f32; 4]; 4]>(wgpu::ShaderStages::VERTEX)],
         });
         let depth_buffers = std::array::from_fn(|_| {
             device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("phi_sun_shadow_depth_uniform"),
+                label: Some("phi_shadow_depth_uniform"),
                 size: std::mem::size_of::<[[f32; 4]; 4]>() as u64,
                 usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
@@ -94,7 +94,7 @@ impl SunShadowPass {
         });
         let depth_groups = std::array::from_fn(|index| {
             device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("phi_sun_shadow_depth_group"),
+                label: Some("phi_shadow_depth_group"),
                 layout: &depth_layout,
                 entries: &[wgpu::BindGroupEntry {
                     binding: 0,
@@ -103,16 +103,16 @@ impl SunShadowPass {
             })
         });
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("phi_sun_shadow_depth_shader"),
+            label: Some("phi_shadow_depth_shader"),
             source: wgpu::ShaderSource::Wgsl(source.into()),
         });
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("phi_sun_shadow_depth_pipeline_layout"),
+            label: Some("phi_shadow_depth_pipeline_layout"),
             bind_group_layouts: &[Some(&depth_layout)],
             immediate_size: 0,
         });
         let depth_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("phi_sun_shadow_depth_pipeline"),
+            label: Some("phi_shadow_depth_pipeline"),
             layout: Some(&layout),
             vertex: wgpu::VertexState {
                 module: &shader,
@@ -135,7 +135,7 @@ impl SunShadowPass {
         });
 
         let sample_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("phi_sun_shadow_sample_layout"),
+            label: Some("phi_shadow_sample_layout"),
             entries: &[
                 uniform_entry::<ShadowUniform>(wgpu::ShaderStages::FRAGMENT),
                 wgpu::BindGroupLayoutEntry {
@@ -157,7 +157,7 @@ impl SunShadowPass {
             ],
         });
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("phi_sun_shadow_compare"),
+            label: Some("phi_shadow_compare"),
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
             compare: Some(wgpu::CompareFunction::LessEqual),
@@ -293,7 +293,7 @@ impl SunShadowPass {
             return None;
         }
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("phi_sun_shadow_depth_pass"),
+            label: Some("phi_shadow_depth_pass"),
             color_attachments: &[],
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                 view: &self.atlas,
@@ -381,7 +381,7 @@ fn sample_group(
     sampler: &wgpu::Sampler,
 ) -> wgpu::BindGroup {
     device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("phi_sun_shadow_sample_group"),
+        label: Some("phi_shadow_sample_group"),
         layout,
         entries: &[
             wgpu::BindGroupEntry {

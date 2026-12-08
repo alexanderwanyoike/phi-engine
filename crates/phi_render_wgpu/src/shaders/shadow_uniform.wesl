@@ -27,7 +27,7 @@ struct PointShadowUniform {
     faces: array<PointFaceUniform, 6>,
 };
 
-struct SunShadowUniform {
+struct ShadowUniform {
     camera_depth: vec4<f32>,
     inverse_atlas_size: f32,
     depth_bias: f32,

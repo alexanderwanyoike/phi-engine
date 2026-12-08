@@ -1,6 +1,6 @@
-import super::sun_shadow_uniform::{CascadeUniform, MAX_CASCADES, MAX_POINT_SHADOWS, SunShadowUniform};
+import super::shadow_uniform::{CascadeUniform, MAX_CASCADES, MAX_POINT_SHADOWS, ShadowUniform};
 
-@group(2) @binding(0) var<uniform> sun_shadow: SunShadowUniform;
+@group(2) @binding(0) var<uniform> shadow_maps: ShadowUniform;
 @group(2) @binding(1) var shadow_atlas: texture_depth_2d;
 @group(2) @binding(2) var shadow_compare: sampler_comparison;
 
@@ -8,7 +8,7 @@ fn sample_shadow(pixel: vec2<f32>, depth: f32, origin: vec2<f32>, side: f32) -> 
     // A comparison tap must not read across a slot boundary, even at the edge.
     let first = origin + vec2(0.5);
     let last = origin + vec2(side - 0.5);
-    let uv = clamp(pixel, first, last) * sun_shadow.inverse_atlas_size;
+    let uv = clamp(pixel, first, last) * shadow_maps.inverse_atlas_size;
     return textureSampleCompareLevel(shadow_atlas, shadow_compare, uv, depth);
 }
 
@@ -43,14 +43,14 @@ fn gaussian_shadow(pixel: vec2<f32>, depth: f32, origin: vec2<f32>, side: f32) -
 fn cascade_visibility(cascade: CascadeUniform, world: vec3<f32>, normal: vec3<f32>, to_sun: vec3<f32>) -> f32 {
     // Bevy 0.18.1, shadows.wgsl (MIT or Apache-2.0). Scale normal bias
     // by the world size of a texel so the offset follows the projection.
-    let offset = normal * cascade.normal_offset + to_sun * sun_shadow.depth_bias;
+    let offset = normal * cascade.normal_offset + to_sun * shadow_maps.depth_bias;
     let clip = (cascade.clip_from_world * vec4(world + offset, 1.0)).xyz;
     let uv = clip.xy * vec2(0.5, -0.5) + vec2(0.5);
     if any(uv < vec2(0.0)) || any(uv > vec2(1.0)) || clip.z < 0.0 || clip.z > 1.0 {
         return 1.0;
     }
     let pixel = cascade.atlas_origin + uv * cascade.slot_side;
-    if sun_shadow.quality == 1u {
+    if shadow_maps.quality == 1u {
         return sample_shadow(pixel, clip.z, cascade.atlas_origin, cascade.slot_side);
     }
     return gaussian_shadow(pixel, clip.z, cascade.atlas_origin, cascade.slot_side);
@@ -58,19 +58,19 @@ fn cascade_visibility(cascade: CascadeUniform, world: vec3<f32>, normal: vec3<f3
 
 // Bevy 0.18.1, shadows.wgsl (MIT or Apache-2.0). Blend both maps over their shared depth range.
 fn sun_visibility(world: vec3<f32>, normal: vec3<f32>, to_sun: vec3<f32>) -> f32 {
-    let depth = dot(sun_shadow.camera_depth, vec4(world, 1.0));
+    let depth = dot(shadow_maps.camera_depth, vec4(world, 1.0));
     for (var index = 0u; index < MAX_CASCADES; index += 1u) {
-        if index >= sun_shadow.cascade_count {
+        if index >= shadow_maps.cascade_count {
             break;
         }
-        let cascade = sun_shadow.cascades[index];
+        let cascade = shadow_maps.cascades[index];
         if depth < cascade.far {
             if depth < cascade.near {
                 break;
             }
             let shadow = cascade_visibility(cascade, world, normal, to_sun);
-            if index + 1u < sun_shadow.cascade_count {
-                let next = sun_shadow.cascades[index + 1u];
+            if index + 1u < shadow_maps.cascade_count {
+                let next = shadow_maps.cascades[index + 1u];
                 if depth > next.near {
                     let amount = (depth - next.near) / (cascade.far - next.near);
                     return mix(shadow, cascade_visibility(next, world, normal, to_sun), amount);
@@ -97,10 +97,10 @@ fn point_face(delta: vec3<f32>) -> u32 {
 
 fn point_visibility(light_index: u32, world: vec3<f32>, normal: vec3<f32>, light_position: vec3<f32>) -> f32 {
     for (var index = 0u; index < MAX_POINT_SHADOWS; index += 1u) {
-        if index >= sun_shadow.point_count.x {
+        if index >= shadow_maps.point_count.x {
             break;
         }
-        let point = sun_shadow.points[index];
+        let point = shadow_maps.points[index];
         if point.light_index != light_index {
             continue;
         }
@@ -124,7 +124,7 @@ fn point_visibility(light_index: u32, world: vec3<f32>, normal: vec3<f32>, light
         }
         let uv = clip.xy * vec2(0.5, -0.5) + vec2(0.5);
         let pixel = face.atlas_origin + uv * face.slot_side;
-        if sun_shadow.quality == 1u {
+        if shadow_maps.quality == 1u {
             return sample_shadow(pixel, clip.z, face.atlas_origin, face.slot_side);
         }
         return gaussian_shadow(pixel, clip.z, face.atlas_origin, face.slot_side);
