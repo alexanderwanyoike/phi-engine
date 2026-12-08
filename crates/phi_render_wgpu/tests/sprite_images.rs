@@ -265,3 +265,46 @@ fn basic_samples_both_colours_and_blends_tint_in_draw_order() {
     basic.render(&frame, None).unwrap();
     assert!(pixel(basic.rgba(), 32, 32)[1] > 40 && pixel(basic.rgba(), 32, 32)[2] > 120);
 }
+
+#[test]
+fn basic_smooth_sampling_matches_full_for_transparent_texels() {
+    use phi_render_cpu::CpuRenderer;
+
+    let mut frame = frame_from_sheet(2, &[255, 255, 255, 255, 0, 0, 0, 0]);
+    frame.sprites[0].region = None;
+    frame.sprites[0].filter = ImageFilter::Smooth;
+    let mut full = HeadlessRenderer::new_with_level(SIZE, SIZE, Some(RenderLevel::Full)).unwrap();
+    let gpu = full.render_to_rgba8(&frame, None).unwrap();
+    let mut basic = CpuRenderer::new(SIZE, SIZE).unwrap();
+    basic.render(&frame, None).unwrap();
+    let expected = pixel(&gpu, 32, 32);
+    let actual = pixel(basic.rgba(), 32, 32);
+    assert!(
+        actual[..3]
+            .iter()
+            .zip(&expected[..3])
+            .all(|(a, b)| a.abs_diff(*b) <= 12),
+        "Basic {actual:?}, Full {expected:?}"
+    );
+}
+
+#[test]
+fn basic_keeps_the_linear_precision_of_dark_emissive_images() {
+    use phi_render_cpu::CpuRenderer;
+
+    let mut frame = frame_from_sheet(2, &[6, 6, 6, 255, 6, 6, 6, 255]);
+    frame.sprites[0].emissive = 50.0;
+    let mut full = HeadlessRenderer::new_with_level(SIZE, SIZE, Some(RenderLevel::Full)).unwrap();
+    let gpu = full.render_to_rgba8(&frame, None).unwrap();
+    let mut basic = CpuRenderer::new(SIZE, SIZE).unwrap();
+    basic.render(&frame, None).unwrap();
+    let expected = pixel(&gpu, 32, 32);
+    let actual = pixel(basic.rgba(), 32, 32);
+    assert!(
+        actual[..3]
+            .iter()
+            .zip(&expected[..3])
+            .all(|(a, b)| a.abs_diff(*b) <= 12),
+        "Basic {actual:?}, Full {expected:?}"
+    );
+}
