@@ -32,6 +32,7 @@ pub(crate) struct WireAssetState {
 #[derive(Default)]
 pub(crate) struct AssetStates {
     accepted: BTreeMap<String, State>,
+    pending: BTreeSet<String>,
     prefab_assets: Option<BTreeMap<String, BTreeSet<AssetPath>>>,
 }
 
@@ -68,19 +69,25 @@ impl AssetStates {
                 .iter()
                 .map(|(path, assets)| (path.clone(), prefab_state(server, assets))),
         );
-        let changes = current
+        let changes: Vec<_> = current
             .iter()
-            .filter(|(path, state)| self.accepted.get(*path) != Some(*state))
+            .filter(|(path, state)| {
+                self.pending.contains(*path) || self.accepted.get(*path) != Some(*state)
+            })
             .map(|(path, state)| WireAssetState {
                 path: path.clone(),
                 state: *state,
             })
             .collect();
+        // A failed step can have seen these states, even if a later load restores the accepted state.
+        self.pending
+            .extend(changes.iter().map(|change| change.path.clone()));
         AssetSnapshot { current, changes }
     }
 
     pub fn accept(&mut self, snapshot: AssetSnapshot) {
         self.accepted = snapshot.current;
+        self.pending.clear();
     }
 }
 
