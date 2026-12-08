@@ -1,3 +1,16 @@
+use phi_core::{Vec2, World};
+use phi_input::InputState;
+use winit::event::DeviceEvent;
+
+pub(crate) fn mouse_motion(world: &mut World, event: DeviceEvent) {
+    let DeviceEvent::MouseMotion { delta: (x, y) } = event else {
+        return;
+    };
+    if let Some(input) = world.get_resource_mut::<InputState>() {
+        input.add_mouse_motion(Vec2::new(x as f32, y as f32));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use phi_core::{App, Vec2};
