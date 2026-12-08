@@ -13,6 +13,7 @@ use crate::engine_shaders::EngineShaders;
 use crate::pipeline_hdr::scene_bind_groups;
 use crate::sampled_pipeline::SampledPipeline;
 use crate::shadow_pass::ShadowPass;
+use crate::sky_light::SkyLight;
 use phi_render::Msaa;
 
 use crate::local_light_gpu::LocalLightGpu;
@@ -52,6 +53,7 @@ struct Scene3DUniform {
     fog_color: [f32; 4],
     /// x is the fog density. y, z and w are not used.
     fog_params: [f32; 4],
+    sky_light: [f32; 4],
 }
 
 #[repr(C)]
@@ -77,6 +79,7 @@ pub struct Pass3D {
     sky_buf: wgpu::Buffer,
     sky_bg: wgpu::BindGroup,
     sky_pipeline: SampledPipeline,
+    sky_light: SkyLight,
 
     scene_buf: wgpu::Buffer,
     lights_buf: wgpu::Buffer,
@@ -189,6 +192,7 @@ impl Pass3D {
             mapped_at_creation: false,
         });
 
+        let sky_light = SkyLight::new(device, shaders.level, shaders.sky_cube_filter);
         let scene_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("phi_scene3d_bgl"),
             entries: &[
@@ -212,7 +216,10 @@ impl Pass3D {
                     },
                     count: None,
                 },
-            ],
+            ]
+            .into_iter()
+            .chain(SkyLight::sample_layout_entries())
+            .collect::<Vec<_>>(),
         });
 
         let scene_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -227,7 +234,10 @@ impl Pass3D {
                     binding: 1,
                     resource: lights_buf.as_entire_binding(),
                 },
-            ],
+            ]
+            .into_iter()
+            .chain(sky_light.sample_entries())
+            .collect::<Vec<_>>(),
         });
 
         let pbr_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -354,6 +364,7 @@ impl Pass3D {
             sky_buf,
             sky_bg,
             sky_pipeline,
+            sky_light,
             scene_buf,
             lights_buf,
             scene_bg,
@@ -418,6 +429,7 @@ impl Pass3D {
             ground_ambient: environment.ground_ambient.to_array(),
             fog_color: environment.fog_color.to_array(),
             fog_params: [environment.fog_density, 0.0, 0.0, 0.0],
+            sky_light: self.sky_light.prepare(queue, environment),
         };
         queue.write_buffer(&self.scene_buf, 0, bytemuck::bytes_of(&uniform));
 
@@ -524,6 +536,10 @@ impl Pass3D {
                 self.draw_meshes(&mut pass, draw_ranges, true);
             }
         }
+    }
+
+    pub(crate) fn update_sky_light(&mut self, encoder: &mut wgpu::CommandEncoder) {
+        self.sky_light.update(encoder);
     }
 
     pub(crate) fn draw_ao(&self, encoder: &mut wgpu::CommandEncoder, ranges: &[MeshDrawRange]) {

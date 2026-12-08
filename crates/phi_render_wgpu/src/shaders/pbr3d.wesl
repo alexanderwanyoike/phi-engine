@@ -1,4 +1,5 @@
 import super::scene_color::scene_color;
+import super::ibl_sampling::ibl_light;
 import super::shadow_sampling::{point_visibility, spot_visibility, sun_visibility};
 
 struct LocalLightGpu {
@@ -17,6 +18,7 @@ struct Scene3DUniform {
     ground_ambient: vec4<f32>,
     fog_color: vec4<f32>,
     fog_params: vec4<f32>, // x: density
+    sky_light: vec4<f32>, // intensity, sin, cos, last mip
 };
 
 @group(0) @binding(0)
@@ -245,6 +247,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     let fresnel_env = F_Schlick_vec(f0, 1.0, clamp(dot(n, v), 0.0, 1.0));
     let ambient_spec = env_spec * fresnel_env * (1.0 - roughness * 0.85);
 
+    let sky_light = ibl_light(n, v, in.albedo, f0, metallic, roughness, scene.sky_light);
     @if(full_level)
     var indirect_visibility = 1.0;
     @if(full_level)
@@ -252,9 +255,9 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
         indirect_visibility = textureLoad(ao_visibility, vec2<i32>(in.clip_pos.xy), 0).r;
     }
     @if(full_level)
-    var color = (ambient_diffuse + ambient_spec) * indirect_visibility + lo + in.emissive;
+    var color = (ambient_diffuse + ambient_spec + sky_light) * indirect_visibility + lo + in.emissive;
     @if(!full_level)
-    var color = ambient_diffuse + ambient_spec + lo + in.emissive;
+    var color = ambient_diffuse + ambient_spec + sky_light + lo + in.emissive;
 
     // Exponential distance fog, as the DistanceFog of Bevy (MIT or Apache 2.0). See Environment.
     let cam_dist = length(scene.camera_pos.xyz - in.world_pos);
