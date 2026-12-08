@@ -1,3 +1,8 @@
-import { EnvironmentService } from './EnvironmentService';
+import type { EnvironmentService } from './EnvironmentService';
+import { RuntimeEnvironmentService } from './RuntimeEnvironmentService';
 
-export const Environment = new EnvironmentService();
+export const runtimeEnvironment = new RuntimeEnvironmentService();
+
+export const Environment: EnvironmentService = {
+  set: (patch) => runtimeEnvironment.set(patch),
+};

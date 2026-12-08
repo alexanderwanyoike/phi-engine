@@ -15,7 +15,7 @@ import type { SoundName } from '../audio/SoundName';
 import type { InputSnapshotWire } from '../input/InputService';
 import { Audio } from '../audio/Audio';
 import { Camera } from '../render/Camera';
-import { Environment } from '../render/Environment';
+import { runtimeEnvironment } from '../render/Environment';
 import type { SkyLightPatch } from '../render/SkyLightPatch';
 import { Input } from '../input/Input';
 import { PostProcess } from '../render/PostProcess';
@@ -208,7 +208,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
   constructor() {
     Audio.attach(this);
     Camera.attach(this);
-    Environment.attach(this);
+    runtimeEnvironment.attach(this);
     Game.attach(this);
     PostProcess.attach(this);
     Scene.attach(this);
