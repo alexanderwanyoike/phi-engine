@@ -8,7 +8,7 @@ use crate::game_error::GameError;
 
 #[wasm_bindgen]
 extern "C" {
-    /// The project files that the page fetched: `phi.toml`, and the scenes by project path.
+    /// The project files that the page fetched, by project path.
     #[wasm_bindgen(typescript_type = "GameFiles")]
     pub type GameFiles;
 
@@ -17,36 +17,47 @@ extern "C" {
 
     #[wasm_bindgen(method, getter)]
     fn scenes(this: &GameFiles) -> JsValue;
+
+    #[wasm_bindgen(method, getter)]
+    fn prefabs(this: &GameFiles) -> JsValue;
 }
 
-/// The text of `phi.toml`, and the text of each scene by project path.
-pub(crate) fn read_game_files(
-    files: &GameFiles,
-) -> Result<(String, BTreeMap<String, String>), GameError> {
+pub(crate) struct GameText {
+    pub(crate) manifest: String,
+    pub(crate) scenes: BTreeMap<String, String>,
+    pub(crate) prefabs: BTreeMap<String, String>,
+}
+
+pub(crate) fn read_game_files(files: &GameFiles) -> Result<GameText, GameError> {
     let manifest = files
         .manifest()
         .ok_or_else(|| GameError::missing_file("phi.toml"))?;
-    let scenes = files.scenes();
-    // No scenes is a project without its entry scene, and that gives a missing-file error.
-    if scenes.is_undefined() || scenes.is_null() {
-        return Ok((manifest, BTreeMap::new()));
+    Ok(GameText {
+        manifest,
+        scenes: read_text_files(files.scenes(), "scene")?,
+        prefabs: read_text_files(files.prefabs(), "prefab")?,
+    })
+}
+
+fn read_text_files(files: JsValue, kind: &str) -> Result<BTreeMap<String, String>, GameError> {
+    if files.is_undefined() || files.is_null() {
+        return Ok(BTreeMap::new());
     }
-    if !scenes.is_object() {
+    if !files.is_object() || js_sys::Array::is_array(&files) {
         return Err(GameError::new(
             ErrorKind::Engine,
-            "the scenes of the game files must be an object of scene text by path",
+            format!("the {kind}s of the game files must be an object of {kind} text by path"),
         ));
     }
-    let scenes = Object::entries(scenes.unchecked_ref())
+    Object::entries(files.unchecked_ref())
         .iter()
         .map(|entry| {
             let entry: js_sys::Array = entry.unchecked_into();
             let path = entry.get(0).as_string().unwrap_or_default();
             let text = entry.get(1).as_string().ok_or_else(|| {
-                GameError::new(ErrorKind::Engine, format!("the scene {path} is not text"))
+                GameError::new(ErrorKind::Engine, format!("the {kind} {path} is not text"))
             })?;
             Ok((path, text))
         })
-        .collect::<Result<_, GameError>>()?;
-    Ok((manifest, scenes))
+        .collect()
 }
