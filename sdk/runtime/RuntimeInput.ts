@@ -37,7 +37,6 @@ export class RuntimeInput implements InputService {
     mouse_ndc: [0, 0],
     mouse_delta: [0, 0],
     step_mouse_delta: [0, 0],
-    cursor_mode: Cursor.Free,
     cursor_state: Cursor.Free,
     last_device: 'keyboard',
   };
