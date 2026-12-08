@@ -26,3 +26,22 @@ test('the browser fetches a listed asset only when it is requested', async ({ pa
   expect(bytes).toEqual(data);
   expect(requests).toBe(1);
 });
+
+test('a path absent from the asset list gives a missing-file error', async ({ page }) => {
+  const path = 'assets/images/missing.png';
+  await openTestPage(page, { hooks: true });
+  const error = await page.evaluate(async (asset) => {
+    const game = await window.phi.steppedLampwarden();
+    try {
+      await game.readAsset(asset);
+      return null;
+    } catch (thrown) {
+      const { kind, message } = thrown as import('./testPage').GameError;
+      return { kind, message };
+    } finally {
+      game.stop();
+    }
+  }, path);
+  expect(error?.kind).toBe('missing-file');
+  expect(error?.message).toContain(path);
+});
