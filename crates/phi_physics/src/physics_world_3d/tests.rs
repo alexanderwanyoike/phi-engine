@@ -223,6 +223,7 @@ fn a_kinematic_body_moving_during_a_fixed_step_pushes_a_dynamic_body() {
     app.add_plugin(Physics3DPlugin);
     app.insert_resource(PhysicsSettings {
         gravity: phi_core::Vec3::ZERO,
+        ..PhysicsSettings::default()
     });
     let pusher = app.world.spawn();
     app.world.insert_component(pusher, Transform3D::default());
