@@ -19,3 +19,25 @@ test('mouse movement over the canvas reaches the next fixed step once', async ({
   });
   expect(next).toEqual([0, 0, 0]);
 });
+
+const cursorState = async (page: import('@playwright/test').Page): Promise<number> =>
+  page.evaluate(async () => {
+    await window.mouseLook.stepFixed({});
+    return (await window.mouseLook.state()).positions.Probe[2];
+  });
+
+test('the browser waits for a click before it locks the cursor', async ({ page }) => {
+  await page.goto('/mouse-look.html');
+  await page.waitForFunction(() => window.mouseLook !== undefined);
+  await page.evaluate(() => window.mouseLook.stepFixed({ actions: { ui_accept: true } }));
+  await expect.poll(() => cursorState(page)).toBe(1);
+  expect(await page.evaluate(() => document.pointerLockElement)).toBeNull();
+
+  await page.locator('canvas').click();
+  await expect.poll(() => cursorState(page)).toBe(2);
+  expect(await page.evaluate(() => document.pointerLockElement?.id)).toBe('game');
+
+  await page.evaluate(() => window.mouseLook.stepFixed({ actions: { ui_back: true } }));
+  await expect.poll(() => cursorState(page)).toBe(0);
+  await expect.poll(() => page.evaluate(() => document.pointerLockElement?.id)).toBeUndefined();
+});
