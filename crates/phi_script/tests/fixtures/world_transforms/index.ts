@@ -5,12 +5,13 @@ import { ObserveExternalTree } from './ObserveExternalTree';
 import { ReadDetachedRoot } from './ReadDetachedRoot';
 import { ReadWorldMove } from './ReadWorldMove';
 import { ReadOnDestroy } from './ReadOnDestroy';
+import { ReadRetainedChild } from './ReadRetainedChild';
 import { ReadWorld } from './ReadWorld';
 import { RejectBadWorldMove } from './RejectBadWorldMove';
 import { RetryWorld } from './RetryWorld';
 import { RetryLocal } from './RetryLocal';
 
-registerComponents({ DestroyAfterWorldMove, MoveChild, ObserveExternalTree, ReadDetachedRoot, ReadOnDestroy, ReadWorld, ReadWorldMove, RejectBadWorldMove, RetryWorld, RetryLocal });
+registerComponents({ DestroyAfterWorldMove, MoveChild, ObserveExternalTree, ReadDetachedRoot, ReadOnDestroy, ReadRetainedChild, ReadWorld, ReadWorldMove, RejectBadWorldMove, RetryWorld, RetryLocal });
 
 const bridge = globalThis as typeof globalThis & { __phiStep: (payload: string) => string };
 const step = bridge.__phiStep;

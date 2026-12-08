@@ -295,3 +295,58 @@ fn a_bad_script_position_is_refused_before_the_command_is_queued() {
     assert_scripts_succeeded(&app);
     assert_eq!(app.world.get_component::<Transform2D>(root).unwrap().z, 1.0);
 }
+
+#[test]
+fn a_child_keeps_snapshots_if_its_script_spawned_parent_stays_in_the_copy() {
+    let (mut app, reader, original_child) = start(
+        "ReadRetainedChild",
+        Transform2D::default(),
+        Transform3D::default(),
+    );
+    app.world.despawn(original_child);
+    app.tick(0.0);
+    let (parent, _) = app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .find(|(_, name)| name.0 == "script parent")
+        .unwrap();
+    let child = app.world.spawn();
+    app.world.insert_component(child, Name("child".into()));
+    app.world
+        .insert_component(child, Transform2D::from_xy(2.0, 0.0));
+    set_parent(&mut app.world, child, Some(parent), KeepTransform::Local).unwrap();
+    app.tick(0.0);
+    set_parent(&mut app.world, child, None, KeepTransform::Local).unwrap();
+    app.world.despawn(parent);
+    app.tick(0.0);
+
+    assert_eq!(
+        app.world.get_component::<Transform2D>(reader).unwrap().z,
+        2.0
+    );
+}
+
+#[test]
+fn a_removing_parent_reads_the_survivor_snapshot_before_its_link_is_cleared() {
+    let (mut app, old_parent, child) = start(
+        "ReadOnDestroy",
+        Transform2D::from_xy(5.0, 0.0),
+        Transform3D::default(),
+    );
+    app.world.insert_component(child, Name("survivor".into()));
+    app.tick(0.0);
+    app.world
+        .get_component_mut::<Transform2D>(old_parent)
+        .unwrap()
+        .position
+        .x = 9.0;
+    set_parent(&mut app.world, child, None, KeepTransform::World).unwrap();
+    app.world.despawn(old_parent);
+    app.tick(0.0);
+
+    assert_eq!(
+        app.world.get_component::<Transform2D>(child).unwrap().z,
+        11.0
+    );
+}

@@ -238,6 +238,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_world_snapshot_keeps_the_direction_of_a_lone_axis() {
+        let turned = Quat::from_rotation_z(0.5) * Quat::from_rotation_x(0.8);
+        for axis in [Vec3::X, Vec3::Y, Vec3::Z] {
+            let local = Transform3D::default()
+                .with_rotation(turned)
+                .with_scale(axis);
+            let world = read_world_3d(&local.into()).unwrap();
+            assert!((Quat::from_array(world.rotation) * axis).abs_diff_eq(turned * axis, 0.00001));
+        }
+    }
+
+    #[test]
     fn a_world_snapshot_keeps_a_turn_when_one_scale_axis_is_zero() {
         let turned = Quat::from_rotation_z(0.5);
         for scale in [
