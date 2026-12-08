@@ -24,7 +24,10 @@ export class SceneService {
   /** True adds a shadow marker. False removes it. Omit a marker to keep its state. */
   setShadowMarkers(entity: Entity, patch: ShadowMarkerPatch): void {
     if (!entity?.isAlive) {
-      throw new Error('Scene.setShadowMarkers needs a live entity, such as this.entity.');
+      const value = entity?.id ?? 'no entity ID';
+      throw new Error(
+        `Scene.setShadowMarkers needs a live entity, such as this.entity. It got ${value}.`,
+      );
     }
     if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
       throw new TypeError(
