@@ -30,6 +30,7 @@ interface StepGlobals {
   time: number;
   titleReady: boolean;
   titleEnded: boolean;
+  mainReady: boolean;
   exposure: number;
   game: GameHandle | HookedGame;
 }
@@ -65,6 +66,7 @@ export const startLampwarden = async (
     globals.time = 0;
     globals.titleReady = false;
     globals.titleEnded = false;
+    globals.mainReady = false;
     globals.exposure = 0;
     globals.__phiStep = (payload) => {
       globals.lastStep = JSON.parse(payload) as LastStep;
@@ -73,6 +75,7 @@ export const startLampwarden = async (
       globals.titleEnded ||= globals.lastStep.phase === 'end_scene';
       const result = step(payload);
       if (globals.titleEnded && globals.lastStep.phase === 'update') {
+        globals.mainReady = true;
         const commands = JSON.parse(result) as { op: string; exposure?: number | null }[];
         for (const command of commands) {
           if (command.op === 'set_post_process' && command.exposure != null) {
@@ -92,9 +95,9 @@ export const startLampwarden = async (
   // The host can return before the title has run its first script update.
   await page.waitForFunction(() => (globalThis as unknown as StepGlobals).titleReady);
   await page.locator('canvas').focus();
-  // A key must stay down for a frame, so the test releases it after some frames.
+  // Hold Enter until the main scene has run its first update.
   await page.keyboard.down('Enter');
-  await waitForGameTime(page, 0.25);
+  await page.waitForFunction(() => (globalThis as unknown as StepGlobals).mainReady);
   await page.keyboard.up('Enter');
   expect(
     await page.evaluate(() => (globalThis as unknown as StepGlobals).titleEnded),
