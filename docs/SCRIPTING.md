@@ -477,7 +477,7 @@ Each target compiles one script host, so `phi_script` has no host trait. `Script
 5. The scripts send an entity back only when one of its values changed. `sdk/runtime/EntityValues.ts` finds these changes. There is one exception. When a script adds an entity, the scripts send its full data in the spawn command, and then again in the next update.
 6. If a step fails, the scripts send the current values of the entities that they sent in that step. They also send its interface commands again. They do not repeat its other commands, such as spawn, destroy, camera, post-process, pause and sound commands.
 7. Rust sends each accepted child's world transform when it changes. A failed step leaves the transform eligible for the next step.
-8. The runtime puts world position commands after all local changes. After a move succeeds, Rust sends the new local transform. The runtime records those values so that the next sync sends only changes.
+8. The runtime puts world position commands after all local changes. After a move succeeds, Rust sends the new local transform. The runtime records those values before it checks for changes from scripts.
 
 ### Script Protocol Version
 
