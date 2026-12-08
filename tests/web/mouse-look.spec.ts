@@ -128,3 +128,50 @@ test('the key that locks a pending cursor does not trigger its game action', asy
   await expect.poll(() => cursorState(page)).toBe(2);
   expect(await page.evaluate(() => document.pointerLockElement?.id)).toBe('game');
 });
+
+test('a lock request that finishes after a blur stays pending', async ({ page }) => {
+  await page.goto('/mouse-look.html');
+  await page.waitForFunction(() => window.mouseLook !== undefined);
+
+  // Complete the DOM request after the blur, independently of the browser's scheduling.
+  await page.evaluate(() => {
+    const canvas = document.querySelector('canvas');
+    if (!canvas) throw new Error('No test canvas');
+    let locked: Element | null = null;
+    let finishRequest: (() => void) | undefined;
+    Object.defineProperty(document, 'pointerLockElement', { get: () => locked });
+    Object.defineProperty(canvas, 'requestPointerLock', {
+      value: () => {
+        canvas.dataset.requests = '1';
+        return new Promise<void>((resolve) => {
+          finishRequest = resolve;
+        });
+      },
+    });
+    document.addEventListener('test-lock-complete', () => {
+      locked = canvas;
+      document.dispatchEvent(new Event('pointerlockchange'));
+      finishRequest?.();
+    });
+    Object.defineProperty(document, 'exitPointerLock', {
+      value: () => {
+        locked = null;
+        canvas.dataset.released = '1';
+        queueMicrotask(() => document.dispatchEvent(new Event('pointerlockchange')));
+      },
+    });
+  });
+
+  const canvas = page.locator('canvas');
+  await page.evaluate(() => window.mouseLook.stepFixed({ actions: { ui_accept: true } }));
+  await expect.poll(() => cursorState(page)).toBe(1);
+  await canvas.click();
+  await expect(canvas).toHaveAttribute('data-requests', '1');
+  await canvas.blur();
+  await expect.poll(() => cursorState(page)).toBe(1);
+  await canvas.focus();
+  await page.evaluate(() => document.dispatchEvent(new Event('test-lock-complete')));
+
+  await expect(canvas).toHaveAttribute('data-released', '1');
+  await expect.poll(() => cursorState(page)).toBe(1);
+});
