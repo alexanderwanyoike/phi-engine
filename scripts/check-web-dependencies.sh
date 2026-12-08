@@ -8,9 +8,14 @@ set -euo pipefail
 repository="$(cd "$(dirname "$0")/.." && pwd -P)"
 cd "$repository"
 
-forbidden=(phi_rpc phi_mcp phi_net rquickjs rodio wesl)
+forbidden=(phi_rpc phi_mcp phi_net rquickjs rodio wesl symphonia)
 
 found=0
+desktop_audio="$(cargo tree --locked -p phi_audio -e normal --prefix none --format '{p}')"
+if grep -Eq '^symphonia([ -]|$)' <<< "$desktop_audio"; then
+  echo "The desktop audio plugin depends on symphonia." >&2
+  found=1
+fi
 for backend in webgl webgpu basic; do
   # A failed cargo tree stops the script here, because set -e covers an assignment.
   tree="$(cargo tree --locked -p phi_web --no-default-features --features "$backend" \
