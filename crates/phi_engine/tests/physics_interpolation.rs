@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use phi_core::{App, Entity, Name, Transform3D, Vec3};
+use phi_core::{App, Entity, Name, Stage, Transform3D, Vec3};
 use phi_engine::LoadedProject;
 use phi_render::FrameDesc;
-use phi_scene::{apply_scene_command, SceneCommand, UpdateEntityArgs};
+use phi_scene::{apply_scene_command, Body, BodyKind, SceneCommand, UpdateEntityArgs};
 use phi_script::{ScriptRuntime, ScriptSource};
 use serde_json::json;
 
@@ -208,4 +208,30 @@ fn a_144_hz_display_moves_the_render_pose_between_fixed_steps() {
         last_render = shown;
     }
     assert!(held_world_frames > 30);
+}
+
+#[test]
+fn a_kinematic_first_step_blends_from_the_initial_pose() {
+    let mut app = app(Some("SideProbe"), true);
+    let crate_id = entity(&app, "Crate");
+    app.world.get_component_mut::<Body>(crate_id).unwrap().kind = BodyKind::Kinematic;
+    app.world
+        .get_component_mut::<Transform3D>(crate_id)
+        .unwrap()
+        .position = Vec3::new(0.01, 0.01, 0.0);
+    app.add_system(Stage::FixedUpdate, move |world| {
+        world
+            .get_component_mut::<Transform3D>(crate_id)
+            .unwrap()
+            .position
+            .y = 0.02;
+    });
+    app.tick(FIXED_DT);
+    assert_eq!(position(&app, "Crate").y, 0.02);
+    assert_eq!(render_position(&app).y, 0.01);
+    app.tick(FIXED_DT * 0.09);
+    assert_no_script_error(&app);
+    assert_eq!(position(&app, "Witness"), render_position(&app));
+    assert_eq!(render_position(&app).x, 0.01);
+    assert!((0.0108..0.011).contains(&render_position(&app).y));
 }
