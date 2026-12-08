@@ -303,3 +303,38 @@ fn an_invalid_engine_component_property_keeps_the_current_scene() {
         assert_eq!(world.entities(), vec![old]);
     }
 }
+
+#[test]
+fn invalid_prefab_physics_leaves_the_active_scene_unchanged() {
+    use phi_core::World;
+    use phi_scene::load_scene_into_world;
+
+    for (root, placement, field) in [
+        (
+            json!({"children":[{"collider3d":{"layers":["absent"]}}]}),
+            json!({"prefab":"prefabs/door.pfb"}),
+            "root.children[0].collider3d.layers[0]",
+        ),
+        (
+            json!({"collider3d":{}}),
+            json!({"prefab":"prefabs/door.pfb","transform2d":{"z":1}}),
+            "root.collider3d",
+        ),
+    ] {
+        let mut world = World::new();
+        let old = world.spawn();
+        world.insert_resource(prefab_library(json!({"version":5,"root":root})));
+        let scene: SceneDocument = serde_json::from_value(json!({
+            "version":8,"entities":[placement]
+        }))
+        .unwrap();
+        let error = load_scene_into_world(&mut world, &scene)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("prefabs/door.pfb") && error.contains(field),
+            "{error}"
+        );
+        assert_eq!(world.entities(), vec![old]);
+    }
+}

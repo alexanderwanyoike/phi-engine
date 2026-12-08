@@ -274,3 +274,29 @@ fn a_placed_prefab_keeps_its_body_and_sensor_and_sends_trigger_events() {
     step(&mut app);
     assert_eq!(witness(&app), Vec3::new(12.0, 12.0, 2.0));
 }
+
+#[test]
+fn a_project_refuses_an_unused_prefab_with_an_unknown_collision_layer() {
+    let error = LoadedProject::from_sources(
+        "[project]\nname='Trigger events'\n[physics]\nlayers=['sensor','player']\n",
+        BTreeMap::from([(
+            "scenes/main.scn".to_owned(),
+            json!({"version":8}).to_string(),
+        )]),
+        BTreeMap::from([(
+            "prefabs/sensor.pfb".to_owned(),
+            json!({"version":5,"root":{"collider3d":{"sensor":true,"layers":["unknown"]}}})
+                .to_string(),
+        )]),
+        BTreeMap::new(),
+        ScriptSource::Watched(Path::new("scripts/index.ts").to_path_buf()),
+    )
+    .expect_err("all prefab layer names must exist in the project")
+    .to_string();
+    assert!(
+        error.contains("prefabs/sensor.pfb")
+            && error.contains("root.collider3d.layers[0]")
+            && error.contains("unknown"),
+        "{error}"
+    );
+}
