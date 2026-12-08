@@ -97,3 +97,18 @@ fn a_large_finite_normal_bias_keeps_the_shadow_projection_on_small_atlases() {
         assert!(projection.normal_offset_per_unit > 0.0);
     }
 }
+
+#[test]
+fn a_wide_cone_keeps_a_front_facing_receiver_in_front_of_the_light() {
+    let mut light = light(Vec3::new(1.0, 2.0, 3.0));
+    light.cone = SpotCone::new(0.25, 89_f32.to_radians());
+    for resolution in [25, 32, 256] {
+        let projection = SpotProjection::fit(&light, resolution, ShadowQuality::High).unwrap();
+        let receiver = light.position + light.direction * 4.0;
+        let offset = receiver - light.direction * projection.normal_offset_per_unit * 4.0;
+        assert!(
+            (offset - light.position).dot(light.direction) > 0.0,
+            "receiver behind the light at resolution {resolution}",
+        );
+    }
+}
