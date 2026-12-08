@@ -60,6 +60,25 @@ fn a_frame_with_two_steps_gives_its_movement_only_to_the_first_step() {
 }
 
 #[test]
+fn the_snapshot_gives_both_mouse_sums_in_each_phase() {
+    let mut input = InputState::default();
+    input.add_mouse_motion(v(5.0, -3.0));
+    input.evaluate_frame();
+    input.begin_fixed_step();
+    let first = serde_json::to_value(input.snapshot(InputPhase::FixedStep)).unwrap();
+    assert_eq!(first["mouse_delta"], serde_json::json!([5.0, -3.0]));
+    assert_eq!(first["step_mouse_delta"], serde_json::json!([5.0, -3.0]));
+
+    input.begin_fixed_step();
+    let second = serde_json::to_value(input.snapshot(InputPhase::FixedStep)).unwrap();
+    assert_eq!(second["mouse_delta"], serde_json::json!([5.0, -3.0]));
+    assert_eq!(second["step_mouse_delta"], serde_json::json!([0.0, 0.0]));
+    let frame = serde_json::to_value(input.snapshot(InputPhase::Frame)).unwrap();
+    assert_eq!(frame["mouse_delta"], serde_json::json!([5.0, -3.0]));
+    assert_eq!(frame["step_mouse_delta"], serde_json::json!([0.0, 0.0]));
+}
+
+#[test]
 fn a_frame_with_no_step_keeps_its_movement_for_the_next_step() {
     let mut input = InputState::default();
     input.add_mouse_motion(v(4.0, 0.0));
