@@ -10,7 +10,7 @@ class Jumper extends Component {
     this.transform2d.y = Math.max(0, this.transform2d.y + this.velocity);
     if (this.transform2d.y === 0) {
       this.velocity = 0;
-      if (Input.action('jump', Press.WasPressed)) {
+      if (Input.action('jump', Press.PressedWithin(0.12))) {
         this.velocity = 6;
         this.transform2d.y = this.velocity;
       }
