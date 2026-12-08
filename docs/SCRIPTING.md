@@ -137,10 +137,10 @@ Import each name from its module of the `phi-engine` package. In this repository
 
 | Module | Exports |
 | :--- | :--- |
-| `phi-engine/scene` | `Component`, `Entity`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and their types, such as `EntityBlueprint`, `SceneAccessor` and `SceneService` |
+| `phi-engine/scene` | `Component`, `Entity`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and their types, such as `EntityBlueprint`, `ScenePath`, `SceneAccessor` and `SceneService` |
 | `phi-engine/math` | `Vector2`, `Vector3`, `Color` |
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
-| `phi-engine/input` | `Input` and the type `InputDevice` |
+| `phi-engine/input` | `Input` and the types `ActionName`, `AxisName` and `InputDevice` |
 | `phi-engine/audio` | `Audio`, `SoundName` |
 | `phi-engine/render` | `Camera`, `PostProcess` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
@@ -233,7 +233,8 @@ declare module "phi-engine/game" {
     axes:
       | "move_x";
     scenes:
-      | "scenes/main.scn";
+      | "scenes/main.scn"
+      | "scenes/title.scn";
   }
 }
 ```
@@ -245,6 +246,33 @@ phi types --check    # write nothing, and exit with 1 if the file is missing or 
 ```
 
 Each kind of name is in sorted order, one name on each line, so a diff shows each added or removed name. A kind with no names is `never`. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
+
+The SDK calls take these names as types, so TypeScript finds a wrong name before the game runs:
+
+| Type | Module | Names | Calls |
+| :--- | :--- | :--- | :--- |
+| `ActionName` | `phi-engine/input` | `actions` | `Input.action()`, `Input.actionJustPressed()`, `Input.actionJustReleased()` |
+| `AxisName` | `phi-engine/input` | `axes` | `Input.axis()`, `Input.vector()` |
+| `ScenePath` | `phi-engine/scene` | `scenes` | `Scene.change()` |
+
+```ts
+import { Input } from "phi-engine/input";
+import { Component, Scene, type ScenePath } from "phi-engine/scene";
+
+const TITLE_SCENE: ScenePath = "scenes/title.scn";
+
+export class Walker extends Component {
+  public speed = 4;
+
+  override onUpdate(dt: number): void {
+    this.transform2d.x += Input.axis("move_x") * this.speed * dt;
+    if (Input.actionJustPressed("pause")) Scene.change(TITLE_SCENE);
+    // Input.actionJustPressed("jmup") is a TypeScript error, because "jmup" is not an ActionName.
+  }
+}
+```
+
+Without `phi-names.d.ts`, each name type is `never`. TypeScript rejects each name. Run `phi types` to write the file. Entity names and tags stay `string`, because the scripts make them while the game runs.
 
 ## Interface Elements
 
