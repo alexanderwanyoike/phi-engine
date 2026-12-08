@@ -69,3 +69,30 @@ fn the_smallest_full_slot_contains_the_frustum_after_snapping() {
         "snapping clipped the far corner: {clip:?}"
     );
 }
+
+#[test]
+fn the_smallest_full_slot_contains_biased_receivers_and_filter_taps() {
+    let mut frame = FrameDesc::extract(&World::new());
+    frame.sun.direction = Vec3::new(0.49026124, -0.87157554, 0.0);
+    frame.sun.shadow_normal_bias = 1.8;
+    let camera = &mut frame.camera_3d;
+    camera.position = Vec3::new(0.87157554, 0.49026124, 0.0) * 0.35;
+    camera.target = camera.position + Vec3::NEG_Z;
+    camera.up = Vec3::Y;
+    camera.fov_y_degrees = 60.0;
+    let aspect = 16.0 / 9.0;
+    let distance = 9.999;
+    let half_height = distance * 30.0_f32.to_radians().tan() * 0.995;
+    let receiver = camera.position + Vec3::new(half_height * aspect, half_height, -distance);
+    let resolution = 64;
+    let projection = SunProjection::fit(&frame, aspect, 0.1..10.0, resolution).unwrap();
+    let offset = Vec3::Y * projection.normal_offset(frame.sun.shadow_normal_bias)
+        - frame.sun.direction.normalize() * frame.sun.shadow_depth_bias;
+    let clip = projection.clip_from_world.project_point3(receiver + offset);
+    let filter_margin = 2.5 * 2.0 / resolution as f32;
+
+    assert!(
+        clip.x.abs().max(clip.y.abs()) <= 1.0 - filter_margin,
+        "biased receiver or Gaussian filter crosses the slot edge: {clip:?}"
+    );
+}
