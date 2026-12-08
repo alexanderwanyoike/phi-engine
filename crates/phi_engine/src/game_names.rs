@@ -115,7 +115,7 @@ negative = [{ device = "key", code = "A" }]
         let text = names(GAME, &["scenes/title.scn", "scenes/main.scn"]);
         assert_eq!(
             text,
-            r#"// Made by phi from phi.toml and the scene files. Do not change it by hand.
+            r#"// Made by phi from phi.toml and the project files. Do not change it by hand.
 // Run `phi types` to write it again.
 export {};
 
