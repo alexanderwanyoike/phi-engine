@@ -26,4 +26,5 @@ js-sys.workspace = true
 wasm-bindgen.workspace = true
 
 [dev-dependencies]
+phi_asset.workspace = true
 tracing-subscriber.workspace = true
