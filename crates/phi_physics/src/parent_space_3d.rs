@@ -40,18 +40,10 @@ impl ParentSpace3D {
 
     pub fn to_world(self, local: Transform3D) -> Transform3D {
         let affine = self.global.0 * GlobalTransform3D::from(local).0;
-        let mut scale = Vec3::new(
-            affine.matrix3.x_axis.length(),
-            affine.matrix3.y_axis.length(),
-            affine.matrix3.z_axis.length(),
-        );
-        if affine.matrix3.determinant() < 0.0 {
-            scale.x = -scale.x;
-        }
         Transform3D {
             position: affine.translation.into(),
             rotation: self.world_rotation(local.rotation),
-            scale,
+            scale: signed_scale(GlobalTransform3D(affine)),
         }
     }
 
@@ -70,4 +62,17 @@ impl ParentSpace3D {
     pub fn local_rotation(self, rotation: Quat) -> Quat {
         (self.rotation.inverse() * rotation).normalize()
     }
+}
+
+pub(crate) fn signed_scale(global: GlobalTransform3D) -> Vec3 {
+    let matrix = global.0.matrix3;
+    let mut scale = Vec3::new(
+        matrix.x_axis.length(),
+        matrix.y_axis.length(),
+        matrix.z_axis.length(),
+    );
+    if matrix.determinant() < 0.0 {
+        scale.x = -scale.x;
+    }
+    scale
 }

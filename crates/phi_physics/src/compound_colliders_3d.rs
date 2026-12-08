@@ -8,7 +8,9 @@ use rapier3d::{
     dynamics::RigidBodyHandle, geometry::ColliderHandle, math::Pose, pipeline::PhysicsWorld,
 };
 
-use crate::{body_3d::BodyInput, collider_3d::collider, rapier_math};
+use crate::{
+    body_3d::BodyInput, collider_3d::collider, parent_space_3d::signed_scale, rapier_math,
+};
 
 pub(crate) struct ColliderPart<'a> {
     entity: Entity,
@@ -32,24 +34,27 @@ pub(crate) fn collect_parts<'a>(
 ) -> BTreeMap<u32, Vec<ColliderPart<'a>>> {
     let mut parts = BTreeMap::<_, Vec<_>>::new();
     let mut joined = BTreeSet::new();
+    let mut stretches = BTreeMap::new();
     for (entity, input) in inputs.values() {
         let Some(data) = input.collider else { continue };
         let owner = if explicit_body(world, *entity) {
             None
         } else {
-            ancestors(world, *entity).find_map(|ancestor| {
-                inputs.get(&ancestor.index).filter(|(candidate, _)| {
-                    *candidate == ancestor && explicit_body(world, ancestor)
+            ancestors(world, *entity)
+                .take_while(|&ancestor| world.get_component::<Transform3D>(ancestor).is_some())
+                .find(|&ancestor| {
+                    inputs.get(&ancestor.index).is_some_and(|(candidate, _)| {
+                        *candidate == ancestor && explicit_body(world, ancestor)
+                    })
                 })
-            })
         };
         let (owner, relative) = match owner {
-            Some((owner, body)) => {
+            Some(owner) => {
                 joined.insert(entity.index);
-                (
-                    *owner,
-                    relative_transform(world, *entity, *owner, input, body),
-                )
+                let stretch = *stretches
+                    .entry(owner.index)
+                    .or_insert_with(|| body_stretch(world, owner));
+                (owner, relative_transform(world, *entity, owner, stretch))
             }
             None => (
                 *entity,
@@ -71,70 +76,77 @@ fn explicit_body(world: &World, entity: Entity) -> bool {
         || world.get_component::<CharacterBody>(entity).is_some()
 }
 
+/// Express a body's affine stretch in the body's unscaled rotation frame. The root rotation
+/// and every translation cancel. For a local rotation R and scale S, the stretch advances as
+/// R^-1 D R S. Uniform D commutes with R, so rigid movement cannot change its bits.
+fn body_stretch(world: &World, owner: Entity) -> GlobalTransform3D {
+    let mut path: Vec<_> = std::iter::once(owner)
+        .chain(ancestors(world, owner))
+        .map_while(|entity| world.get_component::<Transform3D>(entity).copied())
+        .collect();
+    let root = path.pop().expect("a compound owner has a 3D transform");
+    let mut stretch = scale_transform(root.scale);
+    let mut uniform = uniform_scale(root.scale);
+    for local in path.into_iter().rev() {
+        if let Some(factor) = uniform {
+            let scale = local.scale * factor;
+            stretch = scale_transform(scale);
+            uniform = uniform_scale(scale);
+        } else {
+            let rotation =
+                GlobalTransform3D::from(Transform3D::default().with_rotation(local.rotation));
+            let inverse = GlobalTransform3D::from(
+                Transform3D::default().with_rotation(local.rotation.inverse()),
+            );
+            stretch = GlobalTransform3D(
+                inverse.0 * stretch.0 * rotation.0 * scale_transform(local.scale).0,
+            );
+        }
+    }
+    stretch
+}
+
+fn uniform_scale(scale: Vec3) -> Option<f32> {
+    (scale.x == scale.y && scale.y == scale.z).then_some(scale.x)
+}
+
+fn scale_transform(scale: Vec3) -> GlobalTransform3D {
+    GlobalTransform3D::from(Transform3D::default().with_scale(scale))
+}
+
 fn relative_transform(
     world: &World,
     entity: Entity,
     owner: Entity,
-    child: &BodyInput<'_>,
-    body: &BodyInput<'_>,
+    stretch: GlobalTransform3D,
 ) -> Transform3D {
-    if body.is_transform_root() {
-        if let Some(relative) = root_body_relative(world, entity, owner, body.world_transform.scale)
-        {
-            return relative;
-        }
-    }
-    let inverse = body.world_transform.rotation.inverse();
-    Transform3D {
-        position: inverse * (child.world_transform.position - body.world_transform.position),
-        rotation: (inverse * child.world_transform.rotation).normalize(),
-        scale: child.world_transform.scale,
-    }
-}
-
-/// Compose the local path before world rotation or translation. Thus a moving root does not
-/// change the bits of its unchanged parts. The root scale still affects all offsets and shapes.
-fn root_body_relative(
-    world: &World,
-    entity: Entity,
-    owner: Entity,
-    owner_scale: Vec3,
-) -> Option<Transform3D> {
     let mut path = vec![world
         .get_component::<Transform3D>(entity)
         .copied()
         .unwrap_or_default()];
-    for ancestor in ancestors(world, entity) {
-        if ancestor == owner {
-            let (affine, rotation) = path.into_iter().rev().fold(
+    path.extend(
+        ancestors(world, entity)
+            .take_while(|&ancestor| ancestor != owner)
+            .map(|ancestor| {
+                *world
+                    .get_component::<Transform3D>(ancestor)
+                    .expect("the collider and owner share the 3D transform chain")
+            }),
+    );
+    let (affine, rotation) =
+        path.into_iter()
+            .rev()
+            .fold((stretch.0, Quat::IDENTITY), |(affine, rotation), local| {
                 (
-                    GlobalTransform3D::from(Transform3D::default().with_scale(owner_scale)).0,
-                    Quat::IDENTITY,
-                ),
-                |(affine, rotation), local| {
-                    (
-                        affine * GlobalTransform3D::from(local).0,
-                        rotation * local.rotation,
-                    )
-                },
-            );
-            let mut scale = Vec3::new(
-                affine.matrix3.x_axis.length(),
-                affine.matrix3.y_axis.length(),
-                affine.matrix3.z_axis.length(),
-            );
-            if affine.matrix3.determinant() < 0.0 {
-                scale.x = -scale.x;
-            }
-            return Some(Transform3D {
-                position: affine.translation.into(),
-                rotation: rotation.normalize(),
-                scale,
+                    affine * GlobalTransform3D::from(local).0,
+                    rotation * local.rotation,
+                )
             });
-        }
-        path.push(*world.get_component::<Transform3D>(ancestor)?);
+    Transform3D {
+        position: affine.translation.into(),
+        rotation: rotation.normalize(),
+        scale: signed_scale(GlobalTransform3D(affine)),
     }
-    None
 }
 
 struct BoundCollider {

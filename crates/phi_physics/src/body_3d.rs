@@ -65,10 +65,6 @@ impl<'a> BodyInput<'a> {
             is_character,
         }))
     }
-
-    pub fn is_transform_root(&self) -> bool {
-        self.parent.is_none()
-    }
 }
 
 pub(crate) struct Body3D {
