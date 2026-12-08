@@ -27,7 +27,7 @@ import { Camera } from '../render/Camera';
 import { runtimePhysics } from '../physics/Physics';
 import type { RayHit } from '../physics/RayHit';
 import type { RayOptions } from '../physics/RayOptions';
-import { castShape, intersectRay, intersectShape } from './intersectRay';
+import { castShape, intersectRay, intersectShape } from './physicsQueries';
 import type { ColliderShape3D } from '../physics/ColliderShape3D';
 import type { ShapeHit } from '../physics/ShapeHit';
 import { Body } from '../physics/Body';
@@ -328,6 +328,9 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
   }
 
+  private readonly resolveQueryEntity = (id: number): RuntimeEntity | undefined =>
+    this.entities.get(id) ?? this.destroyedDuringPhase.get(id);
+
   intersectRay(
     from: Vector3,
     direction: Vector3,
@@ -335,13 +338,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     options: RayOptions,
   ): RayHit | null {
     validateRayOptions(options, this.collisionLayers);
-    return intersectRay(
-      from,
-      direction,
-      maxDistance,
-      options,
-      (id) => this.entities.get(id) ?? this.destroyedDuringPhase.get(id),
-    );
+    return intersectRay(from, direction, maxDistance, options, this.resolveQueryEntity);
   }
 
   castShape(
@@ -352,24 +349,12 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     options: RayOptions,
   ): ShapeHit | null {
     validateRayOptions(options, this.collisionLayers, 'Physics.castShape');
-    return castShape(
-      shape,
-      from,
-      direction,
-      maxDistance,
-      options,
-      (id) => this.entities.get(id) ?? this.destroyedDuringPhase.get(id),
-    );
+    return castShape(shape, from, direction, maxDistance, options, this.resolveQueryEntity);
   }
 
   intersectShape(shape: ColliderShape3D, position: Vector3, options: RayOptions): Entity[] {
     validateRayOptions(options, this.collisionLayers, 'Physics.intersectShape');
-    return intersectShape(
-      shape,
-      position,
-      options,
-      (id) => this.entities.get(id) ?? this.destroyedDuringPhase.get(id),
-    );
+    return intersectShape(shape, position, options, this.resolveQueryEntity);
   }
 
   findByName(name: string): Entity | null {
