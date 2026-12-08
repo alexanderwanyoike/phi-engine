@@ -27,6 +27,8 @@ Use `this.get(CharacterBody3D)` to set the character velocity and call `moveAndS
 
 Use `Physics.intersectRay(from, direction, maxDistance, { exclude: [entity] })` for a 3D ray. It gives a typed `RayHit` or `null`. The optional `RayOptions` also select layer names and sensors.
 
+Collider shapes and offsets are read-only values. Set a new shape or offset to change it. The setter checks the replacement before it stores it.
+
 ## Install
 
 ```bash

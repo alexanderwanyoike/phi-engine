@@ -107,7 +107,7 @@ The typed `PhysicsWorld3D::intersect_ray` method uses Rapier's query pipeline. T
 The same call slot runs Rapier's kinematic character controller during a fixed script phase. The request gives the current script position, rotation and velocity. The controller casts the collider without changing the snapshot. It returns the new pose, velocity and typed slide collisions. The runtime applies the result to its entity before the script continues. The normal entity sync sends the position to the world.
 
 
-A direct change to a body transform sets its pose and clears its velocity.
+A direct edit to a body sets its pose and clears its velocity. A script that moves a kinematic body in the fixed step sets its next Rapier pose. Rapier gives that body a velocity for the step.
 A scene load clears the body poses and pending impulses and changes the scene revision. Physics starts a new Rapier world when the revision changes.
 
 ```toml

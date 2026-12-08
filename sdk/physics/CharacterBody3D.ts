@@ -120,10 +120,10 @@ export class CharacterBody3D {
   }
 
   constructor(init?: CharacterBodyOptions) {
-    this.floorMaxAngle = init?.floorMaxAngle ?? Math.PI / 4;
-    this.floorSnapLength = init?.floorSnapLength ?? 0.1;
-    this.safeMargin = init?.safeMargin ?? 0.01;
-    this.maxStepHeight = init?.maxStepHeight ?? 0.3;
-    this.minStepWidth = init?.minStepWidth ?? 0.1;
+    this.floorMaxAngle = init?.floorMaxAngle ?? this.#floorMaxAngle;
+    this.floorSnapLength = init?.floorSnapLength ?? this.#floorSnapLength;
+    this.safeMargin = init?.safeMargin ?? this.#safeMargin;
+    this.maxStepHeight = init?.maxStepHeight ?? this.#maxStepHeight;
+    this.minStepWidth = init?.minStepWidth ?? this.#minStepWidth;
   }
 }
