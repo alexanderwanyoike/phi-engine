@@ -1,5 +1,6 @@
 import { Audio } from 'phi-engine/audio';
 import { Component, registerComponents } from 'phi-engine/scene';
+import type { SoundPath } from 'phi-engine/assets';
 
 class SoundControls extends Component {
   override onStart(): void {
@@ -11,6 +12,13 @@ class SoundControls extends Component {
         if (!(error instanceof RangeError)) throw error;
         if (!error.message.includes('Audio.play')) throw error;
       }
+    }
+    const wrong = 'assets/images/wrong.png' as SoundPath;
+    try {
+      Audio.play(wrong);
+      throw new Error('Audio.play accepted a wrong path.');
+    } catch (error) {
+      if (!(error instanceof Error) || !error.message.includes(wrong)) throw error;
     }
     const playing = Audio.play('assets/sounds/jump.wav', { volume: 0.25, loop: true });
     playing.stop();

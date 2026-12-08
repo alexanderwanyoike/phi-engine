@@ -127,3 +127,103 @@ fn scripts_check_volume_and_stop_the_sound_by_its_id() {
         1
     );
 }
+
+#[test]
+fn a_scene_change_keeps_a_sound_and_a_script_reload_stops_it() {
+    use std::collections::BTreeMap;
+    use std::fs::{self, File};
+    use std::time::SystemTime;
+
+    use phi_audio::{AudioOutput, SoundId};
+    use phi_core::Name;
+    use phi_scene::{SceneDocument, SceneLibrary};
+
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("reload_sound");
+    fs::create_dir_all(&folder).unwrap();
+    let entry = folder.join("index.js");
+    fs::write(
+        &entry,
+        r#"globalThis.__phiProtocolVersion = 28;
+let started = false;
+globalThis.__phiStep = () => {
+  if (started) return '[]';
+  started = true;
+  return JSON.stringify([
+    { op: 'play_sound', id: 1, path: 'assets/sounds/jump.wav', volume: 0.5, loop: true },
+    { op: 'change_scene', path: 'scenes/title.scn' }
+  ]);
+};"#,
+    )
+    .unwrap();
+
+    let reader = MemoryReader::default();
+    reader
+        .insert(
+            JUMP,
+            include_bytes!("../../../templates/3d/assets/sounds/jump.wav").to_vec(),
+        )
+        .unwrap();
+    let mut app = App::new();
+    app.insert_resource(AssetServer::new(reader))
+        .add_plugin(AssetPlugin)
+        .add_plugin(AudioPlugin { headless: true })
+        .add_plugin(ScenePlugin)
+        .add_plugin(ScriptPlugin::new(ScriptSource::Watched(entry.clone())));
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    server.load::<Sound>(JUMP).unwrap();
+    server
+        .wait_ready(&[AssetPath::new(JUMP).unwrap()], Duration::from_secs(2))
+        .unwrap();
+    let scene: SceneDocument =
+        serde_json::from_str(r#"{"version":4,"entities":[{"name":"Title"}]}"#).unwrap();
+    app.insert_resource(SceneLibrary::new(BTreeMap::from([(
+        "scenes/title.scn".to_owned(),
+        scene,
+    )])));
+    app.add_system(Stage::Update, |world| {
+        for event in world.drain_events::<PlaySound>() {
+            world.insert_resource(event.id);
+            world.send_event(event);
+        }
+    });
+
+    app.step_frames(3, 1.0 / 60.0);
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .last_error(),
+        None
+    );
+    assert!(app.world.entities().iter().any(|&entity| app
+        .world
+        .get_component::<Name>(entity)
+        .is_some_and(|name| name.0 == "Title")));
+    let id = *app
+        .world
+        .get_resource::<SoundId>()
+        .expect("an issued sound ID");
+    assert!(app
+        .world
+        .get_resource::<AudioOutput>()
+        .unwrap()
+        .is_playing(id));
+
+    fs::write(
+        &entry,
+        "globalThis.__phiProtocolVersion = 28; globalThis.__phiStep = () => '[]';",
+    )
+    .unwrap();
+    File::options()
+        .write(true)
+        .open(&entry)
+        .unwrap()
+        .set_modified(SystemTime::now() + Duration::from_secs(10))
+        .unwrap();
+    app.step_frames(3, 1.0 / 60.0);
+    assert!(!app
+        .world
+        .get_resource::<AudioOutput>()
+        .unwrap()
+        .is_playing(id));
+}
