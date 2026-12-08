@@ -1,0 +1,79 @@
+use std::path::Path;
+
+use phi_scene::{Body, BodyKind, Collider3D};
+use phi_ui::UiViewport;
+
+use crate::bridge::{RuntimeCommand, StepPayload, WireEntity};
+use crate::quickjs_host::QuickJsHost;
+use crate::script_phase::ScriptPhase;
+use crate::transpile::bundle_script;
+use crate::wire_body_pose::WireBodyPose3D;
+use crate::wire_viewport::WireViewport;
+use crate::BundleStyle;
+
+fn step<'a>(
+    host: &QuickJsHost,
+    frame: u64,
+    new_entities: Vec<WireEntity<'a>>,
+    body_poses: Vec<WireBodyPose3D>,
+) -> Vec<RuntimeCommand> {
+    host.step(&StepPayload {
+        phase: ScriptPhase::Update,
+        dt: 1.0 / 60.0,
+        fixed_dt: 1.0 / 60.0,
+        elapsed: frame as f64 / 60.0,
+        frame,
+        paused: false,
+        pause_reason: None,
+        input: Default::default(),
+        viewport: WireViewport::from(&UiViewport::default()),
+        ui_events: Vec::new(),
+        can_quit: false,
+        live_ids: vec![1],
+        new_entities,
+        body_poses,
+        last_step_failed: false,
+    })
+    .unwrap()
+}
+
+#[test]
+fn a_physics_pose_does_not_echo_even_when_it_adds_an_implicit_transform() {
+    let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/item_counter/index.ts");
+    let host = QuickJsHost::new(&bundle_script(&entry, BundleStyle::Readable).unwrap()).unwrap();
+    let body = Body {
+        kind: BodyKind::Dynamic,
+        ..Body::default()
+    };
+    let collider = Collider3D::default();
+    let entity = WireEntity {
+        id: 1,
+        name: None,
+        tag: None,
+        transform2d: None,
+        sprite2d: None,
+        transform3d: None,
+        mesh3d: None,
+        point_light: None,
+        spot_light: None,
+        body: Some(&body),
+        collider2d: None,
+        collider3d: Some(&collider),
+        character_body: None,
+        scripts: Vec::new(),
+    };
+    assert!(step(&host, 1, vec![entity], Vec::new()).is_empty());
+
+    let pose = WireBodyPose3D {
+        id: 1,
+        position: [0.0, -0.1, 0.0],
+        rotation: [0.0, 0.0, 0.0, 1.0],
+        linear_velocity: [0.0, -1.0, 0.0],
+        angular_velocity: [0.0; 3],
+    };
+    let commands = step(&host, 2, Vec::new(), vec![pose]);
+    assert!(
+        commands.is_empty(),
+        "the pose came from physics: {commands:?}"
+    );
+}
