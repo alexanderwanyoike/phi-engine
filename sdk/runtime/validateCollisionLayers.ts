@@ -18,7 +18,7 @@ function validateNames(value: unknown, field: string, allowed: readonly string[]
   }
 }
 
-export function validatedCollisionLayers(
+export function validateCollisionLayers(
   options: ColliderLayerOptions | undefined,
   field: string,
   allowed: readonly string[],

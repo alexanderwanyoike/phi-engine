@@ -36,7 +36,7 @@ import { engineData, physicsRotation, physicsVelocity } from './internal';
 import { Settings } from '../ui/Settings';
 import type { ViewportWire } from './ViewportWire';
 import type { UiEventWire } from './UiEventWire';
-import { validatedCollisionLayers } from './validatedCollisionLayers';
+import { validateCollisionLayers } from './validateCollisionLayers';
 
 interface WireEntity extends WirePhysicsData {
   id: number;
@@ -256,12 +256,12 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   // --- SceneAccessor ---
 
   spawn<const C extends readonly Component[]>(blueprint: EntityBlueprint<C>): Entity {
-    validatedCollisionLayers(
+    validateCollisionLayers(
       blueprint.collider2d,
       'this.scene.spawn collider2d',
       this.collisionLayers,
     );
-    validatedCollisionLayers(
+    validateCollisionLayers(
       blueprint.collider3d,
       'this.scene.spawn collider3d',
       this.collisionLayers,

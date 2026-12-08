@@ -11,7 +11,7 @@ import type { LayerName } from '../physics/LayerName';
 import type { EntityBlueprint } from '../scene/SceneAccessor';
 import { engineData } from './internal';
 import type { RuntimeEntity } from './RuntimeEntity';
-import { validatedCollisionLayers } from './validatedCollisionLayers';
+import { validateCollisionLayers } from './validateCollisionLayers';
 
 interface WireBody {
   kind: BodyKind;
@@ -211,7 +211,7 @@ export function serializePhysicsData(
     };
   }
   if (collider2d) {
-    validatedCollisionLayers(collider2d, 'Collider2D', layers);
+    validateCollisionLayers(collider2d, 'Collider2D', layers);
     data.collider2d = {
       ...writeCollider(collider2d),
       shape: writeShape2D(collider2d.shape),
@@ -219,7 +219,7 @@ export function serializePhysicsData(
     };
   }
   if (collider3d) {
-    validatedCollisionLayers(collider3d, 'Collider3D', layers);
+    validateCollisionLayers(collider3d, 'Collider3D', layers);
     data.collider3d = {
       ...writeCollider(collider3d),
       shape: writeShape3D(collider3d.shape),
