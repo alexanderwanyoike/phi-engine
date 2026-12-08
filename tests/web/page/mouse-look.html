@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Phi mouse look test</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body {
+        margin: 0;
+      }
+      canvas {
+        display: block;
+        width: 640px;
+        height: 400px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <script src="mouse-look/game/shim.js"></script>
+    <script src="mouse-look/game/scripts.js"></script>
+    <script type="module">
+      import init, { startStepped } from './hooks/phi_web.js';
+      const text = async (path) => {
+        const response = await fetch(`mouse-look/game/${path}`);
+        if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
+        return response.text();
+      };
+      await init();
+      window.mouseLook = await startStepped(
+        document.getElementById('game'),
+        {
+          manifest: await text('phi.toml'),
+          scenes: { 'scenes/main.scn': await text('scenes/main.scn') },
+        },
+        {
+          onError: (error) => {
+            throw error;
+          },
+        },
+      );
+    </script>
+  </body>
+</html>

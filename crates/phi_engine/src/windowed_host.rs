@@ -27,7 +27,7 @@ use phi_ui::UiViewport;
 use web_time::Instant;
 use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;
-use winit::event::{ElementState, MouseButton, WindowEvent};
+use winit::event::{DeviceEvent, DeviceId, ElementState, MouseButton, WindowEvent};
 use winit::event_loop::ActiveEventLoop;
 #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
 use winit::event_loop::EventLoopProxy;
@@ -49,6 +49,7 @@ use crate::host_error::HostError;
 use crate::host_event::HostEvent;
 use crate::host_listener::HostListener;
 use crate::key_input::key_input;
+use crate::mouse_motion::mouse_motion;
 use crate::presentation_clock::PresentationClock;
 use crate::quit_requested::quit_requested;
 #[cfg(not(target_arch = "wasm32"))]
@@ -218,6 +219,15 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 hook(&mut self.app, renderer);
             }
         }
+    }
+
+    fn device_event(
+        &mut self,
+        _event_loop: &ActiveEventLoop,
+        _device_id: DeviceId,
+        event: DeviceEvent,
+    ) {
+        mouse_motion(&mut self.app.world, event);
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {

@@ -1,0 +1,29 @@
+{
+  "version": 4,
+  "camera3d": {
+    "position": [0, 3, 9],
+    "target": [0, 0, 0],
+    "up": [0, 1, 0],
+    "fov_y_degrees": 50,
+    "near": 0.1,
+    "far": 100
+  },
+  "entities": [
+    {
+      "name": "Probe",
+      "transform3d": { "position": [0, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1] },
+      "mesh3d": {
+        "shape": "cube",
+        "material": {
+          "albedo": { "r": 0.1, "g": 0.8, "b": 1, "a": 1 },
+          "metallic": 0.0,
+          "roughness": 0.5,
+          "emissive": { "r": 0.1, "g": 0.8, "b": 1, "a": 1 },
+          "emissive_strength": 1.0
+        },
+        "visible": true
+      },
+      "scripts": [{ "component": "MouseProbe", "props": {} }]
+    }
+  ]
+}
