@@ -122,5 +122,5 @@ fn a_device_with_four_storage_textures_still_draws_full_without_ao() {
     };
     let high = render(AmbientOcclusion::High);
     assert_eq!(high, render(AmbientOcclusion::Off));
-    assert!(high.chunks_exact(4).any(|p| p[0] > 100));
+    assert!(high.as_chunks::<4>().0.iter().any(|p| p[0] > 100));
 }

@@ -20,8 +20,10 @@ fn full_darkens_contacts_and_each_quality_changes_the_image() {
     frame.graphics.ambient_occlusion = AmbientOcclusion::Off;
     let off = renderer.render_to_rgba8(&frame, None).unwrap();
     let darker = off
-        .chunks_exact(4)
-        .zip(high.chunks_exact(4))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(high.as_chunks::<4>().0)
         .filter(|(a, b)| a[0].saturating_sub(b[0]) > 8)
         .count();
     assert!(darker > 100, "only {darker} darker pixels");
