@@ -87,3 +87,24 @@ fn graphics_reports_fxaa_fallback_when_msaa_is_unavailable() {
     assert_eq!(basic["fxaa"], true);
     assert_eq!(basic["effective_fxaa"], false);
 }
+
+#[test]
+fn graphics_reports_ao_availability_and_effective_quality() {
+    let mut app = App::new();
+    let mut rpc = RpcDispatcher::new(64, 64, ProjectFolder::new(std::env::temp_dir()));
+    let unknown = rpc
+        .dispatch(&mut app, "render.graphics", json!({}))
+        .unwrap();
+    assert!(unknown["ambient_occlusion_available"].is_null());
+    assert!(unknown["effective_ambient_occlusion"].is_null());
+    app.world.insert_resource(FrameStats::new(RenderInfo {
+        level: RenderLevel::Full,
+        adapter: "Adapter with four storage textures".to_owned(),
+    }));
+    let unavailable = rpc
+        .dispatch(&mut app, "render.graphics", json!({}))
+        .unwrap();
+    assert_eq!(unavailable["ambient_occlusion"], "high");
+    assert_eq!(unavailable["ambient_occlusion_available"], false);
+    assert_eq!(unavailable["effective_ambient_occlusion"], "off");
+}
