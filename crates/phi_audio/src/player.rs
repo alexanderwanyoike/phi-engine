@@ -79,6 +79,7 @@ mod tests {
             "{samples:?}"
         );
         player.stop();
-        assert!(output.take(100).all(|sample| sample == 0.0));
+        // rodio applies control changes every 5 ms, or 40 samples at 8 kHz.
+        assert!(output.skip(40).take(64).all(|sample| sample == 0.0));
     }
 }
