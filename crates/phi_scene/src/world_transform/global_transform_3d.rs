@@ -1,5 +1,11 @@
 use glam::Affine3A;
-use phi_core::Transform3D;
+use phi_core::{Entity, Transform3D};
+
+#[derive(Debug, thiserror::Error)]
+#[error("parent {parent:?} has no invertible 3D transform")]
+pub struct SingularParentTransform3D {
+    pub parent: Entity,
+}
 
 /// The world transform of an entity that has a `Transform3D`. `propagate_transforms` writes it.
 ///

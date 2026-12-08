@@ -404,10 +404,10 @@ pub fn apply_scene_command(
             {
                 return Err(SceneError::ImpulseBody(id));
             }
-            invertible_parent_transform_3d(world, entity).map_err(|parent| {
+            invertible_parent_transform_3d(world, entity).map_err(|error| {
                 SceneError::ImpulseParent {
                     id,
-                    parent: parent.to_u64(),
+                    parent: error.parent.to_u64(),
                 }
             })?;
             world

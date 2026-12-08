@@ -52,7 +52,7 @@ pub use scene_revision::SceneRevision;
 pub use snapshot::{snapshot_entities, EntitySnapshot};
 pub use world_transform::{
     invertible_parent_transform_3d, propagate_transforms, world_transform_2d, world_transform_3d,
-    GlobalTransform2D, GlobalTransform3D,
+    GlobalTransform2D, GlobalTransform3D, SingularParentTransform3D,
 };
 
 pub use spot_light::SpotLight;
