@@ -150,6 +150,7 @@ impl ScriptSession {
                 new_entities,
                 world_transforms: &transforms.world_updates,
                 local_transforms: &transforms.local_updates,
+                parent_updates: &transforms.parent_updates,
                 live_ids,
                 last_step_failed: self.last_step_failed,
             };

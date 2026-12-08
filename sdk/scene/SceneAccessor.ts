@@ -1,5 +1,5 @@
 import type { Color } from '../math/Color';
-import { queueEntityWorldPosition } from '../runtime/internal';
+import { queueEntityParent, queueEntityWorldPosition } from '../runtime/internal';
 import type { Component, ComponentClass, ComponentSpec } from './Component';
 import type { Entity } from './Entity';
 import type { MeshShape3D } from './Mesh3D';
@@ -12,6 +12,8 @@ import type { Transform3D } from './Transform3D';
 export interface EntityBlueprint<C extends readonly Component[] = Component[]> {
   name?: string;
   tag?: string;
+  parent?: Entity;
+  children?: EntityBlueprint[];
   transform2d?: Partial<Transform2D>;
   sprite2d?: {
     color?: Color;
@@ -39,6 +41,7 @@ export interface EntityBlueprint<C extends readonly Component[] = Component[]> {
 }
 
 export interface SceneAccessor {
+  [queueEntityParent](entity: Entity, parent: Entity | null, keepWorld: boolean): void;
   [queueEntityWorldPosition](
     id: number,
     position: [number, number] | [number, number, number],

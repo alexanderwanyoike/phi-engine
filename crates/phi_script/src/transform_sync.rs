@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use phi_core::{Entity, Transform2D, Transform3D, World};
 use phi_scene::{ChildOf, WorldPosition};
+use serde::Serialize;
 
 use crate::wire_transforms::{TransformUpdate, WireTransforms};
 
@@ -10,6 +11,7 @@ pub(crate) struct TransformSync {
     accepted_world: HashMap<i64, WireTransforms>,
     pending_local: BTreeMap<i64, WireTransforms>,
     script_parents: HashMap<i64, i64>,
+    rejected_parents: BTreeMap<i64, Option<i64>>,
     unaccepted_world: HashSet<i64>,
 }
 
@@ -17,8 +19,15 @@ pub(crate) struct TransformSync {
 pub(crate) struct PhaseTransforms {
     pub(crate) world_updates: Vec<TransformUpdate>,
     pub(crate) local_updates: Vec<TransformUpdate>,
+    pub(crate) parent_updates: Vec<ParentUpdate>,
     world_values: HashMap<i64, WireTransforms>,
     new_parents: HashMap<i64, i64>,
+}
+
+#[derive(Debug, Serialize)]
+pub(crate) struct ParentUpdate {
+    id: i64,
+    parent: Option<i64>,
 }
 
 impl PhaseTransforms {
@@ -110,6 +119,11 @@ impl TransformSync {
         PhaseTransforms {
             world_updates,
             local_updates,
+            parent_updates: self
+                .rejected_parents
+                .iter()
+                .map(|(&id, &parent)| ParentUpdate { id, parent })
+                .collect(),
             world_values,
             new_parents,
         }
@@ -129,12 +143,44 @@ impl TransformSync {
         self.accepted_world = phase.world_values;
         self.unaccepted_world.clear();
         self.pending_local.clear();
+        self.rejected_parents.clear();
     }
 
     pub(crate) fn retry(&mut self, phase: PhaseTransforms) {
         // The script host can fail before or after applying any of these deltas.
         self.unaccepted_world
             .extend(phase.world_updates.into_iter().map(|update| update.id));
+    }
+
+    pub(crate) fn reparented(
+        &mut self,
+        world: &World,
+        entity: Entity,
+        id: i64,
+        parent: Option<i64>,
+        keep_world: bool,
+    ) {
+        self.rejected_parents.remove(&id);
+        match parent {
+            Some(parent) => {
+                self.script_parents.insert(id, parent);
+            }
+            None => {
+                self.script_parents.remove(&id);
+            }
+        }
+        if keep_world {
+            let local = WireTransforms {
+                transform2d: world.get_component::<Transform2D>(entity).map(Into::into),
+                transform3d: world.get_component::<Transform3D>(entity).map(Into::into),
+            };
+            self.pending_local.insert(id, local);
+        }
+    }
+
+    pub(crate) fn reject_parent(&mut self, id: i64) {
+        self.rejected_parents
+            .insert(id, self.script_parents.get(&id).copied());
     }
 
     pub(crate) fn moved(

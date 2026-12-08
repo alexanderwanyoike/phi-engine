@@ -1,4 +1,5 @@
 import {
+  queueEntityParent,
   queueEntityWorldPosition,
   setEntityParent,
   setEntityWorldTransforms,
@@ -171,9 +172,29 @@ export class Entity {
     return null;
   }
 
+  /** Changes the parent now. Rust calculates the new local transform in the next phase. */
+  setParent(parent: Entity | null, options?: { keepWorldTransform?: boolean }): void {
+    const keepWorld = options?.keepWorldTransform ?? true;
+    if (typeof keepWorld !== 'boolean') {
+      throw new Error('setParent needs keepWorldTransform to be true or false.');
+    }
+    if (!this.isAlive) throw new Error(`entity ${this.id} does not exist or was despawned`);
+    if (parent && (!parent.isAlive || parent.scene !== this.scene)) {
+      throw new Error(`the parent ${parent.id} does not exist or was despawned`);
+    }
+    for (let ancestor = parent; ancestor; ancestor = ancestor.parent) {
+      if (ancestor === this) {
+        throw new Error(
+          `entity ${parent?.id} is in the tree of entity ${this.id}, so it cannot be its parent`,
+        );
+      }
+    }
+    this.scene[queueEntityParent](this, parent, keepWorld);
+    this[setEntityParent](parent);
+  }
+
   /** @internal */
   [setEntityParent](parent: Entity | null): void {
-    if (this.parentEntity === parent) return;
     if (this.parentEntity) {
       this.parentEntity.childEntities.delete(this);
       this.parentEntity.childList = undefined;

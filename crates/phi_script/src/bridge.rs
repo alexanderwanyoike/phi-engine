@@ -146,6 +146,7 @@ pub struct StepPayload<'a> {
     pub new_entities: Vec<WireEntity<'a>>,
     pub(crate) world_transforms: &'a [TransformUpdate],
     pub(crate) local_transforms: &'a [TransformUpdate],
+    pub(crate) parent_updates: &'a [crate::transform_sync::ParentUpdate],
     /// All the entities in the world, so that the scripts can find the removed ones.
     pub live_ids: Vec<i64>,
     /// The last step failed, so the world may not have its changes.
@@ -157,6 +158,7 @@ pub struct StepPayload<'a> {
 pub enum RuntimeCommand {
     Spawn {
         local_id: i64,
+        parent: Option<i64>,
         #[serde(default)]
         name: Option<String>,
         #[serde(default)]
@@ -191,6 +193,11 @@ pub enum RuntimeCommand {
     },
     Despawn {
         id: i64,
+    },
+    SetParent {
+        id: i64,
+        parent: Option<i64>,
+        keep_world: bool,
     },
     SetWorldPosition {
         id: i64,
@@ -353,6 +360,20 @@ pub fn live_script_ids(world: &World, world_to_js: &HashMap<Entity, i64>) -> Vec
         .collect()
 }
 
+fn script_parent(
+    world: &World,
+    ids: &HashMap<i64, Entity>,
+    id: Option<i64>,
+) -> Result<Option<Entity>, CommandError> {
+    id.map(|id| {
+        ids.get(&id)
+            .copied()
+            .filter(|&entity| world.is_alive(entity))
+            .ok_or(CommandError::UnknownParent(id))
+    })
+    .transpose()
+}
+
 /// Applies the commands in order. Gives the errors of the commands that Rust refused. The other
 /// commands still apply.
 pub fn apply_runtime_commands(
@@ -370,6 +391,7 @@ pub fn apply_runtime_commands(
         match cmd {
             RuntimeCommand::Spawn {
                 local_id,
+                parent,
                 name,
                 tag,
                 transform2d,
@@ -379,6 +401,13 @@ pub fn apply_runtime_commands(
                 point_light,
                 spot_light,
             } => {
+                let parent_entity = match script_parent(world, js_to_world, parent) {
+                    Ok(parent) => parent,
+                    Err(error) => {
+                        errors.push(error);
+                        continue;
+                    }
+                };
                 let entity = world.spawn();
                 if let Some(n) = name {
                     world.insert_component(entity, Name(n));
@@ -392,6 +421,19 @@ pub fn apply_runtime_commands(
                     errors.extend(error.map(CommandError::from));
                 }
                 apply_spot_light(world, entity, spot_light);
+                if let Some(parent_entity) = parent_entity {
+                    let command = SceneCommand::SetParent {
+                        id: entity.to_u64(),
+                        parent: Some(parent_entity.to_u64()),
+                        keep_world: false,
+                    };
+                    if let Err(error) = apply_scene_command(world, command) {
+                        world.despawn(entity);
+                        errors.push(error.into());
+                        continue;
+                    }
+                    transforms.reparented(world, entity, local_id, parent, false);
+                }
                 js_to_world.insert(local_id, entity);
                 world_to_js.insert(entity, local_id);
                 script_spawned.push(entity);
@@ -432,6 +474,36 @@ pub fn apply_runtime_commands(
                         }
                     }
                     despawn_tree(world, entity);
+                }
+            }
+            RuntimeCommand::SetParent {
+                id,
+                parent,
+                keep_world,
+            } => {
+                if despawned_ids.contains(&id) {
+                    continue;
+                }
+                let Some(&entity) = js_to_world
+                    .get(&id)
+                    .filter(|&&entity| world.is_alive(entity))
+                else {
+                    errors.push(CommandError::UnknownTransformEntity(id));
+                    continue;
+                };
+                match script_parent(world, js_to_world, parent).and_then(|parent_entity| {
+                    let command = SceneCommand::SetParent {
+                        id: entity.to_u64(),
+                        parent: parent_entity.map(Entity::to_u64),
+                        keep_world,
+                    };
+                    apply_scene_command(world, command).map_err(CommandError::from)
+                }) {
+                    Ok(_) => transforms.reparented(world, entity, id, parent, keep_world),
+                    Err(error) => {
+                        transforms.reject_parent(id);
+                        errors.push(error);
+                    }
                 }
             }
             RuntimeCommand::SetWorldPosition {
