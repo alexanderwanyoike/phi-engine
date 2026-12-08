@@ -13,6 +13,7 @@ pub(crate) struct TransformSync {
     script_parents: HashMap<i64, i64>,
     rejected_parents: BTreeMap<i64, ParentUpdate>,
     unaccepted_world: HashSet<i64>,
+    removed_ids: Vec<i64>,
 }
 
 #[derive(Default)]
@@ -20,6 +21,8 @@ pub(crate) struct PhaseTransforms {
     pub(crate) world_updates: Vec<TransformUpdate>,
     pub(crate) local_updates: Vec<TransformUpdate>,
     pub(crate) parent_updates: Vec<ParentUpdate>,
+    pub(crate) stale_tree: bool,
+    pub(crate) removed_ids: Vec<i64>,
     world_values: HashMap<i64, WireTransforms>,
     new_parents: HashMap<i64, i64>,
 }
@@ -47,6 +50,7 @@ impl TransformSync {
     ) -> PhaseTransforms {
         let mut world_values = HashMap::new();
         let mut new_parents = HashMap::new();
+        let mut stale_tree = false;
         for (entity, link) in world.query::<ChildOf>() {
             let parent = link.parent();
             if !world.is_alive(parent) {
@@ -56,9 +60,11 @@ impl TransformSync {
                 continue;
             };
             world_values.insert(id, WireTransforms::world(world, entity));
-            if id > last_accepted_id {
-                if let Some(&parent_id) = world_to_js.get(&parent) {
+            if let Some(&parent_id) = world_to_js.get(&parent) {
+                if id > last_accepted_id {
                     new_parents.insert(id, parent_id);
+                } else if self.script_parents.get(&id) != Some(&parent_id) {
+                    stale_tree = true;
                 }
             }
         }
@@ -71,6 +77,9 @@ impl TransformSync {
                 .get(&id)
                 .filter(|&&entity| world.is_alive(entity))
             {
+                if world.get_component::<ChildOf>(entity).is_none() {
+                    stale_tree = true;
+                }
                 world_values
                     .entry(id)
                     .or_insert_with(|| WireTransforms::world(world, entity));
@@ -118,11 +127,21 @@ impl TransformSync {
             .map(|(&id, &transforms)| TransformUpdate::snapshot(id, transforms))
             .collect();
         let mut parent_updates: Vec<_> = self.rejected_parents.values().copied().collect();
+        for update in &mut parent_updates {
+            if let (Some(&entity), Some(&parent)) = (
+                js_to_world.get(&update.id),
+                update.parent.and_then(|id| js_to_world.get(&id)),
+            ) {
+                update.parent_index = sibling_index(world, parent, entity).or(update.parent_index);
+            }
+        }
         parent_updates.sort_by_key(|update| (update.parent, update.parent_index));
         PhaseTransforms {
             world_updates,
             local_updates,
             parent_updates,
+            stale_tree,
+            removed_ids: self.removed_ids.clone(),
             world_values,
             new_parents,
         }
@@ -143,6 +162,7 @@ impl TransformSync {
         self.unaccepted_world.clear();
         self.pending_local.clear();
         self.rejected_parents.clear();
+        self.removed_ids.clear();
     }
 
     pub(crate) fn retry(&mut self, phase: PhaseTransforms) {
@@ -206,6 +226,10 @@ impl TransformSync {
         );
     }
 
+    pub(crate) fn removed(&mut self, id: i64) {
+        self.removed_ids.push(id);
+    }
+
     pub(crate) fn moved(
         &mut self,
         world: &World,
@@ -223,6 +247,14 @@ impl TransformSync {
             }
         }
     }
+}
+
+fn sibling_index(world: &World, parent: Entity, entity: Entity) -> Option<usize> {
+    world
+        .get_component::<Children>(parent)?
+        .as_slice()
+        .iter()
+        .position(|&child| child == entity)
 }
 
 fn script_knows_parent(world: &World, js_to_world: &HashMap<i64, Entity>, id: i64) -> bool {

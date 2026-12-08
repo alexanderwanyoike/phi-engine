@@ -11,12 +11,15 @@ export class RejectSibling extends Component {
       children: ['a', 'b', 'c', 'd'].map((name) => ({ name, transform2d: {} })),
     });
     const singular = this.scene.spawn({ transform2d: { scaleX: 0 } });
-    for (const child of [...this.parent.children].slice(0, 3)) child.setParent(singular);
+    const [a, b, c] = this.parent.children;
+    b.setParent(singular);
+    c.setParent(singular);
+    a.setParent(null, { keepWorldTransform: false });
   }
 
   override onUpdate(): void {
     this.updates += 1;
-    if (this.updates === 2 && this.parent?.children.map((child) => child.name).join('') === 'abcd')
+    if (this.updates === 2 && this.parent?.children.map((child) => child.name).join('') === 'bcd')
       this.transform2d.z = 1;
   }
 }

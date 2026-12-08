@@ -225,3 +225,44 @@ fn an_external_removal_of_a_script_owned_tree_retires_its_script_copies() {
         1.0
     );
 }
+
+#[test]
+fn destroying_a_tree_with_stale_script_links_keeps_the_real_survivors() {
+    let (mut app, counter) = start("DestroyStaleTree");
+    app.tick(0.0);
+    let named = |name: &str| {
+        app.world
+            .query::<Name>()
+            .into_iter()
+            .find(|(_, n)| n.0 == name)
+            .unwrap()
+            .0
+    };
+    let (old, other, survivor, new_child) = (
+        named("old"),
+        named("other"),
+        named("survivor"),
+        named("new child"),
+    );
+    phi_scene::set_parent(
+        &mut app.world,
+        survivor,
+        Some(other),
+        phi_scene::KeepTransform::Local,
+    )
+    .unwrap();
+    phi_scene::set_parent(
+        &mut app.world,
+        new_child,
+        Some(old),
+        phi_scene::KeepTransform::Local,
+    )
+    .unwrap();
+    app.tick(0.0);
+    app.tick(0.0);
+    assert!(app.world.is_alive(survivor));
+    assert!(!app.world.is_alive(new_child));
+    let counter = app.world.get_component::<Transform2D>(counter).unwrap();
+    assert_eq!(counter.z, 1.0);
+    assert_eq!(counter.position.x, 23.0);
+}
