@@ -62,7 +62,7 @@ fn the_sdk_package_has_the_engine_version() {
 const MODULE_NAMES: [(&str, &[&str]); 7] = [
     ("phi-engine/audio", &["Audio"]),
     ("phi-engine/game", &["Game", "Time"]),
-    ("phi-engine/input", &["Input", "Key", "Press"]),
+    ("phi-engine/input", &["Cursor", "Input", "Key", "Press"]),
     ("phi-engine/math", &["Color", "Vector2", "Vector3"]),
     ("phi-engine/render", &["Camera", "PostProcess"]),
     (
