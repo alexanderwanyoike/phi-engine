@@ -202,3 +202,23 @@ fn a_transform_option_can_be_a_transform_instance_with_a_rotation() {
     assert_eq!(transform.position.x, 11.0);
     assert!((transform.rotation.y - std::f32::consts::FRAC_1_SQRT_2).abs() < 0.00001);
 }
+
+#[test]
+fn removing_the_parent_of_a_pending_prefab_retires_all_of_its_unborn_entities() {
+    let (mut app, actor) = start(fixture("prefab_spawn"), "CancelPendingPrefab");
+    let parent = app.world.spawn();
+    app.world.insert_component(parent, Name("old".into()));
+    app.world.insert_component(parent, Transform2D::default());
+    app.tick(0.0);
+    assert!(runtime(&app)
+        .first_error()
+        .unwrap()
+        .contains("retry after making a prefab"));
+    app.world.despawn(parent);
+    app.tick(0.0);
+    assert_eq!(
+        app.world.get_component::<Transform2D>(actor).unwrap().z,
+        1.0
+    );
+    assert_eq!(app.world.query::<PrefabInstance>().len(), 0);
+}

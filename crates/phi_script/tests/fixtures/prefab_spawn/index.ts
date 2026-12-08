@@ -6,6 +6,7 @@ import { RejectPrefab } from './RejectPrefab';
 import { RetryPrefab } from './RetryPrefab';
 import { SeparateProps } from './SeparateProps';
 import { OverrideRotation } from './OverrideRotation';
+import { CancelPendingPrefab } from './CancelPendingPrefab';
 
 declare module 'phi-engine/game' {
   interface GameNames {
@@ -13,7 +14,7 @@ declare module 'phi-engine/game' {
   }
 }
 
-registerComponents({ BuildPrefab, Marker, RejectPrefab, RetryPrefab, SeparateProps, OverrideRotation });
+registerComponents({ BuildPrefab, Marker, RejectPrefab, RetryPrefab, SeparateProps, OverrideRotation, CancelPendingPrefab });
 
 const bridge = globalThis as typeof globalThis & { __phiStep: (payload: string) => string };
 const step = bridge.__phiStep;
