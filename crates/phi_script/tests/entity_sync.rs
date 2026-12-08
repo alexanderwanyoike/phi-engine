@@ -7,7 +7,8 @@ use std::time::{Duration, SystemTime};
 use phi_core::{App, Color, Entity, Name, Tag, Transform2D, Transform3D, Vec2};
 use phi_input::InputPlugin;
 use phi_scene::{
-    set_parent, KeepTransform, Material3D, Mesh3D, MeshShape3D, PointLight, ScenePlugin,
+    set_parent, Body, BodyKind, CharacterBody, Collider2D, Collider3D, ColliderShape2D,
+    ColliderShape3D, KeepTransform, Material3D, Mesh3D, MeshShape3D, PointLight, ScenePlugin,
     ScriptAttachment, ScriptComponents, SpotLight, Sprite2D,
 };
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
@@ -184,6 +185,15 @@ fn a_script_that_destroys_an_entity_removes_its_tree() {
     assert!(!app.world.is_alive(child) && !app.world.is_alive(grandchild));
 }
 
+fn named_entity(app: &App, name: &str) -> Entity {
+    app.world
+        .query::<Name>()
+        .into_iter()
+        .find(|(_, candidate)| candidate.0 == name)
+        .unwrap()
+        .0
+}
+
 /// Reads all the fields that scripts can change, in the order that `EntityChanger` changes them.
 fn fields(app: &App, entity: Entity) -> Vec<f32> {
     let world = &app.world;
@@ -219,6 +229,70 @@ fn fields(app: &App, entity: Entity) -> Vec<f32> {
     values.push(m.shape as u8 as f32);
     values.push(f32::from(m.visible));
     values.push(f32::from(spot.shadows));
+    let body_entity = named_entity(app, "Body");
+    let character2d = named_entity(app, "Character2D");
+    let character3d = named_entity(app, "Character3D");
+    let body = world.get_component::<Body>(body_entity).unwrap();
+    let collider3d = world.get_component::<Collider3D>(body_entity).unwrap();
+    let collider2d = world.get_component::<Collider2D>(character2d).unwrap();
+    values.extend([
+        f32::from(body.kind == BodyKind::Kinematic),
+        body.linear_damping,
+        body.angular_damping,
+        body.gravity_scale,
+        f32::from(body.ccd),
+        f32::from(body.lock_rotation),
+    ]);
+    values.extend(collider3d.offset.to_array());
+    values.extend([
+        collider3d.friction,
+        collider3d.restitution,
+        collider3d.density,
+    ]);
+    values.extend([
+        f32::from(collider3d.sensor),
+        f32::from(collider3d.contact_events),
+    ]);
+    let (sphere, radius) = match collider3d.shape {
+        ColliderShape3D::Sphere { radius } => (1.0, radius),
+        _ => (0.0, 0.0),
+    };
+    values.extend([
+        sphere,
+        radius,
+        collider3d.layers.len() as f32,
+        f32::from(collider3d.mask.is_some()),
+    ]);
+    values.extend(collider2d.offset.to_array());
+    values.extend([
+        collider2d.friction,
+        collider2d.restitution,
+        collider2d.density,
+    ]);
+    values.extend([
+        f32::from(collider2d.sensor),
+        f32::from(collider2d.contact_events),
+    ]);
+    let (polygon, point_x) = match &collider2d.shape {
+        ColliderShape2D::Polygon { points } => (1.0, points[1].x),
+        _ => (0.0, 0.0),
+    };
+    values.extend([
+        polygon,
+        point_x,
+        collider2d.layers.len() as f32,
+        f32::from(collider2d.mask.is_some()),
+    ]);
+    for character in [character2d, character3d] {
+        let data = world.get_component::<CharacterBody>(character).unwrap();
+        values.extend([
+            data.floor_max_angle,
+            data.floor_snap_length,
+            data.safe_margin,
+            data.max_step_height,
+            data.min_step_width,
+        ]);
+    }
     values
 }
 
@@ -244,7 +318,54 @@ fn scripts_send_a_change_to_each_field() {
             shadows: true,
         },
     );
+    let body = world.spawn();
+    world.insert_component(body, Name("Body".to_owned()));
+    world.insert_component(body, Transform3D::default());
+    world.insert_component(body, Body::default());
+    world.insert_component(body, Collider3D::default());
+    let character2d = world.spawn();
+    world.insert_component(character2d, Name("Character2D".to_owned()));
+    world.insert_component(character2d, Transform2D::default());
+    world.insert_component(character2d, Collider2D::default());
+    world.insert_component(character2d, CharacterBody::default());
+    let character3d = world.spawn();
+    world.insert_component(character3d, Name("Character3D".to_owned()));
+    world.insert_component(character3d, Transform3D::default());
+    world.insert_component(character3d, Collider3D::default());
+    world.insert_component(character3d, CharacterBody::default());
     app.step_frames(1, 1.0 / 60.0);
+    expect_no_error(&app);
+
+    let spawned3d = named_entity(&app, "Spawned3D");
+    let spawned2d = named_entity(&app, "Spawned2D");
+    assert_eq!(
+        app.world
+            .get_component::<Body>(spawned3d)
+            .unwrap()
+            .gravity_scale,
+        2.0
+    );
+    assert_eq!(
+        app.world
+            .get_component::<Collider3D>(spawned3d)
+            .unwrap()
+            .shape,
+        ColliderShape3D::Sphere { radius: 2.0 }
+    );
+    assert_eq!(
+        app.world
+            .get_component::<Collider2D>(spawned2d)
+            .unwrap()
+            .shape,
+        ColliderShape2D::Circle { radius: 2.0 }
+    );
+    assert_eq!(
+        app.world
+            .get_component::<CharacterBody>(spawned2d)
+            .unwrap()
+            .floor_snap_length,
+        0.25
+    );
 
     // Only one field changes in each frame. Thus, a change to a different field cannot send it.
     let mut before = fields(&app, entity);
