@@ -29,14 +29,14 @@ pub fn propagate_transforms(world: &mut World) {
     propagate::<Transform2D>(world, fraction);
 }
 
-/// The world transform of `entity` now, from its local transform and those of its ancestors.
-/// Use it where the world changed after the last `propagate_transforms`.
+/// The authoritative world transform of `entity` now, from its local transform and those of
+/// its ancestors. This ignores the render interpolation.
 pub fn world_transform_3d(world: &World, entity: Entity) -> Option<GlobalTransform3D> {
     world_transform_now::<Transform3D>(world, entity)
 }
 
-/// The world transform of `entity` now, from its local transform and those of its ancestors.
-/// Use it where the world changed after the last `propagate_transforms`.
+/// The authoritative world transform of `entity` now, from its local transform and those of
+/// its ancestors. This ignores the render interpolation.
 pub fn world_transform_2d(world: &World, entity: Entity) -> Option<GlobalTransform2D> {
     world_transform_now::<Transform2D>(world, entity)
 }

@@ -1,7 +1,7 @@
 use glam::Affine2;
 use phi_core::Transform2D;
 
-/// The world transform of an entity that has a `Transform2D`. `propagate_transforms` writes it.
+/// The rendered world transform of an entity that has a `Transform2D`. `propagate_transforms` writes it.
 ///
 /// The world `z` is the sum of the `z` values on the path from the root, as Godot's
 /// `CanvasItem.z_as_relative` gives by default.
