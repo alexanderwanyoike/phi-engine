@@ -210,3 +210,28 @@ fn a_character_moves_in_world_space_and_keeps_its_pose_under_a_moving_parent() {
     assert!((position.x - 5.0).abs() < 1e-4);
     assert!((position.y - 0.51).abs() < 0.03);
 }
+
+#[test]
+fn an_impulse_to_a_dynamic_child_changes_its_world_pose() {
+    use phi_scene::{apply_scene_command, SceneCommand};
+
+    let mut world = world();
+    let parent = spawn(&mut world, Transform3D::from_xyz(3.0, 0.0, 0.0));
+    let child = spawn(&mut world, Transform3D::default());
+    body(&mut world, child, BodyKind::Dynamic);
+    attach(&mut world, child, parent);
+    let mut physics = PhysicsWorld3D::default();
+    physics.step(&mut world);
+    apply_scene_command(
+        &mut world,
+        SceneCommand::ApplyImpulse {
+            id: child.to_u64(),
+            impulse: Vec3::X * 12.0,
+        },
+    )
+    .unwrap();
+
+    physics.step(&mut world);
+
+    assert!(world_position(&world, child).x > 3.1);
+}
