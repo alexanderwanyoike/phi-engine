@@ -60,10 +60,10 @@ export class HoverCraftController extends Component {
     if (nextLevel > this.level) {
       this.level = nextLevel;
       this.hp = Math.min(this.maxHp, this.hp + 1);
-      Audio.play('level_up');
+      Audio.play('assets/sounds/level_up.wav');
       this.log(`Reached Level ${this.level} (Score: ${this.score})`);
     } else {
-      Audio.play('pickup');
+      Audio.play('assets/sounds/pickup.wav');
     }
   }
 
@@ -74,7 +74,7 @@ export class HoverCraftController extends Component {
     this.vx += knockX * 14.0;
     this.vz += knockZ * 14.0;
     this.vy = 5.5;
-    Audio.play('hit');
+    Audio.play('assets/sounds/hit.wav');
     if (this.hp <= 0) {
       this.log(`Hull breached at Score ${this.score} — resetting shield!`);
       this.hp = this.maxHp;
@@ -100,7 +100,7 @@ export class HoverCraftController extends Component {
       const bz = inputLen > 0.1 ? nz : -Math.cos(this.transform3d.rotY);
       this.vx = bx * 24.0;
       this.vz = bz * 24.0;
-      Audio.play('dash');
+      Audio.play('assets/sounds/dash.wav');
     }
 
     this.vx += nx * this.acceleration * dt;
@@ -121,7 +121,7 @@ export class HoverCraftController extends Component {
     const grounded = this.transform3d.y <= this.hoverHeight + 0.03;
     if (grounded && Input.actionJustPressed('jump')) {
       this.vy = this.jumpForce;
-      Audio.play('jump');
+      Audio.play('assets/sounds/jump.wav');
     }
     this.vy -= this.gravity * dt;
 

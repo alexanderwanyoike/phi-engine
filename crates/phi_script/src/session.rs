@@ -12,6 +12,7 @@ use crate::command_error::CommandError;
 use crate::quit_control::QuitControl;
 use crate::scene_change::SceneChange;
 use crate::script_phase::ScriptPhase;
+use crate::script_sounds::ScriptSounds;
 use crate::script_ui::ScriptUi;
 use crate::wire_viewport::WireViewport;
 use crate::{ScriptError, ScriptHost};
@@ -23,6 +24,7 @@ pub struct ScriptSession {
     world_to_js: HashMap<Entity, i64>,
     script_spawned: Vec<Entity>,
     ui: ScriptUi,
+    sounds: ScriptSounds,
     next_world_js_id: i64,
     /// The scripts have accepted the world entities with IDs up to this one.
     last_accepted_id: i64,
@@ -37,6 +39,7 @@ impl ScriptSession {
             world_to_js: HashMap::new(),
             script_spawned: Vec::new(),
             ui: ScriptUi::default(),
+            sounds: ScriptSounds::default(),
             next_world_js_id: 1,
             last_accepted_id: 0,
             last_step_failed: false,
@@ -45,6 +48,7 @@ impl ScriptSession {
 
     /// Removes what the scripts of this session made in the world.
     pub fn stop(self, world: &mut World) {
+        self.sounds.stop_all(world);
         for entity in self.script_spawned {
             world.despawn(entity);
         }
@@ -88,6 +92,7 @@ impl ScriptSession {
         phase: ScriptPhase,
     ) -> Result<Vec<CommandError>, ScriptError> {
         let time = world.get_resource::<Time>().copied().unwrap_or_default();
+        self.sounds.begin_frame(world, time.frame);
         let input = world
             .get_resource::<InputState>()
             .map(|input| input.snapshot(phase.input_phase()))
@@ -139,6 +144,7 @@ impl ScriptSession {
             &mut self.world_to_js,
             &mut self.script_spawned,
             &mut self.ui,
+            &mut self.sounds,
             cmds,
         ))
     }

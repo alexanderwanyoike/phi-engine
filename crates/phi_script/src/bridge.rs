@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 
-use phi_audio::{PlaySoundEvent, SoundEffect};
 use phi_core::{
     Color, Entity, Name, PauseReason, Quat, Tag, Time, Transform2D, Transform3D, Vec2, Vec3, World,
 };
@@ -18,6 +17,7 @@ use crate::command_error::CommandError;
 use crate::quit_control::QuitControl;
 use crate::scene_change::SceneChange;
 use crate::script_phase::ScriptPhase;
+use crate::script_sounds::ScriptSounds;
 use crate::script_ui::ScriptUi;
 use crate::ui_command_error::UiCommandError;
 use crate::wire_ui_create::WireUiCreate;
@@ -228,7 +228,14 @@ pub enum RuntimeCommand {
         exposure: Option<f32>,
     },
     PlaySound {
-        sound: String,
+        id: u64,
+        path: String,
+        volume: f32,
+        #[serde(rename = "loop")]
+        looped: bool,
+    },
+    StopSound {
+        id: u64,
     },
     SetPaused {
         paused: bool,
@@ -370,6 +377,7 @@ pub fn apply_runtime_commands(
     world_to_js: &mut HashMap<Entity, i64>,
     script_spawned: &mut Vec<Entity>,
     ui: &mut ScriptUi,
+    sounds: &mut ScriptSounds,
     cmds: Vec<RuntimeCommand>,
 ) -> Vec<CommandError> {
     let mut errors = Vec::new();
@@ -475,11 +483,17 @@ pub fn apply_runtime_commands(
                     }),
                 );
             }
-            RuntimeCommand::PlaySound { sound } => {
-                if let Some(sfx) = SoundEffect::from_name(&sound) {
-                    world.send_event(PlaySoundEvent(sfx));
+            RuntimeCommand::PlaySound {
+                id,
+                path,
+                volume,
+                looped,
+            } => {
+                if let Err(error) = sounds.play(world, id, &path, volume, looped) {
+                    errors.push(error.into());
                 }
             }
+            RuntimeCommand::StopSound { id } => sounds.stop(world, id),
             RuntimeCommand::SetPaused { paused } => {
                 world.resource_or_default::<Time>().paused = paused.then_some(PauseReason::Game);
             }
@@ -618,6 +632,7 @@ mod tests {
             &mut world_to_js,
             &mut Vec::new(),
             &mut ScriptUi::default(),
+            &mut ScriptSounds::default(),
             vec![RuntimeCommand::Despawn { id: 1 }],
         );
 

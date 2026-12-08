@@ -86,7 +86,7 @@ export class Lamp extends Component {
   private burn(dt: number): void {
     if (!this.isBurning) return;
     this.secondsLeft = Math.max(0, this.secondsLeft - dt);
-    if (!this.isBurning) Audio.play('dash');
+    if (!this.isBurning) Audio.play('assets/sounds/dash.wav');
   }
 
   private addOil(dt: number): void {
@@ -95,7 +95,7 @@ export class Lamp extends Component {
     if (this.lightingSeconds >= this.secondsToLight) {
       this.lightingSeconds = 0;
       this.secondsLeft = this.burnSeconds;
-      Audio.play('pickup');
+      Audio.play('assets/sounds/pickup.wav');
     }
   }
 }

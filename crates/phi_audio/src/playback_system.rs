@@ -1,46 +1,86 @@
-use phi_asset::AssetServer;
+use std::collections::{BTreeMap, BTreeSet};
+
+use phi_asset::{AssetServer, LoadState};
 use phi_core::World;
 
-use crate::{AudioOutput, AudioStats, PlaySound, PlaySoundEvent, Sound, StopSound};
+use crate::{AudioOutput, AudioStats, PlaySound, Sound, SoundId, StopSound};
+
+#[derive(Default)]
+struct PendingSounds {
+    events: BTreeMap<SoundId, PlaySound>,
+    warned: BTreeSet<String>,
+    failed: BTreeSet<String>,
+}
+
+pub fn is_sound_active(world: &World, id: SoundId) -> bool {
+    world
+        .get_resource::<PendingSounds>()
+        .is_some_and(|pending| pending.events.contains_key(&id))
+        || world
+            .get_resource::<AudioOutput>()
+            .is_some_and(|output| output.is_playing(id))
+}
 
 pub(crate) fn update_audio(world: &mut World) {
     world.resource_or_default::<AudioOutput>().prune_finished();
-    for PlaySoundEvent(effect) in world.drain_events::<PlaySoundEvent>() {
-        world
-            .resource_or_default::<AudioOutput>()
-            .play_synth(effect);
-        let stats = world.resource_or_default::<AudioStats>();
-        stats.total_played += 1;
-        stats.last_sound = None;
+    let mut pending = world.remove_resource::<PendingSounds>().unwrap_or_default();
+    let stops = world.drain_events::<StopSound>();
+    // A stop for an earlier request takes effect even if its data became ready this frame.
+    for stop in &stops {
+        pending.events.remove(&stop.id);
     }
-    let events = world.drain_events::<PlaySound>();
-    if !events.is_empty() {
+    for event in world.drain_events::<PlaySound>() {
+        pending.events.insert(event.id, event);
+    }
+    if !pending.events.is_empty() {
         let assets = world
             .get_resource::<AssetServer>()
             .map(AssetServer::assets::<Sound>)
             .unwrap_or_default();
-        for event in events {
-            let path = world
-                .get_resource::<AssetServer>()
-                .and_then(|server| server.path(event.sound))
-                .map(ToString::to_string);
-            let (Some(path), Some(sound)) = (path.as_deref(), assets.get(event.sound)) else {
-                tracing::warn!(sound = event.sound.id(), ?path, "Sound is not ready");
+        for (id, event) in std::mem::take(&mut pending.events) {
+            let Some((path, state)) = world.get_resource::<AssetServer>().and_then(|server| {
+                Some((
+                    server.path(event.sound)?.to_string(),
+                    server.handle_state(event.sound)?,
+                ))
+            }) else {
+                tracing::warn!(sound = event.sound.id(), "Unknown sound handle");
                 continue;
             };
-            if let Err(error) = world
-                .resource_or_default::<AudioOutput>()
-                .play_file(event, sound)
-            {
-                tracing::warn!(%path, %error, "Cannot play sound");
-                continue;
+            match state {
+                LoadState::Loading => {
+                    if pending.warned.insert(path.clone()) {
+                        tracing::warn!(%path, "Sound is not ready. Call Assets.preload() before play.");
+                    }
+                    pending.events.insert(id, event);
+                }
+                LoadState::Ready => {
+                    let Some(sound) = assets.get(event.sound) else {
+                        tracing::warn!(%path, "Sound data is not available");
+                        continue;
+                    };
+                    if let Err(error) = world
+                        .resource_or_default::<AudioOutput>()
+                        .play_file(event, sound)
+                    {
+                        tracing::warn!(%path, %error, "Cannot play sound");
+                        continue;
+                    }
+                    let stats = world.resource_or_default::<AudioStats>();
+                    stats.total_played += 1;
+                    stats.last_sound = Some(path);
+                }
+                LoadState::Failed(error) => {
+                    if pending.failed.insert(path.clone()) {
+                        tracing::warn!(%path, %error, "Cannot play sound");
+                    }
+                }
             }
-            let stats = world.resource_or_default::<AudioStats>();
-            stats.total_played += 1;
-            stats.last_sound = Some(path.to_owned());
         }
     }
-    for StopSound { id } in world.drain_events::<StopSound>() {
+    for StopSound { id } in stops {
+        pending.events.remove(&id);
         world.resource_or_default::<AudioOutput>().stop(id);
     }
+    world.insert_resource(pending);
 }

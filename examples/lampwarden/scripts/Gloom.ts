@@ -104,6 +104,6 @@ export class Gloom extends Component {
     this.warden.push(push.scale(this.knockback));
     this.lantern.use(this.oilTaken);
     this.restSeconds = this.secondsToRest;
-    Audio.play('hit');
+    Audio.play('assets/sounds/hit.wav');
   }
 }

@@ -10,9 +10,9 @@ import type { EntityBlueprint, SceneAccessor } from '../scene/SceneAccessor';
 import { EntityValues } from './EntityValues';
 import { Color } from '../math/Color';
 import type { EngineOutputBus } from './EngineOutputBus';
-import type { SoundName } from '../audio/SoundName';
+import type { SoundPath } from '../assets/SoundPath';
 import type { InputSnapshotWire } from '../input/InputService';
-import { Audio } from '../audio/Audio';
+import { runtimeAudio } from '../audio/Audio';
 import { Camera } from '../render/Camera';
 import { Input } from '../input/Input';
 import { PostProcess } from '../render/PostProcess';
@@ -190,11 +190,13 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   private nextLocalId = -1;
 
+  private nextSoundId = 1;
+
   /** The components whose onStart() has run. It is weak, so removed components do not stay. */
   private readonly startedComponents = new WeakSet<Component>();
 
   constructor() {
-    Audio.attach(this);
+    runtimeAudio.attach(this);
     Camera.attach(this);
     Game.attach(this);
     PostProcess.attach(this);
@@ -292,8 +294,15 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   // --- EngineOutputBus ---
 
-  playSound(sound: SoundName): void {
-    this.pendingCommands.push({ op: 'play_sound', sound });
+  playSound(path: SoundPath, volume: number, looped: boolean): number {
+    const id = this.nextSoundId;
+    this.nextSoundId += 1;
+    this.pendingCommands.push({ op: 'play_sound', id, path, volume, loop: looped });
+    return id;
+  }
+
+  stopSound(id: number): void {
+    this.pendingCommands.push({ op: 'stop_sound', id });
   }
 
   setCamera2D(x: number, y: number, halfHeight?: number): void {

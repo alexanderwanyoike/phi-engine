@@ -1,7 +1,8 @@
-import type { SoundName } from '../audio/SoundName';
+import type { SoundPath } from '../assets/SoundPath';
 
 export interface EngineOutputBus {
-  playSound(sound: SoundName): void;
+  playSound(path: SoundPath, volume: number, looped: boolean): number;
+  stopSound(id: number): void;
   setCamera2D(x: number, y: number, halfHeight?: number): void;
   setCamera3D(
     pos: [number, number, number],

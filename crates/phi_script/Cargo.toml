@@ -7,6 +7,7 @@ license.workspace = true
 
 [dependencies]
 phi_core.workspace = true
+phi_asset.workspace = true
 phi_scene.workspace = true
 phi_input.workspace = true
 phi_audio.workspace = true
@@ -26,5 +27,4 @@ js-sys.workspace = true
 wasm-bindgen.workspace = true
 
 [dev-dependencies]
-phi_asset.workspace = true
 tracing-subscriber.workspace = true

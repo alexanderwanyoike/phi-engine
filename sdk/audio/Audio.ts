@@ -1,3 +1,5 @@
-import { AudioService } from './AudioService';
+import { AudioRuntime } from './AudioRuntime';
+import type { AudioService } from './AudioService';
 
-export const Audio = new AudioService();
+export const runtimeAudio = new AudioRuntime();
+export const Audio: AudioService = runtimeAudio;

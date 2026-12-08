@@ -18,7 +18,7 @@ export class PlayerController extends Component {
 
     if (this.transform3d.y <= 0.81 && Input.actionJustPressed('jump')) {
       this.vy = this.jumpForce;
-      Audio.play('jump');
+      Audio.play('assets/sounds/jump.wav');
     }
     this.vy -= 24.0 * dt;
     this.transform3d.y += this.vy * dt;

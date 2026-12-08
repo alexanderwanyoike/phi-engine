@@ -135,8 +135,8 @@ pub mod prelude {
     pub use crate::runner::{run_project, RunMode};
     pub use crate::window::WindowConfig;
     pub use phi_audio::{
-        AudioOutput, AudioPlugin, AudioStats, PlaySound, PlaySoundEvent, Sound, SoundEffect,
-        SoundFormat, SoundId, StopSound,
+        AudioOutput, AudioPlugin, AudioStats, PlaySound, Sound, SoundFormat, SoundId, SoundIds,
+        StopSound,
     };
     pub use phi_core::{
         App, Color, Entity, Mat4, Name, Plugin, Quat, Stage, Tag, Time, Transform2D, Transform3D,
