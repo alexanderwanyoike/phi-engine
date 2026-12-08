@@ -107,4 +107,26 @@ fn graphics_reports_ao_availability_and_effective_quality() {
     assert_eq!(unavailable["ambient_occlusion"], "high");
     assert_eq!(unavailable["ambient_occlusion_available"], false);
     assert_eq!(unavailable["effective_ambient_occlusion"], "off");
+    app.world
+        .get_resource_mut::<FrameStats>()
+        .unwrap()
+        .ambient_occlusion_available = true;
+    let supported = rpc
+        .dispatch(
+            &mut app,
+            "render.set_graphics",
+            json!({"ambient_occlusion":"ultra"}),
+        )
+        .unwrap();
+    assert_eq!(supported["ambient_occlusion_available"], true);
+    assert_eq!(supported["effective_ambient_occlusion"], "ultra");
+    app.world.insert_resource(FrameStats::new(RenderInfo {
+        level: RenderLevel::Standard,
+        adapter: "Standard".to_owned(),
+    }));
+    let standard = rpc
+        .dispatch(&mut app, "render.graphics", json!({}))
+        .unwrap();
+    assert_eq!(standard["ambient_occlusion"], "ultra");
+    assert_eq!(standard["effective_ambient_occlusion"], "off");
 }

@@ -25,6 +25,9 @@ mod spot_scene;
 #[path = "../tests/support/spot_shadow_scene.rs"]
 mod spot_shadow_scene;
 
+#[path = "ao_screenshots.rs"]
+mod ao_screenshots;
+
 const WIDTH: u32 = 256;
 const HEIGHT: u32 = 144;
 const MEAN_RGB_LIMIT: f64 = 1.0;

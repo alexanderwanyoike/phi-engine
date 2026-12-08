@@ -384,3 +384,21 @@ fn sample_counts(quality: AmbientOcclusion) -> (u32, u32) {
         AmbientOcclusion::Ultra => (9, 3),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ao_needs_full_and_five_storage_textures() {
+        let mut limits = wgpu::Limits {
+            max_storage_textures_per_shader_stage: 4,
+            ..Default::default()
+        };
+        assert!(!available(RenderLevel::Full, &limits));
+        limits.max_storage_textures_per_shader_stage = 5;
+        assert!(available(RenderLevel::Full, &limits));
+        assert!(!available(RenderLevel::Standard, &limits));
+        assert!(!available(RenderLevel::Basic, &limits));
+    }
+}

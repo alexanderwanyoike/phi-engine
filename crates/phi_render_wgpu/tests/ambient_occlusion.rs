@@ -1,51 +1,11 @@
-use phi_core::{Color, Transform3D, Vec3, World};
-use phi_render::{AmbientOcclusion, FrameDesc, RenderLevel};
+use phi_render::{AmbientOcclusion, RenderLevel};
 use phi_render_wgpu::HeadlessRenderer;
-use phi_scene::{
-    Camera3D, DirectionalLight, Environment, Material3D, Mesh3D, MeshShape3D, PostProcessSettings,
-};
+
+#[path = "support/ao_scene.rs"]
+mod ao_scene;
 
 const WIDTH: u32 = 256;
 const HEIGHT: u32 = 144;
-
-fn corner() -> FrameDesc {
-    let mut world = World::new();
-    world.insert_resource(Camera3D {
-        position: Vec3::new(4.0, 3.0, 5.0),
-        target: Vec3::new(-0.5, 0.6, -0.5),
-        ..Default::default()
-    });
-    world.insert_resource(DirectionalLight {
-        intensity: 0.0,
-        ..Default::default()
-    });
-    world.insert_resource(Environment {
-        sky_ambient: Color::rgb(0.6, 0.6, 0.6),
-        ground_ambient: Color::rgb(0.6, 0.6, 0.6),
-        ..Default::default()
-    });
-    world.insert_resource(PostProcessSettings {
-        bloom_enabled: false,
-        ..Default::default()
-    });
-    for (position, scale) in [
-        (Vec3::new(0.0, -0.1, 0.0), Vec3::new(5.0, 0.2, 5.0)),
-        (Vec3::new(0.0, 1.5, -2.4), Vec3::new(5.0, 3.0, 0.2)),
-        (Vec3::new(-2.4, 1.5, 0.0), Vec3::new(0.2, 3.0, 5.0)),
-        (Vec3::new(-0.75, 0.5, -0.75), Vec3::ONE),
-    ] {
-        let entity = world.spawn();
-        world.insert_component(
-            entity,
-            Transform3D::from_xyz(position.x, position.y, position.z).with_scale(scale),
-        );
-        world.insert_component(
-            entity,
-            Mesh3D::new(MeshShape3D::Cube, Material3D::pbr(Color::WHITE, 0.0, 0.8)),
-        );
-    }
-    FrameDesc::extract(&world)
-}
 
 #[test]
 fn full_darkens_contacts_and_each_quality_changes_the_image() {
@@ -54,7 +14,7 @@ fn full_darkens_contacts_and_each_quality_changes_the_image() {
     if renderer.caps().limits.max_storage_textures_per_shader_stage < 5 {
         return;
     }
-    let mut frame = corner();
+    let mut frame = ao_scene::frame();
     assert_eq!(frame.graphics.ambient_occlusion, AmbientOcclusion::High);
     let high = renderer.render_to_rgba8(&frame, None).unwrap();
     frame.graphics.ambient_occlusion = AmbientOcclusion::Off;
@@ -86,7 +46,7 @@ fn full_darkens_contacts_and_each_quality_changes_the_image() {
 
 #[test]
 fn lower_levels_ignore_screen_space_ao() {
-    let mut frame = corner();
+    let mut frame = ao_scene::frame();
     let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(RenderLevel::Standard))
         .expect("Standard renderer");
     let standard = renderer.render_to_rgba8(&frame, None).unwrap();
