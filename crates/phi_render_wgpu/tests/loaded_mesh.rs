@@ -50,7 +50,7 @@ fn full_draws_the_triangle_from_a_glb() {
         HeadlessRenderer::new_with_level(SIDE, SIDE, Some(RenderLevel::Full)).unwrap();
     let mut frame = frame();
     let image = renderer.render_to_rgba8(&frame, None).unwrap();
-    frame.meshes.clear();
+    frame.meshes[0].transform = phi_core::Mat4::from_translation(Vec3::new(1000.0, 0.0, 0.0));
     let empty = renderer.render_to_rgba8(&frame, None).unwrap();
     let center = ((SIDE / 2 * SIDE + SIDE / 2) * 4) as usize;
     assert!(image[center] > empty[center] + 40);
