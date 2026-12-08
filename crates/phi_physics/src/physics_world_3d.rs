@@ -44,6 +44,19 @@ impl PhysicsWorld3D {
         }
     }
 
+    pub fn prepare_step(&mut self, world: &mut World) {
+        self.sync(world, KinematicSync::Teleport);
+        for body in self.bodies.values() {
+            if body.is_moving()
+                && world
+                    .get_component::<InterpolatedPose3D>(body.entity)
+                    .is_none()
+            {
+                world.insert_component(body.entity, InterpolatedPose3D::new(body.transform()));
+            }
+        }
+    }
+
     pub fn step(&mut self, world: &mut World) {
         self.sync(world, KinematicSync::Move);
         let teleports = world
