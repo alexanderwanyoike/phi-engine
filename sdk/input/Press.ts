@@ -38,9 +38,9 @@ export const Press = Object.freeze({
    * Phi rounds the given seconds to the nearest whole fixed step.
    */
   HeldFor: (seconds: number): PressQuestion<boolean> => {
-    const steps = wholeSteps('Press.HeldFor', seconds);
+    const limitInSteps = wholeSteps('Press.HeldFor', seconds);
     return question(
-      (facts) => stepDown(facts) && stepsSincePress(facts) >= steps(facts.fixedDelta),
+      (facts) => stepDown(facts) && stepsSincePress(facts) >= limitInSteps(facts.fixedDelta),
     );
   },
   /**
@@ -48,9 +48,10 @@ export const Press = Object.freeze({
    * The button can be up. Phi rounds the given seconds to the nearest whole fixed step.
    */
   PressedWithin: (seconds: number): PressQuestion<boolean> => {
-    const steps = wholeSteps('Press.PressedWithin', seconds);
+    const limitInSteps = wholeSteps('Press.PressedWithin', seconds);
     return question(
-      (facts) => facts.pressedStep !== null && stepsSincePress(facts) <= steps(facts.fixedDelta),
+      (facts) =>
+        facts.pressedStep !== null && stepsSincePress(facts) <= limitInSteps(facts.fixedDelta),
     );
   },
 });
