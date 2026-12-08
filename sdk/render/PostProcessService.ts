@@ -39,8 +39,11 @@ export class PostProcessService {
       vignette !== undefined &&
       (typeof vignette !== 'number' || vignette < 0 || !Number.isFinite(Math.fround(vignette)))
     ) {
+      const type = typeof vignette;
+      const value =
+        vignette !== null && (type === 'object' || type === 'function') ? type : String(vignette);
       throw new RangeError(
-        `PostProcess.set needs a finite vignette of 0 or more, such as 0.14. It got ${String(vignette)}.`,
+        `PostProcess.set needs a finite vignette of 0 or more, such as 0.14. It got ${value}.`,
       );
     }
     this.bus?.setPostProcess(patch);
