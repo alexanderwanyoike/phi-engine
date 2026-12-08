@@ -189,9 +189,9 @@ pub enum RuntimeCommand {
         #[serde(default)]
         spot_light: Option<WireSpotLight>,
         #[serde(default)]
-        collider2d: Option<Collider2D>,
+        collider2d: Option<Box<Collider2D>>,
         #[serde(default)]
-        collider3d: Option<Collider3D>,
+        collider3d: Option<Box<Collider3D>>,
     },
     SyncEntity {
         id: i64,
@@ -411,7 +411,12 @@ pub fn apply_runtime_commands(
                     point_light,
                 );
                 apply_spot_light(world, entity, spot_light);
-                if let Err(source) = apply_spawn_colliders(world, entity, collider2d, collider3d) {
+                if let Err(source) = apply_spawn_colliders(
+                    world,
+                    entity,
+                    collider2d.map(|collider| *collider),
+                    collider3d.map(|collider| *collider),
+                ) {
                     world.despawn(entity);
                     errors.push(CommandError::SpawnCollider { local_id, source });
                     continue;
