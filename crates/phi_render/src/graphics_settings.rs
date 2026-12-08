@@ -47,3 +47,23 @@ pub enum AmbientOcclusion {
     High,
     Ultra,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fxaa_falls_back_only_on_gpu_levels_without_four_sample_msaa() {
+        let mut settings = GraphicsSettings::default();
+        for level in [RenderLevel::Full, RenderLevel::Standard] {
+            assert!(!settings.effective_fxaa(level, true));
+            assert!(settings.effective_fxaa(level, false));
+        }
+        settings.msaa = Msaa::Off;
+        assert!(!settings.effective_fxaa(RenderLevel::Standard, true));
+        assert!(settings.effective_fxaa(RenderLevel::Standard, false));
+        settings.fxaa = true;
+        assert!(settings.effective_fxaa(RenderLevel::Standard, true));
+        assert!(!settings.effective_fxaa(RenderLevel::Basic, false));
+    }
+}

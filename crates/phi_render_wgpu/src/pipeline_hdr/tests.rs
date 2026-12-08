@@ -214,5 +214,6 @@ fn a_pipeline_without_four_sample_support_uses_one_sample() {
         &output.create_view(&Default::default()),
     );
     assert_eq!(pipeline.attachments.samples, Msaa::Off);
+    assert!(pipeline.fxaa.input().is_some());
     assert!(pollster::block_on(scope.pop()).is_none());
 }
