@@ -15,17 +15,27 @@ impl PhysicsWorld3D {
         &mut self,
         request: &CharacterMove3D,
     ) -> Result<CharacterMovement3D, CharacterMoveError> {
-        let valid = request.position.is_finite()
-            && request.velocity.is_finite()
-            && request.rotation.is_normalized()
-            && request.safe_margin.is_finite()
-            && request.safe_margin > 0.0
-            && request.floor_max_angle.is_finite()
-            && (0.0..=std::f32::consts::FRAC_PI_2).contains(&request.floor_max_angle)
-            && request.fixed_dt.is_finite()
-            && request.fixed_dt > 0.0;
-        if !valid {
-            return Err(CharacterMoveError::InvalidMovement);
+        if !request.position.is_finite() {
+            return Err(CharacterMoveError::InvalidPosition(request.position));
+        }
+        if !request.velocity.is_finite() {
+            return Err(CharacterMoveError::InvalidVelocity(request.velocity));
+        }
+        if !request.rotation.is_normalized() {
+            return Err(CharacterMoveError::InvalidRotation(request.rotation));
+        }
+        if !request.safe_margin.is_finite() || request.safe_margin <= 0.0 {
+            return Err(CharacterMoveError::InvalidSafeMargin(request.safe_margin));
+        }
+        if !request.floor_max_angle.is_finite()
+            || !(0.0..=std::f32::consts::FRAC_PI_2).contains(&request.floor_max_angle)
+        {
+            return Err(CharacterMoveError::InvalidFloorMaxAngle(
+                request.floor_max_angle,
+            ));
+        }
+        if !request.fixed_dt.is_finite() || request.fixed_dt <= 0.0 {
+            return Err(CharacterMoveError::InvalidFixedDt(request.fixed_dt));
         }
         let missing = || CharacterMoveError::MissingCharacter(request.entity);
         let body = self

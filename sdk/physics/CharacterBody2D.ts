@@ -1,5 +1,5 @@
 import type { CharacterBodyOptions } from './CharacterBodyOptions';
-import { physicsNumber } from './PhysicsValidation';
+import { characterFloorAngle, physicsNumber } from './PhysicsValidation';
 
 /** The movement limits of a 2D character. */
 export class CharacterBody2D {
@@ -12,7 +12,7 @@ export class CharacterBody2D {
   }
 
   set floorMaxAngle(value: number) {
-    this.#floorMaxAngle = physicsNumber(value, 'CharacterBody2D.floorMaxAngle');
+    this.#floorMaxAngle = characterFloorAngle(value, 'CharacterBody2D.floorMaxAngle');
   }
 
   #floorSnapLength = 0.1;
@@ -32,7 +32,7 @@ export class CharacterBody2D {
   }
 
   set safeMargin(value: number) {
-    this.#safeMargin = physicsNumber(value, 'CharacterBody2D.safeMargin');
+    this.#safeMargin = physicsNumber(value, 'CharacterBody2D.safeMargin', 'positive');
   }
 
   #maxStepHeight = 0.3;
