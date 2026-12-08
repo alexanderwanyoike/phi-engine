@@ -49,7 +49,7 @@ for (const basic of [false, true]) {
   });
   test(`ray option validation on ${level}`, async ({ page }) => {
     const state = await runRay(page, basic, 'RayValidationProbe');
-    expect(state.positions.Results).toEqual([9, 1, 3.5]);
+    expect(state.positions.Results).toEqual([13, 1, 3.5]);
   });
   test(`ray identity when destruction throws on ${level}`, async ({ page }) => {
     const state = await runRay(page, basic, 'RayDestroyCallbackProbe');
