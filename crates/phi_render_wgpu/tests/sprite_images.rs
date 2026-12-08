@@ -334,3 +334,28 @@ fn basic_rotates_a_nonuniform_image_sprite_like_full() {
         );
     }
 }
+
+#[test]
+fn basic_smoothly_interpolates_unequal_dark_emissive_texels() {
+    use phi_render_cpu::CpuRenderer;
+
+    let mut frame = frame_from_sheet(2, &[0, 0, 0, 255, 13, 13, 13, 255]);
+    frame.sprites[0].region = None;
+    frame.sprites[0].filter = ImageFilter::Smooth;
+    frame.sprites[0].emissive = 50.0;
+    let mut full = HeadlessRenderer::new_with_level(SIZE, SIZE, Some(RenderLevel::Full)).unwrap();
+    let gpu = full.render_to_rgba8(&frame, None).unwrap();
+    let mut basic = CpuRenderer::new(SIZE, SIZE).unwrap();
+    basic.render(&frame, None).unwrap();
+    for x in [24, 28, 30, 32, 36, 40] {
+        let expected = pixel(&gpu, x, 32);
+        let actual = pixel(basic.rgba(), x, 32);
+        assert!(
+            actual[..3]
+                .iter()
+                .zip(&expected[..3])
+                .all(|(a, b)| a.abs_diff(*b) <= 12),
+            "x={x}: Basic {actual:?}, Full {expected:?}"
+        );
+    }
+}
