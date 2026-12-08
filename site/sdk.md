@@ -52,6 +52,8 @@ Use `this.entity` to get the entity, and `this.entity.destroy()` to remove it. U
 
 ## Scene objects
 
+Use `entity.get(Mesh3D)` or `this.get(Mesh3D)` in a script component to get the mesh. Both calls give `null` if the entity has no mesh. Read transforms directly with `transform2d` and `transform3d`. Use `getComponent()` for script components.
+
 | Object                                                                                                                  | Use                                                   |
 | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | [`Entity`](./reference/scene/interfaces/Entity.md)                                                                      | Contains transforms, visuals, lights and components   |
