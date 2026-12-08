@@ -230,3 +230,41 @@ fn a_script_layer_edit_reports_the_invalid_name_before_sending_the_collider() {
         .unwrap();
     assert_eq!(collider.layers, ["sensor"]);
 }
+
+#[test]
+fn malformed_layer_collections_give_a_named_error_before_change_detection() {
+    for dimension in [2, 3] {
+        for (field, malformed, example) in [
+            ("layers", "null", "null"),
+            ("layers", "undefined", "undefined"),
+            ("mask", "string", "\"player\""),
+        ] {
+            let mut document = scene("static", &[("Player", "player")]);
+            let sensor = document["entities"][0].as_object_mut().unwrap();
+            if dimension == 2 {
+                sensor.remove("transform3d");
+                sensor.remove("collider3d");
+                sensor.insert(
+                    "transform2d".to_owned(),
+                    json!({"position":[0,0],"rotation":0,"scale":[1,1],"z":0}),
+                );
+                sensor.insert("collider2d".to_owned(), json!({}));
+            }
+            sensor.insert("scripts".to_owned(), json!([{"component":"InvalidLayerCollection","props":{"dimension":dimension,"field":field,"malformed":malformed}}]));
+            let mut app = build_app(document);
+            app.tick(DT);
+            let error = app
+                .world
+                .get_resource::<ScriptRuntime>()
+                .unwrap()
+                .last_error()
+                .unwrap();
+            assert!(
+                error.contains(&format!("Collider{dimension}D.{field}"))
+                    && error.contains(example)
+                    && error.contains("such as"),
+                "the malformed collection must give its field, value and example: {error}"
+            );
+        }
+    }
+}

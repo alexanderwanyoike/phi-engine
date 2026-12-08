@@ -1,4 +1,4 @@
-import { Collider3D } from "phi-engine/physics";
+import { Collider2D, Collider3D } from "phi-engine/physics";
 import { Component, registerComponents, type Entity } from "phi-engine/scene";
 
 let physicsCalls = 0;
@@ -46,7 +46,20 @@ class InvalidLayerSync extends Component {
   }
 }
 
-registerComponents({ TriggerProbe, TriggerObserver, InvalidLayerSync });
+class InvalidLayerCollection extends Component {
+  public dimension = 3;
+  public field = "layers";
+  public malformed = "null";
+
+  override onStart(): void {
+    const collider = this.dimension === 3 ? this.get(Collider3D) : this.get(Collider2D);
+    if (!collider) throw new Error("The probe needs a collider.");
+    const value = this.malformed === "null" ? null : this.malformed === "undefined" ? undefined : "player";
+    Object.assign(collider, { [this.field]: value });
+  }
+}
+
+registerComponents({ TriggerProbe, TriggerObserver, InvalidLayerSync, InvalidLayerCollection });
 
 const engine = globalThis as typeof globalThis & { __phiStep?: (payload: string) => string };
 const step = engine.__phiStep;
