@@ -411,12 +411,7 @@ impl AssetServer {
                 entry.data = Some((version, data));
                 entry.state = LoadState::Ready;
             } else {
-                let error = AssetError::UnknownLabel {
-                    path: path.to_string(),
-                    label: path.label().unwrap_or("(main asset)").to_owned(),
-                    known: known.clone(),
-                };
-                self.fail(&path, error);
+                self.fail(&path, unknown_label_error(&path, known.clone()));
             }
         }
     }
@@ -429,11 +424,7 @@ impl AssetServer {
             .filter_map(|(candidate, _)| candidate.label())
             .collect::<Vec<_>>()
             .join(", ");
-        AssetError::UnknownLabel {
-            path: path.to_string(),
-            label: path.label().unwrap_or("(main asset)").to_owned(),
-            known,
-        }
+        unknown_label_error(path, known)
     }
 
     fn fail_file(&mut self, file: &AssetPath, error: AssetError) {
@@ -482,5 +473,13 @@ impl AssetServer {
             }
             self.reader.wait(left);
         }
+    }
+}
+
+fn unknown_label_error(path: &AssetPath, known: String) -> AssetError {
+    AssetError::UnknownLabel {
+        path: path.to_string(),
+        label: path.label().unwrap_or("(main asset)").to_owned(),
+        known,
     }
 }
