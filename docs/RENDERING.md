@@ -376,7 +376,7 @@ Each projection has a fixed width for its camera range and field of view. Its ce
 
 The default atlas size is 4096 on Full and 2048 on Standard. The `shadow_atlas_size` setting applies up to the device limit. The renderer uses a comparison sampler. `shadow_quality` of `high` uses the Bevy nine-tap Gaussian filter, `low` uses one bilinear comparison, and `off` skips the shadow pass. Basic draws without shadows.
 
-`directional_light.shadow_depth_bias` defaults to 0.02 world units. It moves the point towards the sun for the depth test. `directional_light.shadow_normal_bias` defaults to 1.8 shadow texels. It moves the point along its surface normal. Shadows reduce direct sun light. The scene keeps its ambient and local light.
+`directional_light.shadow_depth_bias` defaults to 0.02 world units. It moves the point towards the sun for the depth test. `directional_light.shadow_normal_bias` defaults to 1.8 times the diagonal of a shadow texel. It moves the point along its surface normal. Shadows reduce direct sun light. The scene keeps its ambient and local light.
 
 See [ADR 0014](adr/0014-one-shadow-atlas.md) for the atlas layout.
 
