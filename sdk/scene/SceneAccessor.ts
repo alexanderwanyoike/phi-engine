@@ -1,4 +1,5 @@
 import type { Color } from '../math/Color';
+import type { ColliderLayerOptions } from '../physics/ColliderLayerOptions';
 import type { Component, ComponentClass, ComponentSpec } from './Component';
 import type { Entity } from './Entity';
 import type { MeshShape3D } from './Mesh3D';
@@ -34,6 +35,8 @@ export interface EntityBlueprint<C extends readonly Component[] = Component[]> {
     radius: number;
   };
   spotLight?: SpotLightOptions;
+  collider2d?: ColliderLayerOptions;
+  collider3d?: ColliderLayerOptions;
   components?: { [K in keyof C]: ComponentSpec<C[K]> };
 }
 

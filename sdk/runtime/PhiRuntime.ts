@@ -5,6 +5,7 @@ import { Sprite2D } from '../scene/Sprite2D';
 import { Transform2D } from '../scene/Transform2D';
 import { Transform3D } from '../scene/Transform3D';
 import type { Component, ComponentClass, ComponentConstructor } from '../scene/Component';
+import type { ColliderLayerOptions } from '../physics/ColliderLayerOptions';
 import { Entity } from '../scene/Entity';
 import type { EntityBlueprint, SceneAccessor } from '../scene/SceneAccessor';
 import { EntityValues } from './EntityValues';
@@ -24,6 +25,7 @@ import { interfaceBridge } from './interfaceBridge';
 import { Settings } from '../ui/Settings';
 import type { ViewportWire } from './ViewportWire';
 import type { UiEventWire } from './UiEventWire';
+import { validatedCollisionLayers } from './validatedCollisionLayers';
 
 interface WireEntity {
   id: number;
@@ -88,6 +90,7 @@ interface StepInputWire {
   /** The element events of this frame, in the update phase only. */
   ui_events: UiEventWire[];
   can_quit: boolean;
+  collision_layers: readonly string[];
   /** The current data of the entities that the scripts have not accepted, in ID order. */
   new_entities: WireEntity[];
   /** All the entities in the world. */
@@ -164,13 +167,19 @@ function serializeEntity(e: Entity): Record<string, unknown> {
   return data;
 }
 
-function serializeSpawn(e: Entity): OutCommand {
+function serializeSpawn(
+  e: Entity,
+  collider2d: ColliderLayerOptions | undefined,
+  collider3d: ColliderLayerOptions | undefined,
+): OutCommand {
   return {
     op: 'spawn',
     local_id: e.id,
     name: e.name || null,
     tag: e.tag || null,
     ...serializeEntity(e),
+    collider2d,
+    collider3d,
   };
 }
 
@@ -187,6 +196,8 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
   private lastSentIds: number[] = [];
 
   private pendingCommands: OutCommand[] = [];
+
+  private collisionLayers: readonly string[] = ['default'];
 
   private nextLocalId = -1;
 
@@ -211,20 +222,39 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
   // --- SceneAccessor ---
 
   spawn<const C extends readonly Component[]>(blueprint: EntityBlueprint<C>): Entity {
+    const collider2d = validatedCollisionLayers(
+      blueprint.collider2d,
+      'collider2d',
+      this.collisionLayers,
+    );
+    const collider3d = validatedCollisionLayers(
+      blueprint.collider3d,
+      'collider3d',
+      this.collisionLayers,
+    );
+    if (collider2d && collider3d) {
+      throw new Error('this.scene.spawn accepts one collider, such as { collider3d: {} }.');
+    }
     const id = this.nextLocalId;
     this.nextLocalId -= 1;
     const entity = new Entity(id, blueprint.name ?? '', blueprint.tag ?? '', this, (m) =>
       this.log(m),
     );
 
-    if (blueprint.transform2d || blueprint.sprite2d) {
+    if (blueprint.transform2d || blueprint.sprite2d || collider2d) {
       entity.transform2d = new Transform2D(blueprint.transform2d);
       entity.hasTransform2d = true;
     }
     if (blueprint.sprite2d) {
       entity.sprite2d = new Sprite2D(blueprint.sprite2d);
     }
-    if (blueprint.transform3d || blueprint.mesh3d || blueprint.pointLight || blueprint.spotLight) {
+    if (
+      blueprint.transform3d ||
+      blueprint.mesh3d ||
+      blueprint.pointLight ||
+      blueprint.spotLight ||
+      collider3d
+    ) {
       entity.transform3d = new Transform3D(blueprint.transform3d);
       entity.hasTransform3d = true;
     }
@@ -250,7 +280,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     }
 
     this.entities.set(id, entity);
-    this.pendingCommands.push(serializeSpawn(entity));
+    this.pendingCommands.push(serializeSpawn(entity, collider2d, collider3d));
     return entity;
   }
 
@@ -508,6 +538,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
   step(payloadJson: string): string {
     const payload = JSON.parse(payloadJson) as StepInputWire;
     this.pendingCommands = [];
+    this.collisionLayers = payload.collision_layers;
     Time.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
     Game.sync(payload.pause_reason, payload.can_quit);
     Input.sync(payload.input);

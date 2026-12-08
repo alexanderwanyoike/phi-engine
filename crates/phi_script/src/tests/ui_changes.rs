@@ -50,6 +50,7 @@ fn step_with(
         viewport: WireViewport::from(&UiViewport::default()),
         ui_events: Vec::new(),
         can_quit: false,
+        collision_layers: vec!["default".to_owned()].into(),
         live_ids: vec![1],
         new_entities,
         last_step_failed,

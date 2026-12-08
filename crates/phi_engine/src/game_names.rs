@@ -20,11 +20,12 @@ pub struct GameNames {
     actions: BTreeSet<String>,
     axes: BTreeSet<String>,
     scenes: BTreeSet<String>,
+    layers: BTreeSet<String>,
 }
 
 impl GameNames {
     /// The actions of `phi.toml` and of `phi_ui::UiAction::names()`, the axes of `phi.toml`, and
-    /// the scene keys.
+    /// the scene keys, and the named collision layers.
     pub fn from_sources(sources: &ProjectSources) -> Self {
         let input = &sources.manifest.input;
         Self {
@@ -36,6 +37,7 @@ impl GameNames {
                 .collect(),
             axes: input.axes.keys().cloned().collect(),
             scenes: sources.scenes.keys().cloned().collect(),
+            layers: sources.manifest.physics.layers.0.iter().cloned().collect(),
         }
     }
 
@@ -46,6 +48,7 @@ impl GameNames {
             ("actions", &self.actions),
             ("axes", &self.axes),
             ("scenes", &self.scenes),
+            ("layers", &self.layers),
         ] {
             text.push_str("    ");
             text.push_str(kind);
@@ -138,6 +141,8 @@ declare module "phi-engine/game" {
     scenes:
       | "scenes/main.scn"
       | "scenes/title.scn";
+    layers:
+      | "default";
   }
 }
 "#
