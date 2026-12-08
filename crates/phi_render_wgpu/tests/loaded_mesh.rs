@@ -70,5 +70,5 @@ fn a_new_world_with_the_same_handle_does_not_reuse_old_mesh_data() {
     let visible = renderer.render_to_rgba8(&frame(0.0), None).unwrap();
     let shifted = renderer.render_to_rgba8(&frame(100.0), None).unwrap();
     let center = ((SIDE / 2 * SIDE + SIDE / 2) * 4) as usize;
-    assert!(visible[center] > shifted[center] + 40);
+    assert!(u16::from(visible[center]) > u16::from(shifted[center]) + 40);
 }
