@@ -225,3 +225,16 @@ fn a_version_2_scene_removes_the_enabled_grid() {
 fn a_version_2_scene_removes_the_disabled_grid() {
     assert_legacy_grid_is_removed(false);
 }
+
+#[test]
+fn an_unknown_top_level_field_is_an_error_in_every_scene_version() {
+    for version in [4, 1, 2, 3] {
+        let error = serde_json::from_value::<SceneDocument>(serde_json::json!({
+            "version": version,
+            "entites": []
+        }))
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("entites"), "version {version}: {error}");
+    }
+}
