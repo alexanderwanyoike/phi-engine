@@ -1,3 +1,4 @@
+import { Collider3D } from "phi-engine/physics";
 import { Component, registerComponents, type Entity } from "phi-engine/scene";
 
 let physicsCalls = 0;
@@ -38,7 +39,14 @@ class TriggerObserver extends Component {
   }
 }
 
-registerComponents({ TriggerProbe, TriggerObserver });
+class InvalidLayerSync extends Component {
+  override onStart(): void {
+    const collider = this.get(Collider3D);
+    if (collider) collider.layers.push("unlisted");
+  }
+}
+
+registerComponents({ TriggerProbe, TriggerObserver, InvalidLayerSync });
 
 const engine = globalThis as typeof globalThis & { __phiStep?: (payload: string) => string };
 const step = engine.__phiStep;

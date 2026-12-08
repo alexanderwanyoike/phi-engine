@@ -205,3 +205,28 @@ fn a_receiver_destroyed_by_the_first_callback_does_not_get_the_second_callback()
         .into_iter()
         .any(|(_, name)| name.0 == "Player"));
 }
+
+#[test]
+fn a_script_layer_edit_reports_the_invalid_name_before_sending_the_collider() {
+    let mut document = scene("static", &[("Player", "player")]);
+    document["entities"][0]["scripts"] = json!([{"component":"InvalidLayerSync","props":{}}]);
+    let mut app = build_app(document);
+    app.tick(DT);
+    let error = app
+        .world
+        .get_resource::<ScriptRuntime>()
+        .unwrap()
+        .last_error()
+        .unwrap();
+    assert!(
+        error.contains("Collider3D.layers[1]")
+            && error.contains("unlisted")
+            && error.contains("such as"),
+        "the layer edit must give the call, the value and an example: {error}"
+    );
+    let collider = app
+        .world
+        .get_component::<Collider3D>(entity(&app, "Sensor"))
+        .unwrap();
+    assert_eq!(collider.layers, ["sensor"]);
+}
