@@ -20,6 +20,7 @@ export class PhysicsValidationProbe extends Component {
     const checks = [
       rejects(() => new Body({ linearDamping: -1 }), "Body.linearDamping", "-1"),
       rejects(() => { body.angularDamping = -1; }, "Body.angularDamping", "-1"),
+      rejects(() => { body.angularDamping = -1e-50; }, "Body.angularDamping", "-1e-50"),
       rejects(() => { body.gravityScale = 1e39; }, "Body.gravityScale", "1e+39"),
       rejects(() => new Collider3D({ shape: { kind: "sphere", radius: 0 } }), "Collider3D.shape.sphere.radius", "0"),
       rejects(() => { collider.friction = Infinity; }, "Collider3D.friction", "Infinity"),
