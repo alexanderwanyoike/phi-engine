@@ -55,11 +55,10 @@ const expectNoSideScroll = async (page: Page): Promise<void> => {
 };
 
 /**
- * Counts the script steps on the page. The engine reads the step function of the bundle once,
- * when the game starts. This script runs before the bundle, so it counts the steps of the
- * function that the bundle sets.
+ * Sets the game viewport and counts script steps. The engine reads the step function once,
+ * so the counter must be installed before the bundle loads.
  */
-const countSteps = async (page: Page): Promise<void> => {
+const prepareGamePage = async (page: Page): Promise<void> => {
   await page.setViewportSize(GAME_VIEWPORT);
   await page.addInitScript(() => {
     const globals = globalThis as unknown as { steps: number };
@@ -89,7 +88,7 @@ const expectGameRuns = (page: Page): Promise<void> =>
 
 /** Selects Play, and waits until the game runs. */
 const playLampwarden = async (page: Page): Promise<void> => {
-  await countSteps(page);
+  await prepareGamePage(page);
   await page.goto(LOADER);
   await playButton(page).click();
   await expectGameRuns(page);
@@ -167,7 +166,7 @@ test('the packaged Basic setting selects Basic before downloading an engine', as
     const path = new URL(request.url()).pathname;
     if (path.endsWith('.wasm')) requested.push(path);
   });
-  await countSteps(page);
+  await prepareGamePage(page);
   await page.goto(`${LOADER}?play&level=standard`);
 
   await expectGameRuns(page);
@@ -189,7 +188,7 @@ test('the loader displays a Standard frame', async ({ page }) => {
         if (!frames.freezeFrame) callback(time);
       });
   });
-  await countSteps(page);
+  await prepareGamePage(page);
   await page.goto(`${LOADER}?play&level=standard`);
   await expectGameRuns(page);
 
@@ -207,7 +206,7 @@ test('the loader displays a Standard frame', async ({ page }) => {
 test('with ?play in the URL, the game starts with no Play selection and the focus on the canvas', async ({
   page,
 }) => {
-  await countSteps(page);
+  await prepareGamePage(page);
 
   await page.goto(`${LOADER}?play`);
 
@@ -248,7 +247,7 @@ test('Play shows the progress in bytes, and then the game starts with the focus 
     await held;
     await route.continue();
   });
-  await countSteps(page);
+  await prepareGamePage(page);
   await page.goto(`${LOADER}?level=standard`);
 
   await playButton(page).click();
@@ -424,7 +423,7 @@ test('a browser without GPU graphics downloads only Basic and draws Lampwarden',
     const { pathname } = new URL(request.url());
     if (pathname.endsWith('.wasm')) artifacts.push(pathname);
   });
-  await countSteps(page);
+  await prepareGamePage(page);
   await page.goto(LOADER);
   await expect(playButton(page)).toBeVisible();
   await playButton(page).click();
@@ -447,7 +446,7 @@ test('a browser without GPU graphics downloads only Basic and draws Lampwarden',
 test('a failure on the first canvas frame stops startup with a graphics error', async ({
   page,
 }) => {
-  await countSteps(page);
+  await prepareGamePage(page);
   await page.addInitScript(() => {
     const { prototype } = CanvasRenderingContext2D;
     const putImageData = Reflect.get<typeof prototype, 'putImageData'>(prototype, 'putImageData');
@@ -500,7 +499,7 @@ test('a Full startup failure uses a new canvas and falls back without reloading 
   );
   const requests: string[] = [];
   page.on('request', (request) => requests.push(new URL(request.url()).pathname));
-  await countSteps(page);
+  await prepareGamePage(page);
 
   await page.goto(`${LOADER}?play&level=full`);
 
