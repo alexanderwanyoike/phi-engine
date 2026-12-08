@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 use crate::Environment;
 
 /// The version of the scene files that this version of Phi reads and writes.
-pub(crate) const SCENE_VERSION: u32 = 8;
+pub(crate) const SCENE_VERSION: u32 = 13;
 
 /// The look of each version 1 scene: the sky and the ambient light that a scene with no values
 /// got, and the glow and the fog that the shaders added to each scene.

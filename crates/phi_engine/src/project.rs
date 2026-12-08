@@ -10,8 +10,8 @@ use phi_input::{InputMap, InputPlugin};
 use phi_render::{DisplaySettings, GraphicsSettings, RenderPlugin, RenderSettings};
 use phi_scene::{
     check_scene_file, load_scene_into_world, PostProcessSettings, PrefabLibrary,
-    PrefabLibraryError, PrefabPlacementError, SceneDocument, SceneFileError, SceneLibrary,
-    SceneLoadError, ScenePlugin,
+    PrefabLibraryError, PrefabPlacementError, SceneDocument, SceneError, SceneFileError,
+    SceneLibrary, SceneLoadError, ScenePlugin,
 };
 use phi_script::{ScriptPlugin, ScriptSource};
 use phi_ui::{UiFontError, UiFonts, UiPlugin};
@@ -67,6 +67,12 @@ pub enum ProjectError {
     #[cfg(target_arch = "wasm32")]
     #[error("cannot wait for the entry scene assets: {0}")]
     AssetWait(String),
+    #[error("cannot place scene {scene}: {source}")]
+    ScenePlacement {
+        scene: String,
+        #[source]
+        source: SceneError,
+    },
     #[error("scene {scene} has an invalid prefab placement: {source}")]
     PrefabPlacement {
         scene: String,
@@ -374,8 +380,16 @@ impl LoadedProject {
     }
 
     fn load_entry_scene(&self, app: &mut App) -> Result<(), ProjectError> {
-        load_scene_into_world(&mut app.world, self.entry_scene()?)
-            .map_err(|error| prefab_error(&self.manifest.project.entry_scene, error))?;
+        let scene = &self.manifest.project.entry_scene;
+        load_scene_into_world(&mut app.world, self.entry_scene()?).map_err(
+            |error| match error {
+                SceneError::PrefabPlacement(error) => prefab_error(scene, error),
+                source => ProjectError::ScenePlacement {
+                    scene: scene.clone(),
+                    source,
+                },
+            },
+        )?;
         Ok(())
     }
 }

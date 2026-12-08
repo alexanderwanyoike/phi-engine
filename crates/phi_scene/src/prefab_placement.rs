@@ -4,9 +4,10 @@ use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
 use thiserror::Error;
 
 use crate::prefab_component_override::{PrefabComponentOverride, RootPropertyError};
+use crate::prepared_images::PreparedImages;
 use crate::{
     set_parent, HierarchyError, KeepTransform, PrefabDocument, PrefabInstance, PrefabInstanceNode,
-    PrefabLibrary, PrefabLibraryError, ProjectPath, SceneError, ScriptComponents,
+    PrefabLibrary, PrefabLibraryError, ProjectPath, SceneError, ScriptComponents, SpriteFile,
 };
 
 #[derive(Debug, Error)]
@@ -40,6 +41,32 @@ pub(crate) struct PreparedPrefab {
     components: Vec<PrefabComponentOverride>,
 }
 
+impl PreparedPrefab {
+    pub(crate) fn sprite_files(&self) -> impl Iterator<Item = &SpriteFile> {
+        self.prefab
+            .nodes()
+            .into_iter()
+            .filter_map(|node| node.entity.sprite2d.as_ref())
+            .chain(
+                self.components
+                    .iter()
+                    .filter_map(PrefabComponentOverride::sprite_file),
+            )
+    }
+
+    pub(crate) fn asset_paths(&self) -> std::collections::BTreeSet<phi_asset::AssetPath> {
+        let mut paths = self.prefab.asset_paths();
+        paths.extend(
+            self.components
+                .iter()
+                .filter_map(PrefabComponentOverride::sprite_file)
+                .filter_map(|sprite| sprite.image.as_ref())
+                .map(|path| path.asset_path().clone()),
+        );
+        paths
+    }
+}
+
 /// Places a prefab under an optional parent. Gives its root. An invalid instance leaves the
 /// world unchanged.
 pub fn spawn_prefab(
@@ -52,7 +79,8 @@ pub fn spawn_prefab(
         return Err(HierarchyError::ParentNotFound(parent.to_u64()).into());
     }
     let prepared = prepare_prefab(library, instance)?;
-    Ok(spawn_prepared_prefab(world, prepared, instance, parent)[0])
+    let images = PreparedImages::new(world, prepared.sprite_files())?;
+    Ok(spawn_prepared_prefab(world, prepared, instance, parent, &images)[0])
 }
 
 pub(crate) fn prepare_prefab(
@@ -117,12 +145,13 @@ pub(crate) fn spawn_prepared_prefab(
     prepared: PreparedPrefab,
     instance: &PrefabInstanceNode,
     parent: Option<Entity>,
+    images: &PreparedImages,
 ) -> Vec<Entity> {
     let nodes = prepared.prefab.nodes();
     let mut spawned = Vec::with_capacity(nodes.len());
     for node in nodes {
         let entity = world.spawn();
-        node.entity.insert_components(world, entity);
+        node.entity.insert_components(world, entity, images);
         if let Some(parent) = node.parent_index.map(|index| spawned[index]).or(parent) {
             set_parent(world, entity, Some(parent), KeepTransform::Local)
                 .expect("the parent is live and the prefab entity is new");
@@ -131,7 +160,7 @@ pub(crate) fn spawn_prepared_prefab(
     }
     apply_root_changes(world, spawned[0], instance);
     for component in prepared.components {
-        component.insert(world, spawned[0]);
+        component.insert(world, spawned[0], images);
     }
     world.insert_component(
         spawned[0],

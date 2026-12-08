@@ -3,10 +3,11 @@ use serde::{de::DeserializeOwned, Serialize};
 use serde_json::{Map, Value};
 use thiserror::Error;
 
-use crate::{EntityNode, Mesh3D, PointLight, SpotLight, Sprite2D};
+use crate::prepared_images::PreparedImages;
+use crate::{EntityNode, Mesh3D, PointLight, SpotLight, SpriteAssetError, SpriteFile};
 
 pub(crate) enum PrefabComponentOverride {
-    Sprite(Sprite2D),
+    Sprite(SpriteFile),
     Mesh(Mesh3D),
     PointLight(PointLight),
     SpotLight(SpotLight),
@@ -21,27 +22,39 @@ impl PrefabComponentOverride {
         match name {
             "Sprite2D" => root
                 .sprite2d
-                .map(|base| with_properties(base, props).map(Self::Sprite))
+                .clone()
+                .map(|base| {
+                    let sprite: SpriteFile = with_properties(base, props, true)?;
+                    sprite.validate()?;
+                    Ok(Self::Sprite(sprite))
+                })
                 .transpose(),
             "Mesh3D" => root
                 .mesh3d
-                .map(|base| with_properties(base, props).map(Self::Mesh))
+                .map(|base| with_properties(base, props, false).map(Self::Mesh))
                 .transpose(),
             "PointLight" => root
                 .point_light
-                .map(|base| with_properties(base, props).map(Self::PointLight))
+                .map(|base| with_properties(base, props, false).map(Self::PointLight))
                 .transpose(),
             "SpotLight" => root
                 .spot_light
-                .map(|base| with_properties(base, props).map(Self::SpotLight))
+                .map(|base| with_properties(base, props, false).map(Self::SpotLight))
                 .transpose(),
             _ => Ok(None),
         }
     }
 
-    pub(crate) fn insert(self, world: &mut World, root: Entity) {
+    pub(crate) fn sprite_file(&self) -> Option<&SpriteFile> {
+        match self {
+            Self::Sprite(sprite) => Some(sprite),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn insert(self, world: &mut World, root: Entity, images: &PreparedImages) {
         let inserted = match self {
-            Self::Sprite(value) => world.insert_component(root, value),
+            Self::Sprite(value) => world.insert_component(root, images.resolve(&value)),
             Self::Mesh(value) => world.insert_component(root, value),
             Self::PointLight(value) => world.insert_component(root, value),
             Self::SpotLight(value) => world.insert_component(root, value.normalized()),
@@ -52,6 +65,8 @@ impl PrefabComponentOverride {
 
 #[derive(Debug, Error)]
 pub enum RootPropertyError {
+    #[error(transparent)]
+    Sprite(#[from] SpriteAssetError),
     #[error(".{0} is not a property of this component")]
     UnknownProperty(String),
     #[error(".{0} must be a JSON object")]
@@ -69,6 +84,7 @@ pub enum RootPropertyError {
 fn with_properties<T: Serialize + DeserializeOwned>(
     base: T,
     props: &Map<String, Value>,
+    allow_omitted_fields: bool,
 ) -> Result<T, RootPropertyError> {
     let Value::Object(mut fields) =
         serde_json::to_value(base).expect("scene components serialize to JSON")
@@ -76,11 +92,14 @@ fn with_properties<T: Serialize + DeserializeOwned>(
         unreachable!("scene components serialize as objects");
     };
     for (name, value) in props {
-        let field = fields
-            .get_mut(name)
-            .ok_or_else(|| RootPropertyError::UnknownProperty(name.clone()))?;
-        validate_property(field, value, name)?;
-        *field = value.clone();
+        if let Some(field) = fields.get_mut(name) {
+            validate_property(field, value, name)?;
+            *field = value.clone();
+        } else if allow_omitted_fields {
+            fields.insert(name.clone(), value.clone());
+        } else {
+            return Err(RootPropertyError::UnknownProperty(name.clone()));
+        }
     }
     serde_path_to_error::deserialize(Value::Object(fields)).map_err(|error| {
         RootPropertyError::InvalidProperty {

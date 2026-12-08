@@ -164,6 +164,8 @@ pub enum SceneError {
     Hierarchy(#[from] crate::HierarchyError),
     #[error(transparent)]
     PrefabPlacement(#[from] crate::PrefabPlacementError),
+    #[error(transparent)]
+    SpriteAsset(#[from] crate::SpriteAssetError),
 }
 
 /// Queued commands drained each `PreUpdate` stage.
@@ -207,6 +209,7 @@ pub fn apply_scene_command(
                     emissive: args.emissive,
                     shape: args.shape,
                     visible: true,
+                    ..Default::default()
                 },
             );
             Ok(SceneCommandResult::Spawned {
@@ -259,6 +262,13 @@ pub fn apply_scene_command(
             let entity = Entity::from_u64(args.id);
             if !world.is_alive(entity) {
                 return Err(SceneError::EntityNotFound(args.id));
+            }
+            if let (Some(shape), Some(sprite)) =
+                (args.shape, world.get_component::<Sprite2D>(entity))
+            {
+                if sprite.image.is_some() && shape != Shape2D::Quad {
+                    return Err(crate::SpriteAssetError::ImageShape.into());
+                }
             }
             if let Some(tr) = world.get_component_mut::<Transform2D>(entity) {
                 if let Some(x) = args.x {

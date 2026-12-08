@@ -1,8 +1,8 @@
 use phi_core::{Transform2D, Transform3D, World};
 use serde::Serialize;
 
-use crate::components::{Mesh3D, PointLight, ScriptAttachment, Sprite2D};
-use crate::{EntityNode, SpotLight};
+use crate::components::{Mesh3D, PointLight, ScriptAttachment};
+use crate::{EntityNode, SpotLight, SpriteFile};
 
 /// One entity of the RPC listing. Scene files use `EntityNode`.
 #[derive(Debug, Clone, Serialize)]
@@ -15,7 +15,7 @@ pub struct EntitySnapshot {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transform2d: Option<Transform2D>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub sprite2d: Option<Sprite2D>,
+    pub sprite2d: Option<SpriteFile>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transform3d: Option<Transform3D>,
     #[serde(skip_serializing_if = "Option::is_none")]

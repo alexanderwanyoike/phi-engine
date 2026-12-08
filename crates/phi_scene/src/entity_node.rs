@@ -3,7 +3,8 @@ use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
 use serde::{Deserialize, Serialize};
 
 use crate::components::{Mesh3D, PointLight, ScriptAttachment, ScriptComponents, Sprite2D};
-use crate::{Children, SceneNode, SpotLight};
+use crate::prepared_images::PreparedImages;
+use crate::{Children, SceneNode, SpotLight, SpriteFile};
 
 /// One entity of a scene file, with its children nested in their order.
 ///
@@ -19,8 +20,12 @@ pub struct EntityNode<Child = SceneNode> {
     pub tag: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transform2d: Option<Transform2D>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub sprite2d: Option<Sprite2D>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::sprite::read_sprite_file"
+    )]
+    pub sprite2d: Option<SpriteFile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transform3d: Option<Transform3D>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -37,8 +42,11 @@ pub struct EntityNode<Child = SceneNode> {
 
 impl EntityNode {
     pub(crate) fn asset_paths(&self) -> impl Iterator<Item = AssetPath> {
-        // The current entity fields name no files.
-        std::iter::empty()
+        self.sprite2d
+            .as_ref()
+            .and_then(|sprite| sprite.image.as_ref())
+            .map(|path| path.asset_path().clone())
+            .into_iter()
     }
 
     /// The node of `entity` with the nodes of its live children, in their order.
@@ -91,7 +99,10 @@ impl EntityNode {
             name: world.get_component::<Name>(entity).map(|n| n.0.clone()),
             tag: world.get_component::<Tag>(entity).map(|t| t.0.clone()),
             transform2d: world.get_component::<Transform2D>(entity).copied(),
-            sprite2d: world.get_component::<Sprite2D>(entity).copied(),
+            sprite2d: world
+                .get_component::<Sprite2D>(entity)
+                .copied()
+                .map(|sprite| sprite.to_file(world)),
             transform3d: world.get_component::<Transform3D>(entity).copied(),
             mesh3d: world.get_component::<Mesh3D>(entity).copied(),
             point_light: world.get_component::<PointLight>(entity).copied(),
@@ -105,7 +116,12 @@ impl EntityNode {
     }
 
     /// Puts the components of this node, but not its children, on `entity`.
-    pub(crate) fn insert_components(&self, world: &mut World, entity: Entity) {
+    pub(crate) fn insert_components(
+        &self,
+        world: &mut World,
+        entity: Entity,
+        images: &PreparedImages,
+    ) {
         if let Some(name) = &self.name {
             world.insert_component(entity, Name(name.clone()));
         }
@@ -115,8 +131,8 @@ impl EntityNode {
         if let Some(transform) = self.transform2d {
             world.insert_component(entity, transform);
         }
-        if let Some(sprite) = self.sprite2d {
-            world.insert_component(entity, sprite);
+        if let Some(sprite) = &self.sprite2d {
+            world.insert_component(entity, images.resolve(sprite));
         }
         if let Some(transform) = self.transform3d {
             world.insert_component(entity, transform);

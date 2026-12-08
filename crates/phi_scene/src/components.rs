@@ -19,36 +19,7 @@ impl Shape2D {
     }
 }
 
-/// 2D visual sprite component. `emissive > 1.0` pushes color into HDR so it triggers bloom glow.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct Sprite2D {
-    pub color: Color,
-    pub emissive: f32,
-    pub shape: Shape2D,
-    pub visible: bool,
-}
-
-impl Default for Sprite2D {
-    fn default() -> Self {
-        Self {
-            color: Color::WHITE,
-            emissive: 1.0,
-            shape: Shape2D::Quad,
-            visible: true,
-        }
-    }
-}
-
-impl Sprite2D {
-    pub fn neon(color: Color, emissive: f32, shape: Shape2D) -> Self {
-        Self {
-            color,
-            emissive,
-            shape,
-            visible: true,
-        }
-    }
-}
+pub use crate::sprite::Sprite2D;
 
 /// Built-in procedural 3D primitive mesh types for rapid prototyping & stylized 3D worlds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]

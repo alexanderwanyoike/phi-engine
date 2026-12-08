@@ -8,7 +8,7 @@ use phi_input::InputSnapshot;
 use phi_scene::{
     apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D, Material3D, Mesh3D,
     MeshShape3D, PointLight, PostProcessPatch, SceneCommand, SceneLibrary, ScriptComponents,
-    Shape2D, SpotLight, Sprite2D,
+    Shape2D, SpotLight, Sprite2D, SpriteAssetError,
 };
 use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
 use serde::{Deserialize, Serialize};
@@ -393,7 +393,7 @@ pub fn apply_runtime_commands(
                 if let Some(t) = tag {
                     world.insert_component(entity, Tag(t));
                 }
-                apply_entity_components(
+                if let Err(error) = apply_entity_components(
                     world,
                     entity,
                     transform2d,
@@ -401,7 +401,11 @@ pub fn apply_runtime_commands(
                     transform3d,
                     mesh3d,
                     point_light,
-                );
+                ) {
+                    world.despawn(entity);
+                    errors.push(error.into());
+                    continue;
+                }
                 apply_spot_light(world, entity, spot_light);
                 js_to_world.insert(local_id, entity);
                 world_to_js.insert(entity, local_id);
@@ -418,7 +422,7 @@ pub fn apply_runtime_commands(
             } => {
                 if let Some(&entity) = js_to_world.get(&id) {
                     if world.is_alive(entity) {
-                        apply_entity_components(
+                        match apply_entity_components(
                             world,
                             entity,
                             transform2d,
@@ -426,8 +430,10 @@ pub fn apply_runtime_commands(
                             transform3d,
                             mesh3d,
                             point_light,
-                        );
-                        apply_spot_light(world, entity, spot_light);
+                        ) {
+                            Ok(()) => apply_spot_light(world, entity, spot_light),
+                            Err(error) => errors.push(error.into()),
+                        }
                     }
                 }
             }
@@ -537,7 +543,20 @@ fn apply_entity_components(
     transform3d: Option<WireTransform3D>,
     mesh3d: Option<WireMesh3D>,
     point_light: Option<WirePointLight>,
-) {
+) -> Result<(), SpriteAssetError> {
+    let sprite = sprite2d.map(|s| Sprite2D {
+        color: Color::rgba(s.color[0], s.color[1], s.color[2], s.color[3]),
+        emissive: s.emissive,
+        shape: s.shape,
+        visible: s.visible,
+        ..world
+            .get_component::<Sprite2D>(entity)
+            .copied()
+            .unwrap_or_default()
+    });
+    if let Some(sprite) = sprite {
+        sprite.validate()?;
+    }
     if let Some(t) = transform2d {
         world.insert_component(
             entity,
@@ -549,16 +568,8 @@ fn apply_entity_components(
             },
         );
     }
-    if let Some(s) = sprite2d {
-        world.insert_component(
-            entity,
-            Sprite2D {
-                color: Color::rgba(s.color[0], s.color[1], s.color[2], s.color[3]),
-                emissive: s.emissive,
-                shape: s.shape,
-                visible: s.visible,
-            },
-        );
+    if let Some(sprite) = sprite {
+        world.insert_component(entity, sprite);
     }
     if let Some(t) = transform3d {
         world.insert_component(
@@ -601,6 +612,7 @@ fn apply_entity_components(
             },
         );
     }
+    Ok(())
 }
 
 #[cfg(test)]

@@ -12,6 +12,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             "postprocess",
             "sky3d",
             "sprite2d",
+            "sprite_image",
             "ui_shapes",
         ]
         .into_iter()
