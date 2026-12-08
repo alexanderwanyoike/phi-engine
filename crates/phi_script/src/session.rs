@@ -13,6 +13,7 @@ use crate::quit_control::QuitControl;
 use crate::scene_change::SceneChange;
 use crate::script_phase::ScriptPhase;
 use crate::script_ui::ScriptUi;
+use crate::wire_body_pose::{read_body_poses, WireBodyPose3D};
 use crate::wire_viewport::WireViewport;
 use crate::{ScriptError, ScriptHost};
 
@@ -27,6 +28,7 @@ pub struct ScriptSession {
     /// The scripts have accepted the world entities with IDs up to this one.
     last_accepted_id: i64,
     last_step_failed: bool,
+    last_body_poses: HashMap<i64, WireBodyPose3D>,
 }
 
 impl ScriptSession {
@@ -40,6 +42,7 @@ impl ScriptSession {
             next_world_js_id: 1,
             last_accepted_id: 0,
             last_step_failed: false,
+            last_body_poses: HashMap::new(),
         }
     }
 
@@ -76,6 +79,7 @@ impl ScriptSession {
         load_scene_into_world(world, scene)?;
         self.js_to_world.clear();
         self.world_to_js.clear();
+        self.last_body_poses.clear();
         self.script_spawned.clear();
         let time = world.resource_or_default::<Time>();
         if time.paused == Some(PauseReason::Game) {
@@ -105,6 +109,7 @@ impl ScriptSession {
             _ => Vec::new(),
         };
 
+        let current_body_poses;
         let cmds_result = {
             let new_entities = serialize_world_entities(
                 world,
@@ -113,6 +118,12 @@ impl ScriptSession {
                 &mut self.next_world_js_id,
                 self.last_accepted_id,
             );
+            current_body_poses = read_body_poses(world, &self.world_to_js);
+            let body_poses = current_body_poses
+                .iter()
+                .copied()
+                .filter(|pose| self.last_body_poses.get(&pose.id) != Some(pose))
+                .collect();
             let payload = StepPayload {
                 phase,
                 dt: time.delta,
@@ -128,6 +139,7 @@ impl ScriptSession {
                     .get_resource::<QuitControl>()
                     .is_some_and(QuitControl::can_quit),
                 new_entities,
+                body_poses,
                 live_ids: live_script_ids(world, &self.world_to_js),
                 last_step_failed: self.last_step_failed,
             };
@@ -137,6 +149,9 @@ impl ScriptSession {
         self.last_step_failed = cmds_result.is_err();
         let cmds = cmds_result?;
         self.last_accepted_id = self.next_world_js_id - 1;
+        self.last_body_poses.clear();
+        self.last_body_poses
+            .extend(current_body_poses.into_iter().map(|pose| (pose.id, pose)));
         Ok(apply_runtime_commands(
             world,
             &mut self.js_to_world,

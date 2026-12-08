@@ -1,4 +1,5 @@
 mod body;
+mod body_pose_3d;
 mod character_body;
 mod collider2d;
 mod collider3d;
@@ -6,6 +7,7 @@ mod collision_layer_names;
 mod validation;
 
 pub use body::{Body, BodyKind};
+pub use body_pose_3d::{BodyPose3D, BodyPoses3D};
 pub use character_body::CharacterBody;
 pub use collider2d::{Collider2D, ColliderShape2D};
 pub use collider3d::{Collider3D, ColliderShape3D};

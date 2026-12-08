@@ -7,3 +7,5 @@ export const scene = Symbol('scene');
 export const removeUi = Symbol('removeUi');
 
 export const engineData = Symbol('engineData');
+
+export const physicsRotation = Symbol('physicsRotation');

@@ -24,7 +24,7 @@ import { Scene } from '../scene/Scene';
 import type { PauseReason } from '../game/PauseReason';
 import { Time } from '../game/Time';
 import { interfaceBridge } from './interfaceBridge';
-import { engineData } from './internal';
+import { engineData, physicsRotation } from './internal';
 import { Settings } from '../ui/Settings';
 import type { ViewportWire } from './ViewportWire';
 import type { UiEventWire } from './UiEventWire';
@@ -78,6 +78,14 @@ interface WireEntity {
   scripts?: { component: string; props: Record<string, unknown> }[];
 }
 
+interface WireBodyPose3D {
+  id: number;
+  position: [number, number, number];
+  rotation: [number, number, number, number];
+  linear_velocity: [number, number, number];
+  angular_velocity: [number, number, number];
+}
+
 interface StepInputWire {
   phase: 'fixed_update' | 'update' | 'end_scene';
   dt: number;
@@ -93,6 +101,7 @@ interface StepInputWire {
   can_quit: boolean;
   /** The current data of the entities that the scripts have not accepted, in ID order. */
   new_entities: WireEntity[];
+  body_poses: WireBodyPose3D[];
   /** All the entities in the world. */
   live_ids: number[];
   last_step_failed: boolean;
@@ -353,6 +362,21 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
   }
 
+  private applyBodyPoses(poses: WireBodyPose3D[]): void {
+    for (const pose of poses) {
+      const entity = this.entities.get(pose.id);
+      if (entity) {
+        const [x, y, z] = pose.position;
+        entity.hasTransform3d = true;
+        entity.transform3d.x = x;
+        entity.transform3d.y = y;
+        entity.transform3d.z = z;
+        entity.transform3d[physicsRotation](new Quaternion(...pose.rotation));
+        this.sharedValues.get(pose.id)?.acceptPhysicsPose(entity);
+      }
+    }
+  }
+
   private addWorldEntity(we: WireEntity): void {
     const entity = new RuntimeEntity(we.id, we.name ?? '', we.tag ?? '', this);
     if (we.transform2d) {
@@ -521,6 +545,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
     this.addNewEntities(payload.new_entities);
     this.removeMissingEntities(new Set(payload.live_ids));
+    this.applyBodyPoses(payload.body_poses);
 
     // 1. Run onStart() for all newly attached components
     for (const ent of Array.from(this.entities.values())) {

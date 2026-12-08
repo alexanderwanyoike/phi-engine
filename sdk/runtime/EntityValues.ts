@@ -25,6 +25,7 @@ export class EntityValues {
   update(entity: RuntimeEntity): boolean {
     const { sprite2d, mesh3d, pointLight, spotLight } = entity[engineData];
     this.index = 0;
+    this.readTransform3DPose(entity);
     this.readTransform2D(entity);
     this.readSprite2D(sprite2d);
     this.readTransform3D(entity);
@@ -58,9 +59,13 @@ export class EntityValues {
     this.read(s.visible);
   }
 
-  private readTransform3D({ hasTransform3d, transform3d: t }: RuntimeEntity): void {
+  /** A physics pose is shared state, not a change made by a script. */
+  acceptPhysicsPose({ transform3d: t }: RuntimeEntity): void {
+    this.values.splice(0, 8, true, t.x, t.y, t.z, ...t.rotation.toArray());
+  }
+
+  private readTransform3DPose({ hasTransform3d, transform3d: t }: RuntimeEntity): void {
     this.read(hasTransform3d);
-    if (!hasTransform3d) return;
     this.read(t.x);
     this.read(t.y);
     this.read(t.z);
@@ -68,6 +73,10 @@ export class EntityValues {
     this.read(t.rotation.y);
     this.read(t.rotation.z);
     this.read(t.rotation.w);
+  }
+
+  private readTransform3D({ hasTransform3d, transform3d: t }: RuntimeEntity): void {
+    if (!hasTransform3d) return;
     this.read(t.scaleX);
     this.read(t.scaleY);
     this.read(t.scaleZ);

@@ -21,6 +21,7 @@ use crate::script_phase::ScriptPhase;
 use crate::script_rotation::{script_rotation, RotationError};
 use crate::script_ui::ScriptUi;
 use crate::ui_command_error::UiCommandError;
+use crate::wire_body_pose::WireBodyPose3D;
 use crate::wire_ui_create::WireUiCreate;
 use crate::wire_viewport::WireViewport;
 
@@ -159,6 +160,7 @@ pub struct StepPayload<'a> {
     pub can_quit: bool,
     /// The current data of the entities that the scripts have not accepted, in ID order.
     pub new_entities: Vec<WireEntity<'a>>,
+    pub body_poses: Vec<WireBodyPose3D>,
     /// All the entities in the world, so that the scripts can find the removed ones.
     pub live_ids: Vec<i64>,
     /// The last step failed, so the world may not have its changes.
@@ -591,10 +593,15 @@ fn apply_transform3d(
     script_id: i64,
     t: WireTransform3D,
 ) -> Result<(), RotationError> {
-    let rotation = script_rotation(script_id, t.rotation);
     let old_rotation = world
         .get_component::<Transform3D>(entity)
         .map_or(Quat::IDENTITY, |old| old.rotation);
+    // Keep the exact simulated quaternion when another component changed.
+    let rotation = if Quat::from_array(t.rotation) == old_rotation {
+        Ok(old_rotation)
+    } else {
+        script_rotation(script_id, t.rotation)
+    };
     world.insert_component(
         entity,
         Transform3D {

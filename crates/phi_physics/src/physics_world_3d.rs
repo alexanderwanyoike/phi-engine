@@ -1,7 +1,7 @@
 use std::collections::{btree_map::Entry, BTreeMap};
 
 use phi_core::{Time, World};
-use phi_scene::SceneRevision;
+use phi_scene::{BodyPoses3D, SceneRevision};
 use rapier3d::pipeline::PhysicsWorld;
 
 use crate::body_3d::{Body3D, BodyInput};
@@ -42,16 +42,20 @@ impl PhysicsWorld3D {
 
     pub fn step(&mut self, world: &mut World) {
         self.sync(world);
-        if self.bodies.is_empty() {
-            return;
+        let mut poses = world.remove_resource::<BodyPoses3D>().unwrap_or_default();
+        poses.0.clear();
+        if !self.bodies.is_empty() {
+            let settings = world.resource_or_default::<PhysicsSettings>();
+            self.rapier.gravity = rapier_math::vector(settings.gravity);
+            self.rapier.integration_parameters.dt = world.resource_or_default::<Time>().fixed_dt;
+            self.rapier.step();
+            poses.0.extend(
+                self.bodies
+                    .values_mut()
+                    .filter_map(|body| body.write_pose(&self.rapier, world)),
+            );
         }
-        let settings = world.resource_or_default::<PhysicsSettings>();
-        self.rapier.gravity = rapier_math::vector(settings.gravity);
-        self.rapier.integration_parameters.dt = world.resource_or_default::<Time>().fixed_dt;
-        self.rapier.step();
-        for body in self.bodies.values_mut() {
-            body.write_pose(&self.rapier, world);
-        }
+        world.insert_resource(poses);
     }
 
     pub fn reset_on_scene_load(&mut self, world: &World) {

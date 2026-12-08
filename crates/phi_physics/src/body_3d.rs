@@ -1,5 +1,5 @@
 use phi_core::{Entity, Transform3D, Vec3, World};
-use phi_scene::{Body, BodyKind, CharacterBody, ChildOf, Collider2D, Collider3D};
+use phi_scene::{Body, BodyKind, BodyPose3D, CharacterBody, ChildOf, Collider2D, Collider3D};
 use rapier3d::dynamics::{RigidBody, RigidBodyBuilder, RigidBodyHandle, RigidBodyType};
 use rapier3d::geometry::ColliderHandle;
 use rapier3d::math::Vector;
@@ -106,13 +106,20 @@ impl Body3D {
         }
     }
 
-    pub fn write_pose(&mut self, rapier: &PhysicsWorld, world: &mut World) {
+    pub fn write_pose(&mut self, rapier: &PhysicsWorld, world: &mut World) -> Option<BodyPose3D> {
         let body = &rapier.bodies[self.handle];
         if !body.is_dynamic() {
-            return;
+            return None;
         }
         rapier_math::write_pose(&mut self.transform, body.position());
         world.insert_component(self.entity, self.transform);
+        Some(BodyPose3D {
+            entity: self.entity,
+            position: self.transform.position,
+            rotation: self.transform.rotation,
+            linear_velocity: Vec3::from_array(body.linvel().to_array()),
+            angular_velocity: Vec3::from_array(body.angvel().to_array()),
+        })
     }
 }
 
