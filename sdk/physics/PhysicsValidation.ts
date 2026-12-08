@@ -5,11 +5,11 @@ export function physicsNumber(
   field: string,
   range: NumberRange = 'nonnegative',
 ): number {
-  const rounded = Math.fround(value);
+  const rounded = typeof value === 'number' ? Math.fround(value) : Number.NaN;
   if (
     typeof value !== 'number' ||
     !Number.isFinite(rounded) ||
-    (range === 'nonnegative' && rounded < 0) ||
+    (range === 'nonnegative' && value < 0) ||
     (range === 'positive' && !(rounded > 0))
   ) {
     const requirement =
