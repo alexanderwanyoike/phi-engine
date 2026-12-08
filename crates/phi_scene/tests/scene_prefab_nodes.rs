@@ -16,7 +16,7 @@ fn a_scene_reads_and_writes_instance_nodes_among_entity_nodes() {
     }))
     .expect("a scene can place a prefab next to an entity");
     let encoded = serde_json::to_value(scene).unwrap();
-    assert_eq!(encoded["version"], 8);
+    assert_eq!(encoded["version"], 13);
     assert_eq!(encoded["entities"], nodes);
 }
 
@@ -229,14 +229,14 @@ fn spawning_a_prefab_under_a_removed_parent_gives_the_hierarchy_error() {
 #[test]
 fn a_prefab_placement_sets_the_given_engine_component_properties() {
     use phi_core::{Color, World};
-    use phi_scene::{load_scene_into_world, PointLight, Sprite2D};
+    use phi_scene::{load_scene_into_world, PointLight, Sprite2D, SpriteFile};
 
     let mut world = World::new();
     world.insert_resource(prefab_library(json!({
         "version": 4,
         "root": {
             "point_light": PointLight::new(Color::WHITE, 2.0, 8.0),
-            "sprite2d": Sprite2D::default()
+            "sprite2d": SpriteFile::default()
         }
     })));
     let scene = serde_json::from_value::<SceneDocument>(json!({
