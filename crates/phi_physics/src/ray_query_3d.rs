@@ -26,30 +26,39 @@ pub struct RayHit3D {
 
 #[derive(Debug, thiserror::Error)]
 pub enum PhysicsQueryError {
-    #[error("Physics.intersectRay needs a finite origin, such as (0, 0, 0). It got {0:?}.")]
-    Origin(Vec3),
+    #[error("{call} needs a finite origin, such as (0, 0, 0). It got {value:?}.")]
+    Origin { call: &'static str, value: Vec3 },
+    #[error("{call} needs a finite nonzero direction, such as (1, 0, 0). It got {value:?}.")]
+    Direction { call: &'static str, value: Vec3 },
+    #[error("{call} needs a finite nonnegative maxDistance, such as 10. It got {value}.")]
+    Distance { call: &'static str, value: f32 },
     #[error(
-        "Physics.intersectRay needs a finite nonzero direction, such as (1, 0, 0). It got {0:?}."
+        "{call} mask has an unknown layer {name:?}. Use a name from physics.layers in phi.toml."
     )]
-    Direction(Vec3),
-    #[error(
-        "Physics.intersectRay needs a finite nonnegative maxDistance, such as 10. It got {0}."
-    )]
-    Distance(f32),
-    #[error("Physics.intersectRay mask has an unknown layer {0:?}. Use a name from physics.layers in phi.toml.")]
-    UnknownLayer(String),
+    UnknownLayer { call: &'static str, name: String },
+    #[error(transparent)]
+    Shape(#[from] phi_scene::ScenePhysicsError),
 }
 
 impl RayQuery3D {
-    pub(crate) fn unit_direction(&self) -> Result<Vec3, PhysicsQueryError> {
+    pub(crate) fn unit_direction(&self, call: &'static str) -> Result<Vec3, PhysicsQueryError> {
         if !self.from.is_finite() {
-            return Err(PhysicsQueryError::Origin(self.from));
+            return Err(PhysicsQueryError::Origin {
+                call,
+                value: self.from,
+            });
         }
         if !self.direction.is_finite() || self.direction == Vec3::ZERO {
-            return Err(PhysicsQueryError::Direction(self.direction));
+            return Err(PhysicsQueryError::Direction {
+                call,
+                value: self.direction,
+            });
         }
         if !self.max_distance.is_finite() || self.max_distance < 0.0 {
-            return Err(PhysicsQueryError::Distance(self.max_distance));
+            return Err(PhysicsQueryError::Distance {
+                call,
+                value: self.max_distance,
+            });
         }
         let largest = self.direction.abs().max_element();
         Ok((self.direction / largest).normalize())

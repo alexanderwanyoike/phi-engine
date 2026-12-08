@@ -104,6 +104,7 @@ impl PhysicsWorld3D {
 }
 
 mod queries;
+mod shape_queries;
 
 #[cfg(test)]
 mod layer_tests;

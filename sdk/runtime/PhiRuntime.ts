@@ -27,7 +27,9 @@ import { Camera } from '../render/Camera';
 import { runtimePhysics } from '../physics/Physics';
 import type { RayHit } from '../physics/RayHit';
 import type { RayOptions } from '../physics/RayOptions';
-import { intersectRay } from './intersectRay';
+import { castShape, intersectRay, intersectShape } from './intersectRay';
+import type { ColliderShape3D } from '../physics/ColliderShape3D';
+import type { ShapeHit } from '../physics/ShapeHit';
 import { Input } from '../input/Input';
 import { PostProcess } from '../render/PostProcess';
 import { Game } from '../game/Game';
@@ -329,6 +331,34 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       from,
       direction,
       maxDistance,
+      options,
+      (id) => this.entities.get(id) ?? this.destroyedDuringPhase.get(id),
+    );
+  }
+
+  castShape(
+    shape: ColliderShape3D,
+    from: Vector3,
+    direction: Vector3,
+    maxDistance: number,
+    options: RayOptions,
+  ): ShapeHit | null {
+    validateRayOptions(options, this.collisionLayers, 'Physics.castShape');
+    return castShape(
+      shape,
+      from,
+      direction,
+      maxDistance,
+      options,
+      (id) => this.entities.get(id) ?? this.destroyedDuringPhase.get(id),
+    );
+  }
+
+  intersectShape(shape: ColliderShape3D, position: Vector3, options: RayOptions): Entity[] {
+    validateRayOptions(options, this.collisionLayers, 'Physics.intersectShape');
+    return intersectShape(
+      shape,
+      position,
       options,
       (id) => this.entities.get(id) ?? this.destroyedDuringPhase.get(id),
     );

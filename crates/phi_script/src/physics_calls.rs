@@ -3,7 +3,11 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use phi_core::{Entity, Vec3};
-use phi_physics::{PhysicsQueryError, PhysicsWorld3D, QueryOptions3D, RayQuery3D};
+use phi_physics::{
+    PhysicsQueryError, PhysicsWorld3D, QueryOptions3D, RayHit3D, RayQuery3D, ShapeCastQuery3D,
+    ShapeOverlapQuery3D,
+};
+use phi_scene::ColliderShape3D;
 use serde::{Deserialize, Serialize};
 
 pub(crate) const PHYSICS_GLOBAL: &str = "__phiPhysics";
@@ -18,6 +22,16 @@ pub(crate) struct PhysicsCallContext {
 pub(crate) struct PhysicsCallSlot(Rc<RefCell<Option<PhysicsCallContext>>>);
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WireQueryOptions {
+    mask: Option<Vec<String>>,
+    #[serde(default)]
+    exclude: Vec<i64>,
+    #[serde(default)]
+    include_sensors: bool,
+}
+
+#[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 enum Request {
     IntersectRay {
@@ -25,20 +39,37 @@ enum Request {
         from: Vec3,
         direction: Vec3,
         max_distance: f32,
-        mask: Option<Vec<String>>,
-        #[serde(default)]
-        exclude: Vec<i64>,
-        #[serde(default)]
-        include_sensors: bool,
+        options: WireQueryOptions,
+    },
+    CastShape {
+        dimension: u8,
+        shape: ColliderShape3D,
+        from: Vec3,
+        direction: Vec3,
+        max_distance: f32,
+        options: WireQueryOptions,
+    },
+    IntersectShape {
+        dimension: u8,
+        shape: ColliderShape3D,
+        position: Vec3,
+        options: WireQueryOptions,
     },
 }
 
 #[derive(Serialize)]
-struct WireRayHit {
+struct WireHit {
     entity: i64,
     point: Vec3,
     normal: Vec3,
     distance: f32,
+}
+
+#[derive(Serialize)]
+#[serde(untagged)]
+enum Response {
+    Hit(Option<WireHit>),
+    Overlaps(Vec<i64>),
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -47,14 +78,58 @@ enum PhysicsCallError {
     OutsidePhase,
     #[error("The project has no 3D physics world.")]
     NoWorld,
-    #[error("Physics.intersectRay needs dimension 3. It got {0}.")]
-    Dimension(u8),
+    #[error("{call} needs dimension 3. It got {dimension}.")]
+    Dimension { call: &'static str, dimension: u8 },
     #[error("Invalid physics request: {0}")]
     Request(#[from] serde_json::Error),
     #[error(transparent)]
     Query(#[from] PhysicsQueryError),
     #[error("The physics hit entity {0:?} is not in the script scene.")]
     UnknownEntity(Entity),
+}
+
+impl WireQueryOptions {
+    fn resolve(self, ids: &HashMap<i64, Entity>) -> QueryOptions3D {
+        QueryOptions3D {
+            mask: self.mask,
+            exclude: self
+                .exclude
+                .iter()
+                .filter_map(|id| ids.get(id).copied())
+                .collect(),
+            include_sensors: self.include_sensors,
+        }
+    }
+}
+
+fn require_3d(call: &'static str, dimension: u8) -> Result<(), PhysicsCallError> {
+    if dimension == 3 {
+        Ok(())
+    } else {
+        Err(PhysicsCallError::Dimension { call, dimension })
+    }
+}
+
+fn script_id(ids: &HashMap<Entity, i64>, entity: Entity) -> Result<i64, PhysicsCallError> {
+    ids.get(&entity)
+        .copied()
+        .ok_or(PhysicsCallError::UnknownEntity(entity))
+}
+
+fn wire_hit(
+    hit: Option<RayHit3D>,
+    ids: &HashMap<Entity, i64>,
+) -> Result<Response, PhysicsCallError> {
+    hit.map(|hit| {
+        Ok(WireHit {
+            entity: script_id(ids, hit.entity)?,
+            point: hit.point,
+            normal: hit.normal,
+            distance: hit.distance,
+        })
+    })
+    .transpose()
+    .map(Response::Hit)
 }
 
 impl PhysicsCallSlot {
@@ -75,52 +150,65 @@ impl PhysicsCallSlot {
         serde_json::to_string(&response).expect("physics responses contain only JSON values")
     }
 
-    fn dispatch(&self, input: &str) -> Result<Option<WireRayHit>, PhysicsCallError> {
+    fn dispatch(&self, input: &str) -> Result<Response, PhysicsCallError> {
         let mut slot = self.0.borrow_mut();
         let context = slot.as_mut().ok_or(PhysicsCallError::OutsidePhase)?;
+        let physics = context.physics.as_mut().ok_or(PhysicsCallError::NoWorld)?;
         match serde_json::from_str(input)? {
             Request::IntersectRay {
                 dimension,
                 from,
                 direction,
                 max_distance,
-                mask,
-                exclude,
-                include_sensors,
+                options,
             } => {
-                if dimension != 3 {
-                    return Err(PhysicsCallError::Dimension(dimension));
-                }
-                let physics = context.physics.as_mut().ok_or(PhysicsCallError::NoWorld)?;
+                require_3d("Physics.intersectRay", dimension)?;
                 let query = RayQuery3D {
                     from,
                     direction,
                     max_distance,
-                    options: QueryOptions3D {
-                        mask,
-                        exclude: exclude
-                            .iter()
-                            .filter_map(|id| context.js_to_world.get(id).copied())
-                            .collect(),
-                        include_sensors,
+                    options: options.resolve(&context.js_to_world),
+                };
+                wire_hit(physics.intersect_ray(&query)?, &context.world_to_js)
+            }
+            Request::CastShape {
+                dimension,
+                shape,
+                from,
+                direction,
+                max_distance,
+                options,
+            } => {
+                require_3d("Physics.castShape", dimension)?;
+                let query = ShapeCastQuery3D {
+                    shape,
+                    ray: RayQuery3D {
+                        from,
+                        direction,
+                        max_distance,
+                        options: options.resolve(&context.js_to_world),
                     },
                 };
-                physics
-                    .intersect_ray(&query)?
-                    .map(|hit| {
-                        let entity = context
-                            .world_to_js
-                            .get(&hit.entity)
-                            .copied()
-                            .ok_or(PhysicsCallError::UnknownEntity(hit.entity))?;
-                        Ok(WireRayHit {
-                            entity,
-                            point: hit.point,
-                            normal: hit.normal,
-                            distance: hit.distance,
-                        })
-                    })
-                    .transpose()
+                wire_hit(physics.cast_shape(&query)?, &context.world_to_js)
+            }
+            Request::IntersectShape {
+                dimension,
+                shape,
+                position,
+                options,
+            } => {
+                require_3d("Physics.intersectShape", dimension)?;
+                let query = ShapeOverlapQuery3D {
+                    shape,
+                    position,
+                    options: options.resolve(&context.js_to_world),
+                };
+                let entities = physics.intersect_shape(&query)?;
+                entities
+                    .into_iter()
+                    .map(|entity| script_id(&context.world_to_js, entity))
+                    .collect::<Result<Vec<_>, _>>()
+                    .map(Response::Overlaps)
             }
         }
     }

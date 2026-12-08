@@ -118,7 +118,7 @@ pub(crate) fn validate_physics_fields(entities: &[EntityNode]) -> Result<(), Sce
                     ],
                 )?;
                 check_offset(path, "collider3d", collider.offset.to_array())?;
-                validate_3d(path, &collider.shape)?;
+                validate_collider_shape_3d(path, &collider.shape)?;
             }
             Ok(())
         },
@@ -193,7 +193,10 @@ fn validate_2d(path: &str, shape: &ColliderShape2D) -> Result<(), ScenePhysicsEr
     }
 }
 
-fn validate_3d(path: &str, shape: &ColliderShape3D) -> Result<(), ScenePhysicsError> {
+pub fn validate_collider_shape_3d(
+    path: &str,
+    shape: &ColliderShape3D,
+) -> Result<(), ScenePhysicsError> {
     match shape {
         ColliderShape3D::Box { half_extents } => {
             check_extents(path, "collider3d.shape.box", half_extents.to_array())

@@ -89,7 +89,7 @@ function writeShape2D(shape: ColliderShape2D): WireShape2D {
   }
 }
 
-function writeShape3D(shape: ColliderShape3D): WireShape3D {
+export function writeShape3D(shape: ColliderShape3D): WireShape3D {
   switch (shape.kind) {
     case 'box':
       return { box: { half_extents: shape.halfExtents.toArray() } };

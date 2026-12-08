@@ -1,6 +1,8 @@
 use phi_core::{Entity, Vec3};
 use phi_scene::{Collider3D, ColliderShape3D, CollisionLayerNames};
-use rapier3d::geometry::{ColliderBuilder, Group, InteractionGroups, InteractionTestMode};
+use rapier3d::geometry::{
+    ColliderBuilder, Group, InteractionGroups, InteractionTestMode, SharedShape,
+};
 
 use crate::rapier_math::vector;
 
@@ -10,23 +12,7 @@ pub(crate) fn collider(
     scale: Vec3,
     layers: &CollisionLayerNames,
 ) -> ColliderBuilder {
-    let size = scale.abs();
-    let horizontal = size.x.max(size.z);
-    let shape = match data.shape {
-        ColliderShape3D::Box { half_extents } => {
-            let half = half_extents * size;
-            ColliderBuilder::cuboid(half.x, half.y, half.z)
-        }
-        ColliderShape3D::Sphere { radius } => ColliderBuilder::ball(radius * size.max_element()),
-        ColliderShape3D::Capsule { radius, height } => {
-            let radius = radius * horizontal;
-            ColliderBuilder::capsule_y((height * size.y * 0.5 - radius).max(0.0), radius)
-        }
-        ColliderShape3D::Cylinder { radius, height } => {
-            ColliderBuilder::cylinder(height * size.y * 0.5, radius * horizontal)
-        }
-    };
-    shape
+    ColliderBuilder::new(shape_3d(&data.shape, scale))
         .translation(vector(data.offset * scale))
         .sensor(data.sensor)
         .friction(data.friction)
@@ -41,6 +27,25 @@ pub(crate) fn collider(
         })
         // The entity link follows bevy_rapier (Apache-2.0).
         .user_data(u128::from(entity.to_u64()))
+}
+
+pub(crate) fn shape_3d(shape: &ColliderShape3D, scale: Vec3) -> SharedShape {
+    let size = scale.abs();
+    let horizontal = size.x.max(size.z);
+    match *shape {
+        ColliderShape3D::Box { half_extents } => {
+            let half = half_extents * size;
+            SharedShape::cuboid(half.x, half.y, half.z)
+        }
+        ColliderShape3D::Sphere { radius } => SharedShape::ball(radius * size.max_element()),
+        ColliderShape3D::Capsule { radius, height } => {
+            let radius = radius * horizontal;
+            SharedShape::capsule_y((height * size.y * 0.5 - radius).max(0.0), radius)
+        }
+        ColliderShape3D::Cylinder { radius, height } => {
+            SharedShape::cylinder(height * size.y * 0.5, radius * horizontal)
+        }
+    }
 }
 
 fn collision_groups<'a>(

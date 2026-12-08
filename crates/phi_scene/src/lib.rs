@@ -37,6 +37,7 @@ pub use hierarchy::{
     ancestors, descendants, despawn_tree, set_parent, ChildOf, Children, HierarchyError,
     KeepTransform,
 };
+pub use physics::validate_collider_shape_3d;
 pub use physics::{
     Body, BodyImpulse3D, BodyImpulses3D, BodyKind, BodyPose3D, BodyPoses3D, CharacterBody,
     Collider2D, Collider3D, ColliderShape2D, ColliderShape3D, CollisionLayerNames,

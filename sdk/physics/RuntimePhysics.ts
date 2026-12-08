@@ -1,3 +1,5 @@
+import type { ColliderShape3D } from './ColliderShape3D';
+import type { ShapeHit } from './ShapeHit';
 import type { Vector3 } from '../math/Vector3';
 import type { EngineOutputBus } from '../runtime/EngineOutputBus';
 import type { Entity } from '../scene/Entity';
@@ -22,6 +24,22 @@ export class RuntimePhysics implements PhysicsService {
   ): RayHit | null {
     if (!this.bus) throw new Error('Physics.intersectRay needs an active physics script phase.');
     return this.bus.intersectRay(from, direction, maxDistance, options);
+  }
+
+  castShape(
+    shape: ColliderShape3D,
+    from: Vector3,
+    direction: Vector3,
+    maxDistance: number,
+    options: RayOptions = {},
+  ): ShapeHit | null {
+    if (!this.bus) throw new Error('Physics.castShape needs an active physics script phase.');
+    return this.bus.castShape(shape, from, direction, maxDistance, options);
+  }
+
+  intersectShape(shape: ColliderShape3D, position: Vector3, options: RayOptions = {}): Entity[] {
+    if (!this.bus) throw new Error('Physics.intersectShape needs an active physics script phase.');
+    return this.bus.intersectShape(shape, position, options);
   }
 
   /** Applies an impulse to a dynamic 3D body on the next fixed step. */

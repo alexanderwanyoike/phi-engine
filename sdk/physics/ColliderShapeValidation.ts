@@ -62,8 +62,7 @@ export function checkShape2D(shape: ColliderShape2D): void {
   }
 }
 
-export function checkShape3D(shape: ColliderShape3D): void {
-  const field = 'Collider3D.shape';
+export function checkShape3D(shape: ColliderShape3D, field = 'Collider3D.shape'): void {
   const { kind } = shape;
   switch (kind) {
     case 'box':

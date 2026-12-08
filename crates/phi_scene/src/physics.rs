@@ -7,6 +7,7 @@ mod collider3d;
 mod collision_layer_names;
 mod fields;
 mod validation;
+pub use validation::validate_collider_shape_3d;
 
 pub use body::{Body, BodyKind};
 pub use body_impulse::{BodyImpulse3D, BodyImpulses3D};
