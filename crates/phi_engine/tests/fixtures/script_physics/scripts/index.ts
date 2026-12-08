@@ -3,4 +3,6 @@ import { PhysicsPoseProbe } from "./PhysicsPoseProbe";
 
 import { ImpulseProbe } from "./ImpulseProbe";
 
-registerComponents({ PhysicsPoseProbe, ImpulseProbe });
+import { MassImpulseProbe } from "./MassImpulseProbe";
+
+registerComponents({ PhysicsPoseProbe, ImpulseProbe, MassImpulseProbe });

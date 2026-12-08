@@ -173,3 +173,24 @@ fn first_fixed_colour_edit_keeps_the_exact_initial_quaternion() {
         "an edit before the first simulated pose must preserve the quaternion"
     );
 }
+
+#[test]
+fn impulse_uses_the_mass_of_a_new_colliderless_body() {
+    let mut app = build_app_with_script(Some("MassImpulseProbe"), false);
+    app.step_frames(1, DT);
+    assert!(
+        (position(&app, "Colliderless").x - 10.05).abs() < 0.001,
+        "an impulse on a new colliderless body must use its unit mass"
+    );
+}
+
+#[test]
+fn impulse_uses_a_collider_mass_changed_in_the_same_phase() {
+    let mut app = build_app_with_script(Some("MassImpulseProbe"), false);
+    app.step_frames(1, DT);
+    let expected = 2.0 + 2.0 * DT;
+    assert!(
+        (position(&app, "Crate").x - expected).abs() < 0.001,
+        "an impulse must use the changed density of the crate"
+    );
+}
