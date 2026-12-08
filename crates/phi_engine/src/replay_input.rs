@@ -122,6 +122,15 @@ mod tests {
     }
 
     #[test]
+    fn replay_mouse_movement_must_be_finite() {
+        assert!(serde_json::from_str::<ReplayInput>(r#"{"mouse_delta":[1e100,0]}"#).is_err());
+        assert!(serde_json::from_value::<ReplayInput>(
+            serde_json::json!({"mouse_delta":[1e100,0]})
+        )
+        .is_err());
+    }
+
+    #[test]
     #[should_panic(expected = "InputPlugin")]
     fn a_step_needs_the_input_of_the_app() {
         lit_and_moving().step_fixed(&mut App::new());

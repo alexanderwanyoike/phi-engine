@@ -137,3 +137,18 @@ test('stepFixed gives recorded mouse motion to both phases once', async ({ page 
     { phase: 'update', frame: [0, 0], fixed: [0, 0] },
   ]);
 });
+
+test('stepFixed rejects mouse movement outside the finite pixel range', async ({ page }) => {
+  await openTestPage(page, { hooks: true });
+  const message = await page.evaluate(async () => {
+    const game = await window.phi.steppedLampwarden();
+    try {
+      await game.stepFixed({ mouse_delta: [1e100, 0] });
+      return null;
+    } catch (thrown) {
+      return (thrown as Error).message;
+    }
+  });
+  expect(message).toContain('not a ReplayInput');
+  expect(message).toContain('mouse_delta');
+});
