@@ -504,7 +504,7 @@ export class FollowCamera extends Component {
 }
 ```
 
-The position is `null` for an entity without a moving 3D body. After a teleport, call `Physics.resetPhysicsInterpolation(this.entity)` to set both render poses to the new transform. The new render position is available on the next line.
+The position is `null` for an entity without a moving 3D body. After a teleport, call `Physics.resetPhysicsInterpolation(this.entity)` to set both render poses to the new transform. The new render position is available on the next line. The reset also makes physics treat the move as a teleport, even when interpolation is off.
 
 Interpolation is on by default. Set `interpolation = false` in the `[physics]` section of `phi.toml` to turn it off. The render pose can be one fixed step behind the simulation when interpolation is on.
 
