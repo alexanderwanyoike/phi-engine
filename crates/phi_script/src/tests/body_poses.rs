@@ -87,7 +87,8 @@ fn a_visual_edit_keeps_the_initial_quaternion_bits() {
     let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/initial_pose/index.ts");
     let host = QuickJsHost::new(&bundle_script(&entry, BundleStyle::Readable).unwrap()).unwrap();
     let props = serde_json::Map::new();
-    let rotation = [0.7071067, 0.0, 0.0, 0.7071067];
+    let component = std::f32::consts::FRAC_1_SQRT_2.next_down();
+    let rotation = [component, 0.0, 0.0, component];
     let body = Body {
         kind: BodyKind::Dynamic,
         ..Body::default()

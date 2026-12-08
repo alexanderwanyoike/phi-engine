@@ -150,7 +150,8 @@ fn a_script_impulse_in_update_moves_a_crate_on_the_next_fixed_step() {
 fn first_fixed_colour_edit_keeps_the_exact_initial_quaternion() {
     let mut scripted = build_app(true);
     let mut control = build_app(false);
-    let rotation = Quat::from_xyzw(0.7071067, 0.0, 0.0, 0.7071067);
+    let component = std::f32::consts::FRAC_1_SQRT_2.next_down();
+    let rotation = Quat::from_xyzw(component, 0.0, 0.0, component);
     assert!(rotation.is_normalized());
     for app in [&mut scripted, &mut control] {
         let entity = app
