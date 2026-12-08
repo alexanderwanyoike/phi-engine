@@ -53,6 +53,16 @@ impl AssetLoader for SoundLoader {
                     "a WAV needs channels and a positive sample rate".into(),
                 ));
             }
+            let supported = matches!(
+                (spec.sample_format, spec.bits_per_sample),
+                (hound::SampleFormat::Int, 8 | 16 | 24 | 32) | (hound::SampleFormat::Float, 32)
+            );
+            if !supported {
+                return Err(error(format!(
+                    "unsupported WAV sample format {:?} with {} bits",
+                    spec.sample_format, spec.bits_per_sample
+                )));
+            }
             SoundFormat::Wav
         } else {
             let reader = lewton::inside_ogg::OggStreamReader::new(Cursor::new(bytes))
