@@ -262,6 +262,10 @@ fn scenes() -> Vec<(&'static str, FrameDesc)> {
                 frame
             }),
         ])
+        .map(|(name, mut frame)| {
+            frame.graphics.ambient_occlusion = phi_render::AmbientOcclusion::Off;
+            (name, frame)
+        })
         .collect()
 }
 
@@ -328,6 +332,7 @@ fn the_sun_lights_rough_and_smooth_materials_at_both_gpu_levels() {
         return;
     };
     let mut frame = material_row();
+    frame.graphics.ambient_occlusion = phi_render::AmbientOcclusion::Off;
     frame.graphics.msaa = Msaa::Off;
     let mut failures = Vec::new();
     let mut images = Vec::new();
