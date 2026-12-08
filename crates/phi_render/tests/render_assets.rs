@@ -27,7 +27,7 @@ fn the_frame_asset_view_changes_only_when_image_data_changes() {
     let handle = server.load::<Image>(path).unwrap();
     let path = AssetPath::new(path).unwrap();
     server
-        .wait_ready(&[path.clone()], Duration::from_secs(2))
+        .wait_ready(std::slice::from_ref(&path), Duration::from_secs(2))
         .unwrap();
 
     app.tick(0.0);
