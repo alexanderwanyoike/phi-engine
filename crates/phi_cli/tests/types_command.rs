@@ -173,3 +173,21 @@ fn phi_types_fails_without_a_project() {
         "{output:?}"
     );
 }
+
+#[test]
+fn a_new_sound_file_changes_the_names_file() {
+    let project = project("sound_assets");
+    assert_eq!(phi_types(&project, &[]).status.code(), Some(0));
+    fs::create_dir_all(project.join("assets/sounds")).expect("the sound folder");
+    fs::write(project.join("assets/sounds/step.wav"), []).expect("a sound file");
+
+    let check = phi_types(&project, &["--check"]);
+    assert_eq!(check.status.code(), Some(1), "{check:?}");
+    assert_eq!(phi_types(&project, &[]).status.code(), Some(0));
+    let names = fs::read_to_string(project.join(NAMES_FILE)).expect("the names file");
+    assert!(
+        names.contains("    sounds:\n      | \"assets/sounds/step.wav\";"),
+        "{names}"
+    );
+    assert_eq!(phi_types(&project, &["--check"]).status.code(), Some(0));
+}
