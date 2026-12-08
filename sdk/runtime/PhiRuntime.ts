@@ -12,6 +12,7 @@ import { Color } from '../math/Color';
 import type { EngineOutputBus } from './EngineOutputBus';
 import type { SoundName } from '../audio/SoundName';
 import type { InputSnapshotWire } from './InputSnapshotWire';
+import type { CursorMode } from '../input/CursorMode';
 import { runtimeAudio } from './RuntimeAudio';
 import { runtimeCamera } from './RuntimeCamera';
 import { runtimeInput } from './RuntimeInput';
@@ -197,6 +198,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     runtimeAudio.attach(this);
     runtimeCamera.attach(this);
     runtimeGame.attach(this);
+    runtimeInput.attach(this);
     runtimePostProcess.attach(this);
     runtimeScene.attach(this);
     runtimeSettings.attach(this);
@@ -324,6 +326,10 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   setPaused(paused: boolean): void {
     this.pendingCommands.push({ op: 'set_paused', paused });
+  }
+
+  setCursor(mode: CursorMode, freeInMenus: boolean): void {
+    this.pendingCommands.push({ op: 'set_cursor', mode, free_in_menus: freeInMenus });
   }
 
   setTextScale(scale: number): void {

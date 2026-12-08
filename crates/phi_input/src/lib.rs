@@ -4,6 +4,9 @@
 mod action_map;
 mod button_record;
 mod button_states;
+mod cursor;
+mod cursor_mode;
+mod cursor_state;
 mod devices;
 mod fixed_step_input;
 mod gamepad;
@@ -17,6 +20,9 @@ mod synthetic_actions;
 
 pub use action_map::{AxisConfig, InputBinding, InputMap};
 pub use button_record::ButtonRecord;
+pub use cursor::Cursor;
+pub use cursor_mode::CursorMode;
+pub use cursor_state::CursorState;
 pub use devices::{GamepadAxis, GamepadButton, KeyCode, MouseButton};
 pub use gamepad::GamepadBackend;
 pub use input_device::InputDevice;
@@ -45,6 +51,7 @@ impl Plugin for InputPlugin {
 
     fn build(&self, app: &mut App) {
         app.insert_resource(InputState::with_map(self.map.clone()));
+        app.insert_resource(Cursor::default());
 
         app.insert_resource(GamepadBackend::new());
         app.add_system(Stage::PreUpdate, |world| {

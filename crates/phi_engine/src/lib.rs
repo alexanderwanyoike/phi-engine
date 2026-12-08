@@ -135,8 +135,8 @@ pub mod prelude {
         Vec2, Vec3, World,
     };
     pub use phi_input::{
-        AxisConfig, GamepadAxis, GamepadButton, InputBinding, InputMap, InputPhase, InputPlugin,
-        InputSnapshot, InputState, KeyCode, MouseButton,
+        AxisConfig, Cursor, CursorMode, CursorState, GamepadAxis, GamepadButton, InputBinding,
+        InputMap, InputPhase, InputPlugin, InputSnapshot, InputState, KeyCode, MouseButton,
     };
     #[cfg(feature = "live_tools")]
     pub use phi_mcp::{McpProxy, McpServer};

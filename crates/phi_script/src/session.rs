@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use phi_core::{Entity, PauseReason, Time, World};
-use phi_input::InputState;
+use phi_input::InputSnapshot;
 use phi_scene::{load_scene_into_world, SceneDocument};
 use phi_ui::{UiEvents, UiTree, UiViewport};
 
@@ -88,10 +88,7 @@ impl ScriptSession {
         phase: ScriptPhase,
     ) -> Result<Vec<CommandError>, ScriptError> {
         let time = world.get_resource::<Time>().copied().unwrap_or_default();
-        let input = world
-            .get_resource::<InputState>()
-            .map(|input| input.snapshot(phase.input_phase()))
-            .unwrap_or_default();
+        let input = InputSnapshot::of(world, phase.input_phase());
         let viewport = world
             .get_resource::<UiViewport>()
             .copied()

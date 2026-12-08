@@ -363,7 +363,8 @@ impl InputState {
             .collect(&self.actions_curr, self.keys.down(), self.mouse_delta);
     }
 
-    /// The input in the view of `phase`. Only a button that was pressed has a record.
+    /// The device and button input in the view of `phase`. Only a pressed button has a record.
+    /// Use `InputSnapshot::of` with the world to also read its cursor resource.
     pub fn snapshot(&self, phase: InputPhase) -> InputSnapshot {
         let action_names = self
             .actions_curr
@@ -399,6 +400,7 @@ impl InputState {
             mouse_delta: self.mouse_delta().to_array(),
             step_mouse_delta: self.step_mouse_delta().to_array(),
             last_device: self.last_device,
+            ..InputSnapshot::default()
         }
     }
 }

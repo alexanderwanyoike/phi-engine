@@ -1,6 +1,8 @@
 import type { Vector2 } from '../math/Vector2';
 import type { ActionName } from './ActionName';
 import type { AxisName } from './AxisName';
+import type { CursorMode } from './CursorMode';
+import type { CursorState } from './CursorState';
 import type { InputDevice } from './InputDevice';
 import type { KeyName } from './KeyName';
 import type { PressQuestion } from './PressQuestion';
@@ -19,6 +21,10 @@ export interface InputService {
   mouseDelta(): Vector2;
   /** The mouse position from -1 to 1 on each axis. The centre is 0, and +y is up. */
   mousePosition(): Vector2;
+  /** Requests a cursor mode. The state changes on the next script step. */
+  setCursor(mode: CursorMode, options?: { freeInMenus?: boolean }): void;
+  /** The cursor state that the player has now. */
+  cursor(): CursorState;
   /**
    * The device of the last press or move of the player: `keyboard` before any input. Use it
    * to show the control help of that device.

@@ -1,4 +1,5 @@
 import type { SoundName } from '../audio/SoundName';
+import type { CursorMode } from '../input/CursorMode';
 
 export interface EngineOutputBus {
   playSound(sound: SoundName): void;
@@ -10,6 +11,7 @@ export interface EngineOutputBus {
   ): void;
   setPostProcess(patch: { bloomIntensity?: number; saturation?: number; exposure?: number }): void;
   setPaused(paused: boolean): void;
+  setCursor(mode: CursorMode, freeInMenus: boolean): void;
   setTextScale(scale: number): void;
   quit(): void;
   changeScene(path: string): void;

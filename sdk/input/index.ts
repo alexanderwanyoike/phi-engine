@@ -1,5 +1,8 @@
 export type { ActionName } from './ActionName';
 export type { AxisName } from './AxisName';
+export { Cursor } from './Cursor';
+export type { CursorMode } from './CursorMode';
+export type { CursorState } from './CursorState';
 export { Input } from './Input';
 export type { InputDevice } from './InputDevice';
 export type { InputService } from './InputService';
