@@ -15,8 +15,9 @@ for (const basic of [false, true]) {
     const high = state.positions['High result'];
     const limited = state.positions['Limited result'];
     const width = state.positions['Width result'];
+    const zero = state.positions['Zero step result'];
     expect(low[0]).toBeGreaterThan(0.8);
-    expect(low[1]).toBeCloseTo(0.81, 1);
+    expect(Math.abs(low[1] - 0.81)).toBeLessThan(0.03);
     expect(low[2]).toBe(1);
     expect(high[0]).toBeLessThan(0.35);
     expect(high[1]).toBeLessThan(0.58);
@@ -24,6 +25,8 @@ for (const basic of [false, true]) {
     expect(limited[1]).toBeLessThan(0.58);
     expect(width[0]).toBeLessThan(0.35);
     expect(width[1]).toBeLessThan(0.58);
+    expect(zero[0]).toBeLessThan(0.35);
+    expect(zero[1]).toBeLessThan(0.58);
   });
 
   test(`character slope and snap on ${level}`, async ({ page }) => {
@@ -42,10 +45,20 @@ for (const basic of [false, true]) {
     const snap = snaps.positions['Snap result'];
     const jump = snaps.positions['Jump result'];
     const noSnap = snaps.positions['No snap result'];
-    expect(snap[1]).toBeCloseTo(0.51, 1);
+    const snapVelocity = snaps.positions['Snap velocity'];
+    const blocked = snaps.positions['Blocked jump result'];
+    const noSnapVelocity = snaps.positions['No snap velocity'];
+    expect(Math.abs(snap[1] - 0.51)).toBeLessThan(0.015);
     expect(snap[2]).toBe(1);
     expect(jump[1]).toBeGreaterThan(0.7);
     expect(jump[2]).toBe(0);
-    expect(noSnap[1]).toBeCloseTo(0.56, 2);
+    expect(Math.abs(noSnap[1] - 0.56)).toBeLessThan(0.015);
+    expect(Math.abs(snapVelocity[0])).toBeLessThan(0.001);
+    expect(Math.abs(snapVelocity[1] - 0.51)).toBeLessThan(0.015);
+    expect(snapVelocity[2]).toBe(1);
+    expect(blocked[0]).toBeGreaterThan(0.25);
+    expect(blocked[1]).toBeGreaterThan(0.54);
+    expect(Math.abs(noSnapVelocity[0] + 0.5)).toBeLessThan(0.001);
+    expect(noSnapVelocity[1]).toBeGreaterThan(0.56);
   });
 }

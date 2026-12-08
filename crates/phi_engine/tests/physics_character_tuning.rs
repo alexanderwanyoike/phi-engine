@@ -57,6 +57,7 @@ fn a_character_steps_up_03_but_not_05_or_a_step_above_its_limit() {
     let high = result(&app, "High result");
     let limited = result(&app, "Limited result");
     let width = result(&app, "Width result");
+    let zero = result(&app, "Zero step result");
     assert!(
         low.x > 0.8 && (0.78..0.84).contains(&low.y) && low.z == 1.0,
         "low step: {low:?}"
@@ -70,6 +71,7 @@ fn a_character_steps_up_03_but_not_05_or_a_step_above_its_limit() {
         width.x < 0.35 && width.y < 0.58,
         "not enough space: {width:?}"
     );
+    assert!(zero.x < 0.35 && zero.y < 0.58, "disabled step: {zero:?}");
 }
 
 #[test]
@@ -104,4 +106,22 @@ fn a_character_snaps_down_a_small_ledge_but_not_during_a_jump() {
         (no_snap.y - 0.56).abs() < 0.015,
         "disabled snap: {no_snap:?}"
     );
+}
+
+#[test]
+fn a_snap_landing_removes_downward_velocity() {
+    let app = run("SnapProbe");
+    let snap = result(&app, "Snap velocity");
+    assert!((snap.y - 0.51).abs() < 0.015 && snap.z == 1.0, "{snap:?}");
+    assert!(
+        snap.x.abs() < 0.001,
+        "downward velocity after snap: {snap:?}"
+    );
+}
+
+#[test]
+fn a_jump_blocked_by_a_ceiling_does_not_snap_down() {
+    let app = run("SnapProbe");
+    let jump = result(&app, "Blocked jump result");
+    assert!(jump.x > 0.25 && jump.y > 0.54, "blocked jump: {jump:?}");
 }

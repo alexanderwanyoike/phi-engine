@@ -400,6 +400,56 @@
           1
         ]
       }
+    },
+    {
+      "name": "Jump ledge",
+      "transform3d": {
+        "position": [-1, 0.025, 6],
+        "rotation": [0, 0, 0, 1],
+        "scale": [2, 0.05, 1.8]
+      },
+      "collider3d": {}
+    },
+    {
+      "name": "Low ceiling",
+      "transform3d": {
+        "position": [-0.5, 1.17, 6],
+        "rotation": [0, 0, 0, 1],
+        "scale": [1.2, 0.2, 1.8]
+      },
+      "collider3d": {}
+    },
+    {
+      "name": "Zero step result",
+      "transform3d": {
+        "position": [0, 0, 0],
+        "rotation": [0, 0, 0, 1],
+        "scale": [1, 1, 1]
+      }
+    },
+    {
+      "name": "Snap velocity",
+      "transform3d": {
+        "position": [0, 0, 0],
+        "rotation": [0, 0, 0, 1],
+        "scale": [1, 1, 1]
+      }
+    },
+    {
+      "name": "Blocked jump result",
+      "transform3d": {
+        "position": [0, 0, 0],
+        "rotation": [0, 0, 0, 1],
+        "scale": [1, 1, 1]
+      }
+    },
+    {
+      "name": "No snap velocity",
+      "transform3d": {
+        "position": [0, 0, 0],
+        "rotation": [0, 0, 0, 1],
+        "scale": [1, 1, 1]
+      }
     }
   ]
 }

@@ -44,6 +44,13 @@ class StepProbe extends Component {
     body.velocity = new Vector3(45, 0, 0);
     body.moveAndSlide();
     record(this.scene.findByName('Width result'), this.entity, body);
+
+    body.maxStepHeight = 0;
+    body.minStepWidth = 0.1;
+    this.transform3d.position = new Vector3(0, 0.51, -4);
+    body.velocity = new Vector3(45, 0, 0);
+    body.moveAndSlide();
+    record(this.scene.findByName('Zero step result'), this.entity, body);
   }
 }
 
@@ -81,16 +88,35 @@ class SnapProbe extends Component {
     body.moveAndSlide();
     record(this.scene.findByName('Snap result'), this.entity, body);
 
+    this.transform3d.position = new Vector3(-0.5, 0.58, 8);
+    body.velocity = new Vector3(78, -0.5, 0);
+    body.moveAndSlide();
+    const velocity = this.scene.findByName('Snap velocity');
+    if (!velocity) throw new Error('Expected the snap velocity witness.');
+    velocity.transform3d.position = new Vector3(body.velocity.y, this.transform3d.y, body.isOnFloor() ? 1 : 0);
+
     this.transform3d.position = new Vector3(-0.5, 0.56, 8);
     body.velocity = new Vector3(78, 12, 0);
     body.moveAndSlide();
     record(this.scene.findByName('Jump result'), this.entity, body);
+
+    this.transform3d.position = new Vector3(-0.5, 0.56, 6);
+    body.velocity = new Vector3(78, 12, 0);
+    body.moveAndSlide();
+    record(this.scene.findByName('Blocked jump result'), this.entity, body);
 
     body.floorSnapLength = 0;
     this.transform3d.position = new Vector3(-0.5, 0.56, 8);
     body.velocity = new Vector3(78, 0, 0);
     body.moveAndSlide();
     record(this.scene.findByName('No snap result'), this.entity, body);
+
+    this.transform3d.position = new Vector3(-0.5, 0.58, 8);
+    body.velocity = new Vector3(78, -0.5, 0);
+    body.moveAndSlide();
+    const noSnapVelocity = this.scene.findByName('No snap velocity');
+    if (!noSnapVelocity) throw new Error('Expected the disabled snap velocity witness.');
+    noSnapVelocity.transform3d.position = new Vector3(body.velocity.y, this.transform3d.y, 0);
   }
 }
 
