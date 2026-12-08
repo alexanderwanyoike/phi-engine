@@ -180,7 +180,7 @@ Scene files store the component as `spot_light`. Scripts and RPC can create and 
 
 ## Lit Materials
 
-Full and Standard share the direct-light formulas in `pbr3d.wesl`: GGX distribution, height-correlated Smith visibility, Schlick Fresnel and Burley diffuse from [Bevy 0.18.1](https://github.com/bevyengine/bevy/blob/v0.18.1/crates/bevy_pbr/src/render/pbr_lighting.wgsl). The shader clamps perceptual roughness to 0.089 before it squares it for these formulas. The ambient light and the fixed light-list loop do not change. Bevy's F_AB multiscatter energy compensation is not part of this change. Basic keeps Lambert lighting, including diffuse light on metals.
+Full and Standard share the direct-light formulas in `pbr3d.wesl`: GGX distribution, height-correlated Smith visibility, Schlick Fresnel and Burley diffuse from [Bevy 0.18.1](https://github.com/bevyengine/bevy/blob/v0.18.1/crates/bevy_pbr/src/render/pbr_lighting.wgsl). The shader clamps perceptual roughness to 0.089 before it squares it for these formulas. The ambient light and the fixed light-list loop do not change. The direct light keeps the existing energy model; procedural image-based light uses Bevy's analytic F_AB and multiscatter compensation. Basic keeps Lambert lighting, including diffuse light on metals.
 
 ## Scene Environment
 
@@ -195,6 +195,8 @@ The `Environment` resource of `phi_scene` holds the sky, the ambient light and t
 | `sky_horizon_glow` | black | A band of light that the sky adds at the horizon. Black adds no band. |
 | `sky_ambient` | `(0.12, 0.17, 0.26)` | The ambient light from above |
 | `ground_ambient` | `(0.04, 0.035, 0.03)` | The ambient light from below |
+| `sky_light_intensity` | `0` | Procedural image-based light intensity; zero keeps the legacy ambient light |
+| `sky_light_rotation` | `0` | Tilt of the sky light about world X, in radians |
 | `fog_color` | the horizon colour | The colour of the fog. The alpha is the part of the colour that the fog gives to a surface at a very large distance. |
 | `fog_density` | `0` | How fast the fog increases with the distance from the camera, for each world unit. `0` gives no fog. |
 
@@ -204,14 +206,17 @@ The colours are linear RGBA values. The defaults give a plain day sky with no gl
 "environment": {
   "sky_zenith": { "r": 0.012, "g": 0.016, "b": 0.026, "a": 1.0 },
   "fog_color": { "r": 0.06, "g": 0.05, "b": 0.14, "a": 0.55 },
-  "fog_density": 0.016
+  "fog_density": 0.016,
+  "sky_light_intensity": 0.8,
+  "sky_light_rotation": 0.0
 }
 ```
 
 - **Sky**: `sky3d.wesl` mixes the horizon colour and the zenith colour from the bottom of the picture to the top, and adds the horizon glow in a band at 52% of the height.
 - **Ambient light**: `pbr3d.wesl` mixes the ground ambient and the sky ambient by the direction of the surface normal (a hemisphere light).
+- **Procedural sky light**: Full and Standard draw a cube of the sky colours (128 and 64 pixels per face). The sky gradient is evaluated by world direction, from the horizon to the zenith; the glow is centred at the horizon. Fragment passes create the diffuse irradiance cube and the GGX specular cube with one mip per roughness step. The shader uses Bevy's split-sum light and Karis's analytic environment BRDF; no BRDF lookup texture. Standard stores linear scaled values in an 8-bit cube, so WebGL2 needs no floating-point colour attachment. The three sky colours alone invalidate the cubes. Intensity and rotation change the sample values and directions without a rebuild. Rotation tilts about world X because the procedural sky has no azimuthal variation about Y. The contribution is added to the existing ambient light. Basic keeps its ambient light. This path uses no file assets.
 - **Fog**: `pbr3d.wesl` uses the exponential distance fog of the `DistanceFog` of Bevy. The fog part is `1 - exp(-distance * fog_density)`, and the pixel moves to `fog_color` by that part times the alpha of `fog_color`. The fog does not change the sky.
-- **Changes while the game runs**: `SceneCommand::SetEnvironment` with an `EnvironmentPatch` changes the values that the patch has. RPC gives it as `render.environment` (`render_set_environment` in MCP, and `phi rpc fog <density>` for the fog density). An unknown name is an error, and a negative fog density gives no fog. `engine.state` gives the environment.
+- **Changes while the game runs**: `SceneCommand::SetEnvironment` with an `EnvironmentPatch` changes the values that the patch has. RPC gives it as `render.environment` (`render_set_environment` in MCP, and `phi rpc fog <density>` for the fog density). An unknown name is an error. A negative fog density gives no fog. A negative sky light intensity gives no sky light. `engine.state` gives the environment.
 
 ```mermaid
 flowchart LR
@@ -220,7 +225,9 @@ flowchart LR
     E --> X[Extract step]
     X --> D[Environment in FrameDesc]
     D --> SKY[sky3d.wesl: sky and glow]
-    D --> PBR[pbr3d.wesl: ambient light and fog]
+    D --> IBL[Procedural sky cubes]
+    IBL --> PBR[pbr3d.wesl: indirect light and fog]
+    D --> PBR
 ```
 
 ### Scene File Version 4
@@ -248,7 +255,7 @@ Version 4 puts trees of entities in scene files. An entity can hold `children`, 
 
 #### Scene File Version 9
 
-Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. `scene.export` writes version 11. A scene with a version later than 11 gives an error.
+Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes. `scene.export` writes version 12. A scene with a version later than 12 gives an error.
 
 ## Interface Pass
 

@@ -158,7 +158,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input` and the type `InputDevice` |
 | `phi-engine/audio` | `Audio`, `SoundName` |
-| `phi-engine/render` | `Camera`, `PostProcess` |
+| `phi-engine/render` | `Camera`, `Environment`, `PostProcess` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
 
 The package root `phi-engine` exports nothing. ESLint refuses an import of the package root and a relative import of the `sdk/` folder. Each module has its own folder in `sdk/`, with one class in each file. The `exports` map in `sdk/package.json` lists only the `index.ts` file of each module, so the runtime in `sdk/runtime/` and the wire types stay internal.
@@ -486,3 +486,15 @@ if (this.pointLight) {
 ```
 
 The same fields are optional in the point light of a scene spawn. Full and Standard draw the shadows. Basic ignores the shadow settings.
+
+
+### Procedural sky light
+
+```ts
+import { Environment } from 'phi-engine/render';
+
+Environment.set({ skyLightIntensity: 0.8, skyLightRotation: Math.PI / 6 });
+Environment.set({ skyLightIntensity: 0.0 });
+```
+
+A missing field keeps its value. Both values must be finite numbers that fit a Rust `f32`. The intensity controls the sky light contribution on Full and Standard; zero disables it. Rotation tilts the procedural gradient about world X in radians. Basic keeps the ambient light.
