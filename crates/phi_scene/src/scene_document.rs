@@ -111,7 +111,7 @@ impl SceneDocument {
         library: &PrefabLibrary,
     ) -> Result<BTreeSet<AssetPath>, PrefabPlacementError> {
         let mut paths = BTreeSet::new();
-        for node in self.nodes() {
+        for (_, node) in self.nodes() {
             match node {
                 SceneNode::Entity(entity) => paths.extend(entity.asset_paths()),
                 SceneNode::Prefab(instance) => {
@@ -132,7 +132,7 @@ impl SceneDocument {
         library: &PrefabLibrary,
     ) -> Result<Vec<PreparedPrefab>, PrefabPlacementError> {
         let mut prefabs = Vec::new();
-        for node in self.nodes() {
+        for (_, node) in self.nodes() {
             if let SceneNode::Prefab(instance) = node {
                 prefabs.push(prepare_prefab(library, instance)?);
             }
@@ -140,14 +140,27 @@ impl SceneDocument {
         Ok(prefabs)
     }
 
-    fn nodes(&self) -> impl Iterator<Item = &SceneNode> {
-        let mut pending: Vec<_> = self.entities.iter().rev().collect();
+    fn nodes(&self) -> impl Iterator<Item = (String, &SceneNode)> {
+        let mut pending: Vec<_> = self
+            .entities
+            .iter()
+            .enumerate()
+            .rev()
+            .map(|(i, node)| (format!("entities[{i}]"), node))
+            .collect();
         std::iter::from_fn(move || {
-            let node = pending.pop()?;
+            let (path, node) = pending.pop()?;
             if let SceneNode::Entity(entity) = node {
-                pending.extend(entity.children.iter().rev());
+                pending.extend(
+                    entity
+                        .children
+                        .iter()
+                        .enumerate()
+                        .rev()
+                        .map(|(i, node)| (format!("{path}.children[{i}]"), node)),
+                );
             }
-            Some(node)
+            Some((path, node))
         })
     }
 
@@ -158,8 +171,11 @@ impl SceneDocument {
         let prefabs = self.prepare_prefabs(library)?;
         let sprites = self
             .nodes()
-            .filter_map(|node| match node {
-                SceneNode::Entity(entity) => entity.sprite2d.as_ref(),
+            .filter_map(|(path, node)| match node {
+                SceneNode::Entity(entity) => entity
+                    .sprite2d
+                    .as_ref()
+                    .map(|sprite| (format!("{path}.sprite2d"), sprite)),
                 SceneNode::Prefab(_) => None,
             })
             .chain(prefabs.iter().flat_map(PreparedPrefab::sprite_files));
@@ -181,8 +197,14 @@ pub struct PreparedScene<'a> {
 
 impl PreparedScene<'_> {
     /// Replaces the current scene. Gives the new entities depth-first, with world transforms.
-    pub fn load(self, world: &mut World) -> Vec<Entity> {
-        load_prepared_scene(world, self.doc, self.prefabs, &self.images)
+    pub fn load(self, world: &mut World) -> Result<Vec<Entity>, SceneError> {
+        self.images.check_target(world)?;
+        Ok(load_prepared_scene(
+            world,
+            self.doc,
+            self.prefabs,
+            &self.images,
+        ))
     }
 }
 
@@ -192,7 +214,7 @@ pub fn load_scene_into_world(
     world: &mut World,
     doc: &SceneDocument,
 ) -> Result<Vec<Entity>, SceneError> {
-    Ok(doc.prepare(world)?.load(world))
+    doc.prepare(world)?.load(world)
 }
 
 fn load_prepared_scene(

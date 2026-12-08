@@ -42,15 +42,29 @@ pub(crate) struct PreparedPrefab {
 }
 
 impl PreparedPrefab {
-    pub(crate) fn sprite_files(&self) -> impl Iterator<Item = &SpriteFile> {
+    pub(crate) fn sprite_files(&self) -> impl Iterator<Item = (String, &SpriteFile)> {
         self.prefab
             .nodes()
             .into_iter()
-            .filter_map(|node| node.entity.sprite2d.as_ref())
+            .enumerate()
+            .filter_map(|(index, node)| {
+                node.entity.sprite2d.as_ref().map(|sprite| {
+                    (
+                        format!("prefab {} node[{index}].sprite2d", self.path.as_str()),
+                        sprite,
+                    )
+                })
+            })
             .chain(
                 self.components
                     .iter()
-                    .filter_map(PrefabComponentOverride::sprite_file),
+                    .filter_map(PrefabComponentOverride::sprite_file)
+                    .map(|sprite| {
+                        (
+                            format!("prefab {} props.Sprite2D", self.path.as_str()),
+                            sprite,
+                        )
+                    }),
             )
     }
 

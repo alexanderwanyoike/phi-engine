@@ -555,7 +555,12 @@ fn apply_entity_components(
             .unwrap_or_default()
     });
     if let Some(sprite) = sprite {
-        sprite.validate()?;
+        sprite
+            .validate()
+            .map_err(|source| SpriteAssetError::Entity {
+                entity: entity.to_u64(),
+                source: Box::new(source),
+            })?;
     }
     if let Some(t) = transform2d {
         world.insert_component(

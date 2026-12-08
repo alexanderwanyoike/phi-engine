@@ -17,6 +17,20 @@ pub enum SpriteAssetError {
     },
     #[error("image {0} is not ready")]
     NotReady(String),
+    #[error("{field}: {source}")]
+    Field {
+        field: String,
+        #[source]
+        source: Box<SpriteAssetError>,
+    },
+    #[error("entity {entity}: {source}")]
+    Entity {
+        entity: u64,
+        #[source]
+        source: Box<SpriteAssetError>,
+    },
+    #[error("prepared image {0} does not belong to the target asset data")]
+    PreparedImageMismatch(String),
     #[error(transparent)]
     Path(#[from] AssetPathError),
 }

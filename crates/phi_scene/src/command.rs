@@ -267,7 +267,11 @@ pub fn apply_scene_command(
                 (args.shape, world.get_component::<Sprite2D>(entity))
             {
                 if sprite.image.is_some() && shape != Shape2D::Quad {
-                    return Err(crate::SpriteAssetError::ImageShape.into());
+                    return Err(crate::SpriteAssetError::Entity {
+                        entity: args.id,
+                        source: Box::new(crate::SpriteAssetError::ImageShape),
+                    }
+                    .into());
                 }
             }
             if let Some(tr) = world.get_component_mut::<Transform2D>(entity) {
