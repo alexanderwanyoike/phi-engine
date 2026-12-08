@@ -271,6 +271,10 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
           ...node,
           id,
           parent: nodeParent?.id ?? null,
+          scripts: node.scripts?.map(({ component, props }) => ({
+            component,
+            props: JSON.parse(JSON.stringify(props)) as Record<string, unknown>,
+          })),
         });
         entities.push(entity);
         entity[setEntityParent](nodeParent);
