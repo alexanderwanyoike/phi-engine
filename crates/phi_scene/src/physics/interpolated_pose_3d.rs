@@ -82,6 +82,16 @@ mod tests {
     use phi_core::{Quat, Transform3D, Vec3};
 
     #[test]
+    fn a_constant_axis_keeps_its_exact_bits_during_a_blend() {
+        let mut pose = InterpolatedPose3D::new(Transform3D::from_xyz(0.01, 0.01, 0.0));
+        pose.advance(Transform3D::from_xyz(0.01, 0.02, 0.0), true);
+        assert_eq!(
+            pose.transform(0.2, Vec3::ONE).position.x.to_bits(),
+            0.01_f32.to_bits()
+        );
+    }
+
+    #[test]
     fn the_render_rotation_uses_spherical_interpolation_and_keeps_scale() {
         let mut pose = InterpolatedPose3D::new(Transform3D::default());
         pose.advance(
