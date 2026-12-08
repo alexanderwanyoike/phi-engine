@@ -110,4 +110,19 @@ class CharacterSettingsProbe extends Component {
   }
 }
 
-registerComponents({ CharacterProbe, WrongPhaseProbe, IdleCharacterProbe, NewCharacterProbe, CharacterSettingsProbe });
+class CornerProbe extends Component {
+  override onFixedUpdate(): void {
+    const body = this.get(CharacterBody3D);
+    if (!body) throw new Error('Expected a character.');
+    this.transform3d.position = new Vector3(1.995, 0.53, 0);
+    body.velocity = new Vector3();
+    body.moveAndSlide();
+    if (!body.isOnFloor() || body.getFloorNormal().y < 0.99) {
+      throw new Error('A character standing at the wall must still find the floor.');
+    }
+    const witness = this.scene.findByName('Results');
+    if (witness) witness.transform3d.x = 1;
+  }
+}
+
+registerComponents({ CharacterProbe, WrongPhaseProbe, IdleCharacterProbe, NewCharacterProbe, CharacterSettingsProbe, CornerProbe });
