@@ -1,0 +1,70 @@
+import { Vector3 } from 'phi-engine/math';
+import { CharacterBody3D } from 'phi-engine/physics';
+import { Component, registerComponents, type Entity } from 'phi-engine/scene';
+
+function requireBody(entity: Entity): CharacterBody3D {
+  const body = entity.get(CharacterBody3D);
+  if (!body) throw new Error('Expected a character.');
+  return body;
+}
+
+function record(witness: Entity | null, player: Entity, body: CharacterBody3D): void {
+  if (!witness) throw new Error('Expected the witness.');
+  witness.transform3d.position = new Vector3(
+    player.transform3d.x, player.transform3d.y, body.isOnFloor() ? 1 : 0,
+  );
+}
+
+class StepProbe extends Component {
+  override onFixedUpdate(): void {
+    const body = requireBody(this.entity);
+    this.transform3d.position = new Vector3(0, 0.51, -4);
+    body.velocity = new Vector3(45, 0, 0);
+    body.moveAndSlide();
+    record(this.scene.findByName('Low result'), this.entity, body);
+
+    this.transform3d.position = new Vector3(0, 0.51, 0);
+    body.velocity = new Vector3(45, 0, 0);
+    body.moveAndSlide();
+    record(this.scene.findByName('High result'), this.entity, body);
+
+    body.maxStepHeight = 0.2;
+    this.transform3d.position = new Vector3(0, 0.51, -4);
+    body.velocity = new Vector3(45, 0, 0);
+    body.moveAndSlide();
+    record(this.scene.findByName('Limited result'), this.entity, body);
+  }
+}
+
+class SlopeProbe extends Component {
+  override onFixedUpdate(): void {
+    const body = requireBody(this.entity);
+    for (const [z, name] of [[20, 'Shallow result'], [24, 'Steep result']] as const) {
+      this.transform3d.position = new Vector3(0, 2, z);
+      body.velocity = new Vector3(0, -120, 0);
+      body.moveAndSlide();
+      for (let i = 0; i < 5; i += 1) {
+        body.velocity = new Vector3(0, -1, 0);
+        body.moveAndSlide();
+      }
+      record(this.scene.findByName(name), this.entity, body);
+    }
+  }
+}
+
+class SnapProbe extends Component {
+  override onFixedUpdate(): void {
+    const body = requireBody(this.entity);
+    this.transform3d.position = new Vector3(-0.5, 0.56, 8);
+    body.velocity = new Vector3(78, 0, 0);
+    body.moveAndSlide();
+    record(this.scene.findByName('Snap result'), this.entity, body);
+
+    this.transform3d.position = new Vector3(-0.5, 0.56, 8);
+    body.velocity = new Vector3(78, 12, 0);
+    body.moveAndSlide();
+    record(this.scene.findByName('Jump result'), this.entity, body);
+  }
+}
+
+registerComponents({ StepProbe, SlopeProbe, SnapProbe });

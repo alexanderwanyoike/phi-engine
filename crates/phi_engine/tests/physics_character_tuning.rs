@@ -1,0 +1,92 @@
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use phi_core::{App, Name, Transform3D, Vec3};
+use phi_engine::LoadedProject;
+use phi_script::{ScriptRuntime, ScriptSource};
+
+fn app(component: &str) -> App {
+    let scripts = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/physics_character_tuning/scripts/index.ts");
+    LoadedProject::from_sources(
+        include_str!("fixtures/physics_character_tuning/phi.toml"),
+        BTreeMap::from([(
+            "scenes/main.scn".to_owned(),
+            include_str!("fixtures/physics_character_tuning/scenes/main.scn")
+                .replace("StepProbe", component),
+        )]),
+        BTreeMap::new(),
+        ScriptSource::Watched(scripts),
+    )
+    .unwrap()
+    .build_app(true)
+    .unwrap()
+}
+
+fn result(app: &App, name: &str) -> Vec3 {
+    let entity = app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .find(|(_, n)| n.0 == name)
+        .unwrap()
+        .0;
+    app.world
+        .get_component::<Transform3D>(entity)
+        .unwrap()
+        .position
+}
+
+fn run(component: &str) -> App {
+    let mut app = app(component);
+    app.step_frames(1, 1.0 / 60.0);
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .first_error(),
+        None
+    );
+    app
+}
+
+#[test]
+fn a_character_steps_up_03_but_not_05_or_a_step_above_its_limit() {
+    let app = run("StepProbe");
+    let low = result(&app, "Low result");
+    let high = result(&app, "High result");
+    let limited = result(&app, "Limited result");
+    assert!(
+        low.x > 0.5 && (0.78..0.86).contains(&low.y),
+        "low step: {low:?}"
+    );
+    assert!(high.x < 0.35 && high.y < 0.58, "high step: {high:?}");
+    assert!(
+        limited.x < 0.35 && limited.y < 0.58,
+        "lower limit: {limited:?}"
+    );
+}
+
+#[test]
+fn a_character_stays_on_a_30_degree_slope_and_slides_on_a_60_degree_slope() {
+    let app = run("SlopeProbe");
+    let shallow = result(&app, "Shallow result");
+    let steep = result(&app, "Steep result");
+    assert!(
+        shallow.x.abs() < 0.1 && shallow.z == 1.0,
+        "shallow: {shallow:?}"
+    );
+    assert!(steep.x < -0.2 && steep.z == 0.0, "steep: {steep:?}");
+}
+
+#[test]
+fn a_character_snaps_down_a_small_ledge_but_not_during_a_jump() {
+    let app = run("SnapProbe");
+    let snap = result(&app, "Snap result");
+    let jump = result(&app, "Jump result");
+    assert!(
+        (snap.y - 0.51).abs() < 0.015 && snap.z == 1.0,
+        "snap: {snap:?}"
+    );
+    assert!(jump.y > 0.7 && jump.z == 0.0, "jump: {jump:?}");
+}
