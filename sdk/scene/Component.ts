@@ -108,6 +108,6 @@ export abstract class Component {
   /** Called once per rendered frame (`Stage::Update`). */
   onUpdate?(dt: number): void;
 
-  /** Called immediately before the entity is despawned from the scene. */
+  /** Called when the entity is removed or the scene ends. */
   onDestroy?(): void;
 }
