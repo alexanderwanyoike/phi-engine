@@ -39,14 +39,15 @@ fn scene(sensor_kind: &str, players: &[(&str, &str)]) -> Value {
 }
 
 fn app(sensor_kind: &str, players: &[(&str, &str)]) -> App {
+    build_app(scene(sensor_kind, players))
+}
+
+fn build_app(scene: Value) -> App {
     let script = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/physics_trigger_events/index.ts");
     LoadedProject::from_sources(
         "[project]\nname='Trigger events'\n[physics]\nlayers=['sensor','player','ghost']\n",
-        BTreeMap::from([(
-            "scenes/main.scn".to_owned(),
-            scene(sensor_kind, players).to_string(),
-        )]),
+        BTreeMap::from([("scenes/main.scn".to_owned(), scene.to_string())]),
         BTreeMap::new(),
         ScriptSource::Watched(script),
     )
@@ -166,4 +167,41 @@ fn simultaneous_triggers_are_sorted_by_the_entities_and_respect_the_masks() {
         Vec3::new(1213.0, 0.0, 1.0),
         "sorted pairs exclude a masked layer"
     );
+}
+
+#[test]
+fn events_of_different_kinds_are_sorted_before_the_entities() {
+    let mut app = app("static", &[("PlayerA", "player"), ("PlayerB", "player")]);
+    step(&mut app);
+    set_x(&mut app, "PlayerA", 0.0);
+    step(&mut app);
+    set_x(&mut app, "PlayerA", 5.0);
+    set_x(&mut app, "PlayerB", 0.0);
+    step(&mut app);
+    let order = app
+        .world
+        .get_component::<Transform3D>(entity(&app, "Witness"))
+        .unwrap()
+        .scale
+        .x;
+    assert_eq!(
+        order, 1121356.0,
+        "enter callbacks precede exit callbacks in one step"
+    );
+}
+
+#[test]
+fn a_receiver_destroyed_by_the_first_callback_does_not_get_the_second_callback() {
+    let mut document = scene("static", &[("Player", "player")]);
+    document["entities"][0]["scripts"][0]["props"]["destroyOtherOnEnter"] = json!(true);
+    let mut app = build_app(document);
+    step(&mut app);
+    set_x(&mut app, "Player", 0.0);
+    step(&mut app);
+    assert_eq!(witness(&app), Vec3::new(1.0, 0.0, 1.0));
+    assert!(!app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .any(|(_, name)| name.0 == "Player"));
 }

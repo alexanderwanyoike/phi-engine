@@ -4,6 +4,7 @@ let physicsCalls = 0;
 
 class TriggerProbe extends Component {
   public digit = 0;
+  public destroyOtherOnEnter = false;
 
   private verifyOther(other: Entity): void {
     if (this.entity.name === "Sensor" ? !other.name.startsWith("Player") : other.name !== "Sensor") {
@@ -14,13 +15,20 @@ class TriggerProbe extends Component {
   override onTriggerEnter(other: Entity): void {
     this.verifyOther(other);
     const witness = this.scene.findByName("Witness");
-    if (witness) witness.transform3d.x = witness.transform3d.x * 10 + this.digit;
+    if (witness) {
+      witness.transform3d.x = witness.transform3d.x * 10 + this.digit;
+      witness.transform3d.scaleX = witness.transform3d.scaleX * 10 + this.digit;
+    }
+    if (this.destroyOtherOnEnter) other.destroy();
   }
 
   override onTriggerExit(other: Entity): void {
     this.verifyOther(other);
     const witness = this.scene.findByName("Witness");
-    if (witness) witness.transform3d.y = witness.transform3d.y * 10 + this.digit;
+    if (witness) {
+      witness.transform3d.y = witness.transform3d.y * 10 + this.digit;
+      witness.transform3d.scaleX = witness.transform3d.scaleX * 10 + this.digit + 4;
+    }
   }
 }
 
