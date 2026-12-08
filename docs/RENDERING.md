@@ -417,7 +417,7 @@ ambient_occlusion = "high"
 - `fxaa`: true turns on the FXAA filter. The default is false. Full and Standard also turn it on if four samples are not available.
 - `shadow_quality`: `off`, `low` or `high`.
 - `shadow_atlas_size` and the two light limits: the atlas accepts 0 or a power of two from 256 to 4096 pixels. Each light limit accepts 0 through 8. Zero selects the default for the rendering level. The rendering level can limit both requests further.
-- `ambient_occlusion`: `off`, `low`, `medium`, `high` or `ultra`.
+- `ambient_occlusion`: `off`, `low`, `medium`, `high` (default) or `ultra`. Full only.
 
 The game sets its defaults in `phi.toml`. The desktop player can override each value in the `[graphics]` table of the same player settings file as the display settings. A bad value in the player settings file stops the game and gives the path of the file. A browser reads only the graphics settings in `phi.toml`, not the player file or RPC. The RPC methods do not write to either file.
 
@@ -427,7 +427,9 @@ Both GPU levels use multisampled colour and depth targets when four samples are 
 
 FXAA uses Bevy's FXAA 3.11 shader with the high edge thresholds. It draws the tonemapped scene into the output before the interface. If it is off, it makes no extra render pass.
 
-The graphics RPC results include `msaa4_available`, `effective_msaa` and `effective_fxaa`. `effective_msaa` is 1 if the adapter cannot use four samples. `effective_fxaa` is true if FXAA is active. These values are null before a renderer starts. Basic always uses one sample and no FXAA. The requested `msaa` value does not change when the renderer uses one sample.
+Full screen-space ambient occlusion uses Bevy's visibility bitmask technique (XeGTAO). A single-sample depth and normal prepass supplies a five-mip depth compute pass, an AO compute pass and a 3x3 edge-preserving denoise. The main scene keeps its requested MSAA. Low, Medium, High and Ultra use 1, 2, 3 and 9 slices respectively. Low and Medium use two samples on each side per slice; High and Ultra use three. The visibility term affects only indirect light. Off makes no prepass or compute dispatch. Full disables the effect if the device has fewer than five storage textures per shader stage. Standard and Basic never run the compute passes.
+
+The graphics RPC results include `ambient_occlusion_available` and `effective_ambient_occlusion`, in addition to `msaa4_available`, `effective_msaa` and `effective_fxaa`. `effective_msaa` is 1 if the adapter cannot use four samples. `effective_fxaa` is true if FXAA is active. These values are null before a renderer starts. Basic always uses one sample and no FXAA. The requested `msaa` value does not change when the renderer uses one sample.
 
 On Full and Standard, changes to `msaa`, `fxaa`, `shadow_quality`, `shadow_atlas_size`, `max_shadowed_point_lights` and `max_shadowed_spot_lights` take effect on the next frame. Basic draws without shadows.
 
