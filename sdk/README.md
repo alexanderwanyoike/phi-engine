@@ -27,6 +27,8 @@ Use `this.get(CharacterBody3D)` to set the world-space character velocity and ca
 
 Use `Physics.intersectRay(from, direction, maxDistance, { exclude: [entity] })` for a 3D ray. It gives a typed `RayHit` or `null`. The optional `RayOptions` also select layer names and sensors.
 
+A 3D collider without a body joins the nearest ancestor 3D body. Ray hits still give the child collider entity.
+
 Collider shapes and offsets are read-only values. Set a new shape or offset to change it. The setter checks the replacement before it stores it.
 
 ## Install

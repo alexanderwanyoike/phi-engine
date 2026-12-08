@@ -106,6 +106,8 @@ class GroundProbe extends Component {
 
 A ray gives a hit or `null`. Use the optional mask, exclusion list and sensor flag to select colliders.
 
+A 3D collider without a body joins the nearest ancestor 3D body. A ray hit still gives the child collider entity.
+
 Collider shapes and offsets are read-only. Set a new value to change the shape or offset. The setter checks the new value at once.
 
 ## Interface elements
