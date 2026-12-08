@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures';
 import {
   FEWEST_COLOURS,
+  HALF_NIGHT_EXPOSURE,
   mainSceneExposure,
   startLampwarden,
   stopLampwarden,
@@ -8,8 +9,6 @@ import {
 } from './lampwardenSteps';
 
 test.use({ deviceScaleFactor: 2 });
-
-const HALF_NIGHT_EXPOSURE = 0.5;
 
 test('the Basic build draws Lampwarden to a 2D canvas', async ({ page }) => {
   const keys = await startLampwarden(page, { basic: true });

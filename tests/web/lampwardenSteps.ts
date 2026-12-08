@@ -10,6 +10,9 @@ import type { GameHandle, HookedGame } from './testPage';
  */
 export const FEWEST_COLOURS = 500;
 
+/** Half of the night exposure in Sky.ts. */
+export const HALF_NIGHT_EXPOSURE = 0.5;
+
 /** The part of the step data that the tests read. */
 export interface LastStep {
   phase: 'fixed_update' | 'update' | 'end_scene';
