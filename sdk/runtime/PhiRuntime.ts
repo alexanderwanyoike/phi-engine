@@ -18,6 +18,8 @@ import { applyPrefabTransforms } from './applyPrefabTransforms';
 import { validatePrefabTransforms } from './validatePrefabTransforms';
 import { Color } from '../math/Color';
 import type { EngineOutputBus } from './EngineOutputBus';
+import { assetBridge } from './AssetBridge';
+import type { AssetStateWire } from './AssetStateWire';
 import type { SoundName } from '../audio/SoundName';
 import type { InputSnapshotWire } from '../input/InputService';
 import { Audio } from '../audio/Audio';
@@ -93,6 +95,7 @@ interface StepInputWire {
   /** The current data of the entities that the scripts have not accepted, in tree order. */
   new_entities: WireEntity[];
   prefabs: Record<string, WirePrefabNode[]> | null;
+  asset_states: AssetStateWire[];
   world_transforms: WireTransformUpdate[];
   local_transforms: WireTransformUpdate[];
   stale_tree: boolean;
@@ -234,6 +237,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   constructor() {
     Audio.attach(this);
+    assetBridge.attach(this);
     Camera.attach(this);
     Game.attach(this);
     PostProcess.attach(this);
@@ -456,6 +460,10 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
   }
 
   // --- EngineOutputBus ---
+
+  preloadAssets(paths: readonly string[]): void {
+    this.pendingCommands.push({ op: 'preload', paths: [...paths] });
+  }
 
   playSound(sound: SoundName): void {
     this.pendingCommands.push({ op: 'play_sound', sound });
@@ -803,6 +811,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     const payload = JSON.parse(payloadJson) as StepInputWire;
     this.pendingCommands = [];
 
+    assetBridge.sync(payload.asset_states);
     Time.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
     Game.sync(payload.pause_reason, payload.can_quit);
     Input.sync(payload.input);

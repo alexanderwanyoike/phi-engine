@@ -20,6 +20,9 @@ pub(crate) fn preload(world: &mut World, paths: Vec<String>) -> Result<(), Asset
     let empty = PrefabLibrary::default();
     let prefabs = world.get_resource::<PrefabLibrary>().unwrap_or(&empty);
     for path in paths {
+        if path.contains(['\\', ':', '\0']) {
+            return Err(AssetPreloadError::InvalidPath(path));
+        }
         if path.starts_with("prefabs/") {
             if !ProjectPath::new(&path).is_ok_and(|normalized| normalized.as_str() == path) {
                 return Err(AssetPreloadError::InvalidPath(path));
