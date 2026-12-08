@@ -334,3 +334,73 @@ fn a_nested_body_keeps_its_collider_handle_during_rigid_ancestor_motion() {
         assert!(actual.abs_diff_eq(world_position(&world, child), 1e-5));
     }
 }
+
+#[test]
+fn a_nested_compound_keeps_world_geometry_under_a_nonuniform_ancestor() {
+    use phi_core::Quat;
+
+    let mut world = World::new();
+    let root = spawn(&mut world, Vec3::ZERO);
+    let owner = spawn(&mut world, Vec3::new(2.0, 0.0, 0.0));
+    let owner_rotation = Quat::from_rotation_x(0.7);
+    world.insert_component(
+        owner,
+        Transform3D::from_xyz(2.0, 0.0, 0.0)
+            .with_rotation(owner_rotation)
+            .with_scale(Vec3::new(0.5, 1.0, 2.0)),
+    );
+    body(&mut world, owner, BodyKind::Static);
+    set_parent(&mut world, owner, Some(root), KeepTransform::Local).unwrap();
+    let child = child_collider(&mut world, owner, Vec3::X);
+    let child_rotation = Quat::from_rotation_z(0.4);
+    world
+        .get_component_mut::<Transform3D>(child)
+        .unwrap()
+        .rotation = child_rotation;
+    let offset = Vec3::new(0.1, -0.2, 0.3);
+    world.get_component_mut::<Collider3D>(child).unwrap().offset = offset;
+
+    let mut physics = PhysicsWorld3D::default();
+    let mut old_handle = None;
+    for angle in [0.3, 0.8] {
+        let root_rotation = Quat::from_rotation_y(angle);
+        world.insert_component(
+            root,
+            Transform3D::from_xyz(3.0, 4.0, 5.0)
+                .with_scale(Vec3::new(2.0, 3.0, 4.0))
+                .with_rotation(root_rotation),
+        );
+        physics.prepare_queries(&world);
+        let handle = collider_for(&physics, child);
+        if let Some(old_handle) = old_handle {
+            assert_eq!(handle, old_handle);
+        }
+        old_handle = Some(handle);
+        let global = world_transform_3d(&world, child).unwrap().0;
+        let scale = Vec3::new(
+            global.matrix3.x_axis.length(),
+            global.matrix3.y_axis.length(),
+            global.matrix3.z_axis.length(),
+        );
+        let expected = Vec3::from(global.translation)
+            + (root_rotation * owner_rotation * child_rotation).normalize() * (offset * scale);
+        let collider = &physics.rapier.colliders[handle];
+        let actual = Vec3::from_array(collider.translation().to_array());
+        assert!(
+            actual.abs_diff_eq(expected, 1e-5),
+            "{actual:?} != {expected:?}"
+        );
+        let size = Vec3::from_array(
+            collider
+                .shape()
+                .as_cuboid()
+                .unwrap()
+                .half_extents
+                .to_array(),
+        );
+        assert!(
+            size.abs_diff_eq(scale * 0.5, 1e-5),
+            "{size:?} != {scale:?}/2"
+        );
+    }
+}
