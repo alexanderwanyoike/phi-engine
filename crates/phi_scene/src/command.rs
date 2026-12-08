@@ -7,8 +7,8 @@ use crate::components::{
     Sprite2D,
 };
 use crate::{
-    despawn_tree, spot_light_command, Environment, EnvironmentPatch, SetSpotLightArgs,
-    SpawnSpotLightArgs,
+    collider_command, despawn_tree, spot_light_command, Collider2D, Collider3D, Environment,
+    EnvironmentPatch, ScenePhysicsError, SetSpotLightArgs, SpawnSpotLightArgs,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -126,6 +126,16 @@ pub enum SceneCommand {
     SpawnMesh3D(SpawnMesh3DArgs),
     SpawnSpotLight(SpawnSpotLightArgs),
     SetSpotLight(SetSpotLightArgs),
+    #[serde(rename = "set_collider2d")]
+    SetCollider2D {
+        id: u64,
+        collider: Option<Collider2D>,
+    },
+    #[serde(rename = "set_collider3d")]
+    SetCollider3D {
+        id: u64,
+        collider: Option<Collider3D>,
+    },
     UpdateEntity(UpdateEntityArgs),
     DespawnEntity {
         id: u64,
@@ -160,6 +170,8 @@ pub enum SceneCommandResult {
 pub enum SceneError {
     #[error("entity {0} does not exist or was despawned")]
     EntityNotFound(u64),
+    #[error("invalid collider command: {0}")]
+    Collider(#[from] ScenePhysicsError),
 }
 
 /// Queued commands drained each `PreUpdate` stage.
@@ -179,6 +191,16 @@ pub fn apply_scene_command(
     cmd: SceneCommand,
 ) -> Result<SceneCommandResult, SceneError> {
     match cmd {
+        SceneCommand::SetCollider2D { id, collider } => {
+            collider_command::set_collider(world, id, collider, |node, collider| {
+                node.collider2d = collider
+            })
+        }
+        SceneCommand::SetCollider3D { id, collider } => {
+            collider_command::set_collider(world, id, collider, |node, collider| {
+                node.collider3d = collider
+            })
+        }
         SceneCommand::SpawnEntity(args) => {
             let entity = world.spawn();
             if let Some(name) = args.name {

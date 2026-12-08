@@ -1,4 +1,4 @@
-use phi_scene::SceneLibraryError;
+use phi_scene::{SceneError, SceneLibraryError};
 use thiserror::Error;
 
 use crate::ui_command_error::UiCommandError;
@@ -10,4 +10,6 @@ pub enum CommandError {
     Ui(#[from] UiCommandError),
     #[error("the scripts cannot change the scene: {0}")]
     Scene(#[from] SceneLibraryError),
+    #[error("script spawn {local_id}: {source}")]
+    SpawnCollider { local_id: i64, source: SceneError },
 }

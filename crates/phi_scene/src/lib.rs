@@ -1,5 +1,6 @@
 //! Text-first 2D & 3D scene schema, lighting/post-processing components, and unified command bus.
 
+mod collider_command;
 mod command;
 mod components;
 mod entity_node;

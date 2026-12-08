@@ -6,9 +6,9 @@ use phi_core::{
 };
 use phi_input::InputSnapshot;
 use phi_scene::{
-    apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D, Material3D, Mesh3D,
-    MeshShape3D, PointLight, PostProcessPatch, SceneCommand, SceneLibrary, ScriptComponents,
-    Shape2D, SpotLight, Sprite2D,
+    apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D, Collider2D, Collider3D,
+    Material3D, Mesh3D, MeshShape3D, PointLight, PostProcessPatch, SceneCommand, SceneError,
+    SceneLibrary, ScriptComponents, Shape2D, SpotLight, Sprite2D,
 };
 use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
 use serde::{Deserialize, Serialize};
@@ -186,6 +186,10 @@ pub enum RuntimeCommand {
         point_light: Option<WirePointLight>,
         #[serde(default)]
         spot_light: Option<WireSpotLight>,
+        #[serde(default)]
+        collider2d: Option<Collider2D>,
+        #[serde(default)]
+        collider3d: Option<Collider3D>,
     },
     SyncEntity {
         id: i64,
@@ -385,6 +389,8 @@ pub fn apply_runtime_commands(
                 mesh3d,
                 point_light,
                 spot_light,
+                collider2d,
+                collider3d,
             } => {
                 let entity = world.spawn();
                 if let Some(n) = name {
@@ -403,6 +409,11 @@ pub fn apply_runtime_commands(
                     point_light,
                 );
                 apply_spot_light(world, entity, spot_light);
+                if let Err(source) = apply_spawn_colliders(world, entity, collider2d, collider3d) {
+                    world.despawn(entity);
+                    errors.push(CommandError::SpawnCollider { local_id, source });
+                    continue;
+                }
                 js_to_world.insert(local_id, entity);
                 world_to_js.insert(entity, local_id);
                 script_spawned.push(entity);
@@ -516,6 +527,34 @@ pub fn apply_runtime_commands(
         }
     }
     errors
+}
+
+fn apply_spawn_colliders(
+    world: &mut World,
+    entity: Entity,
+    collider2d: Option<Collider2D>,
+    collider3d: Option<Collider3D>,
+) -> Result<(), SceneError> {
+    let id = entity.to_u64();
+    if collider2d.is_some() {
+        apply_scene_command(
+            world,
+            SceneCommand::SetCollider2D {
+                id,
+                collider: collider2d,
+            },
+        )?;
+    }
+    if collider3d.is_some() {
+        apply_scene_command(
+            world,
+            SceneCommand::SetCollider3D {
+                id,
+                collider: collider3d,
+            },
+        )?;
+    }
+    Ok(())
 }
 
 fn apply_spot_light(world: &mut World, entity: Entity, light: Option<WireSpotLight>) {
