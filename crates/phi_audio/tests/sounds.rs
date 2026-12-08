@@ -259,7 +259,8 @@ fn a_sound_that_is_not_ready_plays_after_the_load_unless_stopped() {
         .unwrap();
     let playing = SoundId::new(1);
     let cancelled = SoundId::new(2);
-    for id in [playing, cancelled] {
+    let cancelled_early = SoundId::new(3);
+    for id in [playing, cancelled, cancelled_early] {
         app.world.send_event(PlaySound {
             id,
             sound,
@@ -275,7 +276,9 @@ fn a_sound_that_is_not_ready_plays_after_the_load_unless_stopped() {
             app.world.get_resource::<AudioStats>().unwrap().total_played,
             0
         );
-        app.world.send_event(StopSound { id: cancelled });
+        app.world.send_event(StopSound {
+            id: cancelled_early,
+        });
         app.tick(0.016);
     });
     assert_eq!(warnings.load(Ordering::Relaxed), 1);
@@ -284,6 +287,7 @@ fn a_sound_that_is_not_ready_plays_after_the_load_unless_stopped() {
         .unwrap()
         .wait_ready(&[AssetPath::new(path).unwrap()], Duration::from_secs(2))
         .unwrap();
+    app.world.send_event(StopSound { id: cancelled });
     app.tick(0.016);
 
     let stats = app.world.get_resource::<AudioStats>().unwrap();
@@ -292,4 +296,5 @@ fn a_sound_that_is_not_ready_plays_after_the_load_unless_stopped() {
     let output = app.world.get_resource::<AudioOutput>().unwrap();
     assert!(output.is_playing(playing));
     assert!(!output.is_playing(cancelled));
+    assert!(!output.is_playing(cancelled_early));
 }
