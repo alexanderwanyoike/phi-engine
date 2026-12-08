@@ -261,4 +261,32 @@ mod tests {
 
         assert_eq!(paused(&world), Some(PauseReason::Game));
     }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn losing_focus_ends_the_lock_and_regaining_focus_does_not_request_it() {
+        use phi_input::{Cursor, CursorMode, CursorState};
+
+        let mut world = world();
+        let mut focus = focused_window(&mut world);
+        let cursor = world.resource_or_default::<Cursor>();
+        cursor.use_window_host();
+        cursor.set_mode(CursorMode::Locked, true);
+        assert!(cursor.take_lock_request());
+        cursor.lock_started();
+
+        focus.set_focused(&mut world, false);
+        let cursor = world.get_resource::<Cursor>().unwrap();
+        assert_eq!(cursor.mode(), CursorMode::Locked);
+        assert_eq!(cursor.state(), CursorState::Pending);
+        assert_eq!(paused(&world), Some(PauseReason::Focus));
+
+        focus.set_focused(&mut world, true);
+        assert_eq!(paused(&world), None);
+        let cursor = world.get_resource_mut::<Cursor>().unwrap();
+        assert_eq!(cursor.state(), CursorState::Pending);
+        assert!(!cursor.take_lock_request());
+        cursor.try_lock_again();
+        assert!(cursor.take_lock_request());
+    }
 }

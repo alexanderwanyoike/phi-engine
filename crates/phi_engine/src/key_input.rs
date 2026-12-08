@@ -92,4 +92,36 @@ mod tests {
         let time = app.world.get_resource::<Time>().unwrap();
         assert_eq!(time.paused, Some(PauseReason::Game));
     }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn escape_releases_a_locked_cursor_but_still_pauses_the_game() {
+        use phi_input::{Cursor, CursorMode, CursorState, KeyCode};
+
+        let mut app = App::new();
+        app.add_plugin(InputPlugin::default()).add_plugin(UiPlugin);
+        let cursor = app.world.get_resource_mut::<Cursor>().unwrap();
+        cursor.use_window_host();
+        cursor.set_mode(CursorMode::Locked, true);
+        assert!(cursor.take_lock_request());
+        cursor.lock_started();
+
+        key_input(&mut app.world, WinitKey::Escape, true, true, false);
+        assert_eq!(
+            app.world.get_resource::<Cursor>().unwrap().state(),
+            CursorState::Locked
+        );
+        key_input(&mut app.world, WinitKey::Escape, true, false, false);
+        app.tick(1.0 / 60.0);
+
+        let cursor = app.world.get_resource_mut::<Cursor>().unwrap();
+        assert_eq!(cursor.mode(), CursorMode::Locked);
+        assert_eq!(cursor.state(), CursorState::Pending);
+        assert!(!cursor.take_lock_request());
+        let input = app.world.get_resource::<InputState>().unwrap();
+        assert!(input.is_key_down(KeyCode::Escape));
+        assert!(input.is_action_pressed("pause"));
+        let time = app.world.get_resource::<Time>().unwrap();
+        assert_eq!(time.paused, Some(PauseReason::Game));
+    }
 }
