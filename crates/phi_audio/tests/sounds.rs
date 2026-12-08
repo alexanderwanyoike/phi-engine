@@ -228,7 +228,22 @@ fn a_wav_format_the_player_cannot_decode_fails_at_load() {
 
 #[test]
 fn a_sound_that_is_not_ready_plays_after_the_load_unless_stopped() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+
     use phi_audio::{AudioOutput, AudioStats, PlaySound, Sound, SoundId, StopSound};
+    use tracing::{Event, Level, Subscriber};
+    use tracing_subscriber::layer::{Context, Layer, SubscriberExt};
+
+    struct SoundWarnings(Arc<AtomicUsize>);
+    impl<S: Subscriber> Layer<S> for SoundWarnings {
+        fn on_event(&self, event: &Event<'_>, _context: Context<'_, S>) {
+            let meta = event.metadata();
+            if meta.level() == &Level::WARN && meta.target() == "phi_audio::playback_system" {
+                self.0.fetch_add(1, Ordering::Relaxed);
+            }
+        }
+    }
 
     let reader = MemoryReader::default();
     let path = "assets/sounds/tone.wav";
@@ -252,13 +267,18 @@ fn a_sound_that_is_not_ready_plays_after_the_load_unless_stopped() {
             looped: true,
         });
     }
-    app.tick(0.016);
-    assert_eq!(
-        app.world.get_resource::<AudioStats>().unwrap().total_played,
-        0
-    );
-    app.world.send_event(StopSound { id: cancelled });
-    app.tick(0.016);
+    let warnings = Arc::new(AtomicUsize::new(0));
+    let subscriber = tracing_subscriber::registry().with(SoundWarnings(warnings.clone()));
+    tracing::subscriber::with_default(subscriber, || {
+        app.tick(0.016);
+        assert_eq!(
+            app.world.get_resource::<AudioStats>().unwrap().total_played,
+            0
+        );
+        app.world.send_event(StopSound { id: cancelled });
+        app.tick(0.016);
+    });
+    assert_eq!(warnings.load(Ordering::Relaxed), 1);
     app.world
         .get_resource_mut::<AssetServer>()
         .unwrap()

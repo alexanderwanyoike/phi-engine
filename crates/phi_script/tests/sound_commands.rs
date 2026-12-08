@@ -227,3 +227,51 @@ globalThis.__phiStep = () => {
         .unwrap()
         .is_playing(id));
 }
+
+#[test]
+fn a_bad_sound_command_does_not_stop_the_other_commands() {
+    use std::fs;
+
+    use phi_core::Name;
+
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("bad_sound_command");
+    fs::create_dir_all(&folder).unwrap();
+    let entry = folder.join("index.js");
+    fs::write(
+        &entry,
+        r#"globalThis.__phiProtocolVersion = 28;
+let started = false;
+globalThis.__phiStep = () => {
+  if (started) return '[]';
+  started = true;
+  return JSON.stringify([
+    { op: 'play_sound', id: 1, path: 'assets/images/hero.png', volume: 1, loop: false },
+    { op: 'play_sound', id: 2, path: 'assets/sounds/jump.wav', volume: -1, loop: false },
+    { op: 'spawn', local_id: -1, name: 'still running' }
+  ]);
+};"#,
+    )
+    .unwrap();
+    let mut app = App::new();
+    app.add_plugin(ScriptPlugin::new(ScriptSource::Watched(entry)));
+    app.add_system(Stage::Update, |world| {
+        let sounds = world.drain_events::<PlaySound>();
+        world.insert_resource(sounds);
+    });
+    app.tick(1.0 / 60.0);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert!(runtime
+        .first_error()
+        .unwrap()
+        .contains("assets/images/hero.png"));
+    assert!(runtime.last_error().unwrap().contains("volume"));
+    assert!(app
+        .world
+        .get_resource::<Vec<PlaySound>>()
+        .unwrap()
+        .is_empty());
+    assert!(app.world.entities().iter().any(|&entity| app
+        .world
+        .get_component::<Name>(entity)
+        .is_some_and(|name| name.0 == "still running")));
+}
