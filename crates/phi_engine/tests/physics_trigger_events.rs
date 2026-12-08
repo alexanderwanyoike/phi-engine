@@ -93,31 +93,35 @@ fn step(app: &mut App) {
 }
 
 #[test]
-fn fixed_and_kinematic_sensors_tell_both_scripts_when_the_player_enters_and_exits() {
-    for kind in ["static", "kinematic"] {
-        let mut app = app(kind, &[("Player", "player")]);
-        step(&mut app);
-        assert_eq!(witness(&app), Vec3::ZERO);
-        set_x(&mut app, "Player", 0.0);
-        step(&mut app);
-        assert_eq!(
-            witness(&app),
-            Vec3::new(12.0, 0.0, 1.0),
-            "both scripts receive enter for {kind} sensor"
-        );
-        step(&mut app);
-        assert_eq!(
-            witness(&app),
-            Vec3::new(12.0, 0.0, 1.0),
-            "a quiet step has no physics phase"
-        );
-        set_x(&mut app, "Player", 5.0);
-        step(&mut app);
-        assert_eq!(
-            witness(&app),
-            Vec3::new(12.0, 12.0, 2.0),
-            "both scripts receive exit"
-        );
+fn all_body_kinds_tell_both_scripts_when_the_player_enters_and_exits() {
+    for kind in ["static", "kinematic", "dynamic"] {
+        for player_kind in ["static", "kinematic", "dynamic"] {
+            let mut document = scene(kind, &[("Player", "player")]);
+            document["entities"][1]["body"]["kind"] = json!(player_kind);
+            let mut app = build_app(document);
+            step(&mut app);
+            assert_eq!(witness(&app), Vec3::ZERO);
+            set_x(&mut app, "Player", 0.0);
+            step(&mut app);
+            assert_eq!(
+                witness(&app),
+                Vec3::new(12.0, 0.0, 1.0),
+                "both scripts receive enter for {kind} sensor and {player_kind} player"
+            );
+            step(&mut app);
+            assert_eq!(
+                witness(&app),
+                Vec3::new(12.0, 0.0, 1.0),
+                "a quiet step has no physics phase"
+            );
+            set_x(&mut app, "Player", 5.0);
+            step(&mut app);
+            assert_eq!(
+                witness(&app),
+                Vec3::new(12.0, 12.0, 2.0),
+                "both scripts receive exit"
+            );
+        }
     }
 }
 
