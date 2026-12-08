@@ -196,7 +196,7 @@ On the web, winit prevents the default action of all keys on the canvas, and tha
 start(canvas: HTMLCanvasElement, files: GameFiles, callbacks: GameCallbacks): Promise<GameHandle>
 ```
 
-* `GameFiles` has `manifest` (the text of `phi.toml`) and `scenes` (the text of each scene by project path). It has no font files yet.
+* `GameFiles` has `manifest` (the text of `phi.toml`) `scenes` (the text of each scene by project path), and `prefabs` (the text of each prefab by project path). It has no font files yet.
 * The page must load the script bundle of the game with a `<script>` tag before `start`. The bundle is CommonJS, so the page first loads the shim that sets `module` and `exports`.
 * The promise gives a `GameHandle` with `stop()` and `capturedKeys()` when the renderer submits its first frame. `capturedKeys()` gives the `KeyboardEvent.code` of each key in the input map, but never Tab.
 * The promise rejects with an `Error` that has a `kind`: `missing-file` (with the path), `no-graphics`, `script` or `engine`. After the start, `callbacks.onError` gets each error that stops the game. A Rust panic goes to the console and has the `engine` kind. Before the start, it rejects the promise. After the start, it goes to `onError`.
@@ -209,7 +209,7 @@ The `test_hooks` feature of `phi_web` (and of `phi_engine`) adds functions for t
 
 * `startStepped(canvas, files, callbacks)` starts a game as `start` does, but the game takes no steps of its own. The host still draws each frame. A stepped game never takes a focus pause.
 * `stepFixed(input)` gives the game only this synthetic input (`ReplayInput`) and steps one fixed update. A script error rejects the promise.
-* `state()` gives `GameState`: the position of each named entity, the intensity of each named point light, and the texts and bar values of the visible interface layers.
+* `state()` gives `GameState`: the 3D world position of each named entity with a 3D transform, the 2D world position of each named entity with a 2D transform, the 3D world affine matrix of each named child with a 3D transform, the intensity of each named point light, and the texts and bar values of the visible interface layers.
 * `capture()` draws a frame and gives it as a PNG file. Standard reads the frame back from a GPU texture. Basic encodes the pixels from the CPU renderer.
 
 Each hook runs in the event loop of the page (`GameControl::run_test_hook`), so each hook gives a promise.
@@ -223,7 +223,7 @@ Each hook runs in the event loop of the page (`GameControl::run_test_hook`), so 
 * `phi_web_bg.wasm` and `phi_web.js`: the Standard engine (WebGL2) and its bindings.
 * `full/phi_web_bg.wasm` and `full/phi_web.js`: the Full engine (WebGPU) and its bindings.
 * `basic/phi_web_bg.wasm` and `basic/phi_web.js`: the Basic engine (2D canvas) and its bindings.
-* `game/phi.toml`, `game/scenes/*.scn` and the font files in the `[ui]` table: the project files, read by `ProjectSources` as the desktop reads them. The web start cannot give the fonts to the engine yet.
+* `game/phi.toml`, the scene files under `game/scenes/`, the prefab files under `game/prefabs/`, and the font files in the `[ui]` table: the project files, read by `ProjectSources` as the desktop reads them. The web start cannot give the fonts to the engine yet.
 * `game/fonts/OFL.txt`: `BUNDLED_FONT_LICENSE` of `phi_ui`, because the engine file has the bundled fonts.
 * `game/scripts.js`: the minified Bun bundle, with the same options as the desktop. The command loads it in QuickJS first, so a `phi-engine` package of another script protocol stops the build.
 * `game/shim.js`: `COMMONJS_SHIM`, the same CommonJS globals that QuickJS gets.
