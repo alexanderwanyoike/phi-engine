@@ -135,12 +135,25 @@ struct BrowserLock {
 impl BrowserLock {
     fn has_activation(&self) -> bool {
         self.state.get().activated
-            && self.document.has_focus().unwrap_or(false)
-            && !self.document.hidden()
-            && self
-                .document
-                .default_view()
-                .is_some_and(|window| window.navigator().user_activation().is_active())
+            && self.has_focus()
+            && self.document.default_view().is_some_and(|window| {
+                let activation = window.navigator().user_activation();
+                let value: &JsValue = activation.as_ref();
+                !value.is_undefined() && !value.is_null() && activation.is_active()
+            })
+    }
+
+    fn has_focus(&self) -> bool {
+        if self.document.hidden() {
+            return false;
+        }
+        match self.document.has_focus() {
+            Ok(focused) => focused,
+            Err(error) => {
+                tracing::warn!(?error, "Cannot read the document focus");
+                false
+            }
+        }
     }
 
     fn owns_lock(&self) -> bool {

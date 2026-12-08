@@ -335,6 +335,14 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                         event.repeat,
                         is_synthetic,
                     );
+                    #[cfg(target_arch = "wasm32")]
+                    if pressed
+                        && !event.repeat
+                        && !is_synthetic
+                        && code != winit::keyboard::KeyCode::Escape
+                    {
+                        self.hold_back_pending_web_input();
+                    }
                     #[cfg(not(target_arch = "wasm32"))]
                     if pressed
                         && !event.repeat
@@ -357,6 +365,10 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     (mapped, self.app.world.get_resource_mut::<InputState>())
                 {
                     input.set_mouse_button(btn, pressed);
+                }
+                #[cfg(target_arch = "wasm32")]
+                if pressed {
+                    self.hold_back_pending_web_input();
                 }
                 #[cfg(not(target_arch = "wasm32"))]
                 if pressed {
@@ -750,6 +762,14 @@ impl<L: HostListener> WindowedHost<L> {
     fn sync_web_cursor(&mut self) {
         if let (Some(pointer_lock), Some(window)) = (&mut self.pointer_lock, &self.window) {
             pointer_lock.sync(self.app.world.resource_or_default::<Cursor>(), window);
+        }
+    }
+
+    fn hold_back_pending_web_input(&mut self) {
+        if self.app.world.resource_or_default::<Cursor>().state() == CursorState::Pending {
+            if let Some(input) = self.app.world.get_resource_mut::<InputState>() {
+                input.hold_back_next_frame();
+            }
         }
     }
 
