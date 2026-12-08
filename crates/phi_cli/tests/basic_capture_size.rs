@@ -8,6 +8,11 @@ use phi_rpc::{ProjectFolder, RpcDispatcher};
 use serde_json::json;
 
 fn make_project(project: &Path) {
+    match fs::remove_dir_all(project) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => panic!("cannot clear {}: {error}", project.display()),
+    }
     fs::create_dir_all(project.join("scenes")).unwrap();
     fs::create_dir_all(project.join("scripts")).unwrap();
     fs::write(
