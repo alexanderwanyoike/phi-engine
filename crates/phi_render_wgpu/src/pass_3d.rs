@@ -18,7 +18,11 @@ use phi_render::LightList;
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const MAX_INSTANCES_3D: usize = 4_096;
 
-pub(crate) type MeshDrawRange = (MeshShape3D, std::ops::Range<u32>);
+pub(crate) struct MeshDrawRange {
+    shape: MeshShape3D,
+    instances: std::ops::Range<u32>,
+    casters: Vec<std::ops::Range<u32>>,
+}
 
 // The shader reads the light indices of a mesh from one vec4<u32>, and its light loop stops
 // at 16.
@@ -394,10 +398,10 @@ impl Pass3D {
         queue.write_buffer(&self.scene_buf, 0, bytemuck::bytes_of(&uniform));
 
         // Batch 3D mesh instances by primitive shape
-        let mut grouped: HashMap<MeshShape3D, Vec<MeshInstance3D>> = HashMap::new();
+        let mut grouped: HashMap<MeshShape3D, Vec<(MeshInstance3D, bool)>> = HashMap::new();
         let light_lists = LightList::for_frame(frame);
         for (mesh, light_list) in frame.meshes.iter().zip(&light_lists) {
-            grouped.entry(mesh.shape).or_default().push(MeshInstance3D {
+            let instance = MeshInstance3D {
                 model: mesh.transform.to_cols_array_2d(),
                 albedo: mesh.material.albedo.to_array(),
                 emissive_str: [
@@ -406,25 +410,47 @@ impl Pass3D {
                     mesh.material.emissive.b,
                     mesh.material.emissive_strength,
                 ],
-                pbr_params: [mesh.material.metallic, mesh.material.roughness, 0.0, 0.0],
+                pbr_params: [
+                    mesh.material.metallic,
+                    mesh.material.roughness,
+                    f32::from(u8::from(mesh.not_shadow_receiver)),
+                    0.0,
+                ],
                 light_indices: packed_light_indices(light_list),
                 light_count: light_list.indices().len() as u32,
-            });
+            };
+            grouped
+                .entry(mesh.shape)
+                .or_default()
+                .push((instance, !mesh.not_shadow_caster));
         }
 
         let mut flat_instances = Vec::new();
         let mut draw_ranges = Vec::new();
         for (shape, list) in grouped {
             let start = flat_instances.len() as u32;
-            for inst in list {
+            let mut casters: Vec<std::ops::Range<u32>> = Vec::new();
+            for (inst, casts_shadows) in list {
                 if flat_instances.len() >= MAX_INSTANCES_3D {
                     break;
+                }
+                let index = flat_instances.len() as u32;
+                if casts_shadows {
+                    if let Some(range) = casters.last_mut().filter(|range| range.end == index) {
+                        range.end += 1;
+                    } else {
+                        casters.push(index..index + 1);
+                    }
                 }
                 flat_instances.push(inst);
             }
             let end = flat_instances.len() as u32;
             if end > start {
-                draw_ranges.push((shape, start..end));
+                draw_ranges.push(MeshDrawRange {
+                    shape,
+                    instances: start..end,
+                    casters,
+                });
             }
         }
 
@@ -456,7 +482,7 @@ impl Pass3D {
             rpass.set_bind_group(1, bg, &[]);
         }
         rpass.set_bind_group(2, &self.shadows.sample_group, &[]);
-        self.draw_meshes(rpass, draw_ranges);
+        self.draw_meshes(rpass, draw_ranges, false);
     }
 
     pub(crate) fn draw_shadow(
@@ -465,17 +491,29 @@ impl Pass3D {
         draw_ranges: &[MeshDrawRange],
     ) {
         if let Some(mut pass) = self.shadows.begin(encoder) {
-            self.draw_meshes(&mut pass, draw_ranges);
+            self.draw_meshes(&mut pass, draw_ranges, true);
         }
     }
 
-    fn draw_meshes(&self, rpass: &mut wgpu::RenderPass<'_>, draw_ranges: &[MeshDrawRange]) {
+    fn draw_meshes(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        draw_ranges: &[MeshDrawRange],
+        shadows_only: bool,
+    ) {
         rpass.set_vertex_buffer(1, self.instance_buf.slice(..));
-        for (shape, range) in draw_ranges {
-            if let Some(gpu_mesh) = self.meshes.get(shape) {
+        for draw in draw_ranges {
+            if let Some(gpu_mesh) = self.meshes.get(&draw.shape) {
+                let ranges: &[_] = if shadows_only {
+                    &draw.casters
+                } else {
+                    std::slice::from_ref(&draw.instances)
+                };
                 rpass.set_vertex_buffer(0, gpu_mesh.vb.slice(..));
                 rpass.set_index_buffer(gpu_mesh.ib.slice(..), wgpu::IndexFormat::Uint16);
-                rpass.draw_indexed(0..gpu_mesh.index_count, 0, range.clone());
+                for range in ranges {
+                    rpass.draw_indexed(0..gpu_mesh.index_count, 0, range.clone());
+                }
             }
         }
     }

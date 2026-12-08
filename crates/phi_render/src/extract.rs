@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use phi_core::{Time, Transform2D, Transform3D, Vec3, World};
 use phi_scene::{
-    Camera2D, Camera3D, DirectionalLight, Environment, Mesh3D, PointLight, PostProcessSettings,
-    SpotLight, Sprite2D,
+    Camera2D, Camera3D, DirectionalLight, Environment, Mesh3D, NotShadowCaster, NotShadowReceiver,
+    PointLight, PostProcessSettings, SpotLight, Sprite2D,
 };
 use phi_ui::{UiDrawList, UiFonts, UiLayout, UiViewport};
 
@@ -106,6 +106,8 @@ fn meshes(world: &World) -> Vec<MeshInstanceDesc> {
                 shape: mesh.shape,
                 transform: transform.matrix(),
                 material: mesh.material,
+                not_shadow_caster: world.get_component::<NotShadowCaster>(entity).is_some(),
+                not_shadow_receiver: world.get_component::<NotShadowReceiver>(entity).is_some(),
             })
         })
         .collect()

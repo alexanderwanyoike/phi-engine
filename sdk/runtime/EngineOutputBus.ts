@@ -1,4 +1,5 @@
 import type { SoundName } from '../audio/SoundName';
+import type { ShadowMarkerPatch } from '../scene/ShadowMarkerPatch';
 
 export interface EngineOutputBus {
   playSound(sound: SoundName): void;
@@ -13,5 +14,6 @@ export interface EngineOutputBus {
   setTextScale(scale: number): void;
   quit(): void;
   changeScene(path: string): void;
+  setShadowMarkers(id: number, patch: ShadowMarkerPatch): void;
   log(message: string): void;
 }

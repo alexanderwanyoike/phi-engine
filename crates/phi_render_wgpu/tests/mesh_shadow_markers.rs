@@ -40,8 +40,10 @@ fn frame(skip_casting: bool, skip_receiving: bool) -> FrameDesc {
 
 fn changed_area(before: &[u8], after: &[u8]) -> usize {
     before
-        .chunks_exact(4)
-        .zip(after.chunks_exact(4))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(after.as_chunks::<4>().0)
         .filter(|(before, after)| before[0].abs_diff(after[0]) > 18)
         .count()
 }
