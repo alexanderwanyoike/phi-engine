@@ -91,9 +91,9 @@ export class Collider2D {
     if (init?.shape) this.shape = init.shape;
     if (init?.offset) this.offset = init.offset;
     this.sensor = init?.sensor ?? false;
-    this.friction = init?.friction ?? 0.5;
-    this.restitution = init?.restitution ?? 0;
-    this.density = init?.density ?? 1;
+    this.friction = init?.friction ?? this.#friction;
+    this.restitution = init?.restitution ?? this.#restitution;
+    this.density = init?.density ?? this.#density;
     this.layers = [...(init?.layers ?? [])];
     this.mask = init?.mask == null ? null : [...init.mask];
     this.contactEvents = init?.contactEvents ?? false;
