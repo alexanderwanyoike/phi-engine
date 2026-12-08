@@ -290,6 +290,9 @@ pub enum RuntimeCommand {
     Log {
         message: String,
     },
+    LifecycleError {
+        message: String,
+    },
 }
 
 /// Gives each new entity an ID in tree order. Returns the data of IDs after `last_accepted_id`.
@@ -637,6 +640,9 @@ pub fn apply_runtime_commands(
             }
             RuntimeCommand::Log { message } => {
                 tracing::info!(target: "phi_script", "{message}");
+            }
+            RuntimeCommand::LifecycleError { message } => {
+                errors.push(CommandError::Lifecycle(message));
             }
         }
     }

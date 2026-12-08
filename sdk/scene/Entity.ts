@@ -254,17 +254,23 @@ export class Entity {
   /**
    * Marks the entity as removed, runs the onDestroy() hook of each component and removes its
    * interface elements. An error in one component does not stop the other components, and
-   * the first error is thrown after all of them.
+   * the runtime reports each error after cleanup.
    * @internal
    */
-  markDestroyed(): void {
+  markDestroyed(): string[] {
     this.alive = false;
-    const errors: unknown[] = [];
+    const errors: string[] = [];
     for (const comp of this.components) {
       try {
         comp.onDestroy?.();
       } catch (error) {
-        errors.push(error);
+        let message: string;
+        try {
+          message = String(error);
+        } catch {
+          message = 'The thrown value cannot be converted to text.';
+        }
+        errors.push(`onDestroy() in ${comp.constructor.name}: ${message}`);
       }
       comp.removeUi();
     }
@@ -272,7 +278,7 @@ export class Entity {
     for (const child of this.childEntities) {
       child[setEntityParent](null);
     }
-    if (errors.length > 0) throw errors[0];
+    return errors;
   }
 
   /** @internal */

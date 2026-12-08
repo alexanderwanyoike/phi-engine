@@ -696,7 +696,11 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     const errors: unknown[] = [];
     for (const entity of destructionOrder) {
       try {
-        if (entity.isAlive) entity.markDestroyed();
+        if (entity.isAlive) {
+          for (const message of entity.markDestroyed()) {
+            this.pendingCommands.push({ op: 'lifecycle_error', message });
+          }
+        }
       } catch (error) {
         errors.push(error);
       } finally {

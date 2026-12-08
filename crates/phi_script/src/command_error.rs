@@ -4,9 +4,11 @@ use thiserror::Error;
 use crate::script_rotation::RotationError;
 use crate::ui_command_error::UiCommandError;
 
-/// A command of the scripts that Rust refuses. The other commands of the step still apply.
+/// An error reported from a script command. The other commands of the step still apply.
 #[derive(Debug, Error)]
 pub enum CommandError {
+    #[error("{0}")]
+    Lifecycle(String),
     #[error(transparent)]
     Ui(#[from] UiCommandError),
     #[error(transparent)]
