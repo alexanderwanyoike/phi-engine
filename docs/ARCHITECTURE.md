@@ -86,7 +86,7 @@ The store exposes the default model at the file path. Explicit scene labels use 
 The loader reads external buffers and images as dependencies. It decodes embedded buffer data URIs without a file read.
 Mesh indices are 32-bit. The loader calculates flat normals when normals are absent.
 Only triangle lists load. Skins, animations, morph targets, cameras and unsupported optional extensions give warnings. Unsupported required extensions prevent the load.
-The loader keeps the glTF axes (+Y up, +Z front). Materials and rendering of loaded meshes follow in later cards.
+The loader keeps the glTF axes (+Y up, +Z front). Turn a model 180 degrees about Y to face -Z, the forward direction of `Quaternion.lookRotation()`. Materials and rendering of loaded meshes follow in later cards.
 
 ## Scene Commands (`phi_scene`)
 
