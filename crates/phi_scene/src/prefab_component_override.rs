@@ -93,10 +93,7 @@ fn with_properties<T: Serialize + DeserializeOwned>(
     };
     for (name, value) in props {
         if let Some(field) = fields.get_mut(name) {
-            if !(allow_omitted_fields
-                && value.is_null()
-                && matches!(name.as_str(), "image" | "region"))
-            {
+            if !(allow_omitted_fields && value.is_null()) {
                 validate_property(field, value, name)?;
             }
             *field = value.clone();
