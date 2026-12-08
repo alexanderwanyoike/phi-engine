@@ -220,3 +220,47 @@ fn prepared_images_cannot_be_loaded_into_an_unprepared_world() {
     let _ = prepared.load(&mut target.world);
     assert_eq!(target.world.entities(), [old]);
 }
+
+#[test]
+fn invalid_image_fields_report_the_scene_path() {
+    let mut empty = sprite(PATH, 0, "quad");
+    let mut no_image = sprite(PATH, 1, "quad");
+    no_image.as_object_mut().unwrap().remove("image");
+    let invalid = [(&mut empty, "positive"), (&mut no_image, "needs an image")];
+    for (sprite, expected) in invalid {
+        let error = serde_json::from_value::<SceneDocument>(json!({
+            "version": 8, "entities": [{"sprite2d": sprite}]
+        }))
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.contains("entities[0].sprite2d") && error.contains(expected),
+            "{error}"
+        );
+    }
+    for path in ["assets/models/test.gltf", "assets/images/sheet.png#label"] {
+        let error = serde_json::from_value::<SceneDocument>(json!({
+            "version": 8, "entities": [{"sprite2d": sprite(path, 1, "quad")}]
+        }))
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.contains("entities[0].sprite2d.image") && error.contains(path),
+            "{error}"
+        );
+    }
+}
+
+#[test]
+fn an_image_not_prepared_for_placement_leaves_the_current_scene() {
+    let mut app = App::new();
+    let old = app.world.spawn();
+    let error = load_scene_into_world(&mut app.world, &scene(sprite(PATH, 1, "quad")))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("entities[0].sprite2d") && error.contains("not ready"),
+        "{error}"
+    );
+    assert_eq!(app.world.entities(), [old]);
+}
