@@ -3,7 +3,7 @@ use std::path::Path;
 
 use phi_core::{App, Entity, Name, Transform3D, Vec3};
 use phi_engine::LoadedProject;
-use phi_scene::Collider3D;
+use phi_scene::{Body, BodyKind, Collider3D, PrefabInstance};
 use phi_script::{ScriptRuntime, ScriptSource};
 use serde_json::{json, Value};
 
@@ -43,12 +43,16 @@ fn app(sensor_kind: &str, players: &[(&str, &str)]) -> App {
 }
 
 fn build_app(scene: Value) -> App {
+    build_app_with_prefabs(scene, BTreeMap::new())
+}
+
+fn build_app_with_prefabs(scene: Value, prefabs: BTreeMap<String, String>) -> App {
     let script = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/physics_trigger_events/index.ts");
     LoadedProject::from_sources(
         "[project]\nname='Trigger events'\n[physics]\nlayers=['sensor','player','ghost']\n",
         BTreeMap::from([("scenes/main.scn".to_owned(), scene.to_string())]),
-        BTreeMap::new(),
+        prefabs,
         BTreeMap::new(),
         ScriptSource::Watched(script),
     )
@@ -230,4 +234,43 @@ fn a_script_layer_edit_reports_the_invalid_name_before_sending_the_collider() {
         .get_component::<Collider3D>(entity(&app, "Sensor"))
         .unwrap();
     assert_eq!(collider.layers, ["sensor"]);
+}
+
+#[test]
+fn a_placed_prefab_keeps_its_body_and_sensor_and_sends_trigger_events() {
+    let mut document = scene("static", &[("Player", "player")]);
+    let root = document["entities"][0].take();
+    document["entities"][0] = json!({"prefab":"prefabs/sensor.pfb"});
+    document["version"] = json!(8);
+    let mut app = build_app_with_prefabs(
+        document,
+        BTreeMap::from([(
+            "prefabs/sensor.pfb".to_owned(),
+            json!({"version":5,"root":root}).to_string(),
+        )]),
+    );
+    let sensor = entity(&app, "Sensor");
+    assert_eq!(
+        app.world.get_component::<Body>(sensor).unwrap().kind,
+        BodyKind::Static
+    );
+    let collider = app.world.get_component::<Collider3D>(sensor).unwrap();
+    assert!(collider.sensor);
+    assert_eq!(collider.layers, ["sensor"]);
+    assert_eq!(
+        app.world
+            .get_component::<PrefabInstance>(sensor)
+            .unwrap()
+            .path,
+        "prefabs/sensor.pfb"
+    );
+
+    step(&mut app);
+    assert_eq!(witness(&app), Vec3::ZERO);
+    set_x(&mut app, "Player", 0.0);
+    step(&mut app);
+    assert_eq!(witness(&app), Vec3::new(12.0, 0.0, 1.0));
+    set_x(&mut app, "Player", 5.0);
+    step(&mut app);
+    assert_eq!(witness(&app), Vec3::new(12.0, 12.0, 2.0));
 }
