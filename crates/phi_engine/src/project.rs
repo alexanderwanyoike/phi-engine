@@ -203,18 +203,16 @@ impl LoadedProject {
 
     #[cfg(not(target_arch = "wasm32"))]
     fn check_asset_files(&self, project_dir: &Path) -> Result<(), ProjectError> {
+        use crate::asset_files_check::check_paths;
+
         for (scene_path, scene) in &self.scenes {
-            for path in scene
+            let paths = scene
                 .asset_paths(&self.prefabs)
-                .map_err(|error| prefab_error(scene_path, error))?
-            {
-                if !project_dir.join(path.file().as_path()).is_file() {
-                    return Err(ProjectError::MissingAsset {
-                        scene: scene_path.clone(),
-                        path: path.to_string(),
-                    });
-                }
-            }
+                .map_err(|error| prefab_error(scene_path, error))?;
+            check_paths(project_dir, scene_path, paths)?;
+        }
+        for (path, prefab) in self.prefabs.iter() {
+            check_paths(project_dir, path, prefab.asset_paths())?;
         }
         Ok(())
     }

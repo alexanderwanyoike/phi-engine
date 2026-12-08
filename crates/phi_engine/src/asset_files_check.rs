@@ -1,7 +1,33 @@
+use std::path::Path;
+
+use phi_asset::AssetPath;
+
+use crate::ProjectError;
+
+pub(crate) fn check_paths(
+    root: &Path,
+    document: &str,
+    paths: impl IntoIterator<Item = AssetPath>,
+) -> Result<(), ProjectError> {
+    for path in paths {
+        let file = root.join(path.file().as_path());
+        match std::fs::metadata(&file) {
+            Ok(metadata) if metadata.is_file() => continue,
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(source) => return Err(ProjectError::Io { path: file, source }),
+        }
+        return Err(ProjectError::MissingAsset {
+            scene: document.to_owned(),
+            path: path.to_string(),
+        });
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use phi_asset::AssetPath;
 
     #[test]
     fn metadata_failure_is_not_a_missing_asset() {
