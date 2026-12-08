@@ -24,9 +24,8 @@ export interface ComponentSpec<T extends Component = Component> {
  * Base class for all gameplay behaviors attached to an `Entity`
  * (analogous to Unity's `MonoBehaviour` or Godot's node script).
  *
- * Lifecycle methods. Usually `onStart()` runs first. A component can get an update before
- * `onStart()` if another `onStart()` adds its entity, or if a script uses `addComponent()`
- * on an existing entity.
+ * Lifecycle methods. Phi calls `onStart()` before the first fixed or frame update of a
+ * component. A component added after the start pass begins waits until the next phase.
  * 1. `onStart()`: called once when the component enters the scene.
  * 2. `onFixedUpdate(dt)`: called 60 times for each second of game time.
  * 3. `onUpdate(dt)`: called once per rendered frame. While the game is paused, only on the
