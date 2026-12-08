@@ -1,6 +1,7 @@
 use phi_core::{App, Plugin, Stage, World};
 use phi_scene::DebugLineSource;
 
+use crate::body_3d::KinematicSync;
 use crate::collider_debug_3d::collect;
 use crate::physics_world_3d::PhysicsWorld3D;
 use crate::PhysicsSettings;
@@ -19,7 +20,9 @@ impl Plugin for Physics3DPlugin {
         app.insert_resource(PhysicsWorld3D::default())
             .insert_resource(DebugLineSource(collect))
             .add_system(Stage::FixedUpdate, |world| {
-                with_physics_world(world, |physics, world| physics.sync(world));
+                with_physics_world(world, |physics, world| {
+                    physics.sync(world, KinematicSync::Teleport)
+                });
             })
             .add_system(Stage::FixedPostUpdate, |world| {
                 with_physics_world(world, PhysicsWorld3D::step);

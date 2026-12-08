@@ -5,7 +5,7 @@ use phi_scene::SceneRevision;
 use rapier3d::dynamics::RigidBody;
 use rapier3d::pipeline::PhysicsWorld;
 
-use crate::body_3d::{Body3D, BodyInput};
+use crate::body_3d::{Body3D, BodyInput, KinematicSync};
 use crate::{rapier_math, PhysicsSettings};
 
 #[derive(Default)]
@@ -16,7 +16,7 @@ pub(crate) struct PhysicsWorld3D {
 }
 
 impl PhysicsWorld3D {
-    pub fn sync(&mut self, world: &World) {
+    pub fn sync(&mut self, world: &World, motion: KinematicSync) {
         self.reset_on_scene_load(world);
         self.bodies.retain(|_, body| {
             if BodyInput::read(world, body.entity).is_some() {
@@ -33,7 +33,9 @@ impl PhysicsWorld3D {
                 continue;
             };
             match self.bodies.entry(entity.index) {
-                Entry::Occupied(mut entry) => entry.get_mut().sync(&input, &mut self.rapier),
+                Entry::Occupied(mut entry) => {
+                    entry.get_mut().sync(&input, &mut self.rapier, motion)
+                }
                 Entry::Vacant(entry) => {
                     entry.insert(Body3D::insert(entity, &input, &mut self.rapier));
                 }
@@ -42,7 +44,7 @@ impl PhysicsWorld3D {
     }
 
     pub fn step(&mut self, world: &mut World) {
-        self.sync(world);
+        self.sync(world, KinematicSync::Move);
         if self.bodies.is_empty() {
             return;
         }
