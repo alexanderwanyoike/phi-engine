@@ -217,7 +217,7 @@ fn prepared_images_cannot_be_loaded_into_an_unprepared_world() {
     let prepared = doc.prepare(&mut origin.world).unwrap();
     let mut target = App::new();
     let old = target.world.spawn();
-    let _ = prepared.load(&mut target.world);
+    assert!(prepared.load(&mut target.world).is_err());
     assert_eq!(target.world.entities(), [old]);
 }
 
