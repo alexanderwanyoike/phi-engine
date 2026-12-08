@@ -87,6 +87,8 @@ class GroundProbe extends Component {
 
 A ray gives a hit or `null`. Use the optional mask, exclusion list and sensor flag to select colliders.
 
+Collider shapes and offsets are read-only. Set a new value to change the shape or offset. The setter checks the new value at once.
+
 ## Interface elements
 
 Make a HUD or a menu from the elements in `phi-engine/ui`. Add a layer with `this.ui.add()`. Phi sends a property to the engine only when its value changes. Lengths are in UI units. A UI unit is one pixel on a 1920 by 1080 screen.

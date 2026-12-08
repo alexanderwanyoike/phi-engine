@@ -1,7 +1,7 @@
 import type { Vector2 } from '../math/Vector2';
 
 export type ColliderShape2D =
-  | { kind: 'rectangle'; halfExtents: Vector2 }
-  | { kind: 'circle'; radius: number }
-  | { kind: 'capsule'; radius: number; height: number }
-  | { kind: 'polygon'; points: Vector2[] };
+  | { readonly kind: 'rectangle'; readonly halfExtents: Readonly<Vector2> }
+  | { readonly kind: 'circle'; readonly radius: number }
+  | { readonly kind: 'capsule'; readonly radius: number; readonly height: number }
+  | { readonly kind: 'polygon'; readonly points: readonly Readonly<Vector2>[] };

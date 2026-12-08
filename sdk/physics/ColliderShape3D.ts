@@ -1,7 +1,7 @@
 import type { Vector3 } from '../math/Vector3';
 
 export type ColliderShape3D =
-  | { kind: 'box'; halfExtents: Vector3 }
-  | { kind: 'sphere'; radius: number }
-  | { kind: 'capsule'; radius: number; height: number }
-  | { kind: 'cylinder'; radius: number; height: number };
+  | { readonly kind: 'box'; readonly halfExtents: Readonly<Vector3> }
+  | { readonly kind: 'sphere'; readonly radius: number }
+  | { readonly kind: 'capsule'; readonly radius: number; readonly height: number }
+  | { readonly kind: 'cylinder'; readonly radius: number; readonly height: number };

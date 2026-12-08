@@ -13,7 +13,7 @@ function checkCapsule(radius: number, height: number, field: string): void {
   }
 }
 
-function checkPolygon(points: readonly Vector2[], field: string): void {
+function checkPolygon(points: readonly Readonly<Vector2>[], field: string): void {
   points.forEach((point, index) => physicsVector2(point, `${field}.points[${index}]`, 'finite'));
   const vertices = points.map(({ x, y }) => [Math.fround(x), Math.fround(y)] as const);
   let left = false;

@@ -104,7 +104,7 @@ Before a script phase, the session syncs the physics world with the scene. It ta
 
 The typed `PhysicsWorld3D::intersect_ray` method uses Rapier's query pipeline. The query BVH uses current collider bounds and does not change the simulation's collision pairs. The first query in a phase builds this BVH from the collider handles. The next queries in that phase use the same BVH. The script bridge maps its entity IDs to world IDs and back.
 
-A direct change to a body transform sets its pose and clears its velocity.
+A direct edit to a body sets its pose and clears its velocity. A script that moves a kinematic body in the fixed step sets its next Rapier pose. Rapier gives that body a velocity for the step.
 A scene load clears the body poses and pending impulses and changes the scene revision. Physics starts a new Rapier world when the revision changes.
 
 ```toml

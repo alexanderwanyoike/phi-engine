@@ -39,11 +39,15 @@ export class EntityChanger extends Component {
       collider3d: { shape: sphere },
     });
     const other = this.scene.spawn({ collider3d: { shape: sphere } }).get(Collider3D);
-    if (other?.shape.kind === "sphere") other.shape.radius = 3;
+    if (other?.shape.kind === "sphere") other.shape = { kind: "sphere", radius: 3 };
     if (sphere.radius !== 2) throw new Error("The collider must own its shape.");
     const polygon = { kind: "polygon" as const, points: [new Vector2(), new Vector2(1, 0), new Vector2(0, 1)] };
     const polygonCollider = this.scene.spawn({ collider2d: { shape: polygon } }).get(Collider2D);
-    if (polygonCollider?.shape.kind === "polygon") polygonCollider.shape.points[1].x = 3;
+    if (polygonCollider?.shape.kind === "polygon") {
+      const points = polygonCollider.shape.points.map((point) => point.clone());
+      points[1].x = 3;
+      polygonCollider.shape = { kind: "polygon", points };
+    }
     if (polygon.points[1].x !== 1) throw new Error("The collider must own its shape points.");
     this.scene.spawn({
       name: "Spawned2D",
@@ -86,20 +90,32 @@ export class EntityChanger extends Component {
       ...fieldChanges(body, ["linearDamping", "angularDamping", "gravityScale"]),
       () => { body.ccd = true; },
       () => { body.lockRotation = true; },
-      ...fieldChanges(collider3d.offset, ["x", "y", "z"]),
+      ...(["x", "y", "z"] as const).map((axis) => () => {
+        const offset = collider3d.offset.clone();
+        offset[axis] = 0.375;
+        collider3d.offset = offset;
+      }),
       ...fieldChanges(collider3d, ["friction", "restitution", "density"]),
       () => { collider3d.sensor = true; },
       () => { collider3d.contactEvents = true; },
       () => { collider3d.shape = { kind: "sphere", radius: 1 }; },
-      () => { if (collider3d.shape.kind === "sphere") collider3d.shape.radius = 2; },
+      () => { if (collider3d.shape.kind === "sphere") collider3d.shape = { kind: "sphere", radius: 2 }; },
       () => { collider3d.layers = ["default"]; },
       () => { collider3d.mask = []; },
-      ...fieldChanges(collider2d.offset, ["x", "y"]),
+      ...(["x", "y"] as const).map((axis) => () => {
+        const offset = collider2d.offset.clone();
+        offset[axis] = 0.375;
+        collider2d.offset = offset;
+      }),
       ...fieldChanges(collider2d, ["friction", "restitution", "density"]),
       () => { collider2d.sensor = true; },
       () => { collider2d.contactEvents = true; },
       () => { collider2d.shape = { kind: "polygon", points: [new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1)] }; },
-      () => { if (collider2d.shape.kind === "polygon") collider2d.shape.points[1].x = 2; },
+      () => { if (collider2d.shape.kind === "polygon") {
+        const points = collider2d.shape.points.map((point) => point.clone());
+        points[1].x = 2;
+        collider2d.shape = { kind: "polygon", points };
+      } },
       () => { collider2d.layers = ["default"]; },
       () => { collider2d.mask = []; },
       ...fieldChanges(character2d, ["floorMaxAngle", "floorSnapLength", "safeMargin", "maxStepHeight", "minStepWidth"]),
