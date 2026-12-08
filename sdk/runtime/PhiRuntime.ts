@@ -878,14 +878,18 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
       }
     }
 
-    // 1. Run onStart() for all newly attached components
-    for (const ent of Array.from(this.entities.values())) {
-      if (ent.isAlive) {
-        for (const comp of ent.components) {
-          if (!this.startedComponents.has(comp)) {
-            this.startedComponents.add(comp);
-            comp.onStart?.();
-          }
+    // Both hook passes use one snapshot. A component attached during a hook waits for the
+    // next phase, regardless of the order of entities or components.
+    const active = Array.from(this.entities.values(), (entity) => ({
+      entity,
+      components: [...entity.components],
+    }));
+    for (const { entity, components } of active) {
+      for (const comp of components) {
+        if (!entity.isAlive) break;
+        if (!this.startedComponents.has(comp)) {
+          this.startedComponents.add(comp);
+          comp.onStart?.();
         }
       }
     }
@@ -893,10 +897,9 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     // The callbacks of the interface run also while the game is paused, as a pause menu needs.
     interfaceBridge.dispatch(payload.ui_events);
 
-    // 2. Execute phase lifecycle hook on all active components
-    for (const ent of Array.from(this.entities.values())) {
-      for (const comp of ent.components) {
-        if (!ent.isAlive) break;
+    for (const { entity, components } of active) {
+      for (const comp of components) {
+        if (!entity.isAlive) break;
         if (payload.phase === 'fixed_update') {
           comp.onFixedUpdate?.(payload.fixed_dt);
         } else if (!Game.paused || (comp.constructor as typeof Component).runsWhenPaused) {
