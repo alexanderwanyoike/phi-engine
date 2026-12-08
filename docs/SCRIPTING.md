@@ -87,7 +87,7 @@ export class PointerReader extends Component {
 
 Use `Input.setCursor(mode)` to set the cursor that the game needs. Use one of `Cursor.Free`, `Cursor.Hidden` or `Cursor.Locked`. `Cursor.Pending` is a state, not a mode.
 
-`Input.cursor()` gives the current state. A mode request changes the state on the next script step. By default, a visible modal menu frees a locked cursor. When the menu closes, the game gets its requested lock again. The cursor mode does not change. To keep the lock in a menu, pass `{ freeInMenus: false }` to `Input.setCursor()`.
+`Input.cursor()` gives the current state. A mode request changes the state on the next script step. By default, a visible modal menu frees a locked cursor. When the menu closes, Phi requests the lock again. The state can be Pending until the host confirms the lock. The cursor mode does not change. To keep the lock in a menu, pass `{ freeInMenus: false }` to `Input.setCursor()`.
 
 ```ts
 import { Cursor, Input } from "phi-engine/input";
