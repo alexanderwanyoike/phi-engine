@@ -3,6 +3,7 @@ import type { RayHit } from '../physics/RayHit';
 import type { RayOptions } from '../physics/RayOptions';
 import type { Entity } from '../scene/Entity';
 import { physicsNumber, physicsVector3 } from '../physics/PhysicsValidation';
+import { callPhysics } from './callPhysics';
 
 interface WireRayHit {
   entity: number;
@@ -10,10 +11,6 @@ interface WireRayHit {
   normal: [number, number, number];
   distance: number;
 }
-
-type WireResponse = { Ok: WireRayHit | null } | { Err: string };
-
-type PhysicsGlobal = typeof globalThis & { __phiPhysics?: (request: string) => string };
 
 export function intersectRay(
   from: Vector3,
@@ -30,24 +27,16 @@ export function intersectRay(
       'Physics.intersectRay needs a nonzero direction, such as (1, 0, 0). It got (0, 0, 0).',
     );
   }
-  const query = (globalThis as PhysicsGlobal).__phiPhysics;
-  if (!query) throw new Error('Physics.intersectRay needs an active physics script phase.');
-  const result = JSON.parse(
-    query(
-      JSON.stringify({
-        op: 'intersect_ray',
-        dimension: 3,
-        from: from.toArray(),
-        direction: direction.toArray(),
-        max_distance: maxDistance,
-        mask: options.mask,
-        exclude: options.exclude?.map((entity) => entity.id),
-        include_sensors: options.includeSensors,
-      }),
-    ),
-  ) as WireResponse;
-  if ('Err' in result) throw new Error(result.Err);
-  const hit = result.Ok;
+  const hit = callPhysics<WireRayHit | null>('Physics.intersectRay', {
+    op: 'intersect_ray',
+    dimension: 3,
+    from: from.toArray(),
+    direction: direction.toArray(),
+    max_distance: maxDistance,
+    mask: options.mask,
+    exclude: options.exclude?.map((entity) => entity.id),
+    include_sensors: options.includeSensors,
+  });
   if (!hit) return null;
   const entity = findEntity(hit.entity);
   if (!entity) throw new Error(`Physics.intersectRay hit unknown script entity ${hit.entity}.`);
