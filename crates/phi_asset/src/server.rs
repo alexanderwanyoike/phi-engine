@@ -358,8 +358,8 @@ impl AssetServer {
                 tracing::warn!(path = %file, "{warning}");
             }
         }
-        for (path, data) in &parts {
-            if let Err(error) = self.ensure_entry(path, Some(data.as_ref().type_id())) {
+        for path in parts.keys() {
+            if let Err(error) = self.ensure_entry(path, None) {
                 let error = AssetError::InvalidOutput {
                     path: path.to_string(),
                     cause: error.to_string(),
@@ -385,6 +385,18 @@ impl AssetServer {
                     .entries
                     .get_mut(&path)
                     .expect("all output paths have an entry");
+                let kind = data.as_ref().type_id();
+                if entry.kind.is_some_and(|previous| previous != kind) {
+                    let error = AssetError::WrongType {
+                        path: path.to_string(),
+                    };
+                    tracing::error!(%path, %error);
+                    if entry.data.is_some() {
+                        entry.state = LoadState::Failed(error);
+                        continue;
+                    }
+                }
+                entry.kind = Some(kind);
                 let version = entry
                     .data
                     .as_ref()
