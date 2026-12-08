@@ -432,11 +432,11 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
         x: we.transform3d.x,
         y: we.transform3d.y,
         z: we.transform3d.z,
-        rotation: new Quaternion(...we.transform3d.rotation),
         scaleX: we.transform3d.scale_x,
         scaleY: we.transform3d.scale_y,
         scaleZ: we.transform3d.scale_z,
       });
+      entity.transform3d[physicsRotation](new Quaternion(...we.transform3d.rotation));
       entity.hasTransform3d = true;
     }
     if (we.mesh3d) {
