@@ -3,7 +3,7 @@ use std::collections::HashMap;
 
 use phi_core::{Entity, PauseReason, Time, World};
 use phi_input::InputState;
-use phi_scene::SceneDocument;
+use phi_scene::{CollisionLayerNames, SceneDocument};
 use phi_ui::{UiEvents, UiTree, UiViewport};
 
 use crate::bridge::{
