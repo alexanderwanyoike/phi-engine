@@ -9,6 +9,10 @@ mod gltf_loader;
 mod hierarchy;
 mod mesh;
 mod model;
+mod image_asset;
+mod image_loader;
+mod image_mips;
+mod image_sampler;
 mod scene_document;
 mod scene_file;
 mod scene_library;
@@ -37,6 +41,9 @@ pub use hierarchy::{
 };
 pub use mesh::Mesh;
 pub use model::{Model, ModelNode, ModelPrimitive};
+pub use image_asset::Image;
+pub use image_loader::ImageLoader;
+pub use image_sampler::{ImageSampler, ImageSampling, ImageWrap};
 pub use phi_asset::{ProjectPath, ProjectPathError};
 pub use scene_document::{export_scene, load_scene_into_world, SceneDocument};
 pub use scene_file::{check_scene_file, SceneFileError};
@@ -67,6 +74,7 @@ impl Plugin for ScenePlugin {
         app.world
             .resource_or_default::<phi_asset::AssetServer>()
             .add_loader(GltfLoader);
+        app.world.resource_or_default::<phi_asset::AssetServer>().add_loader(ImageLoader);
         app.insert_resource(Camera2D::default());
         app.insert_resource(Camera3D::default());
         app.insert_resource(DirectionalLight::default());

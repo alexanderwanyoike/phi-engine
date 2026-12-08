@@ -14,8 +14,8 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | `phi_asset`, `phi_input`, `phi_audio`, `phi_net` | `phi_core` |
 | `phi_scene` | `phi_core`, `phi_asset` |
 | `phi_ui` | `phi_core`, `phi_input` |
-| `phi_render` | `phi_core`, `phi_scene`, `phi_ui` |
-| `phi_render_wgpu` | `phi_render`, `phi_core`, `phi_scene`, `phi_ui` |
+| `phi_render` | `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
+| `phi_render_wgpu` | `phi_render`, `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
 | `phi_render_cpu` | `phi_render`, `phi_core`, `phi_scene`, `phi_ui` |
 | `phi_script` | `phi_core`, `phi_scene`, `phi_input`, `phi_ui`, `phi_audio` |
 | `phi_rpc` | `phi_core`, `phi_scene`, `phi_input`, `phi_ui`, `phi_render`, `phi_render_wgpu`, `phi_render_cpu` |
@@ -87,6 +87,8 @@ The loader reads external buffers and images as dependencies. It decodes embedde
 Mesh indices are 32-bit. The loader calculates flat normals when normals are absent.
 Only triangle lists load. Skins, animations, morph targets, cameras and unsupported optional extensions give warnings. Unsupported required extensions prevent the load.
 The loader keeps the glTF axes (+Y up, +Z front). Materials and rendering of loaded meshes follow in later cards.
+The scene plugin registers the PNG and JPEG loader. An image holds RGBA8 mip levels and sampler values. The extract step shares an `Arc<RenderAssets>` in `FrameDesc`. It replaces the view when an image version changes.
+
 
 ## Scene Commands (`phi_scene`)
 

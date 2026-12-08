@@ -1,3 +1,5 @@
+mod views;
+
 use std::any::TypeId;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{mpsc, Arc};

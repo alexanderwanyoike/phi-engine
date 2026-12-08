@@ -144,7 +144,7 @@ impl HeadlessRenderer {
     ) -> Result<Vec<u8>, RenderError> {
         self.status.check()?;
         self.pipeline
-            .render(&self.device, &self.queue, frame, fonts, &self.output_view);
+            .render(&self.device, &self.queue, frame, fonts, &self.output_view)?;
 
         let mut encoder = self
             .device
@@ -294,3 +294,7 @@ mod tests {
         }
     }
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "texture_store_tests.rs"]
+mod texture_store_tests;
