@@ -48,4 +48,3 @@ fn sprite_vertex(vidx: u32, inst: InstanceIn) -> VertexOut {
     out.image_uv = mix(inst.uv_rect.xy, inst.uv_rect.zw, st);
     return out;
 }
-
