@@ -87,7 +87,7 @@ export class PointerReader extends Component {
 
 Use `Input.setCursor(mode)` to set the cursor that the game needs. Use one of `Cursor.Free`, `Cursor.Hidden` or `Cursor.Locked`. `Cursor.Pending` is a state, not a mode.
 
-`Input.cursor()` gives the current state. A mode request changes the state on the next script step. The cursor resource defaults to a free cursor when the UI reports an open modal menu. To keep the lock in a menu, pass `{ freeInMenus: false }` to `Input.setCursor()`.
+`Input.cursor()` gives the current state. A mode request changes the state on the next script step. By default, an open modal menu frees a locked cursor. To keep the lock in a menu, pass `{ freeInMenus: false }` to `Input.setCursor()`.
 
 ```ts
 import { Cursor, Input } from "phi-engine/input";
@@ -522,7 +522,7 @@ If the versions are different, or if the package sets no version, Rust stops the
 
 In a browser, the page loads the bundle before `start`. The browser script host reads the same global before the first step. A different version gives the `script` error kind, and the game stops.
 
-Change `SCRIPT_PROTOCOL_VERSION` in `crates/phi_script/src/protocol.rs` and `PROTOCOL_VERSION` in `sdk/runtime/protocol.ts` together. Change them when one side can no longer read the data of the other side.
+Change `SCRIPT_PROTOCOL_VERSION` in `crates/phi_script/src/protocol.rs` and `PROTOCOL_VERSION` in `sdk/runtime/protocol.ts` together. Change them when one side can no longer read the data of the other side. For a feature with several stacked cards, change the number in the first card that changes the wire data. The engine and SDK of that feature release together with the same number.
 
 ### Changes from Other Tools
 
