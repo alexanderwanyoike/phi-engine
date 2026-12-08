@@ -2,9 +2,12 @@ import type { Page } from '@playwright/test';
 import { devices } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { FEWEST_COLOURS } from './lampwardenSteps';
-import { colourCount, decodePng } from './pngPixels';
+import { captureCanvas, colourCount, decodePng } from './pngPixels';
 
 const LOADER = '/build/index.html';
+
+// Use the same game canvas size as the test page on software graphics.
+const GAME_VIEWPORT = { width: 640, height: 400 };
 
 /** The content security policy of the Browser games HLDD. */
 const POLICY =
@@ -57,6 +60,7 @@ const expectNoSideScroll = async (page: Page): Promise<void> => {
  * function that the bundle sets.
  */
 const countSteps = async (page: Page): Promise<void> => {
+  await page.setViewportSize(GAME_VIEWPORT);
   await page.addInitScript(() => {
     const globals = globalThis as unknown as { steps: number };
     globals.steps = 0;
@@ -182,7 +186,7 @@ test('the loader displays a Standard frame', async ({ page }) => {
 
   const canvas = page.locator('canvas');
   await expect(canvas).toBeFocused();
-  const picture = await decodePng(page, await canvas.screenshot());
+  const picture = await decodePng(page, await captureCanvas(page));
   expect(colourCount(picture)).toBeGreaterThanOrEqual(FEWEST_COLOURS);
   expect(wasm).toEqual(['/build/phi_web_bg.wasm']);
 });
@@ -312,6 +316,7 @@ test('a missing file shows its path and a Reload button, and Reload opens the pa
 test('a script that throws shows its message and a Reload button over the last frame', async ({
   page,
 }) => {
+  await page.setViewportSize(GAME_VIEWPORT);
   await page.route('**/game/scripts.js', async (route) => {
     const response = await route.fetch();
     // The game runs for some steps before the error, so that it has a last frame.
