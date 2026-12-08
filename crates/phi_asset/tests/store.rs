@@ -7,3 +7,145 @@ fn second_load_of_a_path_returns_the_same_handle() {
     let second = server.load::<Vec<u8>>("assets/images/test.png").unwrap();
     assert_eq!(first, second);
 }
+
+use phi_asset::{AssetError, AssetLoader, AssetPath, DependencyBytes, LoadContext, LoadState};
+
+struct ImageLoader;
+
+impl AssetLoader for ImageLoader {
+    fn extensions(&self) -> &'static [&'static str] {
+        &["png"]
+    }
+
+    fn dependencies(&self, bytes: &[u8], _path: &AssetPath) -> Result<Vec<AssetPath>, AssetError> {
+        Ok(if bytes == b"dependency" {
+            vec![AssetPath::new("assets/images/color.bin").unwrap()]
+        } else {
+            vec![]
+        })
+    }
+
+    fn load(
+        &self,
+        bytes: &[u8],
+        dependencies: &DependencyBytes,
+        context: &mut LoadContext,
+    ) -> Result<(), AssetError> {
+        if bytes.is_empty() {
+            return Err(AssetError::Parse {
+                path: context.path().to_string(),
+                kind: phi_asset::AssetKind::Image,
+                cause: "empty image".into(),
+            });
+        }
+        let data = dependencies.values().next().map_or(bytes, Vec::as_slice);
+        context.set_asset(data.to_vec());
+        context.add_label("Size", data.len()).unwrap();
+        Ok(())
+    }
+}
+
+fn server() -> (AssetServer, MemoryReader) {
+    let reader = MemoryReader::default();
+    let mut server = AssetServer::new(reader.clone());
+    server.add_loader(ImageLoader);
+    (server, reader)
+}
+
+const IMAGE: &str = "assets/images/test.png";
+
+#[test]
+fn loads_data_and_label_with_a_shared_identity() {
+    let (mut server, reader) = server();
+    reader.insert(IMAGE, vec![1, 2, 3]).unwrap();
+    let first = server.load::<Vec<u8>>(IMAGE).unwrap();
+    let size = server.load::<usize>(&format!("{IMAGE}#Size")).unwrap();
+    assert_eq!(
+        server.state(&AssetPath::new(IMAGE).unwrap()),
+        Some(&LoadState::Loading)
+    );
+    server.poll();
+    assert_eq!(
+        server.state(&AssetPath::new(IMAGE).unwrap()),
+        Some(&LoadState::Ready)
+    );
+    assert_eq!(server.load::<Vec<u8>>(IMAGE).unwrap(), first);
+    assert_eq!(server.path(first).unwrap().to_string(), IMAGE);
+    assert_eq!(
+        server.assets::<Vec<u8>>().get(first).unwrap().as_slice(),
+        &[1, 2, 3]
+    );
+    assert_eq!(**server.assets::<usize>().get(size).unwrap(), 3);
+}
+
+#[test]
+fn dependencies_arrive_before_the_asset_becomes_ready() {
+    let (mut server, reader) = server();
+    reader.insert(IMAGE, b"dependency".to_vec()).unwrap();
+    reader
+        .insert("assets/images/color.bin", vec![8, 9])
+        .unwrap();
+    let handle = server.load::<Vec<u8>>(IMAGE).unwrap();
+    server.poll();
+    server.poll();
+    assert_eq!(
+        server.assets::<Vec<u8>>().get(handle).unwrap().as_slice(),
+        &[8, 9]
+    );
+}
+
+#[test]
+fn bad_paths_and_missing_data_have_errors() {
+    let (mut server, _) = server();
+    for path in [
+        "images/test.png",
+        "assets/../test.png",
+        "/assets/test.png",
+        "assets/track.mp3",
+    ] {
+        assert!(server.load::<Vec<u8>>(path).is_err(), "{path}");
+    }
+    server.load::<Vec<u8>>(IMAGE).unwrap();
+    server.poll();
+    assert!(
+        matches!(server.state(&AssetPath::new(IMAGE).unwrap()), Some(LoadState::Failed(AssetError::Missing { path })) if path == IMAGE)
+    );
+}
+
+#[test]
+fn a_held_load_ends_on_failure() {
+    let (mut server, _) = server();
+    server.hold([AssetPath::new(IMAGE).unwrap()]);
+    assert!(server.is_holding());
+    server.poll();
+    assert!(!server.is_holding());
+}
+
+#[test]
+fn reload_keeps_the_handle_and_old_data_if_it_fails() {
+    let (mut server, reader) = server();
+    reader.insert(IMAGE, vec![1]).unwrap();
+    let handle = server.load::<Vec<u8>>(IMAGE).unwrap();
+    server.poll();
+    let first = server.assets::<Vec<u8>>();
+    reader.insert(IMAGE, vec![2]).unwrap();
+    server.reload(AssetPath::new(IMAGE).unwrap().file());
+    server.poll();
+    let second = server.assets::<Vec<u8>>();
+    assert_eq!(
+        second.version(handle),
+        Some(first.version(handle).unwrap() + 1)
+    );
+    assert_eq!(first.get(handle).unwrap().as_slice(), &[1]);
+    assert_eq!(second.get(handle).unwrap().as_slice(), &[2]);
+    reader.insert(IMAGE, vec![]).unwrap();
+    server.reload(AssetPath::new(IMAGE).unwrap().file());
+    server.poll();
+    let third = server.assets::<Vec<u8>>();
+    assert_eq!(third.version(handle), second.version(handle));
+    assert_eq!(third.get(handle).unwrap().as_slice(), &[2]);
+    assert!(matches!(
+        server.state(&AssetPath::new(IMAGE).unwrap()),
+        Some(LoadState::Failed(_))
+    ));
+}
