@@ -15,7 +15,7 @@ Each new or changed name of the public script API follows the [script API style 
 
 Each hook is optional. `Component` has no body for the hooks, so a class that extends `Component` directly must not call a hook on `super`.
 
-`entity.destroy()` sends one `despawn` command. Rust removes the entity and its descendants with `phi_scene::despawn_tree`. Each removed descendant that Rust added leaves the script copy in the next step.
+`entity.destroy()` sends one `despawn` command. Rust removes the entity and its descendants with `phi_scene::despawn_tree`. Each entity that Rust removes leaves the script copy, including entities that scripts spawned.
 
 ### Entity Trees
 
@@ -34,7 +34,7 @@ export class AimTurret extends Component {
 
 A blueprint can give an entity a `parent` and a list of `children`. The runtime adds the tree at once. The transforms of each child are local to its parent. A new child gets its world transform from Rust in the next phase.
 
-Use `entity.setParent(parent)` to keep its world transform. Give `{ keepWorldTransform: false }` to keep its local transform. A parent of `null` makes the entity a root. The script links change at once. A rejected Rust command restores the last accepted link in the next phase.
+Use `entity.setParent(parent)` to keep its world transform. Give `{ keepWorldTransform: false }` to keep its local transform. A parent of `null` makes the entity a root. The script links change at once. A rejected Rust command restores the last accepted link and child order in the next phase.
 
 ```ts
 import { Component } from 'phi-engine/scene';
@@ -51,7 +51,7 @@ export class CarryMarker extends Component {
 }
 ```
 
-`entity.destroy()` removes the tree. Each descendant gets `onDestroy()` before its parent.
+`entity.destroy()` removes the tree. Each descendant gets `onDestroy()` before its parent. If a parent change is pending in this phase, the runtime waits for Rust to confirm which entities it removed before it runs the hooks.
 
 ### Read and Set World Transforms
 
