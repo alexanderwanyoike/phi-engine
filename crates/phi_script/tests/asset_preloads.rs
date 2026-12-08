@@ -150,3 +150,86 @@ fn state_changes_are_sent_at_step_start_and_retried_until_accepted() {
         2.0
     );
 }
+
+fn attach(app: &mut App, component: &str) -> phi_core::Entity {
+    use phi_core::Transform2D;
+    use phi_scene::{ScriptAttachment, ScriptComponents};
+
+    let entity = app.world.spawn();
+    app.world.insert_component(entity, Transform2D::default());
+    app.world.insert_component(
+        entity,
+        ScriptComponents(vec![ScriptAttachment {
+            component: component.to_owned(),
+            props: Default::default(),
+        }]),
+    );
+    entity
+}
+
+#[test]
+fn sdk_reads_the_asset_and_prefab_state_at_step_start() {
+    use phi_core::{Transform2D, Vec2};
+    use phi_scene::{PrefabDocument, PrefabLibrary};
+
+    let (mut app, ready) = start("preload_sdk", "index.ts");
+    let prefab: PrefabDocument = serde_json::from_value(serde_json::json!({
+        "version": 8, "root": { "name": "Room" }
+    }))
+    .unwrap();
+    app.insert_resource(
+        PrefabLibrary::new(std::collections::BTreeMap::from([(
+            "prefabs/room.pfb".to_owned(),
+            prefab,
+        )]))
+        .unwrap(),
+    );
+    let entity = attach(&mut app, "AssetProbe");
+    app.tick(FRAME);
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .last_error(),
+        None
+    );
+    assert_eq!(
+        app.world
+            .get_component::<Transform2D>(entity)
+            .unwrap()
+            .position,
+        Vec2::new(0.0, 1.0)
+    );
+    assert_eq!(
+        app.world.get_resource::<Time>().unwrap().paused,
+        Some(PauseReason::Loading)
+    );
+    ready.set(true);
+    app.tick(FRAME);
+    assert_eq!(
+        app.world
+            .get_component::<Transform2D>(entity)
+            .unwrap()
+            .position,
+        Vec2::ONE
+    );
+    assert_eq!(app.world.get_resource::<Time>().unwrap().paused, None);
+}
+
+#[test]
+fn a_preload_from_a_failed_script_step_is_not_repeated() {
+    let (mut app, _) = start("preload_sdk", "index.ts");
+    attach(&mut app, "FailedPreload");
+    app.tick(FRAME);
+    let error = app
+        .world
+        .get_resource::<ScriptRuntime>()
+        .unwrap()
+        .last_error()
+        .unwrap();
+    assert!(error.contains("Reject this preload"), "{error}");
+    app.step_frames(3, FRAME);
+    let server = app.world.get_resource::<AssetServer>().unwrap();
+    assert_eq!(server.state(&AssetPath::new(PATH).unwrap()), None);
+    assert!(!server.is_holding());
+}
