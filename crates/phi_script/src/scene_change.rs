@@ -16,7 +16,7 @@ impl SceneChange {
         }
     }
 
-    pub fn ready(&mut self, world: &mut World) -> Result<bool, PrefabPlacementError> {
+    pub fn request_assets(&mut self, world: &mut World) -> Result<(), PrefabPlacementError> {
         if !self.requested {
             let paths = self
                 .scene
@@ -27,6 +27,11 @@ impl SceneChange {
             self.requested = true;
             sync_loading_pause(world);
         }
+        Ok(())
+    }
+
+    pub fn ready(&mut self, world: &mut World) -> Result<bool, PrefabPlacementError> {
+        self.request_assets(world)?;
         Ok(!world
             .get_resource::<AssetServer>()
             .is_some_and(AssetServer::is_holding))

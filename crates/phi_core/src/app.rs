@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::math::Time;
+use crate::math::{PauseReason, Time};
 use crate::world::World;
 
 /// Deterministic execution stages for systems.
@@ -96,17 +96,23 @@ impl App {
         }
 
         let clamped_dt = dt.clamp(0.0, 0.25);
-        {
+        let pause_at_start = {
             let time = self.world.resource_or_default::<Time>();
             time.delta = clamped_dt;
             time.frame += 1;
-        }
+            time.paused
+        };
 
         self.run_stage(Stage::PreUpdate);
         {
             let time = self.world.resource_or_default::<Time>();
-            // PreUpdate can start or end a held load before this frame has game time.
-            if time.paused.is_none() {
+            // Loading can start or end in PreUpdate. Other pauses keep the frame's original time.
+            let advances = match (pause_at_start, time.paused) {
+                (_, Some(PauseReason::Loading)) => false,
+                (Some(PauseReason::Loading), None) | (None, _) => true,
+                _ => false,
+            };
+            if advances {
                 time.elapsed += clamped_dt as f64;
                 time.accumulator += clamped_dt;
             }
