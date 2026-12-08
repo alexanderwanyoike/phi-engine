@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 
 use crate::bridge::{RuntimeCommand, StepPayload, WireEntity, WireScriptAttachment};
 use crate::quickjs_host::QuickJsHost;
+use crate::script_phase::ScriptPhase;
 use crate::transpile::bundle_script;
 use crate::wire_viewport::WireViewport;
 use crate::BundleStyle;
@@ -38,7 +39,7 @@ fn step_with(
     last_step_failed: bool,
 ) -> Vec<RuntimeCommand> {
     let payload = StepPayload {
-        phase: "update",
+        phase: ScriptPhase::Update,
         dt: 1.0 / 60.0,
         fixed_dt: 1.0 / 60.0,
         elapsed: frame as f64 / 60.0,
@@ -77,6 +78,7 @@ fn entity_with<'a>(component: &'a str, props: &'a Map<String, Value>) -> WireEnt
         transform3d: None,
         mesh3d: None,
         point_light: None,
+        spot_light: None,
         scripts: vec![WireScriptAttachment { component, props }],
     }
 }

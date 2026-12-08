@@ -16,6 +16,8 @@ mod frame_requests;
 mod fullscreen;
 #[cfg(target_arch = "wasm32")]
 mod game_control;
+#[cfg(not(target_arch = "wasm32"))]
+mod game_names;
 mod game_state;
 mod host_error;
 mod host_event;
@@ -24,6 +26,10 @@ mod key_input;
 mod key_map;
 #[cfg(feature = "live_tools")]
 mod live_tools;
+#[cfg(not(target_arch = "wasm32"))]
+mod names_file;
+#[cfg(not(target_arch = "wasm32"))]
+mod names_file_state;
 #[cfg(not(target_arch = "wasm32"))]
 mod player_settings;
 mod presentation_clock;
@@ -72,13 +78,13 @@ pub mod render {
         GraphicsSettings, InvalidMsaa, InvalidShadowAtlasSize, InvalidShadowedLightLimit,
         MeshInstanceDesc, Msaa, ParseRenderPreferenceError, Platform, PointLightDesc, Probe,
         RenderInfo, RenderLevel, RenderPlugin, RenderPreference, RenderSettings, RgbaImage,
-        ShadowAtlasSize, ShadowQuality, ShadowedLightLimit, SpriteDesc, SunDesc, UiFrameDesc,
-        UiOverlayDesc, WindowMode,
+        ShadowAtlasSize, ShadowQuality, ShadowedLightLimit, SpotCone, SpotLightDesc, SpriteDesc,
+        SunDesc, UiFrameDesc, UiOverlayDesc, WindowMode,
     };
     #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
     pub use phi_render_wgpu::{
         HdrPipeline, HeadlessRenderer, LightList, RenderCaps, RenderError, SurfaceFrameError,
-        WindowedRenderer, MAX_FRAME_POINT_LIGHTS, MAX_MESH_POINT_LIGHTS,
+        WindowedRenderer, MAX_FRAME_LIGHTS, MAX_MESH_LIGHTS,
     };
 }
 #[cfg(feature = "live_tools")]
@@ -91,9 +97,15 @@ pub use phi_ui as ui;
 pub use desktop_start::run_windowed;
 #[cfg(target_arch = "wasm32")]
 pub use game_control::GameControl;
+#[cfg(not(target_arch = "wasm32"))]
+pub use game_names::GameNames;
 pub use game_state::GameState;
 pub use host_error::HostError;
 pub use host_listener::HostListener;
+#[cfg(not(target_arch = "wasm32"))]
+pub use names_file::{check_names_file, write_names_file, NAMES_FILE};
+#[cfg(not(target_arch = "wasm32"))]
+pub use names_file_state::NamesFileState;
 pub use project::{
     LoadedProject, ProjectError, ProjectManifest, ProjectMeta, UiMeta, WindowMeta, MANIFEST_FILE,
 };
@@ -123,8 +135,8 @@ pub mod prelude {
         Vec2, Vec3, World,
     };
     pub use phi_input::{
-        AxisConfig, GamepadAxis, GamepadButton, InputBinding, InputMap, InputPlugin, InputSnapshot,
-        InputState, KeyCode, MouseButton,
+        AxisConfig, GamepadAxis, GamepadButton, InputBinding, InputMap, InputPhase, InputPlugin,
+        InputSnapshot, InputState, KeyCode, MouseButton,
     };
     #[cfg(feature = "live_tools")]
     pub use phi_mcp::{McpProxy, McpServer};
@@ -139,7 +151,7 @@ pub mod prelude {
     pub use phi_scene::{
         Camera2D, Camera3D, DirectionalLight, Material3D, Mesh3D, MeshShape3D, PointLight,
         PostProcessPatch, PostProcessSettings, SceneCommand, SceneDocument, ScenePlugin,
-        ScriptAttachment, ScriptComponents, Shape2D, Sprite2D,
+        ScriptAttachment, ScriptComponents, Shape2D, SpotLight, Sprite2D,
     };
     pub use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 }

@@ -6,8 +6,8 @@ export class EntityChanger extends Component {
   private readonly changes: Array<() => void> = [];
 
   override onStart(): void {
-    const { transform2d, sprite2d, transform3d, mesh3d, pointLight } = this;
-    if (!sprite2d || !mesh3d || !pointLight) throw new Error("The entity needs all its data");
+    const { transform2d, sprite2d, transform3d, mesh3d, pointLight, spotLight } = this;
+    if (!sprite2d || !mesh3d || !pointLight || !spotLight) throw new Error("The entity needs all its data");
 
     const numbers: Array<[object, string[]]> = [
       [transform2d, ["x", "y", "rotation", "scaleX", "scaleY", "z"]],
@@ -20,6 +20,8 @@ export class EntityChanger extends Component {
       [mesh3d, ["emissiveStrength"]],
       [pointLight.color, ["r", "g", "b", "a"]],
       [pointLight, ["intensity", "radius"]],
+      [spotLight.color, ["r", "g", "b", "a"]],
+      [spotLight, ["intensity", "range", "innerAngle", "outerAngle"]],
     ];
     for (const [data, fields] of numbers) {
       for (const field of fields) {
@@ -30,7 +32,8 @@ export class EntityChanger extends Component {
       () => { sprite2d.shape = "ring"; },
       () => { sprite2d.visible = false; },
       () => { mesh3d.shape = "sphere"; },
-      () => { mesh3d.visible = false; }
+      () => { mesh3d.visible = false; },
+      () => { spotLight.shadows = false; }
     );
   }
 
