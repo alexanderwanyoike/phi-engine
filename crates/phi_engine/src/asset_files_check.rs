@@ -32,9 +32,13 @@ mod tests {
     #[test]
     fn metadata_failure_is_not_a_missing_asset() {
         let root = std::env::current_exe().unwrap();
-        let asset = AssetPath::new("assets/images/sky.png").unwrap();
-        let error = check_paths(&root, "scenes/main.scn", [asset]).unwrap_err();
-        assert!(matches!(error, ProjectError::Io { .. }));
+        let denied = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+        let error = is_file(&root, Err(denied)).unwrap_err();
+        assert!(matches!(
+            error,
+            ProjectError::Io { path, source }
+                if path == root && source.kind() == std::io::ErrorKind::PermissionDenied
+        ));
     }
 
     #[test]
@@ -43,6 +47,10 @@ mod tests {
         let root = root.parent().unwrap();
         let asset = AssetPath::new("assets/does-not-exist.png#part").unwrap();
         let error = check_paths(root, "prefabs/tree.pfb", [asset]).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "document prefabs/tree.pfb needs the missing asset assets/does-not-exist.png#part"
+        );
         assert!(matches!(
             error,
             ProjectError::MissingAsset { scene, path }
