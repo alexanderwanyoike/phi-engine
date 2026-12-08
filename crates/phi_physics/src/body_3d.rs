@@ -20,8 +20,11 @@ impl<'a> BodyInput<'a> {
         {
             return None;
         }
-        let transform = *world.get_component::<Transform3D>(entity)?;
         let collider = world.get_component::<Collider3D>(entity);
+        let transform = world
+            .get_component::<Transform3D>(entity)
+            .copied()
+            .or_else(|| collider.map(|_| Transform3D::default()))?;
         let settings = world.get_component::<Body>(entity);
         let is_character = world.get_component::<CharacterBody>(entity).is_some();
         if collider.is_none() && settings.is_none() && !is_character {
@@ -79,19 +82,14 @@ impl Body3D {
             configure_body(rigid_body, input);
             self.settings = input.settings;
         }
-        // As in bevy_rapier, Rapier needs the next kinematic pose to infer its velocity.
         if changed_kind
             || self.transform.position != input.transform.position
             || self.transform.rotation != input.transform.rotation
         {
             let pose = rapier_math::pose(input.transform);
-            if rigid_body.is_kinematic() && !changed_kind {
-                rigid_body.set_next_kinematic_position(pose);
-            } else {
-                rigid_body.set_position(pose, true);
-                rigid_body.set_linvel(Vector::ZERO, true);
-                rigid_body.set_angvel(Vector::ZERO, true);
-            }
+            rigid_body.set_position(pose, true);
+            rigid_body.set_linvel(Vector::ZERO, true);
+            rigid_body.set_angvel(Vector::ZERO, true);
         }
         self.transform = input.transform;
 
@@ -113,10 +111,8 @@ impl Body3D {
         if !body.is_dynamic() {
             return;
         }
-        if let Some(transform) = world.get_component_mut::<Transform3D>(self.entity) {
-            rapier_math::write_pose(transform, body.position());
-            self.transform = *transform;
-        }
+        rapier_math::write_pose(&mut self.transform, body.position());
+        world.insert_component(self.entity, self.transform);
     }
 }
 

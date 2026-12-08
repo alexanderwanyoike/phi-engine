@@ -99,14 +99,15 @@ The loader checks each collider's layer list and mask against `CollisionLayerNam
 The project loader adds `Physics3DPlugin` before the scripts on the desktop and in the browser.
 The plugin reads root 3D bodies and colliders in entity index order before and after `FixedUpdate`.
 It steps Rapier in `FixedPostUpdate` and writes dynamic poses to the world.
-A scene load starts a new Rapier world.
+A direct change to a body transform sets its pose and clears its velocity.
+A scene load changes the scene revision. Physics starts a new Rapier world when the revision changes.
 
 ```toml
 [physics]
 gravity = [0.0, -9.81, 0.0]
 ```
 
-Gravity defaults to the value above. A root with a 3D collider and a transform is fixed by default.
+Gravity defaults to the value above. A root with a 3D collider is fixed by default. With no transform, it starts at the origin.
 The entity scale changes the collision shape. A 3D dynamic body without a collider has unit mass.
 See [ADR 0013](adr/0013-rapier-physics.md) for the Rapier version and the determinism settings.
 

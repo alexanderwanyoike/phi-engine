@@ -8,7 +8,7 @@ use crate::physics::{validate_collision_layers, validate_physics_fields};
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
     ancestors, despawn_tree, propagate_transforms, set_parent, CollisionLayerNames, EntityNode,
-    Environment, KeepTransform, ScenePhysicsError,
+    Environment, KeepTransform, ScenePhysicsError, SceneRevision,
 };
 
 /// Sent after a scene replaces the entities and scene resources in the world.
@@ -150,6 +150,7 @@ pub fn load_scene_into_world(
         );
     }
     propagate_transforms(world);
+    world.resource_or_default::<SceneRevision>().record_load();
     world.send_event(SceneLoaded);
     Ok(spawned)
 }

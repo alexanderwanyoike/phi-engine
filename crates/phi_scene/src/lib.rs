@@ -15,6 +15,7 @@ mod scene_json;
 mod scene_library;
 mod scene_load_error;
 mod scene_nodes;
+mod scene_revision;
 mod scene_upgrade;
 mod snapshot;
 mod spot_light;
@@ -47,6 +48,7 @@ pub use scene_file::{check_scene_file, SceneFileError};
 pub use scene_json::{parse_scene_json, SceneJsonError};
 pub use scene_library::{SceneLibrary, SceneLibraryError};
 pub use scene_load_error::SceneLoadError;
+pub use scene_revision::SceneRevision;
 pub use snapshot::{snapshot_entities, EntitySnapshot};
 pub use world_transform::{
     propagate_transforms, world_transform_2d, world_transform_3d, GlobalTransform2D,
