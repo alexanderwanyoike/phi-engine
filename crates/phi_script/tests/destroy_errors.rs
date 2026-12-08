@@ -35,6 +35,11 @@ fn fixture(witness_component: &str) -> (App, Entity, Entity) {
 
 fn assert_error(app: &App) {
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(
+        runtime.first_error(),
+        None,
+        "cleanup errors must not stop the browser"
+    );
     let message = runtime.last_error().expect("cleanup error reported");
     assert!(message.contains("ThrowOnDestroy"), "{message}");
     assert!(message.contains("Cleanup failed."), "{message}");
