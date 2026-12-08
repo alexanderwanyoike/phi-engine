@@ -6,6 +6,7 @@ const typescriptFiles = [
   'sdk/**/*.ts',
   'examples/*/scripts/**/*.ts',
   'tests/web/*.ts',
+  'tests/web/mouse-look-project/scripts/**/*.ts',
   'tests/sdk-types/**/*.ts',
   // The loader page has JSDoc types, and its tsconfig.json checks them.
   'crates/phi_cli/web/*.{js,d.ts}',
@@ -27,6 +28,7 @@ export default [
       '!crates/phi_cli/web/',
       'target/',
       'tests/web/page/build/',
+      'tests/web/page/mouse-look/',
       'tests/web/page/hooks/',
     ],
   },
