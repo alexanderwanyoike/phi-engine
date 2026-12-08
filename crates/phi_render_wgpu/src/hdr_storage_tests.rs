@@ -67,7 +67,7 @@ fn read_float_pixel(renderer: &HeadlessRenderer, readback: &wgpu::Buffer) -> [f3
         .map_async(wgpu::MapMode::Read, move |result| {
             tx.send(result).unwrap();
         });
-    renderer.instance.poll_all(true);
+    renderer.gpu.poll_wait();
     rx.recv().unwrap().unwrap();
     let mapped = readback.slice(..).get_mapped_range().unwrap();
     bytemuck::cast_slice::<u8, f32>(&mapped)[..4]
