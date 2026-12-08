@@ -1,5 +1,7 @@
+import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { expect, openTestPage, test } from './fixtures';
 import type { GameError, GameFiles } from './testPage';
 
@@ -87,4 +89,38 @@ test('the loader downloads the listed prefab before starting the game', async ({
   await expect(page.locator('canvas')).toBeFocused();
   await expect(page.getByRole('alert')).toBeHidden();
   expect(downloaded).toEqual([prefabPath]);
+});
+
+test('the browser places and spawns prefab trees in the same game', async ({ page }) => {
+  const scriptFixture = join(
+    import.meta.dirname,
+    '../../crates/phi_script/tests/fixtures/prefab_spawn',
+  );
+  const { stdout: bundle } = await promisify(execFile)('bun', [
+    'build',
+    join(scriptFixture, 'index.ts'),
+    '--target=browser',
+    '--format=cjs',
+  ]);
+  await page.route('**/build/game/scripts.js', (route) =>
+    route.fulfill({ body: bundle, contentType: 'text/javascript' }),
+  );
+  await openTestPage(page, { hooks: true });
+  const files = await gameFiles();
+  files.scenes['scenes/prefabs.scn'] = await readFile(join(scriptFixture, 'browser.scn'), 'utf8');
+  files.prefabs['prefabs/room.pfb'] = await readFile(join(scriptFixture, 'room.pfb'), 'utf8');
+  const state = await page.evaluate(async (gameFilesToStart) => {
+    const game = await window.phi.startStepped(window.phi.canvas, gameFilesToStart, {
+      onError: () => {},
+    });
+    await game.stepFixed({});
+    const result = await game.state();
+    game.stop();
+    return result;
+  }, files);
+  expect(state.positions2d?.Marker).toEqual([13, 24]);
+  expect(state.positions2d?.MarkerChild).toEqual([15, 25]);
+  expect(state.positions2d?.instance).toEqual([9, 2]);
+  expect(state.positions2d?.leaf?.[0]).toBeCloseTo(16.9703, 3);
+  expect(state.positions2d?.leaf?.[1]).toBeCloseTo(16.6102, 3);
 });
