@@ -202,6 +202,18 @@ function serializeSpawn(e: RuntimeEntity): OutCommand {
   };
 }
 
+function dispatchTrigger(
+  entity: RuntimeEntity,
+  other: RuntimeEntity,
+  kind: WirePhysicsEvent['kind'],
+): void {
+  for (const component of entity.components) {
+    if (!entity.isAlive) break;
+    if (kind === 'trigger_enter') component.onTriggerEnter?.(other);
+    else component.onTriggerExit?.(other);
+  }
+}
+
 export class PhiRuntime implements EntityWorld, EngineOutputBus {
   private readonly registry = new Map<string, ComponentConstructor>();
 
@@ -217,6 +229,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   private pendingCommands: OutCommand[] = [];
 
   private pendingImpulses: OutCommand[] = [];
+
   private collisionLayers: readonly string[] = ['default'];
 
   private nextLocalId = -1;
@@ -576,21 +589,10 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     for (const event of events) {
       const first = this.entities.get(event.first);
       const second = this.entities.get(event.second);
-      if (!first?.isAlive || !second?.isAlive) continue;
-      this.dispatchTrigger(first, second, event.kind);
-      this.dispatchTrigger(second, first, event.kind);
-    }
-  }
-
-  private dispatchTrigger(
-    entity: RuntimeEntity,
-    other: RuntimeEntity,
-    kind: WirePhysicsEvent['kind'],
-  ): void {
-    for (const component of entity.components) {
-      if (!entity.isAlive) break;
-      if (kind === 'trigger_enter') component.onTriggerEnter?.(other);
-      else component.onTriggerExit?.(other);
+      if (first?.isAlive && second?.isAlive) {
+        dispatchTrigger(first, second, event.kind);
+        dispatchTrigger(second, first, event.kind);
+      }
     }
   }
 
