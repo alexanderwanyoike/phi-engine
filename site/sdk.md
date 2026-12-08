@@ -16,7 +16,7 @@ Import each name from its module, for example `import { Component } from 'phi-en
 | [`phi-engine/math`](./reference/math/)     | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color`                                                                                                                    |
 | [`phi-engine/game`](./reference/game/)     | `Game`, `Time`                                                                                                                                   |
 | [`phi-engine/input`](./reference/input/)   | `Input`, `ActionName`, `AxisName`                                                                                                                |
-| [`phi-engine/assets`](./reference/assets/) | `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath`                                                                                   |
+| [`phi-engine/assets`](./reference/assets/) | `Assets`, `AssetsService`, `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath`                                                                                   |
 | [`phi-engine/audio`](./reference/audio/)   | `Audio`, `SoundName`                                                                                                                             |
 | [`phi-engine/render`](./reference/render/) | `Camera`, `PostProcess`                                                                                                                          |
 | [`phi-engine/ui`](./reference/ui/)         | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings`                           |

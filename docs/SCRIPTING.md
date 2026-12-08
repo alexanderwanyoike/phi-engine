@@ -220,6 +220,33 @@ export class TitleMenu extends Component {
 - The text scale of the player, the input map and the post-process of `phi.toml` stay. The state of the components goes. The scripts do not load again, so the values of module variables stay.
 - Lampwarden starts at `scenes/title.scn`. Its `TitleMenu` starts the game scene, and the `PauseMenu` and the dawn, win and loss screens of `NightResult` go back to the title.
 
+## Preload assets
+
+`Assets.preload(paths)` holds the game until the requested files finish loading. The list can contain typed asset paths and prefab paths. A prefab holds all the files that it references. A failed file ends its hold but is not ready.
+
+Use `Assets.isReady(path)` to read the state at the start of the current script step. A preload does not change this state during the call. A game that reads `isReady` in `onFixedUpdate` for a free load can differ between targets. Use a held preload when the next fixed step needs the asset.
+
+```ts
+import { Assets } from 'phi-engine/assets';
+import { Component } from 'phi-engine/scene';
+
+export class RoomLoader extends Component {
+  static override runsWhenPaused = true;
+
+  ready = false;
+
+  override onStart(): void {
+    Assets.preload(['prefabs/room.pfb', 'assets/images/hero.png']);
+  }
+
+  override onUpdate(): void {
+    this.ready = Assets.isReady('prefabs/room.pfb');
+  }
+}
+```
+
+The runtime receives only asset states that changed since an accepted step. A preload from a failed script step is not replayed.
+
 ## Writing a Component
 
 Import each name from its module of the `phi-engine` package. In this repository, `yarn install` at the root links the package to `sdk/`:
@@ -230,7 +257,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/math` | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder` |
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input` and the types `ActionName`, `AxisName` and `InputDevice` |
-| `phi-engine/assets` | `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath` |
+| `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath` |
 | `phi-engine/audio` | `Audio`, `SoundName` |
 | `phi-engine/render` | `Camera`, `PostProcess` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
