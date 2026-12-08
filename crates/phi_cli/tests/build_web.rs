@@ -780,3 +780,6 @@ fn the_web_build_ships_each_non_hidden_asset_and_lists_its_size() {
     }
     assert!(String::from_utf8_lossy(&output.stdout).contains("Assets total"));
 }
+
+#[path = "build_web/asset_classification.rs"]
+mod asset_classification;

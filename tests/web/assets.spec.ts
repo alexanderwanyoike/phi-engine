@@ -66,3 +66,28 @@ test('the loader does not download unrequested files from the assets folder', as
   await expect(page.getByRole('alert')).toBeHidden();
   expect(requested).toEqual([]);
 });
+
+test('the loader downloads an entry scene stored in assets', async ({ page, request }) => {
+  const original = 'game/scenes/title.scn';
+  const moved = 'game/assets/levels/title.scn';
+  const scene = await (await request.get(`/build/${original}`)).text();
+  const manifest = await (await request.get('/build/game/phi.toml')).text();
+
+  await page.route('**/build/files.json', async (route) => {
+    const response = await route.fetch();
+    const list = (await response.json()) as {
+      files: { path: string; size: number; kind?: string }[];
+    };
+    list.files.push({ path: moved, size: Buffer.byteLength(scene), kind: 'scene' });
+    await route.fulfill({ response, json: list });
+  });
+  await page.route('**/build/game/phi.toml', (route) =>
+    route.fulfill({ body: manifest.replace('scenes/title.scn', 'assets/levels/title.scn') }),
+  );
+  await page.route(`**/build/${moved}`, (route) => route.fulfill({ body: scene }));
+
+  await page.goto('/build/index.html?level=standard');
+  await page.getByRole('button', { name: 'Play' }).click();
+  await expect(page.getByRole('alert')).toBeHidden();
+  await expect(page.locator('canvas')).toBeFocused();
+});

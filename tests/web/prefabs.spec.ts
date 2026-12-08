@@ -71,9 +71,19 @@ test('the loader downloads the listed prefab before starting the game', async ({
   const downloaded: string[] = [];
   await page.route('**/build/files.json', async (route) => {
     const response = await route.fetch();
-    const list = (await response.json()) as { files: { path: string; size: number }[] };
-    list.files.push({ path: 'game/scenes/prefabs.scn', size: Buffer.byteLength(scene) });
-    list.files.push({ path: `game/${prefabPath}`, size: Buffer.byteLength(prefab) });
+    const list = (await response.json()) as {
+      files: { path: string; size: number; kind?: string }[];
+    };
+    list.files.push({
+      path: 'game/scenes/prefabs.scn',
+      size: Buffer.byteLength(scene),
+      kind: 'scene',
+    });
+    list.files.push({
+      path: `game/${prefabPath}`,
+      size: Buffer.byteLength(prefab),
+      kind: 'prefab',
+    });
     await route.fulfill({ response, json: list });
   });
   await page.route('**/build/game/phi.toml', (route) => route.fulfill({ body: manifest }));
