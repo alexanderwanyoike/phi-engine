@@ -24,7 +24,7 @@ import type { SoundName } from '../audio/SoundName';
 import type { InputSnapshotWire } from '../input/InputService';
 import { Audio } from '../audio/Audio';
 import { Camera } from '../render/Camera';
-import { Physics } from '../physics/Physics';
+import { runtimePhysics } from '../physics/Physics';
 import { Input } from '../input/Input';
 import { PostProcess } from '../render/PostProcess';
 import { Game } from '../game/Game';
@@ -217,7 +217,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   constructor() {
     Audio.attach(this);
     Camera.attach(this);
-    Physics.attach(this);
+    runtimePhysics.attach(this);
     Game.attach(this);
     PostProcess.attach(this);
     Scene.attach(this);
