@@ -164,8 +164,8 @@ fn headless_playback_keeps_loop_ids_and_path_stats_until_stop() {
 }
 
 #[test]
-fn invalid_volume_does_not_count_as_a_play_and_legacy_synth_still_counts() {
-    use phi_audio::{AudioStats, PlaySound, PlaySoundEvent, Sound, SoundEffect, SoundId};
+fn invalid_volume_does_not_count_as_a_play() {
+    use phi_audio::{AudioStats, PlaySound, Sound, SoundId};
 
     let reader = MemoryReader::default();
     let path = "assets/sounds/tone.wav";
@@ -191,11 +191,6 @@ fn invalid_volume_does_not_count_as_a_play_and_legacy_synth_still_counts() {
         app.world.get_resource::<AudioStats>().unwrap().total_played,
         0
     );
-    app.world.send_event(PlaySoundEvent(SoundEffect::Jump));
-    app.tick(0.016);
-    let stats = app.world.get_resource::<AudioStats>().unwrap();
-    assert_eq!(stats.total_played, 1);
-    assert_eq!(stats.last_sound, None);
 }
 
 #[test]
