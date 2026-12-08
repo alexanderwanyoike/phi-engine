@@ -14,8 +14,8 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | `phi_asset`, `phi_input`, `phi_audio`, `phi_net` | `phi_core` |
 | `phi_scene` | `phi_core`, `phi_asset` |
 | `phi_ui` | `phi_core`, `phi_input` |
-| `phi_render` | `phi_core`, `phi_scene`, `phi_ui` |
-| `phi_render_wgpu` | `phi_render`, `phi_core`, `phi_scene`, `phi_ui` |
+| `phi_render` | `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
+| `phi_render_wgpu` | `phi_render`, `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
 | `phi_render_cpu` | `phi_render`, `phi_core`, `phi_scene`, `phi_ui` |
 | `phi_script` | `phi_core`, `phi_asset`, `phi_scene`, `phi_input`, `phi_ui`, `phi_audio` |
 | `phi_rpc` | `phi_core`, `phi_asset`, `phi_scene`, `phi_input`, `phi_ui`, `phi_render`, `phi_render_wgpu`, `phi_render_cpu` |
@@ -81,6 +81,8 @@ A loader registers its file extensions, requests file dependencies and sets the 
 `MemoryReader` supplies files to headless tests. `DirReader` reads project files from `assets/`. `wait_ready` waits for a load without a game tick.
 
 Scene and prefab documents collect their asset paths. The entry scene waits before the first game step. A scene change keeps the old scene until each asset is ready or failed. The asset plugin updates the loading pause before input. It only clears its own pause. If a game or focus pause takes priority, Time keeps the loading owner and restores it on resume. The fixed-step gate still uses one pause reason.
+
+The scene plugin registers the PNG and JPEG loader. An image holds RGBA8 mip levels and sampler values. The extract step shares an `Arc<RenderAssets>` in `FrameDesc`. It replaces the view when an image version changes.
 
 ## Scene Commands (`phi_scene`)
 

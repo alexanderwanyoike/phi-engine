@@ -9,6 +9,12 @@ Phi Engine targets **clean, vibrant, UE4-era graphics** that run smoothly on int
 
 Phi grows its own renderer on `wgpu` and uses focused libraries, not a full renderer from another project. [ADR 0007](adr/0007-own-wgpu-renderer.md) gives the reason and the rules to copy code with credit.
 
+## Image Assets
+
+Phi decodes PNG and JPEG files to RGBA8 and generates mip levels with a 2 x 2 box filter. Each GPU renderer owns a texture store by handle, version and color space. The first mip that fits the device texture limit is the base level. Color uses sRGB and data uses linear formats.
+
+GPU uploads release decoded CPU pixels. The compressed source stays with the image, so a later renderer or a fallback can decode the same data. Basic keeps decoded pixels. The shared frame view does not change when only the upload state changes.
+
 ## Full: HDR Scene Pipeline
 
 Normally, colors on your monitor go from `0.0` (black) to `1.0` (full brightness). If we draw directly to the screen, a "glowing neon laser" and a "white paper sheet" both top out at `1.0` — the GPU can't tell which one should glow!
