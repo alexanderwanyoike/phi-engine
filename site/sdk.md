@@ -68,7 +68,7 @@ Use `entity.get(Mesh3D)` or `this.get(Mesh3D)` in a script component to get the 
 
 Use `this.get(Body)` and `this.get(Collider3D)` to read physics data in a component. Read the latest body pose with `this.transform3d`. `Physics.applyImpulse(entity, impulse)` applies an impulse to a dynamic 3D body on the next fixed step. See the [physics reference](./reference/physics/).
 
-Use `Physics.interpolatedPosition(entity)` to follow the shown position instead of the physics position. This keeps a camera smooth when the display runs faster than the fixed physics steps. Call `Physics.resetPhysicsInterpolation(entity)` after a teleport.
+Use `Physics.interpolatedPosition(entity)` to follow the shown position instead of the physics position. This keeps a camera smooth when the display runs faster than the fixed physics steps. Call `Physics.resetPhysicsInterpolation(entity)` after a teleport. The call gives the current pose if interpolation is off.
 
 Collider shapes and offsets are read-only. Set a new value to change the shape or offset. The setter checks the new value at once.
 
