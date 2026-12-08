@@ -128,6 +128,8 @@ Put the frame on your page only after the player chooses to open the game, and t
 <iframe src="lampwarden/?play" title="Lampwarden" allow="gamepad"></iframe>
 ```
 
+If the game uses cursor lock and the frame has a `sandbox` attribute, include `allow-pointer-lock` in its sandbox permissions. Without this permission, the browser does not lock the cursor.
+
 ## Build your own game
 
 Make the project and link the SDK package as in [Make a new project](/guide#make-a-new-project). The project has the screenshot of its template. Replace it with a frame of your game, as in [Add a screenshot](#add-a-screenshot). Then, in the project folder, build the game:

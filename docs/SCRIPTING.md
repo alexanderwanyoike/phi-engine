@@ -105,7 +105,7 @@ export class MouseTurn extends Component {
 }
 ```
 
-A headless game needs no platform confirmation of the cursor lock. The window and modal-layer connections are separate Mouse look cards.
+A headless game needs no platform confirmation of the cursor lock. In a browser, `Cursor.Pending` waits for a click or key press on the canvas. The state becomes `Cursor.Locked` when the browser confirms the lock.
 
 Rust computes the button facts of each phase in `phi_input`. `InputSnapshot::of` also reads the cursor resource. The engine sends this snapshot in the `input` part of the step data:
 
