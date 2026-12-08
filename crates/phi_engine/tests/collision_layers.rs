@@ -79,8 +79,48 @@ fn a_project_error_names_the_layer_and_its_scene_path() {
         .to_string();
     assert!(error.contains("ghost"), "{error}");
     assert!(error.contains("scenes/main.scn"), "{error}");
+    assert!(error.contains("entities[1].collider3d.mask[0]"), "{error}");
+}
+
+#[test]
+fn a_script_spawn_refuses_an_unknown_layer_at_the_call() {
+    use phi_scene::Collider3D;
+
+    let scripts = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/collision_layers/scripts/index.ts");
+    let scene = json!({
+        "version": 5,
+        "entities": [{"scripts": [{"component": "LayerSpawner", "props": {}}]}]
+    });
+    let mut app = LoadedProject::from_sources(
+        &format!("[project]\nname = 'Script collision layers'\n{LAYERS}"),
+        BTreeMap::from([("scenes/main.scn".to_owned(), scene.to_string())]),
+        BTreeMap::new(),
+        ScriptSource::Watched(scripts),
+    )
+    .unwrap()
+    .build_app(true)
+    .unwrap();
+    app.tick(1.0 / 60.0);
+
+    let entities = app.world.query::<Name>();
     assert!(
-        error.contains("entities[1].collider3d.mask[0]"),
-        "{error}"
+        !entities
+            .iter()
+            .any(|(_, name)| name.0 == "Invalid collider"),
+        "the spawn must throw before it makes an entity"
     );
+    assert!(
+        entities
+            .iter()
+            .any(|(_, name)| name.0.contains("ghost") && name.0.contains("collider3d.layers")),
+        "the caught error names the bad layer and its place"
+    );
+    let (valid, _) = entities
+        .iter()
+        .find(|(_, name)| name.0 == "Valid collider")
+        .unwrap();
+    let collider = app.world.get_component::<Collider3D>(*valid).unwrap();
+    assert_eq!(collider.layers, ["world"]);
+    assert_eq!(collider.mask, Some(vec!["props".to_owned()]));
 }
