@@ -51,8 +51,8 @@ pub use scene_load_error::SceneLoadError;
 pub use scene_revision::SceneRevision;
 pub use snapshot::{snapshot_entities, EntitySnapshot};
 pub use world_transform::{
-    propagate_transforms, world_transform_2d, world_transform_3d, GlobalTransform2D,
-    GlobalTransform3D,
+    invertible_parent_transform_3d, propagate_transforms, world_transform_2d, world_transform_3d,
+    GlobalTransform2D, GlobalTransform3D,
 };
 
 pub use spot_light::SpotLight;

@@ -10,7 +10,7 @@ use crate::components::{
     Sprite2D,
 };
 use crate::{
-    ancestors, collider_command, despawn_tree, spot_light_command, world_transform_3d, Body,
+    collider_command, despawn_tree, invertible_parent_transform_3d, spot_light_command, Body,
     BodyImpulse3D, BodyImpulses3D, BodyKind, Collider2D, Collider3D, Environment, EnvironmentPatch,
     PhysicsFields, ScenePhysicsError, SetSpotLightArgs, SpawnSpotLightArgs,
 };
@@ -404,17 +404,12 @@ pub fn apply_scene_command(
             {
                 return Err(SceneError::ImpulseBody(id));
             }
-            if let Some(parent) = ancestors(world, entity).next() {
-                if let Some(global) = world_transform_3d(world, parent) {
-                    let determinant = global.0.matrix3.determinant();
-                    if !determinant.is_finite() || determinant == 0.0 {
-                        return Err(SceneError::ImpulseParent {
-                            id,
-                            parent: parent.to_u64(),
-                        });
-                    }
+            invertible_parent_transform_3d(world, entity).map_err(|parent| {
+                SceneError::ImpulseParent {
+                    id,
+                    parent: parent.to_u64(),
                 }
-            }
+            })?;
             world
                 .resource_or_default::<BodyImpulses3D>()
                 .0
