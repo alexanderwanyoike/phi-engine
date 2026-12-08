@@ -1,5 +1,5 @@
 import { Vector2, Vector3 } from "phi-engine/math";
-import { Body, CharacterBody3D, Collider2D, Collider3D } from "phi-engine/physics";
+import { Body, CharacterBody3D, Collider2D, Collider3D, Physics } from "phi-engine/physics";
 import { Component } from "phi-engine/scene";
 
 function rejects(action: () => unknown, field: string, value: string): boolean {
@@ -17,6 +17,7 @@ export class PhysicsValidationProbe extends Component {
     const body = new Body();
     const collider = new Collider3D();
     const character = new CharacterBody3D();
+    const twoD = this.scene.spawn({ transform2d: {}, body: { kind: "dynamic" } });
     const checks = [
       rejects(() => new Body({ linearDamping: -1 }), "Body.linearDamping", "-1"),
       rejects(() => { body.angularDamping = -1; }, "Body.angularDamping", "-1"),
@@ -31,6 +32,7 @@ export class PhysicsValidationProbe extends Component {
       rejects(() => this.scene.spawn({ name: "Invalid", transform3d: {}, body: { kind: "dynamic", linearDamping: -1 } }), "Body.linearDamping", "-1"),
       rejects(() => this.scene.spawn({ collider2d: {}, collider3d: {} }), "collider2d", "collider3d"),
       rejects(() => new Collider3D({ offset: new Vector3(Infinity, 0, 0) }), "Collider3D.offset.x", "Infinity"),
+      rejects(() => Physics.applyImpulse(twoD, new Vector3(1, 0, 0)), "Physics.applyImpulse", "no 3D"),
     ];
     const witness = this.scene.findByName("Witness");
     if (witness) {

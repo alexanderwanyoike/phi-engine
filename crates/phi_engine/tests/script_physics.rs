@@ -222,7 +222,7 @@ fn invalid_physics_values_are_refused_at_the_script_call() {
     app.step_frames(1, DT);
     let witness = position(&app, "Witness");
     assert_eq!(
-        witness.x, 13.0,
+        witness.x, 14.0,
         "each invalid physics input reports its field, value and example"
     );
     assert_eq!(witness.y, 1.0, "invalid assignments keep the old settings");
