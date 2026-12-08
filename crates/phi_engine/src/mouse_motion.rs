@@ -43,10 +43,13 @@ pub(crate) fn mouse_position(
 mod tests {
     use phi_core::{App, Vec2};
     use phi_input::{Cursor, CursorMode, InputPlugin, InputState};
+    #[cfg(not(target_arch = "wasm32"))]
     use winit::dpi::{PhysicalPosition, PhysicalSize};
     use winit::event::{DeviceEvent, MouseScrollDelta};
 
-    use super::{mouse_motion, mouse_position};
+    use super::mouse_motion;
+    #[cfg(not(target_arch = "wasm32"))]
+    use super::mouse_position;
 
     #[test]
     fn device_mouse_motion_adds_to_the_next_frame() {
@@ -71,14 +74,9 @@ mod tests {
         assert_eq!(input.mouse_delta(), Vec2::new(5.5, -1.0));
     }
     #[test]
-    fn pending_cursor_drops_device_motion_and_locked_cursor_keeps_its_position() {
+    fn pending_cursor_drops_device_motion() {
         let mut app = App::new();
         app.add_plugin(InputPlugin::default());
-        mouse_position(
-            &mut app.world,
-            PhysicalPosition::new(50.0, 50.0),
-            PhysicalSize::new(100, 100),
-        );
         let cursor = app.world.get_resource_mut::<Cursor>().unwrap();
         cursor.use_window_host();
         cursor.set_mode(CursorMode::Locked, true);
@@ -94,7 +92,21 @@ mod tests {
                 .mouse_delta(),
             Vec2::ZERO
         );
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn the_locked_desktop_cursor_keeps_its_position() {
+        let mut app = App::new();
+        app.add_plugin(InputPlugin::default());
+        mouse_position(
+            &mut app.world,
+            PhysicalPosition::new(50.0, 50.0),
+            PhysicalSize::new(100, 100),
+        );
         let cursor = app.world.get_resource_mut::<Cursor>().unwrap();
+        cursor.use_window_host();
+        cursor.set_mode(CursorMode::Locked, true);
         assert!(cursor.take_lock_request());
         cursor.lock_started();
         mouse_position(
