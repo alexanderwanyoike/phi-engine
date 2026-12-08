@@ -50,6 +50,34 @@ class WrongPhaseProbe extends Component {
   }
 }
 
+class CharacterPhaseProbe extends Component {
+  private rejectMove(): void {
+    const body = this.get(CharacterBody3D);
+    if (!body) throw new Error('Expected a character.');
+    try {
+      body.moveAndSlide();
+    } catch (error) {
+      if (error instanceof Error &&
+          error.message.includes('CharacterBody3D.moveAndSlide') &&
+          error.message.includes('onFixedUpdate')) return;
+      throw error;
+    }
+    throw new Error('Movement outside the fixed update hook must fail.');
+  }
+
+  override onStart(): void {
+    this.rejectMove();
+    const witness = this.scene.findByName('Results');
+    if (witness) witness.transform3d.x = 1;
+  }
+
+  override onUpdate(): void {
+    this.rejectMove();
+    const witness = this.scene.findByName('Results');
+    if (witness) witness.transform3d.y = 1;
+  }
+}
+
 class IdleCharacterProbe extends Component {
   override onFixedUpdate(): void {
     const body = this.get(CharacterBody3D);
@@ -99,14 +127,26 @@ class CharacterSettingsProbe extends Component {
     const margin = body.safeMargin;
     const angle = body.floorMaxAngle;
     let rejected = 0;
-    for (const check of [() => { body.safeMargin = 0; }, () => { body.floorMaxAngle = Math.PI; }]) {
+    const checks: [() => void, string, string][] = [
+      [() => { body.safeMargin = 0; }, 'CharacterBody3D.safeMargin', 'It got 0'],
+      [() => { body.floorMaxAngle = Math.PI; }, 'CharacterBody3D.floorMaxAngle', `It got ${Math.PI}`],
+    ];
+    for (const [check, field, value] of checks) {
       try { check(); } catch (error) {
-        if (error instanceof RangeError) rejected += 1;
+        if (error instanceof RangeError && error.message.includes(field) &&
+            error.message.includes(value) && error.message.includes('such as')) rejected += 1;
       }
     }
     if (rejected !== 2 || body.safeMargin !== margin || body.floorMaxAngle !== angle) {
       throw new Error('Invalid character settings must fail before they are stored.');
     }
+    body.floorMaxAngle = 0;
+    if (body.floorMaxAngle !== 0) throw new Error('Zero radians must be valid.');
+    body.floorMaxAngle = Math.PI / 2;
+    if (body.floorMaxAngle !== Math.PI / 2) throw new Error('A right angle must be valid.');
+    body.floorMaxAngle = angle;
+    const witness = this.scene.findByName('Results');
+    if (witness) witness.transform3d.x = rejected;
   }
 }
 
@@ -125,4 +165,4 @@ class CornerProbe extends Component {
   }
 }
 
-registerComponents({ CharacterProbe, WrongPhaseProbe, IdleCharacterProbe, NewCharacterProbe, CharacterSettingsProbe, CornerProbe });
+registerComponents({ CharacterProbe, WrongPhaseProbe, CharacterPhaseProbe, IdleCharacterProbe, NewCharacterProbe, CharacterSettingsProbe, CornerProbe });

@@ -578,7 +578,7 @@ The call moves the current script position, including a teleport earlier in the 
 
 `isOnFloor()`, `isOnWall()` and `isOnCeiling()` give the result of the last call. `getFloorNormal()` and `getWallNormal()` give the surface normals, or a zero vector. Use `getSlideCollisionCount()` and `getSlideCollision(index)` to read the hits. Each hit has the entity, point and normal. A bad index gives `null`.
 
-A new character joins physics at the next sync. Calls in a frame update or before the character joins physics give a script error.
+A new character joins physics at the next sync. Calls outside the fixed update hook or before the character joins physics give a script error.
 
 
 ### Ray Queries
