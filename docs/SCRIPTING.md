@@ -462,6 +462,6 @@ export class TonePicker extends Component {
 }
 ```
 
-The choices are `aces` (the default), `pbr_neutral` and `tony_mc_mapface`. The call throws an error for any other choice. A vignette strength of zero disables edge darkening. A valid strength is a finite number of zero or more. Invalid strengths give a `RangeError` at the call.
+The choices are `aces` (the default), `pbr_neutral` and `tony_mc_mapface`. The call throws an error for any other choice. A vignette strength of zero disables edge darkening. Use a non-negative number that stays finite as a 32-bit float. Invalid strengths give a `RangeError` at the call.
 
 Pass an object with fields from `PostProcessPatch`. An unknown field or a different input type gives an error at the call. To change one setting, pass only that field.
