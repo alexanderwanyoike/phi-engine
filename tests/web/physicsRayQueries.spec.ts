@@ -10,8 +10,8 @@ const fixture = join(
 
 for (const basic of [false, true]) {
   test(`physics ray queries on ${basic ? 'Basic' : 'Standard'}`, async ({ page }) => {
-    const manifest = await readFile(join(fixture, 'phi.toml'), 'utf8');
-    const scene = await readFile(join(fixture, 'scenes/main.scn'), 'utf8');
+    const manifestText = await readFile(join(fixture, 'phi.toml'), 'utf8');
+    const sceneText = await readFile(join(fixture, 'scenes/main.scn'), 'utf8');
     const scripts = execFileSync(
       'bun',
       ['build', join(fixture, 'scripts/index.ts'), '--format=iife', '--target=browser'],
@@ -32,7 +32,7 @@ for (const basic of [false, true]) {
           game.stop();
         }
       },
-      { manifest, scene },
+      { manifest: manifestText, scene: sceneText },
     );
     expect(state.positions['Fixed hit']).toEqual([3.5, 3.5, -1]);
     expect(state.positions['Update hit']).toEqual([1.5, 0.5, 3.5]);
