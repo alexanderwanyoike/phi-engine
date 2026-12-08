@@ -80,7 +80,7 @@ A loader registers its file extensions, requests file dependencies and sets the 
 
 `MemoryReader` supplies files to headless tests. `DirReader` reads project files from `assets/`. `wait_ready` waits for a load without a game tick.
 
-Scene and prefab documents collect their asset paths. The entry scene waits before the first game step. A scene change keeps the old scene until each asset is ready or failed. The asset plugin updates the loading pause before input. It only clears its own pause.
+Scene and prefab documents collect their asset paths. The entry scene waits before the first game step. A scene change keeps the old scene until each asset is ready or failed. The asset plugin updates the loading pause before input. It only clears its own pause. If a game or focus pause takes priority, Time keeps the loading owner and restores it on resume. The fixed-step gate still uses one pause reason.
 
 ## Scene Commands (`phi_scene`)
 

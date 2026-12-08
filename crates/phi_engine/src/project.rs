@@ -59,7 +59,7 @@ pub enum ProjectError {
     PrefabLibrary(#[from] PrefabLibraryError),
     #[error("scene {scene} needs the missing prefab {prefab}")]
     MissingPrefab { scene: String, prefab: String },
-    #[error("scene {scene} needs the missing asset {path}")]
+    #[error("document {scene} needs the missing asset {path}")]
     MissingAsset { scene: String, path: String },
     #[cfg(not(target_arch = "wasm32"))]
     #[error(transparent)]

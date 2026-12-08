@@ -1,4 +1,4 @@
-use phi_core::{App, PauseReason, Plugin, Stage, Time, World};
+use phi_core::{App, Plugin, Stage, Time, World};
 
 use crate::AssetServer;
 
@@ -27,10 +27,5 @@ pub fn sync_loading_pause(world: &mut World) {
     let holding = world
         .get_resource::<AssetServer>()
         .is_some_and(AssetServer::is_holding);
-    let time = world.resource_or_default::<Time>();
-    match (holding, time.paused) {
-        (true, None) => time.paused = Some(PauseReason::Loading),
-        (false, Some(PauseReason::Loading)) => time.paused = None,
-        _ => {}
-    }
+    world.resource_or_default::<Time>().set_loading(holding);
 }
