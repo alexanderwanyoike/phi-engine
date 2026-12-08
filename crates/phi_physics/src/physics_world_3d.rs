@@ -1,7 +1,7 @@
 use std::collections::{btree_map::Entry, BTreeMap};
 
 use phi_core::{Time, World};
-use phi_scene::{BodyImpulses3D, BodyPoses3D, CollisionLayerNames, SceneRevision};
+use phi_scene::{ancestors, BodyImpulses3D, BodyPoses3D, CollisionLayerNames, SceneRevision};
 use rapier3d::parry::partitioning::Bvh;
 use rapier3d::pipeline::PhysicsWorld;
 
@@ -80,11 +80,24 @@ impl PhysicsWorld3D {
             self.rapier.gravity = rapier_math::vector(settings.gravity);
             self.rapier.integration_parameters.dt = world.resource_or_default::<Time>().fixed_dt;
             self.rapier.step();
-            poses.0.extend(
-                self.bodies
-                    .values_mut()
-                    .filter_map(|body| body.write_pose(&self.rapier, world)),
-            );
+            // An independent child pose must use the parent's new pose, not the previous step.
+            let mut order: Vec<_> = self
+                .bodies
+                .values()
+                .filter(|body| body.needs_writeback())
+                .map(|body| (ancestors(world, body.entity).count(), body.entity.index))
+                .collect();
+            order.sort_unstable();
+            for (_, index) in order {
+                if let Some(pose) = self
+                    .bodies
+                    .get_mut(&index)
+                    .and_then(|body| body.write_pose(&self.rapier, world))
+                {
+                    poses.0.push(pose);
+                }
+            }
+            poses.0.sort_unstable_by_key(|pose| pose.entity.index);
         }
         world.insert_resource(poses);
     }

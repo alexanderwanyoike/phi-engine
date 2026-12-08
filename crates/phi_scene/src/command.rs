@@ -11,7 +11,7 @@ use crate::components::{
 };
 use crate::{
     collider_command, despawn_tree, spot_light_command, Body, BodyImpulse3D, BodyImpulses3D,
-    BodyKind, ChildOf, Collider2D, Collider3D, Environment, EnvironmentPatch, PhysicsFields,
+    BodyKind, Collider2D, Collider3D, Environment, EnvironmentPatch, PhysicsFields,
     ScenePhysicsError, SetSpotLightArgs, SpawnSpotLightArgs,
 };
 
@@ -188,7 +188,7 @@ pub enum SceneError {
     InvalidRotation,
     #[error(transparent)]
     Physics(#[from] ScenePhysicsError),
-    #[error("entity {0} needs a dynamic root 3D body to receive an impulse")]
+    #[error("entity {0} needs a dynamic 3D body to receive an impulse")]
     ImpulseBody(u64),
     #[error("entity {0} needs a finite impulse")]
     ImpulseValue(u64),
@@ -396,7 +396,6 @@ pub fn apply_scene_command(
             if !world
                 .get_component::<Body>(entity)
                 .is_some_and(|body| body.kind == BodyKind::Dynamic)
-                || world.get_component::<ChildOf>(entity).is_some()
                 || world.get_component::<Collider2D>(entity).is_some()
                 || (world.get_component::<Transform3D>(entity).is_none()
                     && world.get_component::<Collider3D>(entity).is_none())

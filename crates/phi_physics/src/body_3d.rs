@@ -1,13 +1,13 @@
-use phi_core::{Entity, Transform3D, Vec3, World};
+use phi_core::{Entity, Quat, Transform3D, Vec3, World};
 use phi_scene::{
-    Body, BodyKind, BodyPose3D, CharacterBody, ChildOf, Collider2D, Collider3D, CollisionLayerNames,
+    Body, BodyKind, BodyPose3D, CharacterBody, Collider2D, Collider3D, CollisionLayerNames,
 };
 use rapier3d::dynamics::{RigidBody, RigidBodyBuilder, RigidBodyHandle, RigidBodyType};
 use rapier3d::geometry::ColliderHandle;
 use rapier3d::math::Vector;
 use rapier3d::pipeline::PhysicsWorld;
 
-use crate::{collider_3d::collider, rapier_math};
+use crate::{collider_3d::collider, parent_space_3d::ParentSpace3D, rapier_math};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum KinematicSync {
@@ -18,19 +18,19 @@ pub(crate) enum KinematicSync {
 pub(crate) struct BodyInput<'a> {
     pub settings: Body,
     pub transform: Transform3D,
+    local: Transform3D,
+    parent: Option<ParentSpace3D>,
     pub collider: Option<&'a Collider3D>,
     pub is_character: bool,
 }
 
 impl<'a> BodyInput<'a> {
     pub fn read(world: &'a World, entity: Entity) -> Option<Self> {
-        if world.get_component::<ChildOf>(entity).is_some()
-            || world.get_component::<Collider2D>(entity).is_some()
-        {
+        if world.get_component::<Collider2D>(entity).is_some() {
             return None;
         }
         let collider = world.get_component::<Collider3D>(entity);
-        let transform = world
+        let local = world
             .get_component::<Transform3D>(entity)
             .copied()
             .or_else(|| collider.map(|_| Transform3D::default()))?;
@@ -43,8 +43,22 @@ impl<'a> BodyInput<'a> {
         if is_character {
             settings.kind = BodyKind::Kinematic;
         }
+        let parent = match ParentSpace3D::read(world, entity) {
+            Ok(parent) => parent,
+            Err(parent) => {
+                tracing::warn!(
+                    ?entity,
+                    ?parent,
+                    "Cannot put a body under a singular parent transform"
+                );
+                return None;
+            }
+        };
+        let transform = parent.map_or(local, |parent| parent.to_world(local));
         Some(Self {
             transform,
+            local,
+            parent,
             settings,
             collider,
             is_character,
@@ -64,7 +78,18 @@ pub(crate) struct Body3D {
     pub is_character: bool,
     settings: Body,
     transform: Transform3D,
+    local: Transform3D,
+    parent: Option<ParentSpace3D>,
+    character_target: Option<CharacterTarget>,
     collider: Option<BoundCollider>,
+}
+
+#[derive(Clone, Copy)]
+struct CharacterTarget {
+    local_position: Vec3,
+    local_rotation: Quat,
+    world_position: Vec3,
+    world_rotation: Quat,
 }
 
 impl Body3D {
@@ -84,6 +109,9 @@ impl Body3D {
             handle,
             is_character: input.is_character,
             transform: input.transform,
+            local: input.local,
+            parent: input.parent,
+            character_target: None,
             settings: input.settings,
             collider: insert_collider(rapier, entity, handle, input, layers),
         }
@@ -105,14 +133,51 @@ impl Body3D {
             configure_body(rigid_body, input);
             self.settings = input.settings;
         }
-        if changed_kind
-            || self.transform.position != input.transform.position
-            || self.transform.rotation != input.transform.rotation
+        let same_parent =
+            self.parent.map(|parent| parent.entity) == input.parent.map(|parent| parent.entity);
+        let same_role = !changed_kind && self.is_character == input.is_character;
+        let local_position_changed = self.local.position != input.local.position;
+        let local_rotation_changed = self.local.rotation != input.local.rotation;
+        let parent_motion = same_parent
+            && input.parent.is_some()
+            && !local_position_changed
+            && !local_rotation_changed;
+        let mut target = input.transform;
+        let character_target = self.character_target.take();
+        if same_role
+            && same_parent
+            && (input.settings.kind == BodyKind::Dynamic || input.is_character)
         {
-            let pose = rapier_math::pose(input.transform);
+            // A parent edit is not an edit of a dynamic or character body's world pose.
+            target.position = character_target
+                .filter(|goal| goal.local_position == input.local.position)
+                .map_or(
+                    if local_position_changed {
+                        target.position
+                    } else {
+                        self.transform.position
+                    },
+                    |goal| goal.world_position,
+                );
+            target.rotation = character_target
+                .filter(|goal| goal.local_rotation == input.local.rotation)
+                .map_or(
+                    if local_rotation_changed {
+                        target.rotation
+                    } else {
+                        self.transform.rotation
+                    },
+                    |goal| goal.world_rotation,
+                );
+        }
+        if changed_kind
+            || self.transform.position != target.position
+            || self.transform.rotation != target.rotation
+        {
+            let pose = rapier_math::pose(target);
             if !changed_kind
                 && input.settings.kind == BodyKind::Kinematic
-                && motion == KinematicSync::Move
+                && (motion == KinematicSync::Move || parent_motion)
             {
                 rigid_body.set_next_kinematic_position(pose);
             } else {
@@ -121,7 +186,9 @@ impl Body3D {
                 rigid_body.set_angvel(Vector::ZERO, true);
             }
         }
-        self.transform = input.transform;
+        self.transform = target;
+        self.local = input.local;
+        self.parent = input.parent;
         self.is_character = input.is_character;
 
         if self
@@ -137,17 +204,79 @@ impl Body3D {
         }
     }
 
+    pub fn needs_writeback(&self) -> bool {
+        self.settings.kind == BodyKind::Dynamic || (self.is_character && self.parent.is_some())
+    }
+
+    /// Converts the script's local pose with the current parent snapshot. A position that the
+    /// script did not edit keeps the physics world position, including after a prior move.
+    pub fn character_world_pose(&self, position: Vec3, rotation: Quat) -> (Vec3, Quat) {
+        let known = self.character_target.unwrap_or(CharacterTarget {
+            local_position: self.local.position,
+            local_rotation: self.local.rotation,
+            world_position: self.transform.position,
+            world_rotation: self.transform.rotation,
+        });
+        let world_position = if position == known.local_position {
+            known.world_position
+        } else {
+            self.parent
+                .map_or(position, |parent| parent.world_position(position))
+        };
+        let world_rotation = if rotation == known.local_rotation {
+            known.world_rotation
+        } else {
+            self.parent
+                .map_or(rotation, |parent| parent.world_rotation(rotation))
+        };
+        (world_position, world_rotation)
+    }
+
+    pub fn remember_character_move(
+        &mut self,
+        position: Vec3,
+        rotation: Quat,
+        local_rotation: Quat,
+    ) -> Vec3 {
+        let local_position = self
+            .parent
+            .map_or(position, |parent| parent.local_position(position));
+        self.character_target = Some(CharacterTarget {
+            local_position,
+            local_rotation,
+            world_position: position,
+            world_rotation: rotation,
+        });
+        local_position
+    }
+
     pub fn write_pose(&mut self, rapier: &PhysicsWorld, world: &mut World) -> Option<BodyPose3D> {
-        let body = &rapier.bodies[self.handle];
-        if !body.is_dynamic() {
+        if !self.needs_writeback() {
             return None;
         }
+        let body = &rapier.bodies[self.handle];
         rapier_math::write_pose(&mut self.transform, body.position());
-        world.insert_component(self.entity, self.transform);
+        let parent = match ParentSpace3D::read(world, self.entity) {
+            Ok(parent) => parent,
+            Err(parent) => {
+                tracing::warn!(entity = ?self.entity, ?parent, "Cannot write a body pose under a singular parent");
+                return None;
+            }
+        };
+        let mut local = self.local;
+        local.position = parent.map_or(self.transform.position, |parent| {
+            parent.local_position(self.transform.position)
+        });
+        local.rotation = parent.map_or(self.transform.rotation, |parent| {
+            parent.local_rotation(self.transform.rotation)
+        });
+        self.local = local;
+        self.parent = parent;
+        world.insert_component(self.entity, local);
         Some(BodyPose3D {
             entity: self.entity,
-            position: self.transform.position,
-            rotation: self.transform.rotation,
+            position: local.position,
+            rotation: local.rotation,
             linear_velocity: Vec3::from_array(body.linvel().to_array()),
             angular_velocity: Vec3::from_array(body.angvel().to_array()),
         })
