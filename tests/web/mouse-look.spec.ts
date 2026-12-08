@@ -109,3 +109,22 @@ test('a blur while locked causes a focus pause without an Escape press', async (
   await page.locator('canvas').focus();
   await expect.poll(() => pauseState(page)).toEqual([0, 0, 1]);
 });
+
+test('the key that locks a pending cursor does not trigger its game action', async ({ page }) => {
+  await page.goto('/mouse-look.html');
+  await page.waitForFunction(() => window.mouseLook !== undefined);
+  await page.locator('canvas').focus();
+  await page.evaluate(() => window.mouseLook.stepFixed({ actions: { ui_accept: true } }));
+  await expect.poll(() => cursorState(page)).toBe(1);
+
+  await page.mouse.move(100, 100);
+  const pending = await page.evaluate(async () => {
+    await window.mouseLook.stepFixed({});
+    return (await window.mouseLook.state()).positions.Probe;
+  });
+  expect(pending).toEqual([0, 0, 1]);
+
+  await page.keyboard.press('ArrowUp');
+  await expect.poll(() => cursorState(page)).toBe(2);
+  expect(await page.evaluate(() => document.pointerLockElement?.id)).toBe('game');
+});
