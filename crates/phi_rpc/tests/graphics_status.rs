@@ -1,0 +1,46 @@
+use phi_core::App;
+use phi_render::{FrameStats, RenderInfo, RenderLevel};
+use phi_rpc::{ProjectFolder, RpcDispatcher};
+use serde_json::json;
+
+#[test]
+fn graphics_reports_the_requested_and_effective_sample_counts() {
+    let mut app = App::new();
+    let mut rpc = RpcDispatcher::new(64, 64, ProjectFolder::new(std::env::temp_dir()));
+    let unknown = rpc
+        .dispatch(&mut app, "render.graphics", json!({}))
+        .unwrap();
+    assert_eq!(unknown["msaa"], 4);
+    assert!(unknown["msaa4_available"].is_null());
+    assert!(unknown["effective_msaa"].is_null());
+
+    app.world.insert_resource(FrameStats::new(RenderInfo {
+        level: RenderLevel::Standard,
+        adapter: "Adapter without four-sample resolve".to_owned(),
+    }));
+    let unsupported = rpc
+        .dispatch(&mut app, "render.graphics", json!({}))
+        .unwrap();
+    assert_eq!(unsupported["msaa"], 4);
+    assert_eq!(unsupported["msaa4_available"], false);
+    assert_eq!(unsupported["effective_msaa"], 1);
+
+    app.world
+        .get_resource_mut::<FrameStats>()
+        .unwrap()
+        .msaa4_available = true;
+    let supported = rpc
+        .dispatch(&mut app, "render.graphics", json!({}))
+        .unwrap();
+    assert_eq!(supported["effective_msaa"], 4);
+    let off = rpc
+        .dispatch(&mut app, "render.set_graphics", json!({"msaa": 1}))
+        .unwrap();
+    assert_eq!(off["msaa"], 1);
+    assert_eq!(off["msaa4_available"], true);
+    assert_eq!(off["effective_msaa"], 1);
+    let on = rpc
+        .dispatch(&mut app, "render.set_graphics", json!({"msaa": 4}))
+        .unwrap();
+    assert_eq!(on["effective_msaa"], 4);
+}
