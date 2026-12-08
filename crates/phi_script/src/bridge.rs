@@ -497,7 +497,7 @@ pub fn apply_runtime_commands(
             RuntimeCommand::ChangeScene { path } => {
                 match world.resource_or_default::<SceneLibrary>().get(&path) {
                     Ok(scene) => {
-                        let scene = SceneChange(scene.clone());
+                        let scene = SceneChange::new(scene.clone());
                         world.insert_resource(scene);
                     }
                     Err(error) => errors.push(error.into()),

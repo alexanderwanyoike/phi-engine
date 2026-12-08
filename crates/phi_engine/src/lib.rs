@@ -52,6 +52,8 @@ mod test_hook;
 #[cfg(not(target_arch = "wasm32"))]
 mod video_mode;
 #[cfg(target_arch = "wasm32")]
+mod web_asset_wait;
+#[cfg(target_arch = "wasm32")]
 mod web_start;
 mod window;
 mod window_metrics;

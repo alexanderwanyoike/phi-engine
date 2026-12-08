@@ -62,7 +62,7 @@ pub(crate) fn start_with(
     // The start runs after start() returns, so the page has the promise that a panic rejects.
     spawn_local(async move {
         let previous = report_panics_to(&report);
-        match start_game(start_in, canvas, &files, &report) {
+        match start_game(start_in, canvas, &files, &report).await {
             Ok(handle) => report.set_handle(handle),
             Err(error) => {
                 restore_panic_report(previous);
@@ -73,7 +73,7 @@ pub(crate) fn start_with(
     started
 }
 
-fn start_game(
+async fn start_game(
     start_in: StartIn,
     canvas: HtmlCanvasElement,
     files: &GameFiles,
@@ -87,7 +87,7 @@ fn start_game(
         BTreeMap::new(),
         ScriptSource::Page,
     )?;
-    let app = project.build_app(true)?;
+    let app = project.build_app(true).await?;
     let listener = PageListener::new(Rc::clone(report));
     let control = start_in(app, project.window_config(), canvas, listener)?;
     Ok(GameHandle::new(

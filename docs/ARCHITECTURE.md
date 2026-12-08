@@ -55,7 +55,7 @@ Startup (runs once at boot)
 After the frame, the host draws the FrameDesc: the Full HDR scene or the Standard forward scene, bloom and then the interface. Full applies the tone map after bloom; Standard applies it in the scene pass.
 ```
 
-The systems of a stage run in the order that the plugins add them. The project loader adds the plugins in this order: input, interface, asset store, scene, audio, scripts, render. The render plugin is last, so the `FrameDesc` has the changes of all the other systems of the frame.
+The systems of a stage run in the order that the plugins add them. The project loader adds the plugins in this order: asset store, input, interface, scene, audio, scripts, render. The render plugin is last, so the `FrameDesc` has the changes of all the other systems of the frame.
 
 While `Time::paused` is `Some`, a frame runs no `FixedUpdate` and the game time (`Time::elapsed`) does not increase. If a system pauses the game during the fixed steps of a frame, the other steps of that frame do not run. The fixed update time that is left stays for the frames after the pause. Thus a pause does not change the result of the fixed updates. The other stages still run, so menus and the interface work while the game is paused. The value of `paused` gives the `PauseReason`.
 

@@ -1,4 +1,6 @@
-use std::{convert::Infallible, fmt};
+use std::{collections::BTreeSet, convert::Infallible, fmt};
+
+use phi_asset::AssetPath;
 
 use serde::de::{value::MapAccessDeserializer, Error as _, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
@@ -107,6 +109,14 @@ pub struct PrefabNode<'a> {
 }
 
 impl PrefabDocument {
+    /// Includes the paths of all child entities in the prefab.
+    pub fn asset_paths(&self) -> BTreeSet<AssetPath> {
+        self.nodes()
+            .into_iter()
+            .flat_map(|node| node.entity.asset_paths())
+            .collect()
+    }
+
     pub fn root(&self) -> &EntityNode {
         &self.root
     }

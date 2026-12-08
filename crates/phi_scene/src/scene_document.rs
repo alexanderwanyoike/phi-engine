@@ -1,3 +1,6 @@
+use std::collections::BTreeSet;
+
+use phi_asset::AssetPath;
 use phi_core::{Entity, World};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -101,6 +104,33 @@ pub fn export_scene(world: &World) -> SceneDocument {
 }
 
 impl SceneDocument {
+    /// Includes paths in the scene tree and in each prefab that the scene places.
+    pub fn asset_paths(
+        &self,
+        library: &PrefabLibrary,
+    ) -> Result<BTreeSet<AssetPath>, PrefabPlacementError> {
+        let mut paths = BTreeSet::new();
+        let mut nodes: Vec<_> = self.entities.iter().collect();
+        while let Some(node) = nodes.pop() {
+            match node {
+                SceneNode::Entity(entity) => {
+                    paths.extend(entity.asset_paths());
+                    nodes.extend(&entity.children);
+                }
+                SceneNode::Prefab(instance) => {
+                    let prefab = library.get(&instance.prefab).map_err(|source| {
+                        PrefabPlacementError::Lookup {
+                            path: instance.prefab.clone(),
+                            source,
+                        }
+                    })?;
+                    paths.extend(prefab.asset_paths());
+                }
+            }
+        }
+        Ok(paths)
+    }
+
     /// Checks every prefab placement before the scene can replace the current scene.
     pub fn check_prefabs(&self, library: &PrefabLibrary) -> Result<(), PrefabPlacementError> {
         self.prepare_prefabs(library).map(drop)
