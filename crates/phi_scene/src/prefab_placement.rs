@@ -38,7 +38,7 @@ pub enum PrefabPlacementError {
     Physics {
         path: String,
         #[source]
-        source: ScenePhysicsError,
+        source: Box<ScenePhysicsError>,
     },
 }
 
@@ -90,7 +90,7 @@ pub(crate) fn prepare_prefab(
     let root = prefab.root();
     let physics_error = |source| PrefabPlacementError::Physics {
         path: path.as_str().to_owned(),
-        source,
+        source: Box::new(source),
     };
     if let Some(layers) = layers {
         prefab.validate_physics(layers).map_err(physics_error)?;
