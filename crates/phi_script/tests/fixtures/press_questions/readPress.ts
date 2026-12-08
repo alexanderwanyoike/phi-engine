@@ -1,7 +1,7 @@
 import { Input, Press } from "phi-engine/input";
 import type { Transform2D } from "phi-engine/scene";
 
-const heldForTwoSteps = Press.HeldFor(0.034);
+const heldForTwoSteps = Press.HeldFor(0.027);
 const pressedWithinTwoSteps = Press.PressedWithin(0.034);
 
 export function readPress(values: Transform2D): void {
