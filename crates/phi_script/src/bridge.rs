@@ -22,6 +22,7 @@ use crate::script_rotation::{script_rotation, RotationError};
 use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
 use crate::ui_command_error::UiCommandError;
+use crate::wire_prefab::{SpawnPrefabCommand, WirePrefabs};
 use crate::wire_transforms::{TransformUpdate, WireTransform2D, WireTransform3D};
 use crate::wire_ui_create::WireUiCreate;
 use crate::wire_viewport::WireViewport;
@@ -60,6 +61,41 @@ pub struct WireSpotLight {
     pub inner_angle: f32,
     pub outer_angle: f32,
     pub shadows: bool,
+}
+
+impl From<&Sprite2D> for WireSprite2D {
+    fn from(sprite: &Sprite2D) -> Self {
+        Self {
+            color: sprite.color.to_array(),
+            emissive: sprite.emissive,
+            shape: sprite.shape,
+            visible: sprite.visible,
+        }
+    }
+}
+
+impl From<&Mesh3D> for WireMesh3D {
+    fn from(mesh: &Mesh3D) -> Self {
+        Self {
+            shape: mesh.shape,
+            albedo: mesh.material.albedo.to_array(),
+            metallic: mesh.material.metallic,
+            roughness: mesh.material.roughness,
+            emissive: mesh.material.emissive.to_array(),
+            emissive_strength: mesh.material.emissive_strength,
+            visible: mesh.visible,
+        }
+    }
+}
+
+impl From<&PointLight> for WirePointLight {
+    fn from(light: &PointLight) -> Self {
+        Self {
+            color: light.color.to_array(),
+            intensity: light.intensity,
+            radius: light.radius,
+        }
+    }
 }
 
 impl From<&SpotLight> for WireSpotLight {
@@ -144,6 +180,7 @@ pub struct StepPayload<'a> {
     pub can_quit: bool,
     /// The current data of the entities that the scripts have not accepted, in tree order.
     pub new_entities: Vec<WireEntity<'a>>,
+    pub(crate) prefabs: Option<WirePrefabs<'a>>,
     pub(crate) world_transforms: &'a [TransformUpdate],
     pub(crate) local_transforms: &'a [TransformUpdate],
     pub(crate) stale_tree: bool,
@@ -178,6 +215,7 @@ pub enum RuntimeCommand {
         #[serde(default)]
         spot_light: Option<WireSpotLight>,
     },
+    SpawnPrefab(SpawnPrefabCommand),
     SyncEntity {
         id: i64,
         #[serde(default)]
@@ -293,31 +331,14 @@ pub fn serialize_world_entities<'a>(
             .map(WireTransform2D::from);
         let sprite2d = world
             .get_component::<Sprite2D>(entity)
-            .map(|s| WireSprite2D {
-                color: s.color.to_array(),
-                emissive: s.emissive,
-                shape: s.shape,
-                visible: s.visible,
-            });
+            .map(WireSprite2D::from);
         let transform3d = world
             .get_component::<Transform3D>(entity)
             .map(WireTransform3D::from);
-        let mesh3d = world.get_component::<Mesh3D>(entity).map(|m| WireMesh3D {
-            shape: m.shape,
-            albedo: m.material.albedo.to_array(),
-            metallic: m.material.metallic,
-            roughness: m.material.roughness,
-            emissive: m.material.emissive.to_array(),
-            emissive_strength: m.material.emissive_strength,
-            visible: m.visible,
-        });
+        let mesh3d = world.get_component::<Mesh3D>(entity).map(WireMesh3D::from);
         let point_light = world
             .get_component::<PointLight>(entity)
-            .map(|p| WirePointLight {
-                color: p.color.to_array(),
-                intensity: p.intensity,
-                radius: p.radius,
-            });
+            .map(WirePointLight::from);
         let scripts = world
             .get_component::<ScriptComponents>(entity)
             .map(|sc| {
@@ -362,7 +383,7 @@ pub fn live_script_ids(world: &World, world_to_js: &HashMap<Entity, i64>) -> Vec
         .collect()
 }
 
-fn script_parent(
+pub(crate) fn script_parent(
     world: &World,
     ids: &HashMap<i64, Entity>,
     id: Option<i64>,
@@ -439,6 +460,13 @@ pub fn apply_runtime_commands(
                 js_to_world.insert(local_id, entity);
                 world_to_js.insert(entity, local_id);
                 script_spawned.push(entity);
+            }
+            RuntimeCommand::SpawnPrefab(command) => {
+                if let Err(error) =
+                    command.apply(world, js_to_world, world_to_js, script_spawned, transforms)
+                {
+                    errors.push(error);
+                }
             }
             RuntimeCommand::SyncEntity {
                 id,

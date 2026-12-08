@@ -3,6 +3,8 @@ import { queueEntityParent, queueEntityWorldPosition } from '../runtime/internal
 import type { Component, ComponentClass, ComponentConstructor, ComponentSpec } from './Component';
 import type { Entity } from './Entity';
 import type { MeshShape3D } from './Mesh3D';
+import type { PrefabPath } from './PrefabPath';
+import type { PrefabSpawnOptions } from './PrefabSpawnOptions';
 import type { Shape2D } from './Sprite2D';
 import type { SpotLightOptions } from './SpotLight';
 import type { Transform2D } from './Transform2D';
@@ -73,6 +75,7 @@ export interface SceneAccessor {
     position: [number, number] | [number, number, number],
   ): void;
   spawn<const B extends EntityBlueprintInput>(blueprint: B & CheckedEntityBlueprint<B>): Entity;
+  spawnPrefab(path: PrefabPath, options?: PrefabSpawnOptions): Entity;
   destroy(entity: Entity): void;
   findByName(name: string): Entity | null;
   findByTag(tag: string): Entity[];

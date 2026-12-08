@@ -1,4 +1,5 @@
 import { registerComponents } from 'phi-engine/scene';
+import type { GameNames } from 'phi-engine/game';
 import { BuildPrefab } from './BuildPrefab';
 import { Marker } from './Marker';
 import { RejectPrefab } from './RejectPrefab';
@@ -17,7 +18,7 @@ const step = bridge.__phiStep;
 let accepted = false;
 bridge.__phiStep = (payload) => {
   const data = JSON.parse(payload) as {
-    prefabs?: Record<string, unknown> | null;
+    prefabs?: Partial<Record<GameNames['prefabs'], unknown>> | null;
     last_step_failed: boolean;
   };
   if (!accepted || data.last_step_failed) {

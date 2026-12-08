@@ -1,4 +1,5 @@
 import type { Entity, PrefabPath, SceneAccessor } from 'phi-engine/scene';
+import type { GameNames } from 'phi-engine/game';
 
 declare module 'phi-engine/game' {
   interface GameNames {
@@ -9,7 +10,8 @@ declare module 'phi-engine/game' {
 declare const scene: SceneAccessor;
 declare const parent: Entity;
 
-const path: PrefabPath = 'prefabs/room.pfb';
+const generatedPath: GameNames['prefabs'] = 'prefabs/room.pfb';
+const path: PrefabPath = generatedPath;
 const root: Entity = scene.spawnPrefab(path, {
   parent,
   name: 'room',
