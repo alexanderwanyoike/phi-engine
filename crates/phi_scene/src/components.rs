@@ -186,11 +186,11 @@ pub struct DirectionalLight {
 }
 
 // Default directional shadow biases from Bevy 0.18.1 (MIT or Apache-2.0).
-const fn sun_depth_bias() -> f32 {
+pub(crate) const fn sun_depth_bias() -> f32 {
     0.02
 }
 
-const fn sun_normal_bias() -> f32 {
+pub(crate) const fn sun_normal_bias() -> f32 {
     1.8
 }
 

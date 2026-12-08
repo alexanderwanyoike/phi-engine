@@ -113,6 +113,8 @@ impl From<WireSpotLight> for SpotLight {
             inner_angle: light.inner_angle,
             outer_angle: light.outer_angle,
             shadows: light.shadows,
+            shadow_depth_bias: 0.02,
+            shadow_normal_bias: 1.8,
         }
     }
 }

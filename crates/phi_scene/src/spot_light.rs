@@ -13,6 +13,10 @@ pub struct SpotLight {
     pub outer_angle: f32,
     #[serde(default)]
     pub shadows: bool,
+    #[serde(default = "crate::components::sun_depth_bias")]
+    pub shadow_depth_bias: f32,
+    #[serde(default = "crate::components::sun_normal_bias")]
+    pub shadow_normal_bias: f32,
 }
 
 impl SpotLight {

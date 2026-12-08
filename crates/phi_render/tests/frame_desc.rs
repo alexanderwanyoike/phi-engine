@@ -332,6 +332,8 @@ fn a_spot_cone_points_along_the_rotated_local_negative_z_axis() {
             inner_angle: 0.25,
             outer_angle: 0.5,
             shadows: false,
+            shadow_depth_bias: 0.02,
+            shadow_normal_bias: 1.8,
         },
     );
     let frame = FrameDesc::extract(&world);
