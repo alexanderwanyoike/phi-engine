@@ -82,6 +82,26 @@ pub(crate) struct TransformUpdate {
     pub(crate) id: i64,
     #[serde(flatten)]
     pub(crate) transforms: WireTransforms,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    use_local: Option<bool>,
+}
+
+impl TransformUpdate {
+    pub(crate) fn snapshot(id: i64, transforms: WireTransforms) -> Self {
+        Self {
+            id,
+            transforms,
+            use_local: None,
+        }
+    }
+
+    pub(crate) fn use_local(id: i64) -> Self {
+        Self {
+            id,
+            transforms: WireTransforms::default(),
+            use_local: Some(true),
+        }
+    }
 }
 
 fn read_world_2d(global: &GlobalTransform2D) -> Option<WireTransform2D> {
@@ -152,9 +172,8 @@ fn read_world_3d(global: &GlobalTransform3D) -> Option<WireTransform3D> {
             right = -right;
             width = -width;
         }
-        // A singular basis has no unique rotation.
         let rotation = if orientation == 0.0 {
-            Quat::IDENTITY
+            collapsed_rotation(right, up, forward)
         } else {
             Quat::from_mat3(&Mat3::from_cols(right, up, forward))
         };
@@ -177,6 +196,24 @@ fn read_world_3d(global: &GlobalTransform3D) -> Option<WireTransform3D> {
         rotation,
         scale,
     }))
+}
+
+fn collapsed_rotation(right: Vec3, up: Vec3, forward: Vec3) -> Quat {
+    // Use two independent axes and a cross product to recover a right-handed basis.
+    for (first, second, index) in [(right, up, 0), (up, forward, 1), (forward, right, 2)] {
+        let (normal, _) = unit_axis_3d(first.cross(second));
+        if normal == Vec3::ZERO {
+            continue;
+        }
+        let tangent = normal.cross(first);
+        let mut axes = [Vec3::ZERO; 3];
+        axes[index] = first;
+        axes[(index + 1) % 3] = tangent;
+        axes[(index + 2) % 3] = normal;
+        let [right, up, forward] = axes;
+        return Quat::from_mat3(&Mat3::from_cols(right, up, forward));
+    }
+    Quat::IDENTITY
 }
 
 fn unit_axis_2d(axis: Vec2) -> (Vec2, f32) {

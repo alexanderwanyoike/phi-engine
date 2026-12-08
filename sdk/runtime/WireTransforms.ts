@@ -34,6 +34,7 @@ export interface WireTransforms {
 
 export interface WireTransformUpdate extends WireTransforms {
   id: number;
+  use_local?: boolean;
 }
 
 export function setLocalTransforms(
@@ -117,9 +118,14 @@ function readWorld3d(t: WireTransform3D): WorldTransform3D {
   );
 }
 
-export function setWorldTransforms(entity: Entity, world?: WireTransforms): void {
+export function setWorldTransforms(
+  entity: Entity,
+  world: WireTransforms,
+  usesSnapshot: boolean,
+): void {
   entity[setEntityWorldTransforms](
-    world?.transform2d && readWorld2d(world.transform2d),
-    world?.transform3d && readWorld3d(world.transform3d),
+    usesSnapshot,
+    world.transform2d && readWorld2d(world.transform2d),
+    world.transform3d && readWorld3d(world.transform3d),
   );
 }

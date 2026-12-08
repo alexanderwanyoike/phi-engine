@@ -22,7 +22,7 @@ use crate::script_rotation::{script_rotation, RotationError};
 use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
 use crate::ui_command_error::UiCommandError;
-use crate::wire_transforms::{TransformUpdate, WireTransform2D, WireTransform3D, WireTransforms};
+use crate::wire_transforms::{TransformUpdate, WireTransform2D, WireTransform3D};
 use crate::wire_ui_create::WireUiCreate;
 use crate::wire_viewport::WireViewport;
 
@@ -105,7 +105,9 @@ pub struct WireEntity<'a> {
     pub id: i64,
     pub parent: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) world_transform: Option<WireTransforms>,
+    pub(crate) world_transform2d: Option<WireTransform2D>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) world_transform3d: Option<WireTransform3D>,
     pub name: Option<&'a str>,
     pub tag: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -192,7 +194,8 @@ pub enum RuntimeCommand {
     },
     SetWorldPosition {
         id: i64,
-        position: WorldPosition,
+        position2d: Option<Vec2>,
+        position3d: Option<Vec3>,
     },
     #[serde(rename = "set_camera_2d")]
     SetCamera2d {
@@ -321,13 +324,11 @@ pub fn serialize_world_entities<'a>(
         let parent = ancestors(world, entity)
             .next()
             .and_then(|parent| world_to_js.get(&parent).copied());
-        let world_transform = parent
-            .map(|_| WireTransforms::world(world, entity))
-            .filter(|transforms| !transforms.is_empty());
         out.push(WireEntity {
             id: js_id,
             parent,
-            world_transform,
+            world_transform2d: None,
+            world_transform3d: None,
             name: world.get_component::<Name>(entity).map(|n| n.0.as_str()),
             tag: world.get_component::<Tag>(entity).map(|t| t.0.as_str()),
             transform2d,
@@ -431,7 +432,19 @@ pub fn apply_runtime_commands(
                     despawn_tree(world, entity);
                 }
             }
-            RuntimeCommand::SetWorldPosition { id, position } => {
+            RuntimeCommand::SetWorldPosition {
+                id,
+                position2d,
+                position3d,
+            } => {
+                let position = match (position2d, position3d) {
+                    (Some(value), None) => WorldPosition::TwoD(value),
+                    (None, Some(value)) => WorldPosition::ThreeD(value),
+                    _ => {
+                        errors.push(CommandError::WorldPositionDimensions);
+                        continue;
+                    }
+                };
                 let Some(&entity) = js_to_world.get(&id) else {
                     errors.push(CommandError::UnknownTransformEntity(id));
                     continue;

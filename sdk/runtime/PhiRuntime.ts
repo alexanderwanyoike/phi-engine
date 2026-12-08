@@ -31,7 +31,8 @@ import type { WireTransforms, WireTransformUpdate } from './WireTransforms';
 interface WireEntity extends WireTransforms {
   id: number;
   parent: number | null;
-  world_transform?: WireTransforms;
+  world_transform2d?: WireTransforms['transform2d'];
+  world_transform3d?: WireTransforms['transform3d'];
   name: string | null;
   tag: string | null;
   sprite2d?: {
@@ -176,6 +177,8 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
   private pendingWorldPositions: OutCommand[] = [];
 
+  private readonly appliedLocalTransforms = new Set<number>();
+
   private nextLocalId = -1;
 
   /** The components whose onStart() has run. It is weak, so removed components do not stay. */
@@ -254,7 +257,11 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     id: number,
     position: [number, number] | [number, number, number],
   ): void {
-    this.pendingWorldPositions.push({ op: 'set_world_position', id, position });
+    this.pendingWorldPositions.push(
+      position.length === 2
+        ? { op: 'set_world_position', id, position2d: position }
+        : { op: 'set_world_position', id, position3d: position },
+    );
   }
 
   findByName(name: string): Entity | null {
@@ -352,13 +359,13 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     for (const { id } of newEntities) {
       this.entities.get(id)?.[setEntityParent](null);
     }
-    for (const { id, parent, world_transform: worldTransform } of newEntities) {
+    for (const { id, parent, world_transform2d: twoD, world_transform3d: threeD } of newEntities) {
       const entity = this.entities.get(id);
       if (entity) {
         if (parent !== null) {
           entity[setEntityParent](this.entities.get(parent) ?? null);
         }
-        setWorldTransforms(entity, worldTransform);
+        setWorldTransforms(entity, { transform2d: twoD, transform3d: threeD }, parent !== null);
       }
     }
   }
@@ -366,15 +373,17 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
   private syncPhaseTransforms(payload: StepInputWire): void {
     for (const update of payload.world_transforms) {
       const entity = this.entities.get(update.id);
-      if (entity) setWorldTransforms(entity, update);
+      if (entity) setWorldTransforms(entity, update, !update.use_local);
     }
     for (const update of payload.local_transforms) {
       const entity = this.entities.get(update.id);
-      if (entity) {
+      // Replaying an acknowledgment could erase a local edit made before a script threw.
+      if (entity && !this.appliedLocalTransforms.has(update.id)) {
         setLocalTransforms(entity, update);
         this.sharedValues
           .get(entity.id)
           ?.acceptTransforms(entity, Boolean(update.transform2d), Boolean(update.transform3d));
+        this.appliedLocalTransforms.add(update.id);
       }
     }
   }
@@ -527,16 +536,16 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     Settings.sync(payload.viewport.text_scale);
     interfaceBridge.begin(payload.last_step_failed);
     if (payload.last_step_failed) this.forgetLastSentValues();
+    else this.appliedLocalTransforms.clear();
     // A script error can end this step before the flush, so clear the list here.
     this.lastSentIds = [];
     if (payload.phase === 'end_scene') {
-      this.syncPhaseTransforms(payload);
       this.endScene();
       return JSON.stringify(this.pendingCommands);
     }
     this.addNewEntities(payload.new_entities);
-    this.removeMissingEntities(new Set(payload.live_ids));
     this.syncPhaseTransforms(payload);
+    this.removeMissingEntities(new Set(payload.live_ids));
 
     // 1. Run onStart() for all newly attached components
     for (const ent of Array.from(this.entities.values())) {

@@ -55,6 +55,8 @@ export class Entity {
 
   private childList: readonly Entity[] | undefined;
 
+  private usesWorldSnapshot = false;
+
   private phaseWorld2d: WorldTransform2D | undefined;
 
   private phaseWorld3d: WorldTransform3D | undefined;
@@ -100,15 +102,15 @@ export class Entity {
 
   /** The 2D world transform at the start of the phase. A root shows its current local transform. */
   get worldTransform2d(): WorldTransform2D {
-    if (this.parentEntity && this.phaseWorld2d) return this.phaseWorld2d;
-    if (!this.parentEntity && this.hasTransform2d) return worldFromLocal2d(this.transform2d);
+    if (this.usesWorldSnapshot && this.phaseWorld2d) return this.phaseWorld2d;
+    if (!this.usesWorldSnapshot && this.hasTransform2d) return worldFromLocal2d(this.transform2d);
     throw new Error(`Entity "${this.name}" has no 2D world transform.`);
   }
 
   /** The 3D world transform at the start of the phase. A root shows its current local transform. */
   get worldTransform3d(): WorldTransform3D {
-    if (this.parentEntity && this.phaseWorld3d) return this.phaseWorld3d;
-    if (!this.parentEntity && this.hasTransform3d) return worldFromLocal3d(this.transform3d);
+    if (this.usesWorldSnapshot && this.phaseWorld3d) return this.phaseWorld3d;
+    if (!this.usesWorldSnapshot && this.hasTransform3d) return worldFromLocal3d(this.transform3d);
     throw new Error(`Entity "${this.name}" has no 3D world transform.`);
   }
 
@@ -138,9 +140,11 @@ export class Entity {
 
   /** @internal */
   [setEntityWorldTransforms](
+    usesSnapshot: boolean,
     twoD: WorldTransform2D | undefined,
     threeD: WorldTransform3D | undefined,
   ): void {
+    this.usesWorldSnapshot = usesSnapshot;
     this.phaseWorld2d = twoD;
     this.phaseWorld3d = threeD;
   }
