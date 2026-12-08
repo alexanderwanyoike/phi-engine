@@ -17,7 +17,7 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | `phi_render` | `phi_core`, `phi_scene`, `phi_ui` |
 | `phi_render_wgpu` | `phi_render`, `phi_core`, `phi_scene`, `phi_ui` |
 | `phi_render_cpu` | `phi_render`, `phi_core`, `phi_scene`, `phi_ui` |
-| `phi_script` | `phi_core`, `phi_scene`, `phi_input`, `phi_ui`, `phi_audio` |
+| `phi_script` | `phi_core`, `phi_scene`, `phi_input`, `phi_ui`, `phi_audio`, `phi_physics` |
 | `phi_rpc` | `phi_core`, `phi_scene`, `phi_input`, `phi_ui`, `phi_render`, `phi_render_wgpu`, `phi_render_cpu` |
 | `phi_mcp` | `phi_core`, `phi_rpc` |
 | `phi_engine` | All of the crates above. `phi_net`, `phi_rpc` and `phi_mcp` only with the `live_tools` feature |
@@ -100,6 +100,10 @@ The project loader adds `Physics3DPlugin` before the scripts on the desktop and 
 The plugin reads root 3D bodies and colliders in entity index order before and after `FixedUpdate`.
 It steps Rapier in `FixedPostUpdate` and writes dynamic poses to the world and to `BodyPoses3D`. The script session sends the changed poses and velocities in its next phase. The runtime updates the shared values before it calls the game scripts.
 `SceneCommand::SetPhysics` checks the physics fields of a script spawn or sync. `SceneCommand::ApplyImpulse` checks the entity and puts the impulse in `BodyImpulses3D` until the next fixed step. The physics plugin updates mass properties and applies the impulses after sync and before Rapier steps. It cancels an impulse if the body is gone or is no longer dynamic. A rejected physics spawn sends its script ID in the next accepted step so the runtime removes that entity.
+Before a script phase, the session syncs the physics world with the scene. It takes the physics world and its entity ID maps into the call slot. The host installs `__phiPhysics(requestJson)` in QuickJS or in the page. The slot restores the resources after the phase, also if the script fails.
+
+The typed `PhysicsWorld3D::intersect_ray` method uses Rapier's query pipeline. The query BVH uses current collider bounds and does not change the simulation's collision pairs. The first query in a phase builds this BVH from the collider handles. The next queries in that phase use the same BVH. The script bridge maps its entity IDs to world IDs and back.
+
 A direct change to a body transform sets its pose and clears its velocity.
 A scene load clears the body poses and pending impulses and changes the scene revision. Physics starts a new Rapier world when the revision changes.
 

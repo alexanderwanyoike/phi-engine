@@ -68,6 +68,25 @@ Use `entity.get(Mesh3D)` or `this.get(Mesh3D)` in a script component to get the 
 
 Use `this.get(Body)` and `this.get(Collider3D)` to read physics data in a component. Read the latest body pose with `this.transform3d`. `Physics.applyImpulse(entity, impulse)` applies an impulse to a dynamic 3D body on the next fixed step. See the [physics reference](./reference/physics/).
 
+Use `Physics.intersectRay()` to find the first 3D collider along a ray.
+
+```typescript
+import { Vector3 } from 'phi-engine/math';
+import { Physics } from 'phi-engine/physics';
+import { Component } from 'phi-engine/scene';
+
+class GroundProbe extends Component {
+  override onFixedUpdate(): void {
+    const hit = Physics.intersectRay(this.transform3d.position, new Vector3(0, -1, 0), 2, {
+      exclude: [this.entity],
+    });
+    if (hit) this.transform3d.y = hit.point.y + 1;
+  }
+}
+```
+
+A ray gives a hit or `null`. Use the optional mask, exclusion list and sensor flag to select colliders.
+
 ## Interface elements
 
 Make a HUD or a menu from the elements in `phi-engine/ui`. Add a layer with `this.ui.add()`. Phi sends a property to the engine only when its value changes. Lengths are in UI units. A UI unit is one pixel on a 1920 by 1080 screen.

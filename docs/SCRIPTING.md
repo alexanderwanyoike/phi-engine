@@ -543,6 +543,32 @@ Use `body`, `collider2d`, `collider3d` and `characterBody` in an entity blueprin
 
 Physics sends changed dynamic 3D poses and velocities before each script phase. In `onFixedUpdate()`, the transform has the result of the last fixed step. In `onUpdate()`, it has the latest result. `Body.linearVelocity` and `Body.angularVelocity` give copies of the latest 3D velocities. The runtime accepts the pose as shared data, so a colour change does not move a body. This also applies to the initial quaternion of a new entity. If Rust rejects a physics spawn, its next step tells the runtime to remove the script copy.
 
+### Ray Queries
+
+`Physics.intersectRay(from, direction, maxDistance, options)` gives the first 3D hit or `null`. The hit has the entity, point, surface normal and distance. The direction does not need a length of one.
+
+```typescript
+import { Vector3 } from "phi-engine/math";
+import { Physics } from "phi-engine/physics";
+import { Component } from "phi-engine/scene";
+
+export class WallProbe extends Component {
+  override onFixedUpdate(): void {
+    const hit = Physics.intersectRay(
+      this.transform3d.position,
+      new Vector3(0, 0, -1),
+      5,
+      { exclude: [this.entity] },
+    );
+    if (hit) this.transform3d.position = hit.point;
+  }
+}
+```
+
+The optional `mask` selects layer names from `phi.toml`. Omit it to query all layers. An empty mask selects none. The optional `exclude` list leaves out entities. Set `includeSensors: true` to query sensors too. Sensors are off by default.
+
+Queries work in all script phases. They see the physics state and scene edits from before the phase. A script spawn, move or removal in this phase appears in the next phase. A layer name that is not in the project, a zero direction or a non-finite value causes a script error.
+
 ### Changes from Other Tools
 
 Scripts do not replace a change that another tool makes to an entity that no script changed. There are two limits after the scripts add an entity:
