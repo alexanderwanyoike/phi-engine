@@ -9,8 +9,9 @@ mod gltf_fixture;
 
 const SIDE: u32 = 256;
 
-fn frame(offset: f32) -> FrameDesc {
-    let file = "assets/models/triangle.glb";
+const FILE: &str = "assets/models/triangle.glb";
+
+fn glb(offset: f32) -> Vec<u8> {
     let (mut root, mut bin) = gltf_fixture::indexed_mesh(70_000, &[69_996, 69_997, 69_998]);
     for vertex in bin[..70_000 * 12].chunks_exact_mut(12) {
         let x = f32::from_le_bytes(vertex[..4].try_into().unwrap()) + offset;
@@ -18,12 +19,16 @@ fn frame(offset: f32) -> FrameDesc {
     }
     root["accessors"][0]["min"] = serde_json::json!([offset, 0.0, 0.0]);
     root["accessors"][0]["max"] = serde_json::json!([offset + 1.0, 1.0, 0.0]);
+    gltf_fixture::glb(root, bin)
+}
+
+fn world(offset: f32) -> (World, MemoryReader) {
     let reader = MemoryReader::default();
-    reader.insert(file, gltf_fixture::glb(root, bin)).unwrap();
-    let mut server = AssetServer::new(reader);
+    reader.insert(FILE, glb(offset)).unwrap();
+    let mut server = AssetServer::new(reader.clone());
     server.add_loader(GltfLoader);
     let mesh = server
-        .load::<Mesh>(&format!("{file}#Mesh0/Primitive0"))
+        .load::<Mesh>(&format!("{FILE}#Mesh0/Primitive0"))
         .unwrap();
     server.poll();
     assert!(server.assets::<Mesh>().get(mesh).is_some());
@@ -42,12 +47,20 @@ fn frame(offset: f32) -> FrameDesc {
             visible: true,
         },
     );
-    let mut frame = FrameDesc::extract(&world);
+    (world, reader)
+}
+
+fn extract(world: &World) -> FrameDesc {
+    let mut frame = FrameDesc::extract(world);
     frame.camera_3d.position = Vec3::new(0.0, 0.0, 3.0);
     frame.camera_3d.target = Vec3::ZERO;
     frame.camera_3d.up = Vec3::Y;
     frame.post.bloom_enabled = false;
     frame
+}
+
+fn frame(offset: f32) -> FrameDesc {
+    extract(&world(offset).0)
 }
 
 #[test]
@@ -107,4 +120,27 @@ fn full_standard_and_basic_draw_the_same_mesh_silhouette() {
                 .unwrap();
         }
     }
+}
+
+#[test]
+fn reloading_the_same_mesh_changes_the_shared_view_and_gpu_data() {
+    let (mut world, reader) = world(0.0);
+    let before = extract(&world);
+    world.insert_resource(before.clone());
+    let unchanged = extract(&world);
+    assert!(std::sync::Arc::ptr_eq(&before.assets, &unchanged.assets));
+    reader.insert(FILE, glb(100.0)).unwrap();
+    let path = phi_asset::AssetPath::new(FILE).unwrap();
+    let server = world.get_resource_mut::<AssetServer>().unwrap();
+    server.reload(path.file());
+    server.poll();
+    let after = extract(&world);
+    assert!(!std::sync::Arc::ptr_eq(&before.assets, &after.assets));
+
+    let mut renderer =
+        HeadlessRenderer::new_with_level(SIDE, SIDE, Some(RenderLevel::Full)).unwrap();
+    let visible = renderer.render_to_rgba8(&before, None).unwrap();
+    let shifted = renderer.render_to_rgba8(&after, None).unwrap();
+    let center = ((SIDE / 2 * SIDE + SIDE / 2) * 4) as usize;
+    assert!(u16::from(visible[center]) > u16::from(shifted[center]) + 40);
 }

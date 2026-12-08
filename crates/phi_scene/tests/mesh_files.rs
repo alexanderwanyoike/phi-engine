@@ -24,7 +24,7 @@ fn a_mesh_path_round_trips_through_world_components() {
     server.add_loader(GltfLoader);
     let mut world = World::new();
     world.insert_resource(server);
-    let _ = load_scene_into_world(&mut world, &document);
+    load_scene_into_world(&mut world, &document).unwrap();
     let entity = world.entities()[0];
     assert!(world.get_component::<Mesh3D>(entity).is_some());
     let exported = serde_json::to_value(export_scene(&world)).unwrap();
@@ -56,4 +56,14 @@ fn a_mesh_path_must_name_a_primitive() {
         assert!(error.contains("entities[0].mesh3d"), "{error}");
         assert!(error.contains(path), "{error}");
     }
+}
+
+#[test]
+fn a_builtin_shape_keeps_the_shape_field() {
+    let document: SceneDocument = serde_json::from_value(scene(json!({"shape": "cube"}))).unwrap();
+    let mut world = World::new();
+    load_scene_into_world(&mut world, &document).unwrap();
+    let exported = serde_json::to_value(export_scene(&world)).unwrap();
+    assert_eq!(exported["entities"][0]["mesh3d"]["shape"], "cube");
+    assert!(exported["entities"][0]["mesh3d"].get("mesh").is_none());
 }
