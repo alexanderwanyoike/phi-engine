@@ -105,16 +105,18 @@ impl PhysicsWorld3D {
         output.position += Vec3::from_array(movement.translation.to_array());
         if movement.grounded && output.floor_normal.is_none() && request.velocity.y <= 0.0 {
             let end = Pose::from_translation(movement.translation) * pose;
+            let contact_distance = settings.safe_margin + controller.normal_nudge_factor;
             if let Some(floor) = find_floor_contact(
                 &pipeline,
                 shape.as_ref(),
                 &end,
                 settings.safe_margin,
+                contact_distance,
                 floor_threshold,
             )? {
                 output.floor_normal = Some(floor.normal);
                 // Ground prediction can precede actual contact. Only a contact removes velocity.
-                if floor.distance <= settings.safe_margin + controller.normal_nudge_factor {
+                if floor.distance <= contact_distance {
                     slide_velocity(&mut output.velocity, floor.normal);
                 }
             }
@@ -140,6 +142,7 @@ fn find_floor_contact(
     shape: &dyn Shape,
     pose: &Pose,
     margin: f32,
+    contact_distance: f32,
     floor_threshold: f32,
 ) -> Result<Option<FloorContact>, CharacterMoveError> {
     // Rapier's ground prediction uses contact manifolds within the offset plus 0.05 (Apache-2.0).
@@ -178,8 +181,12 @@ fn find_floor_contact(
                 .min_by(f32::total_cmp);
             if let Some(distance) = distance {
                 if floor.as_ref().is_none_or(|best| {
-                    normal.y > best.normal.y
-                        || (normal.y == best.normal.y && distance < best.distance)
+                    let contact = distance <= contact_distance;
+                    let best_contact = best.distance <= contact_distance;
+                    (contact && !best_contact)
+                        || (contact == best_contact
+                            && (normal.y > best.normal.y
+                                || (normal.y == best.normal.y && distance < best.distance)))
                 }) {
                     floor = Some(FloorContact { normal, distance });
                 }
