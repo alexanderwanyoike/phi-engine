@@ -150,3 +150,46 @@ fn a_child_mesh_follows_the_interpolated_parent_without_changing_the_world_pose(
         Vec3::new(8.0, 0.0, 0.0)
     );
 }
+
+#[test]
+fn a_child_sprite_preserves_z_and_follows_the_shortest_blended_parent_rotation() {
+    use phi_core::{Transform2D, Vec2};
+    use phi_scene::{
+        set_parent, world_transform_2d, GlobalTransform2D, InterpolatedPose2D, KeepTransform,
+        ScenePlugin, Sprite2D,
+    };
+
+    let mut app = App::new();
+    app.add_plugin(ScenePlugin).add_plugin(RenderPlugin);
+    let parent = app.world.spawn();
+    let previous = Transform2D::from_xy(0.0, 0.0)
+        .with_rotation(170.0_f32.to_radians())
+        .with_z(3.0);
+    let current = Transform2D::from_xy(8.0, 0.0)
+        .with_rotation(-170.0_f32.to_radians())
+        .with_z(3.0);
+    let mut pose = InterpolatedPose2D::new(previous);
+    pose.advance(current, true);
+    app.world.insert_component(parent, current);
+    app.world.insert_component(parent, pose);
+    let child = app.world.spawn();
+    app.world
+        .insert_component(child, Transform2D::from_xy(2.0, 0.0).with_z(4.0));
+    app.world.insert_component(child, Sprite2D::default());
+    set_parent(&mut app.world, child, Some(parent), KeepTransform::Local).unwrap();
+
+    app.tick(1.0 / 120.0);
+
+    let sprite = &app.world.get_resource::<FrameDesc>().unwrap().sprites[0].transform;
+    assert!(sprite.position.abs_diff_eq(Vec2::new(2.0, 0.0), 1e-5));
+    assert_eq!(sprite.z, 7.0);
+    assert!(sprite.scale.abs_diff_eq(Vec2::ONE, 1e-5));
+    let global = app.world.get_component::<GlobalTransform2D>(child).unwrap();
+    assert!(global.affine.translation.abs_diff_eq(sprite.position, 1e-5));
+    let physics = world_transform_2d(&app.world, child).unwrap();
+    assert!(physics.affine.translation.abs_diff_eq(
+        current.position + Vec2::from_angle(current.rotation) * 2.0,
+        1e-5
+    ));
+    assert_eq!(physics.z, 7.0);
+}

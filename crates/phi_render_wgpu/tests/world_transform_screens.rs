@@ -3,13 +3,13 @@
 use std::f32::consts::FRAC_PI_2;
 
 use image::RgbaImage;
-use phi_core::{Color, Entity, Quat, Transform2D, Transform3D, Vec2, Vec3, World};
+use phi_core::{Color, Entity, Quat, Time, Transform2D, Transform3D, Vec2, Vec3, World};
 use phi_render::{with_current_frame, FrameDesc, RenderLevel};
 use phi_render_cpu::CpuRenderer;
 use phi_render_wgpu::HeadlessRenderer;
 use phi_scene::{
-    set_parent, Camera2D, Camera3D, DirectionalLight, KeepTransform, Material3D, Mesh3D,
-    MeshShape3D, PostProcessSettings, Shape2D, Sprite2D,
+    set_parent, Body, BodyKind, Camera2D, Camera3D, DirectionalLight, InterpolatedPose3D,
+    KeepTransform, Material3D, Mesh3D, MeshShape3D, PostProcessSettings, Shape2D, Sprite2D,
 };
 
 const WIDTH: u32 = 480;
@@ -141,9 +141,79 @@ fn scene_3d() -> (FrameDesc, FrameDesc) {
     )
 }
 
+fn scene_interpolated_3d() -> (FrameDesc, FrameDesc) {
+    let mut tree = World::new();
+    let mut flat = World::new();
+    for world in [&mut tree, &mut flat] {
+        world.insert_resource(Camera3D {
+            position: Vec3::new(5.0, 4.0, 7.0),
+            target: Vec3::new(0.0, 0.5, 0.0),
+            ..Default::default()
+        });
+        world.insert_resource(PostProcessSettings {
+            bloom_enabled: false,
+            ..Default::default()
+        });
+        let floor = Mesh3D::new(MeshShape3D::Plane, material(Color::rgb(0.13, 0.16, 0.20)));
+        mesh(
+            world,
+            Transform3D::default().with_scale(Vec3::new(10.0, 1.0, 10.0)),
+            floor,
+        );
+    }
+
+    let previous = Transform3D::from_xyz(-2.0, 0.8, 0.0);
+    let current =
+        Transform3D::from_xyz(2.0, 0.8, 0.0).with_rotation(Quat::from_rotation_y(FRAC_PI_2));
+    let mut pose = InterpolatedPose3D::new(previous);
+    pose.advance(current, true);
+    let time = Time::default();
+    tree.insert_resource(Time {
+        accumulator: time.fixed_dt * 0.5,
+        ..time
+    });
+    let body = tree.spawn();
+    tree.insert_component(body, current);
+    tree.insert_component(
+        body,
+        Body {
+            kind: BodyKind::Dynamic,
+            ..Default::default()
+        },
+    );
+    tree.insert_component(body, pose);
+    let blended_center = Vec3::new(0.0, 0.8, 0.0);
+    let blended_rotation = Quat::from_rotation_y(FRAC_PI_2 * 0.5);
+    for (x, shape, color) in [
+        (-1.3, MeshShape3D::Sphere, Color::rgb(0.72, 0.45, 0.22)),
+        (1.3, MeshShape3D::Cube, Color::rgb(0.22, 0.59, 0.65)),
+    ] {
+        let visual = Mesh3D::new(shape, material(color));
+        let child = mesh(&mut tree, Transform3D::from_xyz(x, 0.0, 0.0), visual);
+        set_parent(&mut tree, child, Some(body), KeepTransform::Local).unwrap();
+        mesh(
+            &mut flat,
+            Transform3D {
+                position: blended_center + blended_rotation * Vec3::new(x, 0.0, 0.0),
+                rotation: blended_rotation,
+                ..Default::default()
+            },
+            visual,
+        );
+    }
+    (
+        with_current_frame(&mut tree, |frame, _| frame.clone()),
+        FrameDesc::extract(&flat),
+    )
+}
+
 #[test]
 fn trees_match_their_flat_references_on_all_render_levels() {
-    let scenes = [("2d", scene_2d()), ("3d", scene_3d())];
+    let scenes = [
+        ("2d", scene_2d()),
+        ("3d", scene_3d()),
+        ("interpolated-3d", scene_interpolated_3d()),
+    ];
     for level in [RenderLevel::Full, RenderLevel::Standard, RenderLevel::Basic] {
         if level == RenderLevel::Basic {
             let mut renderer = CpuRenderer::new(WIDTH, HEIGHT).unwrap();

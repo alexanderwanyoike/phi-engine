@@ -209,3 +209,38 @@ fn a_144_hz_display_moves_the_render_pose_between_fixed_steps() {
     }
     assert!(held_world_frames > 30);
 }
+
+#[test]
+fn a_mesh_child_of_a_falling_body_follows_its_render_pose() {
+    use phi_scene::{
+        set_parent, world_transform_3d, KeepTransform, Material3D, Mesh3D, MeshShape3D,
+    };
+
+    let mut app = app(None, true);
+    let body = entity(&app, "Crate");
+    let child = app.world.spawn();
+    app.world
+        .insert_component(child, Transform3D::from_xyz(2.0, 0.0, 0.0));
+    app.world.insert_component(
+        child,
+        Mesh3D::new(MeshShape3D::Sphere, Material3D::default()),
+    );
+    set_parent(&mut app.world, child, Some(body), KeepTransform::Local).unwrap();
+
+    app.tick(FIXED_DT);
+    let body_position = position(&app, "Crate");
+    app.tick(FIXED_DT / 2.0);
+
+    let frame = app.world.get_resource::<FrameDesc>().unwrap();
+    let rendered_child = frame
+        .meshes
+        .iter()
+        .find(|mesh| mesh.shape == MeshShape3D::Sphere)
+        .unwrap();
+    let expected = Vec3::new(2.0, 4.0, 0.0).lerp(body_position + Vec3::X * 2.0, 0.5);
+    assert_eq!(rendered_child.transform.w_axis.truncate(), expected);
+    assert_eq!(
+        Vec3::from(world_transform_3d(&app.world, child).unwrap().0.translation),
+        body_position + Vec3::X * 2.0
+    );
+}
