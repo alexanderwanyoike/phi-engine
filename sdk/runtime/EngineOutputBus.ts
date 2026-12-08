@@ -2,6 +2,7 @@ import type { SoundName } from '../audio/SoundName';
 
 export interface EngineOutputBus {
   playSound(sound: SoundName): void;
+  applyImpulse(id: number, impulse: [number, number, number]): void;
   setCamera2D(x: number, y: number, halfHeight?: number): void;
   setCamera3D(
     pos: [number, number, number],

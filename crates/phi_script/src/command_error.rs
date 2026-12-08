@@ -13,6 +13,8 @@ pub enum CommandError {
     Rotation(#[from] RotationError),
     #[error(transparent)]
     Mutation(#[from] SceneError),
+    #[error("the scripts cannot apply an impulse to unknown entity {0}")]
+    UnknownImpulseBody(i64),
     #[error("the scripts cannot change the scene: {0}")]
     Scene(#[from] SceneLibraryError),
 }

@@ -7,8 +7,8 @@ use crate::components::{Camera2D, Camera3D, DirectionalLight, PostProcessSetting
 use crate::physics::{validate_collision_layers, validate_physics_fields};
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
-    ancestors, despawn_tree, propagate_transforms, set_parent, CollisionLayerNames, EntityNode,
-    Environment, KeepTransform, ScenePhysicsError, SceneRevision,
+    ancestors, despawn_tree, propagate_transforms, set_parent, BodyImpulses3D, BodyPoses3D,
+    CollisionLayerNames, EntityNode, Environment, KeepTransform, ScenePhysicsError, SceneRevision,
 };
 
 /// Sent after a scene replaces the entities and scene resources in the world.
@@ -125,6 +125,8 @@ pub fn load_scene_into_world(
         world.despawn(left);
     }
 
+    world.remove_resource::<BodyImpulses3D>();
+    world.remove_resource::<BodyPoses3D>();
     world.insert_resource(doc.camera2d);
     world.insert_resource(doc.camera3d);
     world.insert_resource(doc.directional_light);

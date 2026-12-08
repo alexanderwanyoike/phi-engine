@@ -1,3 +1,4 @@
+export { Physics } from './Physics';
 export { Body, type BodyKind, type BodyOptions } from './Body';
 export { Collider2D, type Collider2DOptions } from './Collider2D';
 export { Collider3D, type Collider3DOptions } from './Collider3D';

@@ -10,8 +10,9 @@ use crate::components::{
     Sprite2D,
 };
 use crate::{
-    despawn_tree, spot_light_command, Environment, EnvironmentPatch, PhysicsFields,
-    ScenePhysicsError, SetSpotLightArgs, SpawnSpotLightArgs,
+    despawn_tree, spot_light_command, Body, BodyImpulse3D, BodyImpulses3D, BodyKind, ChildOf,
+    Collider2D, Collider3D, Environment, EnvironmentPatch, PhysicsFields, ScenePhysicsError,
+    SetSpotLightArgs, SpawnSpotLightArgs,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -136,6 +137,10 @@ pub enum SceneCommand {
         id: u64,
         fields: Box<PhysicsFields>,
     },
+    ApplyImpulse {
+        id: u64,
+        impulse: Vec3,
+    },
     DespawnEntity {
         id: u64,
     },
@@ -173,6 +178,10 @@ pub enum SceneError {
     InvalidRotation,
     #[error(transparent)]
     Physics(#[from] ScenePhysicsError),
+    #[error("entity {0} needs a dynamic root 3D body to receive an impulse")]
+    ImpulseBody(u64),
+    #[error("entity {0} needs a finite impulse")]
+    ImpulseValue(u64),
 }
 
 /// Queued commands drained each `PreUpdate` stage.
@@ -354,6 +363,30 @@ pub fn apply_scene_command(
                 return Err(SceneError::EntityNotFound(id));
             }
             fields.apply(world, entity)?;
+            Ok(SceneCommandResult::Updated { id })
+        }
+        SceneCommand::ApplyImpulse { id, impulse } => {
+            let entity = Entity::from_u64(id);
+            if !world.is_alive(entity) {
+                return Err(SceneError::EntityNotFound(id));
+            }
+            if !impulse.is_finite() {
+                return Err(SceneError::ImpulseValue(id));
+            }
+            if !world
+                .get_component::<Body>(entity)
+                .is_some_and(|body| body.kind == BodyKind::Dynamic)
+                || world.get_component::<ChildOf>(entity).is_some()
+                || world.get_component::<Collider2D>(entity).is_some()
+                || (world.get_component::<Transform3D>(entity).is_none()
+                    && world.get_component::<Collider3D>(entity).is_none())
+            {
+                return Err(SceneError::ImpulseBody(id));
+            }
+            world
+                .resource_or_default::<BodyImpulses3D>()
+                .0
+                .push(BodyImpulse3D { entity, impulse });
             Ok(SceneCommandResult::Updated { id })
         }
         SceneCommand::DespawnEntity { id } => {

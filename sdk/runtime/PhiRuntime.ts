@@ -24,6 +24,7 @@ import type { SoundName } from '../audio/SoundName';
 import type { InputSnapshotWire } from '../input/InputService';
 import { Audio } from '../audio/Audio';
 import { Camera } from '../render/Camera';
+import { Physics } from '../physics/Physics';
 import { Input } from '../input/Input';
 import { PostProcess } from '../render/PostProcess';
 import { Game } from '../game/Game';
@@ -206,6 +207,8 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   private pendingCommands: OutCommand[] = [];
 
+  private pendingImpulses: OutCommand[] = [];
+
   private nextLocalId = -1;
 
   /** The components whose onStart() has run. It is weak, so removed components do not stay. */
@@ -214,6 +217,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   constructor() {
     Audio.attach(this);
     Camera.attach(this);
+    Physics.attach(this);
     Game.attach(this);
     PostProcess.attach(this);
     Scene.attach(this);
@@ -356,6 +360,10 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   quit(): void {
     this.pendingCommands.push({ op: 'quit' });
+  }
+
+  applyImpulse(id: number, impulse: [number, number, number]): void {
+    this.pendingImpulses.push({ op: 'apply_impulse', id, impulse });
   }
 
   changeScene(path: string): void {
@@ -550,6 +558,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   step(payloadJson: string): string {
     const payload = JSON.parse(payloadJson) as StepInputWire;
     this.pendingCommands = [];
+    this.pendingImpulses = [];
     Time.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
     Game.sync(payload.pause_reason, payload.can_quit);
     Input.sync(payload.input);
@@ -596,7 +605,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
     // 3. Emit synchronized entity component state back to Rust ECS World
     this.flushEntityStateUpdates();
-    this.pendingCommands.push(...interfaceBridge.flush());
+    this.pendingCommands.push(...this.pendingImpulses, ...interfaceBridge.flush());
     return JSON.stringify(this.pendingCommands);
   }
 }

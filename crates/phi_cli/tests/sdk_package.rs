@@ -75,6 +75,7 @@ const MODULE_NAMES: [(&str, &[&str]); 8] = [
             "CharacterBody3D",
             "Collider2D",
             "Collider3D",
+            "Physics",
         ],
     ),
     ("phi-engine/render", &["Camera", "PostProcess"]),

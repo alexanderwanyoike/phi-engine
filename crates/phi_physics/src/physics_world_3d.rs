@@ -1,7 +1,7 @@
 use std::collections::{btree_map::Entry, BTreeMap};
 
 use phi_core::{Time, World};
-use phi_scene::{BodyPoses3D, SceneRevision};
+use phi_scene::{BodyImpulses3D, BodyPoses3D, SceneRevision};
 use rapier3d::pipeline::PhysicsWorld;
 
 use crate::body_3d::{Body3D, BodyInput};
@@ -42,6 +42,22 @@ impl PhysicsWorld3D {
 
     pub fn step(&mut self, world: &mut World) {
         self.sync(world);
+        let mut impulses = world
+            .remove_resource::<BodyImpulses3D>()
+            .unwrap_or_default();
+        for command in impulses.0.drain(..) {
+            if let Some(body) = self
+                .bodies
+                .get(&command.entity.index)
+                .filter(|body| body.entity == command.entity)
+            {
+                let rigid_body = &mut self.rapier.bodies[body.handle];
+                if rigid_body.is_dynamic() {
+                    rigid_body.apply_impulse(rapier_math::vector(command.impulse), true);
+                }
+            }
+        }
+        world.insert_resource(impulses);
         let mut poses = world.remove_resource::<BodyPoses3D>().unwrap_or_default();
         poses.0.clear();
         if !self.bodies.is_empty() {

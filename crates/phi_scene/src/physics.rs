@@ -1,4 +1,5 @@
 mod body;
+mod body_impulse;
 mod body_pose_3d;
 mod character_body;
 mod collider2d;
@@ -8,6 +9,7 @@ mod fields;
 mod validation;
 
 pub use body::{Body, BodyKind};
+pub use body_impulse::{BodyImpulse3D, BodyImpulses3D};
 pub use body_pose_3d::{BodyPose3D, BodyPoses3D};
 pub use character_body::CharacterBody;
 pub use collider2d::{Collider2D, ColliderShape2D};

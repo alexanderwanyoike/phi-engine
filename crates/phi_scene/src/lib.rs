@@ -37,8 +37,9 @@ pub use hierarchy::{
     KeepTransform,
 };
 pub use physics::{
-    Body, BodyKind, BodyPose3D, BodyPoses3D, CharacterBody, Collider2D, Collider3D,
-    ColliderShape2D, ColliderShape3D, CollisionLayerNames, PhysicsFields, ScenePhysicsError,
+    Body, BodyImpulse3D, BodyImpulses3D, BodyKind, BodyPose3D, BodyPoses3D, CharacterBody,
+    Collider2D, Collider3D, ColliderShape2D, ColliderShape3D, CollisionLayerNames, PhysicsFields,
+    ScenePhysicsError,
 };
 pub use project_path::{ProjectPath, ProjectPathError};
 pub use scene_document::{export_scene, load_scene_into_world, SceneDocument, SceneLoaded};

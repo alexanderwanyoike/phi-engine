@@ -217,6 +217,10 @@ pub enum RuntimeCommand {
         #[serde(flatten)]
         physics: PhysicsFields,
     },
+    ApplyImpulse {
+        id: i64,
+        impulse: [f32; 3],
+    },
     Despawn {
         id: i64,
     },
@@ -458,6 +462,20 @@ pub fn apply_runtime_commands(
                     }
                 }
             }
+            RuntimeCommand::ApplyImpulse { id, impulse } => match js_to_world.get(&id) {
+                Some(entity) => errors.extend(
+                    apply_scene_command(
+                        world,
+                        SceneCommand::ApplyImpulse {
+                            id: entity.to_u64(),
+                            impulse: Vec3::from_array(impulse),
+                        },
+                    )
+                    .err()
+                    .map(CommandError::from),
+                ),
+                None => errors.push(CommandError::UnknownImpulseBody(id)),
+            },
             RuntimeCommand::Despawn { id } => {
                 if let Some(&entity) = js_to_world.get(&id) {
                     for removed in descendants(world, entity).into_iter().chain([entity]) {
