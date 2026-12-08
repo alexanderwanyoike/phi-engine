@@ -21,6 +21,6 @@ pub(crate) fn toggle_pause(world: &mut World) {
     time.paused = match time.paused {
         None => Some(PauseReason::Game),
         Some(PauseReason::Game) => None,
-        Some(PauseReason::Focus) => Some(PauseReason::Focus),
+        Some(reason @ (PauseReason::Focus | PauseReason::Loading)) => Some(reason),
     };
 }

@@ -1,3 +1,4 @@
+use phi_asset::AssetPath;
 use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
 use serde::{Deserialize, Serialize};
 
@@ -35,6 +36,11 @@ pub struct EntityNode<Child = SceneNode> {
 }
 
 impl EntityNode {
+    pub(crate) fn asset_paths(&self) -> impl Iterator<Item = AssetPath> {
+        // The current entity fields name no files.
+        std::iter::empty()
+    }
+
     /// The node of `entity` with the nodes of its live children, in their order.
     pub(crate) fn from_tree(world: &World, entity: Entity) -> Self {
         let children = world

@@ -444,6 +444,12 @@ impl AssetServer {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
+    pub fn wait_held(&mut self, timeout: std::time::Duration) -> Result<(), crate::WaitError> {
+        let paths: Vec<_> = self.held.iter().cloned().collect();
+        self.wait_ready(&paths, timeout)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn wait_ready(
         &mut self,
         paths: &[AssetPath],

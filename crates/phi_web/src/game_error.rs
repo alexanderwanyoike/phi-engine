@@ -30,7 +30,8 @@ impl From<ProjectError> for GameError {
         let kind = match error {
             ProjectError::MissingScene(_)
             | ProjectError::MissingFont(_)
-            | ProjectError::MissingPrefab { .. } => ErrorKind::MissingFile,
+            | ProjectError::MissingPrefab { .. }
+            | ProjectError::MissingAsset { .. } => ErrorKind::MissingFile,
             _ => ErrorKind::Engine,
         };
         Self::new(kind, error.to_string())
@@ -101,6 +102,20 @@ mod tests {
 
         assert_eq!(error.kind, ErrorKind::MissingFile);
         assert!(error.message.contains("fonts/Extra.ttf"), "{error:?}");
+    }
+
+    #[test]
+    fn a_missing_asset_is_a_missing_file_with_its_scene_and_path() {
+        let error = GameError::from(ProjectError::MissingAsset {
+            scene: "scenes/main.scn".into(),
+            path: "assets/images/player.png".into(),
+        });
+        assert_eq!(error.kind, ErrorKind::MissingFile);
+        assert!(error.message.contains("scenes/main.scn"), "{error:?}");
+        assert!(
+            error.message.contains("assets/images/player.png"),
+            "{error:?}"
+        );
     }
 
     #[test]
