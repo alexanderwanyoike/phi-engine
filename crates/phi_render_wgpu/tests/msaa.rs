@@ -58,6 +58,23 @@ fn sprites_draw_with_msaa_in_a_scene_without_meshes() {
         frame.meshes.clear();
         frame.ui = Default::default();
         let picture = renderer.render_to_rgba8(&frame, None).unwrap();
+        frame.graphics.msaa = Msaa::Off;
+        let plain = renderer.render_to_rgba8(&frame, None).unwrap();
+        if renderer.caps().msaa4_available {
+            let changed_edges = picture
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .zip(plain.as_chunks::<4>().0)
+                .filter(|(a, b)| a[0].abs_diff(b[0]) > 20)
+                .count();
+            assert!(
+                changed_edges > 10,
+                "{level:?} only {changed_edges} sprite edge pixels changed"
+            );
+        } else {
+            assert_eq!(picture, plain);
+        }
         let grey_edges = picture
             .as_chunks::<4>()
             .0

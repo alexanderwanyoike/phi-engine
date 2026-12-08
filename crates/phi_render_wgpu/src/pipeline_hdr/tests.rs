@@ -19,8 +19,9 @@ fn standard_draws_directly_to_a_window_with_a_small_side() {
     )
     .expect("headless GPU device");
     let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+    let msaa = caps.with_output_format(adapter, format).msaa4_available;
     let mut pipeline =
-        HdrPipeline::new_with_level(&device, &queue, format, 1, 3, RenderLevel::Standard, true)
+        HdrPipeline::new_with_level(&device, &queue, format, 1, 3, RenderLevel::Standard, msaa)
             .expect("a GPU pipeline");
     let mut frame = FrameDesc::extract(&phi_core::World::new());
     frame.post.bloom_enabled = false;
@@ -123,14 +124,18 @@ fn standard_uses_an_eight_bit_scene_and_smaller_bloom_targets() {
     )
     .expect("headless GPU device");
     let pipeline = |level| {
+        let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+        let caps = crate::RenderCaps::from_adapter(adapter, Some(level))
+            .expect("capabilities")
+            .with_output_format(adapter, format);
         HdrPipeline::new_with_level(
             &device,
             &queue,
-            wgpu::TextureFormat::Rgba8UnormSrgb,
+            format,
             160,
             100,
             level,
-            true,
+            caps.msaa4_available,
         )
         .expect("a GPU pipeline")
     };
@@ -156,4 +161,53 @@ fn standard_uses_an_eight_bit_scene_and_smaller_bloom_targets() {
         "Standard keeps the scene in an 8-bit target"
     );
     assert_eq!(full.targets._scene_texture.format(), HDR_FORMAT);
+}
+
+#[test]
+fn a_pipeline_without_four_sample_support_uses_one_sample() {
+    let adapter =
+        crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("a headless GPU adapter");
+    let caps = crate::RenderCaps::from_adapter(adapter, Some(RenderLevel::Standard))
+        .expect("Standard capabilities");
+    let (device, queue) = pollster::block_on(
+        adapter.request_device(&crate::gpu::device_descriptor("sample_fallback", &caps)),
+    )
+    .expect("headless GPU device");
+    let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+    let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
+    let mut pipeline = HdrPipeline::new_with_level(
+        &device,
+        &queue,
+        format,
+        16,
+        16,
+        RenderLevel::Standard,
+        false,
+    )
+    .unwrap();
+    let output = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("fallback output"),
+        size: wgpu::Extent3d {
+            width: 16,
+            height: 16,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+        view_formats: &[],
+    });
+    let frame = FrameDesc::extract(&phi_core::World::new());
+    assert_eq!(frame.graphics.msaa, Msaa::X4);
+    pipeline.render(
+        &device,
+        &queue,
+        &frame,
+        None,
+        &output.create_view(&Default::default()),
+    );
+    assert_eq!(pipeline.attachments.samples, Msaa::Off);
+    assert!(pollster::block_on(scope.pop()).is_none());
 }
