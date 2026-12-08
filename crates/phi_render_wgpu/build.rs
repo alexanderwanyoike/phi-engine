@@ -8,6 +8,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     for (level, full) in [("full", true), ("standard", false)] {
         for shader in [
             "bloom",
+            "debug_lines",
             "pbr3d",
             "postprocess",
             "sky3d",

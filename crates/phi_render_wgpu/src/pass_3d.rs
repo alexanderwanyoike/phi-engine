@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 
 use bytemuck::{Pod, Zeroable};
-use phi_core::Mat4;
 use phi_render::{generate_primitive, FrameDesc, Vertex3D, MAX_FRAME_LIGHTS, MAX_MESH_LIGHTS};
 use phi_scene::MeshShape3D;
 use wgpu::util::DeviceExt;
@@ -350,14 +349,7 @@ impl Pass3D {
             }),
         );
 
-        let view = Mat4::look_at_rh(cam.position, cam.target, cam.up);
-        let proj = Mat4::perspective_rh(
-            cam.fov_y_degrees.to_radians(),
-            aspect.max(0.1),
-            cam.near,
-            cam.far,
-        );
-        let view_proj = proj * view;
+        let view_proj = cam.view_projection(aspect);
 
         let mut lights = [LocalLightGpu::zeroed(); MAX_FRAME_LIGHTS];
         for (slot, light) in lights.iter_mut().zip(frame.local_lights()) {

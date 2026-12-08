@@ -21,8 +21,11 @@ impl Plugin for Physics3DPlugin {
             .add_system(Stage::FixedPostUpdate, |world| {
                 with_physics_world(world, PhysicsWorld3D::step);
             })
+            .add_system(Stage::Startup, |world| {
+                with_physics_world(world, PhysicsWorld3D::publish_debug_lines);
+            })
             .add_system(Stage::PostUpdate, |world| {
-                with_physics_world(world, |physics, world| physics.reset_on_scene_load(world));
+                with_physics_world(world, PhysicsWorld3D::publish_debug_lines);
             });
     }
 }
