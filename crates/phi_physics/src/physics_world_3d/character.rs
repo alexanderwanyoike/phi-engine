@@ -123,3 +123,15 @@ impl PhysicsWorld3D {
 fn floor_dot(angle: f32) -> f32 {
     angle.cos()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::floor_dot;
+
+    #[test]
+    fn the_floor_threshold_uses_deterministic_cosine_bits() {
+        // libm gives these bits for an angle where the host cosine differs.
+        let angle = f32::from_bits(1061752954);
+        assert_eq!(floor_dot(angle).to_bits(), 1060439171);
+    }
+}
