@@ -36,7 +36,7 @@ impl ReplayInput {
 
 #[cfg(test)]
 mod tests {
-    use phi_core::{App, Stage};
+    use phi_core::{App, Stage, Vec2};
     use phi_input::{InputMap, InputPlugin, InputState};
 
     use super::ReplayInput;
@@ -83,6 +83,34 @@ mod tests {
             app.world.get_resource::<Seen>().unwrap(),
             &[(0.5, true), (0.0, false)]
         );
+    }
+
+    #[test]
+    fn a_replay_gives_mouse_movement_once_to_both_phases() {
+        let mut app = app();
+        let input: ReplayInput =
+            serde_json::from_value(serde_json::json!({"mouse_delta":[12.0,-3.0]})).unwrap();
+        input.step_fixed(&mut app);
+        let state = app.world.get_resource::<InputState>().unwrap();
+        assert_eq!(state.mouse_delta(), Vec2::new(12.0, -3.0));
+        assert_eq!(state.step_mouse_delta(), Vec2::new(12.0, -3.0));
+        assert_eq!(
+            serde_json::to_value(&input).unwrap()["mouse_delta"],
+            serde_json::json!([12.0, -3.0])
+        );
+
+        ReplayInput::default().step_fixed(&mut app);
+        let state = app.world.get_resource::<InputState>().unwrap();
+        assert_eq!(state.mouse_delta(), Vec2::ZERO);
+        assert_eq!(state.step_mouse_delta(), Vec2::ZERO);
+    }
+
+    #[test]
+    fn a_replay_with_zero_mouse_movement_keeps_the_old_record_format() {
+        let old = serde_json::json!({"axes": {}, "actions": {}});
+        let input: ReplayInput = serde_json::from_value(old.clone()).unwrap();
+        assert_eq!(input, ReplayInput::default());
+        assert_eq!(serde_json::to_value(input).unwrap(), old);
     }
 
     #[test]

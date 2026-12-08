@@ -5,6 +5,7 @@ import { join } from 'node:path';
 export interface ReplayInput {
   axes?: Record<string, number>;
   actions?: Record<string, boolean>;
+  mouse_delta?: [number, number];
 }
 
 /** The values of a game, as `GameState` in `phi_engine` gives them. */

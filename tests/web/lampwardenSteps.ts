@@ -20,6 +20,8 @@ export interface LastStep {
     keys: Record<string, { down: boolean }>;
     actions: Record<string, { down: boolean }>;
     axes: Record<string, number>;
+    mouse_delta: [number, number];
+    step_mouse_delta: [number, number];
   };
 }
 

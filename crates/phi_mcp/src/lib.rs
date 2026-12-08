@@ -464,6 +464,26 @@ mod tests {
     use phi_scene::ScenePlugin;
 
     #[test]
+    fn playtest_input_describes_two_mouse_movement_values() {
+        assert_eq!(
+            map_tool_to_rpc_method("playtest_inject_input"),
+            Some("playtest.input")
+        );
+        let tools = tool_definitions();
+        let tool = tools
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == "playtest_inject_input")
+            .unwrap();
+        let delta = &tool["inputSchema"]["properties"]["mouse_delta"];
+        assert_eq!(delta["type"], "array");
+        assert_eq!(delta["items"]["type"], "number");
+        assert_eq!(delta["minItems"], 2);
+        assert_eq!(delta["maxItems"], 2);
+    }
+
+    #[test]
     fn render_stats_tool_uses_the_rpc_method() {
         assert_eq!(map_tool_to_rpc_method("render_stats"), Some("render.stats"));
         let tools = tool_definitions();

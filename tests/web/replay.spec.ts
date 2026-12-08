@@ -1,4 +1,5 @@
 import { expect, openTestPage, test } from './fixtures';
+import type { LastStep } from './lampwardenSteps';
 import { compareReplay, describeDifference, LIMITS, type Measured } from './replayComparison';
 import { readLampwardenRecording, type GameState, type ReplayInput } from './replayRecording';
 
@@ -101,4 +102,38 @@ test('stepFixed rejects an input that is not JSON, with the error that JSON.stri
 
   expect(message).toContain('not a ReplayInput');
   expect(message).toContain('BigInt');
+});
+
+test('stepFixed gives recorded mouse motion to both phases once', async ({ page }) => {
+  await openTestPage(page, { hooks: true });
+  const seen = await page.evaluate(async () => {
+    const globals = globalThis as unknown as { __phiStep: (payload: string) => string };
+    const step = globals.__phiStep;
+    const steps: { phase: LastStep['phase']; frame: [number, number]; fixed: [number, number] }[] =
+      [];
+    globals.__phiStep = (payload) => {
+      const data = JSON.parse(payload) as LastStep;
+      steps.push({
+        phase: data.phase,
+        frame: data.input.mouse_delta,
+        fixed: data.input.step_mouse_delta,
+      });
+      return step(payload);
+    };
+    const game = await window.phi.steppedLampwarden();
+    await game.stepFixed({});
+    await game.stepFixed({ actions: { ui_accept: true } });
+    await game.stepFixed({});
+    await game.stepFixed({});
+    steps.length = 0;
+    await game.stepFixed({ mouse_delta: [12, -3] });
+    await game.stepFixed({});
+    return steps;
+  });
+  expect(seen).toEqual([
+    { phase: 'fixed_update', frame: [12, -3], fixed: [12, -3] },
+    { phase: 'update', frame: [12, -3], fixed: [12, -3] },
+    { phase: 'fixed_update', frame: [0, 0], fixed: [0, 0] },
+    { phase: 'update', frame: [0, 0], fixed: [0, 0] },
+  ]);
 });
