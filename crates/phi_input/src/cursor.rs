@@ -5,6 +5,7 @@ enum LockStatus {
     Headless,
     Waiting,
     Requested,
+    Starting,
     Locked,
 }
 
@@ -71,9 +72,13 @@ impl Cursor {
         }
     }
 
-    /// The host has a new lock request, rather than a request that already failed.
-    pub fn lock_requested(&self) -> bool {
-        self.lock == LockStatus::Requested
+    /// Takes a new request for the platform. A request that is starting does not repeat.
+    pub fn take_lock_request(&mut self) -> bool {
+        if self.lock != LockStatus::Requested {
+            return false;
+        }
+        self.lock = LockStatus::Starting;
+        true
     }
 
     pub fn lock_started(&mut self) {
@@ -89,7 +94,7 @@ impl Cursor {
     }
 
     pub fn try_lock_again(&mut self) {
-        if self.state() == CursorState::Pending {
+        if self.lock == LockStatus::Waiting && self.lock_needed() {
             self.lock = LockStatus::Requested;
         }
     }
