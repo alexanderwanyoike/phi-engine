@@ -271,19 +271,7 @@ impl ShadowPass {
                     let slot = layout
                         .point_slot(index as u32, face as u32)
                         .expect("a point light has six atlas slots");
-                    let clip_from_world = projection.to_cols_array_2d();
-                    point.faces[face] = LocalMapUniform {
-                        clip_from_world,
-                        atlas_origin: slot.origin.map(|coordinate| coordinate as f32),
-                        slot_side: slot.side as f32,
-                        padding: 0.0,
-                    };
-                    queue.write_buffer(
-                        &self.depth_buffers[self.slots.len()],
-                        0,
-                        bytemuck::bytes_of(&clip_from_world),
-                    );
-                    self.slots.push(slot);
+                    point.faces[face] = self.write_local_map(queue, slot, projection);
                 }
                 uniform.points[index] = point;
                 uniform.local_count[0] += 1;
@@ -299,25 +287,13 @@ impl ShadowPass {
                 else {
                     continue;
                 };
-                let clip_from_world = projection.clip_from_world.to_cols_array_2d();
                 uniform.spots[index as usize] = SpotShadowUniform {
                     light_index: (frame.point_lights.len() + light_index) as u32,
                     depth_bias: light.shadow_depth_bias,
                     normal_bias: projection.normal_offset_per_unit,
                     padding: 0.0,
-                    map: LocalMapUniform {
-                        clip_from_world,
-                        atlas_origin: slot.origin.map(|coordinate| coordinate as f32),
-                        slot_side: slot.side as f32,
-                        padding: 0.0,
-                    },
+                    map: self.write_local_map(queue, slot, projection.clip_from_world),
                 };
-                queue.write_buffer(
-                    &self.depth_buffers[self.slots.len()],
-                    0,
-                    bytemuck::bytes_of(&clip_from_world),
-                );
-                self.slots.push(slot);
                 uniform.local_count[1] += 1;
             }
             if !self.slots.is_empty() {
@@ -326,6 +302,27 @@ impl ShadowPass {
             }
         }
         queue.write_buffer(&self.buffer, 0, bytemuck::bytes_of(&uniform));
+    }
+
+    fn write_local_map(
+        &mut self,
+        queue: &wgpu::Queue,
+        slot: ShadowSlot,
+        projection: phi_core::Mat4,
+    ) -> LocalMapUniform {
+        let clip_from_world = projection.to_cols_array_2d();
+        queue.write_buffer(
+            &self.depth_buffers[self.slots.len()],
+            0,
+            bytemuck::bytes_of(&clip_from_world),
+        );
+        self.slots.push(slot);
+        LocalMapUniform {
+            clip_from_world,
+            atlas_origin: slot.origin.map(|coordinate| coordinate as f32),
+            slot_side: slot.side as f32,
+            padding: 0.0,
+        }
     }
 
     pub(crate) fn begin<'a>(
