@@ -1,5 +1,7 @@
 use phi_core::{App, Plugin, Stage, World};
+use phi_scene::DebugLineSource;
 
+use crate::collider_debug_3d::collect;
 use crate::physics_world_3d::PhysicsWorld3D;
 use crate::PhysicsSettings;
 
@@ -15,18 +17,17 @@ impl Plugin for Physics3DPlugin {
     fn build(&self, app: &mut App) {
         app.world.resource_or_default::<PhysicsSettings>();
         app.insert_resource(PhysicsWorld3D::default())
+            .insert_resource(DebugLineSource(collect))
             .add_system(Stage::FixedUpdate, |world| {
                 with_physics_world(world, |physics, world| physics.sync(world));
             })
             .add_system(Stage::FixedPostUpdate, |world| {
                 with_physics_world(world, PhysicsWorld3D::step);
             })
-            .add_system(Stage::Startup, |world| {
-                with_physics_world(world, PhysicsWorld3D::publish_debug_lines);
-            })
             .add_system(Stage::PostUpdate, |world| {
-                with_physics_world(world, PhysicsWorld3D::publish_debug_lines);
-            });
+                with_physics_world(world, |physics, world| physics.reset_on_scene_load(world));
+            })
+            .add_system(Stage::PostUpdate, DebugLineSource::refresh);
     }
 }
 

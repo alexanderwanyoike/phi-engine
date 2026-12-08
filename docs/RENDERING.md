@@ -106,7 +106,9 @@ Turn on the view in the project manifest.
 debug_view = true
 ```
 
-Rapier gives the 3D collider outlines to the frame extractor. Full and Standard draw the lines over the scene after tone mapping and before the interface. The pipeline is ready at warm-up, and the depth buffer cannot hide a line. The same lines appear in headless captures.
+The physics plugin reads collider shapes and poses from the current scene in `PostUpdate`. A live capture refreshes the lines before it extracts the frame. Both paths use Rapier to draw the collider shapes without advancing the simulation.
+
+Full and Standard draw the lines over the scene after tone mapping and before the interface. The pipeline is ready at warm-up, and the depth buffer cannot hide a line. The same lines appear in headless captures.
 
 The debug renderer uses Rapier's default collider style. It converts the [HSL colour](https://www.w3.org/TR/css-color-4/#hsl-to-rgb) to linear RGB for the frame.
 

@@ -2,6 +2,7 @@
 
 mod command;
 mod components;
+mod debug_line_source;
 mod debug_lines;
 mod entity_node;
 mod environment;
@@ -30,6 +31,7 @@ pub use components::{
     Camera2D, Camera3D, DirectionalLight, Material3D, Mesh3D, MeshShape3D, PointLight,
     PostProcessSettings, ScriptAttachment, ScriptComponents, Shape2D, Sprite2D,
 };
+pub use debug_line_source::DebugLineSource;
 pub use debug_lines::{DebugLine3D, DebugLines};
 pub use entity_node::EntityNode;
 pub use environment::Environment;
