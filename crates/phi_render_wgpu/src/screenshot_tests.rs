@@ -12,6 +12,8 @@ use phi_scene::{
 use super::HeadlessRenderer;
 use crate::gpu::HeadlessGpu;
 
+#[path = "../tests/support/cascade_scene.rs"]
+mod cascade_scene;
 #[path = "../tests/support/spot_scene.rs"]
 mod spot_scene;
 
@@ -207,7 +209,7 @@ fn a_small_color_change_across_the_frame_fails_the_comparison() {
     );
 }
 
-fn scenes() -> [(&'static str, FrameDesc); 4] {
+fn scenes() -> [(&'static str, FrameDesc); 5] {
     let mut world = World::new();
     let sun_scene: SceneDocument =
         serde_json::from_str(include_str!("../tests/fixtures/sun-shadow.scn"))
@@ -218,6 +220,7 @@ fn scenes() -> [(&'static str, FrameDesc); 4] {
         ("3d", mesh_scene()),
         ("spot", spot_scene::frame(6.0)),
         ("sun-shadow", FrameDesc::extract(&world)),
+        ("sun-cascades", cascade_scene::frame()),
     ]
 }
 
