@@ -8,6 +8,7 @@ use phi_scene::{
 };
 use phi_ui::{UiEvents, UiTree, UiViewport};
 
+use crate::asset_states::AssetStates;
 use crate::bridge::{
     apply_runtime_commands, live_script_ids, serialize_world_entities, StepPayload,
 };
@@ -34,6 +35,7 @@ pub struct ScriptSession {
     last_accepted_id: i64,
     last_step_failed: bool,
     prefabs_accepted: bool,
+    asset_states: AssetStates,
 }
 
 impl ScriptSession {
@@ -49,6 +51,7 @@ impl ScriptSession {
             last_accepted_id: 0,
             last_step_failed: false,
             prefabs_accepted: false,
+            asset_states: AssetStates::default(),
         }
     }
 
@@ -128,6 +131,7 @@ impl ScriptSession {
             _ => Vec::new(),
         };
 
+        let asset_snapshot = self.asset_states.snapshot(world);
         let (cmds_result, transforms) = {
             let (new_entities, transforms, live_ids) = if phase == ScriptPhase::EndScene {
                 (Vec::new(), PhaseTransforms::default(), Vec::new())
@@ -188,6 +192,7 @@ impl ScriptSession {
                     .is_some_and(QuitControl::can_quit),
                 new_entities,
                 prefabs,
+                asset_states: &asset_snapshot.changes,
                 world_transforms: &transforms.world_updates,
                 local_transforms: &transforms.local_updates,
                 stale_tree: transforms.stale_tree,
@@ -207,6 +212,7 @@ impl ScriptSession {
                 return Err(error);
             }
         };
+        self.asset_states.accept(asset_snapshot);
         if phase != ScriptPhase::EndScene {
             self.transforms.accept(world, &self.js_to_world, transforms);
             self.last_accepted_id = self.next_world_js_id - 1;

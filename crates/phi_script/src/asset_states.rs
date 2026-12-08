@@ -1,0 +1,97 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use phi_asset::{AssetPath, AssetServer, LoadState};
+use phi_core::World;
+use phi_scene::PrefabLibrary;
+use serde::Serialize;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum State {
+    Loading,
+    Ready,
+    Failed,
+}
+
+impl From<&LoadState> for State {
+    fn from(state: &LoadState) -> Self {
+        match state {
+            LoadState::Loading => Self::Loading,
+            LoadState::Ready => Self::Ready,
+            LoadState::Failed(_) => Self::Failed,
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub(crate) struct WireAssetState {
+    path: String,
+    state: State,
+}
+
+#[derive(Default)]
+pub(crate) struct AssetStates {
+    accepted: BTreeMap<String, State>,
+    prefab_assets: Option<BTreeMap<String, BTreeSet<AssetPath>>>,
+}
+
+pub(crate) struct AssetSnapshot {
+    current: BTreeMap<String, State>,
+    pub changes: Vec<WireAssetState>,
+}
+
+impl AssetStates {
+    pub fn snapshot(&mut self, world: &World) -> AssetSnapshot {
+        let server = world.get_resource::<AssetServer>();
+        let mut current = BTreeMap::new();
+        if let Some(server) = server {
+            current.extend(
+                server
+                    .list()
+                    .into_iter()
+                    .map(|asset| (asset.path.to_string(), State::from(&asset.state))),
+            );
+        }
+        // The project prefab library is fixed for the lifetime of a script session.
+        let prefab_assets = self.prefab_assets.get_or_insert_with(|| {
+            world
+                .get_resource::<PrefabLibrary>()
+                .map_or_else(BTreeMap::new, |library| {
+                    library
+                        .iter()
+                        .map(|(path, prefab)| (path.to_owned(), prefab.asset_paths()))
+                        .collect()
+                })
+        });
+        current.extend(
+            prefab_assets
+                .iter()
+                .map(|(path, assets)| (path.clone(), prefab_state(server, assets))),
+        );
+        let changes = current
+            .iter()
+            .filter(|(path, state)| self.accepted.get(*path) != Some(*state))
+            .map(|(path, state)| WireAssetState {
+                path: path.clone(),
+                state: *state,
+            })
+            .collect();
+        AssetSnapshot { current, changes }
+    }
+
+    pub fn accept(&mut self, snapshot: AssetSnapshot) {
+        self.accepted = snapshot.current;
+    }
+}
+
+fn prefab_state(server: Option<&AssetServer>, paths: &BTreeSet<AssetPath>) -> State {
+    let mut state = State::Ready;
+    for path in paths {
+        match server.and_then(|server| server.state(path)) {
+            Some(LoadState::Ready) => {}
+            Some(LoadState::Failed(_)) => return State::Failed,
+            Some(LoadState::Loading) | None => state = State::Loading,
+        }
+    }
+    state
+}
