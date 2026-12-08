@@ -1,4 +1,4 @@
-use phi_scene::SceneLibraryError;
+use phi_scene::{SceneError, SceneLibraryError};
 use thiserror::Error;
 
 use crate::script_rotation::RotationError;
@@ -11,6 +11,8 @@ pub enum CommandError {
     Ui(#[from] UiCommandError),
     #[error(transparent)]
     Rotation(#[from] RotationError),
+    #[error(transparent)]
+    Mutation(#[from] SceneError),
     #[error("the scripts cannot change the scene: {0}")]
     Scene(#[from] SceneLibraryError),
 }

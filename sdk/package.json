@@ -18,6 +18,7 @@
     "./game": "./game/index.ts",
     "./input": "./input/index.ts",
     "./math": "./math/index.ts",
+    "./physics": "./physics/index.ts",
     "./render": "./render/index.ts",
     "./scene": "./scene/index.ts",
     "./ui": "./ui/index.ts"

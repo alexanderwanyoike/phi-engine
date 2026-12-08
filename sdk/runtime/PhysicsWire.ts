@@ -1,0 +1,232 @@
+import { Vector2 } from '../math/Vector2';
+import { Vector3 } from '../math/Vector3';
+import { Body, type BodyKind } from '../physics/Body';
+import { CharacterBody2D } from '../physics/CharacterBody2D';
+import { CharacterBody3D } from '../physics/CharacterBody3D';
+import { Collider2D } from '../physics/Collider2D';
+import { Collider3D } from '../physics/Collider3D';
+import type { ColliderShape2D } from '../physics/ColliderShape2D';
+import type { ColliderShape3D } from '../physics/ColliderShape3D';
+import type { EntityBlueprint } from '../scene/SceneAccessor';
+import { engineData } from './internal';
+import type { RuntimeEntity } from './RuntimeEntity';
+
+interface WireBody {
+  kind: BodyKind;
+  linear_damping: number;
+  angular_damping: number;
+  gravity_scale: number;
+  ccd: boolean;
+  lock_rotation: boolean;
+}
+
+interface WireCharacterBody {
+  floor_max_angle: number;
+  floor_snap_length: number;
+  safe_margin: number;
+  max_step_height: number;
+  min_step_width: number;
+}
+
+interface WireCollider {
+  sensor: boolean;
+  friction: number;
+  restitution: number;
+  density: number;
+  layers: string[];
+  mask: string[] | null;
+  contact_events: boolean;
+}
+
+type WireShape2D =
+  | { rectangle: { half_extents: [number, number] } }
+  | { circle: { radius: number } }
+  | { capsule: { radius: number; height: number } }
+  | { polygon: { points: [number, number][] } };
+
+type WireShape3D =
+  | { box: { half_extents: [number, number, number] } }
+  | { sphere: { radius: number } }
+  | { capsule: { radius: number; height: number } }
+  | { cylinder: { radius: number; height: number } };
+
+export interface WirePhysicsData {
+  body?: WireBody;
+  collider2d?: WireCollider & { shape: WireShape2D; offset: [number, number] };
+  collider3d?: WireCollider & { shape: WireShape3D; offset: [number, number, number] };
+  character_body?: WireCharacterBody;
+}
+
+function readShape2D(shape: WireShape2D): ColliderShape2D {
+  if ('rectangle' in shape)
+    return { kind: 'rectangle', halfExtents: new Vector2(...shape.rectangle.half_extents) };
+  if ('circle' in shape) return { kind: 'circle', ...shape.circle };
+  if ('capsule' in shape) return { kind: 'capsule', ...shape.capsule };
+  return { kind: 'polygon', points: shape.polygon.points.map((point) => new Vector2(...point)) };
+}
+
+function readShape3D(shape: WireShape3D): ColliderShape3D {
+  if ('box' in shape) return { kind: 'box', halfExtents: new Vector3(...shape.box.half_extents) };
+  if ('sphere' in shape) return { kind: 'sphere', ...shape.sphere };
+  if ('capsule' in shape) return { kind: 'capsule', ...shape.capsule };
+  return { kind: 'cylinder', ...shape.cylinder };
+}
+
+function writeShape2D(shape: ColliderShape2D): WireShape2D {
+  switch (shape.kind) {
+    case 'rectangle':
+      return { rectangle: { half_extents: [shape.halfExtents.x, shape.halfExtents.y] } };
+    case 'circle':
+      return { circle: { radius: shape.radius } };
+    case 'capsule':
+      return { capsule: { radius: shape.radius, height: shape.height } };
+    case 'polygon':
+      return { polygon: { points: shape.points.map((point) => [point.x, point.y]) } };
+    default:
+      throw new RangeError('Collider2D.shape needs a supported 2D shape.');
+  }
+}
+
+function writeShape3D(shape: ColliderShape3D): WireShape3D {
+  switch (shape.kind) {
+    case 'box':
+      return { box: { half_extents: shape.halfExtents.toArray() } };
+    case 'sphere':
+      return { sphere: { radius: shape.radius } };
+    case 'capsule':
+      return { capsule: { radius: shape.radius, height: shape.height } };
+    case 'cylinder':
+      return { cylinder: { radius: shape.radius, height: shape.height } };
+    default:
+      throw new RangeError('Collider3D.shape needs a supported 3D shape.');
+  }
+}
+
+function readCollider(collider: WireCollider) {
+  return {
+    sensor: collider.sensor,
+    friction: collider.friction,
+    restitution: collider.restitution,
+    density: collider.density,
+    layers: collider.layers,
+    mask: collider.mask,
+    contactEvents: collider.contact_events,
+  };
+}
+
+function writeCollider(collider: Collider2D | Collider3D): WireCollider {
+  return {
+    sensor: collider.sensor,
+    friction: collider.friction,
+    restitution: collider.restitution,
+    density: collider.density,
+    layers: collider.layers,
+    mask: collider.mask,
+    contact_events: collider.contactEvents,
+  };
+}
+
+export function hydratePhysicsData(entity: RuntimeEntity, wire: WirePhysicsData): void {
+  const data = entity[engineData];
+  if (wire.body) {
+    const b = wire.body;
+    data.body = new Body({
+      kind: b.kind,
+      linearDamping: b.linear_damping,
+      angularDamping: b.angular_damping,
+      gravityScale: b.gravity_scale,
+      ccd: b.ccd,
+      lockRotation: b.lock_rotation,
+    });
+  }
+  if (wire.collider2d) {
+    data.collider2d = new Collider2D({
+      ...readCollider(wire.collider2d),
+      shape: readShape2D(wire.collider2d.shape),
+      offset: new Vector2(...wire.collider2d.offset),
+    });
+  }
+  if (wire.collider3d) {
+    data.collider3d = new Collider3D({
+      ...readCollider(wire.collider3d),
+      shape: readShape3D(wire.collider3d.shape),
+      offset: new Vector3(...wire.collider3d.offset),
+    });
+  }
+  if (wire.character_body) {
+    const c = wire.character_body;
+    const options = {
+      floorMaxAngle: c.floor_max_angle,
+      floorSnapLength: c.floor_snap_length,
+      safeMargin: c.safe_margin,
+      maxStepHeight: c.max_step_height,
+      minStepWidth: c.min_step_width,
+    };
+    data.characterBody = data.collider2d
+      ? new CharacterBody2D(options)
+      : new CharacterBody3D(options);
+  }
+}
+
+export function spawnPhysicsData(
+  entity: RuntimeEntity,
+  blueprint: Pick<EntityBlueprint, 'body' | 'collider2d' | 'collider3d' | 'characterBody'>,
+): void {
+  const data = entity[engineData];
+  if (blueprint.collider2d && blueprint.collider3d) {
+    throw new RangeError('Scene.spawn needs either collider2d or collider3d, not both.');
+  }
+  if (
+    blueprint.characterBody &&
+    (blueprint.body || (!blueprint.collider2d && !blueprint.collider3d))
+  ) {
+    throw new RangeError('Scene.spawn with characterBody needs a collider and no body.');
+  }
+  if (blueprint.body) data.body = new Body(blueprint.body);
+  if (blueprint.collider2d) data.collider2d = new Collider2D(blueprint.collider2d);
+  if (blueprint.collider3d) data.collider3d = new Collider3D(blueprint.collider3d);
+  if (blueprint.characterBody) {
+    data.characterBody = data.collider2d
+      ? new CharacterBody2D(blueprint.characterBody)
+      : new CharacterBody3D(blueprint.characterBody);
+  }
+}
+
+export function serializePhysicsData(entity: RuntimeEntity): WirePhysicsData {
+  const { body, collider2d, collider3d, characterBody } = entity[engineData];
+  const data: WirePhysicsData = {};
+  if (body) {
+    data.body = {
+      kind: body.kind,
+      linear_damping: body.linearDamping,
+      angular_damping: body.angularDamping,
+      gravity_scale: body.gravityScale,
+      ccd: body.ccd,
+      lock_rotation: body.lockRotation,
+    };
+  }
+  if (collider2d) {
+    data.collider2d = {
+      ...writeCollider(collider2d),
+      shape: writeShape2D(collider2d.shape),
+      offset: [collider2d.offset.x, collider2d.offset.y],
+    };
+  }
+  if (collider3d) {
+    data.collider3d = {
+      ...writeCollider(collider3d),
+      shape: writeShape3D(collider3d.shape),
+      offset: collider3d.offset.toArray(),
+    };
+  }
+  if (characterBody) {
+    data.character_body = {
+      floor_max_angle: characterBody.floorMaxAngle,
+      floor_snap_length: characterBody.floorSnapLength,
+      safe_margin: characterBody.safeMargin,
+      max_step_height: characterBody.maxStepHeight,
+      min_step_width: characterBody.minStepWidth,
+    };
+  }
+  return data;
+}

@@ -6,9 +6,10 @@ use phi_core::{
 };
 use phi_input::InputSnapshot;
 use phi_scene::{
-    apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D, Material3D, Mesh3D,
-    MeshShape3D, PointLight, PostProcessPatch, SceneCommand, SceneLibrary, ScriptComponents,
-    Shape2D, SpotLight, Sprite2D,
+    apply_scene_command, descendants, despawn_tree, Body, Camera2D, Camera3D, CharacterBody,
+    Collider2D, Collider3D, Material3D, Mesh3D, MeshShape3D, PhysicsFields, PointLight,
+    PostProcessPatch, SceneCommand, SceneError, SceneLibrary, ScriptComponents, Shape2D, SpotLight,
+    Sprite2D,
 };
 use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
 use serde::{Deserialize, Serialize};
@@ -138,6 +139,14 @@ pub struct WireEntity<'a> {
     pub point_light: Option<WirePointLight>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub spot_light: Option<WireSpotLight>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body: Option<&'a Body>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub collider2d: Option<&'a Collider2D>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub collider3d: Option<&'a Collider3D>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub character_body: Option<&'a CharacterBody>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub scripts: Vec<WireScriptAttachment<'a>>,
 }
@@ -188,6 +197,8 @@ pub enum RuntimeCommand {
         point_light: Option<WirePointLight>,
         #[serde(default)]
         spot_light: Option<WireSpotLight>,
+        #[serde(flatten)]
+        physics: PhysicsFields,
     },
     SyncEntity {
         id: i64,
@@ -203,6 +214,8 @@ pub enum RuntimeCommand {
         point_light: Option<WirePointLight>,
         #[serde(default)]
         spot_light: Option<WireSpotLight>,
+        #[serde(flatten)]
+        physics: PhysicsFields,
     },
     Despawn {
         id: i64,
@@ -345,6 +358,10 @@ pub fn serialize_world_entities<'a>(
             spot_light: world
                 .get_component::<SpotLight>(entity)
                 .map(WireSpotLight::from),
+            body: world.get_component::<Body>(entity),
+            collider2d: world.get_component::<Collider2D>(entity),
+            collider3d: world.get_component::<Collider3D>(entity),
+            character_body: world.get_component::<CharacterBody>(entity),
             scripts,
         });
     }
@@ -384,6 +401,7 @@ pub fn apply_runtime_commands(
                 mesh3d,
                 point_light,
                 spot_light,
+                physics,
             } => {
                 let entity = world.spawn();
                 if let Some(n) = name {
@@ -398,6 +416,11 @@ pub fn apply_runtime_commands(
                     errors.extend(error.map(CommandError::from));
                 }
                 apply_spot_light(world, entity, spot_light);
+                if let Err(error) = apply_physics_fields(world, entity, physics) {
+                    errors.push(error.into());
+                    world.despawn(entity);
+                    continue;
+                }
                 js_to_world.insert(local_id, entity);
                 world_to_js.insert(entity, local_id);
                 script_spawned.push(entity);
@@ -410,6 +433,7 @@ pub fn apply_runtime_commands(
                 mesh3d,
                 point_light,
                 spot_light,
+                physics,
             } => {
                 if let Some(&entity) = js_to_world.get(&id) {
                     if world.is_alive(entity) {
@@ -426,6 +450,11 @@ pub fn apply_runtime_commands(
                             errors.extend(error.map(CommandError::from));
                         }
                         apply_spot_light(world, entity, spot_light);
+                        errors.extend(
+                            apply_physics_fields(world, entity, physics)
+                                .err()
+                                .map(CommandError::from),
+                        );
                     }
                 }
             }
@@ -514,6 +543,24 @@ pub fn apply_runtime_commands(
         }
     }
     errors
+}
+
+fn apply_physics_fields(
+    world: &mut World,
+    entity: Entity,
+    fields: PhysicsFields,
+) -> Result<(), SceneError> {
+    if fields.is_empty() {
+        return Ok(());
+    }
+    apply_scene_command(
+        world,
+        SceneCommand::SetPhysics {
+            id: entity.to_u64(),
+            fields: Box::new(fields),
+        },
+    )?;
+    Ok(())
 }
 
 fn apply_spot_light(world: &mut World, entity: Entity, light: Option<WireSpotLight>) {

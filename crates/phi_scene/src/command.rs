@@ -10,8 +10,8 @@ use crate::components::{
     Sprite2D,
 };
 use crate::{
-    despawn_tree, spot_light_command, Environment, EnvironmentPatch, SetSpotLightArgs,
-    SpawnSpotLightArgs,
+    despawn_tree, spot_light_command, Environment, EnvironmentPatch, PhysicsFields,
+    ScenePhysicsError, SetSpotLightArgs, SpawnSpotLightArgs,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -132,6 +132,10 @@ pub enum SceneCommand {
     SpawnSpotLight(SpawnSpotLightArgs),
     SetSpotLight(SetSpotLightArgs),
     UpdateEntity(UpdateEntityArgs),
+    SetPhysics {
+        id: u64,
+        fields: Box<PhysicsFields>,
+    },
     DespawnEntity {
         id: u64,
     },
@@ -167,6 +171,8 @@ pub enum SceneError {
     EntityNotFound(u64),
     #[error("a 3D rotation must be finite and not zero")]
     InvalidRotation,
+    #[error(transparent)]
+    Physics(#[from] ScenePhysicsError),
 }
 
 /// Queued commands drained each `PreUpdate` stage.
@@ -341,6 +347,14 @@ pub fn apply_scene_command(
                 }
             }
             Ok(SceneCommandResult::Updated { id: args.id })
+        }
+        SceneCommand::SetPhysics { id, fields } => {
+            let entity = Entity::from_u64(id);
+            if !world.is_alive(entity) {
+                return Err(SceneError::EntityNotFound(id));
+            }
+            fields.apply(world, entity)?;
+            Ok(SceneCommandResult::Updated { id })
         }
         SceneCommand::DespawnEntity { id } => {
             let entity = Entity::from_u64(id);

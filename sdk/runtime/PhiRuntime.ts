@@ -12,6 +12,13 @@ import type { EntityWorld } from './EntityWorld';
 import { RuntimeEntity } from './RuntimeEntity';
 import { Color } from '../math/Color';
 import { Quaternion } from '../math/Quaternion';
+import { Vector3 } from '../math/Vector3';
+import {
+  hydratePhysicsData,
+  serializePhysicsData,
+  spawnPhysicsData,
+  type WirePhysicsData,
+} from './PhysicsWire';
 import type { EngineOutputBus } from './EngineOutputBus';
 import type { SoundName } from '../audio/SoundName';
 import type { InputSnapshotWire } from '../input/InputService';
@@ -24,12 +31,12 @@ import { Scene } from '../scene/Scene';
 import type { PauseReason } from '../game/PauseReason';
 import { Time } from '../game/Time';
 import { interfaceBridge } from './interfaceBridge';
-import { engineData, physicsRotation } from './internal';
+import { engineData, physicsRotation, physicsVelocity } from './internal';
 import { Settings } from '../ui/Settings';
 import type { ViewportWire } from './ViewportWire';
 import type { UiEventWire } from './UiEventWire';
 
-interface WireEntity {
+interface WireEntity extends WirePhysicsData {
   id: number;
   name: string | null;
   tag: string | null;
@@ -172,7 +179,7 @@ function serializeEntity(e: RuntimeEntity): Record<string, unknown> {
       shadows: spotLight.shadows,
     };
   }
-  return data;
+  return { ...data, ...serializePhysicsData(e) };
 }
 
 function serializeSpawn(e: RuntimeEntity): OutCommand {
@@ -226,14 +233,20 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.nextLocalId -= 1;
     const entity = new RuntimeEntity(id, blueprint.name ?? '', blueprint.tag ?? '', this);
 
-    if (blueprint.transform2d || blueprint.sprite2d) {
+    if (blueprint.transform2d || blueprint.sprite2d || blueprint.collider2d) {
       entity.transform2d = new Transform2D(blueprint.transform2d);
       entity.hasTransform2d = true;
     }
     if (blueprint.sprite2d) {
       entity[engineData].sprite2d = new Sprite2D(blueprint.sprite2d);
     }
-    if (blueprint.transform3d || blueprint.mesh3d || blueprint.pointLight || blueprint.spotLight) {
+    if (
+      blueprint.transform3d ||
+      blueprint.mesh3d ||
+      blueprint.pointLight ||
+      blueprint.spotLight ||
+      blueprint.collider3d
+    ) {
       entity.transform3d = new Transform3D(blueprint.transform3d);
       entity.hasTransform3d = true;
     }
@@ -251,6 +264,8 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     if (blueprint.spotLight) {
       entity[engineData].spotLight = new SpotLight(blueprint.spotLight);
     }
+
+    spawnPhysicsData(entity, blueprint);
 
     if (blueprint.components) {
       for (const spec of blueprint.components) {
@@ -372,6 +387,10 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
         entity.transform3d.y = y;
         entity.transform3d.z = z;
         entity.transform3d[physicsRotation](new Quaternion(...pose.rotation));
+        entity[engineData].body?.[physicsVelocity](
+          new Vector3(...pose.linear_velocity),
+          new Vector3(...pose.angular_velocity),
+        );
         this.sharedValues.get(pose.id)?.acceptPhysicsPose(entity);
       }
     }
@@ -451,6 +470,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
         shadows,
       });
     }
+    hydratePhysicsData(entity, we);
     // Store the values from Rust now, because component properties can change them.
     const values = new EntityValues();
     values.update(entity);

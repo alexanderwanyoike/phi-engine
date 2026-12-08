@@ -1,3 +1,7 @@
+import type { BodyOptions } from '../physics/Body';
+import type { Collider2DOptions } from '../physics/Collider2D';
+import type { Collider3DOptions } from '../physics/Collider3D';
+import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
 import type { Color } from '../math/Color';
 import type { Component, ComponentClass, ComponentSpec } from './Component';
 import type { Entity } from './Entity';
@@ -34,6 +38,10 @@ export interface EntityBlueprint<C extends readonly Component[] = Component[]> {
     radius: number;
   };
   spotLight?: SpotLightOptions;
+  body?: BodyOptions;
+  collider2d?: Collider2DOptions;
+  collider3d?: Collider3DOptions;
+  characterBody?: CharacterBodyOptions;
   components?: { [K in keyof C]: ComponentSpec<C[K]> };
 }
 

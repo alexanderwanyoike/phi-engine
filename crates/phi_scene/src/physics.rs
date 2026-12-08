@@ -4,6 +4,7 @@ mod character_body;
 mod collider2d;
 mod collider3d;
 mod collision_layer_names;
+mod fields;
 mod validation;
 
 pub use body::{Body, BodyKind};
@@ -13,6 +14,7 @@ pub use collider2d::{Collider2D, ColliderShape2D};
 pub use collider3d::{Collider3D, ColliderShape3D};
 
 pub use collision_layer_names::CollisionLayerNames;
+pub use fields::PhysicsFields;
 pub use validation::ScenePhysicsError;
 pub(crate) use validation::{validate_collision_layers, validate_physics_fields};
 

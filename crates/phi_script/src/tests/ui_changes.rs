@@ -80,6 +80,10 @@ fn entity_with<'a>(component: &'a str, props: &'a Map<String, Value>) -> WireEnt
         mesh3d: None,
         point_light: None,
         spot_light: None,
+        body: None,
+        collider2d: None,
+        collider3d: None,
+        character_body: None,
         scripts: vec![WireScriptAttachment { component, props }],
     }
 }

@@ -38,7 +38,7 @@ pub use hierarchy::{
 };
 pub use physics::{
     Body, BodyKind, BodyPose3D, BodyPoses3D, CharacterBody, Collider2D, Collider3D,
-    ColliderShape2D, ColliderShape3D, CollisionLayerNames, ScenePhysicsError,
+    ColliderShape2D, ColliderShape3D, CollisionLayerNames, PhysicsFields, ScenePhysicsError,
 };
 pub use project_path::{ProjectPath, ProjectPathError};
 pub use scene_document::{export_scene, load_scene_into_world, SceneDocument, SceneLoaded};

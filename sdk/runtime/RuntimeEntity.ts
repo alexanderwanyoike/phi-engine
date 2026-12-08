@@ -1,3 +1,8 @@
+import type { Body } from '../physics/Body';
+import type { Collider2D } from '../physics/Collider2D';
+import type { Collider3D } from '../physics/Collider3D';
+import type { CharacterBody2D } from '../physics/CharacterBody2D';
+import type { CharacterBody3D } from '../physics/CharacterBody3D';
 import type { Component, ComponentClass, ComponentConstructor } from '../scene/Component';
 import type { ComponentProps } from '../scene/ComponentProps';
 import type { EngineData } from '../scene/EngineData';
@@ -33,11 +38,19 @@ export class RuntimeEntity implements Entity {
     mesh3d: Mesh3D | null;
     pointLight: PointLight | null;
     spotLight: SpotLight | null;
+    body: Body | null;
+    collider2d: Collider2D | null;
+    collider3d: Collider3D | null;
+    characterBody: CharacterBody2D | CharacterBody3D | null;
   } = {
     sprite2d: null,
     mesh3d: null,
     pointLight: null,
     spotLight: null,
+    body: null,
+    collider2d: null,
+    collider3d: null,
+    characterBody: null,
   };
 
   public readonly components: Component[] = [];
@@ -62,11 +75,16 @@ export class RuntimeEntity implements Entity {
   }
 
   get<T extends EngineData>(type: EngineDataClass<T>): T | null {
-    const { sprite2d, mesh3d, pointLight, spotLight } = this[internal.engineData];
+    const { sprite2d, mesh3d, pointLight, spotLight, body, collider2d, collider3d, characterBody } =
+      this[internal.engineData];
     if (sprite2d instanceof type) return sprite2d;
     if (mesh3d instanceof type) return mesh3d;
     if (pointLight instanceof type) return pointLight;
     if (spotLight instanceof type) return spotLight;
+    if (body instanceof type) return body;
+    if (collider2d instanceof type) return collider2d;
+    if (collider3d instanceof type) return collider3d;
+    if (characterBody instanceof type) return characterBody;
     return null;
   }
 
