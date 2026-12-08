@@ -689,20 +689,35 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
         missing.add(entity);
     }
     if (!missing.size) return;
-    const pending = [...missing];
-    while (pending.length) {
-      const entity = pending.pop();
-      if (entity) {
-        for (const child of entity.children) {
-          if (!liveIds.has(child.id) && !missing.has(child)) {
-            missing.add(child);
-            pending.push(child);
+    const collectChildren = (pending: Entity[]) => {
+      while (pending.length) {
+        const entity = pending.pop();
+        if (entity) {
+          for (const child of entity.children) {
+            if (!liveIds.has(child.id) && !missing.has(child)) {
+              missing.add(child);
+              pending.push(child);
+            }
           }
         }
       }
-    }
+    };
+    collectChildren([...missing]);
+    this.pendingSpawns = this.pendingSpawns.filter((command) => {
+      const localIds = spawnIds(command);
+      const root = this.entities.get(localIds[0]);
+      if (!root || !missing.has(root)) return true;
+      // Rust cannot place any node of a canceled prefab, even after an optimistic reparent.
+      for (const id of localIds) {
+        const entity = this.entities.get(id);
+        if (entity && !missing.has(entity)) {
+          missing.add(entity);
+          collectChildren([entity]);
+        }
+      }
+      return false;
+    });
     const ids = new Set([...missing].map((entity) => entity.id));
-    this.pendingSpawns = this.pendingSpawns.filter((command) => !ids.has(spawnIds(command)[0]));
     this.pendingTreeCommands = this.pendingTreeCommands.filter((command) => !ids.has(command.id));
     this.destroyEntities(missing, removedIds);
   }
