@@ -69,18 +69,13 @@ impl SpriteBatch {
                     let Some(region) = sprite.pixel_region(image) else {
                         continue;
                     };
-                    let inset = if sprite.filter == ImageFilter::Smooth {
-                        0.5
-                    } else {
-                        0.0
-                    };
                     let w = image.width() as f32;
                     let h = image.height() as f32;
                     let uv = [
-                        (region.x as f32 + inset) / w,
-                        (region.y as f32 + inset) / h,
-                        ((region.x + region.width) as f32 - inset) / w,
-                        ((region.y + region.height) as f32 - inset) / h,
+                        region.x as f32 / w,
+                        region.y as f32 / h,
+                        (region.x + region.width) as f32 / w,
+                        (region.y + region.height) as f32 / h,
                     ];
                     (SpriteKind::Image(handle, sprite.filter), uv)
                 }
