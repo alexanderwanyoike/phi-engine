@@ -103,3 +103,50 @@ fn a_preload_holds_fixed_steps_until_its_asset_is_ready() {
         None
     );
 }
+
+#[test]
+fn state_changes_are_sent_at_step_start_and_retried_until_accepted() {
+    use phi_scene::Camera2D;
+
+    let (mut app, ready) = start("preload_states", "index.js");
+    app.world
+        .get_resource_mut::<AssetServer>()
+        .unwrap()
+        .load::<Vec<u8>>(PATH)
+        .unwrap();
+    app.tick(FRAME);
+    assert_eq!(
+        app.world
+            .get_resource::<Camera2D>()
+            .map(|camera| camera.position.x),
+        Some(1.0)
+    );
+    app.tick(FRAME);
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .last_error(),
+        None
+    );
+    ready.set(true);
+    app.tick(FRAME);
+    assert_eq!(
+        app.world
+            .get_resource::<Camera2D>()
+            .map(|camera| camera.position.x),
+        Some(2.0)
+    );
+    let error = app
+        .world
+        .get_resource::<ScriptRuntime>()
+        .unwrap()
+        .last_error()
+        .unwrap();
+    assert!(error.contains("Reject the first ready step"), "{error}");
+    app.tick(FRAME);
+    assert_eq!(
+        app.world.get_resource::<Camera2D>().unwrap().position.x,
+        2.0
+    );
+}
