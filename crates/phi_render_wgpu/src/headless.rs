@@ -16,7 +16,7 @@ use crate::{RenderCaps, RenderError};
 pub struct HeadlessRenderer {
     caps: RenderCaps,
     status: DeviceStatus,
-    instance: wgpu::Instance,
+    gpu: crate::gpu::HeadlessGpu,
     device: wgpu::Device,
     queue: wgpu::Queue,
     pipeline: HdrPipeline,
@@ -106,7 +106,7 @@ impl HeadlessRenderer {
         Ok(Self {
             caps,
             status,
-            instance: gpu.instance.clone(),
+            gpu: gpu.clone(),
             device,
             queue,
             pipeline,
@@ -169,9 +169,8 @@ impl HeadlessRenderer {
         self.status.check()?;
         // A failed native device wait can panic through Device::poll. The instance poll
         // gives us the device loss callback and returns control to the capture.
-        self.instance.poll_all(true);
+        self.gpu.poll_wait();
         self.status.check()?;
-        // A concurrent instance poll can take our callback and invoke it on another thread.
         #[cfg(not(target_arch = "wasm32"))]
         let result = rx.recv();
         #[cfg(target_arch = "wasm32")]
