@@ -26,9 +26,6 @@ import { Audio } from '../audio/Audio';
 import { Camera } from '../render/Camera';
 import { runtimePhysics } from '../physics/Physics';
 import { Body } from '../physics/Body';
-import { CharacterBody3D } from '../physics/CharacterBody3D';
-import { Collider2D } from '../physics/Collider2D';
-import { Collider3D } from '../physics/Collider3D';
 import { InterpolationHistory, type WireInterpolatedPose3D } from './InterpolationHistory';
 import { Input } from '../input/Input';
 import { PostProcess } from '../render/PostProcess';
@@ -200,17 +197,6 @@ function serializeSpawn(e: RuntimeEntity): OutCommand {
     tag: e.tag || null,
     ...serializeEntity(e),
   };
-}
-
-function isMoving3D(entity: RuntimeEntity | undefined): entity is RuntimeEntity {
-  if (
-    !entity?.isAlive ||
-    entity.get(Collider2D) ||
-    (!entity.hasTransform3d && !entity.get(Collider3D))
-  )
-    return false;
-  const body = entity.get(Body);
-  return (body !== null && body.kind !== 'static') || entity.get(CharacterBody3D) !== null;
 }
 
 export class PhiRuntime implements EntityWorld, EngineOutputBus {
@@ -392,10 +378,8 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   }
 
   private canInterpolate(entity: RuntimeEntity | undefined): entity is RuntimeEntity {
-    if (!isMoving3D(entity)) return false;
-    if (this.interpolation.has(entity.id)) return true;
-    return this.pendingCommands.some(
-      (command) => command.op === 'spawn' && command.local_id === entity.id,
+    return this.interpolation.canInterpolate(entity, (id) =>
+      this.pendingCommands.some((command) => command.op === 'spawn' && command.local_id === id),
     );
   }
 

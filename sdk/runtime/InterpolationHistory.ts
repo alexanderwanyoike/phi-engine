@@ -1,4 +1,9 @@
 import { Vector3 } from '../math/Vector3';
+import { Body } from '../physics/Body';
+import { CharacterBody3D } from '../physics/CharacterBody3D';
+import { Collider2D } from '../physics/Collider2D';
+import { Collider3D } from '../physics/Collider3D';
+import type { RuntimeEntity } from './RuntimeEntity';
 
 export interface WireInterpolatedPose3D {
   id: number;
@@ -30,8 +35,20 @@ export class InterpolationHistory {
     for (const pose of poses) this.poses.set(pose.id, pose);
   }
 
-  has(id: number): boolean {
-    return this.poses.has(id);
+  canInterpolate(
+    entity: RuntimeEntity | undefined,
+    isPendingSpawn: (id: number) => boolean,
+  ): entity is RuntimeEntity {
+    if (
+      !entity?.isAlive ||
+      entity.get(Collider2D) ||
+      (!entity.hasTransform3d && !entity.get(Collider3D))
+    )
+      return false;
+    const body = entity.get(Body);
+    const moving =
+      (body !== null && body.kind !== 'static') || entity.get(CharacterBody3D) !== null;
+    return moving && (this.poses.has(entity.id) || isPendingSpawn(entity.id));
   }
 
   reset(id: number, position: Vector3): void {
