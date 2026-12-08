@@ -1,0 +1,212 @@
+use phi_core::{Entity, Quat, Transform3D, Vec3, World};
+use phi_scene::{
+    set_parent, world_transform_3d, Body, BodyKind, CharacterBody, Collider3D, ColliderShape3D,
+    KeepTransform,
+};
+
+use super::PhysicsWorld3D;
+use crate::{CharacterMove3D, PhysicsSettings, QueryOptions3D, RayQuery3D};
+
+fn world() -> World {
+    let mut world = World::new();
+    world.insert_resource(PhysicsSettings {
+        gravity: Vec3::ZERO,
+        ..Default::default()
+    });
+    world
+}
+
+fn spawn(world: &mut World, transform: Transform3D) -> Entity {
+    let entity = world.spawn();
+    world.insert_component(entity, transform);
+    entity
+}
+
+fn attach(world: &mut World, child: Entity, parent: Entity) {
+    set_parent(world, child, Some(parent), KeepTransform::Local).unwrap();
+}
+
+fn world_position(world: &World, entity: Entity) -> Vec3 {
+    world_transform_3d(world, entity)
+        .unwrap()
+        .0
+        .translation
+        .into()
+}
+
+fn body(world: &mut World, entity: Entity, kind: BodyKind) {
+    world.insert_component(
+        entity,
+        Body {
+            kind,
+            ..Default::default()
+        },
+    );
+}
+
+#[test]
+fn a_static_or_bodyless_child_teleports_with_its_parent() {
+    for kind in [None, Some(BodyKind::Static)] {
+        let mut world = world();
+        let parent = spawn(&mut world, Transform3D::from_xyz(3.0, 0.0, 0.0));
+        let child = spawn(&mut world, Transform3D::from_xyz(2.0, 0.0, 0.0));
+        world.insert_component(child, Collider3D::default());
+        if let Some(kind) = kind {
+            body(&mut world, child, kind);
+        }
+        attach(&mut world, child, parent);
+        let mut physics = PhysicsWorld3D::default();
+        let ray = RayQuery3D {
+            from: Vec3::ZERO,
+            direction: Vec3::X,
+            max_distance: 20.0,
+            options: QueryOptions3D::default(),
+        };
+
+        physics.prepare_queries(&world);
+        let hit = physics.intersect_ray(&ray).unwrap().unwrap();
+        assert_eq!(hit.entity, child);
+        assert_eq!(hit.point, Vec3::new(4.5, 0.0, 0.0));
+        world
+            .get_component_mut::<Transform3D>(parent)
+            .unwrap()
+            .position
+            .x = 5.0;
+        physics.prepare_queries(&world);
+        let hit = physics.intersect_ray(&ray).unwrap().unwrap();
+        assert_eq!(hit.point, Vec3::new(6.5, 0.0, 0.0));
+        let handle = physics.bodies[&child.index].handle;
+        assert_eq!(physics.rapier.bodies[handle].linvel().length(), 0.0);
+    }
+}
+
+#[test]
+fn a_kinematic_child_of_a_moving_parent_pushes_a_dynamic_body() {
+    let mut world = world();
+    let parent = spawn(&mut world, Transform3D::default());
+    let platform = spawn(&mut world, Transform3D::default());
+    body(&mut world, platform, BodyKind::Kinematic);
+    world.insert_component(platform, Collider3D::default());
+    attach(&mut world, platform, parent);
+    let pushed = spawn(&mut world, Transform3D::from_xyz(1.0, 0.0, 0.0));
+    body(&mut world, pushed, BodyKind::Dynamic);
+    world.insert_component(pushed, Collider3D::default());
+
+    let mut physics = PhysicsWorld3D::default();
+    physics.step(&mut world);
+    for i in 1..=5 {
+        world
+            .get_component_mut::<Transform3D>(parent)
+            .unwrap()
+            .position
+            .x = i as f32 * 0.2;
+        physics.prepare_queries(&world);
+        physics.step(&mut world);
+    }
+
+    let handle = physics.bodies[&platform.index].handle;
+    assert!(physics.rapier.bodies[handle].linvel().x > 0.0);
+    assert!(world_position(&world, pushed).x > 1.5);
+}
+
+#[test]
+fn a_dynamic_child_keeps_its_world_pose_when_a_parent_moves_or_turns() {
+    let mut world = world();
+    let parent = spawn(&mut world, Transform3D::from_xyz(10.0, 0.0, 0.0));
+    let child = spawn(&mut world, Transform3D::from_xyz(2.0, 3.0, 0.0));
+    body(&mut world, child, BodyKind::Dynamic);
+    attach(&mut world, child, parent);
+    let mut physics = PhysicsWorld3D::default();
+    physics.step(&mut world);
+    let initial = world_position(&world, child);
+    let expected_rotation = world_transform_3d(&world, child).unwrap().0.matrix3;
+    world.insert_component(
+        parent,
+        Transform3D::from_xyz(100.0, 0.0, 0.0)
+            .with_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2)),
+    );
+
+    physics.prepare_queries(&world);
+    physics.step(&mut world);
+
+    assert!(world_position(&world, child).abs_diff_eq(initial, 1e-4));
+    assert!(world_transform_3d(&world, child)
+        .unwrap()
+        .0
+        .matrix3
+        .abs_diff_eq(expected_rotation, 1e-5));
+    let local = world.get_component_mut::<Transform3D>(child).unwrap();
+    local.position.x += 2.0;
+    let edited = world_position(&world, child);
+    physics.step(&mut world);
+    assert!(world_position(&world, child).abs_diff_eq(edited, 1e-4));
+}
+
+#[test]
+fn a_dynamic_parent_writes_its_new_pose_before_its_dynamic_child() {
+    let mut world = world();
+    let child = spawn(&mut world, Transform3D::from_xyz(3.0, 0.0, 0.0));
+    let parent = spawn(&mut world, Transform3D::from_xyz(2.0, 0.0, 0.0));
+    body(&mut world, parent, BodyKind::Dynamic);
+    body(&mut world, child, BodyKind::Dynamic);
+    attach(&mut world, child, parent);
+    let mut physics = PhysicsWorld3D::default();
+    physics.step(&mut world);
+    let initial = world_position(&world, child);
+    let handle = physics.bodies[&parent.index].handle;
+    physics.rapier.bodies[handle].set_linvel(crate::rapier_math::vector(Vec3::X * 60.0), true);
+
+    physics.step(&mut world);
+
+    assert!(world_position(&world, parent).x > 2.5);
+    assert!(world_position(&world, child).abs_diff_eq(initial, 1e-5));
+}
+
+#[test]
+fn a_character_moves_in_world_space_and_keeps_its_pose_under_a_moving_parent() {
+    let mut world = world();
+    let parent = spawn(&mut world, Transform3D::from_xyz(5.0, 0.0, 0.0));
+    let character = spawn(&mut world, Transform3D::from_xyz(0.0, 2.0, 0.0));
+    world.insert_component(character, CharacterBody::default());
+    world.insert_component(character, Collider3D::default());
+    attach(&mut world, character, parent);
+    let floor = spawn(&mut world, Transform3D::from_xyz(5.0, -0.5, 0.0));
+    world.insert_component(
+        floor,
+        Collider3D {
+            shape: ColliderShape3D::Box {
+                half_extents: Vec3::new(2.0, 0.5, 2.0),
+            },
+            ..Default::default()
+        },
+    );
+    let mut physics = PhysicsWorld3D::default();
+    physics.prepare_queries(&world);
+    let movement = physics
+        .move_and_slide(&CharacterMove3D {
+            entity: character,
+            position: Vec3::new(0.0, 2.0, 0.0),
+            rotation: Quat::IDENTITY,
+            velocity: Vec3::new(0.0, -120.0, 0.0),
+            safe_margin: 0.01,
+            floor_max_angle: std::f32::consts::FRAC_PI_4,
+            fixed_dt: 1.0 / 60.0,
+        })
+        .unwrap();
+    assert!(movement.floor_normal.is_some());
+    assert!((movement.position.y - 0.51).abs() < 0.03);
+    world
+        .get_component_mut::<Transform3D>(character)
+        .unwrap()
+        .position = movement.position;
+    world
+        .get_component_mut::<Transform3D>(parent)
+        .unwrap()
+        .position
+        .x = 10.0;
+    physics.step(&mut world);
+
+    let position = world_position(&world, character);
+    assert!((position.x - 5.0).abs() < 1e-4);
+    assert!((position.y - 0.51).abs() < 0.03);
+}
