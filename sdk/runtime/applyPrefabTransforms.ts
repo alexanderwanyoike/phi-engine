@@ -13,7 +13,6 @@ export function applyPrefabTransforms(
     current.scaleX = transform2d.scaleX ?? current.scaleX;
     current.scaleY = transform2d.scaleY ?? current.scaleY;
     current.z = transform2d.z ?? current.z;
-    root.hasTransform2d = true;
   }
   if (transform3d) {
     const current = root.transform3d;
@@ -24,6 +23,5 @@ export function applyPrefabTransforms(
     current.scaleX = transform3d.scaleX ?? current.scaleX;
     current.scaleY = transform3d.scaleY ?? current.scaleY;
     current.scaleZ = transform3d.scaleZ ?? current.scaleZ;
-    root.hasTransform3d = true;
   }
 }

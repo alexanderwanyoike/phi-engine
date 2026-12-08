@@ -286,6 +286,8 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
       if (options.name !== undefined) root.name = options.name;
       if (options.tag !== undefined) root.tag = options.tag;
       applyPrefabTransforms(root, options);
+      if (options.transform2d) root.hasTransform2d = true;
+      if (options.transform3d) root.hasTransform3d = true;
       const data = serializeEntity(root);
       this.pendingSpawns.push({
         op: 'spawn_prefab',
