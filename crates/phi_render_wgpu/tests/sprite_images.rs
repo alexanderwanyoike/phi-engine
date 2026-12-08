@@ -157,3 +157,19 @@ fn basic_draws_the_same_sprite_sheet_region_as_full() {
         );
     }
 }
+
+#[test]
+fn smooth_filter_samples_original_texels_at_native_size() {
+    let mut frame = frame();
+    frame.sprites[0].region = None;
+    frame.sprites[0].filter = ImageFilter::Smooth;
+    frame.sprites[0].transform.scale = phi_core::Vec2::new(1.0 / 16.0, 0.5 / 16.0);
+    frame.sprites[0].transform.position.y = -0.5 / 16.0;
+    let mut renderer =
+        HeadlessRenderer::new_with_level(SIZE, SIZE, Some(RenderLevel::Full)).unwrap();
+    let rgba = renderer.render_to_rgba8(&frame, None).unwrap();
+    let left = pixel(&rgba, 31, 32);
+    let right = pixel(&rgba, 32, 32);
+    assert!(left[0] > 180 && left[1] < 20, "{left:?}");
+    assert!(right[1] > 180 && right[0] < 20, "{right:?}");
+}

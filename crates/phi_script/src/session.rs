@@ -70,7 +70,7 @@ impl ScriptSession {
         if let Some(tree) = world.get_resource_mut::<UiTree>() {
             std::mem::take(&mut self.ui).remove_all(tree);
         }
-        prepared.load(world);
+        prepared.load(world)?;
         self.js_to_world.clear();
         self.world_to_js.clear();
         self.script_spawned.clear();

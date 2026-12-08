@@ -14,6 +14,7 @@ struct VertexOut {
     @location(2) shape_id: f32,
     @location(3) emissive: f32,
     @location(4) image_uv: vec2<f32>,
+    @location(5) @interpolate(flat) uv_rect: vec4<f32>,
 };
 
 fn sprite_vertex(vidx: u32, inst: InstanceIn) -> VertexOut {
@@ -45,6 +46,7 @@ fn sprite_vertex(vidx: u32, inst: InstanceIn) -> VertexOut {
     out.shape_id = inst.scale_shape_em.z;
     out.emissive = inst.scale_shape_em.w;
     let st = vec2<f32>((local.x + 1.0) * 0.5, (1.0 - local.y) * 0.5);
+    out.uv_rect = inst.uv_rect;
     out.image_uv = mix(inst.uv_rect.xy, inst.uv_rect.zw, st);
     return out;
 }
