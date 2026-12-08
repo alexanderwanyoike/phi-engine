@@ -1,6 +1,6 @@
 use phi_core::{Entity, World};
 
-use crate::physics::{validate_collision_layers, validate_physics_fields};
+use crate::physics::{validate_entity_layers, validate_physics_entity};
 use crate::{CollisionLayerNames, EntityNode, SceneCommandResult, SceneError};
 
 pub(crate) fn set_collider<T: Clone + 'static>(
@@ -15,13 +15,12 @@ pub(crate) fn set_collider<T: Clone + 'static>(
     }
     let mut node = EntityNode::from_entity(world, entity);
     patch_node(&mut node, collider.clone());
-    let nodes = std::slice::from_ref(&node);
-    validate_physics_fields(nodes).map_err(|error| error.at_entity(id))?;
+    validate_physics_entity(&node, "entities[0]").map_err(|error| error.at_entity(id))?;
     world
         .get_resource::<CollisionLayerNames>()
         .map_or_else(
-            || validate_collision_layers(nodes, &CollisionLayerNames::default()),
-            |layers| validate_collision_layers(nodes, layers),
+            || validate_entity_layers(&node, "entities[0]", &CollisionLayerNames::default()),
+            |layers| validate_entity_layers(&node, "entities[0]", layers),
         )
         .map_err(|error| error.at_entity(id))?;
     if let Some(collider) = collider {

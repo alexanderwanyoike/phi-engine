@@ -3,7 +3,7 @@ use std::collections::HashMap;
 
 use phi_core::{Entity, PauseReason, Time, World};
 use phi_input::InputState;
-use phi_scene::{load_scene_into_world, CollisionLayerNames, SceneDocument};
+use phi_scene::SceneDocument;
 use phi_ui::{UiEvents, UiTree, UiViewport};
 
 use crate::bridge::{
@@ -69,10 +69,10 @@ impl ScriptSession {
         world: &mut World,
         scene: &SceneDocument,
     ) -> Result<Vec<CommandError>, ScriptError> {
-        world.get_resource::<CollisionLayerNames>().map_or_else(
-            || scene.validate_physics(&CollisionLayerNames::default()),
-            |layers| scene.validate_physics(layers),
-        )?;
+        let prepared = scene.prepare(world).map_err(|error| match error {
+            phi_scene::ScenePrepareError::Physics(source) => ScriptError::ScenePhysics(source),
+            phi_scene::ScenePrepareError::Prefab(source) => ScriptError::PrefabPlacement(source),
+        })?;
         let ended = self.step(world, ScriptPhase::EndScene);
         // An onDestroy() cannot know that the scene ends, so its request for a scene, such as
         // the next level when a boss goes, must not replace the scene that loads now.
@@ -80,7 +80,7 @@ impl ScriptSession {
         if let Some(tree) = world.get_resource_mut::<UiTree>() {
             std::mem::take(&mut self.ui).remove_all(tree);
         }
-        load_scene_into_world(world, scene)?;
+        prepared.load(world);
         self.js_to_world.clear();
         self.world_to_js.clear();
         self.last_body_poses.clear();

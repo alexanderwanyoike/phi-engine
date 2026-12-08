@@ -42,6 +42,7 @@ fn load_project(settings: &str) -> Result<LoadedProject, ProjectError> {
             serde_json::to_string(&physics_scene()).unwrap(),
         )]),
         BTreeMap::new(),
+        BTreeMap::new(),
         ScriptSource::Watched(script_path),
     )
 }

@@ -192,6 +192,10 @@ pub enum SceneError {
     ImpulseBody(u64),
     #[error("entity {0} needs a finite impulse")]
     ImpulseValue(u64),
+    #[error(transparent)]
+    Hierarchy(#[from] crate::HierarchyError),
+    #[error(transparent)]
+    PrefabPlacement(#[from] crate::PrefabPlacementError),
 }
 
 /// Queued commands drained each `PreUpdate` stage.

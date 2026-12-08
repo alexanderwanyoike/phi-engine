@@ -2,7 +2,7 @@ use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
 use serde::{Deserialize, Serialize};
 
 use crate::components::{Mesh3D, PointLight, ScriptAttachment, ScriptComponents, Sprite2D};
-use crate::{Body, CharacterBody, Children, Collider2D, Collider3D, SpotLight};
+use crate::{Body, CharacterBody, Children, Collider2D, Collider3D, SceneNode, SpotLight};
 
 /// One entity of a scene file, with its children nested in their order.
 ///
@@ -10,7 +10,8 @@ use crate::{Body, CharacterBody, Children, Collider2D, Collider3D, SpotLight};
 /// field is an error.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct EntityNode {
+#[serde(bound(deserialize = "Child: Deserialize<'de>"))]
+pub struct EntityNode<Child = SceneNode> {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -38,7 +39,7 @@ pub struct EntityNode {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scripts: Vec<ScriptAttachment>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub children: Vec<EntityNode>,
+    pub children: Vec<Child>,
 }
 
 impl EntityNode {
@@ -50,13 +51,46 @@ impl EntityNode {
             .iter()
             .filter(|&&child| world.is_alive(child))
             .map(|&child| Self::from_tree(world, child))
+            .map(SceneNode::from)
             .collect();
         Self {
             children,
             ..Self::from_entity(world, entity)
         }
     }
+}
 
+impl<Child> EntityNode<Child> {
+    pub(crate) fn try_map_children<T, E>(
+        self,
+        mut map: impl FnMut(usize, Child) -> Result<T, E>,
+    ) -> Result<EntityNode<T>, E> {
+        let children = self
+            .children
+            .into_iter()
+            .enumerate()
+            .map(|(i, child)| map(i, child))
+            .collect::<Result<_, _>>()?;
+        Ok(EntityNode {
+            name: self.name,
+            tag: self.tag,
+            transform2d: self.transform2d,
+            sprite2d: self.sprite2d,
+            transform3d: self.transform3d,
+            mesh3d: self.mesh3d,
+            point_light: self.point_light,
+            spot_light: self.spot_light,
+            body: self.body,
+            collider2d: self.collider2d,
+            collider3d: self.collider3d,
+            character_body: self.character_body,
+            scripts: self.scripts,
+            children,
+        })
+    }
+}
+
+impl EntityNode {
     /// The node of the components of `entity`, without its children.
     pub(crate) fn from_entity(world: &World, entity: Entity) -> Self {
         Self {

@@ -67,6 +67,7 @@ fn build_app_with_script(script: Option<&str>, tilted: bool) -> App {
             scene(script, tilted).to_string(),
         )]),
         BTreeMap::new(),
+        BTreeMap::new(),
         ScriptSource::Watched(scripts),
     )
     .unwrap()

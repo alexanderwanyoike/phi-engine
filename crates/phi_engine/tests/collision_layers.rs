@@ -41,6 +41,7 @@ fn load(settings: &str, scene: Value) -> Result<LoadedProject, ProjectError> {
         &format!("[project]\nname = 'Collision layers'\n{settings}"),
         BTreeMap::from([("scenes/main.scn".to_owned(), scene.to_string())]),
         BTreeMap::new(),
+        BTreeMap::new(),
         ScriptSource::Watched(scripts),
     )
 }
@@ -126,6 +127,7 @@ fn a_script_spawn_refuses_an_unknown_layer_at_the_call() {
     let mut app = LoadedProject::from_sources(
         &format!("[project]\nname = 'Script collision layers'\n{LAYERS}"),
         BTreeMap::from([("scenes/main.scn".to_owned(), scene.to_string())]),
+        BTreeMap::new(),
         BTreeMap::new(),
         ScriptSource::Watched(scripts),
     )

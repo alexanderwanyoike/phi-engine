@@ -223,7 +223,7 @@ flowchart LR
     D --> PBR[pbr3d.wesl: ambient light and fog]
 ```
 
-### Scene File Versions
+### Scene Files
 
 Version 1 scene files kept the sky colours in `camera3d` and the ambient light in `directional_light`, and the shaders added a fixed glow and a fixed fog to each scene. Version 2 keeps them in `environment`. Phi reads each scene through the upgrade in `scene_upgrade.rs`, also from the web start and from RPC. The upgrade moves the four colours into `environment`, and gives the glow and the fog that the shaders added before. A value that a version 1 scene did not give gets the old default. Version 3 removes the obsolete `show_grid` field from `camera2d`. Any arena grid must come from the game scene.
 
@@ -246,7 +246,25 @@ Version 5 adds optional [physics data](ARCHITECTURE.md#physics-data-phi_scene) t
 }
 ```
 
-`load_scene_into_world` makes each root in file order, then its children depth-first, and links each child with `set_parent`. `scene.export` writes version 5. It writes each root in world order, with its children nested in `Children` order. The loader refuses scene versions above 5.
+Version 8 adds prefab placements. Place a prefab at a root or in `children` with its path in the project. The given values replace fields on the prefab root.
+
+```json
+{
+  "version": 8,
+  "entities": [
+    {
+      "prefab": "prefabs/door.pfb",
+      "name": "Entrance",
+      "transform3d": { "position": [2, 0, 0] },
+      "props": { "Door": { "speed": 5 } }
+    }
+  ]
+}
+```
+
+A placement can set `name`, `tag` and fields of either root transform. Use `props` to set properties of root script components or `Sprite2D`, `Mesh3D`, `PointLight` and `SpotLight`. Engine properties use the field names from the scene file. The loader reports a bad placement before it changes the active scene.
+
+`load_scene_into_world` makes each root in file order, then its children depth-first. `scene.export` writes version 8 and gives the expanded entity tree in `Children` order. A scene with a later version gives an error.
 
 ## Interface Pass
 

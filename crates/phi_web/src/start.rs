@@ -80,8 +80,13 @@ fn start_game(
     report: &Rc<PageReport>,
 ) -> Result<GameHandle, GameError> {
     let (manifest, scenes) = read_game_files(files)?;
-    let project =
-        LoadedProject::from_sources(&manifest, scenes, BTreeMap::new(), ScriptSource::Page)?;
+    let project = LoadedProject::from_sources(
+        &manifest,
+        scenes,
+        BTreeMap::new(),
+        BTreeMap::new(),
+        ScriptSource::Page,
+    )?;
     let app = project.build_app(true)?;
     let listener = PageListener::new(Rc::clone(report));
     let control = start_in(app, project.window_config(), canvas, listener)?;
