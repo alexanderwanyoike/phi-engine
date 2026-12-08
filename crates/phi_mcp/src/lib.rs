@@ -269,6 +269,7 @@ fn tool_definitions() -> Value {
                     "y": { "type": "number" },
                     "z": { "type": "number" },
                     "rotation": { "type": "number" },
+                    "rotation3d": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 },
                     "scale_x": { "type": "number" },
                     "scale_y": { "type": "number" },
                     "color": { "type": "array", "items": { "type": "number" } },

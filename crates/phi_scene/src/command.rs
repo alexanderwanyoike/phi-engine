@@ -1,4 +1,7 @@
-use phi_core::{Color, Entity, Name, Quat, Tag, Transform2D, Transform3D, Vec2, Vec3, World};
+use phi_core::{
+    normalized_rotation, Color, Entity, Name, Quat, Tag, Transform2D, Transform3D, Vec2, Vec3,
+    World,
+};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -93,6 +96,8 @@ pub struct UpdateEntityArgs {
     #[serde(default)]
     pub rotation: Option<f32>,
     #[serde(default)]
+    pub rotation3d: Option<[f32; 4]>,
+    #[serde(default)]
     pub scale_x: Option<f32>,
     #[serde(default)]
     pub scale_y: Option<f32>,
@@ -160,6 +165,8 @@ pub enum SceneCommandResult {
 pub enum SceneError {
     #[error("entity {0} does not exist or was despawned")]
     EntityNotFound(u64),
+    #[error("a 3D rotation must be finite and not zero")]
+    InvalidRotation,
 }
 
 /// Queued commands drained each `PreUpdate` stage.
@@ -249,13 +256,30 @@ pub fn apply_scene_command(
                 id: entity.to_u64(),
             })
         }
-        SceneCommand::SpawnSpotLight(args) => Ok(spot_light_command::spawn(world, args)),
+        SceneCommand::SpawnSpotLight(args) => spot_light_command::spawn(world, args),
         SceneCommand::SetSpotLight(args) => spot_light_command::set(world, args),
         SceneCommand::UpdateEntity(args) => {
             let entity = Entity::from_u64(args.id);
             if !world.is_alive(entity) {
                 return Err(SceneError::EntityNotFound(args.id));
             }
+            let rotation3d = if let Some(rotation) = args.rotation3d {
+                Some(
+                    normalized_rotation(Quat::from_array(rotation))
+                        .ok_or(SceneError::InvalidRotation)?,
+                )
+            } else if world.get_component::<Transform3D>(entity).is_some() {
+                args.rotation
+                    .map(Quat::from_rotation_y)
+                    .map(|rotation| {
+                        normalized_rotation(rotation)
+                            .map(|_| rotation)
+                            .ok_or(SceneError::InvalidRotation)
+                    })
+                    .transpose()?
+            } else {
+                None
+            };
             if let Some(tr) = world.get_component_mut::<Transform2D>(entity) {
                 if let Some(x) = args.x {
                     tr.position.x = x;
@@ -286,8 +310,8 @@ pub fn apply_scene_command(
                 if let Some(z) = args.z {
                     tr3.position.z = z;
                 }
-                if let Some(rot) = args.rotation {
-                    tr3.rotation = Quat::from_rotation_y(rot);
+                if let Some(rotation) = rotation3d {
+                    tr3.rotation = rotation;
                 }
             }
             if let Some(sprite) = world.get_component_mut::<Sprite2D>(entity) {

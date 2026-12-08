@@ -8,7 +8,9 @@ mod world;
 pub use app::{App, Plugin, Stage};
 pub use entity::Entity;
 pub use glam::{Mat4, Quat, Vec2, Vec3, Vec4};
-pub use math::{Color, Name, PauseReason, Tag, Time, Transform2D, Transform3D};
+pub use math::{
+    normalized_rotation, Color, Name, PauseReason, Tag, Time, Transform2D, Transform3D,
+};
 pub use world::World;
 
 #[cfg(test)]

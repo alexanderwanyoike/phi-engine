@@ -13,8 +13,8 @@ Import each name from its module, for example `import { Component } from 'phi-en
 | Module                                     | Exports                                                                                                                             |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
 | [`phi-engine/scene`](./reference/scene/)   | `Component`, `Entity`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` |
-| [`phi-engine/math`](./reference/math/)     | `Vector2`, `Vector3`, `Color`                                                                                                       |
-| [`phi-engine/game`](./reference/game/)     | `Game`, `Time`                                                                                                                      |
+| [`phi-engine/math`](./reference/math/)     | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color`                                                                                                       |
+| [`phi-engine/game`](./reference/game/)     | `Game`, `GameNames`, `Time`                                                                                                                      |
 | [`phi-engine/input`](./reference/input/)   | `Input`                                                                                                                             |
 | [`phi-engine/audio`](./reference/audio/)   | `Audio`, `SoundName`                                                                                                                |
 | [`phi-engine/render`](./reference/render/) | `Camera`, `PostProcess`                                                                                                             |

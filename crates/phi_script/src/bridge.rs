@@ -18,6 +18,7 @@ use crate::command_error::CommandError;
 use crate::quit_control::QuitControl;
 use crate::scene_change::SceneChange;
 use crate::script_phase::ScriptPhase;
+use crate::script_rotation::{script_rotation, RotationError};
 use crate::script_ui::ScriptUi;
 use crate::ui_command_error::UiCommandError;
 use crate::wire_ui_create::WireUiCreate;
@@ -46,9 +47,8 @@ pub struct WireTransform3D {
     pub x: f32,
     pub y: f32,
     pub z: f32,
-    pub rot_x: f32,
-    pub rot_y: f32,
-    pub rot_z: f32,
+    /// `[x, y, z, w]` of a quaternion.
+    pub rotation: [f32; 4],
     pub scale_x: f32,
     pub scale_y: f32,
     pub scale_z: f32,
@@ -292,20 +292,17 @@ pub fn serialize_world_entities<'a>(
                 shape: s.shape,
                 visible: s.visible,
             });
-        let transform3d = world.get_component::<Transform3D>(entity).map(|t| {
-            let (rx, ry, rz) = t.rotation.to_euler(glam::EulerRot::XYZ);
-            WireTransform3D {
+        let transform3d = world
+            .get_component::<Transform3D>(entity)
+            .map(|t| WireTransform3D {
                 x: t.position.x,
                 y: t.position.y,
                 z: t.position.z,
-                rot_x: rx,
-                rot_y: ry,
-                rot_z: rz,
+                rotation: t.rotation.to_array(),
                 scale_x: t.scale.x,
                 scale_y: t.scale.y,
                 scale_z: t.scale.z,
-            }
-        });
+            });
         let mesh3d = world.get_component::<Mesh3D>(entity).map(|m| WireMesh3D {
             shape: m.shape,
             albedo: m.material.albedo.to_array(),
@@ -393,15 +390,11 @@ pub fn apply_runtime_commands(
                 if let Some(t) = tag {
                     world.insert_component(entity, Tag(t));
                 }
-                apply_entity_components(
-                    world,
-                    entity,
-                    transform2d,
-                    sprite2d,
-                    transform3d,
-                    mesh3d,
-                    point_light,
-                );
+                apply_entity_components(world, entity, transform2d, sprite2d, mesh3d, point_light);
+                if let Some(t) = transform3d {
+                    let error = apply_transform3d(world, entity, local_id, t).err();
+                    errors.extend(error.map(CommandError::from));
+                }
                 apply_spot_light(world, entity, spot_light);
                 js_to_world.insert(local_id, entity);
                 world_to_js.insert(entity, local_id);
@@ -423,10 +416,13 @@ pub fn apply_runtime_commands(
                             entity,
                             transform2d,
                             sprite2d,
-                            transform3d,
                             mesh3d,
                             point_light,
                         );
+                        if let Some(t) = transform3d {
+                            let error = apply_transform3d(world, entity, id, t).err();
+                            errors.extend(error.map(CommandError::from));
+                        }
                         apply_spot_light(world, entity, spot_light);
                     }
                 }
@@ -529,7 +525,6 @@ fn apply_entity_components(
     entity: Entity,
     transform2d: Option<WireTransform2D>,
     sprite2d: Option<WireSprite2D>,
-    transform3d: Option<WireTransform3D>,
     mesh3d: Option<WireMesh3D>,
     point_light: Option<WirePointLight>,
 ) {
@@ -552,16 +547,6 @@ fn apply_entity_components(
                 emissive: s.emissive,
                 shape: s.shape,
                 visible: s.visible,
-            },
-        );
-    }
-    if let Some(t) = transform3d {
-        world.insert_component(
-            entity,
-            Transform3D {
-                position: Vec3::new(t.x, t.y, t.z),
-                rotation: Quat::from_euler(glam::EulerRot::XYZ, t.rot_x, t.rot_y, t.rot_z),
-                scale: Vec3::new(t.scale_x, t.scale_y, t.scale_z),
             },
         );
     }
@@ -598,10 +583,62 @@ fn apply_entity_components(
     }
 }
 
+/// Applies the position and the scale also when Rust refuses the rotation. The entity then keeps
+/// its old rotation.
+fn apply_transform3d(
+    world: &mut World,
+    entity: Entity,
+    script_id: i64,
+    t: WireTransform3D,
+) -> Result<(), RotationError> {
+    let rotation = script_rotation(script_id, t.rotation);
+    let old_rotation = world
+        .get_component::<Transform3D>(entity)
+        .map_or(Quat::IDENTITY, |old| old.rotation);
+    world.insert_component(
+        entity,
+        Transform3D {
+            position: Vec3::new(t.x, t.y, t.z),
+            rotation: rotation.as_ref().copied().unwrap_or(old_rotation),
+            scale: Vec3::new(t.scale_x, t.scale_y, t.scale_z),
+        },
+    );
+    rotation.map(|_| ())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use phi_scene::{set_parent, KeepTransform};
+
+    #[test]
+    fn a_raw_sync_keeps_the_old_rotation_and_applies_position_and_scale() {
+        let mut world = World::new();
+        let entity = world.spawn();
+        let old_rotation = Quat::from_rotation_x(0.5);
+        world.insert_component(entity, Transform3D::default().with_rotation(old_rotation));
+        let command = serde_json::from_str(
+            r#"{"op":"sync_entity","id":1,"transform3d":{
+                "x":2,"y":3,"z":4,"rotation":[0,0,0,0],"scale_x":5,"scale_y":6,"scale_z":7
+            }}"#,
+        )
+        .unwrap();
+
+        let errors = apply_runtime_commands(
+            &mut world,
+            &mut HashMap::from([(1, entity)]),
+            &mut HashMap::from([(entity, 1)]),
+            &mut Vec::new(),
+            &mut ScriptUi::default(),
+            vec![command],
+        );
+
+        assert!(matches!(&errors[..], [CommandError::Rotation(error)] if error.id == 1));
+        let transform = world.get_component::<Transform3D>(entity).unwrap();
+        assert_eq!(transform.rotation, old_rotation);
+        assert_eq!(transform.position, Vec3::new(2.0, 3.0, 4.0));
+        assert_eq!(transform.scale, Vec3::new(5.0, 6.0, 7.0));
+    }
 
     #[test]
     fn a_despawn_forgets_the_script_ids_of_the_removed_tree() {

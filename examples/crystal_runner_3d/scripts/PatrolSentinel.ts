@@ -37,6 +37,6 @@ export class PatrolSentinel extends Component {
   }
 
   override onUpdate(dt: number): void {
-    this.transform3d.rotY += 1.4 * dt;
+    this.transform3d.rotateY(1.4 * dt);
   }
 }
