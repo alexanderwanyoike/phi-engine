@@ -6,19 +6,20 @@ import { physicsNumber, physicsVector3 } from './PhysicsValidation';
 
 export interface Collider3DOptions extends ColliderOptions {
   shape?: ColliderShape3D;
-  offset?: Vector3;
+  offset?: Readonly<Vector3>;
 }
 
 function copyShape(shape: ColliderShape3D): ColliderShape3D {
-  if (shape.kind === 'box') return { kind: 'box', halfExtents: shape.halfExtents.clone() };
-  return { ...shape };
+  if (shape.kind === 'box')
+    return Object.freeze({ kind: 'box', halfExtents: Object.freeze(shape.halfExtents.clone()) });
+  return Object.freeze({ ...shape });
 }
 
 /** The collision shape and its interaction settings. */
 export class Collider3D {
   declare private readonly engineDataBrand: void;
 
-  #shape: ColliderShape3D = { kind: 'box', halfExtents: new Vector3(0.5, 0.5, 0.5) };
+  #shape: ColliderShape3D = copyShape({ kind: 'box', halfExtents: new Vector3(0.5, 0.5, 0.5) });
 
   get shape(): ColliderShape3D {
     return this.#shape;
@@ -29,15 +30,15 @@ export class Collider3D {
     this.#shape = copyShape(value);
   }
 
-  #offset = Vector3.Zero.clone();
+  #offset = Object.freeze(Vector3.Zero.clone());
 
-  get offset(): Vector3 {
+  get offset(): Readonly<Vector3> {
     return this.#offset;
   }
 
-  set offset(value: Vector3) {
+  set offset(value: Readonly<Vector3>) {
     physicsVector3(value, 'Collider3D.offset', 'finite');
-    this.#offset = value.clone();
+    this.#offset = Object.freeze(value.clone());
   }
 
   public sensor: boolean;
@@ -82,9 +83,9 @@ export class Collider3D {
     if (init?.shape) this.shape = init.shape;
     if (init?.offset) this.offset = init.offset;
     this.sensor = init?.sensor ?? false;
-    this.friction = init?.friction ?? 0.5;
-    this.restitution = init?.restitution ?? 0;
-    this.density = init?.density ?? 1;
+    this.friction = init?.friction ?? this.#friction;
+    this.restitution = init?.restitution ?? this.#restitution;
+    this.density = init?.density ?? this.#density;
     this.layers = [...(init?.layers ?? [])];
     this.mask = init?.mask == null ? null : [...init.mask];
     this.contactEvents = init?.contactEvents ?? false;

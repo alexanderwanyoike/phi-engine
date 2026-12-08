@@ -25,6 +25,8 @@ Use the version of the package that is the same as the version of `phi`. The pac
 
 Use `Physics.interpolatedPosition(entity)` for the shown 3D position of a moving body. `Physics.resetPhysicsInterpolation(entity)` resets the render poses after a teleport. `Time.fixedFraction` gives the fraction of a fixed step.
 
+Collider shapes and offsets are read-only values. Set a new shape or offset to change it. The setter checks the replacement before it stores it.
+
 ## Install
 
 ```bash

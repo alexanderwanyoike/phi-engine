@@ -220,7 +220,11 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   private pendingCommands: OutCommand[] = [];
 
-  private pendingImpulses: OutCommand[] = [];
+  private pendingImpulses: {
+    op: 'apply_impulse';
+    id: number;
+    impulse: [number, number, number];
+  }[] = [];
 
   private readonly interpolation = new InterpolationHistory();
 
@@ -664,7 +668,11 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       if (isMoving3D(this.entities.get(id)))
         this.pendingCommands.push({ op: 'reset_interpolation', id });
     }
-    this.pendingCommands.push(...this.pendingImpulses, ...interfaceBridge.flush());
+    const impulses = this.pendingImpulses.filter(({ id }) => {
+      const entity = this.entities.get(id);
+      return entity?.isAlive && entity.get(Body)?.kind === 'dynamic';
+    });
+    this.pendingCommands.push(...impulses, ...interfaceBridge.flush());
     return JSON.stringify(this.pendingCommands);
   }
 }
