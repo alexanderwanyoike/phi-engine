@@ -1,9 +1,73 @@
+import { Vector3 } from '../math/Vector3';
+import type { Entity } from '../scene/Entity';
+import { bindCharacter } from '../runtime/internal';
+import type { CharacterMovement } from '../runtime/moveCharacter';
+import { runtimePhysics } from './Physics';
+import type { SlideCollision3D } from './SlideCollision3D';
 import type { CharacterBodyOptions } from './CharacterBodyOptions';
 import { physicsNumber } from './PhysicsValidation';
 
-/** The movement limits of a 3D character. */
+/** The movement and limits of a 3D character. */
 export class CharacterBody3D {
   declare private readonly engineDataBrand: void;
+
+  #owner: Entity | null = null;
+
+  #movement: CharacterMovement | null = null;
+
+  velocity = new Vector3();
+
+  [bindCharacter](owner: Entity): void {
+    this.#owner = owner;
+  }
+
+  /** Moves in the current fixed step and gives the result before the next script line. */
+  moveAndSlide(): boolean {
+    if (!this.#owner?.isAlive) {
+      throw new Error('CharacterBody3D.moveAndSlide needs a live character.');
+    }
+    const movement = runtimePhysics.moveCharacter(
+      this.#owner,
+      this.velocity,
+      this.safeMargin,
+      this.floorMaxAngle,
+    );
+    this.#owner.transform3d.position = movement.position;
+    this.velocity = movement.velocity;
+    this.#movement = movement;
+    return movement.collisions.length > 0;
+  }
+
+  isOnFloor(): boolean {
+    return this.#movement?.floorNormal != null;
+  }
+
+  isOnWall(): boolean {
+    return this.#movement?.wallNormal != null;
+  }
+
+  isOnCeiling(): boolean {
+    return this.#movement?.onCeiling ?? false;
+  }
+
+  getFloorNormal(): Vector3 {
+    return this.#movement?.floorNormal?.clone() ?? new Vector3();
+  }
+
+  getWallNormal(): Vector3 {
+    return this.#movement?.wallNormal?.clone() ?? new Vector3();
+  }
+
+  getSlideCollisionCount(): number {
+    return this.#movement?.collisions.length ?? 0;
+  }
+
+  getSlideCollision(index: number): SlideCollision3D | null {
+    const hit = this.#movement?.collisions[index];
+    return hit
+      ? { entity: hit.entity, point: hit.point.clone(), normal: hit.normal.clone() }
+      : null;
+  }
 
   #floorMaxAngle = Math.PI / 4;
 

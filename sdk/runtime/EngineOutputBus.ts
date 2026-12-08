@@ -1,5 +1,7 @@
 import type { SoundName } from '../audio/SoundName';
 import type { Vector3 } from '../math/Vector3';
+import type { Entity } from '../scene/Entity';
+import type { CharacterMovement } from './moveCharacter';
 import type { RayHit } from '../physics/RayHit';
 import type { RayOptions } from '../physics/RayOptions';
 
@@ -11,6 +13,12 @@ export interface EngineOutputBus {
     maxDistance: number,
     options: RayOptions,
   ): RayHit | null;
+  moveCharacter(
+    entity: Entity,
+    velocity: Vector3,
+    safeMargin: number,
+    floorMaxAngle: number,
+  ): CharacterMovement;
   applyImpulse(id: number, impulse: [number, number, number]): void;
   setCamera2D(x: number, y: number, halfHeight?: number): void;
   setCamera3D(

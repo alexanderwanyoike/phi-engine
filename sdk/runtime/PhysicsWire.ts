@@ -11,7 +11,8 @@ import type { LayerName } from '../physics/LayerName';
 import { checkShape2D, checkShape3D } from '../physics/ColliderShapeValidation';
 import { physicsVector2, physicsVector3 } from '../physics/PhysicsValidation';
 import type { EntityBlueprint } from '../scene/SceneAccessor';
-import { engineData } from './internal';
+import { bindCharacter, engineData } from './internal';
+import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
 import type { RuntimeEntity } from './RuntimeEntity';
 import { validateCollisionLayers } from './validateCollisionLayers';
 
@@ -126,6 +127,12 @@ function writeCollider(collider: Collider2D | Collider3D): WireCollider {
   };
 }
 
+function makeCharacter3D(entity: RuntimeEntity, options: CharacterBodyOptions): CharacterBody3D {
+  const body = new CharacterBody3D(options);
+  body[bindCharacter](entity);
+  return body;
+}
+
 export function hydratePhysicsData(entity: RuntimeEntity, wire: WirePhysicsData): void {
   const data = entity[engineData];
   if (wire.body) {
@@ -164,7 +171,7 @@ export function hydratePhysicsData(entity: RuntimeEntity, wire: WirePhysicsData)
     };
     data.characterBody = data.collider2d
       ? new CharacterBody2D(options)
-      : new CharacterBody3D(options);
+      : makeCharacter3D(entity, options);
   }
 }
 
@@ -188,7 +195,7 @@ export function spawnPhysicsData(
   if (blueprint.characterBody) {
     data.characterBody = data.collider2d
       ? new CharacterBody2D(blueprint.characterBody)
-      : new CharacterBody3D(blueprint.characterBody);
+      : makeCharacter3D(entity, blueprint.characterBody);
   }
 }
 

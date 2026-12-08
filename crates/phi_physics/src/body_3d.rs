@@ -13,6 +13,7 @@ pub(crate) struct BodyInput<'a> {
     pub settings: Body,
     pub transform: Transform3D,
     pub collider: Option<&'a Collider3D>,
+    pub is_character: bool,
 }
 
 impl<'a> BodyInput<'a> {
@@ -40,6 +41,7 @@ impl<'a> BodyInput<'a> {
             transform,
             settings,
             collider,
+            is_character,
         })
     }
 }
@@ -53,6 +55,7 @@ struct BoundCollider {
 pub(crate) struct Body3D {
     pub entity: Entity,
     pub handle: RigidBodyHandle,
+    pub is_character: bool,
     settings: Body,
     transform: Transform3D,
     collider: Option<BoundCollider>,
@@ -73,6 +76,7 @@ impl Body3D {
         Self {
             entity,
             handle,
+            is_character: input.is_character,
             transform: input.transform,
             settings: input.settings,
             collider: insert_collider(rapier, entity, handle, input, layers),
@@ -104,6 +108,7 @@ impl Body3D {
             rigid_body.set_angvel(Vector::ZERO, true);
         }
         self.transform = input.transform;
+        self.is_character = input.is_character;
 
         if self
             .collider

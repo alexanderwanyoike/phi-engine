@@ -41,6 +41,7 @@ import type { ViewportWire } from './ViewportWire';
 import type { UiEventWire } from './UiEventWire';
 import { validateCollisionLayers } from './validateCollisionLayers';
 import { validateRayOptions } from './validateRayOptions';
+import { moveCharacter, type CharacterMovement } from './moveCharacter';
 
 interface WireEntity extends WirePhysicsData {
   id: number;
@@ -330,6 +331,21 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       direction,
       maxDistance,
       options,
+      (id) => this.entities.get(id) ?? this.destroyedDuringPhase.get(id),
+    );
+  }
+
+  moveCharacter(
+    entity: Entity,
+    velocity: Vector3,
+    safeMargin: number,
+    floorMaxAngle: number,
+  ): CharacterMovement {
+    return moveCharacter(
+      entity,
+      velocity,
+      safeMargin,
+      floorMaxAngle,
       (id) => this.entities.get(id) ?? this.destroyedDuringPhase.get(id),
     );
   }

@@ -101,6 +101,7 @@ impl PhysicsWorld3D {
     }
 }
 
+mod character;
 mod queries;
 
 #[cfg(test)]

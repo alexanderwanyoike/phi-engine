@@ -1,4 +1,5 @@
 import type { Vector3 } from '../math/Vector3';
+import type { CharacterMovement } from '../runtime/moveCharacter';
 import type { EngineOutputBus } from '../runtime/EngineOutputBus';
 import type { Entity } from '../scene/Entity';
 import { Body } from './Body';
@@ -22,6 +23,17 @@ export class RuntimePhysics implements PhysicsService {
   ): RayHit | null {
     if (!this.bus) throw new Error('Physics.intersectRay needs an active physics script phase.');
     return this.bus.intersectRay(from, direction, maxDistance, options);
+  }
+
+  moveCharacter(
+    entity: Entity,
+    velocity: Vector3,
+    safeMargin: number,
+    floorMaxAngle: number,
+  ): CharacterMovement {
+    if (!this.bus)
+      throw new Error('CharacterBody3D.moveAndSlide needs an active physics script phase.');
+    return this.bus.moveCharacter(entity, velocity, safeMargin, floorMaxAngle);
   }
 
   /** Applies an impulse to a dynamic 3D body on the next fixed step. */

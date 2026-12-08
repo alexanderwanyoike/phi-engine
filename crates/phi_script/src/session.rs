@@ -160,6 +160,8 @@ impl ScriptSession {
             };
             let context = PhysicsCallContext {
                 physics,
+                phase,
+                fixed_dt: time.fixed_dt,
                 js_to_world: std::mem::take(&mut self.js_to_world),
                 world_to_js: std::mem::take(&mut self.world_to_js),
             };

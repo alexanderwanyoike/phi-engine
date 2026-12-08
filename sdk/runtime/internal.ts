@@ -11,3 +11,5 @@ export const engineData = Symbol('engineData');
 export const physicsRotation = Symbol('physicsRotation');
 
 export const physicsVelocity = Symbol('physicsVelocity');
+
+export const bindCharacter = Symbol('bindCharacter');
