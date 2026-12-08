@@ -61,7 +61,7 @@ Exit criteria:
 | --- | --- |
 | Renderer foundation | In development |
 | Materials and shaders | To do |
-| Game assets | Asset store, held scene loads, PNG/JPEG decode and GPU texture uploads complete. Sprite drawing and other format loaders to do. |
+| Game assets | Asset store, held scene loads, PNG/JPEG decode and GPU texture uploads complete. Image sprites draw on Full and Standard. Basic image drawing and other format loaders to do. |
 | Editor core | To do |
 
 Exit criteria:

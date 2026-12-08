@@ -15,6 +15,22 @@ Phi decodes PNG and JPEG files to RGBA8 and generates mip levels with a 2 x 2 bo
 
 GPU uploads release decoded CPU pixels. The compressed source stays with the image, so a later renderer or a fallback can decode the same data. Basic keeps decoded pixels. The shared frame view does not change when only the upload state changes.
 
+A sprite in a scene or prefab can name a PNG or JPEG file. Its optional region gives pixel coordinates in the original image. The filter is `smooth` or `pixelated`. An image requires shape `quad`. The transform controls the sprite size, and color and emissive modify the sampled pixels. Full and Standard batch adjacent sprites with the same image and filter without changing the draw order. Basic image drawing is the next card.
+
+Example sprite in a scene:
+
+```json
+{
+  "color": { "r": 1, "g": 1, "b": 1, "a": 1 },
+  "emissive": 1,
+  "shape": "quad",
+  "visible": true,
+  "image": "assets/images/sheet.png",
+  "region": { "x": 0, "y": 0, "width": 32, "height": 32 },
+  "filter": "pixelated"
+}
+```
+
 ## Full: HDR Scene Pipeline
 
 Normally, colors on your monitor go from `0.0` (black) to `1.0` (full brightness). If we draw directly to the screen, a "glowing neon laser" and a "white paper sheet" both top out at `1.0` — the GPU can't tell which one should glow!
@@ -268,7 +284,7 @@ Version 8 adds prefab placements. Place a prefab at a root or in `children` with
 
 A placement can set `name`, `tag` and fields of either root transform. Use `props` to set properties of root script components or `Sprite2D`, `Mesh3D`, `PointLight` and `SpotLight`. Engine properties use the field names from the scene file. The loader reports a bad placement before it changes the active scene.
 
-`load_scene_into_world` makes each root in file order, then its children depth-first. `scene.export` writes version 8 and gives the expanded entity tree in `Children` order. A scene with a later version gives an error.
+`load_scene_into_world` makes each root in file order, then its children depth-first. `scene.export` writes version 13 and gives the expanded entity tree in `Children` order. A scene with a later version gives an error.
 
 ## Interface Pass
 

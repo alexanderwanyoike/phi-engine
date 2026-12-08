@@ -148,6 +148,8 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/render` | `Camera`, `PostProcess` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
 
+A scene file can supply an image for a Sprite2D. Script changes to its color, emissive or visibility keep the image, region and filter. Changing its shape to a non-quad gives a command error. The image setter arrives with the script image card.
+
 The package root `phi-engine` exports nothing. ESLint refuses an import of the package root and a relative import of the `sdk/` folder. Each module has its own folder in `sdk/`, with one class in each file. The `exports` map in `sdk/package.json` lists only the `index.ts` file of each module, so the runtime in `sdk/runtime/` and the wire types stay internal.
 
 ```ts
