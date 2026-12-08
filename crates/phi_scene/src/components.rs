@@ -242,9 +242,8 @@ impl Default for PostProcessSettings {
 }
 
 fn deserialize_vignette<'de, D: serde::Deserializer<'de>>(input: D) -> Result<f32, D::Error> {
-    let value = f32::deserialize(input)?;
-    crate::command::validate_vignette(value).map_err(serde::de::Error::custom)?;
-    Ok(value)
+    let value = f64::deserialize(input)?;
+    crate::command::validate_vignette(value).map_err(serde::de::Error::custom)
 }
 
 /// Declarative script component attachment stored on an entity (analogous to a Unity

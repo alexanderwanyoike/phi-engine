@@ -118,13 +118,14 @@ pub struct PostProcessPatch {
     pub saturation: Option<f32>,
     pub vibrance: Option<f32>,
     pub contrast: Option<f32>,
+    #[serde(default, deserialize_with = "deserialize_optional_vignette")]
     pub vignette: Option<f32>,
 }
 
 impl PostProcessPatch {
     pub fn apply(&self, pp: &mut PostProcessSettings) -> Result<(), SceneError> {
         if let Some(value) = self.vignette {
-            validate_vignette(value)?;
+            validate_vignette(f64::from(value))?;
         }
         if let Some(tonemap) = self.tonemap {
             pp.tonemap = tonemap;
@@ -203,15 +204,25 @@ pub enum SceneError {
     #[error("entity {0} does not exist or was despawned")]
     EntityNotFound(u64),
     #[error("vignette must be finite and non-negative, such as 0.14. It got {0}.")]
-    InvalidVignette(f32),
+    InvalidVignette(f64),
 }
 
-pub(crate) fn validate_vignette(value: f32) -> Result<(), SceneError> {
-    if value.is_finite() && value >= 0.0 {
-        Ok(())
+pub(crate) fn validate_vignette(value: f64) -> Result<f32, SceneError> {
+    let strength = value as f32;
+    if value >= 0.0 && strength.is_finite() {
+        Ok(strength)
     } else {
         Err(SceneError::InvalidVignette(value))
     }
+}
+
+fn deserialize_optional_vignette<'de, D: serde::Deserializer<'de>>(
+    input: D,
+) -> Result<Option<f32>, D::Error> {
+    Option::<f64>::deserialize(input)?
+        .map(validate_vignette)
+        .transpose()
+        .map_err(serde::de::Error::custom)
 }
 
 /// Queued commands drained each `PreUpdate` stage.
