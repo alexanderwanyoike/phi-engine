@@ -484,8 +484,8 @@ pub fn apply_runtime_commands(
                 let time = world.resource_or_default::<Time>();
                 if paused {
                     time.paused = Some(PauseReason::Game);
-                } else if time.paused != Some(PauseReason::Loading) {
-                    time.paused = None;
+                } else {
+                    time.resume();
                 }
             }
             RuntimeCommand::SetTextScale { scale } => {

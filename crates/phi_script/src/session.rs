@@ -76,7 +76,7 @@ impl ScriptSession {
         self.script_spawned.clear();
         let time = world.resource_or_default::<Time>();
         if time.paused == Some(PauseReason::Game) {
-            time.paused = None;
+            time.resume();
         }
         ended
     }

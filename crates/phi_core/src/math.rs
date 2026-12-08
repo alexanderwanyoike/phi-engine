@@ -169,6 +169,28 @@ pub struct Time {
     pub accumulator: f32,
     /// `Some` while the game is paused.
     pub paused: Option<PauseReason>,
+    /// A loading pause to restore when another pause owner resumes.
+    #[serde(default)]
+    pub loading_held: bool,
+}
+
+impl Time {
+    /// Updates the loading owner without taking the active game or focus pause.
+    pub fn set_loading(&mut self, held: bool) {
+        self.loading_held = held;
+        match (held, self.paused) {
+            (true, None) => self.paused = Some(PauseReason::Loading),
+            (false, Some(PauseReason::Loading)) => self.paused = None,
+            _ => {}
+        }
+    }
+
+    /// A resume can clear a game or focus pause, but not a loading owner.
+    pub fn resume(&mut self) {
+        if self.paused != Some(PauseReason::Loading) {
+            self.paused = self.loading_held.then_some(PauseReason::Loading);
+        }
+    }
 }
 
 impl Default for Time {
@@ -180,6 +202,7 @@ impl Default for Time {
             fixed_dt: 1.0 / 60.0,
             accumulator: 0.0,
             paused: None,
+            loading_held: false,
         }
     }
 }

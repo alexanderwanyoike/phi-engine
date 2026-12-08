@@ -60,7 +60,7 @@ impl FocusPause {
         let time = world.resource_or_default::<Time>();
         if has_focus {
             if time.paused == Some(PauseReason::Focus) {
-                time.paused = None;
+                time.resume();
             }
         } else if matches!(time.paused, None | Some(PauseReason::Loading)) {
             time.paused = Some(PauseReason::Focus);
