@@ -66,6 +66,18 @@ mod tests {
         symlink("../outside.bin", assets.join("outside.bin")).unwrap();
         symlink(".hidden/private.bin", assets.join("private.bin")).unwrap();
         let paths = read_asset_paths(&folder).unwrap();
+        assert_eq!(
+            read_asset_bytes(&folder, "assets/alias/test.bin").unwrap(),
+            b"path"
+        );
+        let error = read_asset_bytes(&folder, "assets/outside.bin").unwrap_err();
+        assert!(
+            matches!(error, ProjectError::Io { source, .. } if source.kind() == ErrorKind::PermissionDenied)
+        );
+        fs::rename(&assets, folder.join("moved")).unwrap();
+        symlink("moved", &assets).unwrap();
+        assert!(read_asset_bytes(&folder, "assets/file.bin").is_err());
+
         fs::remove_dir_all(folder).unwrap();
         assert_eq!(
             paths,
