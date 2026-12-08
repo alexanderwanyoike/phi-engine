@@ -13,6 +13,8 @@ pub fn frame(shadows: bool) -> FrameDesc {
         range: lamp.range(),
         cone: SpotCone::new(0.4, 0.9),
         shadows,
+        shadow_depth_bias: 0.02,
+        shadow_normal_bias: 1.8,
     });
     frame
 }

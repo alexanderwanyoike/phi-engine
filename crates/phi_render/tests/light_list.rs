@@ -148,6 +148,8 @@ fn spot(position: Vec3) -> phi_render::SpotLightDesc {
         range: 3.0,
         cone: phi_render::SpotCone::new(0.25, 0.5),
         shadows: false,
+        shadow_depth_bias: 0.02,
+        shadow_normal_bias: 1.8,
     }
 }
 

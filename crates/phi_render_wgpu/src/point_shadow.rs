@@ -1,7 +1,8 @@
 use phi_core::{Mat4, Vec3};
 use phi_render::{FrameDesc, RenderLevel, ShadowedLightLimit, MAX_FRAME_LIGHTS};
 
-use crate::shadow_atlas_layout::{local_light_limit, POINT_FACE_COUNT};
+use crate::shadow_atlas_layout::POINT_FACE_COUNT;
+use crate::shadowed_lights::nearest_light_indices;
 
 pub(crate) const MAX_POINT_SHADOWS: usize = ShadowedLightLimit::MAX as usize;
 pub(crate) const POINT_FACE_AXES: [Vec3; POINT_FACE_COUNT] = [
@@ -29,10 +30,7 @@ pub(crate) fn point_shadow_projections(position: Vec3, range: f32) -> [Mat4; POI
 }
 
 pub(crate) fn selected_point_lights(frame: &FrameDesc, level: RenderLevel) -> Vec<usize> {
-    let cap = local_light_limit(level);
-    let request = u32::from(frame.graphics.max_shadowed_point_lights);
-    let count = if request == 0 { cap } else { cap.min(request) };
-    let mut eligible: Vec<_> = frame
+    let eligible = frame
         .point_lights
         .iter()
         .take(MAX_FRAME_LIGHTS)
@@ -43,17 +41,11 @@ pub(crate) fn selected_point_lights(frame: &FrameDesc, level: RenderLevel) -> Ve
                 && light.position.is_finite()
                 && light.range().is_finite()
         })
-        .map(|(index, light)| {
-            (
-                index,
-                light.position.distance_squared(frame.camera_3d.position),
-            )
-        })
-        .collect();
-    eligible.sort_by(|a, b| a.1.total_cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
-    eligible
-        .into_iter()
-        .take(count as usize)
-        .map(|(index, _)| index)
-        .collect()
+        .map(|(index, light)| (index, light.position));
+    nearest_light_indices(
+        frame.camera_3d.position,
+        eligible,
+        frame.graphics.max_shadowed_point_lights,
+        level,
+    )
 }

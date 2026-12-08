@@ -12,4 +12,6 @@ pub struct SpotLightDesc {
     pub range: f32,
     pub cone: SpotCone,
     pub shadows: bool,
+    pub shadow_depth_bias: f32,
+    pub shadow_normal_bias: f32,
 }

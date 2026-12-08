@@ -58,7 +58,17 @@ impl ShadowAtlasLayout {
         if light >= self.local_limit || face >= POINT_FACE_COUNT as u32 {
             return None;
         }
-        let index = light * POINT_FACE_COUNT as u32 + face;
+        self.local_slot(light * POINT_FACE_COUNT as u32 + face)
+    }
+
+    pub(crate) fn spot_slot(self, light: u32) -> Option<ShadowSlot> {
+        if light >= self.local_limit {
+            return None;
+        }
+        self.local_slot(self.local_limit * POINT_FACE_COUNT as u32 + light)
+    }
+
+    fn local_slot(self, index: u32) -> Option<ShadowSlot> {
         let top = self.side / self.sun_slots;
         let side = self.side / self.local_columns;
         (side > 0).then_some(ShadowSlot {
