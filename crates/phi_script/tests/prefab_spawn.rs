@@ -260,3 +260,43 @@ fn wrong_prefab_transform_values_fail_at_the_call_without_stopping_a_valid_spawn
     );
     assert_eq!(app.world.query::<PrefabInstance>().len(), 1);
 }
+
+#[test]
+fn a_live_child_recovers_its_accepted_parent_after_a_pending_prefab_is_canceled() {
+    let (mut app, actor) = start(fixture("prefab_spawn"), "RestoreExistingChild");
+    let old = app.world.spawn();
+    app.world.insert_component(old, Name("old".into()));
+    app.world.insert_component(old, Transform2D::default());
+    let child = app.world.spawn();
+    app.world
+        .insert_component(child, Name("existing child".into()));
+    phi_scene::set_parent(
+        &mut app.world,
+        child,
+        Some(actor),
+        phi_scene::KeepTransform::Local,
+    )
+    .unwrap();
+    app.tick(0.0);
+    assert!(runtime(&app)
+        .first_error()
+        .unwrap()
+        .contains("retry the existing child"));
+    app.world.despawn(old);
+    app.tick(0.0);
+    assert!(runtime(&app)
+        .last_error()
+        .unwrap()
+        .contains("does not exist or was despawned"));
+    app.tick(0.0);
+    assert_eq!(
+        app.world.get_component::<Transform2D>(actor).unwrap().z,
+        1.0
+    );
+    assert!(app.world.is_alive(child));
+    assert_eq!(
+        app.world.get_component::<ChildOf>(child).unwrap().parent(),
+        actor
+    );
+    assert_eq!(app.world.query::<PrefabInstance>().len(), 0);
+}
