@@ -87,4 +87,19 @@ fn a_script_sees_pending_until_the_window_confirms_a_lock() {
             .x,
         1.0
     );
+
+    let cursor = app.world.get_resource_mut::<Cursor>().unwrap();
+    assert!(cursor.take_lock_request());
+    cursor.lock_started();
+    app.tick(1.0 / 60.0);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(runtime.last_error(), None);
+    assert_eq!(
+        app.world
+            .get_component::<Transform2D>(entity)
+            .unwrap()
+            .position
+            .x,
+        2.0
+    );
 }
