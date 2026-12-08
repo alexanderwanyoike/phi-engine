@@ -453,7 +453,7 @@ All parameters live in `PostProcessSettings`. AI agents can change them while th
 
 For a pixel at normalized screen coordinates `uv`, let `p = 2 * uv - 1`. The renderer multiplies the graded scene colour by `clamp(1 - dot(p, p) * vignette, 0, 1)` before it draws the interface. The strength must be finite and zero or more.
 
-Set `post_process.vignette` in a scene file or set `vignette` in the `[post_process]` table of `phi.toml`. A manifest strength overrides the scene strength.
+Set `post_process.vignette` in a scene file or set `vignette` in the `[post_process]` table of `phi.toml`. A manifest strength overrides the scene strength at startup and during script scene changes. RPC scene loads use the strength in the scene file.
 
 ### Tone Map Choice
 
