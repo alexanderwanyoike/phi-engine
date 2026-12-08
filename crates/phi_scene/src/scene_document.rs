@@ -122,15 +122,19 @@ impl SceneDocument {
         validate_collision_layers(&self.entities, layers)
     }
 
-    /// Checks every prefab placement before the scene can replace the current scene.
-    pub fn check_prefabs(&self, library: &PrefabLibrary) -> Result<(), PrefabPlacementError> {
-        self.prepare_prefabs(library, None).map(drop)
+    /// Checks every prefab placement, including collision layers and effective root properties.
+    pub fn check_prefabs(
+        &self,
+        library: &PrefabLibrary,
+        layers: &CollisionLayerNames,
+    ) -> Result<(), PrefabPlacementError> {
+        self.prepare_prefabs(library, layers).map(drop)
     }
 
     fn prepare_prefabs(
         &self,
         library: &PrefabLibrary,
-        layers: Option<&CollisionLayerNames>,
+        layers: &CollisionLayerNames,
     ) -> Result<Vec<PreparedPrefab>, PrefabPlacementError> {
         let mut prefabs = Vec::new();
         let mut nodes: Vec<_> = self.entities.iter().rev().collect();
@@ -154,7 +158,7 @@ impl SceneDocument {
         self.validate_physics(layers)?;
         let empty = PrefabLibrary::default();
         let library = world.get_resource::<PrefabLibrary>().unwrap_or(&empty);
-        let prefabs = self.prepare_prefabs(library, Some(layers))?;
+        let prefabs = self.prepare_prefabs(library, layers)?;
         Ok(PreparedScene { doc: self, prefabs })
     }
 }

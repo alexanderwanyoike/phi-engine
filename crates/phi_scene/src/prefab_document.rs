@@ -116,6 +116,9 @@ impl PrefabDocument {
     }
 
     /// Checks all physics fields and the layer names of a project.
+    ///
+    /// # Errors
+    /// Gives the first invalid physics field, unsupported prefab version or unknown layer.
     pub fn validate_physics(&self, layers: &CollisionLayerNames) -> Result<(), ScenePhysicsError> {
         self.validate_fields()?;
         self.visit_entities(|entity, path| validate_entity_layers(entity, path, layers))
