@@ -17,13 +17,30 @@ class DestroyFromScript extends Component {
   override onFixedUpdate(): void {
     this.scene.findByName('doomed')?.destroy();
     this.transform2d.x += 1;
+    this.transform2d.y = this.scene.entityCount();
   }
 }
 
 class WatchRemoval extends Component {
   override onFixedUpdate(): void {
     if (!this.scene.findByName('doomed')) this.transform2d.x += 1;
+    this.transform2d.y = this.scene.entityCount();
   }
 }
 
-registerComponents({ ThrowOnDestroy, CountOnDestroy, DestroyFromScript, WatchRemoval });
+class DestroyThenThrow extends Component {
+  override onFixedUpdate(): void {
+    if (this.scene.findByName('doomed')) {
+      this.scene.findByName('doomed')?.destroy();
+      throw new RangeError('An independent update failed.');
+    }
+  }
+}
+
+registerComponents({
+  CleanupAlias: ThrowOnDestroy,
+  CountOnDestroy,
+  DestroyFromScript,
+  WatchRemoval,
+  DestroyThenThrow,
+});

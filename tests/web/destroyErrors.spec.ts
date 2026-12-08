@@ -20,7 +20,7 @@ const files: GameFiles = {
           name: 'doomed',
           transform2d: { position: [0, 0], rotation: 0, scale: [1, 1], z: 0 },
           scripts: [
-            { component: 'ThrowOnDestroy', props: {} },
+            { component: 'CleanupAlias', props: {} },
             { component: 'CountOnDestroy', props: {} },
           ],
         },
@@ -39,6 +39,7 @@ test('a cleanup error removes the entity and does not stop browser scripts', asy
     join(fixture, 'index.ts'),
     '--target=browser',
     '--format=cjs',
+    '--minify',
   ]);
   await page.route('**/build/game/scripts.js', (route) =>
     route.fulfill({ body: bundle, contentType: 'text/javascript' }),
@@ -60,10 +61,8 @@ test('a cleanup error removes the entity and does not stop browser scripts', asy
     }
   }, files);
   expect(first.positions2d?.doomed).toBeUndefined();
-  expect(first.positions2d?.witness).toEqual([1, 0]);
-  expect(second.positions2d?.witness).toEqual([2, 0]);
-  expect(pageErrors).toEqual([
-    expect.stringContaining('ThrowOnDestroy: TypeError: Cleanup failed.'),
-  ]);
+  expect(first.positions2d?.witness).toEqual([1, 1]);
+  expect(second.positions2d?.witness).toEqual([2, 1]);
+  expect(pageErrors).toEqual([expect.stringContaining('CleanupAlias: TypeError: Cleanup failed.')]);
   pageErrors.splice(0);
 });
