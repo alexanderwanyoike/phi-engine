@@ -1,8 +1,10 @@
 //! Procedural synth & audio playback plugin with graceful headless fallback.
 
 mod backend;
+mod sound;
 mod synth;
 
+pub use sound::{Sound, SoundFormat};
 pub use synth::synthesize_sfx;
 
 use phi_core::{App, Plugin, Stage};
@@ -59,6 +61,9 @@ impl Plugin for AudioPlugin {
     }
 
     fn build(&self, app: &mut App) {
+        app.world
+            .resource_or_default::<phi_asset::AssetServer>()
+            .add_loader(sound::SoundLoader);
         #[cfg(not(target_arch = "wasm32"))]
         let hardware_available = {
             let output = backend::AudioOutput::try_open(self.headless);
