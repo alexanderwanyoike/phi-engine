@@ -13,7 +13,7 @@ import { physicsVector2, physicsVector3 } from '../physics/PhysicsValidation';
 import type { EntityBlueprint } from '../scene/SceneAccessor';
 import { engineData } from './internal';
 import type { RuntimeEntity } from './RuntimeEntity';
-import { validateCollisionLayers } from './validateCollisionLayers';
+import { validateColliderLayers } from './validateCollisionLayers';
 
 interface WireBody {
   kind: BodyKind;
@@ -209,7 +209,7 @@ export function serializePhysicsData(
     };
   }
   if (collider2d) {
-    validateCollisionLayers(collider2d, 'Collider2D', layers);
+    validateColliderLayers(collider2d, 'Collider2D', layers);
     checkShape2D(collider2d.shape);
     physicsVector2(collider2d.offset, 'Collider2D.offset', 'finite');
     data.collider2d = {
@@ -219,7 +219,7 @@ export function serializePhysicsData(
     };
   }
   if (collider3d) {
-    validateCollisionLayers(collider3d, 'Collider3D', layers);
+    validateColliderLayers(collider3d, 'Collider3D', layers);
     checkShape3D(collider3d.shape);
     physicsVector3(collider3d.offset, 'Collider3D.offset', 'finite');
     data.collider3d = {

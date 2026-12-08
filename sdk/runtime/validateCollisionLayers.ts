@@ -23,6 +23,16 @@ function validateNames(
   }
 }
 
+function validateLayerFields(
+  options: ColliderLayerOptions,
+  field: string,
+  allowed: readonly string[],
+  required: boolean,
+): void {
+  validateNames(options.layers, `${field}.layers`, allowed, required);
+  if (options.mask !== null) validateNames(options.mask, `${field}.mask`, allowed, required);
+}
+
 export function validateCollisionLayers(
   options: ColliderLayerOptions | undefined,
   field: string,
@@ -33,9 +43,7 @@ export function validateCollisionLayers(
   if (input === null || typeof input !== 'object' || Array.isArray(input)) {
     throw new Error(`${field} must be an object, such as {}. It got ${JSON.stringify(input)}.`);
   }
-  const { layers, mask } = options;
-  validateNames(layers, `${field}.layers`, allowed);
-  if (mask !== null) validateNames(mask, `${field}.mask`, allowed);
+  validateLayerFields(options, field, allowed, false);
 }
 
 export function validateColliderLayers(
@@ -43,6 +51,5 @@ export function validateColliderLayers(
   field: string,
   allowed: readonly string[],
 ): void {
-  validateNames(collider.layers, `${field}.layers`, allowed, true);
-  if (collider.mask !== null) validateNames(collider.mask, `${field}.mask`, allowed, true);
+  validateLayerFields(collider, field, allowed, true);
 }
