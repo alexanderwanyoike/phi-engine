@@ -2169,6 +2169,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
+name = "phi_asset"
+version = "0.5.0"
+dependencies = [
+ "phi_core",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
 name = "phi_audio"
 version = "0.5.0"
 dependencies = [
@@ -2209,6 +2218,7 @@ name = "phi_engine"
 version = "0.5.0"
 dependencies = [
  "etcetera",
+ "phi_asset",
  "phi_audio",
  "phi_core",
  "phi_input",
@@ -2355,6 +2365,7 @@ name = "phi_scene"
 version = "0.5.0"
 dependencies = [
  "glam",
+ "phi_asset",
  "phi_core",
  "serde",
  "serde_json",

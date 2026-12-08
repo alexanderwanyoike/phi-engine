@@ -12,7 +12,6 @@ mod prefab_instance;
 mod prefab_instance_node;
 mod prefab_library;
 mod prefab_placement;
-mod project_path;
 mod scene_document;
 mod scene_file;
 mod scene_library;
@@ -41,13 +40,13 @@ pub use hierarchy::{
     ancestors, descendants, despawn_tree, set_parent, ChildOf, Children, HierarchyError,
     KeepTransform,
 };
+pub use phi_asset::{ProjectPath, ProjectPathError};
 pub use prefab_component_override::RootPropertyError;
 pub use prefab_document::{PrefabDocument, PrefabNode};
 pub use prefab_instance::PrefabInstance;
 pub use prefab_instance_node::PrefabInstanceNode;
 pub use prefab_library::{PrefabLibrary, PrefabLibraryError};
 pub use prefab_placement::{spawn_prefab, PrefabPlacementError};
-pub use project_path::{ProjectPath, ProjectPathError};
 pub use scene_document::{export_scene, load_scene_into_world, PreparedScene, SceneDocument};
 pub use scene_file::{check_scene_file, SceneFileError};
 pub use scene_library::{SceneLibrary, SceneLibraryError};
