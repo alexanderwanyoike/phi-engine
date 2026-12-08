@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import process from 'node:process';
 import serve from '../web/serve.ts';
 
 test('each browser test run has its own listening server', async () => {
@@ -12,11 +13,13 @@ test('each browser test run has its own listening server', async () => {
       assert.ok(first);
       assert.ok(second);
       assert.notEqual(first, second);
-      for (const url of [first, second]) {
-        const response = await fetch(url);
-        assert.equal(response.status, 200);
-        assert.match(await response.text(), /Phi web test/);
-      }
+      await Promise.all(
+        [first, second].map(async (url) => {
+          const response = await globalThis.fetch(url);
+          assert.equal(response.status, 200);
+          assert.match(await response.text(), /Phi web test/);
+        }),
+      );
     } finally {
       await stopSecond();
     }
