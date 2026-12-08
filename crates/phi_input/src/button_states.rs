@@ -72,6 +72,12 @@ impl<T: Clone + Eq + Hash> ButtonStates<T> {
         }
     }
 
+    pub(crate) fn has_waiting_press(&self, button: &T) -> bool {
+        self.waiting
+            .get(button)
+            .is_some_and(|changes| changes.contains(&true))
+    }
+
     /// Releases all buttons at once, with no waiting change.
     pub(crate) fn release_all(&mut self) {
         self.down.clear();

@@ -29,6 +29,12 @@ impl SyntheticActions {
             .map(|name| (name, self.states.is_down(name)))
     }
 
+    pub(crate) fn waiting_presses(&self) -> impl Iterator<Item = &String> {
+        self.names
+            .iter()
+            .filter(|name| self.states.has_waiting_press(name))
+    }
+
     pub(crate) fn clear(&mut self) {
         *self = Self::default();
     }

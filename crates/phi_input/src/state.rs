@@ -231,6 +231,45 @@ impl InputState {
         }
     }
 
+    fn binding_has_waiting_press(&self, binding: &InputBinding) -> bool {
+        match binding {
+            InputBinding::Key(key) => self.keys.has_waiting_press(key),
+            InputBinding::Mouse(button) => self.mouse_buttons.has_waiting_press(button),
+            InputBinding::Gamepad(button) => self.gamepad_buttons.has_waiting_press(button),
+            InputBinding::GamepadStick(_) => false,
+        }
+    }
+
+    fn waiting_action_presses(&self) -> HashSet<String> {
+        let hardware = self.map.actions.iter().filter(|(name, bindings)| {
+            self.synthetic_actions.get(name).is_none()
+                && bindings
+                    .iter()
+                    .any(|binding| self.binding_has_waiting_press(binding))
+        });
+        hardware
+            .map(|(name, _)| name)
+            .chain(self.synthetic_actions.waiting_presses())
+            .cloned()
+            .collect()
+    }
+
+    fn waiting_axis_presses(&self) -> HashSet<String> {
+        self.map
+            .axes
+            .iter()
+            .filter(|(name, config)| {
+                !self.synthetic_axes.contains_key(*name)
+                    && config
+                        .positive
+                        .iter()
+                        .chain(&config.negative)
+                        .any(|binding| self.binding_has_waiting_press(binding))
+            })
+            .map(|(name, _)| name.clone())
+            .collect()
+    }
+
     /// Evaluates all mapped actions and axes from current hardware & synthetic state.
     /// Must be called once per frame during `Stage::PreUpdate`, for a frame that starts while
     /// the game runs.
@@ -283,8 +322,19 @@ impl InputState {
             self.axes_curr.entry(name.clone()).or_insert(val);
         }
 
-        keep_held_back(&mut self.held_back_actions, &mut self.actions_curr, false);
-        keep_held_back(&mut self.held_back_axes, &mut self.axes_curr, 0.0);
+        if !self.held_back_actions.is_empty() {
+            let waiting = self.waiting_action_presses();
+            keep_held_back(
+                &mut self.held_back_actions,
+                &mut self.actions_curr,
+                false,
+                &waiting,
+            );
+        }
+        if !self.held_back_axes.is_empty() {
+            let waiting = self.waiting_axis_presses();
+            keep_held_back(&mut self.held_back_axes, &mut self.axes_curr, 0.0, &waiting);
+        }
         if std::mem::take(&mut self.hold_back_next_frame) {
             self.hold_back_actions(&[]);
         }
@@ -310,6 +360,12 @@ impl InputState {
             held,
         );
         hold_back(&mut self.held_back_axes, &mut self.axes_curr, 0.0, |_| true);
+        // The press that closed a menu or started a cursor lock can wait behind a release.
+        let waiting_actions = self.waiting_action_presses();
+        self.held_back_actions
+            .extend(waiting_actions.into_iter().filter(|name| held(name)));
+        let waiting_axes = self.waiting_axis_presses();
+        self.held_back_axes.extend(waiting_axes);
     }
 
     /// Evaluates the frame as `evaluate_frame` does, for a frame that starts while the game is
@@ -460,17 +516,18 @@ fn hold_back<T: Copy + PartialEq>(
     }
 }
 
-/// Keeps each held back value hidden while it is not released, and forgets the released ones.
+/// Keeps a held-back value hidden until both its level and queued presses are released.
 fn keep_held_back<T: Copy + PartialEq>(
     held_back: &mut HashSet<String>,
     values: &mut HashMap<String, T>,
     released: T,
+    waiting: &HashSet<String>,
 ) {
     held_back.retain(|name| match values.get_mut(name) {
         Some(value) if *value != released => {
             *value = released;
             true
         }
-        _ => false,
+        _ => waiting.contains(name),
     });
 }
