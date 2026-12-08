@@ -42,3 +42,20 @@ export const crate: EntityBlueprint = {
 
 // @ts-expect-error Game scripts cannot attach engine services.
 export type EngineAttach = typeof Physics.attach;
+
+export function replaceColliderValues(collider: Collider3D, polygon: Collider2D): void {
+  // @ts-expect-error Replace the offset to validate it before storing it.
+  collider.offset.x = 2;
+  if (collider.shape.kind === 'sphere') {
+    // @ts-expect-error Replace the shape to validate its dimensions.
+    collider.shape.radius = 2;
+    collider.shape = { kind: 'sphere', radius: 2 };
+  }
+  if (polygon.shape.kind === 'polygon') {
+    // @ts-expect-error Replace the polygon to check that it stays convex.
+    polygon.shape.points[0].x = 3;
+  }
+  const offset = collider.offset.clone();
+  offset.x = 2;
+  collider.offset = offset;
+}

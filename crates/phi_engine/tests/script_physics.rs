@@ -251,3 +251,17 @@ fn impulses_to_a_body_removed_or_made_static_in_the_same_phase_are_cancelled() {
         .iter()
         .any(|(_, name)| name.0 == "Cancelled"));
 }
+
+#[test]
+fn collider_shapes_and_offsets_are_read_only_values() {
+    let mut app = build_app_with_script(Some("FrozenPhysicsProbe"), false);
+    app.step_frames(1, DT);
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .first_error(),
+        None
+    );
+    assert_eq!(position(&app, "Witness"), Vec3::new(3.0, 1.0, 1.0));
+}
