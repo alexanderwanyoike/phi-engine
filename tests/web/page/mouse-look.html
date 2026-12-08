@@ -20,14 +20,15 @@
     <script src="mouse-look/game/shim.js"></script>
     <script src="mouse-look/game/scripts.js"></script>
     <script type="module">
-      import init, { startStepped } from './hooks/phi_web.js';
+      import init, { start, startStepped } from './hooks/phi_web.js';
       const text = async (path) => {
         const response = await fetch(`mouse-look/game/${path}`);
         if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
         return response.text();
       };
       await init();
-      window.mouseLook = await startStepped(
+      const startGame = new URLSearchParams(location.search).has('live') ? start : startStepped;
+      window.mouseLook = await startGame(
         document.getElementById('game'),
         {
           manifest: await text('phi.toml'),

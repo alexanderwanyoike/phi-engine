@@ -24,6 +24,11 @@
         "visible": true
       },
       "scripts": [{ "component": "MouseProbe", "props": {} }]
+    },
+    {
+      "name": "PauseProbe",
+      "transform3d": { "position": [0, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1] },
+      "scripts": [{ "component": "PauseProbe", "props": {} }]
     }
   ]
 }

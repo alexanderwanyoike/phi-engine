@@ -80,3 +80,32 @@ test('a modal menu frees the pointer and its close key restores the lock', async
   await expect.poll(() => cursorState(page)).toBe(2);
   expect(await page.evaluate(() => document.pointerLockElement?.id)).toBe('game');
 });
+
+const pauseState = async (page: import('@playwright/test').Page): Promise<number[]> =>
+  page.evaluate(async () => (await window.mouseLook.state()).positions.PauseProbe);
+
+const startLiveLock = async (page: import('@playwright/test').Page): Promise<void> => {
+  await page.goto('/mouse-look.html?live');
+  await page.waitForFunction(() => window.mouseLook !== undefined);
+  await page.locator('canvas').focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => pauseState(page)).toEqual([0, 0, 2]);
+  expect(await page.evaluate(() => document.pointerLockElement?.id)).toBe('game');
+};
+
+test('a browser lock end gives exactly one pause press', async ({ page }) => {
+  await startLiveLock(page);
+  await page.evaluate(() => document.exitPointerLock());
+  await expect.poll(() => pauseState(page)).toEqual([1, 1, 1]);
+  await expect.poll(() => page.evaluate(() => document.pointerLockElement)).toBeNull();
+  await expect.poll(() => pauseState(page)).toEqual([1, 1, 1]);
+});
+
+test('a blur while locked causes a focus pause without an Escape press', async ({ page }) => {
+  await startLiveLock(page);
+  await page.locator('canvas').blur();
+  await expect.poll(() => pauseState(page)).toEqual([0, 2, 1]);
+  await expect.poll(() => page.evaluate(() => document.pointerLockElement)).toBeNull();
+  await page.locator('canvas').focus();
+  await expect.poll(() => pauseState(page)).toEqual([0, 0, 1]);
+});

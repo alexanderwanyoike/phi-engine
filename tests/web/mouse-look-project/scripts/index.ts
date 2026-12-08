@@ -1,3 +1,4 @@
+import { Game } from 'phi-engine/game';
 import { Cursor, Input, Press } from 'phi-engine/input';
 import { Component, registerComponents } from 'phi-engine/scene';
 import { Button, Layer } from 'phi-engine/ui';
@@ -24,4 +25,16 @@ class MouseProbe extends Component {
   }
 }
 
-registerComponents({ MouseProbe });
+class PauseProbe extends Component {
+  static override runsWhenPaused = true;
+
+  override onUpdate(): void {
+    if (Input.action('pause', Press.WasPressed)) this.transform3d.x += 1;
+    this.transform3d.y = Game.pauseReason === 'game' ? 1 : Game.pauseReason === 'focus' ? 2 : 0;
+    this.transform3d.z = [Cursor.Free, Cursor.Pending, Cursor.Locked, Cursor.Hidden].indexOf(
+      Input.cursor(),
+    );
+  }
+}
+
+registerComponents({ MouseProbe, PauseProbe });
