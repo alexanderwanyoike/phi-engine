@@ -121,7 +121,7 @@ impl PhysicsWorld3D {
 }
 
 fn floor_dot(angle: f32) -> f32 {
-    angle.cos()
+    libm::cosf(angle)
 }
 
 #[cfg(test)]
