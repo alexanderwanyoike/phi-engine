@@ -68,6 +68,8 @@ Use `entity.get(Mesh3D)` or `this.get(Mesh3D)` in a script component to get the 
 
 Use `this.get(Body)` and `this.get(Collider3D)` to read physics data in a component. Read the latest body pose with `this.transform3d`. `Physics.applyImpulse(entity, impulse)` applies an impulse to a dynamic 3D body on the next fixed step. See the [physics reference](./reference/physics/).
 
+Collider shapes and offsets are read-only. Set a new value to change the shape or offset. The setter checks the new value at once.
+
 ## Interface elements
 
 Make a HUD or a menu from the elements in `phi-engine/ui`. Add a layer with `this.ui.add()`. Phi sends a property to the engine only when its value changes. Lengths are in UI units. A UI unit is one pixel on a 1920 by 1080 screen.
