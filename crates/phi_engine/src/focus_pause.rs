@@ -265,10 +265,12 @@ mod tests {
     fn focus_pause_takes_priority_over_a_loading_pause() {
         let mut world = world();
         let mut focus = focused_window(&mut world);
-        set_paused(&mut world, Some(PauseReason::Loading));
+        world.resource_or_default::<Time>().set_loading(true);
         focus.set_focused(&mut world, false);
         assert_eq!(paused(&world), Some(PauseReason::Focus));
         focus.set_focused(&mut world, true);
+        assert_eq!(paused(&world), Some(PauseReason::Loading));
+        world.resource_or_default::<Time>().set_loading(false);
         assert_eq!(paused(&world), None);
     }
 }

@@ -112,7 +112,7 @@ impl App {
                 (Some(PauseReason::Loading), None) | (None, _) => true,
                 _ => false,
             };
-            if advances {
+            if advances && !time.loading_held {
                 time.elapsed += clamped_dt as f64;
                 time.accumulator += clamped_dt;
             }
