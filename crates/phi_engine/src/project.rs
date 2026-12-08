@@ -321,10 +321,7 @@ impl LoadedProject {
     ) -> Result<App, ProjectError> {
         let mut app = self.prepare_app(headless_audio, server)?;
         let server = app.world.resource_or_default::<AssetServer>();
-        match server.wait_held(std::time::Duration::from_secs(30)) {
-            Ok(()) | Err(phi_asset::WaitError::Failed(_)) => {}
-            Err(error) => return Err(error.into()),
-        }
+        server.complete_held()?;
         self.load_entry_scene(&mut app)?;
         Ok(app)
     }

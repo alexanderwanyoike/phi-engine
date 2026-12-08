@@ -361,7 +361,7 @@ export class SettingsMenu extends Component {
 | Rust to script | `ui_events` in the step data of the update phase | A list of `{ id, kind: "press" }` and `{ id, kind: "change", value }`. The value is a boolean for a toggle, a number for a slider and an option index for a choice |
 | Script to Rust | `set_text_scale` | `scale`, from 1 to 2 |
 | Script to Rust | `set_paused` | `paused`, true or false |
-| Rust to script | `paused` and `pause_reason` in the step data | True while the game is paused, and `"game"`, `"focus"` or null |
+| Rust to script | `paused` and `pause_reason` in the step data | True while the game is paused, and `"game"`, `"focus"`, `"loading"` or null |
 | Script to Rust | `quit` | Nothing. Rust ignores it where the host cannot close the game |
 | Rust to script | `can_quit` in the step data | True where `Game.quit()` closes the game |
 | Script to Rust | `change_scene` | `path`, a path in the project |

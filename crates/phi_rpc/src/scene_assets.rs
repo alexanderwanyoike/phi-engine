@@ -1,6 +1,4 @@
-use std::time::Duration;
-
-use phi_asset::{sync_loading_pause, AssetServer, WaitError};
+use phi_asset::{sync_loading_pause, AssetServer};
 use phi_core::World;
 use phi_scene::{PrefabLibrary, SceneDocument};
 
@@ -19,10 +17,7 @@ pub(crate) fn wait_for_scene_assets(
         };
     };
     server.hold(paths);
-    match server.wait_held(Duration::from_secs(30)) {
-        Ok(()) | Err(WaitError::Failed(_)) => {}
-        Err(error) => return Err(error.to_string()),
-    }
+    server.complete_held().map_err(|error| error.to_string())?;
     sync_loading_pause(world);
     Ok(())
 }

@@ -1,7 +1,17 @@
 use super::AssetServer;
-use crate::{AssetPath, LoadState};
+use crate::{AssetPath, LoadState, WaitError};
+
+const HELD_LOAD_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 
 impl AssetServer {
+    /// Completes the held loads. A failed file has already reported its error.
+    pub fn complete_held(&mut self) -> Result<(), WaitError> {
+        match self.wait_held(HELD_LOAD_TIMEOUT) {
+            Ok(()) | Err(WaitError::Failed(_)) => Ok(()),
+            Err(error) => Err(error),
+        }
+    }
+
     pub fn wait_held(&mut self, timeout: std::time::Duration) -> Result<(), crate::WaitError> {
         let paths: Vec<_> = self.held.iter().cloned().collect();
         self.wait_ready(&paths, timeout)
