@@ -88,3 +88,30 @@ fn a_character_spawned_in_the_phase_can_move_at_the_next_sync() {
     );
     assert!((position(&app, "New character").y - 0.51).abs() < 0.03);
 }
+
+#[test]
+fn character_settings_are_rejected_when_they_are_set() {
+    let mut app = app("CharacterSettingsProbe");
+    app.step_frames(1, 1.0 / 60.0);
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .first_error(),
+        None
+    );
+}
+
+#[test]
+fn a_stationary_character_near_a_wall_still_has_a_floor() {
+    let mut app = app("CornerProbe");
+    app.step_frames(1, 1.0 / 60.0);
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .first_error(),
+        None
+    );
+    assert_eq!(position(&app, "Results").x, 1.0);
+}

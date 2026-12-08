@@ -23,6 +23,16 @@ export function physicsNumber(
   return value;
 }
 
+export function characterFloorAngle(value: number, field: string): number {
+  physicsNumber(value, field);
+  if (Math.fround(value) > Math.fround(Math.PI / 2)) {
+    throw new RangeError(
+      `${field} needs an angle from 0 to Math.PI / 2, such as Math.PI / 4. It got ${value}.`,
+    );
+  }
+  return value;
+}
+
 export function physicsVector2(
   value: Readonly<{ x: number; y: number }>,
   field: string,
