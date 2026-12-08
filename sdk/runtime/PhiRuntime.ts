@@ -365,6 +365,13 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   }
 
   applyImpulse(id: number, impulse: [number, number, number]): void {
+    const entity = this.entities.get(id);
+    if (!entity || (!entity.hasTransform3d && !entity[engineData].collider3d)) {
+      throw new RangeError(
+        'Physics.applyImpulse needs a 3D entity, such as one with transform3d. ' +
+          `It got entity ${id} with no 3D transform or collider.`,
+      );
+    }
     this.pendingImpulses.push({ op: 'apply_impulse', id, impulse });
   }
 
