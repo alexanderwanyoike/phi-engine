@@ -1,7 +1,7 @@
 use phi_core::{Entity, Transform2D, Transform3D, World};
 
 use crate::physics::can_render_interpolated_body_3d;
-use crate::{InterpolatedPose2D, InterpolatedPose3D};
+use crate::{InterpolatedPose2D, InterpolatedPose3D, PhysicsInterpolationEnabled};
 
 use super::{GlobalTransform2D, GlobalTransform3D};
 
@@ -29,6 +29,14 @@ impl LocalTransform for Transform3D {
     }
 
     fn for_render(self, world: &World, entity: Entity, fraction: f32) -> Self {
+        if !world
+            .get_resource::<PhysicsInterpolationEnabled>()
+            .copied()
+            .unwrap_or_default()
+            .0
+        {
+            return self;
+        }
         world
             .get_component::<InterpolatedPose3D>(entity)
             .filter(|_| can_render_interpolated_body_3d(world, entity))
@@ -68,6 +76,14 @@ impl LocalTransform for Transform2D {
     }
 
     fn for_render(self, world: &World, entity: Entity, fraction: f32) -> Self {
+        if !world
+            .get_resource::<PhysicsInterpolationEnabled>()
+            .copied()
+            .unwrap_or_default()
+            .0
+        {
+            return self;
+        }
         world
             .get_component::<InterpolatedPose2D>(entity)
             .map_or(self, |pose| pose.transform(fraction, self))

@@ -43,6 +43,7 @@ fn step_with(
         dt: 1.0 / 60.0,
         fixed_dt: 1.0 / 60.0,
         fixed_fraction: 0.0,
+        interpolation_enabled: true,
         elapsed: frame as f64 / 60.0,
         frame,
         paused: false,

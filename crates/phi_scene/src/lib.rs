@@ -37,10 +37,10 @@ pub use hierarchy::{
     KeepTransform,
 };
 pub use physics::{
-    has_interpolated_body_3d, Body, BodyImpulse3D, BodyImpulses3D, BodyKind, BodyPose3D,
-    BodyPoses3D, CharacterBody, Collider2D, Collider3D, ColliderShape2D, ColliderShape3D,
-    CollisionLayerNames, InterpolatedPose2D, InterpolatedPose3D, PhysicsFields, PhysicsTeleport3D,
-    ScenePhysicsError,
+    has_interpolated_body_3d, has_root_body_3d, Body, BodyImpulse3D, BodyImpulses3D, BodyKind,
+    BodyPose3D, BodyPoses3D, CharacterBody, Collider2D, Collider3D, ColliderShape2D,
+    ColliderShape3D, CollisionLayerNames, InterpolatedPose2D, InterpolatedPose3D, PhysicsFields,
+    PhysicsInterpolationEnabled, PhysicsTeleport3D, ScenePhysicsError,
 };
 pub use project_path::{ProjectPath, ProjectPathError};
 pub use scene_document::{export_scene, load_scene_into_world, SceneDocument, SceneLoaded};
