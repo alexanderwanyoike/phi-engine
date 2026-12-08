@@ -257,3 +257,22 @@ fn an_invalid_prefab_does_not_start_a_partial_preload_or_stop_other_commands() {
         .unwrap();
     assert!(error.contains("prefabs/missing.pfb"), "{error}");
 }
+
+#[test]
+fn asset_service_rejects_invalid_paths_at_the_call() {
+    let (mut app, _) = start("preload_sdk", "index.ts");
+    attach(&mut app, "InvalidAssetPaths");
+    app.tick(FRAME);
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .last_error(),
+        None
+    );
+    assert!(!app
+        .world
+        .get_resource::<AssetServer>()
+        .unwrap()
+        .is_holding());
+}

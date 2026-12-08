@@ -27,4 +27,25 @@ class FailedPreload extends Component {
   }
 }
 
-registerComponents({ AssetProbe, FailedPreload });
+class InvalidAssetPaths extends Component {
+  override onStart(): void {
+    const invalidPaths = ['assets/images/.png', 'scenes/room.scene', 'prefabs/.pfb'];
+    for (const invalid of invalidPaths) {
+      for (const [operation, call] of [
+        ['preload', () => Assets.preload([invalid as typeof path])],
+        ['isReady', () => Assets.isReady(invalid as typeof path)],
+      ] as const) {
+        try {
+          call();
+          throw new Error('The invalid path was accepted');
+        } catch (error) {
+          if (!(error instanceof Error) || !error.message.includes(`Assets.${operation}`)) {
+            throw error;
+          }
+        }
+      }
+    }
+  }
+}
+
+registerComponents({ AssetProbe, FailedPreload, InvalidAssetPaths });

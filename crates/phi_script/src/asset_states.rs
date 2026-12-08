@@ -119,6 +119,36 @@ mod tests {
     }
 
     #[test]
+    fn a_reverted_state_from_an_unaccepted_step_is_sent_again() {
+        let path = AssetPath::new("assets/images/ready.png").unwrap();
+        let reader = MemoryReader::default();
+        reader.insert(&path.to_string(), vec![42]).unwrap();
+        let mut server = AssetServer::new(reader);
+        server.add_loader(Loader);
+        server.hold([path.clone()]);
+        server.poll();
+        let mut world = World::new();
+        world.insert_resource(server);
+        let mut states = AssetStates::default();
+        let snapshot = states.snapshot(&world);
+        assert_eq!(snapshot.changes[0].state, State::Ready);
+        states.accept(snapshot);
+
+        world
+            .get_resource_mut::<AssetServer>()
+            .unwrap()
+            .reload(path.file());
+        let failed_step = states.snapshot(&world);
+        assert_eq!(failed_step.changes[0].state, State::Loading);
+        world.get_resource_mut::<AssetServer>().unwrap().poll();
+        let retry = states.snapshot(&world);
+        assert_eq!(retry.changes.len(), 1);
+        assert_eq!(retry.changes[0].state, State::Ready);
+        states.accept(retry);
+        assert!(states.snapshot(&world).changes.is_empty());
+    }
+
+    #[test]
     fn prefab_readiness_requires_all_assets_and_reports_failure() {
         let ready = AssetPath::new("assets/images/ready.png").unwrap();
         let missing = AssetPath::new("assets/images/missing.png").unwrap();
