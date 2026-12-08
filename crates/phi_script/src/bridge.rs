@@ -269,6 +269,9 @@ pub enum RuntimeCommand {
     PlaySound {
         sound: String,
     },
+    Preload {
+        paths: Vec<String>,
+    },
     SetPaused {
         paused: bool,
     },
@@ -598,6 +601,13 @@ pub fn apply_runtime_commands(
                         exposure,
                         ..Default::default()
                     }),
+                );
+            }
+            RuntimeCommand::Preload { paths } => {
+                errors.extend(
+                    crate::asset_preload::preload(world, paths)
+                        .err()
+                        .map(CommandError::from),
                 );
             }
             RuntimeCommand::PlaySound { sound } => {

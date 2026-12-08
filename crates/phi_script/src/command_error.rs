@@ -7,6 +7,8 @@ use crate::ui_command_error::UiCommandError;
 /// A command of the scripts that Rust refuses. The other commands of the step still apply.
 #[derive(Debug, Error)]
 pub enum CommandError {
+    #[error("the scripts cannot preload assets: {0}")]
+    AssetPreload(#[from] crate::asset_preload::AssetPreloadError),
     #[error(transparent)]
     Ui(#[from] UiCommandError),
     #[error(transparent)]
