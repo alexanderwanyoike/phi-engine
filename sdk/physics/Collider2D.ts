@@ -6,22 +6,28 @@ import { physicsNumber, physicsVector2 } from './PhysicsValidation';
 
 export interface Collider2DOptions extends ColliderOptions {
   shape?: ColliderShape2D;
-  offset?: Vector2;
+  offset?: Readonly<Vector2>;
 }
 
 function copyShape(shape: ColliderShape2D): ColliderShape2D {
   if (shape.kind === 'rectangle')
-    return { kind: 'rectangle', halfExtents: shape.halfExtents.clone() };
+    return Object.freeze({
+      kind: 'rectangle',
+      halfExtents: Object.freeze(shape.halfExtents.clone()),
+    });
   if (shape.kind === 'polygon')
-    return { kind: 'polygon', points: shape.points.map((point) => point.clone()) };
-  return { ...shape };
+    return Object.freeze({
+      kind: 'polygon',
+      points: Object.freeze(shape.points.map((point) => Object.freeze(point.clone()))),
+    });
+  return Object.freeze({ ...shape });
 }
 
 /** The collision shape and its interaction settings. */
 export class Collider2D {
   declare private readonly engineDataBrand: void;
 
-  #shape: ColliderShape2D = { kind: 'rectangle', halfExtents: new Vector2(0.5, 0.5) };
+  #shape: ColliderShape2D = copyShape({ kind: 'rectangle', halfExtents: new Vector2(0.5, 0.5) });
 
   get shape(): ColliderShape2D {
     return this.#shape;
@@ -32,15 +38,15 @@ export class Collider2D {
     this.#shape = copyShape(value);
   }
 
-  #offset = Vector2.Zero.clone();
+  #offset = Object.freeze(Vector2.Zero.clone());
 
-  get offset(): Vector2 {
+  get offset(): Readonly<Vector2> {
     return this.#offset;
   }
 
-  set offset(value: Vector2) {
+  set offset(value: Readonly<Vector2>) {
     physicsVector2(value, 'Collider2D.offset', 'finite');
-    this.#offset = value.clone();
+    this.#offset = Object.freeze(value.clone());
   }
 
   public sensor: boolean;
