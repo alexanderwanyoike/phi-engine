@@ -15,23 +15,15 @@ pub struct TextureStore {
 }
 
 impl TextureStore {
-    /// Prepare the default color use of all loaded images. Other uses can request a linear copy.
-    pub fn prepare(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        images: &Assets<Image>,
-    ) -> Result<(), RenderError> {
+    /// Removes GPU copies that no longer belong to the current image view. A draw requests
+    /// the texture in its required color space.
+    pub fn prepare(&mut self, images: &Assets<Image>) {
         self.textures.retain(|(handle, _), texture| {
             images.version(*handle) == Some(texture.version)
                 && images
                     .get(*handle)
                     .is_some_and(|image| Arc::ptr_eq(image, &texture.image))
         });
-        for (handle, _, _) in images.iter() {
-            self.upload(device, queue, images, handle, ImageColorSpace::Srgb)?;
-        }
-        Ok(())
     }
 
     pub fn get(&self, handle: Handle<Image>, color: ImageColorSpace) -> Option<&ImageTexture> {

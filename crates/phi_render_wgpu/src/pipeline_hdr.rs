@@ -808,7 +808,7 @@ impl HdrPipeline {
         fonts: Option<&mut UiFonts>,
         output_view: &wgpu::TextureView,
     ) -> Result<(), RenderError> {
-        self.textures.prepare(device, queue, &frame.assets.images)?;
+        self.textures.prepare(&frame.assets.images);
         let camera = &frame.camera_2d;
         let pp = &frame.post;
         let standard = self.target_config.level == RenderLevel::Standard;
@@ -863,7 +863,9 @@ impl HdrPipeline {
             }),
         );
 
-        let sprites = self.sprites.prepare(device, queue, frame, &self.textures);
+        let sprites = self
+            .sprites
+            .prepare(device, queue, frame, &mut self.textures)?;
 
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("phi_frame_encoder"),

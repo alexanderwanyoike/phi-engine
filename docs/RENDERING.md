@@ -11,7 +11,7 @@ Phi grows its own renderer on `wgpu` and uses focused libraries, not a full rend
 
 ## Image Assets
 
-Phi decodes PNG and JPEG files to RGBA8 and generates mip levels with a 2 x 2 box filter. Each GPU renderer owns a texture store by handle, version and color space. The first mip that fits the device texture limit is the base level. Color uses sRGB and data uses linear formats.
+Phi decodes PNG and JPEG files to RGBA8 and generates mip levels with a 2 x 2 box filter. Each GPU renderer owns a texture store by handle, version and color space. It uploads a texture when a draw requests it, not when an unused image loads. The first mip that fits the device texture limit is the base level. Color uses sRGB and data uses linear formats.
 
 GPU uploads release decoded CPU pixels. The compressed source stays with the image, so a later renderer or a fallback can decode the same data. Basic keeps decoded pixels. The shared frame view does not change when only the upload state changes.
 

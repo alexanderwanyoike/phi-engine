@@ -4,7 +4,7 @@ use crate::engine_shaders::EngineShaders;
 use crate::pipeline_hdr::scene_bind_groups;
 use crate::sprite_batch::{SpriteBatch, SpriteInstance, SpriteKind, MAX_SPRITES};
 use crate::sprite_bindings::SpriteBindings;
-use crate::TextureStore;
+use crate::{ImageColorSpace, RenderError, TextureStore};
 
 pub(crate) struct SpritePass {
     shapes: wgpu::RenderPipeline,
@@ -66,14 +66,25 @@ impl SpritePass {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         frame: &FrameDesc,
-        textures: &TextureStore,
-    ) -> SpriteBatch {
+        textures: &mut TextureStore,
+    ) -> Result<SpriteBatch, RenderError> {
         let batch = SpriteBatch::new(frame);
+        for run in &batch.runs {
+            if let SpriteKind::Image(handle, _) = run.kind {
+                textures.upload(
+                    device,
+                    queue,
+                    &frame.assets.images,
+                    handle,
+                    ImageColorSpace::Srgb,
+                )?;
+            }
+        }
         if !batch.is_empty() {
             queue.write_buffer(&self.instances, 0, bytemuck::cast_slice(&batch.instances));
         }
         self.bindings.prepare(device, textures, &batch.runs);
-        batch
+        Ok(batch)
     }
 
     pub(crate) fn draw(
