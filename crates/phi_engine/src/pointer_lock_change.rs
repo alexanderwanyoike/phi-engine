@@ -29,3 +29,47 @@ impl PointerLockChange {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use phi_input::{Cursor, CursorMode, CursorState};
+
+    use super::{PointerLockChange, ReleaseReason};
+
+    #[test]
+    fn the_browser_confirms_a_lock_and_a_refusal_leaves_it_pending() {
+        let mut cursor = Cursor::default();
+        cursor.use_window_host();
+        cursor.set_mode(CursorMode::Locked, true);
+        assert!(cursor.take_lock_request());
+        assert_eq!(cursor.state(), CursorState::Pending);
+        PointerLockChange::Acquired.apply(&mut cursor);
+        assert_eq!(cursor.state(), CursorState::Locked);
+        PointerLockChange::Failed.apply(&mut cursor);
+        assert_eq!(cursor.state(), CursorState::Pending);
+        assert!(!cursor.take_lock_request());
+    }
+
+    #[test]
+    fn a_menu_releases_the_lock_and_can_close_before_the_browser_confirms() {
+        let mut cursor = Cursor::default();
+        cursor.use_window_host();
+        cursor.set_mode(CursorMode::Locked, true);
+        PointerLockChange::Acquired.apply(&mut cursor);
+        cursor.set_menu_open(true);
+        assert_eq!(cursor.state(), CursorState::Free);
+        cursor.set_menu_open(false);
+        assert!(cursor.take_lock_request());
+        PointerLockChange::Released(ReleaseReason::Mode).apply(&mut cursor);
+        assert!(cursor.take_lock_request());
+        PointerLockChange::Acquired.apply(&mut cursor);
+        assert_eq!(cursor.state(), CursorState::Locked);
+        PointerLockChange::Released(ReleaseReason::Unrequested).apply(&mut cursor);
+        assert_eq!(cursor.state(), CursorState::Pending);
+        assert!(!cursor.take_lock_request());
+        PointerLockChange::Acquired.apply(&mut cursor);
+        PointerLockChange::Released(ReleaseReason::Focus).apply(&mut cursor);
+        assert_eq!(cursor.state(), CursorState::Pending);
+        assert!(!cursor.take_lock_request());
+    }
+}
