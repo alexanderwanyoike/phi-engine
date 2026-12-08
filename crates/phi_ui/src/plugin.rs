@@ -1,5 +1,5 @@
 use phi_core::{App, Plugin, Stage, Time, World};
-use phi_input::InputState;
+use phi_input::{Cursor, InputState};
 
 use crate::pause_action::toggle_pause;
 use crate::{
@@ -59,6 +59,9 @@ fn update_focus(world: &mut World) {
         (Some(tree), Some(layout)) => Some(FocusScope::new(tree, layout)),
         _ => None,
     };
+    if let Some(cursor) = world.get_resource_mut::<Cursor>() {
+        cursor.set_menu_open(scope.as_ref().is_some_and(FocusScope::is_modal));
+    }
     let viewport = world
         .get_resource::<UiViewport>()
         .copied()
