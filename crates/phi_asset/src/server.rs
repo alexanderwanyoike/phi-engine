@@ -106,9 +106,6 @@ impl AssetServer {
             if kind.is_some() && entry.kind.is_some() && entry.kind != kind {
                 return Err(AssetPathError::WrongType(path.to_string()));
             }
-            if entry.kind.is_none() {
-                entry.kind = kind;
-            }
             return Ok(entry.id);
         }
         let id = u32::try_from(self.paths.len()).map_err(|_| AssetPathError::NoFreeHandle)?;
@@ -117,7 +114,8 @@ impl AssetServer {
             path.clone(),
             Entry {
                 id,
-                kind,
+                // Only decoded data determines the type of a path.
+                kind: None,
                 state: LoadState::Loading,
                 data: None,
             },
@@ -126,8 +124,19 @@ impl AssetServer {
     }
 
     pub fn path<T: Asset>(&self, handle: Handle<T>) -> Option<&AssetPath> {
-        let path = self.paths.get(handle.id() as usize)?;
-        (self.entries.get(path)?.kind == Some(TypeId::of::<T>())).then_some(path)
+        self.paths.get(handle.id() as usize)
+    }
+
+    /// Reports a type mismatch after the loader has found the type of the data.
+    pub fn handle_state<T: Asset>(&self, handle: Handle<T>) -> Option<LoadState> {
+        let path = self.path(handle)?;
+        let entry = self.entries.get(path)?;
+        if entry.kind.is_some_and(|kind| kind != TypeId::of::<T>()) {
+            return Some(LoadState::Failed(AssetError::WrongType {
+                path: path.to_string(),
+            }));
+        }
+        Some(entry.state.clone())
     }
 
     pub fn state(&self, path: &AssetPath) -> Option<&LoadState> {
@@ -391,10 +400,8 @@ impl AssetServer {
                         path: path.to_string(),
                     };
                     tracing::error!(%path, %error);
-                    if entry.data.is_some() {
-                        entry.state = LoadState::Failed(error);
-                        continue;
-                    }
+                    entry.state = LoadState::Failed(error);
+                    continue;
                 }
                 entry.kind = Some(kind);
                 let version = entry
@@ -455,18 +462,19 @@ impl AssetServer {
         loop {
             self.poll();
             let mut waiting = false;
+            let mut failure = None;
             for path in paths {
                 match self.state(path) {
                     Some(LoadState::Ready) => {}
                     Some(LoadState::Failed(error)) => {
-                        return Err(crate::WaitError::Failed(error.clone()))
+                        failure.get_or_insert_with(|| crate::WaitError::Failed(error.clone()));
                     }
                     Some(LoadState::Loading) => waiting = true,
                     None => return Err(crate::WaitError::NotRequested(path.clone())),
                 }
             }
             if !waiting {
-                return Ok(());
+                return failure.map_or(Ok(()), Err);
             }
             let left = deadline.saturating_duration_since(std::time::Instant::now());
             if left.is_zero() {
