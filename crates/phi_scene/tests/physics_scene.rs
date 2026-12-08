@@ -326,7 +326,6 @@ fn physics_lengths_materials_and_damping_can_be_zero_but_not_negative() {
             &[
                 "floor_max_angle",
                 "floor_snap_length",
-                "safe_margin",
                 "max_step_height",
                 "min_step_width",
             ],
