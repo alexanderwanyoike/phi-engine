@@ -64,14 +64,18 @@ scripts/check-new-projects.sh target/debug/phi "$(mktemp -d)"
 
 ## Check and review the change
 
+The repository pins Rust in `rust-toolchain.toml`. Rustup selects the version, Clippy, rustfmt and the WebAssembly target from the file. CI uses the same file.
+
 The workspace tests also test `phi build --web`. They need the WebAssembly target of Rust, `wasm-opt`, and the `wasm-bindgen` CLI at the version of the `wasm-bindgen` crate in `Cargo.lock`. On Linux x86_64, install them with these commands. On other systems, get binaryen from its [releases page](https://github.com/WebAssembly/binaryen/releases).
 
 ```bash
-rustup target add wasm32-unknown-unknown
+rustup toolchain install
 cargo install wasm-bindgen-cli --version 0.2.130 --locked
 scripts/install-binaryen.sh ~/.local/binaryen
 export PATH="$HOME/.local/binaryen/bin:$PATH"
 ```
+
+To upgrade Rust, change the channel in `rust-toolchain.toml`. Update the workspace `rust-version` in `Cargo.toml` if the minimum supported version changes. Install the new toolchain and run the local checks below and the CI checks in a PR before merging.
 
 Run these commands before you push:
 

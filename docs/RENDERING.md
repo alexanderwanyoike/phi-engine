@@ -125,7 +125,7 @@ The shader sources in `crates/phi_render_wgpu/src/shaders` use WESL ([ADR 0008](
 
 The levels share the shading and color-grading functions. WESL includes the tone map in the Standard scene shaders and in the Full post-process shader. The renderer selects the generated WGSL of the active GPU level. The WESL compiler is a build dependency only. The web dependency check refuses it as a runtime dependency of `phi_web`.
 
-The workspace needs Rust 1.97.1 or newer.
+The workspace needs Rust 1.97.1 or newer. Use the toolchain that `rust-toolchain.toml` specifies to build the engine.
 
 ```mermaid
 flowchart LR
