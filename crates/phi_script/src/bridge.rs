@@ -604,6 +604,36 @@ mod tests {
     use phi_scene::{set_parent, KeepTransform};
 
     #[test]
+    fn a_spawn_with_an_unknown_collider_layer_does_not_make_an_entity() {
+        let mut world = World::new();
+        let mut js_to_world = HashMap::new();
+        let mut world_to_js = HashMap::new();
+        let mut spawned = Vec::new();
+        let command: RuntimeCommand = serde_json::from_value(serde_json::json!({
+            "op": "spawn",
+            "local_id": -1,
+            "name": "Bad spawn",
+            "collider3d": {"layers": ["ghost"]}
+        }))
+        .unwrap();
+        let errors = apply_runtime_commands(
+            &mut world,
+            &mut js_to_world,
+            &mut world_to_js,
+            &mut spawned,
+            &mut ScriptUi::default(),
+            vec![command],
+        );
+        assert_eq!(errors.len(), 1, "a spawn with an unknown layer must fail");
+        let error = errors[0].to_string();
+        assert!(error.contains("ghost"), "{error}");
+        assert!(error.contains("spawn"), "{error}");
+        assert!(error.contains("collider3d.layers[0]"), "{error}");
+        assert_eq!(world.entity_count(), 0);
+        assert!(js_to_world.is_empty() && world_to_js.is_empty() && spawned.is_empty());
+    }
+
+    #[test]
     fn a_despawn_forgets_the_script_ids_of_the_removed_tree() {
         let mut world = World::new();
         let [root, child, grandchild] = [world.spawn(), world.spawn(), world.spawn()];
