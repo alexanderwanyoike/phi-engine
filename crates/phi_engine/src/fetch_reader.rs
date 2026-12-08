@@ -23,8 +23,16 @@ impl FetchReader {
     }
 
     #[cfg(feature = "test_hooks")]
-    pub async fn read_for_test(&self, path: &AssetPath) -> Result<Vec<u8>, ReadError> {
-        read_asset(&self.paths, path).await
+    pub async fn read_for_test(mut self, path: &AssetPath) -> Result<Vec<u8>, ReadError> {
+        self.start(path);
+        loop {
+            if let Some((_, result)) = self.poll().pop() {
+                return result;
+            }
+            crate::web_asset_wait::wait_for_browser_frame()
+                .await
+                .map_err(|error| ReadError::Io(error.to_string()))?;
+        }
     }
 }
 
