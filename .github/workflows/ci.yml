@@ -10,6 +10,7 @@ permissions:
   contents: read
 
 concurrency:
+  # Non-base edits and unrelated labels must not cancel the current CI run.
   group: ci-${{ github.ref }}${{ (github.event.action == 'edited' && !github.event.changes.base || (github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != 'full-ci') && format('-ignored-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
@@ -306,6 +307,7 @@ jobs:
   # GitHub counts a skipped required check as passed, so this job must check each result.
   ci-result:
     # Each branch requires its own check, so a result for dev cannot approve a merge into main.
+    # Match the event test in concurrency so an ignored run cannot replace a failed required check.
     name: ${{ (github.event.action == 'edited' && !github.event.changes.base || (github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != 'full-ci') && 'ci-ignored-event' || format('ci-result-{0}', github.base_ref) }}
     if: >-
       always() && (github.event.action != 'edited' || github.event.changes.base) &&
@@ -318,6 +320,7 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           CODE: ${{ needs.changes.outputs.code }}
           FULL_CI: ${{ needs.changes.outputs.full }}
+          EXPECTED_FULL_CI: ${{ github.base_ref == 'main' || contains(github.event.pull_request.labels.*.name, 'full-ci') }}
           CHANGES: ${{ needs.changes.result }}
           SOURCE: ${{ needs.release-source.result }}
           TESTS: ${{ needs.check-and-test.result }}
@@ -341,6 +344,7 @@ jobs:
           }
 
           expect changes "$CHANGES" success
+          expect ci-mode "$FULL_CI" "$EXPECTED_FULL_CI"
           case "$CODE" in
             true) code_job=success ;;
             false) code_job=skipped ;;
