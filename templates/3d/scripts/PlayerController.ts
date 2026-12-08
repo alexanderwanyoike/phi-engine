@@ -16,14 +16,18 @@ export class PlayerController extends Component {
     const iz = Input.axis('move_z');
     this.transform3d.translate(ix * this.speed * dt, 0, iz * this.speed * dt);
 
-    if (this.transform3d.y <= 0.81 && Input.action('jump', Press.WasPressed)) {
-      this.vy = this.jumpForce;
+    const gravity = 24.0;
+    const floorHeight = 0.8;
+    this.vy -= gravity * dt;
+    const nextY = this.transform3d.y + this.vy * dt;
+    if (nextY > floorHeight) {
+      this.transform3d.y = nextY;
+    } else if (Input.action('jump', Press.PressedWithin(0.12))) {
+      this.vy = this.jumpForce - gravity * dt;
+      this.transform3d.y = floorHeight + this.vy * dt;
       Audio.play('jump');
-    }
-    this.vy -= 24.0 * dt;
-    this.transform3d.y += this.vy * dt;
-    if (this.transform3d.y < 0.8) {
-      this.transform3d.y = 0.8;
+    } else {
+      this.transform3d.y = floorHeight;
       this.vy = 0;
     }
   }
