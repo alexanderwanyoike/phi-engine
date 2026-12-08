@@ -1,0 +1,171 @@
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use phi_core::{App, Entity, Name, Transform3D, Vec3};
+use phi_engine::LoadedProject;
+use phi_render::FrameDesc;
+use phi_scene::{apply_scene_command, SceneCommand, UpdateEntityArgs};
+use phi_script::{ScriptRuntime, ScriptSource};
+use serde_json::json;
+
+const FIXED_DT: f32 = 1.0 / 60.0;
+
+fn app(component: Option<&str>, interpolation: bool) -> App {
+    let scripts = component.map_or_else(
+        || json!([]),
+        |component| json!([{ "component": component, "props": {} }]),
+    );
+    let scene = json!({
+        "version": 5,
+        "entities": [
+            {
+                "name": "Crate",
+                "transform3d": {
+                    "position": [0, 4, 0],
+                    "rotation": [0, 0, 0, 1],
+                    "scale": [1, 2, 1]
+                },
+                "body": { "kind": "dynamic" },
+                "collider3d": {},
+                "mesh3d": {
+                    "shape": "cube",
+                    "material": {
+                        "albedo": { "r": 0.25, "g": 0.36, "b": 0.43, "a": 1.0 },
+                        "metallic": 0.15,
+                        "roughness": 0.5,
+                        "emissive": { "r": 0, "g": 0, "b": 0, "a": 1 },
+                        "emissive_strength": 0
+                    },
+                    "visible": true
+                },
+                "scripts": scripts
+            },
+            {
+                "name": "Witness",
+                "transform3d": {
+                    "position": [0, 0, 0],
+                    "rotation": [0, 0, 0, 1],
+                    "scale": [1, 1, 1]
+                }
+            }
+        ]
+    });
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/physics_interpolation/scripts/index.ts");
+    let settings = if interpolation {
+        ""
+    } else {
+        "[physics]\ninterpolation = false\n"
+    };
+    LoadedProject::from_sources(
+        &format!("[project]\nname = 'Interpolation'\n{settings}"),
+        BTreeMap::from([("scenes/main.scn".to_owned(), scene.to_string())]),
+        BTreeMap::new(),
+        ScriptSource::Watched(path),
+    )
+    .unwrap()
+    .build_app(true)
+    .unwrap()
+}
+
+fn entity(app: &App, name: &str) -> Entity {
+    app.world
+        .query::<Name>()
+        .into_iter()
+        .find(|(_, candidate)| candidate.0 == name)
+        .unwrap()
+        .0
+}
+
+fn position(app: &App, name: &str) -> Vec3 {
+    app.world
+        .get_component::<Transform3D>(entity(app, name))
+        .unwrap()
+        .position
+}
+
+fn render_position(app: &App) -> Vec3 {
+    FrameDesc::extract(&app.world).meshes[0]
+        .transform
+        .w_axis
+        .truncate()
+}
+
+fn assert_no_script_error(app: &App) {
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .first_error(),
+        None
+    );
+}
+
+#[test]
+fn the_render_pose_blends_but_the_world_pose_remains_exact() {
+    let mut app = app(None, true);
+    app.tick(FIXED_DT);
+    let current = position(&app, "Crate");
+    assert!(current.y < 4.0);
+    assert_eq!(render_position(&app), Vec3::new(0.0, 4.0, 0.0));
+    app.tick(FIXED_DT / 2.0);
+    assert_eq!(position(&app, "Crate"), current);
+    assert_eq!(
+        render_position(&app),
+        Vec3::new(0.0, 4.0, 0.0).lerp(current, 0.5)
+    );
+    assert_eq!(
+        FrameDesc::extract(&app.world).meshes[0]
+            .transform
+            .y_axis
+            .truncate()
+            .length(),
+        2.0
+    );
+}
+
+#[test]
+fn a_script_reads_the_same_interpolated_position_as_the_renderer() {
+    let mut app = app(Some("InterpolationProbe"), true);
+    app.tick(FIXED_DT);
+    app.tick(FIXED_DT / 2.0);
+    assert_no_script_error(&app);
+    let witness = position(&app, "Witness");
+    assert_eq!(witness.x, render_position(&app).y);
+    assert_eq!(witness.y, position(&app, "Crate").y);
+    assert_eq!(witness.z, 0.5);
+}
+
+#[test]
+fn a_teleport_and_reset_does_not_blend_from_the_old_pose() {
+    let mut app = app(Some("TeleportProbe"), true);
+    app.tick(FIXED_DT);
+    app.tick(FIXED_DT / 2.0);
+    assert_no_script_error(&app);
+    assert_eq!(position(&app, "Crate").y, 20.0);
+    assert_eq!(render_position(&app).y, 20.0);
+    assert_eq!(position(&app, "Witness").x, 20.0);
+}
+
+#[test]
+fn an_rpc_pose_change_resets_interpolation_before_the_next_fixed_step() {
+    let mut app = app(None, true);
+    app.tick(FIXED_DT);
+    let id = entity(&app, "Crate").to_u64();
+    let args: UpdateEntityArgs = serde_json::from_value(json!({"id": id, "y": 9})).unwrap();
+    apply_scene_command(&mut app.world, SceneCommand::UpdateEntity(args)).unwrap();
+    app.tick(FIXED_DT / 2.0);
+    assert_eq!(position(&app, "Crate").y, 9.0);
+    assert_eq!(render_position(&app).y, 9.0);
+}
+
+#[test]
+fn a_project_can_turn_interpolation_off() {
+    let mut app = app(Some("InterpolationProbe"), false);
+    app.tick(FIXED_DT);
+    app.tick(FIXED_DT / 2.0);
+    assert_no_script_error(&app);
+    let current = position(&app, "Crate");
+    assert_eq!(render_position(&app), current);
+    assert_eq!(position(&app, "Witness").x, current.y);
+}
