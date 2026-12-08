@@ -75,53 +75,7 @@ pub struct WirePointLight {
     pub shadow_normal_bias: f32,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
-pub struct WireSpotLight {
-    pub color: [f32; 4],
-    pub intensity: f32,
-    pub range: f32,
-    pub inner_angle: f32,
-    pub outer_angle: f32,
-    pub shadows: bool,
-    pub shadow_depth_bias: f32,
-    pub shadow_normal_bias: f32,
-}
-
-impl From<&SpotLight> for WireSpotLight {
-    fn from(light: &SpotLight) -> Self {
-        let light = light.normalized();
-        Self {
-            color: light.color.to_array(),
-            intensity: light.intensity,
-            range: light.range,
-            inner_angle: light.inner_angle,
-            outer_angle: light.outer_angle,
-            shadows: light.shadows,
-            shadow_depth_bias: light.shadow_depth_bias,
-            shadow_normal_bias: light.shadow_normal_bias,
-        }
-    }
-}
-
-impl From<WireSpotLight> for SpotLight {
-    fn from(light: WireSpotLight) -> Self {
-        Self {
-            color: Color::rgba(
-                light.color[0],
-                light.color[1],
-                light.color[2],
-                light.color[3],
-            ),
-            intensity: light.intensity,
-            range: light.range,
-            inner_angle: light.inner_angle,
-            outer_angle: light.outer_angle,
-            shadows: light.shadows,
-            shadow_depth_bias: light.shadow_depth_bias,
-            shadow_normal_bias: light.shadow_normal_bias,
-        }
-    }
-}
+pub type WireSpotLight = SpotLight<[f32; 4]>;
 
 #[derive(Debug, Serialize)]
 pub struct WireScriptAttachment<'a> {
@@ -361,7 +315,7 @@ pub fn serialize_world_entities<'a>(
             point_light,
             spot_light: world
                 .get_component::<SpotLight>(entity)
-                .map(WireSpotLight::from),
+                .map(|light| light.normalized().map_color(|color| color.to_array())),
             scripts,
         });
     }
@@ -551,7 +505,12 @@ pub fn apply_runtime_commands(
 
 fn apply_spot_light(world: &mut World, entity: Entity, light: Option<WireSpotLight>) {
     if let Some(light) = light {
-        world.insert_component(entity, SpotLight::from(light).normalized());
+        world.insert_component(
+            entity,
+            light
+                .map_color(|[r, g, b, a]| Color::rgba(r, g, b, a))
+                .normalized(),
+        );
     }
 }
 

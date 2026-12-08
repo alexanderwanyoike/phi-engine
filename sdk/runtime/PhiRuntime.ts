@@ -72,16 +72,7 @@ interface WireEntity {
     shadow_depth_bias: number;
     shadow_normal_bias: number;
   };
-  spot_light?: {
-    color: [number, number, number, number];
-    intensity: number;
-    range: number;
-    inner_angle: number;
-    outer_angle: number;
-    shadows: boolean;
-    shadow_depth_bias: number;
-    shadow_normal_bias: number;
-  };
+  spot_light?: ReturnType<typeof serializeSpotLight>;
   scripts?: { component: string; props: Record<string, unknown> }[];
 }
 
@@ -165,18 +156,22 @@ function serializeEntity(e: Entity): Record<string, unknown> {
     };
   }
   if (e.spotLight) {
-    data.spot_light = {
-      color: e.spotLight.color.toArray(),
-      intensity: e.spotLight.intensity,
-      range: e.spotLight.range,
-      inner_angle: e.spotLight.innerAngle,
-      outer_angle: e.spotLight.outerAngle,
-      shadows: e.spotLight.shadows,
-      shadow_depth_bias: e.spotLight.shadowDepthBias,
-      shadow_normal_bias: e.spotLight.shadowNormalBias,
-    };
+    data.spot_light = serializeSpotLight(e.spotLight);
   }
   return data;
+}
+
+function serializeSpotLight(light: SpotLight) {
+  return {
+    color: light.color.toArray(),
+    intensity: light.intensity,
+    range: light.range,
+    inner_angle: light.innerAngle,
+    outer_angle: light.outerAngle,
+    shadows: light.shadows,
+    shadow_depth_bias: light.shadowDepthBias,
+    shadow_normal_bias: light.shadowNormalBias,
+  };
 }
 
 function serializeSpawn(e: Entity): OutCommand {

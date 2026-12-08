@@ -3,8 +3,8 @@ use serde::{Deserialize, Serialize};
 
 /// A light that shines along the local negative Z axis of its Transform3D.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct SpotLight {
-    pub color: Color,
+pub struct SpotLight<C = Color> {
+    pub color: C,
     pub intensity: f32,
     pub range: f32,
     /// The half-angle of the fully lit cone, in radians.
@@ -13,10 +13,33 @@ pub struct SpotLight {
     pub outer_angle: f32,
     #[serde(default)]
     pub shadows: bool,
-    #[serde(default = "crate::components::sun_depth_bias")]
+    #[serde(default = "spot_depth_bias")]
     pub shadow_depth_bias: f32,
-    #[serde(default = "crate::components::sun_normal_bias")]
+    #[serde(default = "spot_normal_bias")]
     pub shadow_normal_bias: f32,
+}
+
+const fn spot_depth_bias() -> f32 {
+    0.02
+}
+
+const fn spot_normal_bias() -> f32 {
+    1.8
+}
+
+impl<C> SpotLight<C> {
+    pub fn map_color<T>(self, convert: impl FnOnce(C) -> T) -> SpotLight<T> {
+        SpotLight {
+            color: convert(self.color),
+            intensity: self.intensity,
+            range: self.range,
+            inner_angle: self.inner_angle,
+            outer_angle: self.outer_angle,
+            shadows: self.shadows,
+            shadow_depth_bias: self.shadow_depth_bias,
+            shadow_normal_bias: self.shadow_normal_bias,
+        }
+    }
 }
 
 impl SpotLight {
