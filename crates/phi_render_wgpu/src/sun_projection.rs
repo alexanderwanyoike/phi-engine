@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use phi_core::{Mat4, Vec3};
-use phi_render::{primitive_bounds, FrameDesc, MeshInstanceDesc};
+use phi_render::{primitive_bounds, FrameDesc, MeshInstanceDesc, ShadowQuality};
 
 pub(crate) const MAX_CASCADES: usize = 4;
 pub(crate) const OVERLAP_FACTOR: f32 = 0.8;
@@ -34,8 +34,7 @@ pub(crate) struct SunProjection {
 
 impl SunProjection {
     pub(crate) fn normal_offset(self, normal_bias: f32) -> f32 {
-        // Bevy 0.18.1 uses the longest distance across a texel (MIT or Apache-2.0).
-        normal_bias * self.texel_size * std::f32::consts::SQRT_2
+        self.texel_size * normal_bias_texels(normal_bias)
     }
 
     pub(crate) fn fit(
@@ -85,8 +84,17 @@ impl SunProjection {
         );
         let sides = (depth.start + depth.end) * tangent;
         let diagonal = Vec3::new(sides * aspect, sides, depth.end - depth.start);
-        // Leave a texel on each side so snapping cannot move a receiver outside the box.
-        let interior_fraction = (resolution - 2) as f32 / resolution as f32;
+        // Reserve space for the snap, receiver offset and the comparison filter footprint.
+        let filter_margin = if frame.graphics.shadow_quality == ShadowQuality::High {
+            3.0
+        } else {
+            0.5
+        };
+        let margin = 1.0 + normal_bias_texels(frame.sun.shadow_normal_bias).abs() + filter_margin;
+        let interior_fraction = 1.0 - 2.0 * margin / resolution as f32;
+        if interior_fraction <= 0.0 {
+            return None;
+        }
         let diameter = (far_plane.length().max(diagonal.length()) / interior_fraction).ceil();
         if !min.is_finite() || !max.is_finite() || !diameter.is_finite() || diameter <= 0.0 {
             return None;
@@ -113,6 +121,11 @@ impl SunProjection {
             texel_size,
         })
     }
+}
+
+fn normal_bias_texels(normal_bias: f32) -> f32 {
+    // Bevy 0.18.1 uses the longest distance across a texel (MIT or Apache-2.0).
+    normal_bias * std::f32::consts::SQRT_2
 }
 
 fn closest_depth(mesh: &MeshInstanceDesc, light_from_world: Mat4) -> f32 {
