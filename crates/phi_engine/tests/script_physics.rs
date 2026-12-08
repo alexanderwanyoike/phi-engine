@@ -215,3 +215,19 @@ fn a_rejected_physics_spawn_is_removed_from_the_script_scene() {
         "a rejected spawn must not remain live in the script scene"
     );
 }
+
+#[test]
+fn invalid_physics_values_are_refused_at_the_script_call() {
+    let mut app = build_app_with_script(Some("PhysicsValidationProbe"), false);
+    app.step_frames(1, DT);
+    let witness = position(&app, "Witness");
+    assert_eq!(
+        witness.x, 12.0,
+        "each invalid physics input reports its field, value and example"
+    );
+    assert_eq!(witness.y, 1.0, "invalid assignments keep the old settings");
+    assert_eq!(
+        witness.z, 1.0,
+        "an invalid blueprint does not enter the script scene"
+    );
+}

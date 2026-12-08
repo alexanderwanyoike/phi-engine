@@ -7,4 +7,6 @@ import { MassImpulseProbe } from "./MassImpulseProbe";
 
 import { RejectedPhysicsSpawn } from "./RejectedPhysicsSpawn";
 
-registerComponents({ PhysicsPoseProbe, ImpulseProbe, MassImpulseProbe, RejectedPhysicsSpawn });
+import { PhysicsValidationProbe } from "./PhysicsValidationProbe";
+
+registerComponents({ PhysicsPoseProbe, ImpulseProbe, MassImpulseProbe, RejectedPhysicsSpawn, PhysicsValidationProbe });
