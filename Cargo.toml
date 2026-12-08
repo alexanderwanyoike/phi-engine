@@ -56,7 +56,7 @@ js-sys = "0.3"
 web-sys = "0.3"
 image = { version = "0.25", default-features = false }
 gilrs = "0.11"
-rodio = { version = "0.19", default-features = false }
+rodio = { version = "0.23", default-features = false, features = ["playback", "hound", "lewton"] }
 rquickjs = "0.9"
 getrandom = { version = "0.4", features = ["std"] }
 subtle = "2.6"
