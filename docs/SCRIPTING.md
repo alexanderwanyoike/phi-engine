@@ -105,7 +105,7 @@ export class MouseTurn extends Component {
 }
 ```
 
-A headless game needs no platform confirmation of the cursor lock. The window and modal-layer connections are separate Mouse look cards.
+A headless game needs no platform confirmation of the cursor lock. On the desktop, the window locks and hides the cursor when it has the focus. If the lock waits, a click or key press can start it. That press does not also trigger a game action. If neither grab mode is available, the cursor is hidden and raw mouse movement still works. The browser and modal-layer connections are separate Mouse look cards.
 
 Rust computes the button facts of each phase in `phi_input`. `InputSnapshot::of` also reads the cursor resource. The engine sends this snapshot in the `input` part of the step data:
 
