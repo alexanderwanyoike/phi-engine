@@ -19,7 +19,7 @@ const root: Entity = scene.spawnPrefab(path, {
   transform2d: { x: 9 },
   transform3d: { y: 3 },
 });
-void root;
+root.findChild('leaf');
 
 // @ts-expect-error This prefab does not belong to the game.
 scene.spawnPrefab('prefabs/unknown.pfb');

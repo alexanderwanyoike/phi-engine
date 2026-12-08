@@ -256,7 +256,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     if (!nodes) {
       const example = this.prefabs.keys().next().value ?? 'prefabs/room.pfb';
       throw new Error(
-        `spawnPrefab: the project has no prefab file ${path}. Use a project prefab path, such as '${example}'.`,
+        `spawnPrefab: the project has no prefab file ${String(path)}. Use a project prefab path, such as '${example}'.`,
       );
     }
     const parent = options.parent ?? null;
