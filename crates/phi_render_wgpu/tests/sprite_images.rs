@@ -145,6 +145,27 @@ fn basic_draws_the_same_sprite_sheet_region_as_full() {
     let gpu = full.render_to_rgba8(&selected, None).unwrap();
     basic.render(&selected, None).unwrap();
     let cpu = basic.rgba();
+    let active = cpu
+        .chunks_exact(4)
+        .zip(gpu.chunks_exact(4))
+        .filter(|(a, b)| a[1] > 20 || b[1] > 20);
+    let (error, channels) = active.fold((0_u32, 0_u32), |(error, channels), (a, b)| {
+        (
+            error
+                + a[..3]
+                    .iter()
+                    .zip(&b[..3])
+                    .map(|(x, y)| u32::from(x.abs_diff(*y)))
+                    .sum::<u32>(),
+            channels + 3,
+        )
+    });
+    assert!(
+        channels > 0 && error as f32 / (channels as f32) < 15.0,
+        "sprite mean RGB error: {}",
+        error as f32 / channels as f32
+    );
+
     for (x, y) in [(24, 24), (32, 32), (39, 39)] {
         let expected = pixel(&gpu, x, y);
         let actual = pixel(cpu, x, y);
