@@ -1,13 +1,40 @@
 //! The GPU adapter that all headless renderers in the process share, and the device that each renderer asks for.
 
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::{Arc, Mutex};
+
 use phi_render::RenderLevel;
 
 use crate::{RenderCaps, RenderError};
 
 #[derive(Clone)]
 pub(crate) struct HeadlessGpu {
-    pub(crate) instance: wgpu::Instance,
+    instance: wgpu::Instance,
     pub(crate) adapter: wgpu::Adapter,
+    #[cfg(not(target_arch = "wasm32"))]
+    poll_lock: Arc<Mutex<()>>,
+}
+
+impl HeadlessGpu {
+    pub(crate) fn new(instance: wgpu::Instance, adapter: wgpu::Adapter) -> Self {
+        Self {
+            instance,
+            adapter,
+            #[cfg(not(target_arch = "wasm32"))]
+            poll_lock: Arc::default(),
+        }
+    }
+
+    pub(crate) fn poll_wait(&self) {
+        // One poll can collect callbacks for another renderer. Complete that batch before
+        // the next poll checks for device loss.
+        #[cfg(not(target_arch = "wasm32"))]
+        let _poll = self
+            .poll_lock
+            .lock()
+            .expect("headless GPU poll lock poisoned");
+        self.instance.poll_all(true);
+    }
 }
 
 /// Gives the shared headless instance and adapter for the requested backends.
@@ -62,7 +89,7 @@ fn choose_headless_gpu(backends: wgpu::Backends) -> Option<HeadlessGpu> {
             }))
         })
         .ok()?;
-    Some(HeadlessGpu { instance, adapter })
+    Some(HeadlessGpu::new(instance, adapter))
 }
 
 pub(crate) fn preferred_adapter_options<'surface, 'window>(
