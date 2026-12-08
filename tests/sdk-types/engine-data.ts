@@ -20,13 +20,22 @@ export function readEngineData(
   ];
 }
 
-export function rejectOtherEngineLookups(entity: Entity): void {
+export function rejectScriptComponentLookup(entity: Entity): void {
   // @ts-expect-error Script components use getComponent().
   entity.get(EngineDataReader);
-  // @ts-expect-error A mesh lookup can return null.
-  const mesh: Mesh3D = entity.get(Mesh3D);
-  // @ts-expect-error The engine data shortcut is gone.
-  const sprite = entity.sprite2d;
-  void mesh;
-  void sprite;
 }
+
+export function rejectLookupWithoutNullCheck(entity: Entity): Mesh3D {
+  // @ts-expect-error A mesh lookup can return null.
+  return entity.get(Mesh3D);
+}
+
+type Expect<T extends true> = T;
+export type EngineShortcutsAreGone = Expect<
+  Extract<
+    'sprite2d' | 'mesh3d' | 'pointLight' | 'spotLight',
+    keyof Entity | keyof Component
+  > extends never
+    ? true
+    : false
+>;
