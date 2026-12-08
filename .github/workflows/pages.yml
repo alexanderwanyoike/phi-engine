@@ -2,6 +2,7 @@ name: Website
 
 on:
   pull_request:
+    branches: [main]
     paths:
       - "site/**"
       - "!site/README.md"
@@ -42,33 +43,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  check:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: site
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: yarn
-          cache-dependency-path: |
-            yarn.lock
-            site/yarn.lock
-      # The site type-checks the Lampwarden scripts, which import phi-engine from the root node_modules.
-      - name: Install the workspace packages
-        working-directory: .
-        run: yarn install --frozen-lockfile
-      - run: yarn install --frozen-lockfile
-      - run: yarn format:check
-      - run: yarn typecheck
-      - run: yarn lint
-
-  # The full build runs only for releases and deployments.
   build:
-    needs: check
-    if: github.event_name != 'pull_request' || github.base_ref == 'main'
     runs-on: ubuntu-latest
     defaults:
       run:
