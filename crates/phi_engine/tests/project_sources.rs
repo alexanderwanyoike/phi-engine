@@ -158,7 +158,9 @@ fn commands_that_use_scene_names_do_not_read_prefab_files() {
     fs::write(project.join("prefabs/unreadable.pfb"), [0xff]).unwrap();
 
     assert!(ProjectSources::read(&project).is_err());
-    phi_engine::write_names_file(&project).expect("the names depend on the scenes");
+    phi_engine::write_names_file(&project).expect("names do not depend on prefab content");
+    let names = fs::read_to_string(project.join("phi-names.d.ts")).unwrap();
+    assert!(names.contains(r#"| "prefabs/unreadable.pfb""#), "{names}");
 }
 
 #[cfg(unix)]
