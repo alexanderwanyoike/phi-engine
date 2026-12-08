@@ -244,7 +244,11 @@ Version 4 puts trees of entities in scene files. An entity can hold `children`, 
 }
 ```
 
-`load_scene_into_world` makes each root in file order, then its children depth-first, and links each child with `set_parent`. `scene.export` writes version 4. It writes each root in world order, with its children nested in `Children` order. A scene with a version that is later than 4 is an error.
+`load_scene_into_world` makes each root in file order, then its children depth-first, and links each child with `set_parent`. `scene.export` writes each root in world order, with its children nested in `Children` order.
+
+#### Scene File Version 9
+
+Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. `scene.export` writes version 9. A scene with a version later than 9 gives an error.
 
 ## Interface Pass
 
@@ -379,6 +383,8 @@ The default atlas size is 4096 on Full and 2048 on Standard. The `shadow_atlas_s
 `directional_light.shadow_depth_bias` defaults to 0.02 world units. It moves the point towards the sun for the depth test. `directional_light.shadow_normal_bias` defaults to 1.8 times the diagonal of a shadow texel. It moves the point along its surface normal. Shadows reduce direct sun light. The scene keeps its ambient and local light.
 
 See [ADR 0014](adr/0014-one-shadow-atlas.md) for the atlas layout.
+
+A mesh casts and receives shadows by default. The `NotShadowCaster` marker removes a mesh from the atlas depth pass. `NotShadowReceiver` lets the surface keep its full direct sun light. In a scene file, set `not_shadow_caster` or `not_shadow_receiver` to `true` on the entity. See [Scripting](SCRIPTING.md#mesh-shadow-markers) for live changes from a game.
 
 ## Graphics Settings
 

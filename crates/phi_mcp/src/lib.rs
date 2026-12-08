@@ -21,6 +21,7 @@ pub fn map_tool_to_rpc_method(tool_name: &str) -> Option<&'static str> {
         "scene_spawn_spot_light" => Some("scene.spawn_spot_light"),
         "scene_set_spot_light" => Some("scene.set_spot_light"),
         "scene_update_entity" => Some("scene.update"),
+        "scene_set_shadow_markers" => Some("scene.set_shadow_markers"),
         "scene_despawn_entity" => Some("scene.despawn"),
         "scene_export_json" => Some("scene.export"),
         "scene_load_file" => Some("scene.load"),
@@ -258,6 +259,26 @@ fn tool_definitions() -> Value {
             }
         },
         {
+            "name": "scene_set_shadow_markers",
+            "description": "Add or remove a mesh shadow marker. True adds the marker and false removes it. A missing marker keeps its state.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["id", "patch"],
+                "properties": {
+                    "id": { "type": "integer" },
+                    "patch": {
+                        "type": "object",
+                        "properties": {
+                            "not_shadow_caster": { "type": "boolean" },
+                            "not_shadow_receiver": { "type": "boolean" }
+                        },
+                        "additionalProperties": false
+                    }
+                },
+                "additionalProperties": false
+            }
+        },
+        {
             "name": "scene_update_entity",
             "description": "Modify an existing 2D or 3D entity's transform, color, shape, visibility, or HDR emissive glow.",
             "inputSchema": {
@@ -289,7 +310,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "scene_export_json",
-            "description": "Export the active scene (cameras, lighting, post-process settings and entities) as a scene file of version 4. Each root has its children nested in `children`, in their order.",
+            "description": "Export the active scene (cameras, lighting, post-process settings and entities) as a scene file of version 9. Each root has its children nested in `children`, in their order.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {

@@ -12,6 +12,7 @@ mod scene_file;
 mod scene_library;
 mod scene_load_error;
 mod scene_upgrade;
+mod shadow_markers;
 mod snapshot;
 mod spot_light;
 mod spot_light_command;
@@ -37,6 +38,7 @@ pub use scene_document::{export_scene, load_scene_into_world, SceneDocument};
 pub use scene_file::{check_scene_file, SceneFileError};
 pub use scene_library::{SceneLibrary, SceneLibraryError};
 pub use scene_load_error::SceneLoadError;
+pub use shadow_markers::{NotShadowCaster, NotShadowReceiver, ShadowMarkerPatch};
 pub use snapshot::{snapshot_entities, EntitySnapshot};
 pub use world_transform::{
     propagate_transforms, world_transform_2d, world_transform_3d, GlobalTransform2D,

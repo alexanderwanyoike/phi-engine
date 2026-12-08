@@ -8,7 +8,7 @@ use crate::components::{
 };
 use crate::{
     despawn_tree, spot_light_command, Environment, EnvironmentPatch, SetSpotLightArgs,
-    SpawnSpotLightArgs,
+    ShadowMarkerPatch, SpawnSpotLightArgs,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -127,6 +127,10 @@ pub enum SceneCommand {
     SpawnSpotLight(SpawnSpotLightArgs),
     SetSpotLight(SetSpotLightArgs),
     UpdateEntity(UpdateEntityArgs),
+    SetShadowMarkers {
+        id: u64,
+        patch: ShadowMarkerPatch,
+    },
     DespawnEntity {
         id: u64,
     },
@@ -251,6 +255,14 @@ pub fn apply_scene_command(
         }
         SceneCommand::SpawnSpotLight(args) => Ok(spot_light_command::spawn(world, args)),
         SceneCommand::SetSpotLight(args) => spot_light_command::set(world, args),
+        SceneCommand::SetShadowMarkers { id, patch } => {
+            let entity = Entity::from_u64(id);
+            if !world.is_alive(entity) {
+                return Err(SceneError::EntityNotFound(id));
+            }
+            patch.apply(world, entity);
+            Ok(SceneCommandResult::Updated { id })
+        }
         SceneCommand::UpdateEntity(args) => {
             let entity = Entity::from_u64(args.id);
             if !world.is_alive(entity) {

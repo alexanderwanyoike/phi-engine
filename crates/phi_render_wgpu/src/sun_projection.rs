@@ -106,6 +106,7 @@ impl SunProjection {
         let caster_near = frame
             .meshes
             .iter()
+            .filter(|mesh| !mesh.not_shadow_caster)
             .map(|mesh| closest_depth(mesh, light_from_world))
             .fold(max.z, f32::max);
         let clip_from_light = Mat4::orthographic_rh(

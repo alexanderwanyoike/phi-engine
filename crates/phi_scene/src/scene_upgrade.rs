@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 use crate::Environment;
 
 /// The version of the scene files that this version of Phi reads and writes.
-pub(crate) const SCENE_VERSION: u32 = 4;
+pub(crate) const SCENE_VERSION: u32 = 9;
 
 /// The look of each version 1 scene: the sky and the ambient light that a scene with no values
 /// got, and the glow and the fog that the shaders added to each scene.
@@ -41,6 +41,10 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
     }
     if version < 4 {
         version_3_to_4(scene);
+    }
+    if version < u64::from(SCENE_VERSION) {
+        // Missing markers keep the default of casting and receiving shadows.
+        scene.insert("version".to_owned(), Value::from(SCENE_VERSION));
     }
     Ok(())
 }
@@ -104,7 +108,7 @@ mod tests {
                     serde_json::json!({"half_height": 8.0}),
                     "version {version}, grid enabled {enabled}"
                 );
-                assert_eq!(scene["version"], 4);
+                assert_eq!(scene["version"], SCENE_VERSION);
             }
         }
     }
@@ -120,7 +124,7 @@ mod tests {
 
         assert_eq!(
             scene,
-            serde_json::json!({ "version": 4, "entities": [{ "name": "hero" }, {}] })
+            serde_json::json!({ "version": SCENE_VERSION, "entities": [{ "name": "hero" }, {}] })
         );
     }
 }

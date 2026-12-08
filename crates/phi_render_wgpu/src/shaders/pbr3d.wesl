@@ -37,7 +37,7 @@ struct InstanceIn {
     @location(5) model_3: vec4<f32>,
     @location(6) albedo: vec4<f32>,
     @location(7) emissive_str: vec4<f32>,  // rgb, emissive_strength
-    @location(8) pbr_params: vec4<f32>,    // metallic, roughness, pad, pad
+    @location(8) pbr_params: vec4<f32>,    // metallic, roughness, skip shadows, pad
     @location(9) light_indices: vec4<u32>, // four 8-bit point light indices in each word
     @location(10) light_count: u32,
 };
@@ -48,7 +48,7 @@ struct VertexOut {
     @location(1) world_normal: vec3<f32>,
     @location(2) albedo: vec3<f32>,
     @location(3) emissive: vec3<f32>,
-    @location(4) pbr: vec2<f32>, // metallic, roughness
+    @location(4) pbr: vec3<f32>, // metallic, roughness, skip shadows
     // The GLSL back end of naga cannot use the first vertex, and all vertices of an instance
     // have the same light list, so any vertex is correct.
     @location(5) @interpolate(flat, either) light_indices: vec4<u32>,
@@ -83,7 +83,7 @@ fn vs_main(v: VertexIn, inst: InstanceIn) -> VertexOut {
     out.world_normal = normalize(n_mat * v.normal);
     out.albedo = inst.albedo.rgb;
     out.emissive = inst.emissive_str.rgb * inst.emissive_str.w;
-    out.pbr = inst.pbr_params.xy;
+    out.pbr = inst.pbr_params.xyz;
     out.light_indices = inst.light_indices;
     out.light_count = inst.light_count;
     return out;
@@ -182,7 +182,10 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     // 1. Directional Sunlight
     let sun_l = normalize(-scene.sun_dir_intensity.xyz);
     let sun_radiance = scene.sun_color.rgb * scene.sun_dir_intensity.w;
-    let sun_shadow = sun_visibility(in.world_pos, n, sun_l);
+    var sun_shadow = 1.0;
+    if in.pbr.z < 0.5 {
+        sun_shadow = sun_visibility(in.world_pos, n, sun_l);
+    }
     var lo = sun_shadow * eval_pbr_light(n, v, sun_l, sun_radiance, in.albedo, metallic, roughness, f0);
 
     // 2. Point and spot lights. The light list design comes from Godot Engine 4.4-stable (MIT). See

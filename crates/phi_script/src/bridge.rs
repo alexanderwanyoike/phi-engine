@@ -8,7 +8,7 @@ use phi_input::InputSnapshot;
 use phi_scene::{
     apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D, Material3D, Mesh3D,
     MeshShape3D, PointLight, PostProcessPatch, SceneCommand, SceneLibrary, ScriptComponents,
-    Shape2D, SpotLight, Sprite2D,
+    ShadowMarkerPatch, Shape2D, SpotLight, Sprite2D,
 };
 use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
 use serde::{Deserialize, Serialize};
@@ -204,6 +204,10 @@ pub enum RuntimeCommand {
     },
     Despawn {
         id: i64,
+    },
+    SetShadowMarkers {
+        id: i64,
+        patch: ShadowMarkerPatch,
     },
     #[serde(rename = "set_camera_2d")]
     SetCamera2d {
@@ -440,6 +444,21 @@ pub fn apply_runtime_commands(
                     }
                     despawn_tree(world, entity);
                 }
+            }
+            RuntimeCommand::SetShadowMarkers { id, patch } => {
+                let Some(entity) = js_to_world.get(&id) else {
+                    errors.push(CommandError::MissingShadowMarkerEntity(id));
+                    continue;
+                };
+                let command = SceneCommand::SetShadowMarkers {
+                    id: entity.to_u64(),
+                    patch,
+                };
+                errors.extend(
+                    apply_scene_command(world, command)
+                        .err()
+                        .map(CommandError::from),
+                );
             }
             RuntimeCommand::SetCamera2d { x, y, half_height } => {
                 let cam = world.resource_or_default::<Camera2D>();

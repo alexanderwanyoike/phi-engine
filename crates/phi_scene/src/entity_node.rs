@@ -2,7 +2,7 @@ use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
 use serde::{Deserialize, Serialize};
 
 use crate::components::{Mesh3D, PointLight, ScriptAttachment, ScriptComponents, Sprite2D};
-use crate::{Children, SpotLight};
+use crate::{Children, NotShadowCaster, NotShadowReceiver, SpotLight};
 
 /// One entity of a scene file, with its children nested in their order.
 ///
@@ -23,6 +23,10 @@ pub struct EntityNode {
     pub transform3d: Option<Transform3D>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mesh3d: Option<Mesh3D>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub not_shadow_caster: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub not_shadow_receiver: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub point_light: Option<PointLight>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -58,6 +62,8 @@ impl EntityNode {
             sprite2d: world.get_component::<Sprite2D>(entity).copied(),
             transform3d: world.get_component::<Transform3D>(entity).copied(),
             mesh3d: world.get_component::<Mesh3D>(entity).copied(),
+            not_shadow_caster: world.get_component::<NotShadowCaster>(entity).is_some(),
+            not_shadow_receiver: world.get_component::<NotShadowReceiver>(entity).is_some(),
             point_light: world.get_component::<PointLight>(entity).copied(),
             spot_light: world.get_component::<SpotLight>(entity).copied(),
             scripts: world
@@ -87,6 +93,12 @@ impl EntityNode {
         }
         if let Some(mesh) = self.mesh3d {
             world.insert_component(entity, mesh);
+        }
+        if self.not_shadow_caster {
+            world.insert_component(entity, NotShadowCaster);
+        }
+        if self.not_shadow_receiver {
+            world.insert_component(entity, NotShadowReceiver);
         }
         if let Some(light) = self.point_light {
             world.insert_component(entity, light);
