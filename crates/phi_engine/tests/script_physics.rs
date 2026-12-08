@@ -3,7 +3,7 @@ use std::path::Path;
 
 use phi_core::{App, Name, Quat, Transform3D, Vec3};
 use phi_engine::LoadedProject;
-use phi_script::ScriptSource;
+use phi_script::{ScriptRuntime, ScriptSource};
 use serde_json::{json, Value};
 
 const DT: f32 = 1.0 / 60.0;
@@ -231,4 +231,23 @@ fn invalid_physics_values_are_refused_at_the_script_call() {
         witness.z, 1.0,
         "an invalid blueprint does not enter the script scene"
     );
+}
+
+#[test]
+fn impulses_to_a_body_removed_or_made_static_in_the_same_phase_are_cancelled() {
+    let mut app = build_app_with_script(Some("ImpulseCancellationProbe"), false);
+    app.step_frames(2, DT);
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .first_error(),
+        None
+    );
+    assert_eq!(position(&app, "Crate").x, 2.0);
+    assert!(!app
+        .world
+        .query::<Name>()
+        .iter()
+        .any(|(_, name)| name.0 == "Cancelled"));
 }
