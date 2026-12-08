@@ -6,7 +6,6 @@ mod entity_node;
 mod environment;
 mod environment_patch;
 mod hierarchy;
-mod project_path;
 mod scene_document;
 mod scene_file;
 mod scene_library;
@@ -32,7 +31,7 @@ pub use hierarchy::{
     ancestors, descendants, despawn_tree, set_parent, ChildOf, Children, HierarchyError,
     KeepTransform,
 };
-pub use project_path::{ProjectPath, ProjectPathError};
+pub use phi_asset::{ProjectPath, ProjectPathError};
 pub use scene_document::{export_scene, load_scene_into_world, SceneDocument};
 pub use scene_file::{check_scene_file, SceneFileError};
 pub use scene_library::{SceneLibrary, SceneLibraryError};

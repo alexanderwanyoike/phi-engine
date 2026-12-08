@@ -3,6 +3,9 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::path::PathBuf;
 
+use phi_asset::AssetPlugin;
+#[cfg(not(target_arch = "wasm32"))]
+use phi_asset::AssetServer;
 use phi_audio::AudioPlugin;
 use phi_core::App;
 #[cfg(not(target_arch = "wasm32"))]
@@ -154,9 +157,8 @@ pub struct LoadedProject {
     /// The font files by path, in the order of `phi.toml`.
     fonts: Vec<(String, Vec<u8>)>,
     scripts: ScriptSource,
-    /// The folder that `load` read. A game from a folder keeps its `phi-names.d.ts` current.
     #[cfg(not(target_arch = "wasm32"))]
-    folder: Option<PathBuf>,
+    project_dir: Option<PathBuf>,
     #[cfg(not(target_arch = "wasm32"))]
     last_names_error: Option<String>,
 }
@@ -184,10 +186,8 @@ impl LoadedProject {
             sources.fonts,
             scripts,
         )?;
-        if phi_script::is_typescript(Path::new(&project.manifest.project.scripts_entry)) {
-            project.folder = Some(project_dir.to_path_buf());
-            project.last_names_error = last_names_error;
-        }
+        project.project_dir = Some(project_dir.to_path_buf());
+        project.last_names_error = last_names_error;
         Ok(project)
     }
 
@@ -231,7 +231,7 @@ impl LoadedProject {
             fonts,
             scripts,
             #[cfg(not(target_arch = "wasm32"))]
-            folder: None,
+            project_dir: None,
             #[cfg(not(target_arch = "wasm32"))]
             last_names_error: None,
         };
@@ -262,9 +262,18 @@ impl LoadedProject {
             .iter()
             .map(|(path, data)| (path.as_str(), data.as_slice()));
         let mut app = App::new();
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(path) = &self.project_dir {
+            let reader = phi_asset::DirReader::new(path).map_err(|source| ProjectError::Io {
+                path: path.clone(),
+                source,
+            })?;
+            app.insert_resource(AssetServer::new(reader));
+        }
         app.insert_resource(UiFonts::with_fonts(fonts)?)
             .add_plugin(InputPlugin::with_map(self.manifest.input.clone()))
             .add_plugin(UiPlugin)
+            .add_plugin(AssetPlugin)
             .add_plugin(ScenePlugin)
             .add_plugin(AudioPlugin {
                 headless: headless_audio,
@@ -276,7 +285,11 @@ impl LoadedProject {
             .insert_resource(self.manifest.render)
             .insert_resource(self.manifest.graphics);
         #[cfg(not(target_arch = "wasm32"))]
-        if let Some(folder) = &self.folder {
+        if let Some(folder) = self
+            .project_dir
+            .as_ref()
+            .filter(|_| phi_script::is_typescript(Path::new(&self.manifest.project.scripts_entry)))
+        {
             match NamesWatch::new(
                 folder,
                 &self.manifest.project.entry_scene,

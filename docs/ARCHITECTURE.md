@@ -11,7 +11,8 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | Crate | Engine crates that it uses |
 | :--- | :--- |
 | `phi_core` | None |
-| `phi_scene`, `phi_input`, `phi_audio`, `phi_net` | `phi_core` |
+| `phi_asset`, `phi_input`, `phi_audio`, `phi_net` | `phi_core` |
+| `phi_scene` | `phi_core`, `phi_asset` |
 | `phi_ui` | `phi_core`, `phi_input` |
 | `phi_render` | `phi_core`, `phi_scene`, `phi_ui` |
 | `phi_render_wgpu` | `phi_render`, `phi_core`, `phi_scene`, `phi_ui` |
@@ -54,7 +55,7 @@ Startup (runs once at boot)
 After the frame, the host draws the FrameDesc: the Full HDR scene or the Standard forward scene, bloom and then the interface. Full applies the tone map after bloom; Standard applies it in the scene pass.
 ```
 
-The systems of a stage run in the order that the plugins add them. The project loader adds the plugins in this order: input, interface, scene, audio, scripts, render. The render plugin is last, so the `FrameDesc` has the changes of all the other systems of the frame.
+The systems of a stage run in the order that the plugins add them. The project loader adds the plugins in this order: input, interface, asset store, scene, audio, scripts, render. The render plugin is last, so the `FrameDesc` has the changes of all the other systems of the frame.
 
 While `Time::paused` is `Some`, a frame runs no `FixedUpdate` and the game time (`Time::elapsed`) does not increase. If a system pauses the game during the fixed steps of a frame, the other steps of that frame do not run. The fixed update time that is left stays for the frames after the pause. Thus a pause does not change the result of the fixed updates. The other stages still run, so menus and the interface work while the game is paused. The value of `paused` gives the `PauseReason`.
 
@@ -70,6 +71,14 @@ Because `App::tick(dt)` is completely decoupled from OS windowing, the exact sam
 * **`World`**: Stores typed component maps (`TypeId -> Storage`), singleton **`Resources`** (e.g., `Time`, `InputState`, `PostProcessSettings`), and typed frame **`Events`**.
 * **`System`**: Any `FnMut(&mut World) + 'static` function registered into a `Stage`.
 * **`Plugin`**: Trait with `fn name(&self) -> &'static str` and `fn build(&self, app: &mut App)`.
+
+## Game Assets (`phi_asset`)
+
+The asset store uses the design of [Bevy AssetServer](https://docs.rs/bevy_asset/latest/bevy_asset/struct.AssetServer.html). One project path has one typed handle. Handles do not count users. The data stays in the store until the game ends.
+
+A loader registers its file extensions, requests file dependencies and sets the main asset and its labelled parts. The desktop reader reads and decodes on one worker thread. The asset plugin applies completed results in path order in `PreUpdate`. A failed reload keeps the previous data and reports the error.
+
+`MemoryReader` supplies files to headless tests. `DirReader` reads project files from `assets/`. `wait_ready` waits for a load without a game tick.
 
 ## Scene Commands (`phi_scene`)
 
