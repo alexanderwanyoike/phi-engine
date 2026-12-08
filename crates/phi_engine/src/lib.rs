@@ -3,6 +3,8 @@
 
 mod active_renderer;
 #[cfg(not(target_arch = "wasm32"))]
+mod asset_files;
+#[cfg(not(target_arch = "wasm32"))]
 mod desktop_listener;
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop_start;

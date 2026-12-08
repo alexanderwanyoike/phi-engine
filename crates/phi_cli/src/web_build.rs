@@ -63,6 +63,11 @@ pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
     for (path, bytes) in &project.fonts {
         out.write(&format!("{GAME_FOLDER}/{path}"), bytes)?;
     }
+    for path in &project.assets {
+        let source = args.project.join(path);
+        let bytes = std::fs::read(&source).map_err(WebBuildError::io(&source))?;
+        out.write(&format!("{GAME_FOLDER}/{path}"), bytes)?;
+    }
     out.write(
         &format!("{GAME_FOLDER}/fonts/OFL.txt"),
         BUNDLED_FONT_LICENSE,
