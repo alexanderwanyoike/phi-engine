@@ -18,7 +18,7 @@ fn shadow_markers_survive_a_scene_round_trip_and_default_to_false() {
     load_scene_into_world(&mut world, &document);
     let exported = serde_json::to_value(export_scene(&world)).unwrap();
 
-    assert_eq!(exported["version"], 11);
+    assert_eq!(exported["version"], 12);
     let lamp = &exported["entities"][0];
     assert_eq!(lamp["not_shadow_caster"], true);
     assert_eq!(lamp["children"][0]["not_shadow_receiver"], true);

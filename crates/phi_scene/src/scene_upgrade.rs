@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 use crate::Environment;
 
 /// The version of the scene files that this version of Phi reads and writes.
-pub(crate) const SCENE_VERSION: u32 = 11;
+pub(crate) const SCENE_VERSION: u32 = 12;
 
 /// The look of each version 1 scene: the sky and the ambient light that a scene with no values
 /// got, and the glow and the fog that the shaders added to each scene.
@@ -14,6 +14,8 @@ const VERSION_1_ENVIRONMENT: Environment = Environment {
     sky_horizon_glow: Color::rgb(0.108, 0.036, 0.162),
     sky_ambient: Color::rgb(0.16, 0.24, 0.44),
     ground_ambient: Color::rgb(0.09, 0.05, 0.14),
+    sky_light_intensity: 0.0,
+    sky_light_rotation: 0.0,
     fog_color: Color::rgba(0.06, 0.05, 0.14, 0.55),
     fog_density: 0.016,
 };
@@ -43,7 +45,7 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
         version_3_to_4(scene);
     }
     if version < u64::from(SCENE_VERSION) {
-        // Missing markers and light shadow fields use their defaults.
+        // Missing markers, light shadow and sky light fields use their defaults.
         scene.insert("version".to_owned(), Value::from(SCENE_VERSION));
     }
     Ok(())

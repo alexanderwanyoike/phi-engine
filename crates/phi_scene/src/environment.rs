@@ -16,6 +16,10 @@ pub struct Environment {
     pub sky_ambient: Color,
     /// The ambient light from below.
     pub ground_ambient: Color,
+    /// The intensity of procedural sky light. Zero keeps the legacy ambient light.
+    pub sky_light_intensity: f32,
+    /// The tilt of the sky light about the world X axis, in radians.
+    pub sky_light_rotation: f32,
     /// The colour of the fog. The alpha is the part of the colour that the fog gives to a surface
     /// at a very large distance, as in `DistanceFog` of Bevy (MIT or Apache 2.0).
     pub fog_color: Color,
@@ -34,6 +38,8 @@ impl Default for Environment {
             sky_horizon_glow: Color::BLACK,
             sky_ambient: Color::rgb(0.12, 0.17, 0.26),
             ground_ambient: Color::rgb(0.04, 0.035, 0.03),
+            sky_light_intensity: 0.0,
+            sky_light_rotation: 0.0,
             fog_color: horizon,
             fog_density: 0.0,
         }

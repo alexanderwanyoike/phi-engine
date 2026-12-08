@@ -93,7 +93,7 @@ fn a_child_spot_light_survives_a_version_4_scene_load_and_export() {
     assert_eq!(serde_json::to_value(light).unwrap(), spot);
 
     let exported = serde_json::to_value(export_scene(&world)).unwrap();
-    assert_eq!(exported["version"], 11);
+    assert_eq!(exported["version"], 12);
     assert_eq!(exported["entities"], entities);
 
     let listing = serde_json::to_value(snapshot_entities(&world)).unwrap();

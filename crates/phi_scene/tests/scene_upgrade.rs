@@ -40,7 +40,7 @@ fn a_version_1_scene_moves_its_sky_and_its_ambient_light_into_the_environment() 
     .unwrap();
 
     let (fog_color, fog_density) = version_1_fog();
-    assert_eq!(scene.version, 11);
+    assert_eq!(scene.version, 12);
     assert_eq!(
         scene.environment,
         Environment {
@@ -51,6 +51,7 @@ fn a_version_1_scene_moves_its_sky_and_its_ambient_light_into_the_environment() 
             ground_ambient: Color::rgb(0.08, 0.075, 0.07),
             fog_color,
             fog_density,
+            ..Default::default()
         }
     );
     assert_eq!(scene.camera3d.fov_y_degrees, 38.0);
@@ -72,6 +73,7 @@ fn a_scene_with_no_version_and_no_sky_gets_the_sky_of_version_1() {
             ground_ambient: Color::rgb(0.09, 0.05, 0.14),
             fog_color,
             fog_density,
+            ..Default::default()
         }
     );
 }
@@ -108,24 +110,24 @@ fn an_exported_scene_loads_again_with_the_same_environment() {
     let text = serde_json::to_string(&scene).unwrap();
     let loaded: SceneDocument = serde_json::from_str(&text).unwrap();
 
-    assert_eq!(loaded.version, 11);
+    assert_eq!(loaded.version, 12);
     assert_eq!(loaded.environment, scene.environment);
 }
 
 #[test]
 fn a_scene_from_a_later_version_of_phi_is_an_error() {
-    let error = serde_json::from_str::<SceneDocument>(r#"{ "version": 12 }"#)
+    let error = serde_json::from_str::<SceneDocument>(r#"{ "version": 13 }"#)
         .unwrap_err()
         .to_string();
 
     assert_eq!(
         error,
-        "the scene has version 12, but this version of Phi reads scenes up to version 11"
+        "the scene has version 13, but this version of Phi reads scenes up to version 12"
     );
 }
 
 #[test]
-fn each_flat_scene_version_loads_as_version_11() {
+fn each_flat_scene_version_loads_as_version_12() {
     for version in [1, 2, 3] {
         let scene: SceneDocument = serde_json::from_value(serde_json::json!({
             "version": version,
@@ -133,7 +135,7 @@ fn each_flat_scene_version_loads_as_version_11() {
         }))
         .unwrap_or_else(|error| panic!("version {version}: {error}"));
 
-        assert_eq!(scene.version, 11, "version {version}");
+        assert_eq!(scene.version, 12, "version {version}");
         assert_eq!(scene.entities[0].name.as_deref(), Some("hero"));
     }
 }
@@ -207,7 +209,7 @@ fn assert_legacy_grid_is_removed(enabled: bool) {
         upgraded["camera2d"].get("show_grid").is_none(),
         "the old camera grid field must be removed"
     );
-    assert_eq!(scene.version, 11);
+    assert_eq!(scene.version, 12);
     assert_eq!(
         upgraded["camera2d"]["position"],
         serde_json::json!([2.0, 3.0])

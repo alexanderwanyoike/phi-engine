@@ -46,6 +46,8 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
         ground_ambient: Color::rgb(0.05, 0.04, 0.03),
         fog_color: Color::rgba(0.4, 0.5, 0.6, 0.7),
         fog_density: 0.03,
+        sky_light_intensity: 1.5,
+        sky_light_rotation: 0.2,
     };
     let post = PostProcessSettings {
         exposure: 1.4,
