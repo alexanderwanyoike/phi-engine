@@ -2,7 +2,12 @@ import { Assets } from 'phi-engine/assets';
 import type { AssetsService } from 'phi-engine/assets';
 
 const service: AssetsService = Assets;
-service.preload(['assets/models/hero.glb', 'assets/images/hero.png', 'assets/sounds/step.wav', 'prefabs/room.pfb']);
+service.preload([
+  'assets/models/hero.glb',
+  'assets/images/hero.png',
+  'assets/sounds/step.wav',
+  'prefabs/room.pfb',
+]);
 export const ready: boolean = service.isReady('prefabs/room.pfb');
 
 // @ts-expect-error Scenes are not asset or prefab paths.
