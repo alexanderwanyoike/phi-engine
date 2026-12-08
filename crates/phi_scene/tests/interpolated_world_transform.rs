@@ -2,7 +2,7 @@ use glam::Affine3A;
 use phi_core::{Entity, Transform3D, World};
 use phi_scene::{
     propagate_transforms, render_world_transform_3d, set_parent, world_transform_3d, Body,
-    BodyKind, GlobalTransform3D, InterpolatedPose3D, KeepTransform,
+    BodyKind, GlobalTransform3D, InterpolatedPose3D, KeepTransform, PhysicsInterpolationEnabled,
 };
 
 fn spawn_with(world: &mut World, local: Transform3D) -> Entity {
@@ -54,6 +54,24 @@ fn a_nested_interpolated_body_moves_its_mesh_child_with_its_local_history() {
         world_transform_3d(&world, mesh).unwrap().0.translation.x,
         20.0
     );
+
+    world.insert_resource(PhysicsInterpolationEnabled(false));
+    propagate_transforms(&mut world);
+    assert_eq!(global_3d(&world, mesh).translation.x, 20.0);
+    assert_eq!(
+        render_world_transform_3d(&world, mesh)
+            .unwrap()
+            .0
+            .translation
+            .x,
+        20.0
+    );
+
+    world.insert_resource(PhysicsInterpolationEnabled(true));
+    world.get_component_mut::<Body>(body).unwrap().kind = BodyKind::Static;
+    propagate_transforms(&mut world);
+    assert_eq!(global_3d(&world, mesh).translation.x, 20.0);
+    world.get_component_mut::<Body>(body).unwrap().kind = BodyKind::Dynamic;
 
     let new_parent = spawn_with(&mut world, Transform3D::from_xyz(50.0, 0.0, 0.0));
     attach(&mut world, body, new_parent);
