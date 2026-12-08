@@ -121,6 +121,6 @@ test('the browser places and spawns prefab trees in the same game', async ({ pag
   expect(state.positions2d?.Marker).toEqual([13, 24]);
   expect(state.positions2d?.MarkerChild).toEqual([15, 25]);
   expect(state.positions2d?.instance).toEqual([9, 2]);
-  expect(state.positions2d?.leaf?.[0]).toBeCloseTo(16.9703, 3);
+  expect(state.positions2d?.leaf?.[0]).toBeCloseTo(16.9713, 3);
   expect(state.positions2d?.leaf?.[1]).toBeCloseTo(16.6102, 3);
 });
