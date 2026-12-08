@@ -1,3 +1,4 @@
+use glam::Mat3;
 use phi_core::{normalized_rotation, Entity, Quat, Transform2D, Transform3D, Vec2, Vec3, World};
 use phi_scene::{GlobalTransform2D, GlobalTransform3D};
 use serde::{Deserialize, Serialize};
@@ -91,21 +92,31 @@ fn read_world_2d(global: &GlobalTransform2D) -> Option<WireTransform2D> {
     let x = affine.matrix2.x_axis;
     let y = affine.matrix2.y_axis;
     let scale = Vec2::new(x.length(), y.length());
+    let determinant = affine.matrix2.determinant();
+    let (scale, rotation, position) = if determinant.is_finite()
+        && determinant != 0.0
+        && scale.is_finite()
+        && scale.cmpgt(Vec2::ZERO).all()
+    {
+        affine.to_scale_angle_translation()
+    } else {
+        let (right, width) = unit_axis_2d(x);
+        let (up, height) = unit_axis_2d(y);
+        let width = if right.perp_dot(up) < 0.0 {
+            -width
+        } else {
+            width
+        };
+        let rotation = if up != Vec2::ZERO {
+            Vec2::new(up.y, -up.x).to_angle()
+        } else {
+            right.to_angle()
+        };
+        (Vec2::new(width, height), rotation, affine.translation)
+    };
     if !scale.is_finite() {
         return None;
     }
-    let determinant = affine.matrix2.determinant();
-    let (scale, rotation, position) =
-        if determinant.is_finite() && determinant != 0.0 && scale.cmpgt(Vec2::ZERO).all() {
-            affine.to_scale_angle_translation()
-        } else {
-            let rotation = if y != Vec2::ZERO {
-                Vec2::new(y.y, -y.x).to_angle()
-            } else {
-                x.to_angle()
-            };
-            (scale, rotation, affine.translation)
-        };
     Some(WireTransform2D::from(&Transform2D {
         position,
         rotation,
@@ -125,17 +136,37 @@ fn read_world_3d(global: &GlobalTransform3D) -> Option<WireTransform3D> {
         basis.y_axis.length(),
         basis.z_axis.length(),
     );
+    let determinant = basis.determinant();
+    let (scale, rotation, position) = if determinant.is_finite()
+        && determinant != 0.0
+        && scale.is_finite()
+        && scale.cmpgt(Vec3::ZERO).all()
+    {
+        affine.to_scale_rotation_translation()
+    } else {
+        let (mut right, mut width) = unit_axis_3d(basis.x_axis.into());
+        let (up, height) = unit_axis_3d(basis.y_axis.into());
+        let (forward, depth) = unit_axis_3d(basis.z_axis.into());
+        let orientation = right.dot(up.cross(forward));
+        if orientation < 0.0 {
+            right = -right;
+            width = -width;
+        }
+        // A singular basis has no unique rotation.
+        let rotation = if orientation == 0.0 {
+            Quat::IDENTITY
+        } else {
+            Quat::from_mat3(&Mat3::from_cols(right, up, forward))
+        };
+        (
+            Vec3::new(width, height, depth),
+            rotation,
+            affine.translation.into(),
+        )
+    };
     if !scale.is_finite() {
         return None;
     }
-    let determinant = basis.determinant();
-    let (scale, rotation, position) =
-        if determinant.is_finite() && determinant != 0.0 && scale.cmpgt(Vec3::ZERO).all() {
-            affine.to_scale_rotation_translation()
-        } else {
-            // A singular basis has no unique rotation.
-            (scale, Quat::IDENTITY, affine.translation.into())
-        };
     let rotation = if rotation.is_normalized() {
         rotation
     } else {
@@ -146,6 +177,27 @@ fn read_world_3d(global: &GlobalTransform3D) -> Option<WireTransform3D> {
         rotation,
         scale,
     }))
+}
+
+fn unit_axis_2d(axis: Vec2) -> (Vec2, f32) {
+    let largest = axis.abs().max_element();
+    if largest == 0.0 {
+        return (Vec2::ZERO, 0.0);
+    }
+    // Scale before squaring to keep small and large finite axes in range.
+    let axis = axis / Vec2::splat(largest);
+    let length = axis.length();
+    (axis / length, largest * length)
+}
+
+fn unit_axis_3d(axis: Vec3) -> (Vec3, f32) {
+    let largest = axis.abs().max_element();
+    if largest == 0.0 {
+        return (Vec3::ZERO, 0.0);
+    }
+    let axis = axis / Vec3::splat(largest);
+    let length = axis.length();
+    (axis / length, largest * length)
 }
 
 #[cfg(test)]
