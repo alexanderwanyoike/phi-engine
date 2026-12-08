@@ -149,3 +149,75 @@ fn reload_keeps_the_handle_and_old_data_if_it_fails() {
         Some(LoadState::Failed(_))
     ));
 }
+
+#[test]
+fn label_ids_are_assigned_in_path_order_within_a_poll() {
+    let (mut server, reader) = server();
+    let a = "assets/images/a.png";
+    let z = "assets/images/z.png";
+    reader.insert(a, vec![1]).unwrap();
+    reader.insert(z, vec![2]).unwrap();
+    server.load::<Vec<u8>>(z).unwrap();
+    server.load::<Vec<u8>>(a).unwrap();
+    server.poll();
+    let a_size = server.load::<usize>(&format!("{a}#Size")).unwrap();
+    let z_size = server.load::<usize>(&format!("{z}#Size")).unwrap();
+    assert!(a_size < z_size);
+}
+
+#[test]
+fn reports_the_available_labels() {
+    let (mut server, reader) = server();
+    reader.insert(IMAGE, vec![1]).unwrap();
+    let missing = AssetPath::new(&format!("{IMAGE}#Other")).unwrap();
+    server.load::<usize>(&missing.to_string()).unwrap();
+    server.poll();
+    let Some(LoadState::Failed(AssetError::UnknownLabel { known, .. })) = server.state(&missing)
+    else {
+        panic!("unknown label did not fail");
+    };
+    assert_eq!(known, "Size");
+}
+
+#[test]
+fn preupdate_polls_before_scene_systems() {
+    use phi_asset::AssetPlugin;
+    use phi_core::{App, Stage};
+    let (mut server, reader) = server();
+    reader.insert(IMAGE, vec![3]).unwrap();
+    let handle = server.load::<Vec<u8>>(IMAGE).unwrap();
+    let mut app = App::new();
+    app.insert_resource(server)
+        .add_plugin(AssetPlugin)
+        .add_system(Stage::PreUpdate, move |world| {
+            let server = world.get_resource::<AssetServer>().unwrap();
+            assert_eq!(
+                server.assets::<Vec<u8>>().get(handle).unwrap().as_slice(),
+                &[3]
+            );
+        });
+    app.tick(0.0);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn directory_reader_loads_a_real_file_without_a_game_tick() {
+    use phi_asset::DirReader;
+    use std::time::Duration;
+    let root = std::env::temp_dir().join(format!("phi-asset-test-{}", std::process::id()));
+    let path = root.join(IMAGE);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, [7, 9]).unwrap();
+    let reader = DirReader::new(&root).unwrap();
+    let mut server = AssetServer::new(reader);
+    server.add_loader(ImageLoader);
+    let handle = server.load::<Vec<u8>>(IMAGE).unwrap();
+    server
+        .wait_ready(&[AssetPath::new(IMAGE).unwrap()], Duration::from_secs(5))
+        .unwrap();
+    assert_eq!(
+        server.assets::<Vec<u8>>().get(handle).unwrap().as_slice(),
+        &[7, 9]
+    );
+    std::fs::remove_dir_all(root).unwrap();
+}
