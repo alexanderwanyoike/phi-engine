@@ -1,6 +1,6 @@
 import type { ColliderLayerOptions } from '../physics/ColliderLayerOptions';
 
-function validateNames(value: unknown, field: string, allowed: readonly string[]): void {
+export function validateNames(value: unknown, field: string, allowed: readonly string[]): void {
   if (value === undefined) return;
   const example = JSON.stringify(allowed[0]);
   if (!Array.isArray(value)) {

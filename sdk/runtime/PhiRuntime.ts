@@ -40,6 +40,7 @@ import { Settings } from '../ui/Settings';
 import type { ViewportWire } from './ViewportWire';
 import type { UiEventWire } from './UiEventWire';
 import { validateCollisionLayers } from './validateCollisionLayers';
+import { validateRayOptions } from './validateRayOptions';
 
 interface WireEntity extends WirePhysicsData {
   id: number;
@@ -323,7 +324,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     maxDistance: number,
     options: RayOptions,
   ): RayHit | null {
-    validateCollisionLayers(options, 'Physics.intersectRay options', this.collisionLayers);
+    validateRayOptions(options, this.collisionLayers);
     return intersectRay(
       from,
       direction,
