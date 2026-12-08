@@ -231,6 +231,8 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   /** The components whose onStart() has run. It is weak, so removed components do not stay. */
   private readonly startedComponents = new WeakSet<Component>();
 
+  private inFixedUpdate = false;
+
   constructor() {
     Audio.attach(this);
     Camera.attach(this);
@@ -349,6 +351,9 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     safeMargin: number,
     floorMaxAngle: number,
   ): CharacterMovement {
+    if (!this.inFixedUpdate) {
+      throw new Error('CharacterBody3D.moveAndSlide works only in onFixedUpdate.');
+    }
     return moveCharacter(
       entity,
       velocity,
@@ -698,7 +703,12 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       for (const comp of ent.components) {
         if (!ent.isAlive) break;
         if (payload.phase === 'fixed_update') {
-          comp.onFixedUpdate?.(payload.fixed_dt);
+          this.inFixedUpdate = true;
+          try {
+            comp.onFixedUpdate?.(payload.fixed_dt);
+          } finally {
+            this.inFixedUpdate = false;
+          }
         } else if (!Game.paused || (comp.constructor as typeof Component).runsWhenPaused) {
           comp.onUpdate?.(payload.dt);
         }
