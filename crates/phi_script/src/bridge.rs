@@ -70,6 +70,9 @@ pub struct WirePointLight {
     pub color: [f32; 4],
     pub intensity: f32,
     pub radius: f32,
+    pub shadows: bool,
+    pub shadow_depth_bias: f32,
+    pub shadow_normal_bias: f32,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -325,6 +328,9 @@ pub fn serialize_world_entities<'a>(
                 color: p.color.to_array(),
                 intensity: p.intensity,
                 radius: p.radius,
+                shadows: p.shadows,
+                shadow_depth_bias: p.shadow_depth_bias,
+                shadow_normal_bias: p.shadow_normal_bias,
             });
         let scripts = world
             .get_component::<ScriptComponents>(entity)
@@ -612,7 +618,9 @@ fn apply_entity_components(
                 color: Color::rgba(p.color[0], p.color[1], p.color[2], p.color[3]),
                 intensity: p.intensity,
                 radius: p.radius,
-                ..PointLight::new(Color::WHITE, p.intensity, p.radius)
+                shadows: p.shadows,
+                shadow_depth_bias: p.shadow_depth_bias,
+                shadow_normal_bias: p.shadow_normal_bias,
             },
         );
     }

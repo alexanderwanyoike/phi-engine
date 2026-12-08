@@ -32,6 +32,9 @@ export interface EntityBlueprint<C extends readonly Component[] = Component[]> {
     color: Color;
     intensity: number;
     radius: number;
+    shadows?: boolean;
+    shadowDepthBias?: number;
+    shadowNormalBias?: number;
   };
   spotLight?: SpotLightOptions;
   components?: { [K in keyof C]: ComponentSpec<C[K]> };
