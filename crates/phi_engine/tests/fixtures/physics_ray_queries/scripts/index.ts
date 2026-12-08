@@ -1,6 +1,6 @@
 import { Vector3 } from 'phi-engine/math';
 import { Physics } from 'phi-engine/physics';
-import { Component, registerComponents } from 'phi-engine/scene';
+import { Component, registerComponents, Scene } from 'phi-engine/scene';
 
 class RayProbe extends Component {
   private spawned = false;
@@ -64,6 +64,9 @@ class RayValidationProbe extends Component {
       () => Physics.intersectRay(Vector3.Zero, Vector3.Zero, 10),
       () => Physics.intersectRay(Vector3.Zero, direction, -1),
       () => Physics.intersectRay(Vector3.Zero, direction, 10, { mask: ['ghost'] }),
+      () => Physics.intersectRay(Vector3.Zero, direction, 10, { mask: null }),
+      () => Physics.intersectRay(Vector3.Zero, direction, 10, { exclude: [null] }),
+      () => Physics.intersectRay(Vector3.Zero, direction, 10, { includeSensors: 'yes' }),
     ];
     let rejected = 0;
     for (const check of checks) {
@@ -95,4 +98,34 @@ class RayRemovalProbe extends Component {
   }
 }
 
-registerComponents({ RayProbe, RayValidationProbe, RayRemovalProbe });
+class RayEndSceneProbe extends Component {
+  override onUpdate(): void {
+    Scene.change('scenes/main.scn');
+  }
+
+  override onDestroy(): void {
+    const hit = Physics.intersectRay(new Vector3(0, 0, 3), new Vector3(1, 0, 0), 10);
+    if (hit?.entity.name !== 'Scene wall') throw new Error('End scene ray must hit the new wall.');
+  }
+}
+
+class RayFailedDespawnProbe extends Component {
+  private failed = false;
+
+  override onFixedUpdate(): void {
+    if (!this.failed) {
+      this.failed = true;
+      this.scene.findByName('Prop')?.destroy();
+      throw new Error('Expected failed phase.');
+    }
+  }
+
+  override onUpdate(): void {
+    const hit = Physics.intersectRay(Vector3.Zero, new Vector3(1, 0, 0), 10);
+    const witness = this.scene.findByName('Update hit');
+    if (witness && hit?.entity.name === 'Prop') witness.transform3d.x = hit.distance;
+    if (witness && hit?.entity.name === 'Wall') witness.transform3d.y = hit.distance;
+  }
+}
+
+registerComponents({ RayProbe, RayValidationProbe, RayRemovalProbe, RayEndSceneProbe, RayFailedDespawnProbe });
