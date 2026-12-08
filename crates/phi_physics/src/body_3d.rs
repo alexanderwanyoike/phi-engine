@@ -17,7 +17,7 @@ pub(crate) enum KinematicSync {
 
 pub(crate) struct BodyInput<'a> {
     pub settings: Body,
-    pub transform: Transform3D,
+    pub world_transform: Transform3D,
     local: Transform3D,
     parent: Option<ParentSpace3D>,
     pub collider: Option<&'a Collider3D>,
@@ -47,9 +47,9 @@ impl<'a> BodyInput<'a> {
             settings.kind = BodyKind::Kinematic;
         }
         let parent = ParentSpace3D::read(world, entity)?;
-        let transform = parent.map_or(local, |parent| parent.to_world(local));
+        let world_transform = parent.map_or(local, |parent| parent.to_world(local));
         Ok(Some(Self {
-            transform,
+            world_transform,
             local,
             parent,
             settings,
@@ -70,7 +70,7 @@ pub(crate) struct Body3D {
     pub handle: RigidBodyHandle,
     pub is_character: bool,
     settings: Body,
-    transform: Transform3D,
+    world_transform: Transform3D,
     local: Transform3D,
     parent: Option<ParentSpace3D>,
     character_target: Option<CharacterTarget>,
@@ -93,7 +93,7 @@ impl Body3D {
         layers: &CollisionLayerNames,
     ) -> Self {
         let mut rigid_body = RigidBodyBuilder::new(body_type(input.settings.kind))
-            .pose(rapier_math::pose(input.transform))
+            .pose(rapier_math::pose(input.world_transform))
             .build();
         configure_body(&mut rigid_body, input);
         let handle = rapier.insert_body(rigid_body);
@@ -101,7 +101,7 @@ impl Body3D {
             entity,
             handle,
             is_character: input.is_character,
-            transform: input.transform,
+            world_transform: input.world_transform,
             local: input.local,
             parent: input.parent,
             character_target: None,
@@ -131,7 +131,7 @@ impl Body3D {
         let same_role = !changed_kind && self.is_character == input.is_character;
         let local_position_changed = self.local.position != input.local.position;
         let local_rotation_changed = self.local.rotation != input.local.rotation;
-        let mut target = input.transform;
+        let mut target = input.world_transform;
         let character_target = self.character_target.take();
         if same_role
             && same_parent
@@ -144,7 +144,7 @@ impl Body3D {
                     if local_position_changed {
                         target.position
                     } else {
-                        self.transform.position
+                        self.world_transform.position
                     },
                     |goal| goal.world_position,
                 );
@@ -154,14 +154,14 @@ impl Body3D {
                     if local_rotation_changed {
                         target.rotation
                     } else {
-                        self.transform.rotation
+                        self.world_transform.rotation
                     },
                     |goal| goal.world_rotation,
                 );
         }
         if changed_kind
-            || self.transform.position != target.position
-            || self.transform.rotation != target.rotation
+            || self.world_transform.position != target.position
+            || self.world_transform.rotation != target.rotation
         {
             let pose = rapier_math::pose(target);
             if !changed_kind
@@ -175,7 +175,7 @@ impl Body3D {
                 rigid_body.set_angvel(Vector::ZERO, true);
             }
         }
-        self.transform = target;
+        self.world_transform = target;
         self.local = input.local;
         self.parent = input.parent;
         self.is_character = input.is_character;
@@ -184,7 +184,9 @@ impl Body3D {
             .collider
             .as_ref()
             .map(|current| (&current.data, current.scale))
-            != input.collider.map(|data| (data, input.transform.scale))
+            != input
+                .collider
+                .map(|data| (data, input.world_transform.scale))
         {
             if let Some(old) = self.collider.take() {
                 rapier.remove_collider(old.handle);
@@ -203,8 +205,8 @@ impl Body3D {
         let known = self.character_target.unwrap_or(CharacterTarget {
             local_position: self.local.position,
             local_rotation: self.local.rotation,
-            world_position: self.transform.position,
-            world_rotation: self.transform.rotation,
+            world_position: self.world_transform.position,
+            world_rotation: self.world_transform.rotation,
         });
         let world_position = if position == known.local_position {
             known.world_position
@@ -244,7 +246,7 @@ impl Body3D {
             return None;
         }
         let body = &rapier.bodies[self.handle];
-        rapier_math::write_pose(&mut self.transform, body.position());
+        rapier_math::write_pose(&mut self.world_transform, body.position());
         let parent = match ParentSpace3D::read(world, self.entity) {
             Ok(parent) => parent,
             Err(parent) => {
@@ -253,11 +255,11 @@ impl Body3D {
             }
         };
         let mut local = self.local;
-        local.position = parent.map_or(self.transform.position, |parent| {
-            parent.local_position(self.transform.position)
+        local.position = parent.map_or(self.world_transform.position, |parent| {
+            parent.local_position(self.world_transform.position)
         });
-        local.rotation = parent.map_or(self.transform.rotation, |parent| {
-            parent.local_rotation(self.transform.rotation)
+        local.rotation = parent.map_or(self.world_transform.rotation, |parent| {
+            parent.local_rotation(self.world_transform.rotation)
         });
         self.local = local;
         self.parent = parent;
@@ -299,7 +301,7 @@ fn insert_collider(
     layers: &CollisionLayerNames,
 ) -> Option<BoundCollider> {
     input.collider.map(|data| {
-        let scale = input.transform.scale;
+        let scale = input.world_transform.scale;
         BoundCollider {
             handle: rapier.insert_collider(collider(entity, data, scale, layers), Some(parent)),
             data: data.clone(),
