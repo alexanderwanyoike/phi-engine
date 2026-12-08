@@ -491,10 +491,16 @@ The same fields are optional in the point light of a scene spawn. Full and Stand
 ### Procedural sky light
 
 ```ts
+import { Component, registerComponents } from 'phi-engine/scene';
 import { Environment } from 'phi-engine/render';
 
-Environment.set({ skyLightIntensity: 0.8, skyLightRotation: Math.PI / 6 });
-Environment.set({ skyLightIntensity: 0.0 });
+class Daylight extends Component {
+  override onStart(): void {
+    Environment.set({ skyLightIntensity: 0.8, skyLightRotation: Math.PI / 6 });
+  }
+}
+
+registerComponents({ Daylight });
 ```
 
 A missing field keeps its value. Both values must be finite numbers that fit a Rust `f32`. The intensity controls the sky light contribution on Full and Standard; zero disables it. Rotation tilts the procedural gradient about world X in radians. Basic keeps the ambient light.
