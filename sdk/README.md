@@ -23,6 +23,8 @@ Import each name from its module. The package root `phi-engine` exports nothing.
 
 Use the version of the package that is the same as the version of `phi`. The package and `phi` must use the same script protocol. If the protocols are different, `phi` stops the scripts. The error tells you to run `yarn add phi-engine@<phi version>` or to update `phi`, and then to start the game again.
 
+Use `this.get(CharacterBody3D)` to set the character velocity and call `moveAndSlide()` in a fixed step. Read the floor, wall and ceiling results immediately.
+
 Use `Physics.intersectRay(from, direction, maxDistance, { exclude: [entity] })` for a 3D ray. It gives a typed `RayHit` or `null`. The optional `RayOptions` also select layer names and sensors.
 
 ## Install

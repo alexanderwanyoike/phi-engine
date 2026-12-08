@@ -543,6 +543,33 @@ Use `body`, `collider2d`, `collider3d` and `characterBody` in an entity blueprin
 
 Physics sends changed dynamic 3D poses and velocities before each script phase. In `onFixedUpdate()`, the transform has the result of the last fixed step. In `onUpdate()`, it has the latest result. `Body.linearVelocity` and `Body.angularVelocity` give copies of the latest 3D velocities. The runtime accepts the pose as shared data, so a colour change does not move a body. This also applies to the initial quaternion of a new entity. If Rust rejects a physics spawn, its next step tells the runtime to remove the script copy.
 
+
+### Character movement
+
+Use a 3D character body with a collider and no separate body. Set its `velocity` and call `moveAndSlide()` in `onFixedUpdate()`. The script adds gravity.
+
+```typescript
+import { CharacterBody3D } from "phi-engine/physics";
+import { Component } from "phi-engine/scene";
+
+export class Player extends Component {
+  override onFixedUpdate(dt: number): void {
+    const body = this.get(CharacterBody3D);
+    if (!body) return;
+    if (!body.isOnFloor()) body.velocity.y -= 9.81 * dt;
+    body.velocity.z = -3;
+    body.moveAndSlide();
+  }
+}
+```
+
+The call moves the current script position, including a teleport earlier in the step. It removes the part of the velocity into a surface. The entity position and velocity change before the call returns.
+
+`isOnFloor()`, `isOnWall()` and `isOnCeiling()` give the result of the last call. `getFloorNormal()` and `getWallNormal()` give the surface normals, or a zero vector. Use `getSlideCollisionCount()` and `getSlideCollision(index)` to read the hits. Each hit has the entity, point and normal. A bad index gives `null`.
+
+A new character joins physics at the next sync. Calls in a frame update or before the character joins physics give a script error.
+
+
 ### Ray Queries
 
 `Physics.intersectRay(from, direction, maxDistance, options)` gives the first 3D hit or `null`. The hit has the entity, point, surface normal and distance. The direction does not need a length of one.

@@ -104,6 +104,9 @@ Before a script phase, the session syncs the physics world with the scene. It ta
 
 The typed `PhysicsWorld3D::intersect_ray` method uses Rapier's query pipeline. The query BVH uses current collider bounds and does not change the simulation's collision pairs. The first query in a phase builds this BVH from the collider handles. The next queries in that phase use the same BVH. The script bridge maps its entity IDs to world IDs and back.
 
+The same call slot runs Rapier's kinematic character controller during a fixed script phase. The request gives the current script position, rotation and velocity. The controller casts the collider without changing the snapshot. It returns the new pose, velocity and typed slide collisions. The runtime applies the result to its entity before the script continues. The normal entity sync sends the position to the world.
+
+
 A direct change to a body transform sets its pose and clears its velocity.
 A scene load clears the body poses and pending impulses and changes the scene revision. Physics starts a new Rapier world when the revision changes.
 

@@ -68,6 +68,26 @@ Use `entity.get(Mesh3D)` or `this.get(Mesh3D)` in a script component to get the 
 
 Use `this.get(Body)` and `this.get(Collider3D)` to read physics data in a component. Read the latest body pose with `this.transform3d`. `Physics.applyImpulse(entity, impulse)` applies an impulse to a dynamic 3D body on the next fixed step. See the [physics reference](./reference/physics/).
 
+For a player with a character body and a collider, call `moveAndSlide()` during the fixed step.
+
+```typescript
+import { CharacterBody3D } from 'phi-engine/physics';
+import { Component } from 'phi-engine/scene';
+
+class Player extends Component {
+  override onFixedUpdate(dt: number): void {
+    const body = this.get(CharacterBody3D);
+    if (!body) return;
+    if (!body.isOnFloor()) body.velocity.y -= 9.81 * dt;
+    body.velocity.z = -3;
+    body.moveAndSlide();
+  }
+}
+```
+
+The call updates the position and velocity. The floor, wall, ceiling and slide collision results are available on the next line.
+
+
 Use `Physics.intersectRay()` to find the first 3D collider along a ray.
 
 ```typescript
