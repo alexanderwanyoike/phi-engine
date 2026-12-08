@@ -239,8 +239,12 @@ fn a_script_layer_edit_reports_the_invalid_name_before_sending_the_collider() {
 #[test]
 fn a_placed_prefab_keeps_its_body_and_sensor_and_sends_trigger_events() {
     let mut document = scene("static", &[("Player", "player")]);
-    let root = document["entities"][0].take();
-    document["entities"][0] = json!({"prefab":"prefabs/sensor.pfb"});
+    let mut root = document["entities"][0].take();
+    root["collider3d"]["sensor"] = json!(false);
+    document["entities"][0] = json!({
+        "prefab":"prefabs/sensor.pfb",
+        "props":{"Collider3D":{"sensor":true}}
+    });
     document["version"] = json!(8);
     let mut app = build_app_with_prefabs(
         document,
@@ -296,6 +300,35 @@ fn a_project_refuses_an_unused_prefab_with_an_unknown_collision_layer() {
     assert!(
         error.contains("prefabs/sensor.pfb")
             && error.contains("root.collider3d.layers[0]")
+            && error.contains("unknown"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_project_refuses_unknown_layers_in_prefab_placement_overrides() {
+    let error = LoadedProject::from_sources(
+        "[project]\nname='Trigger events'\n[physics]\nlayers=['sensor','player']\n",
+        BTreeMap::from([(
+            "scenes/main.scn".to_owned(),
+            json!({"version":8,"entities":[{
+                "prefab":"prefabs/sensor.pfb",
+                "props":{"Collider3D":{"mask":["unknown"]}}
+            }]})
+            .to_string(),
+        )]),
+        BTreeMap::from([(
+            "prefabs/sensor.pfb".to_owned(),
+            json!({"version":5,"root":{"collider3d":{"sensor":true}}}).to_string(),
+        )]),
+        BTreeMap::new(),
+        ScriptSource::Watched(Path::new("scripts/index.ts").to_path_buf()),
+    )
+    .expect_err("prefab override layer names must exist in the project")
+    .to_string();
+    assert!(
+        error.contains("prefabs/sensor.pfb")
+            && error.contains("root.collider3d.mask[0]")
             && error.contains("unknown"),
         "{error}"
     );
