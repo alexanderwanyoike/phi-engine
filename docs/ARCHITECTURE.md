@@ -196,7 +196,7 @@ On the web, winit prevents the default action of all keys on the canvas, and tha
 start(canvas: HTMLCanvasElement, files: GameFiles, callbacks: GameCallbacks): Promise<GameHandle>
 ```
 
-* `GameFiles` has `manifest` (the text of `phi.toml`) `scenes` (the text of each scene by project path), and `prefabs` (the text of each prefab by project path). It has no font files yet.
+* `GameFiles` has `manifest` (the text of `phi.toml`), `scenes` (the text of each scene by project path), and `prefabs` (the text of each prefab by project path). It has no font files yet.
 * The page must load the script bundle of the game with a `<script>` tag before `start`. The bundle is CommonJS, so the page first loads the shim that sets `module` and `exports`.
 * The promise gives a `GameHandle` with `stop()` and `capturedKeys()` when the renderer submits its first frame. `capturedKeys()` gives the `KeyboardEvent.code` of each key in the input map, but never Tab.
 * The promise rejects with an `Error` that has a `kind`: `missing-file` (with the path), `no-graphics`, `script` or `engine`. After the start, `callbacks.onError` gets each error that stops the game. A Rust panic goes to the console and has the `engine` kind. Before the start, it rejects the promise. After the start, it goes to `onError`.
