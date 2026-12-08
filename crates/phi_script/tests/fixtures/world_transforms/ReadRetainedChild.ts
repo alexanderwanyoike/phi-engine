@@ -10,7 +10,7 @@ export class ReadRetainedChild extends Component {
   override onUpdate(): void {
     this.updates += 1;
     const child = this.scene.findByName('child');
-    if (this.updates === 3 && child?.parent?.name === 'script parent') {
+    if (this.updates === 3 && child?.parent === null && !this.scene.findByName('script parent')) {
       child.transform2d.x = 19;
       this.transform2d.z = child.worldTransform2d.position.x;
     }
