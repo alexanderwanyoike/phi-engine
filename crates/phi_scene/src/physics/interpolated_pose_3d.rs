@@ -38,16 +38,24 @@ impl InterpolatedPose3D {
 
     pub fn transform(self, fraction: f32, scale: Vec3) -> Transform3D {
         Transform3D {
-            position: if self.previous_position == self.current_position {
-                self.current_position
-            } else {
-                self.previous_position.lerp(self.current_position, fraction)
-            },
+            position: Vec3::new(
+                blend(self.previous_position.x, self.current_position.x, fraction),
+                blend(self.previous_position.y, self.current_position.y, fraction),
+                blend(self.previous_position.z, self.current_position.z, fraction),
+            ),
             rotation: self
                 .previous_rotation
                 .slerp(self.current_rotation, fraction),
             scale,
         }
+    }
+}
+
+fn blend(previous: f32, current: f32, fraction: f32) -> f32 {
+    if previous == current {
+        current
+    } else {
+        previous * (1.0 - fraction) + current * fraction
     }
 }
 

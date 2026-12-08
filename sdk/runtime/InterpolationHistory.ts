@@ -7,9 +7,12 @@ export interface WireInterpolatedPose3D {
 }
 
 function interpolate(previous: number, current: number, fraction: number): number {
-  if (previous === current) return current;
-  const remainder = Math.fround(1 - fraction);
-  return Math.fround(Math.fround(previous * remainder) + Math.fround(current * fraction));
+  const a = Math.fround(previous);
+  const b = Math.fround(current);
+  if (a === b) return b;
+  const step = Math.fround(fraction);
+  const remainder = Math.fround(1 - step);
+  return Math.fround(Math.fround(a * remainder) + Math.fround(b * step));
 }
 
 export class InterpolationHistory {
