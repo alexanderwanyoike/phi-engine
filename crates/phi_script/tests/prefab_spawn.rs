@@ -187,3 +187,18 @@ fn two_instances_have_separate_script_component_props() {
     );
     assert_eq!(app.world.query::<PrefabInstance>().len(), 2);
 }
+
+#[test]
+fn a_transform_option_can_be_a_transform_instance_with_a_rotation() {
+    let (mut app, actor) = start(fixture("prefab_spawn"), "OverrideRotation");
+    app.tick(0.0);
+    assert_eq!(runtime(&app).first_error(), None);
+    assert_eq!(
+        app.world.get_component::<Transform2D>(actor).unwrap().z,
+        1.0
+    );
+    let root = named(&app, "room");
+    let transform = app.world.get_component::<Transform3D>(root).unwrap();
+    assert_eq!(transform.position.x, 11.0);
+    assert!((transform.rotation.y - std::f32::consts::FRAC_1_SQRT_2).abs() < 0.00001);
+}
