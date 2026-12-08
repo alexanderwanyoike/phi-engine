@@ -104,7 +104,7 @@ Each moving root 3D body has an `InterpolatedPose3D` component with its last two
 
 `Time::fixed_fraction()` is the ratio of the remaining frame time to the fixed step time. The extract uses this fraction to blend the two poses. The script session sends the previous and current positions with the fraction. Thus the scripts can read the same render position without a physics transform change. A teleport resets both poses.
 
-A direct change to a body transform sets its pose and clears its velocity.
+A direct edit to a body sets its pose and clears its velocity. A script that moves a kinematic body in the fixed step sets its next Rapier pose. Rapier gives that body a velocity for the step.
 A scene load clears the body poses and pending impulses and changes the scene revision. Physics starts a new Rapier world when the revision changes.
 
 ```toml
