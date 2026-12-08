@@ -16,11 +16,14 @@ pub(crate) fn set_collider<T: Clone + 'static>(
     let mut node = EntityNode::from_entity(world, entity);
     patch_node(&mut node, collider.clone());
     let nodes = std::slice::from_ref(&node);
-    validate_physics_fields(nodes)?;
-    world.get_resource::<CollisionLayerNames>().map_or_else(
-        || validate_collision_layers(nodes, &CollisionLayerNames::default()),
-        |layers| validate_collision_layers(nodes, layers),
-    )?;
+    validate_physics_fields(nodes).map_err(|error| error.at_entity(id))?;
+    world
+        .get_resource::<CollisionLayerNames>()
+        .map_or_else(
+            || validate_collision_layers(nodes, &CollisionLayerNames::default()),
+            |layers| validate_collision_layers(nodes, layers),
+        )
+        .map_err(|error| error.at_entity(id))?;
     if let Some(collider) = collider {
         world.insert_component(entity, collider);
     } else {

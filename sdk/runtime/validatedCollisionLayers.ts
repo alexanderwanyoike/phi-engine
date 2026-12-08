@@ -26,7 +26,9 @@ export function validatedCollisionLayers(
   if (options === undefined) return undefined;
   const input: unknown = options;
   if (input === null || typeof input !== 'object' || Array.isArray(input)) {
-    throw new Error(`this.scene.spawn ${field} must be an object, such as {}.`);
+    throw new Error(
+      `this.scene.spawn ${field} must be an object, such as {}. It got ${JSON.stringify(input)}.`,
+    );
   }
   const { layers, mask } = options;
   validateNames(layers, `${field}.layers`, allowed);

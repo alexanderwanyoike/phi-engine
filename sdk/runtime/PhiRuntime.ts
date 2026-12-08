@@ -233,7 +233,9 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
       this.collisionLayers,
     );
     if (collider2d && collider3d) {
-      throw new Error('this.scene.spawn accepts one collider, such as { collider3d: {} }.');
+      throw new Error(
+        'this.scene.spawn accepts one collider, such as { collider3d: {} }. It got both collider2d and collider3d.',
+      );
     }
     const id = this.nextLocalId;
     this.nextLocalId -= 1;

@@ -85,7 +85,9 @@ impl Plugin for ScenePlugin {
                 std::mem::take(&mut q.pending)
             };
             for cmd in commands {
-                let _ = apply_scene_command(world, cmd);
+                if let Err(error) = apply_scene_command(world, cmd) {
+                    world.send_event(error);
+                }
             }
         });
         app.add_system(Stage::PostUpdate, propagate_transforms);
