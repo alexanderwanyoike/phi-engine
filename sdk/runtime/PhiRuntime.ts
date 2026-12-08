@@ -110,6 +110,7 @@ interface StepInputWire {
   /** The current data of the entities that the scripts have not accepted, in ID order. */
   new_entities: WireEntity[];
   body_poses: WireBodyPose3D[];
+  rejected_spawns: number[];
   /** All the entities in the world. */
   live_ids: number[];
   last_step_failed: boolean;
@@ -277,8 +278,9 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       }
     }
 
+    const command = serializeSpawn(entity);
     this.entities.set(id, entity);
-    this.pendingCommands.push(serializeSpawn(entity));
+    this.pendingCommands.push(command);
     return entity;
   }
 
@@ -497,6 +499,15 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.sharedValues.set(we.id, values);
   }
 
+  private removeRejectedSpawns(ids: number[]): void {
+    for (const id of ids) {
+      const entity = this.entities.get(id);
+      this.entities.delete(id);
+      this.sharedValues.delete(id);
+      if (entity?.isAlive) entity.markDestroyed();
+    }
+  }
+
   /** Removes the entities that another tool removed from the world. */
   private removeMissingEntities(liveIds: Set<number>): void {
     for (const [id, ent] of Array.from(this.entities.entries())) {
@@ -573,6 +584,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       this.endScene();
       return JSON.stringify(this.pendingCommands);
     }
+    this.removeRejectedSpawns(payload.rejected_spawns);
     this.addNewEntities(payload.new_entities);
     this.removeMissingEntities(new Set(payload.live_ids));
     this.applyBodyPoses(payload.body_poses);

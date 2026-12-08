@@ -32,6 +32,7 @@ fn step<'a>(
         live_ids: vec![1],
         new_entities,
         body_poses,
+        rejected_spawns: &[],
         last_step_failed: false,
     })
     .unwrap()

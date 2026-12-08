@@ -170,6 +170,7 @@ pub struct StepPayload<'a> {
     /// The current data of the entities that the scripts have not accepted, in ID order.
     pub new_entities: Vec<WireEntity<'a>>,
     pub body_poses: Vec<WireBodyPose3D>,
+    pub rejected_spawns: &'a [i64],
     /// All the entities in the world, so that the scripts can find the removed ones.
     pub live_ids: Vec<i64>,
     /// The last step failed, so the world may not have its changes.
@@ -421,7 +422,10 @@ pub fn apply_runtime_commands(
                 }
                 apply_spot_light(world, entity, spot_light);
                 if let Err(error) = apply_physics_fields(world, entity, physics) {
-                    errors.push(error.into());
+                    errors.push(CommandError::SpawnPhysics {
+                        local_id,
+                        source: error,
+                    });
                     world.despawn(entity);
                     continue;
                 }
