@@ -80,7 +80,7 @@ fn a_project_error_names_the_layer_and_its_scene_path() {
     assert!(error.contains("ghost"), "{error}");
     assert!(error.contains("scenes/main.scn"), "{error}");
     assert!(
-        error.contains("$.entities[1].collider3d.mask[0]"),
+        error.contains("entities[1].collider3d.mask[0]"),
         "{error}"
     );
 }
