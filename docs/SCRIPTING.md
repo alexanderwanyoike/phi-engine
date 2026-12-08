@@ -32,6 +32,27 @@ export class AimTurret extends Component {
 }
 ```
 
+A blueprint can give an entity a `parent` and a list of `children`. The runtime adds the tree at once. The transforms of each child are local to its parent. A new child gets its world transform from Rust in the next phase.
+
+Use `entity.setParent(parent)` to keep its world transform. Give `{ keepWorldTransform: false }` to keep its local transform. A parent of `null` makes the entity a root. The script links change at once. A rejected Rust command restores the last accepted link in the next phase.
+
+```ts
+import { Component } from 'phi-engine/scene';
+
+export class CarryMarker extends Component {
+  override onStart(): void {
+    const rig = this.scene.spawn({
+      parent: this.entity,
+      children: [{ name: 'marker', transform3d: { y: 1 } }],
+    });
+    rig.findChild('marker')?.setParent(this.entity, { keepWorldTransform: false });
+    rig.destroy();
+  }
+}
+```
+
+`entity.destroy()` removes the tree. Each descendant gets `onDestroy()` before its parent.
+
 ### Read and Set World Transforms
 
 Use `entity.worldTransform2d` or `entity.worldTransform3d` for a read-only position, rotation and scale. The 2D result also gives `z`. The 3D rotation is a `Quaternion`.
@@ -475,9 +496,9 @@ Each target compiles one script host, so `phi_script` has no host trait. `Script
 3. The scripts use the IDs only to find the entities that Rust added and that are now gone. If another tool removes an entity that a script added, the scripts still keep it.
 4. A 3D rotation moves as the four numbers `[x, y, z, w]` of a quaternion, with no conversion. The scripts send only normalized rotations, because `transform3d.rotation` refuses a wrong value at the set (see "3D Rotations"). Rust also normalizes each rotation that it gets, as a guard. If a rotation has no length, or if a number is too large for a 32-bit number, Rust gives a command error. The entity then keeps its old rotation, and its other values still change.
 5. The scripts send an entity back only when one of its values changed. `sdk/runtime/EntityValues.ts` finds these changes. There is one exception. When a script adds an entity, the scripts send its full data in the spawn command, and then again in the next update.
-6. If a step fails, the scripts send the current values of the entities that they sent in that step. They also send its interface commands again. They do not repeat its other commands, such as spawn, destroy, camera, post-process, pause and sound commands.
+6. If a step fails, the scripts send the current values of the entities that they sent in that step. They also send its interface commands again. The runtime also repeats pending spawns, parent changes, destruction and world position commands. Camera, post-process, pause and sound commands do not repeat.
 7. Rust sends changed child snapshots in `world_transforms`. After a failed step, Rust sends the current values of the child snapshots that the failed step tried to update. If a snapshot is no longer needed, `use_local: true` tells the script copy to use its local transform again.
-8. The runtime puts `set_world_position` after all local changes. Each command has either `position2d` or `position3d`. After a move succeeds, Rust sends the new local transform in `local_transforms`. The runtime applies each acknowledgment once before it checks for changes from scripts.
+8. The runtime sends each `spawn` in parent-first order. It sends `set_parent`, `set_world_position` and `despawn` in call order after all local changes. `parent_updates` corrects a refused parent change. Each command has either `position2d` or `position3d`. After a world move or keep-world parent change succeeds, Rust sends the new local transform in `local_transforms`. The runtime applies each acknowledgment once before it checks for changes from scripts.
 
 ### Script Protocol Version
 
