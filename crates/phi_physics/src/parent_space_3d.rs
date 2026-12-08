@@ -23,7 +23,16 @@ impl ParentSpace3D {
         if !determinant.is_finite() || determinant == 0.0 {
             return Err(parent);
         }
-        let (_, rotation, _) = global.0.to_scale_rotation_translation();
+        let mut rotations: Vec<_> = std::iter::once(parent)
+            .chain(ancestors(world, parent))
+            .map_while(|entity| world.get_component::<Transform3D>(entity))
+            .map(|local| local.rotation)
+            .collect();
+        rotations.reverse();
+        let rotation = rotations
+            .into_iter()
+            .reduce(|outer, local| outer * local)
+            .expect("the parent has a 3D transform");
         if !rotation.is_finite() {
             return Err(parent);
         }

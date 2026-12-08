@@ -26,8 +26,26 @@ impl PhysicsWorld3D {
             .cloned()
             .unwrap_or_default();
         let layers = &self.query_layers;
-        self.bodies.retain(|_, body| {
-            if BodyInput::read(world, body.entity).is_some() {
+        let inputs: BTreeMap<_, _> = world
+            .entities()
+            .into_iter()
+            .filter_map(|entity| match BodyInput::read(world, entity) {
+                Ok(input) => input.map(|input| (entity.index, (entity, input))),
+                Err(parent) => {
+                    tracing::warn!(
+                        ?entity,
+                        ?parent,
+                        "Physics body disabled by a singular parent transform"
+                    );
+                    None
+                }
+            })
+            .collect();
+        self.bodies.retain(|index, body| {
+            if inputs
+                .get(index)
+                .is_some_and(|(entity, _)| *entity == body.entity)
+            {
                 true
             } else {
                 self.rapier.remove_body(body.handle);
@@ -36,10 +54,7 @@ impl PhysicsWorld3D {
         });
 
         // Rapier determinism needs the same insertion order on each target.
-        for entity in world.entities() {
-            let Some(input) = BodyInput::read(world, entity) else {
-                continue;
-            };
+        for (entity, input) in inputs.into_values() {
             match self.bodies.entry(entity.index) {
                 Entry::Occupied(mut entry) => {
                     entry

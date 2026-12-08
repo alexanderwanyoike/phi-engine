@@ -95,12 +95,12 @@ fn a_kinematic_child_of_a_moving_parent_pushes_a_dynamic_body() {
     let mut physics = PhysicsWorld3D::default();
     physics.step(&mut world);
     for i in 1..=5 {
+        physics.prepare_queries(&world);
         world
             .get_component_mut::<Transform3D>(parent)
             .unwrap()
             .position
             .x = i as f32 * 0.2;
-        physics.prepare_queries(&world);
         physics.step(&mut world);
     }
 
@@ -234,4 +234,69 @@ fn an_impulse_to_a_dynamic_child_changes_its_world_pose() {
     physics.step(&mut world);
 
     assert!(world_position(&world, child).x > 3.1);
+}
+
+#[test]
+fn parent_rotation_uses_the_local_quaternion_chain_even_with_shear() {
+    let mut world = world();
+    let outer_rotation = Quat::from_rotation_y(0.7);
+    let inner_rotation = Quat::from_rotation_x(0.8);
+    let body_rotation = Quat::from_rotation_z(-0.4);
+    let outer = spawn(
+        &mut world,
+        Transform3D::default()
+            .with_rotation(outer_rotation)
+            .with_scale(Vec3::new(1.0, 2.0, 3.0)),
+    );
+    let inner = spawn(
+        &mut world,
+        Transform3D::default().with_rotation(inner_rotation),
+    );
+    let child = spawn(
+        &mut world,
+        Transform3D::default().with_rotation(body_rotation),
+    );
+    attach(&mut world, inner, outer);
+    attach(&mut world, child, inner);
+    body(&mut world, child, BodyKind::Dynamic);
+
+    let mut physics = PhysicsWorld3D::default();
+    physics.prepare_queries(&world);
+    let handle = physics.bodies[&child.index].handle;
+    let actual = Quat::from_array(physics.rapier.bodies[handle].rotation().to_array());
+    let expected = (outer_rotation * inner_rotation * body_rotation).normalize();
+    assert!(
+        actual.abs_diff_eq(expected, 1e-6),
+        "{actual:?} != {expected:?}"
+    );
+}
+
+#[test]
+fn a_kinematic_child_at_phase_start_is_at_the_new_parent_pose_for_queries() {
+    let mut world = world();
+    let parent = spawn(&mut world, Transform3D::from_xyz(3.0, 0.0, 0.0));
+    let child = spawn(&mut world, Transform3D::from_xyz(2.0, 0.0, 0.0));
+    attach(&mut world, child, parent);
+    body(&mut world, child, BodyKind::Kinematic);
+    world.insert_component(child, Collider3D::default());
+    let mut physics = PhysicsWorld3D::default();
+    let ray = RayQuery3D {
+        from: Vec3::ZERO,
+        direction: Vec3::X,
+        max_distance: 20.0,
+        options: QueryOptions3D::default(),
+    };
+
+    physics.prepare_queries(&world);
+    assert_eq!(physics.intersect_ray(&ray).unwrap().unwrap().point.x, 4.5);
+    world
+        .get_component_mut::<Transform3D>(parent)
+        .unwrap()
+        .position
+        .x = 8.0;
+    physics.prepare_queries(&world);
+    assert_eq!(physics.intersect_ray(&ray).unwrap().unwrap().point.x, 9.5);
+    physics.step(&mut world);
+    let handle = physics.bodies[&child.index].handle;
+    assert_eq!(physics.rapier.bodies[handle].linvel().length(), 0.0);
 }
