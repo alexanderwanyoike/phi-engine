@@ -1,5 +1,6 @@
 //! The wgpu backend for the Full and Standard rendering levels.
 
+mod ambient_occlusion;
 mod device_status;
 mod engine_shaders;
 mod gpu;

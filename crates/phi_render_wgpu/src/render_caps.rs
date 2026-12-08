@@ -40,6 +40,8 @@ impl RenderCaps {
     pub(crate) fn frame_stats(&self) -> FrameStats {
         let mut stats = FrameStats::new(self.info());
         stats.msaa4_available = self.msaa4_available;
+        stats.ambient_occlusion_available =
+            crate::ambient_occlusion::available(self.level, &self.limits);
         stats
     }
 

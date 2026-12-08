@@ -8,6 +8,7 @@ use phi_render::{
 use phi_scene::MeshShape3D;
 use wgpu::util::DeviceExt;
 
+use crate::ambient_occlusion::AoPass;
 use crate::engine_shaders::EngineShaders;
 use crate::pipeline_hdr::scene_bind_groups;
 use crate::sampled_pipeline::SampledPipeline;
@@ -82,6 +83,7 @@ pub struct Pass3D {
     scene_bg: wgpu::BindGroup,
     pbr_pipeline: SampledPipeline,
     shadows: ShadowPass,
+    ao: Option<AoPass>,
     level: RenderLevel,
 
     instance_buf: wgpu::Buffer,
@@ -259,7 +261,13 @@ impl Pass3D {
             }),
         ];
         let shadows = ShadowPass::new(device, shaders.shadow_depth, &mesh_vertices);
-        let shadowed_scene_layout = [Some(&scene_bgl), forward_bgl, Some(&shadows.sample_layout)];
+        let ao = (shaders.level == RenderLevel::Full)
+            .then(|| AoPass::new(device, &pbr_shader, &scene_bgl, &mesh_vertices));
+        let mut shadowed_scene_layout =
+            vec![Some(&scene_bgl), forward_bgl, Some(&shadows.sample_layout)];
+        if let Some(ao) = &ao {
+            shadowed_scene_layout.push(Some(&ao.sample_layout));
+        }
         let pbr_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_pbr3d_layout"),
             bind_group_layouts: &shadowed_scene_layout,
@@ -351,6 +359,7 @@ impl Pass3D {
             scene_bg,
             pbr_pipeline,
             shadows,
+            ao,
             level: shaders.level,
             instance_buf,
             meshes,
@@ -362,8 +371,9 @@ impl Pass3D {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         frame: &FrameDesc,
-        aspect: f32,
+        size: (u32, u32),
     ) -> Vec<MeshDrawRange> {
+        let aspect = size.0 as f32 / size.1 as f32;
         self.shadows
             .prepare(device, queue, frame, self.level, aspect);
         let cam = &frame.camera_3d;
@@ -388,6 +398,9 @@ impl Pass3D {
             cam.far,
         );
         let view_proj = proj * view;
+        if let Some(ao) = &mut self.ao {
+            ao.prepare(device, queue, frame, size, (view, proj));
+        }
 
         let mut lights = [LocalLightGpu::zeroed(); MAX_FRAME_LIGHTS];
         for (slot, light) in lights.iter_mut().zip(frame.local_lights()) {
@@ -494,6 +507,9 @@ impl Pass3D {
             rpass.set_bind_group(1, bg, &[]);
         }
         rpass.set_bind_group(2, &self.shadows.sample_group, &[]);
+        if let Some(ao) = &self.ao {
+            rpass.set_bind_group(3, ao.sample_group(), &[]);
+        }
         self.draw_meshes(rpass, draw_ranges, false);
     }
 
@@ -507,6 +523,16 @@ impl Pass3D {
                 self.shadows.set_slot(&mut pass, index);
                 self.draw_meshes(&mut pass, draw_ranges, true);
             }
+        }
+    }
+
+    pub(crate) fn draw_ao(&self, encoder: &mut wgpu::CommandEncoder, ranges: &[MeshDrawRange]) {
+        if let Some(ao) = &self.ao {
+            if let Some(mut pass) = ao.begin(encoder) {
+                pass.set_bind_group(0, &self.scene_bg, &[]);
+                self.draw_meshes(&mut pass, ranges, false);
+            }
+            ao.compute(encoder);
         }
     }
 

@@ -25,6 +25,10 @@ var<uniform> scene: Scene3DUniform;
 @group(0) @binding(1)
 var<uniform> lights: array<LocalLightGpu, 256>;
 
+@if(full_level)
+@group(3) @binding(0)
+var ao_visibility: texture_2d<f32>;
+
 struct VertexIn {
     @location(0) position: vec3<f32>,
     @location(1) normal: vec3<f32>,
@@ -241,6 +245,15 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     let fresnel_env = F_Schlick_vec(f0, 1.0, clamp(dot(n, v), 0.0, 1.0));
     let ambient_spec = env_spec * fresnel_env * (1.0 - roughness * 0.85);
 
+    @if(full_level)
+    var indirect_visibility = 1.0;
+    @if(full_level)
+    if any(textureDimensions(ao_visibility) > vec2<u32>(1u)) {
+        indirect_visibility = textureLoad(ao_visibility, vec2<i32>(in.clip_pos.xy), 0).r;
+    }
+    @if(full_level)
+    var color = (ambient_diffuse + ambient_spec) * indirect_visibility + lo + in.emissive;
+    @if(!full_level)
     var color = ambient_diffuse + ambient_spec + lo + in.emissive;
 
     // Exponential distance fog, as the DistanceFog of Bevy (MIT or Apache 2.0). See Environment.
@@ -249,4 +262,10 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     color = mix(color, scene.fog_color.rgb, clamp(fog_t * scene.fog_color.a, 0.0, 1.0));
 
     return scene_color(max(color, vec3<f32>(0.0)), 1.0, in.clip_pos.xy);
+}
+
+@if(full_level)
+@fragment
+fn fs_ao_prepass(in: VertexOut) -> @location(0) vec4<f32> {
+    return vec4<f32>(normalize(in.world_normal) * 0.5 + 0.5, 1.0);
 }
