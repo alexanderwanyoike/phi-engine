@@ -15,7 +15,7 @@ Import each name from its module, for example `import { Component } from 'phi-en
 | [`phi-engine/scene`](./reference/scene/)   | `Component`, `Entity`, `Scene`, `ScenePath`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` |
 | [`phi-engine/math`](./reference/math/)     | `Vector2`, `Vector3`, `Color`                                                                                                                    |
 | [`phi-engine/game`](./reference/game/)     | `Game`, `Time`                                                                                                                                   |
-| [`phi-engine/input`](./reference/input/)   | `Input`, `Press` and the types `ActionName`, `AxisName` and `PressQuestion`                                                                      |
+| [`phi-engine/input`](./reference/input/)   | `Input`, `Key`, `Press` and the types `ActionName`, `AxisName`, `KeyName` and `PressQuestion`                                                    |
 | [`phi-engine/audio`](./reference/audio/)   | `Audio`, `SoundName`                                                                                                                             |
 | [`phi-engine/render`](./reference/render/) | `Camera`, `PostProcess`                                                                                                                          |
 | [`phi-engine/ui`](./reference/ui/)         | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings`                           |
@@ -41,14 +41,14 @@ Use `this.entity` to get the entity. Use `this.scene` to find, add and remove en
 
 ## Services
 
-| Service                                                              | Use                                                                         |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| [`Input`](./reference/input/interfaces/InputService.md)                 | Ask actions questions with `Press`. Read axes, keys and the mouse position. |
-| [`Game`](./reference/game/interfaces/GameService.md)                 | Pause and resume the game                                                   |
-| [`Time`](./reference/game/interfaces/TimeService.md)                 | Read the elapsed time and frame number                                      |
-| [`Camera`](./reference/render/interfaces/CameraService.md)           | Move the 2D or 3D camera                                                    |
-| [`Audio`](./reference/audio/interfaces/AudioService.md)              | Play one of the built-in sounds                                             |
-| [`PostProcess`](./reference/render/interfaces/PostProcessService.md) | Change bloom, saturation and exposure                                       |
+| Service                                                              | Use                                                                                  |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| [`Input`](./reference/input/interfaces/InputService.md)              | Ask questions about actions and keys with `Press`. Read axes and the mouse position. |
+| [`Game`](./reference/game/interfaces/GameService.md)                 | Pause and resume the game                                                            |
+| [`Time`](./reference/game/interfaces/TimeService.md)                 | Read the elapsed time and frame number                                               |
+| [`Camera`](./reference/render/interfaces/CameraService.md)           | Move the 2D or 3D camera                                                             |
+| [`Audio`](./reference/audio/interfaces/AudioService.md)              | Play one of the built-in sounds                                                      |
+| [`PostProcess`](./reference/render/interfaces/PostProcessService.md) | Change bloom, saturation and exposure                                                |
 
 ## Scene objects
 
