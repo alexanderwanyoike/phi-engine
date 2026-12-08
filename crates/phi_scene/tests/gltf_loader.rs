@@ -385,3 +385,31 @@ fn matrix_nodes_preserve_zero_scale_axes() {
         assert!(node.transform.rotation.is_normalized());
     }
 }
+
+#[test]
+fn matrix_node_scales_do_not_overflow_or_underflow() {
+    use glam::{Mat4, Vec3};
+    use phi_scene::Model;
+    use serde_json::json;
+
+    for scale in [1e20_f32, 1e-24_f32] {
+        let (mut root, bin) = gltf_fixture::indexed_mesh(3, &[0, 1, 2]);
+        let matrix = Mat4::from_scale(Vec3::new(scale, 1.0, 1.0));
+        root["nodes"] = json!([{"matrix": matrix.to_cols_array()}]);
+        let mut server = load_fixture(root, bin);
+        let handle = server.load::<Model>(FILE).unwrap();
+        server.poll();
+        assert_eq!(
+            server.handle_state(handle),
+            Some(LoadState::Ready),
+            "{scale}"
+        );
+        let models = server.assets::<Model>();
+        let transform = models.get(handle).unwrap().nodes()[0].transform;
+        assert!(
+            (transform.scale.x / scale - 1.0).abs() < 1e-6,
+            "{scale}: {transform:?}"
+        );
+        assert!(transform.rotation.is_normalized());
+    }
+}
