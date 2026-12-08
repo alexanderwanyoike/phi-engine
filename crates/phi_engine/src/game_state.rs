@@ -54,7 +54,7 @@ impl GameState {
 
 #[cfg(test)]
 mod tests {
-    use phi_core::{Color, Name, Transform3D, World};
+    use phi_core::{Color, Name, Transform2D, Transform3D, World};
     use phi_scene::PointLight;
     use phi_ui::{
         BarProps, Element, ElementId, ElementProps, LayerProps, OwnerId, TextProps, TextSize,
@@ -137,6 +137,21 @@ mod tests {
                 "texts": ["Night 1 of 3"],
                 "bars": [0.25],
             })
+        );
+    }
+
+    #[test]
+    fn the_state_has_named_2d_positions_in_the_xy_plane() {
+        let mut world = World::new();
+        let player = world.spawn();
+        world.insert_component(player, Name("Player".to_owned()));
+        world.insert_component(player, Transform2D::from_xy(3.0, 5.0).with_z(2.0));
+        let unnamed = world.spawn();
+        world.insert_component(unnamed, Transform2D::from_xy(7.0, 9.0));
+
+        assert_eq!(
+            GameState::of(&world).positions,
+            [("Player".to_owned(), [3.0, 5.0, 0.0])].into(),
         );
     }
 
