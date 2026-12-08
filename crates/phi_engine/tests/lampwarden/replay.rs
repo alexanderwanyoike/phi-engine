@@ -108,7 +108,10 @@ fn the_desktop_gives_the_recorded_state_for_each_recorded_input_until_the_win() 
     let mut last_texts = Vec::new();
     for (number, line) in lines.enumerate() {
         let recorded: Update = serde_json::from_str(line).unwrap();
-        recorded.input.step_fixed(&mut app);
+        recorded
+            .input
+            .step_fixed(&mut app)
+            .expect("the replay assets finish loading");
         let played = Update {
             input: recorded.input,
             state: recorded_state(&app.world),

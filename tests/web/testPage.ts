@@ -20,6 +20,7 @@ export interface GameHandle {
 /** A game of the engine with the test hooks. */
 export interface HookedGame extends GameHandle {
   readAsset(path: string): Promise<Uint8Array>;
+  holdTestAsset(): Promise<void>;
   stepFixed(input: ReplayInput): Promise<void>;
   state(): Promise<GameState>;
   /** A PNG file of the frame from the renderer. */

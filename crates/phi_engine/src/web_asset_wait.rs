@@ -13,11 +13,11 @@ pub(crate) async fn wait_for_assets(app: &mut App) -> Result<(), ProjectError> {
         if !server.is_holding() {
             return Ok(());
         }
-        next_frame().await?;
+        wait_for_browser_frame().await?;
     }
 }
 
-async fn next_frame() -> Result<(), ProjectError> {
+pub async fn wait_for_browser_frame() -> Result<(), ProjectError> {
     let window =
         web_sys::window().ok_or_else(|| ProjectError::AssetWait("no browser window".into()))?;
     let promise = Promise::new(&mut |resolve, reject| {

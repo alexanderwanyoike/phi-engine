@@ -91,7 +91,9 @@ impl Game {
     /// Advances the game and fails on the first script error.
     pub fn run(&mut self, seconds: f32) {
         for _ in 0..frames(seconds) {
-            self.controls.step_fixed(&mut self.app);
+            self.controls
+                .step_fixed(&mut self.app)
+                .expect("the replay assets finish loading");
             self.assert_no_script_error();
         }
     }
