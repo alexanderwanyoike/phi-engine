@@ -86,6 +86,14 @@ const permitFullProbe = (
     });
   }, startupAdapter);
 
+/** Winit can focus the canvas before the loader finishes starting its renderer. */
+const waitForLoaderStart = async (page: Page): Promise<void> => {
+  await expect(page.getByRole('progressbar', { name: 'Loading the game' })).toBeHidden({
+    timeout: 30_000,
+  });
+  await expect(page.getByRole('alert')).toBeHidden();
+};
+
 test('the saved Linux setting starts the packaged Full engine', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (X11; Linux x86_64)' });
@@ -100,6 +108,7 @@ test('the saved Linux setting starts the packaged Full engine', async ({ page })
   await page.reload();
   await permitFullProbe(page);
   await page.getByRole('button', { name: 'Play' }).click();
+  await waitForLoaderStart(page);
 
   const canvas = page.locator('canvas');
   await expect(canvas).toBeFocused({ timeout: 30_000 });
@@ -112,7 +121,6 @@ test('the saved Linux setting starts the packaged Full engine', async ({ page })
       return getContext.call(element, 'webgpu') !== null;
     }),
   ).toBe(true);
-  await expect(page.getByRole('alert')).toBeHidden();
   expect(wasm).toEqual(['/build/full/phi_web_bg.wasm']);
 });
 
@@ -129,16 +137,19 @@ test('the packaged Full engine rejects a fallback startup adapter', async ({ pag
   await page.waitForFunction(
     () => (globalThis as typeof globalThis & BrowserGlobals).heldAdapter?.requested,
   );
-  const canvas = page.locator('canvas');
-  await expect(canvas).toBeFocused({ timeout: 30_000 });
-  expect(
-    await canvas.evaluate((element: HTMLCanvasElement) => element.getContext('webgl2') !== null),
-  ).toBe(true);
+  await expect(page.getByRole('progressbar', { name: 'Loading the game' })).toBeVisible();
   await page.evaluate(() => {
     const { heldAdapter } = globalThis as typeof globalThis & BrowserGlobals;
     if (!heldAdapter) throw new Error('the Full startup adapter was not held');
     heldAdapter.release();
   });
+  await waitForLoaderStart(page);
+
+  const canvas = page.locator('canvas');
+  await expect(canvas).toBeFocused({ timeout: 30_000 });
+  expect(
+    await canvas.evaluate((element: HTMLCanvasElement) => element.getContext('webgl2') !== null),
+  ).toBe(true);
   expect(wasm).toEqual(['/build/full/phi_web_bg.wasm', '/build/phi_web_bg.wasm']);
 });
 
@@ -197,12 +208,12 @@ test('a lost first WebGPU frame starts the packaged Standard engine in a new can
   });
 
   await page.getByRole('button', { name: 'Play' }).click();
+  await waitForLoaderStart(page);
   const canvas = page.locator('canvas');
   await expect(canvas).toBeFocused({ timeout: 30_000 });
   await page.waitForFunction(
     () => (globalThis as typeof globalThis & BrowserGlobals).fallbackProbe.steps > 1,
   );
-  await expect(page.getByRole('alert')).toBeHidden();
   expect(
     await canvas.evaluate((element: HTMLCanvasElement) => {
       const { fallbackProbe } = globalThis as typeof globalThis & BrowserGlobals;
