@@ -154,7 +154,7 @@ The desktop and the browser must give the same bits for each transform, so the w
 
 `GamepadBackend` in `phi_input` is the resource that reads the gamepads with `gilrs` in `PreUpdate`. Tests remove it to give their own gamepad state.
 
-Sound files retain their source bytes. The audio loader checks WAV and Ogg Vorbis headers before it makes a typed handle ready. On desktop, each file playback has its own rodio Player (sink). The PostUpdate system applies play and stop events. Each playback has a new ID. A stop for an ID in the same frame as a play cancels that playback. Headless runs track loop IDs and play counts without an audio device. The last sound in the stats is a file path, or None for the legacy synthesizer.
+Sound files retain their source bytes. The audio loader checks WAV and Ogg Vorbis headers before it makes a typed handle ready. On desktop, each file playback has its own rodio Player (sink). The PostUpdate system applies play and stop events. Each playback has a new ID. A stop for an ID in the same frame as a play cancels that playback. Headless runs track loop IDs and play counts without an audio device. The last sound in the stats is a file path. A sound request that arrives before its data is ready waits without pausing the game. Phi logs one warning per late path. A stop request also removes a waiting sound. Script-local playback IDs map to engine sound IDs. A script reload stops the sounds of the old session. Scene changes do not stop them.
 
 ## `phi_engine` Features
 

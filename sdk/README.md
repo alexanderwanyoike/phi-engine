@@ -17,7 +17,7 @@ Import each name from its module. The package root `phi-engine` exports nothing.
 | `phi-engine/game`   | `Game`, `GameNames`, `Time`                                                                                                         |
 | `phi-engine/input`  | `Input`, `ActionName`, `AxisName`                                                                                                   |
 | `phi-engine/assets` | `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath`                                                                      |
-| `phi-engine/audio`  | `Audio`, `SoundName`                                                                                                                |
+| `phi-engine/audio`  | `Audio`, `AudioService`, `PlayingSound`, `SoundOptions`                                                                             |
 | `phi-engine/render` | `Camera`, `PostProcess`                                                                                                             |
 | `phi-engine/ui`     | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings`              |
 

@@ -142,7 +142,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input` and the types `ActionName`, `AxisName` and `InputDevice` |
 | `phi-engine/assets` | `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath` |
-| `phi-engine/audio` | `Audio`, `SoundName` |
+| `phi-engine/audio` | `Audio`, `AudioService`, `PlayingSound`, `SoundOptions` |
 | `phi-engine/render` | `Camera`, `PostProcess` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
 
@@ -167,7 +167,7 @@ export class HoverCraftController extends Component {
 
     if (this.transform3d.y <= 0.86 && Input.actionJustPressed("jump")) {
       this.vy = this.jumpForce;
-      Audio.play("jump");
+      Audio.play("assets/sounds/jump.wav");
     }
     this.vy -= 26.0 * dt;
     this.transform3d.y = Math.max(0.85, this.transform3d.y + this.vy * dt);
@@ -299,6 +299,31 @@ export const heroMesh: MeshPath = "assets/models/hero.glb#Mesh0/Primitive0";
 ```
 
 Without `phi-names.d.ts`, each name type is `never`. TypeScript rejects each name. Run `phi types` to write the file. Entity names and tags stay `string`, because the scripts make them while the game runs.
+
+### Play sound files
+
+Put WAV and Ogg sound files in `assets/`. Run `phi types` to add their paths to the names file. On the desktop, `Audio.play()` plays a sound file by its `SoundPath`.
+
+The default volume is 1 and the default loop value is false. A negative or non-finite volume gives a `RangeError`. A wrong file path gives an error. A sound that is not ready starts after it loads, and the game does not wait. Phi logs one warning for each late sound path.
+
+```ts
+import { Audio, type PlayingSound } from "phi-engine/audio";
+import { Component } from "phi-engine/scene";
+
+export class LevelMusic extends Component {
+  private music: PlayingSound | null = null;
+
+  override onStart(): void {
+    this.music = Audio.play("assets/sounds/music.ogg", { volume: 0.4, loop: true });
+  }
+
+  override onDestroy(): void {
+    this.music?.stop();
+  }
+}
+```
+
+`stop()` does nothing when a sound has ended. Sound playback continues across a scene change unless a script stops it. A script reload stops the sounds of the previous script session.
 
 ## Interface Elements
 
