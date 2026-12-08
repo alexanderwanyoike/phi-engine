@@ -61,7 +61,7 @@ Mouse movement is a distance, not a rate. Do not multiply it by `dt`. A frame th
 import { Input } from "phi-engine/input";
 import { Component } from "phi-engine/scene";
 
-export class DragCamera extends Component {
+export class MouseMover extends Component {
   override onUpdate(): void {
     const movement = Input.mouseDelta();
     this.transform2d.x += movement.x * 0.01;
