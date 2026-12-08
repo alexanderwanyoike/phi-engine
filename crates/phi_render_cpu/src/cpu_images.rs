@@ -106,3 +106,51 @@ fn linear_region(
     }
     Ok(pixmap)
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+    use image::{codecs::png::PngEncoder, ExtendedColorType, ImageEncoder};
+    use phi_asset::{AssetPath, AssetServer, MemoryReader};
+    use phi_core::{App, Color, Transform2D};
+    use phi_scene::{ImageFilter, ScenePlugin, Shape2D};
+
+    #[test]
+    fn only_regions_used_in_the_current_or_previous_frame_are_cached() {
+        let path = "assets/images/sheet.png";
+        let mut png = Vec::new();
+        PngEncoder::new(&mut png)
+            .write_image(&[255; 32], 8, 1, ExtendedColorType::Rgba8)
+            .unwrap();
+        let reader = MemoryReader::default();
+        reader.insert(path, png).unwrap();
+        let mut app = App::new();
+        app.insert_resource(AssetServer::new(reader))
+            .add_plugin(ScenePlugin);
+        let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+        let handle = server.load::<Image>(path).unwrap();
+        server.hold([AssetPath::new(path).unwrap()]);
+        server.complete_held().unwrap();
+        let assets = server.assets::<Image>();
+        let mut images = CpuImages::default();
+        for x in 0..8 {
+            images.prepare(&assets);
+            let sprite = SpriteDesc {
+                transform: Transform2D::default(),
+                shape: Shape2D::Quad,
+                color: Color::WHITE,
+                emissive: 1.0,
+                image: Some(handle),
+                region: Some(ImageRegion {
+                    x,
+                    y: 0,
+                    width: 1,
+                    height: 1,
+                }),
+                filter: ImageFilter::Smooth,
+            };
+            assert!(images.region(&assets, &sprite).unwrap().is_some());
+            assert!(images.images[&handle].regions.len() <= 2);
+        }
+    }
+}
