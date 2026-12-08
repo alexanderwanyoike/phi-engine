@@ -26,7 +26,7 @@
       }
     },
     {
-      "name": "Prop",
+      "name": "Player",
       "transform3d": {
         "position": [
           2,
