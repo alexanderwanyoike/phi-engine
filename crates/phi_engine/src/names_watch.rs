@@ -114,23 +114,25 @@ impl NamesWatch {
             }
         }
 
-        let asset_watched = if self
-            .asset_dir
-            .symlink_metadata()
-            .is_ok_and(|metadata| metadata.is_dir())
-        {
-            match watcher.watch(&self.asset_dir, RecursiveMode::Recursive) {
-                Ok(()) => {
-                    self.folder_watches.push(self.asset_dir.clone());
-                    true
-                }
-                Err(error) => {
-                    tracing::warn!(%error, folder = %self.asset_dir.display(), "Could not watch the asset folder");
-                    false
+        let asset_watched = match self.asset_dir.symlink_metadata() {
+            Ok(metadata) if metadata.is_dir() => {
+                match watcher.watch(&self.asset_dir, RecursiveMode::Recursive) {
+                    Ok(()) => {
+                        self.folder_watches.push(self.asset_dir.clone());
+                        true
+                    }
+                    Err(error) => {
+                        tracing::warn!(%error, folder = %self.asset_dir.display(), "Could not watch the asset folder");
+                        false
+                    }
                 }
             }
-        } else {
-            false
+            Ok(_) => false,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
+            Err(error) => {
+                tracing::warn!(%error, folder = %self.asset_dir.display(), "Could not read the asset folder");
+                false
+            }
         };
 
         // Watch each parent so that a replaced or newly created scene folder can be found.
