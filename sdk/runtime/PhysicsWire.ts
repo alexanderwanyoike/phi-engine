@@ -7,11 +7,13 @@ import { Collider2D } from '../physics/Collider2D';
 import { Collider3D } from '../physics/Collider3D';
 import type { ColliderShape2D } from '../physics/ColliderShape2D';
 import type { ColliderShape3D } from '../physics/ColliderShape3D';
+import type { LayerName } from '../physics/LayerName';
 import { checkShape2D, checkShape3D } from '../physics/ColliderShapeValidation';
 import { physicsVector2, physicsVector3 } from '../physics/PhysicsValidation';
 import type { EntityBlueprint } from '../scene/SceneAccessor';
 import { engineData } from './internal';
 import type { RuntimeEntity } from './RuntimeEntity';
+import { validateCollisionLayers } from './validateCollisionLayers';
 
 interface WireBody {
   kind: BodyKind;
@@ -35,8 +37,8 @@ interface WireCollider {
   friction: number;
   restitution: number;
   density: number;
-  layers: string[];
-  mask: string[] | null;
+  layers: LayerName[];
+  mask: LayerName[] | null;
   contact_events: boolean;
 }
 
@@ -171,11 +173,6 @@ export function spawnPhysicsData(
   blueprint: Pick<EntityBlueprint, 'body' | 'collider2d' | 'collider3d' | 'characterBody'>,
 ): void {
   const data = entity[engineData];
-  if (blueprint.collider2d && blueprint.collider3d) {
-    throw new RangeError(
-      'this.scene.spawn accepts one collider, such as { collider3d: {} }. It got both collider2d and collider3d.',
-    );
-  }
   if (
     blueprint.characterBody &&
     (blueprint.body || (!blueprint.collider2d && !blueprint.collider3d))
@@ -195,7 +192,10 @@ export function spawnPhysicsData(
   }
 }
 
-export function serializePhysicsData(entity: RuntimeEntity): WirePhysicsData {
+export function serializePhysicsData(
+  entity: RuntimeEntity,
+  layers: readonly string[],
+): WirePhysicsData {
   const { body, collider2d, collider3d, characterBody } = entity[engineData];
   const data: WirePhysicsData = {};
   if (body) {
@@ -209,6 +209,7 @@ export function serializePhysicsData(entity: RuntimeEntity): WirePhysicsData {
     };
   }
   if (collider2d) {
+    validateCollisionLayers(collider2d, 'Collider2D', layers);
     checkShape2D(collider2d.shape);
     physicsVector2(collider2d.offset, 'Collider2D.offset', 'finite');
     data.collider2d = {
@@ -218,6 +219,7 @@ export function serializePhysicsData(entity: RuntimeEntity): WirePhysicsData {
     };
   }
   if (collider3d) {
+    validateCollisionLayers(collider3d, 'Collider3D', layers);
     checkShape3D(collider3d.shape);
     physicsVector3(collider3d.offset, 'Collider3D.offset', 'finite');
     data.collider3d = {

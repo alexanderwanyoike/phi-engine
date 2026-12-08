@@ -1,7 +1,7 @@
 use std::collections::{btree_map::Entry, BTreeMap};
 
 use phi_core::{Time, World};
-use phi_scene::{BodyImpulses3D, BodyPoses3D, SceneRevision};
+use phi_scene::{BodyImpulses3D, BodyPoses3D, CollisionLayerNames, SceneRevision};
 use rapier3d::pipeline::PhysicsWorld;
 
 use crate::body_3d::{Body3D, BodyInput};
@@ -17,6 +17,9 @@ pub(crate) struct PhysicsWorld3D {
 impl PhysicsWorld3D {
     pub fn sync(&mut self, world: &World) {
         self.reset_on_scene_load(world);
+        let layers = world
+            .get_resource::<CollisionLayerNames>()
+            .expect("the physics plugin installs its layer names");
         self.bodies.retain(|_, body| {
             if BodyInput::read(world, body.entity).is_some() {
                 true
@@ -32,9 +35,11 @@ impl PhysicsWorld3D {
                 continue;
             };
             match self.bodies.entry(entity.index) {
-                Entry::Occupied(mut entry) => entry.get_mut().sync(&input, &mut self.rapier),
+                Entry::Occupied(mut entry) => {
+                    entry.get_mut().sync(&input, &mut self.rapier, layers)
+                }
                 Entry::Vacant(entry) => {
-                    entry.insert(Body3D::insert(entity, &input, &mut self.rapier));
+                    entry.insert(Body3D::insert(entity, &input, &mut self.rapier, layers));
                 }
             }
         }
@@ -89,5 +94,7 @@ impl PhysicsWorld3D {
     }
 }
 
+#[cfg(test)]
+mod layer_tests;
 #[cfg(test)]
 mod tests;

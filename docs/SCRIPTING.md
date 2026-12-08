@@ -137,11 +137,11 @@ Import each name from its module of the `phi-engine` package. In this repository
 
 | Module | Exports |
 | :--- | :--- |
-| `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape types |
+| `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics`, `LayerName`, `ColliderLayerOptions` and the collision shape types |
 | `phi-engine/scene` | `Component`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and their types, such as `Entity`, `EntityBlueprint`, `SceneAccessor` and `SceneService` |
 | `phi-engine/math` | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder` |
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
-| `phi-engine/input` | `Input` and the type `InputDevice` |
+| `phi-engine/input` | `Input` and the types `ActionName`, `AxisName` and `InputDevice` |
 | `phi-engine/audio` | `Audio`, `SoundName` |
 | `phi-engine/render` | `Camera`, `PostProcess` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
@@ -269,7 +269,7 @@ export class Turret extends Component {
 
 ### The Names of the Game
 
-`phi types` writes `phi-names.d.ts` in the project folder. The file holds the names that the game defines: the actions and axes of `phi.toml`, the engine actions (`pause` and the `ui_` actions), and the scene files in the folder of the entry scene. It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
+`phi types` writes `phi-names.d.ts` in the project folder. The file holds the actions and axes of `phi.toml`, the engine actions (`pause` and the `ui_` actions), the scene paths and the collision layers. It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
 
 ```ts
 // phi-names.d.ts, made by `phi types`
@@ -289,7 +289,11 @@ declare module "phi-engine/game" {
     axes:
       | "move_x";
     scenes:
-      | "scenes/main.scn";
+      | "scenes/main.scn"
+      | "scenes/title.scn";
+    layers:
+      | "props"
+      | "world";
   }
 }
 ```
@@ -301,6 +305,59 @@ phi types --check    # write nothing, and exit with 1 if the file is missing or 
 ```
 
 Each kind of name is in sorted order, one name on each line, so a diff shows each added or removed name. A kind with no names is `never`. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
+
+The SDK calls take these names as types, so TypeScript finds a wrong name before the game runs:
+
+| Type | Module | Names | Calls |
+| :--- | :--- | :--- | :--- |
+| `ActionName` | `phi-engine/input` | `actions` | `Input.action()`, `Input.actionJustPressed()`, `Input.actionJustReleased()` |
+| `AxisName` | `phi-engine/input` | `axes` | `Input.axis()`, `Input.vector()` |
+| `ScenePath` | `phi-engine/scene` | `scenes` | `Scene.change()` |
+| `LayerName` | `phi-engine/physics` | `layers` | The collider layers and masks in `this.scene.spawn()` |
+
+```ts
+import { Input } from "phi-engine/input";
+import { Component, Scene, type ScenePath } from "phi-engine/scene";
+
+const TITLE_SCENE: ScenePath = "scenes/title.scn";
+
+export class Walker extends Component {
+  public speed = 4;
+
+  override onUpdate(dt: number): void {
+    this.transform2d.x += Input.axis("move_x") * this.speed * dt;
+    if (Input.actionJustPressed("pause")) Scene.change(TITLE_SCENE);
+    // Input.actionJustPressed("jmup") is a TypeScript error, because "jmup" is not an ActionName.
+  }
+}
+```
+
+Without `phi-names.d.ts`, each name type is `never`. TypeScript rejects each name. Run `phi types` to write the file. Entity names and tags stay `string`, because the scripts make them while the game runs.
+
+### Collision Layers
+
+Give the project between 1 and 32 unique layer names in `phi.toml`.
+
+```toml
+[physics]
+layers = ["world", "props"]
+```
+
+Run `phi types` to update the layer names in the game types. This component spawns a default 3D box collider on the props layer.
+
+```ts
+import { Component } from "phi-engine/scene";
+
+export class PropSpawner extends Component {
+  override onStart(): void {
+    this.scene.spawn({
+      collider3d: { layers: ["props"], mask: ["world"] },
+    });
+  }
+}
+```
+
+Both colliders must accept a layer of the other collider. Without a layer list, a collider uses the first layer. Without a mask, it accepts all layers. An empty mask accepts none. A wrong layer name is a TypeScript error and throws during a script spawn.
 
 ## Interface Elements
 

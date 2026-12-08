@@ -1,5 +1,6 @@
 //! Text-first 2D & 3D scene schema, lighting/post-processing components, and unified command bus.
 
+mod collider_command;
 mod command;
 mod components;
 mod entity_node;
@@ -38,8 +39,8 @@ pub use hierarchy::{
 };
 pub use physics::{
     Body, BodyImpulse3D, BodyImpulses3D, BodyKind, BodyPose3D, BodyPoses3D, CharacterBody,
-    Collider2D, Collider3D, ColliderShape2D, ColliderShape3D, CollisionLayerNames, PhysicsFields,
-    ScenePhysicsError,
+    Collider2D, Collider3D, ColliderShape2D, ColliderShape3D, CollisionLayerNames,
+    CollisionLayerNamesError, PhysicsFields, ScenePhysicsError,
 };
 pub use project_path::{ProjectPath, ProjectPathError};
 pub use scene_document::{export_scene, load_scene_into_world, SceneDocument, SceneLoaded};

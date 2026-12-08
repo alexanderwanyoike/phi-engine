@@ -15,9 +15,9 @@ Import each name from its module. The package root `phi-engine` exports nothing.
 | `phi-engine/scene`   | `Component`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and the types `Entity`, `EngineData` and `EngineDataClass` |
 | `phi-engine/math`    | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color`                                                                                                                                 |
 | `phi-engine/game`    | `Game`, `Time` and the type `GameNames`                                                                                                                                              |
-| `phi-engine/input`   | `Input`                                                                                                                                                                              |
+| `phi-engine/input`   | `Input`, `ActionName`, `AxisName`                                                                                                                                                    |
 | `phi-engine/audio`   | `Audio` and the type `SoundName`                                                                                                                                                     |
-| `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and collision shape types                                                                        |
+| `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics`, `LayerName` and collision shape types                                                           |
 | `phi-engine/render`  | `Camera`, `PostProcess`                                                                                                                                                              |
 | `phi-engine/ui`      | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings`                                                               |
 

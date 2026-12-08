@@ -10,3 +10,22 @@ import { RejectedPhysicsSpawn } from "./RejectedPhysicsSpawn";
 import { PhysicsValidationProbe } from "./PhysicsValidationProbe";
 
 registerComponents({ PhysicsPoseProbe, ImpulseProbe, MassImpulseProbe, RejectedPhysicsSpawn, PhysicsValidationProbe });
+
+
+// A valid SDK spawn becomes an invalid raw command to exercise Rust's rejection acknowledgement.
+const engine = globalThis as typeof globalThis & { __phiStep?: (payload: string) => string };
+const step = engine.__phiStep;
+if (step === undefined) throw new Error("The fixture needs the script runtime.");
+engine.__phiStep = (payload: string): string => {
+  const commands = JSON.parse(step(payload)) as Array<{
+    op: string;
+    name?: string;
+    collider3d?: { layers: string[] };
+  }>;
+  for (const command of commands) {
+    if (command.op === "spawn" && command.name === "Rejected" && command.collider3d) {
+      command.collider3d.layers = ["ghost"];
+    }
+  }
+  return JSON.stringify(commands);
+};

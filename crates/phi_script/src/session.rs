@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 use phi_core::{Entity, PauseReason, Time, World};
@@ -141,6 +142,10 @@ impl ScriptSession {
                 can_quit: world
                     .get_resource::<QuitControl>()
                     .is_some_and(QuitControl::can_quit),
+                collision_layers: world.get_resource::<CollisionLayerNames>().map_or_else(
+                    || Cow::Owned(CollisionLayerNames::default().names().to_vec()),
+                    |layers| Cow::Borrowed(layers.names()),
+                ),
                 new_entities,
                 body_poses,
                 rejected_spawns: &self.rejected_spawns,

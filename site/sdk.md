@@ -15,9 +15,9 @@ Import each name from its module, for example `import { Component } from 'phi-en
 | [`phi-engine/scene`](./reference/scene/)     | `Component`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and the type `Entity` |
 | [`phi-engine/math`](./reference/math/)       | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color`                                                                                            |
 | [`phi-engine/game`](./reference/game/)       | `Game`, `Time` and the type `GameNames`                                                                                                         |
-| [`phi-engine/input`](./reference/input/)     | `Input`                                                                                                                                         |
+| [`phi-engine/input`](./reference/input/)     | `Input`, `ActionName`, `AxisName`                                                                                                               |
 | [`phi-engine/audio`](./reference/audio/)     | `Audio`, `SoundName`                                                                                                                            |
-| [`phi-engine/physics`](./reference/physics/) | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics`                                                             |
+| [`phi-engine/physics`](./reference/physics/) | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics`, `LayerName`                                                |
 | [`phi-engine/render`](./reference/render/)   | `Camera`, `PostProcess`                                                                                                                         |
 | [`phi-engine/ui`](./reference/ui/)           | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings`                          |
 
@@ -27,12 +27,12 @@ Use the version of the package that is the same as the version of `phi`. The pac
 
 Extend [`Component`](./reference/scene/classes/Component.md) and add the methods that you need.
 
-| Method              | When it runs                                                                                                                                 |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `onStart()`         | One time, usually before the first update of the component                                                                                   |
-| `onFixedUpdate(dt)` | 60 times for each second of game time, for movement and game rules                                                                           |
-| `onUpdate(dt)`      | One time for each frame, for the camera and visual changes. While the game is paused, only on components with `static runsWhenPaused = true` |
-| `onDestroy()`       | When a script destroys the entity, or after another tool removes it                                                                          |
+| Method                                          | When it runs                                                                                                                                 |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `onStart()`                                     | One time, usually before the first update of the component                                                                                   |
+| `onFixedUpdate(dt)`                             | 60 times for each second of game time, for movement and game rules                                                                           |
+| `onUpdate(dt)`                                  | One time for each frame, for the camera and visual changes. While the game is paused, only on components with `static runsWhenPaused = true` |
+| `onDestroy()`                                   | When a script destroys the entity, or after another tool removes it                                                                          |
 
 ::: warning Start order
 If `onStart()` adds an entity, the components of that entity can get an update before their own `onStart()`. This can also occur when a script uses `addComponent()` on an existing entity. Before `onStart()` runs, do not use values that only it sets.

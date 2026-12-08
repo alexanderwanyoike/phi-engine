@@ -264,7 +264,8 @@ fn a_scene_refuses_layer_names_that_the_world_does_not_have() {
         assert!(world.read_events::<SceneLoaded>().is_empty());
     }
 
-    world.insert_resource(CollisionLayerNames(vec!["default".into(), "props".into()]));
+    world
+        .insert_resource(CollisionLayerNames::new(vec!["default".into(), "props".into()]).unwrap());
     let scene: SceneDocument = serde_json::from_value(scene_with(json!({
         "collider2d": {"layers": ["props"], "mask": ["default"]}
     })))

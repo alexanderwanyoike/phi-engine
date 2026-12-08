@@ -2491,6 +2491,7 @@ dependencies = [
  "phi_scene",
  "rapier3d",
  "serde",
+ "tracing",
 ]
 
 [[package]]

@@ -19,5 +19,7 @@ declare module "phi-engine/game" {
       | "move_y";
     scenes:
       | "scenes/main.scn";
+    layers:
+      | "default";
   }
 }

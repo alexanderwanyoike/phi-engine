@@ -9,8 +9,8 @@ use phi_input::{InputMap, InputPlugin};
 use phi_physics::{Physics3DPlugin, PhysicsSettings};
 use phi_render::{DisplaySettings, GraphicsSettings, RenderPlugin, RenderSettings};
 use phi_scene::{
-    check_scene_file, load_scene_into_world, parse_scene_json, CollisionLayerNames,
-    PostProcessSettings, SceneDocument, SceneFileError, SceneLibrary, SceneLoadError, ScenePlugin,
+    check_scene_file, load_scene_into_world, parse_scene_json, PostProcessSettings, SceneDocument,
+    SceneFileError, SceneLibrary, SceneLoadError, ScenePlugin,
 };
 use phi_script::{ScriptPlugin, ScriptSource};
 use phi_ui::{UiFontError, UiFonts, UiPlugin};
@@ -191,10 +191,9 @@ impl LoadedProject {
                 }),
             })
             .collect::<Result<_, _>>()?;
-        let layers = CollisionLayerNames::default();
         for (path, scene) in &scenes {
             scene
-                .validate_physics(&layers)
+                .validate_physics(&manifest.physics.layers)
                 .map_err(|source| SceneLoadError::Physics {
                     path: PathBuf::from(path),
                     source,
@@ -254,7 +253,7 @@ impl LoadedProject {
             .add_plugin(AudioPlugin {
                 headless: headless_audio,
             })
-            .insert_resource(self.manifest.physics)
+            .insert_resource(self.manifest.physics.clone())
             .add_plugin(Physics3DPlugin)
             .add_plugin(ScriptPlugin::new(self.scripts.clone()))
             .add_plugin(RenderPlugin)

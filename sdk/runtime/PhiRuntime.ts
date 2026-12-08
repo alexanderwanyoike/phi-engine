@@ -36,6 +36,7 @@ import { engineData, physicsRotation, physicsVelocity } from './internal';
 import { Settings } from '../ui/Settings';
 import type { ViewportWire } from './ViewportWire';
 import type { UiEventWire } from './UiEventWire';
+import { validateCollisionLayers } from './validateCollisionLayers';
 
 interface WireEntity extends WirePhysicsData {
   id: number;
@@ -107,6 +108,7 @@ interface StepInputWire {
   /** The element events of this frame, in the update phase only. */
   ui_events: UiEventWire[];
   can_quit: boolean;
+  collision_layers: readonly string[];
   /** The current data of the entities that the scripts have not accepted, in ID order. */
   new_entities: WireEntity[];
   body_poses: WireBodyPose3D[];
@@ -121,7 +123,7 @@ interface OutCommand {
   [key: string]: unknown;
 }
 
-function serializeEntity(e: RuntimeEntity): Record<string, unknown> {
+function serializeEntity(e: RuntimeEntity, layers: readonly string[]): Record<string, unknown> {
   const { sprite2d, mesh3d, pointLight, spotLight } = e[engineData];
   const data: Record<string, unknown> = {};
   if (e.hasTransform2d) {
@@ -181,16 +183,16 @@ function serializeEntity(e: RuntimeEntity): Record<string, unknown> {
       shadows: spotLight.shadows,
     };
   }
-  return { ...data, ...serializePhysicsData(e) };
+  return { ...data, ...serializePhysicsData(e, layers) };
 }
 
-function serializeSpawn(e: RuntimeEntity): OutCommand {
+function serializeSpawn(e: RuntimeEntity, layers: readonly string[]): OutCommand {
   return {
     op: 'spawn',
     local_id: e.id,
     name: e.name || null,
     tag: e.tag || null,
-    ...serializeEntity(e),
+    ...serializeEntity(e, layers),
   };
 }
 
@@ -209,6 +211,8 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   private pendingCommands: OutCommand[] = [];
 
   private pendingImpulses: OutCommand[] = [];
+
+  private collisionLayers: readonly string[] = ['default'];
 
   private nextLocalId = -1;
 
@@ -234,6 +238,21 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   // --- SceneAccessor ---
 
   spawn<const C extends readonly Component[]>(blueprint: EntityBlueprint<C>): Entity {
+    validateCollisionLayers(
+      blueprint.collider2d,
+      'this.scene.spawn collider2d',
+      this.collisionLayers,
+    );
+    validateCollisionLayers(
+      blueprint.collider3d,
+      'this.scene.spawn collider3d',
+      this.collisionLayers,
+    );
+    if (blueprint.collider2d && blueprint.collider3d) {
+      throw new RangeError(
+        'this.scene.spawn accepts one collider, such as { collider3d: {} }. It got both collider2d and collider3d.',
+      );
+    }
     const id = this.nextLocalId;
     this.nextLocalId -= 1;
     const entity = new RuntimeEntity(id, blueprint.name ?? '', blueprint.tag ?? '', this);
@@ -278,7 +297,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       }
     }
 
-    const command = serializeSpawn(entity);
+    const command = serializeSpawn(entity, this.collisionLayers);
     this.entities.set(id, entity);
     this.pendingCommands.push(command);
     return entity;
@@ -553,7 +572,11 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     for (const e of this.entities.values()) {
       if (e.isAlive && this.hasChanged(e)) {
         this.lastSentIds.push(e.id);
-        this.pendingCommands.push({ op: 'sync_entity', id: e.id, ...serializeEntity(e) });
+        this.pendingCommands.push({
+          op: 'sync_entity',
+          id: e.id,
+          ...serializeEntity(e, this.collisionLayers),
+        });
       }
     }
   }
@@ -578,6 +601,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     const payload = JSON.parse(payloadJson) as StepInputWire;
     this.pendingCommands = [];
     this.pendingImpulses = [];
+    this.collisionLayers = payload.collision_layers;
     Time.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
     Game.sync(payload.pause_reason, payload.can_quit);
     Input.sync(payload.input);
