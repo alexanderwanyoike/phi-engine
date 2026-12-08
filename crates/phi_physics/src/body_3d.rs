@@ -138,10 +138,6 @@ impl Body3D {
         let same_role = !changed_kind && self.is_character == input.is_character;
         let local_position_changed = self.local.position != input.local.position;
         let local_rotation_changed = self.local.rotation != input.local.rotation;
-        let parent_motion = same_parent
-            && input.parent.is_some()
-            && !local_position_changed
-            && !local_rotation_changed;
         let mut target = input.transform;
         let character_target = self.character_target.take();
         if same_role
@@ -177,7 +173,7 @@ impl Body3D {
             let pose = rapier_math::pose(target);
             if !changed_kind
                 && input.settings.kind == BodyKind::Kinematic
-                && (motion == KinematicSync::Move || parent_motion)
+                && motion == KinematicSync::Move
             {
                 rigid_body.set_next_kinematic_position(pose);
             } else {
