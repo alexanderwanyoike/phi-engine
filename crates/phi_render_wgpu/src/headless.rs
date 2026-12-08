@@ -221,18 +221,46 @@ mod tests {
 
     #[test]
     fn a_device_destroyed_during_readback_gives_a_typed_loss() {
+        use std::sync::mpsc::channel;
+        use std::time::Duration;
+
         let renderer = HeadlessRenderer::new(16, 16).expect("headless renderer");
+        let mut other = HeadlessRenderer::new(16, 16).expect("second headless renderer");
         let mut encoder = renderer.device.create_command_encoder(&Default::default());
         let readback = Readback::copy(&renderer.device, &mut encoder, &renderer.output_texture);
         renderer.queue.submit([encoder.finish()]);
-        let (sender, receiver) = std::sync::mpsc::channel();
+        let (sender, receiver) = channel();
+        let (mapped, mapping_started) = channel();
+        let (release, resume) = channel();
         readback.read(move |result| {
-            let _ = sender.send(result);
+            sender.send(result).unwrap();
+            mapped.send(()).unwrap();
+            // wgpu delivers the loss callback after the mapping callback returns.
+            resume.recv_timeout(Duration::from_secs(10)).unwrap();
         });
 
         renderer.device.destroy();
 
-        let result = renderer.finish_readback(receiver);
+        let result = std::thread::scope(|scope| {
+            scope.spawn(|| {
+                let frame = FrameDesc::extract(&phi_core::World::new());
+                other.render_to_rgba8(&frame, None).unwrap();
+            });
+            mapping_started
+                .recv_timeout(Duration::from_secs(10))
+                .unwrap();
+            let (started, capture_started) = channel();
+            let (done, capture) = channel();
+            let renderer = &renderer;
+            scope.spawn(move || {
+                started.send(()).unwrap();
+                done.send(renderer.finish_readback(receiver)).unwrap();
+            });
+            capture_started.recv().unwrap();
+            let early_result = capture.recv_timeout(Duration::from_millis(250));
+            release.send(()).unwrap();
+            early_result.unwrap_or_else(|_| capture.recv().unwrap())
+        });
         assert!(
             matches!(result, Err(RenderError::DeviceLost(_))),
             "expected device loss, got {:?}",
