@@ -120,18 +120,22 @@ impl NamesWatch {
 
         let mut recursive_watches = Vec::new();
         for folder in [&self.asset_dir, &self.prefab_dir] {
-            if folder
-                .symlink_metadata()
-                .is_ok_and(|metadata| metadata.is_dir())
-            {
-                match watcher.watch(folder, RecursiveMode::Recursive) {
-                    Ok(()) => {
-                        self.folder_watches.push(folder.clone());
-                        recursive_watches.push(folder);
+            match folder.symlink_metadata() {
+                Ok(metadata) if metadata.is_dir() => {
+                    match watcher.watch(folder, RecursiveMode::Recursive) {
+                        Ok(()) => {
+                            self.folder_watches.push(folder.clone());
+                            recursive_watches.push(folder);
+                        }
+                        Err(error) => {
+                            tracing::warn!(%error, folder = %folder.display(), "Could not watch the project folder");
+                        }
                     }
-                    Err(error) => {
-                        tracing::warn!(%error, folder = %folder.display(), "Could not watch the project folder")
-                    }
+                }
+                Ok(_) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => {
+                    tracing::warn!(%error, folder = %folder.display(), "Could not read the project folder");
                 }
             }
         }
