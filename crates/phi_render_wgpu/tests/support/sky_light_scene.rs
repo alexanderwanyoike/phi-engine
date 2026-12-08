@@ -28,7 +28,7 @@ pub fn frame() -> FrameDesc {
         bloom_enabled: false,
         ..Default::default()
     });
-    for (index, roughness) in [0.05, 0.25, 0.5, 0.75, 1.0].into_iter().enumerate() {
+    for (index, roughness) in [1.0, 0.75, 0.5, 0.25, 0.05].into_iter().enumerate() {
         let entity = world.spawn();
         world.insert_component(
             entity,

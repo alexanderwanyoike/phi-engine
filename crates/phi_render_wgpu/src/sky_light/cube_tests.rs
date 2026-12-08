@@ -26,7 +26,56 @@ fn each_specular_mip_has_its_perceptual_roughness() {
         assert_eq!(roughness_for_mip(0, last), 0.0);
         assert_eq!(roughness_for_mip(last, last), 1.0);
         for level in 0..=last {
-            assert_eq!((roughness_for_mip(level, last) * last as f32).round() as u32, level);
+            assert_eq!(
+                (roughness_for_mip(level, last) * last as f32).round() as u32,
+                level
+            );
         }
+    }
+}
+
+#[test]
+fn sky_maps_update_for_colors_but_not_for_intensity_rotation_or_unchanged_frames() {
+    use super::SkyLight;
+    use crate::{engine_shaders::EngineShaders, gpu, RenderCaps};
+    use phi_render::RenderLevel;
+    use phi_scene::Environment;
+
+    let adapter = gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("headless GPU adapter");
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let caps = RenderCaps::from_adapter(adapter, Some(level)).unwrap();
+        let (device, queue) = pollster::block_on(
+            adapter.request_device(&gpu::device_descriptor("sky_cache_test", &caps)),
+        )
+        .unwrap();
+        let shaders = EngineShaders::for_level(level).unwrap();
+        let mut sky = SkyLight::new(&device, level, shaders.sky_cube_filter);
+        let mut environment = Environment::default();
+        let mut update = |environment: &Environment| {
+            let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
+            sky.prepare(&queue, environment);
+            let mut encoder = device.create_command_encoder(&Default::default());
+            sky.update(&mut encoder);
+            queue.submit([encoder.finish()]);
+            assert!(pollster::block_on(scope.pop()).is_none());
+            sky.generations
+        };
+        assert_eq!(update(&environment), 0);
+        environment.sky_light_intensity = 1.0;
+        assert_eq!(update(&environment), 1);
+        assert_eq!(update(&environment), 1);
+        environment.sky_light_rotation = 1.0;
+        environment.sky_light_intensity = 0.6;
+        assert_eq!(update(&environment), 1);
+        environment.fog_density = 0.2;
+        assert_eq!(update(&environment), 1);
+        environment.sky_horizon = phi_core::Color::rgb(1.0, 0.0, 0.0);
+        assert_eq!(update(&environment), 2);
+        assert_eq!(update(&environment), 2);
+        environment.sky_light_intensity = 0.0;
+        environment.sky_zenith = phi_core::Color::WHITE;
+        assert_eq!(update(&environment), 2);
+        environment.sky_light_intensity = 1.0;
+        assert_eq!(update(&environment), 3);
     }
 }
