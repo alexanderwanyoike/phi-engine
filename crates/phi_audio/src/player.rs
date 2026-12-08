@@ -55,24 +55,12 @@ mod tests {
             writer.write_sample(16384i16).unwrap();
         }
         writer.finalize().unwrap();
-        let reader = MemoryReader::default();
-        let path = "assets/sounds/tone.wav";
-        reader.insert(path, bytes.into_inner()).unwrap();
-        let mut app = App::new();
-        app.insert_resource(AssetServer::new(reader))
-            .add_plugin(AudioPlugin { headless: true });
-        let server = app.world.get_resource_mut::<AssetServer>().unwrap();
-        let sound = server.load::<Sound>(path).unwrap();
-        server
-            .wait_ready(&[AssetPath::new(path).unwrap()], Duration::from_secs(2))
-            .unwrap();
-        let assets = server.assets::<Sound>();
-        let sound = assets.get(sound).unwrap();
+        let sound = load("assets/sounds/tone.wav", bytes.into_inner());
         let (mixer, mut output) = rodio::mixer::mixer(
             ChannelCount::new(1).unwrap(),
             SampleRate::new(8000).unwrap(),
         );
-        let player = start(&mixer, sound, 0.5, true).unwrap();
+        let player = start(&mixer, &sound, 0.5, true).unwrap();
         let samples: Vec<_> = output.by_ref().take(64).collect();
         assert_eq!(samples.len(), 64);
         assert!(
@@ -82,5 +70,36 @@ mod tests {
         player.stop();
         // rodio applies control changes every 5 ms, or 40 samples at 8 kHz.
         assert!(output.skip(40).take(64).all(|sample| sample == 0.0));
+    }
+    #[test]
+    fn an_ogg_repeats_without_buffering_the_whole_decode() {
+        let sound = load(
+            "assets/sounds/tone.ogg",
+            include_bytes!("../tests/fixtures/tone.ogg").to_vec(),
+        );
+        let (mixer, mut output) = rodio::mixer::mixer(
+            ChannelCount::new(1).unwrap(),
+            SampleRate::new(22050).unwrap(),
+        );
+        let player = start(&mixer, &sound, 1.0, true).unwrap();
+        let samples: Vec<_> = output.by_ref().take(4096).collect();
+        assert_eq!(samples.len(), 4096);
+        assert!(samples[..2048].iter().any(|sample| sample.abs() > 0.01));
+        assert!(samples[2048..].iter().any(|sample| sample.abs() > 0.01));
+        assert!(!player.empty());
+    }
+
+    fn load(path: &str, bytes: Vec<u8>) -> std::sync::Arc<Sound> {
+        let reader = MemoryReader::default();
+        reader.insert(path, bytes).unwrap();
+        let mut app = App::new();
+        app.insert_resource(AssetServer::new(reader))
+            .add_plugin(AudioPlugin { headless: true });
+        let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+        let handle = server.load::<Sound>(path).unwrap();
+        server
+            .wait_ready(&[AssetPath::new(path).unwrap()], Duration::from_secs(2))
+            .unwrap();
+        server.assets::<Sound>().get(handle).unwrap().clone()
     }
 }
