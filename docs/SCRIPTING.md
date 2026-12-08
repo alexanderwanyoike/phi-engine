@@ -430,7 +430,7 @@ If a script changes any value of the entity, the scripts send all its data. This
 
 ### Add a Field That Scripts Can Change
 
-1. Add the field to its engine component. Register a new engine component in `RuntimeEntity.get()`. Add its data to the runtime and Rust wire types. If a blueprint can set the field, make sure that `spawn()` copies it.
+1. Add the field to its engine component. Give a new engine data class a private type-only member. Include the class in `EngineData`, the scene module exports and `RuntimeEntity.get()`. Add its data to the runtime and Rust wire types. If a blueprint can set the field, make sure that `spawn()` copies it.
 2. Add the field to `sdk/runtime/EntityValues.ts`.
 3. Add it to `EntityChanger.ts` and to `fields()` in `entity_sync.rs`. Use the same order in both files. The test changes each field separately. It checks only the data from the scripts to Rust, so also test the data from Rust to the scripts.
 
