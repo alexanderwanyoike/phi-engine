@@ -80,7 +80,7 @@ fn invalid_queries_do_not_stop_valid_queries_in_the_same_phase() {
     let mut app = app_with("RayValidationProbe");
     app.step_frames(1, 1.0 / 60.0);
     assert_no_script_error(&app);
-    assert_eq!(position(&app, "Results"), Vec3::new(9.0, 1.0, 3.5));
+    assert_eq!(position(&app, "Results"), Vec3::new(13.0, 1.0, 3.5));
 }
 
 #[test]

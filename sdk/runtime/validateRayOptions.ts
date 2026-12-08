@@ -2,12 +2,7 @@ import { RuntimeEntity } from './RuntimeEntity';
 import type { RayOptions } from '../physics/RayOptions';
 import { validateNames } from './validateCollisionLayers';
 
-function describeOption(value: unknown): string {
-  if (typeof value === 'string') return JSON.stringify(value);
-  if (Array.isArray(value)) return `an array of ${value.length} values`;
-  if (value !== null && typeof value === 'object') return 'an object';
-  return String(value);
-}
+import { describeOption } from './describeOption';
 
 export function validateRayOptions(
   options: RayOptions,
