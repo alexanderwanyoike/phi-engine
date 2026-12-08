@@ -125,3 +125,6 @@ mod layer_tests;
 mod parent_tests;
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod compound_tests;
