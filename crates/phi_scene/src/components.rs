@@ -213,6 +213,12 @@ pub struct PointLight {
     pub color: Color,
     pub intensity: f32,
     pub radius: f32,
+    #[serde(default)]
+    pub shadows: bool,
+    #[serde(default = "point_depth_bias")]
+    pub shadow_depth_bias: f32,
+    #[serde(default = "point_normal_bias")]
+    pub shadow_normal_bias: f32,
 }
 
 impl PointLight {
@@ -221,8 +227,20 @@ impl PointLight {
             color,
             intensity,
             radius: radius.max(0.5),
+            shadows: false,
+            shadow_depth_bias: point_depth_bias(),
+            shadow_normal_bias: point_normal_bias(),
         }
     }
+}
+
+// Bevy 0.18.1 point light defaults (MIT or Apache-2.0).
+const fn point_depth_bias() -> f32 {
+    0.08
+}
+
+const fn point_normal_bias() -> f32 {
+    0.6
 }
 
 /// Live-tunable HDR bloom and UE4-inspired color grading settings shared by 2D and 3D passes.

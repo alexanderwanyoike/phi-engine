@@ -612,6 +612,7 @@ fn apply_entity_components(
                 color: Color::rgba(p.color[0], p.color[1], p.color[2], p.color[3]),
                 intensity: p.intensity,
                 radius: p.radius,
+                ..PointLight::new(Color::WHITE, p.intensity, p.radius)
             },
         );
     }
