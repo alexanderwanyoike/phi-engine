@@ -34,9 +34,12 @@ fn from_matrix(matrix: [[f32; 4]; 4]) -> Result<Transform3D, &'static str> {
     let mut scale = Vec3::ZERO;
     let mut present = Vec::new();
     for (index, axis) in axes.iter_mut().enumerate() {
-        scale[index] = axis.length();
-        if scale[index] != 0.0 {
-            *axis /= scale[index];
+        // Squaring a finite f32 column can overflow or underflow before its length is known.
+        let wide = axis.as_dvec3();
+        let length = wide.length();
+        scale[index] = length as f32;
+        if length != 0.0 {
+            *axis = (wide / length).as_vec3();
             present.push(index);
         }
     }
