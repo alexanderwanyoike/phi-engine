@@ -14,6 +14,7 @@ import type {
   SceneAccessor,
 } from '../scene/SceneAccessor';
 import { EntityValues } from './EntityValues';
+import { applyPrefabTransforms } from './applyPrefabTransforms';
 import { Color } from '../math/Color';
 import type { EngineOutputBus } from './EngineOutputBus';
 import type { SoundName } from '../audio/SoundName';
@@ -284,14 +285,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
       const [root] = entities;
       if (options.name !== undefined) root.name = options.name;
       if (options.tag !== undefined) root.tag = options.tag;
-      if (options.transform2d) {
-        Object.assign(root.transform2d, options.transform2d);
-        root.hasTransform2d = true;
-      }
-      if (options.transform3d) {
-        Object.assign(root.transform3d, options.transform3d);
-        root.hasTransform3d = true;
-      }
+      applyPrefabTransforms(root, options);
       const data = serializeEntity(root);
       this.pendingSpawns.push({
         op: 'spawn_prefab',
