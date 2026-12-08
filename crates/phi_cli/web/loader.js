@@ -326,22 +326,35 @@ const loadEngine = async (files, sizes, progress) => {
 };
 
 /**
+ * @param {string[]} paths
+ * @param {Progress} progress
+ */
+const downloadProjectText = async (paths, progress) =>
+  Object.fromEntries(
+    await Promise.all(
+      paths.map(async (path) => [
+        path.slice(GAME_FOLDER.length),
+        await downloadText(path, progress),
+      ]),
+    ),
+  );
+
+/**
  * @param {string} manifestPath
  * @param {string[]} scenePaths
+ * @param {string[]} prefabPaths
  * @param {Map<string, number>} sizes
  * @param {Progress} progress
  * @returns {Promise<GameFiles>}
  */
-const loadGameFiles = async (manifestPath, scenePaths, sizes, progress) => {
-  const [manifest, sceneTexts] = await Promise.all([
+const loadGameFiles = async (manifestPath, scenePaths, prefabPaths, sizes, progress) => {
+  const [manifest, scenes, prefabs] = await Promise.all([
     downloadText(manifestPath, progress),
-    Promise.all(scenePaths.map((path) => downloadText(path, progress))),
+    downloadProjectText(scenePaths, progress),
+    downloadProjectText(prefabPaths, progress),
     runScripts(sizes, progress),
   ]);
-  const scenes = Object.fromEntries(
-    scenePaths.map((path, index) => [path.slice(GAME_FOLDER.length), sceneTexts[index]]),
-  );
-  return { manifest, scenes };
+  return { manifest, scenes, prefabs };
 };
 
 const replaceCanvas = () => {
@@ -356,8 +369,11 @@ const loadAndStart = async () => {
   const scenePaths = [...sizes.keys()].filter(
     (path) => path.startsWith(GAME_FOLDER) && path.endsWith('.scn'),
   );
+  const prefabPaths = [...sizes.keys()].filter(
+    (path) => path.startsWith(GAME_FOLDER) && path.endsWith('.pfb'),
+  );
   const manifestPath = `${GAME_FOLDER}phi.toml`;
-  const sharedSize = [manifestPath, ...SCRIPT_FILES, ...scenePaths].reduce(
+  const sharedSize = [manifestPath, ...SCRIPT_FILES, ...scenePaths, ...prefabPaths].reduce(
     (total, path) => total + (sizes.get(path) ?? 0),
     0,
   );
@@ -370,7 +386,7 @@ const loadAndStart = async () => {
     const engineSize = (sizes.get(files.bindings) ?? 0) + (sizes.get(files.wasm) ?? 0);
     const progress = new Progress(sharedSize + engineSize, shared ? sharedSize : 0);
     const engineLoad = loadEngine(files, sizes, progress);
-    shared ??= await loadGameFiles(manifestPath, scenePaths, sizes, progress);
+    shared ??= await loadGameFiles(manifestPath, scenePaths, prefabPaths, sizes, progress);
     const loaded = await engineLoad;
     if ('error' in loaded) {
       lastError = loaded.error;

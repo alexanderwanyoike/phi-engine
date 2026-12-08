@@ -10,6 +10,8 @@ export interface ReplayInput {
 /** The values of a game, as `GameState` in `phi_engine` gives them. */
 export interface GameState {
   positions: Record<string, [number, number, number]>;
+  positions2d?: Record<string, [number, number]>;
+  worldTransforms3d?: Record<string, number[]>;
   lights: Record<string, number>;
   /** The texts of the visible interface layers, in the order of the interface tree. */
   texts: string[];
