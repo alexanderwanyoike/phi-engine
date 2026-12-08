@@ -56,6 +56,7 @@ fn a_character_steps_up_03_but_not_05_or_a_step_above_its_limit() {
     let low = result(&app, "Low result");
     let high = result(&app, "High result");
     let limited = result(&app, "Limited result");
+    let width = result(&app, "Width result");
     assert!(
         low.x > 0.8 && (0.78..0.84).contains(&low.y) && low.z == 1.0,
         "low step: {low:?}"
@@ -65,6 +66,10 @@ fn a_character_steps_up_03_but_not_05_or_a_step_above_its_limit() {
         limited.x < 0.35 && limited.y < 0.58,
         "lower limit: {limited:?}"
     );
+    assert!(
+        width.x < 0.35 && width.y < 0.58,
+        "not enough space: {width:?}"
+    );
 }
 
 #[test]
@@ -72,11 +77,16 @@ fn a_character_stays_on_a_30_degree_slope_and_slides_on_a_60_degree_slope() {
     let app = run("SlopeProbe");
     let shallow = result(&app, "Shallow result");
     let steep = result(&app, "Steep result");
+    let strict = result(&app, "Strict slope result");
     assert!(
         shallow.x.abs() < 0.1 && shallow.z == 1.0,
         "shallow: {shallow:?}"
     );
     assert!(steep.x < -0.2 && steep.z == 0.0, "steep: {steep:?}");
+    assert!(
+        strict.x < -0.2 && strict.z == 0.0,
+        "stricter angle: {strict:?}"
+    );
 }
 
 #[test]
@@ -84,9 +94,14 @@ fn a_character_snaps_down_a_small_ledge_but_not_during_a_jump() {
     let app = run("SnapProbe");
     let snap = result(&app, "Snap result");
     let jump = result(&app, "Jump result");
+    let no_snap = result(&app, "No snap result");
     assert!(
         (snap.y - 0.51).abs() < 0.015 && snap.z == 1.0,
         "snap: {snap:?}"
     );
     assert!(jump.y > 0.7 && jump.z == 0.0, "jump: {jump:?}");
+    assert!(
+        (no_snap.y - 0.56).abs() < 0.015,
+        "disabled snap: {no_snap:?}"
+    );
 }

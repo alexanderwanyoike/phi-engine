@@ -37,6 +37,13 @@ class StepProbe extends Component {
     body.velocity = new Vector3(45, 0, 0);
     body.moveAndSlide();
     record(this.scene.findByName('Limited result'), this.entity, body);
+
+    body.maxStepHeight = 0.3;
+    body.minStepWidth = 1.5;
+    this.transform3d.position = new Vector3(0, 0.51, -4);
+    body.velocity = new Vector3(45, 0, 0);
+    body.moveAndSlide();
+    record(this.scene.findByName('Width result'), this.entity, body);
   }
 }
 
@@ -53,6 +60,16 @@ class SlopeProbe extends Component {
       }
       record(this.scene.findByName(name), this.entity, body);
     }
+
+    body.floorMaxAngle = Math.PI / 12;
+    this.transform3d.position = new Vector3(0, 2, 20);
+    body.velocity = new Vector3(0, -120, 0);
+    body.moveAndSlide();
+    for (let i = 0; i < 5; i += 1) {
+      body.velocity = new Vector3(0, -1, 0);
+      body.moveAndSlide();
+    }
+    record(this.scene.findByName('Strict slope result'), this.entity, body);
   }
 }
 
@@ -68,6 +85,12 @@ class SnapProbe extends Component {
     body.velocity = new Vector3(78, 12, 0);
     body.moveAndSlide();
     record(this.scene.findByName('Jump result'), this.entity, body);
+
+    body.floorSnapLength = 0;
+    this.transform3d.position = new Vector3(-0.5, 0.56, 8);
+    body.velocity = new Vector3(78, 0, 0);
+    body.moveAndSlide();
+    record(this.scene.findByName('No snap result'), this.entity, body);
   }
 }
 

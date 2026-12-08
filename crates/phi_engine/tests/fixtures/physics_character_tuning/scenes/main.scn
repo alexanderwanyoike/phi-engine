@@ -46,6 +46,28 @@
       "collider3d": {}
     },
     {
+      "name": "Step back wall",
+      "transform3d": {
+        "position": [
+          1.8,
+          0.75,
+          -4
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.4,
+          1.5,
+          2
+        ]
+      },
+      "collider3d": {}
+    },
+    {
       "name": "High step",
       "transform3d": {
         "position": [
@@ -297,6 +319,69 @@
     },
     {
       "name": "Jump result",
+      "transform3d": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Width result",
+      "transform3d": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Strict slope result",
+      "transform3d": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "name": "No snap result",
       "transform3d": {
         "position": [
           0,
