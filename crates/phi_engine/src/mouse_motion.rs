@@ -1,13 +1,41 @@
 use phi_core::{Vec2, World};
-use phi_input::InputState;
+use phi_input::{Cursor, CursorState, InputState};
+use winit::dpi::{PhysicalPosition, PhysicalSize};
 use winit::event::DeviceEvent;
 
 pub(crate) fn mouse_motion(world: &mut World, event: DeviceEvent) {
     let DeviceEvent::MouseMotion { delta: (x, y) } = event else {
         return;
     };
+    if world
+        .get_resource::<Cursor>()
+        .is_some_and(|cursor| cursor.state() == CursorState::Pending)
+    {
+        return;
+    }
     if let Some(input) = world.get_resource_mut::<InputState>() {
         input.add_mouse_motion(Vec2::new(x as f32, y as f32));
+    }
+}
+
+pub(crate) fn mouse_position(
+    world: &mut World,
+    position: PhysicalPosition<f64>,
+    size: PhysicalSize<u32>,
+) {
+    #[cfg(not(target_arch = "wasm32"))]
+    if world
+        .get_resource::<Cursor>()
+        .is_some_and(|cursor| cursor.state() == CursorState::Locked)
+    {
+        return;
+    }
+    if let Some(input) = world.get_resource_mut::<InputState>() {
+        let width = size.width.max(1) as f32;
+        let height = size.height.max(1) as f32;
+        let nx = (position.x as f32 / width) * 2.0 - 1.0;
+        let ny = 1.0 - (position.y as f32 / height) * 2.0;
+        input.set_mouse_ndc(Vec2::new(nx, ny));
     }
 }
 

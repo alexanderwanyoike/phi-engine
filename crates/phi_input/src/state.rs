@@ -44,6 +44,7 @@ pub struct InputState {
     /// Actions and axes that read as released until the player releases them.
     held_back_actions: HashSet<String>,
     held_back_axes: HashSet<String>,
+    hold_back_next_frame: bool,
 
     fixed_steps: FixedStepInput,
 }
@@ -284,6 +285,14 @@ impl InputState {
 
         keep_held_back(&mut self.held_back_actions, &mut self.actions_curr, false);
         keep_held_back(&mut self.held_back_axes, &mut self.axes_curr, 0.0);
+        if std::mem::take(&mut self.hold_back_next_frame) {
+            self.hold_back_actions(&[]);
+        }
+    }
+
+    /// A host event can request hold-back before this frame evaluates its input.
+    pub fn hold_back_next_frame(&mut self) {
+        self.hold_back_next_frame = true;
     }
 
     /// Hides each action and axis of this frame that the player holds, except the named
