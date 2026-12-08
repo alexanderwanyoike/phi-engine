@@ -22,7 +22,7 @@ Keep the paths of the scenes in one file, so that each menu uses the same path:
 
 <<< ../../examples/lampwarden/scripts/TitleMenu.ts
 
-- `Scene.change()` in `phi-engine/scene` changes the scene. The path is a relative path in the project.
+- `Scene.change()` in `phi-engine/scene` changes the scene. The path is a relative path in the project. Its type, `ScenePath`, has only the scene files of `phi-names.d.ts`, so a wrong path is a TypeScript error.
 - `Game.canQuit` is true only where the game can close its window, as on the desktop. A page cannot close its tab, so the web build has no Quit button.
 - The title uses the same panel and settings as the pause menu. See [Add a pause menu](./pause-menu).
 
@@ -42,5 +42,6 @@ The scenes of a project are the `.scn` files in the folder of the entry scene. `
 
 1. Make a scene file for the menu next to your game scene, such as `scenes/title.scn`. Give one entity your menu component.
 2. Set `entry_scene` in `phi.toml` to the menu scene.
-3. In the menu component, call `Scene.change()` with the path of your game scene.
-4. Run the game. Select Start, and the game scene starts.
+3. Run `phi types` to add the menu path to `phi-names.d.ts`.
+4. In the menu component, call `Scene.change()` with the path of your game scene.
+5. Run the game. Select Start, and the game scene starts.
