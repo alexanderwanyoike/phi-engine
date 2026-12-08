@@ -1,0 +1,41 @@
+import { Vector3 } from 'phi-engine/math';
+import {
+  Body,
+  CharacterBody2D,
+  CharacterBody3D,
+  Collider2D,
+  Collider3D,
+  Physics,
+} from 'phi-engine/physics';
+import type { Entity, EntityBlueprint } from 'phi-engine/scene';
+
+export function readPhysics(
+  entity: Entity,
+): [
+  Body | null,
+  Collider2D | null,
+  Collider3D | null,
+  CharacterBody2D | null,
+  CharacterBody3D | null,
+] {
+  const body = entity.get(Body);
+  if (body?.kind === 'dynamic') Physics.applyImpulse(entity, new Vector3(1, 0, 0));
+  return [
+    body,
+    entity.get(Collider2D),
+    entity.get(Collider3D),
+    entity.get(CharacterBody2D),
+    entity.get(CharacterBody3D),
+  ];
+}
+
+export function rejectWrongDimension(entity: Entity): CharacterBody2D | null {
+  // @ts-expect-error A 3D character is a different engine data type.
+  return entity.get(CharacterBody3D);
+}
+
+export const crate: EntityBlueprint = {
+  transform3d: {},
+  body: { kind: 'dynamic', gravityScale: 1 },
+  collider3d: { shape: { kind: 'box', halfExtents: new Vector3(1, 1, 1) } },
+};
