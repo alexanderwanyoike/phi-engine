@@ -37,10 +37,18 @@ class DestroyThenThrow extends Component {
   }
 }
 
+class DestroySpawned extends Component {
+  override onFixedUpdate(): void {
+    const spawned = this.scene.spawn({ components: [{ type: ThrowOnDestroy }] });
+    spawned.destroy();
+  }
+}
+
 registerComponents({
   CleanupAlias: ThrowOnDestroy,
   CountOnDestroy,
   DestroyFromScript,
   WatchRemoval,
   DestroyThenThrow,
+  DestroySpawned,
 });

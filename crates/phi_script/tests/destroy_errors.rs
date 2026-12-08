@@ -97,3 +97,10 @@ fn a_second_script_error_does_not_hide_the_cleanup_error() {
         "{error}"
     );
 }
+
+#[test]
+fn a_script_spawn_uses_the_registered_component_name() {
+    let (mut app, _, _) = fixture("DestroySpawned");
+    app.tick(1.0 / 60.0);
+    assert_error(&app);
+}
