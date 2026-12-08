@@ -46,7 +46,7 @@ impl SunProjection {
     ) -> Option<Self> {
         let camera = frame.camera_3d;
         let direction = frame.sun.direction.try_normalize()?;
-        if depth.start <= 0.0 || depth.end <= depth.start || resolution == 0 {
+        if depth.start <= 0.0 || depth.end <= depth.start || resolution <= 2 {
             return None;
         }
         let light_up = if direction.y.abs() < 0.99 {
@@ -85,7 +85,9 @@ impl SunProjection {
         );
         let sides = (depth.start + depth.end) * tangent;
         let diagonal = Vec3::new(sides * aspect, sides, depth.end - depth.start);
-        let diameter = far_plane.length().max(diagonal.length()).ceil();
+        // Leave a texel on each side so snapping cannot move a receiver outside the box.
+        let interior_fraction = (resolution - 2) as f32 / resolution as f32;
+        let diameter = (far_plane.length().max(diagonal.length()) / interior_fraction).ceil();
         if !min.is_finite() || !max.is_finite() || !diameter.is_finite() || diameter <= 0.0 {
             return None;
         }
