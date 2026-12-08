@@ -144,3 +144,38 @@ fn headless_playback_keeps_loop_ids_and_path_stats_until_stop() {
         2
     );
 }
+
+#[test]
+fn invalid_volume_does_not_count_as_a_play_and_legacy_synth_still_counts() {
+    use phi_audio::{AudioStats, PlaySound, PlaySoundEvent, Sound, SoundEffect, SoundId};
+
+    let reader = MemoryReader::default();
+    let path = "assets/sounds/tone.wav";
+    reader.insert(path, wav()).unwrap();
+    let mut app = App::new();
+    app.insert_resource(AssetServer::new(reader))
+        .add_plugin(AudioPlugin { headless: true });
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    let sound = server.load::<Sound>(path).unwrap();
+    server
+        .wait_ready(&[AssetPath::new(path).unwrap()], Duration::from_secs(2))
+        .unwrap();
+    for volume in [-1.0, f32::NAN, f32::INFINITY] {
+        app.world.send_event(PlaySound {
+            id: SoundId::new(1),
+            sound,
+            volume,
+            looped: true,
+        });
+    }
+    app.tick(0.016);
+    assert_eq!(
+        app.world.get_resource::<AudioStats>().unwrap().total_played,
+        0
+    );
+    app.world.send_event(PlaySoundEvent(SoundEffect::Jump));
+    app.tick(0.016);
+    let stats = app.world.get_resource::<AudioStats>().unwrap();
+    assert_eq!(stats.total_played, 1);
+    assert_eq!(stats.last_sound, None);
+}
