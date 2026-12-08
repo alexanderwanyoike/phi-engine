@@ -7,6 +7,11 @@ export interface Collider3DOptions extends ColliderOptions {
   offset?: Vector3;
 }
 
+function copyShape(shape: ColliderShape3D): ColliderShape3D {
+  if (shape.kind === 'box') return { kind: 'box', halfExtents: shape.halfExtents.clone() };
+  return { ...shape };
+}
+
 /** The collision shape and its interaction settings. */
 export class Collider3D {
   declare private readonly engineDataBrand: void;
@@ -30,7 +35,9 @@ export class Collider3D {
   public contactEvents: boolean;
 
   constructor(init?: Collider3DOptions) {
-    this.shape = init?.shape ?? { kind: 'box', halfExtents: new Vector3(0.5, 0.5, 0.5) };
+    this.shape = init?.shape
+      ? copyShape(init.shape)
+      : { kind: 'box', halfExtents: new Vector3(0.5, 0.5, 0.5) };
     this.offset = init?.offset?.clone() ?? Vector3.Zero.clone();
     this.sensor = init?.sensor ?? false;
     this.friction = init?.friction ?? 0.5;

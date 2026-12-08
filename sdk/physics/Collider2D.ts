@@ -7,6 +7,14 @@ export interface Collider2DOptions extends ColliderOptions {
   offset?: Vector2;
 }
 
+function copyShape(shape: ColliderShape2D): ColliderShape2D {
+  if (shape.kind === 'rectangle')
+    return { kind: 'rectangle', halfExtents: shape.halfExtents.clone() };
+  if (shape.kind === 'polygon')
+    return { kind: 'polygon', points: shape.points.map((point) => point.clone()) };
+  return { ...shape };
+}
+
 /** The collision shape and its interaction settings. */
 export class Collider2D {
   declare private readonly engineDataBrand: void;
@@ -30,7 +38,9 @@ export class Collider2D {
   public contactEvents: boolean;
 
   constructor(init?: Collider2DOptions) {
-    this.shape = init?.shape ?? { kind: 'rectangle', halfExtents: new Vector2(0.5, 0.5) };
+    this.shape = init?.shape
+      ? copyShape(init.shape)
+      : { kind: 'rectangle', halfExtents: new Vector2(0.5, 0.5) };
     this.offset = init?.offset?.clone() ?? Vector2.Zero.clone();
     this.sensor = init?.sensor ?? false;
     this.friction = init?.friction ?? 0.5;
