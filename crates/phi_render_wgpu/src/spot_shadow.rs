@@ -24,6 +24,8 @@ impl SpotProjection {
             || light.range <= 0.0001
             || !light.cone.cos_outer.is_finite()
             || !light.shadow_depth_bias.is_finite()
+            || !light.shadow_normal_bias.is_finite()
+            || resolution == 0
         {
             return None;
         }
@@ -39,9 +41,13 @@ impl SpotProjection {
         } else {
             0.5
         };
-        let margin = light.shadow_normal_bias.abs() * std::f32::consts::SQRT_2 + filter_margin;
+        // Keep at least half of the slot for the lit cone even at large bias values.
+        let bias_limit =
+            ((resolution as f32 * 0.25 - filter_margin).max(0.0)) / std::f32::consts::SQRT_2;
+        let normal_bias = light.shadow_normal_bias.clamp(-bias_limit, bias_limit);
+        let margin = normal_bias.abs() * std::f32::consts::SQRT_2 + filter_margin;
         let interior = 1.0 - 2.0 * margin / resolution as f32;
-        if !interior.is_finite() || interior <= 0.0 {
+        if interior <= 0.0 {
             return None;
         }
         let tangent = half_angle.tan() / interior;
@@ -54,7 +60,7 @@ impl SpotProjection {
         let projection = Mat4::perspective_rh(2.0 * tangent.atan(), 1.0, near, light.range);
         Some(Self {
             clip_from_world: projection * Mat4::look_to_rh(light.position, direction, up),
-            normal_offset_per_unit: light.shadow_normal_bias
+            normal_offset_per_unit: normal_bias
                 * (2.0 * tangent / resolution as f32)
                 * std::f32::consts::SQRT_2,
         })
