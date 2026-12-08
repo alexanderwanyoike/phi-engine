@@ -70,3 +70,27 @@ pub(crate) fn reset_interpolation(world: &mut World, entity: Entity) -> bool {
     world.insert_component(entity, InterpolatedPose3D::new(transform));
     true
 }
+
+#[cfg(test)]
+mod tests {
+    use super::InterpolatedPose3D;
+    use phi_core::{Quat, Transform3D, Vec3};
+
+    #[test]
+    fn the_render_rotation_uses_spherical_interpolation_and_keeps_scale() {
+        let mut pose = InterpolatedPose3D::new(Transform3D::default());
+        pose.advance(
+            Transform3D {
+                position: Vec3::new(2.0, 4.0, 6.0),
+                rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
+                ..Default::default()
+            },
+            true,
+        );
+        let transform = pose.transform(0.5, Vec3::new(1.0, 2.0, 3.0));
+        assert_eq!(transform.position, Vec3::new(1.0, 2.0, 3.0));
+        assert_eq!(transform.scale, Vec3::new(1.0, 2.0, 3.0));
+        let expected = Quat::from_rotation_y(std::f32::consts::FRAC_PI_4);
+        assert!(transform.rotation.abs_diff_eq(expected, 1e-6));
+    }
+}

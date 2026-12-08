@@ -1,0 +1,14 @@
+import { Time } from 'phi-engine/game';
+import { Vector3 } from 'phi-engine/math';
+import { Physics } from 'phi-engine/physics';
+import { Component } from 'phi-engine/scene';
+
+export class InterpolationProbe extends Component {
+  override onUpdate(): void {
+    const fraction: number = Time.fixedFraction;
+    const position: Vector3 | null = Physics.interpolatedPosition(this.entity);
+    if (position) this.transform3d.position = position.scale(fraction);
+    // @ts-expect-error The read-only fraction comes from the engine.
+    Time.fixedFraction = 1;
+  }
+}
