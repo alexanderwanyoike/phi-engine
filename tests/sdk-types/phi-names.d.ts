@@ -19,5 +19,8 @@ declare module "phi-engine/game" {
     scenes:
       | "scenes/main.scn"
       | "scenes/title.scn";
+    layers:
+      | "props"
+      | "world";
   }
 }

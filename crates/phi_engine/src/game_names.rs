@@ -103,6 +103,16 @@ negative = [{ device = "key", code = "A" }]
 "#;
 
     #[test]
+    fn layer_names_come_from_the_project_and_have_stable_order() {
+        let manifest = "[project]\nname = 'Game'\n[physics]\nlayers = ['world', 'props']\n";
+        let text = names(manifest, &[]);
+        assert!(
+            text.contains("    layers:\n      | \"props\"\n      | \"world\";"),
+            "{text}"
+        );
+    }
+
+    #[test]
     fn the_file_lists_each_kind_of_name_in_sorted_order() {
         let text = names(GAME, &["scenes/title.scn", "scenes/main.scn"]);
         assert_eq!(
