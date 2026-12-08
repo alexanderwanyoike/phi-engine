@@ -11,6 +11,6 @@ export class InterpolationProbe extends Component {
     // @ts-expect-error The read-only fraction comes from the engine.
     Time.fixedFraction = 1;
     // @ts-expect-error Game code cannot synchronize the engine clock.
-    Time.sync(0, 0, 0, 0, 1);
+    Time.sync = () => undefined;
   }
 }
