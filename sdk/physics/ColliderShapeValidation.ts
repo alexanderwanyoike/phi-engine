@@ -41,7 +41,8 @@ function checkPolygon(points: readonly Vector2[], field: string): void {
 
 export function checkShape2D(shape: ColliderShape2D): void {
   const field = 'Collider2D.shape';
-  switch (shape.kind) {
+  const { kind } = shape;
+  switch (kind) {
     case 'rectangle':
       physicsVector2(shape.halfExtents, `${field}.rectangle.halfExtents`, 'positive');
       break;
@@ -56,14 +57,15 @@ export function checkShape2D(shape: ColliderShape2D): void {
       break;
     default:
       throw new RangeError(
-        `${field} needs a 2D shape, such as { kind: "circle", radius: 0.5 }. It got ${String(shape)}.`,
+        `${field} needs a 2D shape, such as { kind: "circle", radius: 0.5 }. It got kind ${String(kind)}.`,
       );
   }
 }
 
 export function checkShape3D(shape: ColliderShape3D): void {
   const field = 'Collider3D.shape';
-  switch (shape.kind) {
+  const { kind } = shape;
+  switch (kind) {
     case 'box':
       physicsVector3(shape.halfExtents, `${field}.box.halfExtents`, 'positive');
       break;
@@ -79,7 +81,7 @@ export function checkShape3D(shape: ColliderShape3D): void {
       break;
     default:
       throw new RangeError(
-        `${field} needs a 3D shape, such as { kind: "sphere", radius: 0.5 }. It got ${String(shape)}.`,
+        `${field} needs a 3D shape, such as { kind: "sphere", radius: 0.5 }. It got kind ${String(kind)}.`,
       );
   }
 }

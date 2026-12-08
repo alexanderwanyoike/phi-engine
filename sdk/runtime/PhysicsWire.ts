@@ -84,8 +84,6 @@ function writeShape2D(shape: ColliderShape2D): WireShape2D {
       return { capsule: { radius: shape.radius, height: shape.height } };
     case 'polygon':
       return { polygon: { points: shape.points.map((point) => [point.x, point.y]) } };
-    default:
-      throw new RangeError('Collider2D.shape needs a supported 2D shape.');
   }
 }
 
@@ -99,8 +97,6 @@ function writeShape3D(shape: ColliderShape3D): WireShape3D {
       return { capsule: { radius: shape.radius, height: shape.height } };
     case 'cylinder':
       return { cylinder: { radius: shape.radius, height: shape.height } };
-    default:
-      throw new RangeError('Collider3D.shape needs a supported 3D shape.');
   }
 }
 
