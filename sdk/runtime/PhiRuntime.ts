@@ -129,7 +129,7 @@ interface OutCommand {
   [key: string]: unknown;
 }
 
-function serializeEntity(e: RuntimeEntity): Record<string, unknown> {
+function serializeEntity(e: RuntimeEntity, layers: readonly string[]): Record<string, unknown> {
   const { sprite2d, mesh3d, pointLight, spotLight } = e[engineData];
   const data: Record<string, unknown> = {};
   if (e.hasTransform2d) {
@@ -189,16 +189,16 @@ function serializeEntity(e: RuntimeEntity): Record<string, unknown> {
       shadows: spotLight.shadows,
     };
   }
-  return { ...data, ...serializePhysicsData(e) };
+  return { ...data, ...serializePhysicsData(e, layers) };
 }
 
-function serializeSpawn(e: RuntimeEntity): OutCommand {
+function serializeSpawn(e: RuntimeEntity, layers: readonly string[]): OutCommand {
   return {
     op: 'spawn',
     local_id: e.id,
     name: e.name || null,
     tag: e.tag || null,
-    ...serializeEntity(e),
+    ...serializeEntity(e, layers),
   };
 }
 
@@ -256,8 +256,16 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   // --- SceneAccessor ---
 
   spawn<const C extends readonly Component[]>(blueprint: EntityBlueprint<C>): Entity {
-    validatedCollisionLayers(blueprint.collider2d, 'collider2d', this.collisionLayers);
-    validatedCollisionLayers(blueprint.collider3d, 'collider3d', this.collisionLayers);
+    validatedCollisionLayers(
+      blueprint.collider2d,
+      'this.scene.spawn collider2d',
+      this.collisionLayers,
+    );
+    validatedCollisionLayers(
+      blueprint.collider3d,
+      'this.scene.spawn collider3d',
+      this.collisionLayers,
+    );
     if (blueprint.collider2d && blueprint.collider3d) {
       throw new Error(
         'this.scene.spawn accepts one collider, such as { collider3d: {} }. It got both collider2d and collider3d.',
@@ -308,7 +316,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
 
     this.entities.set(id, entity);
-    this.pendingCommands.push(serializeSpawn(entity));
+    this.pendingCommands.push(serializeSpawn(entity, this.collisionLayers));
     return entity;
   }
 
@@ -565,7 +573,11 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     for (const e of this.entities.values()) {
       if (e.isAlive && this.hasChanged(e)) {
         this.lastSentIds.push(e.id);
-        this.pendingCommands.push({ op: 'sync_entity', id: e.id, ...serializeEntity(e) });
+        this.pendingCommands.push({
+          op: 'sync_entity',
+          id: e.id,
+          ...serializeEntity(e, this.collisionLayers),
+        });
       }
     }
   }

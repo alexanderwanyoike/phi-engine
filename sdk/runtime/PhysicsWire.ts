@@ -11,6 +11,7 @@ import type { LayerName } from '../physics/LayerName';
 import type { EntityBlueprint } from '../scene/SceneAccessor';
 import { engineData } from './internal';
 import type { RuntimeEntity } from './RuntimeEntity';
+import { validatedCollisionLayers } from './validatedCollisionLayers';
 
 interface WireBody {
   kind: BodyKind;
@@ -193,7 +194,10 @@ export function spawnPhysicsData(
   }
 }
 
-export function serializePhysicsData(entity: RuntimeEntity): WirePhysicsData {
+export function serializePhysicsData(
+  entity: RuntimeEntity,
+  layers: readonly string[],
+): WirePhysicsData {
   const { body, collider2d, collider3d, characterBody } = entity[engineData];
   const data: WirePhysicsData = {};
   if (body) {
@@ -207,6 +211,7 @@ export function serializePhysicsData(entity: RuntimeEntity): WirePhysicsData {
     };
   }
   if (collider2d) {
+    validatedCollisionLayers(collider2d, 'Collider2D', layers);
     data.collider2d = {
       ...writeCollider(collider2d),
       shape: writeShape2D(collider2d.shape),
@@ -214,6 +219,7 @@ export function serializePhysicsData(entity: RuntimeEntity): WirePhysicsData {
     };
   }
   if (collider3d) {
+    validatedCollisionLayers(collider3d, 'Collider3D', layers);
     data.collider3d = {
       ...writeCollider(collider3d),
       shape: writeShape3D(collider3d.shape),
