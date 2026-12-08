@@ -2,6 +2,10 @@ use phi_core::{Entity, Quat, Transform3D, Vec3, World};
 
 use crate::{Body, BodyKind, CharacterBody, ChildOf, Collider2D, Collider3D};
 
+/// Marks an explicit teleport until physics consumes the new pose.
+#[derive(Debug, Clone, Copy)]
+pub struct PhysicsTeleport3D;
+
 /// Render-only pose history follows Godot physics interpolation (MIT). The world stays authoritative.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct InterpolatedPose3D {
@@ -68,6 +72,7 @@ pub(crate) fn reset_interpolation(world: &mut World, entity: Entity) -> bool {
         .copied()
         .unwrap_or_default();
     world.insert_component(entity, InterpolatedPose3D::new(transform));
+    world.insert_component(entity, PhysicsTeleport3D);
     true
 }
 

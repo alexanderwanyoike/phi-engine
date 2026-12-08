@@ -1,7 +1,9 @@
 use std::collections::{btree_map::Entry, BTreeMap};
 
 use phi_core::{Time, World};
-use phi_scene::{BodyImpulses3D, BodyPoses3D, InterpolatedPose3D, SceneRevision};
+use phi_scene::{
+    BodyImpulses3D, BodyPoses3D, InterpolatedPose3D, PhysicsTeleport3D, SceneRevision,
+};
 use rapier3d::pipeline::PhysicsWorld;
 
 use crate::body_3d::{Body3D, BodyInput, KinematicSync};
@@ -44,6 +46,14 @@ impl PhysicsWorld3D {
 
     pub fn step(&mut self, world: &mut World) {
         self.sync(world, KinematicSync::Move);
+        let teleports = world
+            .query::<PhysicsTeleport3D>()
+            .into_iter()
+            .map(|(entity, _)| entity)
+            .collect::<Vec<_>>();
+        for entity in teleports {
+            world.remove_component::<PhysicsTeleport3D>(entity);
+        }
         let mut impulses = world
             .remove_resource::<BodyImpulses3D>()
             .unwrap_or_default();

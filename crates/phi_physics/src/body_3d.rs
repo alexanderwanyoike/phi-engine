@@ -1,5 +1,7 @@
 use phi_core::{Entity, Transform3D, Vec3, World};
-use phi_scene::{Body, BodyKind, BodyPose3D, CharacterBody, ChildOf, Collider2D, Collider3D};
+use phi_scene::{
+    Body, BodyKind, BodyPose3D, CharacterBody, ChildOf, Collider2D, Collider3D, PhysicsTeleport3D,
+};
 use rapier3d::dynamics::{RigidBody, RigidBodyBuilder, RigidBodyHandle, RigidBodyType};
 use rapier3d::geometry::ColliderHandle;
 use rapier3d::math::Vector;
@@ -17,6 +19,7 @@ pub(crate) struct BodyInput<'a> {
     pub settings: Body,
     pub transform: Transform3D,
     pub collider: Option<&'a Collider3D>,
+    pub teleport: bool,
 }
 
 impl<'a> BodyInput<'a> {
@@ -44,6 +47,7 @@ impl<'a> BodyInput<'a> {
             transform,
             settings,
             collider,
+            teleport: world.get_component::<PhysicsTeleport3D>(entity).is_some(),
         })
     }
 }
@@ -101,6 +105,7 @@ impl Body3D {
             if !changed_kind
                 && input.settings.kind == BodyKind::Kinematic
                 && motion == KinematicSync::Move
+                && !input.teleport
             {
                 rigid_body.set_next_kinematic_position(pose);
             } else {
