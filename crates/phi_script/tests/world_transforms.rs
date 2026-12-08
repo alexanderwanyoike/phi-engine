@@ -211,3 +211,87 @@ fn on_destroy_reads_the_surviving_child_at_the_start_of_the_phase() {
         11.0
     );
 }
+
+#[test]
+fn a_detached_child_reads_local_values_when_its_old_parent_dies() {
+    let (mut app, reader, child) = start(
+        "ReadDetachedRoot",
+        Transform2D::default(),
+        Transform3D::default(),
+    );
+    let old_parent = app.world.spawn();
+    app.world
+        .insert_component(old_parent, Transform2D::from_xy(5.0, 0.0));
+    set_parent(
+        &mut app.world,
+        child,
+        Some(old_parent),
+        KeepTransform::Local,
+    )
+    .unwrap();
+    app.tick(0.0);
+    set_parent(&mut app.world, child, None, KeepTransform::Local).unwrap();
+    app.world.despawn(old_parent);
+    app.tick(0.0);
+
+    assert_eq!(
+        app.world.get_component::<Transform2D>(reader).unwrap().z,
+        19.0
+    );
+}
+
+#[test]
+fn a_world_move_acknowledges_only_the_local_transform_it_set() {
+    let (mut app, reader, child) = start(
+        "ReadWorldMove",
+        Transform2D::from_xy(5.0, 0.0),
+        Transform3D::default(),
+    );
+    app.tick(0.0);
+    app.world
+        .get_component_mut::<Transform2D>(child)
+        .unwrap()
+        .position
+        .x = 33.0;
+    app.tick(0.0);
+
+    assert_eq!(
+        app.world.get_component::<Transform2D>(reader).unwrap().z,
+        10.0
+    );
+    assert_eq!(
+        app.world
+            .get_component::<Transform2D>(child)
+            .unwrap()
+            .position
+            .x,
+        33.0
+    );
+}
+
+#[test]
+fn a_despawn_supersedes_a_world_move_of_one_of_its_children() {
+    let (mut app, root, child) = start(
+        "DestroyAfterWorldMove",
+        Transform2D::from_xy(5.0, 0.0),
+        Transform3D::default(),
+    );
+    app.tick(0.0);
+
+    assert_scripts_succeeded(&app);
+    assert!(!app.world.is_alive(root));
+    assert!(!app.world.is_alive(child));
+}
+
+#[test]
+fn a_bad_script_position_is_refused_before_the_command_is_queued() {
+    let (mut app, root, _) = start(
+        "RejectBadWorldMove",
+        Transform2D::default(),
+        Transform3D::default(),
+    );
+    app.tick(0.0);
+
+    assert_scripts_succeeded(&app);
+    assert_eq!(app.world.get_component::<Transform2D>(root).unwrap().z, 1.0);
+}

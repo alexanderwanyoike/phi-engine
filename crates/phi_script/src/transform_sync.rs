@@ -148,6 +148,38 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_retry_resends_only_snapshots_that_could_have_changed() {
+        let mut world = World::new();
+        let root = world.spawn();
+        let child = world.spawn();
+        let sibling = world.spawn();
+        for entity in [root, child, sibling] {
+            world.insert_component(entity, Transform2D::default());
+        }
+        for entity in [child, sibling] {
+            set_parent(&mut world, entity, Some(root), KeepTransform::Local).unwrap();
+        }
+        let ids = HashMap::from([(root, 1), (child, 2), (sibling, 3)]);
+        let entities = HashMap::from([(1, root), (2, child), (3, sibling)]);
+        let mut sync = TransformSync::default();
+        propagate_transforms(&mut world);
+        sync.accept(sync.prepare(&world, &ids, &entities, 0), 0);
+
+        world.insert_component(child, Transform2D::from_xy(2.0, 0.0));
+        propagate_transforms(&mut world);
+        sync.retry(sync.prepare(&world, &ids, &entities, 3));
+        world.insert_component(child, Transform2D::default());
+        propagate_transforms(&mut world);
+        let retry = sync.prepare(&world, &ids, &entities, 3);
+        assert_eq!(retry.world_updates.len(), 1);
+        assert_eq!(retry.world_updates[0].id, 2);
+        assert_eq!(
+            retry.world_updates[0].transforms.transform2d.unwrap().x,
+            0.0
+        );
+    }
+
+    #[test]
     fn a_child_delta_is_sent_again_until_a_phase_accepts_it() {
         let mut world = World::new();
         let root = world.spawn();
