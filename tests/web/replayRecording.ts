@@ -30,12 +30,10 @@ export interface Recording {
   states: GameState[];
 }
 
-/** The desktop test in `crates/phi_engine/tests/lampwarden/replay.rs` writes this file. */
-const LAMPWARDEN = join(import.meta.dirname, '../replay/lampwarden.jsonl');
-
 /** The first line has the names, and each other line has one update. */
-export const readLampwardenRecording = async (): Promise<Recording> => {
-  const [header, ...lines] = (await readFile(LAMPWARDEN, 'utf8')).trimEnd().split('\n');
+const readRecording = async (file: string): Promise<Recording> => {
+  const path = join(import.meta.dirname, '../replay', file);
+  const [header, ...lines] = (await readFile(path, 'utf8')).trimEnd().split('\n');
   const names = JSON.parse(header) as RecordedNames;
   const updates = lines.map((line) => JSON.parse(line) as { input: ReplayInput; state: GameState });
   return {
@@ -44,3 +42,7 @@ export const readLampwardenRecording = async (): Promise<Recording> => {
     states: updates.map(({ state }) => state),
   };
 };
+
+export const readLampwardenRecording = (): Promise<Recording> => readRecording('lampwarden.jsonl');
+
+export const readJumpBufferRecording = (): Promise<Recording> => readRecording('jump-buffer.jsonl');
