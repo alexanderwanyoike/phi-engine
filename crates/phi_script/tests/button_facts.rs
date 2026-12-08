@@ -195,6 +195,7 @@ fn key_values_match_key_codes_in_order() {
         serde_json::json!(KeyCode::ALL.as_slice()),
     );
     game.tick(FIXED_DT);
+    assert_eq!(game.transform(entity).position.x, 1.0);
 }
 
 #[test]
