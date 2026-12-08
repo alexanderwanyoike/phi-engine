@@ -93,4 +93,37 @@ class NewCharacterProbe extends Component {
   }
 }
 
-registerComponents({ CharacterProbe, WrongPhaseProbe, IdleCharacterProbe, NewCharacterProbe, ParentCharacterProbe });
+class CharacterSettingsProbe extends Component {
+  override onStart(): void {
+    const body = this.get(CharacterBody3D);
+    if (!body) throw new Error('Expected a character.');
+    const margin = body.safeMargin;
+    const angle = body.floorMaxAngle;
+    let rejected = 0;
+    for (const check of [() => { body.safeMargin = 0; }, () => { body.floorMaxAngle = Math.PI; }]) {
+      try { check(); } catch (error) {
+        if (error instanceof RangeError) rejected += 1;
+      }
+    }
+    if (rejected !== 2 || body.safeMargin !== margin || body.floorMaxAngle !== angle) {
+      throw new Error('Invalid character settings must fail before they are stored.');
+    }
+  }
+}
+
+class CornerProbe extends Component {
+  override onFixedUpdate(): void {
+    const body = this.get(CharacterBody3D);
+    if (!body) throw new Error('Expected a character.');
+    this.transform3d.position = new Vector3(1.995, 0.53, 0);
+    body.velocity = new Vector3();
+    body.moveAndSlide();
+    if (!body.isOnFloor() || body.getFloorNormal().y < 0.99) {
+      throw new Error('A character standing at the wall must still find the floor.');
+    }
+    const witness = this.scene.findByName('Results');
+    if (witness) witness.transform3d.x = 1;
+  }
+}
+
+registerComponents({ CharacterProbe, WrongPhaseProbe, IdleCharacterProbe, NewCharacterProbe, CharacterSettingsProbe, CornerProbe, ParentCharacterProbe });

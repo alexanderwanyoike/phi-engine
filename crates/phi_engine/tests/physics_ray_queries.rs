@@ -3,7 +3,7 @@ use std::path::Path;
 
 use phi_core::{App, Name, Transform3D, Vec3};
 use phi_engine::LoadedProject;
-use phi_scene::Collider3D;
+use phi_scene::{Collider3D, ScriptAttachment, ScriptComponents};
 use phi_script::{ScriptRuntime, ScriptSource};
 
 const MANIFEST: &str = include_str!("fixtures/physics_ray_queries/phi.toml");
@@ -80,7 +80,7 @@ fn invalid_queries_do_not_stop_valid_queries_in_the_same_phase() {
     let mut app = app_with("RayValidationProbe");
     app.step_frames(1, 1.0 / 60.0);
     assert_no_script_error(&app);
-    assert_eq!(position(&app, "Results"), Vec3::new(7.0, 1.0, 3.5));
+    assert_eq!(position(&app, "Results"), Vec3::new(13.0, 1.0, 3.5));
 }
 
 #[test]
@@ -103,8 +103,16 @@ fn an_end_scene_ray_sees_a_collider_added_after_the_last_phase() {
     app.world
         .insert_component(wall, Transform3D::from_xyz(1.0, 0.0, 3.0));
     app.world.insert_component(wall, Collider3D::default());
-    app.step_frames(1, 1.0 / 60.0);
+    app.world.insert_component(
+        wall,
+        ScriptComponents(vec![ScriptAttachment {
+            component: "LateConstructorProbe".into(),
+            props: Default::default(),
+        }]),
+    );
+    app.step_frames(2, 1.0 / 60.0);
     assert_no_script_error(&app);
+    assert_eq!(position(&app, "Results").x, 1.0);
 }
 
 #[test]
@@ -119,4 +127,13 @@ fn a_failed_despawn_keeps_the_phase_start_entity_for_rays_until_rust_removes_it(
     assert_eq!(position(&app, "Update hit").x, 1.5);
     app.step_frames(1, 1.0 / 60.0);
     assert_eq!(position(&app, "Update hit").y, 3.5);
+}
+
+#[test]
+fn a_throwing_destroy_hook_does_not_lose_the_collider_despawn() {
+    let mut app = app_with("RayDestroyCallbackProbe");
+    app.step_frames(1, 1.0 / 60.0);
+    assert_no_script_error(&app);
+    assert_eq!(position(&app, "Fixed hit").x, 1.5);
+    assert_eq!(position(&app, "Update hit").x, 3.5);
 }

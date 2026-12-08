@@ -1,8 +1,10 @@
 use phi_core::{Entity, Transform3D, Vec3};
 use rapier3d::control::{CharacterLength, KinematicCharacterController};
-use rapier3d::math::{Pose, Vector};
-use rapier3d::parry::query::ShapeCastOptions;
-use rapier3d::pipeline::QueryFilter;
+use rapier3d::geometry::{ContactManifold, Shape};
+use rapier3d::math::Pose;
+use rapier3d::parry::bounding_volume::BoundingVolume;
+use rapier3d::parry::query::{DefaultQueryDispatcher, PersistentQueryDispatcher};
+use rapier3d::pipeline::{QueryFilter, QueryPipeline};
 
 use super::PhysicsWorld3D;
 use crate::{
@@ -15,17 +17,27 @@ impl PhysicsWorld3D {
         &mut self,
         request: &CharacterMove3D,
     ) -> Result<CharacterMovement3D, CharacterMoveError> {
-        let valid = request.position.is_finite()
-            && request.velocity.is_finite()
-            && request.rotation.is_normalized()
-            && request.safe_margin.is_finite()
-            && request.safe_margin > 0.0
-            && request.floor_max_angle.is_finite()
-            && (0.0..=std::f32::consts::FRAC_PI_2).contains(&request.floor_max_angle)
-            && request.fixed_dt.is_finite()
-            && request.fixed_dt > 0.0;
-        if !valid {
-            return Err(CharacterMoveError::InvalidMovement);
+        if !request.position.is_finite() {
+            return Err(CharacterMoveError::InvalidPosition(request.position));
+        }
+        if !request.velocity.is_finite() {
+            return Err(CharacterMoveError::InvalidVelocity(request.velocity));
+        }
+        if !request.rotation.is_normalized() {
+            return Err(CharacterMoveError::InvalidRotation(request.rotation));
+        }
+        if !request.safe_margin.is_finite() || request.safe_margin <= 0.0 {
+            return Err(CharacterMoveError::InvalidSafeMargin(request.safe_margin));
+        }
+        if !request.floor_max_angle.is_finite()
+            || !(0.0..=std::f32::consts::FRAC_PI_2).contains(&request.floor_max_angle)
+        {
+            return Err(CharacterMoveError::InvalidFloorMaxAngle(
+                request.floor_max_angle,
+            ));
+        }
+        if !request.fixed_dt.is_finite() || request.fixed_dt <= 0.0 {
+            return Err(CharacterMoveError::InvalidFixedDt(request.fixed_dt));
         }
         let missing = || CharacterMoveError::MissingCharacter(request.entity);
         let body = self
@@ -70,7 +82,7 @@ impl PhysicsWorld3D {
             on_ceiling: false,
             collisions: Vec::new(),
         };
-        let floor_threshold = request.floor_max_angle.cos();
+        let floor_threshold = floor_dot(request.floor_max_angle);
         let movement = controller.move_shape(
             request.fixed_dt,
             &pipeline,
@@ -99,24 +111,14 @@ impl PhysicsWorld3D {
         );
         output.position += Vec3::from_array(movement.translation.to_array());
         if movement.grounded && output.floor_normal.is_none() && request.velocity.y <= 0.0 {
-            // Rapier reports a grounded contact even when there is no movement into the floor.
             let end = Pose::from_translation(movement.translation) * pose;
-            if let Some((_, hit)) = pipeline.cast_shape(
-                &end,
-                -Vector::Y,
+            output.floor_normal = find_floor_normal(
+                &pipeline,
                 shape.as_ref(),
-                ShapeCastOptions {
-                    max_time_of_impact: request.safe_margin + 0.05,
-                    target_distance: request.safe_margin,
-                    stop_at_penetration: true,
-                    compute_impact_geometry_on_penetration: true,
-                },
-            ) {
-                let normal = Vec3::from_array(hit.normal1.to_array());
-                if normal.y >= floor_threshold {
-                    output.floor_normal = Some(normal);
-                }
-            }
+                &end,
+                request.safe_margin,
+                floor_threshold,
+            )?;
         }
         let character = self
             .bodies
@@ -125,5 +127,64 @@ impl PhysicsWorld3D {
         output.position =
             character.remember_character_move(output.position, world_rotation, request.rotation);
         Ok(output)
+    }
+}
+
+fn find_floor_normal(
+    pipeline: &QueryPipeline<'_>,
+    shape: &dyn Shape,
+    pose: &Pose,
+    margin: f32,
+    floor_threshold: f32,
+) -> Result<Option<Vec3>, CharacterMoveError> {
+    // Rapier's ground prediction uses contact manifolds within the offset plus 0.05 (Apache-2.0).
+    let prediction = margin + 0.05;
+    let bounds = shape.compute_aabb(pose).loosened(prediction);
+    let mut colliders: Vec<_> = pipeline.intersect_aabb_conservative(bounds).collect();
+    colliders.sort_by_key(|(_, collider)| Entity::from_u64(collider.user_data as u64).index);
+    let mut manifolds: Vec<ContactManifold> = Vec::new();
+    let mut floor = None::<Vec3>;
+    for (_, collider) in colliders {
+        manifolds.clear();
+        DefaultQueryDispatcher
+            .contact_manifolds(
+                &pose.inv_mul(collider.position()),
+                shape,
+                collider.shape(),
+                prediction,
+                &mut manifolds,
+                &mut None,
+            )
+            .map_err(|_| {
+                CharacterMoveError::UnsupportedGroundContact(Entity::from_u64(
+                    collider.user_data as u64,
+                ))
+            })?;
+        for manifold in &manifolds {
+            let normal = Vec3::from_array((-(pose.rotation * manifold.local_n1)).to_array());
+            if normal.y >= floor_threshold
+                && manifold.points.iter().any(|point| point.dist <= prediction)
+                && floor.is_none_or(|best| normal.y > best.y)
+            {
+                floor = Some(normal);
+            }
+        }
+    }
+    Ok(floor)
+}
+
+fn floor_dot(angle: f32) -> f32 {
+    libm::cosf(angle)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::floor_dot;
+
+    #[test]
+    fn the_floor_threshold_uses_deterministic_cosine_bits() {
+        // libm gives these bits for an angle where the host cosine differs.
+        let angle = f32::from_bits(1061752954);
+        assert_eq!(floor_dot(angle).to_bits(), 1060439171);
     }
 }

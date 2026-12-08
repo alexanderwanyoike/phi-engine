@@ -317,11 +317,14 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   destroy(entity: RuntimeEntity): void {
     if (!entity.isAlive) return;
-    entity.markDestroyed();
-    this.destroyedDuringPhase.set(entity.id, entity);
-    this.entities.delete(entity.id);
-    this.sharedValues.delete(entity.id);
-    this.pendingCommands.push({ op: 'despawn', id: entity.id });
+    try {
+      entity.markDestroyed();
+    } finally {
+      this.destroyedDuringPhase.set(entity.id, entity);
+      this.entities.delete(entity.id);
+      this.sharedValues.delete(entity.id);
+      this.pendingCommands.push({ op: 'despawn', id: entity.id });
+    }
   }
 
   intersectRay(
@@ -448,10 +451,10 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   // --- Host Bridge Execution ---
 
-  private addNewEntities(newEntities: WireEntity[]): void {
+  private addNewEntities(newEntities: WireEntity[], attachScripts = true): void {
     for (const entity of newEntities) {
       if (entity.id > this.lastAddedWorldId) {
-        this.addWorldEntity(entity);
+        this.addWorldEntity(entity, attachScripts);
         this.lastAddedWorldId = entity.id;
       }
     }
@@ -477,7 +480,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
   }
 
-  private addWorldEntity(we: WireEntity): void {
+  private addWorldEntity(we: WireEntity, attachScripts: boolean): void {
     const entity = new RuntimeEntity(we.id, we.name ?? '', we.tag ?? '', this);
     if (we.transform2d) {
       entity.transform2d = new Transform2D({
@@ -555,7 +558,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     // Store the values from Rust now, because component properties can change them.
     const values = new EntityValues();
     values.update(entity);
-    if (we.scripts) {
+    if (attachScripts && we.scripts) {
       for (const s of we.scripts) {
         const ctor = this.registry.get(s.component);
         if (ctor) {
@@ -664,9 +667,9 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     // A script error can end this step before the flush, so clear the list here.
     this.lastSentIds = [];
     if (payload.phase === 'end_scene') {
-      const endingEntities = Array.from(this.entities.values());
-      this.addNewEntities(payload.new_entities);
-      this.endScene(endingEntities);
+      // The last query snapshot can include new colliders. Give them identities, not scripts.
+      this.addNewEntities(payload.new_entities, false);
+      this.endScene(Array.from(this.entities.values()));
       this.destroyedDuringPhase.clear();
       return JSON.stringify(this.pendingCommands);
     }

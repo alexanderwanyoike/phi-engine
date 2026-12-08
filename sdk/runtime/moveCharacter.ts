@@ -2,6 +2,7 @@ import { Vector3 } from '../math/Vector3';
 import type { Entity } from '../scene/Entity';
 import type { SlideCollision3D } from '../physics/SlideCollision3D';
 import { physicsNumber, physicsVector3 } from '../physics/PhysicsValidation';
+import { callPhysics } from './callPhysics';
 
 export interface CharacterMovement {
   position: Vector3;
@@ -27,9 +28,6 @@ interface WireMovement {
   collisions: WireCollision[];
 }
 
-type WireResponse = { Ok: WireMovement } | { Err: string };
-type PhysicsGlobal = typeof globalThis & { __phiPhysics?: (request: string) => string };
-
 export function moveCharacter(
   entity: Entity,
   velocity: Vector3,
@@ -41,23 +39,15 @@ export function moveCharacter(
   physicsVector3(entity.transform3d.position, `${call} position`, 'finite');
   physicsVector3(velocity, `${call} velocity`, 'finite');
   physicsNumber(safeMargin, `${call} safeMargin`, 'positive');
-  const query = (globalThis as PhysicsGlobal).__phiPhysics;
-  if (!query) throw new Error(`${call} needs an active physics script phase.`);
-  const response = JSON.parse(
-    query(
-      JSON.stringify({
-        op: 'move_and_slide',
-        entity: entity.id,
-        position: entity.transform3d.position.toArray(),
-        rotation: entity.transform3d.rotation.toArray(),
-        velocity: velocity.toArray(),
-        safe_margin: safeMargin,
-        floor_max_angle: floorMaxAngle,
-      }),
-    ),
-  ) as WireResponse;
-  if ('Err' in response) throw new Error(response.Err);
-  const output = response.Ok;
+  const output = callPhysics<WireMovement>(call, {
+    op: 'move_and_slide',
+    entity: entity.id,
+    position: entity.transform3d.position.toArray(),
+    rotation: entity.transform3d.rotation.toArray(),
+    velocity: velocity.toArray(),
+    safe_margin: safeMargin,
+    floor_max_angle: floorMaxAngle,
+  });
   return {
     position: new Vector3(...output.position),
     velocity: new Vector3(...output.velocity),

@@ -73,11 +73,21 @@ pub(crate) fn validate_physics_fields(entities: &[EntityNode]) -> Result<(), Sce
                     &[
                         ("floor_max_angle", character.floor_max_angle),
                         ("floor_snap_length", character.floor_snap_length),
-                        ("safe_margin", character.safe_margin),
                         ("max_step_height", character.max_step_height),
                         ("min_step_width", character.min_step_width),
                     ],
                 )?;
+                check_size(path, "character_body.safe_margin", character.safe_margin)?;
+                if character.floor_max_angle > std::f32::consts::FRAC_PI_2 {
+                    return Err(ScenePhysicsError::new(
+                        path,
+                        "character_body.floor_max_angle",
+                        format!(
+                            "the angle must be from 0 to pi/2, such as 0.7854; got {}",
+                            character.floor_max_angle
+                        ),
+                    ));
+                }
             }
 
             if let Some(collider) = &entity.collider2d {
