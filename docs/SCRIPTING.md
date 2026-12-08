@@ -50,6 +50,26 @@ export class Jumper extends Component {
 }
 ```
 
+`Input.mouseDelta()` gives the mouse movement in pixels, with positive x to the right and positive y down. It gives the movement for the phase of the caller.
+
+- `onUpdate()` gets the sum of the movement in this frame.
+- `onFixedUpdate()` gets the sum since the last fixed step. Only the first fixed step of a frame gets its movement. A frame without a fixed step keeps its movement for the next fixed step.
+
+Mouse movement is a distance, not a rate. Do not multiply it by `dt`. A frame that starts paused gives zero movement, as does a modal menu.
+
+```ts
+import { Input } from "phi-engine/input";
+import { Component } from "phi-engine/scene";
+
+export class DragCamera extends Component {
+  override onUpdate(): void {
+    const movement = Input.mouseDelta();
+    this.transform2d.x += movement.x * 0.01;
+    this.transform2d.y -= movement.y * 0.01;
+  }
+}
+```
+
 `Input.mousePosition()` gives the pointer position in the game window as a `Vector2` from -1 to 1 on each axis. The centre is (0, 0) and positive y is up.
 
 ```ts
@@ -78,6 +98,8 @@ Rust computes the button facts of each phase (`InputState::snapshot(phase)` in `
   },
   "axes": { "move_x": 0.5 },
   "mouse_ndc": [0.1, -0.3],
+  "mouse_delta": [5, -3],
+  "step_mouse_delta": [0, 0],
   "last_device": "keyboard"
 }
 ```

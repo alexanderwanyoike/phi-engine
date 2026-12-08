@@ -41,14 +41,14 @@ Use `this.entity` to get the entity. Use `this.scene` to find, add and remove en
 
 ## Services
 
-| Service                                                              | Use                                                                                       |
-| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| [`Input`](./reference/input/interfaces/InputService.md)              | Ask questions about actions and keys with `Press`. Read axes and `Input.mousePosition()`. |
-| [`Game`](./reference/game/interfaces/GameService.md)                 | Pause and resume the game                                                                 |
-| [`Time`](./reference/game/interfaces/TimeService.md)                 | Read the elapsed time and frame number (read-only)                                        |
-| [`Camera`](./reference/render/interfaces/CameraService.md)           | Move the 2D or 3D camera                                                                  |
-| [`Audio`](./reference/audio/interfaces/AudioService.md)              | Play one of the built-in sounds                                                           |
-| [`PostProcess`](./reference/render/interfaces/PostProcessService.md) | Change bloom, saturation and exposure                                                     |
+| Service                                                              | Use                                                                                                             |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| [`Input`](./reference/input/interfaces/InputService.md)              | Ask questions about actions and keys with `Press`. Read axes, `Input.mousePosition()` and `Input.mouseDelta()`. |
+| [`Game`](./reference/game/interfaces/GameService.md)                 | Pause and resume the game                                                                                       |
+| [`Time`](./reference/game/interfaces/TimeService.md)                 | Read the elapsed time and frame number (read-only)                                                              |
+| [`Camera`](./reference/render/interfaces/CameraService.md)           | Move the 2D or 3D camera                                                                                        |
+| [`Audio`](./reference/audio/interfaces/AudioService.md)              | Play one of the built-in sounds                                                                                 |
+| [`PostProcess`](./reference/render/interfaces/PostProcessService.md) | Change bloom, saturation and exposure                                                                           |
 
 ## Scene objects
 
