@@ -90,3 +90,63 @@ fn removing_a_local_transform_removes_the_sprite_from_the_next_frame() {
         .sprites
         .is_empty());
 }
+
+#[test]
+fn a_child_mesh_follows_the_interpolated_parent_without_changing_the_world_pose() {
+    use phi_core::{Quat, Transform3D, Vec3};
+    use phi_scene::{
+        set_parent, world_transform_3d, Body, BodyKind, GlobalTransform3D, InterpolatedPose3D,
+        KeepTransform, Material3D, Mesh3D, MeshShape3D, ScenePlugin,
+    };
+
+    let mut app = App::new();
+    app.add_plugin(ScenePlugin).add_plugin(RenderPlugin);
+    let parent = app.world.spawn();
+    let current = Transform3D::from_xyz(8.0, 0.0, 0.0)
+        .with_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2));
+    let mut pose = InterpolatedPose3D::new(Transform3D::default());
+    pose.advance(current, true);
+    app.world.insert_component(parent, current);
+    app.world.insert_component(
+        parent,
+        Body {
+            kind: BodyKind::Dynamic,
+            ..Default::default()
+        },
+    );
+    app.world.insert_component(parent, pose);
+    let child = app.world.spawn();
+    let child_local = Transform3D::from_xyz(2.0, 0.0, 0.0);
+    app.world.insert_component(child, child_local);
+    app.world
+        .insert_component(child, Mesh3D::new(MeshShape3D::Cube, Material3D::default()));
+    set_parent(&mut app.world, child, Some(parent), KeepTransform::Local).unwrap();
+
+    app.tick(1.0 / 120.0);
+
+    let expected = pose.transform(0.5, current.scale).matrix() * child_local.matrix();
+    let authoritative = current.matrix() * child_local.matrix();
+    let frame = app.world.get_resource::<FrameDesc>().unwrap();
+    assert!(frame.meshes[0].transform.abs_diff_eq(expected, 1e-5));
+    assert!(FrameDesc::extract(&app.world).meshes[0]
+        .transform
+        .abs_diff_eq(expected, 1e-5));
+    assert!(phi_core::Mat4::from(
+        app.world
+            .get_component::<GlobalTransform3D>(child)
+            .unwrap()
+            .0
+    )
+    .abs_diff_eq(expected, 1e-5));
+    assert!(
+        phi_core::Mat4::from(world_transform_3d(&app.world, child).unwrap().0)
+            .abs_diff_eq(authoritative, 1e-5)
+    );
+    assert_eq!(
+        app.world
+            .get_component::<Transform3D>(parent)
+            .unwrap()
+            .position,
+        Vec3::new(8.0, 0.0, 0.0)
+    );
+}
