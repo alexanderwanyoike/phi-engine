@@ -470,14 +470,14 @@ Each target compiles one script host, so `phi_script` has no host trait. `Script
 
 ## How Data Moves Between Rust and the Scripts
 
-1. Rust sends the current data of each new entity until a step succeeds. It includes the parent ID, or `null`, and the world transform of a child. Rust assigns IDs from each root down, in depth-first child order.
+1. Rust sends the current data of each new entity until a step succeeds. It includes the parent ID, or `null`, and the `world_transform2d` or `world_transform3d` fields of a child. Rust assigns IDs from each root down, in depth-first child order.
 2. The scripts add a new entity once and keep that copy. If a step fails, Rust sends the entity again. The scripts update its tree links and keep its other data. If an error occurs while the scripts add an entity, they try to add it again in the next step.
 3. The scripts use the IDs only to find the entities that Rust added and that are now gone. If another tool removes an entity that a script added, the scripts still keep it.
 4. A 3D rotation moves as the four numbers `[x, y, z, w]` of a quaternion, with no conversion. The scripts send only normalized rotations, because `transform3d.rotation` refuses a wrong value at the set (see "3D Rotations"). Rust also normalizes each rotation that it gets, as a guard. If a rotation has no length, or if a number is too large for a 32-bit number, Rust gives a command error. The entity then keeps its old rotation, and its other values still change.
 5. The scripts send an entity back only when one of its values changed. `sdk/runtime/EntityValues.ts` finds these changes. There is one exception. When a script adds an entity, the scripts send its full data in the spawn command, and then again in the next update.
 6. If a step fails, the scripts send the current values of the entities that they sent in that step. They also send its interface commands again. They do not repeat its other commands, such as spawn, destroy, camera, post-process, pause and sound commands.
-7. Rust sends each accepted child's world transform when it changes. A failed step leaves the transform eligible for the next step.
-8. The runtime puts world position commands after all local changes. After a move succeeds, Rust sends the new local transform. The runtime records those values before it checks for changes from scripts.
+7. Rust sends changed child snapshots in `world_transforms`. After a failed step, Rust sends fresh snapshots. If a snapshot is no longer needed, `use_local: true` tells the script copy to use its local transform again.
+8. The runtime puts `set_world_position` after all local changes. Each command has either `position2d` or `position3d`. After a move succeeds, Rust sends the new local transform in `local_transforms`. The runtime applies each acknowledgment once before it checks for changes from scripts.
 
 ### Script Protocol Version
 
