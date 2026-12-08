@@ -104,3 +104,17 @@ fn a_rotated_2d_entity_gives_the_libm_bits_of_sin_and_cos() {
         );
     }
 }
+
+#[test]
+fn blended_2d_turns_use_the_libm_world_transform_math() {
+    use phi_scene::InterpolatedPose2D;
+
+    let current = Transform2D::default().with_rotation(-13.549026);
+    let mut pose = InterpolatedPose2D::new(Transform2D::default());
+    pose.advance(current, true);
+
+    assert_eq!(
+        pose.transform(0.375, current).rotation.to_bits(),
+        0xbebcab74
+    );
+}
