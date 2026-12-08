@@ -300,3 +300,31 @@ fn a_kinematic_child_at_phase_start_is_at_the_new_parent_pose_for_queries() {
     let handle = physics.bodies[&child.index].handle;
     assert_eq!(physics.rapier.bodies[handle].linvel().length(), 0.0);
 }
+
+#[test]
+fn a_kinematic_child_keeps_motion_from_a_simulated_parent_between_phases() {
+    let mut world = world();
+    let parent = spawn(&mut world, Transform3D::default());
+    body(&mut world, parent, BodyKind::Dynamic);
+    let platform = spawn(&mut world, Transform3D::from_xyz(2.0, 0.0, 0.0));
+    body(&mut world, platform, BodyKind::Kinematic);
+    world.insert_component(platform, Collider3D::default());
+    attach(&mut world, platform, parent);
+    let pushed = spawn(&mut world, Transform3D::from_xyz(3.0, 0.0, 0.0));
+    body(&mut world, pushed, BodyKind::Dynamic);
+    world.insert_component(pushed, Collider3D::default());
+    let mut physics = PhysicsWorld3D::default();
+    physics.step(&mut world);
+    let parent_handle = physics.bodies[&parent.index].handle;
+    let platform_handle = physics.bodies[&platform.index].handle;
+    physics.rapier.bodies[parent_handle]
+        .set_linvel(crate::rapier_math::vector(Vec3::X * 12.0), true);
+
+    for _ in 0..5 {
+        physics.prepare_queries(&world);
+        physics.step(&mut world);
+    }
+
+    assert!(physics.rapier.bodies[platform_handle].linvel().x > 0.0);
+    assert!(world_position(&world, pushed).x > 3.5);
+}
