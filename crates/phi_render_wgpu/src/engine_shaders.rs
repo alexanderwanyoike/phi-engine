@@ -5,6 +5,7 @@ use crate::RenderError;
 pub(crate) struct EngineShaders {
     pub(crate) level: RenderLevel,
     pub(crate) bloom: &'static str,
+    pub(crate) fxaa: &'static str,
     pub(crate) background2d: Option<&'static str>,
     pub(crate) shadow_depth: &'static str,
     pub(crate) pbr3d: &'static str,
@@ -18,6 +19,7 @@ impl EngineShaders {
     const FULL: Self = Self {
         level: RenderLevel::Full,
         bloom: include_str!(concat!(env!("OUT_DIR"), "/bloom-full.wgsl")),
+        fxaa: include_str!(concat!(env!("OUT_DIR"), "/fxaa-full.wgsl")),
         background2d: None,
         pbr3d: include_str!(concat!(env!("OUT_DIR"), "/pbr3d-full.wgsl")),
         shadow_depth: include_str!(concat!(env!("OUT_DIR"), "/shadow_depth-full.wgsl")),
@@ -29,6 +31,7 @@ impl EngineShaders {
     pub(crate) const STANDARD: Self = Self {
         level: RenderLevel::Standard,
         bloom: include_str!(concat!(env!("OUT_DIR"), "/bloom-standard.wgsl")),
+        fxaa: include_str!(concat!(env!("OUT_DIR"), "/fxaa-standard.wgsl")),
         background2d: Some(include_str!(concat!(
             env!("OUT_DIR"),
             "/background2d-standard.wgsl"

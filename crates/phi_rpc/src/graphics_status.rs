@@ -8,17 +8,19 @@ pub(crate) struct GraphicsStatus {
     settings: GraphicsSettings,
     msaa4_available: Option<bool>,
     effective_msaa: Option<Msaa>,
+    effective_fxaa: Option<bool>,
 }
 
 impl GraphicsStatus {
     pub(crate) fn new(world: &World, settings: GraphicsSettings) -> Self {
-        let msaa4_available = world
-            .get_resource::<FrameStats>()
-            .map(|stats| stats.msaa4_available);
+        let stats = world.get_resource::<FrameStats>();
+        let msaa4_available = stats.map(|stats| stats.msaa4_available);
         Self {
             settings,
             msaa4_available,
             effective_msaa: msaa4_available.map(|available| settings.msaa.effective(available)),
+            effective_fxaa: stats
+                .map(|stats| settings.effective_fxaa(stats.level, stats.msaa4_available)),
         }
     }
 }

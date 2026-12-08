@@ -16,6 +16,7 @@ use crate::sampled_pipeline::SampledPipeline;
 use crate::ui_pass::UiPass;
 use crate::ui_target::UiTarget;
 use crate::ui_text_error::UiTextError;
+use fxaa_pass::FxaaPass;
 use scene_attachments::SceneAttachments;
 
 pub const HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
@@ -174,6 +175,8 @@ pub struct HdrPipeline {
     downsample_pipeline: wgpu::RenderPipeline,
     upsample_pipeline: wgpu::RenderPipeline,
     post_pipeline: wgpu::RenderPipeline,
+    fxaa_post_pipeline: Option<wgpu::RenderPipeline>,
+    fxaa: FxaaPass,
     ui_pass: UiPass,
     ui_status: UiStatus,
 
@@ -574,31 +577,38 @@ impl HdrPipeline {
             immediate_size: 0,
         });
 
-        let post_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("phi_post_pipeline"),
-            layout: Some(&post_layout),
-            vertex: wgpu::VertexState {
-                module: &post_shader,
-                entry_point: Some("vs_fullscreen"),
-                buffers: &[],
-                compilation_options: Default::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &post_shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: output_format,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        });
+        let make_post_pipeline = |format| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("phi_post_pipeline"),
+                layout: Some(&post_layout),
+                vertex: wgpu::VertexState {
+                    module: &post_shader,
+                    entry_point: Some("vs_fullscreen"),
+                    buffers: &[],
+                    compilation_options: Default::default(),
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &post_shader,
+                    entry_point: Some("fs_main"),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                    compilation_options: Default::default(),
+                }),
+                primitive: wgpu::PrimitiveState::default(),
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+
+        let post_pipeline = make_post_pipeline(output_format);
+        let fxaa = FxaaPass::new(device, output_format, width, height, shaders.fxaa);
+        let fxaa_post_pipeline =
+            (fxaa.format() != output_format).then(|| make_post_pipeline(fxaa.format()));
 
         let ui_pass = UiPass::new(device, queue, output_format, &shaders);
 
@@ -639,6 +649,8 @@ impl HdrPipeline {
             downsample_pipeline,
             upsample_pipeline,
             post_pipeline,
+            fxaa_post_pipeline,
+            fxaa,
             ui_pass,
             ui_status: UiStatus::default(),
             targets,
@@ -688,6 +700,7 @@ impl HdrPipeline {
     }
 
     pub fn resize(&mut self, device: &wgpu::Device, width: u32, height: u32) {
+        self.fxaa.resize(width, height);
         let (w, h) = self.target_config.target_size(width, height);
         if self.targets.width == w && self.targets.height == h {
             return;
@@ -732,7 +745,17 @@ impl HdrPipeline {
         let pp = &frame.post;
         let standard = self.target_config.level == RenderLevel::Standard;
         let bloom_enabled = pp.bloom_enabled && (!standard || pp.bloom_intensity != 0.0);
-        let direct = standard && !bloom_enabled && self.target_config.format == self.output_format;
+        let fxaa_enabled = frame
+            .graphics
+            .effective_fxaa(self.target_config.level, self.msaa4_available);
+        self.fxaa.prepare(device, &self.sampler, fxaa_enabled);
+        let scene_output = self.fxaa.input().unwrap_or(output_view);
+        let scene_output_format = if fxaa_enabled {
+            self.fxaa.format()
+        } else {
+            self.output_format
+        };
+        let direct = standard && !bloom_enabled && self.target_config.format == scene_output_format;
 
         let aspect = self.targets.width as f32 / self.targets.height.max(1) as f32;
         let half_h = camera.half_height.max(0.5);
@@ -817,7 +840,7 @@ impl HdrPipeline {
         let instance_count = instances.len() as u32;
         if standard {
             let scene_view = if direct {
-                output_view
+                scene_output
             } else {
                 &self.targets.scene_view
             };
@@ -844,7 +867,7 @@ impl HdrPipeline {
                     "phi_postprocess_pass"
                 }),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: output_view,
+                    view: scene_output,
                     depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
@@ -857,10 +880,19 @@ impl HdrPipeline {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            rpass.set_pipeline(&self.post_pipeline);
+            let post = if fxaa_enabled {
+                self.fxaa_post_pipeline
+                    .as_ref()
+                    .unwrap_or(&self.post_pipeline)
+            } else {
+                &self.post_pipeline
+            };
+            rpass.set_pipeline(post);
             rpass.set_bind_group(0, &self.targets.post_bg, &[]);
             rpass.draw(0..3, 0..1);
         }
+
+        self.fxaa.draw(&mut encoder, output_view);
 
         // Stage 5: Interface shapes and text in sRGB colours, over the tonemapped picture
         let target = UiTarget {
@@ -877,6 +909,7 @@ impl HdrPipeline {
 }
 
 mod bloom_pass;
+mod fxaa_pass;
 mod render_targets;
 mod scene_attachments;
 mod scene_pass;
