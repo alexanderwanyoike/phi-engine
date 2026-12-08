@@ -86,6 +86,49 @@ mod tests {
     }
 
     #[test]
+    fn a_held_load_does_not_consume_the_first_replay_input() {
+        use phi_asset::{
+            AssetError, AssetLoader, AssetPath, AssetPlugin, AssetServer, DependencyBytes,
+            LoadContext, MemoryReader,
+        };
+
+        struct Loader;
+        impl AssetLoader for Loader {
+            fn extensions(&self) -> &'static [&'static str] {
+                &["png"]
+            }
+            fn dependencies(&self, _: &[u8], _: &AssetPath) -> Result<Vec<AssetPath>, AssetError> {
+                Ok(vec![AssetPath::new("assets/images/fixture.bin").unwrap()])
+            }
+            fn load(
+                &self,
+                _: &[u8],
+                _: &DependencyBytes,
+                context: &mut LoadContext,
+            ) -> Result<(), AssetError> {
+                context.set_asset(());
+                Ok(())
+            }
+        }
+
+        let reader = MemoryReader::default();
+        reader.insert("assets/images/fixture.png", vec![1]).unwrap();
+        reader.insert("assets/images/fixture.bin", vec![2]).unwrap();
+        let mut server = AssetServer::new(reader);
+        server.add_loader(Loader);
+        server.hold([AssetPath::new("assets/images/fixture.png").unwrap()]);
+        let mut app = app();
+        app.insert_resource(server).add_plugin(AssetPlugin);
+
+        lit_and_moving().step_fixed(&mut app);
+        ReplayInput::default().step_fixed(&mut app);
+        assert_eq!(
+            app.world.get_resource::<Seen>().unwrap(),
+            &[(0.5, true), (0.0, false)]
+        );
+    }
+
+    #[test]
     #[should_panic(expected = "InputPlugin")]
     fn a_step_needs_the_input_of_the_app() {
         lit_and_moving().step_fixed(&mut App::new());
