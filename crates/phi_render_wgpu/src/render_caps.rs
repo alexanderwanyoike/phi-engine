@@ -101,6 +101,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn four_samples_need_color_resolve_and_four_sample_depth() {
+        use wgpu::{TextureFormatFeatureFlags as Flags, TextureFormatFeatures, TextureUsages};
+
+        let features = |flags| TextureFormatFeatures {
+            allowed_usages: TextureUsages::RENDER_ATTACHMENT,
+            flags,
+        };
+        let color = features(Flags::MULTISAMPLE_X4 | Flags::MULTISAMPLE_RESOLVE);
+        let depth = features(Flags::MULTISAMPLE_X4);
+        assert!(supports_msaa4(color, depth));
+        assert!(!supports_msaa4(features(Flags::MULTISAMPLE_X4), depth));
+        assert!(!supports_msaa4(color, features(Flags::empty())));
+        assert!(!supports_msaa4(features(Flags::MULTISAMPLE_RESOLVE), depth));
+    }
+
+    #[test]
     fn the_real_adapter_reports_its_level_and_honors_the_standard_ceiling() {
         let adapter = pollster::block_on(crate::gpu_fallback::try_backends(
             !cfg!(target_os = "macos"),

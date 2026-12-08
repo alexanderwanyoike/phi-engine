@@ -15,6 +15,10 @@ fn multisampling_changes_the_geometry_but_not_the_interface() {
         let smooth = renderer.render_to_rgba8(&frame, None).unwrap();
         frame.graphics.msaa = Msaa::Off;
         let plain = renderer.render_to_rgba8(&frame, None).unwrap();
+        if !renderer.caps().msaa4_available {
+            assert_eq!(plain, smooth, "{level:?} unsupported multisampling");
+            continue;
+        }
         let changed = smooth
             .as_chunks::<4>()
             .0
@@ -44,4 +48,22 @@ fn basic_keeps_the_same_image_with_either_sample_count() {
     let plain = renderer.rgba().to_vec();
     renderer.render(&msaa_scene::frame(Msaa::X4), None).unwrap();
     assert_eq!(renderer.rgba(), plain);
+}
+
+#[test]
+fn sprites_draw_with_msaa_in_a_scene_without_meshes() {
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        let mut frame = msaa_scene::frame(Msaa::X4);
+        frame.meshes.clear();
+        frame.ui = Default::default();
+        let picture = renderer.render_to_rgba8(&frame, None).unwrap();
+        let grey_edges = picture
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|p| (20..200).contains(&p[0]))
+            .count();
+        assert!(grey_edges > 25, "{level:?} smooth sprite edges");
+    }
 }

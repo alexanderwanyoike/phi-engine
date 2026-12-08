@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use image::RgbaImage;
 use phi_core::{Color, Transform2D, Transform3D, Vec3, World};
-use phi_render::{FrameDesc, RenderLevel};
+use phi_render::{FrameDesc, Msaa, RenderLevel};
 use phi_render_cpu::CpuRenderer;
 use phi_scene::{
     Camera2D, Camera3D, DirectionalLight, Environment, Material3D, Mesh3D, MeshShape3D, PointLight,
@@ -16,6 +16,8 @@ use crate::gpu::HeadlessGpu;
 mod cascade_scene;
 #[path = "../tests/support/marker_scene.rs"]
 mod marker_scene;
+#[path = "../tests/support/msaa_scene.rs"]
+mod msaa_scene;
 #[path = "../tests/support/point_shadow_scene.rs"]
 mod point_shadow_scene;
 #[path = "../tests/support/spot_scene.rs"]
@@ -57,7 +59,12 @@ fn full_and_standard_match_reference_images() {
             let pixels = renderer
                 .render_to_rgba8(&frame, None)
                 .expect("draw GPU frame");
-            compare(name, scene, pixels, &mut failures);
+            let expected = if scene == "msaa-4" && !renderer.caps().msaa4_available {
+                "msaa-1"
+            } else {
+                scene
+            };
+            compare(name, expected, pixels, &mut failures);
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
@@ -215,13 +222,13 @@ fn a_small_color_change_across_the_frame_fails_the_comparison() {
     );
 }
 
-fn scenes() -> [(&'static str, FrameDesc); 8] {
+fn scenes() -> Vec<(&'static str, FrameDesc)> {
     let mut world = World::new();
     let sun_scene: SceneDocument =
         serde_json::from_str(include_str!("../tests/fixtures/sun-shadow.scn"))
             .expect("load the sun shadow scene");
     phi_scene::load_scene_into_world(&mut world, &sun_scene);
-    [
+    let mut previous = [
         ("2d", sprite_scene()),
         ("3d", mesh_scene()),
         ("spot", spot_scene::frame(6.0)),
@@ -230,7 +237,17 @@ fn scenes() -> [(&'static str, FrameDesc); 8] {
         ("shadow-markers", marker_scene::frame(true, true)),
         ("point-shadow", point_shadow_scene::frame(true)),
         ("spot-shadow", spot_shadow_scene::frame(true)),
-    ]
+    ];
+    for (_, frame) in &mut previous {
+        frame.graphics.msaa = Msaa::Off;
+    }
+    previous
+        .into_iter()
+        .chain([
+            ("msaa-1", msaa_scene::frame(Msaa::Off)),
+            ("msaa-4", msaa_scene::frame(Msaa::X4)),
+        ])
+        .collect()
 }
 
 fn sprite_scene() -> FrameDesc {
@@ -295,7 +312,8 @@ fn the_sun_lights_rough_and_smooth_materials_at_both_gpu_levels() {
     let Some(gpu) = screenshot_gpu() else {
         return;
     };
-    let frame = material_row();
+    let mut frame = material_row();
+    frame.graphics.msaa = Msaa::Off;
     let mut failures = Vec::new();
     let mut images = Vec::new();
     for (name, level) in [
