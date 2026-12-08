@@ -431,7 +431,7 @@ Full screen-space ambient occlusion uses Bevy's visibility bitmask technique (Xe
 
 The graphics RPC results include `ambient_occlusion_available` and `effective_ambient_occlusion`, in addition to `msaa4_available`, `effective_msaa` and `effective_fxaa`. `effective_msaa` is 1 if the adapter cannot use four samples. `effective_fxaa` is true if FXAA is active. These values are null before a renderer starts. Basic always uses one sample and no FXAA. The requested `msaa` value does not change when the renderer uses one sample.
 
-On Full and Standard, changes to `msaa`, `fxaa`, `shadow_quality`, `shadow_atlas_size`, `max_shadowed_point_lights` and `max_shadowed_spot_lights` take effect on the next frame. Basic draws without shadows.
+On Full and Standard, changes to `msaa`, `fxaa`, `shadow_quality`, `shadow_atlas_size`, `max_shadowed_point_lights` and `max_shadowed_spot_lights` take effect on the next frame. On an AO-capable Full renderer, changes to `ambient_occlusion` also take effect on the next frame. Basic draws without shadows.
 
 ## High-Density Displays
 
