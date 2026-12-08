@@ -2329,6 +2329,7 @@ dependencies = [
  "glyphon",
  "image",
  "naga",
+ "phi_asset",
  "phi_core",
  "phi_render",
  "phi_render_cpu",
