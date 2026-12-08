@@ -278,3 +278,46 @@ fn a_second_load_does_not_read_the_file_again() {
     );
     assert_eq!(count.get(), 1);
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn wait_ready_waits_for_other_assets_after_a_failure() {
+    let (mut server, reader) = server();
+    let missing = AssetPath::new("assets/images/missing.png").unwrap();
+    let pending = AssetPath::new(IMAGE).unwrap();
+    reader.insert(IMAGE, b"dependency".to_vec()).unwrap();
+    reader.insert("assets/images/color.bin", vec![1]).unwrap();
+    server.hold([missing.clone(), pending.clone()]);
+
+    let result = server.wait_ready(
+        &[missing, pending.clone()],
+        std::time::Duration::from_secs(1),
+    );
+    assert!(matches!(result, Err(phi_asset::WaitError::Failed(_))));
+    assert_eq!(server.state(&pending), Some(&LoadState::Ready));
+    assert!(!server.is_holding());
+}
+
+#[test]
+fn a_pending_wrong_type_does_not_change_the_path_or_block_a_correct_request() {
+    let (mut server, reader) = server();
+    reader.insert(IMAGE, vec![1]).unwrap();
+    let path = AssetPath::new(IMAGE).unwrap();
+    let wrong = server.load::<String>(IMAGE).unwrap();
+    let correct = server.load::<Vec<u8>>(IMAGE).unwrap();
+    assert_eq!(wrong.id(), correct.id());
+    server.poll();
+    assert_eq!(server.path(wrong), Some(&path));
+    assert_eq!(server.path(correct), Some(&path));
+    assert_eq!(server.handle_state(correct), Some(LoadState::Ready));
+    assert!(matches!(
+        server.handle_state(wrong),
+        Some(LoadState::Failed(AssetError::WrongType { .. }))
+    ));
+    assert!(server.assets::<String>().get(wrong).is_none());
+    assert_eq!(
+        server.assets::<Vec<u8>>().get(correct).unwrap().as_slice(),
+        &[1]
+    );
+    assert!(server.load::<String>(IMAGE).is_err());
+}
