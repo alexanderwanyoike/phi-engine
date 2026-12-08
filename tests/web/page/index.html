@@ -41,6 +41,7 @@
       const lampwarden = async () => ({
         manifest: await text('build/game/phi.toml'),
         prefabs: {},
+        assets: [],
         scenes: Object.fromEntries(
           await Promise.all(
             scenePaths.map(async (path) => [path, await text(`build/game/${path}`)]),

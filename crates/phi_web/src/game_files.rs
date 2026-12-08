@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use js_sys::Object;
 use wasm_bindgen::prelude::*;
@@ -20,12 +20,16 @@ extern "C" {
 
     #[wasm_bindgen(method, getter)]
     fn prefabs(this: &GameFiles) -> JsValue;
+
+    #[wasm_bindgen(method, getter)]
+    fn assets(this: &GameFiles) -> JsValue;
 }
 
 pub(crate) struct GameText {
     pub(crate) manifest: String,
     pub(crate) scenes: BTreeMap<String, String>,
     pub(crate) prefabs: BTreeMap<String, String>,
+    pub(crate) assets: BTreeSet<String>,
 }
 
 pub(crate) fn read_game_files(files: &GameFiles) -> Result<GameText, GameError> {
@@ -36,6 +40,7 @@ pub(crate) fn read_game_files(files: &GameFiles) -> Result<GameText, GameError> 
         manifest,
         scenes: read_text_files(files.scenes(), "scene")?,
         prefabs: read_text_files(files.prefabs(), "prefab")?,
+        assets: read_asset_paths(files.assets())?,
     })
 }
 
@@ -58,6 +63,26 @@ fn read_text_files(files: JsValue, kind: &str) -> Result<BTreeMap<String, String
                 GameError::new(ErrorKind::Engine, format!("the {kind} {path} is not text"))
             })?;
             Ok((path, text))
+        })
+        .collect()
+}
+
+fn read_asset_paths(value: JsValue) -> Result<BTreeSet<String>, GameError> {
+    if value.is_undefined() || value.is_null() {
+        return Ok(BTreeSet::new());
+    }
+    if !js_sys::Array::is_array(&value) {
+        return Err(GameError::new(
+            ErrorKind::Engine,
+            "the assets of the game files must be an array of paths",
+        ));
+    }
+    let paths: js_sys::Array = value.unchecked_into();
+    paths
+        .iter()
+        .map(|path| {
+            path.as_string()
+                .ok_or_else(|| GameError::new(ErrorKind::Engine, "an asset path is not text"))
         })
         .collect()
 }

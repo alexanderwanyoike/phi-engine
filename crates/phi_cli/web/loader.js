@@ -355,7 +355,10 @@ const loadGameFiles = async (manifestPath, scenePaths, prefabPaths, sizes, progr
     downloadProjectText(prefabPaths, progress),
     runScripts(sizes, progress),
   ]);
-  return { manifest, scenes, prefabs };
+  const assets = [...sizes.keys()]
+    .filter((path) => path.startsWith(`${GAME_FOLDER}assets/`))
+    .map((path) => path.slice(GAME_FOLDER.length));
+  return { manifest, scenes, prefabs, assets };
 };
 
 const replaceCanvas = () => {
@@ -368,10 +371,16 @@ const replaceCanvas = () => {
 const loadAndStart = async () => {
   const sizes = new Map((await listedFiles()).map(({ path, size }) => [path, size]));
   const scenePaths = [...sizes.keys()].filter(
-    (path) => path.startsWith(GAME_FOLDER) && path.endsWith('.scn'),
+    (path) =>
+      path.startsWith(GAME_FOLDER) &&
+      !path.startsWith(`${GAME_FOLDER}assets/`) &&
+      path.endsWith('.scn'),
   );
   const prefabPaths = [...sizes.keys()].filter(
-    (path) => path.startsWith(GAME_FOLDER) && path.endsWith('.pfb'),
+    (path) =>
+      path.startsWith(GAME_FOLDER) &&
+      !path.startsWith(`${GAME_FOLDER}assets/`) &&
+      path.endsWith('.pfb'),
   );
   const manifestPath = `${GAME_FOLDER}phi.toml`;
   const sharedSize = [manifestPath, ...SCRIPT_FILES, ...scenePaths, ...prefabPaths].reduce(

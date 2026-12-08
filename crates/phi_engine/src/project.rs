@@ -3,9 +3,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::path::PathBuf;
 
-use phi_asset::AssetPlugin;
-#[cfg(not(target_arch = "wasm32"))]
-use phi_asset::AssetServer;
+use phi_asset::{AssetPlugin, AssetServer};
 use phi_audio::AudioPlugin;
 use phi_core::App;
 use phi_input::{InputMap, InputPlugin};
@@ -275,19 +273,32 @@ impl LoadedProject {
 
     /// Instantiates a configured `phi_core::App` from this project manifest and loads its entry scene.
     pub fn build_app(&self, headless_audio: bool) -> Result<App, ProjectError> {
+        #[cfg(not(target_arch = "wasm32"))]
+        let server = if let Some(path) = &self.project_dir {
+            let reader = phi_asset::DirReader::new(path).map_err(|source| ProjectError::Io {
+                path: path.clone(),
+                source,
+            })?;
+            AssetServer::new(reader)
+        } else {
+            AssetServer::default()
+        };
+        #[cfg(target_arch = "wasm32")]
+        let server = AssetServer::default();
+        self.build_app_with_assets(headless_audio, server)
+    }
+
+    pub fn build_app_with_assets(
+        &self,
+        headless_audio: bool,
+        server: AssetServer,
+    ) -> Result<App, ProjectError> {
         let fonts = self
             .fonts
             .iter()
             .map(|(path, data)| (path.as_str(), data.as_slice()));
         let mut app = App::new();
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some(path) = &self.project_dir {
-            let reader = phi_asset::DirReader::new(path).map_err(|source| ProjectError::Io {
-                path: path.clone(),
-                source,
-            })?;
-            app.insert_resource(AssetServer::new(reader));
-        }
+        app.insert_resource(server);
         app.insert_resource(UiFonts::with_fonts(fonts)?)
             .add_plugin(InputPlugin::with_map(self.manifest.input.clone()))
             .add_plugin(UiPlugin)

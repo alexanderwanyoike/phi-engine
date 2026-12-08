@@ -13,6 +13,7 @@ const gameFiles = async (): Promise<GameFiles> => ({
   ),
   scenes: { 'scenes/prefabs.scn': await readFile(join(fixture, 'scenes/prefabs.scn'), 'utf8') },
   prefabs: { [prefabPath]: await readFile(join(fixture, prefabPath), 'utf8') },
+  assets: [],
 });
 
 test('the browser places the prefab tree and gives the desktop world transform bits', async ({

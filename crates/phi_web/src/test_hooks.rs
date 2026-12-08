@@ -4,11 +4,14 @@
 use std::io::Cursor;
 
 use js_sys::{Promise, Uint8Array, JSON};
+use phi_engine::asset::{AssetPath, ReadError};
 use phi_engine::core::App;
 use phi_engine::render::{with_current_frame, FrameRenderer};
 use phi_engine::script::ScriptRuntime;
+use phi_engine::FetchReader;
 use phi_engine::{start_stepped_in_canvas, GameState, HostError, ReplayInput};
 use wasm_bindgen::prelude::*;
+use wasm_bindgen_futures::future_to_promise;
 use web_sys::HtmlCanvasElement;
 
 use crate::error_kind::ErrorKind;
@@ -32,6 +35,23 @@ pub fn start_stepped(
 
 #[wasm_bindgen]
 impl GameHandle {
+    #[wasm_bindgen(js_name = readAsset, unchecked_return_type = "Promise<Uint8Array>")]
+    pub fn read_asset(&self, path: String) -> Promise {
+        let reader = FetchReader::new(self.asset_paths().clone());
+        future_to_promise(async move {
+            let path = AssetPath::new(&path).map_err(|error| {
+                JsValue::from(GameError::new(ErrorKind::Engine, error.to_string()))
+            })?;
+            let bytes = reader.read_for_test(&path).await.map_err(|error| {
+                JsValue::from(match error {
+                    ReadError::Missing => GameError::missing_file(&path.to_string()),
+                    _ => GameError::new(ErrorKind::Engine, format!("{path}: {error}")),
+                })
+            })?;
+            Ok(Uint8Array::from(bytes.as_slice()).into())
+        })
+    }
+
     /// Gives the game only this synthetic input, and steps one fixed update. The promise
     /// rejects with the script error when a script fails.
     #[wasm_bindgen(js_name = stepFixed, unchecked_return_type = "Promise<void>")]

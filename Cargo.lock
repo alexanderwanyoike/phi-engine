@@ -2218,6 +2218,7 @@ name = "phi_engine"
 version = "0.5.0"
 dependencies = [
  "etcetera",
+ "js-sys",
  "phi_asset",
  "phi_audio",
  "phi_core",
@@ -2239,6 +2240,7 @@ dependencies = [
  "toml 0.8.23",
  "tracing",
  "tracing-subscriber",
+ "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
  "web-time",
