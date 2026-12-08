@@ -26,9 +26,9 @@ Use `Input.action(name, question)` to read an action from `phi.toml`. Use a ques
 | `Press.IsDown` | True while the action is down. |
 | `Press.WasPressed` | True when this phase shows the press. |
 | `Press.WasReleased` | True when this phase shows the release. |
-| `Press.HeldTime` | Game seconds since the press. Gives zero while the action is up. |
-| `Press.HeldFor(seconds)` | True while the action is down and the player held it for at least this time. |
-| `Press.PressedWithin(seconds)` | True if the last press was within this time. The action can be up. |
+| `Press.HeldTime` | Game seconds since the press at the last fixed step. Gives zero if the action was up. |
+| `Press.HeldFor(seconds)` | True if the action was down in the last fixed step and held for at least this time. |
+| `Press.PressedWithin(seconds)` | True if the last press was within this time at the last fixed step. The action can be up. |
 
 The first three questions follow the fixed steps in `onFixedUpdate()` and the frames in `onUpdate()`. Each press and release shows in one fixed step, even when a frame has two fixed steps or none. `Input.keyDown()` also follows the current phase.
 

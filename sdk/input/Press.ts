@@ -31,16 +31,22 @@ export const Press = Object.freeze({
   WasPressed: question((facts) => facts.pressed),
   /** True in the frame or fixed step that shows the release. */
   WasReleased: question((facts) => facts.released),
-  /** Game time in seconds since the press. Gives zero while the button is up. */
+  /** Game seconds since the press at the last fixed step. Gives zero if the button was up. */
   HeldTime: question((facts) => (stepDown(facts) ? stepsSincePress(facts) * facts.fixedDelta : 0)),
-  /** True while the button is down and has been held for at least this game time. */
+  /**
+   * True if the button was down in the last fixed step and held for at least this game time.
+   * Phi rounds the given seconds to the nearest whole fixed step.
+   */
   HeldFor: (seconds: number): PressQuestion<boolean> => {
     const steps = wholeSteps('Press.HeldFor', seconds);
     return question(
       (facts) => stepDown(facts) && stepsSincePress(facts) >= steps(facts.fixedDelta),
     );
   },
-  /** True when the last press came within this game time. The button can be up. */
+  /**
+   * True if the last press was within this game time at the last fixed step.
+   * The button can be up. Phi rounds the given seconds to the nearest whole fixed step.
+   */
   PressedWithin: (seconds: number): PressQuestion<boolean> => {
     const steps = wholeSteps('Press.PressedWithin', seconds);
     return question(
