@@ -13,6 +13,8 @@ mod scene_library;
 mod scene_load_error;
 mod scene_upgrade;
 mod snapshot;
+mod spot_light;
+mod spot_light_command;
 mod world_transform;
 
 pub use command::{
@@ -40,6 +42,9 @@ pub use world_transform::{
     propagate_transforms, world_transform_2d, world_transform_3d, GlobalTransform2D,
     GlobalTransform3D,
 };
+
+pub use spot_light::SpotLight;
+pub use spot_light_command::{SetSpotLightArgs, SpawnSpotLightArgs};
 
 use phi_core::{App, Plugin, Stage};
 
