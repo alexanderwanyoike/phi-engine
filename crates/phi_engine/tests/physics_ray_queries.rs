@@ -1,0 +1,69 @@
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use phi_core::{App, Name, Transform3D, Vec3};
+use phi_engine::LoadedProject;
+use phi_scene::Collider3D;
+use phi_script::{ScriptRuntime, ScriptSource};
+
+const MANIFEST: &str = include_str!("fixtures/physics_ray_queries/phi.toml");
+const SCENE: &str = include_str!("fixtures/physics_ray_queries/scenes/main.scn");
+
+fn app() -> App {
+    let scripts = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/physics_ray_queries/scripts/index.ts");
+    LoadedProject::from_sources(
+        MANIFEST,
+        BTreeMap::from([("scenes/main.scn".to_owned(), SCENE.to_owned())]),
+        BTreeMap::new(),
+        ScriptSource::Watched(scripts),
+    )
+    .unwrap()
+    .build_app(true)
+    .unwrap()
+}
+
+fn position(app: &App, name: &str) -> Vec3 {
+    let entity = app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .find(|(_, candidate)| candidate.0 == name)
+        .unwrap()
+        .0;
+    app.world
+        .get_component::<Transform3D>(entity)
+        .unwrap()
+        .position
+}
+
+fn assert_no_script_error(app: &App) {
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(runtime.first_error(), None);
+}
+
+#[test]
+fn scripts_query_the_masked_wall_in_fixed_update_and_update() {
+    let mut app = app();
+    app.step_frames(1, 1.0 / 60.0);
+    assert_no_script_error(&app);
+    assert_eq!(position(&app, "Fixed hit"), Vec3::new(3.5, 3.5, -1.0));
+    assert_eq!(position(&app, "Update hit"), Vec3::new(1.5, 0.5, 3.5));
+    assert_eq!(position(&app, "Results").x, 2.5);
+}
+
+#[test]
+fn an_update_without_a_fixed_step_sees_a_new_scene_body() {
+    let mut app = app();
+    app.step_frames(1, 1.0 / 60.0);
+    assert_no_script_error(&app);
+    let wall = app.world.spawn();
+    app.world
+        .insert_component(wall, Name("Scene wall".to_owned()));
+    app.world
+        .insert_component(wall, Transform3D::from_xyz(1.0, 0.0, 3.0));
+    app.world.insert_component(wall, Collider3D::default());
+    app.step_frames(1, 1.0 / 120.0);
+    assert_no_script_error(&app);
+    assert_eq!(position(&app, "Results").y, 0.5);
+}

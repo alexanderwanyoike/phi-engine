@@ -47,11 +47,11 @@
         ),
       });
 
-      const steppedLampwarden = async () => {
+      const steppedGame = async (files) => {
         if (!engine.startStepped) {
           throw new Error('the page has no engine with the test hooks');
         }
-        return engine.startStepped(canvas, await lampwarden(), {
+        return engine.startStepped(canvas, files, {
           onError: (error) => {
             throw error;
           },
@@ -59,7 +59,8 @@
       };
 
       await engine.default();
-      window.phi = { start: engine.start, steppedLampwarden, canvas, lampwarden };
+      const steppedLampwarden = async () => steppedGame(await lampwarden());
+      window.phi = { start: engine.start, steppedGame, steppedLampwarden, canvas, lampwarden };
     </script>
   </body>
 </html>
