@@ -9,7 +9,7 @@ pub enum SoundFormat {
     Ogg,
 }
 
-/// Compressed source bytes stay available for streaming and repeated playback.
+/// Encoded source bytes stay available for streaming and repeated playback.
 #[derive(Debug)]
 pub struct Sound {
     bytes: Arc<[u8]>,

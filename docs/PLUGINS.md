@@ -33,6 +33,7 @@ Games can either register individual plugins or use a preset bundle from `phi_en
 
 * **`AssetPlugin`**: The shared store for project assets. The project loader adds it before the scene plugin. It applies completed loads in `PreUpdate`.
 * **`ScenePlugin`**: Text-first scene schema, camera, environment (sky, ambient light and fog), post-processing settings, unified Editor/MCP command bus, and the world transforms of the entity tree in `PostUpdate`.
+* **`AudioPlugin`**: Registers WAV and Ogg Vorbis asset loaders and handles `PlaySound` and `StopSound` in PostUpdate. Headless output keeps the play stats and loop IDs without starting a device.
 * **`Game2DPlugins`**: `ScenePlugin` + `InputPlugin` + `AudioPlugin` + `ScriptPlugin` (plus `phi_render` for extraction and `phi_render_wgpu` for windowed or headless rendering).
 * **`RenderPlugin`**: The extract step of `phi_render`, which writes the `FrameDesc` that the windowed and the headless renderers draw. The project loader (`LoadedProject::build_app`) adds it after all the other plugins, so that the frame has the changes of their `PostUpdate` systems (see [RENDERING.md](RENDERING.md#frame-description)).
 * **`AgenticPlugins`**: Adds `McpPlugin` (JSON-RPC 2.0 server + headless viewport capture + synthetic input injection).
