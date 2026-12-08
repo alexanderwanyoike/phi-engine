@@ -14,6 +14,8 @@ export type GameAttach = (typeof Game)['attach'];
 export type GameSync = (typeof Game)['sync'];
 // @ts-expect-error The runtime alone syncs the time service.
 export type TimeSync = (typeof Time)['sync'];
+// @ts-expect-error The runtime alone attaches the input service.
+export type InputAttach = (typeof Input)['attach'];
 // @ts-expect-error The runtime alone syncs the input service.
 export type InputSync = (typeof Input)['sync'];
 // @ts-expect-error The runtime alone attaches the camera service.
