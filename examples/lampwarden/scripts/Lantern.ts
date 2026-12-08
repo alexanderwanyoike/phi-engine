@@ -1,4 +1,4 @@
-import { Component } from 'phi-engine/scene';
+import { Component, PointLight } from 'phi-engine/scene';
 import { findComponent } from './findComponent';
 import { PlayState } from './PlayState';
 
@@ -36,8 +36,9 @@ export class Lantern extends Component {
   }
 
   override onUpdate(_dt: number): void {
-    if (this.pointLight) {
-      this.pointLight.intensity = this.level > 0 ? this.brightness * (0.35 + 0.65 * this.level) : 0;
+    const light = this.get(PointLight);
+    if (light) {
+      light.intensity = this.level > 0 ? this.brightness * (0.35 + 0.65 * this.level) : 0;
     }
   }
 }

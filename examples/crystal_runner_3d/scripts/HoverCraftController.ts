@@ -3,7 +3,7 @@ import { Time } from 'phi-engine/game';
 import { Input } from 'phi-engine/input';
 import { Color, Euler, Vector3 } from 'phi-engine/math';
 import { Camera } from 'phi-engine/render';
-import { Component } from 'phi-engine/scene';
+import { Component, Mesh3D } from 'phi-engine/scene';
 
 const BOOST_COST = 0.45;
 
@@ -155,16 +155,17 @@ export class HoverCraftController extends Component {
 
   override onUpdate(dt: number): void {
     // Hit flash / boost glow feedback
-    if (this.mesh3d) {
+    const mesh = this.get(Mesh3D);
+    if (mesh) {
       if (this.invulnTimer > 0 && Math.floor(Time.elapsed * 20) % 2 === 0) {
-        this.mesh3d.emissive = Color.DANGER_RED.clone();
-        this.mesh3d.emissiveStrength = 3.2;
+        mesh.emissive = Color.DANGER_RED.clone();
+        mesh.emissiveStrength = 3.2;
       } else if (this.boostTimer > 0) {
-        this.mesh3d.emissive = Color.NEON_GOLD.clone();
-        this.mesh3d.emissiveStrength = 3.0;
+        mesh.emissive = Color.NEON_GOLD.clone();
+        mesh.emissiveStrength = 3.0;
       } else {
-        this.mesh3d.emissive = Color.NEON_CYAN.clone();
-        this.mesh3d.emissiveStrength = 1.7;
+        mesh.emissive = Color.NEON_CYAN.clone();
+        mesh.emissiveStrength = 1.7;
       }
     }
 

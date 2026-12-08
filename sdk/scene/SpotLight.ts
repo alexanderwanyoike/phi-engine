@@ -20,6 +20,8 @@ function checkAngle(call: string, value: number, min: number, max: number): void
 
 /** A light pointing along its local negative Z axis. The cone half-angles are finite radians with 0 <= innerAngle <= outerAngle <= pi/2. A wrong angle throws a RangeError. */
 export class SpotLight {
+  declare private readonly engineDataBrand: void;
+
   public color: Color;
 
   public intensity: number;

@@ -1,5 +1,5 @@
 import { Color, Vector2, Vector3 } from "phi-engine/math";
-import type { Component } from "phi-engine/scene";
+import { Sprite2D, type Component } from "phi-engine/scene";
 
 const NAMED_VALUES: Record<string, Vector2 | Vector3 | Color> = {
   "Vector2.Zero": Vector2.Zero,
@@ -21,8 +21,9 @@ export function namedValue(name: string): Vector2 | Vector3 | Color {
 
 /** Copies a Vector2 to transform2d, a Vector3 to transform3d and a Color to sprite2d. */
 export function copyToEntity(component: Component, named: Vector2 | Vector3 | Color): void {
-  if (!component.sprite2d) throw new Error("The entity needs a sprite");
+  const sprite = component.get(Sprite2D);
+  if (!sprite) throw new Error("The entity needs a sprite");
   if (named instanceof Vector2) component.transform2d.position = named;
   if (named instanceof Vector3) component.transform3d.position = named;
-  if (named instanceof Color) component.sprite2d.color = named.clone();
+  if (named instanceof Color) sprite.color = named.clone();
 }

@@ -72,7 +72,6 @@ const MODULE_NAMES: [(&str, &[&str]); 7] = [
         "phi-engine/scene",
         &[
             "Component",
-            "Entity",
             "Mesh3D",
             "PointLight",
             "SpotLight",

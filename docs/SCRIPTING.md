@@ -137,7 +137,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 
 | Module | Exports |
 | :--- | :--- |
-| `phi-engine/scene` | `Component`, `Entity`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and their types, such as `EntityBlueprint`, `SceneAccessor` and `SceneService` |
+| `phi-engine/scene` | `Component`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and their types, such as `Entity`, `EntityBlueprint`, `SceneAccessor` and `SceneService` |
 | `phi-engine/math` | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder` |
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input` and the type `InputDevice` |
@@ -180,6 +180,23 @@ export class HoverCraftController extends Component {
 ```
 
 Each module except `phi-engine/math` also exports the type of its service, such as `InputService` and `CameraService`. Use them as TypeScript types.
+
+Game code sees only the game members of entities and components. `Entity` is an interface, so a script makes an entity only with `this.scene.spawn()`. `this.entity.destroy()` is the one way to remove an entity. `this.entity` and `this.scene` are read-only. The engine members of `Component` have symbol keys from `sdk/runtime/internal.ts`, which the package does not export. The props of `addComponent()` and of a blueprint have the type `ComponentProps`, so they cannot set `entity`, `scene` or another member of `Component`.
+
+```ts
+import { Component } from "phi-engine/scene";
+
+export class Spark extends Component {
+  public life = 0.4;
+
+  override onFixedUpdate(dt: number): void {
+    this.life -= dt;
+    if (this.life <= 0) {
+      this.entity.destroy();
+    }
+  }
+}
+```
 
 `getComponent()` and `scene.findAllWith()` also accept an abstract base class, typed as `ComponentClass`. They find the components that are instances of that class. For example, Neon Survivors finds each `Hittable`.
 
@@ -457,7 +474,7 @@ If a script changes any value of the entity, the scripts send all its data. This
 
 ### Add a Field That Scripts Can Change
 
-1. Add the field to the data types, `addWorldEntity()` and `serializeEntity()` in `sdk/runtime/PhiRuntime.ts`, and to `bridge.rs`. If a blueprint can set the field, make sure that `spawn()` copies it.
+1. Add the field to its engine component. Give a new engine data class a private type-only member. Include the class in `EngineData`, the scene module exports and `RuntimeEntity.get()`. Add its data to the runtime and Rust wire types. If a blueprint can set the field, make sure that `spawn()` copies it.
 2. Add the field to `sdk/runtime/EntityValues.ts`.
 3. Add it to `EntityChanger.ts` and to `fields()` in `entity_sync.rs`. Use the same order in both files. The test changes each field separately. It checks only the data from the scripts to Rust, so also test the data from Rust to the scripts.
 
@@ -468,7 +485,7 @@ A script can add a spot light to a scene. A spot light points along its local ne
 
 ```ts
 import { Color } from "phi-engine/math";
-import { Component } from "phi-engine/scene";
+import { Component, SpotLight } from "phi-engine/scene";
 
 export class Lamp extends Component {
   override onStart(): void {
@@ -482,11 +499,14 @@ export class Lamp extends Component {
         outerAngle: 0.5,
       },
     });
-    if (entity.spotLight) {
-      entity.spotLight.range = 8;
+    const light = entity.get(SpotLight);
+    if (light) {
+      light.range = 8;
     }
   }
 }
 ```
 
-A component can also read and change `this.spotLight`. The `shadows` field defaults to false; shadows arrive in a later card.
+A component can also read and change `this.get(SpotLight)`. The `shadows` field defaults to false. Shadows arrive in a later card.
+
+Use `get(Type)` on an entity or component to read its `Sprite2D`, `Mesh3D`, `PointLight` or `SpotLight`. The result has the specified type, or is `null` when the data is absent. Read and change transforms directly with `transform2d` and `transform3d`. Use `getComponent()` for script components.

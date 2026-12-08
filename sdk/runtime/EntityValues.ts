@@ -1,5 +1,10 @@
-import type { Entity } from '../scene/Entity';
 import type { Color } from '../math/Color';
+import type { Mesh3D } from '../scene/Mesh3D';
+import type { PointLight } from '../scene/PointLight';
+import type { SpotLight } from '../scene/SpotLight';
+import type { Sprite2D } from '../scene/Sprite2D';
+import { engineData } from './internal';
+import type { RuntimeEntity } from './RuntimeEntity';
 
 type Value = number | string | boolean;
 
@@ -17,14 +22,15 @@ export class EntityValues {
   private hasChanged = false;
 
   /** Stores the current values. Returns true if one is different from the last call. */
-  update(entity: Entity): boolean {
+  update(entity: RuntimeEntity): boolean {
+    const { sprite2d, mesh3d, pointLight, spotLight } = entity[engineData];
     this.index = 0;
     this.readTransform2D(entity);
-    this.readSprite2D(entity);
+    this.readSprite2D(sprite2d);
     this.readTransform3D(entity);
-    this.readMesh3D(entity);
-    this.readPointLight(entity);
-    this.readSpotLight(entity);
+    this.readMesh3D(mesh3d);
+    this.readPointLight(pointLight);
+    this.readSpotLight(spotLight);
 
     // An error above keeps the flag, so the next call still reports the change.
     const { hasChanged } = this;
@@ -32,7 +38,7 @@ export class EntityValues {
     return hasChanged;
   }
 
-  private readTransform2D({ hasTransform2d, transform2d: t }: Entity): void {
+  private readTransform2D({ hasTransform2d, transform2d: t }: RuntimeEntity): void {
     this.read(hasTransform2d);
     if (!hasTransform2d) return;
     this.read(t.x);
@@ -43,7 +49,7 @@ export class EntityValues {
     this.read(t.z);
   }
 
-  private readSprite2D({ sprite2d: s }: Entity): void {
+  private readSprite2D(s: Sprite2D | null): void {
     this.read(s !== null);
     if (!s) return;
     this.readColor(s.color);
@@ -52,7 +58,7 @@ export class EntityValues {
     this.read(s.visible);
   }
 
-  private readTransform3D({ hasTransform3d, transform3d: t }: Entity): void {
+  private readTransform3D({ hasTransform3d, transform3d: t }: RuntimeEntity): void {
     this.read(hasTransform3d);
     if (!hasTransform3d) return;
     this.read(t.x);
@@ -67,7 +73,7 @@ export class EntityValues {
     this.read(t.scaleZ);
   }
 
-  private readMesh3D({ mesh3d: m }: Entity): void {
+  private readMesh3D(m: Mesh3D | null): void {
     this.read(m !== null);
     if (!m) return;
     this.read(m.shape);
@@ -79,7 +85,7 @@ export class EntityValues {
     this.read(m.visible);
   }
 
-  private readPointLight({ pointLight: p }: Entity): void {
+  private readPointLight(p: PointLight | null): void {
     this.read(p !== null);
     if (!p) return;
     this.readColor(p.color);
@@ -87,7 +93,7 @@ export class EntityValues {
     this.read(p.radius);
   }
 
-  private readSpotLight({ spotLight: s }: Entity): void {
+  private readSpotLight(s: SpotLight | null): void {
     this.read(s !== null);
     if (!s) return;
     this.readColor(s.color);

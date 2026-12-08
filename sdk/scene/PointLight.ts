@@ -1,6 +1,8 @@
 import { Color } from '../math/Color';
 
 export class PointLight {
+  declare private readonly engineDataBrand: void;
+
   public color: Color;
 
   public intensity: number;

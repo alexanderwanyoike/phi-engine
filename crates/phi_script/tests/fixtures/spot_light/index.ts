@@ -1,10 +1,10 @@
 import { Color } from 'phi-engine/math';
-import { Component, registerComponents } from 'phi-engine/scene';
+import { Component, SpotLight, registerComponents } from 'phi-engine/scene';
 
 class SpotChanger extends Component {
   override onStart(): void {
-    if (!this.spotLight) throw new Error('The scene spot light must reach the script');
-    const light = this.spotLight;
+    const light = this.get(SpotLight);
+    if (!light) throw new Error('The scene spot light must reach the script');
     if (!light.color.toArray().every(value => value === 1)
         || light.intensity !== 1 || light.range !== 6 || light.innerAngle !== 0.25
         || light.outerAngle !== 0.5 || !light.shadows) {
@@ -25,7 +25,7 @@ class SpotChanger extends Component {
   }
 
   override onUpdate(): void {
-    const light = this.scene.findByName('New lamp')?.spotLight;
+    const light = this.scene.findByName('New lamp')?.get(SpotLight);
     if (!light) throw new Error('The script must create the spot light');
     light.range = 8;
   }

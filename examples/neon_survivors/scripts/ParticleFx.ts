@@ -1,5 +1,5 @@
 import { Color } from 'phi-engine/math';
-import { Component, type SceneAccessor } from 'phi-engine/scene';
+import { Component, Sprite2D, type SceneAccessor } from 'phi-engine/scene';
 
 export class ParticleFx extends Component {
   public vx = 0;
@@ -22,7 +22,7 @@ export class ParticleFx extends Component {
     this.vy *= 0.92;
     this.life -= dt;
     if (this.life <= 0) {
-      this.destroySelf();
+      this.entity.destroy();
       return;
     }
 
@@ -31,10 +31,11 @@ export class ParticleFx extends Component {
     this.transform2d.setScale(scale);
     this.transform2d.rotation += 4.0 * dt;
 
-    if (this.sprite2d) {
+    const sprite = this.get(Sprite2D);
+    if (sprite) {
       const alpha = Math.max(0, 1.0 - t);
-      this.sprite2d.color.a = alpha;
-      this.sprite2d.emissive = this.baseEmissive * (0.4 + 0.6 * alpha);
+      sprite.color.a = alpha;
+      sprite.emissive = this.baseEmissive * (0.4 + 0.6 * alpha);
     }
   }
 }
