@@ -4,8 +4,9 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use phi_core::App;
-use phi_engine::render::{with_frame, HeadlessRenderer, RenderLevel};
+use phi_engine::render::{with_current_frame, with_frame, HeadlessRenderer, RenderLevel};
 use phi_engine::LoadedProject;
+use phi_scene::{load_scene_into_world, parse_scene_json};
 use phi_script::ScriptSource;
 
 const WIDTH: u32 = 192;
@@ -55,6 +56,21 @@ fn collider_lines_change_a_full_headless_capture() {
 #[test]
 fn collider_lines_change_a_standard_headless_capture() {
     check_capture(RenderLevel::Standard);
+}
+
+#[test]
+fn a_capture_uses_the_new_scene_colliders_without_a_tick() {
+    let mut app = project(true);
+    app.tick(1.0 / 60.0);
+    with_current_frame(&mut app.world, |frame, _| {
+        assert!(!frame.debug_lines.lines_3d.is_empty());
+    });
+
+    let empty = parse_scene_json(br#"{"version":5,"entities":[]}"#).unwrap();
+    load_scene_into_world(&mut app.world, &empty).unwrap();
+    with_current_frame(&mut app.world, |frame, _| {
+        assert!(frame.debug_lines.lines_3d.is_empty(), "old collider lines");
+    });
 }
 
 fn check_capture(level: RenderLevel) {
