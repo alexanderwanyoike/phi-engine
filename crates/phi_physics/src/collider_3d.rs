@@ -56,6 +56,7 @@ fn collision_groups<'a>(
         Some(mask) => Group::from_bits_retain(layers.bits(mask)?),
         None => Group::ALL,
     };
+    // The symmetric layer rule follows Rapier's And mode (Apache 2.0).
     Ok(InteractionGroups::new(
         memberships,
         filter,
