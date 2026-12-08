@@ -15,6 +15,7 @@ import type {
 } from '../scene/SceneAccessor';
 import { EntityValues } from './EntityValues';
 import { applyPrefabTransforms } from './applyPrefabTransforms';
+import { validatePrefabTransforms } from './validatePrefabTransforms';
 import { Color } from '../math/Color';
 import type { EngineOutputBus } from './EngineOutputBus';
 import type { SoundName } from '../audio/SoundName';
@@ -262,6 +263,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     }
     const parent = options.parent ?? null;
     this.requireSpawnParent(parent, 'spawnPrefab');
+    validatePrefabTransforms(options);
     const entities: Entity[] = [];
     try {
       for (const node of nodes) {
