@@ -106,7 +106,7 @@ Exit criteria:
 
 **Features:** Physics and collisions, Landscapes, Skeletal animation, Particles.
 
-Version 5 scenes can store body, collider and character settings. The project loader runs fixed-step physics for root 3D bodies. Scripts read physics data and dynamic poses, and can apply impulses to 3D bodies. Projects can set named collision layers and masks. Scripts can cast 3D rays in each phase.
+Version 5 scenes can store body, collider and character settings. The project loader runs fixed-step physics for 3D bodies, including children under moving parents. Scripts read physics data and dynamic poses, and can apply impulses to 3D bodies. Projects can set named collision layers and masks. Scripts can cast 3D rays in each phase.
 
 Exit criteria:
 
