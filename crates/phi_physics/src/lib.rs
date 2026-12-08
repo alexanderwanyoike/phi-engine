@@ -3,6 +3,7 @@
 mod body_3d;
 mod character_move_3d;
 mod collider_3d;
+mod compound_colliders_3d;
 mod parent_space_3d;
 mod physics_3d_plugin;
 mod physics_settings;

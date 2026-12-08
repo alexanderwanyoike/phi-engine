@@ -6,7 +6,7 @@ use rapier3d::parry::partitioning::Bvh;
 use rapier3d::pipeline::PhysicsWorld;
 
 use crate::body_3d::{Body3D, BodyInput, KinematicSync};
-use crate::{rapier_math, PhysicsSettings};
+use crate::{compound_colliders_3d::collect_parts, rapier_math, PhysicsSettings};
 
 #[derive(Default)]
 pub struct PhysicsWorld3D {
@@ -26,7 +26,7 @@ impl PhysicsWorld3D {
             .cloned()
             .unwrap_or_default();
         let layers = &self.query_layers;
-        let inputs: BTreeMap<_, _> = world
+        let mut inputs: BTreeMap<_, _> = world
             .entities()
             .into_iter()
             .filter_map(|entity| match BodyInput::read(world, entity) {
@@ -41,6 +41,7 @@ impl PhysicsWorld3D {
                 }
             })
             .collect();
+        let mut parts = collect_parts(world, &mut inputs);
         self.bodies.retain(|index, body| {
             if inputs
                 .get(index)
@@ -55,14 +56,21 @@ impl PhysicsWorld3D {
 
         // Rapier determinism needs the same insertion order on each target.
         for (entity, input) in inputs.into_values() {
+            let parts = parts.remove(&entity.index).unwrap_or_default();
             match self.bodies.entry(entity.index) {
                 Entry::Occupied(mut entry) => {
                     entry
                         .get_mut()
-                        .sync(&input, &mut self.rapier, layers, motion)
+                        .sync(&input, &parts, &mut self.rapier, layers, motion)
                 }
                 Entry::Vacant(entry) => {
-                    entry.insert(Body3D::insert(entity, &input, &mut self.rapier, layers));
+                    entry.insert(Body3D::insert(
+                        entity,
+                        &input,
+                        &parts,
+                        &mut self.rapier,
+                        layers,
+                    ));
                 }
             }
         }

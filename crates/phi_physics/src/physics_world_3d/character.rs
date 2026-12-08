@@ -35,10 +35,9 @@ impl PhysicsWorld3D {
             .ok_or_else(missing)?;
         let (world_position, world_rotation) =
             body.character_world_pose(request.position, request.rotation);
-        let collider = self.rapier.bodies[body.handle]
-            .colliders()
-            .first()
-            .and_then(|handle| self.rapier.colliders.get(*handle))
+        let collider = body
+            .own_collider()
+            .and_then(|handle| self.rapier.colliders.get(handle))
             .ok_or_else(missing)?;
         let shape = collider.shared_shape().clone();
         let local_pose = collider
