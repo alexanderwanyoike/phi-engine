@@ -112,7 +112,6 @@ class CameraArm extends Component {
 
 `Physics.intersectShape()` returns the entities that overlap a shape. Both calls accept the same options as a ray.
 
-
 ## Interface elements
 
 Make a HUD or a menu from the elements in `phi-engine/ui`. Add a layer with `this.ui.add()`. Phi sends a property to the engine only when its value changes. Lengths are in UI units. A UI unit is one pixel on a 1920 by 1080 screen.
