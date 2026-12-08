@@ -43,7 +43,7 @@ Use `this.entity` to get the entity. Use `this.scene` to find, add and remove en
 
 | Service                                                              | Use                                                                         |
 | -------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| [`Input`](./reference/input/interfaces/InputService.md)                 | Ask actions questions with `Press`. Read axes, keys and the mouse position. |
+| [`Input`](./reference/input/interfaces/InputService.md)              | Ask actions questions with `Press`. Read axes, keys and the mouse position. |
 | [`Game`](./reference/game/interfaces/GameService.md)                 | Pause and resume the game                                                   |
 | [`Time`](./reference/game/interfaces/TimeService.md)                 | Read the elapsed time and frame number                                      |
 | [`Camera`](./reference/render/interfaces/CameraService.md)           | Move the 2D or 3D camera                                                    |
