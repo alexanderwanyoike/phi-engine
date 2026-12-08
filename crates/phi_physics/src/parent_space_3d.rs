@@ -1,5 +1,5 @@
 use phi_core::{Entity, Quat, Transform3D, Vec3, World};
-use phi_scene::{ancestors, world_transform_3d, GlobalTransform3D};
+use phi_scene::{ancestors, invertible_parent_transform_3d, GlobalTransform3D};
 
 /// The immediate parent space used by physics. It comes from the current entity tree,
 /// not from the render pass. The inverse writeback follows Avian's physics transform sync (MIT).
@@ -13,16 +13,9 @@ pub(crate) struct ParentSpace3D {
 impl ParentSpace3D {
     /// A transform chain with a singular parent cannot map a physics pose back to local space.
     pub fn read(world: &World, entity: Entity) -> Result<Option<Self>, Entity> {
-        let Some(parent) = ancestors(world, entity).next() else {
+        let Some((parent, global)) = invertible_parent_transform_3d(world, entity)? else {
             return Ok(None);
         };
-        let Some(global) = world_transform_3d(world, parent) else {
-            return Ok(None);
-        };
-        let determinant = global.0.matrix3.determinant();
-        if !determinant.is_finite() || determinant == 0.0 {
-            return Err(parent);
-        }
         let mut rotations: Vec<_> = std::iter::once(parent)
             .chain(ancestors(world, parent))
             .map_while(|entity| world.get_component::<Transform3D>(entity))

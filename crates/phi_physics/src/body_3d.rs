@@ -76,6 +76,7 @@ pub(crate) struct Body3D {
     local: Transform3D,
     parent: Option<ParentSpace3D>,
     character_target: Option<CharacterTarget>,
+    inherited_target: Option<Transform3D>,
     colliders: ColliderBindings,
 }
 
@@ -111,6 +112,7 @@ impl Body3D {
             local: input.local,
             parent: input.parent,
             character_target: None,
+            inherited_target: None,
             settings: input.settings,
             colliders,
         }
@@ -138,6 +140,14 @@ impl Body3D {
         let same_role = !changed_kind && self.is_character == input.is_character;
         let local_position_changed = self.local.position != input.local.position;
         let local_rotation_changed = self.local.rotation != input.local.rotation;
+        let inherited_motion = same_parent
+            && same_role
+            && !local_position_changed
+            && !local_rotation_changed
+            && self.inherited_target == Some(input.world_transform);
+        if !inherited_motion {
+            self.inherited_target = None;
+        }
         let mut target = input.world_transform;
         let character_target = self.character_target.take();
         if same_role
@@ -173,7 +183,7 @@ impl Body3D {
             let pose = rapier_math::pose(target);
             if !changed_kind
                 && input.settings.kind == BodyKind::Kinematic
-                && motion == KinematicSync::Move
+                && (motion == KinematicSync::Move || inherited_motion)
             {
                 rigid_body.set_next_kinematic_position(pose);
             } else {
@@ -192,6 +202,20 @@ impl Body3D {
 
     pub fn own_collider(&self) -> Option<ColliderHandle> {
         self.colliders.handle(self.entity)
+    }
+
+    /// A dynamic ancestor can change the kinematic child's target during writeback. Retain that
+    /// exact target across the next phase so it is motion, not an external teleport.
+    pub fn remember_inherited_motion(&mut self, world: &World) {
+        self.inherited_target = None;
+        if self.settings.kind != BodyKind::Kinematic || self.is_character || self.parent.is_none() {
+            return;
+        }
+        if let Ok(Some(input)) = BodyInput::read(world, self.entity) {
+            if input.world_transform != self.world_transform {
+                self.inherited_target = Some(input.world_transform);
+            }
+        }
     }
 
     pub fn needs_writeback(&self) -> bool {

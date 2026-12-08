@@ -121,6 +121,9 @@ impl PhysicsWorld3D {
                 }
             }
             poses.0.sort_unstable_by_key(|pose| pose.entity.index);
+            for body in self.bodies.values_mut() {
+                body.remember_inherited_motion(world);
+            }
         }
         world.insert_resource(poses);
     }

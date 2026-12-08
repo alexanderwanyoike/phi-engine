@@ -32,6 +32,26 @@ pub fn world_transform_3d(world: &World, entity: Entity) -> Option<GlobalTransfo
     world_transform_now::<Transform3D>(world, entity)
 }
 
+/// The current 3D parent space if the immediate parent has a transform.
+///
+/// # Errors
+/// Returns the parent entity when its world transform cannot be inverted.
+pub fn invertible_parent_transform_3d(
+    world: &World,
+    entity: Entity,
+) -> Result<Option<(Entity, GlobalTransform3D)>, Entity> {
+    let Some(parent) = live_parent(world, entity) else {
+        return Ok(None);
+    };
+    let Some(global) = world_transform_3d(world, parent) else {
+        return Ok(None);
+    };
+    if !local_transform::invertible(global.0.matrix3.determinant()) {
+        return Err(parent);
+    }
+    Ok(Some((parent, global)))
+}
+
 /// The world transform of `entity` now, from its local transform and those of its ancestors.
 /// Use it where the world changed after the last `propagate_transforms`.
 pub fn world_transform_2d(world: &World, entity: Entity) -> Option<GlobalTransform2D> {
