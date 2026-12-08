@@ -131,6 +131,8 @@ fn a_cursor_lock_hides_a_click_that_waits_behind_a_release() {
     input.set_mouse_button(MouseButton::Left, true);
     input.evaluate_frame();
     assert!(input.is_action_pressed("fire"));
+    input.begin_fixed_step();
+    assert!(input.step_action("fire").down);
     input.end_frame();
 
     input.set_mouse_button(MouseButton::Left, false);
@@ -139,6 +141,8 @@ fn a_cursor_lock_hides_a_click_that_waits_behind_a_release() {
     input.evaluate_frame();
     assert!(!input.is_action_pressed("fire"));
     assert_eq!(input.axis("click_axis"), 0.0);
+    input.begin_fixed_step();
+    assert!(!input.step_action("fire").down);
     input.end_frame();
 
     input.evaluate_frame();
