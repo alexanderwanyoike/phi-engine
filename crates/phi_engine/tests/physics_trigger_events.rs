@@ -1,0 +1,169 @@
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use phi_core::{App, Entity, Name, Transform3D, Vec3};
+use phi_engine::LoadedProject;
+use phi_scene::Collider3D;
+use phi_script::{ScriptRuntime, ScriptSource};
+use serde_json::{json, Value};
+
+const DT: f32 = 1.0 / 60.0;
+
+fn transform(x: f32, scale: [f32; 3]) -> Value {
+    json!({"position": [x, 0, 0], "rotation": [0, 0, 0, 1], "scale": scale})
+}
+
+fn scene(sensor_kind: &str, players: &[(&str, &str)]) -> Value {
+    let mut entities = vec![json!({
+        "name":"Sensor",
+        "transform3d":transform(0.0, [2.0; 3]),
+        "body":{"kind":sensor_kind},
+        "collider3d":{"sensor":true,"layers":["sensor"],"mask":["player"]},
+        "scripts":[{"component":"TriggerProbe","props":{"digit":1}}]
+    })];
+    for (index, (name, layer)) in players.iter().enumerate() {
+        entities.push(json!({
+            "name":name,
+            "transform3d":transform(5.0 + index as f32 * 3.0,[1.0;3]),
+            "body":{"kind":"kinematic"},
+            "collider3d":{"layers":[layer]},
+            "scripts":[{"component":"TriggerProbe","props":{"digit":index+2}}]
+        }));
+    }
+    entities.push(json!({
+        "name":"Witness",
+        "transform3d":transform(0.0,[1.0;3]),
+        "scripts":[{"component":"TriggerObserver","props":{}}]
+    }));
+    json!({"version":5,"entities":entities})
+}
+
+fn app(sensor_kind: &str, players: &[(&str, &str)]) -> App {
+    let script = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/physics_trigger_events/index.ts");
+    LoadedProject::from_sources(
+        "[project]\nname='Trigger events'\n[physics]\nlayers=['sensor','player','ghost']\n",
+        BTreeMap::from([(
+            "scenes/main.scn".to_owned(),
+            scene(sensor_kind, players).to_string(),
+        )]),
+        BTreeMap::new(),
+        ScriptSource::Watched(script),
+    )
+    .unwrap()
+    .build_app(true)
+    .unwrap()
+}
+
+fn entity(app: &App, name: &str) -> Entity {
+    app.world
+        .query::<Name>()
+        .into_iter()
+        .find(|(_, n)| n.0 == name)
+        .unwrap()
+        .0
+}
+
+fn set_x(app: &mut App, name: &str, x: f32) {
+    let id = entity(app, name);
+    app.world
+        .get_component_mut::<Transform3D>(id)
+        .unwrap()
+        .position
+        .x = x;
+}
+
+fn witness(app: &App) -> Vec3 {
+    app.world
+        .get_component::<Transform3D>(entity(app, "Witness"))
+        .unwrap()
+        .position
+}
+
+fn step(app: &mut App) {
+    app.tick(DT);
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .last_error(),
+        None
+    );
+}
+
+#[test]
+fn fixed_and_kinematic_sensors_tell_both_scripts_when_the_player_enters_and_exits() {
+    for kind in ["static", "kinematic"] {
+        let mut app = app(kind, &[("Player", "player")]);
+        step(&mut app);
+        assert_eq!(witness(&app), Vec3::ZERO);
+        set_x(&mut app, "Player", 0.0);
+        step(&mut app);
+        assert_eq!(
+            witness(&app),
+            Vec3::new(12.0, 0.0, 1.0),
+            "both scripts receive enter for {kind} sensor"
+        );
+        step(&mut app);
+        assert_eq!(
+            witness(&app),
+            Vec3::new(12.0, 0.0, 1.0),
+            "a quiet step has no physics phase"
+        );
+        set_x(&mut app, "Player", 5.0);
+        step(&mut app);
+        assert_eq!(
+            witness(&app),
+            Vec3::new(12.0, 12.0, 2.0),
+            "both scripts receive exit"
+        );
+    }
+}
+
+#[test]
+fn removing_a_collider_still_gives_the_exit_to_both_live_entities() {
+    let mut app = app("static", &[("Player", "player")]);
+    step(&mut app);
+    set_x(&mut app, "Player", 0.0);
+    step(&mut app);
+    assert_eq!(witness(&app), Vec3::new(12.0, 0.0, 1.0));
+    let sensor = entity(&app, "Sensor");
+    app.world.remove_component::<Collider3D>(sensor);
+    step(&mut app);
+    assert_eq!(witness(&app), Vec3::new(12.0, 12.0, 2.0));
+}
+
+#[test]
+fn a_removed_entity_does_not_receive_trigger_events() {
+    let mut app = app("static", &[("Player", "player")]);
+    step(&mut app);
+    set_x(&mut app, "Player", 0.0);
+    step(&mut app);
+    assert_eq!(witness(&app), Vec3::new(12.0, 0.0, 1.0));
+    let player = entity(&app, "Player");
+    app.world.despawn(player);
+    step(&mut app);
+    assert_eq!(witness(&app), Vec3::new(12.0, 0.0, 1.0));
+}
+
+#[test]
+fn simultaneous_triggers_are_sorted_by_the_entities_and_respect_the_masks() {
+    let mut app = app(
+        "kinematic",
+        &[
+            ("PlayerA", "player"),
+            ("PlayerB", "player"),
+            ("PlayerGhost", "ghost"),
+        ],
+    );
+    step(&mut app);
+    for name in ["PlayerGhost", "PlayerB", "PlayerA"] {
+        set_x(&mut app, name, 0.0);
+    }
+    step(&mut app);
+    assert_eq!(
+        witness(&app),
+        Vec3::new(1213.0, 0.0, 1.0),
+        "sorted pairs exclude a masked layer"
+    );
+}
