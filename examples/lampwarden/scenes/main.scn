@@ -2655,10 +2655,12 @@
         },
         "visible": true
       },
+      "not_shadow_caster": true,
       "point_light": {
         "color": { "r": 1.0, "g": 0.68, "b": 0.38, "a": 1.0 },
         "intensity": 9.0,
-        "radius": 8.0
+        "radius": 8.0,
+        "shadows": true
       },
       "scripts": [
         {
@@ -2809,10 +2811,12 @@
         },
         "visible": true
       },
+      "not_shadow_caster": true,
       "point_light": {
         "color": { "r": 1.0, "g": 0.55, "b": 0.26, "a": 1.0 },
         "intensity": 14.0,
-        "radius": 10.0
+        "radius": 10.0,
+        "shadows": true
       },
       "scripts": [
         {
@@ -2935,10 +2939,12 @@
         },
         "visible": true
       },
+      "not_shadow_caster": true,
       "point_light": {
         "color": { "r": 1.0, "g": 0.62, "b": 0.3, "a": 1.0 },
         "intensity": 0.0,
-        "radius": 9.0
+        "radius": 9.0,
+        "shadows": true
       },
       "scripts": [
         {
@@ -3042,10 +3048,12 @@
         },
         "visible": true
       },
+      "not_shadow_caster": true,
       "point_light": {
         "color": { "r": 1.0, "g": 0.62, "b": 0.3, "a": 1.0 },
         "intensity": 0.0,
-        "radius": 9.0
+        "radius": 9.0,
+        "shadows": true
       },
       "scripts": [
         {
@@ -3149,10 +3157,12 @@
         },
         "visible": true
       },
+      "not_shadow_caster": true,
       "point_light": {
         "color": { "r": 1.0, "g": 0.62, "b": 0.3, "a": 1.0 },
         "intensity": 0.0,
-        "radius": 9.0
+        "radius": 9.0,
+        "shadows": true
       },
       "scripts": [
         {
@@ -3256,10 +3266,12 @@
         },
         "visible": true
       },
+      "not_shadow_caster": true,
       "point_light": {
         "color": { "r": 1.0, "g": 0.62, "b": 0.3, "a": 1.0 },
         "intensity": 0.0,
-        "radius": 9.0
+        "radius": 9.0,
+        "shadows": true
       },
       "scripts": [
         {
@@ -3363,10 +3375,12 @@
         },
         "visible": true
       },
+      "not_shadow_caster": true,
       "point_light": {
         "color": { "r": 1.0, "g": 0.62, "b": 0.3, "a": 1.0 },
         "intensity": 0.0,
-        "radius": 9.0
+        "radius": 9.0,
+        "shadows": true
       },
       "scripts": [
         {
