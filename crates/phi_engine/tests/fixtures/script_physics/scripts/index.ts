@@ -1,4 +1,6 @@
 import { registerComponents } from "phi-engine/scene";
 import { PhysicsPoseProbe } from "./PhysicsPoseProbe";
 
-registerComponents({ PhysicsPoseProbe });
+import { ImpulseProbe } from "./ImpulseProbe";
+
+registerComponents({ PhysicsPoseProbe, ImpulseProbe });

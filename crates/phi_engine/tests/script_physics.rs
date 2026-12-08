@@ -8,11 +8,16 @@ use serde_json::{json, Value};
 
 const DT: f32 = 1.0 / 60.0;
 
-fn scene(with_script: bool) -> Value {
-    let scripts = if with_script {
-        json!([{"component": "PhysicsPoseProbe", "props": {}}])
+fn scene(script: Option<&str>, tilted: bool) -> Value {
+    let scripts = if let Some(component) = script {
+        json!([{"component": component, "props": {}}])
     } else {
         json!([])
+    };
+    let rotation = if tilted {
+        [0.1, 0.2, 0.3, 0.9]
+    } else {
+        [0.0, 0.0, 0.0, 1.0]
     };
     json!({
         "version": 5,
@@ -24,7 +29,7 @@ fn scene(with_script: bool) -> Value {
             },
             {
                 "name": "Crate",
-                "transform3d": {"position": [2, 4, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]},
+                "transform3d": {"position": [2, 4, 0], "rotation": rotation, "scale": [1, 1, 1]},
                 "body": {"kind": "dynamic"},
                 "collider3d": {},
                 "mesh3d": {
@@ -49,11 +54,18 @@ fn scene(with_script: bool) -> Value {
 }
 
 fn build_app(with_script: bool) -> App {
+    build_app_with_script(with_script.then_some("PhysicsPoseProbe"), false)
+}
+
+fn build_app_with_script(script: Option<&str>, tilted: bool) -> App {
     let scripts = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/script_physics/scripts/index.ts");
     LoadedProject::from_sources(
         "[project]\nname = 'Script physics poses'\n",
-        BTreeMap::from([("scenes/main.scn".to_owned(), scene(with_script).to_string())]),
+        BTreeMap::from([(
+            "scenes/main.scn".to_owned(),
+            scene(script, tilted).to_string(),
+        )]),
         BTreeMap::new(),
         ScriptSource::Watched(scripts),
     )
@@ -62,17 +74,18 @@ fn build_app(with_script: bool) -> App {
     .unwrap()
 }
 
-fn position(app: &App, name: &str) -> Vec3 {
+fn transform(app: &App, name: &str) -> Transform3D {
     let (entity, _) = app
         .world
         .query::<Name>()
         .into_iter()
         .find(|(_, candidate)| candidate.0 == name)
         .unwrap();
-    app.world
-        .get_component::<Transform3D>(entity)
-        .unwrap()
-        .position
+    *app.world.get_component::<Transform3D>(entity).unwrap()
+}
+
+fn position(app: &App, name: &str) -> Vec3 {
+    transform(app, name).position
 }
 
 #[test]
@@ -103,4 +116,32 @@ fn colour_edits_keep_the_same_physics_trajectory() {
     scripted.step_frames(30, DT);
     control.step_frames(30, DT);
     assert_eq!(position(&scripted, "Crate"), position(&control, "Crate"));
+}
+
+#[test]
+fn colour_edits_keep_the_rotating_trajectory_equal() {
+    let mut scripted = build_app_with_script(Some("PhysicsPoseProbe"), true);
+    let mut control = build_app_with_script(None, true);
+    for _ in 0..120 {
+        scripted.step_frames(1, DT);
+        control.step_frames(1, DT);
+        assert_eq!(transform(&scripted, "Crate"), transform(&control, "Crate"));
+    }
+    assert!(transform(&scripted, "Crate").position.y < 1.0);
+}
+
+#[test]
+fn a_script_impulse_in_update_moves_a_crate_on_the_next_fixed_step() {
+    let mut app = build_app_with_script(Some("ImpulseProbe"), false);
+    app.step_frames(1, DT);
+    assert_eq!(position(&app, "Crate").x, 2.0);
+    app.step_frames(1, DT);
+    assert!(
+        position(&app, "Crate").x > 2.02,
+        "the queued impulse must move the crate"
+    );
+    assert!(
+        position(&app, "Witness").z > 2.0,
+        "the script reads the resulting velocity"
+    );
 }
