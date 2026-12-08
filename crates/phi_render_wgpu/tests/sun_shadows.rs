@@ -18,8 +18,10 @@ fn frame() -> FrameDesc {
 }
 
 fn darkened_pixels(lit: &[u8], shadowed: &[u8]) -> usize {
-    lit.chunks_exact(4)
-        .zip(shadowed.chunks_exact(4))
+    lit.as_chunks::<4>()
+        .0
+        .iter()
+        .zip(shadowed.as_chunks::<4>().0)
         .filter(|(a, b)| i16::from(a[0]) - i16::from(b[0]) > 20)
         .count()
 }
@@ -71,5 +73,5 @@ fn basic_draws_the_scene_with_the_same_picture_for_each_quality() {
     renderer.render(&frame, None).unwrap();
 
     assert!(high == renderer.rgba());
-    assert!(high.chunks_exact(4).any(|pixel| pixel[0] > 100));
+    assert!(high.as_chunks::<4>().0.iter().any(|pixel| pixel[0] > 100));
 }
