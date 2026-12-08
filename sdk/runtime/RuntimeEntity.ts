@@ -1,6 +1,7 @@
 import type { Component, ComponentClass, ComponentConstructor } from '../scene/Component';
 import type { ComponentProps } from '../scene/ComponentProps';
-import type { EngineComponent, EngineComponentClass } from '../scene/EngineComponentClass';
+import type { EngineData } from '../scene/EngineData';
+import type { EngineDataClass } from '../scene/EngineDataClass';
 import type { Entity } from '../scene/Entity';
 import type { Mesh3D } from '../scene/Mesh3D';
 import type { PointLight } from '../scene/PointLight';
@@ -60,7 +61,7 @@ export class RuntimeEntity implements Entity {
     return this.alive;
   }
 
-  get<T extends EngineComponent>(type: EngineComponentClass<T>): T | null {
+  get<T extends EngineData>(type: EngineDataClass<T>): T | null {
     const { sprite2d, mesh3d, pointLight, spotLight } = this[internal.engineData];
     if (sprite2d instanceof type) return sprite2d;
     if (mesh3d instanceof type) return mesh3d;

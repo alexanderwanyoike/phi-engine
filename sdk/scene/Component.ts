@@ -3,7 +3,8 @@ import type { EntityWorld } from '../runtime/EntityWorld';
 import { interfaceBridge } from '../runtime/interfaceBridge';
 import * as internal from '../runtime/internal';
 import type { ComponentProps } from './ComponentProps';
-import type { EngineComponent, EngineComponentClass } from './EngineComponentClass';
+import type { EngineData } from './EngineData';
+import type { EngineDataClass } from './EngineDataClass';
 import type { Entity } from './Entity';
 import type { SceneAccessor } from './SceneAccessor';
 import type { Transform2D } from './Transform2D';
@@ -77,7 +78,7 @@ export abstract class Component {
   }
 
   /** Gives the engine data of this type on the entity, or null. */
-  get<T extends EngineComponent>(type: EngineComponentClass<T>): T | null {
+  get<T extends EngineData>(type: EngineDataClass<T>): T | null {
     return this.entity.get(type);
   }
 

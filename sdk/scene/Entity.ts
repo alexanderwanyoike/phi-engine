@@ -1,6 +1,7 @@
 import type { Component, ComponentClass, ComponentConstructor } from './Component';
 import type { ComponentProps } from './ComponentProps';
-import type { EngineComponent, EngineComponentClass } from './EngineComponentClass';
+import type { EngineData } from './EngineData';
+import type { EngineDataClass } from './EngineDataClass';
 import type { Transform2D } from './Transform2D';
 import type { Transform3D } from './Transform3D';
 
@@ -16,7 +17,7 @@ export interface Entity {
   transform3d: Transform3D;
   readonly isAlive: boolean;
   /** Gives the engine data of this type, or null when the entity has none. */
-  get<T extends EngineComponent>(type: EngineComponentClass<T>): T | null;
+  get<T extends EngineData>(type: EngineDataClass<T>): T | null;
   addComponent<T extends Component>(
     ComponentType: ComponentConstructor<T>,
     props?: ComponentProps<T>,
