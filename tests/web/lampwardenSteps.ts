@@ -124,3 +124,11 @@ export const stopLampwarden = (page: Page): Promise<void> =>
 /** The exposure that Sky gives to the renderer in the main scene. */
 export const mainSceneExposure = (page: Page): Promise<number> =>
   page.evaluate(() => (globalThis as unknown as StepGlobals).exposure);
+
+/** Waits until the main scene has reached the specified exposure. */
+export const waitForMainSceneExposure = async (page: Page, exposure: number): Promise<void> => {
+  await page.waitForFunction(
+    (minimum) => (globalThis as unknown as StepGlobals).exposure >= minimum,
+    exposure,
+  );
+};
