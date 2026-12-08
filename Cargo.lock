@@ -2181,6 +2181,7 @@ dependencies = [
 name = "phi_audio"
 version = "0.5.0"
 dependencies = [
+ "phi_asset",
  "phi_core",
  "rodio",
  "serde",
