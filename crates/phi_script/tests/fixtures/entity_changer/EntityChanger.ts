@@ -31,12 +31,20 @@ export class EntityChanger extends Component {
         this.scene.findByName("Character3D")?.get(CharacterBody2D)) {
       throw new Error("Character data must match its dimension.");
     }
+    const sphere = { kind: "sphere", radius: 2 } as const;
     this.scene.spawn({
       name: "Spawned3D",
       transform3d: {},
       body: { kind: "dynamic", gravityScale: 2 },
-      collider3d: { shape: { kind: "sphere", radius: 2 } },
+      collider3d: { shape: sphere },
     });
+    const other = this.scene.spawn({ collider3d: { shape: sphere } }).get(Collider3D);
+    if (other?.shape.kind === "sphere") other.shape.radius = 3;
+    if (sphere.radius !== 2) throw new Error("The collider must own its shape.");
+    const polygon = { kind: "polygon" as const, points: [new Vector2(), new Vector2(1, 0), new Vector2(0, 1)] };
+    const polygonCollider = this.scene.spawn({ collider2d: { shape: polygon } }).get(Collider2D);
+    if (polygonCollider?.shape.kind === "polygon") polygonCollider.shape.points[1].x = 3;
+    if (polygon.points[1].x !== 1) throw new Error("The collider must own its shape points.");
     this.scene.spawn({
       name: "Spawned2D",
       transform2d: {},
