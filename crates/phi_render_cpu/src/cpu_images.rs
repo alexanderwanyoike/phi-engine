@@ -2,10 +2,9 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use phi_asset::{Assets, Handle};
 use phi_render::SpriteDesc;
-use phi_scene::{Image, ImageRegion};
-use tiny_skia::{Pixmap, PremultipliedColorU8};
+use phi_scene::Image;
 
-use crate::CpuRenderError;
+use crate::{linear_region::LinearRegion, CpuRenderError};
 
 #[derive(Default)]
 pub(crate) struct CpuImages {
@@ -16,7 +15,12 @@ struct CpuImage {
     image: Arc<Image>,
     version: u32,
     mips: Arc<[Vec<u8>]>,
-    regions: BTreeMap<(u32, u32, u32, u32), Pixmap>,
+    regions: BTreeMap<(u32, u32, u32, u32), CachedRegion>,
+}
+
+struct CachedRegion {
+    pixels: LinearRegion,
+    used: bool,
 }
 
 impl CpuImages {
@@ -27,13 +31,19 @@ impl CpuImages {
                     .get(*handle)
                     .is_some_and(|image| Arc::ptr_eq(image, &cached.image))
         });
+        for image in self.images.values_mut() {
+            image.regions.retain(|_, region| region.used);
+            for region in image.regions.values_mut() {
+                region.used = false;
+            }
+        }
     }
 
     pub fn region(
         &mut self,
         assets: &Assets<Image>,
         sprite: &SpriteDesc,
-    ) -> Result<Option<&Pixmap>, CpuRenderError> {
+    ) -> Result<Option<&LinearRegion>, CpuRenderError> {
         let Some(handle) = sprite.image else {
             return Ok(None);
         };
@@ -46,10 +56,9 @@ impl CpuImages {
         let cache = match self.images.entry(handle) {
             std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
             std::collections::btree_map::Entry::Vacant(entry) => {
-                let mips = image.mips().map_err(|error| CpuRenderError::AssetImage {
-                    handle,
-                    cause: error.to_string(),
-                })?;
+                let mips = image
+                    .mips()
+                    .map_err(|source| CpuRenderError::AssetImage { handle, source })?;
                 entry.insert(CpuImage {
                     image: image.clone(),
                     version,
@@ -59,52 +68,16 @@ impl CpuImages {
             }
         };
         let key = (region.x, region.y, region.width, region.height);
-        let pixmap = match cache.regions.entry(key) {
+        let entry = match cache.regions.entry(key) {
             std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
-            std::collections::btree_map::Entry::Vacant(entry) => {
-                entry.insert(linear_region(&cache.mips[0], image.width(), region)?)
-            }
+            std::collections::btree_map::Entry::Vacant(entry) => entry.insert(CachedRegion {
+                pixels: LinearRegion::new(&cache.mips[0], image.width(), region)?,
+                used: true,
+            }),
         };
-        Ok(Some(pixmap))
+        entry.used = true;
+        Ok(Some(&entry.pixels))
     }
-}
-
-fn linear_region(
-    rgba: &[u8],
-    image_width: u32,
-    region: ImageRegion,
-) -> Result<Pixmap, CpuRenderError> {
-    let ImageRegion {
-        x,
-        y,
-        width,
-        height,
-    } = region;
-    let mut pixmap =
-        Pixmap::new(width, height).ok_or(CpuRenderError::TargetSize { width, height })?;
-    let linear: [f32; 256] = std::array::from_fn(|i| {
-        let s = i as f32 / 255.0;
-        if s <= 0.04045 {
-            s / 12.92
-        } else {
-            ((s + 0.055) / 1.055).powf(2.4)
-        }
-    });
-    for (index, pixel) in pixmap.pixels_mut().iter_mut().enumerate() {
-        let row = index / width as usize + y as usize;
-        let col = index % width as usize + x as usize;
-        let offset = (row * image_width as usize + col) * 4;
-        let alpha = rgba[offset + 3];
-        let channel = |offset| (linear[rgba[offset] as usize] * f32::from(alpha)).round() as u8;
-        *pixel = PremultipliedColorU8::from_rgba(
-            channel(offset),
-            channel(offset + 1),
-            channel(offset + 2),
-            alpha,
-        )
-        .expect("linear channels are premultiplied");
-    }
-    Ok(pixmap)
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
@@ -113,7 +86,7 @@ mod tests {
     use image::{codecs::png::PngEncoder, ExtendedColorType, ImageEncoder};
     use phi_asset::{AssetPath, AssetServer, MemoryReader};
     use phi_core::{App, Color, Transform2D};
-    use phi_scene::{ImageFilter, ScenePlugin, Shape2D};
+    use phi_scene::{ImageFilter, ImageRegion, ScenePlugin, Shape2D};
 
     #[test]
     fn only_regions_used_in_the_current_or_previous_frame_are_cached() {

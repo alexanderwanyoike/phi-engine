@@ -11,6 +11,7 @@ phi_asset.workspace = true
 phi_scene.workspace = true
 phi_ui.workspace = true
 phi_render.workspace = true
+image = { workspace = true, features = ["png"] }
 glam.workspace = true
 cosmic-text = { workspace = true, features = ["swash"] }
 tiny-skia = { version = "0.11", default-features = false, features = ["std", "simd"] }
@@ -18,7 +19,6 @@ thiserror.workspace = true
 tracing.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-image = { workspace = true, features = ["png"] }
 softbuffer = "0.4"
 winit.workspace = true
 

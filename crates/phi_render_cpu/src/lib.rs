@@ -10,6 +10,7 @@ mod error;
 mod hdr_image;
 mod image_sprite;
 mod lighting;
+mod linear_region;
 mod paths;
 mod post_process;
 mod rasterizer;
