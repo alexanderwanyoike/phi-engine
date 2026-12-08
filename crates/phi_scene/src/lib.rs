@@ -50,8 +50,8 @@ pub use scene_load_error::SceneLoadError;
 pub use scene_revision::SceneRevision;
 pub use snapshot::{snapshot_entities, EntitySnapshot};
 pub use world_transform::{
-    propagate_transforms, world_transform_2d, world_transform_3d, GlobalTransform2D,
-    GlobalTransform3D,
+    has_zero_scale_in_2d_chain, propagate_transforms, world_transform_2d, world_transform_3d,
+    GlobalTransform2D, GlobalTransform3D,
 };
 
 pub use spot_light::SpotLight;
