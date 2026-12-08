@@ -1,0 +1,41 @@
+{
+  "version": 4,
+  "entities": [
+    {
+      "name": "Group",
+      "transform2d": {
+        "position": [10, 20],
+        "rotation": 0,
+        "scale": [1, 1],
+        "z": 0
+      },
+      "children": [
+        {
+          "prefab": "prefabs/props/marker.pfb"
+        }
+      ]
+    },
+    {
+      "name": "TurnedParent",
+      "transform3d": {
+        "position": [1, 2, 3],
+        "rotation": [
+          0.10582853853702545, 0.3513680100440979, -0.14371374249458313, 0.9190686941146851
+        ],
+        "scale": [2, 1, 0.5]
+      },
+      "children": [
+        {
+          "name": "TurnedChild",
+          "transform3d": {
+            "position": [0.5, -1, 2],
+            "rotation": [
+              0.4871552288532257, -0.2319159060716629, 0.2072013020515442, 0.81606525182724
+            ],
+            "scale": [1, 3, 1]
+          }
+        }
+      ]
+    }
+  ]
+}

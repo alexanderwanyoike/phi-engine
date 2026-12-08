@@ -1,0 +1,89 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { expect, openTestPage, test } from './fixtures';
+import type { GameError, GameFiles } from './testPage';
+
+const fixture = join(import.meta.dirname, '../../crates/phi_cli/tests/fixtures/web_two_scenes');
+const prefabPath = 'prefabs/props/marker.pfb';
+
+const gameFiles = async (): Promise<GameFiles> => ({
+  manifest: (await readFile(join(fixture, 'phi.toml'), 'utf8')).replace(
+    'scenes/main.scn',
+    'scenes/prefabs.scn',
+  ),
+  scenes: { 'scenes/prefabs.scn': await readFile(join(fixture, 'scenes/prefabs.scn'), 'utf8') },
+  prefabs: { [prefabPath]: await readFile(join(fixture, prefabPath), 'utf8') },
+});
+
+test('the browser places the prefab tree and gives the desktop world transform bits', async ({
+  page,
+}) => {
+  await openTestPage(page, { hooks: true });
+  const state = await page.evaluate(
+    async (files) => {
+      const game = await window.phi.startStepped(window.phi.canvas, files, { onError: () => {} });
+      const result = await game.state();
+      game.stop();
+      return result;
+    },
+    await gameFiles(),
+  );
+  expect(state.positions2d?.Marker).toEqual([13, 24]);
+  expect(state.positions2d?.MarkerChild).toEqual([15, 25]);
+  const bits = (value: number) => {
+    const view = new DataView(new ArrayBuffer(4));
+    view.setFloat32(0, value, true);
+    return view.getUint32(0, true);
+  };
+  expect(state.worldTransforms3d?.TurnedChild.map(bits)).toEqual([
+    0x3faeb0f7, 0xbe92de64, 0xbf5e4ed5, 0xbfa8a6bc, 0x3fc89590, 0x404b6d09, 0xbed96490, 0xbf5440cb,
+    0x3e9dcb46, 0x3ffe8d2c, 0x3f141164, 0x403d7ed6,
+  ]);
+  expect(state.positions.TurnedChild.map(bits)).toEqual([0x3ffe8d2c, 0x3f141164, 0x403d7ed6]);
+});
+
+test('a scene that needs a missing prefab gives the missing-file error with its path', async ({
+  page,
+}) => {
+  await openTestPage(page);
+  const error = await page.evaluate(
+    async (files) => {
+      try {
+        await window.phi.start(window.phi.canvas, { ...files, prefabs: {} }, { onError: () => {} });
+        return null;
+      } catch (thrown) {
+        const { kind, message } = thrown as GameError;
+        return { kind, message };
+      }
+    },
+    await gameFiles(),
+  );
+  expect(error?.kind).toBe('missing-file');
+  expect(error?.message).toContain(prefabPath);
+});
+
+test('the loader downloads the listed prefab before starting the game', async ({ page }) => {
+  const files = await gameFiles();
+  const manifest = files.manifest;
+  const scene = files.scenes['scenes/prefabs.scn'];
+  const prefab = await readFile(join(fixture, prefabPath), 'utf8');
+  const downloaded: string[] = [];
+  await page.route('**/build/files.json', async (route) => {
+    const response = await route.fetch();
+    const list = (await response.json()) as { files: { path: string; size: number }[] };
+    list.files.push({ path: 'game/scenes/prefabs.scn', size: Buffer.byteLength(scene) });
+    list.files.push({ path: `game/${prefabPath}`, size: Buffer.byteLength(prefab) });
+    await route.fulfill({ response, json: list });
+  });
+  await page.route('**/build/game/phi.toml', (route) => route.fulfill({ body: manifest }));
+  await page.route('**/build/game/scenes/prefabs.scn', (route) => route.fulfill({ body: scene }));
+  await page.route(`**/build/game/${prefabPath}`, async (route) => {
+    downloaded.push(prefabPath);
+    await route.fulfill({ body: prefab });
+  });
+  await page.goto('/build/index.html?level=standard');
+  await page.getByRole('button', { name: 'Play' }).click();
+  await expect(page.locator('canvas')).toHaveAttribute('alt', 'web_two_scenes');
+  await expect(page.getByRole('alert')).toBeHidden();
+  expect(downloaded).toEqual([prefabPath]);
+});

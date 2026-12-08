@@ -141,6 +141,24 @@ mod tests {
     }
 
     #[test]
+    fn a_named_child_has_its_world_position_in_the_state() {
+        let mut world = World::new();
+        let parent = world.spawn();
+        world.insert_component(parent, Transform3D::from_xyz(4.0, 5.0, 6.0));
+        let child = world.spawn();
+        world.insert_component(child, Name("child".into()));
+        world.insert_component(child, Transform3D::from_xyz(1.0, 2.0, 3.0));
+        phi_scene::set_parent(
+            &mut world,
+            child,
+            Some(parent),
+            phi_scene::KeepTransform::Local,
+        )
+        .unwrap();
+        assert_eq!(GameState::of(&world).positions["child"], [5.0, 7.0, 9.0]);
+    }
+
+    #[test]
     fn a_world_without_an_interface_has_no_texts_and_no_bars() {
         let state = GameState::of(&World::new());
 
