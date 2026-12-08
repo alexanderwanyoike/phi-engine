@@ -33,6 +33,8 @@ mod names_file;
 mod names_file_state;
 #[cfg(not(target_arch = "wasm32"))]
 mod player_settings;
+#[cfg(any(target_arch = "wasm32", test))]
+mod pointer_lock_change;
 mod presentation_clock;
 mod project;
 #[cfg(not(target_arch = "wasm32"))]
@@ -50,6 +52,8 @@ mod scene_files;
 mod test_hook;
 #[cfg(not(target_arch = "wasm32"))]
 mod video_mode;
+#[cfg(target_arch = "wasm32")]
+mod web_pointer_lock;
 #[cfg(target_arch = "wasm32")]
 mod web_start;
 mod window;
