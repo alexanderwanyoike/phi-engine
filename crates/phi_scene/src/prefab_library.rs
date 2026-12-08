@@ -69,3 +69,17 @@ pub enum PrefabLibraryError {
     #[error("the project has no prefab file {0}")]
     Missing(String),
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lists_prefabs_that_no_scene_places() {
+        let prefab = serde_json::from_str(r#"{"version":4,"root":{"name":"Tree"}}"#).unwrap();
+        let library =
+            PrefabLibrary::new(BTreeMap::from([("prefabs/tree.pfb".into(), prefab)])).unwrap();
+        let paths: Vec<_> = library.iter().map(|(path, _)| path).collect();
+        assert_eq!(paths, ["prefabs/tree.pfb"]);
+    }
+}
