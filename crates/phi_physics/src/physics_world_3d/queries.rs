@@ -1,5 +1,4 @@
 use phi_core::{Entity, Vec3, World};
-use phi_scene::CollisionLayerNames;
 use rapier3d::geometry::{Collider, ColliderHandle, Ray};
 use rapier3d::parry::partitioning::Bvh;
 use rapier3d::pipeline::{QueryFilter, QueryPipeline};
@@ -19,14 +18,13 @@ impl PhysicsWorld3D {
     pub fn intersect_ray(
         &mut self,
         query: &RayQuery3D,
-        layers: &CollisionLayerNames,
     ) -> Result<Option<RayHit3D>, PhysicsQueryError> {
         let direction = query.unit_direction()?;
         let mask = query
             .options
             .mask
             .as_ref()
-            .map(|names| layers.bits(names))
+            .map(|names| self.query_layers.bits(names))
             .transpose()
             .map_err(|name| PhysicsQueryError::UnknownLayer(name.to_owned()))?
             .unwrap_or(u32::MAX);
@@ -98,13 +96,6 @@ mod tests {
                 ..Default::default()
             },
         };
-        assert_eq!(
-            physics
-                .intersect_ray(&query, &CollisionLayerNames::default())
-                .unwrap()
-                .unwrap()
-                .entity,
-            wall
-        );
+        assert_eq!(physics.intersect_ray(&query).unwrap().unwrap().entity, wall);
     }
 }

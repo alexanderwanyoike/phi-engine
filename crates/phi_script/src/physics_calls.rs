@@ -4,14 +4,12 @@ use std::rc::Rc;
 
 use phi_core::{Entity, Vec3};
 use phi_physics::{PhysicsQueryError, PhysicsWorld3D, QueryOptions3D, RayQuery3D};
-use phi_scene::CollisionLayerNames;
 use serde::{Deserialize, Serialize};
 
 pub(crate) const PHYSICS_GLOBAL: &str = "__phiPhysics";
 
 pub(crate) struct PhysicsCallContext {
     pub physics: Option<PhysicsWorld3D>,
-    pub layers: CollisionLayerNames,
     pub js_to_world: HashMap<i64, Entity>,
     pub world_to_js: HashMap<Entity, i64>,
 }
@@ -108,7 +106,7 @@ impl PhysicsCallSlot {
                     },
                 };
                 physics
-                    .intersect_ray(&query, &context.layers)?
+                    .intersect_ray(&query)?
                     .map(|hit| {
                         let entity = context
                             .world_to_js
