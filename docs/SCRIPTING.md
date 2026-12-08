@@ -53,6 +53,30 @@ export class CarryMarker extends Component {
 
 `entity.destroy()` removes the tree. Each descendant gets `onDestroy()` before its parent. If a parent change is pending in this phase or Rust knows that the script tree has an old link, the runtime waits for Rust to confirm which entities it removed before it runs the hooks.
 
+### Spawn a Prefab
+
+Use `scene.spawnPrefab(path, options)` to place a prefab from the project. It gives the root entity. The root, its descendants and their script components are ready to read in the same phase.
+
+```ts
+import { Component } from 'phi-engine/scene';
+
+export class RoomBuilder extends Component {
+  override onStart(): void {
+    const room = this.scene.spawnPrefab('prefabs/room.pfb', {
+      name: 'room-1',
+      parent: this.entity,
+      transform3d: { x: 4 },
+    });
+    const marker = room.findChild('marker');
+    if (marker) marker.transform3d.y = 2;
+  }
+}
+```
+
+`PrefabSpawnOptions` accepts `name`, `tag`, `parent`, `transform2d` and `transform3d`. The transform options replace only the given fields on the root and are local to the parent. A new child gets its world transform from Rust in the next phase. Each instance has its own component properties.
+
+Run `phi types` after adding or removing a prefab file. The generated `PrefabPath` type accepts only prefab paths in the project. An unknown path from runtime data throws an error at the call.
+
 ### Read and Set World Transforms
 
 Use `entity.worldTransform2d` or `entity.worldTransform3d` for a read-only position, rotation and scale. The 2D result also gives `z`. The 3D rotation is a `Quaternion`.
@@ -200,7 +224,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 
 | Module | Exports |
 | :--- | :--- |
-| `phi-engine/scene` | `Component`, `Entity`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and their types, such as `EntityBlueprint`, `SceneAccessor` and `SceneService` |
+| `phi-engine/scene` | `Component`, `Entity`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and their types, such as `EntityBlueprint`, `PrefabPath`, `PrefabSpawnOptions`, `SceneAccessor` and `SceneService` |
 | `phi-engine/math` | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder` |
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input` and the type `InputDevice` |
@@ -314,7 +338,7 @@ export class Turret extends Component {
 
 ### The Names of the Game
 
-`phi types` writes `phi-names.d.ts` in the project folder. The file holds the names that the game defines: the actions and axes of `phi.toml`, the engine actions (`pause` and the `ui_` actions), and the scene files in the folder of the entry scene. It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
+`phi types` writes `phi-names.d.ts` in the project folder. The file holds the names that the game defines: the actions and axes of `phi.toml`, the engine actions (`pause` and the `ui_` actions), the scene files in the folder of the entry scene, and the prefab paths under `prefabs/`. It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
 
 ```ts
 // phi-names.d.ts, made by `phi types`
@@ -335,6 +359,8 @@ declare module "phi-engine/game" {
       | "move_x";
     scenes:
       | "scenes/main.scn";
+    prefabs:
+      | "prefabs/room.pfb";
   }
 }
 ```
@@ -500,6 +526,8 @@ Each target compiles one script host, so `phi_script` has no host trait. `Script
 6. If a step fails, the scripts send the current values of the entities that they sent in that step. They also send its interface commands again. The runtime also repeats pending spawns, parent changes, destruction and world position commands. Camera, post-process, pause and sound commands do not repeat.
 7. Rust sends changed child snapshots in `world_transforms`. After a failed step, Rust sends the current values of the child snapshots that the failed step tried to update. If a snapshot is no longer needed, `use_local: true` tells the script copy to use its local transform again.
 8. The runtime sends each `spawn` in parent-first order. It sends `set_parent`, `set_world_position` and `despawn` in call order after all local changes. `parent_updates` corrects a refused parent change. The `set_world_position` command has either `position2d` or `position3d`. After a world move or keep-world parent change succeeds, Rust sends the new local transform in `local_transforms`. The runtime applies each acknowledgment once before it checks for changes from scripts.
+
+9. Rust sends the flat library of prefab nodes in `prefabs` after a scene load or script reload, until a step succeeds. The runtime copies the nodes with new local IDs. Each `spawnPrefab` sends one `spawn_prefab` followed by the entity syncs. Rust calls `phi_scene::spawn_prefab` and maps the IDs in node order.
 
 ### Script Protocol Version
 
