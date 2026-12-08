@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use phi_core::{App, Time, Vec2};
 use phi_input::InputState;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 /// The synthetic input of one fixed update of a replay. The desktop and a browser step a
 /// replay with this one function, so that both give the game the same input.
@@ -12,12 +12,29 @@ pub struct ReplayInput {
     pub axes: BTreeMap<String, f32>,
     #[serde(default)]
     pub actions: BTreeMap<String, bool>,
-    #[serde(default, skip_serializing_if = "mouse_delta_is_zero")]
+    /// Mouse movement in pixels, with +y down. It counts once in this frame and fixed step.
+    #[serde(
+        default,
+        skip_serializing_if = "mouse_delta_is_zero",
+        deserialize_with = "deserialize_mouse_delta"
+    )]
     pub mouse_delta: [f32; 2],
 }
 
 fn mouse_delta_is_zero(delta: &[f32; 2]) -> bool {
     *delta == [0.0, 0.0]
+}
+
+fn deserialize_mouse_delta<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<[f32; 2], D::Error> {
+    let delta = <[f32; 2]>::deserialize(deserializer)?;
+    if !Vec2::from_array(delta).is_finite() {
+        return Err(serde::de::Error::custom(
+            "mouse_delta must contain two finite numbers",
+        ));
+    }
+    Ok(delta)
 }
 
 impl ReplayInput {

@@ -142,7 +142,8 @@ impl InputState {
         self.incoming_mouse_delta += delta;
     }
 
-    /// Removes all synthetic overrides at once, also the changes that wait for the next frames.
+    /// Removes synthetic action and axis overrides, also the changes that wait for the next frames.
+    /// Additive mouse movement that waits for the next frame is not an override.
     pub fn clear_synthetic(&mut self) {
         self.synthetic_actions.clear();
         self.synthetic_axes.clear();
