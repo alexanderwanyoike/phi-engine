@@ -519,6 +519,12 @@ mod tests {
                 tool["inputSchema"]["properties"]["light"]["properties"]["shadows"]["type"],
                 "boolean"
             );
+            for field in ["shadow_depth_bias", "shadow_normal_bias"] {
+                assert_eq!(
+                    tool["inputSchema"]["properties"]["light"]["properties"][field]["type"],
+                    "number"
+                );
+            }
         }
     }
 
