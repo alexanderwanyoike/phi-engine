@@ -328,16 +328,17 @@ const loadEngine = async (files, sizes, progress) => {
 /**
  * @param {string[]} paths
  * @param {Progress} progress
+ * @returns {Promise<Record<string, string>>}
  */
-const downloadProjectText = async (paths, progress) =>
-  Object.fromEntries(
-    await Promise.all(
-      paths.map(async (path) => [
-        path.slice(GAME_FOLDER.length),
-        await downloadText(path, progress),
-      ]),
-    ),
+const downloadProjectText = async (paths, progress) => {
+  const entries = await Promise.all(
+    paths.map(async (path) => {
+      const text = await downloadText(path, progress);
+      return /** @type {[string, string]} */ ([path.slice(GAME_FOLDER.length), text]);
+    }),
   );
+  return Object.fromEntries(entries);
+};
 
 /**
  * @param {string} manifestPath

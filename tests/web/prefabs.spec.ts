@@ -64,7 +64,7 @@ test('a scene that needs a missing prefab gives the missing-file error with its 
 
 test('the loader downloads the listed prefab before starting the game', async ({ page }) => {
   const files = await gameFiles();
-  const manifest = files.manifest;
+  const { manifest } = files;
   const scene = files.scenes['scenes/prefabs.scn'];
   const prefab = await readFile(join(fixture, prefabPath), 'utf8');
   const downloaded: string[] = [];
