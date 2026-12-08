@@ -44,8 +44,12 @@ fn a_script_color_update_keeps_the_image_and_rejects_non_quad_shapes() {
         shape: Shape2D::Circle,
         visible: before.visible,
     };
+    let error = apply_entity_components(&mut world, entity, None, Some(invalid), None, None, None)
+        .unwrap_err()
+        .to_string();
     assert!(
-        apply_entity_components(&mut world, entity, None, Some(invalid), None, None, None).is_err()
+        error.contains("quad") && error.contains(&entity.to_u64().to_string()),
+        "{error}"
     );
     assert_eq!(*world.get_component::<Sprite2D>(entity).unwrap(), before);
 }
