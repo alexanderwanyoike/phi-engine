@@ -190,11 +190,7 @@ impl HdrPipeline {
         width: u32,
         height: u32,
     ) -> Self {
-        let format = SceneTargetConfig::new(RenderLevel::Standard, output_format).format;
-        let msaa4_available = crate::render_caps::supports_msaa4(
-            format.guaranteed_format_features(device.features()),
-            DEPTH_FORMAT.guaranteed_format_features(device.features()),
-        );
+        // The caller supplies no adapter, so its actual format support is unknown.
         Self::new_with_shaders(
             device,
             queue,
@@ -202,7 +198,7 @@ impl HdrPipeline {
             width,
             height,
             EngineShaders::STANDARD,
-            msaa4_available,
+            false,
         )
     }
 
