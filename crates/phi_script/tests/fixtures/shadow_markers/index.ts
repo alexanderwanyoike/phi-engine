@@ -4,7 +4,14 @@ class ShadowMarkerExample extends Component {
   private updates = 0;
 
   override onStart(): void {
-    Scene.setShadowMarkers(this.entity, { notShadowReceiver: true });
+    let reads = 0;
+    Scene.setShadowMarkers(this.entity, {
+      get notShadowReceiver() {
+        reads += 1;
+        return reads === 1;
+      },
+    });
+    if (reads !== 1) throw new Error('Scene.setShadowMarkers read the marker again');
     const lamp = this.scene.spawn({ name: 'Script lamp' });
     Scene.setShadowMarkers(lamp, { notShadowCaster: true });
   }
