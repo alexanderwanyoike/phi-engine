@@ -17,17 +17,17 @@ fn fxaa_smooths_meshes_and_sprites_without_changing_the_interface() {
         frame.graphics.fxaa = true;
         let smooth = renderer.render_to_rgba8(&frame, None).unwrap();
         if renderer.caps().msaa4_available {
-            let changed = |start_x, end_x| {
-                (0..HEIGHT)
+            let blended = |start_x, end_x| {
+                (40..HEIGHT)
                     .flat_map(|y| (start_x..end_x).map(move |x| (x, y)))
                     .filter(|(x, y)| {
                         let pos = ((y * WIDTH + x) * 4) as usize;
-                        plain[pos].abs_diff(smooth[pos]) > 5
+                        !(20..230).contains(&plain[pos]) && (20..230).contains(&smooth[pos])
                     })
                     .count()
             };
-            assert!(changed(0, 128) > 25, "{level:?} mesh edge");
-            assert!(changed(128, 256) > 10, "{level:?} sprite edge");
+            assert!(blended(0, 128) > 25, "{level:?} mesh edge");
+            assert!(blended(128, 256) > 25, "{level:?} sprite edge");
         } else {
             assert_eq!(plain, smooth, "{level:?} FXAA fallback");
         }
