@@ -41,4 +41,4 @@ export const crate: EntityBlueprint = {
 };
 
 // @ts-expect-error Game scripts cannot attach engine services.
-export const engineAttach = Physics.attach;
+export type EngineAttach = typeof Physics.attach;
