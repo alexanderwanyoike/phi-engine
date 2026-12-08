@@ -72,3 +72,39 @@ fn a_new_world_with_the_same_handle_does_not_reuse_old_mesh_data() {
     let center = ((SIDE / 2 * SIDE + SIDE / 2) * 4) as usize;
     assert!(u16::from(visible[center]) > u16::from(shifted[center]) + 40);
 }
+
+#[test]
+fn full_standard_and_basic_draw_the_same_mesh_silhouette() {
+    let frame = frame(0.0);
+    let empty = frame(100.0);
+    let center = ((SIDE / 2 * SIDE + SIDE / 2) * 4) as usize;
+    for level in [RenderLevel::Full, RenderLevel::Standard, RenderLevel::Basic] {
+        let (image, background) = if level == RenderLevel::Basic {
+            let mut renderer = phi_render_cpu::CpuRenderer::new(SIDE, SIDE).unwrap();
+            renderer.render(&frame, None).unwrap();
+            let image = renderer.rgba().to_vec();
+            renderer.render(&empty, None).unwrap();
+            (image, renderer.rgba().to_vec())
+        } else {
+            let mut renderer = HeadlessRenderer::new_with_level(SIDE, SIDE, Some(level)).unwrap();
+            assert_eq!(renderer.caps().level, level);
+            (
+                renderer.render_to_rgba8(&frame, None).unwrap(),
+                renderer.render_to_rgba8(&empty, None).unwrap(),
+            )
+        };
+        assert!(
+            u16::from(image[center]) > u16::from(background[center]) + 40,
+            "{level:?}"
+        );
+        assert_eq!(&image[0..4], &background[0..4], "{level:?}");
+        if let Some(directory) = std::env::var_os("PHI_MESH_CAPTURE_DIR") {
+            let directory = std::path::PathBuf::from(directory);
+            std::fs::create_dir_all(&directory).unwrap();
+            image::RgbaImage::from_raw(SIDE, SIDE, image)
+                .unwrap()
+                .save(directory.join(format!("{level:?}.png")))
+                .unwrap();
+        }
+    }
+}
