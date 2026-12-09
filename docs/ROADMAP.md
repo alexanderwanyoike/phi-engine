@@ -111,7 +111,7 @@ Exit criteria:
 
 **Features:** Physics and collisions, Landscapes, Skeletal animation, Particles.
 
-Version 7 scenes can store body, collider and character settings.
+Version 7 scenes can store body, collider and character settings. The project loader runs fixed-step physics for root 3D bodies.
 
 Exit criteria:
 

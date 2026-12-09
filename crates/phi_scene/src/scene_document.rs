@@ -10,7 +10,7 @@ use crate::scene_node::read_at;
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
     ancestors, despawn_tree, propagate_transforms, set_parent, CollisionLayerNames, EntityNode,
-    Environment, KeepTransform, PrefabLibrary, PrefabPlacementError, SceneNode, ScenePhysicsError,
+    Environment, KeepTransform, PrefabLibrary, PrefabPlacementError, SceneNode, ScenePhysicsError, SceneRevision,
 };
 
 /// Sent after a scene replaces the entities and scene resources in the world.
@@ -227,6 +227,7 @@ fn load_prepared_scene(
         }
     }
     propagate_transforms(world);
+    world.resource_or_default::<SceneRevision>().record_load();
     world.send_event(SceneLoaded);
     spawned
 }

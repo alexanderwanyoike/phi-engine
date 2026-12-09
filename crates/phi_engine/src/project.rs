@@ -8,6 +8,7 @@ use phi_core::App;
 #[cfg(not(target_arch = "wasm32"))]
 use phi_core::Stage;
 use phi_input::{InputMap, InputPlugin};
+use phi_physics::{Physics3DPlugin, PhysicsSettings};
 use phi_render::{DisplaySettings, GraphicsSettings, RenderPlugin, RenderSettings};
 use phi_scene::{
     check_scene_file, load_scene_into_world, parse_scene_json, CollisionLayerNames, PrefabLibrary,
@@ -163,6 +164,8 @@ pub struct ProjectManifest {
     pub render: RenderSettings,
     #[serde(default)]
     pub graphics: GraphicsSettings,
+    #[serde(default)]
+    pub physics: PhysicsSettings,
 }
 
 /// The manifest, scenes, prefabs, fonts and script source of a project in memory.
@@ -318,6 +321,8 @@ impl LoadedProject {
             .add_plugin(AudioPlugin {
                 headless: headless_audio,
             })
+            .insert_resource(self.manifest.physics)
+            .add_plugin(Physics3DPlugin)
             .add_plugin(ScriptPlugin::new(self.scripts.clone()))
             .add_plugin(RenderPlugin)
             .insert_resource(SceneLibrary::new(self.scenes.clone()))
