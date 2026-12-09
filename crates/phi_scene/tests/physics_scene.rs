@@ -465,7 +465,7 @@ fn raw_json_errors_keep_their_parser_category() {
 }
 
 #[test]
-fn a_version_four_spot_light_exports_in_version_five_without_physics() {
+fn a_version_four_spot_light_exports_in_the_current_version_without_physics() {
     use phi_core::World;
     use phi_scene::{export_scene, load_scene_into_world};
 
@@ -486,5 +486,8 @@ fn a_version_four_spot_light_exports_in_version_five_without_physics() {
     load_scene_into_world(&mut world, &scene).unwrap();
     let exported = serde_json::to_value(export_scene(&world)).unwrap();
     assert_eq!(exported["version"], 12);
-    assert_eq!(exported["entities"], entities);
+    let mut expected = entities;
+    expected[0]["children"][0]["spot_light"]["shadow_depth_bias"] = json!(0.02_f32);
+    expected[0]["children"][0]["spot_light"]["shadow_normal_bias"] = json!(1.8_f32);
+    assert_eq!(exported["entities"], expected);
 }
