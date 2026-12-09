@@ -102,7 +102,7 @@ A browser does not start the game from a file on the disk. Serve the folder with
 python3 -m http.server 8080 --bind 127.0.0.1 --directory dist/lampwarden
 ```
 
-Open `http://127.0.0.1:8080/` in your browser, and select Play. When the game starts, it has the keyboard focus. Use the controls of the game. Tab moves the focus out of the game, and the game pauses. To stop the server, press Ctrl+C.
+Open `http://127.0.0.1:8080/` in your browser, and select Play. When the game starts, it has the keyboard focus. The first key or mouse press in the game starts sound output. Use the controls of the game. Tab moves the focus out of the game, and the game pauses. To stop the server, press Ctrl+C.
 
 On desktop Linux the page starts with Standard when WebGL2 is available. Select **Enable WebGPU** to save a preference for Full in this browser. Add `?level=full` to try it for one session. Use `?level=standard` or `?level=basic` to set a lower limit. The level in `phi.toml` also limits the choice.
 

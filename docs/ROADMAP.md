@@ -61,7 +61,7 @@ Exit criteria:
 | --- | --- |
 | Renderer foundation | In development |
 | Materials and shaders | To do |
-| Game assets | Asset store, held scene loads, web asset packaging and desktop sound playback complete. Other format loaders and game APIs to do. |
+| Game assets | Asset store, held scene loads, web asset packaging and desktop and browser sound playback complete. Other format loaders and game APIs to do. |
 | Editor core | To do |
 
 Exit criteria:
