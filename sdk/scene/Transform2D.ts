@@ -1,25 +1,85 @@
 import { Vector2 } from '../math/Vector2';
+import { readTransformOptions } from '../runtime/internal';
+import {
+  checkTransformNumber,
+  checkTransformOptions,
+  transformCoordinates,
+} from '../runtime/transformCoordinates';
+
+type Position2D =
+  | { position: Readonly<Vector2>; x?: never; y?: never }
+  | { position?: never; x?: number; y?: number };
+type Scale2D =
+  | { scale: Readonly<Vector2>; scaleX?: never; scaleY?: never }
+  | { scale?: never; scaleX?: number; scaleY?: number };
+
+export type Transform2DOptions =
+  Transform2D | (Position2D & Scale2D & { rotation?: number; z?: number });
+
+export type Transform2DValues = Partial<
+  Pick<Transform2D, 'x' | 'y' | 'rotation' | 'scaleX' | 'scaleY' | 'z'>
+>;
+
+export function applyTransform2DValues(current: Transform2D, values: Transform2DValues): void {
+  Object.assign(current, {
+    x: values.x ?? current.x,
+    y: values.y ?? current.y,
+    rotation: values.rotation ?? current.rotation,
+    scaleX: values.scaleX ?? current.scaleX,
+    scaleY: values.scaleY ?? current.scaleY,
+    z: values.z ?? current.z,
+  });
+}
 
 export class Transform2D {
-  public x: number;
+  static [readTransformOptions](
+    init: Transform2DOptions | undefined,
+    call: string,
+  ): Transform2DValues {
+    if (init === undefined) return {};
+    checkTransformOptions(init, call, [
+      'position',
+      'x',
+      'y',
+      'rotation',
+      'scale',
+      'scaleX',
+      'scaleY',
+      'z',
+    ]);
+    // The position and scale getters on a Transform instance duplicate its scalar fields.
+    const [x, y] = transformCoordinates(
+      call,
+      'transform2d.position',
+      init instanceof Transform2D ? undefined : init.position,
+      { 'transform2d.x': init.x, 'transform2d.y': init.y },
+    );
+    const [scaleX, scaleY] = transformCoordinates(
+      call,
+      'transform2d.scale',
+      init instanceof Transform2D ? undefined : init.scale,
+      { 'transform2d.scaleX': init.scaleX, 'transform2d.scaleY': init.scaleY },
+    );
+    const { rotation, z } = init;
+    checkTransformNumber(call, 'transform2d.rotation', rotation);
+    checkTransformNumber(call, 'transform2d.z', z);
+    return { x, y, scaleX, scaleY, rotation, z };
+  }
 
-  public y: number;
+  public x = 0;
 
-  public rotation: number;
+  public y = 0;
 
-  public scaleX: number;
+  public rotation = 0;
 
-  public scaleY: number;
+  public scaleX = 1;
 
-  public z: number;
+  public scaleY = 1;
 
-  constructor(init?: Partial<Transform2D>) {
-    this.x = init?.x ?? 0;
-    this.y = init?.y ?? 0;
-    this.rotation = init?.rotation ?? 0;
-    this.scaleX = init?.scaleX ?? 1;
-    this.scaleY = init?.scaleY ?? 1;
-    this.z = init?.z ?? 0;
+  public z = 0;
+
+  constructor(init?: Transform2DOptions) {
+    applyTransform2DValues(this, Transform2D[readTransformOptions](init, 'new Transform2D'));
   }
 
   get position(): Vector2 {
@@ -31,6 +91,19 @@ export class Transform2D {
     this.y = v.y;
   }
 
+  get scale(): Vector2 {
+    return new Vector2(this.scaleX, this.scaleY);
+  }
+
+  set scale(value: Vector2) {
+    const x = value?.x;
+    const y = value?.y;
+    checkTransformNumber('Transform2D.scale', 'x', x, true);
+    checkTransformNumber('Transform2D.scale', 'y', y, true);
+    this.scaleX = x;
+    this.scaleY = y;
+  }
+
   translate(dx: number, dy: number): void {
     this.x += dx;
     this.y += dy;
@@ -40,4 +113,11 @@ export class Transform2D {
     this.scaleX = sx;
     this.scaleY = sy ?? sx;
   }
+}
+
+export function readTransform2D(
+  init: Transform2DOptions | undefined,
+  call: string,
+): Transform2DValues {
+  return Transform2D[readTransformOptions](init, call);
 }
