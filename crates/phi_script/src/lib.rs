@@ -19,6 +19,7 @@ mod commonjs_shim;
 mod mesh_wire;
 #[cfg(target_arch = "wasm32")]
 mod page_scripts;
+mod prefab_snapshots;
 mod protocol;
 #[cfg(not(target_arch = "wasm32"))]
 mod quickjs_host;

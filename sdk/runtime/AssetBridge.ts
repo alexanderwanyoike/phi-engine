@@ -49,6 +49,10 @@ class AssetBridge implements AssetsService {
     this.bus?.preloadAssets(checked);
   }
 
+  knows(path: string): boolean {
+    return this.states.has(path);
+  }
+
   isReady(path: PreloadPath): boolean {
     return this.states.get(checkedPath(path, 'isReady')) === 'ready';
   }

@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use phi_core::{Entity, Quat, Vec2, Vec3, World};
 use phi_scene::{
-    descendants, spawn_prefab, PrefabInstanceNode, PrefabLibrary, PrefabNode, SceneNode,
+    descendants, spawn_prefab, ExpandedPrefabNode, PrefabInstanceNode, PrefabLibrary,
     Transform2DOverride, Transform3DOverride,
 };
 use serde::{Deserialize, Serialize};
@@ -37,12 +37,10 @@ pub(crate) struct WirePrefabNode<'a> {
     scripts: Vec<WireScriptAttachment<'a>>,
 }
 
-impl<'a> WirePrefabNode<'a> {
-    pub(crate) fn from_entity(node: PrefabNode<'a>) -> Option<Self> {
-        let SceneNode::Entity(entity) = node.node else {
-            return None;
-        };
-        Some(Self {
+impl<'a> From<&'a ExpandedPrefabNode> for WirePrefabNode<'a> {
+    fn from(node: &'a ExpandedPrefabNode) -> Self {
+        let entity = &node.entity;
+        Self {
             parent_index: node.parent_index,
             name: entity.name.as_deref(),
             tag: entity.tag.as_deref(),
@@ -66,7 +64,7 @@ impl<'a> WirePrefabNode<'a> {
                     props: &script.props,
                 })
                 .collect(),
-        })
+        }
     }
 }
 
@@ -94,7 +92,7 @@ impl SpawnPrefabCommand {
             .get_resource::<PrefabLibrary>()
             .cloned()
             .unwrap_or_default();
-        let nodes = library.get(&self.path)?.nodes();
+        let nodes = library.get(&self.path)?.expanded_nodes(world)?;
         if self.local_ids.len() != nodes.len() {
             return Err(CommandError::PrefabIdCount {
                 path: self.path,
