@@ -4,14 +4,17 @@ The [Phi Project in Notion](https://app.notion.com/p/429b86307d1c8172b171d280de3
 
 Milestones (M1 to M5) group the features. Each milestone has a goal, exit criteria and a proof. A milestone ends when its last feature is released to `main` and the owner accepts the result. Milestone names do not use version numbers, because each feature release changes the version.
 
-## Current state (2026-12-05)
+## Current state (2026-12-07)
 
 - **Released:** v0.1.0, v0.2.0, v0.3.0 and v0.4.0 are on `main`. Lampwarden plays on the Phi website.
 - **In development:**
+  - Script API. Scripts can read the entity tree with protocol 9.
   - Core development experience (M1). The current work is Install Phi with one command. Its PRD and HLDD are approved. It adds `install.sh`, `install.ps1` and the release files for each system. Then a developer can use `phi` without Rust.
   - Renderer foundation (M2). The PRD and the HLDD are approved. The engine uses `wgpu` 30 (the first card), and the renderer draws from one `FrameDesc` that the extract step makes (the second card). On the desktop, a player can turn vsync off, set a frame limit and use fullscreen, and the game draws at the physical pixels of high-DPI displays. Each scene sets its own sky, ambient light and fog in an `Environment`, and RPC can change it while the game runs. The 3D shader has no neon grid and no fixed colours of a game. The engine has no 2D arena grid. Neon Survivors and the 2D template supply grid sprites in their scenes. Scene file version 3 removes the old camera grid field. The GPU selection uses the adapter limits on Full and the WebGL2 limits on Standard. Standard draws the scene in one forward pass with 8-bit color and smaller bloom targets. The renderer prepares its scene and text pipelines at startup. If the primary GPU backend fails, the desktop tries OpenGL. The player can select a maximum level in the project, the player settings, the CLI and RPC. The F3 overlay shows the active renderer and frame statistics. Cargo uses WESL to compose and validate the engine shaders for Full and Standard at build time ([ADR 0008](adr/0008-wesl-shader-composer.md)). The web engine does not link the composer. The Basic desktop CPU renderer draws half-size 2D and 3D scenes with bloom and interface drawing. The browser build packages Full, Standard and Basic. Basic draws on a 2D canvas. The loader chooses a level before download. If the renderer cannot start, it tries the next level. The screenshot workflow compares the render levels on Linux and Windows. macOS checks Basic and checks the GPU levels when Metal opens.
+  - Scene hierarchy and prefabs. Desktop projects read their `.pfb` files at startup. Scene version 8 places prefabs and changes their root fields. Prefab versions 7 and later keep the bodies and colliders of their entities.
   - Website and guide (M1).
-- **Next:** Materials and shaders, Game assets and Editor core (M2), and UE4-level visuals (M3).
+  - Pro look (M3). The game sets graphics options, scenes have spot lights, and lit materials use the Bevy light formulas. Scene file version 5 adds a choice of ACES, Khronos PBR Neutral or TonyMcMapface on all three render levels. Scene file version 6 adds a vignette strength on all three levels.
+- **Next:** Materials and shaders, Game assets and Editor core (M2), and the remaining Pro look cards (M3).
 - **Parked:** Multiplayer (M5), until the owner changes its phase.
 
 ## M1: Make and ship a web game (in progress)
@@ -63,6 +66,8 @@ Exit criteria:
 | Game assets | To do |
 | Editor core | To do |
 
+The Full, Standard and Basic renderers draw child entities at their world transforms.
+
 Exit criteria:
 
 - [ ] One web release runs in Chrome, Edge, Firefox and Safari on Windows, macOS and Linux. The desktop build runs on all three systems.
@@ -80,7 +85,9 @@ Exit criteria:
 - [ ] A user can select objects or an area, and the agent can read that selection and a marked screenshot through MCP.
 - [ ] The last feature of this milestone is released to `main`, and the owner accepts the result.
 
-## M3: Pro look (not started)
+## M3: Pro look (in progress)
+
+Full and Standard use cascades for soft sun shadows. Lampwarden turns on moon shadows in the courtyard. Mesh markers can skip casting or receiving a shadow. Point and spot lights cast soft shadows on Full and Standard. The two GPU levels use four-sample MSAA when the adapter permits it. FXAA is a live setting and a fallback. Full uses screen-space ambient occlusion with a single-sample prepass and four quality settings when the adapter permits it. Full and Standard use cached procedural sky light with diffuse irradiance and roughness-dependent reflections. Sky files are still in Game assets scope.
 
 **Goal:** 3D and 2D scenes look better than Godot 4 at the frame budget.
 
@@ -105,6 +112,8 @@ Exit criteria:
 **Proof:** A small 3D game and a small 2D game that use all four features.
 
 **Features:** Physics and collisions, Landscapes, Skeletal animation, Particles.
+
+Version 7 scenes can store body, collider and character settings. The project loader runs fixed-step physics for 3D bodies, including children under moving parents. Full and Standard can show collider outlines in captures. Projects can set named collision layers and masks. Scripts read physics data and dynamic poses, and can apply impulses to 3D bodies. Scripts receive trigger enter and exit events. Scripts can cast 3D rays and shapes in each phase. A 3D character can move and slide, climb steps, follow slopes and snap to the floor. Render poses interpolate between fixed steps for root 3D bodies, and child entities follow the interpolated render pose.
 
 Exit criteria:
 

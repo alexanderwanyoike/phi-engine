@@ -2,12 +2,14 @@ import { writeFile } from 'node:fs/promises';
 import { expect, openTestPage, test } from './fixtures';
 import {
   FEWEST_COLOURS,
+  HALF_NIGHT_EXPOSURE,
   gameState,
   startLampwarden,
   stopLampwarden,
   waitForGameTime,
+  waitForMainSceneExposure,
 } from './lampwardenSteps';
-import { colourCount, decodePng } from './pngPixels';
+import { captureCanvas, colourCount, decodePng } from './pngPixels';
 import type { GameError, GameFiles } from './testPage';
 
 /** The game time of the walk, in seconds. */
@@ -41,10 +43,11 @@ test('Lampwarden draws through WebGL2, and its scripts move the warden after a k
   const [walkedX] = (await gameState(page)).positions.Warden;
   expect(walkedX, 'the warden walks to the right').toBeGreaterThan(startX + SHORTEST_WALK);
 
+  await waitForMainSceneExposure(page, HALF_NIGHT_EXPOSURE);
   // A stopped game draws no more frames, so the canvas keeps the last frame. On software graphics,
   // a screenshot of a running game waits for slow frames.
   await stopLampwarden(page);
-  const picture = await canvas.screenshot();
+  const picture = await captureCanvas(page);
   await writeFile(test.info().outputPath('lampwarden-walked.png'), picture);
   expect(
     colourCount(await decodePng(page, picture)),

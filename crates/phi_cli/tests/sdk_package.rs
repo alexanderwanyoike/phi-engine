@@ -59,17 +59,33 @@ fn the_sdk_package_has_the_engine_version() {
 }
 
 /// The names that each module gives at run time. Type names do not exist at run time.
-const MODULE_NAMES: [(&str, &[&str]); 7] = [
+const MODULE_NAMES: [(&str, &[&str]); 8] = [
     ("phi-engine/audio", &["Audio"]),
     ("phi-engine/game", &["Game", "Time"]),
-    ("phi-engine/input", &["Input"]),
-    ("phi-engine/math", &["Color", "Vector2", "Vector3"]),
-    ("phi-engine/render", &["Camera", "PostProcess"]),
+    ("phi-engine/input", &["Cursor", "Input", "Key", "Press"]),
+    (
+        "phi-engine/math",
+        &["Color", "Euler", "Quaternion", "Vector2", "Vector3"],
+    ),
+    (
+        "phi-engine/physics",
+        &[
+            "Body",
+            "CharacterBody2D",
+            "CharacterBody3D",
+            "Collider2D",
+            "Collider3D",
+            "Physics",
+        ],
+    ),
+    (
+        "phi-engine/render",
+        &["Camera", "Environment", "PostProcess"],
+    ),
     (
         "phi-engine/scene",
         &[
             "Component",
-            "Entity",
             "Mesh3D",
             "PointLight",
             "SpotLight",

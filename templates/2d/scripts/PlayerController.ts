@@ -1,5 +1,5 @@
 import { Audio } from 'phi-engine/audio';
-import { Input } from 'phi-engine/input';
+import { Input, Press } from 'phi-engine/input';
 import { Camera } from 'phi-engine/render';
 import { Component } from 'phi-engine/scene';
 
@@ -19,7 +19,7 @@ export class PlayerController extends Component {
   }
 
   override onUpdate(_dt: number): void {
-    if (Input.actionJustPressed('action')) {
+    if (Input.action('action', Press.WasPressed)) {
       Audio.play('shoot');
     }
     Camera.set2D(this.transform2d.x * 0.5, this.transform2d.y * 0.5, 11.0);

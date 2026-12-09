@@ -1,5 +1,5 @@
 use phi_core::App;
-use phi_input::{KeyCode, MouseButton};
+use phi_input::{Cursor, CursorMode, CursorState, KeyCode, MouseButton};
 
 use super::focus_support::{app_with, centre_of, events, focused, input, tap_key, FRAME};
 use super::support::{bar, button, child, layer};
@@ -110,4 +110,86 @@ fn a_press_under_a_modal_layer_does_not_reach_the_game_until_the_player_releases
     input(&mut app).set_key(KeyCode::Space, true);
     app.tick(FRAME);
     assert!(light(&mut app));
+}
+
+#[test]
+fn a_visible_modal_menu_frees_and_then_restores_a_headless_lock() {
+    let mut app = app();
+    app.world
+        .resource_or_default::<Cursor>()
+        .set_mode(CursorMode::Locked, true);
+    app.tick(FRAME);
+
+    let cursor = app.world.get_resource::<Cursor>().unwrap();
+    assert_eq!(cursor.mode(), CursorMode::Locked);
+    assert_eq!(cursor.state(), CursorState::Free);
+
+    show_menu(&mut app, false);
+    assert_eq!(
+        app.world.get_resource::<Cursor>().unwrap().state(),
+        CursorState::Locked
+    );
+    show_menu(&mut app, true);
+    assert_eq!(
+        app.world.get_resource::<Cursor>().unwrap().state(),
+        CursorState::Free
+    );
+}
+
+#[test]
+fn a_modal_menu_keeps_the_lock_when_free_in_menus_is_off() {
+    let mut app = app();
+    app.world
+        .resource_or_default::<Cursor>()
+        .set_mode(CursorMode::Locked, false);
+    app.tick(FRAME);
+    assert_eq!(
+        app.world.get_resource::<Cursor>().unwrap().state(),
+        CursorState::Locked
+    );
+
+    show_menu(&mut app, false);
+    assert_eq!(
+        app.world.get_resource::<Cursor>().unwrap().state(),
+        CursorState::Locked
+    );
+    show_menu(&mut app, true);
+    assert_eq!(
+        app.world.get_resource::<Cursor>().unwrap().state(),
+        CursorState::Locked
+    );
+
+    app.world
+        .get_resource_mut::<Cursor>()
+        .unwrap()
+        .set_mode(CursorMode::Hidden, true);
+    app.tick(FRAME);
+    assert_eq!(
+        app.world.get_resource::<Cursor>().unwrap().state(),
+        CursorState::Hidden
+    );
+}
+
+#[test]
+fn a_menu_that_closes_requests_a_new_window_lock_once() {
+    let mut app = app();
+    show_menu(&mut app, false);
+    let cursor = app.world.resource_or_default::<Cursor>();
+    cursor.use_window_host();
+    cursor.set_mode(CursorMode::Locked, true);
+    assert!(cursor.take_lock_request());
+    cursor.lock_started();
+
+    show_menu(&mut app, true);
+    let cursor = app.world.get_resource_mut::<Cursor>().unwrap();
+    assert_eq!(cursor.state(), CursorState::Free);
+    assert!(!cursor.take_lock_request());
+
+    show_menu(&mut app, false);
+    let cursor = app.world.get_resource_mut::<Cursor>().unwrap();
+    assert_eq!(cursor.state(), CursorState::Pending);
+    assert!(cursor.take_lock_request());
+    assert!(!cursor.take_lock_request());
+    cursor.lock_started();
+    assert_eq!(cursor.state(), CursorState::Locked);
 }

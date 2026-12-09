@@ -7,6 +7,8 @@ use serde::Serialize;
 pub(crate) enum ScriptPhase {
     /// `onFixedUpdate`, once in each fixed step.
     FixedUpdate,
+    /// Collision events after a fixed simulation step.
+    Physics,
     /// `onUpdate`, once in each frame.
     Update,
     /// The first step of the frame after a scene change. The scripts end their scene.
@@ -17,7 +19,7 @@ impl ScriptPhase {
     /// The view of the buttons that the scripts get in this phase.
     pub(crate) fn input_phase(self) -> InputPhase {
         match self {
-            Self::FixedUpdate => InputPhase::FixedStep,
+            Self::FixedUpdate | Self::Physics => InputPhase::FixedStep,
             Self::Update | Self::EndScene => InputPhase::Frame,
         }
     }

@@ -7,9 +7,12 @@ use phi_engine::{
 use phi_rpc::{ProjectFolder, RpcDispatcher};
 use serde_json::json;
 
-#[test]
-fn a_basic_screenshot_uses_the_headless_size_minimum() {
-    let project = Path::new(env!("CARGO_TARGET_TMPDIR")).join("small-basic-screenshot");
+fn make_project(project: &Path) {
+    match fs::remove_dir_all(project) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => panic!("cannot clear {}: {error}", project.display()),
+    }
     fs::create_dir_all(project.join("scenes")).unwrap();
     fs::create_dir_all(project.join("scripts")).unwrap();
     fs::write(
@@ -25,6 +28,14 @@ fn a_basic_screenshot_uses_the_headless_size_minimum() {
         format!("import {{ registerComponents }} from {scene_api}; registerComponents({{}});\n"),
     )
     .unwrap();
+}
+
+#[test]
+fn a_basic_screenshot_uses_the_headless_size_minimum() {
+    let project = Path::new(env!("CARGO_TARGET_TMPDIR")).join("small-basic-screenshot");
+    fs::create_dir_all(project.join("scenes")).unwrap();
+    fs::write(project.join("scenes/old.scene.json"), "{}").unwrap();
+    make_project(&project);
 
     let path = project.join("screen.png");
     let command = Command::new(env!("CARGO_BIN_EXE_phi"))

@@ -14,6 +14,9 @@ pub enum HostError {
     CpuGraphics(#[from] phi_render_cpu::CpuRenderError),
     #[error("a script failed: {0}")]
     Script(String),
+    #[cfg(target_arch = "wasm32")]
+    #[error("the pointer lock did not start: {0}")]
+    PointerLock(String),
     #[error("the event loop did not start: {0}")]
     EventLoop(#[from] EventLoopError),
 }

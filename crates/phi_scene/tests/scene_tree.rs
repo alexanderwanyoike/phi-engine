@@ -1,6 +1,6 @@
 //! Tests how scene files hold trees of entities.
 
-use phi_core::{Entity, Name, World};
+use phi_core::{Entity, Name, Quat, Transform3D, World};
 use phi_scene::{export_scene, load_scene_into_world, ChildOf, Children, SceneDocument};
 use serde_json::{json, Value};
 
@@ -39,6 +39,37 @@ fn transform2d(x: f32, y: f32) -> Value {
 
 fn transform3d(x: f32, y: f32, z: f32) -> Value {
     json!({ "position": [x, y, z], "rotation": [0.0, 0.0, 0.0, 1.0], "scale": [1.0, 2.0, 1.0] })
+}
+
+#[test]
+fn a_scene_refuses_an_invalid_3d_rotation_at_its_field_path() {
+    for rotation in [json!([0, 0, 0, 0]), json!([1e39, 0, 0, 1])] {
+        let mut transform = transform3d(0.0, 0.0, 0.0);
+        transform["rotation"] = rotation;
+        let error = serde_json::from_value::<SceneDocument>(json!({
+            "version": 4,
+            "entities": [{ "children": [{}, { "transform3d": transform }] }]
+        }))
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.contains("entities[0].children[1].transform3d.rotation"),
+            "{error}"
+        );
+        assert!(error.contains("finite and not zero"), "{error}");
+    }
+}
+
+#[test]
+fn a_scene_uses_the_unit_rotation_of_a_nonunit_quaternion() {
+    let mut transform = transform3d(0.0, 0.0, 0.0);
+    transform["rotation"] = json!([2, 0, 0, 2]);
+    let scene = scene_with(&json!([{ "transform3d": transform }]));
+    let mut world = World::new();
+    let entities = load_scene_into_world(&mut world, &scene).unwrap();
+    let actual = world.get_component::<Transform3D>(entities[0]).unwrap();
+    let half = std::f32::consts::FRAC_1_SQRT_2;
+    assert_eq!(actual.rotation, Quat::from_xyzw(half, 0.0, 0.0, half));
 }
 
 fn color() -> Value {
@@ -81,7 +112,7 @@ fn a_2d_tree_is_the_same_after_a_load_and_an_export() {
     ]);
     let mut world = World::new();
 
-    load_scene_into_world(&mut world, &scene_with(&entities));
+    load_scene_into_world(&mut world, &scene_with(&entities)).unwrap();
 
     assert_eq!(exported_entities(&world), entities);
 }
@@ -101,7 +132,7 @@ fn a_3d_tree_with_grandchildren_is_the_same_after_a_load_and_an_export() {
                         {
                             "name": "camera-arm",
                             "transform3d": transform3d(0.0, 5.0, 10.5),
-                            "point_light": { "color": color(), "intensity": 6.0, "radius": 4.0 }
+                            "point_light": { "color": color(), "intensity": 6.0, "radius": 4.0, "shadows": false, "shadow_depth_bias": 0.08_f32, "shadow_normal_bias": 0.6_f32 }
                         }
                     ]
                 }
@@ -110,7 +141,7 @@ fn a_3d_tree_with_grandchildren_is_the_same_after_a_load_and_an_export() {
     ]);
     let mut world = World::new();
 
-    load_scene_into_world(&mut world, &scene_with(&entities));
+    load_scene_into_world(&mut world, &scene_with(&entities)).unwrap();
 
     assert_eq!(exported_entities(&world), entities);
 }
@@ -133,7 +164,7 @@ fn a_load_links_each_child_to_its_parent_in_the_order_of_the_file() {
         world.spawn();
     }
 
-    let loaded = load_scene_into_world(&mut world, &scene_with(&entities));
+    let loaded = load_scene_into_world(&mut world, &scene_with(&entities)).unwrap();
 
     let loaded_names: Vec<&str> = loaded.iter().map(|&entity| name(&world, entity)).collect();
     assert_eq!(

@@ -10,7 +10,9 @@ fn a_spot_light_survives_loading_and_exporting_a_scene() {
         "range": 6.0,
         "inner_angle": 0.25,
         "outer_angle": 0.5,
-        "shadows": true
+        "shadows": true,
+        "shadow_depth_bias": 0.02_f32,
+        "shadow_normal_bias": 1.8_f32
     });
     let scene: SceneDocument = serde_json::from_value(json!({
         "version": 2,
@@ -26,7 +28,7 @@ fn a_spot_light_survives_loading_and_exporting_a_scene() {
     .unwrap();
 
     let mut world = World::new();
-    load_scene_into_world(&mut world, &scene);
+    load_scene_into_world(&mut world, &scene).unwrap();
 
     assert_eq!(
         serde_json::to_value(export_scene(&world)).unwrap()["entities"][0]["spot_light"],
@@ -47,7 +49,7 @@ fn a_scene_with_reversed_spot_angles_loads_a_hard_edge() {
     }))
     .unwrap();
     let mut world = World::new();
-    load_scene_into_world(&mut world, &scene);
+    load_scene_into_world(&mut world, &scene).unwrap();
     let spot = world.query::<phi_scene::SpotLight>()[0].1;
     assert_eq!(spot.inner_angle, 0.4);
     assert_eq!(spot.outer_angle, 0.4);
@@ -63,7 +65,9 @@ fn a_child_spot_light_survives_a_version_4_scene_load_and_export() {
         "range": 6.0,
         "inner_angle": 0.25,
         "outer_angle": 0.5,
-        "shadows": true
+        "shadows": true,
+        "shadow_depth_bias": 0.02_f32,
+        "shadow_normal_bias": 1.8_f32
     });
     let entities = json!([{
         "name": "Parent",
@@ -79,7 +83,7 @@ fn a_child_spot_light_survives_a_version_4_scene_load_and_export() {
     .unwrap();
 
     let mut world = World::new();
-    let spawned = load_scene_into_world(&mut world, &scene);
+    let spawned = load_scene_into_world(&mut world, &scene).unwrap();
     assert_eq!(spawned.len(), 2);
     assert_eq!(
         world.get_component::<ChildOf>(spawned[1]).unwrap().parent(),
@@ -89,7 +93,7 @@ fn a_child_spot_light_survives_a_version_4_scene_load_and_export() {
     assert_eq!(serde_json::to_value(light).unwrap(), spot);
 
     let exported = serde_json::to_value(export_scene(&world)).unwrap();
-    assert_eq!(exported["version"], 4);
+    assert_eq!(exported["version"], 12);
     assert_eq!(exported["entities"], entities);
 
     let listing = serde_json::to_value(snapshot_entities(&world)).unwrap();

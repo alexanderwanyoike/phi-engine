@@ -1,5 +1,6 @@
 import { Audio } from 'phi-engine/audio';
 import { Color } from 'phi-engine/math';
+import { Sprite2D } from 'phi-engine/scene';
 import { Hittable } from './Hittable';
 import { spawnBurst } from './ParticleFx';
 import { PlayerController } from './PlayerController';
@@ -26,7 +27,7 @@ export class EnemyChaser extends Hittable {
       player?.addScore(this.scoreValue);
       player?.addCameraShake(this.kind === 'tank' ? 0.35 : 0.18);
       Audio.play('explosion');
-      this.destroySelf();
+      this.entity.destroy();
     } else {
       Audio.play('hit');
     }
@@ -48,18 +49,19 @@ export class EnemyChaser extends Hittable {
 
   override onUpdate(dt: number): void {
     this.transform2d.rotation += (this.kind === 'tank' ? 1.1 : 3.2) * dt;
-    if (!this.sprite2d) return;
+    const sprite = this.get(Sprite2D);
+    if (!sprite) return;
 
     if (this.hitFlash > 0) {
       this.hitFlash -= dt;
-      this.sprite2d.color = Color.White.clone();
-      this.sprite2d.emissive = 5.0;
+      sprite.color = Color.White.clone();
+      sprite.emissive = 5.0;
     } else if (this.kind === 'tank') {
-      this.sprite2d.color = Color.NEON_ORANGE.clone();
-      this.sprite2d.emissive = 2.8;
+      sprite.color = Color.NEON_ORANGE.clone();
+      sprite.emissive = 2.8;
     } else {
-      this.sprite2d.color = Color.NEON_MAGENTA.clone();
-      this.sprite2d.emissive = 3.1;
+      sprite.color = Color.NEON_MAGENTA.clone();
+      sprite.emissive = 3.1;
     }
   }
 

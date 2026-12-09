@@ -8,6 +8,7 @@ export interface GameError extends Error {
 export interface GameFiles {
   manifest: string;
   scenes: Record<string, string>;
+  prefabs: Record<string, string>;
 }
 
 export interface GameHandle {
@@ -30,11 +31,18 @@ export interface TestPage {
     files: GameFiles,
     callbacks: { onError(error: GameError): void },
   ): Promise<GameHandle>;
+  startStepped(
+    canvas: HTMLCanvasElement,
+    files: GameFiles,
+    callbacks: { onError(error: GameError): void },
+  ): Promise<HookedGame>;
   /**
    * Starts Lampwarden with `startStepped`. The page must load the engine with test hooks.
    * A script error throws.
    */
   steppedLampwarden(): Promise<HookedGame>;
+  steppedJumpBuffer(): Promise<HookedGame>;
+  steppedGame(files: GameFiles): Promise<HookedGame>;
   canvas: HTMLCanvasElement;
   lampwarden(): Promise<GameFiles>;
 }
@@ -42,5 +50,6 @@ export interface TestPage {
 declare global {
   interface Window {
     phi: TestPage;
+    mouseLook: HookedGame;
   }
 }

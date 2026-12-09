@@ -3,6 +3,8 @@
 
 mod active_renderer;
 #[cfg(not(target_arch = "wasm32"))]
+mod cursor_grab;
+#[cfg(not(target_arch = "wasm32"))]
 mod desktop_listener;
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop_start;
@@ -26,12 +28,19 @@ mod key_input;
 mod key_map;
 #[cfg(feature = "live_tools")]
 mod live_tools;
+mod mouse_motion;
 #[cfg(not(target_arch = "wasm32"))]
 mod names_file;
 #[cfg(not(target_arch = "wasm32"))]
 mod names_file_state;
 #[cfg(not(target_arch = "wasm32"))]
+mod names_watch;
+#[cfg(not(target_arch = "wasm32"))]
 mod player_settings;
+#[cfg(any(target_arch = "wasm32", test))]
+mod pointer_lock_change;
+#[cfg(not(target_arch = "wasm32"))]
+mod prefab_files;
 mod presentation_clock;
 mod project;
 #[cfg(not(target_arch = "wasm32"))]
@@ -50,6 +59,8 @@ mod test_hook;
 #[cfg(not(target_arch = "wasm32"))]
 mod video_mode;
 #[cfg(target_arch = "wasm32")]
+mod web_pointer_lock;
+#[cfg(target_arch = "wasm32")]
 mod web_start;
 mod window;
 mod window_metrics;
@@ -64,6 +75,7 @@ pub use phi_input as input;
 pub use phi_mcp as mcp;
 #[cfg(feature = "live_tools")]
 pub use phi_net as net;
+pub use phi_physics as physics;
 #[cfg(any(not(target_arch = "wasm32"), feature = "basic"))]
 pub use phi_render_cpu as render_cpu;
 #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
@@ -79,7 +91,7 @@ pub mod render {
         MeshInstanceDesc, Msaa, ParseRenderPreferenceError, Platform, PointLightDesc, Probe,
         RenderInfo, RenderLevel, RenderPlugin, RenderPreference, RenderSettings, RgbaImage,
         ShadowAtlasSize, ShadowQuality, ShadowedLightLimit, SpotCone, SpotLightDesc, SpriteDesc,
-        SunDesc, UiFrameDesc, UiOverlayDesc, WindowMode,
+        SunDesc, UiFrameDesc, UiOverlayDesc, WindowMode, PBR_NEUTRAL_LICENSE, TONY_LUT_LICENSE,
     };
     #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
     pub use phi_render_wgpu::{
@@ -135,8 +147,8 @@ pub mod prelude {
         Vec2, Vec3, World,
     };
     pub use phi_input::{
-        AxisConfig, GamepadAxis, GamepadButton, InputBinding, InputMap, InputPhase, InputPlugin,
-        InputSnapshot, InputState, KeyCode, MouseButton,
+        AxisConfig, Cursor, CursorMode, CursorState, GamepadAxis, GamepadButton, InputBinding,
+        InputMap, InputPhase, InputPlugin, InputSnapshot, InputState, KeyCode, MouseButton,
     };
     #[cfg(feature = "live_tools")]
     pub use phi_mcp::{McpProxy, McpServer};
@@ -149,9 +161,10 @@ pub mod prelude {
     #[cfg(feature = "live_tools")]
     pub use phi_rpc::{ProjectFolder, RpcClient, RpcDispatcher, RpcSession, RpcTcpServer};
     pub use phi_scene::{
-        Camera2D, Camera3D, DirectionalLight, Material3D, Mesh3D, MeshShape3D, PointLight,
-        PostProcessPatch, PostProcessSettings, SceneCommand, SceneDocument, ScenePlugin,
-        ScriptAttachment, ScriptComponents, Shape2D, SpotLight, Sprite2D,
+        Camera2D, Camera3D, DirectionalLight, Material3D, Mesh3D, MeshShape3D, NotShadowCaster,
+        NotShadowReceiver, PointLight, PostProcessPatch, PostProcessSettings, SceneCommand,
+        SceneDocument, ScenePlugin, ScriptAttachment, ScriptComponents, ShadowMarkerPatch, Shape2D,
+        SpotLight, Sprite2D, Tonemap,
     };
     pub use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 }

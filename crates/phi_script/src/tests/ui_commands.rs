@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 use crate::bridge::apply_runtime_commands;
 use crate::protocol::decode_commands;
 use crate::script_ui::ScriptUi;
+use crate::transform_sync::TransformSync;
 
 /// The world and the maps that the commands of one session change.
 #[derive(Default)]
@@ -31,6 +32,7 @@ impl Bridge {
             &mut self.world_to_js,
             &mut self.spawned,
             &mut self.ui,
+            &mut TransformSync::default(),
             commands,
         )
         .iter()

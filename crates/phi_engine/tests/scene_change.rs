@@ -259,6 +259,141 @@ fn a_text_scale_that_a_script_sets_stays_after_its_scene_change() {
 }
 
 #[test]
+fn a_scene_keeps_its_tonemap_unless_the_manifest_sets_it() {
+    use phi_scene::SceneDocument;
+    use phi_script::ScriptSource;
+    use std::collections::BTreeMap;
+
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/scene_change");
+    let manifest = std::fs::read_to_string(fixture.join("phi.toml")).unwrap();
+    let scenes = BTreeMap::from([
+        (
+            "scenes/first.scn".to_string(),
+            phi_scene::Tonemap::PbrNeutral,
+        ),
+        (
+            "scenes/second.scn".to_string(),
+            phi_scene::Tonemap::TonyMcMapface,
+        ),
+    ])
+    .into_iter()
+    .map(|(path, choice)| {
+        let mut scene: SceneDocument =
+            serde_json::from_str(&std::fs::read_to_string(fixture.join(&path)).unwrap()).unwrap();
+        scene.post_process.tonemap = choice;
+        (path, serde_json::to_string(&scene).unwrap())
+    })
+    .collect::<BTreeMap<_, _>>();
+
+    for (manifest, choices) in [
+        (
+            manifest.replace(
+                "bloom_enabled = false\nbloom_threshold = 1.0\nbloom_intensity = 0.7\nbloom_knee = 0.3\nexposure = 1.4\n",
+                "",
+            ).replace("vibrance = 0.0\ncontrast = 1.0\n", ""),
+            [phi_scene::Tonemap::PbrNeutral, phi_scene::Tonemap::TonyMcMapface],
+        ),
+        (
+            manifest.clone(),
+            [
+                phi_scene::Tonemap::PbrNeutral,
+                phi_scene::Tonemap::TonyMcMapface,
+            ],
+        ),
+        (
+            manifest.replace(
+                "contrast = 1.0",
+                r#"contrast = 1.0
+tonemap = "aces""#,
+            ),
+            [phi_scene::Tonemap::Aces; 2],
+        ),
+    ] {
+        let project = LoadedProject::from_sources(
+            &manifest,
+            scenes.clone(),
+            BTreeMap::new(),
+            BTreeMap::new(),
+            ScriptSource::Watched(fixture.join("scripts/index.ts")),
+        )
+        .unwrap();
+        let mut app = project.build_app(true).unwrap();
+        app.startup();
+        run(&mut app, 2);
+        for (index, choice) in choices.into_iter().enumerate() {
+            let settings = app.world.get_resource::<PostProcessSettings>().unwrap();
+            assert_eq!(settings.tonemap, choice);
+            assert_eq!(
+                settings.saturation, 0.5,
+                "the manifest still sets the older fields"
+            );
+            if index == 0 {
+                press_next(&mut app);
+                assert_eq!(names(&app), SECOND_SCENE);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_scene_keeps_its_vignette_unless_the_manifest_sets_it() {
+    use phi_scene::SceneDocument;
+    use phi_script::ScriptSource;
+    use std::collections::BTreeMap;
+
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/scene_change");
+    let manifest = std::fs::read_to_string(fixture.join("phi.toml")).unwrap();
+    let scenes = BTreeMap::from([
+        ("scenes/first.scn".to_string(), 0.0),
+        ("scenes/second.scn".to_string(), 0.6),
+    ])
+    .into_iter()
+    .map(|(path, choice)| {
+        let mut scene: SceneDocument =
+            serde_json::from_str(&std::fs::read_to_string(fixture.join(&path)).unwrap()).unwrap();
+        scene.post_process.vignette = choice;
+        (path, serde_json::to_string(&scene).unwrap())
+    })
+    .collect::<BTreeMap<_, _>>();
+
+    for (manifest, choices) in [
+        (manifest.clone(), [0.0, 0.6]),
+        (
+            manifest.replace(
+                "contrast = 1.0",
+                r#"contrast = 1.0
+vignette = 0.3"#,
+            ),
+            [0.3; 2],
+        ),
+    ] {
+        let project = LoadedProject::from_sources(
+            &manifest,
+            scenes.clone(),
+            BTreeMap::new(),
+            BTreeMap::new(),
+            ScriptSource::Watched(fixture.join("scripts/index.ts")),
+        )
+        .unwrap();
+        let mut app = project.build_app(true).unwrap();
+        app.startup();
+        run(&mut app, 2);
+        for (index, choice) in choices.into_iter().enumerate() {
+            let settings = app.world.get_resource::<PostProcessSettings>().unwrap();
+            assert_eq!(settings.vignette, choice);
+            assert_eq!(
+                settings.saturation, 0.5,
+                "the manifest still sets the older fields"
+            );
+            if index == 0 {
+                press_next(&mut app);
+                assert_eq!(names(&app), SECOND_SCENE);
+            }
+        }
+    }
+}
+
+#[test]
 fn a_scene_change_keeps_the_post_process_of_phi_toml() {
     let mut app = start();
     let project_post_process = *app.world.get_resource::<PostProcessSettings>().unwrap();

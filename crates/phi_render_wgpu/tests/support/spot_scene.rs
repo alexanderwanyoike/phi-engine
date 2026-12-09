@@ -64,6 +64,8 @@ pub fn frame(range: f32) -> FrameDesc {
             inner_angle: 0.2,
             outer_angle: 0.6,
             shadows: false,
+            shadow_depth_bias: 0.02,
+            shadow_normal_bias: 1.8,
         },
     );
     FrameDesc::extract(&world)

@@ -2,9 +2,10 @@ use std::collections::BTreeSet;
 
 use phi_ui::UiAction;
 
+use crate::project::ProjectManifest;
 use crate::project_sources::ProjectSources;
 
-const HEADER: &str = r#"// Made by phi from phi.toml and the scene files. Do not change it by hand.
+const HEADER: &str = r#"// Made by phi from phi.toml, scene files and prefab paths. Do not change it by hand.
 // Run `phi types` to write it again.
 export {};
 
@@ -20,13 +21,23 @@ pub struct GameNames {
     actions: BTreeSet<String>,
     axes: BTreeSet<String>,
     scenes: BTreeSet<String>,
+    layers: BTreeSet<String>,
+    prefabs: BTreeSet<String>,
 }
 
 impl GameNames {
     /// The actions of `phi.toml` and of `phi_ui::UiAction::names()`, the axes of `phi.toml`, and
-    /// the scene keys.
-    pub fn from_sources(sources: &ProjectSources) -> Self {
-        let input = &sources.manifest.input;
+    /// the scene keys, prefab paths, and the named collision layers.
+    pub fn from_sources(sources: &ProjectSources, prefabs: BTreeSet<String>) -> Self {
+        Self::from_paths(&sources.manifest, sources.scenes.keys().cloned(), prefabs)
+    }
+
+    pub(crate) fn from_paths(
+        manifest: &ProjectManifest,
+        scenes: impl IntoIterator<Item = String>,
+        prefabs: BTreeSet<String>,
+    ) -> Self {
+        let input = &manifest.input;
         Self {
             actions: input
                 .actions
@@ -35,7 +46,9 @@ impl GameNames {
                 .chain(UiAction::names().map(str::to_owned))
                 .collect(),
             axes: input.axes.keys().cloned().collect(),
-            scenes: sources.scenes.keys().cloned().collect(),
+            scenes: scenes.into_iter().collect(),
+            layers: manifest.physics.layers.names().iter().cloned().collect(),
+            prefabs,
         }
     }
 
@@ -46,6 +59,8 @@ impl GameNames {
             ("actions", &self.actions),
             ("axes", &self.axes),
             ("scenes", &self.scenes),
+            ("layers", &self.layers),
+            ("prefabs", &self.prefabs),
         ] {
             text.push_str("    ");
             text.push_str(kind);
@@ -80,12 +95,13 @@ mod tests {
                 .iter()
                 .map(|&path| (path.to_owned(), String::new()))
                 .collect(),
+            prefabs: BTreeMap::new(),
             fonts: BTreeMap::new(),
         }
     }
 
     fn names(manifest_text: &str, scenes: &[&str]) -> String {
-        GameNames::from_sources(&sources(manifest_text, scenes)).to_typescript()
+        GameNames::from_sources(&sources(manifest_text, scenes), BTreeSet::new()).to_typescript()
     }
 
     const GAME: &str = r#"
@@ -103,11 +119,21 @@ negative = [{ device = "key", code = "A" }]
 "#;
 
     #[test]
+    fn layer_names_come_from_the_project_and_have_stable_order() {
+        let manifest = "[project]\nname = 'Game'\n[physics]\nlayers = ['world', 'props']\n";
+        let text = names(manifest, &[]);
+        assert!(
+            text.contains("    layers:\n      | \"props\"\n      | \"world\";"),
+            "{text}"
+        );
+    }
+
+    #[test]
     fn the_file_lists_each_kind_of_name_in_sorted_order() {
         let text = names(GAME, &["scenes/title.scn", "scenes/main.scn"]);
         assert_eq!(
             text,
-            r#"// Made by phi from phi.toml and the scene files. Do not change it by hand.
+            r#"// Made by phi from phi.toml, scene files and prefab paths. Do not change it by hand.
 // Run `phi types` to write it again.
 export {};
 
@@ -128,6 +154,9 @@ declare module "phi-engine/game" {
     scenes:
       | "scenes/main.scn"
       | "scenes/title.scn";
+    layers:
+      | "default";
+    prefabs: never;
   }
 }
 "#
@@ -150,6 +179,7 @@ declare module "phi-engine/game" {
         let text = names("[project]\nname = 'Game'\n", &[]);
         assert!(text.contains("    axes: never;\n"), "{text}");
         assert!(text.contains("    scenes: never;\n"), "{text}");
+        assert!(text.contains("    prefabs: never;\n"), "{text}");
     }
 
     #[test]

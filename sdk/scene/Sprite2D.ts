@@ -3,6 +3,8 @@ import { Color } from '../math/Color';
 export type Shape2D = 'quad' | 'circle' | 'ring' | 'diamond' | 'triangle';
 
 export class Sprite2D {
+  declare private readonly engineDataBrand: void;
+
   public color: Color;
 
   public emissive: number;

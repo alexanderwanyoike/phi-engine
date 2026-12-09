@@ -1,5 +1,7 @@
 //! The wgpu backend for the Full and Standard rendering levels.
 
+mod ambient_occlusion;
+mod debug_line_pass;
 mod device_status;
 mod engine_shaders;
 mod gpu;
@@ -14,9 +16,12 @@ mod present_mode;
 mod readback;
 mod render_caps;
 mod render_error;
+mod sampled_pipeline;
+mod sky_light;
 mod surface_formats;
 mod surface_frame;
 mod surface_frame_error;
+mod tonemap_bindings;
 mod ui_pass;
 mod ui_screen_uniform;
 mod ui_shape_instance;
@@ -126,3 +131,23 @@ mod tests {
         );
     }
 }
+
+mod point_shadow;
+mod shadow_atlas_layout;
+mod shadow_pass;
+mod shadowed_lights;
+mod spot_shadow;
+mod sun_projection;
+
+#[cfg(test)]
+mod shadow_atlas_tests;
+#[cfg(test)]
+mod sun_cascade_tests;
+#[cfg(test)]
+mod sun_projection_tests;
+
+#[cfg(test)]
+mod point_shadow_tests;
+
+#[cfg(test)]
+mod spot_shadow_tests;

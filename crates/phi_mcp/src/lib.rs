@@ -21,6 +21,7 @@ pub fn map_tool_to_rpc_method(tool_name: &str) -> Option<&'static str> {
         "scene_spawn_spot_light" => Some("scene.spawn_spot_light"),
         "scene_set_spot_light" => Some("scene.set_spot_light"),
         "scene_update_entity" => Some("scene.update"),
+        "scene_set_shadow_markers" => Some("scene.set_shadow_markers"),
         "scene_despawn_entity" => Some("scene.despawn"),
         "scene_export_json" => Some("scene.export"),
         "scene_load_file" => Some("scene.load"),
@@ -258,6 +259,26 @@ fn tool_definitions() -> Value {
             }
         },
         {
+            "name": "scene_set_shadow_markers",
+            "description": "Add or remove a mesh shadow marker. True adds the marker and false removes it. A missing marker keeps its state.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["id", "patch"],
+                "properties": {
+                    "id": { "type": "integer" },
+                    "patch": {
+                        "type": "object",
+                        "properties": {
+                            "not_shadow_caster": { "type": "boolean" },
+                            "not_shadow_receiver": { "type": "boolean" }
+                        },
+                        "additionalProperties": false
+                    }
+                },
+                "additionalProperties": false
+            }
+        },
+        {
             "name": "scene_update_entity",
             "description": "Modify an existing 2D or 3D entity's transform, color, shape, visibility, or HDR emissive glow.",
             "inputSchema": {
@@ -269,6 +290,7 @@ fn tool_definitions() -> Value {
                     "y": { "type": "number" },
                     "z": { "type": "number" },
                     "rotation": { "type": "number" },
+                    "rotation3d": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 },
                     "scale_x": { "type": "number" },
                     "scale_y": { "type": "number" },
                     "color": { "type": "array", "items": { "type": "number" } },
@@ -289,15 +311,16 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "scene_export_json",
-            "description": "Export the active scene (cameras, lighting, post-process settings and entities) as a scene file of version 4. Each root has its children nested in `children`, in their order.",
+            "description": "Export the active scene as a version 12 scene file. It keeps cameras, lighting, post-process settings and physics data. Each root has its children nested in order.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
             "name": "render_set_post_process",
-            "description": "Live-tune HDR bloom, exposure, saturation, vibrance, and contrast.",
+            "description": "Live-tune HDR bloom, exposure, saturation, vibrance, contrast, tone mapping and vignette.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
+                    "tonemap": { "type": "string", "enum": ["aces", "pbr_neutral", "tony_mc_mapface"] },
                     "bloom_enabled": { "type": "boolean" },
                     "bloom_threshold": { "type": "number" },
                     "bloom_intensity": { "type": "number" },
@@ -305,8 +328,10 @@ fn tool_definitions() -> Value {
                     "exposure": { "type": "number" },
                     "saturation": { "type": "number" },
                     "vibrance": { "type": "number" },
-                    "contrast": { "type": "number" }
-                }
+                    "contrast": { "type": "number" },
+                    "vignette": { "type": "number", "minimum": 0, "description": "Strength of edge darkening. Zero disables it." }
+                },
+                "additionalProperties": false
             }
         },
         {
@@ -318,6 +343,8 @@ fn tool_definitions() -> Value {
                     "sky_zenith": color_schema("The sky colour straight up."),
                     "sky_horizon": color_schema("The sky colour at the horizon."),
                     "sky_horizon_glow": color_schema("A band of light that the sky adds at the horizon. Black adds no band."),
+                    "sky_light_intensity": { "type": "number", "minimum": 0, "description": "Intensity of procedural sky light. Zero keeps the legacy ambient light." },
+                    "sky_light_rotation": { "type": "number", "description": "Tilt of the sky light about world X, in radians." },
                     "sky_ambient": color_schema("The ambient light from above."),
                     "ground_ambient": color_schema("The ambient light from below."),
                     "fog_color": color_schema("The colour of the fog. The alpha is the part of the colour that the fog gives to a surface at a very large distance."),
@@ -341,7 +368,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "render_graphics",
-            "description": "Read the current graphics settings of the game.",
+            "description": "Read the requested graphics settings and the effective MSAA and FXAA settings of the game.",
             "inputSchema": {
                 "type": "object",
                 "properties": {},
@@ -350,7 +377,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "render_set_graphics",
-            "description": "Change graphics settings while the game runs. A missing value keeps its setting. Effects do not use the settings yet.",
+            "description": "Change graphics settings while the game runs. A missing value keeps its setting. MSAA, FXAA, shadow quality and atlas size take effect on Full and Standard.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -398,13 +425,14 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "playtest_inject_input",
-            "description": "Set synthetic input for the actions and axes of phi.toml and the UI actions (ui_up, ui_down, ui_left, ui_right, ui_accept, ui_back, pause). The game reads it in the next frame, as the input of a device. To press the focused menu button, set ui_accept to true, step one frame, set it to false, step one frame, and then clear, so that the devices control the action again. The result gives the input of the last frame.",
+            "description": "Set synthetic input for the actions and axes of phi.toml and the UI actions (ui_up, ui_down, ui_left, ui_right, ui_accept, ui_back, pause). Add mouse movement once to the next frame. The game reads it as device input. To press the focused menu button, set ui_accept to true, step one frame, set it to false, step one frame, and then clear, so that the devices control the action again. The result gives the input of the last frame.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "clear": { "type": "boolean", "description": "First remove all synthetic input, so that the devices control the game again." },
+                    "clear": { "type": "boolean", "description": "First remove synthetic actions and axes. Mouse movement that waits for the next frame stays." },
                     "actions": { "type": "object", "additionalProperties": { "type": "boolean" }, "description": "Action name to pressed (true) or released (false)." },
-                    "axes": { "type": "object", "additionalProperties": { "type": "number" }, "description": "Axis name to a value. Phi clamps the value to -1 to 1." }
+                    "axes": { "type": "object", "additionalProperties": { "type": "number" }, "description": "Axis name to a value. Phi clamps the value to -1 to 1." },
+                    "mouse_delta": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2, "description": "Mouse movement in pixels, with positive x right and positive y down. Added once to the next frame." }
                 }
             }
         },
@@ -436,7 +464,9 @@ fn spot_light_schema() -> Value {
             "range": {"type": "number", "description": "Maximum distance in world units."},
             "inner_angle": {"type": "number", "description": "Fully lit cone half-angle in radians."},
             "outer_angle": {"type": "number", "description": "Outer cone half-angle in radians."},
-            "shadows": {"type": "boolean", "description": "Reserved for the shadow renderer; defaults to false."}
+            "shadows": {"type": "boolean", "description": "Cast shadows on Full and Standard; defaults to false."},
+            "shadow_depth_bias": {"type": "number", "description": "Offset toward the spot light; defaults to 0.02."},
+            "shadow_normal_bias": {"type": "number", "description": "Offset in texel diagonals along the normal; defaults to 1.8."}
         }
     })
 }
@@ -464,6 +494,26 @@ mod tests {
     use phi_scene::ScenePlugin;
 
     #[test]
+    fn playtest_input_describes_two_mouse_movement_values() {
+        assert_eq!(
+            map_tool_to_rpc_method("playtest_inject_input"),
+            Some("playtest.input")
+        );
+        let tools = tool_definitions();
+        let tool = tools
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == "playtest_inject_input")
+            .unwrap();
+        let delta = &tool["inputSchema"]["properties"]["mouse_delta"];
+        assert_eq!(delta["type"], "array");
+        assert_eq!(delta["items"]["type"], "number");
+        assert_eq!(delta["minItems"], 2);
+        assert_eq!(delta["maxItems"], 2);
+    }
+
+    #[test]
     fn render_stats_tool_uses_the_rpc_method() {
         assert_eq!(map_tool_to_rpc_method("render_stats"), Some("render.stats"));
         let tools = tool_definitions();
@@ -474,6 +524,36 @@ mod tests {
             .find(|tool| tool["name"] == "render_stats")
             .expect("tools/list has render_stats");
         assert_eq!(tool["inputSchema"]["properties"], json!({}));
+    }
+
+    #[test]
+    fn the_post_process_tool_lists_tonemap_choices() {
+        let tools = tool_definitions();
+        let tool = tools
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == "render_set_post_process")
+            .unwrap();
+        assert_eq!(
+            tool["inputSchema"]["properties"]["tonemap"]["enum"],
+            json!(["aces", "pbr_neutral", "tony_mc_mapface"])
+        );
+        assert_eq!(tool["inputSchema"]["additionalProperties"], false);
+    }
+
+    #[test]
+    fn the_post_process_tool_requires_non_negative_vignette_strength() {
+        let tools = tool_definitions();
+        let tool = tools
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == "render_set_post_process")
+            .unwrap();
+        let schema = &tool["inputSchema"]["properties"]["vignette"];
+        assert_eq!(schema["type"], "number");
+        assert_eq!(schema["minimum"], 0);
     }
 
     #[test]
@@ -498,6 +578,12 @@ mod tests {
                 tool["inputSchema"]["properties"]["light"]["properties"]["shadows"]["type"],
                 "boolean"
             );
+            for field in ["shadow_depth_bias", "shadow_normal_bias"] {
+                assert_eq!(
+                    tool["inputSchema"]["properties"]["light"]["properties"][field]["type"],
+                    "number"
+                );
+            }
         }
     }
 
@@ -583,6 +669,8 @@ mod tests {
                 "sky_ambient",
                 "sky_horizon",
                 "sky_horizon_glow",
+                "sky_light_intensity",
+                "sky_light_rotation",
                 "sky_zenith"
             ]
         );

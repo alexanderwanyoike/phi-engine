@@ -1,3 +1,4 @@
+use phi_core::Color;
 use serde::{Deserialize, Serialize};
 
 /// An interface colour in sRGB, as in CSS. Each channel is from 0 to 1.
@@ -24,12 +25,7 @@ impl UiColor {
 
     /// The colour in linear values, for a shader that writes to an sRGB picture. Alpha does not change.
     pub fn to_linear(self) -> [f32; 4] {
-        [
-            srgb_to_linear(self.r),
-            srgb_to_linear(self.g),
-            srgb_to_linear(self.b),
-            self.a,
-        ]
+        Color::from_srgba(self.r, self.g, self.b, self.a).to_array()
     }
 
     /// The WCAG 2 contrast ratio of two colours, from 1 to 21. The alpha channels are not used.
@@ -53,14 +49,6 @@ impl From<[f32; 4]> for UiColor {
 impl From<UiColor> for [f32; 4] {
     fn from(color: UiColor) -> Self {
         [color.r, color.g, color.b, color.a]
-    }
-}
-
-fn srgb_to_linear(channel: f32) -> f32 {
-    if channel <= 0.04045 {
-        channel / 12.92
-    } else {
-        ((channel + 0.055) / 1.055).powf(2.4)
     }
 }
 

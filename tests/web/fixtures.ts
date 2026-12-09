@@ -4,6 +4,11 @@ export { expect };
 
 /** Fails each test that writes an error to the console of the page, or that throws in it. */
 export const test = base.extend<{ pageErrors: string[] }>({
+  baseURL: async ({ baseURL }, use) => {
+    const url = baseURL ?? process.env.PHI_WEB_TEST_URL;
+    if (!url) throw new Error('The browser test server did not give its URL.');
+    await use(url);
+  },
   pageErrors: [
     async ({ page }, use) => {
       const errors: string[] = [];
@@ -26,11 +31,11 @@ export const test = base.extend<{ pageErrors: string[] }>({
  */
 export const openTestPage = async (
   page: Page,
-  { hooks = false, basic = false } = {},
+  { hooks = false, basic = false, jumpBuffer = false } = {},
 ): Promise<void> => {
-  let path = '/';
-  if (basic) path = '/?basic';
-  if (hooks) path = basic ? '/?basic&hooks' : '/?hooks';
-  await page.goto(path);
+  const query = [basic && 'basic', hooks && 'hooks', jumpBuffer && 'jump-buffer']
+    .filter(Boolean)
+    .join('&');
+  await page.goto(query ? `/?${query}` : '/');
   await page.waitForFunction(() => window.phi !== undefined);
 };

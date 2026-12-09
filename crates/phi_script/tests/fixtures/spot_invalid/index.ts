@@ -20,7 +20,7 @@ function expectRangeError(call: string, value: number, change: () => void): void
 
 class InvalidSpot extends Component {
   override onStart(): void {
-    const light = this.spotLight;
+    const light = this.get(SpotLight);
     if (!light) throw new Error('A spot light must reach the script');
     const options = {
       color: Color.White,

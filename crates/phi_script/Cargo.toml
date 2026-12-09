@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 phi_core.workspace = true
 phi_scene.workspace = true
+phi_physics.workspace = true
 phi_input.workspace = true
 phi_audio.workspace = true
 phi_ui.workspace = true

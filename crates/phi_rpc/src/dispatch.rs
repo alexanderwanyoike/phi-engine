@@ -1,5 +1,5 @@
-use phi_core::{App, Time};
-use phi_input::{InputPhase, InputState};
+use phi_core::{App, Time, Vec2};
+use phi_input::{InputPhase, InputSnapshot, InputState};
 use phi_render::{
     with_current_frame, DisplayPatch, DisplaySettings, FrameStats, GraphicsPatch, GraphicsSettings,
     RenderInfo, RenderLevel, RenderPreference, RenderSettings,
@@ -8,13 +8,14 @@ use phi_render_wgpu::RenderError;
 use phi_scene::{
     apply_scene_command, export_scene, load_scene_into_world, snapshot_entities, Camera2D,
     Camera3D, Environment, EnvironmentPatch, PostProcessPatch, PostProcessSettings, ProjectPath,
-    SceneCommand, SetSpotLightArgs, SpawnEntityArgs, SpawnMesh3DArgs, SpawnSpotLightArgs,
-    UpdateEntityArgs,
+    SceneCommand, SetSpotLightArgs, ShadowMarkerPatch, SpawnEntityArgs, SpawnMesh3DArgs,
+    SpawnSpotLightArgs, UpdateEntityArgs,
 };
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
 use crate::capture_renderer::{CaptureError, CaptureRenderer};
+use crate::graphics_status::GraphicsStatus;
 use crate::project_folder::ProjectFolder;
 
 #[derive(Deserialize)]
@@ -28,6 +29,13 @@ struct CaptureArgs {
 #[serde(deny_unknown_fields)]
 struct RenderLevelArgs {
     level: Option<RenderPreference>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ShadowMarkerArgs {
+    id: u64,
+    patch: Map<String, Value>,
 }
 
 fn default_capture_name() -> String {
@@ -244,6 +252,16 @@ impl RpcDispatcher {
                     .map_err(|e| e.to_string())?;
                 serde_json::to_value(res).map_err(|e| e.to_string())
             }
+            "scene.set_shadow_markers" => {
+                let args: ShadowMarkerArgs = serde_json::from_value(params)
+                    .map_err(|error| format!("invalid shadow marker arguments: {error}"))?;
+                let patch: ShadowMarkerPatch =
+                    parse_settings_patch(Value::Object(args.patch), "shadow marker")?;
+                let command = SceneCommand::SetShadowMarkers { id: args.id, patch };
+                let result = apply_scene_command(&mut app.world, command)
+                    .map_err(|error| error.to_string())?;
+                serde_json::to_value(result).map_err(|error| error.to_string())
+            }
             "scene.despawn" => {
                 let id = params
                     .get("id")
@@ -268,7 +286,8 @@ impl RpcDispatcher {
                     .project
                     .read_scene(&project_path)
                     .map_err(|e| e.to_string())?;
-                let entities = load_scene_into_world(&mut app.world, &document);
+                let entities =
+                    load_scene_into_world(&mut app.world, &document).map_err(|e| e.to_string())?;
                 Ok(json!({ "loaded_entities": entities.len(), "path": path }))
             }
             "render.post_process" => {
@@ -295,7 +314,9 @@ impl RpcDispatcher {
                 let patch: GraphicsPatch = parse_settings_patch(params, "graphics")?;
                 let settings = app.world.resource_or_default::<GraphicsSettings>();
                 patch.apply(settings);
-                serde_json::to_value(*settings).map_err(|error| error.to_string())
+                let settings = *settings;
+                serde_json::to_value(GraphicsStatus::new(&app.world, settings))
+                    .map_err(|error| error.to_string())
             }
             "render.graphics" => {
                 if !object_params(params)
@@ -309,7 +330,8 @@ impl RpcDispatcher {
                     .get_resource::<GraphicsSettings>()
                     .copied()
                     .unwrap_or_default();
-                serde_json::to_value(settings).map_err(|error| error.to_string())
+                serde_json::to_value(GraphicsStatus::new(&app.world, settings))
+                    .map_err(|error| error.to_string())
             }
             "render.level" => {
                 let args: RenderLevelArgs = serde_json::from_value(object_params(params))
@@ -364,6 +386,17 @@ impl RpcDispatcher {
                 }))
             }
             "playtest.input" => {
+                let mouse_delta = params
+                    .get("mouse_delta")
+                    .map(|value| {
+                        serde_json::from_value::<[f32; 2]>(value.clone())
+                            .map(Vec2::from_array)
+                            .map_err(|error| format!("invalid mouse_delta: {error}"))
+                    })
+                    .transpose()?;
+                if mouse_delta.is_some_and(|delta| !delta.is_finite()) {
+                    return Err("invalid mouse_delta: expected two finite pixels".to_owned());
+                }
                 let input = app.world.resource_or_default::<InputState>();
                 if params
                     .get("clear")
@@ -386,7 +419,10 @@ impl RpcDispatcher {
                         }
                     }
                 }
-                Ok(json!({ "input": input.snapshot(InputPhase::Frame) }))
+                if let Some(delta) = mouse_delta {
+                    input.add_synthetic_mouse_motion(delta);
+                }
+                Ok(json!({ "input": InputSnapshot::of(&app.world, InputPhase::Frame) }))
             }
             "playtest.step" => {
                 let count = params.get("count").and_then(|v| v.as_u64()).unwrap_or(1) as u32;
@@ -630,13 +666,49 @@ mod tests {
     }
 
     #[test]
+    fn rpc_changes_the_scene_tonemap_without_changing_other_settings() {
+        let mut app = App::new();
+        let mut rpc = dispatcher();
+        let mut before =
+            rpc.dispatch(&mut app, "engine.state", json!({})).unwrap()["post_process"].clone();
+        assert_eq!(before["tonemap"], "aces");
+        rpc.dispatch(
+            &mut app,
+            "render.post_process",
+            json!({"tonemap":"pbr_neutral"}),
+        )
+        .unwrap();
+        before["tonemap"] = json!("pbr_neutral");
+        assert_eq!(
+            rpc.dispatch(&mut app, "engine.state", json!({})).unwrap()["post_process"],
+            before
+        );
+        let error = rpc
+            .dispatch(
+                &mut app,
+                "render.post_process",
+                json!({"tonemap":"invalid","exposure":2.0}),
+            )
+            .unwrap_err();
+        assert!(
+            error.contains("tonemap") || error.contains("invalid"),
+            "{error}"
+        );
+        assert_eq!(
+            rpc.dispatch(&mut app, "engine.state", json!({})).unwrap()["post_process"],
+            before
+        );
+    }
+
+    #[test]
     fn rpc_spawns_and_changes_a_spot_light() {
         let mut app = App::new();
         let mut rpc = dispatcher();
         let mut light = json!({
             "color": {"r": 1.0, "g": 0.5, "b": 0.25, "a": 1.0},
             "intensity": 8.0, "range": 6.0,
-            "inner_angle": 0.25, "outer_angle": 0.5, "shadows": false
+            "inner_angle": 0.25, "outer_angle": 0.5, "shadows": false,
+            "shadow_depth_bias": 0.02_f32, "shadow_normal_bias": 1.8_f32
         });
         let result = rpc
             .dispatch(
@@ -650,6 +722,8 @@ mod tests {
             .unwrap();
         let id = result["id"].as_u64().unwrap();
         light["range"] = json!(8.0);
+        light["shadow_depth_bias"] = json!(0.125);
+        light["shadow_normal_bias"] = json!(0.75);
         rpc.dispatch(
             &mut app,
             "scene.set_spot_light",
@@ -754,6 +828,22 @@ mod tests {
                 "patch {patch} changed the settings"
             );
         }
+    }
+
+    #[test]
+    fn rpc_can_disable_the_vignette_without_changing_other_settings() {
+        let mut app = App::new();
+        let mut rpc = dispatcher();
+        let mut before =
+            rpc.dispatch(&mut app, "engine.state", json!({})).unwrap()["post_process"].clone();
+        assert!((before["vignette"].as_f64().unwrap() - 0.14).abs() < 1e-6);
+        rpc.dispatch(&mut app, "render.post_process", json!({"vignette":0.0}))
+            .unwrap();
+        before["vignette"] = json!(0.0);
+        assert_eq!(
+            rpc.dispatch(&mut app, "engine.state", json!({})).unwrap()["post_process"],
+            before
+        );
     }
 
     #[test]

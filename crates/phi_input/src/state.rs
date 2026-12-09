@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use phi_core::Vec2;
 
-use crate::action_map::{InputBinding, InputMap};
+use crate::action_map::{AxisConfig, InputBinding, InputMap};
 use crate::button_record::ButtonRecord;
 use crate::button_states::ButtonStates;
 use crate::devices::{GamepadAxis, GamepadButton, KeyCode, MouseButton};
@@ -44,6 +44,10 @@ pub struct InputState {
     /// Actions and axes that read as released until the player releases them.
     held_back_actions: HashSet<String>,
     held_back_axes: HashSet<String>,
+    // Bit offsets of presses already queued when input was held back.
+    queued_held_back_actions: HashMap<String, u8>,
+    queued_held_back_axes: HashMap<String, u8>,
+    drop_mouse_next_frame: bool,
 
     fixed_steps: FixedStepInput,
 }
@@ -142,7 +146,8 @@ impl InputState {
         self.incoming_mouse_delta += delta;
     }
 
-    /// Removes all synthetic overrides at once, also the changes that wait for the next frames.
+    /// Removes synthetic action and axis overrides, also the changes that wait for the next frames.
+    /// Additive mouse movement that waits for the next frame is not an override.
     pub fn clear_synthetic(&mut self) {
         self.synthetic_actions.clear();
         self.synthetic_axes.clear();
@@ -230,6 +235,93 @@ impl InputState {
         }
     }
 
+    fn action_level(&self, name: &str, bindings: &[InputBinding]) -> bool {
+        self.synthetic_actions
+            .get(name)
+            .unwrap_or_else(|| bindings.iter().any(|binding| self.is_binding_down(binding)))
+    }
+
+    fn axis_level(&self, name: &str, config: &AxisConfig) -> f32 {
+        if let Some(&value) = self.synthetic_axes.get(name) {
+            return value;
+        }
+        let mut digital = 0.0f32;
+        if config
+            .positive
+            .iter()
+            .any(|binding| self.is_binding_down(binding))
+        {
+            digital += 1.0;
+        }
+        if config
+            .negative
+            .iter()
+            .any(|binding| self.is_binding_down(binding))
+        {
+            digital -= 1.0;
+        }
+        let analog = config
+            .gamepad_axis
+            .map(|axis| {
+                let raw = self.gamepad_axis(axis);
+                if raw.abs() >= config.deadzone {
+                    raw
+                } else {
+                    0.0
+                }
+            })
+            .unwrap_or(0.0);
+        (digital + analog).clamp(-1.0, 1.0)
+    }
+
+    fn binding_waiting_press_frames(&self, binding: &InputBinding) -> u8 {
+        match binding {
+            InputBinding::Key(key) => self.keys.waiting_press_frames(key),
+            InputBinding::Mouse(button) => self.mouse_buttons.waiting_press_frames(button),
+            InputBinding::Gamepad(button) => self.gamepad_buttons.waiting_press_frames(button),
+            InputBinding::GamepadStick(_) => 0,
+        }
+    }
+
+    fn waiting_action_presses(&self) -> HashMap<String, u8> {
+        let hardware = self.map.actions.iter().filter_map(|(name, bindings)| {
+            if self.synthetic_actions.get(name).is_some() {
+                return None;
+            }
+            let frames = bindings.iter().fold(0, |frames, binding| {
+                frames | self.binding_waiting_press_frames(binding)
+            });
+            (frames != 0).then(|| (name.clone(), frames))
+        });
+        hardware
+            .chain(
+                self.synthetic_actions
+                    .waiting_presses()
+                    .map(|(name, frames)| (name.clone(), frames)),
+            )
+            .collect()
+    }
+
+    fn waiting_axis_presses(&self) -> HashMap<String, u8> {
+        self.map
+            .axes
+            .iter()
+            .filter_map(|(name, config)| {
+                if self.synthetic_axes.contains_key(name) {
+                    return None;
+                }
+                let frames = config
+                    .positive
+                    .iter()
+                    .chain(&config.negative)
+                    .fold(0, |frames, binding| {
+                        frames | self.binding_waiting_press_frames(binding)
+                    });
+                (frames != 0).then(|| (name.clone(), frames))
+            })
+            .collect()
+    }
+
     /// Evaluates all mapped actions and axes from current hardware & synthetic state.
     /// Must be called once per frame during `Stage::PreUpdate`, for a frame that starts while
     /// the game runs.
@@ -240,10 +332,7 @@ impl InputState {
         self.actions_curr.clear();
 
         for (name, bindings) in &self.map.actions {
-            let down = self
-                .synthetic_actions
-                .get(name)
-                .unwrap_or_else(|| bindings.iter().any(|b| self.is_binding_down(b)));
+            let down = self.action_level(name, bindings);
             self.actions_curr.insert(name.clone(), down);
         }
         // Also expose synthetic actions even if not pre-declared in map
@@ -253,29 +342,7 @@ impl InputState {
 
         self.axes_curr.clear();
         for (name, cfg) in &self.map.axes {
-            let val = if let Some(&override_val) = self.synthetic_axes.get(name) {
-                override_val
-            } else {
-                let mut digital = 0.0f32;
-                if cfg.positive.iter().any(|b| self.is_binding_down(b)) {
-                    digital += 1.0;
-                }
-                if cfg.negative.iter().any(|b| self.is_binding_down(b)) {
-                    digital -= 1.0;
-                }
-                let analog = cfg
-                    .gamepad_axis
-                    .map(|ax| {
-                        let raw = self.gamepad_axis(ax);
-                        if raw.abs() >= cfg.deadzone {
-                            raw
-                        } else {
-                            0.0
-                        }
-                    })
-                    .unwrap_or(0.0);
-                (digital + analog).clamp(-1.0, 1.0)
-            };
+            let val = self.axis_level(name, cfg);
             self.axes_curr.insert(name.clone(), val);
         }
         for (name, &val) in &self.synthetic_axes {
@@ -284,6 +351,71 @@ impl InputState {
 
         keep_held_back(&mut self.held_back_actions, &mut self.actions_curr, false);
         keep_held_back(&mut self.held_back_axes, &mut self.axes_curr, 0.0);
+        hold_back_queued(
+            &mut self.queued_held_back_actions,
+            &mut self.held_back_actions,
+            &mut self.actions_curr,
+            false,
+        );
+        hold_back_queued(
+            &mut self.queued_held_back_axes,
+            &mut self.held_back_axes,
+            &mut self.axes_curr,
+            0.0,
+        );
+        if std::mem::take(&mut self.drop_mouse_next_frame) {
+            self.mouse_delta = Vec2::ZERO;
+            self.fixed_steps.hold_back_mouse();
+        }
+    }
+
+    /// A host records the triggering press first, then holds back the input already present.
+    pub fn hold_back_next_frame(&mut self) {
+        let actions: Vec<_> = self
+            .map
+            .actions
+            .iter()
+            .filter(|(name, bindings)| self.action_level(name, bindings))
+            .map(|(name, _)| name.clone())
+            .collect();
+        self.held_back_actions.extend(actions);
+        self.held_back_actions.extend(
+            self.synthetic_actions
+                .iter()
+                .filter(|(_, down)| *down)
+                .map(|(name, _)| name.clone()),
+        );
+        let axes: Vec<_> = self
+            .map
+            .axes
+            .iter()
+            .filter(|(name, config)| self.axis_level(name, config) != 0.0)
+            .map(|(name, _)| name.clone())
+            .collect();
+        self.held_back_axes.extend(axes);
+        self.held_back_axes.extend(
+            self.synthetic_axes
+                .iter()
+                .filter(|(_, value)| **value != 0.0)
+                .map(|(name, _)| name.clone()),
+        );
+
+        // The current raw levels still have one frame to show before the queued ones.
+        let waiting_actions = self.waiting_action_presses();
+        queue_hold_back(
+            &mut self.queued_held_back_actions,
+            waiting_actions
+                .into_iter()
+                .map(|(name, frames)| (name, frames << 1)),
+        );
+        let waiting_axes = self.waiting_axis_presses();
+        queue_hold_back(
+            &mut self.queued_held_back_axes,
+            waiting_axes
+                .into_iter()
+                .map(|(name, frames)| (name, frames << 1)),
+        );
+        self.drop_mouse_next_frame = true;
     }
 
     /// Hides each action and axis of this frame that the player holds, except the named
@@ -301,6 +433,14 @@ impl InputState {
             held,
         );
         hold_back(&mut self.held_back_axes, &mut self.axes_curr, 0.0, |_| true);
+        // The press that closed a menu or started a cursor lock can wait behind a release.
+        let waiting_actions = self.waiting_action_presses();
+        queue_hold_back(
+            &mut self.queued_held_back_actions,
+            waiting_actions.into_iter().filter(|(name, _)| held(name)),
+        );
+        let waiting_axes = self.waiting_axis_presses();
+        queue_hold_back(&mut self.queued_held_back_axes, waiting_axes);
     }
 
     /// Evaluates the frame as `evaluate_frame` does, for a frame that starts while the game is
@@ -363,7 +503,8 @@ impl InputState {
             .collect(&self.actions_curr, self.keys.down(), self.mouse_delta);
     }
 
-    /// The input in the view of `phase`. Only a button that was pressed has a record.
+    /// The device and button input in the view of `phase`. Only a pressed button has a record.
+    /// Use `InputSnapshot::of` with the world to also read its cursor resource.
     pub fn snapshot(&self, phase: InputPhase) -> InputSnapshot {
         let action_names = self
             .actions_curr
@@ -395,8 +536,11 @@ impl InputState {
             actions: pressed_records(actions),
             keys: pressed_records(keys),
             axes: self.axes_curr.clone(),
-            mouse_ndc: [self.mouse_ndc.x, self.mouse_ndc.y],
+            mouse_ndc: self.mouse_ndc.to_array(),
+            mouse_delta: self.mouse_delta().to_array(),
+            step_mouse_delta: self.step_mouse_delta().to_array(),
             last_device: self.last_device,
+            ..InputSnapshot::default()
         }
     }
 }
@@ -459,5 +603,35 @@ fn keep_held_back<T: Copy + PartialEq>(
             true
         }
         _ => false,
+    });
+}
+
+fn queue_hold_back(
+    queued: &mut HashMap<String, u8>,
+    waiting: impl IntoIterator<Item = (String, u8)>,
+) {
+    for (name, frames) in waiting {
+        *queued.entry(name).or_default() |= frames;
+    }
+}
+
+// Only presses already in the queue at hold-back are hidden, not new presses after a release.
+fn hold_back_queued<T: Copy + PartialEq>(
+    queued: &mut HashMap<String, u8>,
+    held_back: &mut HashSet<String>,
+    values: &mut HashMap<String, T>,
+    released: T,
+) {
+    queued.retain(|name, frames| {
+        if *frames & 1 != 0 {
+            if let Some(value) = values.get_mut(name) {
+                if *value != released {
+                    *value = released;
+                    held_back.insert(name.clone());
+                }
+            }
+        }
+        *frames >>= 1;
+        *frames != 0
     });
 }

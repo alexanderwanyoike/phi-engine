@@ -1,0 +1,63 @@
+import { Vector3 } from 'phi-engine/math';
+import {
+  Body,
+  CharacterBody2D,
+  CharacterBody3D,
+  Collider2D,
+  Collider3D,
+  Physics,
+} from 'phi-engine/physics';
+import type { Entity, EntityBlueprint } from 'phi-engine/scene';
+
+export function readPhysics(
+  entity: Entity,
+): [
+  Body | null,
+  Collider2D | null,
+  Collider3D | null,
+  CharacterBody2D | null,
+  CharacterBody3D | null,
+] {
+  const body = entity.get(Body);
+  if (body?.kind === 'dynamic') Physics.applyImpulse(entity, new Vector3(1, 0, 0));
+  return [
+    body,
+    entity.get(Collider2D),
+    entity.get(Collider3D),
+    entity.get(CharacterBody2D),
+    entity.get(CharacterBody3D),
+  ];
+}
+
+export function rejectWrongDimension(entity: Entity): CharacterBody2D | null {
+  // @ts-expect-error A 3D character is a different engine data type.
+  return entity.get(CharacterBody3D);
+}
+
+export const crate: EntityBlueprint = {
+  transform3d: {},
+  body: { kind: 'dynamic', gravityScale: 1 },
+  collider3d: { shape: { kind: 'box', halfExtents: new Vector3(1, 1, 1) } },
+};
+
+// @ts-expect-error Game scripts cannot attach engine services.
+export type EngineAttach = typeof Physics.attach;
+
+export function replaceColliderValues(): void {
+  const collider = new Collider3D();
+  const polygon = new Collider2D();
+  // @ts-expect-error Replace the offset to validate it before storing it.
+  collider.offset.x = 2;
+  if (collider.shape.kind === 'sphere') {
+    // @ts-expect-error Replace the shape to validate its dimensions.
+    collider.shape.radius = 2;
+    collider.shape = { kind: 'sphere', radius: 2 };
+  }
+  if (polygon.shape.kind === 'polygon') {
+    // @ts-expect-error Replace the polygon to check that it stays convex.
+    polygon.shape.points[0].x = 3;
+  }
+  const offset = collider.offset.clone();
+  offset.x = 2;
+  collider.offset = offset;
+}

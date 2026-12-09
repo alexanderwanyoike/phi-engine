@@ -1,7 +1,13 @@
 use glam::Affine3A;
-use phi_core::Transform3D;
+use phi_core::{Entity, Transform3D};
 
-/// The world transform of an entity that has a `Transform3D`. `propagate_transforms` writes it.
+#[derive(Debug, thiserror::Error)]
+#[error("parent {parent:?} has no invertible 3D transform")]
+pub struct SingularParentTransform3D {
+    pub parent: Entity,
+}
+
+/// The world transform of an entity that has a `Transform3D`. Propagation stores the rendered pose.
 ///
 /// It is an affine matrix, as Bevy's `GlobalTransform` is (see the credit in
 /// `world_transform.rs`), so a rotated child of a parent with a non-uniform scale gets its shear.

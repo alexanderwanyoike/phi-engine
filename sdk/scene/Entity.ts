@@ -1,122 +1,40 @@
+import type { Vector2 } from '../math/Vector2';
+import type { Vector3 } from '../math/Vector3';
+import type { WorldTransform2D } from './WorldTransform2D';
+import type { WorldTransform3D } from './WorldTransform3D';
 import type { Component, ComponentClass, ComponentConstructor } from './Component';
-import type { Mesh3D } from './Mesh3D';
-import type { PointLight } from './PointLight';
-import type { SpotLight } from './SpotLight';
-import type { SceneAccessor } from './SceneAccessor';
-import type { Sprite2D } from './Sprite2D';
-import { Transform2D } from './Transform2D';
-import { Transform3D } from './Transform3D';
+import type { ComponentProps } from './ComponentProps';
+import type { EngineData } from './EngineData';
+import type { EngineDataClass } from './EngineDataClass';
+import type { Transform2D } from './Transform2D';
+import type { Transform3D } from './Transform3D';
 
 /**
- * Live scene entity holding spatial transforms, visual/light components,
- * and attached TypeScript `Component` behaviors.
+ * An entity of the scene. It can have transforms, a sprite or a mesh, a light, and the components of
+ * the game. Make one with `this.scene.spawn()`.
  */
-export class Entity {
-  public readonly id: number;
-
-  public name: string;
-
-  public tag: string;
-
-  public transform2d: Transform2D;
-
-  public hasTransform2d: boolean;
-
-  public sprite2d: Sprite2D | null;
-
-  public transform3d: Transform3D;
-
-  public hasTransform3d: boolean;
-
-  public mesh3d: Mesh3D | null;
-
-  public pointLight: PointLight | null;
-
-  public spotLight: SpotLight | null;
-
-  /** @internal */
-  public readonly components: Component[] = [];
-
-  private alive = true;
-
-  private readonly scene: SceneAccessor;
-
-  private readonly logger: (msg: string) => void;
-
-  constructor(
-    id: number,
-    name: string,
-    tag: string,
-    scene: SceneAccessor,
-    logger: (msg: string) => void,
-  ) {
-    this.id = id;
-    this.name = name;
-    this.tag = tag;
-    this.transform2d = new Transform2D();
-    this.hasTransform2d = false;
-    this.sprite2d = null;
-    this.transform3d = new Transform3D();
-    this.hasTransform3d = false;
-    this.mesh3d = null;
-    this.pointLight = null;
-    this.spotLight = null;
-    this.scene = scene;
-    this.logger = logger;
-  }
-
-  get isAlive(): boolean {
-    return this.alive;
-  }
-
-  addComponent<T extends Component>(ComponentType: ComponentConstructor<T>, props?: Partial<T>): T {
-    const instance = new ComponentType();
-    instance.entity = this;
-    instance.scene = this.scene;
-    if (props) {
-      Object.assign(instance, props);
-    }
-    this.components.push(instance);
-    return instance;
-  }
-
-  getComponent<T extends Component>(ctor: ComponentClass<T>): T | null {
-    for (const c of this.components) {
-      if (c instanceof ctor) {
-        return c;
-      }
-    }
-    return null;
-  }
-
-  destroy(): void {
-    if (this.alive) {
-      this.scene.destroy(this);
-    }
-  }
-
-  /**
-   * Marks the entity as removed, runs the onDestroy() hook of each component and removes its
-   * interface elements. An error in one component does not stop the other components, and
-   * the first error is thrown after all of them.
-   * @internal
-   */
-  markDestroyed(): void {
-    this.alive = false;
-    const errors: unknown[] = [];
-    for (const comp of this.components) {
-      try {
-        comp.onDestroy?.();
-      } catch (error) {
-        errors.push(error);
-      }
-      comp.removeUi();
-    }
-    if (errors.length > 0) throw errors[0];
-  }
-
-  /** @internal */
-  log(message: string): void {
-    this.logger(message);
-  }
+export interface Entity {
+  readonly id: number;
+  name: string;
+  tag: string;
+  transform2d: Transform2D;
+  transform3d: Transform3D;
+  readonly isAlive: boolean;
+  readonly worldTransform2d: WorldTransform2D;
+  readonly worldTransform3d: WorldTransform3D;
+  setWorldPosition2d(position: Vector2): void;
+  setWorldPosition3d(position: Vector3): void;
+  readonly parent: Entity | null;
+  readonly children: readonly Entity[];
+  findChild(name: string): Entity | null;
+  setParent(parent: Entity | null, options?: { keepWorldTransform?: boolean }): void;
+  /** Gives the engine data of this type, or null when the entity has none. */
+  get<T extends EngineData>(type: EngineDataClass<T>): T | null;
+  addComponent<T extends Component>(
+    ComponentType: ComponentConstructor<T>,
+    props?: ComponentProps<T>,
+  ): T;
+  getComponent<T extends Component>(ctor: ComponentClass<T>): T | null;
+  /** Removes the entity. Each of its components gets `onDestroy()`. */
+  destroy(): void;
 }

@@ -1,4 +1,7 @@
-use phi_core::{Transform2D, Transform3D};
+use phi_core::{Entity, Transform2D, Transform3D, World};
+
+use crate::physics::can_render_interpolated_body_3d;
+use crate::{InterpolatedPose2D, InterpolatedPose3D, PhysicsInterpolationEnabled};
 
 use super::{GlobalTransform2D, GlobalTransform3D};
 
@@ -8,6 +11,9 @@ pub(super) trait LocalTransform: Copy + 'static {
 
     /// The world transform of an entity with this local transform under `parent`.
     fn under(self, parent: &Self::Global) -> Self::Global;
+
+    /// The render local transform, which can lag behind the authoritative simulation pose.
+    fn for_render(self, world: &World, entity: Entity, fraction: f32) -> Self;
 
     /// The local transform that gives the world transform `global` under `parent`, or under no
     /// parent. This is Bevy's `GlobalTransform::reparented_to`. `None` when `global` or `parent`
@@ -20,6 +26,16 @@ impl LocalTransform for Transform3D {
 
     fn under(self, parent: &GlobalTransform3D) -> GlobalTransform3D {
         GlobalTransform3D(parent.0 * GlobalTransform3D::from(self).0)
+    }
+
+    fn for_render(self, world: &World, entity: Entity, fraction: f32) -> Self {
+        if !interpolation_enabled(world) {
+            return self;
+        }
+        world
+            .get_component::<InterpolatedPose3D>(entity)
+            .filter(|_| can_render_interpolated_body_3d(world, entity))
+            .map_or(self, |pose| pose.transform(fraction, self.scale))
     }
 
     fn local_for(global: &GlobalTransform3D, parent: Option<&GlobalTransform3D>) -> Option<Self> {
@@ -54,6 +70,15 @@ impl LocalTransform for Transform2D {
         }
     }
 
+    fn for_render(self, world: &World, entity: Entity, fraction: f32) -> Self {
+        if !interpolation_enabled(world) {
+            return self;
+        }
+        world
+            .get_component::<InterpolatedPose2D>(entity)
+            .map_or(self, |pose| pose.transform(fraction, self))
+    }
+
     fn local_for(global: &GlobalTransform2D, parent: Option<&GlobalTransform2D>) -> Option<Self> {
         let relative = match parent {
             Some(parent) if invertible(parent.affine.matrix2.determinant()) => {
@@ -75,6 +100,14 @@ impl LocalTransform for Transform2D {
     }
 }
 
-fn invertible(determinant: f32) -> bool {
+fn interpolation_enabled(world: &World) -> bool {
+    world
+        .get_resource::<PhysicsInterpolationEnabled>()
+        .copied()
+        .unwrap_or_default()
+        .0
+}
+
+pub(super) fn invertible(determinant: f32) -> bool {
     determinant.is_finite() && determinant != 0.0
 }

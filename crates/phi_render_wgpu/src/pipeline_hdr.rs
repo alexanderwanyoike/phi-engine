@@ -1,20 +1,26 @@
 use std::sync::Mutex;
 
 use crate::engine_shaders::EngineShaders;
+use crate::tonemap_bindings::TonemapBindings;
 use phi_render::{
-    FrameDesc, RenderLevel, BLOOM_FILTER_RADIUS, FULL_BLOOM_FIRST_MIP_DIVISOR,
+    FrameDesc, Msaa, RenderLevel, BLOOM_FILTER_RADIUS, FULL_BLOOM_FIRST_MIP_DIVISOR,
     FULL_BLOOM_MIP_COUNT, SPRITE_HOT_CORE_EMISSIVE_BOOST, SPRITE_HOT_CORE_SCALE,
 };
+use phi_scene::PostProcessSettings;
 
 use crate::RenderError;
 use bytemuck::{Pod, Zeroable};
 use phi_ui::{UiFonts, UiStatus};
 use wgpu::util::DeviceExt;
 
-use crate::pass_3d::{Pass3D, DEPTH_FORMAT};
+use crate::debug_line_pass::DebugLinePass;
+use crate::pass_3d::{MeshDrawRange, Pass3D, DEPTH_FORMAT};
+use crate::sampled_pipeline::SampledPipeline;
 use crate::ui_pass::UiPass;
 use crate::ui_target::UiTarget;
 use crate::ui_text_error::UiTextError;
+use fxaa_pass::FxaaPass;
+use scene_attachments::SceneAttachments;
 
 pub const HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const STANDARD_BLOOM_MIP_COUNT: usize = 4;
@@ -45,9 +51,9 @@ struct BloomParams {
     threshold: f32,
     knee: f32,
     filter_radius: f32,
-    exposure: f32,
+    _pad0: f32,
     max_input: f32,
-    _pad: f32,
+    _pad1: f32,
 }
 
 #[repr(C)]
@@ -60,10 +66,11 @@ struct PostProcessUniform {
     contrast: f32,
     bloom_enabled: u32,
     grade_in_scene: u32,
-    _pad: u32,
+    tonemap: u32,
     target_size: [f32; 2],
     // WebGL2 requires a uniform buffer size divisible by 16.
-    _pad_tail: [u32; 2],
+    vignette: f32,
+    _pad_tail: u32,
 }
 
 struct BloomMip {
@@ -74,13 +81,13 @@ struct BloomMip {
 }
 
 #[derive(Clone, Copy)]
-struct SceneTargetConfig {
+pub(crate) struct SceneTargetConfig {
     level: RenderLevel,
-    format: wgpu::TextureFormat,
+    pub(crate) format: wgpu::TextureFormat,
 }
 
 impl SceneTargetConfig {
-    fn new(level: RenderLevel, output_format: wgpu::TextureFormat) -> Self {
+    pub(crate) fn new(level: RenderLevel, output_format: wgpu::TextureFormat) -> Self {
         let format = if level == RenderLevel::Full {
             HDR_FORMAT
         } else if matches!(
@@ -139,8 +146,6 @@ struct RenderTargets {
     height: u32,
     _scene_texture: wgpu::Texture,
     scene_view: wgpu::TextureView,
-    _depth_texture: wgpu::Texture,
-    depth_view: wgpu::TextureView,
     bloom_mips: Vec<BloomMip>,
     prefilter_bg: wgpu::BindGroup,
     prefilter_buf: wgpu::Buffer,
@@ -163,21 +168,26 @@ pub struct HdrPipeline {
     cam_bg: wgpu::BindGroup,
     instance_buf: wgpu::Buffer,
     pp_buf: wgpu::Buffer,
-    forward_bg: Option<wgpu::BindGroup>,
+    tonemap_bindings: TonemapBindings,
 
     bloom_bgl: wgpu::BindGroupLayout,
     post_bgl: wgpu::BindGroupLayout,
 
-    background_pipeline: Option<wgpu::RenderPipeline>,
-    sprite_pipeline: wgpu::RenderPipeline,
+    background_pipeline: Option<SampledPipeline>,
+    sprite_pipeline: SampledPipeline,
     prefilter_pipeline: wgpu::RenderPipeline,
     downsample_pipeline: wgpu::RenderPipeline,
     upsample_pipeline: wgpu::RenderPipeline,
     post_pipeline: wgpu::RenderPipeline,
+    fxaa_post_pipeline: Option<wgpu::RenderPipeline>,
+    fxaa: FxaaPass,
     ui_pass: UiPass,
+    debug_lines: DebugLinePass,
     ui_status: UiStatus,
 
     targets: RenderTargets,
+    attachments: SceneAttachments,
+    msaa4_available: bool,
 }
 
 impl HdrPipeline {
@@ -188,6 +198,7 @@ impl HdrPipeline {
         width: u32,
         height: u32,
     ) -> Self {
+        // The caller supplies no adapter, so its actual format support is unknown.
         Self::new_with_shaders(
             device,
             queue,
@@ -195,6 +206,7 @@ impl HdrPipeline {
             width,
             height,
             EngineShaders::STANDARD,
+            false,
         )
     }
 
@@ -205,6 +217,7 @@ impl HdrPipeline {
         width: u32,
         height: u32,
         level: RenderLevel,
+        msaa4_available: bool,
     ) -> Result<Self, RenderError> {
         Ok(Self::new_with_shaders(
             device,
@@ -213,6 +226,7 @@ impl HdrPipeline {
             width,
             height,
             EngineShaders::for_level(level)?,
+            msaa4_available,
         ))
     }
 
@@ -223,6 +237,7 @@ impl HdrPipeline {
         width: u32,
         height: u32,
         shaders: EngineShaders,
+        msaa4_available: bool,
     ) -> Self {
         tracing::debug!(level = ?shaders.level, "Preparing engine shaders");
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -288,39 +303,24 @@ impl HdrPipeline {
                 contrast: 1.06,
                 bloom_enabled: 1,
                 grade_in_scene: 0,
-                _pad: 0,
+                tonemap: 0,
                 target_size: [width as f32, height as f32],
-                _pad_tail: [0; 2],
+                vignette: PostProcessSettings::default().vignette,
+                _pad_tail: 0,
             }),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
 
-        let forward_bgl = (shaders.level == RenderLevel::Standard).then(|| {
-            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("phi_forward_color_bgl"),
-                entries: &[wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                }],
-            })
-        });
-        let forward_bg = forward_bgl.as_ref().map(|layout| {
-            device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("phi_forward_color_bg"),
-                layout,
-                entries: &[wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: pp_buf.as_entire_binding(),
-                }],
-            })
-        });
-        let pass_3d = Pass3D::new(device, &shaders, target_config.format, forward_bgl.as_ref());
+        let tonemap_bindings = TonemapBindings::new(device, queue, &pp_buf, &sampler);
+        let forward_bgl =
+            (shaders.level == RenderLevel::Standard).then_some(&tonemap_bindings.layout);
+        let pass_3d = Pass3D::new(
+            device,
+            &shaders,
+            target_config.format,
+            forward_bgl,
+            msaa4_available,
+        );
 
         let bloom_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("phi_bloom_bgl"),
@@ -410,7 +410,7 @@ impl HdrPipeline {
         });
         let scene_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_scene_layout"),
-            bind_group_layouts: &scene_bind_groups(&cam_bgl, forward_bgl.as_ref()),
+            bind_group_layouts: &scene_bind_groups(&cam_bgl, forward_bgl),
             immediate_size: 0,
         });
 
@@ -426,72 +426,80 @@ impl HdrPipeline {
                 label: Some("phi_2d_background_shader"),
                 source: wgpu::ShaderSource::Wgsl(source.into()),
             });
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some("phi_2d_background_pipeline"),
+            SampledPipeline::new(
+                device,
+                wgpu::RenderPipelineDescriptor {
+                    label: Some("phi_2d_background_pipeline"),
+                    layout: Some(&scene_layout),
+                    vertex: wgpu::VertexState {
+                        module: &shader,
+                        entry_point: Some("vs_main"),
+                        buffers: &[],
+                        compilation_options: Default::default(),
+                    },
+                    fragment: Some(wgpu::FragmentState {
+                        module: &shader,
+                        entry_point: Some("fs_main"),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format: target_config.format,
+                            blend: None,
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
+                        compilation_options: Default::default(),
+                    }),
+                    primitive: wgpu::PrimitiveState::default(),
+                    depth_stencil: forward_2d_depth.clone(),
+                    multisample: wgpu::MultisampleState::default(),
+                    multiview_mask: None,
+                    cache: None,
+                },
+                msaa4_available,
+            )
+        });
+
+        let sprite_pipeline = SampledPipeline::new(
+            device,
+            wgpu::RenderPipelineDescriptor {
+                label: Some("phi_sprite_pipeline"),
                 layout: Some(&scene_layout),
                 vertex: wgpu::VertexState {
-                    module: &shader,
+                    module: &sprite_shader,
                     entry_point: Some("vs_main"),
-                    buffers: &[],
+                    buffers: &[Some(wgpu::VertexBufferLayout {
+                        array_stride: std::mem::size_of::<SpriteInstance>() as wgpu::BufferAddress,
+                        step_mode: wgpu::VertexStepMode::Instance,
+                        attributes: &wgpu::vertex_attr_array![
+                            0 => Float32x4,
+                            1 => Float32x4,
+                            2 => Float32x4,
+                        ],
+                    })],
                     compilation_options: Default::default(),
                 },
                 fragment: Some(wgpu::FragmentState {
-                    module: &shader,
+                    module: &sprite_shader,
                     entry_point: Some("fs_main"),
                     targets: &[Some(wgpu::ColorTargetState {
                         format: target_config.format,
-                        blend: None,
+                        blend: Some(wgpu::BlendState::ALPHA_BLENDING),
                         write_mask: wgpu::ColorWrites::ALL,
                     })],
-                    compilation_options: Default::default(),
+                    compilation_options: wgpu::PipelineCompilationOptions {
+                        constants: &[
+                            ("0", f64::from(SPRITE_HOT_CORE_SCALE)),
+                            ("1", f64::from(SPRITE_HOT_CORE_EMISSIVE_BOOST)),
+                        ],
+                        ..Default::default()
+                    },
                 }),
                 primitive: wgpu::PrimitiveState::default(),
-                depth_stencil: forward_2d_depth.clone(),
+                depth_stencil: forward_2d_depth,
                 multisample: wgpu::MultisampleState::default(),
                 multiview_mask: None,
                 cache: None,
-            })
-        });
-
-        let sprite_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("phi_sprite_pipeline"),
-            layout: Some(&scene_layout),
-            vertex: wgpu::VertexState {
-                module: &sprite_shader,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: std::mem::size_of::<SpriteInstance>() as wgpu::BufferAddress,
-                    step_mode: wgpu::VertexStepMode::Instance,
-                    attributes: &wgpu::vertex_attr_array![
-                        0 => Float32x4,
-                        1 => Float32x4,
-                        2 => Float32x4,
-                    ],
-                })],
-                compilation_options: Default::default(),
             },
-            fragment: Some(wgpu::FragmentState {
-                module: &sprite_shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: target_config.format,
-                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: wgpu::PipelineCompilationOptions {
-                    constants: &[
-                        ("0", f64::from(SPRITE_HOT_CORE_SCALE)),
-                        ("1", f64::from(SPRITE_HOT_CORE_EMISSIVE_BOOST)),
-                    ],
-                    ..Default::default()
-                },
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: forward_2d_depth,
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        });
+            msaa4_available,
+        );
 
         let bloom_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_bloom_layout"),
@@ -547,39 +555,48 @@ impl HdrPipeline {
         let downsample_pipeline = make_bloom_pipe("phi_bloom_downsample", "fs_downsample", false);
         let upsample_pipeline = make_bloom_pipe("phi_bloom_upsample", "fs_upsample", true);
 
+        let post_tonemap = (shaders.level == RenderLevel::Full).then_some(&tonemap_bindings.layout);
         let post_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_post_layout"),
-            bind_group_layouts: &[Some(&post_bgl)],
+            bind_group_layouts: &scene_bind_groups(&post_bgl, post_tonemap),
             immediate_size: 0,
         });
 
-        let post_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("phi_post_pipeline"),
-            layout: Some(&post_layout),
-            vertex: wgpu::VertexState {
-                module: &post_shader,
-                entry_point: Some("vs_fullscreen"),
-                buffers: &[],
-                compilation_options: Default::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &post_shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: output_format,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        });
+        let make_post_pipeline = |format| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("phi_post_pipeline"),
+                layout: Some(&post_layout),
+                vertex: wgpu::VertexState {
+                    module: &post_shader,
+                    entry_point: Some("vs_fullscreen"),
+                    buffers: &[],
+                    compilation_options: Default::default(),
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &post_shader,
+                    entry_point: Some("fs_main"),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                    compilation_options: Default::default(),
+                }),
+                primitive: wgpu::PrimitiveState::default(),
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+
+        let post_pipeline = make_post_pipeline(output_format);
+        let fxaa = FxaaPass::new(device, output_format, width, height, shaders.fxaa);
+        let fxaa_post_pipeline =
+            (fxaa.format() != output_format).then(|| make_post_pipeline(fxaa.format()));
 
         let ui_pass = UiPass::new(device, queue, output_format, &shaders);
+        let debug_lines = DebugLinePass::new(device, output_format, shaders.debug_lines);
 
         let targets = Self::create_targets(
             device,
@@ -591,6 +608,12 @@ impl HdrPipeline {
             target_config,
         );
 
+        let attachments = SceneAttachments::new(
+            device,
+            target_config.target_size(width, height),
+            target_config.format,
+            Msaa::Off,
+        );
         let warm_pipeline_count = device.get_internal_counters().hal.render_pipelines.read();
         Self {
             output_format,
@@ -603,7 +626,7 @@ impl HdrPipeline {
             cam_bg,
             instance_buf,
             pp_buf,
-            forward_bg,
+            tonemap_bindings,
             bloom_bgl,
             post_bgl,
             background_pipeline,
@@ -612,9 +635,14 @@ impl HdrPipeline {
             downsample_pipeline,
             upsample_pipeline,
             post_pipeline,
+            fxaa_post_pipeline,
+            fxaa,
             ui_pass,
+            debug_lines,
             ui_status: UiStatus::default(),
             targets,
+            attachments,
+            msaa4_available,
         }
     }
 
@@ -659,6 +687,7 @@ impl HdrPipeline {
     }
 
     pub fn resize(&mut self, device: &wgpu::Device, width: u32, height: u32) {
+        self.fxaa.resize(width, height);
         let (w, h) = self.target_config.target_size(width, height);
         if self.targets.width == w && self.targets.height == h {
             return;
@@ -672,171 +701,12 @@ impl HdrPipeline {
             (w, h),
             self.target_config,
         );
-    }
-
-    fn create_targets(
-        device: &wgpu::Device,
-        sampler: &wgpu::Sampler,
-        bloom_bgl: &wgpu::BindGroupLayout,
-        post_bgl: &wgpu::BindGroupLayout,
-        pp_buf: &wgpu::Buffer,
-        size: (u32, u32),
-        config: SceneTargetConfig,
-    ) -> RenderTargets {
-        let (width, height) = size;
-        let make_color_tex = |label: &str, w: u32, h: u32, format| {
-            let tex = device.create_texture(&wgpu::TextureDescriptor {
-                label: Some(label),
-                size: wgpu::Extent3d {
-                    width: w.max(1),
-                    height: h.max(1),
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                    | wgpu::TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-            });
-            let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
-            (tex, view)
-        };
-
-        let (scene_texture, scene_view) = make_color_tex("phi_scene", width, height, config.format);
-
-        let depth_texture = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("phi_depth_3d"),
-            size: wgpu::Extent3d {
-                width: width.max(1),
-                height: height.max(1),
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: DEPTH_FORMAT,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            view_formats: &[],
-        });
-        let depth_view = depth_texture.create_view(&wgpu::TextureViewDescriptor::default());
-
-        let (bloom_divisor, mip_count) = config.bloom_levels();
-        let mut bloom_mips = Vec::with_capacity(mip_count);
-        let mut mw = (width / bloom_divisor).max(1);
-        let mut mh = (height / bloom_divisor).max(1);
-        for i in 0..mip_count {
-            let (tex, view) =
-                make_color_tex(&format!("phi_bloom_mip_{i}"), mw, mh, config.bloom_format());
-            bloom_mips.push(BloomMip {
-                _texture: tex,
-                view,
-                width: mw,
-                height: mh,
-            });
-            mw = (mw / 2).max(1);
-            mh = (mh / 2).max(1);
-        }
-
-        let make_bloom_step =
-            |label: &str, src_view: &wgpu::TextureView, src_w: u32, src_h: u32| {
-                let buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                    label: Some(label),
-                    contents: bytemuck::bytes_of(&BloomParams {
-                        texel_size: [1.0 / src_w.max(1) as f32, 1.0 / src_h.max(1) as f32],
-                        threshold: 0.85,
-                        knee: 0.35,
-                        filter_radius: BLOOM_FILTER_RADIUS,
-                        exposure: 1.0,
-                        max_input: HDR_BLOOM_SUM_LIMIT / mip_count as f32,
-                        _pad: 0.0,
-                    }),
-                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                });
-                let bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some(label),
-                    layout: bloom_bgl,
-                    entries: &[
-                        wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: wgpu::BindingResource::TextureView(src_view),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 1,
-                            resource: wgpu::BindingResource::Sampler(sampler),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 2,
-                            resource: buf.as_entire_binding(),
-                        },
-                    ],
-                });
-                (bg, buf)
-            };
-
-        let (prefilter_bg, prefilter_buf) =
-            make_bloom_step("phi_prefilter", &scene_view, width, height);
-
-        let mut downsample_bgs = Vec::with_capacity(mip_count - 1);
-        for i in 1..mip_count {
-            let src = &bloom_mips[i - 1];
-            downsample_bgs.push(make_bloom_step(
-                &format!("phi_down_{i}"),
-                &src.view,
-                src.width,
-                src.height,
-            ));
-        }
-
-        let mut upsample_bgs = Vec::with_capacity(mip_count - 1);
-        for i in (1..mip_count).rev() {
-            let src = &bloom_mips[i];
-            upsample_bgs.push(make_bloom_step(
-                &format!("phi_up_{i}"),
-                &src.view,
-                src.width,
-                src.height,
-            ));
-        }
-
-        let post_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("phi_post_bg"),
-            layout: post_bgl,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&scene_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(&bloom_mips[0].view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::Sampler(sampler),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: pp_buf.as_entire_binding(),
-                },
-            ],
-        });
-
-        RenderTargets {
-            width,
-            height,
-            _scene_texture: scene_texture,
-            scene_view,
-            _depth_texture: depth_texture,
-            depth_view,
-            bloom_mips,
-            prefilter_bg,
-            prefilter_buf,
-            downsample_bgs,
-            upsample_bgs,
-            post_bg,
-        }
+        self.attachments = SceneAttachments::new(
+            device,
+            (w, h),
+            self.target_config.format,
+            self.attachments.samples,
+        );
     }
 
     /// Draws the frame with the selected GPU level and the interface into `output_view`.
@@ -849,11 +719,30 @@ impl HdrPipeline {
         fonts: Option<&mut UiFonts>,
         output_view: &wgpu::TextureView,
     ) {
+        let samples = frame.graphics.msaa.effective(self.msaa4_available);
+        if self.attachments.samples != samples {
+            self.attachments = SceneAttachments::new(
+                device,
+                (self.targets.width, self.targets.height),
+                self.target_config.format,
+                samples,
+            );
+        }
         let camera = &frame.camera_2d;
         let pp = &frame.post;
         let standard = self.target_config.level == RenderLevel::Standard;
         let bloom_enabled = pp.bloom_enabled && (!standard || pp.bloom_intensity != 0.0);
-        let direct = standard && !bloom_enabled && self.target_config.format == self.output_format;
+        let fxaa_enabled = frame
+            .graphics
+            .effective_fxaa(self.target_config.level, self.msaa4_available);
+        self.fxaa.prepare(device, &self.sampler, fxaa_enabled);
+        let scene_output = self.fxaa.input().unwrap_or(output_view);
+        let scene_output_format = if fxaa_enabled {
+            self.fxaa.format()
+        } else {
+            self.output_format
+        };
+        let direct = standard && !bloom_enabled && self.target_config.format == scene_output_format;
 
         let aspect = self.targets.width as f32 / self.targets.height.max(1) as f32;
         let half_h = camera.half_height.max(0.5);
@@ -869,6 +758,16 @@ impl HdrPipeline {
             }),
         );
 
+        let (threshold, knee) = if self.target_config.level == RenderLevel::Standard {
+            let map = |value| {
+                phi_render::map_tone(phi_core::Vec3::splat(value * pp.exposure), pp.tonemap).x
+            };
+            let lower = map((pp.bloom_threshold - pp.bloom_knee).max(0.0));
+            let upper = map(pp.bloom_threshold + pp.bloom_knee);
+            (map(pp.bloom_threshold), (upper - lower) * 0.5)
+        } else {
+            (pp.bloom_threshold, pp.bloom_knee)
+        };
         queue.write_buffer(
             &self.targets.prefilter_buf,
             0,
@@ -877,12 +776,12 @@ impl HdrPipeline {
                     1.0 / self.targets.width.max(1) as f32,
                     1.0 / self.targets.height.max(1) as f32,
                 ],
-                threshold: pp.bloom_threshold,
-                knee: pp.bloom_knee,
+                threshold,
+                knee,
                 filter_radius: BLOOM_FILTER_RADIUS,
-                exposure: pp.exposure,
+                _pad0: 0.0,
                 max_input: HDR_BLOOM_SUM_LIMIT / self.targets.bloom_mips.len() as f32,
-                _pad: 0.0,
+                _pad1: 0.0,
             }),
         );
 
@@ -897,9 +796,10 @@ impl HdrPipeline {
                 contrast: pp.contrast,
                 bloom_enabled: u32::from(bloom_enabled),
                 grade_in_scene: u32::from(direct),
-                _pad: 0,
+                tonemap: pp.tonemap as u32,
                 target_size: [self.targets.width as f32, self.targets.height as f32],
-                _pad_tail: [0; 2],
+                vignette: pp.vignette,
+                _pad_tail: 0,
             }),
         );
 
@@ -929,94 +829,39 @@ impl HdrPipeline {
             label: Some("phi_frame_encoder"),
         });
 
+        let draw_ranges = (!frame.meshes.is_empty()).then(|| {
+            self.pass_3d.prepare(
+                device,
+                queue,
+                frame,
+                (self.targets.width, self.targets.height),
+            )
+        });
+        if let Some(ranges) = &draw_ranges {
+            self.pass_3d.draw_shadow(&mut encoder, ranges);
+            self.pass_3d.update_sky_light(&mut encoder);
+            self.pass_3d.draw_ao(&mut encoder, ranges);
+        }
+
+        let instance_count = instances.len() as u32;
         if standard {
             let scene_view = if direct {
-                output_view
+                scene_output
             } else {
                 &self.targets.scene_view
             };
             self.render_standard_scene(
                 &mut encoder,
-                queue,
-                frame,
                 scene_view,
-                aspect,
-                instances.len() as u32,
+                draw_ranges.as_deref(),
+                instance_count,
             );
         } else {
-            self.render_full_scene(&mut encoder, queue, frame, aspect, instances.len() as u32);
+            self.render_full_scene(&mut encoder, frame, draw_ranges.as_deref(), instance_count);
         }
 
-        // Stage 2 & 3: Mip-chain bloom
         if bloom_enabled {
-            {
-                let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some("phi_bloom_prefilter_pass"),
-                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                        view: &self.targets.bloom_mips[0].view,
-                        depth_slice: None,
-                        resolve_target: None,
-                        ops: wgpu::Operations {
-                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                            store: wgpu::StoreOp::Store,
-                        },
-                    })],
-                    depth_stencil_attachment: None,
-                    timestamp_writes: None,
-                    occlusion_query_set: None,
-                    multiview_mask: None,
-                });
-                rpass.set_pipeline(&self.prefilter_pipeline);
-                rpass.set_bind_group(0, &self.targets.prefilter_bg, &[]);
-                rpass.draw(0..3, 0..1);
-            }
-
-            for (idx, (bg, _)) in self.targets.downsample_bgs.iter().enumerate() {
-                let dst = &self.targets.bloom_mips[idx + 1];
-                let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some("phi_bloom_downsample_pass"),
-                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                        view: &dst.view,
-                        depth_slice: None,
-                        resolve_target: None,
-                        ops: wgpu::Operations {
-                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                            store: wgpu::StoreOp::Store,
-                        },
-                    })],
-                    depth_stencil_attachment: None,
-                    timestamp_writes: None,
-                    occlusion_query_set: None,
-                    multiview_mask: None,
-                });
-                rpass.set_pipeline(&self.downsample_pipeline);
-                rpass.set_bind_group(0, bg, &[]);
-                rpass.draw(0..3, 0..1);
-            }
-
-            for (step, (bg, _)) in self.targets.upsample_bgs.iter().enumerate() {
-                let dst_idx = (self.targets.bloom_mips.len() - 2) - step;
-                let dst = &self.targets.bloom_mips[dst_idx];
-                let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some("phi_bloom_upsample_pass"),
-                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                        view: &dst.view,
-                        depth_slice: None,
-                        resolve_target: None,
-                        ops: wgpu::Operations {
-                            load: wgpu::LoadOp::Load,
-                            store: wgpu::StoreOp::Store,
-                        },
-                    })],
-                    depth_stencil_attachment: None,
-                    timestamp_writes: None,
-                    occlusion_query_set: None,
-                    multiview_mask: None,
-                });
-                rpass.set_pipeline(&self.upsample_pipeline);
-                rpass.set_bind_group(0, bg, &[]);
-                rpass.draw(0..3, 0..1);
-            }
+            self.render_bloom(&mut encoder);
         }
 
         // Standard already applied the tone map in its scene shaders.
@@ -1028,7 +873,7 @@ impl HdrPipeline {
                     "phi_postprocess_pass"
                 }),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: output_view,
+                    view: scene_output,
                     depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
@@ -1041,16 +886,30 @@ impl HdrPipeline {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            rpass.set_pipeline(&self.post_pipeline);
+            let post = if fxaa_enabled {
+                self.fxaa_post_pipeline
+                    .as_ref()
+                    .unwrap_or(&self.post_pipeline)
+            } else {
+                &self.post_pipeline
+            };
+            rpass.set_pipeline(post);
             rpass.set_bind_group(0, &self.targets.post_bg, &[]);
+            if self.target_config.level == RenderLevel::Full {
+                rpass.set_bind_group(1, &self.tonemap_bindings.group, &[]);
+            }
             rpass.draw(0..3, 0..1);
         }
+
+        self.fxaa.draw(&mut encoder, output_view);
 
         // Stage 5: Interface shapes and text in sRGB colours, over the tonemapped picture
         let target = UiTarget {
             view: output_view,
             size: (self.targets.width, self.targets.height),
         };
+        self.debug_lines
+            .render(device, &mut encoder, frame, &target);
         let drawn = self
             .ui_pass
             .render(device, queue, &mut encoder, &frame.ui, fonts, target);
@@ -1058,290 +917,13 @@ impl HdrPipeline {
 
         queue.submit(Some(encoder.finish()));
     }
-
-    fn begin_3d_pass<'a>(
-        &self,
-        encoder: &'a mut wgpu::CommandEncoder,
-        scene_view: &wgpu::TextureView,
-    ) -> wgpu::RenderPass<'a> {
-        encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("phi_forward_scene_pass"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: scene_view,
-                depth_slice: None,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &self.targets.depth_view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: None,
-            }),
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        })
-    }
-
-    fn render_standard_scene(
-        &self,
-        encoder: &mut wgpu::CommandEncoder,
-        queue: &wgpu::Queue,
-        frame: &FrameDesc,
-        scene_view: &wgpu::TextureView,
-        aspect: f32,
-        instance_count: u32,
-    ) {
-        let has_3d = !frame.meshes.is_empty();
-        let draw_ranges = has_3d.then(|| self.pass_3d.prepare(queue, frame, aspect));
-        // Godot Compatibility uses an 8-bit forward scene target with tonemapping
-        // in the scene fragments. See THIRD_PARTY.md.
-        let mut rpass = self.begin_3d_pass(encoder, scene_view);
-        if let Some(draw_ranges) = draw_ranges {
-            self.pass_3d
-                .draw(&mut rpass, draw_ranges, self.forward_bg.as_ref());
-        } else {
-            // Standard grades the camera color in the scene, just like its other fragments.
-            let background = self
-                .background_pipeline
-                .as_ref()
-                .expect("Standard background pipeline");
-            rpass.set_pipeline(background);
-            rpass.set_bind_group(0, &self.cam_bg, &[]);
-            if let Some(bg) = &self.forward_bg {
-                rpass.set_bind_group(1, bg, &[]);
-            }
-            rpass.draw(0..3, 0..1);
-        }
-        self.draw_2d(&mut rpass, instance_count);
-    }
-
-    fn render_full_scene(
-        &self,
-        encoder: &mut wgpu::CommandEncoder,
-        queue: &wgpu::Queue,
-        frame: &FrameDesc,
-        aspect: f32,
-        instance_count: u32,
-    ) {
-        let has_3d = !frame.meshes.is_empty();
-        if has_3d {
-            let draw_ranges = self.pass_3d.prepare(queue, frame, aspect);
-            let mut rpass = self.begin_3d_pass(encoder, &self.targets.scene_view);
-            self.pass_3d.draw(&mut rpass, draw_ranges, None);
-        }
-
-        // Stage 1B: Instanced Analytical SDF/Sprite Pass (blends over 3D if both active)
-        if !has_3d || instance_count != 0 {
-            let load_op = if has_3d {
-                wgpu::LoadOp::Load
-            } else {
-                let clear = frame.camera_2d.clear_color;
-                wgpu::LoadOp::Clear(wgpu::Color {
-                    r: clear.r as f64,
-                    g: clear.g as f64,
-                    b: clear.b as f64,
-                    a: 1.0,
-                })
-            };
-            let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("phi_hdr_2d_pass"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &self.targets.scene_view,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: load_op,
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                depth_stencil_attachment: None,
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
-
-            self.draw_2d(&mut rpass, instance_count);
-        }
-    }
-
-    fn draw_2d(&self, rpass: &mut wgpu::RenderPass<'_>, instance_count: u32) {
-        if instance_count != 0 {
-            rpass.set_pipeline(&self.sprite_pipeline);
-            rpass.set_bind_group(0, &self.cam_bg, &[]);
-            if let Some(bg) = &self.forward_bg {
-                rpass.set_bind_group(1, bg, &[]);
-            }
-            rpass.set_vertex_buffer(0, self.instance_buf.slice(..));
-            rpass.draw(0..6, 0..instance_count);
-        }
-    }
 }
+
+mod bloom_pass;
+mod fxaa_pass;
+mod render_targets;
+mod scene_attachments;
+mod scene_pass;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_postprocess_uniform_size_is_supported_by_webgl2() {
-        assert!(
-            std::mem::size_of::<PostProcessUniform>().is_multiple_of(16),
-            "WebGL2 requires a uniform buffer size divisible by 16"
-        );
-    }
-
-    #[test]
-    fn standard_draws_directly_to_a_window_with_a_small_side() {
-        let adapter =
-            crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("a headless GPU adapter");
-        let caps = crate::RenderCaps::from_adapter(adapter, Some(RenderLevel::Standard))
-            .expect("Standard capabilities");
-        let (device, queue) = pollster::block_on(
-            adapter.request_device(&crate::gpu::device_descriptor("small_forward_test", &caps)),
-        )
-        .expect("headless GPU device");
-        let format = wgpu::TextureFormat::Rgba8UnormSrgb;
-        let mut pipeline =
-            HdrPipeline::new_with_level(&device, &queue, format, 1, 3, RenderLevel::Standard)
-                .expect("a GPU pipeline");
-        let mut frame = FrameDesc::extract(&phi_core::World::new());
-        frame.post.bloom_enabled = false;
-        for (width, height) in [(1, 3), (3, 2)] {
-            let output = device.create_texture(&wgpu::TextureDescriptor {
-                label: Some("small window output"),
-                size: wgpu::Extent3d {
-                    width,
-                    height,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-                view_formats: &[],
-            });
-            pipeline.resize(&device, width, height);
-            let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
-            pipeline.render(
-                &device,
-                &queue,
-                &frame,
-                None,
-                &output.create_view(&Default::default()),
-            );
-            let error = pollster::block_on(scope.pop());
-            assert!(
-                error.is_none(),
-                "invalid direct render at {width} by {height}: {error:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn the_public_pipeline_keeps_a_filterable_scene_with_a_float_output() {
-        let adapter =
-            crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("a headless GPU adapter");
-        let caps = crate::RenderCaps::from_adapter(adapter, Some(RenderLevel::Standard))
-            .expect("Standard capabilities");
-        let mut desc = crate::gpu::device_descriptor("float_output_test", &caps);
-        let format = if adapter
-            .features()
-            .contains(wgpu::Features::FLOAT32_BLENDABLE)
-        {
-            desc.required_features = wgpu::Features::FLOAT32_BLENDABLE;
-            wgpu::TextureFormat::Rgba32Float
-        } else {
-            wgpu::TextureFormat::Rgba16Float
-        };
-        let (device, queue) =
-            pollster::block_on(adapter.request_device(&desc)).expect("headless GPU device");
-        let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
-        let mut pipeline = HdrPipeline::new(&device, &queue, format, 16, 16);
-        let output = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("float output"),
-            size: wgpu::Extent3d {
-                width: 16,
-                height: 16,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            view_formats: &[],
-        });
-        let mut frame = FrameDesc::extract(&phi_core::World::new());
-        frame.post.bloom_enabled = false;
-        pipeline.render(
-            &device,
-            &queue,
-            &frame,
-            None,
-            &output.create_view(&Default::default()),
-        );
-        let error = pollster::block_on(scope.pop());
-        assert!(
-            error.is_none(),
-            "a float output must not require float scene filtering: {error:?}"
-        );
-        assert_eq!(pipeline.output_format(), format);
-        assert_eq!(
-            pipeline.targets._scene_texture.format(),
-            wgpu::TextureFormat::Rgba8UnormSrgb,
-            "the Standard intermediate remains eight-bit"
-        );
-    }
-
-    #[test]
-    fn standard_uses_an_eight_bit_scene_and_smaller_bloom_targets() {
-        let adapter =
-            crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("a headless GPU adapter");
-        let caps = crate::RenderCaps::from_adapter(adapter, Some(RenderLevel::Standard))
-            .expect("Standard capabilities");
-        let (device, queue) = pollster::block_on(
-            adapter.request_device(&crate::gpu::device_descriptor("forward_path_test", &caps)),
-        )
-        .expect("headless GPU device");
-        let pipeline = |level| {
-            HdrPipeline::new_with_level(
-                &device,
-                &queue,
-                wgpu::TextureFormat::Rgba8UnormSrgb,
-                160,
-                100,
-                level,
-            )
-            .expect("a GPU pipeline")
-        };
-        let full = pipeline(RenderLevel::Full);
-        let standard = pipeline(RenderLevel::Standard);
-        let full_mip = &full.targets.bloom_mips[0]._texture;
-        let standard_mip = &standard.targets.bloom_mips[0]._texture;
-        assert_eq!(
-            (standard_mip.width(), standard_mip.height()),
-            (full_mip.width() / 2, full_mip.height() / 2),
-            "Standard bloom starts at half the dimensions of Full"
-        );
-        assert!(standard.targets.bloom_mips.len() < full.targets.bloom_mips.len());
-        for mip in &standard.targets.bloom_mips {
-            assert_eq!(mip._texture.format(), wgpu::TextureFormat::Rgba8Unorm);
-        }
-        for mip in &full.targets.bloom_mips {
-            assert_eq!(mip._texture.format(), HDR_FORMAT);
-        }
-        assert_eq!(
-            standard.targets._scene_texture.format(),
-            wgpu::TextureFormat::Rgba8UnormSrgb,
-            "Standard keeps the scene in an 8-bit target"
-        );
-        assert_eq!(full.targets._scene_texture.format(), HDR_FORMAT);
-    }
-}
+mod tests;

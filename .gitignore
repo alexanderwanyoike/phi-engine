@@ -10,6 +10,8 @@ dist/
 
 # The browser tests build these files.
 /tests/web/page/build/
+/tests/web/page/jump-buffer/
+/tests/web/page/mouse-look/
 /tests/web/page/hooks/
 /tests/web/test-results/
 

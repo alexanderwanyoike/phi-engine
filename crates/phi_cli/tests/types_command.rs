@@ -2,7 +2,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 
 const NAMES_FILE: &str = "phi-names.d.ts";
 const OUT_OF_DATE: &str = "phi-names.d.ts is out of date. Run phi types and commit the file.";
@@ -26,6 +26,9 @@ fn project(test: &str) -> PathBuf {
         let name = scene.file_name().expect("a file name");
         fs::copy(&scene, project.join("scenes").join(name)).expect("a copy of the scene");
     }
+    let prefab = "prefabs/props/marker.pfb";
+    fs::create_dir_all(project.join("prefabs/props")).expect("the prefab folder");
+    fs::copy(fixture.join(prefab), project.join(prefab)).expect("a copy of the prefab");
     let manifest = fs::read_to_string(fixture.join("phi.toml")).expect("phi.toml");
     fs::write(
         project.join("phi.toml"),
@@ -96,6 +99,32 @@ fn the_check_passes_only_for_a_current_file_and_writes_nothing() {
     assert_eq!(fs::read_to_string(&file).unwrap(), "// old names\n");
 }
 
+#[cfg(unix)]
+#[test]
+fn an_incomplete_write_keeps_the_last_names_file() {
+    let project = project("partial_write");
+    let names = project.join(NAMES_FILE);
+    let previous = "// last good declaration\n";
+    fs::write(&names, previous).expect("the previous declaration");
+    let manifest = project.join("phi.toml");
+    let mut text_with_many_actions = fs::read_to_string(&manifest).expect("phi.toml");
+    for index in 0..100 {
+        text_with_many_actions.push_str(&format!("extra_long_action_name_{index} = []\n"));
+    }
+    fs::write(&manifest, text_with_many_actions).expect("many action names");
+
+    let output = Command::new("sh")
+        .args(["-c", "trap '' XFSZ; ulimit -f 1; exec \"$@\"", "sh"])
+        .args([env!("CARGO_BIN_EXE_phi"), "types"])
+        .current_dir(&project)
+        .output()
+        .expect("phi runs with a file size limit");
+
+    assert_eq!(output.status.code(), Some(1), "{}", text(&output.stderr));
+    assert!(text(&output.stderr).contains(NAMES_FILE), "{output:?}");
+    assert_eq!(fs::read_to_string(names).expect("the names file"), previous);
+}
+
 #[test]
 fn a_javascript_project_gets_no_names_file() {
     let project = project("javascript");
@@ -114,6 +143,25 @@ fn a_javascript_project_gets_no_names_file() {
         );
     }
     assert!(!project.join(NAMES_FILE).exists());
+}
+
+#[test]
+fn a_names_error_with_a_relative_project_path_warns_once() {
+    let project = project("relative_names_error");
+    fs::create_dir(project.join(NAMES_FILE)).expect("a directory at the names file path");
+    let output = Command::new(env!("CARGO_BIN_EXE_phi"))
+        .args(["run", ".", "--mcp", "--level", "basic"])
+        .current_dir(&project)
+        .stdin(Stdio::null())
+        .output()
+        .expect("phi starts the game");
+    let stderr = text(&output.stderr);
+    assert_eq!(output.status.code(), Some(0), "{stderr}");
+    assert_eq!(
+        stderr.matches("Could not write phi-names.d.ts").count(),
+        1,
+        "{stderr}"
+    );
 }
 
 #[test]

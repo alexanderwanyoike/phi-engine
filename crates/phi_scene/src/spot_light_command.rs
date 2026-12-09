@@ -1,4 +1,4 @@
-use phi_core::{Entity, Name, Quat, Tag, Transform3D, Vec3, World};
+use phi_core::{normalized_rotation, Entity, Name, Quat, Tag, Transform3D, Vec3, World};
 use serde::{Deserialize, Serialize};
 
 use crate::{SceneCommandResult, SceneError, SpotLight};
@@ -24,7 +24,11 @@ pub struct SetSpotLightArgs {
     pub light: SpotLight,
 }
 
-pub(crate) fn spawn(world: &mut World, args: SpawnSpotLightArgs) -> SceneCommandResult {
+pub(crate) fn spawn(
+    world: &mut World,
+    args: SpawnSpotLightArgs,
+) -> Result<SceneCommandResult, SceneError> {
+    let rotation = rotation(args.rotation)?;
     let entity = world.spawn();
     if let Some(name) = args.name {
         world.insert_component(entity, Name(name));
@@ -36,14 +40,14 @@ pub(crate) fn spawn(world: &mut World, args: SpawnSpotLightArgs) -> SceneCommand
         entity,
         Transform3D {
             position: Vec3::from_array(args.position),
-            rotation: rotation(args.rotation),
+            rotation,
             ..Default::default()
         },
     );
     world.insert_component(entity, args.light.normalized());
-    SceneCommandResult::Spawned {
+    Ok(SceneCommandResult::Spawned {
         id: entity.to_u64(),
-    }
+    })
 }
 
 pub(crate) fn set(
@@ -58,17 +62,24 @@ pub(crate) fn set(
         .get_component::<Transform3D>(entity)
         .copied()
         .unwrap_or_default();
+    let old = transform;
     if let Some(position) = args.position {
         transform.position = Vec3::from_array(position);
     }
     if let Some(angles) = args.rotation {
-        transform.rotation = rotation(angles);
+        transform.rotation = rotation(angles)?;
     }
     world.insert_component(entity, transform);
+    if old.position != transform.position || old.rotation != transform.rotation {
+        crate::physics::reset_interpolation(world, entity);
+    }
     world.insert_component(entity, args.light.normalized());
     Ok(SceneCommandResult::Updated { id: args.id })
 }
 
-fn rotation([x, y, z]: [f32; 3]) -> Quat {
-    Quat::from_euler(glam::EulerRot::XYZ, x, y, z)
+fn rotation([x, y, z]: [f32; 3]) -> Result<Quat, SceneError> {
+    let rotation = Quat::from_euler(glam::EulerRot::XYZ, x, y, z);
+    normalized_rotation(rotation)
+        .map(|_| rotation)
+        .ok_or(SceneError::InvalidRotation)
 }

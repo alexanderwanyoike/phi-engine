@@ -1,11 +1,12 @@
 import { ComponentUi } from '../ui/ComponentUi';
+import type { EntityWorld } from '../runtime/EntityWorld';
 import { interfaceBridge } from '../runtime/interfaceBridge';
+import * as internal from '../runtime/internal';
+import type { ComponentProps } from './ComponentProps';
+import type { EngineData } from './EngineData';
+import type { EngineDataClass } from './EngineDataClass';
 import type { Entity } from './Entity';
-import type { Mesh3D } from './Mesh3D';
-import type { PointLight } from './PointLight';
-import type { SpotLight } from './SpotLight';
 import type { SceneAccessor } from './SceneAccessor';
-import type { Sprite2D } from './Sprite2D';
 import type { Transform2D } from './Transform2D';
 import type { Transform3D } from './Transform3D';
 
@@ -17,12 +18,12 @@ export type ComponentClass<T extends Component = Component> = abstract new () =>
 export interface ComponentSpec<T extends Component = Component> {
   type: ComponentConstructor<T>;
   /** NoInfer makes `type` alone set T, so the props must agree with that component. */
-  props?: Partial<NoInfer<T>>;
+  props?: ComponentProps<NoInfer<T>>;
 }
 
 /**
- * Base class for all gameplay behaviors attached to an `Entity`
- * (analogous to Unity's `MonoBehaviour` or Godot's node script).
+ * The base class for a component of an entity. Use it as you use Unity's `MonoBehaviour`
+ * or a script on a Godot node.
  *
  * Lifecycle methods. Usually `onStart()` runs first. A component can get an update before
  * `onStart()` if another `onStart()` adds its entity, or if a script uses `addComponent()`
@@ -41,13 +42,23 @@ export abstract class Component {
    */
   static runsWhenPaused = false;
 
-  /** Owning scene entity (assigned automatically by Phi Runtime). */
-  public entity!: Entity;
+  /** @hidden */
+  [internal.entity]!: Entity;
 
-  /** Active scene query & spawning interface. */
-  public scene!: SceneAccessor;
+  /** @hidden */
+  [internal.scene]!: EntityWorld;
 
   private interfaceElements: ComponentUi | null = null;
+
+  /** The entity that has this component. */
+  get entity(): Entity {
+    return this[internal.entity];
+  }
+
+  /** The scene. Use it to find entities and to spawn entities. */
+  get scene(): SceneAccessor {
+    return this[internal.scene];
+  }
 
   /**
    * The interface elements of this component. Add a layer with `this.ui.add()`. Phi removes
@@ -66,24 +77,13 @@ export abstract class Component {
     return this.entity.transform3d;
   }
 
-  get sprite2d(): Sprite2D | null {
-    return this.entity.sprite2d;
+  /** Gives the engine data of this type on the entity, or null. */
+  get<T extends EngineData>(type: EngineDataClass<T>): T | null {
+    return this.entity.get(type);
   }
 
-  get mesh3d(): Mesh3D | null {
-    return this.entity.mesh3d;
-  }
-
-  get pointLight(): PointLight | null {
-    return this.entity.pointLight;
-  }
-
-  get spotLight(): SpotLight | null {
-    return this.entity.spotLight;
-  }
-
-  /** @internal */
-  removeUi(): void {
+  /** @hidden */
+  [internal.removeUi](): void {
     this.interfaceElements?.removeAll();
   }
 
@@ -91,23 +91,24 @@ export abstract class Component {
     return this.entity.getComponent(ctor);
   }
 
-  protected destroySelf(): void {
-    this.entity.destroy();
-  }
-
   protected log(message: string): void {
-    this.entity.log(message);
+    this[internal.scene].log(message);
   }
 
   /** Called once when this component becomes active in the scene. */
   onStart?(): void;
 
-  /** Called on fixed-timestep simulation ticks (`Stage::FixedUpdate`, default 60 Hz). */
+  /** Phi calls this once in each fixed step. */
   onFixedUpdate?(dt: number): void;
 
-  /** Called once per rendered frame (`Stage::Update`). */
+  /** Phi calls this once in each frame it draws. */
   onUpdate?(dt: number): void;
 
-  /** Called immediately before the entity is despawned from the scene. */
+  /** Called when this entity or the other entity enters a sensor. */
+  onTriggerEnter?(other: Entity): void;
+
+  /** Called when this entity or the other entity leaves a sensor. */
+  onTriggerExit?(other: Entity): void;
+
   onDestroy?(): void;
 }

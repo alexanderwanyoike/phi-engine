@@ -35,7 +35,8 @@
         "intensity": 9.0,
         "range": 10.0,
         "inner_angle": 0.3,
-        "outer_angle": 0.7
+        "outer_angle": 0.7,
+        "shadows": true
       }
     },
     {

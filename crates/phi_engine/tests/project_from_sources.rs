@@ -38,9 +38,14 @@ fn run_one_second(project: &LoadedProject) -> serde_json::Value {
 
 #[test]
 fn a_project_from_text_builds_the_same_app_as_the_project_folder() {
-    let from_text =
-        LoadedProject::from_sources(&read("phi.toml"), scenes(), BTreeMap::new(), scripts())
-            .unwrap();
+    let from_text = LoadedProject::from_sources(
+        &read("phi.toml"),
+        scenes(),
+        BTreeMap::new(),
+        BTreeMap::new(),
+        scripts(),
+    )
+    .unwrap();
     let from_folder = LoadedProject::load(lampwarden()).unwrap();
 
     assert_eq!(run_one_second(&from_text), run_one_second(&from_folder));
@@ -50,6 +55,7 @@ fn a_project_from_text_builds_the_same_app_as_the_project_folder() {
 fn a_project_without_its_entry_scene_names_the_missing_file() {
     let error = LoadedProject::from_sources(
         &read("phi.toml"),
+        BTreeMap::new(),
         BTreeMap::new(),
         BTreeMap::new(),
         scripts(),
@@ -75,8 +81,14 @@ fn scenes() -> BTreeMap<String, String> {
 #[test]
 fn a_font_in_phi_toml_without_its_bytes_names_the_missing_file() {
     let manifest = with_font(&read("phi.toml"), "fonts/Extra.ttf");
-    let error = LoadedProject::from_sources(&manifest, scenes(), BTreeMap::new(), scripts())
-        .expect_err("the font is missing");
+    let error = LoadedProject::from_sources(
+        &manifest,
+        scenes(),
+        BTreeMap::new(),
+        BTreeMap::new(),
+        scripts(),
+    )
+    .expect_err("the font is missing");
 
     assert!(
         matches!(&error, ProjectError::MissingFont(path) if path == "fonts/Extra.ttf"),
@@ -88,8 +100,9 @@ fn a_font_in_phi_toml_without_its_bytes_names_the_missing_file() {
 fn font_bytes_that_are_not_a_font_stop_the_app_with_the_font_path() {
     let manifest = with_font(&read("phi.toml"), "fonts/Extra.ttf");
     let fonts = BTreeMap::from([("fonts/Extra.ttf".to_owned(), b"not a font".to_vec())]);
-    let project = LoadedProject::from_sources(&manifest, scenes(), fonts, scripts())
-        .expect("the project has its font file");
+    let project =
+        LoadedProject::from_sources(&manifest, scenes(), BTreeMap::new(), fonts, scripts())
+            .expect("the project has its font file");
 
     let Err(error) = project.build_app(true) else {
         panic!("an app with a font that is not a font");
@@ -109,7 +122,9 @@ fn the_project_fonts_load_in_the_order_of_phi_toml() {
         ("fonts/a.ttf".to_owned(), font("HankenGrotesk-SemiBold.ttf")),
         ("fonts/b.ttf".to_owned(), font("HankenGrotesk-Regular.ttf")),
     ]);
-    let project = LoadedProject::from_sources(&manifest, scenes(), fonts, scripts()).unwrap();
+    let project =
+        LoadedProject::from_sources(&manifest, scenes(), BTreeMap::new(), fonts, scripts())
+            .unwrap();
     let mut app = project.build_app(true).unwrap();
 
     let fonts = app.world.get_resource_mut::<UiFonts>().unwrap();
@@ -132,8 +147,14 @@ fn the_display_table_of_phi_toml_gives_the_display_settings_of_the_game() {
         "{}\n[display]\nvsync = false\nframe_limit = 120\n",
         read("phi.toml")
     );
-    let project =
-        LoadedProject::from_sources(&manifest, scenes(), BTreeMap::new(), scripts()).unwrap();
+    let project = LoadedProject::from_sources(
+        &manifest,
+        scenes(),
+        BTreeMap::new(),
+        BTreeMap::new(),
+        scripts(),
+    )
+    .unwrap();
 
     let app = project.build_app(true).unwrap();
 
@@ -147,9 +168,14 @@ fn the_display_table_of_phi_toml_gives_the_display_settings_of_the_game() {
 
 #[test]
 fn a_project_without_a_display_table_uses_vsync_with_no_frame_limit() {
-    let project =
-        LoadedProject::from_sources(&read("phi.toml"), scenes(), BTreeMap::new(), scripts())
-            .unwrap();
+    let project = LoadedProject::from_sources(
+        &read("phi.toml"),
+        scenes(),
+        BTreeMap::new(),
+        BTreeMap::new(),
+        scripts(),
+    )
+    .unwrap();
 
     let app = project.build_app(true).unwrap();
 
@@ -165,8 +191,14 @@ fn the_display_table_of_phi_toml_gives_the_window_mode() {
         "{}\n[display]\nwindow_mode = \"borderless\"\n",
         read("phi.toml")
     );
-    let project =
-        LoadedProject::from_sources(&manifest, scenes(), BTreeMap::new(), scripts()).unwrap();
+    let project = LoadedProject::from_sources(
+        &manifest,
+        scenes(),
+        BTreeMap::new(),
+        BTreeMap::new(),
+        scripts(),
+    )
+    .unwrap();
 
     let app = project.build_app(true).unwrap();
 
@@ -178,8 +210,14 @@ fn the_display_table_of_phi_toml_gives_the_window_mode() {
 fn the_render_table_sets_the_maximum_level() {
     use phi_engine::render::{RenderPreference, RenderSettings};
     let manifest = format!("{}\n[render]\nlevel = \"standard\"\n", read("phi.toml"));
-    let project =
-        LoadedProject::from_sources(&manifest, scenes(), BTreeMap::new(), scripts()).unwrap();
+    let project = LoadedProject::from_sources(
+        &manifest,
+        scenes(),
+        BTreeMap::new(),
+        BTreeMap::new(),
+        scripts(),
+    )
+    .unwrap();
     let app = project.build_app(true).unwrap();
     assert_eq!(
         app.world.get_resource::<RenderSettings>().unwrap().level,
@@ -193,8 +231,14 @@ fn the_graphics_table_of_phi_toml_gives_the_graphics_settings_of_the_game() {
         "{}\n[graphics]\nmsaa = 1\nfxaa = true\nshadow_quality = \"low\"\nshadow_atlas_size = 2048\nmax_shadowed_point_lights = 3\nmax_shadowed_spot_lights = 2\nambient_occlusion = \"off\"\n",
         read("phi.toml")
     );
-    let project =
-        LoadedProject::from_sources(&manifest, scenes(), BTreeMap::new(), scripts()).unwrap();
+    let project = LoadedProject::from_sources(
+        &manifest,
+        scenes(),
+        BTreeMap::new(),
+        BTreeMap::new(),
+        scripts(),
+    )
+    .unwrap();
 
     assert_eq!(
         serde_json::to_value(&project.manifest).unwrap()["graphics"],
@@ -213,8 +257,14 @@ fn the_graphics_table_of_phi_toml_gives_the_graphics_settings_of_the_game() {
 #[test]
 fn a_game_with_an_invalid_msaa_count_is_rejected() {
     let manifest = format!("{}\n[graphics]\nmsaa = 2\n", read("phi.toml"));
-    let error = LoadedProject::from_sources(&manifest, scenes(), BTreeMap::new(), scripts())
-        .expect_err("unsupported MSAA sample count must fail");
+    let error = LoadedProject::from_sources(
+        &manifest,
+        scenes(),
+        BTreeMap::new(),
+        BTreeMap::new(),
+        scripts(),
+    )
+    .expect_err("unsupported MSAA sample count must fail");
 
     assert!(error.to_string().contains("msaa must be 1 or 4"), "{error}");
 }
@@ -224,8 +274,14 @@ fn the_app_receives_the_graphics_settings_of_the_game() {
     use phi_engine::render::GraphicsSettings;
 
     let manifest = format!("{}\n[graphics]\nfxaa = true\n", read("phi.toml"));
-    let project =
-        LoadedProject::from_sources(&manifest, scenes(), BTreeMap::new(), scripts()).unwrap();
+    let project = LoadedProject::from_sources(
+        &manifest,
+        scenes(),
+        BTreeMap::new(),
+        BTreeMap::new(),
+        scripts(),
+    )
+    .unwrap();
     let app = project.build_app(true).unwrap();
 
     assert_eq!(
@@ -234,5 +290,73 @@ fn the_app_receives_the_graphics_settings_of_the_game() {
             fxaa: true,
             ..GraphicsSettings::default()
         })
+    );
+}
+
+#[test]
+fn a_misspelt_post_process_key_stops_the_project_load() {
+    use phi_engine::render::GraphicsSettings;
+    use phi_scene::{PostProcessSettings, Tonemap};
+
+    let manifest = format!(
+        "{}\n[graphics]\nfxaa = true\n[post_process]\ntoneamp = 'pbr_neutral'\n",
+        read("phi.toml")
+    );
+    let error = LoadedProject::from_sources(
+        &manifest,
+        scenes(),
+        BTreeMap::new(),
+        BTreeMap::new(),
+        scripts(),
+    )
+    .expect_err("a misspelt post-process key must fail");
+    assert!(matches!(&error, ProjectError::Toml { .. }), "{error}");
+    assert!(error.to_string().contains("toneamp"), "{error}");
+
+    let corrected = manifest.replace("toneamp", "tonemap");
+    let project = LoadedProject::from_sources(
+        &corrected,
+        scenes(),
+        BTreeMap::new(),
+        BTreeMap::new(),
+        scripts(),
+    )
+    .unwrap();
+    let app = project.build_app(true).unwrap();
+    assert!(app.world.get_resource::<GraphicsSettings>().unwrap().fxaa);
+    assert_eq!(
+        app.world
+            .get_resource::<PostProcessSettings>()
+            .unwrap()
+            .tonemap,
+        Tonemap::PbrNeutral
+    );
+}
+
+#[test]
+fn prefabs_supplied_as_text_are_available_in_the_app() {
+    let path = "prefabs/room.pfb";
+    let prefabs = BTreeMap::from([(
+        path.to_owned(),
+        r#"{"version":4,"root":{"name":"Room"}}"#.to_owned(),
+    )]);
+    let app = LoadedProject::from_sources(
+        &read("phi.toml"),
+        scenes(),
+        prefabs,
+        BTreeMap::new(),
+        scripts(),
+    )
+    .unwrap()
+    .build_app(true)
+    .unwrap();
+
+    let library = app
+        .world
+        .get_resource::<phi_scene::PrefabLibrary>()
+        .expect("the app has the prefab library");
+    assert_eq!(
+        library.get(path).unwrap().root().name.as_deref(),
+        Some("Room")
     );
 }

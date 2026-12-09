@@ -9,33 +9,98 @@
 mod global_transform_2d;
 mod global_transform_3d;
 mod local_transform;
+mod world_position;
 
 pub use global_transform_2d::GlobalTransform2D;
-pub use global_transform_3d::GlobalTransform3D;
+pub use global_transform_3d::{GlobalTransform3D, SingularParentTransform3D};
+pub use world_position::{set_world_position_2d, set_world_position_3d, WorldPosition};
 
 use local_transform::LocalTransform;
-use phi_core::{Entity, Transform2D, Transform3D, World};
+use phi_core::{Entity, Time, Transform2D, Transform3D, World};
 
 use crate::hierarchy::{ancestors, live_children, live_parent, HierarchyError};
 
 /// Writes the `GlobalTransform3D` of each entity with a `Transform3D` and the
-/// `GlobalTransform2D` of each entity with a `Transform2D`. The chain of an entity stops at
+/// `GlobalTransform2D` of each entity with a `Transform2D`. The cached transforms use the
+/// render poses of interpolated bodies. For simulation reads, use `world_transform_3d` or
+/// `world_transform_2d`. The chain of an entity stops at
 /// the first ancestor without a transform of the same kind, or that is not alive.
 pub fn propagate_transforms(world: &mut World) {
-    propagate::<Transform3D>(world);
-    propagate::<Transform2D>(world);
+    let fraction = render_fraction(world);
+    propagate::<Transform3D>(world, fraction);
+    propagate::<Transform2D>(world, fraction);
 }
 
-/// The world transform of `entity` now, from its local transform and those of its ancestors.
-/// Use it where the world changed after the last `propagate_transforms`.
+/// The authoritative world transform of `entity` now, from its local transform and those of
+/// its ancestors. This ignores the render interpolation.
 pub fn world_transform_3d(world: &World, entity: Entity) -> Option<GlobalTransform3D> {
     world_transform_now::<Transform3D>(world, entity)
 }
 
-/// The world transform of `entity` now, from its local transform and those of its ancestors.
-/// Use it where the world changed after the last `propagate_transforms`.
+/// The current 3D parent space if the immediate parent has a transform.
+///
+/// # Errors
+/// Returns the parent entity when its world transform cannot be inverted.
+pub fn invertible_parent_transform_3d(
+    world: &World,
+    entity: Entity,
+) -> Result<Option<(Entity, GlobalTransform3D)>, SingularParentTransform3D> {
+    let Some(parent) = live_parent(world, entity) else {
+        return Ok(None);
+    };
+    let Some(global) = world_transform_3d(world, parent) else {
+        return Ok(None);
+    };
+    if !local_transform::invertible(global.0.matrix3.determinant()) {
+        return Err(SingularParentTransform3D { parent });
+    }
+    Ok(Some((parent, global)))
+}
+
+/// The authoritative world transform of `entity` now, from its local transform and those of
+/// its ancestors. This ignores the render interpolation.
 pub fn world_transform_2d(world: &World, entity: Entity) -> Option<GlobalTransform2D> {
     world_transform_now::<Transform2D>(world, entity)
+}
+
+/// Reads the rendered world transform now, without updating the cached transform.
+pub fn render_world_transform_3d(world: &World, entity: Entity) -> Option<GlobalTransform3D> {
+    render_world_transform::<Transform3D>(world, entity)
+}
+
+/// Reads the rendered world transform now, without updating the cached transform.
+pub fn render_world_transform_2d(world: &World, entity: Entity) -> Option<GlobalTransform2D> {
+    render_world_transform::<Transform2D>(world, entity)
+}
+
+/// The local render rotation is also needed by a spot light, whose direction ignores its scale.
+pub fn render_local_transform_3d(world: &World, entity: Entity) -> Option<Transform3D> {
+    Some(world.get_component::<Transform3D>(entity)?.for_render(
+        world,
+        entity,
+        render_fraction(world),
+    ))
+}
+
+fn render_fraction(world: &World) -> f32 {
+    world
+        .get_resource::<Time>()
+        .map_or(0.0, Time::fixed_fraction)
+}
+
+fn render_world_transform<L: LocalTransform>(world: &World, entity: Entity) -> Option<L::Global> {
+    let fraction = render_fraction(world);
+    world_transform_with::<L>(world, entity, |entity, local| {
+        local.for_render(world, entity, fraction)
+    })
+}
+
+/// Reports whether a local scale collapses the area of the 2D world transform.
+pub fn has_zero_scale_in_2d_chain(world: &World, entity: Entity) -> bool {
+    std::iter::once(entity)
+        .chain(ancestors(world, entity))
+        .map_while(|entity| world.get_component::<Transform2D>(entity))
+        .any(|local| local.scale.x == 0.0 || local.scale.y == 0.0)
 }
 
 /// Runs `link`, which gives `entity` the parent `parent`, then gives `entity` the local
@@ -75,14 +140,23 @@ fn local_keeping_world<L: LocalTransform>(
         .ok_or(HierarchyError::SingularTransform(entity.to_u64()))
 }
 
-fn propagate<L: LocalTransform>(world: &mut World) {
+fn propagate<L: LocalTransform>(world: &mut World, fraction: f32) {
+    let stale: Vec<_> = world
+        .query::<L::Global>()
+        .into_iter()
+        .filter_map(|(entity, _)| world.get_component::<L>(entity).is_none().then_some(entity))
+        .collect();
+    for entity in stale {
+        world.remove_component::<L::Global>(entity);
+    }
+
     // The query has no fixed order. The result does not change with it, because each entity has
     // one path from its root, and one root walk calculates it.
     let roots: Vec<(Entity, L)> = world
         .query::<L>()
         .into_iter()
         .filter(|&(entity, _)| parent_local::<L>(world, entity).is_none())
-        .map(|(entity, &local)| (entity, local))
+        .map(|(entity, &local)| (entity, local.for_render(world, entity, fraction)))
         .collect();
     let mut stack = Vec::new();
     for (root, local) in roots {
@@ -91,16 +165,30 @@ fn propagate<L: LocalTransform>(world: &mut World) {
             world.insert_component(entity, global);
             stack.extend(live_children(world, entity).filter_map(|child| {
                 let local = world.get_component::<L>(child)?;
-                Some((child, local.under(&global)))
+                Some((
+                    child,
+                    local.for_render(world, child, fraction).under(&global),
+                ))
             }));
         }
     }
 }
 
 fn world_transform_now<L: LocalTransform>(world: &World, entity: Entity) -> Option<L::Global> {
+    world_transform_with::<L>(world, entity, |_, local| local)
+}
+
+fn world_transform_with<L: LocalTransform>(
+    world: &World,
+    entity: Entity,
+    local_pose: impl Fn(Entity, L) -> L,
+) -> Option<L::Global> {
     let local = *world.get_component::<L>(entity)?;
-    let mut path = vec![local];
-    path.extend(ancestors(world, entity).map_while(|a| world.get_component::<L>(a).copied()));
+    let mut path = vec![local_pose(entity, local)];
+    path.extend(
+        ancestors(world, entity)
+            .map_while(|ancestor| Some(local_pose(ancestor, *world.get_component::<L>(ancestor)?))),
+    );
     // From the root down, so that the products come in the same order as in `propagate`, and
     // the result has the same bits.
     let mut path = path.into_iter().rev();

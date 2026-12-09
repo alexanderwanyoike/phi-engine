@@ -2,7 +2,7 @@ use phi_core::{Transform2D, Transform3D, World};
 use serde::Serialize;
 
 use crate::components::{Mesh3D, PointLight, ScriptAttachment, Sprite2D};
-use crate::{EntityNode, SpotLight};
+use crate::{Body, CharacterBody, Collider2D, Collider3D, EntityNode, SpotLight};
 
 /// One entity of the RPC listing. Scene files use `EntityNode`.
 #[derive(Debug, Clone, Serialize)]
@@ -24,6 +24,14 @@ pub struct EntitySnapshot {
     pub point_light: Option<PointLight>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub spot_light: Option<SpotLight>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body: Option<Body>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub collider2d: Option<Collider2D>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub collider3d: Option<Collider3D>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub character_body: Option<CharacterBody>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub scripts: Vec<ScriptAttachment>,
 }
@@ -44,6 +52,10 @@ pub fn snapshot_entities(world: &World) -> Vec<EntitySnapshot> {
                 mesh3d: node.mesh3d,
                 point_light: node.point_light,
                 spot_light: node.spot_light,
+                body: node.body,
+                collider2d: node.collider2d,
+                collider3d: node.collider3d,
+                character_body: node.character_body,
                 scripts: node.scripts,
             }
         })

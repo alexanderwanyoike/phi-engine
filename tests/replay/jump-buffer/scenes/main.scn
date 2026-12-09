@@ -1,0 +1,30 @@
+{
+  "version": 4,
+  "camera2d": {
+    "position": [0, 28],
+    "half_height": 32,
+    "clear_color": { "r": 0.02, "g": 0.03, "b": 0.05, "a": 1 }
+  },
+  "entities": [
+    {
+      "name": "Player",
+      "transform2d": { "position": [0, 55], "rotation": 0, "scale": [3, 3], "z": 1 },
+      "sprite2d": {
+        "color": { "r": 0.2, "g": 0.8, "b": 1, "a": 1 },
+        "shape": "quad",
+        "emissive": 1,
+        "visible": true
+      },
+      "scripts": [{ "component": "Jumper", "props": {} }]
+    },
+    {
+      "transform2d": { "position": [0, -2], "rotation": 0, "scale": [64, 1], "z": 0 },
+      "sprite2d": {
+        "color": { "r": 0.2, "g": 0.3, "b": 0.4, "a": 1 },
+        "shape": "quad",
+        "emissive": 1,
+        "visible": true
+      }
+    }
+  ]
+}

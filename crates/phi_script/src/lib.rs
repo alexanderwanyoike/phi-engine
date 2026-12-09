@@ -16,26 +16,33 @@ mod command_error;
 mod commonjs_shim;
 #[cfg(target_arch = "wasm32")]
 mod page_scripts;
+mod physics_calls;
 mod protocol;
 #[cfg(not(target_arch = "wasm32"))]
 mod quickjs_host;
 mod quit_control;
 mod scene_change;
 mod script_phase;
+mod script_rotation;
 mod script_source;
 mod script_ui;
 mod session;
 #[cfg(test)]
 mod tests;
+mod transform_sync;
 #[cfg(not(target_arch = "wasm32"))]
 mod transpile;
 mod ui_command_error;
 #[cfg(not(target_arch = "wasm32"))]
 mod watched_scripts;
+mod wire_body_pose;
+mod wire_interpolated_pose;
+mod wire_physics_data;
+mod wire_physics_event;
+mod wire_prefab;
+mod wire_transforms;
 mod wire_ui_create;
 mod wire_viewport;
-
-use std::path::PathBuf;
 
 use phi_core::{App, Plugin, Stage, World};
 use thiserror::Error;
@@ -64,17 +71,13 @@ use crate::watched_scripts::WatchedScripts as ScriptLoader;
 
 #[derive(Debug, Error)]
 pub enum ScriptError {
-    #[error("I/O error reading script {path}: {source}")]
-    Io {
-        path: PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
-    #[error("TypeScript bundling failed: {0}")]
+    #[error("the scripts cannot load the scene: {0}")]
+    ScenePhysics(#[from] phi_scene::ScenePhysicsError),
+    #[error("script bundling failed: {0}")]
     Transpile(String),
     #[cfg(not(target_arch = "wasm32"))]
     #[error(
-        "Phi needs Bun {} or later to bundle TypeScript scripts, and `bun` is not on PATH. Install Bun with the command for your system, then open a new terminal.\n  Linux and macOS: curl -fsSL https://bun.com/install | bash\n  Windows: powershell -c \"irm bun.sh/install.ps1|iex\"",
+        "Phi needs Bun {} or later to bundle the scripts, and `bun` is not on PATH. Install Bun with the command for your system, then open a new terminal.\n  Linux and macOS: curl -fsSL https://bun.com/install | bash\n  Windows: powershell -c \"irm bun.sh/install.ps1|iex\"",
         bun::MIN_BUN_VERSION
     )]
     BunMissing,
@@ -92,6 +95,8 @@ pub enum ScriptError {
     BunStart(#[source] std::io::Error),
     #[error("JavaScript runtime error: {0}")]
     Runtime(String),
+    #[error("the scripts cannot change the scene: {0}")]
+    PrefabPlacement(#[from] phi_scene::PrefabPlacementError),
     #[error("{}", protocol::mismatch_message(*found))]
     ProtocolMismatch { found: Option<u32> },
 }
@@ -250,6 +255,20 @@ impl Plugin for ScriptPlugin {
                 return;
             };
             rt.step_phase(world, ScriptPhase::FixedUpdate);
+            world.insert_resource(rt);
+        });
+
+        app.add_system(Stage::FixedPostUpdate, |world| {
+            if !world
+                .get_resource::<phi_scene::PhysicsEvents>()
+                .is_some_and(|events| !events.0.is_empty())
+            {
+                return;
+            }
+            let Some(mut rt) = world.remove_resource::<ScriptRuntime>() else {
+                return;
+            };
+            rt.step_phase(world, ScriptPhase::Physics);
             world.insert_resource(rt);
         });
 

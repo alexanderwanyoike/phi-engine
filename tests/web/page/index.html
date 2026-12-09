@@ -21,9 +21,17 @@
   <body>
     <canvas id="game"></canvas>
     <script src="build/game/shim.js"></script>
-    <script src="build/game/scripts.js"></script>
     <script type="module">
       const params = new URLSearchParams(window.location.search);
+      const gameFolder = params.has('jump-buffer') ? 'jump-buffer' : 'build';
+      const scripts = document.createElement('script');
+      scripts.src = `${gameFolder}/game/scripts.js`;
+      await new Promise((resolve, reject) => {
+        scripts.onload = resolve;
+        scripts.onerror = reject;
+        document.head.append(scripts);
+      });
+
       const folder = params.has('hooks') ? 'hooks' : 'build';
       const backend = params.has('basic') ? '/basic' : '';
       const engine = await import(`./${folder}${backend}/phi_web.js`);
@@ -37,29 +45,41 @@
       };
 
       const canvas = document.getElementById('game');
-      const scenePaths = ['scenes/title.scn', 'scenes/main.scn'];
-      const lampwarden = async () => ({
-        manifest: await text('build/game/phi.toml'),
+      const files = async (folder, scenePaths) => ({
+        manifest: await text(`${folder}/game/phi.toml`),
+        prefabs: {},
         scenes: Object.fromEntries(
           await Promise.all(
-            scenePaths.map(async (path) => [path, await text(`build/game/${path}`)]),
+            scenePaths.map(async (path) => [path, await text(`${folder}/game/${path}`)]),
           ),
         ),
       });
+      const lampwarden = () => files('build', ['scenes/title.scn', 'scenes/main.scn']);
+      const jumpBuffer = () => files('jump-buffer', ['scenes/main.scn']);
 
-      const steppedLampwarden = async () => {
+      const steppedGame = async (files) => {
         if (!engine.startStepped) {
           throw new Error('the page has no engine with the test hooks');
         }
-        return engine.startStepped(canvas, await lampwarden(), {
+        return engine.startStepped(canvas, files, {
           onError: (error) => {
             throw error;
           },
         });
       };
+      const steppedLampwarden = async () => steppedGame(await lampwarden());
+      const steppedJumpBuffer = async () => steppedGame(await jumpBuffer());
 
       await engine.default();
-      window.phi = { start: engine.start, steppedLampwarden, canvas, lampwarden };
+      window.phi = {
+        start: engine.start,
+        steppedGame,
+        startStepped: engine.startStepped,
+        steppedLampwarden,
+        steppedJumpBuffer,
+        canvas,
+        lampwarden,
+      };
     </script>
   </body>
 </html>

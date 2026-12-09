@@ -177,6 +177,21 @@ pub struct DirectionalLight {
     pub direction: Vec3,
     pub color: Color,
     pub intensity: f32,
+    #[serde(default)]
+    pub shadows: bool,
+    #[serde(default = "sun_depth_bias")]
+    pub shadow_depth_bias: f32,
+    #[serde(default = "sun_normal_bias")]
+    pub shadow_normal_bias: f32,
+}
+
+// Default directional shadow biases from Bevy 0.18.1 (MIT or Apache-2.0).
+const fn sun_depth_bias() -> f32 {
+    0.02
+}
+
+const fn sun_normal_bias() -> f32 {
+    1.8
 }
 
 impl Default for DirectionalLight {
@@ -185,6 +200,9 @@ impl Default for DirectionalLight {
             direction: Vec3::new(-0.55, -0.80, -0.45),
             color: Color::rgb(1.0, 0.92, 0.82),
             intensity: 2.8,
+            shadows: false,
+            shadow_depth_bias: sun_depth_bias(),
+            shadow_normal_bias: sun_normal_bias(),
         }
     }
 }
@@ -195,6 +213,12 @@ pub struct PointLight {
     pub color: Color,
     pub intensity: f32,
     pub radius: f32,
+    #[serde(default)]
+    pub shadows: bool,
+    #[serde(default = "point_depth_bias")]
+    pub shadow_depth_bias: f32,
+    #[serde(default = "point_normal_bias")]
+    pub shadow_normal_bias: f32,
 }
 
 impl PointLight {
@@ -203,13 +227,27 @@ impl PointLight {
             color,
             intensity,
             radius: radius.max(0.5),
+            shadows: false,
+            shadow_depth_bias: point_depth_bias(),
+            shadow_normal_bias: point_normal_bias(),
         }
     }
 }
 
+// Bevy 0.18.1 point light defaults (MIT or Apache-2.0).
+const fn point_depth_bias() -> f32 {
+    0.08
+}
+
+const fn point_normal_bias() -> f32 {
+    0.6
+}
+
 /// Live-tunable HDR bloom and UE4-inspired color grading settings shared by 2D and 3D passes.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct PostProcessSettings {
+    pub tonemap: crate::Tonemap,
     pub bloom_enabled: bool,
     pub bloom_threshold: f32,
     pub bloom_intensity: f32,
@@ -218,11 +256,14 @@ pub struct PostProcessSettings {
     pub saturation: f32,
     pub vibrance: f32,
     pub contrast: f32,
+    #[serde(deserialize_with = "deserialize_vignette")]
+    pub vignette: f32,
 }
 
 impl Default for PostProcessSettings {
     fn default() -> Self {
         Self {
+            tonemap: crate::Tonemap::default(),
             bloom_enabled: true,
             bloom_threshold: 0.85,
             bloom_intensity: 0.55,
@@ -231,8 +272,14 @@ impl Default for PostProcessSettings {
             saturation: 1.28,
             vibrance: 0.22,
             contrast: 1.06,
+            vignette: 0.14,
         }
     }
+}
+
+fn deserialize_vignette<'de, D: serde::Deserializer<'de>>(input: D) -> Result<f32, D::Error> {
+    let value = f64::deserialize(input)?;
+    crate::command::validate_vignette(value).map_err(serde::de::Error::custom)
 }
 
 /// Declarative script component attachment stored on an entity (analogous to a Unity

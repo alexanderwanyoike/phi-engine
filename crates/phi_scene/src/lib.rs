@@ -1,20 +1,38 @@
 //! Text-first 2D & 3D scene schema, lighting/post-processing components, and unified command bus.
 
+mod collider_command;
 mod command;
 mod components;
+mod debug_line_source;
+mod debug_lines;
 mod entity_node;
 mod environment;
 mod environment_patch;
 mod hierarchy;
+mod physics;
+mod prefab_component_override;
+mod prefab_document;
+mod prefab_instance;
+mod prefab_instance_node;
+mod prefab_library;
+mod prefab_placement;
 mod project_path;
 mod scene_document;
 mod scene_file;
+mod scene_json;
 mod scene_library;
 mod scene_load_error;
+mod scene_node;
+mod scene_nodes;
+mod scene_revision;
 mod scene_upgrade;
+mod shadow_markers;
 mod snapshot;
 mod spot_light;
 mod spot_light_command;
+mod tonemap;
+mod transform_2d_override;
+mod transform_3d_override;
 mod world_transform;
 
 pub use command::{
@@ -25,26 +43,55 @@ pub use components::{
     Camera2D, Camera3D, DirectionalLight, Material3D, Mesh3D, MeshShape3D, PointLight,
     PostProcessSettings, ScriptAttachment, ScriptComponents, Shape2D, Sprite2D,
 };
+pub use debug_line_source::DebugLineSource;
+pub use debug_lines::{DebugLine3D, DebugLines};
 pub use entity_node::EntityNode;
 pub use environment::Environment;
 pub use environment_patch::EnvironmentPatch;
 pub use hierarchy::{
     ancestors, descendants, despawn_tree, set_parent, ChildOf, Children, HierarchyError,
-    KeepTransform,
+    KeepTransform, TransformKind,
 };
+pub use physics::validate_collider_shape_3d;
+pub use physics::{
+    has_interpolated_body_3d, has_root_body_3d, Body, BodyImpulse3D, BodyImpulses3D, BodyKind,
+    BodyPose3D, BodyPoses3D, CharacterBody, CharacterSettingsError, Collider2D, Collider3D,
+    ColliderShape2D, ColliderShape3D, CollisionLayerNames, CollisionLayerNamesError,
+    InterpolatedPose2D, InterpolatedPose3D, PhysicsEvent, PhysicsEventKind, PhysicsEvents,
+    PhysicsFields, PhysicsInterpolationEnabled, PhysicsTeleport3D, ScenePhysicsError,
+};
+pub use prefab_component_override::RootPropertyError;
+pub use prefab_document::{PrefabDocument, PrefabNode};
+pub use prefab_instance::PrefabInstance;
+pub use prefab_instance_node::PrefabInstanceNode;
+pub use prefab_library::{PrefabLibrary, PrefabLibraryError};
+pub use prefab_placement::{spawn_prefab, PrefabPlacementError};
 pub use project_path::{ProjectPath, ProjectPathError};
-pub use scene_document::{export_scene, load_scene_into_world, SceneDocument};
+pub use scene_document::{
+    export_scene, load_scene_into_world, PreparedScene, SceneDocument, SceneLoaded,
+    ScenePrepareError,
+};
 pub use scene_file::{check_scene_file, SceneFileError};
+pub use scene_json::{parse_scene_json, SceneJsonError};
 pub use scene_library::{SceneLibrary, SceneLibraryError};
 pub use scene_load_error::SceneLoadError;
+pub use scene_node::SceneNode;
+pub use scene_revision::SceneRevision;
+pub use shadow_markers::{NotShadowCaster, NotShadowReceiver, ShadowMarkerPatch};
 pub use snapshot::{snapshot_entities, EntitySnapshot};
 pub use world_transform::{
-    propagate_transforms, world_transform_2d, world_transform_3d, GlobalTransform2D,
-    GlobalTransform3D,
+    has_zero_scale_in_2d_chain, invertible_parent_transform_3d, propagate_transforms,
+    render_local_transform_3d, render_world_transform_2d, render_world_transform_3d,
+    set_world_position_2d, set_world_position_3d, world_transform_2d, world_transform_3d,
+    GlobalTransform2D, GlobalTransform3D, SingularParentTransform3D, WorldPosition,
 };
 
 pub use spot_light::SpotLight;
 pub use spot_light_command::{SetSpotLightArgs, SpawnSpotLightArgs};
+pub use transform_2d_override::Transform2DOverride;
+pub use transform_3d_override::Transform3DOverride;
+
+pub use tonemap::Tonemap;
 
 use phi_core::{App, Plugin, Stage};
 
@@ -65,6 +112,7 @@ impl Plugin for ScenePlugin {
         app.insert_resource(Environment::default());
         app.insert_resource(PostProcessSettings::default());
         app.insert_resource(CommandQueue::default());
+        app.world.resource_or_default::<CollisionLayerNames>();
         app.add_system(Stage::PreUpdate, |world| {
             let commands = {
                 let Some(q) = world.get_resource_mut::<CommandQueue>() else {
@@ -73,7 +121,9 @@ impl Plugin for ScenePlugin {
                 std::mem::take(&mut q.pending)
             };
             for cmd in commands {
-                let _ = apply_scene_command(world, cmd);
+                if let Err(error) = apply_scene_command(world, cmd) {
+                    world.send_event(error);
+                }
             }
         });
         app.add_system(Stage::PostUpdate, propagate_transforms);

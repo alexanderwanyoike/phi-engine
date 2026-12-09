@@ -5,10 +5,14 @@ use phi_engine::script::ScriptError;
 use phi_engine::ProjectError;
 use thiserror::Error;
 
+use crate::names_file_error::NamesFileError;
+
 #[derive(Debug, Error)]
 pub enum WebBuildError {
     #[error("{0}")]
     Project(#[from] ProjectError),
+    #[error(transparent)]
+    NamesFile(#[from] NamesFileError),
     #[error("{0}")]
     Script(#[from] ScriptError),
     #[error("remove max_gzip_kb from the [web] table of phi.toml. Web builds have no size limit")]

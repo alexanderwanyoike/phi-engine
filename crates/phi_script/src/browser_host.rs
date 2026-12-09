@@ -1,7 +1,8 @@
 use js_sys::{Function, Reflect};
-use wasm_bindgen::{JsCast, JsValue};
+use wasm_bindgen::{closure::Closure, JsCast, JsValue};
 
 use crate::bridge::{RuntimeCommand, StepPayload};
+use crate::physics_calls::{PhysicsCallSlot, PHYSICS_GLOBAL};
 use crate::protocol::{check_version, decode_commands, encode_step, PROTOCOL_GLOBAL, STEP_GLOBAL};
 use crate::ScriptError;
 
@@ -10,6 +11,8 @@ use crate::ScriptError;
 /// from text.
 pub struct BrowserHost {
     step: Function,
+    physics: PhysicsCallSlot,
+    _physics_function: Closure<dyn Fn(String) -> String>,
 }
 
 impl BrowserHost {
@@ -23,7 +26,30 @@ impl BrowserHost {
         })?;
         let version = global(PROTOCOL_GLOBAL)?.as_f64();
         check_version(version.and_then(protocol_number))?;
-        Ok(Self { step })
+        let physics = PhysicsCallSlot::default();
+        let calls = physics.clone();
+        let function =
+            Closure::<dyn Fn(String) -> String>::new(move |input: String| calls.call(&input));
+        let installed = Reflect::set(
+            &js_sys::global(),
+            &JsValue::from_str(PHYSICS_GLOBAL),
+            function.as_ref(),
+        )
+        .map_err(|error| ScriptError::Runtime(exception_message(&error)))?;
+        if !installed {
+            return Err(ScriptError::Runtime(format!(
+                "could not install {PHYSICS_GLOBAL}"
+            )));
+        }
+        Ok(Self {
+            step,
+            physics,
+            _physics_function: function,
+        })
+    }
+
+    pub(crate) fn physics(&self) -> &PhysicsCallSlot {
+        &self.physics
     }
 
     pub fn step(&self, payload: &StepPayload<'_>) -> Result<Vec<RuntimeCommand>, ScriptError> {

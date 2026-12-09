@@ -4,16 +4,71 @@ use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use phi_core::{App, Color, Entity, Tag, Transform2D, Transform3D, Vec2};
+use phi_core::{App, Color, Entity, Name, Tag, Transform2D, Transform3D, Vec2};
 use phi_input::InputPlugin;
 use phi_scene::{
-    set_parent, KeepTransform, Material3D, Mesh3D, MeshShape3D, PointLight, ScenePlugin,
-    ScriptAttachment, ScriptComponents, SpotLight, Sprite2D,
+    set_parent, Body, BodyKind, CharacterBody, Collider2D, Collider3D, ColliderShape2D,
+    ColliderShape3D, KeepTransform, Material3D, Mesh3D, MeshShape3D, NotShadowCaster,
+    NotShadowReceiver, PointLight, ScenePlugin, ScriptAttachment, ScriptComponents, SpotLight,
+    Sprite2D,
 };
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
 fn start() -> (App, Entity) {
     start_with("item_counter", "ItemCounter")
+}
+
+#[test]
+fn scripts_add_and_remove_shadow_markers() {
+    let (mut app, entity) = start_with("shadow_markers", "ShadowMarkerExample");
+    app.step_frames(1, 1.0 / 60.0);
+    expect_no_error(&app);
+    assert!(app
+        .world
+        .get_component::<NotShadowReceiver>(entity)
+        .is_some());
+    let casters = app.world.query::<NotShadowCaster>();
+    assert_eq!(casters.len(), 1);
+    assert_ne!(casters[0].0, entity);
+
+    app.step_frames(1, 1.0 / 60.0);
+    expect_no_error(&app);
+    assert!(app
+        .world
+        .get_component::<NotShadowReceiver>(entity)
+        .is_none());
+    assert_eq!(app.world.query::<NotShadowCaster>().len(), 1);
+}
+
+#[test]
+fn scripts_read_and_change_point_light_shadow_settings() {
+    let (mut app, entity) = start_with("point_light_shadows", "PointShadowExample");
+    app.world.insert_component(entity, Transform3D::default());
+    app.world.insert_component(
+        entity,
+        PointLight {
+            shadows: true,
+            ..PointLight::new(Color::WHITE, 12.0, 8.0)
+        },
+    );
+    app.step_frames(1, 1.0 / 60.0);
+    expect_no_error(&app);
+    let lights = app.world.query::<PointLight>();
+    assert_eq!(lights.len(), 2);
+    let current = app.world.get_component::<PointLight>(entity).unwrap();
+    assert_eq!(current.shadow_depth_bias, 0.25);
+    assert_eq!(current.shadow_normal_bias, 0.5);
+    let spawned = lights.iter().find(|(id, _)| *id != entity).unwrap().1;
+    assert!(spawned.shadows);
+    assert_eq!(spawned.shadow_depth_bias, 0.08);
+    app.step_frames(1, 1.0 / 60.0);
+    assert!(
+        !app.world
+            .get_component::<PointLight>(entity)
+            .unwrap()
+            .shadows
+    );
+    expect_no_error(&app);
 }
 
 /// Starts the scripts in a fixture folder, with the component on one entity.
@@ -90,6 +145,21 @@ fn set_x(app: &mut App, entity: Entity, x: f32) {
 }
 
 #[test]
+fn a_script_destroys_its_entity_once() {
+    let (mut app, counter) = start_with("self_destroyer", "DestroyCounter");
+    let destroyed = app.world.spawn();
+    app.world
+        .insert_component(destroyed, Transform2D::default());
+    app.world
+        .insert_component(destroyed, script("SelfDestroyer"));
+    app.step_frames(3, 1.0 / 60.0);
+    expect_no_error(&app);
+
+    assert!(!app.world.is_alive(destroyed));
+    assert_eq!(position(&app, counter).x, 1.0);
+}
+
+#[test]
 fn scripts_keep_a_change_from_another_tool() {
     let (mut app, _) = start();
     let item = add_item(&mut app);
@@ -122,6 +192,32 @@ fn scripts_find_added_and_removed_entities() {
 }
 
 #[test]
+fn both_typed_getters_give_live_engine_data_or_null() {
+    let (mut app, _) = start_with("engine_data", "EngineDataProbe");
+    run(&mut app);
+    let (entity, _) = app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .find(|(_, name)| name.0 == "engine data")
+        .unwrap();
+
+    assert!(!app.world.get_component::<Sprite2D>(entity).unwrap().visible);
+    assert!(!app.world.get_component::<Mesh3D>(entity).unwrap().visible);
+    assert_eq!(
+        app.world
+            .get_component::<PointLight>(entity)
+            .unwrap()
+            .intensity,
+        2.0
+    );
+    assert_eq!(
+        app.world.get_component::<SpotLight>(entity).unwrap().range,
+        6.0
+    );
+}
+
+#[test]
 fn a_script_that_destroys_an_entity_removes_its_tree() {
     let (mut app, _) = start_with("tree_remover", "TreeRemover");
     let doomed = add_item(&mut app);
@@ -143,6 +239,15 @@ fn a_script_that_destroys_an_entity_removes_its_tree() {
     assert!(!app.world.is_alive(child) && !app.world.is_alive(grandchild));
 }
 
+fn named_entity(app: &App, name: &str) -> Entity {
+    app.world
+        .query::<Name>()
+        .into_iter()
+        .find(|(_, candidate)| candidate.0 == name)
+        .unwrap()
+        .0
+}
+
 /// Reads all the fields that scripts can change, in the order that `EntityChanger` changes them.
 fn fields(app: &App, entity: Entity) -> Vec<f32> {
     let world = &app.world;
@@ -152,14 +257,13 @@ fn fields(app: &App, entity: Entity) -> Vec<f32> {
     let m = world.get_component::<Mesh3D>(entity).unwrap();
     let light = world.get_component::<PointLight>(entity).unwrap();
     let spot = world.get_component::<SpotLight>(entity).unwrap();
-    let (rot_x, rot_y, rot_z) = t3.rotation.to_euler(glam::EulerRot::XYZ);
 
     let mut values = vec![t2.position.x, t2.position.y, t2.rotation];
     values.extend([t2.scale.x, t2.scale.y, t2.z]);
     values.extend(s.color.to_array());
     values.push(s.emissive);
     values.extend(t3.position.to_array());
-    values.extend([rot_x, rot_y, rot_z]);
+    values.extend(t3.rotation.to_array());
     values.extend(t3.scale.to_array());
     values.extend(m.material.albedo.to_array());
     values.extend([m.material.metallic, m.material.roughness]);
@@ -179,6 +283,70 @@ fn fields(app: &App, entity: Entity) -> Vec<f32> {
     values.push(m.shape as u8 as f32);
     values.push(f32::from(m.visible));
     values.push(f32::from(spot.shadows));
+    let body_entity = named_entity(app, "Body");
+    let character2d = named_entity(app, "Character2D");
+    let character3d = named_entity(app, "Character3D");
+    let body = world.get_component::<Body>(body_entity).unwrap();
+    let collider3d = world.get_component::<Collider3D>(body_entity).unwrap();
+    let collider2d = world.get_component::<Collider2D>(character2d).unwrap();
+    values.extend([
+        f32::from(body.kind == BodyKind::Kinematic),
+        body.linear_damping,
+        body.angular_damping,
+        body.gravity_scale,
+        f32::from(body.ccd),
+        f32::from(body.lock_rotation),
+    ]);
+    values.extend(collider3d.offset.to_array());
+    values.extend([
+        collider3d.friction,
+        collider3d.restitution,
+        collider3d.density,
+    ]);
+    values.extend([
+        f32::from(collider3d.sensor),
+        f32::from(collider3d.contact_events),
+    ]);
+    let (sphere, radius) = match collider3d.shape {
+        ColliderShape3D::Sphere { radius } => (1.0, radius),
+        _ => (0.0, 0.0),
+    };
+    values.extend([
+        sphere,
+        radius,
+        collider3d.layers.len() as f32,
+        f32::from(collider3d.mask.is_some()),
+    ]);
+    values.extend(collider2d.offset.to_array());
+    values.extend([
+        collider2d.friction,
+        collider2d.restitution,
+        collider2d.density,
+    ]);
+    values.extend([
+        f32::from(collider2d.sensor),
+        f32::from(collider2d.contact_events),
+    ]);
+    let (polygon, point_x) = match &collider2d.shape {
+        ColliderShape2D::Polygon { points } => (1.0, points[1].x),
+        _ => (0.0, 0.0),
+    };
+    values.extend([
+        polygon,
+        point_x,
+        collider2d.layers.len() as f32,
+        f32::from(collider2d.mask.is_some()),
+    ]);
+    for character in [character2d, character3d] {
+        let data = world.get_component::<CharacterBody>(character).unwrap();
+        values.extend([
+            data.floor_max_angle,
+            data.floor_snap_length,
+            data.safe_margin,
+            data.max_step_height,
+            data.min_step_width,
+        ]);
+    }
     values
 }
 
@@ -202,9 +370,58 @@ fn scripts_send_a_change_to_each_field() {
             inner_angle: 0.25,
             outer_angle: 0.5,
             shadows: true,
+            shadow_depth_bias: 0.02,
+            shadow_normal_bias: 1.8,
         },
     );
+    let body = world.spawn();
+    world.insert_component(body, Name("Body".to_owned()));
+    world.insert_component(body, Transform3D::default());
+    world.insert_component(body, Body::default());
+    world.insert_component(body, Collider3D::default());
+    let character2d = world.spawn();
+    world.insert_component(character2d, Name("Character2D".to_owned()));
+    world.insert_component(character2d, Transform2D::default());
+    world.insert_component(character2d, Collider2D::default());
+    world.insert_component(character2d, CharacterBody::default());
+    let character3d = world.spawn();
+    world.insert_component(character3d, Name("Character3D".to_owned()));
+    world.insert_component(character3d, Transform3D::default());
+    world.insert_component(character3d, Collider3D::default());
+    world.insert_component(character3d, CharacterBody::default());
     app.step_frames(1, 1.0 / 60.0);
+    expect_no_error(&app);
+
+    let spawned3d = named_entity(&app, "Spawned3D");
+    let spawned2d = named_entity(&app, "Spawned2D");
+    assert_eq!(
+        app.world
+            .get_component::<Body>(spawned3d)
+            .unwrap()
+            .gravity_scale,
+        2.0
+    );
+    assert_eq!(
+        app.world
+            .get_component::<Collider3D>(spawned3d)
+            .unwrap()
+            .shape,
+        ColliderShape3D::Sphere { radius: 2.0 }
+    );
+    assert_eq!(
+        app.world
+            .get_component::<Collider2D>(spawned2d)
+            .unwrap()
+            .shape,
+        ColliderShape2D::Circle { radius: 2.0 }
+    );
+    assert_eq!(
+        app.world
+            .get_component::<CharacterBody>(spawned2d)
+            .unwrap()
+            .floor_snap_length,
+        0.25
+    );
 
     // Only one field changes in each frame. Thus, a change to a different field cannot send it.
     let mut before = fields(&app, entity);
@@ -408,6 +625,31 @@ fn a_script_error_gives_the_message_that_the_script_threw() {
 }
 
 #[test]
+fn a_script_can_set_the_scene_tonemap() {
+    use phi_scene::{PostProcessSettings, Tonemap};
+
+    let (mut app, _) = start_with("tonemap", "TonePicker");
+    run(&mut app);
+    assert_eq!(
+        app.world
+            .get_resource::<PostProcessSettings>()
+            .unwrap()
+            .tonemap,
+        Tonemap::TonyMcMapface
+    );
+}
+
+#[test]
+fn post_process_set_refuses_an_unknown_tonemap_at_the_call() {
+    use phi_scene::{PostProcessSettings, Tonemap};
+
+    let (mut app, _) = start_with("tonemap", "InvalidTonePicker");
+    run(&mut app);
+    let settings = app.world.get_resource::<PostProcessSettings>().unwrap();
+    assert_eq!(settings.tonemap, Tonemap::PbrNeutral);
+}
+
+#[test]
 fn scripts_create_and_change_spot_lights() {
     use phi_core::Name;
 
@@ -422,6 +664,8 @@ fn scripts_create_and_change_spot_lights() {
             inner_angle: 0.25,
             outer_angle: 0.5,
             shadows: true,
+            shadow_depth_bias: 0.25,
+            shadow_normal_bias: 0.5,
         },
     );
 
@@ -433,6 +677,9 @@ fn scripts_create_and_change_spot_lights() {
             .intensity,
         4.0
     );
+    let updated = app.world.get_component::<SpotLight>(entity).unwrap();
+    assert_eq!(updated.shadow_depth_bias, 0.125);
+    assert_eq!(updated.shadow_normal_bias, 0.75);
     let spawned = app
         .world
         .query::<SpotLight>()
@@ -445,6 +692,8 @@ fn scripts_create_and_change_spot_lights() {
         .expect("the script created a spot light");
     assert_eq!(spawned.1.range, 8.0);
     assert!(!spawned.1.shadows);
+    assert_eq!(spawned.1.shadow_depth_bias, 0.5);
+    assert_eq!(spawned.1.shadow_normal_bias, 0.25);
 }
 
 #[test]
@@ -459,6 +708,8 @@ fn scripts_refuse_invalid_spot_cone_angles() {
             inner_angle: 0.25,
             outer_angle: 0.5,
             shadows: false,
+            shadow_depth_bias: 0.02,
+            shadow_normal_bias: 1.8,
         },
     );
     run(&mut app);
@@ -484,6 +735,8 @@ fn check_script_spot_angles(inner: f32, outer: f32, expected: f64) {
             inner_angle: inner,
             outer_angle: outer,
             shadows: false,
+            shadow_depth_bias: 0.02,
+            shadow_normal_bias: 1.8,
         },
     );
     run(&mut app);
@@ -507,4 +760,78 @@ fn scripts_receive_the_maximum_spot_angle_from_rust() {
 #[test]
 fn scripts_receive_normalized_native_spot_angles() {
     check_script_spot_angles(f32::NAN, f32::INFINITY, 0.0);
+}
+
+#[test]
+fn a_script_disables_the_vignette() {
+    let (mut app, _) = start_with("vignette", "VignettePicker");
+    run(&mut app);
+    let post_process = app
+        .world
+        .get_resource::<phi_scene::PostProcessSettings>()
+        .unwrap();
+    assert_eq!(post_process.vignette, 0.0);
+}
+
+#[test]
+fn post_process_set_refuses_a_wrong_vignette_at_the_call() {
+    let (mut app, _) = start_with("vignette", "InvalidVignettePicker");
+    run(&mut app);
+    let settings = app
+        .world
+        .get_resource::<phi_scene::PostProcessSettings>()
+        .unwrap();
+    assert_eq!(settings.vignette, 0.6);
+}
+
+#[test]
+fn scripts_read_the_tree_and_forget_a_branch_removed_by_rust() {
+    use phi_core::Name;
+    use phi_scene::despawn_tree;
+
+    let (mut app, reader) = start_with("entity_tree", "TreeReader");
+    app.world
+        .insert_component(reader, Name("reader".to_owned()));
+    let [second, leaf, first] = [app.world.spawn(), app.world.spawn(), app.world.spawn()];
+    for (entity, name) in [(second, "second"), (leaf, "leaf"), (first, "first")] {
+        app.world.insert_component(entity, Name(name.to_owned()));
+    }
+    app.world.insert_component(first, script("RemoveLeaf"));
+    app.world.insert_component(leaf, script("CountLeafRemoval"));
+    set_parent(&mut app.world, first, Some(reader), KeepTransform::Local).unwrap();
+    set_parent(&mut app.world, leaf, Some(first), KeepTransform::Local).unwrap();
+    set_parent(&mut app.world, second, Some(reader), KeepTransform::Local).unwrap();
+
+    run(&mut app);
+    assert_eq!(position(&app, reader).x, 1.0);
+
+    assert!(despawn_tree(&mut app.world, first));
+    run(&mut app);
+    assert_eq!(position(&app, reader).y, 1.0);
+    let transform = app.world.get_component::<Transform2D>(reader).unwrap();
+    assert_eq!(transform.rotation, 1.0, "the leaf gets one onDestroy");
+}
+
+#[test]
+fn scripts_read_the_new_sibling_order_after_a_failed_step() {
+    use phi_core::Name;
+
+    let (mut app, root) = start_with("entity_tree", "RetryOrderReader");
+    let first = app.world.spawn();
+    let second = app.world.spawn();
+    for (child, name) in [(first, "first"), (second, "second")] {
+        app.world.insert_component(child, Name(name.to_owned()));
+        set_parent(&mut app.world, child, Some(root), KeepTransform::Local).unwrap();
+    }
+
+    app.tick(0.0);
+    assert!(
+        last_error(&app).is_some_and(|error| error.contains("The first step fails")),
+        "the first update must fail after it links the tree"
+    );
+
+    set_parent(&mut app.world, first, Some(root), KeepTransform::Local).unwrap();
+    app.tick(0.0);
+
+    assert_eq!(position(&app, root).x, 1.0);
 }

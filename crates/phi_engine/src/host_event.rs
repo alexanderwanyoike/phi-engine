@@ -12,6 +12,8 @@ pub(crate) enum HostEvent {
     /// An RPC request waits for its answer.
     #[cfg(feature = "live_tools")]
     RpcRequest,
+    #[cfg(target_arch = "wasm32")]
+    PointerLock(crate::pointer_lock_change::PointerLockChange),
     /// The page stops the game.
     #[cfg(target_arch = "wasm32")]
     Stop,

@@ -29,6 +29,7 @@ wgpu = { workspace = true, features = ["default", "counters"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 phi_render_cpu.workspace = true
+serde_json.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wgpu = { workspace = true, features = ["counters"] }
