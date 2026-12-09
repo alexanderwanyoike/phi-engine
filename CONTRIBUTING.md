@@ -89,7 +89,7 @@ cargo test --workspace --locked
 
 `yarn typecheck` also checks the type tests of the SDK in `tests/sdk-types/`. A line that the SDK types must refuse has a `// @ts-expect-error` comment with the reason. If the types accept that line, `tsc` gives an error, so the test fails. The package does not include these tests.
 
-If the change affects the web build, also run the browser tests. They need the tools above, Bun, and Chromium for Playwright:
+Also run the browser tests before you push. They need the tools above, Bun, and Chromium for Playwright:
 
 ```bash
 yarn playwright install chromium
@@ -113,5 +113,7 @@ cargo bench --locked -p phi_engine --bench hud_frame_time
 ```
 
 Also complete the checks in [AGENTS.md](AGENTS.md) that apply to the change. Use the feature as a user would. For a visual change, put screenshots of the result in the **Tested** section of the PR. Use image URLs that all reviewers can open.
+
+For code PRs into `dev`, CI runs Rust, TypeScript, Linux render, WebAssembly compile and workflow checks. TypeScript checks include the templates and site. For a release PR into `main`, CI adds the Windows and macOS render tests. It also runs each template headless, checks new projects, builds and tests the web game, and measures HUD frame time. CI checks the release build and SDK publish dry run. Use the `full-ci` label on a PR into `dev` to run these additional checks. Its npm dry run uses a temporary SDK version, so the released version does not fail the check. Documentation-only PRs do not run the code jobs. The website workflow runs on relevant PRs into `main` and pushes to `main`.
 
 After you open the PR, get a review from a person or agent that did not write the change. Correct each problem, or explain why it is not part of the PR. Then get another review. A PR with only a few changed lines, one configuration change or a fix in one file needs only one review.
