@@ -8,14 +8,14 @@ import { checkShape3D } from '../physics/ColliderShapeValidation';
 import { physicsNumber, physicsVector3 } from '../physics/PhysicsValidation';
 import { writeShape3D } from './PhysicsWire';
 
+import { callPhysics } from './callPhysics';
+
 interface WireHit {
   entity: number;
   point: [number, number, number];
   normal: [number, number, number];
   distance: number;
 }
-
-import { callPhysics } from './callPhysics';
 
 type FindEntity = (id: number) => Entity | undefined;
 

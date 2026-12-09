@@ -37,7 +37,14 @@ import { Body } from '../physics/Body';
 import { InterpolationHistory, type WireInterpolatedPose3D } from './InterpolationHistory';
 import type { EngineOutputBus } from './EngineOutputBus';
 import type { PostProcessPatch } from '../render/PostProcessPatch';
-import { engineData, physicsRotation, physicsVelocity } from './internal';
+import {
+  engineData,
+  physicsRotation,
+  physicsVelocity,
+  queueEntityParent,
+  queueEntityWorldPosition,
+  setEntityParent,
+} from './internal';
 import type { SoundName } from '../audio/SoundName';
 import type { InputSnapshotWire } from './InputSnapshotWire';
 import type { CursorMode } from '../input/CursorMode';
@@ -55,7 +62,6 @@ import { interfaceBridge } from './interfaceBridge';
 import { runtimeSettings } from './RuntimeSettings';
 import type { ViewportWire } from './ViewportWire';
 import type { UiEventWire } from './UiEventWire';
-import { queueEntityParent, queueEntityWorldPosition, setEntityParent } from './internal';
 import { setLocalTransforms, setWorldTransforms } from './WireTransforms';
 import type { WireTransforms, WireTransformUpdate } from './WireTransforms';
 import { moveCharacter, type CharacterMovement } from './moveCharacter';
@@ -296,6 +302,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   private readonly appliedParentUpdates = new Set<number>();
 
   private readonly appliedLocalTransforms = new Set<number>();
+
   private pendingImpulses: {
     op: 'apply_impulse';
     id: number;
