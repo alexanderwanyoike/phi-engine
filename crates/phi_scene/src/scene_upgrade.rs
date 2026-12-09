@@ -206,6 +206,19 @@ mod tests {
     }
 
     #[test]
+    fn version_5_upgrades_without_changing_the_tonemap() {
+        let mut scene = serde_json::json!({
+            "version": 5,
+            "post_process": {"tonemap": "pbr_neutral", "saturation": 0.5}
+        });
+        let mut expected = scene.clone();
+        expected["version"] = serde_json::json!(SCENE_VERSION);
+        expected["post_process"]["vignette"] = serde_json::json!(0.14);
+        upgrade_scene(&mut scene).unwrap();
+        assert_eq!(scene, expected);
+    }
+
+    #[test]
     fn upgrading_the_scene_json_removes_only_the_old_grid_field() {
         for version in [1, 2] {
             for enabled in [true, false] {

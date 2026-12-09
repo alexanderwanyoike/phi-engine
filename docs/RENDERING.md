@@ -315,7 +315,7 @@ Version 8 adds prefab placements. A prefab of version 7 or later can contain phy
 }
 ```
 
-A placement can set `name`, `tag` and fields of either root transform. Use `props` to set properties of root script components or `Sprite2D`, `Mesh3D`, `PointLight` and `SpotLight`. Engine properties use the field names from the scene file. The loader reports a bad placement before it changes the active scene.
+A placement can set `name`, `tag` and fields of either root transform. Use `props` to set properties of root script components or `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight`, `Body`, `Collider2D`, `Collider3D` and `CharacterBody`. Engine properties use the field names from the scene file. The loader reports a bad placement before it changes the active scene.
 
 `load_scene_into_world` makes each root in file order, then its children depth-first. `scene.export` gives the expanded entity tree in `Children` order.
 

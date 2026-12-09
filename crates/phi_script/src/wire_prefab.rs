@@ -12,6 +12,7 @@ use crate::bridge::{
 };
 use crate::command_error::CommandError;
 use crate::transform_sync::TransformSync;
+use crate::wire_physics_data::WirePhysicsData;
 use crate::wire_transforms::{WireTransform2D, WireTransform3D};
 
 pub(crate) type WirePrefabs<'a> = BTreeMap<&'a str, Vec<WirePrefabNode<'a>>>;
@@ -33,6 +34,8 @@ pub(crate) struct WirePrefabNode<'a> {
     point_light: Option<WirePointLight>,
     #[serde(skip_serializing_if = "Option::is_none")]
     spot_light: Option<WireSpotLight>,
+    #[serde(flatten)]
+    physics: WirePhysicsData<'a>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     scripts: Vec<WireScriptAttachment<'a>>,
 }
@@ -53,6 +56,7 @@ impl<'a> From<PrefabNode<'a>> for WirePrefabNode<'a> {
                 .spot_light
                 .as_ref()
                 .map(|light| light.normalized().map_color(|color| color.to_array())),
+            physics: WirePhysicsData::from(entity),
             scripts: entity
                 .scripts
                 .iter()

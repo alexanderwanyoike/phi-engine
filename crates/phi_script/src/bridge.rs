@@ -7,11 +7,10 @@ use phi_core::{
 };
 use phi_input::{Cursor, CursorMode, InputSnapshot};
 use phi_scene::{
-    ancestors, apply_scene_command, descendants, despawn_tree, Body, Camera2D, Camera3D,
-    CharacterBody, Collider2D, Collider3D, EnvironmentPatch, Material3D, Mesh3D, MeshShape3D,
-    PhysicsFields, PointLight, PostProcessPatch, SceneCommand, SceneError, SceneLibrary,
-    ScriptComponents, ShadowMarkerPatch, Shape2D, SpotLight, Sprite, Sprite2D, SpriteAssetError,
-    Tonemap, WorldPosition,
+    ancestors, apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D,
+    EnvironmentPatch, Material3D, Mesh3D, MeshShape3D, PhysicsFields, PointLight, PostProcessPatch,
+    SceneCommand, SceneError, SceneLibrary, ScriptComponents, ShadowMarkerPatch, Shape2D,
+    SpotLight, Sprite, Sprite2D, SpriteAssetError, Tonemap, WorldPosition,
 };
 use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
 use serde::{Deserialize, Serialize};
@@ -27,6 +26,7 @@ use crate::transform_sync::TransformSync;
 use crate::ui_command_error::UiCommandError;
 use crate::wire_body_pose::WireBodyPose3D;
 use crate::wire_interpolated_pose::WireInterpolatedPose3D;
+use crate::wire_physics_data::WirePhysicsData;
 use crate::wire_physics_event::WirePhysicsEvent;
 use crate::wire_prefab::{SpawnPrefabCommand, WirePrefabs};
 use crate::wire_transforms::{TransformUpdate, WireTransform2D, WireTransform3D};
@@ -130,14 +130,8 @@ pub struct WireEntity<'a> {
     pub point_light: Option<WirePointLight>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub spot_light: Option<WireSpotLight>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub body: Option<&'a Body>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub collider2d: Option<&'a Collider2D>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub collider3d: Option<&'a Collider3D>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub character_body: Option<&'a CharacterBody>,
+    #[serde(flatten)]
+    pub(crate) physics: WirePhysicsData<'a>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub scripts: Vec<WireScriptAttachment<'a>>,
 }
@@ -385,10 +379,7 @@ pub fn serialize_world_entities<'a>(
             spot_light: world
                 .get_component::<SpotLight>(entity)
                 .map(|light| light.normalized().map_color(|color| color.to_array())),
-            body: world.get_component::<Body>(entity),
-            collider2d: world.get_component::<Collider2D>(entity),
-            collider3d: world.get_component::<Collider3D>(entity),
-            character_body: world.get_component::<CharacterBody>(entity),
+            physics: WirePhysicsData::from_world(world, entity),
             scripts,
         });
     }

@@ -71,10 +71,12 @@ fn a_physics_pose_does_not_echo_even_when_it_adds_an_implicit_transform() {
         mesh3d: None,
         point_light: None,
         spot_light: None,
-        body: Some(&body),
-        collider2d: None,
-        collider3d: Some(&collider),
-        character_body: None,
+        physics: crate::wire_physics_data::WirePhysicsData {
+            body: Some(&body),
+            collider2d: None,
+            collider3d: Some(&collider),
+            character_body: None,
+        },
         scripts: Vec::new(),
     };
     assert!(step(&host, 1, vec![entity], Vec::new()).is_empty());
@@ -137,10 +139,12 @@ fn a_visual_edit_keeps_the_initial_quaternion_bits() {
         }),
         point_light: None,
         spot_light: None,
-        body: Some(&body),
-        collider2d: None,
-        collider3d: None,
-        character_body: None,
+        physics: crate::wire_physics_data::WirePhysicsData {
+            body: Some(&body),
+            collider2d: None,
+            collider3d: None,
+            character_body: None,
+        },
         scripts: vec![WireScriptAttachment {
             component: "ColourOnStart",
             props: &props,

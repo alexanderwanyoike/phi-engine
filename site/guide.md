@@ -56,7 +56,7 @@ An axis gives a number from -1 to 1. An action is on or off. You choose the name
 
 The scene file is a JSON file with the `.scn` extension. It contains the camera, sun, colour settings and entities. An entity can have a transform, a mesh, a light and scripts. The `entities` and `children` lists accept entities and prefab placements.
 
-To reuse an entity tree in a desktop game, save it as a JSON `.pfb` file under `prefabs/`. Use its project path in the scene. Start the game with `phi run .` from the project directory. Use prefab version 5 or later for an entity with a body or collider. A placed prefab keeps its physics fields, including sensors. The placement can set properties of an existing root `Body`, `Collider2D`, `Collider3D` or `CharacterBody` through `props`.
+To reuse an entity tree in a desktop game, save it as a JSON `.pfb` file under `prefabs/`. Use its project path in the scene. Start the game with `phi run .` from the project directory. Use prefab version 7 or later for an entity with a body or collider. A placed prefab keeps its physics fields, including sensors. The placement can set properties of an existing root `Body`, `Collider2D`, `Collider3D` or `CharacterBody` through `props`.
 
 ```json
 { "prefab": "prefabs/jump-pad.pfb", "transform3d": { "position": [4, 0, 2] } }

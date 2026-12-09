@@ -64,6 +64,21 @@ fn a_package_with_another_protocol_version_stops_the_scripts() {
 }
 
 #[test]
+fn a_package_of_the_previous_protocol_stops_the_scripts() {
+    let app = run_fixture("previous_protocol");
+    let version = env!("CARGO_PKG_VERSION");
+    assert_eq!(
+        last_error(&app),
+        format!(
+            "The phi-engine package uses script protocol 7, but this phi ({version}) uses \
+             script protocol 29. Run `yarn add phi-engine@{version}` in the game folder, or \
+             update phi to the version of the package. Then start the game again."
+        )
+    );
+    expect_stopped(&app);
+}
+
+#[test]
 fn a_package_without_a_protocol_version_stops_the_scripts() {
     let app = run_fixture("no_protocol");
     let version = env!("CARGO_PKG_VERSION");
@@ -109,9 +124,7 @@ fn a_reload_with_another_protocol_version_stops_the_old_scripts() {
     let entry_file = folder.join("index.js");
     let fixture =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/other_protocol/index.js");
-    let other_protocol = fs::read_to_string(fixture)
-        .unwrap()
-        .replace("__phiProtocolVersion = 2499", "__phiProtocolVersion = 8");
+    let other_protocol = fs::read_to_string(fixture).unwrap();
     let this_protocol =
         other_protocol.replace("__phiProtocolVersion = 999", "__phiProtocolVersion = 29");
     fs::write(&entry_file, this_protocol).unwrap();
