@@ -218,6 +218,7 @@ test('vector blueprint and prefab transforms place entities in the browser', asy
   expect(state.positions.three).toEqual([3, 4, 5]);
   expect(state.positions2d?.two).toEqual([6, 7]);
   expect(state.positions.copy).toEqual([8, 9, 10]);
+  expect(state.positions.provided).toEqual([10, 11, 12]);
   expect(state.worldTransforms3d?.three).toEqual([2, 0, 0, 0, 2, 0, 0, 0, 2, 3, 4, 5]);
   expect(state.worldTransforms3d?.copy).toEqual([4, 0, 0, 0, 5, 0, 0, 0, 6, 8, 9, 10]);
 });

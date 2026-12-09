@@ -64,5 +64,11 @@ fn blueprints_place_their_meshes_sprites_and_colliders_in_rust_and_scripts() {
         .unwrap();
     assert_eq!(copy.position, Vec3::new(8.0, 9.0, 10.0));
     assert_eq!(copy.scale, Vec3::new(4.0, 5.0, 6.0));
-    assert_eq!(app.world.entity_count(), 4);
+    let provided = app
+        .world
+        .get_component::<Transform3D>(named("provided"))
+        .unwrap();
+    assert_eq!(provided.position, Vec3::new(10.0, 11.0, 12.0));
+    assert_eq!(provided.scale, Vec3::new(3.0, 4.0, 5.0));
+    assert_eq!(app.world.entity_count(), 5);
 }

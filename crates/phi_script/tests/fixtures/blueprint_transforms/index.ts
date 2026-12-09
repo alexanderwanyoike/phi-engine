@@ -1,5 +1,5 @@
 import { Vector2, Vector3 } from 'phi-engine/math';
-import { Component, registerComponents, type EntityBlueprint, type PrefabSpawnOptions } from 'phi-engine/scene';
+import { Component, registerComponents, Transform2D, Transform3D, type EntityBlueprint, type PrefabSpawnOptions } from 'phi-engine/scene';
 
 class PlaceEntities extends Component {
   override onStart(): void {
@@ -32,6 +32,24 @@ class PlaceEntities extends Component {
       prefab.transform3d.scaleX !== 4 || prefab.transform3d.scaleY !== 5 || prefab.transform3d.scaleZ !== 6) {
       throw new Error('The prefab ignored its position or scale.');
     }
+
+    const options3d = new class {
+      get position(): Vector3 { return new Vector3(10, 11, 12); }
+      get scale(): Vector3 { return new Vector3(3, 4, 5); }
+    }();
+    const options2d = new class {
+      get position(): Vector2 { return new Vector2(13, 14); }
+      get scale(): Vector2 { return new Vector2(6, 7); }
+    }();
+    const fromGetters = new Transform3D(options3d);
+    const fromInstance = new Transform3D(fromGetters);
+    const twoFromGetters = new Transform2D(options2d);
+    if (fromInstance.x !== 10 || fromInstance.y !== 11 || fromInstance.z !== 12 ||
+      fromInstance.scaleX !== 3 || fromInstance.scaleY !== 4 || fromInstance.scaleZ !== 5 ||
+      twoFromGetters.x !== 13 || twoFromGetters.y !== 14 || twoFromGetters.scaleX !== 6 || twoFromGetters.scaleY !== 7) {
+      throw new Error('The transform constructor ignored a declared accessor or existing transform.');
+    }
+    this.scene.spawn({ name: 'provided', transform3d: options3d });
 
     const mixed = { position: new Vector3(3, 4, 5), x: 9 };
     for (const call of [
