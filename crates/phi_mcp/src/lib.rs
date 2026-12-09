@@ -505,6 +505,96 @@ mod tests {
     use phi_input::InputPlugin;
     use phi_scene::ScenePlugin;
 
+    fn call_tool(mcp: &mut McpServer, app: &mut App, name: &str, arguments: Value) -> Value {
+        mcp.handle_message(
+            app,
+            json!({
+                "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                "params": {"name": name, "arguments": arguments}
+            }),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn an_unknown_step_argument_does_not_advance_the_game() {
+        let mut app = App::new();
+        let mut mcp = McpServer::new(64, 64, ProjectFolder::new(std::env::temp_dir()));
+        let response = call_tool(
+            &mut mcp,
+            &mut app,
+            "playtest_step_frames",
+            json!({"frames": 20}),
+        );
+        assert_eq!(response["error"]["code"], -32602, "{response}");
+        let message = response["error"]["message"].as_str().unwrap();
+        assert!(
+            message.contains("frames") && message.contains("count"),
+            "{message}"
+        );
+        let result = call_tool(
+            &mut mcp,
+            &mut app,
+            "playtest_step_frames",
+            json!({"count": 2}),
+        );
+        let result: Value =
+            serde_json::from_str(result["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(result["stepped"], 2);
+        assert_eq!(result["frame"], 2);
+    }
+
+    #[test]
+    fn every_tool_refuses_an_unknown_argument_before_it_calls_rpc() {
+        for tool in tool_definitions().as_array().unwrap() {
+            let name = tool["name"].as_str().unwrap();
+            let response = handle_protocol_envelope(
+                json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                    "params": {"name": name, "arguments": {"unlisted_argument": true}}}),
+                |_, _| panic!("{name} called RPC with an unlisted argument"),
+            )
+            .unwrap();
+            assert_eq!(response["error"]["code"], -32602, "{name}: {response}");
+            assert!(
+                response["error"]["message"]
+                    .as_str()
+                    .unwrap()
+                    .contains("unlisted_argument"),
+                "{name}: {response}"
+            );
+            assert_eq!(tool["inputSchema"]["additionalProperties"], false, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_step_outside_the_schema_range_does_not_advance_the_game() {
+        let mut app = App::new();
+        let mut mcp = McpServer::new(64, 64, ProjectFolder::new(std::env::temp_dir()));
+        for count in [0, 12000, 4_294_967_296_u64] {
+            let response = call_tool(
+                &mut mcp,
+                &mut app,
+                "playtest_step_frames",
+                json!({"count": count}),
+            );
+            assert_eq!(response["error"]["code"], -32602, "{response}");
+            let message = response["error"]["message"].as_str().unwrap();
+            assert!(
+                message.contains("count") && message.contains("1") && message.contains("3600"),
+                "{message}"
+            );
+        }
+        let result = call_tool(
+            &mut mcp,
+            &mut app,
+            "playtest_step_frames",
+            json!({"count": 2}),
+        );
+        let result: Value =
+            serde_json::from_str(result["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(result["frame"], 2);
+    }
+
     #[test]
     fn playtest_input_describes_two_mouse_movement_values() {
         assert_eq!(
