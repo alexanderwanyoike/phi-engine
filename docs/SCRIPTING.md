@@ -186,13 +186,29 @@ export class TitleMenu extends Component {
 - The text scale of the player, the input map and the post-process of `phi.toml` stay. The state of the components goes. The scripts do not load again, so the values of module variables stay.
 - Lampwarden starts at `scenes/title.scn`. Its `TitleMenu` starts the game scene, and the `PauseMenu` and the dawn, win and loss screens of `NightResult` go back to the title.
 
+### Mesh Shadow Markers
+
+Use `Scene.setShadowMarkers` to add or remove a mesh shadow marker during play. `true` adds the marker and `false` removes it. An omitted key keeps its value.
+
+```ts
+import { Component, Scene } from 'phi-engine/scene';
+
+export class LampGlass extends Component {
+  override onStart(): void {
+    Scene.setShadowMarkers(this.entity, { notShadowCaster: true });
+  }
+}
+```
+
+The mesh keeps its normal lighting when it stops casting shadows. To stop it from receiving a sun shadow, set `notShadowReceiver` to `true`.
+
 ## Writing a Component
 
 Import each name from its module of the `phi-engine` package. In this repository, `yarn install` at the root links the package to `sdk/`:
 
 | Module | Exports |
 | :--- | :--- |
-| `phi-engine/scene` | `Component`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and their types, such as `Entity`, `EntityBlueprint`, `ScenePath`, `SceneAccessor` and `SceneService` |
+| `phi-engine/scene` | `Component`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and their types, such as `Entity`, `EntityBlueprint`, `ScenePath`, `SceneAccessor` `SceneService` and `ShadowMarkerPatch` |
 | `phi-engine/math` | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder` |
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input`, `Press` and the types `ActionName`, `AxisName`, `InputDevice` and `PressQuestion` |

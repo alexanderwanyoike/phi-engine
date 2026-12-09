@@ -3,7 +3,7 @@ use std::sync::Arc;
 use phi_core::{Entity, Mat4, Time, Transform2D, Transform3D, Vec2, Vec3, World};
 use phi_scene::{
     ancestors, has_zero_scale_in_2d_chain, world_transform_2d, world_transform_3d, Camera2D,
-    Camera3D, DirectionalLight, Environment, GlobalTransform2D, GlobalTransform3D, Mesh3D,
+    Camera3D, DirectionalLight, Environment, GlobalTransform2D, GlobalTransform3D, Mesh3D, NotShadowCaster, NotShadowReceiver,
     PointLight, PostProcessSettings, SpotLight, Sprite2D,
 };
 use phi_ui::{UiDrawList, UiFonts, UiLayout, UiViewport};
@@ -135,6 +135,8 @@ fn meshes(world: &World, transform: TransformLookup<GlobalTransform3D>) -> Vec<M
                 shape: mesh.shape,
                 transform: Mat4::from(affine),
                 material: mesh.material,
+                not_shadow_caster: world.get_component::<NotShadowCaster>(entity).is_some(),
+                not_shadow_receiver: world.get_component::<NotShadowReceiver>(entity).is_some(),
             })
         })
         .collect()

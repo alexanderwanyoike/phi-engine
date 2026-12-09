@@ -12,7 +12,7 @@ Import each name from its module, for example `import { Component } from 'phi-en
 
 | Module                                     | Exports                                                                                                                                         |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`phi-engine/scene`](./reference/scene/)   | `Component`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and the types `Entity` and `ScenePath` |
+| [`phi-engine/scene`](./reference/scene/)   | `Component`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and the types `Entity`, `ScenePath` and `ShadowMarkerPatch` |
 | [`phi-engine/math`](./reference/math/)     | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder`                                                                                                                   |
 | [`phi-engine/game`](./reference/game/)     | `Game`, `Time` and the type `GameNames`                                                                                                         |
 | [`phi-engine/input`](./reference/input/)   | `Input`, `Press` and the types `ActionName`, `AxisName` and `PressQuestion`                                                                                                                                         |

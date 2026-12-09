@@ -1,5 +1,7 @@
 import type { EngineOutputBus } from '../runtime/EngineOutputBus';
 import type { ScenePath } from './ScenePath';
+import type { Entity } from './Entity';
+import type { ShadowMarkerPatch } from './ShadowMarkerPatch';
 
 export class SceneService {
   private bus: EngineOutputBus | null = null;
@@ -18,5 +20,32 @@ export class SceneService {
    */
   change(path: ScenePath): void {
     this.bus?.changeScene(path);
+  }
+
+  /** True adds a shadow marker. False removes it. Omit a marker to keep its state. */
+  setShadowMarkers(entity: Entity, patch: ShadowMarkerPatch): void {
+    if (!entity?.isAlive) {
+      const value = entity?.id ?? 'no entity ID';
+      throw new Error(
+        `Scene.setShadowMarkers needs a live entity, such as this.entity. It got ${value}.`,
+      );
+    }
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
+      throw new TypeError(
+        `Scene.setShadowMarkers needs an object such as { notShadowCaster: true }. It got ${String(patch)}.`,
+      );
+    }
+    const markers = { ...patch };
+    for (const [key, value] of Object.entries(markers)) {
+      if (
+        (key !== 'notShadowCaster' && key !== 'notShadowReceiver') ||
+        (value !== undefined && typeof value !== 'boolean')
+      ) {
+        throw new TypeError(
+          `Scene.setShadowMarkers needs a boolean field such as { notShadowCaster: true }. It got ${key}: ${String(value)}.`,
+        );
+      }
+    }
+    this.bus?.setShadowMarkers(entity.id, markers);
   }
 }

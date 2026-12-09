@@ -7,7 +7,7 @@ use crate::Environment;
 const PHYSICS_SCENE_VERSION: u32 = 7;
 
 /// The version of the scene files that this version of Phi reads and writes.
-pub(crate) const SCENE_VERSION: u32 = 8;
+pub(crate) const SCENE_VERSION: u32 = 9;
 
 /// The look of each version 1 scene: the sky and the ambient light that a scene with no values
 /// got, and the glow and the fog that the shaders added to each scene.
@@ -58,7 +58,10 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
         version_6_to_7(scene);
     }
     if version < 8 {
-        scene.insert("version".to_owned(), Value::from(SCENE_VERSION));
+        scene.insert("version".to_owned(), Value::from(8_u32));
+    }
+    if version < 9 {
+        scene.insert("version".to_owned(), Value::from(9_u32));
     }
     Ok(())
 }
@@ -179,7 +182,7 @@ mod tests {
             "post_process": {"saturation": 0.5}
         });
         let mut expected = scene.clone();
-        expected["version"] = serde_json::json!(8);
+        expected["version"] = serde_json::json!(9);
         expected["post_process"]["tonemap"] = serde_json::json!("aces");
         expected["post_process"]["vignette"] = serde_json::json!(0.14);
 
@@ -218,7 +221,7 @@ mod tests {
 
         assert_eq!(
             scene,
-            serde_json::json!({ "version": 8, "entities": [{ "name": "hero" }, {}], "post_process": {"tonemap": "aces", "vignette": 0.14} })
+            serde_json::json!({ "version": 9, "entities": [{ "name": "hero" }, {}], "post_process": {"tonemap": "aces", "vignette": 0.14} })
         );
     }
 
@@ -229,7 +232,7 @@ mod tests {
             "entities": [{"name": "Parent", "children": [{"name": "Child"}]}]
         });
         let mut expected = scene.clone();
-        expected["version"] = Value::from(8);
+        expected["version"] = Value::from(9);
 
         upgrade_scene(&mut scene).expect("upgrade a version 6 scene");
 

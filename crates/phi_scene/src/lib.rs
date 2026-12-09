@@ -23,6 +23,7 @@ mod scene_node;
 mod scene_nodes;
 mod scene_revision;
 mod scene_upgrade;
+mod shadow_markers;
 mod snapshot;
 mod spot_light;
 mod spot_light_command;
@@ -67,6 +68,7 @@ pub use scene_library::{SceneLibrary, SceneLibraryError};
 pub use scene_load_error::SceneLoadError;
 pub use scene_node::SceneNode;
 pub use scene_revision::SceneRevision;
+pub use shadow_markers::{NotShadowCaster, NotShadowReceiver, ShadowMarkerPatch};
 pub use snapshot::{snapshot_entities, EntitySnapshot};
 pub use world_transform::{
     has_zero_scale_in_2d_chain, propagate_transforms, set_world_position_2d, set_world_position_3d, world_transform_2d,

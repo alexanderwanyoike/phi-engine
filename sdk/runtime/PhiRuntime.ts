@@ -7,6 +7,7 @@ import { Transform3D } from '../scene/Transform3D';
 import type { Component, ComponentClass, ComponentConstructor } from '../scene/Component';
 import type { Entity } from '../scene/Entity';
 import type { EntityBlueprint } from '../scene/SceneAccessor';
+import type { ShadowMarkerPatch } from '../scene/ShadowMarkerPatch';
 import { EntityValues } from './EntityValues';
 import type { EntityWorld } from './EntityWorld';
 import { RuntimeEntity } from './RuntimeEntity';
@@ -341,6 +342,17 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   changeScene(path: string): void {
     this.pendingCommands.push({ op: 'change_scene', path });
+  }
+
+  setShadowMarkers(id: number, patch: ShadowMarkerPatch): void {
+    this.pendingCommands.push({
+      op: 'set_shadow_markers',
+      id,
+      patch: {
+        not_shadow_caster: patch.notShadowCaster,
+        not_shadow_receiver: patch.notShadowReceiver,
+      },
+    });
   }
 
   log(message: string): void {

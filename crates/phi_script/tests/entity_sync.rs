@@ -7,13 +7,35 @@ use std::time::{Duration, SystemTime};
 use phi_core::{App, Color, Entity, Tag, Transform2D, Transform3D, Vec2};
 use phi_input::InputPlugin;
 use phi_scene::{
-    set_parent, KeepTransform, Material3D, Mesh3D, MeshShape3D, PointLight, ScenePlugin,
-    ScriptAttachment, ScriptComponents, SpotLight, Sprite2D,
+    set_parent, KeepTransform, Material3D, Mesh3D, MeshShape3D, NotShadowCaster, NotShadowReceiver,
+    PointLight, ScenePlugin, ScriptAttachment, ScriptComponents, SpotLight, Sprite2D,
 };
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
 fn start() -> (App, Entity) {
     start_with("item_counter", "ItemCounter")
+}
+
+#[test]
+fn scripts_add_and_remove_shadow_markers() {
+    let (mut app, entity) = start_with("shadow_markers", "ShadowMarkerExample");
+    app.step_frames(1, 1.0 / 60.0);
+    expect_no_error(&app);
+    assert!(app
+        .world
+        .get_component::<NotShadowReceiver>(entity)
+        .is_some());
+    let casters = app.world.query::<NotShadowCaster>();
+    assert_eq!(casters.len(), 1);
+    assert_ne!(casters[0].0, entity);
+
+    app.step_frames(1, 1.0 / 60.0);
+    expect_no_error(&app);
+    assert!(app
+        .world
+        .get_component::<NotShadowReceiver>(entity)
+        .is_none());
+    assert_eq!(app.world.query::<NotShadowCaster>().len(), 1);
 }
 
 /// Starts the scripts in a fixture folder, with the component on one entity.

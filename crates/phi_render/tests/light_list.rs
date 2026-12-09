@@ -10,6 +10,8 @@ fn cube(position: Vec3, scale: Vec3, rotation: Quat) -> MeshInstanceDesc {
         shape: MeshShape3D::Cube,
         transform: Mat4::from_scale_rotation_translation(scale, rotation, position),
         material: Material3D::default(),
+        not_shadow_caster: false,
+        not_shadow_receiver: false,
     }
 }
 
@@ -95,6 +97,8 @@ fn a_light_just_above_the_top_of_a_pyramid_reaches_it() {
         shape: MeshShape3D::Pyramid,
         transform: Mat4::IDENTITY,
         material: Material3D::default(),
+        not_shadow_caster: false,
+        not_shadow_receiver: false,
     };
     let lights = [light(Vec3::new(0.0, 1.0, 0.0), 4.0, 0.5)];
 

@@ -12,7 +12,7 @@ Import each name from its module. The package root `phi-engine` exports nothing.
 
 | Module              | Exports                                                                                                                                                          |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `phi-engine/scene`  | `Component`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and the types `Entity` and `ScenePath` |
+| `phi-engine/scene`  | `Component`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and the types `Entity`, `ScenePath` and `ShadowMarkerPatch` |
 | `phi-engine/math`   | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder`                                                                                   |
 | `phi-engine/game`   | `Game`, `Time` and the type `GameNames`                                                                                                                          |
 | `phi-engine/input`  | `Input`, `Press` and the types `ActionName`, `AxisName` and `PressQuestion`                                                                                      |

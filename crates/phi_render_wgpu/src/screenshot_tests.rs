@@ -18,6 +18,8 @@ mod tonemap_scene;
 
 #[path = "../tests/support/cascade_scene.rs"]
 mod cascade_scene;
+#[path = "../tests/support/marker_scene.rs"]
+mod marker_scene;
 #[path = "../tests/support/spot_scene.rs"]
 mod spot_scene;
 
@@ -218,7 +220,7 @@ fn a_small_color_change_across_the_frame_fails_the_comparison() {
     );
 }
 
-fn scenes() -> [(&'static str, FrameDesc); 8] {
+fn scenes() -> [(&'static str, FrameDesc); 9] {
     let mut world = World::new();
     let sun_scene: SceneDocument =
         serde_json::from_str(include_str!("../tests/fixtures/sun-shadow.scn"))
@@ -242,6 +244,7 @@ fn scenes() -> [(&'static str, FrameDesc); 8] {
             "tonemap-tony",
             tonemap_scene::color_scene(Tonemap::TonyMcMapface, true),
         ),
+        ("shadow-markers", marker_scene::frame(true, true)),
     ]
 }
 

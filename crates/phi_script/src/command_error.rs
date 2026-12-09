@@ -16,9 +16,11 @@ pub enum CommandError {
     #[error("the scripts cannot set post-process settings: {0}")]
     PostProcess(#[source] SceneError),
     #[error(transparent)]
-    WorldPosition(#[from] SceneError),
+    SceneCommand(#[from] SceneError),
     #[error("the world position cannot be set for unknown script entity {0}")]
     UnknownTransformEntity(i64),
     #[error("set_world_position needs exactly one of position2d and position3d")]
     WorldPositionDimensions,
+    #[error("the scripts cannot find entity {0} for the shadow marker change")]
+    MissingShadowMarkerEntity(i64),
 }
