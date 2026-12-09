@@ -11,7 +11,10 @@ use notify_debouncer_mini::{
 use phi_asset::{AssetServer, ProjectPath};
 use phi_core::World;
 
-use crate::asset_files::{expand_asset_changes, read_asset_inventory, AssetInventory};
+use crate::asset_files::{
+    expand_asset_changes, read_asset_inventory, read_asset_paths, visible_asset_paths,
+    AssetInventory,
+};
 use crate::model_reload_notices::ModelReloadNotices;
 use crate::names_file::{report_names_file_update, write_watched_names};
 use crate::project::{ProjectError, MANIFEST_FILE};
@@ -129,16 +132,25 @@ impl ProjectWatch {
     }
 
     fn refresh(&mut self) -> Option<AssetInventory> {
-        let mut previous = None;
-        let result = read_asset_inventory(&self.project_dir).and_then(|assets| {
-            previous = Some(std::mem::replace(&mut self.assets, assets));
-            self.refresh_names()
-        });
+        let (previous, assets) = match read_asset_inventory(&self.project_dir) {
+            Ok(assets) => {
+                let visible = visible_asset_paths(&assets);
+                (
+                    Some(std::mem::replace(&mut self.assets, assets)),
+                    Ok(visible),
+                )
+            }
+            Err(error) => {
+                tracing::warn!(%error, "Could not read the project asset inventory");
+                (None, read_asset_paths(&self.project_dir))
+            }
+        };
+        let result = assets.and_then(|assets| self.refresh_names(assets));
         report_names_file_update(&self.project_dir, result, &mut self.last_error);
         previous
     }
 
-    fn refresh_names(&mut self) -> Result<NamesFileState, ProjectError> {
+    fn refresh_names(&mut self, assets: BTreeSet<String>) -> Result<NamesFileState, ProjectError> {
         let (_, manifest) = ProjectSources::read_manifest(&self.project_dir)?;
         let scene_dir = self
             .project_dir
@@ -147,11 +159,7 @@ impl ProjectWatch {
             self.scene_dir = scene_dir;
             self.watch_dirs();
         }
-        write_watched_names(
-            &self.project_dir,
-            &manifest,
-            self.assets.keys().map(|path| path.as_str().to_owned()),
-        )
+        write_watched_names(&self.project_dir, &manifest, assets)
     }
 
     fn watch_dirs(&mut self) {

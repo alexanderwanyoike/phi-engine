@@ -19,22 +19,34 @@ fn io_error(path: &Path) -> impl FnOnce(io::Error) -> ProjectError {
     move |source| ProjectError::Io { path, source }
 }
 
-fn visible_target(root: &Path, target: &Path) -> bool {
-    target.strip_prefix(root).is_ok_and(|relative| {
-        relative
-            .components()
-            .all(|part| !part.as_os_str().to_string_lossy().starts_with('.'))
-    })
+fn is_visible(path: &Path) -> bool {
+    path.components()
+        .all(|part| !part.as_os_str().to_string_lossy().starts_with('.'))
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Visibility {
+    Visible,
+    All,
+}
+
+pub(crate) fn visible_asset_paths(inventory: &AssetInventory) -> BTreeSet<String> {
+    inventory
+        .iter()
+        .filter(|(path, target)| is_visible(path.as_path()) && is_visible(target.as_path()))
+        .map(|(path, _)| path.as_str().to_owned())
+        .collect()
 }
 
 pub(crate) fn read_asset_paths(project_dir: &Path) -> Result<BTreeSet<String>, ProjectError> {
-    Ok(read_asset_inventory(project_dir)?
-        .into_keys()
-        .map(|path| path.as_str().to_owned())
-        .collect())
+    scan_assets(project_dir, Visibility::Visible).map(|paths| visible_asset_paths(&paths))
 }
 
 pub(crate) fn read_asset_inventory(project_dir: &Path) -> Result<AssetInventory, ProjectError> {
+    scan_assets(project_dir, Visibility::All)
+}
+
+fn scan_assets(project_dir: &Path, visibility: Visibility) -> Result<AssetInventory, ProjectError> {
     let mut paths = AssetInventory::new();
     let root = project_dir.join("assets");
     match fs::symlink_metadata(&root) {
@@ -54,7 +66,7 @@ pub(crate) fn read_asset_inventory(project_dir: &Path) -> Result<AssetInventory,
             let entry = entry.map_err(io_error(&directory))?;
             let file = entry.path();
             let name = entry.file_name();
-            if name.to_string_lossy().starts_with('.') {
+            if visibility == Visibility::Visible && name.to_string_lossy().starts_with('.') {
                 continue;
             }
             let name = name.into_string().map_err(|_| {
@@ -71,7 +83,10 @@ pub(crate) fn read_asset_inventory(project_dir: &Path) -> Result<AssetInventory,
                     Err(error) if error.kind() == ErrorKind::NotFound => continue,
                     Err(error) => return Err(io_error(&file)(error)),
                 };
-                if !visible_target(&canonical_root, &target) {
+                let Ok(relative) = target.strip_prefix(&canonical_root) else {
+                    continue;
+                };
+                if visibility == Visibility::Visible && !is_visible(relative) {
                     continue;
                 }
                 kind = fs::metadata(&target)
