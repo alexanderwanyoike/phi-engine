@@ -5,7 +5,7 @@ use phi_core::{Entity, PauseReason, Time, World};
 use phi_input::InputState;
 use phi_scene::{
     despawn_tree, propagate_transforms, set_parent, Children, KeepTransform,
-    SceneDocument, CollisionLayerNames,
+    SceneDocument, CollisionLayerNames, PrefabLibrary,
 };
 use phi_ui::{UiEvents, UiTree, UiViewport};
 
@@ -18,6 +18,7 @@ use crate::scene_change::SceneChange;
 use crate::script_phase::ScriptPhase;
 use crate::script_ui::ScriptUi;
 use crate::transform_sync::{PhaseTransforms, TransformSync};
+use crate::wire_prefab::WirePrefabNode;
 use crate::wire_viewport::WireViewport;
 use crate::{ScriptError, ScriptHost};
 
@@ -33,6 +34,7 @@ pub struct ScriptSession {
     /// The scripts have accepted the world entities with IDs up to this one.
     last_accepted_id: i64,
     last_step_failed: bool,
+    prefabs_accepted: bool,
 }
 
 impl ScriptSession {
@@ -47,6 +49,7 @@ impl ScriptSession {
             next_world_js_id: 1,
             last_accepted_id: 0,
             last_step_failed: false,
+            prefabs_accepted: false,
         }
     }
 
@@ -94,6 +97,7 @@ impl ScriptSession {
         self.world_to_js.clear();
         self.script_spawned.clear();
         self.transforms = TransformSync::default();
+        self.prefabs_accepted = false;
         let time = world.resource_or_default::<Time>();
         if time.paused == Some(PauseReason::Game) {
             time.paused = None;
@@ -150,6 +154,25 @@ impl ScriptSession {
                 let live_ids = live_script_ids(world, &self.world_to_js);
                 (new_entities, transforms, live_ids)
             };
+            let prefabs = (phase != ScriptPhase::EndScene && !self.prefabs_accepted).then(|| {
+                world
+                    .get_resource::<PrefabLibrary>()
+                    .map_or_else(Default::default, |library| {
+                        library
+                            .iter()
+                            .map(|(path, prefab)| {
+                                (
+                                    path,
+                                    prefab
+                                        .nodes()
+                                        .into_iter()
+                                        .map(WirePrefabNode::from)
+                                        .collect(),
+                                )
+                            })
+                            .collect()
+                    })
+            });
             let payload = StepPayload {
                 phase,
                 dt: time.delta,
@@ -169,6 +192,7 @@ impl ScriptSession {
                     |layers| Cow::Borrowed(layers.names()),
                 ),
                 new_entities,
+                prefabs,
                 world_transforms: &transforms.world_updates,
                 local_transforms: &transforms.local_updates,
                 stale_tree: transforms.stale_tree,
@@ -191,6 +215,7 @@ impl ScriptSession {
         if phase != ScriptPhase::EndScene {
             self.transforms.accept(world, &self.js_to_world, transforms);
             self.last_accepted_id = self.next_world_js_id - 1;
+            self.prefabs_accepted = true;
         }
         Ok(apply_runtime_commands(
             world,

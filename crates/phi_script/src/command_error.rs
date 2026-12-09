@@ -1,4 +1,4 @@
-use phi_scene::{SceneError, SceneLibraryError};
+use phi_scene::{PrefabLibraryError, SceneError, SceneLibraryError};
 use thiserror::Error;
 
 use crate::script_rotation::RotationError;
@@ -23,6 +23,16 @@ pub enum CommandError {
     UnknownHierarchyEntity(i64),
     #[error("the parent {0} does not exist or was despawned")]
     UnknownParent(i64),
+    #[error(transparent)]
+    PrefabLibrary(#[from] PrefabLibraryError),
+    #[error("spawn_prefab {path} needs {expected} local IDs, but got {actual}")]
+    PrefabIdCount {
+        path: String,
+        expected: usize,
+        actual: usize,
+    },
+    #[error("spawn_prefab needs distinct unused negative local IDs; got {0}")]
+    PrefabLocalId(i64),
     #[error("set_world_position needs exactly one of position2d and position3d")]
     WorldPositionDimensions,
     #[error("the scripts cannot find entity {0} for the shadow marker change")]

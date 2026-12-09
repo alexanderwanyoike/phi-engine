@@ -10,6 +10,8 @@ export type { EngineDataClass } from './EngineDataClass';
 export type { Entity } from './Entity';
 export { Mesh3D, type MeshShape3D } from './Mesh3D';
 export { PointLight } from './PointLight';
+export type { PrefabPath } from './PrefabPath';
+export type { PrefabSpawnOptions } from './PrefabSpawnOptions';
 export { SpotLight, type SpotLightOptions } from './SpotLight';
 export { registerComponents } from './registerComponents';
 export { Scene } from './Scene';

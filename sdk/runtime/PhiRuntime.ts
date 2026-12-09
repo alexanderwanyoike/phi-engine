@@ -7,6 +7,10 @@ import { Transform3D } from '../scene/Transform3D';
 import type { Component, ComponentClass, ComponentConstructor } from '../scene/Component';
 import type { ColliderLayerOptions } from '../physics/ColliderLayerOptions';
 import { validatedCollisionLayers } from './validatedCollisionLayers';
+import type { PrefabPath } from '../scene/PrefabPath';
+import type { PrefabSpawnOptions } from '../scene/PrefabSpawnOptions';
+import { applyPrefabTransforms } from './applyPrefabTransforms';
+import { validatePrefabTransforms } from './validatePrefabTransforms';
 import type { Entity } from '../scene/Entity';
 import type { ShadowMarkerPatch } from '../scene/ShadowMarkerPatch';
 import type {
@@ -72,6 +76,13 @@ interface WireEntity extends WireTransforms {
   scripts?: { component: string; props: Record<string, unknown> }[];
 }
 
+type WirePrefabNode = Omit<
+  WireEntity,
+  'id' | 'parent' | 'world_transform2d' | 'world_transform3d'
+> & {
+  parent_index: number | null;
+};
+
 interface StepInputWire {
   phase: 'fixed_update' | 'update' | 'end_scene';
   dt: number;
@@ -88,6 +99,7 @@ interface StepInputWire {
   collision_layers: readonly string[];
   /** The current data of the entities that the scripts have not accepted, in tree order. */
   new_entities: WireEntity[];
+  prefabs: Record<string, WirePrefabNode[]> | null;
   world_transforms: WireTransformUpdate[];
   local_transforms: WireTransformUpdate[];
   stale_tree: boolean;
@@ -103,7 +115,13 @@ interface OutCommand {
   [key: string]: unknown;
 }
 
-type SpawnCommand = OutCommand & { op: 'spawn'; local_id: number };
+type SpawnCommand =
+  | (OutCommand & { op: 'spawn'; local_id: number; parent: number | null })
+  | (OutCommand & { op: 'spawn_prefab'; local_ids: number[]; parent: number | null; path: string });
+
+function spawnIds(command: SpawnCommand): number[] {
+  return command.op === 'spawn' ? [command.local_id] : command.local_ids;
+}
 
 type TreeCommand =
   | { op: 'despawn'; id: number }
@@ -205,6 +223,8 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   private pendingSpawns: SpawnCommand[] = [];
 
+  private prefabs = new Map<string, WirePrefabNode[]>();
+
   private pendingTreeCommands: TreeCommand[] = [];
 
   private readonly destroying = new Set<RuntimeEntity>();
@@ -245,7 +265,66 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     return this.spawnOne(blueprint, blueprint.parent ?? null);
   }
 
-  private spawnOne(blueprint: EntityBlueprintInput, parent: Entity | null): RuntimeEntity {
+  spawnPrefab(path: PrefabPath, options: PrefabSpawnOptions = {}): Entity {
+    const nodes = this.prefabs.get(path);
+    if (!nodes) {
+      const example = this.prefabs.keys().next().value ?? 'prefabs/room.pfb';
+      throw new Error(
+        `spawnPrefab: the project has no prefab file ${String(path)}. Use a project prefab path, such as '${example}'.`,
+      );
+    }
+    const parent = options.parent ?? null;
+    this.requireSpawnParent(parent, 'spawnPrefab');
+    validatePrefabTransforms(options);
+    const entities: RuntimeEntity[] = [];
+    try {
+      for (const node of nodes) {
+        const id = this.nextLocalId;
+        this.nextLocalId -= 1;
+        const nodeParent = node.parent_index === null ? parent : entities[node.parent_index];
+        const entity = this.addWorldEntity({
+          ...node,
+          id,
+          parent: nodeParent?.id ?? null,
+          scripts: node.scripts?.map(({ component, props }) => ({
+            component,
+            props: JSON.parse(JSON.stringify(props)) as Record<string, unknown>,
+          })),
+        });
+        entities.push(entity);
+        entity[setEntityParent](nodeParent);
+        if (nodeParent) setWorldTransforms(entity, {}, true);
+        this.sharedValues.delete(id);
+      }
+      const [root] = entities;
+      if (options.name !== undefined) root.name = options.name;
+      if (options.tag !== undefined) root.tag = options.tag;
+      applyPrefabTransforms(root, options);
+      if (options.transform2d) root.hasTransform2d = true;
+      if (options.transform3d) root.hasTransform3d = true;
+      const data = serializeEntity(root);
+      this.pendingSpawns.push({
+        op: 'spawn_prefab',
+        path,
+        local_ids: entities.map((entity) => entity.id),
+        parent: parent?.id ?? null,
+        name: options.name,
+        tag: options.tag,
+        transform2d: options.transform2d && data.transform2d,
+        transform3d: options.transform3d && data.transform3d,
+      });
+      return root;
+    } catch (error) {
+      for (const entity of entities.reverse()) {
+        entity[setEntityParent](null);
+        this.entities.delete(entity.id);
+        this.sharedValues.delete(entity.id);
+      }
+      throw error;
+    }
+  }
+
+  private requireSpawnParent(parent: Entity | null, call: string): asserts parent is RuntimeEntity | null {
     if (
       parent &&
       (!(parent instanceof RuntimeEntity) || !parent.isAlive ||
@@ -254,9 +333,13 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
         this.entities.get(parent.id) !== parent)
     ) {
       throw new Error(
-        `spawn: the parent ${parent.id} does not exist or was despawned. Use a live parent, such as this.entity.`,
+        `${call}: the parent ${parent.id} does not exist or was despawned. Use a live parent, such as this.entity.`,
       );
     }
+  }
+
+  private spawnOne(blueprint: EntityBlueprintInput, parent: Entity | null): RuntimeEntity {
+    this.requireSpawnParent(parent, 'spawn');
     const collider2d = validatedCollisionLayers(
       blueprint.collider2d,
       'collider2d',
@@ -272,6 +355,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
         'this.scene.spawn accepts one collider, such as { collider3d: {} }. It got both collider2d and collider3d.',
       );
     }
+
     const id = this.nextLocalId;
     this.nextLocalId -= 1;
     const entity = new RuntimeEntity(id, blueprint.name ?? '', blueprint.tag ?? '', this);
@@ -524,9 +608,12 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
   }
 
-  private restorePendingParents(): void {
+  private restorePendingParents(excluded?: ReadonlySet<number>): void {
     for (const command of this.pendingTreeCommands) {
-      if (command.op === 'set_parent') {
+      if (
+        command.op === 'set_parent' &&
+        (command.parent === null || !excluded?.has(command.parent))
+      ) {
         const entity = this.entities.get(command.id);
         const parent = command.parent === null ? null : this.entities.get(command.parent);
         if (entity && parent !== undefined) entity[setEntityParent](parent);
@@ -534,7 +621,31 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
   }
 
-  private addWorldEntity(we: WireEntity): void {
+  private restorePendingSpawnParents(): void {
+    // Original spawn commands make a forest, regardless of optimistic parent changes.
+    for (const command of this.pendingSpawns) {
+      for (const id of spawnIds(command)) this.entities.get(id)?.[setEntityParent](null);
+    }
+    for (const command of this.pendingSpawns) {
+      const parent = command.parent === null ? null : (this.entities.get(command.parent) ?? null);
+      if (command.op === 'spawn') {
+        this.entities.get(command.local_id)?.[setEntityParent](parent);
+      } else {
+        const nodes = this.prefabs.get(command.path);
+        if (!nodes)
+          throw new Error(`The pending prefab ${command.path} is not in the project library.`);
+        nodes.forEach((node, index) => {
+          const nodeParent =
+            node.parent_index === null
+              ? parent
+              : (this.entities.get(command.local_ids[node.parent_index]) ?? null);
+          this.entities.get(command.local_ids[index])?.[setEntityParent](nodeParent);
+        });
+      }
+    }
+  }
+
+  private addWorldEntity(we: WireEntity): RuntimeEntity {
     const entity = new RuntimeEntity(we.id, we.name ?? '', we.tag ?? '', this);
     setLocalTransforms(entity, we);
     entity.hasTransform2d = Boolean(we.transform2d);
@@ -603,6 +714,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
     this.entities.set(we.id, entity);
     this.sharedValues.set(we.id, values);
+    return entity;
   }
 
   private destroyEntities(entities: Set<RuntimeEntity>, removedIds: number[] = []): void {
@@ -651,12 +763,13 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
         missing.add(entity);
     }
     if (!missing.size) return;
+    const pendingIds = new Set(this.pendingSpawns.flatMap(spawnIds));
     const pending = [...missing];
     while (pending.length) {
       const entity = pending.pop();
       if (entity) {
         for (const child of entity.children) {
-          if (!liveIds.has(child.id) && !missing.has(child)) {
+          if (!liveIds.has(child.id) && !pendingIds.has(child.id) && !missing.has(child)) {
             missing.add(child);
             pending.push(child);
           }
@@ -664,8 +777,29 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       }
     }
     const ids = new Set([...missing].map((entity) => entity.id));
-    this.pendingSpawns = this.pendingSpawns.filter((command) => !ids.has(command.local_id));
-    this.pendingTreeCommands = this.pendingTreeCommands.filter((command) => !ids.has(command.id));
+    this.pendingSpawns = this.pendingSpawns.filter((command) => {
+      if (command.parent === null || !ids.has(command.parent)) return true;
+      // Cancel the original spawn, not the tree that a failed step moved optimistically.
+      for (const id of spawnIds(command)) {
+        ids.add(id);
+        const entity = this.entities.get(id);
+        if (entity) missing.add(entity);
+      }
+      return false;
+    });
+    // A refused request for a live entity must reach Rust so it can return the actual parent.
+    this.pendingTreeCommands = this.pendingTreeCommands.filter(
+      (command) =>
+        !ids.has(command.id) &&
+        !(
+          command.op === 'set_parent' &&
+          pendingIds.has(command.id) &&
+          command.parent !== null &&
+          ids.has(command.parent)
+        ),
+    );
+    this.restorePendingSpawnParents();
+    this.restorePendingParents(ids);
     this.destroyEntities(missing, removedIds);
   }
 
@@ -678,6 +812,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       this.pendingSpawns = [];
       this.pendingTreeCommands = [];
       this.acceptedLocalIds.clear();
+      this.prefabs.clear();
       this.deferredDestructions.clear();
       interfaceBridge.clear();
     }
@@ -724,8 +859,8 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       this.appliedLocalTransforms.clear();
       this.appliedParentUpdates.clear();
       for (const command of this.pendingSpawns) {
-        if (this.entities.has(command.local_id)) {
-          this.acceptedLocalIds.add(command.local_id);
+        for (const id of spawnIds(command)) {
+          if (this.entities.has(id)) this.acceptedLocalIds.add(id);
         }
       }
       this.deferredDestructions.clear();
@@ -738,6 +873,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       this.endScene();
       return JSON.stringify(this.pendingCommands);
     }
+    if (payload.prefabs) this.prefabs = new Map(Object.entries(payload.prefabs));
     this.staleTree = payload.stale_tree;
     this.addNewEntities(payload.new_entities);
     this.syncPhaseTransforms(payload);

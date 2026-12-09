@@ -53,6 +53,7 @@ fn step_with(
         collision_layers: vec!["default".to_owned()].into(),
         live_ids: vec![1],
         new_entities,
+        prefabs: None,
         world_transforms: &[],
         local_transforms: &[],
         stale_tree: false,

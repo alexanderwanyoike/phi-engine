@@ -35,6 +35,13 @@ impl PrefabLibrary {
         })
     }
 
+    /// The project paths and their prefabs, in path order.
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &PrefabDocument)> {
+        self.prefabs
+            .iter()
+            .map(|(path, prefab)| (path.as_str(), prefab.as_ref()))
+    }
+
     /// Finds a prefab by its project path.
     ///
     /// # Errors

@@ -5,6 +5,8 @@ import type { Component, ComponentClass, ComponentConstructor, ComponentSpec } f
 import type { Entity } from './Entity';
 import type { ComponentProps } from './ComponentProps';
 import type { MeshShape3D } from './Mesh3D';
+import type { PrefabPath } from './PrefabPath';
+import type { PrefabSpawnOptions } from './PrefabSpawnOptions';
 import type { Shape2D } from './Sprite2D';
 import type { SpotLightOptions } from './SpotLight';
 import type { Transform2D } from './Transform2D';
@@ -76,6 +78,7 @@ export interface SceneAccessor {
     position: [number, number] | [number, number, number],
   ): void;
   spawn<const B extends EntityBlueprintInput>(blueprint: B & CheckedEntityBlueprint<B>): Entity;
+  spawnPrefab(path: PrefabPath, options?: PrefabSpawnOptions): Entity;
   findByName(name: string): Entity | null;
   findByTag(tag: string): Entity[];
   findAllWith<T extends Component>(ctor: ComponentClass<T>): T[];
