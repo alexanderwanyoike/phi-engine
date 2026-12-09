@@ -182,7 +182,10 @@ export class RuntimeEntity implements Entity {
       throw new Error(
         `setParent: entity ${this.id} does not exist or was despawned. Use a live entity, such as this.entity.`,
       );
-    if (parent && (!(parent instanceof RuntimeEntity) || !parent.isAlive || parent.world !== this.world)) {
+    if (
+      parent &&
+      (!(parent instanceof RuntimeEntity) || !parent.isAlive || parent.world !== this.world)
+    ) {
       throw new Error(
         `setParent: the parent ${parent.id} does not exist or was despawned. Use a live parent or null.`,
       );

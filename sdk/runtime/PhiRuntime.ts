@@ -14,17 +14,19 @@ import { applyPrefabTransforms } from './applyPrefabTransforms';
 import { validatePrefabTransforms } from './validatePrefabTransforms';
 import type { Entity } from '../scene/Entity';
 import type { ShadowMarkerPatch } from '../scene/ShadowMarkerPatch';
-import type {
-  CheckedEntityBlueprint,
-  EntityBlueprintInput,
-} from '../scene/SceneAccessor';
+import type { CheckedEntityBlueprint, EntityBlueprintInput } from '../scene/SceneAccessor';
 import { EntityValues } from './EntityValues';
 import type { EntityWorld } from './EntityWorld';
 import { RuntimeEntity } from './RuntimeEntity';
 import { Color } from '../math/Color';
 import { Quaternion } from '../math/Quaternion';
 import { Vector3 } from '../math/Vector3';
-import { hydratePhysicsData, serializePhysicsData, spawnPhysicsData, type WirePhysicsData } from './PhysicsWire';
+import {
+  hydratePhysicsData,
+  serializePhysicsData,
+  spawnPhysicsData,
+  type WirePhysicsData,
+} from './PhysicsWire';
 import { runtimePhysics } from '../physics/Physics';
 import type { RayHit } from '../physics/RayHit';
 import type { RayOptions } from '../physics/RayOptions';
@@ -264,7 +266,6 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   private readonly entities = new Map<number, RuntimeEntity>();
 
-
   /** Rust sends entities again if a step fails. This prevents the scripts from adding one twice. */
   private lastAddedWorldId = 0;
 
@@ -395,10 +396,14 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
   }
 
-  private requireSpawnParent(parent: Entity | null, call: string): asserts parent is RuntimeEntity | null {
+  private requireSpawnParent(
+    parent: Entity | null,
+    call: string,
+  ): asserts parent is RuntimeEntity | null {
     if (
       parent &&
-      (!(parent instanceof RuntimeEntity) || !parent.isAlive ||
+      (!(parent instanceof RuntimeEntity) ||
+        !parent.isAlive ||
         this.destroying.has(parent) ||
         this.deferredDestructions.has(parent) ||
         this.entities.get(parent.id) !== parent)
@@ -457,7 +462,8 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
         blueprint.pointLight.intensity,
         blueprint.pointLight.radius,
       );
-      entity[engineData].pointLight.shadows = blueprint.pointLight.shadows ?? entity[engineData].pointLight.shadows;
+      entity[engineData].pointLight.shadows =
+        blueprint.pointLight.shadows ?? entity[engineData].pointLight.shadows;
       entity[engineData].pointLight.shadowDepthBias =
         blueprint.pointLight.shadowDepthBias ?? entity[engineData].pointLight.shadowDepthBias;
       entity[engineData].pointLight.shadowNormalBias =
@@ -507,7 +513,11 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.destroyEntities(tree);
   }
 
-  [queueEntityParent](entity: RuntimeEntity, parent: RuntimeEntity | null, keepWorld: boolean): void {
+  [queueEntityParent](
+    entity: RuntimeEntity,
+    parent: RuntimeEntity | null,
+    keepWorld: boolean,
+  ): void {
     if (this.deferredDestructions.has(entity)) {
       throw new Error(
         `setParent: entity ${entity.id} does not exist or was despawned. Use a live entity, such as this.entity.`,
@@ -686,7 +696,9 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       }
       return this.interpolation.position(id, 1) ?? entity.transform3d.position;
     }
-    return this.interpolation.position(id, runtimeTime.fixedFraction) ?? entity.transform3d.position;
+    return (
+      this.interpolation.position(id, runtimeTime.fixedFraction) ?? entity.transform3d.position
+    );
   }
 
   resetPhysicsInterpolation(id: number): void {
@@ -1085,7 +1097,13 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     for (const id of this.destroyedDuringPhase.keys()) {
       if (!payload.live_ids.includes(id)) this.destroyedDuringPhase.delete(id);
     }
-    runtimeTime.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame, payload.fixed_fraction);
+    runtimeTime.sync(
+      payload.elapsed,
+      payload.dt,
+      payload.fixed_dt,
+      payload.frame,
+      payload.fixed_fraction,
+    );
     runtimeGame.sync(payload.pause_reason, payload.can_quit);
     runtimeInput.sync(payload.input, payload.phase === 'fixed_update');
     interfaceBridge.sync(payload.viewport);

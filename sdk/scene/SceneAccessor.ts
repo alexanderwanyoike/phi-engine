@@ -56,7 +56,9 @@ export type EntityBlueprintInput = Omit<EntityBlueprint, 'components' | 'childre
 };
 
 type CheckComponent<S> = S extends { type: ComponentConstructor<infer C>; props: infer P }
-  ? S & { props: { [K in keyof P]: K extends keyof ComponentProps<C> ? ComponentProps<C>[K] : never } }
+  ? S & {
+      props: { [K in keyof P]: K extends keyof ComponentProps<C> ? ComponentProps<C>[K] : never };
+    }
   : S;
 
 type CheckComponents<S> = S extends readonly unknown[]
