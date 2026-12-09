@@ -27,6 +27,7 @@ export default [
       '!crates/phi_cli/web/',
       'target/',
       'tests/web/page/build/',
+      'tests/web/page/template-2d/',
       'tests/web/page/hooks/',
     ],
   },

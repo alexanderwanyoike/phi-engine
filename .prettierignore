@@ -10,6 +10,7 @@
 !/examples/*/tsconfig.json
 !/tests/
 /tests/web/page/build/
+/tests/web/page/template-2d/
 /tests/web/page/hooks/
 !/crates/
 /crates/*

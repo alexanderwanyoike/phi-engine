@@ -10,6 +10,7 @@ dist/
 
 # The browser tests build these files.
 /tests/web/page/build/
+/tests/web/page/template-2d/
 /tests/web/page/hooks/
 /tests/web/test-results/
 
