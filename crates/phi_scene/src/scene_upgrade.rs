@@ -193,7 +193,7 @@ mod tests {
             "post_process": {"saturation": 0.5}
         });
         let mut expected = scene.clone();
-        expected["version"] = serde_json::json!(11);
+        expected["version"] = serde_json::json!(SCENE_VERSION);
         expected["post_process"]["tonemap"] = serde_json::json!("aces");
         expected["post_process"]["vignette"] = serde_json::json!(0.14);
 
@@ -232,7 +232,7 @@ mod tests {
 
         assert_eq!(
             scene,
-            serde_json::json!({ "version": 11, "entities": [{ "name": "hero" }, {}], "post_process": {"tonemap": "aces", "vignette": 0.14} })
+            serde_json::json!({ "version": SCENE_VERSION, "entities": [{ "name": "hero" }, {}], "post_process": {"tonemap": "aces", "vignette": 0.14} })
         );
     }
 
@@ -243,7 +243,7 @@ mod tests {
             "entities": [{"name": "Parent", "children": [{"name": "Child"}]}]
         });
         let mut expected = scene.clone();
-        expected["version"] = Value::from(11);
+        expected["version"] = Value::from(SCENE_VERSION);
 
         upgrade_scene(&mut scene).expect("upgrade a version 6 scene");
 
