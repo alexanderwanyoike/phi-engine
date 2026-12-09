@@ -1,8 +1,8 @@
-import { Component, registerComponents } from 'phi-engine/scene';
+import { Component, Mesh3D, registerComponents } from 'phi-engine/scene';
 
 export class MeshMaterials extends Component {
   override onStart(): void {
-    const mesh = this.mesh3d;
+    const mesh = this.get(Mesh3D);
     if (!mesh || mesh.mesh !== 'assets/models/triangle.glb#Mesh0/Primitive0') {
       throw new Error('The entity must use the first mesh primitive.');
     }

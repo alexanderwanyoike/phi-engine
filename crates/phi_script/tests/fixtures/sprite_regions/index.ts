@@ -2,7 +2,7 @@ import { Component, Sprite2D, registerComponents } from 'phi-engine/scene';
 
 class SpriteRegionChange extends Component {
   override onStart(): void {
-    const sprite = this.sprite2d;
+    const sprite = this.get(Sprite2D);
     if (!sprite) throw new Error('A sprite is required');
     sprite.region = { x: 2, y: 0, width: 2, height: 2 };
   }
@@ -14,7 +14,7 @@ const free = 'assets/images/free.png';
 
 class SpriteWireProbe extends Component {
   override onStart(): void {
-    const sprite = this.sprite2d;
+    const sprite = this.get(Sprite2D);
     if (!sprite) throw new Error('A sprite is required');
     if (sprite.image !== path || sprite.filter !== 'pixelated' ||
         sprite.region?.x !== 0 || sprite.region.width !== 2 || sprite.region.height !== 2) {
@@ -32,7 +32,7 @@ class SpriteWireProbe extends Component {
 
 class SpriteRangeProbe extends Component {
   override onStart(): void {
-    const sprite = this.sprite2d;
+    const sprite = this.get(Sprite2D);
     if (!sprite) throw new Error('A sprite is required');
     const expectRangeError = (call: () => void) => {
       try {
@@ -70,7 +70,7 @@ class SpriteFreeLoad extends Component {
   private updates = 0;
 
   override onStart(): void {
-    const sprite = this.sprite2d;
+    const sprite = this.get(Sprite2D);
     if (!sprite) throw new Error('A sprite is required');
     try {
       new Sprite2D({ image: free, region: { x: 0, y: 0, width: 1, height: 1 } });
@@ -90,7 +90,7 @@ class SpriteFreeLoad extends Component {
 
   override onUpdate(): void {
     this.updates += 1;
-    const sprite = this.sprite2d;
+    const sprite = this.get(Sprite2D);
     if (sprite && this.updates === 2) {
       sprite.region = { x: 2, y: 0, width: 2, height: 2 };
     }
@@ -99,7 +99,7 @@ class SpriteFreeLoad extends Component {
 
 class FailedImageSnapshot extends Component {
   override onStart(): void {
-    const sprite = this.sprite2d;
+    const sprite = this.get(Sprite2D);
     if (!sprite || sprite.image !== 'assets/images/missing.png' || sprite.region?.width !== 2) {
       throw new Error('The failed image lost its scene region');
     }

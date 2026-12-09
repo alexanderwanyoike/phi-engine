@@ -1,5 +1,5 @@
 import { Assets } from 'phi-engine/assets';
-import { Component, registerComponents, type PrefabPath } from 'phi-engine/scene';
+import { Component, Mesh3D, registerComponents, type PrefabPath } from 'phi-engine/scene';
 
 const room = 'prefabs/model-room.pfb';
 
@@ -25,10 +25,10 @@ export class SpawnModelPrefab extends Component {
     if (
       !model || !body || !arm || !first || !second ||
       body.transform3d.x !== 2 ||
-      first.mesh3d?.mesh !== 'assets/models/assembly.gltf#Mesh0/Primitive0' ||
-      second.mesh3d?.mesh !== 'assets/models/assembly.gltf#Mesh0/Primitive1' ||
-      first.mesh3d?.alphaMode !== 'mask' ||
-      first.mesh3d?.alphaCutoff !== 0.25 ||
+      first.get(Mesh3D)?.mesh !== 'assets/models/assembly.gltf#Mesh0/Primitive0' ||
+      second.get(Mesh3D)?.mesh !== 'assets/models/assembly.gltf#Mesh0/Primitive1' ||
+      first.get(Mesh3D)?.alphaMode !== 'mask' ||
+      first.get(Mesh3D)?.alphaCutoff !== 0.25 ||
       copy.findChild('after')?.parent !== copy
     ) {
       throw new Error('The model tree is incomplete');
