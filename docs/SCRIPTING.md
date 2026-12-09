@@ -358,7 +358,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/input` | `Input`, `Key`, `Press` and the types `ActionName`, `AxisName`, `InputDevice`, `KeyName` and `PressQuestion` |
 | `phi-engine/audio` | `Audio`, `SoundName` |
 | `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types |
-| `phi-engine/render` | `Camera`, `PostProcess` and the types `Tonemap` and `PostProcessPatch` |
+| `phi-engine/render` | `Camera`, `Environment`, `PostProcess` and the types `Tonemap` and `PostProcessPatch` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
 
 The package root `phi-engine` exports nothing. ESLint refuses an import of the package root and a relative import of the `sdk/` folder. Each module has its own folder in `sdk/`, with one class in each file. The `exports` map in `sdk/package.json` lists only the `index.ts` file of each module, so the runtime in `sdk/runtime/` and the wire types stay internal.
@@ -955,3 +955,21 @@ if (light) {
 ```
 
 The same fields are optional in the point light of a scene spawn. Full and Standard draw the shadows. Basic ignores the shadow settings.
+
+
+### Procedural sky light
+
+```ts
+import { Component, registerComponents } from 'phi-engine/scene';
+import { Environment } from 'phi-engine/render';
+
+class Daylight extends Component {
+  override onStart(): void {
+    Environment.set({ skyLightIntensity: 0.8, skyLightRotation: Math.PI / 6 });
+  }
+}
+
+registerComponents({ Daylight });
+```
+
+A missing field keeps its value. Both values must be finite numbers that fit a Rust `f32`. The intensity controls the sky light contribution on Full and Standard; zero disables it. Rotation tilts the procedural gradient about world X in radians. Basic keeps the ambient light.

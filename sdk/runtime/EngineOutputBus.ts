@@ -1,3 +1,4 @@
+import type { SkyLightPatch } from '../render/SkyLightPatch';
 import type { SoundName } from '../audio/SoundName';
 import type { PostProcessPatch } from '../render/PostProcessPatch';
 import type { ShadowMarkerPatch } from '../scene/ShadowMarkerPatch';
@@ -32,6 +33,7 @@ export interface EngineOutputBus {
     fovDegrees?: number,
   ): void;
   setPostProcess(patch: PostProcessPatch): void;
+  setEnvironment(patch: SkyLightPatch): void;
   setPaused(paused: boolean): void;
   setCursor(mode: CursorMode, freeInMenus: boolean): void;
   setTextScale(scale: number): void;

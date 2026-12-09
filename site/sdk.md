@@ -18,7 +18,7 @@ Import each name from its module, for example `import { Component } from 'phi-en
 | [`phi-engine/input`](./reference/input/)   | `Input`, `Key`, `Press`, `Cursor` and the types `ActionName`, `AxisName`, `KeyName`, `PressQuestion`, `CursorMode` and `CursorState`                                                                                                                                         |
 | [`phi-engine/audio`](./reference/audio/)   | `Audio`, `SoundName`                                                                                                                            |
 | [`phi-engine/physics`](./reference/physics/) | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types                                                                                                              |
-| [`phi-engine/render`](./reference/render/) | `Camera`, `PostProcess`, `PostProcessPatch`, `Tonemap` |
+| [`phi-engine/render`](./reference/render/) | `Camera`, `Environment`, `PostProcess`, `PostProcessPatch`, `Tonemap` |
 | [`phi-engine/ui`](./reference/ui/)         | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings`                          |
 
 Use the version of the package that is the same as the version of `phi`. The package and `phi` must use the same script protocol. If the protocols are different, `phi` stops the scripts. The error tells you to run `yarn add phi-engine@<phi version>` or to update `phi`, and then to start the game again.
@@ -50,6 +50,7 @@ Use `this.entity` to get the entity, and `this.entity.destroy()` to remove it. U
 | [`Time`](./reference/game/interfaces/TimeService.md)                 | Read the elapsed time and frame number (read-only)                                                                                                       |
 | [`Camera`](./reference/render/interfaces/CameraService.md)           | Move the 2D or 3D camera                                                                                                                                 |
 | [`Audio`](./reference/audio/interfaces/AudioService.md)              | Play one of the built-in sounds                                                                                                                          |
+| [`Environment`](./reference/render/interfaces/EnvironmentService.md) | Change procedural sky light intensity and rotation |
 | [`PostProcess`](./reference/render/interfaces/PostProcessService.md) | Change bloom, saturation and exposure                                                                                                                    |
 
 ## Scene objects

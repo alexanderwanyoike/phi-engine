@@ -8,9 +8,9 @@ use phi_core::{
 use phi_input::{Cursor, CursorMode, InputSnapshot};
 use phi_scene::{
     ancestors, apply_scene_command, descendants, despawn_tree, Body, Camera2D, Camera3D,
-    CharacterBody, Collider2D, Collider3D, Material3D, Mesh3D, MeshShape3D, PhysicsFields,
-    PointLight, PostProcessPatch, SceneCommand, SceneError, SceneLibrary, ScriptComponents,
-    ShadowMarkerPatch, Shape2D, SpotLight, Sprite2D, Tonemap, WorldPosition,
+    CharacterBody, Collider2D, Collider3D, EnvironmentPatch, Material3D, Mesh3D, MeshShape3D,
+    PhysicsFields, PointLight, PostProcessPatch, SceneCommand, SceneError, SceneLibrary,
+    ScriptComponents, ShadowMarkerPatch, Shape2D, SpotLight, Sprite2D, Tonemap, WorldPosition,
 };
 use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
 use serde::{Deserialize, Serialize};
@@ -270,6 +270,9 @@ pub enum RuntimeCommand {
         #[serde(default)]
         tonemap: Option<Tonemap>,
         vignette: Option<f32>,
+    },
+    SetEnvironment {
+        patch: EnvironmentPatch,
     },
     PlaySound {
         sound: String,
@@ -674,6 +677,13 @@ pub fn apply_runtime_commands(
                     }),
                 );
                 errors.extend(result.err().map(CommandError::PostProcess));
+            }
+            RuntimeCommand::SetEnvironment { patch } => {
+                errors.extend(
+                    apply_scene_command(world, SceneCommand::SetEnvironment(patch))
+                        .err()
+                        .map(CommandError::from),
+                );
             }
             RuntimeCommand::PlaySound { sound } => {
                 if let Some(sfx) = SoundEffect::from_name(&sound) {

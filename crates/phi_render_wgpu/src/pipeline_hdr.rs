@@ -839,6 +839,7 @@ impl HdrPipeline {
         });
         if let Some(ranges) = &draw_ranges {
             self.pass_3d.draw_shadow(&mut encoder, ranges);
+            self.pass_3d.update_sky_light(&mut encoder);
             self.pass_3d.draw_ao(&mut encoder, ranges);
         }
 

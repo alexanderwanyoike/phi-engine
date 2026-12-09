@@ -32,5 +32,5 @@ fn spot_shadow_biases_survive_scene_read_and_write() {
     assert_eq!(spot["shadows"], true);
     assert_eq!(spot["shadow_depth_bias"], 0.25);
     assert_eq!(spot["shadow_normal_bias"], 0.5);
-    assert_eq!(saved["version"], 11);
+    assert_eq!(saved["version"], 12);
 }

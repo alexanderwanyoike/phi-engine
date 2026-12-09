@@ -17,6 +17,7 @@ mod readback;
 mod render_caps;
 mod render_error;
 mod sampled_pipeline;
+mod sky_light;
 mod surface_formats;
 mod surface_frame;
 mod surface_frame_error;

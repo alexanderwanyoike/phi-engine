@@ -311,7 +311,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "scene_export_json",
-            "description": "Export the active scene as a version 11 scene file. It keeps cameras, lighting, post-process settings and physics data. Each root has its children nested in order.",
+            "description": "Export the active scene as a version 12 scene file. It keeps cameras, lighting, post-process settings and physics data. Each root has its children nested in order.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
@@ -343,6 +343,8 @@ fn tool_definitions() -> Value {
                     "sky_zenith": color_schema("The sky colour straight up."),
                     "sky_horizon": color_schema("The sky colour at the horizon."),
                     "sky_horizon_glow": color_schema("A band of light that the sky adds at the horizon. Black adds no band."),
+                    "sky_light_intensity": { "type": "number", "minimum": 0, "description": "Intensity of procedural sky light. Zero keeps the legacy ambient light." },
+                    "sky_light_rotation": { "type": "number", "description": "Tilt of the sky light about world X, in radians." },
                     "sky_ambient": color_schema("The ambient light from above."),
                     "ground_ambient": color_schema("The ambient light from below."),
                     "fog_color": color_schema("The colour of the fog. The alpha is the part of the colour that the fog gives to a surface at a very large distance."),
@@ -667,6 +669,8 @@ mod tests {
                 "sky_ambient",
                 "sky_horizon",
                 "sky_horizon_glow",
+                "sky_light_intensity",
+                "sky_light_rotation",
                 "sky_zenith"
             ]
         );

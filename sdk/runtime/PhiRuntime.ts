@@ -42,6 +42,8 @@ import { runtimeInput } from './RuntimeInput';
 import { runtimePostProcess } from './RuntimePostProcess';
 import { runtimeGame } from './RuntimeGame';
 import { runtimeScene } from './RuntimeScene';
+import { runtimeEnvironment } from '../render/Environment';
+import type { SkyLightPatch } from '../render/SkyLightPatch';
 import type { PauseReason } from '../game/PauseReason';
 import { runtimeTime } from './RuntimeTime';
 import { interfaceBridge } from './interfaceBridge';
@@ -314,6 +316,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     runtimeGame.attach(this);
     runtimeInput.attach(this);
     runtimePostProcess.attach(this);
+    runtimeEnvironment.attach(this);
     runtimeScene.attach(this);
     runtimeSettings.attach(this);
   }
@@ -624,6 +627,16 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       exposure: patch.exposure ?? null,
       tonemap: patch.tonemap ?? null,
       vignette: patch.vignette ?? null,
+    });
+  }
+
+  setEnvironment(patch: SkyLightPatch): void {
+    this.pendingCommands.push({
+      op: 'set_environment',
+      patch: {
+        sky_light_intensity: patch.skyLightIntensity ?? null,
+        sky_light_rotation: patch.skyLightRotation ?? null,
+      },
     });
   }
 

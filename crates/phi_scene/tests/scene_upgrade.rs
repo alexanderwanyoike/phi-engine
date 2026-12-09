@@ -40,7 +40,7 @@ fn a_version_1_scene_moves_its_sky_and_its_ambient_light_into_the_environment() 
     .unwrap();
 
     let (fog_color, fog_density) = version_1_fog();
-    assert_eq!(scene.version, 11);
+    assert_eq!(scene.version, 12);
     assert_eq!(
         scene.environment,
         Environment {
@@ -51,6 +51,7 @@ fn a_version_1_scene_moves_its_sky_and_its_ambient_light_into_the_environment() 
             ground_ambient: Color::rgb(0.08, 0.075, 0.07),
             fog_color,
             fog_density,
+            ..Default::default()
         }
     );
     assert_eq!(scene.camera3d.fov_y_degrees, 38.0);
@@ -72,6 +73,7 @@ fn a_scene_with_no_version_and_no_sky_gets_the_sky_of_version_1() {
             ground_ambient: Color::rgb(0.09, 0.05, 0.14),
             fog_color,
             fog_density,
+            ..Default::default()
         }
     );
 }
@@ -108,25 +110,25 @@ fn an_exported_scene_loads_again_with_the_same_environment() {
     let text = serde_json::to_string(&scene).unwrap();
     let loaded: SceneDocument = serde_json::from_str(&text).unwrap();
 
-    assert_eq!(loaded.version, 11);
+    assert_eq!(loaded.version, 12);
     assert_eq!(loaded.environment, scene.environment);
 }
 
 #[test]
 fn a_scene_from_a_later_version_of_phi_is_an_error() {
-    let error = serde_json::from_str::<SceneDocument>(r#"{ "version": 12 }"#)
+    let error = serde_json::from_str::<SceneDocument>(r#"{ "version": 13 }"#)
         .unwrap_err()
         .to_string();
 
     assert_eq!(
         error,
-        "the scene has version 12, but this version of Phi reads scenes up to version 11"
+        "the scene has version 13, but this version of Phi reads scenes up to version 12"
     );
 }
 
 #[test]
-fn a_scene_of_each_older_version_loads_as_version_11() {
-    for version in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] {
+fn a_scene_of_each_older_version_loads_as_version_12() {
+    for version in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] {
         let entity = if version < 4 {
             serde_json::json!({ "id": 7, "name": "hero" })
         } else {
@@ -138,7 +140,7 @@ fn a_scene_of_each_older_version_loads_as_version_11() {
         }))
         .unwrap_or_else(|error| panic!("version {version}: {error}"));
 
-        assert_eq!(scene.version, 11, "version {version}");
+        assert_eq!(scene.version, 12, "version {version}");
         assert_eq!(
             scene.entities[0].as_entity().unwrap().name.as_deref(),
             Some("hero")
@@ -215,7 +217,7 @@ fn assert_legacy_grid_is_removed(enabled: bool) {
         upgraded["camera2d"].get("show_grid").is_none(),
         "the old camera grid field must be removed"
     );
-    assert_eq!(scene.version, 11);
+    assert_eq!(scene.version, 12);
     assert_eq!(
         upgraded["camera2d"]["position"],
         serde_json::json!([2.0, 3.0])
@@ -245,7 +247,7 @@ fn an_old_scene_keeps_aces_and_a_new_scene_can_choose_its_tonemap() {
         "version": 2, "post_process": post
     }))
     .unwrap();
-    assert_eq!(old.version, 11);
+    assert_eq!(old.version, 12);
     assert_eq!(to_value(&old).unwrap()["post_process"]["tonemap"], "aces");
 
     for choice in ["aces", "pbr_neutral", "tony_mc_mapface"] {
@@ -275,7 +277,7 @@ fn older_scenes_keep_the_default_vignette() {
         "version": 2, "post_process": post
     }))
     .unwrap();
-    assert_eq!(old.version, 11);
+    assert_eq!(old.version, 12);
     let strength = to_value(&old).unwrap()["post_process"]["vignette"]
         .as_f64()
         .unwrap();
@@ -291,7 +293,7 @@ fn older_scenes_keep_the_default_vignette() {
 
 #[test]
 fn an_unknown_top_level_field_is_an_error_in_every_scene_version() {
-    for version in 1..=11 {
+    for version in 1..=12 {
         let error = serde_json::from_value::<SceneDocument>(serde_json::json!({
             "version": version,
             "entites": []
@@ -306,10 +308,25 @@ fn an_unknown_top_level_field_is_an_error_in_every_scene_version() {
 fn all_known_top_level_fields_load_in_every_scene_version() {
     let scene: SceneDocument = serde_json::from_str(r#"{"version":4}"#).unwrap();
     let mut document = serde_json::to_value(&scene).unwrap();
-    for version in 1..=11 {
+    for version in 1..=12 {
         document["version"] = serde_json::json!(version);
         let decoded: SceneDocument = serde_json::from_value(document.clone())
             .unwrap_or_else(|error| panic!("version {version}: {error}"));
-        assert_eq!(decoded.version, 11);
+        assert_eq!(decoded.version, 12);
     }
+}
+
+#[test]
+fn sky_light_fields_round_trip_and_old_scenes_keep_their_look() {
+    let old: SceneDocument = serde_json::from_str(r#"{"version":11}"#).unwrap();
+    let old = serde_json::to_value(old).unwrap();
+    assert_eq!(old["environment"]["sky_light_intensity"], 0.0);
+    assert_eq!(old["environment"]["sky_light_rotation"], 0.0);
+    let scene: SceneDocument = serde_json::from_str(
+        r#"{"version":12,"environment":{"sky_light_intensity":2.0,"sky_light_rotation":1.5}}"#,
+    )
+    .unwrap();
+    let saved = serde_json::to_value(scene).unwrap();
+    assert_eq!(saved["environment"]["sky_light_intensity"], 2.0);
+    assert_eq!(saved["environment"]["sky_light_rotation"], 1.5);
 }
