@@ -26,6 +26,12 @@ fn project(test: &str) -> PathBuf {
         let name = scene.file_name().expect("a file name");
         fs::copy(&scene, project.join("scenes").join(name)).expect("a copy of the scene");
     }
+    fs::create_dir_all(project.join("prefabs/props")).expect("the prefab folder");
+    fs::copy(
+        fixture.join("prefabs/props/marker.pfb"),
+        project.join("prefabs/props/marker.pfb"),
+    )
+    .expect("a copy of the referenced prefab");
     let manifest = fs::read_to_string(fixture.join("phi.toml")).expect("phi.toml");
     fs::write(
         project.join("phi.toml"),
