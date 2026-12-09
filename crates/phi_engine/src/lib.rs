@@ -4,8 +4,9 @@
 mod active_renderer;
 #[cfg(not(target_arch = "wasm32"))]
 mod asset_files;
-#[cfg(not(target_arch = "wasm32"))]
 mod asset_files_check;
+#[cfg(any(target_arch = "wasm32", test))]
+mod browser_audio;
 #[cfg(not(target_arch = "wasm32"))]
 mod cursor_grab;
 #[cfg(not(target_arch = "wasm32"))]

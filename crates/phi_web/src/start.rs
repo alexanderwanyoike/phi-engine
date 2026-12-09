@@ -4,7 +4,7 @@ use std::rc::Rc;
 use js_sys::Promise;
 use phi_engine::asset::AssetServer;
 use phi_engine::core::App;
-use phi_engine::script::ScriptSource;
+use phi_engine::script::{ScriptSource, SoundPaths};
 use phi_engine::{
     start_in_canvas, FetchReader, GameControl, HostError, LoadedProject, WindowConfig,
 };
@@ -97,8 +97,10 @@ async fn start_game(
     project.check_assets(&files.assets)?;
     #[cfg(feature = "test_hooks")]
     let hook_assets = files.assets.clone();
+    let sound_paths = SoundPaths::new(files.assets.iter().cloned());
     let server = AssetServer::new(FetchReader::new(files.assets));
-    let app = project.build_app_with_assets(true, server).await?;
+    let mut app = project.build_app_with_assets(false, server).await?;
+    app.insert_resource(sound_paths);
     let listener = PageListener::new(Rc::clone(report));
     let control = start_in(app, project.window_config(), canvas, listener)?;
     Ok(GameHandle::new(

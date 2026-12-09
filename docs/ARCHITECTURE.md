@@ -210,13 +210,15 @@ The desktop and the browser must give the same bits for each transform, so the w
 | Windowing | `winit` | `winit` (`<canvas>`) |
 | Game Logic | TypeScript → JS in embedded QuickJS (`rquickjs`) | TypeScript → JS in browser's native JS engine (`wasm-bindgen`) |
 | Gamepads | `gilrs` | `gilrs`, which reads the browser Gamepad API. A browser shows a gamepad only after the player presses a button on it |
-| Audio | `cpal` / `rodio` 0.23 with WAV and Ogg Vorbis streaming and headless fallback | No output yet. The plugin loads sound files and keeps its stats |
+| Audio | `cpal` / `rodio` 0.23 with WAV and Ogg Vorbis streaming and headless fallback | WebAudio through rodio / cpal. The first key or mouse press starts the output |
 | Netcode | UDP sockets (LAN, and dedicated servers later) | Not in the web build (`live_tools` is off). Later: WebTransport / WebSocket bridge to same server |
 | RPC and MCP Server | Embedded stdio / opt-in, authenticated local TCP JSON-RPC 2.0 | Not in the web build (`live_tools` is off) |
 
 `GamepadBackend` in `phi_input` is the resource that reads the gamepads with `gilrs` in `PreUpdate`. Tests remove it to give their own gamepad state.
 
-Sound files retain their source bytes. The audio loader checks WAV and Ogg Vorbis headers before it makes a typed handle ready. On desktop, each file playback has its own rodio Player (sink). The PostUpdate system applies play and stop events. Each playback has a new ID. A stop for an ID in the same frame as a play cancels that playback. Headless runs track loop IDs and play counts without an audio device. The last sound in the stats is a file path. A sound request that arrives before its data is ready waits without pausing the game. Phi logs one warning per late path. A stop request also removes a waiting sound. Script-local playback IDs map to engine sound IDs. A project gives the scripts its sound inventory with the first step. It sends the `sound_paths` field again only after the inventory changes. The names watch updates the inventory on the desktop. A script reload stops the sounds of the old session. Scene changes do not stop them.
+Sound files retain their source bytes. The audio loader checks WAV and Ogg Vorbis headers before it makes a typed handle ready. Each file playback has its own rodio Player (sink) on desktop and in the browser. The PostUpdate system applies play and stop events. Each playback has a new ID. A stop for an ID in the same frame as a play cancels that playback. Headless runs track loop IDs and play counts without an audio device. The last sound in the stats is a file path. A sound request that arrives before its data is ready waits without pausing the game. Phi logs one warning per late path. A stop request also removes a waiting sound. Script-local playback IDs map to engine sound IDs. A project gives the scripts its sound inventory with the first step. It sends the `sound_paths` field again only after the inventory changes. The names watch updates the inventory on the desktop. The browser uses the asset paths from the packaged game. A script reload stops the sounds of the old session. Scene changes do not stop them.
+
+The browser opens and starts the rodio device sink during the first real key or mouse press in the game canvas. This gives WebAudio the user gesture it needs. Before that, the audio system drops one-shot requests and keeps loop requests until the device starts. A stop can cancel a waiting loop.
 
 ## `phi_engine` Features
 

@@ -871,6 +871,7 @@ fn the_web_build_ships_each_non_hidden_asset_and_lists_its_size() {
         fs::write(file, data).unwrap();
     }
 
+    write_names(&project);
     let output = build_web(&project, &out);
     assert!(
         output.status.success(),

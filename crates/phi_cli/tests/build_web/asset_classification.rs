@@ -16,6 +16,7 @@ fn the_web_build_identifies_scenes_even_in_the_asset_folder() {
     )
     .unwrap();
     fs::write(project.join("assets/data.scn"), b"not a scene").unwrap();
+    write_names(&project);
 
     let output = build_web(&project, &out);
     assert!(

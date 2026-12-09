@@ -3,7 +3,6 @@
 mod backend;
 mod events;
 mod playback_system;
-#[cfg(not(target_arch = "wasm32"))]
 mod player;
 mod sound;
 
