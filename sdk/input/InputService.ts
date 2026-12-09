@@ -6,6 +6,7 @@ import { answer } from '../runtime/internal';
 import type { ActionName } from './ActionName';
 import type { AxisName } from './AxisName';
 import type { InputDevice } from './InputDevice';
+import type { KeyName } from './KeyName';
 import type { PressQuestion } from './PressQuestion';
 
 export interface InputSnapshotWire {
@@ -65,11 +66,8 @@ export class InputService {
     return v.lengthSquared() > 1.0 ? v.normalized() : v;
   }
 
-  keyDown(keyName: string): boolean {
-    const target = keyName.toLowerCase();
-    return Object.entries(this.snap.keys).some(
-      ([key, record]) => key.toLowerCase() === target && record.down,
-    );
+  key<A extends boolean | number>(key: KeyName, question: PressQuestion<A>): A {
+    return question[answer](facts(this.snap.keys[key], this.snap.step));
   }
 
   /**

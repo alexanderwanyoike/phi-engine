@@ -71,7 +71,7 @@ Use `Input.action(name, question)` to read an action from `phi.toml`. Use a ques
 | `Press.HeldFor(seconds)` | True if the action was down in the last fixed step and held for at least this time. |
 | `Press.PressedWithin(seconds)` | True if the last press was within this time at the last fixed step. The action can be up. |
 
-The first three questions follow the fixed steps in `onFixedUpdate()` and the frames in `onUpdate()`. Each press and release shows in one fixed step, even when a frame has two fixed steps or none. `Input.keyDown()` also follows the current phase.
+The first three questions follow the fixed steps in `onFixedUpdate()` and the frames in `onUpdate()`. Each press and release shows in one fixed step, even when a frame has two fixed steps or none.
 
 The time questions use fixed steps in both phases. In `onUpdate()`, they give the value of the last fixed step. Ask them in `onFixedUpdate()` for game rules such as a jump buffer. Phi rounds the given seconds to whole steps. At 60 steps per second, `Press.PressedWithin(0.12)` allows seven steps. `HeldFor` and `PressedWithin` throw a `RangeError` for negative or non-finite times.
 
@@ -113,6 +113,26 @@ Rust computes the button facts of each phase (`InputState::snapshot(phase)` in `
 - `pressed_step` and `released_step` are the fixed steps that showed the last press and the last release, or `null`. They are the same in each phase.
 - Only a button that was pressed at least once has a record. The SDK reads a missing record as up and never pressed.
 - `keys` uses the names of `KeyCode` in `phi_input`, such as `Space` and `Digit1`.
+
+### Keyboard keys
+
+Use `Input.key(Key.F, Press.WasPressed)` to read a raw keyboard key. It takes the same questions as `Input.action`. The key state stays visible when a modal menu holds back game actions.
+
+Use keys for debug controls and tools. Use actions for gameplay controls so they follow the bindings in `phi.toml`.
+
+```ts
+import { Input, Key, Press } from "phi-engine/input";
+import { Component } from "phi-engine/scene";
+
+export class LogPosition extends Component {
+  override onUpdate(): void {
+    if (Input.key(Key.F, Press.WasPressed)) {
+      const { x, y } = this.transform2d;
+      this.log(`Position (${x}, ${y})`);
+    }
+  }
+}
+```
 
 ### Pause
 
@@ -211,7 +231,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/scene` | `Component`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and their types, such as `Entity`, `EntityBlueprint`, `ScenePath`, `SceneAccessor` `SceneService` and `ShadowMarkerPatch` |
 | `phi-engine/math` | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder` |
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
-| `phi-engine/input` | `Input`, `Press` and the types `ActionName`, `AxisName`, `InputDevice` and `PressQuestion` |
+| `phi-engine/input` | `Input`, `Key`, `Press` and the types `ActionName`, `AxisName`, `InputDevice`, `KeyName` and `PressQuestion` |
 | `phi-engine/audio` | `Audio`, `SoundName` |
 | `phi-engine/render` | `Camera`, `PostProcess` and the types `Tonemap` and `PostProcessPatch` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
