@@ -911,7 +911,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.collisionLayers = payload.collision_layers;
     runtimeTime.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
     runtimeGame.sync(payload.pause_reason, payload.can_quit);
-    runtimeInput.sync(payload.input);
+    runtimeInput.sync(payload.input, payload.phase === 'fixed_update');
     interfaceBridge.sync(payload.viewport);
     runtimeSettings.sync(payload.viewport.text_scale);
     interfaceBridge.begin(payload.last_step_failed);

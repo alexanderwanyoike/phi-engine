@@ -10,5 +10,7 @@ export interface InputSnapshotWire {
   keys: Record<string, ButtonRecordWire>;
   axes: Record<string, number>;
   mouse_ndc: [number, number];
+  mouse_delta: [number, number];
+  step_mouse_delta: [number, number];
   last_device: InputDevice;
 }

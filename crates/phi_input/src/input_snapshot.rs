@@ -17,5 +17,7 @@ pub struct InputSnapshot {
     pub keys: BTreeMap<KeyCode, ButtonRecord>,
     pub axes: HashMap<String, f32>,
     pub mouse_ndc: [f32; 2],
+    pub mouse_delta: [f32; 2],
+    pub step_mouse_delta: [f32; 2],
     pub last_device: InputDevice,
 }

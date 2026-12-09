@@ -39,4 +39,5 @@ Time.fixedDelta = 3;
 Time.frame = 3;
 
 export const position: Vector2 = Input.mousePosition();
+export const movement: Vector2 = Input.mouseDelta();
 Settings.textScale = 1.5;
