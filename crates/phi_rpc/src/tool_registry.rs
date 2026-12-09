@@ -61,7 +61,10 @@ pub fn validate_rpc_params(method: &str, params: &Value) -> Result<(), RpcErrorO
         .iter()
         .find(|tool| tool.definition["rpcMethod"] == method)
     else {
-        return Ok(());
+        return Err(RpcErrorObject {
+            code: -32000,
+            message: format!("unknown RPC method: {method}"),
+        });
     };
     let empty = json!({});
     let params = if params.is_null() { &empty } else { params };

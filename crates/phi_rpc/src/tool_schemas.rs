@@ -125,7 +125,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
                     "rotation3d": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 },
                     "scale_x": { "type": "number" },
                     "scale_y": { "type": "number" },
-                    "color": { "type": "array", "items": { "type": "number" } },
+                    "color": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 },
                     "emissive": { "type": "number" },
                     "shape": { "type": "string", "enum": ["quad", "circle", "ring", "diamond", "triangle"] },
                     "visible": { "type": "boolean" }

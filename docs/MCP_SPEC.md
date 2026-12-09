@@ -61,7 +61,7 @@ Each frame shows at most one change of an action. If the press and the release b
 
 ## Argument Validation
 
-The MCP tool list and the native RPC methods use the same input schemas. Each tool sets `additionalProperties: false`. A call with an unlisted argument gives JSON-RPC error `-32602` with the argument and the accepted names. A value outside the schema's range gives the same error with the field and its allowed range. For example, `playtest_step_frames` accepts `count` from 1 to 3600; `frames` or `count: 12000` gives an error without advancing the game.
+The MCP tool list and the native RPC methods use the same input schemas. A game method must have a schema in the registry before the dispatcher can run it. Each tool sets `additionalProperties: false`. A call with an unlisted argument gives JSON-RPC error `-32602` with the argument and the accepted names. A value outside the schema's range gives the same error with the field and its allowed range. For example, `playtest_step_frames` accepts `count` from 1 to 3600; `frames` or `count: 12000` gives an error without advancing the game.
 
 Phi checks the schemas with the MIT-licensed [jsonschema](https://docs.rs/jsonschema/0.65.0/jsonschema/) crate without HTTP or file retrieval features.
 
