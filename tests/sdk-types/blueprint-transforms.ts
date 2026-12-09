@@ -9,10 +9,8 @@ scene.spawn({
 scene.spawn({ transform3d: { position: new Vector3(1, 2, 3), scale: new Vector3(4, 5, 6) } });
 scene.spawn({ transform3d: { x: 1, z: 2, scaleY: 2 } });
 scene.spawn({ transform2d: new Transform2D({ x: 2 }) });
-class VectorOptions {
-  get position(): Vector3 {
-    return new Vector3(1, 2, 3);
-  }
+declare class VectorOptions {
+  get position(): Vector3;
 }
 scene.spawn({ transform3d: new VectorOptions() });
 scene.spawnPrefab('prefabs/room.pfb', { transform3d: new Transform3D({ x: 3 }) });
