@@ -201,7 +201,10 @@ impl ScriptRuntime {
             return;
         };
         let result = session.step(world, phase);
-        self.record_step(phase, result);
+        let source = world
+            .get_resource::<phi_scene::SceneSourcePath>()
+            .map(|source| source.0.as_str());
+        self.record_step(phase, result, source);
     }
 
     /// Changes the scene if a script asked for it in the last frame.
@@ -216,36 +219,60 @@ impl ScriptRuntime {
             }
             Ok(true) => {}
             Err(error) => {
-                self.record_step(ScriptPhase::EndScene, Err(error.into()));
+                self.record_step(ScriptPhase::EndScene, Err(error.into()), Some(&change.path));
                 return;
             }
         }
         let Some(session) = self.running_session() else {
             return;
         };
+        let revision = world.get_resource::<phi_scene::SceneRevision>().copied();
+        let outgoing_source = world
+            .get_resource::<phi_scene::SceneSourcePath>()
+            .map(|source| source.0.clone());
         let result = session.change_scene(world, &change.scene);
-        self.record_step(ScriptPhase::EndScene, result);
+        if revision != world.get_resource::<phi_scene::SceneRevision>().copied() {
+            world.insert_resource(phi_scene::SceneSourcePath(change.path));
+            self.record_step(ScriptPhase::EndScene, result, outgoing_source.as_deref());
+        } else {
+            self.record_step(ScriptPhase::EndScene, result, Some(&change.path));
+        }
     }
 
-    fn record_step(&mut self, phase: ScriptPhase, result: Result<Vec<CommandError>, ScriptError>) {
+    fn record_step(
+        &mut self,
+        phase: ScriptPhase,
+        result: Result<Vec<CommandError>, ScriptError>,
+        source: Option<&str>,
+    ) {
         match result {
             Ok(command_errors) => {
                 for error in command_errors {
-                    tracing::error!(%error, ?phase, "Script command failed");
                     if let CommandError::Lifecycle(message) = error {
+                        let message = scene_diagnostic(source, message);
+                        tracing::error!(error = %message, ?phase, "Script command failed");
                         #[cfg(target_arch = "wasm32")]
                         web_sys::console::error_1(&message.as_str().into());
                         self.last_error = Some(message);
                     } else {
+                        tracing::error!(%error, ?phase, "Script command failed");
                         self.record_error(error.to_string());
                     }
                 }
             }
             Err(err) => {
-                tracing::error!(%err, ?phase, "Component script step failed");
-                self.record_error(err.to_string());
+                let message = scene_diagnostic(source, err.to_string());
+                tracing::error!(error = %message, ?phase, "Component script step failed");
+                self.record_error(message);
             }
         }
+    }
+}
+
+fn scene_diagnostic(source: Option<&str>, message: String) -> String {
+    match source {
+        Some(path) => format!("{path}: {message}"),
+        None => message,
     }
 }
 

@@ -316,6 +316,8 @@ impl RpcDispatcher {
                 crate::scene_assets::wait_for_scene_assets(&mut app.world, &document)?;
                 let entities = load_scene_into_world(&mut app.world, &document)
                     .map_err(|error| error.to_string())?;
+                app.world
+                    .insert_resource(phi_scene::SceneSourcePath(path.to_owned()));
                 Ok(json!({ "loaded_entities": entities.len(), "path": path }))
             }
             "render.post_process" => {

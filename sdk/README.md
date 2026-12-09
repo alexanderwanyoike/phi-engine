@@ -67,13 +67,15 @@ registerComponents({ Spinner });
 
 A component can use `onTriggerEnter(other)` and `onTriggerExit(other)` to react to a 3D sensor.
 
-An entity in a scene uses the component by its name. The `props` set public fields of the game component. Phi does not let props set engine members such as `entity`, `scene` or a lifecycle method.
+An entity in a scene uses the component by its name. The `props` set public fields of the game component. Phi rejects unknown fields with the scene path, entity, component, prop and a nearby field name if one exists. Phi does not let props set engine members such as `entity`, `scene` or a lifecycle method. Use `#private` fields for values that props must not set at run time.
 
 ```json
 "scripts": [{ "component": "Spinner", "props": { "speed": 3 } }]
 ```
 
 Read the entity tree with `this.entity.parent`, `this.entity.children` and `this.entity.findChild(name)`.
+
+In a transform constructor, blueprint or prefab override, use `position` and `scale` vectors or the corresponding scalar fields. Do not mix vector and scalar forms for the same position or scale.
 
 Use `this.scene.spawnPrefab('prefabs/room.pfb', { parent: this.entity })` to add a prefab tree. The root, its children and components are ready to read at once. Run `phi types` to update the prefab paths that TypeScript accepts.
 

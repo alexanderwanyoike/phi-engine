@@ -26,3 +26,5 @@ export const attachComponent = Symbol('attachComponent');
 export const markEntityDestroyed = Symbol('markEntityDestroyed');
 export const componentName = Symbol('componentName');
 export const fromSpriteSnapshot = Symbol('fromSpriteSnapshot');
+
+export const readTransformOptions = Symbol('readTransformOptions');
