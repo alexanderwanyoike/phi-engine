@@ -3,8 +3,9 @@
 
 use std::io::Cursor;
 
-use js_sys::{Promise, Uint8Array, JSON};
+use js_sys::{Promise, Reflect, Uint8Array, JSON};
 use phi_engine::asset::{AssetPath, ReadError};
+use phi_engine::audio::AudioStats;
 use phi_engine::core::App;
 use phi_engine::render::{with_current_frame, FrameRenderer};
 use phi_engine::script::ScriptRuntime;
@@ -85,13 +86,25 @@ impl GameHandle {
         })
     }
 
-    /// The values of the game that a replay compares.
+    /// Game state for replay tests and audio playback observations.
     #[wasm_bindgen(unchecked_return_type = "Promise<object>")]
     pub fn state(&self) -> Promise {
         self.run_hook(|app, _, settle| {
             let text = serde_json::to_string(&GameState::of(&app.world))
                 .expect("a GameState has only text keys, numbers and text");
-            settle.resolve(&JSON::parse(&text).expect("serde_json writes valid JSON"));
+            let state = JSON::parse(&text).expect("serde_json writes valid JSON");
+            let audio = app
+                .world
+                .get_resource::<AudioStats>()
+                .cloned()
+                .unwrap_or_default();
+            let audio = serde_json::to_string(&audio).expect("audio stats are serializable");
+            let audio = JSON::parse(&audio).expect("serde_json writes valid JSON");
+            // Keep the original f32 serialization that the desktop replay compares.
+            let added = Reflect::set(&state, &JsValue::from_str("audio"), &audio)
+                .expect("the replay state is a plain object");
+            assert!(added, "the replay state accepts the audio field");
+            settle.resolve(&state);
         })
     }
 

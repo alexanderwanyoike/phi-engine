@@ -23,7 +23,9 @@ pub fn is_sound_active(world: &World, id: SoundId) -> bool {
 }
 
 pub(crate) fn update_audio(world: &mut World) {
-    world.resource_or_default::<AudioOutput>().prune_finished();
+    let output = world.resource_or_default::<AudioOutput>();
+    output.prune_finished();
+    let started = output.is_started();
     let mut pending = world.remove_resource::<PendingSounds>().unwrap_or_default();
     let stops: BTreeSet<_> = world
         .drain_events::<StopSound>()
@@ -35,7 +37,7 @@ pub(crate) fn update_audio(world: &mut World) {
         pending.events.remove(id);
     }
     for event in world.drain_events::<PlaySound>() {
-        if !stops.contains(&event.id) {
+        if (started || event.looped) && !stops.contains(&event.id) {
             pending.events.insert(event.id, event);
         }
     }
@@ -59,6 +61,9 @@ pub(crate) fn update_audio(world: &mut World) {
                     if pending.warned.insert(path.clone()) {
                         tracing::warn!(%path, "Sound is not ready. Call Assets.preload() before play.");
                     }
+                    pending.events.insert(id, event);
+                }
+                LoadState::Ready if !started => {
                     pending.events.insert(id, event);
                 }
                 LoadState::Ready => {

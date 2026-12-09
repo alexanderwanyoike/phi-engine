@@ -2,6 +2,8 @@
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
+#[cfg(target_arch = "wasm32")]
+use phi_audio::{AudioOutput, AudioStats};
 use phi_core::{App, Vec2};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
 #[cfg(target_arch = "wasm32")]
@@ -253,8 +255,12 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 is_synthetic,
                 ..
             } => {
+                let pressed = event.state == ElementState::Pressed;
+                #[cfg(target_arch = "wasm32")]
+                if pressed && !event.repeat && !is_synthetic {
+                    self.resume_audio();
+                }
                 if let PhysicalKey::Code(code) = event.physical_key {
-                    let pressed = event.state == ElementState::Pressed;
                     key_input(
                         &mut self.app.world,
                         code,
@@ -266,6 +272,10 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             }
             WindowEvent::MouseInput { state, button, .. } => {
                 let pressed = state == ElementState::Pressed;
+                #[cfg(target_arch = "wasm32")]
+                if pressed {
+                    self.resume_audio();
+                }
                 let mapped = match button {
                     MouseButton::Left => Some(PhiMouseButton::Left),
                     MouseButton::Right => Some(PhiMouseButton::Right),
@@ -390,6 +400,15 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
 }
 
 impl<L: HostListener> WindowedHost<L> {
+    #[cfg(target_arch = "wasm32")]
+    fn resume_audio(&mut self) {
+        let available = self.app.world.resource_or_default::<AudioOutput>().resume();
+        self.app
+            .world
+            .resource_or_default::<AudioStats>()
+            .hardware_available = available;
+    }
+
     #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
     fn takes_own_steps(&self) -> bool {
         self.takes_own_steps
