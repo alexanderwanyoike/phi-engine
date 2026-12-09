@@ -7,6 +7,7 @@ import type { GameFiles } from './testPage';
 const files: GameFiles = {
   manifest: '[project]\nname = "Component lifecycle"\n',
   prefabs: {},
+  assets: [],
   scenes: {
     'scenes/main.scn': JSON.stringify({
       version: 8,

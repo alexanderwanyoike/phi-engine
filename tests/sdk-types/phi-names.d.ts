@@ -19,12 +19,9 @@ declare module "phi-engine/game" {
     scenes:
       | "scenes/main.scn"
       | "scenes/title.scn";
-    models:
-      | "assets/models/hero.glb";
-    images:
-      | "assets/images/hero.png";
-    sounds:
-      | "assets/sounds/step.wav";
+    layers:
+      | "props"
+      | "world";
     models:
       | "assets/models/hero.glb";
     images:

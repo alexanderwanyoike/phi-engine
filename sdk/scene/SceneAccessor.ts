@@ -2,7 +2,6 @@ import type { BodyOptions } from '../physics/Body';
 import type { Collider2DOptions } from '../physics/Collider2D';
 import type { Collider3DOptions } from '../physics/Collider3D';
 import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
-import type { Color } from '../math/Color';
 import { queueEntityWorldPosition } from '../runtime/internal';
 import type { Component, ComponentClass, ComponentConstructor, ComponentSpec } from './Component';
 import type { Entity } from './Entity';
