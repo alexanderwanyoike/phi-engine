@@ -91,3 +91,31 @@ fn step_counts_must_be_integers_but_accept_exact_json_integer_values() {
     assert_eq!(payload["stepped"], 2);
     assert_eq!(payload["frame"], 2);
 }
+
+#[test]
+fn a_wrong_colour_length_is_an_invalid_parameter() {
+    let mut app = App::new();
+    let mut mcp = McpServer::new(64, 64, ProjectFolder::new(std::env::temp_dir()));
+    let response = call(
+        &mut mcp,
+        &mut app,
+        "scene_update_entity",
+        json!({"id": 1, "color": [1, 0, 1]}),
+    );
+    assert_eq!(response["error"]["code"], -32602, "{response}");
+    let message = response["error"]["message"].as_str().unwrap();
+    assert!(
+        message.contains("color") && message.contains("4"),
+        "{message}"
+    );
+}
+
+#[test]
+fn an_rpc_method_without_a_schema_cannot_pass_validation() {
+    let error = phi_rpc::validate_rpc_params("unregistered.method", &json!({})).unwrap_err();
+    assert!(
+        error.message.contains("unregistered.method"),
+        "{}",
+        error.message
+    );
+}
