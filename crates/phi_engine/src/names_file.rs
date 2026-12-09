@@ -1,12 +1,15 @@
-use std::io::ErrorKind;
+use std::io::{self, ErrorKind, Write};
 use std::path::Path;
 
 use phi_script::is_typescript;
+use tempfile::Builder;
 
+use crate::asset_files::read_asset_paths;
 use crate::game_names::GameNames;
 use crate::names_file_state::NamesFileState;
-use crate::project::ProjectError;
+use crate::project::{ProjectError, ProjectManifest};
 use crate::project_sources::ProjectSources;
+use crate::scene_files::scene_paths;
 
 /// The file name of the names file in a project root.
 pub const NAMES_FILE: &str = "phi-names.d.ts";
@@ -14,30 +17,129 @@ pub const NAMES_FILE: &str = "phi-names.d.ts";
 /// Writes `phi-names.d.ts` when its text is different from the names of the project. Gives
 /// the state of the file before the write.
 pub fn write_names_file(project_dir: &Path) -> Result<NamesFileState, ProjectError> {
-    let Some(text) = names_text(project_dir)? else {
+    ProjectSources::read(project_dir)?.write_names_file(project_dir)
+}
+
+/// Compares the names file with the project on disk.
+pub fn check_names_file(project_dir: &Path) -> Result<NamesFileState, ProjectError> {
+    ProjectSources::read(project_dir)?.check_names_file(project_dir)
+}
+
+impl ProjectSources {
+    /// Checks the names file against these sources. Does not write the file.
+    ///
+    /// # Errors
+    ///
+    /// Returns an I/O error if the names file exists but cannot be read.
+    pub fn check_names_file(&self, project_dir: &Path) -> Result<NamesFileState, ProjectError> {
+        match self.names_text() {
+            Some(text) => file_state(&project_dir.join(NAMES_FILE), &text),
+            None => Ok(NamesFileState::NotTypeScript),
+        }
+    }
+
+    pub(crate) fn write_names_file(
+        &self,
+        project_dir: &Path,
+    ) -> Result<NamesFileState, ProjectError> {
+        let Some(text) = self.names_text() else {
+            return Ok(NamesFileState::NotTypeScript);
+        };
+        write_names_text(project_dir, &text)
+    }
+
+    /// Gives the declaration text for a TypeScript project.
+    pub fn names_text(&self) -> Option<String> {
+        let scripts_entry = Path::new(&self.manifest.project.scripts_entry);
+        is_typescript(scripts_entry).then(|| GameNames::from_sources(self).to_typescript())
+    }
+}
+
+pub(crate) fn write_watched_names(
+    project_dir: &Path,
+    manifest: &ProjectManifest,
+) -> Result<NamesFileState, ProjectError> {
+    let scripts_entry = Path::new(&manifest.project.scripts_entry);
+    if !is_typescript(scripts_entry) {
         return Ok(NamesFileState::NotTypeScript);
-    };
+    }
+
+    let paths = scene_paths(project_dir, &manifest.project.entry_scene)?;
+    let mut scenes = Vec::with_capacity(paths.len());
+    for (name, path) in paths {
+        match path.metadata() {
+            Ok(metadata) if metadata.is_file() => scenes.push(name),
+            Ok(_) => {}
+            Err(source) if source.kind() == ErrorKind::NotFound => {}
+            Err(source) => return Err(ProjectError::Io { path, source }),
+        }
+    }
+    let assets = read_asset_paths(project_dir)?;
+    let text = GameNames::from_paths(manifest, scenes, assets).to_typescript();
+    write_names_text(project_dir, &text)
+}
+
+fn write_names_text(project_dir: &Path, text: &str) -> Result<NamesFileState, ProjectError> {
     let path = project_dir.join(NAMES_FILE);
-    let state = file_state(&path, &text)?;
+    let state = file_state(&path, text)?;
     if state != NamesFileState::Current {
-        std::fs::write(&path, text).map_err(|source| ProjectError::Io { path, source })?;
+        replace_names_file(project_dir, &path, text, state)
+            .map_err(|source| ProjectError::Io { path, source })?;
     }
     Ok(state)
 }
 
-/// Compares `phi-names.d.ts` with the text that `write_names_file` makes, and writes nothing.
-pub fn check_names_file(project_dir: &Path) -> Result<NamesFileState, ProjectError> {
-    match names_text(project_dir)? {
-        Some(text) => file_state(&project_dir.join(NAMES_FILE), &text),
-        None => Ok(NamesFileState::NotTypeScript),
+fn replace_names_file(
+    project_dir: &Path,
+    path: &Path,
+    text: &str,
+    state: NamesFileState,
+) -> io::Result<()> {
+    let mut builder = Builder::new();
+    builder.prefix(".phi-names-");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+
+        builder.permissions(std::fs::Permissions::from_mode(0o666));
     }
+    let mut file = builder.tempfile_in(project_dir)?;
+    file.write_all(text.as_bytes())?;
+    if state == NamesFileState::Stale {
+        file.as_file()
+            .set_permissions(path.metadata()?.permissions())?;
+    }
+    // Keep the last full file if writing the replacement fails.
+    file.persist(path).map_err(|failure| failure.error)?;
+    Ok(())
 }
 
-/// The text of the names file, or `None` when the scripts are not TypeScript.
-fn names_text(project_dir: &Path) -> Result<Option<String>, ProjectError> {
-    let sources = ProjectSources::read(project_dir)?;
-    let scripts_entry = Path::new(&sources.manifest.project.scripts_entry);
-    Ok(is_typescript(scripts_entry).then(|| GameNames::from_sources(&sources).to_typescript()))
+pub(crate) fn report_names_file_update(
+    project_dir: &Path,
+    result: Result<NamesFileState, ProjectError>,
+    last_error: &mut Option<String>,
+) {
+    let error = result.as_ref().err().map(|error| match error {
+        ProjectError::Io { path, source } => {
+            // The loader and the file watcher can use different paths to the same project.
+            let path = path.strip_prefix(project_dir).unwrap_or(path);
+            format!("{}: {source}", path.display())
+        }
+        error => error.to_string(),
+    });
+    if error.is_some() && error == *last_error {
+        return;
+    }
+    *last_error = error;
+    match result {
+        Ok(NamesFileState::Stale | NamesFileState::Missing) => {
+            tracing::info!(folder = %project_dir.display(), "Wrote {NAMES_FILE}");
+        }
+        Ok(NamesFileState::Current | NamesFileState::NotTypeScript) => {}
+        Err(error) => {
+            tracing::warn!(folder = %project_dir.display(), %error, "Could not write {NAMES_FILE}")
+        }
+    }
 }
 
 fn file_state(path: &Path, text: &str) -> Result<NamesFileState, ProjectError> {
