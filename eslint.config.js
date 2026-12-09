@@ -27,6 +27,8 @@ export default [
       '!crates/phi_cli/web/',
       'target/',
       'tests/web/page/build/',
+      'tests/web/page/meshy-build/',
+      'tests/web/fixtures/meshy/phi-names.d.ts',
       'tests/web/page/hooks/',
     ],
   },

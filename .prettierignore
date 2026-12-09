@@ -10,6 +10,8 @@
 !/examples/*/tsconfig.json
 !/tests/
 /tests/web/page/build/
+/tests/web/page/meshy-build/
+/tests/web/fixtures/meshy/phi-names.d.ts
 /tests/web/page/hooks/
 !/crates/
 /crates/*
