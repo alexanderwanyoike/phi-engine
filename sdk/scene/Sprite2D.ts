@@ -29,17 +29,20 @@ function checkedImage(path: unknown): string | null {
 }
 
 function checkRegion(region: ImageRegion, image: string | null, requireReady = true): ImageRegion {
+  const rect =
+    region !== null && typeof region === 'object'
+      ? { x: region.x, y: region.y, width: region.width, height: region.height }
+      : null;
   if (
-    typeof region !== 'object' ||
-    region === null ||
+    !rect ||
     !image ||
-    ![region.x, region.y, region.width, region.height].every(
+    ![rect.x, rect.y, rect.width, rect.height].every(
       (value) => Number.isInteger(value) && value >= 0 && value <= 0xffffffff,
     ) ||
-    region.width === 0 ||
-    region.height === 0 ||
-    region.x + region.width > 0xffffffff ||
-    region.y + region.height > 0xffffffff
+    rect.width === 0 ||
+    rect.height === 0 ||
+    rect.x + rect.width > 0xffffffff ||
+    rect.y + rect.height > 0xffffffff
   ) {
     throw new RangeError(
       `Sprite2D.region needs an image and a positive pixel rectangle, such as { x: 0, y: 0, width: 16, height: 16 }. It got ${JSON.stringify(region)}.`,
@@ -51,12 +54,12 @@ function checkRegion(region: ImageRegion, image: string | null, requireReady = t
       `Sprite2D.region needs a loaded image, such as assets/images/hero.png. Image ${image} has no size yet.`,
     );
   }
-  if (size && (region.x + region.width > size[0] || region.y + region.height > size[1])) {
+  if (size && (rect.x + rect.width > size[0] || rect.y + rect.height > size[1])) {
     throw new RangeError(
       `Sprite2D.region must fit image ${image} (${size[0]} x ${size[1]}), such as { x: 0, y: 0, width: 1, height: 1 }. It got ${JSON.stringify(region)}.`,
     );
   }
-  return Object.freeze({ ...region });
+  return Object.freeze(rect);
 }
 
 export class Sprite2D {
@@ -80,10 +83,17 @@ export class Sprite2D {
     this.visible = init?.visible ?? true;
     this.shape = init?.shape ?? 'quad';
     this.image = init?.image ?? null;
-    // A scene can still name a failed image. Keep its region in the script snapshot.
-    const region = init?.region ?? null;
-    this.currentRegion = region === null ? null : checkRegion(region, this.currentImage, false);
+    this.region = init?.region ?? null;
     this.filter = init?.filter ?? 'smooth';
+  }
+
+  /** @internal */
+  static fromSnapshot(init: Sprite2DOptions): Sprite2D {
+    const sprite = new Sprite2D({ ...init, region: null });
+    const region = init.region ?? null;
+    // A scene can still name a failed image. Keep its region in the script snapshot.
+    sprite.currentRegion = region === null ? null : checkRegion(region, sprite.currentImage, false);
+    return sprite;
   }
 
   get shape(): Shape2D {

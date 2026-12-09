@@ -19,7 +19,7 @@ export function spriteToWire(sprite: Sprite2D): SpriteWire {
 }
 
 export function spriteFromWire(wire: SpriteWire): Sprite2D {
-  return new Sprite2D({
+  return Sprite2D.fromSnapshot({
     ...wire,
     color: new Color(...wire.color),
     image: wire.image as Sprite2D['image'],
