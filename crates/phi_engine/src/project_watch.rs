@@ -19,7 +19,7 @@ use crate::NamesFileState;
 
 const SAVE_DELAY: Duration = Duration::from_millis(100);
 
-pub(crate) struct NamesWatch {
+pub(crate) struct ProjectWatch {
     project_dir: PathBuf,
     manifest_path: PathBuf,
     scene_dir: PathBuf,
@@ -30,7 +30,7 @@ pub(crate) struct NamesWatch {
     last_error: Option<String>,
 }
 
-impl NamesWatch {
+impl ProjectWatch {
     pub(crate) fn new(
         project_dir: &Path,
         entry_scene: &str,

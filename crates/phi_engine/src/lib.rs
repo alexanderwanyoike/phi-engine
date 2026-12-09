@@ -33,13 +33,13 @@ mod names_file;
 #[cfg(not(target_arch = "wasm32"))]
 mod names_file_state;
 #[cfg(not(target_arch = "wasm32"))]
-mod names_watch;
-#[cfg(not(target_arch = "wasm32"))]
 mod player_settings;
 mod presentation_clock;
 mod project;
 #[cfg(not(target_arch = "wasm32"))]
 mod project_sources;
+#[cfg(not(target_arch = "wasm32"))]
+mod project_watch;
 mod quit_requested;
 #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
 mod renderer_start;

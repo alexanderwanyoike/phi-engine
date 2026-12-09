@@ -24,9 +24,9 @@ use thiserror::Error;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::names_file::report_names_file_update;
 #[cfg(not(target_arch = "wasm32"))]
-use crate::names_watch::NamesWatch;
-#[cfg(not(target_arch = "wasm32"))]
 use crate::project_sources::ProjectSources;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::project_watch::ProjectWatch;
 use crate::window::WindowConfig;
 
 /// The name of the manifest file of a project.
@@ -286,13 +286,13 @@ impl LoadedProject {
             .insert_resource(self.manifest.graphics);
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(folder) = self.project_dir.as_ref() {
-            match NamesWatch::new(
+            match ProjectWatch::new(
                 folder,
                 &self.manifest.project.entry_scene,
                 self.last_names_error.clone(),
             ) {
-                Ok(mut names) => {
-                    app.add_system(Stage::PreUpdate, move |world| names.check(world));
+                Ok(mut watch) => {
+                    app.add_system(Stage::PreUpdate, move |world| watch.check(world));
                 }
                 Err(error) => {
                     tracing::warn!(%error, folder = %folder.display(), "Could not watch project files");
