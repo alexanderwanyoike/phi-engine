@@ -9,6 +9,15 @@ const fixture = join(import.meta.dirname, 'fixtures/meshy');
 const asset = 'assets/models/meshy.glb';
 const scene = 'scenes/main.scn';
 
+test('the packaged loader requests the generated model and starts the game', async ({ page }) => {
+  await page.goto('/meshy-build/index.html?level=standard');
+  const response = page.waitForResponse(`**/meshy-build/game/${asset}`);
+  await page.getByRole('button', { name: 'Play' }).click();
+  expect((await response).status()).toBe(200);
+  await expect(page.locator('canvas')).toBeFocused();
+  await expect(page.getByRole('alert')).toBeHidden();
+});
+
 test('Chrome captures the Meshy-sized model from the packaged GLB', async ({ page }) => {
   const modelPath = join(build, 'game', asset);
   const model = await readFile(modelPath);
@@ -21,7 +30,9 @@ test('Chrome captures the Meshy-sized model from the packaged GLB', async ({ pag
   );
   const files: GameFiles = {
     manifest: await readFile(join(build, 'game/phi.toml'), 'utf8'),
-    assets: [asset],
+    assets: inventory.files
+      .filter(({ path }) => path.startsWith('game/assets/'))
+      .map(({ path }) => path.slice('game/'.length)),
     scenes: { [scene]: await readFile(join(build, 'game', scene), 'utf8') },
     prefabs: {},
   };
