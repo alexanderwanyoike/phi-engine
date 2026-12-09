@@ -30,11 +30,11 @@ fn model_bytes() -> Vec<u8> {
     })).unwrap()
 }
 
-fn start(component: &str, ready: bool) -> (App, Entity) {
+fn start(component: &str, ready: bool) -> (App, Entity, MemoryReader) {
     let reader = MemoryReader::default();
     reader.insert(MODEL, model_bytes()).unwrap();
     let mut app = App::new();
-    app.insert_resource(AssetServer::new(reader))
+    app.insert_resource(AssetServer::new(reader.clone()))
         .add_plugin(AssetPlugin)
         .add_plugin(ScenePlugin);
     let prefab: PrefabDocument = serde_json::from_value(serde_json::json!({
@@ -67,7 +67,7 @@ fn start(component: &str, ready: bool) -> (App, Entity) {
             props: Default::default(),
         }]),
     );
-    (app, actor)
+    (app, actor, reader)
 }
 
 fn named(app: &App, name: &str) -> Entity {
@@ -81,7 +81,7 @@ fn named(app: &App, name: &str) -> Entity {
 
 #[test]
 fn a_preloaded_model_prefab_spawns_its_full_tree_in_one_step() {
-    let (mut app, actor) = start("SpawnModelPrefab", true);
+    let (mut app, actor, _) = start("SpawnModelPrefab", true);
     app.tick(0.0);
     assert_eq!(
         app.world
@@ -128,7 +128,7 @@ fn a_preloaded_model_prefab_spawns_its_full_tree_in_one_step() {
 
 #[test]
 fn a_model_prefab_is_not_sent_until_its_preload_finishes() {
-    let (mut app, actor) = start("PreloadModelPrefab", false);
+    let (mut app, actor, _) = start("PreloadModelPrefab", false);
     app.tick(0.0);
     assert_eq!(
         app.world
@@ -165,4 +165,49 @@ fn a_model_prefab_is_not_sent_until_its_preload_finishes() {
     );
     let primitive = named(&app, "Arm.primitive1");
     assert!(app.world.get_component::<Mesh3D>(primitive).is_some());
+}
+
+#[test]
+fn a_ready_prefab_tree_refreshes_after_a_model_reload_between_steps() {
+    let (mut app, actor, reader) = start("ReloadedModelPrefab", true);
+    app.tick(0.0);
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .first_error(),
+        None
+    );
+    let mut data: serde_json::Value = serde_json::from_slice(&model_bytes()).unwrap();
+    data["nodes"][0]["children"] = serde_json::json!([1, 2]);
+    data["nodes"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({"name": "Tail"}));
+    reader
+        .insert(MODEL, serde_json::to_vec(&data).unwrap())
+        .unwrap();
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    let path = AssetPath::new(MODEL).unwrap();
+    server.reload(path.file());
+    server.poll();
+    assert_eq!(server.state(&path), Some(&phi_asset::LoadState::Ready));
+
+    app.tick(0.0);
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .first_error(),
+        None
+    );
+    assert_eq!(
+        app.world.get_component::<Transform2D>(actor).unwrap().z,
+        1.0
+    );
+    let tail = named(&app, "Tail");
+    assert_eq!(
+        app.world.get_component::<ChildOf>(tail).unwrap().parent(),
+        named(&app, "Body")
+    );
 }

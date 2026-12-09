@@ -1,11 +1,19 @@
 import { Assets } from 'phi-engine/assets';
-import { Component, registerComponents } from 'phi-engine/scene';
+import { Component, registerComponents, type PrefabPath } from 'phi-engine/scene';
 
 const room = 'prefabs/model-room.pfb';
 
 export class SpawnModelPrefab extends Component {
   override onStart(): void {
     if (!Assets.isReady(room)) throw new Error('The prefab must be ready');
+    try {
+      this.scene.spawnPrefab('assets/models/assembly.gltf' as PrefabPath);
+      throw new Error('A model path cannot be a prefab');
+    } catch (error) {
+      if (!(error instanceof Error) || !error.message.includes('the project has no prefab file assets/models/assembly.gltf')) {
+        throw error;
+      }
+    }
     const copy = this.scene.spawnPrefab(room, { name: 'copy', parent: this.entity });
     const model = copy.findChild('model');
     const body = model?.findChild('Body');
@@ -55,4 +63,16 @@ class PreloadModelPrefab extends SpawnModelPrefab {
   }
 }
 
-registerComponents({ SpawnModelPrefab, PreloadModelPrefab });
+class ReloadedModelPrefab extends Component {
+  private updates = 0;
+
+  override onUpdate(): void {
+    this.updates += 1;
+    if (this.updates !== 2) return;
+    const copy = this.scene.spawnPrefab(room, { name: 'reloaded' });
+    if (!copy.findChild('Tail')) throw new Error('The prefab library missed the new model node');
+    this.transform2d.z = 1;
+  }
+}
+
+registerComponents({ SpawnModelPrefab, PreloadModelPrefab, ReloadedModelPrefab });
