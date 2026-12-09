@@ -446,13 +446,13 @@ An invalid image path or a path to a different file type gives an error at the a
 The 2D template has a four-frame sheet. The script changes the region at fixed steps. Frame timing is game code.
 
 ```ts
-import { Component } from 'phi-engine/scene';
+import { Component, Sprite2D } from 'phi-engine/scene';
 
 export class WalkCycle extends Component {
   private elapsed = 0;
 
   override onFixedUpdate(dt: number): void {
-    const sprite = this.sprite2d;
+    const sprite = this.get(Sprite2D);
     if (!sprite) return;
     this.elapsed += dt;
     const frame = Math.floor(this.elapsed * 8) % 4;
