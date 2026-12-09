@@ -30,6 +30,7 @@ export async function runCharacter(
         manifest,
         scenes: { 'scenes/main.scn': scene },
         prefabs: {},
+        assets: [],
       });
       try {
         await game.stepFixed({});

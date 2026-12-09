@@ -32,6 +32,7 @@ for (const { folder, title } of replays) {
             manifest,
             scenes: { 'scenes/main.scn': scene },
             prefabs: {},
+            assets: [],
           });
           try {
             const states: GameState[] = [];

@@ -27,6 +27,7 @@ async function runRay(page: Page, basic: boolean, component: string) {
       const game = await window.phi.steppedGame({
         manifest,
         prefabs: {},
+        assets: [],
         scenes: { 'scenes/main.scn': scene },
       });
       try {
