@@ -11,6 +11,7 @@
 !/tests/
 /tests/web/page/build/
 /tests/web/page/jump-buffer/
+/tests/web/page/mouse-look/
 /tests/web/page/hooks/
 !/crates/
 /crates/*
@@ -24,3 +25,4 @@
 /tests/sdk-types/phi-names.d.ts
 
 /tests/replay/jump-buffer/phi-names.d.ts
+/tests/web/mouse-look-project/phi-names.d.ts
