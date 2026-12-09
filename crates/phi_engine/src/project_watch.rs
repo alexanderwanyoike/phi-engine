@@ -61,7 +61,7 @@ impl ProjectWatch {
         };
         watch.watch_dirs();
         // A save after project load can precede the first watch event.
-        watch.refresh();
+        let _ = watch.refresh();
         Ok(watch)
     }
 
@@ -100,16 +100,20 @@ impl ProjectWatch {
                 Err(error) => tracing::warn!(%error, "Could not watch project files"),
             }
         }
-        let mut reload = asset_changes.clone();
-        // The previous inventory supplies aliases of deleted targets.
-        expand_asset_changes(&self.assets, &asset_changes, &mut reload);
         if rewatch {
             self.watch_dirs();
         }
-        if refresh || rewatch {
-            self.refresh();
-        }
-        expand_asset_changes(&self.assets, &asset_changes, &mut reload);
+        let previous = if refresh || rewatch {
+            self.refresh()
+        } else {
+            None
+        };
+        // The previous inventory supplies aliases of deleted targets and changed links.
+        let reload = expand_asset_changes(
+            previous.as_ref().unwrap_or(&self.assets),
+            &self.assets,
+            &asset_changes,
+        );
         if let Some(server) = world.get_resource_mut::<AssetServer>() {
             self.model_notices.report(server);
             if !reload.is_empty() {
@@ -124,12 +128,14 @@ impl ProjectWatch {
         ProjectPath::new(relative).ok()
     }
 
-    fn refresh(&mut self) {
+    fn refresh(&mut self) -> Option<AssetInventory> {
+        let mut previous = None;
         let result = read_asset_inventory(&self.project_dir).and_then(|assets| {
-            self.assets = assets;
+            previous = Some(std::mem::replace(&mut self.assets, assets));
             self.refresh_names()
         });
         report_names_file_update(&self.project_dir, result, &mut self.last_error);
+        previous
     }
 
     fn refresh_names(&mut self) -> Result<NamesFileState, ProjectError> {

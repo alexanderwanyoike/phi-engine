@@ -119,31 +119,42 @@ fn project_path(path: &Path, file: &Path) -> Result<ProjectPath, ProjectError> {
 }
 
 pub(crate) fn expand_asset_changes(
-    inventory: &AssetInventory,
+    previous: &AssetInventory,
+    current: &AssetInventory,
     changes: &BTreeSet<ProjectPath>,
-    reload: &mut BTreeSet<ProjectPath>,
-) {
+) -> BTreeSet<ProjectPath> {
+    let mut reload = changes.clone();
     if changes.is_empty() {
-        return;
+        return reload;
     }
     let mut targets = changes.clone();
-    let matches = |path: &ProjectPath, set: &BTreeSet<ProjectPath>| {
-        set.iter()
-            .any(|change| path.as_path().starts_with(change.as_path()))
-    };
     targets.extend(
-        inventory
+        current
             .iter()
-            .filter(|(path, _)| matches(path, changes))
+            .filter(|(path, target)| {
+                previous.get(*path) == Some(*target)
+                    && changes
+                        .iter()
+                        .any(|change| path.as_path().starts_with(change.as_path()))
+            })
             .map(|(_, target)| target.clone()),
     );
-    reload.extend(
-        inventory
-            .iter()
-            .filter(|(_, target)| matches(target, &targets))
-            .map(|(path, _)| path.clone()),
-    );
-    reload.extend(targets);
+    // The watcher can report a file save through an alias to its directory.
+    reload.extend(targets.iter().cloned());
+    for (inventory, other) in [(previous, current), (current, previous)] {
+        reload.extend(
+            inventory
+                .iter()
+                .filter(|(path, target)| {
+                    other.get(*path) != Some(*target)
+                        || targets
+                            .iter()
+                            .any(|change| target.as_path().starts_with(change.as_path()))
+                })
+                .map(|(path, _)| path.clone()),
+        );
+    }
+    reload
 }
 
 #[cfg(test)]
@@ -166,9 +177,8 @@ mod tests {
         let mut current = previous.clone();
         current.insert(alias.clone(), second);
         let changes = BTreeSet::from([alias.clone()]);
-        let mut reload = changes.clone();
-        expand_asset_changes(&previous, &changes, &mut reload);
-        expand_asset_changes(&current, &changes, &mut reload);
-        assert_eq!(reload, changes);
+        assert_eq!(expand_asset_changes(&previous, &current, &changes), changes);
+        current.remove(&alias);
+        assert_eq!(expand_asset_changes(&previous, &current, &changes), changes);
     }
 }
