@@ -2,6 +2,13 @@ import { Component, registerComponents } from 'phi-engine/scene';
 
 class TargetSettings extends Component {
   public speed = 0;
+
+  public sprite2d = 0;
+  public mesh3d = 0;
+  public pointLight = 0;
+  public spotLight = 0;
+  public removeUi = 0;
+  public destroySelf = 0;
 }
 
 class AttachReserved extends Component {
@@ -38,6 +45,15 @@ class AttachReserved extends Component {
       case 'dynamic': {
         const props = { speed: 7, [this.key]: 1 };
         this.entity.addComponent(TargetSettings, props);
+        break;
+      }
+      case 'spawnUnknown': {
+        const props = { speed: 7, [this.key]: 1 };
+        this.scene.spawn({ name: 'child', components: [{ type: TargetSettings, props }] });
+        break;
+      }
+      case 'prefabUnknown': {
+        this.scene.spawnPrefab('prefabs/typo.pfb');
         break;
       }
       case 'valid': {
