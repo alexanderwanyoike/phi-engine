@@ -50,10 +50,12 @@ fn center(pixels: &[u8]) -> [u8; 3] {
 
 fn check_alpha(mut capture: impl FnMut(&FrameDesc) -> Vec<u8>, level: RenderLevel) {
     let mut frame = frame();
+    let mut mask = layer(Color::rgb(1.0, 0.0, 0.0), AlphaMode::Mask, 0.25, 0.0);
+    let transform = mask.transform;
+    mask.transform = Mat4::from_translation(Vec3::new(1000.0, 0.0, 0.0));
+    frame.meshes.push(mask);
     let empty = center(&capture(&frame));
-    frame
-        .meshes
-        .push(layer(Color::rgb(1.0, 0.0, 0.0), AlphaMode::Mask, 0.25, 0.0));
+    frame.meshes[0].transform = transform;
     assert_eq!(center(&capture(&frame)), empty, "{level:?} masked out");
     frame.meshes[0].material.albedo.a = 0.75;
     let opaque = center(&capture(&frame));
