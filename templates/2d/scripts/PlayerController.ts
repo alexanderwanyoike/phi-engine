@@ -1,7 +1,7 @@
 import { Audio } from 'phi-engine/audio';
 import { Input, Press } from 'phi-engine/input';
 import { Camera } from 'phi-engine/render';
-import { Component } from 'phi-engine/scene';
+import { Component, Sprite2D } from 'phi-engine/scene';
 
 export class PlayerController extends Component {
   public speed = 8.0;
@@ -18,7 +18,7 @@ export class PlayerController extends Component {
     const move = Input.vector('move_x', 'move_y');
     this.transform2d.translate(move.x * this.speed * dt, move.y * this.speed * dt);
     this.walkTime = move.lengthSquared() > 0.01 ? this.walkTime + dt : 0;
-    const sprite = this.sprite2d;
+    const sprite = this.get(Sprite2D);
     const frame = Math.floor(this.walkTime * this.walkFramesPerSecond) % 4;
     const x = frame * 16;
     if (sprite && sprite.region?.x !== x) {
