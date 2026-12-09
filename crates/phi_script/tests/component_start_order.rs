@@ -1,7 +1,9 @@
 use std::path::Path;
 
 use phi_core::{App, Entity, Name, Transform2D};
-use phi_scene::{ScenePlugin, ScriptAttachment, ScriptComponents};
+use phi_scene::{
+    PhysicsEvent, PhysicsEventKind, PhysicsEvents, ScenePlugin, ScriptAttachment, ScriptComponents,
+};
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
 const DT: f32 = 1.0 / 60.0;
@@ -141,4 +143,28 @@ fn updates_add_components_to_existing_entities_in_either_tree_order() {
             assert_counts(&app, second);
         }
     }
+}
+
+#[test]
+fn a_component_attached_in_a_trigger_waits_for_the_next_phase() {
+    let (mut app, spawner) = fixture("trigger", Some(false));
+    let target = app
+        .world
+        .entities()
+        .into_iter()
+        .find(|&entity| {
+            app.world
+                .get_component::<Name>(entity)
+                .is_some_and(|name| name.0 == "target")
+        })
+        .unwrap();
+    app.world.insert_resource(PhysicsEvents(vec![PhysicsEvent {
+        kind: PhysicsEventKind::TriggerEnter,
+        first: spawner,
+        second: target,
+    }]));
+    app.tick(DT);
+    assert_counts(&app, [1.0, 0.0, 1.0]);
+    app.tick(DT);
+    assert_counts(&app, [11.0, 1.0, 2.0]);
 }

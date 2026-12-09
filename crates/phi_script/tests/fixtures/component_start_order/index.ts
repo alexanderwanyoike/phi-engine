@@ -14,6 +14,11 @@ class StartsBeforeUpdate extends Component {
     this.transform2d.y += 1;
   }
 
+  override onTriggerEnter(): void {
+    if (!this.started) throw new Error('A component received a trigger before start.');
+    this.transform2d.x += 10;
+  }
+
   override onUpdate(): void {
     if (!this.started) throw new Error('A component updated before start.');
     this.transform2d.rotation += 1;
@@ -53,6 +58,10 @@ class Spawner extends Component {
 
   override onUpdate(): void {
     if (this.hook === 'update') this.add();
+  }
+
+  override onTriggerEnter(): void {
+    if (this.hook === 'trigger') this.add();
   }
 
   override onDestroy(): void {
