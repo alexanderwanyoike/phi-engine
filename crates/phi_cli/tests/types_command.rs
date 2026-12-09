@@ -8,7 +8,20 @@ const NAMES_FILE: &str = "phi-names.d.ts";
 const OUT_OF_DATE: &str = "phi-names.d.ts is out of date. Run phi types and commit the file.";
 const MISSING: &str = "phi-names.d.ts is missing. Run phi types and commit the file.";
 
-/// A copy of the phi.toml and the scenes of a fixture project, with a jump action.
+fn copy_folder(source: &Path, target: &Path) {
+    fs::create_dir_all(target).expect("the fixture folder");
+    for entry in fs::read_dir(source).expect("the fixture files") {
+        let entry = entry.expect("a fixture entry");
+        let path = target.join(entry.file_name());
+        if entry.file_type().expect("the fixture type").is_dir() {
+            copy_folder(&entry.path(), &path);
+        } else {
+            fs::copy(entry.path(), path).expect("a copy of the fixture file");
+        }
+    }
+}
+
+/// A copy of the phi.toml, scenes and prefabs of a fixture project, with a jump action.
 fn project(test: &str) -> PathBuf {
     let project = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join("types_command")
@@ -20,11 +33,8 @@ fn project(test: &str) -> PathBuf {
         _ => {}
     }
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/web_two_scenes");
-    fs::create_dir_all(project.join("scenes")).expect("the scene folder");
-    for entry in fs::read_dir(fixture.join("scenes")).expect("the fixture scenes") {
-        let scene = entry.expect("a fixture scene").path();
-        let name = scene.file_name().expect("a file name");
-        fs::copy(&scene, project.join("scenes").join(name)).expect("a copy of the scene");
+    for folder in ["scenes", "prefabs"] {
+        copy_folder(&fixture.join(folder), &project.join(folder));
     }
     let manifest = fs::read_to_string(fixture.join("phi.toml")).expect("phi.toml");
     fs::write(
