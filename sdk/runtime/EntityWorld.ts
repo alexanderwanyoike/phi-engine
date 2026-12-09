@@ -1,9 +1,11 @@
 import type { SceneAccessor } from '../scene/SceneAccessor';
 import type { RuntimeEntity } from './RuntimeEntity';
-import { queueEntityParent } from './internal';
+import type { ComponentConstructor } from '../scene/Component';
+import { componentName, queueEntityParent } from './internal';
 
 /** The scene of the runtime, with the engine calls that an entity needs. */
 export interface EntityWorld extends SceneAccessor {
+  [componentName](type: ComponentConstructor): string;
   destroy(entity: RuntimeEntity): void;
   [queueEntityParent](
     entity: RuntimeEntity,

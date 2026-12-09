@@ -22,3 +22,6 @@ export const physicsRotation = Symbol('physicsRotation');
 export const physicsVelocity = Symbol('physicsVelocity');
 
 export const bindCharacter = Symbol('bindCharacter');
+export const attachComponent = Symbol('attachComponent');
+export const markEntityDestroyed = Symbol('markEntityDestroyed');
+export const componentName = Symbol('componentName');

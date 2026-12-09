@@ -115,7 +115,7 @@ pub struct ScriptRuntime {
     session: Option<ScriptSession>,
     pub reload_count: u32,
     last_error: Option<String>,
-    /// The first error since the last successful load. It is usually the cause of the later errors.
+    /// The first error that can stop the game since the last successful load.
     first_error: Option<String>,
 }
 
@@ -222,7 +222,13 @@ impl ScriptRuntime {
             Ok(command_errors) => {
                 for error in command_errors {
                     tracing::error!(%error, ?phase, "Script command failed");
-                    self.record_error(error.to_string());
+                    if let CommandError::Lifecycle(message) = error {
+                        #[cfg(target_arch = "wasm32")]
+                        web_sys::console::error_1(&message.as_str().into());
+                        self.last_error = Some(message);
+                    } else {
+                        self.record_error(error.to_string());
+                    }
                 }
             }
             Err(err) => {

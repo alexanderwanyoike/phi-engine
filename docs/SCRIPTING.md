@@ -12,7 +12,7 @@ Each new or changed name of the public script API follows the [script API style 
 | `FixedUpdate` | Fixed 60 Hz (`dt = 1/60`), never while paused | `onFixedUpdate(dt)` | Movement, gravity, collisions, physics |
 | `FixedPostUpdate` | After a fixed physics step with trigger events | `onTriggerEnter(other)`, `onTriggerExit(other)` | React to sensors |
 | `Update` | Every rendered frame. While paused, only on components with `runsWhenPaused` | `onUpdate(dt)` | Camera smoothing, animations, hit-flash, HUD, menus |
-| Despawn | Once before removal, also at the end of a scene | `onDestroy()` | Death bursts, dropping loot, cleanup |
+| Despawn | Once at removal, also at the end of a scene | `onDestroy()` | Death bursts, dropping loot, cleanup |
 
 Each hook is optional. `Component` has no body for the hooks, so a class that extends `Component` directly must not call a hook on `super`.
 
@@ -52,7 +52,7 @@ export class CarryMarker extends Component {
 }
 ```
 
-`entity.destroy()` removes the tree. Each descendant gets `onDestroy()` before its parent. If a parent change is pending in this phase or Rust knows that the script tree has an old link, the runtime waits for Rust to confirm which entities it removed before it runs the hooks.
+`entity.destroy()` removes the tree. Each descendant gets `onDestroy()` before its parent. If a parent change is pending in this phase or Rust knows that the script tree has an old link, the runtime waits for Rust to confirm which entities it removed before it runs the hooks. This rule also applies when another tool removes an entity. If a hook throws, the other destroy hooks and scripts continue. The entity is removed, and Phi reports the component name and error in the log. For a registered component it reports its registered name. The browser reports it in the console without stopping the game. If a later script throws in the same phase, Phi includes the cleanup error in that exception report.
 
 ### Spawn a Prefab
 
@@ -324,7 +324,7 @@ export class TitleMenu extends Component {
 ```
 
 - `Scene.change()` sends a `change_scene` command. Rust changes the scene at the start of the next frame, so all components finish the frame, and the player sees the full old scene in that frame. If the scripts ask for more than one scene in a frame, the last valid scene loads.
-- Each component of the old scene gets `onDestroy()` once. An entity that an `onDestroy()` spawns at this time never starts. If an `onDestroy()` throws, the other components still get `onDestroy()`, and the script error gives the first error. A `Scene.change()` in `onDestroy()` at this time does nothing, because the scene already changes. Then Rust removes all entities, also the entities that scripts spawned, and all interface elements. Rust loads the new scene, and the scripts get its entities in the first step of the same frame, as at the start of the game. Thus the first frame of the new scene shows the elements that its `onStart()` makes.
+- Each component of the old scene gets `onDestroy()` once. An entity that an `onDestroy()` spawns at this time never starts. If an `onDestroy()` throws, the other components still get `onDestroy()`, and Phi reports each error with the component name. The next scene still starts. A `Scene.change()` in `onDestroy()` at this time does nothing, because the scene already changes. Then Rust removes all entities, also the entities that scripts spawned, and all interface elements. Rust loads the new scene, and the scripts get its entities in the first step of the same frame, as at the start of the game. Thus the first frame of the new scene shows the elements that its `onStart()` makes.
 - A pause of the game ends. A focus pause stays, because the window host ends it when the window has the focus again.
 - The path must be a relative path in the project, without `..`, to a `.scn` file. Rust checks it with the same rules as `scene.load` in RPC. A path outside the project, a path that does not end in `.scn`, or a path that has no scene, gives a script error, and the scene does not change. For a `.scene.json` path, the error tells you to rename the file to `.scn`.
 - The scenes of a project are the `.scn` files in the folder of the entry scene. A scene file is JSON. `phi build --web` puts the same files in the web build. Phi does not read the old `.scene.json` extension. If the folder has a `.scene.json` file, or `entry_scene` in `phi.toml` ends in `.scene.json`, `phi` stops with an error that tells you to rename it to `.scn`.
@@ -716,7 +716,7 @@ Rust checks each interface command. A wrong kind, a property that does not exist
 ## Desktop vs. WebAssembly Execution
 
 - **Desktop**: `phi_script` bundles the entry file (`scripts_entry` in `phi.toml`, TypeScript or JavaScript) and the `phi-engine` modules via `bun build --target=browser --format=cjs --banner='"use strict";'` into an embedded QuickJS host (`rquickjs`), watching the `scripts/` directory for automatic hot-reload. `--format=cjs` and `--banner` need Bun 1.1.30 or later. Before the first bundle, `phi_script` runs `bun --version` one time. A game does not start when Bun is missing or too old, and the error gives the install command or `bun upgrade`. `phi build --web` checks Bun with the same function, so both commands give the same message.
-- **WebAssembly**: the page loads the same bundle with a `<script>` tag, after a small script that sets the CommonJS globals `module` and `exports`. The browser script host (`browser_host.rs`) calls `globalThis.__phiStep` with the same JSON as the desktop, in the same update order. Rust evaluates no code from text, so the page does not need `unsafe-eval`. The scripts load once and do not reload. A JavaScript exception becomes a script error with its message, and the game stops.
+- **WebAssembly**: the page loads the same bundle with a `<script>` tag, after a small script that sets the CommonJS globals `module` and `exports`. The browser script host (`browser_host.rs`) calls `globalThis.__phiStep` with the same JSON as the desktop, in the same update order. Rust evaluates no code from text, so the page does not need `unsafe-eval`. The scripts load once and do not reload. An uncaught JavaScript exception becomes a script error with its message, and the game stops. Phi catches errors from individual destroy hooks and reports them without stopping the game.
 
 The web loader fetches the project prefabs before startup. It supplies their text by project path with the scene files. The replay state gives the world positions of named 2D and 3D entities.
 

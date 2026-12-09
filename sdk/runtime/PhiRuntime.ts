@@ -10,6 +10,7 @@ import { validateCollisionLayers } from './validateCollisionLayers';
 import { validateRayOptions } from './validateRayOptions';
 import type { PrefabPath } from '../scene/PrefabPath';
 import type { PrefabSpawnOptions } from '../scene/PrefabSpawnOptions';
+import { withCleanupErrors } from './scriptErrors';
 import { applyPrefabTransforms } from './applyPrefabTransforms';
 import { validatePrefabTransforms } from './validatePrefabTransforms';
 import type { Entity } from '../scene/Entity';
@@ -38,6 +39,9 @@ import { InterpolationHistory, type WireInterpolatedPose3D } from './Interpolati
 import type { EngineOutputBus } from './EngineOutputBus';
 import type { PostProcessPatch } from '../render/PostProcessPatch';
 import {
+  attachComponent,
+  componentName,
+  markEntityDestroyed,
   engineData,
   physicsRotation,
   physicsVelocity,
@@ -339,6 +343,13 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   }
 
   // --- SceneAccessor ---
+
+  [componentName](type: ComponentConstructor): string {
+    for (const [name, ctor] of this.registry) {
+      if (ctor === type) return name;
+    }
+    return type.name;
+  }
 
   spawn<const B extends EntityBlueprintInput>(blueprint: B & CheckedEntityBlueprint<B>): Entity {
     return this.spawnOne(blueprint, blueprint.parent ?? null);
@@ -931,7 +942,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       for (const s of we.scripts) {
         const ctor = this.registry.get(s.component);
         if (ctor) {
-          entity.addComponent(ctor, s.props);
+          entity[attachComponent](ctor, s.component, s.props);
         } else {
           this.log(`Warning: component '${s.component}' is not registered`);
         }
@@ -966,7 +977,11 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     const errors: unknown[] = [];
     for (const entity of destructionOrder) {
       try {
-        if (entity.isAlive) entity.markDestroyed();
+        if (entity.isAlive) {
+          for (const message of entity[markEntityDestroyed]()) {
+            this.pendingCommands.push({ op: 'lifecycle_error', message });
+          }
+        }
       } catch (error) {
         errors.push(error);
       } finally {
@@ -986,7 +1001,11 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       const entity = this.entities.get(id);
       this.entities.delete(id);
       this.sharedValues.delete(id);
-      if (entity?.isAlive) entity.markDestroyed();
+      if (entity?.isAlive) {
+        for (const message of entity[markEntityDestroyed]()) {
+          this.pendingCommands.push({ op: 'lifecycle_error', message });
+        }
+      }
     }
   }
 
@@ -1095,8 +1114,23 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   /** Called by phi_script in each active script phase. */
   step(payloadJson: string): string {
-    const payload = JSON.parse(payloadJson) as StepInputWire;
     this.pendingCommands = [];
+    try {
+      return this.runPhase(payloadJson);
+    } catch (error) {
+      const reports = this.pendingCommands.flatMap((command) =>
+        command.op === 'lifecycle_error' && typeof command.message === 'string'
+          ? [command.message]
+          : [],
+      );
+      if (!reports.length) throw error;
+      throw withCleanupErrors(error, reports);
+    }
+  }
+
+  private runPhase(payloadJson: string): string {
+    const payload = JSON.parse(payloadJson) as StepInputWire;
+
     this.pendingImpulses = [];
     this.pendingInterpolationResets.clear();
     this.interpolation.sync(payload.interpolated_poses, payload.interpolation_enabled);
