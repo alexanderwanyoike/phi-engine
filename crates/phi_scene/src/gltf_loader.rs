@@ -1,0 +1,123 @@
+mod accessors;
+mod buffers;
+mod geometry;
+mod node_transform;
+mod tree;
+
+use phi_asset::{AssetError, AssetKind, AssetLoader, AssetPath, DependencyBytes, LoadContext};
+
+use crate::Model;
+
+/// Loads glTF without the filesystem import feature of the gltf crate.
+#[derive(Debug, Default)]
+pub struct GltfLoader;
+
+impl AssetLoader for GltfLoader {
+    fn extensions(&self) -> &'static [&'static str] {
+        &["glb", "gltf"]
+    }
+
+    fn dependencies(&self, bytes: &[u8], path: &AssetPath) -> Result<Vec<AssetPath>, AssetError> {
+        let file = parse(bytes, path)?;
+        buffers::dependencies(&file, path)
+    }
+
+    fn load(
+        &self,
+        bytes: &[u8],
+        dependencies: &DependencyBytes,
+        context: &mut LoadContext,
+    ) -> Result<(), AssetError> {
+        let path = context.path().clone();
+        let file = parse(bytes, &path)?;
+        let data = buffers::read(&file, dependencies, &path)?;
+        warn_unsupported(&file, context);
+        for mesh in file.meshes() {
+            for primitive in mesh.primitives() {
+                let label = mesh_label(mesh.index(), primitive.index());
+                let labelled = path
+                    .with_label(&label)
+                    .map_err(|error| invalid(&path, error))?;
+                let mesh =
+                    geometry::read(&primitive, &data).map_err(|error| invalid(&labelled, error))?;
+                context
+                    .add_label(&label, mesh)
+                    .map_err(|error| invalid(&path, error))?;
+            }
+        }
+        let default_scene = file
+            .default_scene()
+            .or_else(|| file.scenes().next())
+            .map(|scene| scene.index());
+        let mut model = Model::default();
+        for scene in file.scenes() {
+            let label = format!("Scene{}", scene.index());
+            let nodes = tree::read(scene.clone(), &path)?;
+            if default_scene == Some(scene.index()) {
+                model = nodes.clone();
+            }
+            context
+                .add_label(&label, nodes)
+                .map_err(|error| invalid(&path, error))?;
+        }
+        context.set_asset(model);
+        Ok(())
+    }
+}
+
+fn parse(bytes: &[u8], path: &AssetPath) -> Result<gltf::Gltf, AssetError> {
+    let mut file =
+        gltf::Gltf::from_slice_without_validation(bytes).map_err(|error| invalid(path, error))?;
+    for extension in file.extensions_required() {
+        if !supported(extension) {
+            return Err(AssetError::UnsupportedExtension {
+                path: path.to_string(),
+                extension: extension.to_owned(),
+            });
+        }
+    }
+    file.document = gltf::Document::from_json(file.document.into_json())
+        .map_err(|error| invalid(path, error))?;
+    Ok(file)
+}
+
+fn supported(extension: &str) -> bool {
+    extension == "KHR_materials_emissive_strength"
+}
+
+fn warn_unsupported(file: &gltf::Gltf, context: &mut LoadContext) {
+    if file.skins().next().is_some() {
+        context.warn("glTF skins are not supported.");
+    }
+    if file.animations().next().is_some() {
+        context.warn("glTF animations are not supported.");
+    }
+    if file.cameras().next().is_some() {
+        context.warn("glTF cameras are not supported.");
+    }
+    if file.meshes().any(|mesh| {
+        mesh.primitives()
+            .any(|primitive| primitive.morph_targets().next().is_some())
+    }) {
+        context.warn("glTF morph targets are not supported.");
+    }
+    for extension in file
+        .extensions_used()
+        .filter(|extension| !supported(extension))
+    {
+        context.warn(format!("glTF extension {extension} is not supported."));
+    }
+}
+
+// Label names follow Bevy's GltfAssetLabel (MIT or Apache-2.0).
+fn mesh_label(mesh: usize, primitive: usize) -> String {
+    format!("Mesh{mesh}/Primitive{primitive}")
+}
+
+fn invalid(path: &AssetPath, cause: impl std::fmt::Display) -> AssetError {
+    AssetError::Parse {
+        path: path.to_string(),
+        kind: AssetKind::Model,
+        cause: cause.to_string(),
+    }
+}
