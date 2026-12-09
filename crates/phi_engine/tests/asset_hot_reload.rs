@@ -459,3 +459,6 @@ fn replacing_an_asset_subfolder_reloads_its_files() {
         version(app, handle) > current
     });
 }
+
+#[path = "asset_hot_reload/recovery.rs"]
+mod recovery;

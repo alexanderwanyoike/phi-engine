@@ -145,3 +145,30 @@ pub(crate) fn expand_asset_changes(
     );
     reload.extend(targets);
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn changing_an_alias_does_not_reload_its_targets_or_other_aliases() {
+        let path = |name: &str| ProjectPath::new(name).unwrap();
+        let alias = path("assets/alias.png");
+        let first = path("assets/first.png");
+        let second = path("assets/second.png");
+        let sibling = path("assets/sibling.png");
+        let previous = AssetInventory::from([
+            (alias.clone(), first.clone()),
+            (first.clone(), first.clone()),
+            (second.clone(), second.clone()),
+            (sibling.clone(), first.clone()),
+        ]);
+        let mut current = previous.clone();
+        current.insert(alias.clone(), second);
+        let changes = BTreeSet::from([alias.clone()]);
+        let mut reload = changes.clone();
+        expand_asset_changes(&previous, &changes, &mut reload);
+        expand_asset_changes(&current, &changes, &mut reload);
+        assert_eq!(reload, changes);
+    }
+}
