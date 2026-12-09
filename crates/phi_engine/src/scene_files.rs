@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use phi_scene::{check_scene_file, SceneFileError};
 
@@ -12,9 +12,21 @@ pub(crate) fn read_scene_files(
     project_dir: &Path,
     entry_scene: &str,
 ) -> Result<BTreeMap<String, String>, ProjectError> {
-    let folder = entry_scene
-        .rsplit_once('/')
-        .map_or("", |(folder, _)| folder);
+    scene_paths(project_dir, entry_scene)?
+        .into_iter()
+        .map(|(key, path)| {
+            let text = std::fs::read_to_string(&path)
+                .map_err(|source| ProjectError::Io { path, source })?;
+            Ok((key, text))
+        })
+        .collect()
+}
+
+pub(crate) fn scene_paths(
+    project_dir: &Path,
+    entry_scene: &str,
+) -> Result<BTreeMap<String, PathBuf>, ProjectError> {
+    let folder = scene_folder(entry_scene);
     let folder_path = project_dir.join(folder);
     let io_error = |path: &Path| {
         let path = path.to_path_buf();
@@ -41,8 +53,14 @@ pub(crate) fn read_scene_files(
             Err(SceneFileError::NotAScene(_)) => continue,
             Err(error) => return Err(error.into()),
         }
-        let text = std::fs::read_to_string(entry.path()).map_err(io_error(&entry.path()))?;
-        scenes.insert(path, text);
+        scenes.insert(path, entry.path());
     }
     Ok(scenes)
+}
+
+/// The folder of the entry scene, as a path in the project. It holds the scene files.
+pub(crate) fn scene_folder(entry_scene: &str) -> &str {
+    entry_scene
+        .rsplit_once('/')
+        .map_or("", |(folder, _)| folder)
 }

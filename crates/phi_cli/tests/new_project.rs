@@ -346,3 +346,23 @@ fn phi_new_gives_the_usual_next_steps_when_yarn_is_on_path() {
         "Made my-game from the 2d template.\nNext steps:\n  cd my-game\n  yarn install\n  phi run .\n"
     );
 }
+
+#[test]
+fn phi_new_writes_a_current_names_file_for_each_template() {
+    let work = work_folder("names_file");
+    for template in ["2d", "3d"] {
+        let folder = format!("game-{template}");
+        let output = phi_new(&work, &[&folder, "--template", template]);
+        assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+
+        let project = work.join(&folder);
+        let names = fs::read_to_string(project.join("phi-names.d.ts")).expect("the names file");
+        assert!(names.contains("| \"scenes/main.scn\""), "{names}");
+        let check = Command::new(env!("CARGO_BIN_EXE_phi"))
+            .args(["types", "--check"])
+            .arg(&project)
+            .output()
+            .expect("the phi binary runs");
+        assert_eq!(check.status.code(), Some(0), "{}", text(&check.stderr));
+    }
+}

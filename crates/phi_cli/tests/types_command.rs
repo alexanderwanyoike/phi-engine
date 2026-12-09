@@ -2,7 +2,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 
 const NAMES_FILE: &str = "phi-names.d.ts";
 const OUT_OF_DATE: &str = "phi-names.d.ts is out of date. Run phi types and commit the file.";
@@ -96,6 +96,32 @@ fn the_check_passes_only_for_a_current_file_and_writes_nothing() {
     assert_eq!(fs::read_to_string(&file).unwrap(), "// old names\n");
 }
 
+#[cfg(unix)]
+#[test]
+fn an_incomplete_write_keeps_the_last_names_file() {
+    let project = project("partial_write");
+    let names = project.join(NAMES_FILE);
+    let previous = "// last good declaration\n";
+    fs::write(&names, previous).expect("the previous declaration");
+    let manifest = project.join("phi.toml");
+    let mut text_with_many_actions = fs::read_to_string(&manifest).expect("phi.toml");
+    for index in 0..100 {
+        text_with_many_actions.push_str(&format!("extra_long_action_name_{index} = []\n"));
+    }
+    fs::write(&manifest, text_with_many_actions).expect("many action names");
+
+    let output = Command::new("sh")
+        .args(["-c", "trap '' XFSZ; ulimit -f 1; exec \"$@\"", "sh"])
+        .args([env!("CARGO_BIN_EXE_phi"), "types"])
+        .current_dir(&project)
+        .output()
+        .expect("phi runs with a file size limit");
+
+    assert_eq!(output.status.code(), Some(1), "{}", text(&output.stderr));
+    assert!(text(&output.stderr).contains(NAMES_FILE), "{output:?}");
+    assert_eq!(fs::read_to_string(names).expect("the names file"), previous);
+}
+
 #[test]
 fn a_javascript_project_gets_no_names_file() {
     let project = project("javascript");
@@ -117,6 +143,25 @@ fn a_javascript_project_gets_no_names_file() {
 }
 
 #[test]
+fn a_names_error_with_a_relative_project_path_warns_once() {
+    let project = project("relative_names_error");
+    fs::create_dir(project.join(NAMES_FILE)).expect("a directory at the names file path");
+    let output = Command::new(env!("CARGO_BIN_EXE_phi"))
+        .args(["run", ".", "--mcp", "--level", "basic"])
+        .current_dir(&project)
+        .stdin(Stdio::null())
+        .output()
+        .expect("phi starts the game");
+    let stderr = text(&output.stderr);
+    assert_eq!(output.status.code(), Some(0), "{stderr}");
+    assert_eq!(
+        stderr.matches("Could not write phi-names.d.ts").count(),
+        1,
+        "{stderr}"
+    );
+}
+
+#[test]
 fn phi_types_fails_without_a_project() {
     let empty = project("empty");
     fs::remove_file(empty.join("phi.toml")).expect("no phi.toml");
@@ -126,5 +171,64 @@ fn phi_types_fails_without_a_project() {
     assert!(
         text(&output.stderr).contains("failed to read the project file"),
         "{output:?}"
+    );
+}
+
+#[test]
+fn a_new_sound_file_changes_the_names_file() {
+    let project = project("sound_assets");
+    assert_eq!(phi_types(&project, &[]).status.code(), Some(0));
+    fs::create_dir_all(project.join("assets/sounds")).expect("the sound folder");
+    fs::write(project.join("assets/sounds/step.wav"), []).expect("a sound file");
+
+    let check = phi_types(&project, &["--check"]);
+    assert_eq!(check.status.code(), Some(1), "{check:?}");
+    assert_eq!(phi_types(&project, &[]).status.code(), Some(0));
+    let names = fs::read_to_string(project.join(NAMES_FILE)).expect("the names file");
+    assert!(
+        names.contains("    sounds:\n      | \"assets/sounds/step.wav\";"),
+        "{names}"
+    );
+    assert_eq!(phi_types(&project, &["--check"]).status.code(), Some(0));
+}
+
+#[test]
+fn phi_types_lists_usable_asset_files_by_kind() {
+    let project = project("asset_kinds");
+    for name in [
+        "assets/models/z.glb",
+        "assets/models/a.gltf",
+        "assets/models/a.bin",
+        "assets/images/hero.PNG",
+        "assets/images/hero.jpg",
+        "assets/images/hero.jpeg",
+        "assets/sounds/music.ogg",
+        "assets/sounds/step.wav",
+        "assets/sounds/notes.txt",
+        "assets/.hidden/secret.png",
+        "assets/images/.private.png",
+        "assets/sounds/not-a-file.wav/ignored.txt",
+    ] {
+        let path = project.join(name);
+        fs::create_dir_all(path.parent().expect("the asset folder")).unwrap();
+        fs::write(path, []).unwrap();
+    }
+    let output = phi_types(&project, &[]);
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let names = fs::read_to_string(project.join(NAMES_FILE)).expect("the names file");
+    assert!(
+        names.contains(concat!(
+            "    models:\n",
+            "      | \"assets/models/a.gltf\"\n",
+            "      | \"assets/models/z.glb\";\n",
+            "    images:\n",
+            "      | \"assets/images/hero.PNG\"\n",
+            "      | \"assets/images/hero.jpeg\"\n",
+            "      | \"assets/images/hero.jpg\";\n",
+            "    sounds:\n",
+            "      | \"assets/sounds/music.ogg\"\n",
+            "      | \"assets/sounds/step.wav\";\n",
+        )),
+        "{names}"
     );
 }
