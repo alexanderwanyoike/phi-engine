@@ -1,7 +1,6 @@
 use phi_render::{FrameDesc, Msaa, SPRITE_HOT_CORE_EMISSIVE_BOOST, SPRITE_HOT_CORE_SCALE};
 
 use crate::engine_shaders::EngineShaders;
-use crate::pipeline_hdr::scene_bind_groups;
 use crate::sampled_pipeline::SampledPipeline;
 use crate::sprite_batch::{SpriteBatch, SpriteInstance, SpriteKind, MAX_SPRITES};
 use crate::sprite_bindings::SpriteBindings;
@@ -19,14 +18,13 @@ impl SpritePass {
         device: &wgpu::Device,
         shaders: &EngineShaders,
         scene_layout: &wgpu::PipelineLayout,
-        camera: &wgpu::BindGroupLayout,
-        forward: Option<&wgpu::BindGroupLayout>,
+        scene_groups: Vec<Option<&wgpu::BindGroupLayout>>,
         format: wgpu::TextureFormat,
         depth: Option<wgpu::DepthStencilState>,
         msaa4_available: bool,
     ) -> Self {
         let bindings = SpriteBindings::new(device);
-        let mut groups = scene_bind_groups(camera, forward);
+        let mut groups = scene_groups;
         groups.push(Some(&bindings.layout));
         let image_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_image_sprite_pipeline_layout"),
