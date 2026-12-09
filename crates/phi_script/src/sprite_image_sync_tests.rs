@@ -30,6 +30,9 @@ fn a_script_color_update_keeps_the_image_and_rejects_non_quad_shapes() {
         emissive: 1.0,
         shape: Shape2D::Quad,
         visible: true,
+        image: Some("assets/images/test.png".to_owned()),
+        region: Some(region),
+        filter: ImageFilter::Pixelated,
     };
     apply_entity_components(&mut world, entity, None, Some(wire), None, None, None).unwrap();
     let before = *world.get_component::<Sprite2D>(entity).unwrap();
@@ -43,6 +46,9 @@ fn a_script_color_update_keeps_the_image_and_rejects_non_quad_shapes() {
         emissive: before.emissive,
         shape: Shape2D::Circle,
         visible: before.visible,
+        image: Some("assets/images/test.png".to_owned()),
+        region: Some(region),
+        filter: ImageFilter::Pixelated,
     };
     let error = apply_entity_components(&mut world, entity, None, Some(invalid), None, None, None)
         .unwrap_err()
