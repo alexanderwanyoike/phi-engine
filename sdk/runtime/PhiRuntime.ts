@@ -49,6 +49,8 @@ import {
   queueEntityWorldPosition,
   setEntityParent,
 } from './internal';
+import { assetBridge } from './AssetBridge';
+import type { AssetStateWire } from './AssetStateWire';
 import type { SoundPath } from '../assets/SoundPath';
 import type { InputSnapshotWire } from './InputSnapshotWire';
 import type { CursorMode } from '../input/CursorMode';
@@ -157,6 +159,7 @@ interface StepInputWire {
   /** The current data of the entities that the scripts have not accepted, in tree order. */
   new_entities: WireEntity[];
   prefabs: Record<string, WirePrefabNode[]> | null;
+  asset_states: AssetStateWire[];
   world_transforms: WireTransformUpdate[];
   local_transforms: WireTransformUpdate[];
   stale_tree: boolean;
@@ -330,6 +333,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   constructor() {
     runtimePhysics.attach(this);
     runtimeAudio.attach(this);
+    assetBridge.attach(this);
     runtimeCamera.attach(this);
     runtimeGame.attach(this);
     runtimeInput.attach(this);
@@ -642,6 +646,10 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   }
 
   // --- EngineOutputBus ---
+
+  preloadAssets(paths: readonly string[]): void {
+    this.pendingCommands.push({ op: "preload", paths: [...paths] });
+  }
 
   playSound(path: SoundPath, volume: number, looped: boolean): number {
     const id = this.nextSoundId;
@@ -1141,6 +1149,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   private runPhase(payloadJson: string): string {
     const payload = JSON.parse(payloadJson) as StepInputWire;
 
+    assetBridge.sync(payload.asset_states);
     if (payload.sound_paths) runtimeAudio.syncPaths(payload.sound_paths);
     this.pendingImpulses = [];
     this.pendingInterpolationResets.clear();

@@ -57,6 +57,7 @@ fn step_with(
         live_ids: vec![1],
         new_entities,
         prefabs: None,
+        asset_states: &[],
         world_transforms: &[],
         local_transforms: &[],
         stale_tree: false,

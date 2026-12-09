@@ -161,6 +161,7 @@ pub struct StepPayload<'a> {
     /// The current data of the entities that the scripts have not accepted, in tree order.
     pub new_entities: Vec<WireEntity<'a>>,
     pub(crate) prefabs: Option<WirePrefabs<'a>>,
+    pub(crate) asset_states: &'a [crate::asset_states::WireAssetState],
     pub(crate) world_transforms: &'a [TransformUpdate],
     pub(crate) local_transforms: &'a [TransformUpdate],
     pub(crate) stale_tree: bool,
@@ -281,6 +282,9 @@ pub enum RuntimeCommand {
     },
     StopSound {
         id: u64,
+    },
+    Preload {
+        paths: Vec<String>,
     },
     SetPaused {
         paused: bool,
@@ -702,6 +706,13 @@ pub fn apply_runtime_commands(
             RuntimeCommand::SetEnvironment { patch } => {
                 errors.extend(
                     apply_scene_command(world, SceneCommand::SetEnvironment(patch))
+                        .err()
+                        .map(CommandError::from),
+                );
+            }
+            RuntimeCommand::Preload { paths } => {
+                errors.extend(
+                    crate::asset_preload::preload(world, paths)
                         .err()
                         .map(CommandError::from),
                 );

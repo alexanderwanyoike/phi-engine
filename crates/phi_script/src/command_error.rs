@@ -12,6 +12,8 @@ use crate::ui_command_error::UiCommandError;
 pub enum CommandError {
     #[error("{0}")]
     Lifecycle(String),
+    #[error("the scripts cannot preload assets: {0}")]
+    AssetPreload(#[from] crate::asset_preload::AssetPreloadError),
     #[error(transparent)]
     Ui(#[from] UiCommandError),
     #[error(transparent)]

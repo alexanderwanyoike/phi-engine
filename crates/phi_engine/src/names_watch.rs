@@ -23,6 +23,7 @@ pub(crate) struct NamesWatch {
     manifest_path: PathBuf,
     scene_dir: PathBuf,
     asset_dir: PathBuf,
+    prefab_dir: PathBuf,
     folder_watches: Vec<PathBuf>,
     debouncer: Debouncer<RecommendedWatcher>,
     events: Receiver<DebounceEventResult>,
@@ -47,6 +48,7 @@ impl NamesWatch {
             manifest_path: project_dir.join(MANIFEST_FILE),
             scene_dir: project_dir.join(scene_folder(entry_scene)),
             asset_dir: project_dir.join("assets"),
+            prefab_dir: project_dir.join("prefabs"),
             project_dir,
             folder_watches: Vec::new(),
             debouncer,
@@ -71,9 +73,11 @@ impl NamesWatch {
                         }
                         let path = event.path.as_path();
                         rewatch |= path == self.asset_dir
+                            || path == self.prefab_dir
                             || (path != self.project_dir && self.scene_dir.starts_with(path));
                         refresh |= path == self.manifest_path
                             || path.starts_with(&self.asset_dir)
+                            || path.starts_with(&self.prefab_dir)
                             || (path.parent() == Some(self.scene_dir.as_path())
                                 && is_scene_path(path));
                     }
@@ -122,26 +126,27 @@ impl NamesWatch {
             }
         }
 
-        let asset_watched = match self.asset_dir.symlink_metadata() {
-            Ok(metadata) if metadata.is_dir() => {
-                match watcher.watch(&self.asset_dir, RecursiveMode::Recursive) {
-                    Ok(()) => {
-                        self.folder_watches.push(self.asset_dir.clone());
-                        true
-                    }
-                    Err(error) => {
-                        tracing::warn!(%error, folder = %self.asset_dir.display(), "Could not watch the asset folder");
-                        false
+        let mut recursive_watches = Vec::new();
+        for folder in [&self.asset_dir, &self.prefab_dir] {
+            match folder.symlink_metadata() {
+                Ok(metadata) if metadata.is_dir() => {
+                    match watcher.watch(folder, RecursiveMode::Recursive) {
+                        Ok(()) => {
+                            self.folder_watches.push(folder.clone());
+                            recursive_watches.push(folder);
+                        }
+                        Err(error) => {
+                            tracing::warn!(%error, folder = %folder.display(), "Could not watch the project folder");
+                        }
                     }
                 }
+                Ok(_) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => {
+                    tracing::warn!(%error, folder = %folder.display(), "Could not read the project folder");
+                }
             }
-            Ok(_) => false,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
-            Err(error) => {
-                tracing::warn!(%error, folder = %self.asset_dir.display(), "Could not read the asset folder");
-                false
-            }
-        };
+        }
 
         // Watch each parent so that a replaced or newly created scene folder can be found.
         let mut ancestors: Vec<_> = self
@@ -151,7 +156,10 @@ impl NamesWatch {
             .collect();
         ancestors.reverse();
         for path in ancestors {
-            if asset_watched && path.starts_with(&self.asset_dir) {
+            if recursive_watches
+                .iter()
+                .any(|folder| path.starts_with(folder))
+            {
                 break;
             }
             if !path.is_dir() {

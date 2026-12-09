@@ -10,6 +10,7 @@ use phi_scene::{
 };
 use phi_ui::{UiEvents, UiTree, UiViewport};
 
+use crate::asset_states::AssetStates;
 use crate::bridge::{
     apply_runtime_commands, live_script_ids, serialize_world_entities, StepPayload,
 };
@@ -45,6 +46,7 @@ pub struct ScriptSession {
     prefabs_accepted: bool,
     last_body_poses: HashMap<i64, WireBodyPose3D>,
     rejected_spawns: Vec<i64>,
+    asset_states: AssetStates,
 }
 
 impl ScriptSession {
@@ -64,6 +66,7 @@ impl ScriptSession {
             prefabs_accepted: false,
             last_body_poses: HashMap::new(),
             rejected_spawns: Vec::new(),
+            asset_states: AssetStates::default(),
         }
     }
 
@@ -156,6 +159,7 @@ impl ScriptSession {
             .get_resource::<SoundPaths>()
             .filter(|inventory| self.sound_paths_revision != Some(inventory.revision()))
             .map(SoundPaths::revision);
+        let asset_snapshot = self.asset_states.snapshot(world);
         let mut physics = world.remove_resource::<PhysicsWorld3D>();
         if let Some(physics) = &mut physics {
             physics.prepare_queries(world);
@@ -239,6 +243,7 @@ impl ScriptSession {
                     .map(SoundPaths::paths),
                 new_entities,
                 prefabs,
+                asset_states: &asset_snapshot.changes,
                 world_transforms: &transforms.world_updates,
                 local_transforms: &transforms.local_updates,
                 stale_tree: transforms.stale_tree,
@@ -282,6 +287,7 @@ impl ScriptSession {
                 return Err(error);
             }
         };
+        self.asset_states.accept(asset_snapshot);
         if phase != ScriptPhase::EndScene {
             self.transforms.accept(world, &self.js_to_world, transforms);
             self.last_accepted_id = self.next_world_js_id - 1;

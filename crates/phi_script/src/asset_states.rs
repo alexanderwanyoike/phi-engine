@@ -1,0 +1,179 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use phi_asset::{AssetPath, AssetServer, LoadState};
+use phi_core::World;
+use phi_scene::PrefabLibrary;
+use serde::Serialize;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum State {
+    Loading,
+    Ready,
+    Failed,
+}
+
+impl From<&LoadState> for State {
+    fn from(state: &LoadState) -> Self {
+        match state {
+            LoadState::Loading => Self::Loading,
+            LoadState::Ready => Self::Ready,
+            LoadState::Failed(_) => Self::Failed,
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub(crate) struct WireAssetState {
+    path: String,
+    state: State,
+}
+
+#[derive(Default)]
+pub(crate) struct AssetStates {
+    accepted: BTreeMap<String, State>,
+    pending: BTreeSet<String>,
+    prefab_assets: Option<BTreeMap<String, BTreeSet<AssetPath>>>,
+}
+
+pub(crate) struct AssetSnapshot {
+    current: BTreeMap<String, State>,
+    pub changes: Vec<WireAssetState>,
+}
+
+impl AssetStates {
+    pub fn snapshot(&mut self, world: &World) -> AssetSnapshot {
+        let server = world.get_resource::<AssetServer>();
+        let mut current = BTreeMap::new();
+        if let Some(server) = server {
+            current.extend(
+                server
+                    .list()
+                    .into_iter()
+                    .map(|asset| (asset.path.to_string(), State::from(&asset.state))),
+            );
+        }
+        // The project prefab library is fixed for the lifetime of a script session.
+        let prefab_assets = self.prefab_assets.get_or_insert_with(|| {
+            world
+                .get_resource::<PrefabLibrary>()
+                .map_or_else(BTreeMap::new, |library| {
+                    library
+                        .iter()
+                        .map(|(path, prefab)| (path.to_owned(), prefab.asset_paths()))
+                        .collect()
+                })
+        });
+        current.extend(
+            prefab_assets
+                .iter()
+                .map(|(path, assets)| (path.clone(), prefab_state(server, assets))),
+        );
+        let changes: Vec<_> = current
+            .iter()
+            .filter(|(path, state)| {
+                self.pending.contains(*path) || self.accepted.get(*path) != Some(*state)
+            })
+            .map(|(path, state)| WireAssetState {
+                path: path.clone(),
+                state: *state,
+            })
+            .collect();
+        // A failed step can have seen these states, even if a later load restores the accepted state.
+        self.pending
+            .extend(changes.iter().map(|change| change.path.clone()));
+        AssetSnapshot { current, changes }
+    }
+
+    pub fn accept(&mut self, snapshot: AssetSnapshot) {
+        self.accepted = snapshot.current;
+        self.pending.clear();
+    }
+}
+
+fn prefab_state(server: Option<&AssetServer>, paths: &BTreeSet<AssetPath>) -> State {
+    let mut state = State::Ready;
+    for path in paths {
+        match server.and_then(|server| server.state(path)) {
+            Some(LoadState::Ready) => {}
+            Some(LoadState::Failed(_)) => return State::Failed,
+            Some(LoadState::Loading) | None => state = State::Loading,
+        }
+    }
+    state
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use phi_asset::{AssetError, AssetLoader, DependencyBytes, LoadContext, MemoryReader};
+
+    struct Loader;
+    impl AssetLoader for Loader {
+        fn extensions(&self) -> &'static [&'static str] {
+            &["png"]
+        }
+
+        fn load(
+            &self,
+            bytes: &[u8],
+            _: &DependencyBytes,
+            context: &mut LoadContext,
+        ) -> Result<(), AssetError> {
+            context.set_asset(bytes.to_vec());
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_reverted_state_from_an_unaccepted_step_is_sent_again() {
+        let path = AssetPath::new("assets/images/ready.png").unwrap();
+        let reader = MemoryReader::default();
+        reader.insert(&path.to_string(), vec![42]).unwrap();
+        let mut server = AssetServer::new(reader);
+        server.add_loader(Loader);
+        server.hold([path.clone()]);
+        server.poll();
+        let mut world = World::new();
+        world.insert_resource(server);
+        let mut states = AssetStates::default();
+        let snapshot = states.snapshot(&world);
+        assert_eq!(snapshot.changes[0].state, State::Ready);
+        states.accept(snapshot);
+
+        world
+            .get_resource_mut::<AssetServer>()
+            .unwrap()
+            .reload(path.file());
+        let failed_step = states.snapshot(&world);
+        assert_eq!(failed_step.changes[0].state, State::Loading);
+        world.get_resource_mut::<AssetServer>().unwrap().poll();
+        let retry = states.snapshot(&world);
+        assert_eq!(retry.changes.len(), 1);
+        assert_eq!(retry.changes[0].state, State::Ready);
+        states.accept(retry);
+        assert!(states.snapshot(&world).changes.is_empty());
+    }
+
+    #[test]
+    fn prefab_readiness_requires_all_assets_and_reports_failure() {
+        let ready = AssetPath::new("assets/images/ready.png").unwrap();
+        let missing = AssetPath::new("assets/images/missing.png").unwrap();
+        let reader = MemoryReader::default();
+        reader.insert(&ready.to_string(), vec![42]).unwrap();
+        let mut server = AssetServer::new(reader);
+        server.add_loader(Loader);
+        let assets = BTreeSet::from([ready.clone(), missing.clone()]);
+        assert_eq!(prefab_state(Some(&server), &assets), State::Loading);
+        server.hold([ready.clone()]);
+        server.poll();
+        assert_eq!(
+            prefab_state(Some(&server), &BTreeSet::from([ready])),
+            State::Ready
+        );
+        assert_eq!(prefab_state(Some(&server), &assets), State::Loading);
+        server.hold([missing]);
+        server.poll();
+        assert_eq!(prefab_state(Some(&server), &assets), State::Failed);
+    }
+}

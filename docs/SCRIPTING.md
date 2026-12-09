@@ -350,6 +350,33 @@ export class LampGlass extends Component {
 
 The mesh keeps its normal lighting when it stops casting shadows. To stop it from receiving a sun shadow, set `notShadowReceiver` to `true`.
 
+## Preload assets
+
+`Assets.preload(paths)` holds the game until the requested files finish loading. The list can contain typed asset paths and prefab paths. A prefab holds all the files that it references. A failed file ends its hold but is not ready.
+
+Use `Assets.isReady(path)` to read the state at the start of the current script step. A preload does not change this state during the call. A game that reads `isReady` in `onFixedUpdate` for a free load can differ between targets. Use a held preload when the next fixed step needs the asset.
+
+```ts
+import { Assets } from 'phi-engine/assets';
+import { Component } from 'phi-engine/scene';
+
+export class RoomLoader extends Component {
+  static override runsWhenPaused = true;
+
+  ready = false;
+
+  override onStart(): void {
+    Assets.preload(['prefabs/room.pfb', 'assets/images/hero.png']);
+  }
+
+  override onUpdate(): void {
+    this.ready = Assets.isReady('prefabs/room.pfb');
+  }
+}
+```
+
+The runtime receives only asset states that changed since an accepted step. A preload from a failed script step is not replayed.
+
 ## Writing a Component
 
 Import each name from its module of the `phi-engine` package. In this repository, `yarn install` at the root links the package to `sdk/`:
@@ -360,7 +387,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/math` | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder` |
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input`, `Key`, `Press`, `Cursor` and the types `ActionName`, `AxisName`, `InputDevice`, `KeyName`, `PressQuestion`, `CursorMode` and `CursorState` |
-| `phi-engine/assets` | `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath` |
+| `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath` |
 | `phi-engine/audio` | `Audio`, `AudioService`, `PlayingSound`, `SoundOptions` |
 | `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
 | `phi-engine/render` | `Camera`, `Environment`, `PostProcess` and the types `Tonemap` and `PostProcessPatch` |
@@ -494,7 +521,7 @@ export class Turret extends Component {
 Phi writes `phi-names.d.ts` in the project folder. The file holds the names that the game defines: the actions and axes of `phi.toml`, the engine actions (`pause` and the `ui_` actions), the collision layers, the prefab and asset paths, and the scene files in the folder of the entry scene. It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
 
 * `phi new` writes the file of the new project.
-* `phi run` writes the file at the start. It uses desktop file events to update the names after a change to `phi.toml`, the scene folder or `assets/`. The running game uses its input map and scenes from startup. If `phi.toml` does not parse, Phi logs one warning for the error and keeps the last names file.
+* `phi run` writes the file at the start. It uses desktop file events to update the names after a change to `phi.toml`, the scene folder, `prefabs/` or `assets/`. The running game uses its input map and scenes from startup. If `phi.toml` does not parse, Phi logs one warning for the error and keeps the last names file.
 * `phi types` writes the file now, for example before a commit with no game run.
 * `phi build --web` checks the file and leaves it as it was. A missing or stale file gives the error of `phi types --check`.
 

@@ -15,6 +15,7 @@ import type { RayOptions } from '../physics/RayOptions';
 export interface EngineOutputBus {
   playSound(path: SoundPath, volume: number, looped: boolean): number;
   stopSound(id: number): void;
+  preloadAssets(paths: readonly string[]): void;
   intersectRay(
     from: Vector3,
     direction: Vector3,
