@@ -80,7 +80,7 @@ export class RoomBuilder extends Component {
 
 Run `phi types` after adding or removing a prefab file. The generated `PrefabPath` type accepts only prefab paths in the project. An unknown path from runtime data throws an error at the call.
 
-A prefab can contain model nodes. Preload that prefab before the script needs it. If its models are not ready, `spawnPrefab()` throws an error that gives the preload call. After the hold, the next script step can read the full imported tree.
+Preload a prefab with models or images before the script needs it. If its assets are not ready, `spawnPrefab()` throws an error that gives the preload call. After the hold, the next script step can read the full imported tree.
 
 ```ts
 import { Assets } from 'phi-engine/assets';

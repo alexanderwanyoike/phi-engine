@@ -374,7 +374,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     if (!nodes) {
       if (assetBridge.knowsPrefab(path)) {
         throw new Error(
-          `spawnPrefab: the models of prefab ${String(path)} are not ready. Call Assets.preload(['${String(path)}']) first.`,
+          `spawnPrefab: the assets of prefab ${String(path)} are not ready. Call Assets.preload(['${String(path)}']) first.`,
         );
       }
       const example = this.prefabs.keys().next().value ?? 'prefabs/room.pfb';

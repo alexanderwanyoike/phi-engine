@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use phi_asset::{AssetKind, AssetServer, LoadState};
 use phi_core::World;
 use phi_scene::{ExpandedPrefabNode, PrefabLibrary, SceneError};
 
@@ -35,10 +36,23 @@ impl PrefabSnapshots {
         &mut self,
         world: &mut World,
     ) -> Result<Option<PrefabSnapshot>, SceneError> {
+        let server = world.get_resource::<AssetServer>();
         let versions: BTreeMap<_, _> = world
             .get_resource::<PrefabLibrary>()
             .into_iter()
             .flat_map(PrefabLibrary::iter)
+            .filter(|(_, prefab)| {
+                prefab
+                    .asset_paths()
+                    .iter()
+                    .filter(|path| path.kind() == Ok(AssetKind::Image))
+                    .all(|path| {
+                        matches!(
+                            server.and_then(|server| server.state(path)),
+                            Some(LoadState::Ready | LoadState::Failed(_))
+                        )
+                    })
+            })
             .filter_map(|(path, prefab)| {
                 prefab
                     .ready_model_versions(world)
