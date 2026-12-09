@@ -2,30 +2,90 @@ import { Euler } from '../math/Euler';
 import { normalizedQuaternionValues, Quaternion, requireFiniteVector } from '../math/Quaternion';
 import { Vector3 } from '../math/Vector3';
 import { physicsRotation } from '../runtime/internal';
+import { checkTransformOptions, transformCoordinates } from '../runtime/transformCoordinates';
+
+type Position3D =
+  | { position: Readonly<Vector3>; x?: never; y?: never; z?: never }
+  | { position?: never; x?: number; y?: number; z?: number };
+type Scale3D =
+  | { scale: Readonly<Vector3>; scaleX?: never; scaleY?: never; scaleZ?: never }
+  | { scale?: never; scaleX?: number; scaleY?: number; scaleZ?: number };
+
+export type Transform3DOptions = Transform3D | (Position3D & Scale3D & { rotation?: Quaternion });
+
+export type Transform3DValues = Partial<
+  Pick<Transform3D, 'x' | 'y' | 'z' | 'rotation' | 'scaleX' | 'scaleY' | 'scaleZ'>
+>;
+
+export function readTransform3D(
+  init: Transform3DOptions | undefined,
+  call: string,
+): Transform3DValues {
+  if (init === undefined) return {};
+  checkTransformOptions(init, call, [
+    'position',
+    'x',
+    'y',
+    'z',
+    'rotation',
+    'scale',
+    'scaleX',
+    'scaleY',
+    'scaleZ',
+  ]);
+  // The position and scale getters on a Transform instance duplicate its scalar fields.
+  const [x, y, z] = transformCoordinates(
+    call,
+    'transform3d.position',
+    Object.hasOwn(init, 'position') ? init.position : undefined,
+    { 'transform3d.x': init.x, 'transform3d.y': init.y, 'transform3d.z': init.z },
+  );
+  const [scaleX, scaleY, scaleZ] = transformCoordinates(
+    call,
+    'transform3d.scale',
+    Object.hasOwn(init, 'scale') ? init.scale : undefined,
+    {
+      'transform3d.scaleX': init.scaleX,
+      'transform3d.scaleY': init.scaleY,
+      'transform3d.scaleZ': init.scaleZ,
+    },
+  );
+  if (init.rotation !== undefined) {
+    normalizedQuaternionValues(init.rotation, `${call} transform3d.rotation`);
+  }
+  return { x, y, z, scaleX, scaleY, scaleZ, rotation: init.rotation };
+}
+
+export function applyTransform3DValues(current: Transform3D, values: Transform3DValues): void {
+  Object.assign(current, {
+    x: values.x ?? current.x,
+    y: values.y ?? current.y,
+    z: values.z ?? current.z,
+    scaleX: values.scaleX ?? current.scaleX,
+    scaleY: values.scaleY ?? current.scaleY,
+    scaleZ: values.scaleZ ?? current.scaleZ,
+    ...(values.rotation === undefined ? {} : { rotation: values.rotation }),
+  });
+}
 
 export class Transform3D {
-  public x: number;
+  public x = 0;
 
-  public y: number;
+  public y = 0;
 
-  public z: number;
+  public z = 0;
 
-  public scaleX: number;
+  public scaleX = 1;
 
-  public scaleY: number;
+  public scaleY = 1;
 
-  public scaleZ: number;
+  public scaleZ = 1;
 
   #rotation = Quaternion.Identity;
 
-  constructor(init?: Partial<Transform3D>) {
-    this.x = init?.x ?? 0;
-    this.y = init?.y ?? 0;
-    this.z = init?.z ?? 0;
-    this.rotation = init?.rotation ?? Quaternion.Identity;
-    this.scaleX = init?.scaleX ?? 1;
-    this.scaleY = init?.scaleY ?? 1;
-    this.scaleZ = init?.scaleZ ?? 1;
+  constructor(init?: Transform3DOptions) {
+    this.rotation = Quaternion.Identity;
+    applyTransform3DValues(this, readTransform3D(init, 'new Transform3D'));
   }
 
   /** The rotation of the entity, with a length of 1. Set a new quaternion to turn it. */
@@ -53,6 +113,16 @@ export class Transform3D {
     this.x = v.x;
     this.y = v.y;
     this.z = v.z;
+  }
+
+  get scale(): Vector3 {
+    return new Vector3(this.scaleX, this.scaleY, this.scaleZ);
+  }
+
+  set scale(value: Vector3) {
+    this.scaleX = value.x;
+    this.scaleY = value.y;
+    this.scaleZ = value.z;
   }
 
   translate(dx: number, dy: number, dz: number): void {

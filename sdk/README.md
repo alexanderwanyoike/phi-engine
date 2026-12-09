@@ -75,6 +75,8 @@ An entity in a scene uses the component by its name. The `props` set public fiel
 
 Read the entity tree with `this.entity.parent`, `this.entity.children` and `this.entity.findChild(name)`.
 
+In a transform constructor, blueprint or prefab override, use `position` and `scale` vectors or the corresponding scalar fields. Do not mix vector and scalar forms for the same position or scale.
+
 Use `this.scene.spawnPrefab('prefabs/room.pfb', { parent: this.entity })` to add a prefab tree. The root, its children and components are ready to read at once. Run `phi types` to update the prefab paths that TypeScript accepts.
 
 For a prefab with models or images, call `Assets.preload(['prefabs/room.pfb'])` first. When `Assets.isReady('prefabs/room.pfb')` is true, the script can spawn it and read all imported nodes in the same phase.

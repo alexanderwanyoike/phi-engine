@@ -12,8 +12,8 @@ import type { PrefabSpawnOptions } from './PrefabSpawnOptions';
 import type { PointLight } from './PointLight';
 import type { Sprite2DOptions } from './Sprite2D';
 import type { SpotLightOptions } from './SpotLight';
-import type { Transform2D } from './Transform2D';
-import type { Transform3D } from './Transform3D';
+import type { Transform2D, Transform2DOptions } from './Transform2D';
+import type { Transform3D, Transform3DOptions } from './Transform3D';
 
 /** C has the component type of each spec, so each spec checks its props against its own type. */
 export interface EntityBlueprint<C extends readonly Component[] = Component[]> {
@@ -21,9 +21,9 @@ export interface EntityBlueprint<C extends readonly Component[] = Component[]> {
   tag?: string;
   parent?: Entity;
   children?: readonly EntityBlueprintInput[];
-  transform2d?: Partial<Transform2D>;
+  transform2d?: Transform2DOptions;
   sprite2d?: Sprite2DOptions;
-  transform3d?: Partial<Transform3D>;
+  transform3d?: Transform3DOptions;
   mesh3d?: Mesh3DOptions;
   pointLight?: Pick<PointLight, 'color' | 'intensity' | 'radius'> &
     Partial<Pick<PointLight, 'shadows' | 'shadowDepthBias' | 'shadowNormalBias'>>;
@@ -55,12 +55,22 @@ type CheckChildren<S> = S extends readonly unknown[]
   ? { [K in keyof S]: CheckedEntityBlueprint<S[K]> }
   : S;
 
+type CheckTransform<T, Options> = T extends Transform2D | Transform3D
+  ? T
+  : T extends object
+    ? { [K in keyof T]: K extends keyof Options ? T[K] : never }
+    : T;
+
 export type CheckedEntityBlueprint<B> = {
   [K in keyof B]: K extends 'components'
     ? CheckComponents<B[K]>
     : K extends 'children'
       ? CheckChildren<B[K]>
-      : B[K];
+      : K extends 'transform2d'
+        ? CheckTransform<B[K], Transform2DOptions>
+        : K extends 'transform3d'
+          ? CheckTransform<B[K], Transform3DOptions>
+          : B[K];
 };
 
 export interface SceneAccessor {

@@ -4,8 +4,8 @@ import { Mesh3D } from '../scene/Mesh3D';
 import { PointLight } from '../scene/PointLight';
 import { SpotLight } from '../scene/SpotLight';
 import { Sprite2D } from '../scene/Sprite2D';
-import { Transform2D } from '../scene/Transform2D';
-import { Transform3D } from '../scene/Transform3D';
+import { applyTransform2DValues, readTransform2D } from '../scene/Transform2D';
+import { applyTransform3DValues, readTransform3D, Transform3D } from '../scene/Transform3D';
 import type { Component, ComponentClass, ComponentConstructor } from '../scene/Component';
 import { validateCollisionLayers } from './validateCollisionLayers';
 import { validateRayOptions } from './validateRayOptions';
@@ -384,7 +384,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
     const parent = options.parent ?? null;
     this.requireSpawnParent(parent, 'spawnPrefab');
-    validatePrefabTransforms(options);
+    const transforms = validatePrefabTransforms(options);
     const entities: RuntimeEntity[] = [];
     try {
       for (const node of nodes) {
@@ -412,7 +412,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       const [root] = entities;
       if (options.name !== undefined) root.name = options.name;
       if (options.tag !== undefined) root.tag = options.tag;
-      applyPrefabTransforms(root, options);
+      applyPrefabTransforms(root, transforms);
       if (options.transform2d) root.hasTransform2d = true;
       if (options.transform3d) root.hasTransform3d = true;
       const data = serializeEntity(root, this.collisionLayers);
@@ -477,21 +477,27 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.nextLocalId -= 1;
     const entity = new RuntimeEntity(id, blueprint.name ?? '', blueprint.tag ?? '', this);
 
-    if (blueprint.transform2d || blueprint.sprite2d || blueprint.collider2d) {
-      entity.transform2d = new Transform2D(blueprint.transform2d);
+    if (blueprint.transform2d !== undefined || blueprint.sprite2d || blueprint.collider2d) {
+      applyTransform2DValues(
+        entity.transform2d,
+        readTransform2D(blueprint.transform2d, 'scene.spawn()'),
+      );
       entity.hasTransform2d = true;
     }
     if (blueprint.sprite2d) {
       entity[engineData].sprite2d = new Sprite2D(blueprint.sprite2d);
     }
     if (
-      blueprint.transform3d ||
+      blueprint.transform3d !== undefined ||
       blueprint.mesh3d ||
       blueprint.pointLight ||
       blueprint.spotLight ||
       blueprint.collider3d
     ) {
-      entity.transform3d = new Transform3D(blueprint.transform3d);
+      applyTransform3DValues(
+        entity.transform3d,
+        readTransform3D(blueprint.transform3d, 'scene.spawn()'),
+      );
       entity.hasTransform3d = true;
     }
     if (blueprint.mesh3d) {
