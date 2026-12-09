@@ -689,7 +689,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   private canInterpolate(entity: RuntimeEntity | undefined): entity is RuntimeEntity {
     return this.interpolation.canInterpolate(entity, (id) =>
-      this.pendingCommands.some((command) => command.op === 'spawn' && command.local_id === id),
+      this.pendingSpawns.some((command) => spawnIds(command).includes(id)),
     );
   }
 

@@ -41,6 +41,7 @@ export class InterpolationHistory {
   ): entity is RuntimeEntity {
     if (
       !entity?.isAlive ||
+      entity.parent !== null ||
       entity.get(Collider2D) ||
       (!entity.hasTransform3d && !entity.get(Collider3D))
     )
