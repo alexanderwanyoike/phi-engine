@@ -197,11 +197,11 @@ jobs:
       - name: Install Chromium for Playwright
         if: needs.changes.outputs.code == 'true'
         run: yarn playwright install --with-deps chromium
-      - name: Build Lampwarden for the web and report download sizes
+      - name: Build the web test projects and report download sizes
         shell: bash
         run: |
           {
-            echo '## Lampwarden web build'
+            echo '## Web test builds'
             echo
             echo '```text'
             yarn --silent test:web:build
