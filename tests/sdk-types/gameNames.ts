@@ -1,5 +1,5 @@
 import { Input, Press } from 'phi-engine/input';
-import { Scene } from 'phi-engine/scene';
+import { Component, Scene } from 'phi-engine/scene';
 
 // @ts-expect-error 'jmup' is not an action of phi-names.d.ts.
 Input.action('jmup', Press.IsDown);
@@ -20,5 +20,16 @@ const back: boolean = Input.action('ui_back', Press.WasPressed);
 const moveX: number = Input.axis('move_x');
 const move = Input.vector('move_x', 'move_z');
 Scene.change('scenes/title.scn');
+
+export class LayerSpawner extends Component {
+  override onStart(): void {
+    this.scene.spawn({ collider3d: { layers: ['world'], mask: ['props'] } });
+    this.scene.spawn({ collider2d: { layers: ['props'] } });
+    // @ts-expect-error 'ghost' is not a collision layer of phi-names.d.ts.
+    this.scene.spawn({ collider3d: { layers: ['ghost'] } });
+    // @ts-expect-error 'ghost' is not a collision layer of phi-names.d.ts.
+    this.scene.spawn({ collider2d: { mask: ['ghost'] } });
+  }
+}
 
 export const used = { jumping, dashed, back, moveX, move };

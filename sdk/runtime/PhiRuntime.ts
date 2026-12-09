@@ -5,6 +5,8 @@ import { Sprite2D } from '../scene/Sprite2D';
 import { Transform2D } from '../scene/Transform2D';
 import { Transform3D } from '../scene/Transform3D';
 import type { Component, ComponentClass, ComponentConstructor } from '../scene/Component';
+import type { ColliderLayerOptions } from '../physics/ColliderLayerOptions';
+import { validatedCollisionLayers } from './validatedCollisionLayers';
 import type { Entity } from '../scene/Entity';
 import type { ShadowMarkerPatch } from '../scene/ShadowMarkerPatch';
 import type {
@@ -83,6 +85,7 @@ interface StepInputWire {
   /** The element events of this frame, in the update phase only. */
   ui_events: UiEventWire[];
   can_quit: boolean;
+  collision_layers: readonly string[];
   /** The current data of the entities that the scripts have not accepted, in tree order. */
   new_entities: WireEntity[];
   world_transforms: WireTransformUpdate[];
@@ -171,7 +174,7 @@ function serializeEntity(e: RuntimeEntity): Record<string, unknown> {
   return data;
 }
 
-function serializeSpawn(e: RuntimeEntity): SpawnCommand {
+function serializeSpawn(e: RuntimeEntity, collider2d: ColliderLayerOptions | undefined, collider3d: ColliderLayerOptions | undefined): SpawnCommand {
   return {
     op: 'spawn',
     local_id: e.id,
@@ -179,6 +182,8 @@ function serializeSpawn(e: RuntimeEntity): SpawnCommand {
     name: e.name || null,
     tag: e.tag || null,
     ...serializeEntity(e),
+    collider2d,
+    collider3d,
   };
 }
 
@@ -195,6 +200,8 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   private lastSentIds: number[] = [];
 
   private pendingCommands: OutCommand[] = [];
+
+  private collisionLayers: readonly string[] = ['default'];
 
   private pendingSpawns: SpawnCommand[] = [];
 
@@ -250,18 +257,39 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
         `spawn: the parent ${parent.id} does not exist or was despawned. Use a live parent, such as this.entity.`,
       );
     }
+    const collider2d = validatedCollisionLayers(
+      blueprint.collider2d,
+      'collider2d',
+      this.collisionLayers,
+    );
+    const collider3d = validatedCollisionLayers(
+      blueprint.collider3d,
+      'collider3d',
+      this.collisionLayers,
+    );
+    if (collider2d && collider3d) {
+      throw new Error(
+        'this.scene.spawn accepts one collider, such as { collider3d: {} }. It got both collider2d and collider3d.',
+      );
+    }
     const id = this.nextLocalId;
     this.nextLocalId -= 1;
     const entity = new RuntimeEntity(id, blueprint.name ?? '', blueprint.tag ?? '', this);
 
-    if (blueprint.transform2d || blueprint.sprite2d) {
+    if (blueprint.transform2d || blueprint.sprite2d || collider2d) {
       entity.transform2d = new Transform2D(blueprint.transform2d);
       entity.hasTransform2d = true;
     }
     if (blueprint.sprite2d) {
       entity[engineData].sprite2d = new Sprite2D(blueprint.sprite2d);
     }
-    if (blueprint.transform3d || blueprint.mesh3d || blueprint.pointLight || blueprint.spotLight) {
+    if (
+      blueprint.transform3d ||
+      blueprint.mesh3d ||
+      blueprint.pointLight ||
+      blueprint.spotLight ||
+      collider3d
+    ) {
       entity.transform3d = new Transform3D(blueprint.transform3d);
       entity.hasTransform3d = true;
     }
@@ -290,7 +318,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.entities.set(id, entity);
     entity[setEntityParent](parent);
     if (parent) setWorldTransforms(entity, {}, true);
-    this.pendingSpawns.push(serializeSpawn(entity));
+    this.pendingSpawns.push(serializeSpawn(entity, collider2d, collider3d));
     for (const child of blueprint.children ?? []) {
       this.spawnOne(child, entity);
     }
@@ -684,6 +712,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   step(payloadJson: string): string {
     const payload = JSON.parse(payloadJson) as StepInputWire;
     this.pendingCommands = [];
+    this.collisionLayers = payload.collision_layers;
     runtimeTime.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
     runtimeGame.sync(payload.pause_reason, payload.can_quit);
     runtimeInput.sync(payload.input);

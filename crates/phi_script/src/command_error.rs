@@ -27,4 +27,6 @@ pub enum CommandError {
     WorldPositionDimensions,
     #[error("the scripts cannot find entity {0} for the shadow marker change")]
     MissingShadowMarkerEntity(i64),
+    #[error("script spawn {local_id}: {source}")]
+    SpawnCollider { local_id: i64, source: SceneError },
 }

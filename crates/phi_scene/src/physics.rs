@@ -10,7 +10,7 @@ pub use character_body::CharacterBody;
 pub use collider2d::{Collider2D, ColliderShape2D};
 pub use collider3d::{Collider3D, ColliderShape3D};
 
-pub use collision_layer_names::CollisionLayerNames;
+pub use collision_layer_names::{CollisionLayerNames, CollisionLayerNamesError};
 pub use validation::ScenePhysicsError;
 pub(crate) use validation::{validate_collision_layers, validate_physics_fields};
 

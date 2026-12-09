@@ -21,11 +21,12 @@ pub struct GameNames {
     actions: BTreeSet<String>,
     axes: BTreeSet<String>,
     scenes: BTreeSet<String>,
+    layers: BTreeSet<String>,
 }
 
 impl GameNames {
     /// The actions of `phi.toml` and of `phi_ui::UiAction::names()`, the axes of `phi.toml`, and
-    /// the scene keys.
+    /// the scene keys, and the named collision layers.
     pub fn from_sources(sources: &ProjectSources) -> Self {
         Self::from_paths(&sources.manifest, sources.scenes.keys().cloned())
     }
@@ -44,6 +45,13 @@ impl GameNames {
                 .collect(),
             axes: input.axes.keys().cloned().collect(),
             scenes: scenes.into_iter().collect(),
+            layers: manifest
+                .physics
+                .layers
+                .names()
+                .iter()
+                .cloned()
+                .collect(),
         }
     }
 
@@ -54,6 +62,7 @@ impl GameNames {
             ("actions", &self.actions),
             ("axes", &self.axes),
             ("scenes", &self.scenes),
+            ("layers", &self.layers),
         ] {
             text.push_str("    ");
             text.push_str(kind);
@@ -112,6 +121,16 @@ negative = [{ device = "key", code = "A" }]
 "#;
 
     #[test]
+    fn layer_names_come_from_the_project_and_have_stable_order() {
+        let manifest = "[project]\nname = 'Game'\n[physics]\nlayers = ['world', 'props']\n";
+        let text = names(manifest, &[]);
+        assert!(
+            text.contains("    layers:\n      | \"props\"\n      | \"world\";"),
+            "{text}"
+        );
+    }
+
+    #[test]
     fn the_file_lists_each_kind_of_name_in_sorted_order() {
         let text = names(GAME, &["scenes/title.scn", "scenes/main.scn"]);
         assert_eq!(
@@ -137,6 +156,8 @@ declare module "phi-engine/game" {
     scenes:
       | "scenes/main.scn"
       | "scenes/title.scn";
+    layers:
+      | "default";
   }
 }
 "#

@@ -1,10 +1,15 @@
 use phi_core::{Entity, Vec3};
-use phi_scene::{Collider3D, ColliderShape3D};
-use rapier3d::geometry::ColliderBuilder;
+use phi_scene::{Collider3D, ColliderShape3D, CollisionLayerNames};
+use rapier3d::geometry::{ColliderBuilder, Group, InteractionGroups, InteractionTestMode};
 
 use crate::rapier_math::vector;
 
-pub(crate) fn collider(entity: Entity, data: &Collider3D, scale: Vec3) -> ColliderBuilder {
+pub(crate) fn collider(
+    entity: Entity,
+    data: &Collider3D,
+    scale: Vec3,
+    layers: &CollisionLayerNames,
+) -> ColliderBuilder {
     let size = scale.abs();
     let horizontal = size.x.max(size.z);
     let shape = match data.shape {
@@ -27,6 +32,34 @@ pub(crate) fn collider(entity: Entity, data: &Collider3D, scale: Vec3) -> Collid
         .friction(data.friction)
         .restitution(data.restitution)
         .density(data.density)
+        .collision_groups(match collision_groups(data, layers) {
+            Ok(groups) => groups,
+            Err(name) => {
+                tracing::warn!(?entity, name, "collider has an unknown collision layer");
+                InteractionGroups::none()
+            }
+        })
         // The entity link follows bevy_rapier (Apache-2.0).
         .user_data(u128::from(entity.to_u64()))
+}
+
+fn collision_groups<'a>(
+    data: &'a Collider3D,
+    layers: &CollisionLayerNames,
+) -> Result<InteractionGroups, &'a str> {
+    let memberships = if data.layers.is_empty() {
+        Group::GROUP_1
+    } else {
+        Group::from_bits_retain(layers.bits(&data.layers)?)
+    };
+    let filter = match &data.mask {
+        Some(mask) => Group::from_bits_retain(layers.bits(mask)?),
+        None => Group::ALL,
+    };
+    // The symmetric layer rule follows Rapier's And mode (Apache 2.0).
+    Ok(InteractionGroups::new(
+        memberships,
+        filter,
+        InteractionTestMode::And,
+    ))
 }

@@ -7,18 +7,25 @@ use crate::SceneNode;
 
 /// A physics field that the scene cannot use. The error includes its JSON path.
 #[derive(Debug, Error)]
-#[error("{path}: {message}")]
+#[error("{entity_path}.{field}: {message}")]
 pub struct ScenePhysicsError {
-    path: String,
+    entity_path: String,
+    field: String,
     message: String,
 }
 
 impl ScenePhysicsError {
     fn new(entity_path: &str, field: impl std::fmt::Display, message: impl Into<String>) -> Self {
         Self {
-            path: format!("{entity_path}.{field}"),
+            entity_path: entity_path.to_owned(),
+            field: field.to_string(),
             message: message.into(),
         }
+    }
+
+    pub(crate) fn at_entity(mut self, id: u64) -> Self {
+        self.entity_path = format!("entity {id}");
+        self
     }
 }
 
@@ -319,7 +326,7 @@ fn check_layers(
     layers: &CollisionLayerNames,
 ) -> Result<(), ScenePhysicsError> {
     for (position, name) in names.iter().enumerate() {
-        if !layers.0.contains(name) {
+        if layers.bit(name).is_none() {
             return Err(ScenePhysicsError::new(
                 path,
                 format_args!("{collider}.{field}[{position}]"),

@@ -17,6 +17,7 @@ Import each name from its module, for example `import { Component } from 'phi-en
 | [`phi-engine/game`](./reference/game/)     | `Game`, `Time` and the type `GameNames`                                                                                                         |
 | [`phi-engine/input`](./reference/input/)   | `Input`, `Key`, `Press` and the types `ActionName`, `AxisName`, `KeyName` and `PressQuestion`                                                                                                                                         |
 | [`phi-engine/audio`](./reference/audio/)   | `Audio`, `SoundName`                                                                                                                            |
+| [`phi-engine/physics`](./reference/physics/) | `LayerName`, `ColliderLayerOptions`                                                                                                              |
 | [`phi-engine/render`](./reference/render/) | `Camera`, `PostProcess`, `PostProcessPatch`, `Tonemap` |
 | [`phi-engine/ui`](./reference/ui/)         | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings`                          |
 

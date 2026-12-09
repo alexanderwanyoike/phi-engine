@@ -1,10 +1,11 @@
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 use phi_core::{Entity, PauseReason, Time, World};
 use phi_input::InputState;
 use phi_scene::{
     despawn_tree, propagate_transforms, set_parent, Children, KeepTransform,
-    SceneDocument,
+    SceneDocument, CollisionLayerNames,
 };
 use phi_ui::{UiEvents, UiTree, UiViewport};
 
@@ -163,6 +164,10 @@ impl ScriptSession {
                 can_quit: world
                     .get_resource::<QuitControl>()
                     .is_some_and(QuitControl::can_quit),
+                collision_layers: world.get_resource::<CollisionLayerNames>().map_or_else(
+                    || Cow::Owned(CollisionLayerNames::default().names().to_vec()),
+                    |layers| Cow::Borrowed(layers.names()),
+                ),
                 new_entities,
                 world_transforms: &transforms.world_updates,
                 local_transforms: &transforms.local_updates,

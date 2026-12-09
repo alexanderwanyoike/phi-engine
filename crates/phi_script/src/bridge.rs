@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 use phi_audio::{PlaySoundEvent, SoundEffect};
@@ -6,7 +7,7 @@ use phi_core::{
 };
 use phi_input::InputSnapshot;
 use phi_scene::{
-    ancestors, apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D, Material3D, Mesh3D,
+    ancestors, apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D, Collider2D, Collider3D, SceneError, Material3D, Mesh3D,
     MeshShape3D, PointLight, PostProcessPatch, SceneCommand, SceneLibrary, ScriptComponents,
     ShadowMarkerPatch, Shape2D, SpotLight, Sprite2D, Tonemap, WorldPosition,
 };
@@ -142,6 +143,7 @@ pub struct StepPayload<'a> {
     pub ui_events: Vec<UiEvent>,
     /// The host can close the game, so `Game.quit()` works.
     pub can_quit: bool,
+    pub collision_layers: Cow<'a, [String]>,
     /// The current data of the entities that the scripts have not accepted, in tree order.
     pub new_entities: Vec<WireEntity<'a>>,
     pub(crate) world_transforms: &'a [TransformUpdate],
@@ -177,6 +179,10 @@ pub enum RuntimeCommand {
         point_light: Option<WirePointLight>,
         #[serde(default)]
         spot_light: Option<WireSpotLight>,
+        #[serde(default)]
+        collider2d: Option<Box<Collider2D>>,
+        #[serde(default)]
+        collider3d: Option<Box<Collider3D>>,
     },
     SyncEntity {
         id: i64,
@@ -406,6 +412,8 @@ pub fn apply_runtime_commands(
                 mesh3d,
                 point_light,
                 spot_light,
+                collider2d,
+                collider3d,
             } => {
                 let parent_entity = match script_parent(world, js_to_world, parent) {
                     Ok(parent) => parent,
@@ -427,6 +435,16 @@ pub fn apply_runtime_commands(
                     errors.extend(error.map(CommandError::from));
                 }
                 apply_spot_light(world, entity, spot_light);
+                if let Err(source) = apply_spawn_colliders(
+                    world,
+                    entity,
+                    collider2d.map(|collider| *collider),
+                    collider3d.map(|collider| *collider),
+                ) {
+                    world.despawn(entity);
+                    errors.push(CommandError::SpawnCollider { local_id, source });
+                    continue;
+                }
                 if let Some(parent_entity) = parent_entity {
                     let command = SceneCommand::SetParent {
                         id: entity.to_u64(),
@@ -632,6 +650,34 @@ pub fn apply_runtime_commands(
     errors
 }
 
+fn apply_spawn_colliders(
+    world: &mut World,
+    entity: Entity,
+    collider2d: Option<Collider2D>,
+    collider3d: Option<Collider3D>,
+) -> Result<(), SceneError> {
+    let id = entity.to_u64();
+    if collider2d.is_some() {
+        apply_scene_command(
+            world,
+            SceneCommand::SetCollider2D {
+                id,
+                collider: collider2d,
+            },
+        )?;
+    }
+    if collider3d.is_some() {
+        apply_scene_command(
+            world,
+            SceneCommand::SetCollider3D {
+                id,
+                collider: collider3d,
+            },
+        )?;
+    }
+    Ok(())
+}
+
 fn apply_spot_light(world: &mut World, entity: Entity, light: Option<WireSpotLight>) {
     if let Some(light) = light {
         world.insert_component(entity, SpotLight::from(light).normalized());
@@ -728,6 +774,37 @@ fn apply_transform3d(
 mod tests {
     use super::*;
     use phi_scene::{set_parent, KeepTransform};
+
+    #[test]
+    fn a_spawn_with_an_unknown_collider_layer_does_not_make_an_entity() {
+        let mut world = World::new();
+        let mut js_to_world = HashMap::new();
+        let mut world_to_js = HashMap::new();
+        let mut spawned = Vec::new();
+        let command: RuntimeCommand = serde_json::from_value(serde_json::json!({
+            "op": "spawn",
+            "local_id": -1,
+            "name": "Bad spawn",
+            "collider3d": {"layers": ["ghost"]}
+        }))
+        .unwrap();
+        let errors = apply_runtime_commands(
+            &mut world,
+            &mut js_to_world,
+            &mut world_to_js,
+            &mut spawned,
+            &mut ScriptUi::default(),
+            &mut TransformSync::default(),
+            vec![command],
+        );
+        assert_eq!(errors.len(), 1, "a spawn with an unknown layer must fail");
+        let error = errors[0].to_string();
+        assert!(error.contains("ghost"), "{error}");
+        assert!(error.contains("spawn"), "{error}");
+        assert!(error.contains("collider3d.layers[0]"), "{error}");
+        assert_eq!(world.entity_count(), 0);
+        assert!(js_to_world.is_empty() && world_to_js.is_empty() && spawned.is_empty());
+    }
 
     #[test]
     fn a_raw_sync_keeps_the_old_rotation_and_applies_position_and_scale() {

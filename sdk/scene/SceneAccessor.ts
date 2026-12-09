@@ -1,3 +1,4 @@
+import type { ColliderLayerOptions } from '../physics/ColliderLayerOptions';
 import type { Color } from '../math/Color';
 import { queueEntityWorldPosition } from '../runtime/internal';
 import type { Component, ComponentClass, ComponentConstructor, ComponentSpec } from './Component';
@@ -38,6 +39,8 @@ export interface EntityBlueprint<C extends readonly Component[] = Component[]> {
     radius: number;
   };
   spotLight?: SpotLightOptions;
+  collider2d?: ColliderLayerOptions;
+  collider3d?: ColliderLayerOptions;
   components?: { [K in keyof C]: ComponentSpec<C[K]> };
 }
 

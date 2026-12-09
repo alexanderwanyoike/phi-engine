@@ -14,7 +14,8 @@ use crate::physics_world_3d::PhysicsWorld3D;
 use crate::{rapier_math, PhysicsSettings};
 
 pub(crate) fn collect(world: &World) -> Option<DebugLines> {
-    if !world.get_resource::<PhysicsSettings>()?.debug_view {
+    let settings = world.get_resource::<PhysicsSettings>()?;
+    if !settings.debug_view {
         return None;
     }
 
@@ -37,7 +38,7 @@ pub(crate) fn collect(world: &World) -> Option<DebugLines> {
         }
         let parent = bodies.insert(body);
         colliders.insert_with_parent(
-            collider(entity, data, input.transform.scale),
+            collider(entity, data, input.transform.scale, &settings.layers),
             parent,
             &mut bodies,
         );

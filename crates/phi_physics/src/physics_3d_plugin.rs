@@ -16,8 +16,13 @@ impl Plugin for Physics3DPlugin {
     }
 
     fn build(&self, app: &mut App) {
-        app.world.resource_or_default::<PhysicsSettings>();
-        app.insert_resource(PhysicsWorld3D::default())
+        let layers = app
+            .world
+            .resource_or_default::<PhysicsSettings>()
+            .layers
+            .clone();
+        app.insert_resource(layers)
+            .insert_resource(PhysicsWorld3D::default())
             .insert_resource(DebugLineSource(collect))
             .add_system(Stage::FixedUpdate, |world| {
                 with_physics_world(world, |physics, world| {

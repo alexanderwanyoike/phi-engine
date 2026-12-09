@@ -10,7 +10,7 @@ use crate::components::{
     Sprite2D,
 };
 use crate::{
-    despawn_tree, set_parent, KeepTransform, set_world_position_2d, set_world_position_3d, spot_light_command, Environment,
+    collider_command, Collider2D, Collider3D, ScenePhysicsError, despawn_tree, set_parent, KeepTransform, set_world_position_2d, set_world_position_3d, spot_light_command, Environment,
     EnvironmentPatch, SetSpotLightArgs, SpawnSpotLightArgs, ShadowMarkerPatch, Tonemap, WorldPosition,
 };
 
@@ -174,6 +174,16 @@ pub enum SceneCommand {
     SpawnMesh3D(SpawnMesh3DArgs),
     SpawnSpotLight(SpawnSpotLightArgs),
     SetSpotLight(SetSpotLightArgs),
+    #[serde(rename = "set_collider2d")]
+    SetCollider2D {
+        id: u64,
+        collider: Option<Collider2D>,
+    },
+    #[serde(rename = "set_collider3d")]
+    SetCollider3D {
+        id: u64,
+        collider: Option<Collider3D>,
+    },
     UpdateEntity(UpdateEntityArgs),
     SetShadowMarkers {
         id: u64,
@@ -229,6 +239,8 @@ pub enum SceneError {
     Hierarchy(#[from] crate::HierarchyError),
     #[error(transparent)]
     PrefabPlacement(#[from] crate::PrefabPlacementError),
+    #[error("invalid collider command: {0}")]
+    Collider(#[from] ScenePhysicsError),
 }
 
 pub(crate) fn validate_vignette(value: f64) -> Result<f32, SceneError> {
@@ -266,6 +278,16 @@ pub fn apply_scene_command(
     cmd: SceneCommand,
 ) -> Result<SceneCommandResult, SceneError> {
     match cmd {
+        SceneCommand::SetCollider2D { id, collider } => {
+            collider_command::set_collider(world, id, collider, |node, collider| {
+                node.collider2d = collider
+            })
+        }
+        SceneCommand::SetCollider3D { id, collider } => {
+            collider_command::set_collider(world, id, collider, |node, collider| {
+                node.collider3d = collider
+            })
+        }
         SceneCommand::SpawnEntity(args) => {
             let entity = world.spawn();
             if let Some(name) = args.name {

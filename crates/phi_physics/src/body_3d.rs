@@ -1,5 +1,7 @@
 use phi_core::{Entity, Transform3D, Vec3, World};
-use phi_scene::{Body, BodyKind, CharacterBody, ChildOf, Collider2D, Collider3D};
+use phi_scene::{
+    Body, BodyKind, CharacterBody, ChildOf, Collider2D, Collider3D, CollisionLayerNames,
+};
 use rapier3d::dynamics::{RigidBody, RigidBodyBuilder, RigidBodyHandle, RigidBodyType};
 use rapier3d::geometry::ColliderHandle;
 use rapier3d::math::Vector;
@@ -63,7 +65,12 @@ pub(crate) struct Body3D {
 }
 
 impl Body3D {
-    pub fn insert(entity: Entity, input: &BodyInput<'_>, rapier: &mut PhysicsWorld) -> Self {
+    pub fn insert(
+        entity: Entity,
+        input: &BodyInput<'_>,
+        rapier: &mut PhysicsWorld,
+        layers: &CollisionLayerNames,
+    ) -> Self {
         let mut rigid_body = RigidBodyBuilder::new(body_type(input.settings.kind))
             .pose(rapier_math::pose(input.transform))
             .build();
@@ -74,7 +81,7 @@ impl Body3D {
             handle,
             transform: input.transform,
             settings: input.settings,
-            collider: insert_collider(rapier, entity, handle, input),
+            collider: insert_collider(rapier, entity, handle, input, layers),
         }
     }
 
@@ -82,6 +89,7 @@ impl Body3D {
         &mut self,
         input: &BodyInput<'_>,
         rapier: &mut PhysicsWorld,
+        layers: &CollisionLayerNames,
         motion: KinematicSync,
     ) {
         let rigid_body = &mut rapier.bodies[self.handle];
@@ -120,7 +128,7 @@ impl Body3D {
             if let Some(old) = self.collider.take() {
                 rapier.remove_collider(old.handle);
             }
-            self.collider = insert_collider(rapier, self.entity, self.handle, input);
+            self.collider = insert_collider(rapier, self.entity, self.handle, input, layers);
         }
     }
 
@@ -158,11 +166,12 @@ fn insert_collider(
     entity: Entity,
     parent: RigidBodyHandle,
     input: &BodyInput<'_>,
+    layers: &CollisionLayerNames,
 ) -> Option<BoundCollider> {
     input.collider.map(|data| {
         let scale = input.transform.scale;
         BoundCollider {
-            handle: rapier.insert_collider(collider(entity, data, scale), Some(parent)),
+            handle: rapier.insert_collider(collider(entity, data, scale, layers), Some(parent)),
             data: data.clone(),
             scale,
         }

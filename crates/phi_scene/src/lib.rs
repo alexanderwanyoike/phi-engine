@@ -1,5 +1,6 @@
 //! Text-first 2D & 3D scene schema, lighting/post-processing components, and unified command bus.
 
+mod collider_command;
 mod command;
 mod components;
 mod debug_line_source;
@@ -53,7 +54,7 @@ pub use hierarchy::{
 };
 pub use physics::{
     Body, BodyKind, CharacterBody, Collider2D, Collider3D, ColliderShape2D, ColliderShape3D,
-    CollisionLayerNames, ScenePhysicsError,
+    CollisionLayerNames, CollisionLayerNamesError, ScenePhysicsError,
 };
 pub use prefab_component_override::RootPropertyError;
 pub use prefab_document::{PrefabDocument, PrefabNode};
@@ -114,7 +115,9 @@ impl Plugin for ScenePlugin {
                 std::mem::take(&mut q.pending)
             };
             for cmd in commands {
-                let _ = apply_scene_command(world, cmd);
+                if let Err(error) = apply_scene_command(world, cmd) {
+                    world.send_event(error);
+                }
             }
         });
         app.add_system(Stage::PostUpdate, propagate_transforms);
