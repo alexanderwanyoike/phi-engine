@@ -75,15 +75,23 @@ impl HeadlessRenderer {
     ) -> Result<Self, RenderError> {
         let adapter = &gpu.adapter;
         let (w, h) = headless_capture_size(width, height);
-        let caps = RenderCaps::from_adapter(adapter, forced)?;
+        let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+        let caps = RenderCaps::from_adapter(adapter, forced)?.with_output_format(adapter, format);
 
         let (device, queue) = pollster::block_on(
             adapter.request_device(&crate::gpu::device_descriptor("phi_headless_device", &caps)),
         )?;
 
         let status = DeviceStatus::watch(&device);
-        let format = wgpu::TextureFormat::Rgba8UnormSrgb;
-        let pipeline = HdrPipeline::new_with_level(&device, &queue, format, w, h, caps.level)?;
+        let pipeline = HdrPipeline::new_with_level(
+            &device,
+            &queue,
+            format,
+            w,
+            h,
+            caps.level,
+            caps.msaa4_available,
+        )?;
 
         let output_texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("phi_headless_output"),
@@ -123,7 +131,7 @@ impl HeadlessRenderer {
 
     /// The pipeline statistics of this renderer.
     pub fn frame_stats(&self) -> FrameStats {
-        let mut stats = FrameStats::new(self.caps.info());
+        let mut stats = self.caps.frame_stats();
         stats.pipelines_made_during_play = self.pipeline.pipelines_made_during_play();
         stats
     }

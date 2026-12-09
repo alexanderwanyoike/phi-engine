@@ -460,7 +460,7 @@ max_shadowed_spot_lights = 0
 ambient_occlusion = "high"
 ```
 
-- `msaa`: 1 or 4 samples.
+- `msaa`: 1 or 4 samples. Full and Standard use four samples by default when the colour and depth formats permit them.
 - `shadow_quality`: `off`, `low` or `high`.
 - `shadow_atlas_size` and the two light limits: the atlas accepts 0 or a power of two from 256 to 4096 pixels. Each light limit accepts 0 through 8. Zero selects the default for the rendering level. The rendering level can limit both requests further.
 - `ambient_occlusion`: `off`, `low`, `medium`, `high` or `ultra`.
@@ -469,7 +469,11 @@ The game sets its defaults in `phi.toml`. The desktop player can override each v
 
 Use `phi rpc graphics` to read the settings of a running game. Use `phi rpc set-graphics '{"shadow_quality":"low"}'` to change the shadow quality. The corresponding RPC methods are `render.graphics` and `render.set_graphics`. An invalid update leaves all settings unchanged.
 
-On Full and Standard, changes to `shadow_quality`, `shadow_atlas_size`, `max_shadowed_point_lights` and `max_shadowed_spot_lights` take effect on the next frame. Basic draws without shadows.
+Both GPU levels use multisampled colour and depth targets when four samples are available. The last scene pass resolves to a single-sample texture with the hardware resolve, as in Bevy. Standard keeps its 8-bit colour target. The interface and text draw after the resolve.
+
+The graphics RPC results include `msaa4_available` and `effective_msaa`. The latter is 1 if the adapter cannot use four samples. Both values are null before a renderer starts. Basic always uses one sample. The requested `msaa` value does not change when the renderer uses one sample.
+
+On Full and Standard, changes to `msaa`, `shadow_quality`, `shadow_atlas_size`, `max_shadowed_point_lights` and `max_shadowed_spot_lights` take effect on the next frame. Basic draws without shadows.
 
 ## High-Density Displays
 

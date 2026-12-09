@@ -87,7 +87,7 @@ Exit criteria:
 
 ## M3: Pro look (in progress)
 
-Full and Standard use cascades for soft sun shadows. Lampwarden turns on moon shadows in the courtyard. Mesh markers can skip casting or receiving a shadow. Point and spot lights cast soft shadows on Full and Standard.
+Full and Standard use cascades for soft sun shadows. Lampwarden turns on moon shadows in the courtyard. Mesh markers can skip casting or receiving a shadow. Point and spot lights cast soft shadows on Full and Standard. The two GPU levels use four-sample MSAA when the adapter permits it.
 
 **Goal:** 3D and 2D scenes look better than Godot 4 at the frame budget.
 

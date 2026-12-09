@@ -9,7 +9,9 @@ use wgpu::util::DeviceExt;
 
 use crate::engine_shaders::EngineShaders;
 use crate::pipeline_hdr::scene_bind_groups;
+use crate::sampled_pipeline::SampledPipeline;
 use crate::shadow_pass::ShadowPass;
+use phi_render::Msaa;
 
 use crate::local_light_gpu::LocalLightGpu;
 use phi_render::LightList;
@@ -72,12 +74,12 @@ struct GpuMesh {
 pub struct Pass3D {
     sky_buf: wgpu::Buffer,
     sky_bg: wgpu::BindGroup,
-    sky_pipeline: wgpu::RenderPipeline,
+    sky_pipeline: SampledPipeline,
 
     scene_buf: wgpu::Buffer,
     lights_buf: wgpu::Buffer,
     scene_bg: wgpu::BindGroup,
-    pbr_pipeline: wgpu::RenderPipeline,
+    pbr_pipeline: SampledPipeline,
     shadows: ShadowPass,
     level: RenderLevel,
 
@@ -91,6 +93,7 @@ impl Pass3D {
         shaders: &EngineShaders,
         scene_format: wgpu::TextureFormat,
         forward_bgl: Option<&wgpu::BindGroupLayout>,
+        msaa4_available: bool,
     ) -> Self {
         let sky_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("phi_sky3d_buf"),
@@ -133,37 +136,41 @@ impl Pass3D {
             immediate_size: 0,
         });
 
-        let sky_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("phi_sky3d_pipeline"),
-            layout: Some(&sky_layout),
-            vertex: wgpu::VertexState {
-                module: &sky_shader,
-                entry_point: Some("vs_main"),
-                buffers: &[],
-                compilation_options: Default::default(),
+        let sky_pipeline = SampledPipeline::new(
+            device,
+            wgpu::RenderPipelineDescriptor {
+                label: Some("phi_sky3d_pipeline"),
+                layout: Some(&sky_layout),
+                vertex: wgpu::VertexState {
+                    module: &sky_shader,
+                    entry_point: Some("vs_main"),
+                    buffers: &[],
+                    compilation_options: Default::default(),
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &sky_shader,
+                    entry_point: Some("fs_main"),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: scene_format,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                    compilation_options: Default::default(),
+                }),
+                primitive: wgpu::PrimitiveState::default(),
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH_FORMAT,
+                    depth_write_enabled: Some(false),
+                    depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                    stencil: wgpu::StencilState::default(),
+                    bias: wgpu::DepthBiasState::default(),
+                }),
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache: None,
             },
-            fragment: Some(wgpu::FragmentState {
-                module: &sky_shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: scene_format,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        });
+            msaa4_available,
+        );
 
         let scene_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("phi_scene3d_buf"),
@@ -258,41 +265,45 @@ impl Pass3D {
             immediate_size: 0,
         });
 
-        let pbr_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("phi_pbr3d_pipeline"),
-            layout: Some(&pbr_layout),
-            vertex: wgpu::VertexState {
-                module: &pbr_shader,
-                entry_point: Some("vs_main"),
-                buffers: &mesh_vertices,
-                compilation_options: Default::default(),
+        let pbr_pipeline = SampledPipeline::new(
+            device,
+            wgpu::RenderPipelineDescriptor {
+                label: Some("phi_pbr3d_pipeline"),
+                layout: Some(&pbr_layout),
+                vertex: wgpu::VertexState {
+                    module: &pbr_shader,
+                    entry_point: Some("vs_main"),
+                    buffers: &mesh_vertices,
+                    compilation_options: Default::default(),
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &pbr_shader,
+                    entry_point: Some("fs_main"),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: scene_format,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                    compilation_options: Default::default(),
+                }),
+                primitive: wgpu::PrimitiveState {
+                    topology: wgpu::PrimitiveTopology::TriangleList,
+                    cull_mode: None,
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH_FORMAT,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(wgpu::CompareFunction::Less),
+                    stencil: wgpu::StencilState::default(),
+                    bias: wgpu::DepthBiasState::default(),
+                }),
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache: None,
             },
-            fragment: Some(wgpu::FragmentState {
-                module: &pbr_shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: scene_format,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::Less),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        });
+            msaa4_available,
+        );
 
         let instance_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("phi_instances_3d"),
@@ -458,9 +469,10 @@ impl Pass3D {
         rpass: &mut wgpu::RenderPass<'_>,
         draw_ranges: &[MeshDrawRange],
         forward_bg: Option<&wgpu::BindGroup>,
+        samples: Msaa,
     ) {
         // Sky dome background
-        rpass.set_pipeline(&self.sky_pipeline);
+        rpass.set_pipeline(self.sky_pipeline.for_samples(samples));
         rpass.set_bind_group(0, &self.sky_bg, &[]);
         if let Some(bg) = forward_bg {
             rpass.set_bind_group(1, bg, &[]);
@@ -468,7 +480,7 @@ impl Pass3D {
         rpass.draw(0..3, 0..1);
 
         // Instanced PBR meshes
-        rpass.set_pipeline(&self.pbr_pipeline);
+        rpass.set_pipeline(self.pbr_pipeline.for_samples(samples));
         rpass.set_bind_group(0, &self.scene_bg, &[]);
         if let Some(bg) = forward_bg {
             rpass.set_bind_group(1, bg, &[]);
