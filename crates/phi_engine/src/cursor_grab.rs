@@ -115,4 +115,35 @@ mod tests {
         assert_eq!(attempts, [CursorGrabMode::Locked, CursorGrabMode::Confined]);
         assert_eq!(visibility, [false]);
     }
+
+    #[test]
+    fn an_ended_lock_releases_the_grab_until_the_player_requests_it_again() {
+        let mut cursor = Cursor::default();
+        cursor.use_window_host();
+        cursor.set_mode(CursorMode::Locked, true);
+        let mut host = CursorGrab::default();
+        let mut attempts = Vec::new();
+        let mut visibility = Vec::new();
+        let mut grab = |mode| {
+            attempts.push(mode);
+            Ok::<(), &str>(())
+        };
+        let mut visible = |value| visibility.push(value);
+        assert!(host.apply(&mut cursor, true, &mut grab, &mut visible));
+        cursor.lock_ended();
+        assert!(!host.apply(&mut cursor, false, &mut grab, &mut visible));
+        assert_eq!(cursor.state(), CursorState::Pending);
+        assert!(!host.apply(&mut cursor, true, &mut grab, &mut visible));
+        cursor.try_lock_again();
+        assert!(host.apply(&mut cursor, true, &mut grab, &mut visible));
+        assert_eq!(
+            attempts,
+            [
+                CursorGrabMode::Locked,
+                CursorGrabMode::None,
+                CursorGrabMode::Locked
+            ]
+        );
+        assert_eq!(visibility, [false, true, false]);
+    }
 }

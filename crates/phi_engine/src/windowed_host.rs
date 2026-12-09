@@ -287,9 +287,19 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 self.metrics
                     .apply_to(self.app.world.resource_or_default::<UiViewport>());
             }
-            WindowEvent::Focused(focused) => self.focus.set_focused(&mut self.app.world, focused),
+            WindowEvent::Focused(focused) => {
+                self.focus.set_focused(&mut self.app.world, focused);
+                #[cfg(not(target_arch = "wasm32"))]
+                if !focused {
+                    self.apply_desktop_cursor();
+                }
+            }
             WindowEvent::Occluded(occluded) => {
                 self.focus.set_visible(&mut self.app.world, !occluded);
+                #[cfg(not(target_arch = "wasm32"))]
+                if occluded {
+                    self.apply_desktop_cursor();
+                }
                 let restored = self
                     .window
                     .as_ref()
@@ -313,12 +323,14 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                         is_synthetic,
                     );
                     #[cfg(not(target_arch = "wasm32"))]
-                    if pressed
-                        && !event.repeat
-                        && !is_synthetic
-                        && code != winit::keyboard::KeyCode::Escape
-                    {
+                    let real_press = pressed && !event.repeat && !is_synthetic;
+                    #[cfg(not(target_arch = "wasm32"))]
+                    if real_press && code != winit::keyboard::KeyCode::Escape {
                         self.retry_desktop_cursor();
+                    }
+                    #[cfg(not(target_arch = "wasm32"))]
+                    if real_press && code == winit::keyboard::KeyCode::Escape {
+                        self.apply_desktop_cursor();
                     }
                 }
             }
