@@ -236,3 +236,31 @@ fn the_app_receives_the_graphics_settings_of_the_game() {
         })
     );
 }
+
+#[test]
+fn a_misspelt_post_process_key_stops_the_project_load() {
+    use phi_engine::render::GraphicsSettings;
+    use phi_scene::{PostProcessSettings, Tonemap};
+
+    let manifest = format!(
+        "{}\n[graphics]\nfxaa = true\n[post_process]\ntoneamp = 'pbr_neutral'\n",
+        read("phi.toml")
+    );
+    let error = LoadedProject::from_sources(&manifest, scenes(), BTreeMap::new(), scripts())
+        .expect_err("a misspelt post-process key must fail");
+    assert!(matches!(&error, ProjectError::Toml { .. }), "{error}");
+    assert!(error.to_string().contains("toneamp"), "{error}");
+
+    let corrected = manifest.replace("toneamp", "tonemap");
+    let project =
+        LoadedProject::from_sources(&corrected, scenes(), BTreeMap::new(), scripts()).unwrap();
+    let app = project.build_app(true).unwrap();
+    assert!(app.world.get_resource::<GraphicsSettings>().unwrap().fxaa);
+    assert_eq!(
+        app.world
+            .get_resource::<PostProcessSettings>()
+            .unwrap()
+            .tonemap,
+        Tonemap::PbrNeutral
+    );
+}

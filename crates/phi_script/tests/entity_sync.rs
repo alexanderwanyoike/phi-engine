@@ -408,6 +408,31 @@ fn a_script_error_gives_the_message_that_the_script_threw() {
 }
 
 #[test]
+fn a_script_can_set_the_scene_tonemap() {
+    use phi_scene::{PostProcessSettings, Tonemap};
+
+    let (mut app, _) = start_with("tonemap", "TonePicker");
+    run(&mut app);
+    assert_eq!(
+        app.world
+            .get_resource::<PostProcessSettings>()
+            .unwrap()
+            .tonemap,
+        Tonemap::TonyMcMapface
+    );
+}
+
+#[test]
+fn post_process_set_refuses_an_unknown_tonemap_at_the_call() {
+    use phi_scene::{PostProcessSettings, Tonemap};
+
+    let (mut app, _) = start_with("tonemap", "InvalidTonePicker");
+    run(&mut app);
+    let settings = app.world.get_resource::<PostProcessSettings>().unwrap();
+    assert_eq!(settings.tonemap, Tonemap::PbrNeutral);
+}
+
+#[test]
 fn scripts_create_and_change_spot_lights() {
     use phi_core::Name;
 

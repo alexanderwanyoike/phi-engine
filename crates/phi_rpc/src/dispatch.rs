@@ -630,6 +630,41 @@ mod tests {
     }
 
     #[test]
+    fn rpc_changes_the_scene_tonemap_without_changing_other_settings() {
+        let mut app = App::new();
+        let mut rpc = dispatcher();
+        let mut before =
+            rpc.dispatch(&mut app, "engine.state", json!({})).unwrap()["post_process"].clone();
+        assert_eq!(before["tonemap"], "aces");
+        rpc.dispatch(
+            &mut app,
+            "render.post_process",
+            json!({"tonemap":"pbr_neutral"}),
+        )
+        .unwrap();
+        before["tonemap"] = json!("pbr_neutral");
+        assert_eq!(
+            rpc.dispatch(&mut app, "engine.state", json!({})).unwrap()["post_process"],
+            before
+        );
+        let error = rpc
+            .dispatch(
+                &mut app,
+                "render.post_process",
+                json!({"tonemap":"invalid","exposure":2.0}),
+            )
+            .unwrap_err();
+        assert!(
+            error.contains("tonemap") || error.contains("invalid"),
+            "{error}"
+        );
+        assert_eq!(
+            rpc.dispatch(&mut app, "engine.state", json!({})).unwrap()["post_process"],
+            before
+        );
+    }
+
+    #[test]
     fn rpc_spawns_and_changes_a_spot_light() {
         let mut app = App::new();
         let mut rpc = dispatcher();

@@ -158,6 +158,7 @@ fn strong_bloom_keeps_a_saturated_red_background_red() {
         saturation: 1.0,
         vibrance: 0.22,
         contrast: 1.0,
+        ..Default::default()
     });
     let frame = FrameDesc::extract(&world);
     let mut renderer = HeadlessRenderer::new_with_level(160, 100, Some(RenderLevel::Standard))

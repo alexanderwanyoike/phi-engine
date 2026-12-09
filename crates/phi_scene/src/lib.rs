@@ -15,6 +15,7 @@ mod scene_upgrade;
 mod snapshot;
 mod spot_light;
 mod spot_light_command;
+mod tonemap;
 mod world_transform;
 
 pub use command::{
@@ -45,6 +46,8 @@ pub use world_transform::{
 
 pub use spot_light::SpotLight;
 pub use spot_light_command::{SetSpotLightArgs, SpawnSpotLightArgs};
+
+pub use tonemap::Tonemap;
 
 use phi_core::{App, Plugin, Stage};
 

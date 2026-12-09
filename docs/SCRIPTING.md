@@ -142,7 +142,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input` and the type `InputDevice` |
 | `phi-engine/audio` | `Audio`, `SoundName` |
-| `phi-engine/render` | `Camera`, `PostProcess` |
+| `phi-engine/render` | `Camera`, `PostProcess` and the types `Tonemap` and `PostProcessPatch` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
 
 The package root `phi-engine` exports nothing. ESLint refuses an import of the package root and a relative import of the `sdk/` folder. Each module has its own folder in `sdk/`, with one class in each file. The `exports` map in `sdk/package.json` lists only the `index.ts` file of each module, so the runtime in `sdk/runtime/` and the wire types stay internal.
@@ -446,3 +446,22 @@ export class Lamp extends Component {
 ```
 
 A component can also read and change `this.spotLight`. The `shadows` field defaults to false; shadows arrive in a later card.
+
+## Scene Tone Map
+
+Set the tone map from a component:
+
+```ts
+import { Component } from 'phi-engine/scene';
+import { PostProcess } from 'phi-engine/render';
+
+export class TonePicker extends Component {
+  override onStart(): void {
+    PostProcess.set({ tonemap: 'pbr_neutral' });
+  }
+}
+```
+
+The choices are `aces` (the default), `pbr_neutral` and `tony_mc_mapface`. The call throws an error for any other choice. Other post-process settings stay unchanged.
+
+Pass an object with fields from `PostProcessPatch`. An unknown field or a different input type gives an error at the call.

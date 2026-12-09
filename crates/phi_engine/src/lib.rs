@@ -79,7 +79,7 @@ pub mod render {
         MeshInstanceDesc, Msaa, ParseRenderPreferenceError, Platform, PointLightDesc, Probe,
         RenderInfo, RenderLevel, RenderPlugin, RenderPreference, RenderSettings, RgbaImage,
         ShadowAtlasSize, ShadowQuality, ShadowedLightLimit, SpotCone, SpotLightDesc, SpriteDesc,
-        SunDesc, UiFrameDesc, UiOverlayDesc, WindowMode,
+        SunDesc, UiFrameDesc, UiOverlayDesc, WindowMode, PBR_NEUTRAL_LICENSE, TONY_LUT_LICENSE,
     };
     #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
     pub use phi_render_wgpu::{
@@ -151,7 +151,7 @@ pub mod prelude {
     pub use phi_scene::{
         Camera2D, Camera3D, DirectionalLight, Material3D, Mesh3D, MeshShape3D, PointLight,
         PostProcessPatch, PostProcessSettings, SceneCommand, SceneDocument, ScenePlugin,
-        ScriptAttachment, ScriptComponents, Shape2D, SpotLight, Sprite2D,
+        ScriptAttachment, ScriptComponents, Shape2D, SpotLight, Sprite2D, Tonemap,
     };
     pub use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 }

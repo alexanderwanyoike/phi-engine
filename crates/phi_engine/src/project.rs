@@ -8,8 +8,8 @@ use phi_core::App;
 use phi_input::{InputMap, InputPlugin};
 use phi_render::{DisplaySettings, GraphicsSettings, RenderPlugin, RenderSettings};
 use phi_scene::{
-    check_scene_file, load_scene_into_world, PostProcessSettings, SceneDocument, SceneFileError,
-    SceneLibrary, SceneLoadError, ScenePlugin,
+    check_scene_file, load_scene_into_world, SceneDocument, SceneFileError, SceneLibrary,
+    SceneLoadError, ScenePlugin,
 };
 use phi_script::{ScriptPlugin, ScriptSource};
 use phi_ui::{UiFontError, UiFonts, UiPlugin};
@@ -127,7 +127,7 @@ pub struct ProjectManifest {
     #[serde(default)]
     pub window: WindowMeta,
     #[serde(default)]
-    pub post_process: Option<PostProcessSettings>,
+    pub post_process: Option<phi_scene::PostProcessPatch>,
     #[serde(default)]
     pub input: InputMap,
     #[serde(default)]
@@ -188,9 +188,9 @@ impl LoadedProject {
                 }),
             })
             .collect::<Result<_, _>>()?;
-        if let Some(post_process) = manifest.post_process {
+        if let Some(post_process) = &manifest.post_process {
             for scene in scenes.values_mut() {
-                scene.post_process = post_process;
+                post_process.apply(&mut scene.post_process);
             }
         }
         let fonts = manifest

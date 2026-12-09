@@ -16,6 +16,7 @@ import { Audio } from '../audio/Audio';
 import { Camera } from '../render/Camera';
 import { Input } from '../input/Input';
 import { PostProcess } from '../render/PostProcess';
+import type { PostProcessPatch } from '../render/PostProcessPatch';
 import { Game } from '../game/Game';
 import { Scene } from '../scene/Scene';
 import type { PauseReason } from '../game/PauseReason';
@@ -313,12 +314,13 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     });
   }
 
-  setPostProcess(patch: { bloomIntensity?: number; saturation?: number; exposure?: number }): void {
+  setPostProcess(patch: PostProcessPatch): void {
     this.pendingCommands.push({
       op: 'set_post_process',
       bloom_intensity: patch.bloomIntensity ?? null,
       saturation: patch.saturation ?? null,
       exposure: patch.exposure ?? null,
+      tonemap: patch.tonemap ?? null,
     });
   }
 

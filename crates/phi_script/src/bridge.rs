@@ -8,7 +8,7 @@ use phi_input::InputSnapshot;
 use phi_scene::{
     apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D, Material3D, Mesh3D,
     MeshShape3D, PointLight, PostProcessPatch, SceneCommand, SceneLibrary, ScriptComponents,
-    Shape2D, SpotLight, Sprite2D,
+    Shape2D, SpotLight, Sprite2D, Tonemap,
 };
 use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
 use serde::{Deserialize, Serialize};
@@ -226,6 +226,8 @@ pub enum RuntimeCommand {
         saturation: Option<f32>,
         #[serde(default)]
         exposure: Option<f32>,
+        #[serde(default)]
+        tonemap: Option<Tonemap>,
     },
     PlaySound {
         sound: String,
@@ -464,6 +466,7 @@ pub fn apply_runtime_commands(
                 bloom_intensity,
                 saturation,
                 exposure,
+                tonemap,
             } => {
                 let _ = apply_scene_command(
                     world,
@@ -471,6 +474,7 @@ pub fn apply_runtime_commands(
                         bloom_intensity,
                         saturation,
                         exposure,
+                        tonemap,
                         ..Default::default()
                     }),
                 );

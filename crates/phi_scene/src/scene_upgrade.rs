@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 use crate::Environment;
 
 /// The version of the scene files that this version of Phi reads and writes.
-pub(crate) const SCENE_VERSION: u32 = 4;
+pub(crate) const SCENE_VERSION: u32 = 5;
 
 /// The look of each version 1 scene: the sky and the ambient light that a scene with no values
 /// got, and the glow and the fog that the shaders added to each scene.
@@ -41,6 +41,9 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
     }
     if version < 4 {
         version_3_to_4(scene);
+    }
+    if version < 5 {
+        version_4_to_5(scene);
     }
     Ok(())
 }
@@ -86,9 +89,48 @@ fn version_3_to_4(scene: &mut Map<String, Value>) {
     scene.insert("version".to_owned(), Value::from(4_u32));
 }
 
+/// Version 5 adds the tone map choice without changing the look of older scenes.
+fn version_4_to_5(scene: &mut Map<String, Value>) {
+    let post = scene
+        .entry("post_process".to_owned())
+        .or_insert_with(|| Value::Object(Map::new()));
+    if let Value::Object(post) = post {
+        post.entry("tonemap").or_insert_with(|| Value::from("aces"));
+    }
+    scene.insert("version".to_owned(), Value::from(5_u32));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_upgrade_writes_aces_if_post_process_is_absent() {
+        for version in [1, 2, 3, 4] {
+            let mut scene = serde_json::json!({"version": version});
+            upgrade_scene(&mut scene).unwrap();
+            assert_eq!(
+                scene["post_process"],
+                serde_json::json!({"tonemap": "aces"})
+            );
+        }
+    }
+
+    #[test]
+    fn version_4_upgrades_by_adding_only_the_tone_map() {
+        let mut scene = serde_json::json!({
+            "version": 4,
+            "entities": [{"name": "parent", "children": [{"name": "child"}]}],
+            "post_process": {"saturation": 0.5}
+        });
+        let mut expected = scene.clone();
+        expected["version"] = serde_json::json!(5);
+        expected["post_process"]["tonemap"] = serde_json::json!("aces");
+
+        upgrade_scene(&mut scene).unwrap();
+
+        assert_eq!(scene, expected);
+    }
 
     #[test]
     fn upgrading_the_scene_json_removes_only_the_old_grid_field() {
@@ -104,7 +146,7 @@ mod tests {
                     serde_json::json!({"half_height": 8.0}),
                     "version {version}, grid enabled {enabled}"
                 );
-                assert_eq!(scene["version"], 4);
+                assert_eq!(scene["version"], 5);
             }
         }
     }
@@ -120,7 +162,7 @@ mod tests {
 
         assert_eq!(
             scene,
-            serde_json::json!({ "version": 4, "entities": [{ "name": "hero" }, {}] })
+            serde_json::json!({ "version": 5, "entities": [{ "name": "hero" }, {}], "post_process": {"tonemap": "aces"} })
         );
     }
 }

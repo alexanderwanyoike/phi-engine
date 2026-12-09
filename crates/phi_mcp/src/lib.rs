@@ -289,15 +289,16 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "scene_export_json",
-            "description": "Export the active scene (cameras, lighting, post-process settings and entities) as a scene file of version 4. Each root has its children nested in `children`, in their order.",
+            "description": "Export the active scene (cameras, lighting, post-process settings and entities) as a scene file of version 5. Each root has its children nested in `children`, in their order.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
             "name": "render_set_post_process",
-            "description": "Live-tune HDR bloom, exposure, saturation, vibrance, and contrast.",
+            "description": "Live-tune HDR bloom, exposure, saturation, vibrance, contrast and tone mapping.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
+                    "tonemap": { "type": "string", "enum": ["aces", "pbr_neutral", "tony_mc_mapface"] },
                     "bloom_enabled": { "type": "boolean" },
                     "bloom_threshold": { "type": "number" },
                     "bloom_intensity": { "type": "number" },
@@ -306,7 +307,8 @@ fn tool_definitions() -> Value {
                     "saturation": { "type": "number" },
                     "vibrance": { "type": "number" },
                     "contrast": { "type": "number" }
-                }
+                },
+                "additionalProperties": false
             }
         },
         {
@@ -474,6 +476,22 @@ mod tests {
             .find(|tool| tool["name"] == "render_stats")
             .expect("tools/list has render_stats");
         assert_eq!(tool["inputSchema"]["properties"], json!({}));
+    }
+
+    #[test]
+    fn the_post_process_tool_lists_tonemap_choices() {
+        let tools = tool_definitions();
+        let tool = tools
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == "render_set_post_process")
+            .unwrap();
+        assert_eq!(
+            tool["inputSchema"]["properties"]["tonemap"]["enum"],
+            json!(["aces", "pbr_neutral", "tony_mc_mapface"])
+        );
+        assert_eq!(tool["inputSchema"]["additionalProperties"], false);
     }
 
     #[test]
