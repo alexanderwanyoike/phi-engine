@@ -4,11 +4,12 @@ use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
+use phi_asset::{AssetServer, MemoryReader};
 use phi_core::{App, Color, Entity, Tag, Transform2D, Transform3D, Vec2};
 use phi_input::InputPlugin;
 use phi_scene::{
-    set_parent, KeepTransform, Material3D, Mesh3D, MeshShape3D, PointLight, ScenePlugin,
-    ScriptAttachment, ScriptComponents, SpotLight, Sprite2D,
+    set_parent, Image, ImageFilter, ImageLoader, KeepTransform, Material3D, Mesh3D, MeshShape3D,
+    PointLight, ScenePlugin, ScriptAttachment, ScriptComponents, Shape2D, SpotLight, Sprite2D,
 };
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
@@ -176,6 +177,9 @@ fn fields(app: &App, entity: Entity) -> Vec<f32> {
     ]);
     values.push(s.shape.as_u32() as f32);
     values.push(f32::from(s.visible));
+    values.push(f32::from(s.image.is_some()));
+    values.push(f32::from(s.region.is_some()));
+    values.push(f32::from(s.filter == ImageFilter::Pixelated));
     values.push(m.shape as u8 as f32);
     values.push(f32::from(m.visible));
     values.push(f32::from(spot.shadows));
@@ -186,7 +190,25 @@ fn fields(app: &App, entity: Entity) -> Vec<f32> {
 fn scripts_send_a_change_to_each_field() {
     let (mut app, entity) = start_with("entity_changer", "EntityChanger");
     let world = &mut app.world;
-    world.insert_component(entity, Sprite2D::default());
+    let reader = MemoryReader::default();
+    reader
+        .insert(
+            "assets/images/sheet.png",
+            include_bytes!("fixtures/sprite_regions/sheet.png").to_vec(),
+        )
+        .unwrap();
+    let mut server = AssetServer::new(reader);
+    server.add_loader(ImageLoader);
+    server.load::<Image>("assets/images/sheet.png").unwrap();
+    server.poll();
+    world.insert_resource(server);
+    world.insert_component(
+        entity,
+        Sprite2D {
+            shape: Shape2D::Ring,
+            ..Default::default()
+        },
+    );
     world.insert_component(entity, Transform3D::default());
     world.insert_component(
         entity,

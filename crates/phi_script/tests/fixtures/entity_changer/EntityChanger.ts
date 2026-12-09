@@ -29,8 +29,11 @@ export class EntityChanger extends Component {
       }
     }
     this.changes.push(
-      () => { sprite2d.shape = "ring"; },
+      () => { sprite2d.shape = "quad"; },
       () => { sprite2d.visible = false; },
+      () => { sprite2d.image = "assets/images/sheet.png"; },
+      () => { sprite2d.region = { x: 0, y: 0, width: 2, height: 2 }; },
+      () => { sprite2d.filter = "pixelated"; },
       () => { mesh3d.shape = "sphere"; },
       () => { mesh3d.visible = false; },
       () => { spotLight.shadows = false; }
