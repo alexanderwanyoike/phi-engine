@@ -61,7 +61,7 @@ Exit criteria:
 | --- | --- |
 | Renderer foundation | In development |
 | Materials and shaders | To do |
-| Game assets | Asset store, held scene loads, web packaging, PNG/JPEG decode and GPU uploads complete. Image sprites draw on Full, Standard and Basic. Other format loaders and game APIs to do. |
+| Game assets | Asset store, held scene loads, web packaging, PNG/JPEG decode and GPU uploads complete. Image sprites draw on Full, Standard and Basic. Scripts set their images, and the 2D template has a walk cycle. Other format loaders and game APIs to do. |
 | Editor core | To do |
 
 Exit criteria:
