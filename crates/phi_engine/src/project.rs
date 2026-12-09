@@ -448,7 +448,11 @@ impl LoadedProject {
             .insert_resource(self.manifest.render)
             .insert_resource(self.manifest.graphics);
         #[cfg(not(target_arch = "wasm32"))]
-        if let Some(folder) = &self.folder {
+        if let Some(folder) = self
+            .project_dir
+            .as_ref()
+            .filter(|_| phi_script::is_typescript(Path::new(&self.manifest.project.scripts_entry)))
+        {
             match NamesWatch::new(
                 folder,
                 &self.manifest.project.entry_scene,

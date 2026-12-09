@@ -4,6 +4,7 @@ use std::path::Path;
 use phi_script::is_typescript;
 use tempfile::Builder;
 
+use crate::asset_files::read_asset_paths;
 use crate::game_names::GameNames;
 use crate::names_file_state::NamesFileState;
 use crate::prefab_files::prefab_paths;
@@ -85,7 +86,9 @@ pub(crate) fn write_watched_names(
             Err(source) => return Err(ProjectError::Io { path, source }),
         }
     }
-    let text = GameNames::from_paths(manifest, scenes, prefab_paths(project_dir)?).to_typescript();
+    let assets = read_asset_paths(project_dir)?;
+    let text =
+        GameNames::from_paths(manifest, scenes, prefab_paths(project_dir)?, assets).to_typescript();
     write_names_text(project_dir, &text)
 }
 

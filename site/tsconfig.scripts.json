@@ -9,6 +9,7 @@
     "noEmit": true
   },
   "files": [
+    "../sdk/assets/index.ts",
     "../sdk/audio/index.ts",
     "../sdk/game/index.ts",
     "../sdk/input/index.ts",
