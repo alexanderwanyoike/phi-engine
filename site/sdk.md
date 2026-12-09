@@ -12,10 +12,10 @@ Import each name from its module, for example `import { Component } from 'phi-en
 
 | Module                                     | Exports                                                                                                                                         |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`phi-engine/scene`](./reference/scene/)   | `Component`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and the type `Entity` |
+| [`phi-engine/scene`](./reference/scene/)   | `Component`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and the types `Entity` and `ScenePath` |
 | [`phi-engine/math`](./reference/math/)     | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder`                                                                                                                   |
 | [`phi-engine/game`](./reference/game/)     | `Game`, `Time` and the type `GameNames`                                                                                                         |
-| [`phi-engine/input`](./reference/input/)   | `Input`                                                                                                                                         |
+| [`phi-engine/input`](./reference/input/)   | `Input` and the types `ActionName` and `AxisName`                                                                                                                                         |
 | [`phi-engine/audio`](./reference/audio/)   | `Audio`, `SoundName`                                                                                                                            |
 | [`phi-engine/render`](./reference/render/) | `Camera`, `PostProcess`, `PostProcessPatch`, `Tonemap` |
 | [`phi-engine/ui`](./reference/ui/)         | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings`                          |
