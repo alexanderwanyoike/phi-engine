@@ -3,6 +3,7 @@
 
 mod active_renderer;
 #[cfg(not(target_arch = "wasm32"))]
+mod asset_files;
 mod asset_files_check;
 #[cfg(not(target_arch = "wasm32"))]
 mod cursor_grab;
@@ -10,6 +11,8 @@ mod cursor_grab;
 mod desktop_listener;
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop_start;
+#[cfg(target_arch = "wasm32")]
+mod fetch_reader;
 mod focus_pause;
 #[cfg(not(target_arch = "wasm32"))]
 mod font_files;
@@ -112,6 +115,8 @@ pub use phi_ui as ui;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use desktop_start::run_windowed;
+#[cfg(target_arch = "wasm32")]
+pub use fetch_reader::FetchReader;
 #[cfg(target_arch = "wasm32")]
 pub use game_control::GameControl;
 #[cfg(not(target_arch = "wasm32"))]

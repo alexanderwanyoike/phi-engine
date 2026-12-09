@@ -1,3 +1,6 @@
+#[cfg(feature = "test_hooks")]
+use std::collections::BTreeSet;
+
 use phi_engine::GameControl;
 use wasm_bindgen::prelude::*;
 
@@ -6,14 +9,27 @@ use wasm_bindgen::prelude::*;
 pub struct GameHandle {
     control: GameControl,
     captured_keys: Vec<String>,
+    #[cfg(feature = "test_hooks")]
+    assets: BTreeSet<String>,
 }
 
 impl GameHandle {
-    pub(crate) fn new(control: GameControl, captured_keys: Vec<String>) -> Self {
+    pub(crate) fn new(
+        control: GameControl,
+        captured_keys: Vec<String>,
+        #[cfg(feature = "test_hooks")] assets: BTreeSet<String>,
+    ) -> Self {
         Self {
             control,
             captured_keys,
+            #[cfg(feature = "test_hooks")]
+            assets,
         }
+    }
+
+    #[cfg(feature = "test_hooks")]
+    pub(crate) fn asset_paths(&self) -> &BTreeSet<String> {
+        &self.assets
     }
 
     #[cfg(feature = "test_hooks")]

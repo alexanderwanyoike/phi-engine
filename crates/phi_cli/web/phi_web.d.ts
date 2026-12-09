@@ -8,6 +8,7 @@ export interface GameFiles {
   scenes: Record<string, string>;
   /** The text of each prefab by project path. */
   prefabs: Record<string, string>;
+  assets: string[];
 }
 
 export type ErrorKind = 'missing-file' | 'no-graphics' | 'script' | 'engine';

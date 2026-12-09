@@ -97,6 +97,7 @@ mod tests {
                 .collect(),
             prefabs: BTreeMap::new(),
             fonts: BTreeMap::new(),
+            assets: Default::default(),
         }
     }
 
