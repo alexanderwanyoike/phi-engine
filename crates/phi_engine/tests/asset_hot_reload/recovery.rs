@@ -84,3 +84,30 @@ fn retargeting_a_file_alias_only_reloads_its_changed_resolution() {
     );
     assert_eq!(unchanged.map(|handle| version(&app, handle)), versions);
 }
+
+#[cfg(unix)]
+#[test]
+fn an_alias_to_a_hidden_target_reloads_without_adding_a_name() {
+    use std::os::unix::fs::symlink;
+
+    const HIDDEN: &str = "assets/images/.source.png";
+    const ALIAS: &str = "assets/images/alias.png";
+    let project = project();
+    let root = project.path();
+    let file = root.join(HIDDEN);
+    fs::write(&file, RED).unwrap();
+    symlink(".source.png", root.join(ALIAS)).unwrap();
+    let mut app = start(root);
+    let handle = load::<Image>(&mut app, ALIAS);
+    let initial = version(&app, handle);
+
+    save(&file, BLUE);
+    wait_for(
+        &mut app,
+        "the hidden target did not reload its alias",
+        |app| version(app, handle) > initial,
+    );
+    let names = fs::read_to_string(root.join(phi_engine::NAMES_FILE)).unwrap();
+    assert!(!names.contains(ALIAS));
+    assert!(!names.contains(HIDDEN));
+}
