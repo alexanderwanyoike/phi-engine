@@ -4,7 +4,7 @@ import type { SoundPath } from 'phi-engine/assets';
 
 class SoundControls extends Component {
   override onStart(): void {
-    for (const volume of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+    for (const volume of [-1, Number.NaN, Number.POSITIVE_INFINITY, 1e100]) {
       try {
         Audio.play('assets/sounds/jump.wav', { volume });
         throw new Error('Audio.play accepted an invalid volume.');

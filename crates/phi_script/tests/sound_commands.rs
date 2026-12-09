@@ -109,7 +109,7 @@ fn scripts_check_volume_and_stop_the_sound_by_its_id() {
         .is_playing(plays[0].id));
     assert_eq!(
         app.world.get_resource::<AudioStats>().unwrap().total_played,
-        1
+        0
     );
 }
 

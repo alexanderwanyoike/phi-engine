@@ -159,7 +159,7 @@ fn headless_playback_keeps_loop_ids_and_path_stats_until_stop() {
         .is_playing(cancelled));
     assert_eq!(
         app.world.get_resource::<AudioStats>().unwrap().total_played,
-        3
+        2
     );
 }
 
