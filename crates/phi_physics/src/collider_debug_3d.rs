@@ -24,21 +24,21 @@ pub(crate) fn collect(world: &World) -> Option<DebugLines> {
     let mut colliders = ColliderSet::new();
     let physics = world.get_resource::<PhysicsWorld3D>();
     for entity in world.entities() {
-        let Some(input) = BodyInput::read(world, entity) else {
+        let Ok(Some(input)) = BodyInput::read(world, entity) else {
             continue;
         };
         let Some(data) = input.collider else {
             continue;
         };
         let mut body = RigidBodyBuilder::new(body_type(input.settings.kind))
-            .pose(rapier_math::pose(input.transform))
+            .pose(rapier_math::pose(input.world_transform))
             .build();
         if let Some(simulated) = physics.and_then(|physics| physics.body(entity)) {
             *body.activation_mut() = *simulated.activation();
         }
         let parent = bodies.insert(body);
         colliders.insert_with_parent(
-            collider(entity, data, input.transform.scale, &settings.layers),
+            collider(entity, data, input.world_transform.scale, &settings.layers),
             parent,
             &mut bodies,
         );
