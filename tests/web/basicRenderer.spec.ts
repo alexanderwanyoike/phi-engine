@@ -1,11 +1,23 @@
 import { expect, test } from './fixtures';
-import { FEWEST_COLOURS, startLampwarden, stopLampwarden } from './lampwardenSteps';
+import {
+  FEWEST_COLOURS,
+  HALF_NIGHT_EXPOSURE,
+  mainSceneExposure,
+  startLampwarden,
+  stopLampwarden,
+  waitForMainSceneExposure,
+} from './lampwardenSteps';
 
 test.use({ deviceScaleFactor: 2 });
 
 test('the Basic build draws Lampwarden to a 2D canvas', async ({ page }) => {
   const keys = await startLampwarden(page, { basic: true });
   expect(keys).toContain('KeyD');
+  await waitForMainSceneExposure(page, HALF_NIGHT_EXPOSURE);
+  expect(
+    await mainSceneExposure(page),
+    'the main scene fade has reached half of night exposure',
+  ).toBeGreaterThanOrEqual(HALF_NIGHT_EXPOSURE);
   await stopLampwarden(page);
 
   const image = await page.evaluate(async () => {
