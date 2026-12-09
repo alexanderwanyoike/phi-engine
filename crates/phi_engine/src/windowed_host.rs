@@ -2,8 +2,6 @@
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
-#[cfg(target_arch = "wasm32")]
-use phi_audio::{AudioOutput, AudioStats};
 use phi_core::{App, Vec2};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
 #[cfg(target_arch = "wasm32")]
@@ -41,6 +39,8 @@ use winit::window::Fullscreen;
 use winit::window::{Window, WindowAttributes, WindowId};
 
 use crate::active_renderer::ActiveRenderer;
+#[cfg(target_arch = "wasm32")]
+use crate::browser_audio::resume_audio;
 use crate::focus_pause::FocusPause;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::frame_pacer::FramePacer;
@@ -258,7 +258,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 let pressed = event.state == ElementState::Pressed;
                 #[cfg(target_arch = "wasm32")]
                 if pressed && !event.repeat && !is_synthetic {
-                    self.resume_audio();
+                    resume_audio(&mut self.app.world);
                 }
                 if let PhysicalKey::Code(code) = event.physical_key {
                     key_input(
@@ -274,7 +274,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 let pressed = state == ElementState::Pressed;
                 #[cfg(target_arch = "wasm32")]
                 if pressed {
-                    self.resume_audio();
+                    resume_audio(&mut self.app.world);
                 }
                 let mapped = match button {
                     MouseButton::Left => Some(PhiMouseButton::Left),
@@ -400,15 +400,6 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
 }
 
 impl<L: HostListener> WindowedHost<L> {
-    #[cfg(target_arch = "wasm32")]
-    fn resume_audio(&mut self) {
-        let available = self.app.world.resource_or_default::<AudioOutput>().resume();
-        self.app
-            .world
-            .resource_or_default::<AudioStats>()
-            .hardware_available = available;
-    }
-
     #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
     fn takes_own_steps(&self) -> bool {
         self.takes_own_steps

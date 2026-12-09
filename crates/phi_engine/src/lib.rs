@@ -5,6 +5,8 @@ mod active_renderer;
 #[cfg(not(target_arch = "wasm32"))]
 mod asset_files;
 mod asset_files_check;
+#[cfg(target_arch = "wasm32")]
+mod browser_audio;
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop_listener;
 #[cfg(not(target_arch = "wasm32"))]
