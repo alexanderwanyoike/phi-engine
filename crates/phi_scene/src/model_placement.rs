@@ -1,8 +1,10 @@
-use phi_core::{Entity, Name, Tag, Transform3D, World};
+use phi_core::{Entity, Name, Tag, World};
+
+use crate::model_placement_node::model_placement_nodes;
 
 use crate::prepared_models::{PreparedModel, PreparedModels};
 use crate::{
-    propagate_transforms, set_parent, HierarchyError, KeepTransform, Mesh3D, ModelInstance,
+    propagate_transforms, set_parent, HierarchyError, KeepTransform, ModelInstance,
     ModelInstanceNode, SceneError,
 };
 
@@ -29,62 +31,33 @@ pub(crate) fn spawn_prepared_model(
     instance: &ModelInstanceNode,
     parent: Option<Entity>,
 ) -> Vec<Entity> {
-    let transform = instance
-        .transform3d
-        .unwrap_or_default()
-        .apply(Transform3D::default());
-    let root = spawn_node(world, parent, instance.name.as_deref(), transform);
-    if let Some(tag) = &instance.tag {
-        world.insert_component(root, Tag(tag.clone()));
+    let nodes = model_placement_nodes(prepared, instance);
+    let mut spawned = Vec::with_capacity(nodes.len());
+    for node in nodes {
+        let parent = node.parent_index.map(|index| spawned[index]).or(parent);
+        let entity = world.spawn();
+        if let Some(name) = node.name {
+            world.insert_component(entity, Name(name));
+        }
+        if let Some(tag) = node.tag {
+            world.insert_component(entity, Tag(tag));
+        }
+        world.insert_component(entity, node.transform);
+        if let Some(mesh) = node.mesh {
+            world.insert_component(entity, mesh);
+        }
+        if let Some(parent) = parent {
+            set_parent(world, entity, Some(parent), KeepTransform::Local)
+                .expect("a new entity under a live parent cannot fail");
+        }
+        spawned.push(entity);
     }
     world.insert_component(
-        root,
+        spawned[0],
         ModelInstance {
             path: instance.model.clone(),
             hidden: instance.hidden,
         },
     );
-
-    let mut spawned = vec![root];
-    let mut nodes = Vec::new();
-    for (node, primitives) in prepared.nodes() {
-        let parent = node.parent.map_or(root, |index| nodes[index]);
-        let entity = spawn_node(world, Some(parent), Some(&node.name), node.transform);
-        nodes.push(entity);
-        spawned.push(entity);
-        if let [mesh] = primitives {
-            insert_mesh(world, entity, *mesh, instance.hidden);
-        } else {
-            for (index, &mesh) in primitives.iter().enumerate() {
-                let name = format!("{}.primitive{index}", node.name);
-                let child = spawn_node(world, Some(entity), Some(&name), Transform3D::default());
-                insert_mesh(world, child, mesh, instance.hidden);
-                spawned.push(child);
-            }
-        }
-    }
     spawned
-}
-
-fn spawn_node(
-    world: &mut World,
-    parent: Option<Entity>,
-    name: Option<&str>,
-    transform: Transform3D,
-) -> Entity {
-    let entity = world.spawn();
-    if let Some(name) = name {
-        world.insert_component(entity, Name(name.to_owned()));
-    }
-    world.insert_component(entity, transform);
-    if let Some(parent) = parent {
-        set_parent(world, entity, Some(parent), KeepTransform::Local)
-            .expect("a new entity under a live parent cannot fail");
-    }
-    entity
-}
-
-fn insert_mesh(world: &mut World, entity: Entity, mut mesh: Mesh3D, hidden: bool) {
-    mesh.visible = !hidden;
-    world.insert_component(entity, mesh);
 }

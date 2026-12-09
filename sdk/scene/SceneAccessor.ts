@@ -70,6 +70,7 @@ export interface SceneAccessor {
     position: [number, number] | [number, number, number],
   ): void;
   spawn<const B extends EntityBlueprintInput>(blueprint: B & CheckedEntityBlueprint<B>): Entity;
+  /** Places a ready prefab. Preload a prefab with model nodes before this call. */
   spawnPrefab(path: PrefabPath, options?: PrefabSpawnOptions): Entity;
   findByName(name: string): Entity | null;
   findByTag(tag: string): Entity[];

@@ -21,6 +21,7 @@ mod mesh_wire;
 #[cfg(target_arch = "wasm32")]
 mod page_scripts;
 mod physics_calls;
+mod prefab_snapshots;
 mod protocol;
 #[cfg(not(target_arch = "wasm32"))]
 mod quickjs_host;

@@ -6,7 +6,7 @@ use phi_input::InputSnapshot;
 use phi_physics::PhysicsWorld3D;
 use phi_scene::{
     despawn_tree, propagate_transforms, set_parent, Children, CollisionLayerNames, KeepTransform,
-    PrefabLibrary, SceneDocument,
+    SceneDocument,
 };
 use phi_ui::{UiEvents, UiTree, UiViewport};
 
@@ -17,6 +17,7 @@ use crate::bridge::{
 use crate::command_error::CommandError;
 use crate::image_sizes::image_sizes;
 use crate::physics_calls::PhysicsCallContext;
+use crate::prefab_snapshots::PrefabSnapshots;
 use crate::quit_control::QuitControl;
 use crate::scene_change::SceneChange;
 use crate::script_phase::ScriptPhase;
@@ -26,7 +27,6 @@ use crate::transform_sync::TransformSync;
 use crate::wire_body_pose::{read_body_poses, WireBodyPose3D};
 use crate::wire_interpolated_pose::read_interpolated_poses;
 use crate::wire_physics_event::read_physics_events;
-use crate::wire_prefab::WirePrefabNode;
 use crate::wire_viewport::WireViewport;
 use crate::{ScriptError, ScriptHost, SoundPaths};
 
@@ -44,7 +44,7 @@ pub struct ScriptSession {
     /// The scripts have accepted the world entities with IDs up to this one.
     last_accepted_id: i64,
     last_step_failed: bool,
-    prefabs_accepted: bool,
+    prefab_snapshots: PrefabSnapshots,
     last_body_poses: HashMap<i64, WireBodyPose3D>,
     rejected_spawns: Vec<i64>,
     asset_states: AssetStates,
@@ -64,7 +64,7 @@ impl ScriptSession {
             next_world_js_id: 1,
             last_accepted_id: 0,
             last_step_failed: false,
-            prefabs_accepted: false,
+            prefab_snapshots: PrefabSnapshots::default(),
             last_body_poses: HashMap::new(),
             rejected_spawns: Vec::new(),
             asset_states: AssetStates::default(),
@@ -127,7 +127,7 @@ impl ScriptSession {
         self.rejected_spawns.clear();
         self.script_spawned.clear();
         self.transforms = TransformSync::default();
-        self.prefabs_accepted = false;
+        self.prefab_snapshots = PrefabSnapshots::default();
         let time = world.resource_or_default::<Time>();
         if time.paused == Some(PauseReason::Game) {
             time.resume();
@@ -161,6 +161,11 @@ impl ScriptSession {
             .get_resource::<SoundPaths>()
             .filter(|inventory| self.sound_paths_revision != Some(inventory.revision()))
             .map(SoundPaths::revision);
+        let prefab_snapshot = if phase == ScriptPhase::EndScene {
+            None
+        } else {
+            self.prefab_snapshots.prepare(world)?
+        };
         let asset_snapshot = self.asset_states.snapshot(world);
         let mut physics = world.remove_resource::<PhysicsWorld3D>();
         if let Some(physics) = &mut physics {
@@ -198,31 +203,6 @@ impl ScriptSession {
                 let live_ids = live_script_ids(world, &self.world_to_js);
                 (new_entities, transforms, live_ids)
             };
-            let prefabs = (phase != ScriptPhase::EndScene && !self.prefabs_accepted).then(|| {
-                world
-                    .get_resource::<PrefabLibrary>()
-                    .map_or_else(Default::default, |library| {
-                        library
-                            .iter()
-                            .filter(|(_, prefab)| {
-                                prefab
-                                    .nodes()
-                                    .iter()
-                                    .all(|node| node.node.as_entity().is_some())
-                            })
-                            .map(|(path, prefab)| {
-                                (
-                                    path,
-                                    prefab
-                                        .nodes()
-                                        .into_iter()
-                                        .map(WirePrefabNode::from)
-                                        .collect(),
-                                )
-                            })
-                            .collect()
-                    })
-            });
             current_body_poses = read_body_poses(world, &self.world_to_js);
             let body_poses = current_body_poses
                 .iter()
@@ -259,7 +239,7 @@ impl ScriptSession {
                     .map(SoundPaths::paths),
                 new_entities,
                 image_sizes: image_sizes(world),
-                prefabs,
+                prefabs: prefab_snapshot.as_ref().map(|snapshot| snapshot.wire()),
                 asset_states: &asset_snapshot.changes,
                 world_transforms: &transforms.world_updates,
                 local_transforms: &transforms.local_updates,
@@ -308,7 +288,9 @@ impl ScriptSession {
         if phase != ScriptPhase::EndScene {
             self.transforms.accept(world, &self.js_to_world, transforms);
             self.last_accepted_id = self.next_world_js_id - 1;
-            self.prefabs_accepted = true;
+            if let Some(snapshot) = prefab_snapshot {
+                self.prefab_snapshots.accept(snapshot);
+            }
         }
         if let Some(revision) = sound_paths_revision {
             self.sound_paths_revision = Some(revision);

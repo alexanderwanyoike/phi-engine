@@ -8,6 +8,7 @@ mod debug_lines;
 mod entity_node;
 mod environment;
 mod environment_patch;
+mod expanded_prefab_node;
 mod gltf_loader;
 mod hierarchy;
 mod image_asset;
@@ -22,6 +23,7 @@ mod model;
 mod model_instance_node;
 mod model_path;
 mod model_placement;
+mod model_placement_node;
 mod physics;
 mod prefab_component_override;
 mod prefab_document;
@@ -66,6 +68,7 @@ pub use debug_lines::{DebugLine3D, DebugLines};
 pub use entity_node::EntityNode;
 pub use environment::Environment;
 pub use environment_patch::EnvironmentPatch;
+pub use expanded_prefab_node::ExpandedPrefabNode;
 pub use gltf_loader::GltfLoader;
 pub use hierarchy::{
     ancestors, descendants, despawn_tree, set_parent, ChildOf, Children, HierarchyError,

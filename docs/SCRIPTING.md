@@ -80,6 +80,30 @@ export class RoomBuilder extends Component {
 
 Run `phi types` after adding or removing a prefab file. The generated `PrefabPath` type accepts only prefab paths in the project. An unknown path from runtime data throws an error at the call.
 
+A prefab can contain model nodes. Preload that prefab before the script needs it. If its models are not ready, `spawnPrefab()` throws an error that gives the preload call. After the hold, the next script step can read the full imported tree.
+
+```ts
+import { Assets } from 'phi-engine/assets';
+import { Component } from 'phi-engine/scene';
+
+export class ModelRoomBuilder extends Component {
+  private spawned = false;
+
+  override onStart(): void {
+    Assets.preload(['prefabs/model-room.pfb']);
+  }
+
+  override onFixedUpdate(): void {
+    if (!this.spawned && Assets.isReady('prefabs/model-room.pfb')) {
+      const room = this.scene.spawnPrefab('prefabs/model-room.pfb');
+      const body = room.findChild('body');
+      if (body) body.transform3d.y = 2;
+      this.spawned = true;
+    }
+  }
+}
+```
+
 ### Read and Set World Transforms
 
 Use `entity.worldTransform2d` or `entity.worldTransform3d` for a read-only position, rotation and scale. The 2D result also gives `z`. The 3D rotation is a `Quaternion`.
@@ -870,7 +894,7 @@ Each target compiles one script host, so `phi_script` has no host trait. `Script
 7. Rust sends changed child snapshots in `world_transforms`. After a failed step, Rust sends the current values of the child snapshots that the failed step tried to update. If a snapshot is no longer needed, `use_local: true` tells the script copy to use its local transform again.
 8. The runtime sends each `spawn` in parent-first order. It sends `set_parent`, `set_world_position` and `despawn` in call order after all local changes. `parent_updates` corrects a refused parent change. The `set_world_position` command has either `position2d` or `position3d`. After a world move or keep-world parent change succeeds, Rust sends the new local transform in `local_transforms`. The runtime applies each acknowledgment once before it checks for changes from scripts.
 
-9. Rust sends the flat library of prefab nodes in `prefabs` after a scene load or script reload, until a step succeeds. The runtime copies the nodes with new local IDs. Each `spawnPrefab` sends one `spawn_prefab` followed by the entity syncs. Rust calls `phi_scene::spawn_prefab` and maps the IDs in node order.
+9. Rust sends the flat library of ready prefab nodes in `prefabs` after a scene load, script reload or change in model readiness or version. A new instance uses the current model data. Existing instances keep their copied material values and node transforms. A model node expands to its root, imported nodes and primitive children. The runtime receives the replacement library until a step succeeds. The runtime copies the nodes with new local IDs. Each `spawnPrefab` sends one `spawn_prefab` followed by the entity syncs. Rust calls `phi_scene::spawn_prefab` and maps the IDs in node order.
 
 ### Script Protocol Version
 
