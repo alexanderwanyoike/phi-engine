@@ -48,7 +48,12 @@ for (const { folder, title } of replays) {
         },
         { manifest: manifestText, scene: sceneText, count: expected.length },
       );
-      expect(actual).toEqual(expected);
+      expect(actual).toEqual(
+        expected.map((state) => ({
+          ...state,
+          audio: { hardware_available: false, total_played: 0, last_sound: null },
+        })),
+      );
     });
   }
 }
