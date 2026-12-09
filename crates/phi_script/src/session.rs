@@ -20,6 +20,7 @@ use crate::script_ui::ScriptUi;
 use crate::transform_sync::{PhaseTransforms, TransformSync};
 use crate::wire_prefab::WirePrefabNode;
 use crate::wire_body_pose::{read_body_poses, WireBodyPose3D};
+use crate::wire_physics_event::read_physics_events;
 use crate::wire_viewport::WireViewport;
 use crate::{ScriptError, ScriptHost};
 
@@ -207,6 +208,11 @@ impl ScriptSession {
                 parent_updates: &transforms.parent_updates,
                 live_ids,
                 body_poses,
+                physics_events: if phase == ScriptPhase::Physics {
+                    read_physics_events(world, &self.world_to_js)
+                } else {
+                    Vec::new()
+                },
                 rejected_spawns: &self.rejected_spawns,
                 last_step_failed: self.last_step_failed,
             };

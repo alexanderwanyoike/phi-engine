@@ -5,5 +5,5 @@ export interface ColliderLayerOptions {
   /** An empty list selects the first project layer. */
   layers?: readonly LayerName[];
   /** An omitted mask accepts all layers. An empty mask accepts none. */
-  mask?: readonly LayerName[];
+  mask?: readonly LayerName[] | null;
 }

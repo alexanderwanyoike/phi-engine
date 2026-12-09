@@ -1,5 +1,3 @@
-export type { LayerName } from './LayerName';
-export type { ColliderLayerOptions } from './ColliderLayerOptions';
 export { Physics } from './Physics';
 export { Body, type BodyKind, type BodyOptions } from './Body';
 export { Collider2D, type Collider2DOptions } from './Collider2D';
@@ -11,3 +9,5 @@ export { CharacterBody3D } from './CharacterBody3D';
 export type { CharacterBodyOptions } from './CharacterBodyOptions';
 export type { ColliderOptions } from './ColliderOptions';
 export type { PhysicsService } from './PhysicsService';
+export type { LayerName } from './LayerName';
+export type { ColliderLayerOptions } from './ColliderLayerOptions';

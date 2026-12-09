@@ -1,11 +1,12 @@
 use std::collections::{btree_map::Entry, BTreeMap};
 
 use phi_core::{Entity, Time, World};
-use phi_scene::{BodyImpulses3D, BodyPoses3D, CollisionLayerNames, SceneRevision};
+use phi_scene::{BodyImpulses3D, BodyPoses3D, CollisionLayerNames, PhysicsEvents, SceneRevision};
 use rapier3d::dynamics::RigidBody;
 use rapier3d::pipeline::PhysicsWorld;
 
 use crate::body_3d::{Body3D, BodyInput, KinematicSync};
+use crate::trigger_collector_3d::TriggerCollector3D;
 use crate::{rapier_math, PhysicsSettings};
 
 #[derive(Default)]
@@ -13,6 +14,7 @@ pub(crate) struct PhysicsWorld3D {
     rapier: PhysicsWorld,
     bodies: BTreeMap<u32, Body3D>,
     scene_revision: SceneRevision,
+    triggers: TriggerCollector3D,
 }
 
 impl PhysicsWorld3D {
@@ -70,11 +72,12 @@ impl PhysicsWorld3D {
         world.insert_resource(impulses);
         let mut poses = world.remove_resource::<BodyPoses3D>().unwrap_or_default();
         poses.0.clear();
-        if !self.bodies.is_empty() {
+        let mut events = Vec::new();
+        if !self.bodies.is_empty() || self.triggers.has_known_colliders() {
             let settings = world.resource_or_default::<PhysicsSettings>();
             self.rapier.gravity = rapier_math::vector(settings.gravity);
             self.rapier.integration_parameters.dt = world.resource_or_default::<Time>().fixed_dt;
-            self.rapier.step();
+            events = self.triggers.step(&mut self.rapier, world);
             poses.0.extend(
                 self.bodies
                     .values_mut()
@@ -82,6 +85,7 @@ impl PhysicsWorld3D {
             );
         }
         world.insert_resource(poses);
+        world.insert_resource(PhysicsEvents(events));
     }
 
     pub fn body(&self, entity: Entity) -> Option<&RigidBody> {
@@ -101,6 +105,7 @@ impl PhysicsWorld3D {
             self.scene_revision = revision;
             self.rapier = PhysicsWorld::default();
             self.bodies.clear();
+            self.triggers = TriggerCollector3D::default();
         }
     }
 }

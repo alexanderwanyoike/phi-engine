@@ -37,6 +37,7 @@ mod watched_scripts;
 mod wire_prefab;
 mod wire_transforms;
 mod wire_body_pose;
+mod wire_physics_event;
 mod wire_ui_create;
 mod wire_viewport;
 
@@ -253,6 +254,20 @@ impl Plugin for ScriptPlugin {
                 return;
             };
             rt.step_phase(world, ScriptPhase::FixedUpdate);
+            world.insert_resource(rt);
+        });
+
+        app.add_system(Stage::FixedPostUpdate, |world| {
+            if !world
+                .get_resource::<phi_scene::PhysicsEvents>()
+                .is_some_and(|events| !events.0.is_empty())
+            {
+                return;
+            }
+            let Some(mut rt) = world.remove_resource::<ScriptRuntime>() else {
+                return;
+            };
+            rt.step_phase(world, ScriptPhase::Physics);
             world.insert_resource(rt);
         });
 

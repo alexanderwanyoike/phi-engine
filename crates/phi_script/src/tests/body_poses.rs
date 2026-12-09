@@ -39,6 +39,7 @@ fn step<'a>(
         live_ids: vec![1],
         new_entities,
         body_poses,
+        physics_events: Vec::new(),
         rejected_spawns: &[],
         last_step_failed: false,
     })

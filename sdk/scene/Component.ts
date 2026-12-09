@@ -104,5 +104,11 @@ export abstract class Component {
   /** Phi calls this once in each frame it draws. */
   onUpdate?(dt: number): void;
 
+  /** Called when this entity or the other entity enters a sensor. */
+  onTriggerEnter?(other: Entity): void;
+
+  /** Called when this entity or the other entity leaves a sensor. */
+  onTriggerExit?(other: Entity): void;
+
   onDestroy?(): void;
 }

@@ -1,6 +1,9 @@
 use phi_core::{Entity, Vec3};
 use phi_scene::{Collider3D, ColliderShape3D, CollisionLayerNames};
-use rapier3d::geometry::{ColliderBuilder, Group, InteractionGroups, InteractionTestMode};
+use rapier3d::geometry::{
+    ActiveCollisionTypes, ColliderBuilder, Group, InteractionGroups, InteractionTestMode,
+};
+use rapier3d::pipeline::ActiveEvents;
 
 use crate::rapier_math::vector;
 
@@ -25,6 +28,13 @@ pub(crate) fn collider(
         ColliderShape3D::Cylinder { radius, height } => {
             ColliderBuilder::cylinder(height * size.y * 0.5, radius * horizontal)
         }
+    };
+    let shape = if data.sensor {
+        shape
+            .active_collision_types(ActiveCollisionTypes::all())
+            .active_events(ActiveEvents::COLLISION_EVENTS)
+    } else {
+        shape
     };
     shape
         .translation(vector(data.offset * scale))

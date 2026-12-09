@@ -27,12 +27,13 @@ Use the version of the package that is the same as the version of `phi`. The pac
 
 Extend [`Component`](./reference/scene/classes/Component.md) and add the methods that you need.
 
-| Method              | When it runs                                                                                                                                 |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `onStart()`         | One time, usually before the first update of the component                                                                                   |
-| `onFixedUpdate(dt)` | 60 times for each second of game time, for movement and game rules                                                                           |
-| `onUpdate(dt)`      | One time for each frame, for the camera and visual changes. While the game is paused, only on components with `static runsWhenPaused = true` |
-| `onDestroy()`       | When a script destroys the entity, or after another tool removes it                                                                          |
+| Method                                          | When it runs                                                                                                                                 |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `onStart()`                                     | One time, usually before the first update of the component                                                                                   |
+| `onFixedUpdate(dt)`                             | 60 times for each second of game time, for movement and game rules                                                                           |
+| `onTriggerEnter(other)`, `onTriggerExit(other)` | After a fixed step when this entity enters or leaves a sensor, or detects another collider                                                   |
+| `onUpdate(dt)`                                  | One time for each frame, for the camera and visual changes. While the game is paused, only on components with `static runsWhenPaused = true` |
+| `onDestroy()`                                   | When a script destroys the entity, or after another tool removes it                                                                          |
 
 ::: warning Start order
 If `onStart()` adds an entity, the components of that entity can get an update before their own `onStart()`. This can also occur when a script uses `addComponent()` on an existing entity. Before `onStart()` runs, do not use values that only it sets.

@@ -10,7 +10,7 @@ use crate::scene_node::read_at;
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
     BodyImpulses3D, BodyPoses3D, ancestors, despawn_tree, propagate_transforms, set_parent, CollisionLayerNames, EntityNode,
-    Environment, KeepTransform, PrefabLibrary, PrefabPlacementError, SceneNode, ScenePhysicsError, SceneRevision,
+    Environment, PhysicsEvents, KeepTransform, PrefabLibrary, PrefabPlacementError, SceneNode, ScenePhysicsError, SceneRevision,
 };
 
 /// Sent after a scene replaces the entities and scene resources in the world.
@@ -193,6 +193,7 @@ fn load_prepared_scene(
 
     world.remove_resource::<BodyImpulses3D>();
     world.remove_resource::<BodyPoses3D>();
+    world.remove_resource::<PhysicsEvents>();
     world.insert_resource(doc.camera2d);
     world.insert_resource(doc.camera3d);
     world.insert_resource(doc.directional_light);

@@ -1,4 +1,3 @@
-import type { ColliderLayerOptions } from '../physics/ColliderLayerOptions';
 import type { BodyOptions } from '../physics/Body';
 import type { Collider2DOptions } from '../physics/Collider2D';
 import type { Collider3DOptions } from '../physics/Collider3D';
@@ -46,8 +45,8 @@ export interface EntityBlueprint<C extends readonly Component[] = Component[]> {
   };
   spotLight?: SpotLightOptions;
   body?: BodyOptions;
-  collider2d?: Omit<Collider2DOptions, 'layers' | 'mask'> & ColliderLayerOptions;
-  collider3d?: Omit<Collider3DOptions, 'layers' | 'mask'> & ColliderLayerOptions;
+  collider2d?: Collider2DOptions;
+  collider3d?: Collider3DOptions;
   characterBody?: CharacterBodyOptions;
   components?: { [K in keyof C]: ComponentSpec<C[K]> };
 }

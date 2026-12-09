@@ -26,6 +26,7 @@ use crate::ui_command_error::UiCommandError;
 use crate::wire_prefab::{SpawnPrefabCommand, WirePrefabs};
 use crate::wire_transforms::{TransformUpdate, WireTransform2D, WireTransform3D};
 use crate::wire_body_pose::WireBodyPose3D;
+use crate::wire_physics_event::WirePhysicsEvent;
 use crate::wire_ui_create::WireUiCreate;
 use crate::wire_viewport::WireViewport;
 
@@ -198,6 +199,8 @@ pub struct StepPayload<'a> {
     pub(crate) removed_ids: &'a [i64],
     pub(crate) parent_updates: &'a [crate::transform_sync::ParentUpdate],
     pub body_poses: Vec<WireBodyPose3D>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub physics_events: Vec<WirePhysicsEvent>,
     pub rejected_spawns: &'a [i64],
     /// All the entities in the world, so that the scripts can find the removed ones.
     pub live_ids: Vec<i64>,

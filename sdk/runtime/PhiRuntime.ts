@@ -5,7 +5,7 @@ import { Sprite2D } from '../scene/Sprite2D';
 import { Transform2D } from '../scene/Transform2D';
 import { Transform3D } from '../scene/Transform3D';
 import type { Component, ComponentClass, ComponentConstructor } from '../scene/Component';
-import { validatedCollisionLayers } from './validatedCollisionLayers';
+import { validateCollisionLayers } from './validateCollisionLayers';
 import type { PrefabPath } from '../scene/PrefabPath';
 import type { PrefabSpawnOptions } from '../scene/PrefabSpawnOptions';
 import { applyPrefabTransforms } from './applyPrefabTransforms';
@@ -95,8 +95,14 @@ interface WireBodyPose3D {
   angular_velocity: [number, number, number];
 }
 
+interface WirePhysicsEvent {
+  kind: 'trigger_enter' | 'trigger_exit';
+  first: number;
+  second: number;
+}
+
 interface StepInputWire {
-  phase: 'fixed_update' | 'update' | 'end_scene';
+  phase: 'fixed_update' | 'physics' | 'update' | 'end_scene';
   dt: number;
   fixed_dt: number;
   elapsed: number;
@@ -118,6 +124,7 @@ interface StepInputWire {
   removed_ids: number[];
   parent_updates: { id: number; parent: number | null; parent_index: number | null }[];
   body_poses: WireBodyPose3D[];
+  physics_events?: WirePhysicsEvent[];
   rejected_spawns: number[];
   /** All the entities in the world. */
   live_ids: number[];
@@ -143,7 +150,7 @@ type TreeCommand =
   | { op: 'set_world_position'; id: number; position2d: [number, number] }
   | { op: 'set_world_position'; id: number; position3d: [number, number, number] };
 
-function serializeEntity(e: RuntimeEntity): Record<string, unknown> {
+function serializeEntity(e: RuntimeEntity, layers: readonly string[]): Record<string, unknown> {
   const { sprite2d, mesh3d, pointLight, spotLight } = e[engineData];
   const data: Record<string, unknown> = {};
   if (e.hasTransform2d) {
@@ -203,18 +210,30 @@ function serializeEntity(e: RuntimeEntity): Record<string, unknown> {
       shadows: spotLight.shadows,
     };
   }
-  return { ...data, ...serializePhysicsData(e) };
+  return { ...data, ...serializePhysicsData(e, layers) };
 }
 
-function serializeSpawn(e: RuntimeEntity): SpawnCommand {
+function serializeSpawn(e: RuntimeEntity, layers: readonly string[]): SpawnCommand {
   return {
     op: 'spawn',
     local_id: e.id,
     parent: e.parent?.id ?? null,
     name: e.name || null,
     tag: e.tag || null,
-    ...serializeEntity(e),
+    ...serializeEntity(e, layers),
   };
+}
+
+function dispatchTrigger(
+  entity: RuntimeEntity,
+  other: RuntimeEntity,
+  kind: WirePhysicsEvent['kind'],
+): void {
+  for (const component of entity.components) {
+    if (!entity.isAlive) break;
+    if (kind === 'trigger_enter') component.onTriggerEnter?.(other);
+    else component.onTriggerExit?.(other);
+  }
 }
 
 export class PhiRuntime implements EntityWorld, EngineOutputBus {
@@ -321,7 +340,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       applyPrefabTransforms(root, options);
       if (options.transform2d) root.hasTransform2d = true;
       if (options.transform3d) root.hasTransform3d = true;
-      const data = serializeEntity(root);
+      const data = serializeEntity(root, this.collisionLayers);
       this.pendingSpawns.push({
         op: 'spawn_prefab',
         path,
@@ -359,18 +378,18 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   private spawnOne(blueprint: EntityBlueprintInput, parent: Entity | null): RuntimeEntity {
     this.requireSpawnParent(parent, 'spawn');
-    const collider2d = validatedCollisionLayers(
+    validateCollisionLayers(
       blueprint.collider2d,
-      'collider2d',
+      'this.scene.spawn collider2d',
       this.collisionLayers,
     );
-    const collider3d = validatedCollisionLayers(
+    validateCollisionLayers(
       blueprint.collider3d,
-      'collider3d',
+      'this.scene.spawn collider3d',
       this.collisionLayers,
     );
-    if (collider2d && collider3d) {
-      throw new Error(
+    if (blueprint.collider2d && blueprint.collider3d) {
+      throw new RangeError(
         'this.scene.spawn accepts one collider, such as { collider3d: {} }. It got both collider2d and collider3d.',
       );
     }
@@ -379,7 +398,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.nextLocalId -= 1;
     const entity = new RuntimeEntity(id, blueprint.name ?? '', blueprint.tag ?? '', this);
 
-    if (blueprint.transform2d || blueprint.sprite2d || collider2d) {
+    if (blueprint.transform2d || blueprint.sprite2d || blueprint.collider2d) {
       entity.transform2d = new Transform2D(blueprint.transform2d);
       entity.hasTransform2d = true;
     }
@@ -391,7 +410,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       blueprint.mesh3d ||
       blueprint.pointLight ||
       blueprint.spotLight ||
-      collider3d
+      blueprint.collider3d
     ) {
       entity.transform3d = new Transform3D(blueprint.transform3d);
       entity.hasTransform3d = true;
@@ -423,7 +442,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.entities.set(id, entity);
     entity[setEntityParent](parent);
     if (parent) setWorldTransforms(entity, {}, true);
-    this.pendingSpawns.push(serializeSpawn(entity));
+    this.pendingSpawns.push(serializeSpawn(entity, this.collisionLayers));
     for (const child of blueprint.children ?? []) {
       this.spawnOne(child, entity);
     }
@@ -758,7 +777,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     hydratePhysicsData(entity, we);
     // Store the values from Rust now, because component properties can change them.
     const values = new EntityValues();
-    values.update(entity);
+    values.update(entity, this.collisionLayers);
     if (we.scripts) {
       for (const s of we.scripts) {
         const ctor = this.registry.get(s.component);
@@ -889,7 +908,11 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     for (const e of this.entities.values()) {
       if (e.isAlive && this.hasChanged(e)) {
         this.lastSentIds.push(e.id);
-        this.pendingCommands.push({ op: 'sync_entity', id: e.id, ...serializeEntity(e) });
+        this.pendingCommands.push({
+          op: 'sync_entity',
+          id: e.id,
+          ...serializeEntity(e, this.collisionLayers),
+        });
       }
     }
   }
@@ -906,10 +929,21 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       values = new EntityValues();
       this.sharedValues.set(e.id, values);
     }
-    return values.update(e);
+    return values.update(e, this.collisionLayers);
   }
 
-  /** Called by `phi_script` on `Stage::FixedUpdate` and `Stage::Update`. */
+  private dispatchPhysicsEvents(events: WirePhysicsEvent[]): void {
+    for (const event of events) {
+      const first = this.entities.get(event.first);
+      const second = this.entities.get(event.second);
+      if (first?.isAlive && second?.isAlive) {
+        dispatchTrigger(first, second, event.kind);
+        dispatchTrigger(second, first, event.kind);
+      }
+    }
+  }
+
+  /** Called by phi_script in each active script phase. */
   step(payloadJson: string): string {
     const payload = JSON.parse(payloadJson) as StepInputWire;
     this.pendingCommands = [];
@@ -975,14 +1009,17 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     // The callbacks of the interface run also while the game is paused, as a pause menu needs.
     interfaceBridge.dispatch(payload.ui_events);
 
-    // 2. Execute phase lifecycle hook on all active components
-    for (const ent of Array.from(this.entities.values())) {
-      for (const comp of ent.components) {
-        if (!ent.isAlive) break;
-        if (payload.phase === 'fixed_update') {
-          comp.onFixedUpdate?.(payload.fixed_dt);
-        } else if (!runtimeGame.paused || (comp.constructor as typeof Component).runsWhenPaused) {
-          comp.onUpdate?.(payload.dt);
+    if (payload.phase === 'physics') {
+      this.dispatchPhysicsEvents(payload.physics_events ?? []);
+    } else {
+      for (const ent of Array.from(this.entities.values())) {
+        for (const comp of ent.components) {
+          if (!ent.isAlive) break;
+          if (payload.phase === 'fixed_update') {
+            comp.onFixedUpdate?.(payload.fixed_dt);
+          } else if (!runtimeGame.paused || (comp.constructor as typeof Component).runsWhenPaused) {
+            comp.onUpdate?.(payload.dt);
+          }
         }
       }
     }

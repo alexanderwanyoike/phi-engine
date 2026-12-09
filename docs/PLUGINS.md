@@ -35,7 +35,7 @@ Games can either register individual plugins or use a preset bundle from `phi_en
 
 * **`ScenePlugin`**: Text-first scene schema, camera, environment (sky, ambient light and fog), post-processing settings, unified Editor/MCP command bus, and the world transforms of the entity tree in `PostUpdate`.
 * **`Game2DPlugins`**: `ScenePlugin` + `InputPlugin` + `AudioPlugin` + `ScriptPlugin` (plus `phi_render` for extraction and `phi_render_wgpu` for windowed or headless rendering).
-* **`Physics3DPlugin`**: Simulates root 3D bodies in `FixedPostUpdate`. The project loader adds it before the script plugin and sets its gravity and collision layers from `[physics]` in `phi.toml`. When the debug view is on, it gives the renderer collider lines in `PostUpdate`.
+* **`Physics3DPlugin`**: Simulates root 3D bodies and collects trigger events in `FixedPostUpdate`. The project loader adds it before the script plugin and sets its gravity and collision layers from `[physics]` in `phi.toml`. When the debug view is on, it gives the renderer collider lines in `PostUpdate`.
 * **`RenderPlugin`**: The extract step of `phi_render`, which writes the `FrameDesc` that the windowed and the headless renderers draw. The project loader (`LoadedProject::build_app`) adds it after all the other plugins. Register `PostUpdate` systems that write local transforms before `ScenePlugin` so that propagation includes their changes. See [Frame description](RENDERING.md#frame-description).
 * **`AgenticPlugins`**: Adds `McpPlugin` (JSON-RPC 2.0 server + headless viewport capture + synthetic input injection).
 * **`Game3DPlugins`** *(M2 to M4)*: Adds 3D PBR mesh renderer, directional/point shadows, glTF loader, and `rapier3d`.

@@ -8,7 +8,7 @@ export class RejectedPhysicsSpawn extends Component {
     this.rejected = this.scene.spawn({
       name: "Rejected",
       transform3d: {},
-      collider3d: { layers: ["ghost"] },
+      collider3d: { layers: ["default"] },
     });
   }
 

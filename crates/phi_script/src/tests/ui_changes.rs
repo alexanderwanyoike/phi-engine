@@ -60,6 +60,7 @@ fn step_with(
         removed_ids: &[],
         parent_updates: &[],
         body_poses: Vec::new(),
+        physics_events: Vec::new(),
         rejected_spawns: &[],
         last_step_failed,
     };

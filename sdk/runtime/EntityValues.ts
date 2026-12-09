@@ -10,6 +10,7 @@ import type { PointLight } from '../scene/PointLight';
 import type { SpotLight } from '../scene/SpotLight';
 import type { Sprite2D } from '../scene/Sprite2D';
 import { engineData } from './internal';
+import { validateColliderLayers } from './validateCollisionLayers';
 import type { RuntimeEntity } from './RuntimeEntity';
 
 type Value = number | string | boolean;
@@ -49,9 +50,11 @@ export class EntityValues {
   private transform3dIndex = 0;
 
   /** Stores the current values. Returns true if one is different from the last call. */
-  update(entity: RuntimeEntity): boolean {
+  update(entity: RuntimeEntity, layers: readonly string[]): boolean {
     const { sprite2d, mesh3d, pointLight, spotLight, body, collider2d, collider3d, characterBody } =
       entity[engineData];
+    if (collider2d) validateColliderLayers(collider2d, 'Collider2D', layers);
+    if (collider3d) validateColliderLayers(collider3d, 'Collider3D', layers);
     this.index = 0;
     this.readTransform2D(entity);
     this.readSprite2D(sprite2d);
