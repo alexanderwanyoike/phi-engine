@@ -29,6 +29,7 @@ export async function runCharacter(
       const game = await window.phi.steppedGame({
         manifest,
         scenes: { 'scenes/main.scn': scene },
+        prefabs: {},
       });
       try {
         await game.stepFixed({});

@@ -24,6 +24,7 @@ for (const basic of [false, true]) {
         const game = await window.phi.steppedGame({
           manifest,
           scenes: { 'scenes/main.scn': scene },
+          prefabs: {},
         });
         try {
           await game.stepFixed({});

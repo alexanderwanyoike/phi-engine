@@ -11,7 +11,7 @@ const LAYERS: &str = "[physics]\nlayers = ['world', 'props']\n";
 
 fn falling_boxes(mask: &[&str]) -> Value {
     json!({
-        "version": 5,
+        "version": 7,
         "entities": [
             {
                 "name": "Floor",
@@ -87,7 +87,7 @@ fn a_project_error_names_the_layer_and_its_scene_path() {
 fn a_project_accepts_all_32_collision_layer_bits() {
     let names: Vec<_> = (0..32).map(|index| format!("layer{index}")).collect();
     let settings = format!("[physics]\nlayers = {}\n", json!(names));
-    let project = load(&settings, json!({"version": 5, "entities": []})).unwrap();
+    let project = load(&settings, json!({"version": 7, "entities": []})).unwrap();
     let layers = &project.manifest.physics.layers;
     assert_eq!(layers.bit("layer0"), Some(1));
     assert_eq!(layers.bit("layer31"), Some(1 << 31));
@@ -104,7 +104,7 @@ fn a_project_refuses_invalid_collision_layer_names() {
         (json!(["world", "world"]), "duplicate"),
     ] {
         let settings = format!("[physics]\nlayers = {names}\n");
-        let error = load(&settings, json!({"version": 5, "entities": []}))
+        let error = load(&settings, json!({"version": 7, "entities": []}))
             .expect_err("invalid layer names")
             .to_string();
         assert!(
@@ -121,7 +121,7 @@ fn a_script_spawn_refuses_an_unknown_layer_at_the_call() {
     let scripts = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/collision_layers/scripts/index.ts");
     let scene = json!({
-        "version": 5,
+        "version": 7,
         "entities": [{"scripts": [{"component": "LayerSpawner", "props": {}}]}]
     });
     let mut app = LoadedProject::from_sources(

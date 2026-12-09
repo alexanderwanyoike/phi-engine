@@ -20,7 +20,7 @@ fn scene(script: Option<&str>, tilted: bool) -> Value {
         [0.0, 0.0, 0.0, 1.0]
     };
     json!({
-        "version": 5,
+        "version": 7,
         "entities": [
             {
                 "name": "Floor",

@@ -12,7 +12,7 @@ use phi_script::ScriptSource;
 const WIDTH: u32 = 192;
 const HEIGHT: u32 = 144;
 const SCENE: &str = r#"{
-  "version": 5,
+  "version": 7,
   "entities": [{
     "transform3d": {
       "position": [0, 1, 0],

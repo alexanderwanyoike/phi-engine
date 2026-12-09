@@ -21,7 +21,7 @@ fn app(component: Option<&str>, interpolation: bool) -> App {
         |component| json!([{ "component": component, "props": {} }]),
     );
     let scene = json!({
-        "version": 5,
+        "version": 7,
         "entities": [
             {
                 "name": "Crate",

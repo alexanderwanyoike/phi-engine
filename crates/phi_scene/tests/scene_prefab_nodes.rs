@@ -16,7 +16,7 @@ fn a_scene_reads_and_writes_instance_nodes_among_entity_nodes() {
     }))
     .expect("a scene can place a prefab next to an entity");
     let encoded = serde_json::to_value(scene).unwrap();
-    assert_eq!(encoded["version"], 8);
+    assert_eq!(encoded["version"], 12);
     assert_eq!(encoded["entities"], nodes);
 }
 

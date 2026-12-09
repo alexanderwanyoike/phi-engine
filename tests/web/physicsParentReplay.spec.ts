@@ -31,6 +31,7 @@ for (const { folder, title } of replays) {
           const game = await window.phi.steppedGame({
             manifest,
             scenes: { 'scenes/main.scn': scene },
+            prefabs: {},
           });
           try {
             const states: GameState[] = [];
