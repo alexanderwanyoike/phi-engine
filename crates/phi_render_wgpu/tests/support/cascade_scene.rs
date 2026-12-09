@@ -20,8 +20,6 @@ pub fn frame() -> FrameDesc {
         ..Default::default()
     };
     frame.meshes.push(MeshInstanceDesc {
-        not_shadow_caster: false,
-        not_shadow_receiver: false,
         shape: MeshShape3D::Plane,
         transform: Mat4::from_translation(Vec3::new(0.0, 0.0, -90.0))
             * Mat4::from_scale(Vec3::new(50.0, 1.0, 200.0)),
@@ -41,8 +39,6 @@ pub fn frame() -> FrameDesc {
         (-160.0, 12.0),
     ] {
         frame.meshes.push(MeshInstanceDesc {
-            not_shadow_caster: false,
-            not_shadow_receiver: false,
             shape: MeshShape3D::Cube,
             transform: Mat4::from_translation(Vec3::new(0.0, 3.0, z))
                 * Mat4::from_scale(Vec3::new(3.0, 6.0, length)),
