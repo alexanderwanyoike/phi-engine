@@ -300,7 +300,15 @@ jobs:
       - uses: actions/checkout@v4
       # The same npm as the release workflow, because the version check of the dry run can change with npm.
       - uses: ./.github/actions/npm-publish-tools
+      - name: Test the SDK package on dev
+        if: github.base_ref == 'dev'
+        working-directory: sdk
+        # The SDK version can already be on npm between releases.
+        run: |
+          yarn version --new-version "0.0.0-ci.$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT" --no-git-tag-version --non-interactive
+          npm publish --dry-run --tag ci
       - name: Publish the SDK as a dry run
+        if: github.base_ref == 'main'
         working-directory: sdk
         run: npm publish --dry-run
 
