@@ -321,3 +321,38 @@ fn a_pending_wrong_type_does_not_change_the_path_or_block_a_correct_request() {
     );
     assert!(server.load::<String>(IMAGE).is_err());
 }
+
+#[test]
+fn a_batch_with_the_source_and_its_dependency_reloads_each_handle_once() {
+    use phi_asset::ProjectPath;
+
+    let (mut server, reader) = server();
+    reader.insert(IMAGE, b"dependency".to_vec()).unwrap();
+    reader.insert("assets/images/color.bin", vec![1]).unwrap();
+    let image = server.load::<Vec<u8>>(IMAGE).unwrap();
+    let label = server.load::<usize>(&format!("{IMAGE}#Size")).unwrap();
+    server.poll();
+    server.poll();
+    let before_image = server.assets::<Vec<u8>>().version(image).unwrap();
+    let before_label = server.assets::<usize>().version(label).unwrap();
+
+    reader
+        .insert("assets/images/color.bin", vec![2, 3])
+        .unwrap();
+    let files = [
+        ProjectPath::new(IMAGE).unwrap(),
+        ProjectPath::new("assets/images/color.bin").unwrap(),
+        ProjectPath::new("assets/images").unwrap(),
+    ];
+    server.reload_changed(&files);
+    for _ in 0..4 {
+        server.poll();
+    }
+
+    let images = server.assets::<Vec<u8>>();
+    let labels = server.assets::<usize>();
+    assert_eq!(images.version(image), Some(before_image + 1));
+    assert_eq!(labels.version(label), Some(before_label + 1));
+    assert_eq!(images.get(image).unwrap().as_slice(), &[2, 3]);
+    assert_eq!(**labels.get(label).unwrap(), 2);
+}

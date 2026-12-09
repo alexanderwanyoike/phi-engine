@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
@@ -9,16 +10,21 @@ use notify_debouncer_mini::{
 use phi_core::World;
 use phi_script::SoundPaths;
 
-use crate::asset_files::read_asset_paths;
+use crate::asset_files::{
+    expand_asset_changes, read_asset_inventory, read_asset_paths, visible_asset_paths,
+    AssetInventory,
+};
+use crate::model_reload_notices::ModelReloadNotices;
 use crate::names_file::{report_names_file_update, write_watched_names};
 use crate::project::{ProjectError, MANIFEST_FILE};
 use crate::project_sources::ProjectSources;
 use crate::scene_files::scene_folder;
 use crate::NamesFileState;
+use phi_asset::{AssetServer, ProjectPath};
 
 const SAVE_DELAY: Duration = Duration::from_millis(100);
 
-pub(crate) struct NamesWatch {
+pub(crate) struct ProjectWatch {
     project_dir: PathBuf,
     manifest_path: PathBuf,
     scene_dir: PathBuf,
@@ -28,9 +34,11 @@ pub(crate) struct NamesWatch {
     debouncer: Debouncer<RecommendedWatcher>,
     events: Receiver<DebounceEventResult>,
     last_error: Option<String>,
+    model_notices: ModelReloadNotices,
+    assets: AssetInventory,
 }
 
-impl NamesWatch {
+impl ProjectWatch {
     pub(crate) fn new(
         project_dir: &Path,
         entry_scene: &str,
@@ -54,6 +62,8 @@ impl NamesWatch {
             debouncer,
             events,
             last_error,
+            model_notices: ModelReloadNotices::default(),
+            assets: AssetInventory::new(),
         };
         watch.watch_dirs();
         // A save after project load can precede the first watch event.
@@ -64,6 +74,7 @@ impl NamesWatch {
     pub(crate) fn check(&mut self, world: &mut World) {
         let mut refresh = false;
         let mut rewatch = false;
+        let mut asset_changes = BTreeSet::new();
         for batch in self.events.try_iter() {
             match batch {
                 Ok(DebouncedEventBatch::Events(events)) => {
@@ -72,6 +83,11 @@ impl NamesWatch {
                             continue;
                         }
                         let path = event.path.as_path();
+                        if path.starts_with(&self.asset_dir) {
+                            if let Some(file) = self.project_path(path) {
+                                asset_changes.insert(file);
+                            }
+                        }
                         rewatch |= path == self.asset_dir
                             || path == self.prefab_dir
                             || (path != self.project_dir && self.scene_dir.starts_with(path));
@@ -82,7 +98,12 @@ impl NamesWatch {
                                 && is_scene_path(path));
                     }
                 }
-                Ok(DebouncedEventBatch::Rescan) => rewatch = true,
+                Ok(DebouncedEventBatch::Rescan) => {
+                    rewatch = true;
+                    asset_changes.insert(
+                        ProjectPath::new("assets").expect("the asset folder is a project path"),
+                    );
+                }
                 Ok(_) => {}
                 Err(error) => tracing::warn!(%error, "Could not watch project files"),
             }
@@ -90,21 +111,56 @@ impl NamesWatch {
         if rewatch {
             self.watch_dirs();
         }
-        if refresh || rewatch {
-            self.refresh(world);
+        let previous = if refresh || rewatch {
+            self.refresh(world)
+        } else {
+            None
+        };
+        // The previous inventory supplies aliases of deleted targets and changed links.
+        let reload = expand_asset_changes(
+            previous.as_ref().unwrap_or(&self.assets),
+            &self.assets,
+            &asset_changes,
+        );
+        if let Some(server) = world.get_resource_mut::<AssetServer>() {
+            self.model_notices.report(server);
+            if !reload.is_empty() {
+                self.model_notices.track(server, &reload);
+                server.reload_changed(&reload);
+            }
         }
     }
 
-    fn refresh(&mut self, world: &mut World) {
-        let result = self.refresh_names(world);
-        report_names_file_update(&self.project_dir, result, &mut self.last_error);
+    fn project_path(&self, path: &Path) -> Option<ProjectPath> {
+        let relative = path.strip_prefix(&self.project_dir).ok()?.to_str()?;
+        ProjectPath::new(relative).ok()
     }
 
-    fn refresh_names(&mut self, world: &mut World) -> Result<NamesFileState, ProjectError> {
-        let assets = read_asset_paths(&self.project_dir)?;
-        world
-            .resource_or_default::<SoundPaths>()
-            .replace(assets.iter().cloned());
+    fn refresh(&mut self, world: &mut World) -> Option<AssetInventory> {
+        let (previous, assets) = match read_asset_inventory(&self.project_dir) {
+            Ok(assets) => {
+                let visible = visible_asset_paths(&assets);
+                (
+                    Some(std::mem::replace(&mut self.assets, assets)),
+                    Ok(visible),
+                )
+            }
+            Err(error) => {
+                tracing::warn!(%error, "Could not read the project asset inventory");
+                (None, read_asset_paths(&self.project_dir))
+            }
+        };
+        let result = assets.and_then(|assets| {
+            world
+                .resource_or_default::<SoundPaths>()
+                .replace(assets.iter().cloned());
+            self.refresh_names(assets)
+        });
+        report_names_file_update(&self.project_dir, result, &mut self.last_error);
+        previous
+    }
+
+    fn refresh_names(&mut self, assets: BTreeSet<String>) -> Result<NamesFileState, ProjectError> {
         let (_, manifest) = ProjectSources::read_manifest(&self.project_dir)?;
         let scene_dir = self
             .project_dir

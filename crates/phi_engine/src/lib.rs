@@ -35,13 +35,13 @@ mod key_input;
 mod key_map;
 #[cfg(feature = "live_tools")]
 mod live_tools;
+#[cfg(not(target_arch = "wasm32"))]
+mod model_reload_notices;
 mod mouse_motion;
 #[cfg(not(target_arch = "wasm32"))]
 mod names_file;
 #[cfg(not(target_arch = "wasm32"))]
 mod names_file_state;
-#[cfg(not(target_arch = "wasm32"))]
-mod names_watch;
 #[cfg(not(target_arch = "wasm32"))]
 mod player_settings;
 #[cfg(any(target_arch = "wasm32", test))]
@@ -52,6 +52,8 @@ mod presentation_clock;
 mod project;
 #[cfg(not(target_arch = "wasm32"))]
 mod project_sources;
+#[cfg(not(target_arch = "wasm32"))]
+mod project_watch;
 mod quit_requested;
 #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
 mod renderer_start;

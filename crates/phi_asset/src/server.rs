@@ -1,3 +1,4 @@
+mod reload;
 mod views;
 #[cfg(not(target_arch = "wasm32"))]
 mod wait;
@@ -10,7 +11,7 @@ use crate::job::{self, Completion, DependencyJob, Job, Loader};
 use crate::loader::AssetData;
 use crate::{
     Asset, AssetError, AssetLoader, AssetPath, AssetPathError, Assets, FileReader, Handle,
-    LoadContext, LoadState, MemoryReader, ProjectPath, ReadError,
+    LoadContext, LoadState, MemoryReader, ReadError,
 };
 
 struct Entry {
@@ -185,26 +186,6 @@ impl AssetServer {
         self.held
             .iter()
             .any(|path| matches!(self.state(path), Some(LoadState::Loading)))
-    }
-
-    pub fn reload(&mut self, file: &ProjectPath) {
-        let affected: Vec<_> = self
-            .dependencies
-            .iter()
-            .filter(|(path, deps)| path.file() == file || deps.iter().any(|dep| dep.file() == file))
-            .map(|(path, _)| path.clone())
-            .collect();
-        let direct = AssetPath::new(file.as_str())
-            .ok()
-            .filter(|path| self.entries.contains_key(path));
-        let paths: BTreeSet<_> = affected.into_iter().chain(direct).collect();
-        for path in paths {
-            if self.pending.contains_key(&path) {
-                self.reload_after.insert(path);
-            } else {
-                self.start(path);
-            }
-        }
     }
 
     fn start(&mut self, file: AssetPath) {
