@@ -64,6 +64,21 @@ fn a_package_with_another_protocol_version_stops_the_scripts() {
 }
 
 #[test]
+fn a_package_of_the_previous_protocol_stops_the_scripts() {
+    let app = run_fixture("previous_protocol");
+    let version = env!("CARGO_PKG_VERSION");
+    assert_eq!(
+        last_error(&app),
+        format!(
+            "The phi-engine package uses script protocol 7, but this phi ({version}) uses \
+             script protocol 27. Run `yarn add phi-engine@{version}` in the game folder, or \
+             update phi to the version of the package. Then start the game again."
+        )
+    );
+    expect_stopped(&app);
+}
+
+#[test]
 fn a_package_without_a_protocol_version_stops_the_scripts() {
     let app = run_fixture("no_protocol");
     let version = env!("CARGO_PKG_VERSION");
