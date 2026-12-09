@@ -87,6 +87,40 @@ fn a_javascript_game_runs_without_a_names_file() {
 }
 
 #[test]
+fn a_javascript_game_refreshes_sound_paths_without_a_names_file() {
+    let project = project("javascript_assets");
+    fs::write(
+        project.join(MANIFEST_FILE),
+        MANIFEST.replace("scripts/index.ts", "scripts/index.js"),
+    )
+    .expect("a JavaScript entry");
+    let mut app = start(&project);
+    let path = "assets/sounds/jump.wav";
+    assert!(!app
+        .world
+        .get_resource::<phi_script::SoundPaths>()
+        .unwrap()
+        .contains(path));
+    fs::create_dir_all(project.join("assets/sounds")).unwrap();
+    fs::write(project.join(path), []).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !app
+        .world
+        .get_resource::<phi_script::SoundPaths>()
+        .unwrap()
+        .contains(path)
+    {
+        app.step_frames(1, FRAME);
+        assert!(
+            Instant::now() < deadline,
+            "the sound inventory did not refresh"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(!project.join(NAMES_FILE).exists());
+}
+
+#[test]
 fn a_save_between_load_and_watch_updates_the_names_and_scene_watch() {
     let project = project("startup_save");
     let loaded = LoadedProject::load(&project).expect("the project loads");
