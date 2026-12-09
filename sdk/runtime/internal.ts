@@ -20,3 +20,5 @@ export const queueEntityParent = Symbol('queueEntityParent');
 export const physicsRotation = Symbol('physicsRotation');
 
 export const physicsVelocity = Symbol('physicsVelocity');
+
+export const bindCharacter = Symbol('bindCharacter');

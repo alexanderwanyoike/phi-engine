@@ -1,7 +1,10 @@
 use std::collections::{btree_map::Entry, BTreeMap};
 
 use phi_core::{Entity, Time, World};
-use phi_scene::{BodyImpulses3D, BodyPoses3D, CollisionLayerNames, PhysicsEvents, InterpolatedPose3D, PhysicsTeleport3D, SceneRevision};
+use phi_scene::{
+    BodyImpulses3D, BodyPoses3D, CollisionLayerNames, InterpolatedPose3D, PhysicsEvents,
+    PhysicsTeleport3D, SceneRevision,
+};
 use rapier3d::dynamics::RigidBody;
 use rapier3d::parry::partitioning::Bvh;
 use rapier3d::pipeline::PhysicsWorld;
@@ -161,6 +164,7 @@ impl PhysicsWorld3D {
     }
 }
 
+mod character;
 mod queries;
 
 #[cfg(test)]

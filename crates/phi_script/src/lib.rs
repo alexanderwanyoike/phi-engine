@@ -35,11 +35,11 @@ mod transpile;
 mod ui_command_error;
 #[cfg(not(target_arch = "wasm32"))]
 mod watched_scripts;
+mod wire_body_pose;
+mod wire_interpolated_pose;
+mod wire_physics_event;
 mod wire_prefab;
 mod wire_transforms;
-mod wire_body_pose;
-mod wire_physics_event;
-mod wire_interpolated_pose;
 mod wire_ui_create;
 mod wire_viewport;
 

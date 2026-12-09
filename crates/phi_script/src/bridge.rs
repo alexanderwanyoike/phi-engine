@@ -7,8 +7,9 @@ use phi_core::{
 };
 use phi_input::{Cursor, CursorMode, InputSnapshot};
 use phi_scene::{
-    ancestors, apply_scene_command, descendants, despawn_tree, Body, CharacterBody, PhysicsFields, Camera2D, Camera3D, Collider2D, Collider3D, SceneError, Material3D, Mesh3D,
-    MeshShape3D, PointLight, PostProcessPatch, SceneCommand, SceneLibrary, ScriptComponents,
+    ancestors, apply_scene_command, descendants, despawn_tree, Body, Camera2D, Camera3D,
+    CharacterBody, Collider2D, Collider3D, Material3D, Mesh3D, MeshShape3D, PhysicsFields,
+    PointLight, PostProcessPatch, SceneCommand, SceneError, SceneLibrary, ScriptComponents,
     ShadowMarkerPatch, Shape2D, SpotLight, Sprite2D, Tonemap, WorldPosition,
 };
 use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
@@ -23,11 +24,11 @@ use crate::script_rotation::{script_rotation, RotationError};
 use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
 use crate::ui_command_error::UiCommandError;
+use crate::wire_body_pose::WireBodyPose3D;
+use crate::wire_interpolated_pose::WireInterpolatedPose3D;
+use crate::wire_physics_event::WirePhysicsEvent;
 use crate::wire_prefab::{SpawnPrefabCommand, WirePrefabs};
 use crate::wire_transforms::{TransformUpdate, WireTransform2D, WireTransform3D};
-use crate::wire_body_pose::WireBodyPose3D;
-use crate::wire_physics_event::WirePhysicsEvent;
-use crate::wire_interpolated_pose::WireInterpolatedPose3D;
 use crate::wire_ui_create::WireUiCreate;
 use crate::wire_viewport::WireViewport;
 
@@ -241,7 +242,10 @@ pub enum RuntimeCommand {
         position2d: Option<Vec2>,
         position3d: Option<Vec3>,
     },
-    SetShadowMarkers { id: i64, patch: ShadowMarkerPatch },
+    SetShadowMarkers {
+        id: i64,
+        patch: ShadowMarkerPatch,
+    },
     #[serde(rename = "set_camera_2d")]
     SetCamera2d {
         x: f32,
@@ -622,8 +626,15 @@ pub fn apply_runtime_commands(
                     errors.push(CommandError::MissingShadowMarkerEntity(id));
                     continue;
                 };
-                let command = SceneCommand::SetShadowMarkers { id: entity.to_u64(), patch };
-                errors.extend(apply_scene_command(world, command).err().map(CommandError::from));
+                let command = SceneCommand::SetShadowMarkers {
+                    id: entity.to_u64(),
+                    patch,
+                };
+                errors.extend(
+                    apply_scene_command(world, command)
+                        .err()
+                        .map(CommandError::from),
+                );
             }
             RuntimeCommand::SetCamera2d { x, y, half_height } => {
                 let cam = world.resource_or_default::<Camera2D>();

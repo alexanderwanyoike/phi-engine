@@ -11,9 +11,9 @@ use phi_input::{InputMap, InputPlugin};
 use phi_physics::{Physics3DPlugin, PhysicsSettings};
 use phi_render::{DisplaySettings, GraphicsSettings, RenderPlugin, RenderSettings};
 use phi_scene::{
-    check_scene_file, load_scene_into_world, parse_scene_json, PrefabDocument, ScenePhysicsError, PrefabLibrary,
+    check_scene_file, load_scene_into_world, parse_scene_json, PrefabDocument, PrefabLibrary,
     PrefabLibraryError, PrefabPlacementError, SceneDocument, SceneError, SceneFileError,
-    SceneLibrary, SceneLoadError, ScenePlugin, ScenePrepareError,
+    SceneLibrary, SceneLoadError, ScenePhysicsError, ScenePlugin, ScenePrepareError,
 };
 use phi_script::{ScriptPlugin, ScriptSource};
 use phi_ui::{UiFontError, UiFonts, UiPlugin};
@@ -360,12 +360,10 @@ impl LoadedProject {
         }
         load_scene_into_world(&mut app.world, self.entry_scene()?).map_err(
             |error| match error {
-                ScenePrepareError::Physics(source) => {
-                    ProjectError::from(SceneLoadError::Physics {
-                        path: PathBuf::from(&self.manifest.project.entry_scene),
-                        source,
-                    })
-                }
+                ScenePrepareError::Physics(source) => ProjectError::from(SceneLoadError::Physics {
+                    path: PathBuf::from(&self.manifest.project.entry_scene),
+                    source,
+                }),
                 ScenePrepareError::Prefab(source) => {
                     prefab_error(&self.manifest.project.entry_scene, source)
                 }

@@ -7,9 +7,10 @@ use std::time::{Duration, SystemTime};
 use phi_core::{App, Color, Entity, Name, Tag, Transform2D, Transform3D, Vec2};
 use phi_input::InputPlugin;
 use phi_scene::{
-    NotShadowCaster, NotShadowReceiver, set_parent, Body, BodyKind, CharacterBody, Collider2D, Collider3D, ColliderShape2D,
-    ColliderShape3D, KeepTransform, Material3D, Mesh3D, MeshShape3D, PointLight, ScenePlugin,
-    ScriptAttachment, ScriptComponents, SpotLight, Sprite2D,
+    set_parent, Body, BodyKind, CharacterBody, Collider2D, Collider3D, ColliderShape2D,
+    ColliderShape3D, KeepTransform, Material3D, Mesh3D, MeshShape3D, NotShadowCaster,
+    NotShadowReceiver, PointLight, ScenePlugin, ScriptAttachment, ScriptComponents, SpotLight,
+    Sprite2D,
 };
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 

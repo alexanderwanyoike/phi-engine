@@ -2,14 +2,20 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use phi_core::{Entity, Vec3};
-use phi_physics::{PhysicsQueryError, PhysicsWorld3D, QueryOptions3D, RayQuery3D};
+use crate::script_phase::ScriptPhase;
+use phi_core::{Entity, Quat, Vec3};
+use phi_physics::{
+    CharacterMove3D, CharacterMoveError, CharacterMovement3D, PhysicsQueryError, PhysicsWorld3D,
+    QueryOptions3D, RayQuery3D,
+};
 use serde::{Deserialize, Serialize};
 
 pub(crate) const PHYSICS_GLOBAL: &str = "__phiPhysics";
 
 pub(crate) struct PhysicsCallContext {
     pub physics: Option<PhysicsWorld3D>,
+    pub phase: ScriptPhase,
+    pub fixed_dt: f32,
     pub js_to_world: HashMap<i64, Entity>,
     pub world_to_js: HashMap<Entity, i64>,
 }
@@ -31,6 +37,14 @@ enum Request {
         #[serde(default)]
         include_sensors: bool,
     },
+    MoveAndSlide {
+        entity: i64,
+        position: Vec3,
+        rotation: Quat,
+        velocity: Vec3,
+        safe_margin: f32,
+        floor_max_angle: f32,
+    },
 }
 
 #[derive(Serialize)]
@@ -39,6 +53,61 @@ struct WireRayHit {
     point: Vec3,
     normal: Vec3,
     distance: f32,
+}
+
+#[derive(Serialize)]
+struct WireSlideCollision {
+    entity: i64,
+    point: Vec3,
+    normal: Vec3,
+}
+
+#[derive(Serialize)]
+struct WireCharacterMovement {
+    position: Vec3,
+    velocity: Vec3,
+    floor_normal: Option<Vec3>,
+    wall_normal: Option<Vec3>,
+    on_ceiling: bool,
+    collisions: Vec<WireSlideCollision>,
+}
+
+#[derive(Serialize)]
+#[serde(untagged)]
+enum Response {
+    Ray(Option<WireRayHit>),
+    Character(WireCharacterMovement),
+}
+
+impl WireCharacterMovement {
+    fn from_movement(
+        movement: CharacterMovement3D,
+        ids: &HashMap<Entity, i64>,
+    ) -> Result<Self, PhysicsCallError> {
+        let collisions = movement
+            .collisions
+            .into_iter()
+            .map(|hit| {
+                let entity = ids
+                    .get(&hit.entity)
+                    .copied()
+                    .ok_or(PhysicsCallError::UnknownEntity(hit.entity))?;
+                Ok(WireSlideCollision {
+                    entity,
+                    point: hit.point,
+                    normal: hit.normal,
+                })
+            })
+            .collect::<Result<_, PhysicsCallError>>()?;
+        Ok(Self {
+            position: movement.position,
+            velocity: movement.velocity,
+            floor_normal: movement.floor_normal,
+            wall_normal: movement.wall_normal,
+            on_ceiling: movement.on_ceiling,
+            collisions,
+        })
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -53,6 +122,14 @@ enum PhysicsCallError {
     Request(#[from] serde_json::Error),
     #[error(transparent)]
     Query(#[from] PhysicsQueryError),
+    #[error(transparent)]
+    Character(#[from] CharacterMoveError),
+    #[error("CharacterBody3D.moveAndSlide works only in onFixedUpdate.")]
+    WrongPhase,
+    #[error(
+        "CharacterBody3D.moveAndSlide needs a body in physics. Entity {0} joins at the next sync."
+    )]
+    UnknownCharacter(i64),
     #[error("The physics hit entity {0:?} is not in the script scene.")]
     UnknownEntity(Entity),
 }
@@ -75,7 +152,7 @@ impl PhysicsCallSlot {
         serde_json::to_string(&response).expect("physics responses contain only JSON values")
     }
 
-    fn dispatch(&self, input: &str) -> Result<Option<WireRayHit>, PhysicsCallError> {
+    fn dispatch(&self, input: &str) -> Result<Response, PhysicsCallError> {
         let mut slot = self.0.borrow_mut();
         let context = slot.as_mut().ok_or(PhysicsCallError::OutsidePhase)?;
         match serde_json::from_str(input)? {
@@ -121,6 +198,38 @@ impl PhysicsCallSlot {
                         })
                     })
                     .transpose()
+                    .map(Response::Ray)
+            }
+            Request::MoveAndSlide {
+                entity,
+                position,
+                rotation,
+                velocity,
+                safe_margin,
+                floor_max_angle,
+            } => {
+                if context.phase != ScriptPhase::FixedUpdate {
+                    return Err(PhysicsCallError::WrongPhase);
+                }
+                let entity = context
+                    .js_to_world
+                    .get(&entity)
+                    .copied()
+                    .ok_or(PhysicsCallError::UnknownCharacter(entity))?;
+                let physics = context.physics.as_mut().ok_or(PhysicsCallError::NoWorld)?;
+                let movement = physics.move_and_slide(&CharacterMove3D {
+                    entity,
+                    position,
+                    rotation,
+                    velocity,
+                    safe_margin,
+                    floor_max_angle,
+                    fixed_dt: context.fixed_dt,
+                })?;
+                Ok(Response::Character(WireCharacterMovement::from_movement(
+                    movement,
+                    &context.world_to_js,
+                )?))
             }
         }
     }

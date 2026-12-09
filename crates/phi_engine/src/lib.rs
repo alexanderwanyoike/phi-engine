@@ -37,10 +37,10 @@ mod names_file_state;
 mod names_watch;
 #[cfg(not(target_arch = "wasm32"))]
 mod player_settings;
-#[cfg(not(target_arch = "wasm32"))]
-mod prefab_files;
 #[cfg(any(target_arch = "wasm32", test))]
 mod pointer_lock_change;
+#[cfg(not(target_arch = "wasm32"))]
+mod prefab_files;
 mod presentation_clock;
 mod project;
 #[cfg(not(target_arch = "wasm32"))]

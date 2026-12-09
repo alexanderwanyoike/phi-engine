@@ -1,7 +1,7 @@
 //! The wgpu backend for the Full and Standard rendering levels.
 
-mod debug_line_pass;
 mod ambient_occlusion;
+mod debug_line_pass;
 mod device_status;
 mod engine_shaders;
 mod gpu;

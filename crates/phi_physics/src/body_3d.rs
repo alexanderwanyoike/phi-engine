@@ -1,6 +1,7 @@
 use phi_core::{Entity, Transform3D, Vec3, World};
 use phi_scene::{
-    Body, BodyKind, BodyPose3D, CharacterBody, ChildOf, Collider2D, Collider3D, CollisionLayerNames, PhysicsTeleport3D,
+    Body, BodyKind, BodyPose3D, CharacterBody, ChildOf, Collider2D, Collider3D,
+    CollisionLayerNames, PhysicsTeleport3D,
 };
 use rapier3d::dynamics::{RigidBody, RigidBodyBuilder, RigidBodyHandle, RigidBodyType};
 use rapier3d::geometry::ColliderHandle;
@@ -20,6 +21,7 @@ pub(crate) struct BodyInput<'a> {
     pub transform: Transform3D,
     pub collider: Option<&'a Collider3D>,
     pub teleport: bool,
+    pub is_character: bool,
 }
 
 impl<'a> BodyInput<'a> {
@@ -48,6 +50,7 @@ impl<'a> BodyInput<'a> {
             settings,
             collider,
             teleport: world.get_component::<PhysicsTeleport3D>(entity).is_some(),
+            is_character,
         })
     }
 }
@@ -61,6 +64,7 @@ struct BoundCollider {
 pub(crate) struct Body3D {
     pub entity: Entity,
     pub handle: RigidBodyHandle,
+    pub is_character: bool,
     settings: Body,
     transform: Transform3D,
     collider: Option<BoundCollider>,
@@ -81,6 +85,7 @@ impl Body3D {
         Self {
             entity,
             handle,
+            is_character: input.is_character,
             transform: input.transform,
             settings: input.settings,
             collider: insert_collider(rapier, entity, handle, input, layers),
@@ -121,6 +126,7 @@ impl Body3D {
             }
         }
         self.transform = input.transform;
+        self.is_character = input.is_character;
 
         if self
             .collider

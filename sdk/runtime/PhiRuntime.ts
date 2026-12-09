@@ -51,6 +51,7 @@ import type { UiEventWire } from './UiEventWire';
 import { queueEntityParent, queueEntityWorldPosition, setEntityParent } from './internal';
 import { setLocalTransforms, setWorldTransforms } from './WireTransforms';
 import type { WireTransforms, WireTransformUpdate } from './WireTransforms';
+import { moveCharacter, type CharacterMovement } from './moveCharacter';
 
 function serializeSpotLight(light: SpotLight) {
   return {
@@ -304,6 +305,8 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   /** The components whose onStart() has run. It is weak, so removed components do not stay. */
   private readonly startedComponents = new WeakSet<Component>();
 
+  private inFixedUpdate = false;
+
   constructor() {
     runtimePhysics.attach(this);
     runtimeAudio.attach(this);
@@ -540,6 +543,24 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       direction,
       maxDistance,
       options,
+      (id) => this.entities.get(id) ?? this.destroyedDuringPhase.get(id),
+    );
+  }
+
+  moveCharacter(
+    entity: Entity,
+    velocity: Vector3,
+    safeMargin: number,
+    floorMaxAngle: number,
+  ): CharacterMovement {
+    if (!this.inFixedUpdate) {
+      throw new Error('CharacterBody3D.moveAndSlide works only in onFixedUpdate.');
+    }
+    return moveCharacter(
+      entity,
+      velocity,
+      safeMargin,
+      floorMaxAngle,
       (id) => this.entities.get(id) ?? this.destroyedDuringPhase.get(id),
     );
   }
@@ -1107,7 +1128,12 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
         for (const comp of ent.components) {
           if (!ent.isAlive) break;
           if (payload.phase === 'fixed_update') {
-            comp.onFixedUpdate?.(payload.fixed_dt);
+            this.inFixedUpdate = true;
+            try {
+              comp.onFixedUpdate?.(payload.fixed_dt);
+            } finally {
+              this.inFixedUpdate = false;
+            }
           } else if (!runtimeGame.paused || (comp.constructor as typeof Component).runsWhenPaused) {
             comp.onUpdate?.(payload.dt);
           }

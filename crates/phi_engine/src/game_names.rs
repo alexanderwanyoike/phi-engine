@@ -47,13 +47,7 @@ impl GameNames {
                 .collect(),
             axes: input.axes.keys().cloned().collect(),
             scenes: scenes.into_iter().collect(),
-            layers: manifest
-                .physics
-                .layers
-                .names()
-                .iter()
-                .cloned()
-                .collect(),
+            layers: manifest.physics.layers.names().iter().cloned().collect(),
             prefabs,
         }
     }

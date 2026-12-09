@@ -772,6 +772,33 @@ Use `body`, `collider2d`, `collider3d` and `characterBody` in an entity blueprin
 
 Physics sends changed dynamic 3D poses and velocities before each script phase. In `onFixedUpdate()`, the transform has the result of the last fixed step. In `onUpdate()`, it has the latest result. `Body.linearVelocity` and `Body.angularVelocity` give copies of the latest 3D velocities. The runtime accepts the pose as shared data, so a colour change does not move a body. This also applies to the initial quaternion of a new entity. If Rust rejects a physics spawn, its next step tells the runtime to remove the script copy.
 
+
+### Character movement
+
+Use a 3D character body with a collider and no separate body. The safe margin must be positive. The maximum floor angle is from 0 to Math.PI / 2. Set its `velocity` and call `moveAndSlide()` in `onFixedUpdate()`. The script adds gravity.
+
+```typescript
+import { CharacterBody3D } from "phi-engine/physics";
+import { Component } from "phi-engine/scene";
+
+export class Player extends Component {
+  override onFixedUpdate(dt: number): void {
+    const body = this.get(CharacterBody3D);
+    if (!body) return;
+    if (!body.isOnFloor()) body.velocity.y -= 9.81 * dt;
+    body.velocity.z = -3;
+    body.moveAndSlide();
+  }
+}
+```
+
+The call moves the current script position, including a teleport earlier in the step. It removes the part of the velocity into a surface. The entity position and velocity change before the call returns.
+
+`isOnFloor()`, `isOnWall()` and `isOnCeiling()` give the result of the last call. `getFloorNormal()` and `getWallNormal()` give the surface normals, or a zero vector. Use `getSlideCollisionCount()` and `getSlideCollision(index)` to read the hits. Each hit has the entity, point and normal. A bad index gives `null`.
+
+A new character joins physics at the next sync. Calls outside the fixed update hook or before the character joins physics give a script error.
+
+
 ### Trigger Events
 
 A 3D collider with `sensor: true` detects overlaps without applying force. The layer masks must match. Sensors can detect fixed, kinematic and dynamic colliders. After the fixed step, Phi sends enter and exit events to both entities.
@@ -782,6 +809,11 @@ import { Component, type Entity } from "phi-engine/scene";
 export class Pickup extends Component {
   override onTriggerEnter(other: Entity): void {
     if (other.tag === "player") this.entity.destroy();
+  }
+}
+```
+
+The hooks receive the other entity. Phi sorts events by kind, then by the entity indices. If a collider is removed, both live entities receive the exit. Phi skips an entity that is destroyed before its callback. A step with no trigger events calls no physics script phase.
 
 ### Ray Queries
 
@@ -804,8 +836,6 @@ export class WallProbe extends Component {
   }
 }
 ```
-
-The hooks receive the other entity. Phi sorts events by kind, then by the entity indices. If a collider is removed, both live entities receive the exit. Phi skips an entity that is destroyed before its callback. A step with no trigger events calls no physics script phase.
 
 The optional `mask` selects layer names from `phi.toml`. Omit it to query all layers. An empty mask selects none. The optional `exclude` list leaves out entities. Set `includeSensors: true` to query sensors too. Sensors are off by default.
 

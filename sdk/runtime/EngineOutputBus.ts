@@ -3,6 +3,8 @@ import type { PostProcessPatch } from '../render/PostProcessPatch';
 import type { ShadowMarkerPatch } from '../scene/ShadowMarkerPatch';
 import type { CursorMode } from '../input/CursorMode';
 import type { Vector3 } from '../math/Vector3';
+import type { Entity } from '../scene/Entity';
+import type { CharacterMovement } from './moveCharacter';
 import type { RayHit } from '../physics/RayHit';
 import type { RayOptions } from '../physics/RayOptions';
 
@@ -16,6 +18,12 @@ export interface EngineOutputBus {
   ): RayHit | null;
   interpolatedPosition(id: number): Vector3 | null;
   resetPhysicsInterpolation(id: number): void;
+  moveCharacter(
+    entity: Entity,
+    velocity: Vector3,
+    safeMargin: number,
+    floorMaxAngle: number,
+  ): CharacterMovement;
   applyImpulse(id: number, impulse: [number, number, number]): void;
   setCamera2D(x: number, y: number, halfHeight?: number): void;
   setCamera3D(

@@ -2573,6 +2573,7 @@ dependencies = [
 name = "phi_physics"
 version = "0.5.0"
 dependencies = [
+ "libm",
  "phi_core",
  "phi_scene",
  "rapier3d",

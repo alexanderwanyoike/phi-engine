@@ -314,7 +314,13 @@ impl HdrPipeline {
         let tonemap_bindings = TonemapBindings::new(device, queue, &pp_buf, &sampler);
         let forward_bgl =
             (shaders.level == RenderLevel::Standard).then_some(&tonemap_bindings.layout);
-        let pass_3d = Pass3D::new(device, &shaders, target_config.format, forward_bgl, msaa4_available);
+        let pass_3d = Pass3D::new(
+            device,
+            &shaders,
+            target_config.format,
+            forward_bgl,
+            msaa4_available,
+        );
 
         let bloom_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("phi_bloom_bgl"),

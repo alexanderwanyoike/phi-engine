@@ -2,7 +2,10 @@ use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
 use serde::{Deserialize, Serialize};
 
 use crate::components::{Mesh3D, PointLight, ScriptAttachment, ScriptComponents, Sprite2D};
-use crate::{Body, CharacterBody, Children, Collider2D, Collider3D, SceneNode, SpotLight, NotShadowCaster, NotShadowReceiver};
+use crate::{
+    Body, CharacterBody, Children, Collider2D, Collider3D, NotShadowCaster, NotShadowReceiver,
+    SceneNode, SpotLight,
+};
 
 /// One entity of a scene file, with its children nested in their order.
 ///

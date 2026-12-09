@@ -5,8 +5,8 @@ use phi_core::{Entity, PauseReason, Time, World};
 use phi_input::InputSnapshot;
 use phi_physics::PhysicsWorld3D;
 use phi_scene::{
-    despawn_tree, propagate_transforms, set_parent, Children, KeepTransform,
-    SceneDocument, CollisionLayerNames, PrefabLibrary,
+    despawn_tree, propagate_transforms, set_parent, Children, CollisionLayerNames, KeepTransform,
+    PrefabLibrary, SceneDocument,
 };
 use phi_ui::{UiEvents, UiTree, UiViewport};
 
@@ -20,10 +20,10 @@ use crate::scene_change::SceneChange;
 use crate::script_phase::ScriptPhase;
 use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
-use crate::wire_prefab::WirePrefabNode;
 use crate::wire_body_pose::{read_body_poses, WireBodyPose3D};
-use crate::wire_physics_event::read_physics_events;
 use crate::wire_interpolated_pose::read_interpolated_poses;
+use crate::wire_physics_event::read_physics_events;
+use crate::wire_prefab::WirePrefabNode;
 use crate::wire_viewport::WireViewport;
 use crate::{ScriptError, ScriptHost};
 
@@ -188,7 +188,11 @@ impl ScriptSession {
                     })
             });
             current_body_poses = read_body_poses(world, &self.world_to_js);
-            let body_poses = current_body_poses.iter().copied().filter(|pose| self.last_body_poses.get(&pose.id) != Some(pose)).collect();
+            let body_poses = current_body_poses
+                .iter()
+                .copied()
+                .filter(|pose| self.last_body_poses.get(&pose.id) != Some(pose))
+                .collect();
             let payload = StepPayload {
                 phase,
                 dt: time.delta,
@@ -233,10 +237,13 @@ impl ScriptSession {
             };
             let context = PhysicsCallContext {
                 physics,
+                phase,
+                fixed_dt: time.fixed_dt,
                 js_to_world: std::mem::take(&mut self.js_to_world),
                 world_to_js: std::mem::take(&mut self.world_to_js),
             };
-            let (result, context) = self.host
+            let (result, context) = self
+                .host
                 .physics()
                 .with_context(context, || self.host.step(&payload));
             (result, context, transforms)
@@ -261,7 +268,8 @@ impl ScriptSession {
             self.prefabs_accepted = true;
         }
         self.last_body_poses.clear();
-        self.last_body_poses.extend(current_body_poses.into_iter().map(|pose| (pose.id, pose)));
+        self.last_body_poses
+            .extend(current_body_poses.into_iter().map(|pose| (pose.id, pose)));
         self.rejected_spawns.clear();
         let errors = apply_runtime_commands(
             world,

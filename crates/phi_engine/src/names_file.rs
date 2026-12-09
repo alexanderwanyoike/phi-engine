@@ -49,14 +49,20 @@ impl ProjectSources {
     }
 
     fn names_text_for_folder(&self, project_dir: &Path) -> Result<Option<String>, ProjectError> {
-        if !is_typescript(Path::new(&self.manifest.project.scripts_entry)) { return Ok(None); }
-        Ok(Some(GameNames::from_sources(self, prefab_paths(project_dir)?).to_typescript()))
+        if !is_typescript(Path::new(&self.manifest.project.scripts_entry)) {
+            return Ok(None);
+        }
+        Ok(Some(
+            GameNames::from_sources(self, prefab_paths(project_dir)?).to_typescript(),
+        ))
     }
 
     /// Gives the declaration text for a TypeScript project.
     pub fn names_text(&self) -> Option<String> {
         let scripts_entry = Path::new(&self.manifest.project.scripts_entry);
-        is_typescript(scripts_entry).then(|| GameNames::from_sources(self, self.prefabs.keys().cloned().collect()).to_typescript())
+        is_typescript(scripts_entry).then(|| {
+            GameNames::from_sources(self, self.prefabs.keys().cloned().collect()).to_typescript()
+        })
     }
 }
 

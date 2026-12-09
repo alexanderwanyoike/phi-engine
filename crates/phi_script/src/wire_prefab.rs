@@ -49,7 +49,10 @@ impl<'a> From<PrefabNode<'a>> for WirePrefabNode<'a> {
             sprite2d: entity.sprite2d.as_ref().map(Into::into),
             mesh3d: entity.mesh3d.as_ref().map(Into::into),
             point_light: entity.point_light.as_ref().map(Into::into),
-            spot_light: entity.spot_light.as_ref().map(|light| light.normalized().map_color(|color| color.to_array())),
+            spot_light: entity
+                .spot_light
+                .as_ref()
+                .map(|light| light.normalized().map_color(|color| color.to_array())),
             scripts: entity
                 .scripts
                 .iter()

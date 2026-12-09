@@ -39,6 +39,21 @@ impl PhysicsWorld3D {
         if !query.options.include_sensors {
             filter = filter.exclude_sensors();
         }
+        let pipeline = self.query_pipeline(filter);
+        let ray = Ray::new(
+            rapier_math::vector(query.from),
+            rapier_math::vector(direction),
+        );
+        Ok(pipeline
+            .cast_ray_and_get_normal(&ray, query.max_distance, true)
+            .map(|(handle, hit)| RayHit3D {
+                entity: Entity::from_u64(pipeline.colliders[handle].user_data as u64),
+                point: query.from + direction * hit.time_of_impact,
+                normal: Vec3::from_array(hit.normal.to_array()),
+                distance: hit.time_of_impact,
+            }))
+    }
+    pub(super) fn query_pipeline<'a>(&'a mut self, filter: QueryFilter<'a>) -> QueryPipeline<'a> {
         // The simulation broad phase also tracks collision pairs. Queries must not change it.
         let bvh = self.query_bvh.get_or_insert_with(|| {
             let mut bvh = Bvh::new();
@@ -50,25 +65,13 @@ impl PhysicsWorld3D {
             }
             bvh
         });
-        let pipeline = QueryPipeline {
+        QueryPipeline {
             dispatcher: self.rapier.narrow_phase.query_dispatcher(),
             bvh,
             bodies: &self.rapier.bodies,
             colliders: &self.rapier.colliders,
             filter,
-        };
-        let ray = Ray::new(
-            rapier_math::vector(query.from),
-            rapier_math::vector(direction),
-        );
-        Ok(pipeline
-            .cast_ray_and_get_normal(&ray, query.max_distance, true)
-            .map(|(handle, hit)| RayHit3D {
-                entity: Entity::from_u64(self.rapier.colliders[handle].user_data as u64),
-                point: query.from + direction * hit.time_of_impact,
-                normal: Vec3::from_array(hit.normal.to_array()),
-                distance: hit.time_of_impact,
-            }))
+        }
     }
 }
 
