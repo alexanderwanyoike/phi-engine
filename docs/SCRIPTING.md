@@ -191,7 +191,7 @@ Rust computes the button facts of each phase (`InputState::snapshot(phase)` in `
 
 Use `Input.setCursor(mode)` to set the cursor that the game needs. Use one of `Cursor.Free`, `Cursor.Hidden` or `Cursor.Locked`. `Cursor.Pending` is a state, not a mode.
 
-`Input.cursor()` gives the current state. A mode request changes the state on the next script step. By default, an open modal menu frees a locked cursor. To keep the lock in a menu, pass `{ freeInMenus: false }` to `Input.setCursor()`.
+`Input.cursor()` gives the current state. A mode request changes the state on the next script step. By default, a visible modal menu frees a locked cursor. When the menu closes, Phi requests the lock again. The state can be Pending until the host confirms the lock. The cursor mode does not change. To keep the lock in a menu, pass `{ freeInMenus: false }` to `Input.setCursor()`.
 
 ```ts
 import { Cursor, Input } from "phi-engine/input";
@@ -209,7 +209,7 @@ export class MouseTurn extends Component {
 }
 ```
 
-A headless game needs no platform confirmation of the cursor lock. On the desktop, the window locks and hides the cursor when it has the focus. If the lock waits, a click or key press can start it. That press does not also trigger a game action. Escape or a lost focus releases the lock. The cursor stays pending until the player clicks or presses a key other than Escape. The Escape key still reaches the game and its pause action. If neither grab mode is available, the cursor is hidden and raw mouse movement still works. The browser and modal-layer connections are separate Mouse look cards.
+A headless game needs no platform confirmation of the cursor lock. On the desktop, the window locks and hides the cursor when it has the focus. If the lock waits, a click or key press can start it. That press does not also trigger a game action. Escape or a lost focus releases the lock. The cursor stays pending until the player clicks or presses a key other than Escape. The Escape key still reaches the game and its pause action. If neither grab mode is available, the cursor is hidden and raw mouse movement still works. The browser connection is a separate Mouse look card.
 
 Rust computes the button facts of each phase in `phi_input`. `InputSnapshot::of` also reads the cursor resource. The engine sends this snapshot in the `input` part of the step data:
 
