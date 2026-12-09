@@ -59,21 +59,26 @@ fn full_and_standard_match_reference_images() {
         let mut renderer = HeadlessRenderer::new_with_adapter(WIDTH, HEIGHT, Some(level), &gpu)
             .expect("headless GPU renderer");
         assert_eq!(renderer.caps().level, level);
-        let mut mesh_tonemap = mesh_scene();
-        mesh_tonemap.post.tonemap = Tonemap::TonyMcMapface;
-        for (scene, frame) in scenes()
-            .into_iter()
-            .chain([("tonemap-3d-tony", mesh_tonemap)])
-        {
+        for (scene, mut frame) in scenes() {
+            let supported = renderer.caps().msaa4_available;
+            let fallback_name = match scene {
+                "msaa-1" | "msaa-4" | "fxaa" => "fxaa".to_owned(),
+                _ => format!("{scene}-fxaa"),
+            };
             let pixels = renderer
                 .render_to_rgba8(&frame, None)
                 .expect("draw GPU frame");
-            let expected = if scene == "msaa-4" && !renderer.caps().msaa4_available {
-                "msaa-1"
-            } else {
-                scene
-            };
+            let expected = if supported { scene } else { &fallback_name };
             compare(name, expected, pixels, &mut failures);
+
+            if supported && fallback_name != "fxaa" {
+                frame.graphics.msaa = Msaa::Off;
+                frame.graphics.fxaa = true;
+                let pixels = renderer
+                    .render_to_rgba8(&frame, None)
+                    .expect("draw FXAA frame");
+                compare(name, &fallback_name, pixels, &mut failures);
+            }
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
@@ -237,7 +242,10 @@ fn scenes() -> Vec<(&'static str, FrameDesc)> {
         serde_json::from_str(include_str!("../tests/fixtures/sun-shadow.scn"))
             .expect("load the sun shadow scene");
     phi_scene::load_scene_into_world(&mut world, &sun_scene).unwrap();
+    let mut mesh_tonemap = mesh_scene();
+    mesh_tonemap.post.tonemap = Tonemap::TonyMcMapface;
     let mut previous = [
+        ("tonemap-3d-tony", mesh_tonemap),
         ("2d", sprite_scene()),
         ("3d", mesh_scene()),
         ("spot", spot_scene::frame(6.0)),
@@ -267,6 +275,11 @@ fn scenes() -> Vec<(&'static str, FrameDesc)> {
         .chain([
             ("msaa-1", msaa_scene::frame(Msaa::Off)),
             ("msaa-4", msaa_scene::frame(Msaa::X4)),
+            ("fxaa", {
+                let mut frame = msaa_scene::frame(Msaa::Off);
+                frame.graphics.fxaa = true;
+                frame
+            }),
         ])
         .collect()
 }
@@ -337,6 +350,9 @@ fn the_sun_lights_rough_and_smooth_materials_at_both_gpu_levels() {
     frame.graphics.msaa = Msaa::Off;
     let mut failures = Vec::new();
     let mut images = Vec::new();
+    let mut fallback_images = Vec::new();
+    let mut fallback = frame.clone();
+    fallback.graphics.fxaa = true;
     for (name, level) in [
         ("full", RenderLevel::Full),
         ("standard", RenderLevel::Standard),
@@ -358,13 +374,30 @@ fn the_sun_lights_rough_and_smooth_materials_at_both_gpu_levels() {
                 "{name}: smooth metal highlight is too dim ({peak})"
             ));
         }
-        compare(name, "materials", pixels, &mut failures);
-        images.push(image);
+        let fallback_pixels = if renderer.caps().msaa4_available {
+            compare(name, "materials", pixels, &mut failures);
+            images.push(image);
+            renderer
+                .render_to_rgba8(&fallback, None)
+                .expect("draw materials with FXAA")
+        } else {
+            pixels
+        };
+        fallback_images.push(RgbaImage::from_raw(WIDTH, HEIGHT, fallback_pixels.clone()).unwrap());
+        compare(name, "materials-fxaa", fallback_pixels, &mut failures);
+    }
+    if let [full, standard] = images.as_slice() {
+        compare_images(
+            "Full and Standard material row",
+            full,
+            standard,
+            &mut failures,
+        );
     }
     compare_images(
-        "Full and Standard material row",
-        &images[0],
-        &images[1],
+        "Full and Standard FXAA material row",
+        &fallback_images[0],
+        &fallback_images[1],
         &mut failures,
     );
     assert!(failures.is_empty(), "{}", failures.join("\n"));

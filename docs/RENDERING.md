@@ -462,6 +462,7 @@ ambient_occlusion = "high"
 ```
 
 - `msaa`: 1 or 4 samples. Full and Standard use four samples by default when the colour and depth formats permit them.
+- `fxaa`: true turns on the FXAA filter. The default is false. Full and Standard also turn it on if four samples are not available.
 - `shadow_quality`: `off`, `low` or `high`.
 - `shadow_atlas_size` and the two light limits: the atlas accepts 0 or a power of two from 256 to 4096 pixels. Each light limit accepts 0 through 8. Zero selects the default for the rendering level. The rendering level can limit both requests further.
 - `ambient_occlusion`: `off`, `low`, `medium`, `high` or `ultra`.
@@ -472,9 +473,11 @@ Use `phi rpc graphics` to read the settings of a running game. Use `phi rpc set-
 
 Both GPU levels use multisampled colour and depth targets when four samples are available. The last scene pass resolves to a single-sample texture with the hardware resolve, as in Bevy. Standard keeps its 8-bit colour target. The interface and text draw after the resolve.
 
-The graphics RPC results include `msaa4_available` and `effective_msaa`. The latter is 1 if the adapter cannot use four samples. Both values are null before a renderer starts. Basic always uses one sample. The requested `msaa` value does not change when the renderer uses one sample.
+FXAA uses Bevy's FXAA 3.11 shader with the high edge thresholds. It draws the tonemapped scene into the output before the interface. If it is off, it makes no extra render pass.
 
-On Full and Standard, changes to `msaa`, `shadow_quality`, `shadow_atlas_size`, `max_shadowed_point_lights` and `max_shadowed_spot_lights` take effect on the next frame. Basic draws without shadows.
+The graphics RPC results include `msaa4_available`, `effective_msaa` and `effective_fxaa`. `effective_msaa` is 1 if the adapter cannot use four samples. `effective_fxaa` is true if FXAA is active. These values are null before a renderer starts. Basic always uses one sample and no FXAA. The requested `msaa` value does not change when the renderer uses one sample.
+
+On Full and Standard, changes to `msaa`, `fxaa`, `shadow_quality`, `shadow_atlas_size`, `max_shadowed_point_lights` and `max_shadowed_spot_lights` take effect on the next frame. Basic draws without shadows.
 
 ## High-Density Displays
 

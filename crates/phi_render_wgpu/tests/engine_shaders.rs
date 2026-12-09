@@ -8,6 +8,7 @@ fn engine_shader_variants_are_valid_wgsl() {
     for level in ["full", "standard"] {
         for shader in [
             "bloom",
+            "fxaa",
             "pbr3d",
             "shadow_depth",
             "postprocess",

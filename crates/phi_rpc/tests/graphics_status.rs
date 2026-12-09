@@ -44,3 +44,46 @@ fn graphics_reports_the_requested_and_effective_sample_counts() {
         .unwrap();
     assert_eq!(on["effective_msaa"], 4);
 }
+
+#[test]
+fn graphics_reports_fxaa_fallback_when_msaa_is_unavailable() {
+    let mut app = App::new();
+    let mut rpc = RpcDispatcher::new(64, 64, ProjectFolder::new(std::env::temp_dir()));
+    let unknown = rpc
+        .dispatch(&mut app, "render.graphics", json!({}))
+        .unwrap();
+    assert!(unknown["effective_fxaa"].is_null());
+
+    app.world.insert_resource(FrameStats::new(RenderInfo {
+        level: RenderLevel::Standard,
+        adapter: "No four-sample resolve".to_owned(),
+    }));
+    let fallback = rpc
+        .dispatch(&mut app, "render.graphics", json!({}))
+        .unwrap();
+    assert_eq!(fallback["fxaa"], false);
+    assert_eq!(fallback["effective_fxaa"], true);
+
+    app.world
+        .get_resource_mut::<FrameStats>()
+        .unwrap()
+        .msaa4_available = true;
+    let supported = rpc
+        .dispatch(&mut app, "render.graphics", json!({}))
+        .unwrap();
+    assert_eq!(supported["effective_fxaa"], false);
+
+    let requested = rpc
+        .dispatch(&mut app, "render.set_graphics", json!({"fxaa":true}))
+        .unwrap();
+    assert_eq!(requested["effective_fxaa"], true);
+    app.world.insert_resource(FrameStats::new(RenderInfo {
+        level: RenderLevel::Basic,
+        adapter: "CPU".to_owned(),
+    }));
+    let basic = rpc
+        .dispatch(&mut app, "render.graphics", json!({}))
+        .unwrap();
+    assert_eq!(basic["fxaa"], true);
+    assert_eq!(basic["effective_fxaa"], false);
+}
