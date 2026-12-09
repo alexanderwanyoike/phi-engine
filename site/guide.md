@@ -50,7 +50,7 @@ Light all five lamps at the same time to bring the dawn. Go back to the fire to 
 
 <<< ../examples/lampwarden/phi.toml
 
-An axis gives a number from -1 to 1. An action is on or off. You choose the names, and your scripts use the same names.
+An axis gives a number from -1 to 1. Set `invert_gamepad_axis = true` to reverse only its gamepad stick value, for example when forward is negative Z. An action is on or off. You choose the names, and your scripts use the same names.
 
 ## Edit the scene
 

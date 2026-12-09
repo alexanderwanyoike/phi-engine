@@ -134,6 +134,18 @@ export class PlaceMarker extends Component {
 
 ### Input in Each Phase
 
+A stick gives a positive Y value when the player pushes it up. To invert only the analog part of an axis in `phi.toml`, set `invert_gamepad_axis = true`. For example, a game that moves forward along negative Z can use:
+
+```toml
+[input.axes.move_z]
+positive = [{ device = "key", code = "S" }]
+negative = [{ device = "key", code = "W" }]
+gamepad_axis = "LeftStickY"
+invert_gamepad_axis = true
+```
+
+The default is false. The setting keeps the analog magnitude and deadzone, and does not change the digital bindings or synthetic input.
+
 Use `Input.action(name, question)` to read an action from `phi.toml`. Use a question from `Press`. The question gives the return type.
 
 | Question | Answer |

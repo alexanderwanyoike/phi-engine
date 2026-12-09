@@ -24,6 +24,8 @@ pub struct AxisConfig {
     pub negative: Vec<InputBinding>,
     #[serde(default)]
     pub gamepad_axis: Option<GamepadAxis>,
+    #[serde(default)]
+    pub invert_gamepad_axis: bool,
     #[serde(default = "default_deadzone")]
     pub deadzone: f32,
 }
