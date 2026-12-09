@@ -147,16 +147,27 @@ impl Sprite2D {
 }
 
 impl SpriteFile {
-    /// Starts a free load if necessary. Validates the region against available image data.
-    pub fn load(self, world: &mut World) -> Result<Sprite2D, SpriteAssetError> {
+    /// Starts a free load if necessary. A new region needs decoded image dimensions.
+    /// Keeps the old region of an existing sprite when its image is unavailable.
+    pub fn load(
+        self,
+        world: &mut World,
+        previous: Option<Sprite2D>,
+    ) -> Result<Sprite2D, SpriteAssetError> {
         self.validate()?;
         let region = self.region;
         self.try_map_image(|image| {
             let path = image.asset_path().to_string();
             let server = world.resource_or_default::<AssetServer>();
             let handle = server.load::<Image>(&path)?;
-            if let (Some(region), Some(image)) = (region, server.assets::<Image>().get(handle)) {
-                region.check_bounds(&path, image)?;
+            if let Some(region) = region {
+                if let Some(image) = server.assets::<Image>().get(handle) {
+                    region.check_bounds(&path, image)?;
+                } else if !previous.is_some_and(|sprite| {
+                    sprite.image == Some(handle) && sprite.region == Some(region)
+                }) {
+                    return Err(SpriteAssetError::NotReady(path));
+                }
             }
             Ok(handle)
         })

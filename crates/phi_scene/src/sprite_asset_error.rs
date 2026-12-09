@@ -7,6 +7,8 @@ pub enum SpriteAssetError {
     ImageShape,
     #[error("a sprite region needs an image")]
     RegionWithoutImage,
+    #[error("the sprite region needs unsigned integer pixel coordinates and sizes; got {0}")]
+    InvalidRegion(String),
     #[error("the sprite region width and height must be positive")]
     EmptyRegion,
     #[error("the sprite region is outside image {path} ({width} x {height})")]

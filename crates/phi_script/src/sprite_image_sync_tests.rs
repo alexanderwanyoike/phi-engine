@@ -2,6 +2,7 @@ use phi_asset::AssetServer;
 use phi_scene::{Image, ImageFilter, ImageRegion, Shape2D};
 
 use super::*;
+use crate::wire_sprite2d::WireImageRegion;
 
 #[test]
 fn a_script_color_update_keeps_the_image_and_rejects_non_quad_shapes() {
@@ -31,7 +32,7 @@ fn a_script_color_update_keeps_the_image_and_rejects_non_quad_shapes() {
         shape: Shape2D::Quad,
         visible: true,
         image: Some("assets/images/test.png".to_owned()),
-        region: Some(region),
+        region: Some(WireImageRegion::Valid(region)),
         filter: ImageFilter::Pixelated,
     };
     apply_entity_components(&mut world, entity, None, Some(wire), None, None, None).unwrap();
@@ -47,7 +48,7 @@ fn a_script_color_update_keeps_the_image_and_rejects_non_quad_shapes() {
         shape: Shape2D::Circle,
         visible: before.visible,
         image: Some("assets/images/test.png".to_owned()),
-        region: Some(region),
+        region: Some(WireImageRegion::Valid(region)),
         filter: ImageFilter::Pixelated,
     };
     let error = apply_entity_components(&mut world, entity, None, Some(invalid), None, None, None)

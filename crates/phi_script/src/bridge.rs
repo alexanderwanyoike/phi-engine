@@ -534,7 +534,7 @@ fn apply_entity_components(
     point_light: Option<WirePointLight>,
 ) -> Result<(), SpriteAssetError> {
     let sprite = sprite2d
-        .map(|sprite| sprite.load(world))
+        .map(|sprite| sprite.load(world, entity))
         .transpose()
         .map_err(|source| SpriteAssetError::Entity {
             entity: entity.to_u64(),
