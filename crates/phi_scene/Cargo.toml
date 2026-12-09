@@ -18,6 +18,7 @@ serde_path_to_error.workspace = true
 thiserror.workspace = true
 
 image = { workspace = true, features = ["png", "jpeg"] }
+bevy_mikktspace = "=1.0.0"
 
 [dev-dependencies]
 tracing.workspace = true

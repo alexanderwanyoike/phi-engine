@@ -61,7 +61,7 @@ pub(super) fn read(
         .collect()
 }
 
-fn relative_path(path: &AssetPath, uri: &str) -> Result<AssetPath, AssetError> {
+pub(super) fn relative_path(path: &AssetPath, uri: &str) -> Result<AssetPath, AssetError> {
     let uri = percent_decode_str(uri)
         .decode_utf8()
         .map_err(|error| invalid(path, error))?;
@@ -84,7 +84,7 @@ fn relative_path(path: &AssetPath, uri: &str) -> Result<AssetPath, AssetError> {
 }
 
 // Bevy's glTF loader decodes data URIs without a file read (MIT or Apache-2.0).
-fn decode_data_uri(path: &AssetPath, uri: &str) -> Result<Vec<u8>, AssetError> {
+pub(super) fn decode_data_uri(path: &AssetPath, uri: &str) -> Result<Vec<u8>, AssetError> {
     let (header, body) = uri
         .strip_prefix("data:")
         .and_then(|data| data.split_once(','))

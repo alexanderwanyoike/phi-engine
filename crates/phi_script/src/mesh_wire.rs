@@ -6,11 +6,8 @@ use serde::{Deserialize, Serialize};
 pub struct WireMesh3D {
     #[serde(flatten)]
     pub source: MeshFileSource,
-    pub albedo: [f32; 4],
-    pub metallic: f32,
-    pub roughness: f32,
-    pub emissive: [f32; 4],
-    pub emissive_strength: f32,
+    #[serde(flatten)]
+    pub material: Material3D<[f32; 4]>,
     pub visible: bool,
 }
 
@@ -18,27 +15,17 @@ impl WireMesh3D {
     pub(crate) fn from_component(mesh: &Mesh3D, world: &World) -> Result<Self, SceneError> {
         Ok(Self {
             source: MeshFileSource::from_runtime(mesh.source, world)?,
-            albedo: mesh.material.albedo.to_array(),
-            metallic: mesh.material.metallic,
-            roughness: mesh.material.roughness,
-            emissive: mesh.material.emissive.to_array(),
-            emissive_strength: mesh.material.emissive_strength,
+            material: mesh.material.map_color(Color::to_array),
             visible: mesh.visible,
         })
     }
 
     pub(crate) fn resolve(self, world: &mut World) -> Result<Mesh3D, SceneError> {
-        let [r, g, b, a] = self.albedo;
-        let [er, eg, eb, ea] = self.emissive;
         Ok(Mesh3D {
             source: self.source.resolve(world)?,
-            material: Material3D {
-                albedo: Color::rgba(r, g, b, a),
-                metallic: self.metallic,
-                roughness: self.roughness,
-                emissive: Color::rgba(er, eg, eb, ea),
-                emissive_strength: self.emissive_strength,
-            },
+            material: self
+                .material
+                .map_color(|[r, g, b, a]| Color::rgba(r, g, b, a)),
             visible: self.visible,
         })
     }

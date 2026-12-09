@@ -249,6 +249,7 @@ pub fn apply_scene_command(
                 roughness: args.roughness.clamp(0.06, 1.0),
                 emissive: albedo,
                 emissive_strength: args.emissive_strength.max(0.0),
+                ..Default::default()
             };
             world.insert_component(entity, Mesh3D::new(args.shape, material));
             if let Some(radius) = args.point_light_radius {

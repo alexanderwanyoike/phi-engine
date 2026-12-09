@@ -269,7 +269,7 @@ Version 4 puts trees of entities in scene files. An entity can hold `children`, 
 
 #### Scene File Version 9
 
-Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes. Version 14 adds the `mesh` path as an alternative to `shape`. `scene.export` writes version 14. A scene with a version later than 14 gives an error.
+Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes. Version 14 adds the `mesh` path as an alternative to `shape`. Version 15 adds the alpha mode, cutoff and double-sided material settings. They default to opaque, 0.5 and false. `scene.export` writes version 15. A scene with a version later than 15 gives an error.
 
 ## Interface Pass
 

@@ -11,6 +11,7 @@ mod image_asset;
 mod image_loader;
 mod image_mips;
 mod image_sampler;
+mod material_3d;
 mod mesh;
 mod mesh_component;
 mod model;
@@ -45,6 +46,7 @@ pub use hierarchy::{
 pub use image_asset::Image;
 pub use image_loader::ImageLoader;
 pub use image_sampler::{ImageSampler, ImageSampling, ImageWrap};
+pub use material_3d::AlphaMode;
 pub use mesh::Mesh;
 pub use mesh_component::{MeshFile, MeshFileSource, MeshPath, MeshSource3D};
 pub use model::{Model, ModelNode, ModelPrimitive};

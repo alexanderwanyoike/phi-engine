@@ -79,7 +79,7 @@ impl ImageTexture {
             height = (height / 2).max(1);
         }
         let sampler = image.sampler;
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        let mut descriptor = wgpu::SamplerDescriptor {
             label: Some("phi_image_sampler"),
             address_mode_u: address_mode(sampler.wrap_u),
             address_mode_v: address_mode(sampler.wrap_v),
@@ -90,7 +90,11 @@ impl ImageTexture {
                 ImageSampling::Linear => wgpu::MipmapFilterMode::Linear,
             },
             ..Default::default()
-        });
+        };
+        if !sampler.mipmaps {
+            descriptor.lod_max_clamp = 0.0;
+        }
+        let sampler = device.create_sampler(&descriptor);
         let view = texture.create_view(&Default::default());
         image.release_cpu_pixels();
         Ok(Self {
