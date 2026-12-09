@@ -144,7 +144,7 @@ pub(crate) fn read_asset_bytes(project_dir: &Path, path: &str) -> Result<Vec<u8>
 }
 
 #[cfg(all(test, unix))]
-mod tests {
+mod link_tests {
     use super::*;
     use std::os::unix::fs::symlink;
 
