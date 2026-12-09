@@ -14,6 +14,7 @@ fn a_rotating_parent_and_its_platform_give_the_recorded_crate_positions() {
             include_str!("fixtures/physics_parent_replay/scenes/main.scn").to_owned(),
         )]),
         BTreeMap::new(),
+        BTreeMap::new(),
         ScriptSource::Watched(fixture.join("scripts/index.ts")),
     )
     .unwrap()
