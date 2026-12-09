@@ -13,7 +13,7 @@ fn frame() -> FrameDesc {
     let mut world = World::new();
     let doc: SceneDocument = serde_json::from_str(include_str!("fixtures/sun-shadow.scn"))
         .expect("load the sun shadow scene");
-    load_scene_into_world(&mut world, &doc);
+    load_scene_into_world(&mut world, &doc).unwrap();
     FrameDesc::extract(&world)
 }
 
