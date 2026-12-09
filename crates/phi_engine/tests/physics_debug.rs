@@ -41,6 +41,7 @@ fn project(debug_view: bool) -> App {
         &format!("[project]\nname = 'Collider lines'\n[physics]\ndebug_view = {debug_view}\n"),
         BTreeMap::from([("scenes/main.scn".to_owned(), SCENE.to_owned())]),
         BTreeMap::new(),
+        BTreeMap::new(),
         ScriptSource::Watched(scripts),
     )
     .expect("the project accepts the debug-view setting")
