@@ -10,6 +10,6 @@ phi_core.workspace = true
 phi_asset.workspace = true
 glam.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
 serde_path_to_error.workspace = true
 thiserror.workspace = true

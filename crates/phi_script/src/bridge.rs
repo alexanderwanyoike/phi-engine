@@ -495,7 +495,12 @@ pub fn apply_runtime_commands(
             }
             RuntimeCommand::StopSound { id } => sounds.stop(world, id),
             RuntimeCommand::SetPaused { paused } => {
-                world.resource_or_default::<Time>().paused = paused.then_some(PauseReason::Game);
+                let time = world.resource_or_default::<Time>();
+                if paused {
+                    time.paused = Some(PauseReason::Game);
+                } else {
+                    time.resume();
+                }
             }
             RuntimeCommand::SetTextScale { scale } => {
                 let viewport = world.resource_or_default::<UiViewport>();
@@ -506,7 +511,7 @@ pub fn apply_runtime_commands(
             RuntimeCommand::ChangeScene { path } => {
                 match world.resource_or_default::<SceneLibrary>().get(&path) {
                     Ok(scene) => {
-                        let scene = SceneChange(scene.clone());
+                        let scene = SceneChange::new(scene.clone());
                         world.insert_resource(scene);
                     }
                     Err(error) => errors.push(error.into()),

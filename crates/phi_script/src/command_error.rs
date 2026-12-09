@@ -1,4 +1,4 @@
-use phi_scene::SceneLibraryError;
+use phi_scene::{PrefabPlacementError, SceneLibraryError};
 use thiserror::Error;
 
 use crate::script_sounds::SoundCommandError;
@@ -13,4 +13,6 @@ pub enum CommandError {
     Sound(#[from] SoundCommandError),
     #[error("the scripts cannot change the scene: {0}")]
     Scene(#[from] SceneLibraryError),
+    #[error("the scripts cannot load the scene assets: {0}")]
+    SceneAssets(#[from] PrefabPlacementError),
 }

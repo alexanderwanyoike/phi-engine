@@ -39,6 +39,8 @@ mod settle;
 #[cfg(target_arch = "wasm32")]
 mod start;
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
+mod test_asset;
+#[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
 mod test_hooks;
 
 #[cfg(target_arch = "wasm32")]

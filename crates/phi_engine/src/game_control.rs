@@ -5,6 +5,7 @@ use crate::host_event::HostEvent;
 use crate::test_hook::{GameStopped, TestHook};
 
 /// Controls a game that runs in a page canvas.
+#[derive(Clone)]
 pub struct GameControl {
     proxy: EventLoopProxy<HostEvent>,
 }

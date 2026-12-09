@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use phi_core::{Entity, PauseReason, Time, World};
 use phi_input::InputState;
-use phi_scene::{load_scene_into_world, SceneDocument};
+use phi_scene::SceneDocument;
 use phi_ui::{UiEvents, UiTree, UiViewport};
 
 use crate::bridge::{
@@ -66,6 +66,7 @@ impl ScriptSession {
         world: &mut World,
         scene: &SceneDocument,
     ) -> Result<Vec<CommandError>, ScriptError> {
+        let prepared = scene.prepare(world)?;
         let ended = self.step(world, ScriptPhase::EndScene);
         // An onDestroy() cannot know that the scene ends, so its request for a scene, such as
         // the next level when a boss goes, must not replace the scene that loads now.
@@ -73,13 +74,13 @@ impl ScriptSession {
         if let Some(tree) = world.get_resource_mut::<UiTree>() {
             std::mem::take(&mut self.ui).remove_all(tree);
         }
-        load_scene_into_world(world, scene);
+        prepared.load(world);
         self.js_to_world.clear();
         self.world_to_js.clear();
         self.script_spawned.clear();
         let time = world.resource_or_default::<Time>();
         if time.paused == Some(PauseReason::Game) {
-            time.paused = None;
+            time.resume();
         }
         ended
     }
@@ -138,7 +139,7 @@ impl ScriptSession {
         self.last_step_failed = cmds_result.is_err();
         let cmds = cmds_result?;
         self.last_accepted_id = self.next_world_js_id - 1;
-        Ok(apply_runtime_commands(
+        let mut errors = apply_runtime_commands(
             world,
             &mut self.js_to_world,
             &mut self.world_to_js,
@@ -146,6 +147,15 @@ impl ScriptSession {
             &mut self.ui,
             &mut self.sounds,
             cmds,
-        ))
+        );
+        if phase != ScriptPhase::EndScene {
+            if let Some(mut change) = world.remove_resource::<SceneChange>() {
+                match change.request_assets(world) {
+                    Ok(()) => world.insert_resource(change),
+                    Err(error) => errors.push(error.into()),
+                }
+            }
+        }
+        Ok(errors)
     }
 }

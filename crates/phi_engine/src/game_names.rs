@@ -118,6 +118,7 @@ mod tests {
                 .iter()
                 .map(|&path| (path.to_owned(), String::new()))
                 .collect(),
+            prefabs: BTreeMap::new(),
             fonts: BTreeMap::new(),
             assets: BTreeSet::new(),
         }

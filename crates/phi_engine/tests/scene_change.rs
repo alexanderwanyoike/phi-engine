@@ -325,3 +325,113 @@ fn a_path_without_a_scene_gives_an_error_and_keeps_the_scene() {
     );
     assert_eq!(names(&app), FIRST_SCENE);
 }
+
+#[test]
+fn a_scene_change_waits_for_a_held_asset_before_the_first_fixed_step() {
+    use phi_asset::{
+        AssetError, AssetLoader, AssetPath, AssetServer, DependencyBytes, FileReader, LoadContext,
+        ReadResult,
+    };
+    use phi_core::Stage;
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    struct DelayedReader {
+        ready: Rc<Cell<bool>>,
+        pending: Option<AssetPath>,
+    }
+
+    impl FileReader for DelayedReader {
+        fn start(&mut self, path: &AssetPath) {
+            self.pending = Some(path.clone());
+        }
+
+        fn poll(&mut self) -> Vec<ReadResult> {
+            if self.ready.get() {
+                self.pending
+                    .take()
+                    .map(|path| (path, Ok(vec![42])))
+                    .into_iter()
+                    .collect()
+            } else {
+                Vec::new()
+            }
+        }
+    }
+
+    struct TestLoader;
+    impl AssetLoader for TestLoader {
+        fn extensions(&self) -> &'static [&'static str] {
+            &["png"]
+        }
+
+        fn load(
+            &self,
+            bytes: &[u8],
+            _: &DependencyBytes,
+            context: &mut LoadContext,
+        ) -> Result<(), AssetError> {
+            context.set_asset(bytes.to_vec());
+            Ok(())
+        }
+    }
+
+    let ready = Rc::new(Cell::new(false));
+    let mut server = AssetServer::new(DelayedReader {
+        ready: ready.clone(),
+        pending: None,
+    });
+    server.add_loader(TestLoader);
+    let path = AssetPath::new("assets/images/fixture.png").unwrap();
+    let handle = server.load::<Vec<u8>>(&path.to_string()).unwrap();
+    let mut app = start();
+    app.insert_resource(server);
+    app.world
+        .get_resource_mut::<InputState>()
+        .unwrap()
+        .set_synthetic_action("next", true);
+    app.tick(FRAME);
+    app.world
+        .get_resource_mut::<InputState>()
+        .unwrap()
+        .set_synthetic_action("next", false);
+    app.world
+        .get_resource_mut::<AssetServer>()
+        .unwrap()
+        .hold([path]);
+    let before = app.world.get_resource::<Time>().unwrap().elapsed;
+
+    let fixed_steps = Rc::new(Cell::new(0));
+    let observed_steps = fixed_steps.clone();
+    app.add_system(Stage::FixedUpdate, move |world| {
+        let assets = world
+            .get_resource::<AssetServer>()
+            .unwrap()
+            .assets::<Vec<u8>>();
+        assert_eq!(assets.get(handle).unwrap().as_slice(), &[42]);
+        observed_steps.set(observed_steps.get() + 1);
+    });
+
+    for frame in 0..3 {
+        if frame == 1 {
+            app.world.resource_or_default::<Time>().paused = Some(PauseReason::Focus);
+        } else if frame == 2 {
+            app.world.resource_or_default::<Time>().paused = None;
+        }
+        app.tick(FRAME);
+        assert_eq!(names(&app), FIRST_SCENE);
+        let time = app.world.get_resource::<Time>().unwrap();
+        assert_eq!(time.elapsed, before);
+        let reason = if frame == 1 {
+            PauseReason::Focus
+        } else {
+            PauseReason::Loading
+        };
+        assert_eq!(time.paused, Some(reason));
+        assert_eq!(fixed_steps.get(), 0);
+    }
+    ready.set(true);
+    app.tick(FRAME);
+    assert_eq!(names(&app), SECOND_SCENE);
+    assert_eq!(fixed_steps.get(), 1);
+}

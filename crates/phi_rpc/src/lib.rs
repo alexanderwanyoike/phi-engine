@@ -12,6 +12,8 @@ mod game_lock;
 mod line_reader;
 mod project_folder;
 mod protocol;
+#[cfg(not(target_arch = "wasm32"))]
+mod scene_assets;
 mod server;
 mod session;
 mod token;

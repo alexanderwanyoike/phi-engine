@@ -2287,6 +2287,7 @@ name = "phi_engine"
 version = "0.5.0"
 dependencies = [
  "etcetera",
+ "js-sys",
  "notify-debouncer-mini",
  "phi_asset",
  "phi_audio",
@@ -2310,6 +2311,7 @@ dependencies = [
  "toml 0.8.23",
  "tracing",
  "tracing-subscriber",
+ "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
  "web-time",
@@ -2417,6 +2419,7 @@ version = "0.5.0"
 dependencies = [
  "getrandom",
  "libc",
+ "phi_asset",
  "phi_core",
  "phi_input",
  "phi_render",

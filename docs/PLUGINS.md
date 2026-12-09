@@ -31,7 +31,7 @@ impl Plugin for MyAwesomePlugin {
 
 Games can either register individual plugins or use a preset bundle from `phi_engine`:
 
-* **`AssetPlugin`**: The shared store for project assets. The project loader adds it before the scene plugin. It applies completed loads in `PreUpdate`.
+* **`AssetPlugin`**: The shared store for project assets. The project loader adds it before input. It applies completed loads and updates the loading pause in `PreUpdate`.
 * **`ScenePlugin`**: Text-first scene schema, camera, environment (sky, ambient light and fog), post-processing settings, unified Editor/MCP command bus, and the world transforms of the entity tree in `PostUpdate`.
 * **`AudioPlugin`**: Registers WAV and Ogg Vorbis asset loaders and handles `PlaySound` and `StopSound` in PostUpdate. Headless output keeps the play stats and loop IDs without starting a device.
 * **`Game2DPlugins`**: `ScenePlugin` + `InputPlugin` + `AudioPlugin` + `ScriptPlugin` (plus `phi_render` for extraction and `phi_render_wgpu` for windowed or headless rendering).

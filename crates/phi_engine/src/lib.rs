@@ -4,10 +4,13 @@
 mod active_renderer;
 #[cfg(not(target_arch = "wasm32"))]
 mod asset_files;
+mod asset_files_check;
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop_listener;
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop_start;
+#[cfg(target_arch = "wasm32")]
+mod fetch_reader;
 mod focus_pause;
 #[cfg(not(target_arch = "wasm32"))]
 mod font_files;
@@ -36,6 +39,8 @@ mod names_file_state;
 mod names_watch;
 #[cfg(not(target_arch = "wasm32"))]
 mod player_settings;
+#[cfg(not(target_arch = "wasm32"))]
+mod prefab_files;
 mod presentation_clock;
 mod project;
 #[cfg(not(target_arch = "wasm32"))]
@@ -53,6 +58,8 @@ mod scene_files;
 mod test_hook;
 #[cfg(not(target_arch = "wasm32"))]
 mod video_mode;
+#[cfg(target_arch = "wasm32")]
+mod web_asset_wait;
 #[cfg(target_arch = "wasm32")]
 mod web_start;
 mod window;
@@ -101,6 +108,8 @@ pub use phi_ui as ui;
 #[cfg(not(target_arch = "wasm32"))]
 pub use desktop_start::run_windowed;
 #[cfg(target_arch = "wasm32")]
+pub use fetch_reader::FetchReader;
+#[cfg(target_arch = "wasm32")]
 pub use game_control::GameControl;
 #[cfg(not(target_arch = "wasm32"))]
 pub use game_names::GameNames;
@@ -116,11 +125,13 @@ pub use project::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use project_sources::ProjectSources;
-pub use replay_input::ReplayInput;
+pub use replay_input::{ReplayInput, ReplayStep};
 #[cfg(not(target_arch = "wasm32"))]
 pub use runner::{init_logging, run_project, run_project_with_level, RunMode};
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
 pub use test_hook::{GameStopped, TestHook};
+#[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
+pub use web_asset_wait::wait_for_browser_frame;
 #[cfg(target_arch = "wasm32")]
 pub use web_start::start_in_canvas;
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]

@@ -4,11 +4,16 @@
 use std::io::Cursor;
 
 use js_sys::{Promise, Uint8Array, JSON};
+use phi_engine::asset::{AssetPath, ReadError};
 use phi_engine::core::App;
 use phi_engine::render::{with_current_frame, FrameRenderer};
 use phi_engine::script::ScriptRuntime;
-use phi_engine::{start_stepped_in_canvas, GameState, HostError, ReplayInput};
+use phi_engine::{
+    start_stepped_in_canvas, wait_for_browser_frame, FetchReader, GameControl, GameState,
+    HostError, ReplayInput, ReplayStep,
+};
 use wasm_bindgen::prelude::*;
+use wasm_bindgen_futures::{future_to_promise, JsFuture};
 use web_sys::HtmlCanvasElement;
 
 use crate::error_kind::ErrorKind;
@@ -32,6 +37,23 @@ pub fn start_stepped(
 
 #[wasm_bindgen]
 impl GameHandle {
+    #[wasm_bindgen(js_name = readAsset, unchecked_return_type = "Promise<Uint8Array>")]
+    pub fn read_asset(&self, path: String) -> Promise {
+        let reader = FetchReader::new(self.asset_paths().clone());
+        future_to_promise(async move {
+            let path = AssetPath::new(&path).map_err(|error| {
+                JsValue::from(GameError::new(ErrorKind::Engine, error.to_string()))
+            })?;
+            let bytes = reader.read_for_test(&path).await.map_err(|error| {
+                JsValue::from(match error {
+                    ReadError::Missing => GameError::missing_file(&path.to_string()),
+                    _ => GameError::new(ErrorKind::Engine, format!("{path}: {error}")),
+                })
+            })?;
+            Ok(Uint8Array::from(bytes.as_slice()).into())
+        })
+    }
+
     /// Gives the game only this synthetic input, and steps one fixed update. The promise
     /// rejects with the script error when a script fails.
     #[wasm_bindgen(js_name = stepFixed, unchecked_return_type = "Promise<void>")]
@@ -40,16 +62,26 @@ impl GameHandle {
             Ok(input) => input,
             Err(error) => return Promise::reject(&error.into()),
         };
-        self.run_hook(move |app, _, settle| {
-            input.step_fixed(app);
-            let error = app
-                .world
-                .get_resource::<ScriptRuntime>()
-                .and_then(ScriptRuntime::first_error);
-            match error {
-                Some(error) => settle.reject(GameError::new(ErrorKind::Script, error)),
-                None => settle.resolve(&JsValue::UNDEFINED),
+        let control = self.control().clone();
+        future_to_promise(async move {
+            loop {
+                let attempt = replay_attempt(&control, input.clone()).map_err(JsValue::from)?;
+                let complete = JsFuture::from(attempt).await?;
+                if complete.as_bool() == Some(true) {
+                    return Ok(JsValue::UNDEFINED);
+                }
+                wait_for_browser_frame().await.map_err(|error| {
+                    JsValue::from(GameError::new(ErrorKind::Engine, error.to_string()))
+                })?;
             }
+        })
+    }
+
+    #[wasm_bindgen(js_name = holdTestAsset, unchecked_return_type = "Promise<void>")]
+    pub fn hold_test_asset(&self) -> Promise {
+        self.run_hook(|app, _, settle| {
+            app.insert_resource(crate::test_asset::held_test_asset());
+            settle.resolve(&JsValue::UNDEFINED);
         })
     }
 
@@ -108,6 +140,24 @@ impl GameHandle {
         }
         promise
     }
+}
+
+fn replay_attempt(control: &GameControl, input: ReplayInput) -> Result<Promise, GameError> {
+    let (settle, promise) = Settle::new();
+    control
+        .run_test_hook(Box::new(move |app, _| {
+            let result = input.try_step_fixed(app);
+            let error = app
+                .world
+                .get_resource::<ScriptRuntime>()
+                .and_then(ScriptRuntime::first_error);
+            match error {
+                Some(error) => settle.reject(GameError::new(ErrorKind::Script, error)),
+                None => settle.resolve(&JsValue::from_bool(result == ReplayStep::Complete)),
+            }
+        }))
+        .map_err(|error| GameError::new(ErrorKind::Engine, error.to_string()))?;
+    Ok(promise)
 }
 
 fn read_input(value: &JsValue) -> Result<ReplayInput, GameError> {
