@@ -254,6 +254,10 @@ Version 1 scene files kept the sky colours in `camera3d` and the ambient light i
 
 Version 4 puts trees of entities in scene files. An entity can hold `children`, a list of entities in the same format. The order in the file is the order of `Children`. The upgrade from version 3 removes the old `id` field. The loader gives the JSON path for an unknown field in an entity or at the top level of a scene. This check applies to all supported scene versions.
 
+Version 5 adds `post_process.tonemap`. The upgrade gives older scenes ACES when they do not state a tone map, so there is no change to their look.
+
+Version 6 adds `post_process.vignette`. Older scenes without a value keep the original strength of 0.14.
+
 Version 7 adds optional [physics data](ARCHITECTURE.md#physics-data-phi_scene) to any entity in the tree. The upgrade from version 6 changes only the version number. If an earlier file has physics data, the loader gives the path of the field, such as `entities[0].children[1].collider3d`.
 
 ```json
@@ -272,14 +276,6 @@ Version 7 adds optional [physics data](ARCHITECTURE.md#physics-data-phi_scene) t
 ```
 
 `load_scene_into_world` makes each root in file order, then its children depth-first, and links each child with `set_parent`. `scene.export` writes each root in world order, with its children nested in `Children` order.
-
-### Scene File Version 5
-
-Version 5 adds `post_process.tonemap`. The upgrade gives older scenes ACES when they do not state a tone map, so there is no change to their look.
-
-### Scene File Version 6
-
-Version 6 adds `post_process.vignette`. Older scenes without a value keep the original strength of 0.14.
 
 Version 8 adds prefab placements. A prefab of version 7 or later can contain physics data on any node. The same field and layer checks apply to scenes and prefabs. Earlier prefabs cannot contain physics fields. Place a prefab at a root or in `children` with its path in the project. The given values replace fields on the prefab root.
 
@@ -300,8 +296,6 @@ Version 8 adds prefab placements. A prefab of version 7 or later can contain phy
 A placement can set `name`, `tag` and fields of either root transform. Use `props` to set properties of root script components or `Sprite2D`, `Mesh3D`, `PointLight` and `SpotLight`. Engine properties use the field names from the scene file. The loader reports a bad placement before it changes the active scene.
 
 `load_scene_into_world` makes each root in file order, then its children depth-first. `scene.export` gives the expanded entity tree in `Children` order.
-
-#### Scene File Version 9
 
 Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes. `scene.export` writes version 12. A scene with a version later than 12 gives an error.
 
