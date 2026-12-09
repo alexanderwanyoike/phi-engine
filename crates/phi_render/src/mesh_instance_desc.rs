@@ -1,5 +1,5 @@
 use phi_core::{Mat4, Vec3};
-use phi_scene::{Material3D, MeshSource3D};
+use phi_scene::{AlphaMode, Material3D, MeshSource3D};
 
 use crate::{primitive_bounds, RenderAssets};
 
@@ -15,6 +15,13 @@ pub struct MeshInstanceDesc {
 }
 
 impl MeshInstanceDesc {
+    /// Only opaque material coverage can cast a shadow.
+    pub fn casts_shadow(&self) -> bool {
+        !self.not_shadow_caster
+            && self.material.alpha_mode != AlphaMode::Blend
+            && !self.material.is_masked_out()
+    }
+
     /// Local bounds of a mesh that is ready to draw.
     pub fn bounds(&self, assets: &RenderAssets) -> Option<(Vec3, Vec3)> {
         match self.mesh {

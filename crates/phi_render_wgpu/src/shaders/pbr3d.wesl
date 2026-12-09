@@ -43,22 +43,24 @@ struct InstanceIn {
     @location(5) model_3: vec4<f32>,
     @location(6) albedo: vec4<f32>,
     @location(7) emissive_str: vec4<f32>,  // rgb, emissive_strength
-    @location(8) pbr_params: vec4<f32>,    // metallic, roughness, skip shadows, pad
+    @location(8) pbr_params: vec4<f32>,    // metallic, roughness, skip shadows, alpha cutoff
     @location(9) light_indices: vec4<u32>, // four 8-bit point light indices in each word
     @location(10) light_count: u32,
+    @location(13) alpha_flags: vec2<u32>, // alpha mode, mirrored transform
 };
 
 struct VertexOut {
     @builtin(position) clip_pos: vec4<f32>,
     @location(0) world_pos: vec3<f32>,
     @location(1) world_normal: vec3<f32>,
-    @location(2) albedo: vec3<f32>,
+    @location(2) albedo: vec4<f32>,
     @location(3) emissive: vec3<f32>,
-    @location(4) pbr: vec3<f32>, // metallic, roughness, skip shadows
+    @location(4) pbr: vec4<f32>, // metallic, roughness, skip shadows, alpha cutoff
     // The GLSL back end of naga cannot use the first vertex, and all vertices of an instance
     // have the same light list, so any vertex is correct.
     @location(5) @interpolate(flat, either) light_indices: vec4<u32>,
     @location(6) @interpolate(flat, either) light_count: u32,
+    @location(7) @interpolate(flat, either) alpha_flags: vec2<u32>,
 };
 
 @vertex
@@ -87,9 +89,10 @@ fn vs_main(v: VertexIn, inst: InstanceIn) -> VertexOut {
     out.clip_pos = scene.view_proj * vec4<f32>(world_pos, 1.0);
     out.world_pos = world_pos;
     out.world_normal = normalize(n_mat * v.normal);
-    out.albedo = inst.albedo.rgb;
+    out.albedo = inst.albedo;
     out.emissive = inst.emissive_str.rgb * inst.emissive_str.w;
-    out.pbr = inst.pbr_params.xyz;
+    out.pbr = inst.pbr_params;
+    out.alpha_flags = inst.alpha_flags;
     out.light_indices = inst.light_indices;
     out.light_count = inst.light_count;
     return out;
@@ -177,13 +180,25 @@ fn eval_pbr_light(
     return (diffuse + spec) * radiance * n_dot_l;
 }
 
+fn face_normal(in: VertexOut, front_facing: bool) -> vec3<f32> {
+    let normal = normalize(in.world_normal);
+    return select(-normal, normal, front_facing != (in.alpha_flags.y != 0u));
+}
+
+fn alpha(in: VertexOut) -> f32 {
+    if in.alpha_flags.x == 1u && in.albedo.a < in.pbr.w {
+        discard;
+    }
+    return select(1.0, clamp(in.albedo.a, 0.0, 1.0), in.alpha_flags.x == 2u);
+}
+
 @fragment
-fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
-    let n = normalize(in.world_normal);
+fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
+    let n = face_normal(in, front_facing);
     let v = normalize(scene.camera_pos.xyz - in.world_pos);
     let metallic = clamp(in.pbr.x, 0.0, 1.0);
     let roughness = clamp(in.pbr.y, 0.06, 1.0);
-    let f0 = mix(vec3<f32>(0.04), in.albedo, metallic);
+    let f0 = mix(vec3<f32>(0.04), in.albedo.rgb, metallic);
 
     // 1. Directional Sunlight
     let sun_l = normalize(-scene.sun_dir_intensity.xyz);
@@ -192,7 +207,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     if in.pbr.z < 0.5 {
         sun_shadow = sun_visibility(in.world_pos, n, sun_l);
     }
-    var lo = sun_shadow * eval_pbr_light(n, v, sun_l, sun_radiance, in.albedo, metallic, roughness, f0);
+    var lo = sun_shadow * eval_pbr_light(n, v, sun_l, sun_radiance, in.albedo.rgb, metallic, roughness, f0);
 
     // 2. Point and spot lights. The light list design comes from Godot Engine 4.4-stable (MIT). See
     // THIRD_PARTY.md. As in Godot, the loop has a fixed bound and stops at the light count.
@@ -232,14 +247,14 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
                     visibility = point_visibility(index, in.world_pos, n, pl.pos_range.xyz);
                 }
             }
-            lo += visibility * eval_pbr_light(n, v, l, radiance, in.albedo, metallic, roughness, f0);
+            lo += visibility * eval_pbr_light(n, v, l, radiance, in.albedo.rgb, metallic, roughness, f0);
         }
     }
 
     // 3. Stylized Hemisphere Ambient + Rim Specular Reflection (UE4-inspired look on potatoes!)
     let hemi_t = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
     let hemi_ambient = mix(scene.ground_ambient.rgb, scene.sky_ambient.rgb, hemi_t);
-    let ambient_diffuse = hemi_ambient * in.albedo * (1.0 - metallic * 0.65);
+    let ambient_diffuse = hemi_ambient * in.albedo.rgb * (1.0 - metallic * 0.65);
 
     let r_dir = reflect(-v, n);
     let env_t = clamp(r_dir.y * 0.5 + 0.5, 0.0, 1.0);
@@ -247,7 +262,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     let fresnel_env = F_Schlick_vec(f0, 1.0, clamp(dot(n, v), 0.0, 1.0));
     let ambient_spec = env_spec * fresnel_env * (1.0 - roughness * 0.85);
 
-    let sky_light = ibl_light(n, v, in.albedo, f0, metallic, roughness, scene.sky_light);
+    let sky_light = ibl_light(n, v, in.albedo.rgb, f0, metallic, roughness, scene.sky_light);
     @if(full_level)
     var indirect_visibility = 1.0;
     @if(full_level)
@@ -264,11 +279,11 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     let fog_t = 1.0 - exp(-cam_dist * scene.fog_params.x);
     color = mix(color, scene.fog_color.rgb, clamp(fog_t * scene.fog_color.a, 0.0, 1.0));
 
-    return scene_color(max(color, vec3<f32>(0.0)), 1.0, in.clip_pos.xy);
+    return scene_color(max(color, vec3<f32>(0.0)), alpha(in), in.clip_pos.xy);
 }
 
 @if(full_level)
 @fragment
-fn fs_ao_prepass(in: VertexOut) -> @location(0) vec4<f32> {
-    return vec4<f32>(normalize(in.world_normal) * 0.5 + 0.5, 1.0);
+fn fs_ao_prepass(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
+    return vec4<f32>(face_normal(in, front_facing) * 0.5 + 0.5, alpha(in));
 }
