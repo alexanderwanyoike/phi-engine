@@ -18,7 +18,7 @@ Import each name from its module, for example `import { Component } from 'phi-en
 | [`phi-engine/input`](./reference/input/)   | `Input`, `ActionName`, `AxisName`                                                                                                                |
 | [`phi-engine/assets`](./reference/assets/) | `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath`                                                                                   |
 | [`phi-engine/audio`](./reference/audio/)   | `Audio`, `SoundName`                                                                                                                             |
-| [`phi-engine/render`](./reference/render/) | `Camera`, `Environment`, `PostProcess`                                                                                                                          |
+| [`phi-engine/render`](./reference/render/) | `Camera`, `Environment`, `PostProcess`                                                                                                           |
 | [`phi-engine/ui`](./reference/ui/)         | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings`                           |
 
 Use the version of the package that is the same as the version of `phi`. The package and `phi` must use the same script protocol. If the protocols are different, `phi` stops the scripts. The error tells you to run `yarn add phi-engine@<phi version>` or to update `phi`, and then to start the game again.
@@ -54,14 +54,14 @@ Use `this.entity` to get the entity. Use `this.scene` to find, add and remove en
 
 ## Scene objects
 
-| Object                                                                                                                  | Use                                                 |
-| ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| [`Entity`](./reference/scene/classes/Entity.md)                                                                         | Contains transforms, visuals, lights and components |
-| [`Transform2D`](./reference/scene/classes/Transform2D.md) and [`Transform3D`](./reference/scene/classes/Transform3D.md) | Set the position, rotation and scale                |
-| [`Sprite2D`](./reference/scene/classes/Sprite2D.md) and [`Mesh3D`](./reference/scene/classes/Mesh3D.md)                 | Set the shape, typed mesh path and material alpha settings.                          |
-| [`PointLight`](./reference/scene/classes/PointLight.md)                                                                 | Set light colour, strength, radius and shadows      |
-| [`SpotLight`](./reference/scene/classes/SpotLight.md)                                                                   | Set light colour, range, cone angles and shadows    |
-| [`EntityBlueprint`](./reference/scene/interfaces/EntityBlueprint.md)                                                    | Describe an entity that `scene.spawn()` will make   |
+| Object                                                                                                                  | Use                                                         |
+| ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| [`Entity`](./reference/scene/classes/Entity.md)                                                                         | Contains transforms, visuals, lights and components         |
+| [`Transform2D`](./reference/scene/classes/Transform2D.md) and [`Transform3D`](./reference/scene/classes/Transform3D.md) | Set the position, rotation and scale                        |
+| [`Sprite2D`](./reference/scene/classes/Sprite2D.md) and [`Mesh3D`](./reference/scene/classes/Mesh3D.md)                 | Set the shape, typed mesh path and material alpha settings. |
+| [`PointLight`](./reference/scene/classes/PointLight.md)                                                                 | Set light colour, strength, radius and shadows              |
+| [`SpotLight`](./reference/scene/classes/SpotLight.md)                                                                   | Set light colour, range, cone angles and shadows            |
+| [`EntityBlueprint`](./reference/scene/interfaces/EntityBlueprint.md)                                                    | Describe an entity that `scene.spawn()` will make           |
 
 ## Interface elements
 
