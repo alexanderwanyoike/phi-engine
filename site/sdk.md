@@ -10,16 +10,16 @@ The SDK connects your TypeScript code to the engine. Each time we build this web
 
 Import each name from its module, for example `import { Component } from 'phi-engine/scene'`. The package root `phi-engine` exports nothing.
 
-| Module                                     | Exports                                                                                                                                          |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Module                                     | Exports                                                                                                                                                                              |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | [`phi-engine/scene`](./reference/scene/)   | `Component`, `Entity`, `Scene`, `ScenePath`, `PrefabPath`, `PrefabSpawnOptions`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` |
-| [`phi-engine/math`](./reference/math/)     | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color`                                                                                                                    |
-| [`phi-engine/game`](./reference/game/)     | `Game`, `Time`                                                                                                                                   |
-| [`phi-engine/input`](./reference/input/)   | `Input`, `ActionName`, `AxisName`                                                                                                                |
-| [`phi-engine/assets`](./reference/assets/) | `Assets`, `AssetsService`, `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath`                                                                                   |
-| [`phi-engine/audio`](./reference/audio/)   | `Audio`, `SoundName`                                                                                                                             |
-| [`phi-engine/render`](./reference/render/) | `Camera`, `Environment`, `PostProcess`                                                                                                           |
-| [`phi-engine/ui`](./reference/ui/)         | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings`                           |
+| [`phi-engine/math`](./reference/math/)     | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color`                                                                                                                                 |
+| [`phi-engine/game`](./reference/game/)     | `Game`, `Time`                                                                                                                                                                       |
+| [`phi-engine/input`](./reference/input/)   | `Input`, `ActionName`, `AxisName`                                                                                                                                                    |
+| [`phi-engine/assets`](./reference/assets/) | `Assets`, `AssetsService`, `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath`                                                                                            |
+| [`phi-engine/audio`](./reference/audio/)   | `Audio`, `SoundName`                                                                                                                                                                 |
+| [`phi-engine/render`](./reference/render/) | `Camera`, `Environment`, `PostProcess`                                                                                                                                               |
+| [`phi-engine/ui`](./reference/ui/)         | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings`                                                               |
 
 Use the version of the package that is the same as the version of `phi`. The package and `phi` must use the same script protocol. If the protocols are different, `phi` stops the scripts. The error tells you to run `yarn add phi-engine@<phi version>` or to update `phi`, and then to start the game again.
 
@@ -68,6 +68,8 @@ Use `entity.parent` and `entity.children` to read direct links. Use `entity.find
 Read a child's position, rotation and scale with `worldTransform2d` or `worldTransform3d`. These read-only values come from the start of the phase. A root shows its current local values. Use `setWorldPosition2d(position)` or `setWorldPosition3d(position)` to move an entity after the phase.
 
 Use `this.scene.spawnPrefab('prefabs/room.pfb', { parent: this.entity })` to make an instance. Read the root, children and components in the same phase. Run `phi types` to update the prefab paths that TypeScript accepts. The root options are in [`PrefabSpawnOptions`](./reference/scene/interfaces/PrefabSpawnOptions.md).
+
+For a prefab with models, call `Assets.preload(['prefabs/room.pfb'])` first. When `Assets.isReady('prefabs/room.pfb')` is true, the script can spawn it and read all imported nodes in the same phase.
 
 ## Interface elements
 

@@ -94,7 +94,7 @@ The scene plugin registers the PNG and JPEG loader. An image holds RGBA8 mip lev
 
 A scene or prefab can place a model node. Preparation checks the ready model and all its primitive assets before the scene changes. Each instance root keeps a ModelInstance path. The loader makes one entity for each imported node. A node with multiple primitives gets child entities for them. The export keeps the root overrides and omits the imported entities.
 
-Scripts send a `preload` command for an asset or prefab path. The script layer expands prefab paths with `PrefabDocument::asset_paths()`, then holds the combined paths in the asset server. It updates the loading pause before the next fixed step. Each script session sends changed asset and prefab states at the start of a step. Only a successful step accepts that snapshot.
+Scripts send a `preload` command for an asset or prefab path. The script layer expands prefab paths with `PrefabDocument::asset_paths()`, then holds the combined paths in the asset server. It updates the loading pause before the next fixed step. Each script session sends changed asset and prefab states at the start of a step. Only a successful step accepts that snapshot. The script session also publishes its ready prefab library. Both the wire list and scene placement use the same model node order.
 
 ## Scene Commands (`phi_scene`)
 
