@@ -8,6 +8,10 @@ use serde_json::json;
 const FILE: &str = "assets/models/assembly.glb";
 
 fn model_world() -> World {
+    model_world_with_name("Body")
+}
+
+fn model_world_with_name(name: &str) -> World {
     let (mut root, bin) = gltf_fixture::indexed_mesh(3, &[0, 1, 2]);
     let primitive = root["meshes"][0]["primitives"][0].clone();
     root["materials"] = json!([{
@@ -22,7 +26,7 @@ fn model_world() -> World {
     root["meshes"][0]["primitives"][0]["material"] = json!(0);
     root["scenes"] = json!([{"nodes": [0, 2]}]);
     root["nodes"] = json!([
-        {"name": "Body", "mesh": 0, "translation": [1, 2, 3], "children": [1]},
+        {"name": name, "mesh": 0, "translation": [1, 2, 3], "children": [1]},
         {"name": "Arm", "mesh": 1, "scale": [2, 2, 2]},
         {"name": "Other"}
     ]);
@@ -287,4 +291,21 @@ fn a_model_can_be_the_root_of_a_prefab() {
         "Placed"
     );
     assert!(world.get_component::<ModelInstance>(entities[0]).is_some());
+}
+
+#[test]
+fn a_prepared_model_must_match_the_target_asset_store() {
+    let scene: SceneDocument = serde_json::from_value(json!({
+        "version": 16,
+        "entities": [{"model": FILE}]
+    }))
+    .unwrap();
+    let mut source = model_world();
+    let prepared = scene.prepare(&mut source).unwrap();
+    let mut target = model_world_with_name("Different model");
+    let kept = target.spawn();
+
+    let error = prepared.load(&mut target).unwrap_err();
+    assert!(matches!(error, phi_scene::SceneError::PreparedModelMismatch(path) if path == FILE));
+    assert_eq!(target.entities(), vec![kept]);
 }
