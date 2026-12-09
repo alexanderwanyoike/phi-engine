@@ -16,6 +16,8 @@ pub struct FrameStats {
     pub adapter: String,
     #[serde(default)]
     pub msaa4_available: bool,
+    #[serde(default)]
+    pub ambient_occlusion_available: bool,
     /// Render pipeline creations observed after initial warm-up.
     pub pipelines_made_during_play: u64,
 }
@@ -33,6 +35,7 @@ impl FrameStats {
                 info.adapter
             },
             msaa4_available: false,
+            ambient_occlusion_available: false,
             pipelines_made_during_play: 0,
         }
     }

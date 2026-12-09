@@ -823,10 +823,17 @@ impl HdrPipeline {
             label: Some("phi_frame_encoder"),
         });
 
-        let draw_ranges =
-            (!frame.meshes.is_empty()).then(|| self.pass_3d.prepare(device, queue, frame, aspect));
+        let draw_ranges = (!frame.meshes.is_empty()).then(|| {
+            self.pass_3d.prepare(
+                device,
+                queue,
+                frame,
+                (self.targets.width, self.targets.height),
+            )
+        });
         if let Some(ranges) = &draw_ranges {
             self.pass_3d.draw_shadow(&mut encoder, ranges);
+            self.pass_3d.draw_ao(&mut encoder, ranges);
         }
 
         let instance_count = instances.len() as u32;

@@ -41,13 +41,15 @@ test.use({
 const permitFullProbe = (
   page: Page,
   startupAdapter: StartupAdapter = 'hardware-report',
+  storageTextureLimit?: number,
 ): Promise<void> =>
-  page.evaluate(async (startup) => {
+  page.evaluate(async ({ startup, storageLimit }) => {
     interface AdapterOptions {
       powerPreference: 'high-performance';
     }
     interface Adapter {
       info: { isFallbackAdapter: boolean };
+      limits: { maxStorageTexturesPerShaderStage: number };
     }
     const { gpu } = navigator as Navigator & {
       gpu?: { requestAdapter(options: AdapterOptions): Promise<Adapter | null> };
@@ -62,6 +64,9 @@ const permitFullProbe = (
       const infoPrototype = Object.getPrototypeOf(software.info) as object;
       // Exercise the engine with SwiftShader while simulating a hardware adapter report.
       Object.defineProperty(infoPrototype, 'isFallbackAdapter', { value: false });
+    }
+    if (storageLimit !== undefined) {
+      Object.defineProperty(Object.getPrototypeOf(software.limits) as object, 'maxStorageTexturesPerShaderStage', { value: storageLimit });
     }
     const globals = globalThis as typeof globalThis & BrowserGlobals;
     const gate =
@@ -84,7 +89,7 @@ const permitFullProbe = (
         return Promise.resolve({ info: { isFallbackAdapter: false } });
       },
     });
-  }, startupAdapter);
+  }, { startup: startupAdapter, storageLimit: storageTextureLimit });
 
 /** Winit can focus the canvas before the loader finishes starting its renderer. */
 const waitForLoaderStart = async (page: Page): Promise<void> => {
@@ -110,6 +115,30 @@ test('the saved Linux setting starts the packaged Full engine', async ({ page })
   await page.getByRole('button', { name: 'Play' }).click();
   await waitForLoaderStart(page);
 
+  const canvas = page.locator('canvas');
+  await expect(canvas).toBeFocused({ timeout: 30_000 });
+  expect(
+    await canvas.evaluate((element: HTMLCanvasElement) => {
+      const getContext = Reflect.get(element, 'getContext') as (
+        this: HTMLCanvasElement,
+        kind: string,
+      ) => unknown;
+      return getContext.call(element, 'webgpu') !== null;
+    }),
+  ).toBe(true);
+  await expect(page.getByRole('alert')).toBeHidden();
+  expect(wasm).toEqual(['/build/full/phi_web_bg.wasm']);
+});
+
+test('Full starts with a four-storage-texture WebGPU adapter', async ({ page }) => {
+  const wasm: string[] = [];
+  page.on('response', (response) => {
+    const { pathname } = new URL(response.url());
+    if (pathname.endsWith('.wasm') && response.ok()) wasm.push(pathname);
+  });
+  await page.goto('/build/index.html?level=full');
+  await permitFullProbe(page, 'hardware-report', 4);
+  await page.getByRole('button', { name: 'Play' }).click();
   const canvas = page.locator('canvas');
   await expect(canvas).toBeFocused({ timeout: 30_000 });
   expect(
@@ -171,6 +200,9 @@ test('a lost first WebGPU frame starts the packaged Standard engine in a new can
 
   await permitFullProbe(page);
   await page.evaluate(() => {
+    if (storageLimit !== undefined) {
+      Object.defineProperty(Object.getPrototypeOf(software.limits) as object, 'maxStorageTexturesPerShaderStage', { value: storageLimit });
+    }
     const globals = globalThis as typeof globalThis & BrowserGlobals;
     const prototype = globals.GPUCanvasContext?.prototype;
     if (!prototype) throw new Error('Chromium must provide a WebGPU canvas for this test.');

@@ -20,6 +20,19 @@ pub struct GraphicsSettings {
 }
 
 impl GraphicsSettings {
+    /// Full uses screen-space AO only when the adapter can write all depth mips.
+    pub fn effective_ambient_occlusion(
+        self,
+        level: RenderLevel,
+        available: bool,
+    ) -> AmbientOcclusion {
+        if level == RenderLevel::Full && available {
+            self.ambient_occlusion
+        } else {
+            AmbientOcclusion::Off
+        }
+    }
+
     /// Uses FXAA on GPU levels when requested or when four samples are not available.
     pub fn effective_fxaa(self, level: RenderLevel, msaa4_available: bool) -> bool {
         level != RenderLevel::Basic && (self.fxaa || !msaa4_available)
