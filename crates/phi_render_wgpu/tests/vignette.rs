@@ -11,7 +11,7 @@ fn frames() -> (FrameDesc, FrameDesc) {
     let mut world = World::new();
     let doc: SceneDocument =
         serde_json::from_str(include_str!("fixtures/vignette-off.scn")).unwrap();
-    load_scene_into_world(&mut world, &doc);
+    load_scene_into_world(&mut world, &doc).unwrap();
     let off = FrameDesc::extract(&world);
 
     world.insert_resource(PostProcessSettings {
