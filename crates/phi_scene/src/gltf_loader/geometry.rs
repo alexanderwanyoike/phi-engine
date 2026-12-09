@@ -100,10 +100,15 @@ fn flat_normals(mesh: &mut Mesh) -> Result<(), String> {
         .positions
         .chunks_exact(3)
         .flat_map(|triangle| {
-            let a = Vec3::from_array(triangle[0]);
-            let b = Vec3::from_array(triangle[1]);
-            let c = Vec3::from_array(triangle[2]);
-            let normal = (b - a).cross(c - a).normalize_or_zero().to_array();
+            // The edge differences and cross product can exceed the f32 range.
+            let a = Vec3::from_array(triangle[0]).as_dvec3();
+            let b = Vec3::from_array(triangle[1]).as_dvec3();
+            let c = Vec3::from_array(triangle[2]).as_dvec3();
+            let normal = (b - a)
+                .cross(c - a)
+                .normalize_or_zero()
+                .as_vec3()
+                .to_array();
             [normal; 3]
         })
         .collect();
