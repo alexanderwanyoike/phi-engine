@@ -44,7 +44,7 @@ impl ModelReloadNotices {
                 }
                 false
             }
-            Some(LoadState::Failed(_)) | None => false,
+            None => false,
             _ => true,
         });
     }
