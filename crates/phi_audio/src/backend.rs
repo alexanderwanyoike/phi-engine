@@ -116,3 +116,75 @@ impl AudioOutput {
         self.playing.retain(|_, player| player.is_playing());
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use phi_asset::{AssetPath, AssetServer, MemoryReader};
+    use phi_core::App;
+
+    use super::*;
+    use crate::{is_sound_active, AudioPlugin, AudioStats, StopSound};
+
+    #[test]
+    fn before_the_gesture_one_shots_are_dropped_and_loops_wait() {
+        let path = "assets/sounds/jump.wav";
+        let reader = MemoryReader::default();
+        reader
+            .insert(
+                path,
+                include_bytes!("../../../templates/3d/assets/sounds/jump.wav").to_vec(),
+            )
+            .unwrap();
+        let mut app = App::new();
+        app.insert_resource(AssetServer::new(reader))
+            .add_plugin(AudioPlugin { headless: true });
+        app.insert_resource(AudioOutput::waiting_for_gesture(true));
+        let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+        let sound = server.load::<Sound>(path).unwrap();
+        server
+            .wait_ready(&[AssetPath::new(path).unwrap()], Duration::from_secs(2))
+            .unwrap();
+
+        let once = SoundId::new(1);
+        let repeated = SoundId::new(2);
+        let cancelled = SoundId::new(3);
+        for (id, looped) in [(once, false), (repeated, true), (cancelled, true)] {
+            app.world.send_event(PlaySound {
+                id,
+                sound,
+                volume: 1.0,
+                looped,
+            });
+        }
+        app.tick(0.016);
+        assert_eq!(
+            app.world.get_resource::<AudioStats>().unwrap().total_played,
+            0
+        );
+        assert!(!is_sound_active(&app.world, once));
+        assert!(is_sound_active(&app.world, repeated));
+        assert!(!app
+            .world
+            .get_resource::<AudioOutput>()
+            .unwrap()
+            .is_playing(repeated));
+
+        app.world.send_event(StopSound { id: cancelled });
+        app.tick(0.016);
+        app.world
+            .get_resource_mut::<AudioOutput>()
+            .unwrap()
+            .resume();
+        app.tick(0.016);
+        assert_eq!(
+            app.world.get_resource::<AudioStats>().unwrap().total_played,
+            1
+        );
+        let output = app.world.get_resource::<AudioOutput>().unwrap();
+        assert!(output.is_playing(repeated));
+        assert!(!output.is_playing(once));
+        assert!(!output.is_playing(cancelled));
+    }
+}
