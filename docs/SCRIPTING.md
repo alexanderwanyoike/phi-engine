@@ -359,7 +359,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input`, `Key`, `Press`, `Cursor` and the types `ActionName`, `AxisName`, `InputDevice`, `KeyName`, `PressQuestion`, `CursorMode` and `CursorState` |
 | `phi-engine/assets` | `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath` |
-| `phi-engine/audio` | `Audio`, `SoundName` |
+| `phi-engine/audio` | `Audio`, `AudioService`, `PlayingSound`, `SoundOptions` |
 | `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
 | `phi-engine/render` | `Camera`, `Environment`, `PostProcess` and the types `Tonemap` and `PostProcessPatch` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
@@ -387,7 +387,7 @@ export class HoverCraftController extends Component {
 
     if (this.transform3d.y <= 0.86 && Input.action("jump", Press.WasPressed)) {
       this.vy = this.jumpForce;
-      Audio.play("jump");
+      Audio.play("assets/sounds/jump.wav");
     }
     this.vy -= 26.0 * dt;
     this.transform3d.y = Math.max(0.85, this.transform3d.y + this.vy * dt);
@@ -610,6 +610,31 @@ export class PropSpawner extends Component {
 ```
 
 Both colliders must accept a layer of the other collider. Without a layer list, a collider uses the first layer. Without a mask, it accepts all layers. An empty mask accepts none. A wrong layer name is a TypeScript error and throws during a script spawn.
+
+### Play sound files
+
+Put WAV and Ogg sound files in `assets/`. Run `phi types` to add their paths to the names file. On the desktop, `Audio.play()` plays a sound file by its `SoundPath`.
+
+The default volume is 1 and the default loop value is false. A negative or non-finite volume gives a `RangeError`, as does a volume outside the float range of the engine. A malformed path or a path not in the sound inventory gives an error at the call. A listed file that cannot be read gives an asset load error. A sound that is not ready starts after it loads, and the game does not wait. Phi logs one warning for each late sound path.
+
+```ts
+import { Audio, type PlayingSound } from "phi-engine/audio";
+import { Component } from "phi-engine/scene";
+
+export class LevelMusic extends Component {
+  private music: PlayingSound | null = null;
+
+  override onStart(): void {
+    this.music = Audio.play("assets/sounds/music.ogg", { volume: 0.4, loop: true });
+  }
+
+  override onDestroy(): void {
+    this.music?.stop();
+  }
+}
+```
+
+`stop()` does nothing when a sound has ended. Sound playback continues across a scene change unless a script stops it. A script reload stops the sounds of the previous script session.
 
 ## Interface Elements
 

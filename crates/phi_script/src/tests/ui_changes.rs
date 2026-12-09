@@ -51,6 +51,7 @@ fn step_with(
         input: InputSnapshot::default(),
         viewport: WireViewport::from(&UiViewport::default()),
         ui_events: Vec::new(),
+        sound_paths: None,
         can_quit: false,
         collision_layers: vec!["default".to_owned()].into(),
         live_ids: vec![1],

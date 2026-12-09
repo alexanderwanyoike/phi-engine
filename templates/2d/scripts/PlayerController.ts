@@ -20,7 +20,7 @@ export class PlayerController extends Component {
 
   override onUpdate(_dt: number): void {
     if (Input.action('action', Press.WasPressed)) {
-      Audio.play('shoot');
+      Audio.play('assets/sounds/shoot.wav');
     }
     Camera.set2D(this.transform2d.x * 0.5, this.transform2d.y * 0.5, 11.0);
   }

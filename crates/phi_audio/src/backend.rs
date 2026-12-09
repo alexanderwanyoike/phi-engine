@@ -2,10 +2,7 @@ use std::collections::BTreeMap;
 
 use thiserror::Error;
 
-use crate::{PlaySound, Sound, SoundEffect, SoundId};
-
-#[cfg(not(target_arch = "wasm32"))]
-use crate::synth::synthesize_sfx;
+use crate::{PlaySound, Sound, SoundId};
 
 pub struct AudioOutput {
     #[cfg(not(target_arch = "wasm32"))]
@@ -117,19 +114,5 @@ impl AudioOutput {
 
     pub(crate) fn prune_finished(&mut self) {
         self.playing.retain(|_, player| player.is_playing());
-    }
-
-    pub(crate) fn play_synth(&self, sfx: SoundEffect) {
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some(stream) = &self.stream {
-            let source = rodio::buffer::SamplesBuffer::new(
-                rodio::ChannelCount::new(1).expect("mono channel count"),
-                rodio::SampleRate::new(44_100).expect("positive sample rate"),
-                synthesize_sfx(sfx),
-            );
-            stream.mixer().add(source);
-        }
-        #[cfg(target_arch = "wasm32")]
-        let _ = sfx;
     }
 }

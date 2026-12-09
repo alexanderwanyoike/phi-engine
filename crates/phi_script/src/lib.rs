@@ -24,9 +24,11 @@ mod quit_control;
 mod scene_change;
 mod script_phase;
 mod script_rotation;
+mod script_sounds;
 mod script_source;
 mod script_ui;
 mod session;
+mod sound_paths;
 #[cfg(test)]
 mod tests;
 mod transform_sync;
@@ -64,6 +66,7 @@ use crate::scene_change::SceneChange;
 use crate::script_phase::ScriptPhase;
 pub use crate::script_source::ScriptSource;
 use crate::session::ScriptSession;
+pub use crate::sound_paths::SoundPaths;
 #[cfg(not(target_arch = "wasm32"))]
 pub use crate::transpile::{bundle_script, is_typescript};
 #[cfg(not(target_arch = "wasm32"))]

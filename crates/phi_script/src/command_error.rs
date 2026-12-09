@@ -4,6 +4,7 @@ use phi_scene::{
 use thiserror::Error;
 
 use crate::script_rotation::RotationError;
+use crate::script_sounds::SoundCommandError;
 use crate::ui_command_error::UiCommandError;
 
 /// An error reported from a script command. The other commands of the step still apply.
@@ -25,6 +26,8 @@ pub enum CommandError {
     UnknownInterpolationBody(i64),
     #[error(transparent)]
     Sprite(#[from] SpriteAssetError),
+    #[error(transparent)]
+    Sound(#[from] SoundCommandError),
     #[error("the scripts cannot change the scene: {0}")]
     Scene(#[from] SceneLibraryError),
     #[error("the scripts cannot set post-process settings: {0}")]

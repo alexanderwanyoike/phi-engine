@@ -1,0 +1,284 @@
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use phi_asset::{AssetPath, AssetPlugin, AssetServer, Handle, MemoryReader};
+use phi_audio::{AudioPlugin, PlaySound, Sound};
+use phi_core::{App, Stage};
+use phi_scene::{ScenePlugin, ScriptAttachment, ScriptComponents};
+use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource, SoundPaths};
+
+const JUMP: &str = "assets/sounds/jump.wav";
+
+fn app_with_sound(entry: PathBuf) -> (App, Handle<Sound>) {
+    let reader = MemoryReader::default();
+    reader
+        .insert(
+            JUMP,
+            include_bytes!("../../../templates/3d/assets/sounds/jump.wav").to_vec(),
+        )
+        .unwrap();
+    let mut app = App::new();
+    app.insert_resource(SoundPaths::new([JUMP.to_owned()]))
+        .insert_resource(AssetServer::new(reader))
+        .add_plugin(AssetPlugin)
+        .add_plugin(AudioPlugin { headless: true })
+        .add_plugin(ScenePlugin)
+        .add_plugin(ScriptPlugin::new(ScriptSource::Watched(entry)));
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    let handle = server.load::<Sound>(JUMP).unwrap();
+    server
+        .wait_ready(&[AssetPath::new(JUMP).unwrap()], Duration::from_secs(2))
+        .unwrap();
+    (app, handle)
+}
+
+fn attach(app: &mut App, component: &str) {
+    let entity = app.world.spawn();
+    app.world.insert_component(
+        entity,
+        ScriptComponents(vec![ScriptAttachment {
+            component: component.to_owned(),
+            props: serde_json::Map::new(),
+        }]),
+    );
+}
+
+#[test]
+fn a_script_plays_the_handle_of_a_sound_file() {
+    let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/sound_player/index.ts");
+    let (mut app, handle) = app_with_sound(entry);
+    attach(&mut app, "SoundPlayer");
+    app.add_system(Stage::Update, |world| {
+        let sounds = world.drain_events::<PlaySound>();
+        world.insert_resource(sounds);
+    });
+    app.tick(1.0 / 60.0);
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .last_error(),
+        None
+    );
+    let sounds = app.world.get_resource::<Vec<PlaySound>>().unwrap();
+    assert_eq!(sounds.len(), 1);
+    assert_eq!(sounds[0].sound, handle);
+    assert_eq!(sounds[0].volume, 1.0);
+    assert!(!sounds[0].looped);
+}
+
+#[test]
+fn scripts_check_volume_and_stop_the_sound_by_its_id() {
+    use phi_audio::{AudioOutput, AudioStats, StopSound};
+
+    let entry =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/sound_controls/index.ts");
+    let (mut app, _) = app_with_sound(entry);
+    attach(&mut app, "SoundControls");
+    app.add_system(Stage::Update, |world| {
+        let plays = world.drain_events::<PlaySound>();
+        let stops = world.drain_events::<StopSound>();
+        for event in &plays {
+            world.send_event(*event);
+        }
+        for event in &stops {
+            world.send_event(*event);
+        }
+        world.insert_resource((plays, stops));
+    });
+    app.tick(1.0 / 60.0);
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .last_error(),
+        None
+    );
+    let (plays, stops) = app
+        .world
+        .get_resource::<(Vec<PlaySound>, Vec<StopSound>)>()
+        .unwrap();
+    assert_eq!(plays.len(), 1);
+    assert_eq!(plays[0].volume, 0.25);
+    assert!(plays[0].looped);
+    assert_eq!(stops.len(), 1);
+    assert_eq!(stops[0].id, plays[0].id);
+    assert!(!app
+        .world
+        .get_resource::<AudioOutput>()
+        .unwrap()
+        .is_playing(plays[0].id));
+    assert_eq!(
+        app.world.get_resource::<AudioStats>().unwrap().total_played,
+        0
+    );
+}
+
+#[test]
+fn a_scene_change_keeps_a_sound_and_a_script_reload_stops_it() {
+    use std::collections::BTreeMap;
+    use std::fs::{self, File};
+    use std::time::SystemTime;
+
+    use phi_audio::{AudioOutput, SoundId};
+    use phi_core::Name;
+    use phi_scene::{SceneDocument, SceneLibrary};
+
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("reload_sound");
+    fs::create_dir_all(&folder).unwrap();
+    let entry = folder.join("index.js");
+    fs::write(
+        &entry,
+        r#"globalThis.__phiProtocolVersion = 28;
+let started = false;
+globalThis.__phiStep = () => {
+  if (started) return '[]';
+  started = true;
+  return JSON.stringify([
+    { op: 'play_sound', id: 1, path: 'assets/sounds/jump.wav', volume: 0.5, loop: true },
+    { op: 'change_scene', path: 'scenes/title.scn' }
+  ]);
+};"#,
+    )
+    .unwrap();
+
+    let (mut app, _) = app_with_sound(entry.clone());
+    let scene: SceneDocument =
+        serde_json::from_str(r#"{"version":4,"entities":[{"name":"Title"}]}"#).unwrap();
+    app.insert_resource(SceneLibrary::new(BTreeMap::from([(
+        "scenes/title.scn".to_owned(),
+        scene,
+    )])));
+    app.add_system(Stage::Update, |world| {
+        for event in world.drain_events::<PlaySound>() {
+            world.insert_resource(event.id);
+            world.send_event(event);
+        }
+    });
+
+    app.step_frames(3, 1.0 / 60.0);
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .last_error(),
+        None
+    );
+    assert!(app.world.entities().iter().any(|&entity| app
+        .world
+        .get_component::<Name>(entity)
+        .is_some_and(|name| name.0 == "Title")));
+    let id = *app
+        .world
+        .get_resource::<SoundId>()
+        .expect("an issued sound ID");
+    assert!(app
+        .world
+        .get_resource::<AudioOutput>()
+        .unwrap()
+        .is_playing(id));
+
+    fs::write(
+        &entry,
+        "globalThis.__phiProtocolVersion = 28; globalThis.__phiStep = () => '[]';",
+    )
+    .unwrap();
+    File::options()
+        .write(true)
+        .open(&entry)
+        .unwrap()
+        .set_modified(SystemTime::now() + Duration::from_secs(10))
+        .unwrap();
+    app.step_frames(3, 1.0 / 60.0);
+    assert!(!app
+        .world
+        .get_resource::<AudioOutput>()
+        .unwrap()
+        .is_playing(id));
+}
+
+#[test]
+fn a_bad_sound_command_does_not_stop_the_other_commands() {
+    use std::fs;
+
+    use phi_core::Name;
+
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("bad_sound_command");
+    fs::create_dir_all(&folder).unwrap();
+    let entry = folder.join("index.js");
+    fs::write(
+        &entry,
+        r#"globalThis.__phiProtocolVersion = 28;
+let started = false;
+globalThis.__phiStep = () => {
+  if (started) return '[]';
+  started = true;
+  return JSON.stringify([
+    { op: 'play_sound', id: 1, path: 'assets/images/hero.png', volume: 1, loop: false },
+    { op: 'play_sound', id: 2, path: 'assets/sounds/missing.wav', volume: 1, loop: false },
+    { op: 'play_sound', id: 3, path: 'assets/sounds/jump.wav', volume: -1, loop: false },
+    { op: 'spawn', local_id: -1, name: 'still running' }
+  ]);
+};"#,
+    )
+    .unwrap();
+    let mut app = App::new();
+    app.insert_resource(SoundPaths::new([JUMP.to_owned()]))
+        .add_plugin(ScriptPlugin::new(ScriptSource::Watched(entry)));
+    app.add_system(Stage::Update, |world| {
+        let sounds = world.drain_events::<PlaySound>();
+        world.insert_resource(sounds);
+    });
+    app.tick(1.0 / 60.0);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert!(runtime
+        .first_error()
+        .unwrap()
+        .contains("assets/images/hero.png"));
+    assert!(runtime.last_error().unwrap().contains("volume"));
+    assert!(app
+        .world
+        .get_resource::<Vec<PlaySound>>()
+        .unwrap()
+        .is_empty());
+    assert!(app.world.entities().iter().any(|&entity| app
+        .world
+        .get_component::<Name>(entity)
+        .is_some_and(|name| name.0 == "still running")));
+}
+
+#[test]
+fn a_changed_sound_inventory_reaches_the_next_script_step() {
+    let entry =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/sound_inventory/index.ts");
+    let (mut app, _) = app_with_sound(entry);
+    app.world
+        .get_resource_mut::<SoundPaths>()
+        .unwrap()
+        .replace([]);
+    attach(&mut app, "SoundInventory");
+    app.add_system(Stage::Update, |world| {
+        let sounds = world.drain_events::<PlaySound>();
+        world.insert_resource(sounds);
+    });
+
+    app.tick(1.0 / 60.0);
+    assert!(app
+        .world
+        .get_resource::<Vec<PlaySound>>()
+        .unwrap()
+        .is_empty());
+    app.world
+        .get_resource_mut::<SoundPaths>()
+        .unwrap()
+        .replace([JUMP.to_owned()]);
+    app.tick(1.0 / 60.0);
+    assert_eq!(app.world.get_resource::<Vec<PlaySound>>().unwrap().len(), 1);
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .last_error(),
+        None
+    );
+}

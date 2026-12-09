@@ -23,6 +23,7 @@ declare module "phi-engine/game" {
     prefabs: never;
     models: never;
     images: never;
-    sounds: never;
+    sounds:
+      | "assets/sounds/shoot.wav";
   }
 }

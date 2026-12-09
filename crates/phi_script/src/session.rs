@@ -18,6 +18,7 @@ use crate::physics_calls::PhysicsCallContext;
 use crate::quit_control::QuitControl;
 use crate::scene_change::SceneChange;
 use crate::script_phase::ScriptPhase;
+use crate::script_sounds::ScriptSounds;
 use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
 use crate::wire_body_pose::{read_body_poses, WireBodyPose3D};
@@ -25,7 +26,7 @@ use crate::wire_interpolated_pose::read_interpolated_poses;
 use crate::wire_physics_event::read_physics_events;
 use crate::wire_prefab::WirePrefabNode;
 use crate::wire_viewport::WireViewport;
-use crate::{ScriptError, ScriptHost};
+use crate::{ScriptError, ScriptHost, SoundPaths};
 
 /// One loaded script bundle and the entity IDs that its scripts know.
 pub struct ScriptSession {
@@ -35,6 +36,8 @@ pub struct ScriptSession {
     script_spawned: Vec<Entity>,
     ui: ScriptUi,
     transforms: TransformSync,
+    sounds: ScriptSounds,
+    sound_paths_revision: Option<u64>,
     next_world_js_id: i64,
     /// The scripts have accepted the world entities with IDs up to this one.
     last_accepted_id: i64,
@@ -53,6 +56,8 @@ impl ScriptSession {
             script_spawned: Vec::new(),
             ui: ScriptUi::default(),
             transforms: TransformSync::default(),
+            sounds: ScriptSounds::default(),
+            sound_paths_revision: None,
             next_world_js_id: 1,
             last_accepted_id: 0,
             last_step_failed: false,
@@ -64,6 +69,7 @@ impl ScriptSession {
 
     /// Removes what the scripts of this session made in the world.
     pub fn stop(self, world: &mut World) {
+        self.sounds.stop_all(world);
         let spawned: HashSet<_> = self.script_spawned.iter().copied().collect();
         for &entity in &self.script_spawned {
             let children = world
@@ -112,6 +118,9 @@ impl ScriptSession {
             .map_err(|error| ScriptError::ScenePlacement(error.into()))?;
         self.js_to_world.clear();
         self.world_to_js.clear();
+        if let Some(revision) = sound_paths_revision {
+            self.sound_paths_revision = Some(revision);
+        }
         self.last_body_poses.clear();
         self.rejected_spawns.clear();
         self.script_spawned.clear();
@@ -135,6 +144,7 @@ impl ScriptSession {
             propagate_transforms(world);
         }
         let time = world.get_resource::<Time>().copied().unwrap_or_default();
+        self.sounds.begin_frame(world, time.frame);
         let input = InputSnapshot::of(world, phase.input_phase());
         let viewport = world
             .get_resource::<UiViewport>()
@@ -145,6 +155,10 @@ impl ScriptSession {
             _ => Vec::new(),
         };
 
+        let sound_paths_revision = world
+            .get_resource::<SoundPaths>()
+            .filter(|inventory| self.sound_paths_revision != Some(inventory.revision()))
+            .map(SoundPaths::revision);
         let mut physics = world.remove_resource::<PhysicsWorld3D>();
         if let Some(physics) = &mut physics {
             physics.prepare_queries(world);
@@ -222,6 +236,10 @@ impl ScriptSession {
                     || Cow::Owned(CollisionLayerNames::default().names().to_vec()),
                     |layers| Cow::Borrowed(layers.names()),
                 ),
+                sound_paths: world
+                    .get_resource::<SoundPaths>()
+                    .filter(|_| sound_paths_revision.is_some())
+                    .map(SoundPaths::paths),
                 new_entities,
                 prefabs,
                 world_transforms: &transforms.world_updates,
@@ -272,6 +290,9 @@ impl ScriptSession {
             self.last_accepted_id = self.next_world_js_id - 1;
             self.prefabs_accepted = true;
         }
+        if let Some(revision) = sound_paths_revision {
+            self.sound_paths_revision = Some(revision);
+        }
         self.last_body_poses.clear();
         self.last_body_poses
             .extend(current_body_poses.into_iter().map(|pose| (pose.id, pose)));
@@ -283,6 +304,7 @@ impl ScriptSession {
             &mut self.script_spawned,
             &mut self.ui,
             &mut self.transforms,
+            &mut self.sounds,
             cmds,
         );
         self.rejected_spawns

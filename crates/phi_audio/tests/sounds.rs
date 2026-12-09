@@ -159,13 +159,13 @@ fn headless_playback_keeps_loop_ids_and_path_stats_until_stop() {
         .is_playing(cancelled));
     assert_eq!(
         app.world.get_resource::<AudioStats>().unwrap().total_played,
-        3
+        2
     );
 }
 
 #[test]
-fn invalid_volume_does_not_count_as_a_play_and_legacy_synth_still_counts() {
-    use phi_audio::{AudioStats, PlaySound, PlaySoundEvent, Sound, SoundEffect, SoundId};
+fn invalid_volume_does_not_count_as_a_play() {
+    use phi_audio::{AudioStats, PlaySound, Sound, SoundId};
 
     let reader = MemoryReader::default();
     let path = "assets/sounds/tone.wav";
@@ -191,11 +191,6 @@ fn invalid_volume_does_not_count_as_a_play_and_legacy_synth_still_counts() {
         app.world.get_resource::<AudioStats>().unwrap().total_played,
         0
     );
-    app.world.send_event(PlaySoundEvent(SoundEffect::Jump));
-    app.tick(0.016);
-    let stats = app.world.get_resource::<AudioStats>().unwrap();
-    assert_eq!(stats.total_played, 1);
-    assert_eq!(stats.last_sound, None);
 }
 
 #[test]
@@ -229,4 +224,77 @@ fn a_wav_format_the_player_cannot_decode_fails_at_load() {
     assert!(
         matches!(server.state(&asset_path), Some(LoadState::Failed(AssetError::Parse { path: failed, .. })) if failed == path)
     );
+}
+
+#[test]
+fn a_sound_that_is_not_ready_plays_after_the_load_unless_stopped() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+
+    use phi_audio::{AudioOutput, AudioStats, PlaySound, Sound, SoundId, StopSound};
+    use tracing::{Event, Level, Subscriber};
+    use tracing_subscriber::layer::{Context, Layer, SubscriberExt};
+
+    struct SoundWarnings(Arc<AtomicUsize>);
+    impl<S: Subscriber> Layer<S> for SoundWarnings {
+        fn on_event(&self, event: &Event<'_>, _context: Context<'_, S>) {
+            let meta = event.metadata();
+            if meta.level() == &Level::WARN && meta.target() == "phi_audio::playback_system" {
+                self.0.fetch_add(1, Ordering::Relaxed);
+            }
+        }
+    }
+
+    let reader = MemoryReader::default();
+    let path = "assets/sounds/tone.wav";
+    reader.insert(path, wav()).unwrap();
+    let mut app = App::new();
+    app.insert_resource(AssetServer::new(reader))
+        .add_plugin(AudioPlugin { headless: true });
+    let sound = app
+        .world
+        .get_resource_mut::<AssetServer>()
+        .unwrap()
+        .load::<Sound>(path)
+        .unwrap();
+    let playing = SoundId::new(1);
+    let cancelled = SoundId::new(2);
+    let cancelled_early = SoundId::new(3);
+    for id in [playing, cancelled, cancelled_early] {
+        app.world.send_event(PlaySound {
+            id,
+            sound,
+            volume: 0.5,
+            looped: true,
+        });
+    }
+    let warnings = Arc::new(AtomicUsize::new(0));
+    let subscriber = tracing_subscriber::registry().with(SoundWarnings(warnings.clone()));
+    tracing::subscriber::with_default(subscriber, || {
+        app.tick(0.016);
+        assert_eq!(
+            app.world.get_resource::<AudioStats>().unwrap().total_played,
+            0
+        );
+        app.world.send_event(StopSound {
+            id: cancelled_early,
+        });
+        app.tick(0.016);
+    });
+    assert_eq!(warnings.load(Ordering::Relaxed), 1);
+    app.world
+        .get_resource_mut::<AssetServer>()
+        .unwrap()
+        .wait_ready(&[AssetPath::new(path).unwrap()], Duration::from_secs(2))
+        .unwrap();
+    app.world.send_event(StopSound { id: cancelled });
+    app.tick(0.016);
+
+    let stats = app.world.get_resource::<AudioStats>().unwrap();
+    assert_eq!(stats.total_played, 1);
+    assert_eq!(stats.last_sound.as_deref(), Some(path));
+    let output = app.world.get_resource::<AudioOutput>().unwrap();
+    assert!(output.is_playing(playing));
+    assert!(!output.is_playing(cancelled));
+    assert!(!output.is_playing(cancelled_early));
 }

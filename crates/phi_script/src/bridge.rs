@@ -1,7 +1,6 @@
 use std::borrow::Cow;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
-use phi_audio::{PlaySoundEvent, SoundEffect};
 use phi_core::{
     Color, Entity, Name, PauseReason, Quat, Tag, Time, Transform2D, Transform3D, Vec2, Vec3, World,
 };
@@ -21,6 +20,7 @@ use crate::quit_control::QuitControl;
 use crate::scene_change::SceneChange;
 use crate::script_phase::ScriptPhase;
 use crate::script_rotation::{script_rotation, RotationError};
+use crate::script_sounds::ScriptSounds;
 use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
 use crate::ui_command_error::UiCommandError;
@@ -155,6 +155,9 @@ pub struct StepPayload<'a> {
     /// The host can close the game, so `Game.quit()` works.
     pub can_quit: bool,
     pub collision_layers: Cow<'a, [String]>,
+    /// The current project sound paths until the scripts accept the change.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sound_paths: Option<&'a BTreeSet<String>>,
     /// The current data of the entities that the scripts have not accepted, in tree order.
     pub new_entities: Vec<WireEntity<'a>>,
     pub(crate) prefabs: Option<WirePrefabs<'a>>,
@@ -270,7 +273,14 @@ pub enum RuntimeCommand {
         patch: EnvironmentPatch,
     },
     PlaySound {
-        sound: String,
+        id: u64,
+        path: String,
+        volume: f32,
+        #[serde(rename = "loop")]
+        looped: bool,
+    },
+    StopSound {
+        id: u64,
     },
     SetPaused {
         paused: bool,
@@ -417,6 +427,7 @@ pub fn apply_runtime_commands(
     script_spawned: &mut Vec<Entity>,
     ui: &mut ScriptUi,
     transforms: &mut TransformSync,
+    sounds: &mut ScriptSounds,
     cmds: Vec<RuntimeCommand>,
 ) -> Vec<CommandError> {
     let mut errors = Vec::new();
@@ -695,11 +706,17 @@ pub fn apply_runtime_commands(
                         .map(CommandError::from),
                 );
             }
-            RuntimeCommand::PlaySound { sound } => {
-                if let Some(sfx) = SoundEffect::from_name(&sound) {
-                    world.send_event(PlaySoundEvent(sfx));
+            RuntimeCommand::PlaySound {
+                id,
+                path,
+                volume,
+                looped,
+            } => {
+                if let Err(error) = sounds.play(world, id, &path, volume, looped) {
+                    errors.push(error.into());
                 }
             }
+            RuntimeCommand::StopSound { id } => sounds.stop(world, id),
             RuntimeCommand::SetPaused { paused } => {
                 let time = world.resource_or_default::<Time>();
                 if paused {
@@ -970,6 +987,7 @@ mod tests {
             &mut Vec::new(),
             &mut ScriptUi::default(),
             &mut TransformSync::default(),
+            &mut ScriptSounds::default(),
             vec![RuntimeCommand::Despawn { id: 1 }],
         );
 

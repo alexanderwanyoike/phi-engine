@@ -24,6 +24,12 @@ declare module "phi-engine/game" {
     prefabs: never;
     models: never;
     images: never;
-    sounds: never;
+    sounds:
+      | "assets/sounds/dash.wav"
+      | "assets/sounds/explosion.wav"
+      | "assets/sounds/hit.wav"
+      | "assets/sounds/level_up.wav"
+      | "assets/sounds/pickup.wav"
+      | "assets/sounds/shoot.wav";
   }
 }

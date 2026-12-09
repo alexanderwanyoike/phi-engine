@@ -30,7 +30,7 @@ export class PlayerController extends Component {
       this.jumpUsed = true;
       this.vy = Math.max(0, this.jumpForce - gravity * dt);
       this.transform3d.y = floorHeight + this.vy * dt;
-      Audio.play('jump');
+      Audio.play('assets/sounds/jump.wav');
     } else {
       this.transform3d.y = floorHeight;
       this.vy = 0;

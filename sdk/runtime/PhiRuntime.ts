@@ -49,7 +49,7 @@ import {
   queueEntityWorldPosition,
   setEntityParent,
 } from './internal';
-import type { SoundName } from '../audio/SoundName';
+import type { SoundPath } from '../assets/SoundPath';
 import type { InputSnapshotWire } from './InputSnapshotWire';
 import type { CursorMode } from '../input/CursorMode';
 import { runtimeAudio } from './RuntimeAudio';
@@ -153,6 +153,7 @@ interface StepInputWire {
   ui_events: UiEventWire[];
   can_quit: boolean;
   collision_layers: readonly string[];
+  sound_paths?: string[];
   /** The current data of the entities that the scripts have not accepted, in tree order. */
   new_entities: WireEntity[];
   prefabs: Record<string, WirePrefabNode[]> | null;
@@ -318,6 +319,8 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   private readonly pendingInterpolationResets = new Set<number>();
 
   private nextLocalId = -1;
+
+  private nextSoundId = 1;
 
   /** The components whose onStart() has run. It is weak, so removed components do not stay. */
   private readonly startedComponents = new WeakSet<Component>();
@@ -640,8 +643,15 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   // --- EngineOutputBus ---
 
-  playSound(sound: SoundName): void {
-    this.pendingCommands.push({ op: 'play_sound', sound });
+  playSound(path: SoundPath, volume: number, looped: boolean): number {
+    const id = this.nextSoundId;
+    this.nextSoundId += 1;
+    this.pendingCommands.push({ op: 'play_sound', id, path, volume, loop: looped });
+    return id;
+  }
+
+  stopSound(id: number): void {
+    this.pendingCommands.push({ op: 'stop_sound', id });
   }
 
   setCamera2D(x: number, y: number, halfHeight?: number): void {
@@ -1131,6 +1141,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   private runPhase(payloadJson: string): string {
     const payload = JSON.parse(payloadJson) as StepInputWire;
 
+    if (payload.sound_paths) runtimeAudio.syncPaths(payload.sound_paths);
     this.pendingImpulses = [];
     this.pendingInterpolationResets.clear();
     this.interpolation.sync(payload.interpolated_poses, payload.interpolation_enabled);
