@@ -63,7 +63,21 @@ export class Mesh3D {
 
   public alphaMode: AlphaMode;
 
-  public alphaCutoff: number;
+  private cutoff = 0.5;
+
+  /** A finite number at or above 0. The default is 0.5. */
+  get alphaCutoff(): number {
+    return this.cutoff;
+  }
+
+  set alphaCutoff(value: number) {
+    if (!Number.isFinite(value) || value < 0) {
+      throw new RangeError(
+        `Mesh3D.alphaCutoff needs a finite number at or above 0, such as 0.5. It got ${value}.`,
+      );
+    }
+    this.cutoff = value;
+  }
 
   public doubleSided: boolean;
 

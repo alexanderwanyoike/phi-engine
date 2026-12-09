@@ -273,7 +273,7 @@ The metallic and roughness values of glTF materials are linear, as are their bas
 
 Full and Standard draw opaque and mask meshes first. Mask fragments below the cutoff do not write colour or depth. Blend meshes draw back to front without writing depth. The shadow and AO passes exclude blend meshes. Basic draws blend meshes as opaque. Each level culls back faces unless the material is double-sided. A mirrored transform reverses the front face. Double-sided back faces use their reversed normals.
 
-Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes. Version 14 adds the `mesh` path as an alternative to `shape`. Version 15 adds the alpha mode, cutoff and double-sided material settings. They default to opaque, 0.5 and false. `scene.export` writes version 15. A scene with a version later than 15 gives an error.
+Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes. Version 14 adds the `mesh` path as an alternative to `shape`. Version 15 adds the alpha mode, cutoff and double-sided material settings. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. `scene.export` writes version 15. A scene with a version later than 15 gives an error.
 
 ## Interface Pass
 
