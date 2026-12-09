@@ -413,3 +413,30 @@ fn matrix_node_scales_do_not_overflow_or_underflow() {
         assert!(transform.rotation.is_normalized());
     }
 }
+
+#[test]
+fn flat_normals_remain_unit_length_at_finite_extreme_scales() {
+    use serde_json::json;
+
+    for scale in [1e10_f32, 1e-12_f32] {
+        let (mut root, mut bin) = gltf_fixture::indexed_mesh(3, &[0, 1, 2]);
+        root["meshes"][0]["primitives"][0]["attributes"]
+            .as_object_mut()
+            .unwrap()
+            .remove("NORMAL");
+        root["accessors"][0]["max"] = json!([scale, scale, 0.0]);
+        for coordinate in bin[..36].chunks_exact_mut(4) {
+            let value = f32::from_le_bytes(coordinate.try_into().unwrap()) * scale;
+            coordinate.copy_from_slice(&value.to_le_bytes());
+        }
+        let mut server = load_fixture(root, bin);
+        let handle = server.load::<Mesh>(MESH).unwrap();
+        server.poll();
+        let meshes = server.assets::<Mesh>();
+        assert_eq!(
+            meshes.get(handle).unwrap().normals,
+            [[0.0, 0.0, 1.0]; 3],
+            "{scale}"
+        );
+    }
+}
