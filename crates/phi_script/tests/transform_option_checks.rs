@@ -58,3 +58,13 @@ fn invalid_vector_scale_leaves_the_transform_unchanged() {
 fn prefab_options_are_read_once() {
     check_options("prefab", 2);
 }
+
+#[test]
+fn a_prepared_child_uses_the_quaternion_it_validated() {
+    check_options("quaternion", 3);
+}
+
+#[test]
+fn malformed_transform_options_name_the_call_value_and_example() {
+    check_options("diagnostics", 1);
+}
