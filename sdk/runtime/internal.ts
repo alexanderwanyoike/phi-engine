@@ -12,3 +12,5 @@ export const answer = Symbol('answer');
 
 export const setEntityWorldTransforms = Symbol('setEntityWorldTransforms');
 export const queueEntityWorldPosition = Symbol('queueEntityWorldPosition');
+
+export const engineData = Symbol('engineData');

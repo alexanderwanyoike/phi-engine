@@ -3,12 +3,10 @@ import type { EntityWorld } from '../runtime/EntityWorld';
 import { interfaceBridge } from '../runtime/interfaceBridge';
 import * as internal from '../runtime/internal';
 import type { ComponentProps } from './ComponentProps';
+import type { EngineData } from './EngineData';
+import type { EngineDataClass } from './EngineDataClass';
 import type { Entity } from './Entity';
-import type { Mesh3D } from './Mesh3D';
-import type { PointLight } from './PointLight';
-import type { SpotLight } from './SpotLight';
 import type { SceneAccessor } from './SceneAccessor';
-import type { Sprite2D } from './Sprite2D';
 import type { Transform2D } from './Transform2D';
 import type { Transform3D } from './Transform3D';
 
@@ -79,20 +77,9 @@ export abstract class Component {
     return this.entity.transform3d;
   }
 
-  get sprite2d(): Sprite2D | null {
-    return this.entity.sprite2d;
-  }
-
-  get mesh3d(): Mesh3D | null {
-    return this.entity.mesh3d;
-  }
-
-  get pointLight(): PointLight | null {
-    return this.entity.pointLight;
-  }
-
-  get spotLight(): SpotLight | null {
-    return this.entity.spotLight;
+  /** Gives the engine data of this type on the entity, or null. */
+  get<T extends EngineData>(type: EngineDataClass<T>): T | null {
+    return this.entity.get(type);
   }
 
   /** @hidden */

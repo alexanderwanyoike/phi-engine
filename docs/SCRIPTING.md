@@ -601,7 +601,7 @@ If a script changes any value of the entity, the scripts send all its data. This
 
 ### Add a Field That Scripts Can Change
 
-1. Add the field to the `Entity` interface in `sdk/scene/Entity.ts` and to `sdk/runtime/RuntimeEntity.ts`. Add it to the data types, `addWorldEntity()` and `serializeEntity()` in `sdk/runtime/PhiRuntime.ts`, and to `bridge.rs`. If a blueprint can set the field, make sure that `spawn()` copies it.
+1. Add the field to its engine component. Give a new engine data class a private type-only member. Include the class in `EngineData`, the scene module exports and `RuntimeEntity.get()`. Add its data to the runtime and Rust wire types. If a blueprint can set the field, make sure that `spawn()` copies it.
 2. Add the field to `sdk/runtime/EntityValues.ts`.
 3. Add it to `EntityChanger.ts` and to `fields()` in `entity_sync.rs`. Use the same order in both files. The test changes each field separately. It checks only the data from the scripts to Rust, so also test the data from Rust to the scripts.
 
@@ -612,7 +612,7 @@ A script can add a spot light to a scene. A spot light points along its local ne
 
 ```ts
 import { Color } from "phi-engine/math";
-import { Component } from "phi-engine/scene";
+import { Component, SpotLight } from "phi-engine/scene";
 
 export class Lamp extends Component {
   override onStart(): void {
@@ -626,14 +626,17 @@ export class Lamp extends Component {
         outerAngle: 0.5,
       },
     });
-    if (entity.spotLight) {
-      entity.spotLight.range = 8;
+    const light = entity.get(SpotLight);
+    if (light) {
+      light.range = 8;
     }
   }
 }
 ```
 
-A component can also read and change `this.spotLight`. The `shadows` field defaults to false; shadows arrive in a later card.
+A component can also read and change `this.get(SpotLight)`. The `shadows` field defaults to false; shadows arrive in a later card.
+
+Use `get(Type)` on an entity or component to read its `Sprite2D`, `Mesh3D`, `PointLight` or `SpotLight`. The result has the specified type, or is `null` when the data is absent. Read and change transforms directly with `transform2d` and `transform3d`. Use `getComponent()` for script components.
 
 ## Scene Post-Process Settings
 

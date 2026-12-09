@@ -3,6 +3,8 @@ import { Color } from '../math/Color';
 export type MeshShape3D = 'cube' | 'sphere' | 'plane' | 'cylinder' | 'pyramid';
 
 export class Mesh3D {
+  declare private readonly engineDataBrand: void;
+
   public shape: MeshShape3D;
 
   public albedo: Color;

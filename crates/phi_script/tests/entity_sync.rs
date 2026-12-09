@@ -4,7 +4,7 @@ use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use phi_core::{App, Color, Entity, Tag, Transform2D, Transform3D, Vec2};
+use phi_core::{App, Color, Entity, Name, Tag, Transform2D, Transform3D, Vec2};
 use phi_input::InputPlugin;
 use phi_scene::{
     set_parent, KeepTransform, Material3D, Mesh3D, MeshShape3D, NotShadowCaster, NotShadowReceiver,
@@ -156,6 +156,32 @@ fn scripts_find_added_and_removed_entities() {
     app.world.despawn(first);
     run(&mut app);
     assert_eq!(position(&app, counter).x, 1.0);
+}
+
+#[test]
+fn both_typed_getters_give_live_engine_data_or_null() {
+    let (mut app, _) = start_with("engine_data", "EngineDataProbe");
+    run(&mut app);
+    let (entity, _) = app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .find(|(_, name)| name.0 == "engine data")
+        .unwrap();
+
+    assert!(!app.world.get_component::<Sprite2D>(entity).unwrap().visible);
+    assert!(!app.world.get_component::<Mesh3D>(entity).unwrap().visible);
+    assert_eq!(
+        app.world
+            .get_component::<PointLight>(entity)
+            .unwrap()
+            .intensity,
+        2.0
+    );
+    assert_eq!(
+        app.world.get_component::<SpotLight>(entity).unwrap().range,
+        6.0
+    );
 }
 
 #[test]

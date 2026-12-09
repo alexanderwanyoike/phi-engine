@@ -5,6 +5,8 @@ import type { WorldTransform3D } from '../scene/WorldTransform3D';
 import { worldFromLocal2d, worldFromLocal3d } from './WireTransforms';
 import type { Component, ComponentClass, ComponentConstructor } from '../scene/Component';
 import type { ComponentProps } from '../scene/ComponentProps';
+import type { EngineData } from '../scene/EngineData';
+import type { EngineDataClass } from '../scene/EngineDataClass';
 import type { Entity } from '../scene/Entity';
 import type { Mesh3D } from '../scene/Mesh3D';
 import type { PointLight } from '../scene/PointLight';
@@ -31,17 +33,21 @@ export class RuntimeEntity implements Entity {
 
   public hasTransform2d: boolean;
 
-  public sprite2d: Sprite2D | null;
-
   public transform3d: Transform3D;
 
   public hasTransform3d: boolean;
 
-  public mesh3d: Mesh3D | null;
-
-  public pointLight: PointLight | null;
-
-  public spotLight: SpotLight | null;
+  public readonly [internal.engineData]: {
+    sprite2d: Sprite2D | null;
+    mesh3d: Mesh3D | null;
+    pointLight: PointLight | null;
+    spotLight: SpotLight | null;
+  } = {
+    sprite2d: null,
+    mesh3d: null,
+    pointLight: null,
+    spotLight: null,
+  };
 
   public readonly components: Component[] = [];
 
@@ -67,12 +73,8 @@ export class RuntimeEntity implements Entity {
     this.tag = tag;
     this.transform2d = new Transform2D();
     this.hasTransform2d = false;
-    this.sprite2d = null;
     this.transform3d = new Transform3D();
     this.hasTransform3d = false;
-    this.mesh3d = null;
-    this.pointLight = null;
-    this.spotLight = null;
     this.world = world;
   }
 
@@ -166,6 +168,15 @@ export class RuntimeEntity implements Entity {
       this.parentEntity.childEntities.add(this);
       this.parentEntity.childList = undefined;
     }
+  }
+
+  get<T extends EngineData>(type: EngineDataClass<T>): T | null {
+    const { sprite2d, mesh3d, pointLight, spotLight } = this[internal.engineData];
+    if (sprite2d instanceof type) return sprite2d;
+    if (mesh3d instanceof type) return mesh3d;
+    if (pointLight instanceof type) return pointLight;
+    if (spotLight instanceof type) return spotLight;
+    return null;
   }
 
   addComponent<T extends Component>(

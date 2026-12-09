@@ -1,5 +1,5 @@
 import { Vector2 } from 'phi-engine/math';
-import { Component, type Entity } from 'phi-engine/scene';
+import { Component, Mesh3D, type Entity } from 'phi-engine/scene';
 import { BoxObstacle } from './BoxObstacle';
 import type { Obstacle } from './Obstacle';
 import { RoundObstacle } from './RoundObstacle';
@@ -20,8 +20,9 @@ export class Courtyard extends Component {
     );
   }
 
-  private static toObstacle({ mesh3d, transform3d }: Entity): Obstacle {
-    return mesh3d?.shape === 'cylinder'
+  private static toObstacle(entity: Entity): Obstacle {
+    const { transform3d } = entity;
+    return entity.get(Mesh3D)?.shape === 'cylinder'
       ? new RoundObstacle(transform3d)
       : new BoxObstacle(transform3d);
   }
