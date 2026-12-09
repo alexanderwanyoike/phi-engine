@@ -9,3 +9,6 @@ export const removeUi = Symbol('removeUi');
 export const setEntityParent = Symbol('setEntityParent');
 
 export const answer = Symbol('answer');
+
+export const setEntityWorldTransforms = Symbol('setEntityWorldTransforms');
+export const queueEntityWorldPosition = Symbol('queueEntityWorldPosition');

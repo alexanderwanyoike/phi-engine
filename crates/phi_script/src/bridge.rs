@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use phi_audio::{PlaySoundEvent, SoundEffect};
 use phi_core::{
@@ -8,7 +8,7 @@ use phi_input::InputSnapshot;
 use phi_scene::{
     ancestors, apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D, Material3D, Mesh3D,
     MeshShape3D, PointLight, PostProcessPatch, SceneCommand, SceneLibrary, ScriptComponents,
-    Shape2D, SpotLight, Sprite2D, Tonemap,
+    Shape2D, SpotLight, Sprite2D, Tonemap, WorldPosition,
 };
 use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
 use serde::{Deserialize, Serialize};
@@ -20,19 +20,11 @@ use crate::scene_change::SceneChange;
 use crate::script_phase::ScriptPhase;
 use crate::script_rotation::{script_rotation, RotationError};
 use crate::script_ui::ScriptUi;
+use crate::transform_sync::TransformSync;
 use crate::ui_command_error::UiCommandError;
+use crate::wire_transforms::{TransformUpdate, WireTransform2D, WireTransform3D};
 use crate::wire_ui_create::WireUiCreate;
 use crate::wire_viewport::WireViewport;
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct WireTransform2D {
-    pub x: f32,
-    pub y: f32,
-    pub rotation: f32,
-    pub scale_x: f32,
-    pub scale_y: f32,
-    pub z: f32,
-}
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct WireSprite2D {
@@ -40,18 +32,6 @@ pub struct WireSprite2D {
     pub emissive: f32,
     pub shape: Shape2D,
     pub visible: bool,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct WireTransform3D {
-    pub x: f32,
-    pub y: f32,
-    pub z: f32,
-    /// `[x, y, z, w]` of a quaternion.
-    pub rotation: [f32; 4],
-    pub scale_x: f32,
-    pub scale_y: f32,
-    pub scale_z: f32,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -124,6 +104,10 @@ pub struct WireScriptAttachment<'a> {
 pub struct WireEntity<'a> {
     pub id: i64,
     pub parent: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) world_transform2d: Option<WireTransform2D>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) world_transform3d: Option<WireTransform3D>,
     pub name: Option<&'a str>,
     pub tag: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -160,6 +144,8 @@ pub struct StepPayload<'a> {
     pub can_quit: bool,
     /// The current data of the entities that the scripts have not accepted, in tree order.
     pub new_entities: Vec<WireEntity<'a>>,
+    pub(crate) world_transforms: &'a [TransformUpdate],
+    pub(crate) local_transforms: &'a [TransformUpdate],
     /// All the entities in the world, so that the scripts can find the removed ones.
     pub live_ids: Vec<i64>,
     /// The last step failed, so the world may not have its changes.
@@ -205,6 +191,11 @@ pub enum RuntimeCommand {
     },
     Despawn {
         id: i64,
+    },
+    SetWorldPosition {
+        id: i64,
+        position2d: Option<Vec2>,
+        position3d: Option<Vec3>,
     },
     #[serde(rename = "set_camera_2d")]
     SetCamera2d {
@@ -293,14 +284,7 @@ pub fn serialize_world_entities<'a>(
 
         let transform2d = world
             .get_component::<Transform2D>(entity)
-            .map(|t| WireTransform2D {
-                x: t.position.x,
-                y: t.position.y,
-                rotation: t.rotation,
-                scale_x: t.scale.x,
-                scale_y: t.scale.y,
-                z: t.z,
-            });
+            .map(WireTransform2D::from);
         let sprite2d = world
             .get_component::<Sprite2D>(entity)
             .map(|s| WireSprite2D {
@@ -311,15 +295,7 @@ pub fn serialize_world_entities<'a>(
             });
         let transform3d = world
             .get_component::<Transform3D>(entity)
-            .map(|t| WireTransform3D {
-                x: t.position.x,
-                y: t.position.y,
-                z: t.position.z,
-                rotation: t.rotation.to_array(),
-                scale_x: t.scale.x,
-                scale_y: t.scale.y,
-                scale_z: t.scale.z,
-            });
+            .map(WireTransform3D::from);
         let mesh3d = world.get_component::<Mesh3D>(entity).map(|m| WireMesh3D {
             shape: m.shape,
             albedo: m.material.albedo.to_array(),
@@ -348,11 +324,14 @@ pub fn serialize_world_entities<'a>(
             })
             .unwrap_or_default();
 
+        let parent = ancestors(world, entity)
+            .next()
+            .and_then(|parent| world_to_js.get(&parent).copied());
         out.push(WireEntity {
             id: js_id,
-            parent: ancestors(world, entity)
-                .next()
-                .and_then(|parent| world_to_js.get(&parent).copied()),
+            parent,
+            world_transform2d: None,
+            world_transform3d: None,
             name: world.get_component::<Name>(entity).map(|n| n.0.as_str()),
             tag: world.get_component::<Tag>(entity).map(|t| t.0.as_str()),
             transform2d,
@@ -385,9 +364,11 @@ pub fn apply_runtime_commands(
     world_to_js: &mut HashMap<Entity, i64>,
     script_spawned: &mut Vec<Entity>,
     ui: &mut ScriptUi,
+    transforms: &mut TransformSync,
     cmds: Vec<RuntimeCommand>,
 ) -> Vec<CommandError> {
     let mut errors = Vec::new();
+    let mut despawned_ids = HashSet::new();
     for cmd in cmds {
         match cmd {
             RuntimeCommand::Spawn {
@@ -450,9 +431,39 @@ pub fn apply_runtime_commands(
                     for removed in descendants(world, entity).into_iter().chain([entity]) {
                         if let Some(removed_id) = world_to_js.remove(&removed) {
                             js_to_world.remove(&removed_id);
+                            despawned_ids.insert(removed_id);
                         }
                     }
                     despawn_tree(world, entity);
+                }
+            }
+            RuntimeCommand::SetWorldPosition {
+                id,
+                position2d,
+                position3d,
+            } => {
+                let position = match (position2d, position3d) {
+                    (Some(value), None) => WorldPosition::TwoD(value),
+                    (None, Some(value)) => WorldPosition::ThreeD(value),
+                    _ => {
+                        errors.push(CommandError::WorldPositionDimensions);
+                        continue;
+                    }
+                };
+                if despawned_ids.contains(&id) {
+                    continue;
+                }
+                let Some(&entity) = js_to_world.get(&id) else {
+                    errors.push(CommandError::UnknownTransformEntity(id));
+                    continue;
+                };
+                let command = SceneCommand::SetWorldPosition {
+                    id: entity.to_u64(),
+                    position,
+                };
+                match apply_scene_command(world, command) {
+                    Ok(_) => transforms.moved(world, entity, id, position),
+                    Err(error) => errors.push(error.into()),
                 }
             }
             RuntimeCommand::SetCamera2d { x, y, half_height } => {
@@ -653,6 +664,7 @@ mod tests {
             &mut HashMap::from([(entity, 1)]),
             &mut Vec::new(),
             &mut ScriptUi::default(),
+            &mut TransformSync::default(),
             vec![command],
         );
 
@@ -678,6 +690,7 @@ mod tests {
             &mut world_to_js,
             &mut Vec::new(),
             &mut ScriptUi::default(),
+            &mut TransformSync::default(),
             vec![RuntimeCommand::Despawn { id: 1 }],
         );
 

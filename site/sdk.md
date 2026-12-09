@@ -63,6 +63,8 @@ Use `this.entity` to get the entity, and `this.entity.destroy()` to remove it. U
 
 Use `entity.parent` and `entity.children` to read direct links. Use `entity.findChild('gun-pivot')` to find the first descendant with that name.
 
+Read a child's position, rotation and scale with `worldTransform2d` or `worldTransform3d`. These read-only values come from the start of the phase. A root shows its current local values. Use `setWorldPosition2d(position)` or `setWorldPosition3d(position)` to move an entity after the phase.
+
 ## Interface elements
 
 Make a HUD or a menu from the elements in `phi-engine/ui`. Add a layer with `this.ui.add()`. Phi sends a property to the engine only when its value changes. Lengths are in UI units. A UI unit is one pixel on a 1920 by 1080 screen.

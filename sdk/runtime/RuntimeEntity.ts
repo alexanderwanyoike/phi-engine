@@ -1,3 +1,8 @@
+import type { Vector2 } from '../math/Vector2';
+import type { Vector3 } from '../math/Vector3';
+import type { WorldTransform2D } from '../scene/WorldTransform2D';
+import type { WorldTransform3D } from '../scene/WorldTransform3D';
+import { worldFromLocal2d, worldFromLocal3d } from './WireTransforms';
 import type { Component, ComponentClass, ComponentConstructor } from '../scene/Component';
 import type { ComponentProps } from '../scene/ComponentProps';
 import type { Entity } from '../scene/Entity';
@@ -9,6 +14,10 @@ import { Transform2D } from '../scene/Transform2D';
 import { Transform3D } from '../scene/Transform3D';
 import type { EntityWorld } from './EntityWorld';
 import * as internal from './internal';
+
+function isEngineCoordinate(value: number): boolean {
+  return Number.isFinite(value) && Number.isFinite(Math.fround(value));
+}
 
 /** An entity with the engine members that the runtime uses and game code does not see. */
 export class RuntimeEntity implements Entity {
@@ -44,6 +53,12 @@ export class RuntimeEntity implements Entity {
 
   private childList: readonly Entity[] | undefined;
 
+  private usesWorldSnapshot = false;
+
+  private phaseWorld2d: WorldTransform2D | undefined;
+
+  private phaseWorld3d: WorldTransform3D | undefined;
+
   private readonly world: EntityWorld;
 
   constructor(id: number, name: string, tag: string, world: EntityWorld) {
@@ -72,6 +87,57 @@ export class RuntimeEntity implements Entity {
   get children(): readonly Entity[] {
     this.childList ??= Object.freeze([...this.childEntities]);
     return this.childList;
+  }
+
+  /** The 2D world transform at the start of the phase. A root shows its current local transform. */
+  get worldTransform2d(): WorldTransform2D {
+    if (this.usesWorldSnapshot && this.phaseWorld2d) return this.phaseWorld2d;
+    if (!this.usesWorldSnapshot && this.hasTransform2d) return worldFromLocal2d(this.transform2d);
+    throw new Error(`Entity "${this.name}" has no 2D world transform.`);
+  }
+
+  /** The 3D world transform at the start of the phase. A root shows its current local transform. */
+  get worldTransform3d(): WorldTransform3D {
+    if (this.usesWorldSnapshot && this.phaseWorld3d) return this.phaseWorld3d;
+    if (!this.usesWorldSnapshot && this.hasTransform3d) return worldFromLocal3d(this.transform3d);
+    throw new Error(`Entity "${this.name}" has no 3D world transform.`);
+  }
+
+  /** Moves the entity after the phase. The local transform changes in the next phase. */
+  setWorldPosition2d(position: Vector2): void {
+    if (!this.hasTransform2d) throw new Error(`Entity "${this.name}" has no 2D transform.`);
+    const x = position?.x;
+    const y = position?.y;
+    if (!isEngineCoordinate(x) || !isEngineCoordinate(y)) {
+      throw new RangeError(
+        `setWorldPosition2d needs finite engine coordinates, such as new Vector2(1, 2). It got (${x}, ${y}).`,
+      );
+    }
+    this.world[internal.queueEntityWorldPosition](this.id, [x, y]);
+  }
+
+  /** Moves the entity after the phase. The local transform changes in the next phase. */
+  setWorldPosition3d(position: Vector3): void {
+    if (!this.hasTransform3d) throw new Error(`Entity "${this.name}" has no 3D transform.`);
+    const x = position?.x;
+    const y = position?.y;
+    const z = position?.z;
+    if (![x, y, z].every(isEngineCoordinate)) {
+      throw new RangeError(
+        `setWorldPosition3d needs finite engine coordinates, such as new Vector3(1, 2, 3). It got (${x}, ${y}, ${z}).`,
+      );
+    }
+    this.world[internal.queueEntityWorldPosition](this.id, [x, y, z]);
+  }
+
+  [internal.setEntityWorldTransforms](
+    usesSnapshot: boolean,
+    twoD: WorldTransform2D | undefined,
+    threeD: WorldTransform3D | undefined,
+  ): void {
+    this.usesWorldSnapshot = usesSnapshot;
+    this.phaseWorld2d = twoD;
+    this.phaseWorld3d = threeD;
   }
 
   /** Finds the first descendant with this name, in depth-first order as in Godot's find_child. */

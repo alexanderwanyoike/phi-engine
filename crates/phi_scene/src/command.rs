@@ -10,8 +10,8 @@ use crate::components::{
     Sprite2D,
 };
 use crate::{
-    despawn_tree, spot_light_command, Environment, EnvironmentPatch, SetSpotLightArgs,
-    SpawnSpotLightArgs, Tonemap,
+    despawn_tree, set_world_position_2d, set_world_position_3d, spot_light_command, Environment,
+    EnvironmentPatch, SetSpotLightArgs, SpawnSpotLightArgs, Tonemap, WorldPosition,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -177,6 +177,10 @@ pub enum SceneCommand {
     UpdateEntity(UpdateEntityArgs),
     DespawnEntity {
         id: u64,
+    },
+    SetWorldPosition {
+        id: u64,
+        position: WorldPosition,
     },
     SetPostProcess(PostProcessPatch),
     SetEnvironment(EnvironmentPatch),
@@ -415,6 +419,14 @@ pub fn apply_scene_command(
                 return Err(SceneError::EntityNotFound(id));
             }
             Ok(SceneCommandResult::Despawned { id })
+        }
+        SceneCommand::SetWorldPosition { id, position } => {
+            let entity = Entity::from_u64(id);
+            match position {
+                WorldPosition::TwoD(position) => set_world_position_2d(world, entity, position)?,
+                WorldPosition::ThreeD(position) => set_world_position_3d(world, entity, position)?,
+            }
+            Ok(SceneCommandResult::Updated { id })
         }
         SceneCommand::SetPostProcess(patch) => {
             let mut pp = world

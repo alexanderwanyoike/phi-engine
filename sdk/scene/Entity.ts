@@ -1,3 +1,7 @@
+import type { Vector2 } from '../math/Vector2';
+import type { Vector3 } from '../math/Vector3';
+import type { WorldTransform2D } from './WorldTransform2D';
+import type { WorldTransform3D } from './WorldTransform3D';
 import type { Component, ComponentClass, ComponentConstructor } from './Component';
 import type { ComponentProps } from './ComponentProps';
 import type { Mesh3D } from './Mesh3D';
@@ -22,6 +26,10 @@ export interface Entity {
   pointLight: PointLight | null;
   spotLight: SpotLight | null;
   readonly isAlive: boolean;
+  readonly worldTransform2d: WorldTransform2D;
+  readonly worldTransform3d: WorldTransform3D;
+  setWorldPosition2d(position: Vector2): void;
+  setWorldPosition3d(position: Vector3): void;
   readonly parent: Entity | null;
   readonly children: readonly Entity[];
   findChild(name: string): Entity | null;

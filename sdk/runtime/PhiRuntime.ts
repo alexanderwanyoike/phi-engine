@@ -11,7 +11,6 @@ import { EntityValues } from './EntityValues';
 import type { EntityWorld } from './EntityWorld';
 import { RuntimeEntity } from './RuntimeEntity';
 import { Color } from '../math/Color';
-import { Quaternion } from '../math/Quaternion';
 import type { EngineOutputBus } from './EngineOutputBus';
 import type { SoundName } from '../audio/SoundName';
 import type { InputSnapshotWire } from '../input/InputService';
@@ -28,36 +27,22 @@ import { interfaceBridge } from './interfaceBridge';
 import { Settings } from '../ui/Settings';
 import type { ViewportWire } from './ViewportWire';
 import type { UiEventWire } from './UiEventWire';
-import { setEntityParent } from './internal';
+import { queueEntityWorldPosition, setEntityParent } from './internal';
+import { setLocalTransforms, setWorldTransforms } from './WireTransforms';
+import type { WireTransforms, WireTransformUpdate } from './WireTransforms';
 
-interface WireEntity {
+interface WireEntity extends WireTransforms {
   id: number;
   parent: number | null;
+  world_transform2d?: WireTransforms['transform2d'];
+  world_transform3d?: WireTransforms['transform3d'];
   name: string | null;
   tag: string | null;
-  transform2d?: {
-    x: number;
-    y: number;
-    rotation: number;
-    scale_x: number;
-    scale_y: number;
-    z: number;
-  };
   sprite2d?: {
     color: [number, number, number, number];
     emissive: number;
     shape: string;
     visible: boolean;
-  };
-  transform3d?: {
-    x: number;
-    y: number;
-    z: number;
-    /** `[x, y, z, w]` of a quaternion. */
-    rotation: [number, number, number, number];
-    scale_x: number;
-    scale_y: number;
-    scale_z: number;
   };
   mesh3d?: {
     shape: string;
@@ -95,6 +80,8 @@ interface StepInputWire {
   can_quit: boolean;
   /** The current data of the entities that the scripts have not accepted, in tree order. */
   new_entities: WireEntity[];
+  world_transforms: WireTransformUpdate[];
+  local_transforms: WireTransformUpdate[];
   /** All the entities in the world. */
   live_ids: number[];
   last_step_failed: boolean;
@@ -191,6 +178,10 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   private pendingCommands: OutCommand[] = [];
 
+  private pendingWorldPositions: OutCommand[] = [];
+
+  private readonly appliedLocalTransforms = new Set<number>();
+
   private nextLocalId = -1;
 
   /** The components whose onStart() has run. It is weak, so removed components do not stay. */
@@ -261,6 +252,17 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.entities.delete(entity.id);
     this.sharedValues.delete(entity.id);
     this.pendingCommands.push({ op: 'despawn', id: entity.id });
+  }
+
+  [queueEntityWorldPosition](
+    id: number,
+    position: [number, number] | [number, number, number],
+  ): void {
+    this.pendingWorldPositions.push(
+      position.length === 2
+        ? { op: 'set_world_position', id, position2d: position }
+        : { op: 'set_world_position', id, position3d: position },
+    );
   }
 
   findByName(name: string): Entity | null {
@@ -360,26 +362,40 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     for (const { id } of newEntities) {
       this.entities.get(id)?.[setEntityParent](null);
     }
-    for (const { id, parent } of newEntities) {
-      if (parent !== null) {
-        this.entities.get(id)?.[setEntityParent](this.entities.get(parent) ?? null);
+    for (const { id, parent, world_transform2d: twoD, world_transform3d: threeD } of newEntities) {
+      const entity = this.entities.get(id);
+      if (entity) {
+        if (parent !== null) {
+          entity[setEntityParent](this.entities.get(parent) ?? null);
+        }
+        setWorldTransforms(entity, { transform2d: twoD, transform3d: threeD }, parent !== null);
+      }
+    }
+  }
+
+  private syncPhaseTransforms(payload: StepInputWire): void {
+    for (const update of payload.world_transforms) {
+      const entity = this.entities.get(update.id);
+      if (entity) setWorldTransforms(entity, update, !update.use_local || entity.parent !== null);
+    }
+    for (const update of payload.local_transforms) {
+      const entity = this.entities.get(update.id);
+      // Replaying an acknowledgment could erase a local edit made before a script threw.
+      if (entity && !this.appliedLocalTransforms.has(update.id)) {
+        setLocalTransforms(entity, update);
+        this.sharedValues
+          .get(entity.id)
+          ?.acceptTransforms(entity, Boolean(update.transform2d), Boolean(update.transform3d));
+        this.appliedLocalTransforms.add(update.id);
       }
     }
   }
 
   private addWorldEntity(we: WireEntity): void {
     const entity = new RuntimeEntity(we.id, we.name ?? '', we.tag ?? '', this);
-    if (we.transform2d) {
-      entity.transform2d = new Transform2D({
-        x: we.transform2d.x,
-        y: we.transform2d.y,
-        rotation: we.transform2d.rotation,
-        scaleX: we.transform2d.scale_x,
-        scaleY: we.transform2d.scale_y,
-        z: we.transform2d.z,
-      });
-      entity.hasTransform2d = true;
-    }
+    setLocalTransforms(entity, we);
+    entity.hasTransform2d = Boolean(we.transform2d);
+    entity.hasTransform3d = Boolean(we.transform3d);
     if (we.sprite2d) {
       const c = we.sprite2d.color;
       entity.sprite2d = new Sprite2D({
@@ -388,18 +404,6 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
         shape: we.sprite2d.shape as Sprite2D['shape'],
         visible: we.sprite2d.visible,
       });
-    }
-    if (we.transform3d) {
-      entity.transform3d = new Transform3D({
-        x: we.transform3d.x,
-        y: we.transform3d.y,
-        z: we.transform3d.z,
-        rotation: new Quaternion(...we.transform3d.rotation),
-        scaleX: we.transform3d.scale_x,
-        scaleY: we.transform3d.scale_y,
-        scaleZ: we.transform3d.scale_z,
-      });
-      entity.hasTransform3d = true;
     }
     if (we.mesh3d) {
       const a = we.mesh3d.albedo;
@@ -527,6 +531,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   step(payloadJson: string): string {
     const payload = JSON.parse(payloadJson) as StepInputWire;
     this.pendingCommands = [];
+    this.pendingWorldPositions = [];
     Time.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
     Game.sync(payload.pause_reason, payload.can_quit);
     Input.sync(payload.input);
@@ -534,6 +539,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     Settings.sync(payload.viewport.text_scale);
     interfaceBridge.begin(payload.last_step_failed);
     if (payload.last_step_failed) this.forgetLastSentValues();
+    else this.appliedLocalTransforms.clear();
     // A script error can end this step before the flush, so clear the list here.
     this.lastSentIds = [];
     if (payload.phase === 'end_scene') {
@@ -541,7 +547,18 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       return JSON.stringify(this.pendingCommands);
     }
     this.addNewEntities(payload.new_entities);
-    this.removeMissingEntities(new Set(payload.live_ids));
+    this.syncPhaseTransforms(payload);
+    try {
+      this.removeMissingEntities(new Set(payload.live_ids));
+    } finally {
+      // A removed parent's onDestroy still reads the snapshot until the runtime unlinks the child.
+      for (const update of payload.world_transforms) {
+        if (update.use_local) {
+          const entity = this.entities.get(update.id);
+          if (entity) setWorldTransforms(entity, {}, false);
+        }
+      }
+    }
 
     // 1. Run onStart() for all newly attached components
     for (const ent of Array.from(this.entities.values())) {
@@ -572,6 +589,8 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
     // 3. Emit synchronized entity component state back to Rust ECS World
     this.flushEntityStateUpdates();
+    // A parent's local change in this phase must reach Rust before any world positions.
+    this.pendingCommands.push(...this.pendingWorldPositions);
     this.pendingCommands.push(...interfaceBridge.flush());
     return JSON.stringify(this.pendingCommands);
   }

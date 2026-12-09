@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use phi_core::{Entity, PauseReason, Time, World};
 use phi_input::InputState;
-use phi_scene::SceneDocument;
+use phi_scene::{propagate_transforms, SceneDocument};
 use phi_ui::{UiEvents, UiTree, UiViewport};
 
 use crate::bridge::{
@@ -13,6 +13,7 @@ use crate::quit_control::QuitControl;
 use crate::scene_change::SceneChange;
 use crate::script_phase::ScriptPhase;
 use crate::script_ui::ScriptUi;
+use crate::transform_sync::{PhaseTransforms, TransformSync};
 use crate::wire_viewport::WireViewport;
 use crate::{ScriptError, ScriptHost};
 
@@ -23,6 +24,7 @@ pub struct ScriptSession {
     world_to_js: HashMap<Entity, i64>,
     script_spawned: Vec<Entity>,
     ui: ScriptUi,
+    transforms: TransformSync,
     next_world_js_id: i64,
     /// The scripts have accepted the world entities with IDs up to this one.
     last_accepted_id: i64,
@@ -37,6 +39,7 @@ impl ScriptSession {
             world_to_js: HashMap::new(),
             script_spawned: Vec::new(),
             ui: ScriptUi::default(),
+            transforms: TransformSync::default(),
             next_world_js_id: 1,
             last_accepted_id: 0,
             last_step_failed: false,
@@ -74,6 +77,7 @@ impl ScriptSession {
         self.js_to_world.clear();
         self.world_to_js.clear();
         self.script_spawned.clear();
+        self.transforms = TransformSync::default();
         let time = world.resource_or_default::<Time>();
         if time.paused == Some(PauseReason::Game) {
             time.paused = None;
@@ -88,6 +92,9 @@ impl ScriptSession {
         world: &mut World,
         phase: ScriptPhase,
     ) -> Result<Vec<CommandError>, ScriptError> {
+        if phase != ScriptPhase::EndScene {
+            propagate_transforms(world);
+        }
         let time = world.get_resource::<Time>().copied().unwrap_or_default();
         let input = world
             .get_resource::<InputState>()
@@ -102,14 +109,31 @@ impl ScriptSession {
             _ => Vec::new(),
         };
 
-        let cmds_result = {
-            let new_entities = serialize_world_entities(
-                world,
-                &mut self.world_to_js,
-                &mut self.js_to_world,
-                &mut self.next_world_js_id,
-                self.last_accepted_id,
-            );
+        let (cmds_result, transforms) = {
+            let (new_entities, transforms, live_ids) = if phase == ScriptPhase::EndScene {
+                (Vec::new(), PhaseTransforms::default(), Vec::new())
+            } else {
+                let mut new_entities = serialize_world_entities(
+                    world,
+                    &mut self.world_to_js,
+                    &mut self.js_to_world,
+                    &mut self.next_world_js_id,
+                    self.last_accepted_id,
+                );
+                let transforms = self.transforms.prepare(
+                    world,
+                    &self.world_to_js,
+                    &self.js_to_world,
+                    self.last_accepted_id,
+                );
+                for entity in &mut new_entities {
+                    let value = transforms.world_value(entity.id);
+                    entity.world_transform2d = value.transform2d;
+                    entity.world_transform3d = value.transform3d;
+                }
+                let live_ids = live_script_ids(world, &self.world_to_js);
+                (new_entities, transforms, live_ids)
+            };
             let payload = StepPayload {
                 phase,
                 dt: time.delta,
@@ -125,21 +149,33 @@ impl ScriptSession {
                     .get_resource::<QuitControl>()
                     .is_some_and(QuitControl::can_quit),
                 new_entities,
-                live_ids: live_script_ids(world, &self.world_to_js),
+                world_transforms: &transforms.world_updates,
+                local_transforms: &transforms.local_updates,
+                live_ids,
                 last_step_failed: self.last_step_failed,
             };
-            self.host.step(&payload)
+            (self.host.step(&payload), transforms)
         };
 
         self.last_step_failed = cmds_result.is_err();
-        let cmds = cmds_result?;
-        self.last_accepted_id = self.next_world_js_id - 1;
+        let cmds = match cmds_result {
+            Ok(cmds) => cmds,
+            Err(error) => {
+                self.transforms.retry(transforms);
+                return Err(error);
+            }
+        };
+        if phase != ScriptPhase::EndScene {
+            self.transforms.accept(world, &self.js_to_world, transforms);
+            self.last_accepted_id = self.next_world_js_id - 1;
+        }
         Ok(apply_runtime_commands(
             world,
             &mut self.js_to_world,
             &mut self.world_to_js,
             &mut self.script_spawned,
             &mut self.ui,
+            &mut self.transforms,
             cmds,
         ))
     }

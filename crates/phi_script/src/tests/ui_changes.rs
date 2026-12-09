@@ -52,6 +52,8 @@ fn step_with(
         can_quit: false,
         live_ids: vec![1],
         new_entities,
+        world_transforms: &[],
+        local_transforms: &[],
         last_step_failed,
     };
     host.step(&payload)
@@ -70,6 +72,8 @@ fn step_with(
 
 fn entity_with<'a>(component: &'a str, props: &'a Map<String, Value>) -> WireEntity<'a> {
     WireEntity {
+        world_transform2d: None,
+        world_transform3d: None,
         id: 1,
         parent: None,
         name: None,

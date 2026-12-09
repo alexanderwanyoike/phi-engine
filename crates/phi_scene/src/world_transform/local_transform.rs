@@ -75,6 +75,6 @@ impl LocalTransform for Transform2D {
     }
 }
 
-fn invertible(determinant: f32) -> bool {
+pub(super) fn invertible(determinant: f32) -> bool {
     determinant.is_finite() && determinant != 0.0
 }

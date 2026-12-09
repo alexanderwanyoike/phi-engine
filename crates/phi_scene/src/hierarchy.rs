@@ -8,11 +8,13 @@ mod child_of;
 mod children;
 mod error;
 mod keep_transform;
+mod transform_kind;
 
 pub use child_of::ChildOf;
 pub use children::Children;
 pub use error::HierarchyError;
 pub use keep_transform::KeepTransform;
+pub use transform_kind::TransformKind;
 
 use phi_core::{Entity, World};
 
