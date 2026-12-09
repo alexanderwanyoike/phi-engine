@@ -343,3 +343,210 @@ fn a_spot_cone_points_along_the_rotated_local_negative_z_axis() {
         .direction
         .abs_diff_eq(Vec3::NEG_Y, 1e-6));
 }
+
+#[test]
+fn the_frame_draws_children_at_their_world_transforms() {
+    use std::f32::consts::FRAC_PI_2;
+
+    use phi_core::Mat4;
+    use phi_scene::{set_parent, KeepTransform};
+
+    let mut world = World::new();
+    let parent = world.spawn();
+    world.insert_component(
+        parent,
+        Transform2D {
+            position: Vec2::new(3.0, 4.0),
+            rotation: FRAC_PI_2,
+            scale: Vec2::new(2.0, 3.0),
+            z: 2.0,
+        },
+    );
+    let parent_transform = Transform3D::from_xyz(3.0, 4.0, 5.0)
+        .with_rotation(Quat::from_rotation_y(FRAC_PI_2))
+        .with_scale(Vec3::new(2.0, 3.0, 4.0));
+    world.insert_component(parent, parent_transform);
+
+    let child = world.spawn();
+    let child_transform =
+        Transform3D::from_xyz(1.0, 0.0, 0.0).with_rotation(Quat::from_rotation_x(0.5));
+    world.insert_component(child, child_transform);
+    world.insert_component(
+        child,
+        Transform2D {
+            z: 1.0,
+            ..Transform2D::from_xy(1.0, 0.0)
+        },
+    );
+    world.insert_component(child, Sprite2D::default());
+    world.insert_component(child, Mesh3D::new(MeshShape3D::Cube, Material3D::default()));
+    world.insert_component(child, PointLight::new(Color::WHITE, 1.0, 8.0));
+    world.insert_component(
+        child,
+        phi_scene::SpotLight {
+            color: Color::WHITE,
+            intensity: 1.0,
+            range: 3.0,
+            inner_angle: 0.25,
+            outer_angle: 0.5,
+            shadows: false,
+        },
+    );
+    set_parent(&mut world, child, Some(parent), KeepTransform::Local).unwrap();
+    spawn_sprite(
+        &mut world,
+        Some(Transform2D {
+            z: 2.0,
+            ..Transform2D::default()
+        }),
+        Sprite2D::default(),
+    );
+
+    let frame = FrameDesc::extract(&world);
+
+    assert_eq!(frame.sprites[1].transform.z, 3.0);
+    let sprite = frame.sprites[1].transform;
+    assert!(sprite.position.abs_diff_eq(Vec2::new(3.0, 6.0), 1e-5));
+    assert!(sprite.scale.abs_diff_eq(Vec2::new(2.0, 3.0), 1e-5));
+    assert!((sprite.rotation - FRAC_PI_2).abs() < 1e-5);
+    let expected: Mat4 = parent_transform.matrix() * child_transform.matrix();
+    assert!(frame.meshes[0].transform.abs_diff_eq(expected, 1e-5));
+    let position = Vec3::new(3.0, 4.0, 3.0);
+    assert!(frame.point_lights[0].position.abs_diff_eq(position, 1e-5));
+    assert!(frame.spot_lights[0].position.abs_diff_eq(position, 1e-5));
+    assert!(frame.spot_lights[0]
+        .direction
+        .abs_diff_eq(expected.transform_vector3(Vec3::NEG_Z).normalize(), 1e-5,));
+}
+
+#[test]
+fn a_spot_light_keeps_its_beam_when_its_own_scale_changes() {
+    use std::f32::consts::FRAC_PI_2;
+
+    use phi_scene::{set_parent, KeepTransform, SpotLight};
+
+    let mut world = World::new();
+    let parent = world.spawn();
+    world.insert_component(
+        parent,
+        Transform3D::default().with_rotation(Quat::from_rotation_y(FRAC_PI_2)),
+    );
+
+    for (scale_z, parent) in [(-1.0, None), (0.0, Some(parent))] {
+        let spot = world.spawn();
+        world.insert_component(
+            spot,
+            Transform3D::default().with_scale(Vec3::new(1.0, 1.0, scale_z)),
+        );
+        world.insert_component(
+            spot,
+            SpotLight {
+                color: Color::WHITE,
+                intensity: 1.0,
+                range: 3.0,
+                inner_angle: 0.25,
+                outer_angle: 0.5,
+                shadows: false,
+            },
+        );
+        set_parent(&mut world, spot, parent, KeepTransform::Local).unwrap();
+        let frame = FrameDesc::extract(&world);
+        let direction = if parent.is_some() {
+            Vec3::NEG_X
+        } else {
+            Vec3::NEG_Z
+        };
+        assert!(
+            frame
+                .spot_lights
+                .iter()
+                .any(|light| light.direction.abs_diff_eq(direction, 1e-5)),
+            "spot with local z scale {scale_z} must aim along {direction}"
+        );
+    }
+}
+
+#[test]
+fn a_rotation_cannot_give_area_to_a_sprite_with_a_collapsed_parent() {
+    use phi_scene::{set_parent, KeepTransform};
+
+    let mut world = World::new();
+    let parent = world.spawn();
+    world.insert_component(
+        parent,
+        Transform2D {
+            rotation: 0.5,
+            scale: Vec2::new(0.0, 1.0),
+            ..Default::default()
+        },
+    );
+    let child = world.spawn();
+    world.insert_component(
+        child,
+        Transform2D {
+            rotation: 0.5,
+            ..Default::default()
+        },
+    );
+    world.insert_component(child, Sprite2D::default());
+    set_parent(&mut world, child, Some(parent), KeepTransform::Local).unwrap();
+
+    let frame = FrameDesc::extract(&world);
+    let scale = frame.sprites[0].transform.scale;
+    assert!(scale.is_finite());
+    assert_eq!(scale.x * scale.y, 0.0, "the sprite keeps its zero area");
+}
+
+#[test]
+fn several_rotations_cannot_give_area_to_a_sprite_with_a_collapsed_ancestor() {
+    use phi_render::with_current_frame;
+    use phi_scene::{set_parent, KeepTransform};
+
+    let mut world = World::new();
+    let mut parent = None;
+    for (rotation, scale) in [
+        (1.3, Vec2::new(0.0, 1.0)),
+        (0.63, Vec2::ONE),
+        (0.94, Vec2::ONE),
+    ] {
+        let entity = world.spawn();
+        world.insert_component(
+            entity,
+            Transform2D {
+                rotation,
+                scale,
+                ..Default::default()
+            },
+        );
+        set_parent(&mut world, entity, parent, KeepTransform::Local).unwrap();
+        parent = Some(entity);
+    }
+    world.insert_component(parent.unwrap(), Sprite2D::default());
+
+    let fresh_scale = FrameDesc::extract(&world).sprites[0].transform.scale;
+    let cached_scale = with_current_frame(&mut world, |frame, _| frame.sprites[0].transform.scale);
+    assert_eq!(fresh_scale, cached_scale);
+    assert_eq!(fresh_scale.x * fresh_scale.y, 0.0);
+}
+
+#[test]
+fn the_frame_preserves_finite_sprite_scales_at_both_ends_of_the_range() {
+    use phi_scene::{set_parent, KeepTransform};
+
+    for scale in [2.0_f32.powi(-77), 2.0_f32.powi(64)] {
+        let mut world = World::new();
+        let root = world.spawn();
+        world.insert_component(root, Transform2D::default().with_scale(scale, scale));
+        world.insert_component(root, Sprite2D::default());
+        let child = world.spawn();
+        world.insert_component(child, Transform2D::default());
+        world.insert_component(child, Sprite2D::default());
+        set_parent(&mut world, child, Some(root), KeepTransform::Local).unwrap();
+
+        let frame = FrameDesc::extract(&world);
+        assert_eq!(frame.sprites.len(), 2);
+        for sprite in frame.sprites {
+            assert_eq!(sprite.transform.scale, Vec2::splat(scale));
+        }
+    }
+}

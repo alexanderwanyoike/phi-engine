@@ -63,32 +63,51 @@ struct VertexOut {
     @location(7) @interpolate(flat, either) alpha_flags: vec2<u32>,
 };
 
+fn max_component(v: vec3<f32>) -> f32 {
+    return max(v.x, max(v.y, v.z));
+}
+
+fn world_normal(normal: vec3<f32>, basis: mat3x3<f32>) -> vec3<f32> {
+    // A common positive scale preserves the normal direction and bounds the cross products.
+    let basis_scale = max_component(max(abs(basis[0]), max(abs(basis[1]), abs(basis[2]))));
+    if basis_scale > 0.0 {
+        let x = basis[0] / basis_scale;
+        let y = basis[1] / basis_scale;
+        let z = basis[2] / basis_scale;
+        let cofactors = mat3x3<f32>(cross(y, z), cross(z, x), cross(x, y));
+        let determinant = dot(x, cofactors[0]);
+        let direction = cofactors * normal;
+        let normal_scale = max_component(abs(direction));
+        if determinant != 0.0 && normal_scale > 0.0 {
+            // Rescaling before normalization prevents a tiny squared length after a shear.
+            return normalize((direction / normal_scale) * sign(determinant));
+        }
+    }
+
+    // A singular basis has no inverse. Keep the existing normal rule for that case.
+    let inv_scale = vec3<f32>(
+        1.0 / max(length(basis[0]), 0.0001),
+        1.0 / max(length(basis[1]), 0.0001),
+        1.0 / max(length(basis[2]), 0.0001),
+    );
+    let normal_basis = mat3x3<f32>(
+        basis[0] * inv_scale.x * inv_scale.x,
+        basis[1] * inv_scale.y * inv_scale.y,
+        basis[2] * inv_scale.z * inv_scale.z,
+    );
+    return normalize(normal_basis * normal);
+}
+
 @vertex
 fn vs_main(v: VertexIn, inst: InstanceIn) -> VertexOut {
     let model = mat4x4<f32>(inst.model_0, inst.model_1, inst.model_2, inst.model_3);
     let world_pos = (model * vec4<f32>(v.position, 1.0)).xyz;
-
-    // Normal matrix via upper-left 3x3 (handles uniform/non-uniform nicely when normalized)
-    let rot_scale = mat3x3<f32>(
-        inst.model_0.xyz,
-        inst.model_1.xyz,
-        inst.model_2.xyz,
-    );
-    let inv_scale = vec3<f32>(
-        1.0 / max(length(rot_scale[0]), 0.0001),
-        1.0 / max(length(rot_scale[1]), 0.0001),
-        1.0 / max(length(rot_scale[2]), 0.0001),
-    );
-    let n_mat = mat3x3<f32>(
-        rot_scale[0] * inv_scale.x * inv_scale.x,
-        rot_scale[1] * inv_scale.y * inv_scale.y,
-        rot_scale[2] * inv_scale.z * inv_scale.z,
-    );
+    let basis = mat3x3<f32>(inst.model_0.xyz, inst.model_1.xyz, inst.model_2.xyz);
 
     var out: VertexOut;
     out.clip_pos = scene.view_proj * vec4<f32>(world_pos, 1.0);
     out.world_pos = world_pos;
-    out.world_normal = normalize(n_mat * v.normal);
+    out.world_normal = world_normal(v.normal, basis);
     out.albedo = inst.albedo;
     out.emissive = inst.emissive_str.rgb * inst.emissive_str.w;
     out.pbr = inst.pbr_params;
