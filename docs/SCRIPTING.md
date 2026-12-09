@@ -274,6 +274,8 @@ Each module except `phi-engine/math` also exports the type of its service, such 
 
 Register all component classes in `scripts/index.ts` via `registerComponents({ ... })`, then attach them to entities in `scenes/main.scn` with exported `props` or spawn them at runtime via `this.scene.spawn({ ..., components: [{ type: MyComponent, props: { ... } }] })`.
 
+Props set the fields of a game component. Do not set a member that `Component` supplies, such as `entity`, `scene` or a lifecycle method. Phi rejects these keys in `addComponent()`, `scene.spawn()`, scene files and prefab files. The error gives the component name and the key. A file error also gives the entity name and the JSON path of the key.
+
 ### Named Values
 
 `phi-engine/math` has these named values: `Vector2.Zero`, `Vector2.One`, `Vector2.Right`, `Vector2.Up`, `Vector3.Zero`, `Vector3.One`, `Vector3.Up`, `Quaternion.Identity`, `Color.White` and `Color.Black`. All scripts use the same object for a named value, so the object is frozen and its type is read-only. A named value never changes:

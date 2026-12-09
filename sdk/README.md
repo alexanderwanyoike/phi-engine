@@ -47,7 +47,7 @@ export class Spinner extends Component {
 registerComponents({ Spinner });
 ```
 
-An entity in a scene uses the component by its name. The `props` set the public fields.
+An entity in a scene uses the component by its name. The `props` set public fields of the game component. Phi does not let props set engine members such as `entity`, `scene` or a lifecycle method.
 
 ```json
 "scripts": [{ "component": "Spinner", "props": { "speed": 3 } }]
