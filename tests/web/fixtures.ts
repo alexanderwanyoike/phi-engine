@@ -4,6 +4,11 @@ export { expect };
 
 /** Fails each test that writes an error to the console of the page, or that throws in it. */
 export const test = base.extend<{ pageErrors: string[] }>({
+  baseURL: async ({ baseURL }, use) => {
+    const url = baseURL ?? process.env.PHI_WEB_TEST_URL;
+    if (!url) throw new Error('The browser test server did not give its URL.');
+    await use(url);
+  },
   pageErrors: [
     async ({ page }, use) => {
       const errors: string[] = [];
