@@ -17,44 +17,7 @@ export type Transform3DValues = Partial<
   Pick<Transform3D, 'x' | 'y' | 'z' | 'rotation' | 'scaleX' | 'scaleY' | 'scaleZ'>
 >;
 
-export function readTransform3D(
-  init: Transform3DOptions | undefined,
-  call: string,
-): Transform3DValues {
-  if (init === undefined) return {};
-  checkTransformOptions(init, call, [
-    'position',
-    'x',
-    'y',
-    'z',
-    'rotation',
-    'scale',
-    'scaleX',
-    'scaleY',
-    'scaleZ',
-  ]);
-  // The position and scale getters on a Transform instance duplicate its scalar fields.
-  const [x, y, z] = transformCoordinates(
-    call,
-    'transform3d.position',
-    Object.hasOwn(init, 'position') ? init.position : undefined,
-    { 'transform3d.x': init.x, 'transform3d.y': init.y, 'transform3d.z': init.z },
-  );
-  const [scaleX, scaleY, scaleZ] = transformCoordinates(
-    call,
-    'transform3d.scale',
-    Object.hasOwn(init, 'scale') ? init.scale : undefined,
-    {
-      'transform3d.scaleX': init.scaleX,
-      'transform3d.scaleY': init.scaleY,
-      'transform3d.scaleZ': init.scaleZ,
-    },
-  );
-  if (init.rotation !== undefined) {
-    normalizedQuaternionValues(init.rotation, `${call} transform3d.rotation`);
-  }
-  return { x, y, z, scaleX, scaleY, scaleZ, rotation: init.rotation };
-}
+const readOptions = Symbol('readTransformOptions');
 
 export function applyTransform3DValues(current: Transform3D, values: Transform3DValues): void {
   Object.assign(current, {
@@ -69,6 +32,42 @@ export function applyTransform3DValues(current: Transform3D, values: Transform3D
 }
 
 export class Transform3D {
+  static [readOptions](init: Transform3DOptions | undefined, call: string): Transform3DValues {
+    if (init === undefined) return {};
+    checkTransformOptions(init, call, [
+      'position',
+      'x',
+      'y',
+      'z',
+      'rotation',
+      'scale',
+      'scaleX',
+      'scaleY',
+      'scaleZ',
+    ]);
+    // The position and scale getters on a Transform instance duplicate its scalar fields.
+    const [x, y, z] = transformCoordinates(
+      call,
+      'transform3d.position',
+      init instanceof Transform3D ? undefined : init.position,
+      { 'transform3d.x': init.x, 'transform3d.y': init.y, 'transform3d.z': init.z },
+    );
+    const [scaleX, scaleY, scaleZ] = transformCoordinates(
+      call,
+      'transform3d.scale',
+      init instanceof Transform3D ? undefined : init.scale,
+      {
+        'transform3d.scaleX': init.scaleX,
+        'transform3d.scaleY': init.scaleY,
+        'transform3d.scaleZ': init.scaleZ,
+      },
+    );
+    if (init.rotation !== undefined) {
+      normalizedQuaternionValues(init.rotation, `${call} transform3d.rotation`);
+    }
+    return { x, y, z, scaleX, scaleY, scaleZ, rotation: init.rotation };
+  }
+
   public x = 0;
 
   public y = 0;
@@ -85,7 +84,7 @@ export class Transform3D {
 
   constructor(init?: Transform3DOptions) {
     this.rotation = Quaternion.Identity;
-    applyTransform3DValues(this, readTransform3D(init, 'new Transform3D'));
+    applyTransform3DValues(this, Transform3D[readOptions](init, 'new Transform3D'));
   }
 
   /** The rotation of the entity, with a length of 1. Set a new quaternion to turn it. */
@@ -163,4 +162,11 @@ export class Transform3D {
     this.scaleY = sy ?? sx;
     this.scaleZ = sz ?? sx;
   }
+}
+
+export function readTransform3D(
+  init: Transform3DOptions | undefined,
+  call: string,
+): Transform3DValues {
+  return Transform3D[readOptions](init, call);
 }
