@@ -273,8 +273,9 @@ function dispatchTrigger(
   entity: RuntimeEntity,
   other: RuntimeEntity,
   kind: WirePhysicsEvent['kind'],
+  components: readonly Component[],
 ): void {
-  for (const component of entity.components) {
+  for (const component of components) {
     if (!entity.isAlive) break;
     if (kind === 'trigger_enter') component.onTriggerEnter?.(other);
     else component.onTriggerExit?.(other);
@@ -1122,13 +1123,16 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     return values.update(e, this.collisionLayers);
   }
 
-  private dispatchPhysicsEvents(events: WirePhysicsEvent[]): void {
+  private dispatchPhysicsEvents(
+    events: WirePhysicsEvent[],
+    active: ReadonlyMap<RuntimeEntity, readonly Component[]>,
+  ): void {
     for (const event of events) {
       const first = this.entities.get(event.first);
       const second = this.entities.get(event.second);
       if (first?.isAlive && second?.isAlive) {
-        dispatchTrigger(first, second, event.kind);
-        dispatchTrigger(second, first, event.kind);
+        dispatchTrigger(first, second, event.kind, active.get(first) ?? []);
+        dispatchTrigger(second, first, event.kind, active.get(second) ?? []);
       }
     }
   }
@@ -1218,11 +1222,10 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
     // Both hook passes use one snapshot. A component attached during a hook waits for the
     // next phase, regardless of the order of entities or components.
-    const active = Array.from(this.entities.values(), (entity) => ({
-      entity,
-      components: [...entity.components],
-    }));
-    for (const { entity, components } of active) {
+    const active = new Map(
+      Array.from(this.entities.values(), (entity) => [entity, [...entity.components]]),
+    );
+    for (const [entity, components] of active) {
       for (const comp of components) {
         if (!entity.isAlive) break;
         if (!this.startedComponents.has(comp)) {
@@ -1236,9 +1239,9 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     interfaceBridge.dispatch(payload.ui_events);
 
     if (payload.phase === 'physics') {
-      this.dispatchPhysicsEvents(payload.physics_events ?? []);
+      this.dispatchPhysicsEvents(payload.physics_events ?? [], active);
     } else {
-      for (const { entity, components } of active) {
+      for (const [entity, components] of active) {
         for (const comp of components) {
           if (!entity.isAlive) break;
           if (payload.phase === 'fixed_update') {
