@@ -43,6 +43,10 @@ impl Scene3d {
         let light_lists = LightList::for_frame(frame);
 
         for (mesh, lights) in frame.meshes.iter().zip(&light_lists) {
+            if mesh.material.is_masked_out() {
+                continue;
+            }
+            let mirrored = mesh.transform.determinant() < 0.0;
             let normal_transform = mesh.transform.inverse().transpose();
             let clip = |position: [f32; 3], normal: [f32; 3]| {
                 let position = mesh.transform.transform_point3(Vec3::from(position));
@@ -74,6 +78,7 @@ impl Scene3d {
                             &vertices,
                             triangle.map(u32::from),
                             &lighting,
+                            mirrored,
                         );
                     }
                 }
@@ -88,7 +93,14 @@ impl Scene3d {
                         .map(|(&position, &normal)| clip(position, normal))
                         .collect::<Vec<_>>();
                     for &triangle in asset.indices.as_chunks::<3>().0 {
-                        draw_mesh_triangle(scene, &mut self.depth, &vertices, triangle, &lighting);
+                        draw_mesh_triangle(
+                            scene,
+                            &mut self.depth,
+                            &vertices,
+                            triangle,
+                            &lighting,
+                            mirrored,
+                        );
                     }
                 }
             }
@@ -103,9 +115,10 @@ fn draw_mesh_triangle(
     vertices: &[ClipVertex],
     triangle: [u32; 3],
     lighting: &Lighting<'_>,
+    mirrored: bool,
 ) {
     let [a, b, c] = triangle.map(|index| vertices[index as usize]);
-    draw_triangle(scene, depth, [a, b, c], lighting);
+    draw_triangle(scene, depth, [a, b, c], lighting, mirrored);
 }
 
 fn sky(scene: &mut HdrImage, frame: &FrameDesc) {

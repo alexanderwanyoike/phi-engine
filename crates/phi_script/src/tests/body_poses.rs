@@ -133,11 +133,14 @@ fn a_visual_edit_keeps_the_initial_quaternion_bits() {
         }),
         mesh3d: Some(WireMesh3D {
             source: phi_scene::MeshFileSource::Shape(MeshShape3D::Cube),
-            albedo: [0.25, 0.3, 0.4, 1.0],
-            metallic: 0.0,
-            roughness: 0.5,
-            emissive: [0.0; 4],
-            emissive_strength: 0.0,
+            material: phi_scene::Material3D {
+                albedo: [0.25, 0.3, 0.4, 1.0],
+                metallic: 0.0,
+                roughness: 0.5,
+                emissive: [0.0; 4],
+                emissive_strength: 0.0,
+                ..Default::default()
+            },
             visible: true,
         }),
         point_light: None,

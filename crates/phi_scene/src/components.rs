@@ -33,49 +33,7 @@ pub enum MeshShape3D {
     Pyramid,
 }
 
-/// PBR material component for 3D meshes. Emissive colors > 1.0 trigger the shared HDR bloom pass.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct Material3D {
-    pub albedo: Color,
-    pub metallic: f32,
-    pub roughness: f32,
-    pub emissive: Color,
-    pub emissive_strength: f32,
-}
-
-impl Default for Material3D {
-    fn default() -> Self {
-        Self {
-            albedo: Color::WHITE,
-            metallic: 0.15,
-            roughness: 0.45,
-            emissive: Color::BLACK,
-            emissive_strength: 0.0,
-        }
-    }
-}
-
-impl Material3D {
-    pub fn pbr(albedo: Color, metallic: f32, roughness: f32) -> Self {
-        Self {
-            albedo,
-            metallic: metallic.clamp(0.0, 1.0),
-            roughness: roughness.clamp(0.06, 1.0),
-            emissive: Color::BLACK,
-            emissive_strength: 0.0,
-        }
-    }
-
-    pub fn emissive(color: Color, strength: f32) -> Self {
-        Self {
-            albedo: color,
-            metallic: 0.1,
-            roughness: 0.25,
-            emissive: color,
-            emissive_strength: strength.max(0.0),
-        }
-    }
-}
+pub use crate::material_3d::Material3D;
 
 pub use crate::mesh_component::Mesh3D;
 

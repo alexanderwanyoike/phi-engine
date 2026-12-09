@@ -89,11 +89,11 @@ The scene plugin registers the PNG and JPEG loader. An image holds RGBA8 mip lev
 
 `ScenePlugin` registers the glTF loader. It reads GLB and glTF files through the asset store.
 A model contains a list of nodes in depth-first order with local transforms and paths to mesh primitives.
-The store exposes the default model at the file path. Explicit scene labels use `#Scene0`. Mesh labels use `#Mesh0/Primitive0`.
-The loader reads external buffers and images as dependencies. It decodes embedded buffer data URIs without a file read.
-Mesh indices are 32-bit. The loader calculates flat normals when normals are absent.
+The store exposes the default model at the file path. Explicit scene labels use `#Scene0`. Mesh labels use `#Mesh0/Primitive0`. Material labels use `#Material0`, and image labels use `#Texture0`.
+The loader reads external buffers and images as dependencies. It decodes buffer and image data URIs without a file read.
+Mesh indices are 32-bit. The loader calculates flat normals when normals are absent. MikkTSpace makes tangents when a normal texture needs them.
 Only triangle lists load. Skins, animations, morph targets, cameras and unsupported optional extensions give warnings. Unsupported required extensions prevent the load.
-The loader keeps the glTF axes (+Y up, +Z front). Turn a model 180 degrees about Y to face -Z, the forward direction of `Quaternion.lookRotation()`. Material import follows in a later card.
+The loader keeps the glTF axes (+Y up, +Z front). Turn a model 180 degrees about Y to face -Z, the forward direction of `Quaternion.lookRotation()`.
 
 Scripts send a `preload` command for an asset or prefab path. The script layer expands prefab paths with `PrefabDocument::asset_paths()`, then holds the combined paths in the asset server. It updates the loading pause before the next fixed step. Each script session sends changed asset and prefab states at the start of a step. Only a successful step accepts that snapshot.
 

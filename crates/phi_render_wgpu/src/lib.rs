@@ -10,6 +10,7 @@ mod gpu_fallback;
 mod headless;
 mod image_texture;
 mod local_light_gpu;
+mod mesh_draw;
 mod mesh_store;
 mod pass_3d;
 mod pipeline_hdr;

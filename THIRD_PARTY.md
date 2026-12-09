@@ -68,3 +68,6 @@ Phi copies designs and code only from projects with a permissive license. Each e
 | [gltf 1.4.1](https://github.com/gltf-rs/gltf) | MIT or Apache 2.0 | glTF 2.0 document and buffer access. Tests create GLB files with gltf-json. | `crates/phi_scene/` |
 
 | [Bevy 0.20 mesh primitives](https://github.com/bevyengine/bevy/tree/v0.20.0/crates/bevy_mesh/src/primitives/dim3) | MIT or Apache 2.0 | UV layout for cuboids and UV spheres. Phi keeps its existing primitive geometry and supplies a tangent basis. | `crates/phi_render/src/mesh_gen.rs` |
+
+| [Bevy 0.18.1 Transparent3d](https://github.com/bevyengine/bevy/blob/v0.18.1/crates/bevy_core_pipeline/src/core_3d/mod.rs) | MIT or Apache 2.0 | Sort transparent meshes from back to front after opaque meshes. | `crates/phi_render_wgpu/src/mesh_draw.rs` |
+| [bevy_mikktspace 1.0.0](https://github.com/bevyengine/bevy_mikktspace) | Zlib and (MIT or Apache 2.0) | MikkTSpace tangent generation for glTF meshes with normal maps. | `crates/phi_scene/src/gltf_loader/tangents.rs` |

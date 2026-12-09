@@ -1,4 +1,4 @@
-import { MeshSource, type MeshSourceWire } from './MeshSource';
+import { MeshSource } from './MeshSource';
 import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
 import { Mesh3D } from '../scene/Mesh3D';
 import { PointLight } from '../scene/PointLight';
@@ -76,6 +76,37 @@ import { moveCharacter, type CharacterMovement } from './moveCharacter';
 import { spriteFromWire, spriteToWire, type SpriteWire } from './SpriteWire';
 import { syncImageSizes, type ImageSizesWire } from './ImageSizes';
 
+function serializeMesh3D(mesh: Mesh3D) {
+  return {
+    ...mesh[MeshSource],
+    albedo: mesh.albedo.toArray(),
+    metallic: mesh.metallic,
+    roughness: mesh.roughness,
+    emissive: mesh.emissive.toArray(),
+    emissive_strength: mesh.emissiveStrength,
+    alpha_mode: mesh.alphaMode,
+    alpha_cutoff: mesh.alphaCutoff,
+    double_sided: mesh.doubleSided,
+    visible: mesh.visible,
+  };
+}
+
+function deserializeMesh3D(mesh: ReturnType<typeof serializeMesh3D>): Mesh3D {
+  const result = new Mesh3D({
+    albedo: new Color(...mesh.albedo),
+    metallic: mesh.metallic,
+    roughness: mesh.roughness,
+    emissive: new Color(...mesh.emissive),
+    emissiveStrength: mesh.emissive_strength,
+    alphaMode: mesh.alpha_mode,
+    alphaCutoff: mesh.alpha_cutoff,
+    doubleSided: mesh.double_sided,
+    visible: mesh.visible,
+  });
+  result[MeshSource] = 'mesh' in mesh ? { mesh: mesh.mesh } : { shape: mesh.shape };
+  return result;
+}
+
 function serializeSpotLight(light: SpotLight) {
   return {
     color: light.color.toArray(),
@@ -97,14 +128,7 @@ interface WireEntity extends WireTransforms, WirePhysicsData {
   name: string | null;
   tag: string | null;
   sprite2d?: SpriteWire;
-  mesh3d?: MeshSourceWire & {
-    albedo: [number, number, number, number];
-    metallic: number;
-    roughness: number;
-    emissive: [number, number, number, number];
-    emissive_strength: number;
-    visible: boolean;
-  };
+  mesh3d?: ReturnType<typeof serializeMesh3D>;
   point_light?: {
     color: [number, number, number, number];
     intensity: number;
@@ -217,17 +241,7 @@ function serializeEntity(e: RuntimeEntity, layers: readonly string[]): Record<st
       scale_z: e.transform3d.scaleZ,
     };
   }
-  if (mesh3d) {
-    data.mesh3d = {
-      ...mesh3d[MeshSource],
-      albedo: mesh3d.albedo.toArray(),
-      metallic: mesh3d.metallic,
-      roughness: mesh3d.roughness,
-      emissive: mesh3d.emissive.toArray(),
-      emissive_strength: mesh3d.emissiveStrength,
-      visible: mesh3d.visible,
-    };
-  }
+  if (mesh3d) data.mesh3d = serializeMesh3D(mesh3d);
   if (pointLight) {
     data.point_light = {
       color: pointLight.color.toArray(),
@@ -897,20 +911,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     entity.hasTransform2d = Boolean(we.transform2d);
     entity.hasTransform3d = Boolean(we.transform3d);
     if (we.sprite2d) entity[engineData].sprite2d = spriteFromWire(we.sprite2d);
-    if (we.mesh3d) {
-      const a = we.mesh3d.albedo;
-      const em = we.mesh3d.emissive;
-      entity[engineData].mesh3d = new Mesh3D({
-        albedo: new Color(a[0], a[1], a[2], a[3]),
-        metallic: we.mesh3d.metallic,
-        roughness: we.mesh3d.roughness,
-        emissive: new Color(em[0], em[1], em[2], em[3]),
-        emissiveStrength: we.mesh3d.emissive_strength,
-        visible: we.mesh3d.visible,
-      });
-      entity[engineData].mesh3d[MeshSource] =
-        'mesh' in we.mesh3d ? { mesh: we.mesh3d.mesh } : { shape: we.mesh3d.shape };
-    }
+    if (we.mesh3d) entity[engineData].mesh3d = deserializeMesh3D(we.mesh3d);
     if (we.point_light) {
       const pc = we.point_light.color;
       entity[engineData].pointLight = new PointLight(

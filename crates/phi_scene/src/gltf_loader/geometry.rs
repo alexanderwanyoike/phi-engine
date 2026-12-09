@@ -61,6 +61,11 @@ pub(super) fn read(primitive: &gltf::Primitive<'_>, buffers: &[Vec<u8>]) -> Resu
     if mesh.normals.is_empty() {
         flat_normals(&mut mesh)?;
     }
+    if mesh.tangents.is_none() {
+        if let Some(texture) = primitive.material().normal_texture() {
+            super::tangents::generate(&mut mesh, texture.tex_coord())?;
+        }
+    }
     let (min, max) = mesh.positions.iter().copied().map(Vec3::from_array).fold(
         (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)),
         |(min, max), point| (min.min(point), max.max(point)),

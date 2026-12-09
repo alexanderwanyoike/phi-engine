@@ -214,7 +214,7 @@ fn gen_sphere(sectors: u16, stacks: u16) -> MeshData {
         for j in 0..sectors {
             let a = i * stride + j;
             let b = a + stride;
-            indices.extend_from_slice(&[a, b, a + 1, a + 1, b, b + 1]);
+            indices.extend_from_slice(&[a, a + 1, b, a + 1, b + 1, b]);
         }
     }
     MeshData { vertices, indices }

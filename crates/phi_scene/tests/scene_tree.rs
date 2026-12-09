@@ -88,7 +88,10 @@ fn mesh() -> Value {
             "metallic": 0.25,
             "roughness": 0.5,
             "emissive": color(),
-            "emissive_strength": 1.5
+            "emissive_strength": 1.5,
+            "alpha_mode": "mask",
+            "alpha_cutoff": 0.25,
+            "double_sided": true
         },
         "visible": true
     })

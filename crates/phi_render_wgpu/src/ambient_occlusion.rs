@@ -2,7 +2,7 @@ use bytemuck::{Pod, Zeroable};
 use phi_core::Mat4;
 use phi_render::{AmbientOcclusion, FrameDesc, RenderLevel};
 
-use crate::pass_3d::DEPTH_FORMAT;
+use crate::{mesh_draw::MeshCull, pass_3d::DEPTH_FORMAT};
 
 mod targets;
 use targets::AoTargets;
@@ -115,7 +115,7 @@ fn uniform() -> wgpu::BindingType {
 }
 
 struct AoCompute {
-    prepass: wgpu::RenderPipeline,
+    prepass: [wgpu::RenderPipeline; 3],
     depth: ComputePass,
     visibility: ComputePass,
     denoise: ComputePass,
@@ -135,36 +135,41 @@ impl AoCompute {
             bind_group_layouts: &[Some(scene_layout)],
             immediate_size: 0,
         });
-        let prepass = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("phi_ao_prepass"),
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: shader,
-                entry_point: Some("vs_main"),
-                buffers: mesh_vertices,
-                compilation_options: Default::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: shader,
-                entry_point: Some("fs_ao_prepass"),
-                compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: NORMAL_FORMAT,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::Less),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: Default::default(),
-            multiview_mask: None,
-            cache: None,
+        let prepass = MeshCull::ALL.map(|cull| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("phi_ao_prepass"),
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: shader,
+                    entry_point: Some("vs_main"),
+                    buffers: mesh_vertices,
+                    compilation_options: Default::default(),
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: shader,
+                    entry_point: Some("fs_ao_prepass"),
+                    compilation_options: Default::default(),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: NORMAL_FORMAT,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                }),
+                primitive: wgpu::PrimitiveState {
+                    cull_mode: cull.face(),
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH_FORMAT,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(wgpu::CompareFunction::Less),
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                multisample: Default::default(),
+                multiview_mask: None,
+                cache: None,
+            })
         });
         let float = sampled(wgpu::TextureSampleType::Float { filterable: false });
         let uint = sampled(wgpu::TextureSampleType::Uint);
@@ -308,7 +313,7 @@ impl AoPass {
         }
         let compute = self.compute.as_ref()?;
         let targets = compute.targets.as_ref()?;
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        let pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("phi_ao_prepass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &targets.normals,
@@ -329,8 +334,13 @@ impl AoPass {
             }),
             ..Default::default()
         });
-        pass.set_pipeline(&compute.prepass);
         Some(pass)
+    }
+
+    pub(crate) fn prepass_pipeline(&self, cull: MeshCull) -> Option<&wgpu::RenderPipeline> {
+        self.compute
+            .as_ref()
+            .map(|compute| &compute.prepass[cull as usize])
     }
 
     pub(crate) fn compute(&self, encoder: &mut wgpu::CommandEncoder) {

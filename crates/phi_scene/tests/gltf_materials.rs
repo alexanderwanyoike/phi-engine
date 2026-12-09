@@ -1,0 +1,223 @@
+mod gltf_fixture;
+
+use phi_asset::{AssetServer, LoadState, MemoryReader};
+use phi_scene::{AlphaMode, GltfLoader, Material3D};
+use serde_json::json;
+
+const FILE: &str = "assets/models/material.glb";
+
+#[test]
+fn a_mask_material_preserves_its_cutoff() {
+    let (mut root, bin) = gltf_fixture::indexed_mesh(3, &[0, 1, 2]);
+    root["materials"] = json!([{"alphaMode": "MASK", "alphaCutoff": 0.25}]);
+    root["meshes"][0]["primitives"][0]["material"] = json!(0);
+    let reader = MemoryReader::default();
+    reader.insert(FILE, gltf_fixture::glb(root, bin)).unwrap();
+    let mut server = AssetServer::new(reader);
+    server.add_loader(GltfLoader);
+    let handle = server
+        .load::<Material3D>(&format!("{FILE}#Material0"))
+        .unwrap();
+    server.poll();
+    assert_eq!(server.handle_state(handle), Some(LoadState::Ready));
+    let materials = server.assets::<Material3D>();
+    let material = materials.get(handle).unwrap();
+    assert_eq!(material.alpha_mode, AlphaMode::Mask);
+    assert_eq!(material.alpha_cutoff, 0.25);
+    assert!(!material.double_sided);
+}
+
+#[test]
+fn all_material_values_and_default_emissive_strength_load() {
+    let (mut root, bin) = gltf_fixture::indexed_mesh(3, &[0, 1, 2]);
+    root["extensionsUsed"] = json!(["KHR_materials_emissive_strength"]);
+    root["materials"] = json!([
+        {
+            "pbrMetallicRoughness": {
+                "baseColorFactor": [0.2, 0.4, 0.6, 0.8],
+                "metallicFactor": 0.3,
+                "roughnessFactor": 0.7
+            },
+            "emissiveFactor": [0.1, 0.2, 0.3],
+            "extensions": {"KHR_materials_emissive_strength": {"emissiveStrength": 3.0}},
+            "doubleSided": true,
+            "alphaMode": "BLEND"
+        },
+        {"emissiveFactor": [0.2, 0.4, 0.5]}
+    ]);
+    root["meshes"][0]["primitives"][0]["material"] = json!(0);
+    let reader = MemoryReader::default();
+    reader.insert(FILE, gltf_fixture::glb(root, bin)).unwrap();
+    let mut server = AssetServer::new(reader);
+    server.add_loader(GltfLoader);
+    let explicit = server
+        .load::<Material3D>(&format!("{FILE}#Material0"))
+        .unwrap();
+    let implicit = server
+        .load::<Material3D>(&format!("{FILE}#Material1"))
+        .unwrap();
+    server.poll();
+    let materials = server.assets::<Material3D>();
+    let material = materials.get(explicit).unwrap();
+    assert_eq!(material.albedo.to_array(), [0.2, 0.4, 0.6, 0.8]);
+    assert_eq!(material.metallic, 0.3);
+    assert_eq!(material.roughness, 0.7);
+    assert_eq!(material.emissive.to_array(), [0.1, 0.2, 0.3, 1.0]);
+    assert_eq!(material.emissive_strength, 3.0);
+    assert_eq!(material.alpha_mode, AlphaMode::Blend);
+    assert_eq!(material.alpha_cutoff, 0.5);
+    assert!(material.double_sided);
+
+    let default = materials.get(implicit).unwrap();
+    assert_eq!(default.albedo.to_array(), [1.0; 4]);
+    assert_eq!(default.metallic, 1.0);
+    assert_eq!(default.roughness, 1.0);
+    assert_eq!(default.emissive_strength, 1.0);
+    assert_eq!(default.alpha_mode, AlphaMode::Opaque);
+    assert_eq!(default.alpha_cutoff, 0.5);
+    assert!(!default.double_sided);
+}
+
+fn normal_map_quad() -> (serde_json::Value, Vec<u8>) {
+    use image::{codecs::png::PngEncoder, ExtendedColorType, ImageEncoder};
+    let (mut root, mut bin) = gltf_fixture::indexed_mesh(4, &[0, 1, 2, 2, 1, 3]);
+    bin[36..48].copy_from_slice(
+        &[1.0_f32, 1.0, 0.0]
+            .into_iter()
+            .flat_map(f32::to_le_bytes)
+            .collect::<Vec<_>>(),
+    );
+    let uv_offset = bin.len();
+    bin.extend(
+        [0.0_f32, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0]
+            .into_iter()
+            .flat_map(f32::to_le_bytes),
+    );
+    let image_offset = bin.len();
+    let mut pixels = Vec::new();
+    PngEncoder::new(&mut pixels)
+        .write_image(&[128, 128, 255, 255], 1, 1, ExtendedColorType::Rgba8)
+        .unwrap();
+    bin.extend(&pixels);
+    root["bufferViews"].as_array_mut().unwrap().extend([
+        json!({"buffer": 0, "byteOffset": uv_offset, "byteLength": 32}),
+        json!({"buffer": 0, "byteOffset": image_offset, "byteLength": pixels.len()}),
+    ]);
+    root["accessors"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"bufferView": 3, "componentType": 5126, "count": 4, "type": "VEC2"}));
+    root["buffers"][0]["byteLength"] = json!(bin.len());
+    root["images"] = json!([{"bufferView": 4, "mimeType": "image/png"}]);
+    root["samplers"] =
+        json!([{"wrapS": 33071, "wrapT": 33648, "magFilter": 9728, "minFilter": 9986}]);
+    root["textures"] = json!([{"source": 0, "sampler": 0}, {"source": 0}]);
+    root["materials"] = json!([{"normalTexture": {"index": 0}}]);
+    root["meshes"][0]["primitives"][0]["attributes"]["TEXCOORD_0"] = json!(3);
+    root["meshes"][0]["primitives"][0]["material"] = json!(0);
+    (root, bin)
+}
+
+#[test]
+fn a_normal_map_quad_gets_tangents_and_texture_samplers() {
+    use phi_scene::{Image, ImageSampling, ImageWrap, Mesh};
+    let (root, bin) = normal_map_quad();
+    let reader = MemoryReader::default();
+    reader.insert(FILE, gltf_fixture::glb(root, bin)).unwrap();
+    let mut server = AssetServer::new(reader);
+    server.add_loader(GltfLoader);
+    let mesh = server
+        .load::<Mesh>(&format!("{FILE}#Mesh0/Primitive0"))
+        .unwrap();
+    let texture = server.load::<Image>(&format!("{FILE}#Texture0")).unwrap();
+    let default = server.load::<Image>(&format!("{FILE}#Texture1")).unwrap();
+    server.poll();
+    let meshes = server.assets::<Mesh>();
+    let mesh = meshes.get(mesh).unwrap();
+    let tangents = mesh.tangents.as_ref().unwrap();
+    assert_eq!(tangents.len(), mesh.positions.len());
+    for tangent in tangents {
+        assert_eq!(*tangent, [1.0, 0.0, 0.0, 1.0]);
+    }
+
+    let images = server.assets::<Image>();
+    let image = images.get(texture).unwrap();
+    assert_eq!(image.mips().unwrap()[0], [128, 128, 255, 255]);
+    assert_eq!(image.sampler.wrap_u, ImageWrap::Clamp);
+    assert_eq!(image.sampler.wrap_v, ImageWrap::Mirror);
+    assert_eq!(image.sampler.mag_filter, ImageSampling::Nearest);
+    assert_eq!(image.sampler.min_filter, ImageSampling::Nearest);
+    assert_eq!(image.sampler.mip_filter, ImageSampling::Linear);
+    let image = images.get(default).unwrap();
+    assert_eq!(image.sampler.wrap_u, ImageWrap::Repeat);
+    assert_eq!(image.sampler.wrap_v, ImageWrap::Repeat);
+}
+
+#[test]
+fn version_fourteen_materials_get_opaque_defaults() {
+    let mut value = serde_json::to_value(Material3D::default()).unwrap();
+    let fields = value.as_object_mut().unwrap();
+    for key in ["alpha_mode", "alpha_cutoff", "double_sided"] {
+        fields.remove(key);
+    }
+    let scene: phi_scene::SceneDocument = serde_json::from_value(json!({
+        "version": 14,
+        "entities": [{"mesh3d": {"shape": "cube", "material": value, "visible": true}}]
+    }))
+    .unwrap();
+    assert_eq!(scene.version, 15);
+    let material = &scene.entities[0]
+        .as_entity()
+        .unwrap()
+        .mesh3d
+        .as_ref()
+        .unwrap()
+        .material;
+    assert_eq!(material.alpha_mode, AlphaMode::Opaque);
+    assert_eq!(material.alpha_cutoff, 0.5);
+    assert!(!material.double_sided);
+}
+
+#[test]
+fn a_negative_gltf_alpha_cutoff_reports_the_material_path() {
+    let (mut root, bin) = gltf_fixture::indexed_mesh(3, &[0, 1, 2]);
+    root["materials"] = json!([{"alphaMode": "MASK", "alphaCutoff": -0.2}]);
+    root["meshes"][0]["primitives"][0]["material"] = json!(0);
+    let reader = MemoryReader::default();
+    reader.insert(FILE, gltf_fixture::glb(root, bin)).unwrap();
+    let mut server = AssetServer::new(reader);
+    server.add_loader(GltfLoader);
+    let path = format!("{FILE}#Material0");
+    let handle = server.load::<Material3D>(&path).unwrap();
+    server.poll();
+    assert!(matches!(
+        server.handle_state(handle),
+        Some(LoadState::Failed(phi_asset::AssetError::Parse { path: failed, cause, .. }))
+            if failed == path && cause.contains("cutoff")
+    ));
+}
+
+#[test]
+fn scene_and_wire_materials_refuse_negative_cutoffs_but_accept_values_above_one() {
+    let mut scene_value = serde_json::to_value(Material3D::default()).unwrap();
+    let mut wire_value =
+        serde_json::to_value(Material3D::default().map_color(phi_core::Color::to_array)).unwrap();
+    scene_value["alpha_cutoff"] = json!(-0.25);
+    wire_value["alpha_cutoff"] = json!(-0.25);
+    assert!(serde_json::from_value::<Material3D>(scene_value.clone()).is_err());
+    assert!(serde_json::from_value::<Material3D<[f32; 4]>>(wire_value.clone()).is_err());
+    scene_value["alpha_cutoff"] = json!(2.0);
+    wire_value["alpha_cutoff"] = json!(2.0);
+    assert_eq!(
+        serde_json::from_value::<Material3D>(scene_value)
+            .unwrap()
+            .alpha_cutoff,
+        2.0
+    );
+    assert_eq!(
+        serde_json::from_value::<Material3D<[f32; 4]>>(wire_value)
+            .unwrap()
+            .alpha_cutoff,
+        2.0
+    );
+}

@@ -1,7 +1,10 @@
 mod accessors;
 mod buffers;
 mod geometry;
+mod material;
 mod node_transform;
+mod tangents;
+mod texture;
 mod tree;
 
 use phi_asset::{AssetError, AssetKind, AssetLoader, AssetPath, DependencyBytes, LoadContext};
@@ -32,6 +35,26 @@ impl AssetLoader for GltfLoader {
         let file = parse(bytes, &path)?;
         let data = buffers::read(&file, dependencies, &path)?;
         warn_unsupported(&file, context);
+        for (index, material) in file.materials().enumerate() {
+            let label = format!("Material{index}");
+            let labelled = path
+                .with_label(&label)
+                .map_err(|error| invalid(&path, error))?;
+            let material = material::read(&material).map_err(|error| invalid(&labelled, error))?;
+            context
+                .add_label(&label, material)
+                .map_err(|error| invalid(&path, error))?;
+        }
+        for texture in file.textures() {
+            let label = format!("Texture{}", texture.index());
+            let labelled = path
+                .with_label(&label)
+                .map_err(|error| invalid(&path, error))?;
+            let image = texture::read(texture, &data, dependencies, &labelled)?;
+            context
+                .add_label(&label, image)
+                .map_err(|error| invalid(&path, error))?;
+        }
         for mesh in file.meshes() {
             for primitive in mesh.primitives() {
                 let label = mesh_label(mesh.index(), primitive.index());

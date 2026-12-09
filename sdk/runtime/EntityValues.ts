@@ -168,6 +168,9 @@ export class EntityValues {
     this.read(m.roughness);
     this.readColor(m.emissive);
     this.read(m.emissiveStrength);
+    this.read(m.alphaMode);
+    this.read(m.alphaCutoff);
+    this.read(m.doubleSided);
     this.read(m.visible);
   }
 

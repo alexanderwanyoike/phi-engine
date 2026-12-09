@@ -7,7 +7,7 @@ import { queueEntityWorldPosition } from '../runtime/internal';
 import type { Component, ComponentClass, ComponentConstructor, ComponentSpec } from './Component';
 import type { Entity } from './Entity';
 import type { ComponentProps } from './ComponentProps';
-import type { MeshShape3D } from './Mesh3D';
+import type { Mesh3DOptions } from './Mesh3D';
 import type { PrefabPath } from './PrefabPath';
 import type { PrefabSpawnOptions } from './PrefabSpawnOptions';
 import type { PointLight } from './PointLight';
@@ -25,15 +25,7 @@ export interface EntityBlueprint<C extends readonly Component[] = Component[]> {
   transform2d?: Partial<Transform2D>;
   sprite2d?: Sprite2DOptions;
   transform3d?: Partial<Transform3D>;
-  mesh3d?: {
-    shape?: MeshShape3D;
-    albedo?: Color;
-    metallic?: number;
-    roughness?: number;
-    emissive?: Color;
-    emissiveStrength?: number;
-    visible?: boolean;
-  };
+  mesh3d?: Mesh3DOptions;
   pointLight?: Pick<PointLight, 'color' | 'intensity' | 'radius'> &
     Partial<Pick<PointLight, 'shadows' | 'shadowDepthBias' | 'shadowNormalBias'>>;
   spotLight?: SpotLightOptions;
