@@ -8,7 +8,11 @@ use rapier3d::geometry::ColliderHandle;
 use rapier3d::math::Vector;
 use rapier3d::pipeline::PhysicsWorld;
 
-use crate::{collider_3d::collider, parent_space_3d::ParentSpace3D, rapier_math};
+use crate::{
+    compound_colliders_3d::{ColliderBindings, ColliderPart},
+    parent_space_3d::ParentSpace3D,
+    rapier_math,
+};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum KinematicSync {
@@ -65,12 +69,6 @@ impl<'a> BodyInput<'a> {
     }
 }
 
-struct BoundCollider {
-    handle: ColliderHandle,
-    data: Collider3D,
-    scale: Vec3,
-}
-
 pub(crate) struct Body3D {
     pub entity: Entity,
     pub handle: RigidBodyHandle,
@@ -81,7 +79,7 @@ pub(crate) struct Body3D {
     parent: Option<ParentSpace3D>,
     character_target: Option<CharacterTarget>,
     inherited_target: Option<Transform3D>,
-    collider: Option<BoundCollider>,
+    colliders: ColliderBindings,
 }
 
 #[derive(Clone, Copy)]
@@ -96,6 +94,7 @@ impl Body3D {
     pub fn insert(
         entity: Entity,
         input: &BodyInput<'_>,
+        parts: &[ColliderPart<'_>],
         rapier: &mut PhysicsWorld,
         layers: &CollisionLayerNames,
     ) -> Self {
@@ -103,7 +102,10 @@ impl Body3D {
             .pose(rapier_math::pose(input.world_transform))
             .build();
         configure_body(&mut rigid_body, input);
+        rigid_body.set_additional_mass(if parts.is_empty() { 1.0 } else { 0.0 }, true);
         let handle = rapier.insert_body(rigid_body);
+        let mut colliders = ColliderBindings::default();
+        colliders.sync(rapier, handle, layers, parts);
         Self {
             entity,
             handle,
@@ -114,13 +116,14 @@ impl Body3D {
             character_target: None,
             inherited_target: None,
             settings: input.settings,
-            collider: insert_collider(rapier, entity, handle, input, layers),
+            colliders,
         }
     }
 
     pub fn sync(
         &mut self,
         input: &BodyInput<'_>,
+        parts: &[ColliderPart<'_>],
         rapier: &mut PhysicsWorld,
         layers: &CollisionLayerNames,
         motion: KinematicSync,
@@ -130,7 +133,7 @@ impl Body3D {
         if changed_kind {
             rigid_body.set_body_type(body_type(input.settings.kind), true);
         }
-        if self.settings != input.settings || self.collider.is_some() != input.collider.is_some() {
+        if self.settings != input.settings {
             configure_body(rigid_body, input);
             self.settings = input.settings;
         }
@@ -197,19 +200,11 @@ impl Body3D {
         self.parent = input.parent;
         self.is_character = input.is_character;
 
-        if self
-            .collider
-            .as_ref()
-            .map(|current| (&current.data, current.scale))
-            != input
-                .collider
-                .map(|data| (data, input.world_transform.scale))
-        {
-            if let Some(old) = self.collider.take() {
-                rapier.remove_collider(old.handle);
-            }
-            self.collider = insert_collider(rapier, self.entity, self.handle, input, layers);
-        }
+        self.colliders.sync(rapier, self.handle, layers, parts);
+    }
+
+    pub fn own_collider(&self) -> Option<ColliderHandle> {
+        self.colliders.handle(self.entity)
     }
 
     /// A dynamic ancestor can change the kinematic child's target during writeback. Retain that
@@ -332,23 +327,4 @@ fn configure_body(body: &mut RigidBody, input: &BodyInput<'_>) {
     body.set_gravity_scale(settings.gravity_scale, true);
     body.enable_ccd(settings.ccd);
     body.lock_rotations(settings.lock_rotation, true);
-    // Rapier gets mass from the collider. A body with no collider still needs mass to fall.
-    body.set_additional_mass(if input.collider.is_none() { 1.0 } else { 0.0 }, true);
-}
-
-fn insert_collider(
-    rapier: &mut PhysicsWorld,
-    entity: Entity,
-    parent: RigidBodyHandle,
-    input: &BodyInput<'_>,
-    layers: &CollisionLayerNames,
-) -> Option<BoundCollider> {
-    input.collider.map(|data| {
-        let scale = input.world_transform.scale;
-        BoundCollider {
-            handle: rapier.insert_collider(collider(entity, data, scale, layers), Some(parent)),
-            data: data.clone(),
-            scale,
-        }
-    })
 }

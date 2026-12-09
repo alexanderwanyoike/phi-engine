@@ -31,6 +31,8 @@ Use `Physics.intersectRay(from, direction, maxDistance, { exclude: [entity] })` 
 
 Use `Physics.interpolatedPosition(entity)` for the shown position of a moving root 3D body. `Physics.resetPhysicsInterpolation(entity)` resets the render poses after a teleport. `Time.fixedFraction` gives the fraction of a fixed step.
 
+A 3D collider without a body joins the nearest ancestor 3D body in its 3D transform chain. Ray hits still give the child collider entity.
+
 Collider shapes and offsets are read-only values. Set a new shape or offset to change it. The setter checks the replacement before it stores it.
 
 Use `Physics.castShape(shape, from, direction, maxDistance)` to find the first collider of a moving shape. Use `Physics.intersectShape(shape, position)` to find overlapping entities. Both take the ray options.

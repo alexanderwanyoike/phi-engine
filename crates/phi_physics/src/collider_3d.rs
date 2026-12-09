@@ -6,8 +6,6 @@ use rapier3d::geometry::{
 };
 use rapier3d::pipeline::ActiveEvents;
 
-use crate::rapier_math::vector;
-
 pub(crate) fn collider(
     entity: Entity,
     data: &Collider3D,
@@ -23,7 +21,6 @@ pub(crate) fn collider(
         shape
     };
     shape
-        .translation(vector(data.offset * scale))
         .sensor(data.sensor)
         .friction(data.friction)
         .restitution(data.restitution)
