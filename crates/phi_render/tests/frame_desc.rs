@@ -382,6 +382,8 @@ fn the_frame_draws_children_at_their_world_transforms() {
     world.insert_component(
         child,
         phi_scene::SpotLight {
+            shadow_depth_bias: 0.02,
+            shadow_normal_bias: 1.8,
             color: Color::WHITE,
             intensity: 1.0,
             range: 3.0,
@@ -439,6 +441,8 @@ fn a_spot_light_keeps_its_beam_when_its_own_scale_changes() {
         world.insert_component(
             spot,
             SpotLight {
+                shadow_depth_bias: 0.02,
+                shadow_normal_bias: 1.8,
                 color: Color::WHITE,
                 intensity: 1.0,
                 range: 3.0,
