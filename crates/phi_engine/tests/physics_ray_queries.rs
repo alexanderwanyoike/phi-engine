@@ -119,6 +119,15 @@ fn an_end_scene_ray_sees_a_collider_added_after_the_last_phase() {
 #[test]
 fn a_failed_despawn_keeps_the_phase_start_entity_for_rays_until_rust_removes_it() {
     let mut app = app_with("RayFailedDespawnProbe");
+    // A trigger phase would retry the failed despawn before the update phase.
+    let sensor = app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .find(|(_, name)| name.0 == "Sensor")
+        .unwrap()
+        .0;
+    app.world.remove_component::<Collider3D>(sensor);
     app.step_frames(1, 1.0 / 60.0);
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
     assert!(runtime
