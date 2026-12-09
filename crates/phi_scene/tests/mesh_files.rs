@@ -80,3 +80,28 @@ fn a_mesh_source_field_cannot_be_null() {
         assert!(error.contains("entities[0].mesh3d"), "{error}");
     }
 }
+
+#[test]
+fn export_and_listing_report_an_invalid_mesh_handle_path() {
+    let mut server = AssetServer::new(MemoryReader::default());
+    server.add_loader(GltfLoader);
+    let handle = server.load::<phi_scene::Mesh>(FILE).unwrap();
+    let mut world = World::new();
+    world.insert_resource(server);
+    let entity = world.spawn();
+    world.insert_component(
+        entity,
+        Mesh3D {
+            source: phi_scene::MeshSource3D::Asset(handle),
+            material: Material3D::default(),
+            visible: true,
+        },
+    );
+
+    let export_error = export_scene(&world).unwrap_err().to_string();
+    assert!(export_error.contains(FILE), "{export_error}");
+    let listing_error = phi_scene::snapshot_entities(&world)
+        .unwrap_err()
+        .to_string();
+    assert_eq!(export_error, listing_error);
+}
