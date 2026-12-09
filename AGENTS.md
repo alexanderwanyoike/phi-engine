@@ -29,7 +29,8 @@ Always keep these docs in sync when changing architecture or APIs:
 
 ```text
 phi_core          (no internal deps — pure ECS, math, Plugin trait)
-  ├── phi_scene   (depends on: phi_core)
+  ├── phi_asset   (depends on: phi_core)
+  ├── phi_scene   (depends on: phi_core, phi_asset)
   ├── phi_input   (depends on: phi_core)
   ├── phi_audio   (depends on: phi_core)
   ├── phi_net     (depends on: phi_core)

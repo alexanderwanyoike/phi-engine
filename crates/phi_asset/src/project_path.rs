@@ -3,7 +3,7 @@ use std::path::{Component, Path};
 use thiserror::Error;
 
 /// A relative path in the project folder, without `..`, so it cannot point outside the project.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ProjectPath(String);
 
 impl ProjectPath {

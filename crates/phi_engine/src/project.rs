@@ -3,6 +3,9 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::path::PathBuf;
 
+use phi_asset::AssetPlugin;
+#[cfg(not(target_arch = "wasm32"))]
+use phi_asset::AssetServer;
 use phi_audio::AudioPlugin;
 use phi_core::App;
 #[cfg(not(target_arch = "wasm32"))]
@@ -188,6 +191,8 @@ pub struct LoadedProject {
     folder: Option<PathBuf>,
     #[cfg(not(target_arch = "wasm32"))]
     last_names_error: Option<String>,
+    #[cfg(not(target_arch = "wasm32"))]
+    project_dir: Option<PathBuf>,
 }
 
 impl LoadedProject {
@@ -218,6 +223,7 @@ impl LoadedProject {
             project.folder = Some(project_dir.to_path_buf());
             project.last_names_error = last_names_error;
         }
+        project.project_dir = Some(project_dir.to_path_buf());
         Ok(project)
     }
 
@@ -299,6 +305,7 @@ impl LoadedProject {
             folder: None,
             #[cfg(not(target_arch = "wasm32"))]
             last_names_error: None,
+            project_dir: None,
         };
         project.entry_scene()?;
         Ok(project)
@@ -327,9 +334,18 @@ impl LoadedProject {
             .iter()
             .map(|(path, data)| (path.as_str(), data.as_slice()));
         let mut app = App::new();
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(path) = &self.project_dir {
+            let reader = phi_asset::DirReader::new(path).map_err(|source| ProjectError::Io {
+                path: path.clone(),
+                source,
+            })?;
+            app.insert_resource(AssetServer::new(reader));
+        }
         app.insert_resource(UiFonts::with_fonts(fonts)?)
             .add_plugin(InputPlugin::with_map(self.manifest.input.clone()))
             .add_plugin(UiPlugin)
+            .add_plugin(AssetPlugin)
             .add_plugin(ScenePlugin)
             .add_plugin(AudioPlugin {
                 headless: headless_audio,

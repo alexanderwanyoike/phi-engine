@@ -68,6 +68,7 @@ mod window_metrics;
 mod window_mode_now;
 mod windowed_host;
 
+pub use phi_asset as asset;
 pub use phi_audio as audio;
 pub use phi_core as core;
 pub use phi_input as input;
