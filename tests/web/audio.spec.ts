@@ -35,23 +35,38 @@ for (const gesture of ['mouse', 'key'] as const) {
       )
       .toBe(true);
 
-    const audio = await page.evaluate(
-      async (inputs) => {
-        const game = window.audioTestGame;
-        try {
+    const sound = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === '/game/assets/sounds/pickup.wav',
+    );
+    try {
+      await page.evaluate(
+        async (inputs) => {
+          const game = window.audioTestGame;
           await inputs.reduce(async (previous, input) => {
             await previous;
             await game.stepFixed(input);
           }, Promise.resolve());
-          return (await game.state()).audio;
-        } finally {
-          game.stop();
-        }
-      },
-      recording.inputs.slice(0, 400),
-    );
-    expect(audio.hardware_available).toBe(true);
-    expect(audio.total_played).toBeGreaterThan(0);
-    expect(audio.last_sound).toBe('assets/sounds/pickup.wav');
+        },
+        recording.inputs.slice(0, 400),
+      );
+
+      const response = await sound;
+      expect(response.ok()).toBe(true);
+      expect(await response.finished()).toBeNull();
+      await expect
+        .poll(() =>
+          page.evaluate(async () => {
+            const game = window.audioTestGame;
+            await game.stepFixed({});
+            return (await game.state()).audio.total_played;
+          }),
+        )
+        .toBeGreaterThan(0);
+      const audio = await page.evaluate(async () => (await window.audioTestGame.state()).audio);
+      expect(audio.hardware_available).toBe(true);
+      expect(audio.last_sound).toBe('assets/sounds/pickup.wav');
+    } finally {
+      await page.evaluate(() => window.audioTestGame.stop());
+    }
   });
 }
