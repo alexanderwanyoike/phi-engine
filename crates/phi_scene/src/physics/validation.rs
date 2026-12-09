@@ -3,7 +3,7 @@ use thiserror::Error;
 
 use super::{ColliderShape2D, ColliderShape3D, CollisionLayerNames};
 use crate::scene_nodes::visit_nodes;
-use crate::EntityNode;
+use crate::SceneNode;
 
 /// A physics field that the scene cannot use. The error includes its JSON path.
 #[derive(Debug, Error)]
@@ -22,11 +22,17 @@ impl ScenePhysicsError {
     }
 }
 
-pub(crate) fn validate_physics_fields(entities: &[EntityNode]) -> Result<(), ScenePhysicsError> {
+pub(crate) fn validate_physics_fields(entities: &[SceneNode]) -> Result<(), ScenePhysicsError> {
     visit_nodes(
         entities,
-        |entity| &entity.children,
-        |entity, path| {
+        |node| {
+            node.as_entity()
+                .map_or(&[], |entity| entity.children.as_slice())
+        },
+        |node, path| {
+            let Some(entity) = node.as_entity() else {
+                return Ok(());
+            };
             if entity.collider2d.is_some() && entity.collider3d.is_some() {
                 return Err(ScenePhysicsError::new(
                     path,
@@ -275,13 +281,19 @@ fn is_convex_polygon(points: &[Vec2]) -> bool {
 }
 
 pub(crate) fn validate_collision_layers(
-    entities: &[EntityNode],
+    entities: &[SceneNode],
     layers: &CollisionLayerNames,
 ) -> Result<(), ScenePhysicsError> {
     visit_nodes(
         entities,
-        |entity| &entity.children,
-        |entity, path| {
+        |node| {
+            node.as_entity()
+                .map_or(&[], |entity| entity.children.as_slice())
+        },
+        |node, path| {
+            let Some(entity) = node.as_entity() else {
+                return Ok(());
+            };
             if let Some(collider) = &entity.collider2d {
                 check_layers(path, "collider2d", "layers", &collider.layers, layers)?;
                 if let Some(mask) = &collider.mask {

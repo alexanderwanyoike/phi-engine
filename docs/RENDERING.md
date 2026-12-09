@@ -256,7 +256,27 @@ Version 5 adds `post_process.tonemap`. The upgrade gives older scenes ACES when 
 
 ### Scene File Version 6
 
-Version 6 adds `post_process.vignette`. Older scenes without a value keep the original strength of 0.14. `scene.export` writes version 7. A scene with a version later than 7 is an error.
+Version 6 adds `post_process.vignette`. Older scenes without a value keep the original strength of 0.14.
+
+Version 8 adds prefab placements. Place a prefab at a root or in `children` with its path in the project. The given values replace fields on the prefab root.
+
+```json
+{
+  "version": 8,
+  "entities": [
+    {
+      "prefab": "prefabs/door.pfb",
+      "name": "Entrance",
+      "transform3d": { "position": [2, 0, 0] },
+      "props": { "Door": { "speed": 5 } }
+    }
+  ]
+}
+```
+
+A placement can set `name`, `tag` and fields of either root transform. Use `props` to set properties of root script components or `Sprite2D`, `Mesh3D`, `PointLight` and `SpotLight`. Engine properties use the field names from the scene file. The loader reports a bad placement before it changes the active scene.
+
+`load_scene_into_world` makes each root in file order, then its children depth-first. `scene.export` writes version 8 and gives the expanded entity tree in `Children` order. A scene with a later version gives an error.
 
 ## Interface Pass
 

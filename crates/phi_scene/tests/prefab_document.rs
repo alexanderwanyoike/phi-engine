@@ -18,7 +18,7 @@ fn prefab_nodes_keep_depth_first_order_and_parent_indices() {
     .expect("a prefab uses the same entities as a scene");
 
     assert_eq!(prefab.version, 4);
-    assert!(prefab.root.transform3d.is_some());
+    assert!(prefab.root().transform3d.is_some());
     let nodes = prefab.nodes();
     let order: Vec<_> = nodes
         .iter()
@@ -97,4 +97,27 @@ fn a_prefab_requires_named_top_level_fields() {
     let error = serde_json::from_str::<PrefabDocument>(r#"[4,{}]"#)
         .expect_err("a prefab document must be an object with a version and a root");
     assert!(error.to_string().contains("object"), "{error}");
+}
+
+#[test]
+fn a_prefab_keeps_the_json_nesting_limit_for_its_children() {
+    let tree = format!("{}{{}}{}", r#"{"children":["#.repeat(80), "]}".repeat(80));
+    let text = format!(r#"{{"version":4,"root":{tree}}}"#);
+    let Err(error) = serde_json::from_str::<PrefabDocument>(&text) else {
+        panic!("the prefab exceeds the JSON nesting limit");
+    };
+    assert!(
+        error.to_string().contains("recursion limit exceeded"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_prefab_reports_the_first_bad_field() {
+    let text = r#"{"version":4,"root":{"name":false,"children":[{"prefab":null}]}}"#;
+    let error = serde_json::from_str::<PrefabDocument>(text).unwrap_err();
+    assert!(
+        error.to_string().contains("root.name: invalid type"),
+        "{error}"
+    );
 }

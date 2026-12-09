@@ -7,20 +7,27 @@ mod environment;
 mod environment_patch;
 mod hierarchy;
 mod physics;
+mod prefab_component_override;
 mod prefab_document;
+mod prefab_instance;
+mod prefab_instance_node;
 mod prefab_library;
+mod prefab_placement;
 mod project_path;
 mod scene_document;
 mod scene_file;
 mod scene_json;
 mod scene_library;
 mod scene_load_error;
+mod scene_node;
 mod scene_nodes;
 mod scene_upgrade;
 mod snapshot;
 mod spot_light;
 mod spot_light_command;
 mod tonemap;
+mod transform_2d_override;
+mod transform_3d_override;
 mod world_transform;
 
 pub use command::{
@@ -42,14 +49,22 @@ pub use physics::{
     Body, BodyKind, CharacterBody, Collider2D, Collider3D, ColliderShape2D, ColliderShape3D,
     CollisionLayerNames, ScenePhysicsError,
 };
+pub use prefab_component_override::RootPropertyError;
 pub use prefab_document::{PrefabDocument, PrefabNode};
+pub use prefab_instance::PrefabInstance;
+pub use prefab_instance_node::PrefabInstanceNode;
 pub use prefab_library::{PrefabLibrary, PrefabLibraryError};
+pub use prefab_placement::{spawn_prefab, PrefabPlacementError};
 pub use project_path::{ProjectPath, ProjectPathError};
-pub use scene_document::{export_scene, load_scene_into_world, SceneDocument, SceneLoaded};
+pub use scene_document::{
+    export_scene, load_scene_into_world, PreparedScene, SceneDocument, SceneLoaded,
+    ScenePreparationError,
+};
 pub use scene_file::{check_scene_file, SceneFileError};
 pub use scene_json::{parse_scene_json, SceneJsonError};
 pub use scene_library::{SceneLibrary, SceneLibraryError};
 pub use scene_load_error::SceneLoadError;
+pub use scene_node::SceneNode;
 pub use snapshot::{snapshot_entities, EntitySnapshot};
 pub use world_transform::{
     has_zero_scale_in_2d_chain, propagate_transforms, world_transform_2d, world_transform_3d,
@@ -58,6 +73,8 @@ pub use world_transform::{
 
 pub use spot_light::SpotLight;
 pub use spot_light_command::{SetSpotLightArgs, SpawnSpotLightArgs};
+pub use transform_2d_override::Transform2DOverride;
+pub use transform_3d_override::Transform3DOverride;
 
 pub use tonemap::Tonemap;
 

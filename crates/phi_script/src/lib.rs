@@ -65,6 +65,8 @@ use crate::watched_scripts::WatchedScripts as ScriptLoader;
 pub enum ScriptError {
     #[error("the scripts cannot load the scene: {0}")]
     ScenePhysics(#[from] phi_scene::ScenePhysicsError),
+    #[error(transparent)]
+    ScenePreparation(#[from] phi_scene::ScenePreparationError),
     #[error("script bundling failed: {0}")]
     Transpile(String),
     #[cfg(not(target_arch = "wasm32"))]
@@ -87,6 +89,8 @@ pub enum ScriptError {
     BunStart(#[source] std::io::Error),
     #[error("JavaScript runtime error: {0}")]
     Runtime(String),
+    #[error("the scripts cannot change the scene: {0}")]
+    PrefabPlacement(#[from] phi_scene::PrefabPlacementError),
     #[error("{}", protocol::mismatch_message(*found))]
     ProtocolMismatch { found: Option<u32> },
 }

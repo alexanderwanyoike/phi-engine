@@ -5,10 +5,12 @@ use serde_json::Value;
 
 use crate::components::{Camera2D, Camera3D, DirectionalLight, PostProcessSettings};
 use crate::physics::{validate_collision_layers, validate_physics_fields};
+use crate::prefab_placement::{prepare_prefab, spawn_prepared_prefab, PreparedPrefab};
+use crate::scene_node::read_at;
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
     ancestors, despawn_tree, propagate_transforms, set_parent, CollisionLayerNames, EntityNode,
-    Environment, KeepTransform, ScenePhysicsError,
+    Environment, KeepTransform, PrefabLibrary, PrefabPlacementError, SceneNode, ScenePhysicsError,
 };
 
 /// Sent after a scene replaces the entities and scene resources in the world.
@@ -35,7 +37,7 @@ pub struct SceneDocument {
     pub post_process: PostProcessSettings,
     /// The roots, each with its children nested.
     #[serde(default)]
-    pub entities: Vec<EntityNode>,
+    pub entities: Vec<SceneNode>,
 }
 
 impl Serialize for SceneDocument {
@@ -51,25 +53,25 @@ impl<'de> Deserialize<'de> for SceneDocument {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let mut scene = Value::deserialize(deserializer)?;
         upgrade_scene(&mut scene).map_err(D::Error::custom)?;
+        let nodes = scene
+            .as_object_mut()
+            .and_then(|object| object.remove("entities"));
         let mut track = serde_path_to_error::Track::new();
-        let document = Self::deserialize(serde_path_to_error::Deserializer::new(scene, &mut track))
+        let mut doc = Self::deserialize(serde_path_to_error::Deserializer::new(scene, &mut track))
             .map_err(|error| {
                 D::Error::custom(serde_path_to_error::Error::new(track.path(), error))
             })?;
-        validate_physics_fields(&document.entities).map_err(D::Error::custom)?;
-        Ok(document)
-    }
-}
-
-impl SceneDocument {
-    /// Checks the physics fields with the given layers.
-    ///
-    /// # Errors
-    ///
-    /// Gives the JSON path of the first invalid physics field.
-    pub fn validate_physics(&self, layers: &CollisionLayerNames) -> Result<(), ScenePhysicsError> {
-        validate_physics_fields(&self.entities)?;
-        validate_collision_layers(&self.entities, layers)
+        if let Some(nodes) = nodes {
+            let nodes: Vec<Value> = read_at(nodes, "entities").map_err(D::Error::custom)?;
+            doc.entities = nodes
+                .into_iter()
+                .enumerate()
+                .map(|(index, node)| SceneNode::read_json(node, &format!("entities[{index}]")))
+                .collect::<Result<_, _>>()
+                .map_err(D::Error::custom)?;
+        }
+        validate_physics_fields(&doc.entities).map_err(D::Error::custom)?;
+        Ok(doc)
     }
 }
 
@@ -99,24 +101,88 @@ pub fn export_scene(world: &World) -> SceneDocument {
         entities: roots(world)
             .into_iter()
             .map(|root| EntityNode::from_tree(world, root))
+            .map(SceneNode::from)
             .collect(),
     }
 }
 
-/// Replaces the scene and sets the world transforms before it sends [`SceneLoaded`].
-/// Gives the new entities depth-first, each parent before its children.
-///
-/// # Errors
-///
-/// An invalid physics field gives its JSON path. The world stays as it was.
+impl SceneDocument {
+    /// Checks every prefab placement before the scene can replace the current scene.
+    pub fn validate_physics(&self, layers: &CollisionLayerNames) -> Result<(), ScenePhysicsError> {
+        validate_physics_fields(&self.entities)?;
+        validate_collision_layers(&self.entities, layers)
+    }
+
+    /// Checks every prefab placement before the scene can replace the current scene.
+    pub fn check_prefabs(&self, library: &PrefabLibrary) -> Result<(), PrefabPlacementError> {
+        self.prepare_prefabs(library).map(drop)
+    }
+
+    fn prepare_prefabs(
+        &self,
+        library: &PrefabLibrary,
+    ) -> Result<Vec<PreparedPrefab>, PrefabPlacementError> {
+        let mut prefabs = Vec::new();
+        let mut nodes: Vec<_> = self.entities.iter().rev().collect();
+        while let Some(node) = nodes.pop() {
+            match node {
+                SceneNode::Entity(entity) => nodes.extend(entity.children.iter().rev()),
+                SceneNode::Prefab(instance) => {
+                    prefabs.push(prepare_prefab(library, instance)?);
+                }
+            }
+        }
+        Ok(prefabs)
+    }
+
+    /// Checks this scene against the world's prefabs before it ends the current scene.
+    pub fn prepare(&self, world: &World) -> Result<PreparedScene<'_>, ScenePreparationError> {
+        world.get_resource::<CollisionLayerNames>().map_or_else(
+            || self.validate_physics(&CollisionLayerNames::default()),
+            |layers| self.validate_physics(layers),
+        )?;
+        let empty = PrefabLibrary::default();
+        let library = world.get_resource::<PrefabLibrary>().unwrap_or(&empty);
+        let prefabs = self.prepare_prefabs(library)?;
+        Ok(PreparedScene { doc: self, prefabs })
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ScenePreparationError {
+    #[error(transparent)]
+    Physics(#[from] ScenePhysicsError),
+    #[error(transparent)]
+    Prefab(#[from] PrefabPlacementError),
+}
+
+/// A scene and the prefab library that passed its placement checks.
+pub struct PreparedScene<'a> {
+    doc: &'a SceneDocument,
+    prefabs: Vec<PreparedPrefab>,
+}
+
+impl PreparedScene<'_> {
+    /// Replaces the current scene. Gives the new entities depth-first, with world transforms.
+    pub fn load(self, world: &mut World) -> Vec<Entity> {
+        load_prepared_scene(world, self.doc, self.prefabs)
+    }
+}
+
+/// Replaces the entities, cameras and scene settings. Invalid prefab placements leave the
+/// world unchanged. Gives the new entities depth-first, with their world transforms ready.
 pub fn load_scene_into_world(
     world: &mut World,
     doc: &SceneDocument,
-) -> Result<Vec<Entity>, ScenePhysicsError> {
-    world.get_resource::<CollisionLayerNames>().map_or_else(
-        || doc.validate_physics(&CollisionLayerNames::default()),
-        |layers| doc.validate_physics(layers),
-    )?;
+) -> Result<Vec<Entity>, ScenePreparationError> {
+    Ok(doc.prepare(world)?.load(world))
+}
+
+fn load_prepared_scene(
+    world: &mut World,
+    doc: &SceneDocument,
+    prefabs: Vec<PreparedPrefab>,
+) -> Vec<Entity> {
     for root in roots(world) {
         despawn_tree(world, root);
     }
@@ -132,26 +198,37 @@ pub fn load_scene_into_world(
     world.insert_resource(doc.post_process);
 
     let mut spawned = Vec::new();
-    let mut pending: Vec<(&EntityNode, Option<Entity>)> =
+    let mut prefabs = prefabs.into_iter();
+    let mut pending: Vec<(&SceneNode, Option<Entity>)> =
         doc.entities.iter().rev().map(|node| (node, None)).collect();
     while let Some((node, parent)) = pending.pop() {
-        let entity = world.spawn();
-        node.insert_components(world, entity);
-        if parent.is_some() {
-            set_parent(world, entity, parent, KeepTransform::Local)
-                .expect("a new entity under a parent that this load made cannot fail");
+        match node {
+            SceneNode::Entity(node) => {
+                let entity = world.spawn();
+                node.insert_components(world, entity);
+                if parent.is_some() {
+                    set_parent(world, entity, parent, KeepTransform::Local)
+                        .expect("a new entity under a parent that this load made cannot fail");
+                }
+                spawned.push(entity);
+                pending.extend(
+                    node.children
+                        .iter()
+                        .rev()
+                        .map(|child| (child, Some(entity))),
+                );
+            }
+            SceneNode::Prefab(instance) => {
+                let prepared = prefabs
+                    .next()
+                    .expect("the scene prepared each prefab in order");
+                spawned.extend(spawn_prepared_prefab(world, prepared, instance, parent));
+            }
         }
-        spawned.push(entity);
-        pending.extend(
-            node.children
-                .iter()
-                .rev()
-                .map(|child| (child, Some(entity))),
-        );
     }
     propagate_transforms(world);
     world.send_event(SceneLoaded);
-    Ok(spawned)
+    spawned
 }
 
 /// The entities without a live parent, in world order.

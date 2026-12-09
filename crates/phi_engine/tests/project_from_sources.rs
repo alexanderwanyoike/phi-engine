@@ -302,14 +302,26 @@ fn a_misspelt_post_process_key_stops_the_project_load() {
         "{}\n[graphics]\nfxaa = true\n[post_process]\ntoneamp = 'pbr_neutral'\n",
         read("phi.toml")
     );
-    let error = LoadedProject::from_sources(&manifest, scenes(), BTreeMap::new(), BTreeMap::new(), scripts())
-        .expect_err("a misspelt post-process key must fail");
+    let error = LoadedProject::from_sources(
+        &manifest,
+        scenes(),
+        BTreeMap::new(),
+        BTreeMap::new(),
+        scripts(),
+    )
+    .expect_err("a misspelt post-process key must fail");
     assert!(matches!(&error, ProjectError::Toml { .. }), "{error}");
     assert!(error.to_string().contains("toneamp"), "{error}");
 
     let corrected = manifest.replace("toneamp", "tonemap");
-    let project =
-        LoadedProject::from_sources(&corrected, scenes(), BTreeMap::new(), BTreeMap::new(), scripts()).unwrap();
+    let project = LoadedProject::from_sources(
+        &corrected,
+        scenes(),
+        BTreeMap::new(),
+        BTreeMap::new(),
+        scripts(),
+    )
+    .unwrap();
     let app = project.build_app(true).unwrap();
     assert!(app.world.get_resource::<GraphicsSettings>().unwrap().fxaa);
     assert_eq!(
@@ -344,7 +356,7 @@ fn prefabs_supplied_as_text_are_available_in_the_app() {
         .get_resource::<phi_scene::PrefabLibrary>()
         .expect("the app has the prefab library");
     assert_eq!(
-        library.get(path).unwrap().root.name.as_deref(),
+        library.get(path).unwrap().root().name.as_deref(),
         Some("Room")
     );
 }

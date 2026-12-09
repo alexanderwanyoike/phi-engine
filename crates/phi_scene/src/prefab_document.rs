@@ -1,12 +1,12 @@
-use std::fmt;
+use std::{convert::Infallible, fmt};
 
 use serde::de::{value::MapAccessDeserializer, Error as _, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::value::RawValue;
-use serde_json::Value;
+use serde_path_to_error::{Path, Segment};
 
 use crate::scene_upgrade::SCENE_VERSION;
-use crate::EntityNode;
+use crate::{EntityNode, SceneNode};
 
 const FIRST_PREFAB_VERSION: u32 = 4;
 
@@ -14,7 +14,7 @@ const FIRST_PREFAB_VERSION: u32 = 4;
 #[derive(Debug, Clone, Serialize)]
 pub struct PrefabDocument {
     pub version: u32,
-    pub root: EntityNode,
+    root: EntityNode,
 }
 
 #[derive(Deserialize)]
@@ -22,6 +22,20 @@ pub struct PrefabDocument {
 struct PrefabInput {
     version: u32,
     root: Box<RawValue>,
+}
+
+#[derive(Deserialize)]
+#[serde(transparent)]
+struct PrefabEntity(EntityNode<PrefabEntity>);
+
+impl PrefabEntity {
+    fn into_scene_entity(self) -> EntityNode {
+        self.0
+            .try_map_children(|_, child| {
+                Ok::<_, Infallible>(SceneNode::from(child.into_scene_entity()))
+            })
+            .unwrap_or_else(|never| match never {})
+    }
 }
 
 struct PrefabObject;
@@ -51,33 +65,35 @@ impl<'de> Deserialize<'de> for PrefabDocument {
                 "the prefab has version {version}, but this version of Phi reads prefabs up to version {SCENE_VERSION}"
             )));
         }
-        // The typed parser can report duplicate fields if it reads the original JSON.
-        let json = root.get();
-        let mut deserializer = serde_json::Deserializer::from_str(json);
-        let root = serde_path_to_error::deserialize(&mut deserializer).map_err(|error| {
-            if serde_json::from_str(json).is_ok_and(|value| has_prefab_reference(&value)) {
-                return D::Error::custom("Prefabs inside prefabs are not in this version");
-            }
+        // One typed parse keeps the depth limit and reports duplicate fields in the tree.
+        let mut json = serde_json::Deserializer::from_str(root.get());
+        let root: PrefabEntity = serde_path_to_error::deserialize(&mut json).map_err(|error| {
             let path = error.path();
-            let source = error.inner();
-            if path.iter().next().is_none() {
-                D::Error::custom(format!("root: {source}"))
-            } else {
-                D::Error::custom(format!("root.{path}: {source}"))
+            if is_prefab_reference(path) {
+                return D::Error::custom(format!(
+                    "root.{path}: Prefabs inside prefabs are not in this version"
+                ));
             }
+            if path.iter().len() == 0 {
+                return D::Error::custom(format!("root: {}", error.inner()));
+            }
+            D::Error::custom(format!("root.{error}"))
         })?;
-        Ok(Self { version, root })
+        Ok(Self {
+            version,
+            root: root.into_scene_entity(),
+        })
     }
 }
 
-fn has_prefab_reference(root: &Value) -> bool {
-    let mut nodes = vec![root];
-    while let Some(node) = nodes.pop() {
-        if node.get("prefab").is_some() {
-            return true;
+fn is_prefab_reference(path: &Path) -> bool {
+    let mut parts = path.iter();
+    while let Some(Segment::Map { key }) = parts.next() {
+        if key == "prefab" {
+            return parts.next().is_none();
         }
-        if let Some(children) = node.get("children").and_then(Value::as_array) {
-            nodes.extend(children);
+        if key != "children" || !matches!(parts.next(), Some(Segment::Seq { .. })) {
+            return false;
         }
     }
     false
@@ -91,6 +107,10 @@ pub struct PrefabNode<'a> {
 }
 
 impl PrefabDocument {
+    pub fn root(&self) -> &EntityNode {
+        &self.root
+    }
+
     /// Lists the nodes in depth-first order, with each parent before its children.
     #[must_use]
     pub fn nodes(&self) -> Vec<PrefabNode<'_>> {
@@ -102,13 +122,10 @@ impl PrefabDocument {
                 parent_index,
                 entity,
             });
-            pending.extend(
-                entity
-                    .children
-                    .iter()
-                    .rev()
-                    .map(|child| (child, Some(index))),
-            );
+            pending.extend(entity.children.iter().rev().map(|child| {
+                let child = child.as_entity().expect("a prefab holds only entity nodes");
+                (child, Some(index))
+            }));
         }
         nodes
     }

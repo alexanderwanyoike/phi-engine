@@ -212,6 +212,10 @@ pub enum SceneError {
     InvalidVignette(f64),
     #[error("a 3D rotation must be finite and not zero")]
     InvalidRotation,
+    #[error(transparent)]
+    Hierarchy(#[from] crate::HierarchyError),
+    #[error(transparent)]
+    PrefabPlacement(#[from] crate::PrefabPlacementError),
 }
 
 pub(crate) fn validate_vignette(value: f64) -> Result<f32, SceneError> {
