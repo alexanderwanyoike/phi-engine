@@ -51,7 +51,7 @@ Use `this.entity` to get the entity, and `this.entity.destroy()` to remove it. U
 | [`Camera`](./reference/render/interfaces/CameraService.md)           | Move the 2D or 3D camera                                                                                                                                 |
 | [`Audio`](./reference/audio/interfaces/AudioService.md)              | Play one of the built-in sounds                                                                                                                          |
 | [`Environment`](./reference/render/interfaces/EnvironmentService.md) | Change procedural sky light intensity and rotation                                                                                                       |
-| [`PostProcess`](./reference/render/interfaces/PostProcessService.md) | Change bloom, saturation and exposure                                                                                                                    |
+| [`PostProcess`](./reference/render/interfaces/PostProcessService.md) | Change bloom, saturation, exposure, tone map and vignette                                                                                                |
 
 ## Scene objects
 
