@@ -110,14 +110,14 @@ impl RpcTcpServer {
     pub fn poll(&mut self, app: &mut App) {
         while let Ok(call) = self.rx.try_recv() {
             let id = call.request.id.unwrap_or(Value::Null);
-            let resp =
-                match self
-                    .dispatcher
-                    .dispatch(app, &call.request.method, call.request.params)
-                {
-                    Ok(val) => RpcResponse::ok(id, val),
-                    Err(msg) => RpcResponse::err(id, -32000, msg),
-                };
+            let resp = match self.dispatcher.dispatch_with_code(
+                app,
+                &call.request.method,
+                call.request.params,
+            ) {
+                Ok(val) => RpcResponse::ok(id, val),
+                Err(error) => RpcResponse::err(id, error.code, error.message),
+            };
             let _ = call.reply_tx.send(resp);
         }
     }

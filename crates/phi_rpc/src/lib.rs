@@ -18,15 +18,18 @@ mod scene_assets;
 mod server;
 mod session;
 mod token;
+mod tool_registry;
+mod tool_schemas;
 
 pub use client::{RpcClient, RpcClientError};
 pub use dispatch::RpcDispatcher;
 pub use game_lock::GameLock;
 pub use project_folder::ProjectFolder;
-pub use protocol::{RpcErrorObject, RpcRequest, RpcResponse, AUTHENTICATE_METHOD};
+pub use protocol::{RpcErrorObject, RpcRequest, RpcResponse, AUTHENTICATE_METHOD, INVALID_PARAMS};
 pub use server::RpcTcpServer;
 pub use session::RpcSession;
 pub use token::RpcToken;
+pub use tool_registry::{map_tool_to_rpc_method, tool_definitions, validate_rpc_params};
 
 #[cfg(test)]
 mod tests {
