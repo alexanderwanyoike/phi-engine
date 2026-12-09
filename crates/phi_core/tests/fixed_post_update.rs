@@ -52,13 +52,34 @@ fn pausing_in_a_fixed_step_lets_that_step_finish() {
 }
 
 #[test]
-fn a_slow_frame_keeps_the_fixed_fraction_at_one() {
+fn slow_frames_do_not_leave_a_backlog_for_later_frames() {
     let mut app = App::new();
-    app.tick(0.25);
+    app.add_system(Stage::FixedUpdate, |world| {
+        *world.resource_or_default::<usize>() += 1;
+    });
+    for frame in 1..=10 {
+        app.tick(0.25);
+        assert_eq!(*app.world.get_resource::<usize>().unwrap(), frame * 8);
+        let time = app.world.get_resource::<Time>().unwrap();
+        assert!(time.accumulator >= 0.0 && time.accumulator < time.fixed_dt);
+        assert!((0.0..1.0).contains(&time.fixed_fraction()));
+    }
+    for frame in 1..=10 {
+        app.tick(1.0 / 60.0);
+        assert_eq!(*app.world.get_resource::<usize>().unwrap(), 80 + frame);
+    }
+}
 
+#[test]
+fn a_slow_frame_keeps_its_fractional_step() {
+    let mut app = App::new();
+    app.insert_resource(Time {
+        fixed_dt: 0.015625,
+        ..Time::default()
+    });
+    app.tick(0.1953125);
     let time = app.world.get_resource::<Time>().unwrap();
-    assert!(time.accumulator > time.fixed_dt);
-    assert_eq!(time.fixed_fraction(), 1.0);
+    assert_eq!(time.fixed_fraction(), 0.5);
 }
 
 #[test]
