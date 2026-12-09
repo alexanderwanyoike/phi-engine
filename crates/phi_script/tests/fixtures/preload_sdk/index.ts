@@ -29,6 +29,20 @@ class FailedPreload extends Component {
 
 class InvalidAssetPaths extends Component {
   override onStart(): void {
+    for (const invalid of [Array<typeof path>(1), null]) {
+      try {
+        Assets.preload(invalid as readonly typeof path[]);
+        throw new Error('The invalid array was accepted');
+      } catch (error) {
+        if (
+          !(error instanceof Error) ||
+          !error.message.includes('Assets.preload') ||
+          !error.message.includes('assets/images/hero.png')
+        ) {
+          throw error;
+        }
+      }
+    }
     const invalidPaths = ['assets/images/.png', 'scenes/room.scene', 'prefabs/.pfb'];
     for (const invalid of invalidPaths) {
       for (const [operation, call] of [
