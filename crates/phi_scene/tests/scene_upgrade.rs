@@ -288,3 +288,28 @@ fn older_scenes_keep_the_default_vignette() {
     .unwrap();
     assert_eq!(to_value(&scene).unwrap()["post_process"]["vignette"], 0.0);
 }
+
+#[test]
+fn an_unknown_top_level_field_is_an_error_in_every_scene_version() {
+    for version in 1..=11 {
+        let error = serde_json::from_value::<SceneDocument>(serde_json::json!({
+            "version": version,
+            "entites": []
+        }))
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("entites"), "version {version}: {error}");
+    }
+}
+
+#[test]
+fn all_known_top_level_fields_load_in_every_scene_version() {
+    let scene: SceneDocument = serde_json::from_str(r#"{"version":4}"#).unwrap();
+    let mut document = serde_json::to_value(&scene).unwrap();
+    for version in 1..=11 {
+        document["version"] = serde_json::json!(version);
+        let decoded: SceneDocument = serde_json::from_value(document.clone())
+            .unwrap_or_else(|error| panic!("version {version}: {error}"));
+        assert_eq!(decoded.version, 11);
+    }
+}

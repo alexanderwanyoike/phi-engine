@@ -22,7 +22,7 @@ pub struct SceneLoaded;
 /// With `remote = "Self"`, serde makes the derived code as inherent functions, so that the
 /// trait impls below can read each scene through the upgrade first.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(remote = "Self")]
+#[serde(remote = "Self", deny_unknown_fields)]
 pub struct SceneDocument {
     pub version: u32,
     #[serde(default)]
