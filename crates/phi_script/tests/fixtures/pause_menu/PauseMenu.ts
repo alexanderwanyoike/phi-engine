@@ -1,5 +1,5 @@
 import { Game } from "phi-engine/game";
-import { Input } from "phi-engine/input";
+import { Input, Press } from "phi-engine/input";
 import { Component } from "phi-engine/scene";
 
 /**
@@ -10,8 +10,8 @@ export class PauseMenu extends Component {
   static runsWhenPaused = true;
 
   override onUpdate(_dt: number): void {
-    if (Input.actionJustPressed("pause")) Game.pause();
-    if (Input.actionJustPressed("resume")) Game.resume();
+    if (Input.action("pause", Press.WasPressed)) Game.pause();
+    if (Input.action("resume", Press.WasPressed)) Game.resume();
     this.transform2d.x = Game.paused ? 1 : 0;
     this.transform2d.y = Game.pauseReason === "game" ? 1 : 0;
   }

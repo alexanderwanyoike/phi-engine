@@ -9,4 +9,12 @@ export interface ButtonFacts {
   readonly pressed: boolean;
   /** This fixed step or frame shows the release. */
   readonly released: boolean;
+  /** The fixed step of the last press. */
+  readonly pressedStep: number | null;
+  /** The fixed step of the last release. */
+  readonly releasedStep: number | null;
+  /** The number of the last fixed step. */
+  readonly step: number;
+  /** The duration of a fixed step, in seconds. */
+  readonly fixedDelta: number;
 }

@@ -1,6 +1,6 @@
 import { Audio } from 'phi-engine/audio';
 import { Time } from 'phi-engine/game';
-import { Input } from 'phi-engine/input';
+import { Input, Press } from 'phi-engine/input';
 import { Color, Euler, Vector3 } from 'phi-engine/math';
 import { Camera } from 'phi-engine/render';
 import { Component } from 'phi-engine/scene';
@@ -97,7 +97,7 @@ export class HoverCraftController extends Component {
     const nx = inputLen > 1 ? ix / inputLen : ix;
     const nz = inputLen > 1 ? iz / inputLen : iz;
 
-    if (Input.actionJustPressed('boost') && this.boostEnergy >= BOOST_COST) {
+    if (Input.action('boost', Press.WasPressed) && this.boostEnergy >= BOOST_COST) {
       this.boostEnergy -= BOOST_COST;
       this.boostTimer = 0.28;
       const bx = inputLen > 0.1 ? nx : Math.sin(this.yaw);
@@ -123,7 +123,7 @@ export class HoverCraftController extends Component {
 
     // Vertical jump & gravity
     const grounded = this.transform3d.y <= this.hoverHeight + 0.03;
-    if (grounded && Input.actionJustPressed('jump')) {
+    if (grounded && Input.action('jump', Press.WasPressed)) {
       this.vy = this.jumpForce;
       Audio.play('jump');
     }

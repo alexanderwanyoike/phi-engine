@@ -1,4 +1,4 @@
-import { Input } from "phi-engine/input";
+import { Input, Press } from "phi-engine/input";
 import { Component } from "phi-engine/scene";
 import { Choice, Column, Layer, Slider } from "phi-engine/ui";
 
@@ -19,7 +19,7 @@ export class RangeChanger extends Component {
   }
 
   override onFixedUpdate(_dt: number): void {
-    if (Input.action("ui_right")) {
+    if (Input.action("ui_right", Press.IsDown)) {
       this.slider.max = 95;
       this.choice.options = ["a", "b"];
     }

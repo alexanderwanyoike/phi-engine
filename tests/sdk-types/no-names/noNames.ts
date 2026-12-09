@@ -1,16 +1,10 @@
-import { Input } from 'phi-engine/input';
+import { Input, Press } from 'phi-engine/input';
 import { Scene } from 'phi-engine/scene';
 
 // This project has no phi-names.d.ts, so each name type is empty and no name is valid.
 
 // @ts-expect-error Without phi-names.d.ts, 'jump' is not an action.
-Input.action('jump');
-
-// @ts-expect-error Without phi-names.d.ts, 'jump' is not an action.
-Input.actionJustPressed('jump');
-
-// @ts-expect-error Without phi-names.d.ts, 'jump' is not an action.
-Input.actionJustReleased('jump');
+Input.action('jump', Press.IsDown);
 
 // @ts-expect-error Without phi-names.d.ts, 'move_x' is not an axis.
 Input.axis('move_x');

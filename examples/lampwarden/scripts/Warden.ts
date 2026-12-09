@@ -1,4 +1,4 @@
-import { Input } from 'phi-engine/input';
+import { Input, Press } from 'phi-engine/input';
 import { Euler, Vector2 } from 'phi-engine/math';
 import { Component } from 'phi-engine/scene';
 import { Courtyard } from './Courtyard';
@@ -55,7 +55,7 @@ export class Warden extends Component {
     const input = Input.vector('move_x', 'move_forward');
     const direction = new Vector2(input.x, -input.y);
     const isMoving = direction.lengthSquared() > 0.01;
-    const isSprinting = isMoving && Input.action('sprint');
+    const isSprinting = isMoving && Input.action('sprint', Press.IsDown);
     if (isSprinting) this.lantern.use(this.sprintOilPerSecond * dt);
 
     const speed = isSprinting ? this.sprintSpeed : this.walkSpeed;

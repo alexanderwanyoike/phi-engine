@@ -7,3 +7,5 @@ export const scene = Symbol('scene');
 export const removeUi = Symbol('removeUi');
 
 export const setEntityParent = Symbol('setEntityParent');
+
+export const answer = Symbol('answer');

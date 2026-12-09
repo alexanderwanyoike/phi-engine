@@ -1,5 +1,5 @@
 import { Game } from 'phi-engine/game';
-import { Input } from 'phi-engine/input';
+import { Input, Press } from 'phi-engine/input';
 import { Component, Scene } from 'phi-engine/scene';
 import { Button, type Layer, Text } from 'phi-engine/ui';
 import { menuLayer } from './menuLayer';
@@ -28,7 +28,7 @@ export class TitleMenu extends Component {
   }
 
   override onUpdate(): void {
-    if (this.settings.isOpen && Input.actionJustPressed('ui_back')) {
+    if (this.settings.isOpen && Input.action('ui_back', Press.WasPressed)) {
       this.settings.close();
     }
   }
