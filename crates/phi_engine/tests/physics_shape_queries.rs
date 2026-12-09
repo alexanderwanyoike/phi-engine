@@ -15,6 +15,7 @@ fn app() -> App {
             include_str!("fixtures/physics_shape_queries/scenes/main.scn").to_owned(),
         )]),
         BTreeMap::new(),
+        BTreeMap::new(),
         ScriptSource::Watched(scripts),
     )
     .unwrap()
