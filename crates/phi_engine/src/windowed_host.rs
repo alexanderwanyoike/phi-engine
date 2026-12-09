@@ -2,7 +2,9 @@
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
-use phi_core::{App, Vec2};
+use phi_core::App;
+#[cfg(not(target_arch = "wasm32"))]
+use phi_input::{Cursor, CursorState};
 use phi_input::{InputState, MouseButton as PhiMouseButton};
 #[cfg(target_arch = "wasm32")]
 use phi_render::FramePresentation;
@@ -39,6 +41,8 @@ use winit::window::Fullscreen;
 use winit::window::{Window, WindowAttributes, WindowId};
 
 use crate::active_renderer::ActiveRenderer;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::cursor_grab::CursorGrab;
 use crate::focus_pause::FocusPause;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::frame_pacer::FramePacer;
@@ -49,7 +53,7 @@ use crate::host_error::HostError;
 use crate::host_event::HostEvent;
 use crate::host_listener::HostListener;
 use crate::key_input::key_input;
-use crate::mouse_motion::mouse_motion;
+use crate::mouse_motion::{mouse_motion, mouse_position};
 use crate::presentation_clock::PresentationClock;
 use crate::quit_requested::quit_requested;
 #[cfg(not(target_arch = "wasm32"))]
@@ -79,6 +83,8 @@ pub(crate) struct WindowedHost<L: HostListener> {
     frames: FrameRequests,
     #[cfg(not(target_arch = "wasm32"))]
     pacer: FramePacer,
+    #[cfg(not(target_arch = "wasm32"))]
+    cursor_grab: CursorGrab,
     #[cfg(not(target_arch = "wasm32"))]
     applied_window_mode: WindowMode,
     #[cfg(feature = "live_tools")]
@@ -128,6 +134,8 @@ impl<L: HostListener> WindowedHost<L> {
             #[cfg(not(target_arch = "wasm32"))]
             pacer: FramePacer::new(None),
             #[cfg(not(target_arch = "wasm32"))]
+            cursor_grab: CursorGrab::default(),
+            #[cfg(not(target_arch = "wasm32"))]
             applied_window_mode: WindowMode::Windowed,
             #[cfg(feature = "live_tools")]
             rpc_server: None,
@@ -135,6 +143,33 @@ impl<L: HostListener> WindowedHost<L> {
             applied_render_level,
             #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
             takes_own_steps: true,
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn apply_desktop_cursor(&mut self) -> bool {
+        let Some(window) = self.window.as_ref() else {
+            return false;
+        };
+        self.cursor_grab.apply(
+            self.app.world.resource_or_default::<Cursor>(),
+            window.has_focus(),
+            |mode| window.set_cursor_grab(mode),
+            |visible| window.set_cursor_visible(visible),
+        )
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn retry_desktop_cursor(&mut self) {
+        let cursor = self.app.world.resource_or_default::<Cursor>();
+        if cursor.state() == CursorState::Pending {
+            cursor.try_lock_again();
+            // Only a player press that starts a lock needs to be held back.
+            if self.apply_desktop_cursor() {
+                if let Some(input) = self.app.world.get_resource_mut::<InputState>() {
+                    input.hold_back_next_frame();
+                }
+            }
         }
     }
 
@@ -165,6 +200,11 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
         }
         #[cfg(not(target_arch = "wasm32"))]
         let attributes = self.start_attributes();
+        #[cfg(not(target_arch = "wasm32"))]
+        self.app
+            .world
+            .resource_or_default::<Cursor>()
+            .use_window_host();
         #[cfg(target_arch = "wasm32")]
         let attributes = self.attributes.clone();
         let window = Arc::new(
@@ -272,6 +312,14 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                         event.repeat,
                         is_synthetic,
                     );
+                    #[cfg(not(target_arch = "wasm32"))]
+                    if pressed
+                        && !event.repeat
+                        && !is_synthetic
+                        && code != winit::keyboard::KeyCode::Escape
+                    {
+                        self.retry_desktop_cursor();
+                    }
                 }
             }
             WindowEvent::MouseInput { state, button, .. } => {
@@ -287,15 +335,13 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 {
                     input.set_mouse_button(btn, pressed);
                 }
+                #[cfg(not(target_arch = "wasm32"))]
+                if pressed {
+                    self.retry_desktop_cursor();
+                }
             }
             WindowEvent::CursorMoved { position, .. } => {
-                if let Some(input) = self.app.world.get_resource_mut::<InputState>() {
-                    let width = self.metrics.size.width.max(1) as f32;
-                    let height = self.metrics.size.height.max(1) as f32;
-                    let nx = (position.x as f32 / width) * 2.0 - 1.0;
-                    let ny = 1.0 - (position.y as f32 / height) * 2.0;
-                    input.set_mouse_ndc(Vec2::new(nx, ny));
-                }
+                mouse_position(&mut self.app.world, position, self.metrics.size);
             }
             WindowEvent::RedrawRequested if self.renderer.is_some() => {
                 #[cfg(not(target_arch = "wasm32"))]
@@ -323,6 +369,8 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 let takes_own_steps = takes_own_steps && self.first_frame_submitted;
                 if takes_own_steps {
                     self.app.tick(dt);
+                    #[cfg(not(target_arch = "wasm32"))]
+                    self.apply_desktop_cursor();
                     #[cfg(target_arch = "wasm32")]
                     if let Some(error) = self.script_error() {
                         // A page has no script reload and no console for the player, so a
