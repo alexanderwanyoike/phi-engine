@@ -28,4 +28,31 @@ export class SpawnModelPrefab extends Component {
   }
 }
 
-registerComponents({ SpawnModelPrefab });
+class PreloadModelPrefab extends SpawnModelPrefab {
+  static override runsWhenPaused = true;
+
+  private spawned = false;
+
+  override onStart(): void {
+    if (Assets.isReady(room)) throw new Error('The prefab is not requested yet');
+    try {
+      this.scene.spawnPrefab(room);
+      throw new Error('The prefab spawned before its model was ready');
+    } catch (error) {
+      if (!(error instanceof Error) || !error.message.includes("Assets.preload(['prefabs/model-room.pfb'])")) {
+        throw error;
+      }
+    }
+    Assets.preload([room]);
+    if (Assets.isReady(room)) throw new Error('The preload changed the current step');
+  }
+
+  override onUpdate(): void {
+    if (!this.spawned && Assets.isReady(room)) {
+      super.onStart();
+      this.spawned = true;
+    }
+  }
+}
+
+registerComponents({ SpawnModelPrefab, PreloadModelPrefab });

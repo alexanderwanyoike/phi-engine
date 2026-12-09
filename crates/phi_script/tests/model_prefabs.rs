@@ -125,3 +125,44 @@ fn a_preloaded_model_prefab_spawns_its_full_tree_in_one_step() {
         0.25
     );
 }
+
+#[test]
+fn a_model_prefab_is_not_sent_until_its_preload_finishes() {
+    let (mut app, actor) = start("PreloadModelPrefab", false);
+    app.tick(0.0);
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .first_error(),
+        None
+    );
+    assert_eq!(app.world.entities(), vec![actor]);
+    assert_eq!(
+        app.world.get_resource::<phi_core::Time>().unwrap().paused,
+        Some(phi_core::PauseReason::Loading)
+    );
+    assert_eq!(
+        app.world.get_component::<Transform2D>(actor).unwrap().z,
+        0.0
+    );
+
+    app.tick(1.0 / 60.0);
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .first_error(),
+        None
+    );
+    assert_eq!(
+        app.world.get_resource::<phi_core::Time>().unwrap().paused,
+        None
+    );
+    assert_eq!(
+        app.world.get_component::<Transform2D>(actor).unwrap().z,
+        1.0
+    );
+    let primitive = named(&app, "Arm.primitive1");
+    assert!(app.world.get_component::<Mesh3D>(primitive).is_some());
+}
