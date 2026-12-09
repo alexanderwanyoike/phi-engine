@@ -2642,7 +2642,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
 name = "phi_asset"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "phi_core",
  "thiserror 2.0.21",
@@ -2651,7 +2651,7 @@ dependencies = [
 
 [[package]]
 name = "phi_audio"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "hound",
  "lewton",
@@ -2666,7 +2666,7 @@ dependencies = [
 
 [[package]]
 name = "phi_cli"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "flate2",
  "image",
@@ -2683,7 +2683,7 @@ dependencies = [
 
 [[package]]
 name = "phi_core"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "glam 0.29.3",
  "serde",
@@ -2692,7 +2692,7 @@ dependencies = [
 
 [[package]]
 name = "phi_engine"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "etcetera",
  "js-sys",
@@ -2729,7 +2729,7 @@ dependencies = [
 
 [[package]]
 name = "phi_input"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "gilrs",
  "glam 0.29.3",
@@ -2741,7 +2741,7 @@ dependencies = [
 
 [[package]]
 name = "phi_mcp"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "phi_core",
  "phi_input",
@@ -2753,7 +2753,7 @@ dependencies = [
 
 [[package]]
 name = "phi_net"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "phi_core",
  "serde",
@@ -2764,7 +2764,7 @@ dependencies = [
 
 [[package]]
 name = "phi_physics"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "libm",
  "phi_core",
@@ -2777,7 +2777,7 @@ dependencies = [
 
 [[package]]
 name = "phi_render"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "bytemuck",
  "cosmic-text",
@@ -2795,7 +2795,7 @@ dependencies = [
 
 [[package]]
 name = "phi_render_cpu"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "cosmic-text",
  "glam 0.29.3",
@@ -2816,7 +2816,7 @@ dependencies = [
 
 [[package]]
 name = "phi_render_wgpu"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "bytemuck",
  "glam 0.29.3",
@@ -2842,7 +2842,7 @@ dependencies = [
 
 [[package]]
 name = "phi_rpc"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "getrandom 0.4.3",
  "jsonschema",
@@ -2864,7 +2864,7 @@ dependencies = [
 
 [[package]]
 name = "phi_scene"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "base64",
  "bevy_mikktspace",
@@ -2885,7 +2885,7 @@ dependencies = [
 
 [[package]]
 name = "phi_script"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "glam 0.29.3",
  "js-sys",
@@ -2909,7 +2909,7 @@ dependencies = [
 
 [[package]]
 name = "phi_ui"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "cosmic-text",
  "phi_core",
@@ -2921,7 +2921,7 @@ dependencies = [
 
 [[package]]
 name = "phi_web"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "image",
  "js-sys",
