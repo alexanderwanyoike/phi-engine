@@ -5,6 +5,7 @@ import { physicsRotation, readTransformOptions } from '../runtime/internal';
 import {
   checkTransformNumber,
   checkTransformOptions,
+  describeTransformValue,
   transformCoordinates,
 } from '../runtime/transformCoordinates';
 
@@ -31,6 +32,25 @@ export function applyTransform3DValues(current: Transform3D, values: Transform3D
     scaleZ: values.scaleZ ?? current.scaleZ,
     ...(values.rotation === undefined ? {} : { rotation: values.rotation }),
   });
+}
+
+function checkedRotation(value: Quaternion | undefined, call: string): Quaternion | undefined {
+  if (value === undefined) return undefined;
+  const field = `${call} transform3d.rotation`;
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw new RangeError(
+      `${field} needs a quaternion, such as Quaternion.Identity. It got ${describeTransformValue(value)}.`,
+    );
+  }
+  const { x, y, z, w } = value;
+  if (![x, y, z, w].every(Number.isFinite)) {
+    const received = [x, y, z, w].map(describeTransformValue).join(', ');
+    throw new RangeError(
+      `${field} needs a finite quaternion, such as Quaternion.Identity. It got (${received}).`,
+    );
+  }
+  normalizedQuaternionValues({ x, y, z, w }, field);
+  return new Quaternion(x, y, z, w);
 }
 
 export class Transform3D {
@@ -67,10 +87,7 @@ export class Transform3D {
         'transform3d.scaleZ': init.scaleZ,
       },
     );
-    const { rotation } = init;
-    if (rotation !== undefined) {
-      normalizedQuaternionValues(rotation, `${call} transform3d.rotation`);
-    }
+    const rotation = checkedRotation(init.rotation, call);
     return { x, y, z, scaleX, scaleY, scaleZ, rotation };
   }
 
