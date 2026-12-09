@@ -289,7 +289,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
   spawnPrefab(path: PrefabPath, options: PrefabSpawnOptions = {}): Entity {
     const nodes = this.prefabs.get(path);
     if (!nodes) {
-      if (assetBridge.knows(path)) {
+      if (assetBridge.knowsPrefab(path)) {
         throw new Error(
           `spawnPrefab: the models of prefab ${String(path)} are not ready. Call Assets.preload(['${String(path)}']) first.`,
         );

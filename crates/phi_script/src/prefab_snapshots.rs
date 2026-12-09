@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use phi_core::World;
 use phi_scene::{ExpandedPrefabNode, PrefabLibrary, SceneError};
@@ -7,12 +7,13 @@ use crate::wire_prefab::{WirePrefabNode, WirePrefabs};
 
 #[derive(Default)]
 pub(crate) struct PrefabSnapshots {
-    accepted: Option<BTreeSet<String>>,
+    accepted: Option<BTreeMap<String, Vec<u32>>>,
     pending: bool,
 }
 
 pub(crate) struct PrefabSnapshot {
     prefabs: BTreeMap<String, Vec<ExpandedPrefabNode>>,
+    versions: BTreeMap<String, Vec<u32>>,
 }
 
 impl PrefabSnapshot {
@@ -34,14 +35,17 @@ impl PrefabSnapshots {
         &mut self,
         world: &mut World,
     ) -> Result<Option<PrefabSnapshot>, SceneError> {
-        let ready: BTreeSet<_> = world
+        let versions: BTreeMap<_, _> = world
             .get_resource::<PrefabLibrary>()
             .into_iter()
             .flat_map(PrefabLibrary::iter)
-            .filter(|(_, prefab)| prefab.models_ready(world))
-            .map(|(path, _)| path.to_owned())
+            .filter_map(|(path, prefab)| {
+                prefab
+                    .ready_model_versions(world)
+                    .map(|versions| (path.to_owned(), versions))
+            })
             .collect();
-        if !self.pending && self.accepted.as_ref() == Some(&ready) {
+        if !self.pending && self.accepted.as_ref() == Some(&versions) {
             return Ok(None);
         }
 
@@ -51,16 +55,16 @@ impl PrefabSnapshots {
             .unwrap_or_default();
         let mut prefabs = BTreeMap::new();
         for (path, prefab) in library.iter() {
-            if ready.contains(path) {
+            if versions.contains_key(path) {
                 prefabs.insert(path.to_owned(), prefab.expanded_nodes(world)?);
             }
         }
         self.pending = true;
-        Ok(Some(PrefabSnapshot { prefabs }))
+        Ok(Some(PrefabSnapshot { prefabs, versions }))
     }
 
     pub(crate) fn accept(&mut self, snapshot: PrefabSnapshot) {
-        self.accepted = Some(snapshot.prefabs.into_keys().collect());
+        self.accepted = Some(snapshot.versions);
         self.pending = false;
     }
 }

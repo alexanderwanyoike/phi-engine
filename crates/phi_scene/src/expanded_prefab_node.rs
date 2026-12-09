@@ -12,13 +12,15 @@ pub struct ExpandedPrefabNode {
 }
 
 impl PrefabDocument {
-    /// Reports whether every model instance can be expanded without a new file read.
-    pub fn models_ready(&self, world: &World) -> bool {
+    /// Gives the ready model versions in instance order. Gives no value while a model is unready.
+    pub fn ready_model_versions(&self, world: &World) -> Option<Vec<u32>> {
         let server = world.get_resource::<AssetServer>();
-        self.model_instances().iter().all(|instance| {
-            server.and_then(|server| server.state(instance.model.asset_path()))
-                == Some(&LoadState::Ready)
-        })
+        self.model_instances()
+            .iter()
+            .map(|instance| {
+                server.and_then(|server| server.ready_version(instance.model.asset_path()))
+            })
+            .collect()
     }
 
     /// Lists the expanded entities in the order that prefab placement uses.

@@ -49,8 +49,8 @@ class AssetBridge implements AssetsService {
     this.bus?.preloadAssets(checked);
   }
 
-  knows(path: string): boolean {
-    return this.states.has(path);
+  knowsPrefab(path: string): boolean {
+    return path.startsWith('prefabs/') && path.endsWith('.pfb') && this.states.has(path);
   }
 
   isReady(path: PreloadPath): boolean {

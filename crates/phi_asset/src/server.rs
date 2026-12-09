@@ -147,6 +147,16 @@ impl AssetServer {
         self.entries.get(path).map(|entry| &entry.state)
     }
 
+    /// Gives the version of the ready value. A pending or failed load gives no version.
+    pub fn ready_version(&self, path: &AssetPath) -> Option<u32> {
+        let entry = self.entries.get(path)?;
+        if entry.state == LoadState::Ready {
+            entry.data.as_ref().map(|(version, _)| *version)
+        } else {
+            None
+        }
+    }
+
     pub fn assets<T: Asset>(&self) -> Assets<T> {
         let entries = self
             .entries
