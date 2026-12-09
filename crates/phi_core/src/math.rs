@@ -181,3 +181,12 @@ impl Default for Time {
         }
     }
 }
+
+impl Time {
+    /// Divides the time left by the duration of one fixed step.
+    ///
+    /// If one full step or more is left, the result is 1.
+    pub fn fixed_fraction(&self) -> f32 {
+        (self.accumulator / self.fixed_dt).min(1.0)
+    }
+}
