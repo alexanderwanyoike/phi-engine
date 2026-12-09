@@ -16,6 +16,8 @@ Each new or changed name of the public script API follows the [script API style 
 
 Each hook is optional. `Component` has no body for the hooks, so a class that extends `Component` directly must not call a hook on `super`.
 
+At the start of each fixed or frame update phase, Phi takes one list of the entities and their components. Each new component on the list gets `onStart()` once, before its first `onFixedUpdate()` or `onUpdate()`. A component that a script adds during a start hook, an update hook or an interface callback waits for the next phase. A destroy hook that runs during synchronization, before the start hooks, can add a component to the current list. The order of the entities does not change these rules.
+
 `entity.destroy()` sends one `despawn` command. Rust removes the entity and its descendants with `phi_scene::despawn_tree`. Each entity that Rust removes leaves the script copy, including entities that scripts spawned.
 
 ### Entity Trees

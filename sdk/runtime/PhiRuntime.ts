@@ -1203,14 +1203,18 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
     this.applyBodyPoses(payload.body_poses);
 
-    // 1. Run onStart() for all newly attached components
-    for (const ent of Array.from(this.entities.values())) {
-      if (ent.isAlive) {
-        for (const comp of ent.components) {
-          if (!this.startedComponents.has(comp)) {
-            this.startedComponents.add(comp);
-            comp.onStart?.();
-          }
+    // Both hook passes use one snapshot. A component attached during a hook waits for the
+    // next phase, regardless of the order of entities or components.
+    const active = Array.from(this.entities.values(), (entity) => ({
+      entity,
+      components: [...entity.components],
+    }));
+    for (const { entity, components } of active) {
+      for (const comp of components) {
+        if (!entity.isAlive) break;
+        if (!this.startedComponents.has(comp)) {
+          this.startedComponents.add(comp);
+          comp.onStart?.();
         }
       }
     }
@@ -1221,9 +1225,9 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     if (payload.phase === 'physics') {
       this.dispatchPhysicsEvents(payload.physics_events ?? []);
     } else {
-      for (const ent of Array.from(this.entities.values())) {
-        for (const comp of ent.components) {
-          if (!ent.isAlive) break;
+      for (const { entity, components } of active) {
+        for (const comp of components) {
+          if (!entity.isAlive) break;
           if (payload.phase === 'fixed_update') {
             this.inFixedUpdate = true;
             try {
