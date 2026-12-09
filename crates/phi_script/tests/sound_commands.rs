@@ -215,14 +215,16 @@ globalThis.__phiStep = () => {
   started = true;
   return JSON.stringify([
     { op: 'play_sound', id: 1, path: 'assets/images/hero.png', volume: 1, loop: false },
-    { op: 'play_sound', id: 2, path: 'assets/sounds/jump.wav', volume: -1, loop: false },
+    { op: 'play_sound', id: 2, path: 'assets/sounds/missing.wav', volume: 1, loop: false },
+    { op: 'play_sound', id: 3, path: 'assets/sounds/jump.wav', volume: -1, loop: false },
     { op: 'spawn', local_id: -1, name: 'still running' }
   ]);
 };"#,
     )
     .unwrap();
     let mut app = App::new();
-    app.add_plugin(ScriptPlugin::new(ScriptSource::Watched(entry)));
+    app.insert_resource(SoundPaths::new([JUMP.to_owned()]))
+        .add_plugin(ScriptPlugin::new(ScriptSource::Watched(entry)));
     app.add_system(Stage::Update, |world| {
         let sounds = world.drain_events::<PlaySound>();
         world.insert_resource(sounds);
@@ -243,4 +245,40 @@ globalThis.__phiStep = () => {
         .world
         .get_component::<Name>(entity)
         .is_some_and(|name| name.0 == "still running")));
+}
+
+#[test]
+fn a_changed_sound_inventory_reaches_the_next_script_step() {
+    let entry =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/sound_inventory/index.ts");
+    let (mut app, _) = app_with_sound(entry);
+    app.world
+        .get_resource_mut::<SoundPaths>()
+        .unwrap()
+        .replace([]);
+    attach(&mut app, "SoundInventory");
+    app.add_system(Stage::Update, |world| {
+        let sounds = world.drain_events::<PlaySound>();
+        world.insert_resource(sounds);
+    });
+
+    app.tick(1.0 / 60.0);
+    assert!(app
+        .world
+        .get_resource::<Vec<PlaySound>>()
+        .unwrap()
+        .is_empty());
+    app.world
+        .get_resource_mut::<SoundPaths>()
+        .unwrap()
+        .replace([JUMP.to_owned()]);
+    app.tick(1.0 / 60.0);
+    assert_eq!(app.world.get_resource::<Vec<PlaySound>>().unwrap().len(), 1);
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .last_error(),
+        None
+    );
 }
