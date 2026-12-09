@@ -6,6 +6,7 @@ class TargetSettings extends Component {
 
 class AttachReserved extends Component {
   public operation = '';
+  public key = '';
 
   override onStart(): void {
     switch (this.operation) {
@@ -32,6 +33,11 @@ class AttachReserved extends Component {
       case 'spawnHook': {
         const props = { speed: 7, onDestroy: () => {} };
         this.scene.spawn({ components: [{ type: TargetSettings, props }] });
+        break;
+      }
+      case 'dynamic': {
+        const props = { speed: 7, [this.key]: 1 };
+        this.entity.addComponent(TargetSettings, props);
         break;
       }
       case 'valid': {

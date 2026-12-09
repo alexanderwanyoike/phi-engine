@@ -13,7 +13,7 @@ fn app() -> App {
     app
 }
 
-fn fixture(operation: &str) -> (App, Entity) {
+fn fixture_with_key(operation: &str, key: &str) -> (App, Entity) {
     let mut app = app();
     let entity = app.world.spawn();
     app.world.insert_component(entity, Transform2D::default());
@@ -21,19 +21,30 @@ fn fixture(operation: &str) -> (App, Entity) {
         entity,
         ScriptComponents(vec![ScriptAttachment {
             component: "AttachReserved".to_owned(),
-            props: [("operation".to_owned(), operation.into())]
-                .into_iter()
-                .collect(),
+            props: [
+                ("operation".to_owned(), operation.into()),
+                ("key".to_owned(), key.into()),
+            ]
+            .into_iter()
+            .collect(),
         }]),
     );
     (app, entity)
 }
 
+fn fixture(operation: &str) -> (App, Entity) {
+    fixture_with_key(operation, "")
+}
+
 fn assert_diagnostic(app: &App, key: &str) {
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
     let error = runtime.last_error().expect("the reserved prop must fail");
-    assert!(error.contains("Target"), "{error}");
-    assert!(error.contains(key), "{error}");
+    assert!(
+        error.contains(&format!(
+            "Component 'Target' cannot set engine member '{key}'"
+        )),
+        "{error}"
+    );
 }
 
 #[test]
@@ -87,4 +98,34 @@ fn an_attachment_from_the_world_cannot_replace_an_engine_member() {
     );
     app.tick(1.0 / 60.0);
     assert_diagnostic(&app, "scene");
+}
+
+#[test]
+fn all_reserved_engine_members_are_rejected_by_the_runtime() {
+    for key in [
+        "constructor",
+        "__proto__",
+        "entity",
+        "scene",
+        "interfaceElements",
+        "ui",
+        "transform2d",
+        "transform3d",
+        "sprite2d",
+        "mesh3d",
+        "pointLight",
+        "spotLight",
+        "removeUi",
+        "getComponent",
+        "destroySelf",
+        "log",
+        "onStart",
+        "onFixedUpdate",
+        "onUpdate",
+        "onDestroy",
+    ] {
+        let (mut app, _) = fixture_with_key("dynamic", key);
+        app.tick(1.0 / 60.0);
+        assert_diagnostic(&app, key);
+    }
 }
