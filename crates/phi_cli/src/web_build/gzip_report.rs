@@ -60,6 +60,13 @@ impl fmt::Display for GzipReport {
         for (path, size) in &self.sizes {
             writeln!(f, "{:>12}  {path}", kilobytes(*size))?;
         }
+        let assets_size = self
+            .sizes
+            .iter()
+            .filter(|(path, _)| path.starts_with("game/assets/"))
+            .map(|(_, size)| size)
+            .sum();
+        writeln!(f, "{:>12}  Assets total", kilobytes(assets_size))?;
         for backend in WebBackend::ALL {
             writeln!(
                 f,

@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use crate::asset_files::read_asset_paths;
+use crate::asset_files::{read_asset_bytes, read_asset_paths};
 use crate::font_files::read_font_files;
 use crate::prefab_files::read_prefab_files;
 use crate::project::{parse_manifest, ProjectError, ProjectManifest, MANIFEST_FILE};
@@ -25,7 +25,25 @@ impl ProjectSources {
         Ok(sources)
     }
 
-    /// Reads the project files for tools that do not use prefabs.
+    /// Reads a file from the asset inventory, including valid aliases inside the asset folder.
+    pub fn read_asset(&self, project_dir: &Path, path: &str) -> Result<Vec<u8>, ProjectError> {
+        if !self.assets.contains(path) {
+            return Err(ProjectError::Io {
+                path: project_dir.join(path),
+                source: std::io::Error::new(
+                    std::io::ErrorKind::NotFound,
+                    "asset is not in the project inventory",
+                ),
+            });
+        }
+        read_asset_bytes(project_dir, path)
+    }
+
+    /// Reads the manifest, scenes, fonts and asset paths without opening prefab files.
+    ///
+    /// # Errors
+    ///
+    /// Gives an error when a required file cannot be read or the manifest is invalid.
     pub fn read_without_prefabs(project_dir: &Path) -> Result<Self, ProjectError> {
         let (manifest_text, manifest) = Self::read_manifest(project_dir)?;
         let scenes = read_scene_files(project_dir, &manifest.project.entry_scene)?;

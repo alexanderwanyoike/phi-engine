@@ -472,6 +472,8 @@ Rust checks each interface command. A wrong kind, a property that does not exist
 - **Desktop**: `phi_script` bundles `scripts/index.ts` and the `phi-engine` modules via `bun build --target=browser --format=cjs` into an embedded QuickJS host (`rquickjs`), watching the `scripts/` directory for automatic hot-reload. `--format=cjs` needs Bun 1.1.30 or later. Before the first bundle, `phi_script` runs `bun --version` one time. A game with a TypeScript entry file does not start when Bun is missing or too old, and the error gives the install command or `bun upgrade`. `phi build --web` checks Bun with the same function, so both commands give the same message.
 - **WebAssembly**: the page loads the same bundle with a `<script>` tag, after a small script that sets the CommonJS globals `module` and `exports`. The browser script host (`browser_host.rs`) calls `globalThis.__phiStep` with the same JSON as the desktop, in the same update order. Rust evaluates no code from text, so the page does not need `unsafe-eval`. The scripts load once and do not reload. A JavaScript exception becomes a script error with its message, and the game stops.
 
+The web loader fetches the project prefabs before startup. It supplies their text by project path with the scene files. The replay state gives the world positions of named 2D and 3D entities.
+
 ### The Same Game on Both Targets
 
 A replay gives the same input to the desktop and to a browser. Then it compares the states. CI does this with Lampwarden (`tests/web/replay.spec.ts`). Each of its 134,693 values is equal on both targets. These rules keep the two targets equal:
