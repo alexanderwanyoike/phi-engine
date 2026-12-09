@@ -464,6 +464,30 @@ mod tests {
     use phi_scene::ScenePlugin;
 
     #[test]
+    fn the_tool_list_advertises_scene_load_file() {
+        let response = handle_protocol_envelope(
+            json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}),
+            |_, _| panic!("tools/list must not call RPC"),
+        )
+        .unwrap();
+        let tool = response["result"]["tools"]
+            .as_array()
+            .expect("tool list")
+            .iter()
+            .find(|tool| tool["name"] == "scene_load_file")
+            .expect("tools/list has scene_load_file");
+        assert_eq!(
+            map_tool_to_rpc_method("scene_load_file"),
+            Some("scene.load")
+        );
+        assert!(tool["description"].as_str().unwrap().contains(".scn"));
+        assert_eq!(tool["inputSchema"]["type"], "object");
+        assert_eq!(tool["inputSchema"]["required"], json!(["path"]));
+        assert_eq!(tool["inputSchema"]["properties"]["path"]["type"], "string");
+        assert_eq!(tool["inputSchema"]["additionalProperties"], false);
+    }
+
+    #[test]
     fn render_stats_tool_uses_the_rpc_method() {
         assert_eq!(map_tool_to_rpc_method("render_stats"), Some("render.stats"));
         let tools = tool_definitions();
