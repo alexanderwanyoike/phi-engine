@@ -1,3 +1,4 @@
-import { InputService } from './InputService';
+import { runtimeInput } from '../runtime/RuntimeInput';
+import type { InputService } from './InputService';
 
-export const Input = new InputService();
+export const Input: InputService = runtimeInput;

@@ -1,0 +1,67 @@
+import type { InputSnapshotWire } from './InputSnapshotWire';
+import type { InputService } from '../input/InputService';
+import { runtimeTime } from './RuntimeTime';
+import { Vector2 } from '../math/Vector2';
+import type { ButtonFacts } from './ButtonFacts';
+import type { ButtonRecordWire } from './ButtonRecordWire';
+import { answer } from './internal';
+import type { ActionName } from '../input/ActionName';
+import type { AxisName } from '../input/AxisName';
+import type { InputDevice } from '../input/InputDevice';
+import type { KeyName } from '../input/KeyName';
+import type { PressQuestion } from '../input/PressQuestion';
+
+/** Rust sends no record for a button that was never pressed, so it is up. */
+function facts(record: ButtonRecordWire | undefined, step: number): ButtonFacts {
+  return {
+    down: record?.down ?? false,
+    pressed: record?.pressed ?? false,
+    released: record?.released ?? false,
+    pressedStep: record?.pressed_step ?? null,
+    releasedStep: record?.released_step ?? null,
+    step,
+    fixedDelta: runtimeTime.fixedDelta,
+  };
+}
+
+export class RuntimeInput implements InputService {
+  private snap: InputSnapshotWire = {
+    step: 0,
+    actions: {},
+    keys: {},
+    axes: {},
+    mouse_ndc: [0, 0],
+    last_device: 'keyboard',
+  };
+
+  sync(snapshot: InputSnapshotWire): void {
+    this.snap = snapshot;
+  }
+
+  action<A extends boolean | number>(name: ActionName, question: PressQuestion<A>): A {
+    return question[answer](facts(this.snap.actions[name], this.snap.step));
+  }
+
+  axis(name: AxisName): number {
+    return this.snap.axes[name] ?? 0;
+  }
+
+  vector(x: AxisName, y: AxisName): Vector2 {
+    const v = new Vector2(this.axis(x), this.axis(y));
+    return v.lengthSquared() > 1.0 ? v.normalized() : v;
+  }
+
+  key<A extends boolean | number>(key: KeyName, question: PressQuestion<A>): A {
+    return question[answer](facts(this.snap.keys[key], this.snap.step));
+  }
+
+  get lastDevice(): InputDevice {
+    return this.snap.last_device;
+  }
+
+  mousePosition(): Vector2 {
+    return new Vector2(this.snap.mouse_ndc[0] ?? 0, this.snap.mouse_ndc[1] ?? 0);
+  }
+}
+
+export const runtimeInput = new RuntimeInput();

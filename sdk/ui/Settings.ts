@@ -1,3 +1,4 @@
-import { SettingsService } from './SettingsService';
+import { runtimeSettings } from '../runtime/RuntimeSettings';
+import type { SettingsService } from './SettingsService';
 
-export const Settings = new SettingsService();
+export const Settings: SettingsService = runtimeSettings;

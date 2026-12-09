@@ -112,6 +112,21 @@ export class Jumper extends Component {
 }
 ```
 
+`Input.mousePosition()` gives the pointer position in the game window as a `Vector2` from -1 to 1 on each axis. The centre is (0, 0) and positive y is up.
+
+```ts
+import { Input } from "phi-engine/input";
+import { Component } from "phi-engine/scene";
+
+export class PointerReader extends Component {
+  override onUpdate(): void {
+    const pointer = Input.mousePosition();
+    this.transform2d.x = pointer.x;
+    this.transform2d.y = pointer.y;
+  }
+}
+```
+
 Rust computes the button facts of each phase (`InputState::snapshot(phase)` in `phi_input`) and sends them in the `input` part of the step data:
 
 ```json
@@ -291,7 +306,7 @@ export class HoverCraftController extends Component {
 }
 ```
 
-Each module except `phi-engine/math` also exports the type of its service, such as `InputService` and `CameraService`. Use them as TypeScript types.
+Each service has a public TypeScript interface, such as `InputService` and `CameraService`. It contains only the members that game scripts use. TypeScript refuses calls to the methods that connect a service to the engine or update its state. The four properties of `Time` are read-only.
 
 Game code sees only the game members of entities and components. `Entity` is an interface, so a script makes an entity only with `this.scene.spawn()`. `this.entity.destroy()` is the one way to remove an entity. `this.entity` and `this.scene` are read-only. The engine members of `Component` have symbol keys from `sdk/runtime/internal.ts`, which the package does not export. The props of `addComponent()` and of a blueprint have the type `ComponentProps`, so they cannot set `entity`, `scene` or another member of `Component`.
 

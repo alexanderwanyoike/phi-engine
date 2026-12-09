@@ -16,20 +16,20 @@ import type { EntityWorld } from './EntityWorld';
 import { RuntimeEntity } from './RuntimeEntity';
 import { Color } from '../math/Color';
 import type { EngineOutputBus } from './EngineOutputBus';
-import type { SoundName } from '../audio/SoundName';
-import type { InputSnapshotWire } from '../input/InputService';
-import { Audio } from '../audio/Audio';
-import { Camera } from '../render/Camera';
-import { Input } from '../input/Input';
-import { PostProcess } from '../render/PostProcess';
 import type { PostProcessPatch } from '../render/PostProcessPatch';
-import { Game } from '../game/Game';
-import { Scene } from '../scene/Scene';
-import type { PauseReason } from '../game/PauseReason';
-import { Time } from '../game/Time';
-import { interfaceBridge } from './interfaceBridge';
 import { engineData } from './internal';
-import { Settings } from '../ui/Settings';
+import type { SoundName } from '../audio/SoundName';
+import type { InputSnapshotWire } from './InputSnapshotWire';
+import { runtimeAudio } from './RuntimeAudio';
+import { runtimeCamera } from './RuntimeCamera';
+import { runtimeInput } from './RuntimeInput';
+import { runtimePostProcess } from './RuntimePostProcess';
+import { runtimeGame } from './RuntimeGame';
+import { runtimeScene } from './RuntimeScene';
+import type { PauseReason } from '../game/PauseReason';
+import { runtimeTime } from './RuntimeTime';
+import { interfaceBridge } from './interfaceBridge';
+import { runtimeSettings } from './RuntimeSettings';
 import type { ViewportWire } from './ViewportWire';
 import type { UiEventWire } from './UiEventWire';
 import { queueEntityParent, queueEntityWorldPosition, setEntityParent } from './internal';
@@ -218,12 +218,12 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   private readonly startedComponents = new WeakSet<Component>();
 
   constructor() {
-    Audio.attach(this);
-    Camera.attach(this);
-    Game.attach(this);
-    PostProcess.attach(this);
-    Scene.attach(this);
-    Settings.attach(this);
+    runtimeAudio.attach(this);
+    runtimeCamera.attach(this);
+    runtimeGame.attach(this);
+    runtimePostProcess.attach(this);
+    runtimeScene.attach(this);
+    runtimeSettings.attach(this);
   }
 
   register(components: Record<string, ComponentConstructor>): void {
@@ -684,12 +684,11 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   step(payloadJson: string): string {
     const payload = JSON.parse(payloadJson) as StepInputWire;
     this.pendingCommands = [];
-
-    Time.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
-    Game.sync(payload.pause_reason, payload.can_quit);
-    Input.sync(payload.input);
+    runtimeTime.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
+    runtimeGame.sync(payload.pause_reason, payload.can_quit);
+    runtimeInput.sync(payload.input);
     interfaceBridge.sync(payload.viewport);
-    Settings.sync(payload.viewport.text_scale);
+    runtimeSettings.sync(payload.viewport.text_scale);
     interfaceBridge.begin(payload.last_step_failed);
     if (payload.last_step_failed) this.forgetLastSentValues();
     else {
@@ -747,7 +746,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
         if (!ent.isAlive) break;
         if (payload.phase === 'fixed_update') {
           comp.onFixedUpdate?.(payload.fixed_dt);
-        } else if (!Game.paused || (comp.constructor as typeof Component).runsWhenPaused) {
+        } else if (!runtimeGame.paused || (comp.constructor as typeof Component).runsWhenPaused) {
           comp.onUpdate?.(payload.dt);
         }
       }
