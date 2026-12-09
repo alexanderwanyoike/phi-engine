@@ -870,6 +870,7 @@ fn the_web_build_ships_each_non_hidden_asset_and_lists_its_size() {
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(file, data).unwrap();
     }
+    write_names(&project);
 
     write_names(&project);
     let output = build_web(&project, &out);

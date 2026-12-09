@@ -1,0 +1,27 @@
+{
+  "version": 16,
+  "camera3d": {
+    "position": [0, 0, 3.2],
+    "target": [0, 0, 0],
+    "up": [0, 1, 0],
+    "fov_y_degrees": 45,
+    "near": 0.1,
+    "far": 100
+  },
+  "post_process": {
+    "bloom_enabled": false,
+    "bloom_threshold": 0.85,
+    "bloom_intensity": 0.0,
+    "bloom_knee": 0.35,
+    "exposure": 1.12,
+    "saturation": 1.0,
+    "vibrance": 0.0,
+    "contrast": 1.0
+  },
+  "entities": [
+    {
+      "model": "assets/models/meshy.glb",
+      "name": "Meshy model"
+    }
+  ]
+}
