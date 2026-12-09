@@ -37,6 +37,7 @@ mod ui_command_error;
 mod watched_scripts;
 mod wire_body_pose;
 mod wire_interpolated_pose;
+mod wire_physics_data;
 mod wire_physics_event;
 mod wire_prefab;
 mod wire_transforms;
