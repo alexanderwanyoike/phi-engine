@@ -4,7 +4,7 @@ use rapier3d::parry::partitioning::Bvh;
 use rapier3d::pipeline::{QueryFilter, QueryPipeline};
 
 use super::PhysicsWorld3D;
-use crate::{rapier_math, PhysicsQueryError, RayHit3D, RayQuery3D};
+use crate::{rapier_math, PhysicsQueryError, QueryOptions3D, RayHit3D, RayQuery3D};
 
 impl PhysicsWorld3D {
     /// Synchronizes scene edits before scripts can query them.
@@ -19,39 +19,50 @@ impl PhysicsWorld3D {
         &mut self,
         query: &RayQuery3D,
     ) -> Result<Option<RayHit3D>, PhysicsQueryError> {
-        let direction = query.unit_direction()?;
-        let mask = query
-            .options
+        let direction = query.unit_direction("Physics.intersectRay")?;
+        self.with_query(&query.options, "Physics.intersectRay", |pipeline| {
+            let ray = Ray::new(
+                rapier_math::vector(query.from),
+                rapier_math::vector(direction),
+            );
+            pipeline
+                .cast_ray_and_get_normal(&ray, query.max_distance, true)
+                .map(|(handle, hit)| RayHit3D {
+                    entity: Entity::from_u64(pipeline.colliders[handle].user_data as u64),
+                    point: query.from + direction * hit.time_of_impact,
+                    normal: Vec3::from_array(hit.normal.to_array()),
+                    distance: hit.time_of_impact,
+                })
+        })
+    }
+
+    pub(super) fn with_query<T>(
+        &mut self,
+        options: &QueryOptions3D,
+        call: &'static str,
+        run: impl FnOnce(QueryPipeline<'_>) -> T,
+    ) -> Result<T, PhysicsQueryError> {
+        let mask = options
             .mask
             .as_ref()
             .map(|names| self.query_layers.bits(names))
             .transpose()
-            .map_err(|name| PhysicsQueryError::UnknownLayer(name.to_owned()))?
+            .map_err(|name| PhysicsQueryError::UnknownLayer {
+                call,
+                name: name.to_owned(),
+            })?
             .unwrap_or(u32::MAX);
         let predicate = |_: ColliderHandle, collider: &Collider| {
             collider.collision_groups().memberships.bits() & mask != 0
-                && !query
-                    .options
+                && !options
                     .exclude
                     .contains(&Entity::from_u64(collider.user_data as u64))
         };
         let mut filter = QueryFilter::default().predicate(&predicate);
-        if !query.options.include_sensors {
+        if !options.include_sensors {
             filter = filter.exclude_sensors();
         }
-        let pipeline = self.query_pipeline(filter);
-        let ray = Ray::new(
-            rapier_math::vector(query.from),
-            rapier_math::vector(direction),
-        );
-        Ok(pipeline
-            .cast_ray_and_get_normal(&ray, query.max_distance, true)
-            .map(|(handle, hit)| RayHit3D {
-                entity: Entity::from_u64(pipeline.colliders[handle].user_data as u64),
-                point: query.from + direction * hit.time_of_impact,
-                normal: Vec3::from_array(hit.normal.to_array()),
-                distance: hit.time_of_impact,
-            }))
+        Ok(run(self.query_pipeline(filter)))
     }
     pub(super) fn query_pipeline<'a>(&'a mut self, filter: QueryFilter<'a>) -> QueryPipeline<'a> {
         // The simulation broad phase also tracks collision pairs. Queries must not change it.

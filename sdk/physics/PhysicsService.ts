@@ -1,3 +1,5 @@
+import type { ColliderShape3D } from './ColliderShape3D';
+import type { ShapeHit } from './ShapeHit';
 import type { Vector3 } from '../math/Vector3';
 import type { Entity } from '../scene/Entity';
 import type { RayHit } from './RayHit';
@@ -16,6 +18,17 @@ export interface PhysicsService {
   interpolatedPosition(entity: Entity): Vector3 | null;
   /** Sets both interpolation poses to the current position and rotation. */
   resetPhysicsInterpolation(entity: Entity): void;
+  /** Gives the first hit of the moving shape, or null. */
+  castShape(
+    shape: ColliderShape3D,
+    from: Vector3,
+    direction: Vector3,
+    maxDistance: number,
+    options?: RayOptions,
+  ): ShapeHit | null;
+
+  /** Gives the entities that overlap the shape in entity index order. */
+  intersectShape(shape: ColliderShape3D, position: Vector3, options?: RayOptions): Entity[];
 
   /** Applies an impulse on the next fixed step, unless the body is gone or no longer dynamic. */
   applyImpulse(entity: Entity, impulse: Vector3): void;

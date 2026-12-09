@@ -15,3 +15,4 @@ export type { RayHit } from './RayHit';
 export type { RayOptions } from './RayOptions';
 
 export type { SlideCollision3D } from './SlideCollision3D';
+export type { ShapeHit } from './ShapeHit';

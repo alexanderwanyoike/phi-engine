@@ -118,6 +118,29 @@ Use `Physics.interpolatedPosition(entity)` to follow the shown position instead 
 
 Collider shapes and offsets are read-only. Set a new value to change the shape or offset. The setter checks the new value at once.
 
+Use a shape cast to stop a camera arm before a wall.
+
+```typescript
+import { Vector3 } from 'phi-engine/math';
+import { Physics } from 'phi-engine/physics';
+import { Component } from 'phi-engine/scene';
+
+class CameraArm extends Component {
+  override onUpdate(): void {
+    const hit = Physics.castShape(
+      { kind: 'sphere', radius: 0.2 },
+      this.transform3d.position,
+      new Vector3(0, 0, 1),
+      5,
+      { exclude: [this.entity] },
+    );
+    this.log(String(hit?.distance ?? 5));
+  }
+}
+```
+
+`Physics.intersectShape()` returns the entities that overlap a shape. Both calls accept the same options as a ray.
+
 ## Interface elements
 
 Make a HUD or a menu from the elements in `phi-engine/ui`. Add a layer with `this.ui.add()`. Phi sends a property to the engine only when its value changes. Lengths are in UI units. A UI unit is one pixel on a 1920 by 1080 screen.

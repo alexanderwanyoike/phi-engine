@@ -33,6 +33,8 @@ Use `Physics.interpolatedPosition(entity)` for the shown position of a moving ro
 
 Collider shapes and offsets are read-only values. Set a new shape or offset to change it. The setter checks the replacement before it stores it.
 
+Use `Physics.castShape(shape, from, direction, maxDistance)` to find the first collider of a moving shape. Use `Physics.intersectShape(shape, position)` to find overlapping entities. Both take the ray options.
+
 ## Install
 
 ```bash

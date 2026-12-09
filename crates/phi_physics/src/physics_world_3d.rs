@@ -198,6 +198,7 @@ impl PhysicsWorld3D {
 
 mod character;
 mod queries;
+mod shape_queries;
 
 #[cfg(test)]
 mod layer_tests;

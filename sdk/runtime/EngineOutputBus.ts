@@ -1,4 +1,6 @@
 import type { SkyLightPatch } from '../render/SkyLightPatch';
+import type { ColliderShape3D } from '../physics/ColliderShape3D';
+import type { ShapeHit } from '../physics/ShapeHit';
 import type { SoundName } from '../audio/SoundName';
 import type { PostProcessPatch } from '../render/PostProcessPatch';
 import type { ShadowMarkerPatch } from '../scene/ShadowMarkerPatch';
@@ -25,6 +27,14 @@ export interface EngineOutputBus {
     safeMargin: number,
     floorMaxAngle: number,
   ): CharacterMovement;
+  castShape(
+    shape: ColliderShape3D,
+    from: Vector3,
+    direction: Vector3,
+    maxDistance: number,
+    options: RayOptions,
+  ): ShapeHit | null;
+  intersectShape(shape: ColliderShape3D, position: Vector3, options: RayOptions): Entity[];
   applyImpulse(id: number, impulse: [number, number, number]): void;
   setCamera2D(x: number, y: number, halfHeight?: number): void;
   setCamera3D(

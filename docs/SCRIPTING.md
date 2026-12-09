@@ -879,6 +879,35 @@ If a script changes any value of the entity, the scripts send all its data. This
 3. Add it to `EntityChanger.ts` and to `fields()` in `entity_sync.rs`. Use the same order in both files. The test changes each field separately. It checks only the data from the scripts to Rust, so also test the data from Rust to the scripts.
 
 
+### Shape Queries
+
+Use `Physics.castShape(shape, from, direction, maxDistance, options)` to move a 3D shape through the query snapshot. It gives the first hit or `null`. The distance is how far the shape moves, and the point and normal belong to the surface that it hits.
+
+```typescript
+import { Vector3 } from "phi-engine/math";
+import { Physics } from "phi-engine/physics";
+import { Component } from "phi-engine/scene";
+
+export class CameraArm extends Component {
+  override onUpdate(): void {
+    const pivot = this.transform3d.position;
+    const direction = new Vector3(0, 0, 1);
+    const hit = Physics.castShape(
+      { kind: "sphere", radius: 0.2 },
+      pivot,
+      direction,
+      5,
+      { exclude: [this.entity] },
+    );
+    const distance = hit?.distance ?? 5;
+    this.log(String(distance));
+  }
+}
+```
+
+`Physics.intersectShape(shape, position, options)` gives the unique entities that overlap the shape in entity index order. Both calls use the ray options for masks, exclusions and sensors. Shapes use the same typed sizes as colliders and have no rotation.
+
+
 ## Spot Lights
 
 A script can add a spot light to a scene. A spot light points along its local negative Z axis. The two cone half-angles are finite numbers in radians. The angles must satisfy 0 <= inner <= outer <= pi/2. A wrong angle throws a `RangeError` at the call. Its range is in world units. Intensity has the same units and distance falloff as a point light.

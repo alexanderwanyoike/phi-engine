@@ -11,6 +11,7 @@ mod interpolated_pose_2d;
 mod interpolated_pose_3d;
 mod interpolation_enabled;
 mod validation;
+pub use validation::validate_collider_shape_3d;
 
 pub use body::{Body, BodyKind};
 pub use body_impulse::{BodyImpulse3D, BodyImpulses3D};
