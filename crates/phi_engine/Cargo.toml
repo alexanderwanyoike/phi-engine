@@ -41,6 +41,7 @@ phi_render_wgpu = { workspace = true, optional = true }
 phi_render_cpu = { workspace = true, optional = true }
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
+wasm-bindgen.workspace = true
 js-sys.workspace = true
 web-sys = { workspace = true, features = ["Document", "DomException", "Element", "Event", "EventTarget", "HtmlCanvasElement", "KeyboardEvent", "Navigator", "UserActivation", "Window"] }
 

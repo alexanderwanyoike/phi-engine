@@ -264,7 +264,9 @@ The `pause` action pauses a running game and resumes a game that the game paused
 
 `Game.pause()` and `Game.resume()` in `phi-engine/game` send a `set_paused` command. Rust applies it after the step, so `Game.paused` changes on the next step. If `onFixedUpdate()` pauses the game, the other fixed steps of that frame do not run. `Game.pauseReason` tells why the game is paused. It is `'game'` after `Game.pause()`, and `null` while the game runs.
 
-The window host pauses the game with the reason `'focus'` when the window or the page loses the focus, or when the player cannot see it. It also releases all keys, mouse buttons and gamepad input, because the window gets no release after it loses the focus. When the window is visible and has the focus again, the host resumes the game. It resumes only its own pause. A game that `Game.pause()` paused stays paused. If a script calls `Game.pause()` during a focus pause, the reason becomes `'game'`, and the game stays paused when the focus comes back. `Game.resume()` ends a pause of each reason. A game that runs with `phi run --rpc` does not pause for focus, so `phi rpc step` and agents can run it while the window is in the background. While its window is hidden, it takes no steps of its own, and `phi rpc step` still steps it.
+The window host pauses the game with the reason `'focus'` when the window or the page loses the focus, or when the player cannot see it. It also releases all keys, mouse buttons and gamepad input, because the window gets no release after it loses the focus. When the window is visible and has the focus again, the host resumes the game. It resumes only its own pause. A game that `Game.pause()` paused stays paused. If a script calls `Game.pause()` during a focus pause, the reason becomes `'game'`, and the game stays paused when the focus comes back. `Game.resume()` ends a game or focus pause. It does not end a loading pause. A game that runs with `phi run --rpc` does not pause for focus, so `phi rpc step` and agents can run it while the window is in the background. While its window is hidden, it takes no steps of its own, and `phi rpc step` still steps it.
+
+The reason is `'loading'` while the game waits for held assets. Fixed updates and game time stop. Components with `runsWhenPaused` can still show a loading screen. The asset store resumes its own pause when all held loads end.
 
 While the game is paused, Rust runs no `FixedUpdate` and the game time (`Time.elapsed`) does not increase. `Time.delta` still gives the frame time. `onStart()` and `onDestroy()` still run on all components. Only the components with `static runsWhenPaused = true` get `onUpdate()`, so a pause menu must set it, as this example shows. Button callbacks run on all components, also while the game is paused.
 
@@ -698,7 +700,7 @@ export class SettingsMenu extends Component {
 | Rust to script | `ui_events` in the step data of the update phase | A list of `{ id, kind: "press" }` and `{ id, kind: "change", value }`. The value is a boolean for a toggle, a number for a slider and an option index for a choice |
 | Script to Rust | `set_text_scale` | `scale`, from 1 to 2 |
 | Script to Rust | `set_paused` | `paused`, true or false |
-| Rust to script | `paused` and `pause_reason` in the step data | True while the game is paused, and `"game"`, `"focus"` or null |
+| Rust to script | `paused` and `pause_reason` in the step data | True while the game is paused, and `"game"`, `"focus"`, `"loading"` or null |
 | Script to Rust | `quit` | Nothing. Rust ignores it where the host cannot close the game |
 | Rust to script | `can_quit` in the step data | True where `Game.quit()` closes the game |
 | Script to Rust | `change_scene` | `path`, a path in the project |

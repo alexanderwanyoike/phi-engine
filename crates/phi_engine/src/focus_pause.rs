@@ -68,9 +68,9 @@ impl FocusPause {
         let time = world.resource_or_default::<Time>();
         if has_focus {
             if time.paused == Some(PauseReason::Focus) {
-                time.paused = None;
+                time.resume();
             }
-        } else if time.paused.is_none() {
+        } else if matches!(time.paused, None | Some(PauseReason::Loading)) {
             time.paused = Some(PauseReason::Focus);
         }
     }
@@ -296,5 +296,18 @@ mod tests {
         assert!(!cursor.take_lock_request());
         cursor.try_lock_again();
         assert!(cursor.take_lock_request());
+    }
+
+    #[test]
+    fn focus_pause_takes_priority_over_a_loading_pause() {
+        let mut world = world();
+        let mut focus = focused_window(&mut world);
+        world.resource_or_default::<Time>().set_loading(true);
+        focus.set_focused(&mut world, false);
+        assert_eq!(paused(&world), Some(PauseReason::Focus));
+        focus.set_focused(&mut world, true);
+        assert_eq!(paused(&world), Some(PauseReason::Loading));
+        world.resource_or_default::<Time>().set_loading(false);
+        assert_eq!(paused(&world), None);
     }
 }

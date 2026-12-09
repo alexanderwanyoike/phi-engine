@@ -1,4 +1,4 @@
-use phi_scene::{PrefabLibraryError, SceneError, SceneLibraryError};
+use phi_scene::{PrefabLibraryError, PrefabPlacementError, SceneError, SceneLibraryError};
 use thiserror::Error;
 
 use crate::script_rotation::RotationError;
@@ -44,4 +44,6 @@ pub enum CommandError {
     WorldPositionDimensions,
     #[error("the scripts cannot find entity {0} for the shadow marker change")]
     MissingShadowMarkerEntity(i64),
+    #[error("the scripts cannot load the scene assets: {0}")]
+    SceneAssets(#[from] PrefabPlacementError),
 }

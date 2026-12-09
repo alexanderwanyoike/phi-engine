@@ -9,9 +9,9 @@ use crate::step_buttons::StepButtons;
 /// The input of the fixed steps: the step counter, the button states of the actions and the
 /// keys in the fixed steps, and the mouse movement of each fixed step.
 ///
-/// The input of a frame goes to the fixed steps only if the game is not paused at the start
-/// of the frame. This is the test that `App::tick` uses to add the frame time to the game
-/// time, so the input follows the game time:
+/// The input of a frame goes to the fixed steps only if the game is not paused when the input
+/// system runs. The asset plugin updates the loading pause before input. Game and focus pauses
+/// keep the original frame rules:
 ///
 /// - A frame that starts paused gives its input to no step, also if the game resumes in the
 ///   frame. Thus the press that resumes the game does not act in the game. If a key stays

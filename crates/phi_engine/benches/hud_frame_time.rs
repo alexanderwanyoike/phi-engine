@@ -101,7 +101,9 @@ fn step(app: &mut App, controls: &mut ReplayInput) {
     controls
         .axes
         .insert("move_forward".to_owned(), -direction.z);
-    controls.step_fixed(app);
+    controls
+        .step_fixed(app)
+        .expect("the replay assets finish loading");
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
     assert!(runtime.last_error().is_none(), "{:?}", runtime.last_error());
 }

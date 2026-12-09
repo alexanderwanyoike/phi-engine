@@ -3,6 +3,8 @@
 
 mod active_renderer;
 #[cfg(not(target_arch = "wasm32"))]
+mod asset_files_check;
+#[cfg(not(target_arch = "wasm32"))]
 mod cursor_grab;
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop_listener;
@@ -58,6 +60,8 @@ mod scene_files;
 mod test_hook;
 #[cfg(not(target_arch = "wasm32"))]
 mod video_mode;
+#[cfg(target_arch = "wasm32")]
+mod web_asset_wait;
 #[cfg(target_arch = "wasm32")]
 mod web_pointer_lock;
 #[cfg(target_arch = "wasm32")]
@@ -124,11 +128,13 @@ pub use project::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use project_sources::ProjectSources;
-pub use replay_input::ReplayInput;
+pub use replay_input::{ReplayInput, ReplayStep};
 #[cfg(not(target_arch = "wasm32"))]
 pub use runner::{init_logging, run_project, run_project_with_level, RunMode};
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
 pub use test_hook::{GameStopped, TestHook};
+#[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
+pub use web_asset_wait::wait_for_browser_frame;
 #[cfg(target_arch = "wasm32")]
 pub use web_start::start_in_canvas;
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]

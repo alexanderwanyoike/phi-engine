@@ -55,7 +55,7 @@ impl Plugin for InputPlugin {
 
         app.insert_resource(GamepadBackend::new());
         app.add_system(Stage::PreUpdate, |world| {
-            // This system runs first in the frame, so `paused` is still the pause at the start
+            // The asset plugin runs before input. For other pauses, `paused` is the pause at the start
             // of the frame.
             let paused = world
                 .get_resource::<Time>()

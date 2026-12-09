@@ -114,7 +114,7 @@ impl ScriptSession {
         self.prefabs_accepted = false;
         let time = world.resource_or_default::<Time>();
         if time.paused == Some(PauseReason::Game) {
-            time.paused = None;
+            time.resume();
         }
         ended
     }
@@ -271,7 +271,7 @@ impl ScriptSession {
         self.last_body_poses
             .extend(current_body_poses.into_iter().map(|pose| (pose.id, pose)));
         self.rejected_spawns.clear();
-        let errors = apply_runtime_commands(
+        let mut errors = apply_runtime_commands(
             world,
             &mut self.js_to_world,
             &mut self.world_to_js,
@@ -285,6 +285,14 @@ impl ScriptSession {
                 CommandError::SpawnPhysics { local_id, .. } => Some(*local_id),
                 _ => None,
             }));
+        if phase != ScriptPhase::EndScene {
+            if let Some(mut change) = world.remove_resource::<SceneChange>() {
+                match change.request_assets(world) {
+                    Ok(()) => world.insert_resource(change),
+                    Err(error) => errors.push(error.into()),
+                }
+            }
+        }
         Ok(errors)
     }
 }

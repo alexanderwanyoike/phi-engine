@@ -2659,6 +2659,7 @@ version = "0.5.0"
 dependencies = [
  "getrandom",
  "libc",
+ "phi_asset",
  "phi_core",
  "phi_input",
  "phi_render",
@@ -2692,6 +2693,7 @@ version = "0.5.0"
 dependencies = [
  "glam 0.29.3",
  "js-sys",
+ "phi_asset",
  "phi_audio",
  "phi_core",
  "phi_input",
