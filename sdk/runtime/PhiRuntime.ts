@@ -45,9 +45,7 @@ function serializeMesh3D(mesh: Mesh3D) {
 }
 
 function deserializeMesh3D(mesh: ReturnType<typeof serializeMesh3D>): Mesh3D {
-  const source = 'mesh' in mesh ? { mesh: mesh.mesh } : { shape: mesh.shape };
-  return new Mesh3D({
-    ...source,
+  const result = new Mesh3D({
     albedo: new Color(...mesh.albedo),
     metallic: mesh.metallic,
     roughness: mesh.roughness,
@@ -58,6 +56,8 @@ function deserializeMesh3D(mesh: ReturnType<typeof serializeMesh3D>): Mesh3D {
     doubleSided: mesh.double_sided,
     visible: mesh.visible,
   });
+  result[MeshSource] = 'mesh' in mesh ? { mesh: mesh.mesh } : { shape: mesh.shape };
+  return result;
 }
 
 function serializeSpotLight(light: SpotLight) {

@@ -58,7 +58,7 @@ Use `this.entity` to get the entity. Use `this.scene` to find, add and remove en
 | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | [`Entity`](./reference/scene/classes/Entity.md)                                                                         | Contains transforms, visuals, lights and components |
 | [`Transform2D`](./reference/scene/classes/Transform2D.md) and [`Transform3D`](./reference/scene/classes/Transform3D.md) | Set the position, rotation and scale                |
-| [`Sprite2D`](./reference/scene/classes/Sprite2D.md) and [`Mesh3D`](./reference/scene/classes/Mesh3D.md)                 | Set the shape and material. A file mesh has no built-in shape.                          |
+| [`Sprite2D`](./reference/scene/classes/Sprite2D.md) and [`Mesh3D`](./reference/scene/classes/Mesh3D.md)                 | Set the shape, typed mesh path and material alpha settings.                          |
 | [`PointLight`](./reference/scene/classes/PointLight.md)                                                                 | Set light colour, strength, radius and shadows      |
 | [`SpotLight`](./reference/scene/classes/SpotLight.md)                                                                   | Set light colour, range, cone angles and shadows    |
 | [`EntityBlueprint`](./reference/scene/interfaces/EntityBlueprint.md)                                                    | Describe an entity that `scene.spawn()` will make   |
@@ -81,5 +81,3 @@ Make a HUD or a menu from the elements in `phi-engine/ui`. Add a layer with `thi
 | [`Spacer`](./reference/ui/classes/Spacer.md)                                            | Add empty space                                        |
 | [`Theme`](./reference/ui/interfaces/ThemeValues.md)                                     | Set the default colours and sizes of new elements      |
 | [`Settings`](./reference/ui/interfaces/SettingsService.md)                              | Set the text size of the player, from 1 to 2           |
-
-The `Mesh3D.mesh` property takes a typed `MeshPath`. Use `alphaMode`, `alphaCutoff` and `doubleSided` to control the material.

@@ -23,7 +23,7 @@ Import each name from its module. The package root `phi-engine` exports nothing.
 
 Use the version of the package that is the same as the version of `phi`. The package and `phi` must use the same script protocol. If the protocols are different, `phi` stops the scripts. The error tells you to run `yarn add phi-engine@<phi version>` or to update `phi`, and then to start the game again.
 
-A scene mesh from a model file has a null `Mesh3D.shape`. Its material can change from a script. Set a built-in shape to replace its geometry.
+Set `Mesh3D.mesh` to a typed `MeshPath` or set `Mesh3D.shape` to a built-in shape. The unused source is null. Set `alphaMode`, `alphaCutoff` and `doubleSided` to control the material.
 
 ## Install
 
@@ -64,5 +64,3 @@ An entity in a scene uses the component by its name. The `props` set the public 
 - [Repository](https://github.com/alexanderwanyoike/phi-engine)
 
 Point and spot lights can cast shadows on Full and Standard. Set `this.pointLight.shadows` or `this.spotLight.shadows` to true when the entity has that light.
-
-The `Mesh3D.mesh` property takes a typed `MeshPath`. Use `alphaMode`, `alphaCutoff` and `doubleSided` to control the material.

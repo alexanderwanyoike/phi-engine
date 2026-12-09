@@ -34,7 +34,7 @@ export class Mesh3D {
   }
 
   get mesh(): MeshPath | null {
-    return 'mesh' in this.source ? this.source.mesh : null;
+    return 'mesh' in this.source ? (this.source.mesh as MeshPath) : null;
   }
 
   set mesh(value: MeshPath) {
@@ -43,6 +43,10 @@ export class Mesh3D {
 
   get [MeshSource](): MeshSourceWire {
     return this.source;
+  }
+
+  set [MeshSource](value: MeshSourceWire) {
+    this.source = value;
   }
 
   public albedo: Color;
@@ -64,7 +68,8 @@ export class Mesh3D {
   public visible: boolean;
 
   constructor(init?: Mesh3DOptions) {
-    this.source = init?.mesh === undefined ? { shape: init?.shape ?? 'cube' } : { mesh: init.mesh };
+    const { mesh, shape = 'cube' } = init ?? {};
+    this.source = mesh === undefined ? { shape } : { mesh };
     this.albedo = init?.albedo ? init.albedo.clone() : Color.White.clone();
     this.metallic = init?.metallic ?? 0.2;
     this.roughness = init?.roughness ?? 0.4;
