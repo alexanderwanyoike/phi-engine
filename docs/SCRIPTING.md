@@ -212,7 +212,7 @@ start.y = 2; // the copy changes, Vector3.Up stays (0, 1, 0)
 Phi writes `phi-names.d.ts` in the project folder. The file holds the names that the game defines, such as actions, axes, scenes and asset paths. It also holds the engine actions (`pause` and the `ui_` actions). It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
 
 * `phi new` writes the file of the new project.
-* `phi run` writes the file at the start. It uses desktop file events to update the names after a change to `phi.toml`, the scene folder or `assets/`. The running game uses its input map and scenes from startup. If `phi.toml` does not parse, Phi logs one warning for the error and keeps the last names file.
+* `phi run` writes the file at the start. It uses desktop file events to update the names after a change to `phi.toml`, the scene folder or `assets/`. The running game uses its input map and scenes from startup. A desktop asset save reloads the file at its existing handle. A failed reload keeps the old data. This also works in a JavaScript game, with no names file. If `phi.toml` does not parse, Phi logs one warning for the error and keeps the last names file.
 * `phi types` writes the file now, for example before a commit with no game run.
 * `phi build --web` checks the file and leaves it as it was. A missing or stale file gives the error of `phi types --check`.
 

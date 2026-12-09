@@ -77,7 +77,7 @@ Because `App::tick(dt)` is completely decoupled from OS windowing, the exact sam
 
 The asset store uses the design of [Bevy AssetServer](https://docs.rs/bevy_asset/latest/bevy_asset/struct.AssetServer.html). One project path has one typed handle. Handles do not count users. The data stays in the store until the game ends.
 
-A loader registers its file extensions, requests file dependencies and sets the main asset and its labelled parts. The desktop reader reads and decodes on one worker thread. The asset plugin applies completed results in path order in `PreUpdate`. A failed reload keeps the previous data and reports the error.
+A loader registers its file extensions, requests file dependencies and sets the main asset and its labelled parts. The desktop reader reads and decodes on one worker thread. The asset plugin applies completed results in path order in `PreUpdate`. A failed reload keeps the previous data and reports the error. A successful reload replaces data at the same handle and raises its version. The render extract step shares the new view with the renderer. A sound that plays keeps its old encoded byte stream. Its next playback reads the new data.
 
 `MemoryReader` supplies files to headless tests. `DirReader` reads project files from `assets/`. `wait_ready` waits for a load without a game tick.
 
@@ -89,7 +89,7 @@ The store exposes the default model at the file path. Explicit scene labels use 
 The loader reads external buffers and images as dependencies. It decodes embedded buffer data URIs without a file read.
 Mesh indices are 32-bit. The loader calculates flat normals when normals are absent.
 Only triangle lists load. Skins, animations, morph targets, cameras and unsupported optional extensions give warnings. Unsupported required extensions prevent the load.
-The loader keeps the glTF axes (+Y up, +Z front). Turn a model 180 degrees about Y to face -Z, the forward direction of `Quaternion.lookRotation()`. Materials and rendering of loaded meshes follow in later cards.
+The loader keeps the glTF axes (+Y up, +Z front). Turn a model 180 degrees about Y to face -Z, the forward direction of `Quaternion.lookRotation()`. Materials and rendering of loaded meshes follow in later cards. A direct model save gives one log notice after a successful reload. Copied material values and node transforms take effect on the next scene load.
 
 ## Scene Commands (`phi_scene`)
 
@@ -183,7 +183,7 @@ Sound files retain their source bytes. The audio loader checks WAV and Ogg Vorbi
 * The post-process of `phi.toml` replaces the post-process of each scene, so it stays after a scene change.
 * `build_app` puts the `DisplaySettings` of the `[display]` table in the world. A desktop window then applies the settings file of the player (see [RENDERING.md](RENDERING.md#display-settings)).
 * On the desktop, `write_names_file(folder)` writes `phi-names.d.ts` from `ProjectSources`. `check_names_file(folder)` compares the file with that text. Both functions give a `NamesFileState` (see [SCRIPTING.md](SCRIPTING.md#the-names-of-the-game)).
-* `LoadedProject::load` writes the names file before the scripts load. For a TypeScript project, `build_app` adds a `PreUpdate` system that reads native file events from the [Notify debouncer](https://docs.rs/notify-debouncer-mini/0.8.0/notify_debouncer_mini/). It watches the project and scene folders, so an editor can replace `phi.toml` when it saves. It also watches `assets/` and its subfolders. The first watch reads the project again to catch changes made during startup. Each update reads the manifest, scene paths and asset paths. `ProjectSources.assets` holds the asset paths, not their bytes. Phi replaces the declaration after it writes the full new text. The game keeps its input map and scenes until the next start.
+* `LoadedProject::load` writes the names file before the scripts load. On desktop, `build_app` adds one `ProjectWatch` system in `PreUpdate`. It uses the [Notify debouncer](https://docs.rs/notify-debouncer-mini/0.8.0/notify_debouncer_mini/) from PR 109. It watches the project and scene folders and watches `assets/` recursively. It handles file replacements and directory replacements. Each final event batch gives changed files to the asset store. The previous and current asset inventory supply aliases of removed or restored targets. `AssetServer::reload_changed` combines source and dependency changes. Thus a glTF and its changed buffer load one time per batch. The same inventory gives the names file its path list for TypeScript projects. JavaScript projects reload assets but do not write a names file. Phi replaces a declaration only after it writes the full new text. The game keeps its input map and scenes until the next start. The browser has no native watcher.
 * `phi new` generates the names file from the copied project. The binary excludes the generated files from the templates.
 * In a browser, `phi_web` gets the text from the page and uses `ScriptSource::Page`. A page gives no font files yet, so a font in `phi.toml` stops a web game with the `missing-file` error.
 

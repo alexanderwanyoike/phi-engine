@@ -60,7 +60,7 @@ Exit criteria:
 | --- | --- |
 | Renderer foundation | In development |
 | Materials and shaders | To do |
-| Game assets | Asset store, typed handles, desktop file reader, desktop sound files, PNG/JPEG decode and GPU uploads complete. Sprite drawing and other format loaders to do. |
+| Game assets | Asset store, typed handles, desktop sound files, PNG/JPEG decode, GPU uploads, glTF meshes and node data, and desktop asset reload complete. Scene asset loads and game APIs to do. |
 | Editor core | To do |
 
 Exit criteria:
