@@ -55,6 +55,8 @@ fn an_entity_update_accepts_a_finite_quaternion_and_keeps_the_scalar_yaw() {
 fn spot_light_commands_refuse_nonfinite_angles_before_mutating_the_world() {
     let mut world = World::new();
     let light = SpotLight {
+        shadow_depth_bias: 0.02,
+        shadow_normal_bias: 1.8,
         color: Color::WHITE,
         intensity: 1.0,
         range: 5.0,
