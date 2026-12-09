@@ -1,0 +1,87 @@
+use phi_asset::{AssetServer, MemoryReader};
+use phi_core::{Mat4, Vec3, World};
+use phi_render::{FrameDesc, RenderLevel};
+use phi_render_wgpu::HeadlessRenderer;
+use phi_scene::{load_scene_into_world, GltfLoader, Model, SceneDocument};
+
+#[path = "../../phi_scene/tests/meshy_fixture/mod.rs"]
+mod meshy_fixture;
+
+const FILE: &str = "assets/models/meshy.glb";
+const WIDTH: u32 = 384;
+const HEIGHT: u32 = 240;
+const SCENE: &str = include_str!("../../../tests/web/fixtures/meshy/scenes/main.scn");
+
+fn frame() -> FrameDesc {
+    let reader = MemoryReader::default();
+    reader.insert(FILE, meshy_fixture::glb()).unwrap();
+    let mut server = AssetServer::new(reader);
+    server.add_loader(GltfLoader);
+    server.load::<Model>(FILE).unwrap();
+    server.poll();
+    let mut world = World::new();
+    world.insert_resource(server);
+    let scene: SceneDocument = serde_json::from_str(SCENE).unwrap();
+    load_scene_into_world(&mut world, &scene).unwrap();
+    FrameDesc::extract(&world)
+}
+
+fn frames(level: RenderLevel, visible: &FrameDesc, displaced: &FrameDesc) -> (Vec<u8>, Vec<u8>) {
+    if level == RenderLevel::Basic {
+        let mut renderer = phi_render_cpu::CpuRenderer::new(WIDTH, HEIGHT).unwrap();
+        renderer.render(visible, None).unwrap();
+        let picture = renderer.rgba().to_vec();
+        renderer.render(displaced, None).unwrap();
+        (picture, renderer.rgba().to_vec())
+    } else {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        assert_eq!(renderer.caps().level, level);
+        (
+            renderer.render_to_rgba8(visible, None).unwrap(),
+            renderer.render_to_rgba8(displaced, None).unwrap(),
+        )
+    }
+}
+
+fn difference(a: &[u8], b: &[u8]) -> u32 {
+    a[..3]
+        .iter()
+        .zip(&b[..3])
+        .map(|(a, b)| u32::from(a.abs_diff(*b)))
+        .sum()
+}
+
+#[test]
+fn the_meshy_model_draws_on_full_standard_and_basic() {
+    let visible = frame();
+    assert_eq!(visible.meshes.len(), 1);
+    let mut displaced = visible.clone();
+    displaced.meshes[0].transform = Mat4::from_translation(Vec3::new(1000.0, 0.0, 0.0));
+    for level in [RenderLevel::Full, RenderLevel::Standard, RenderLevel::Basic] {
+        let (picture, background) = frames(level, &visible, &displaced);
+        let changed = picture
+            .chunks_exact(4)
+            .zip(background.chunks_exact(4))
+            .filter(|(a, b)| difference(a, b) > 40)
+            .count();
+        assert!(changed > 5_000, "{level:?} changed only {changed} pixels");
+        let center = ((HEIGHT / 2 * WIDTH + WIDTH / 2) * 4) as usize;
+        assert!(
+            difference(&picture[center..], &background[center..]) < 8,
+            "{level:?} must show the hole in the ring"
+        );
+        assert_eq!(
+            &picture[..4],
+            &background[..4],
+            "{level:?} must leave the corner unchanged"
+        );
+        if let Some(directory) = std::env::var_os("PHI_MESHY_CAPTURE_DIR") {
+            let directory = std::path::PathBuf::from(directory);
+            std::fs::create_dir_all(&directory).unwrap();
+            image::RgbaImage::from_raw(WIDTH, HEIGHT, picture)
+                .unwrap()
+                .save(directory.join(format!("{level:?}.png")))
+                .unwrap();
+        }
+    }
+}

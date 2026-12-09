@@ -7,6 +7,7 @@ use winit::window::Window;
 use crate::game_control::GameControl;
 use crate::host_error::HostError;
 use crate::host_listener::HostListener;
+use crate::web_pointer_lock::WebPointerLock;
 use crate::window::WindowConfig;
 use crate::windowed_host::WindowedHost;
 
@@ -53,7 +54,7 @@ fn spawn_host<L: HostListener + 'static>(
     // Tab too, so the page prevents it only for the keys of the game.
     let attributes = Window::default_attributes()
         .with_title(&config.title)
-        .with_canvas(Some(canvas))
+        .with_canvas(Some(canvas.clone()))
         .with_prevent_default(false);
     let control = GameControl::new(event_loop.create_proxy());
     let mut host = WindowedHost::new(
@@ -64,6 +65,8 @@ fn spawn_host<L: HostListener + 'static>(
         event_loop.create_proxy(),
         listener,
     );
+    let pointer_lock = WebPointerLock::new(canvas, event_loop.create_proxy())?;
+    host.use_web_pointer_lock(pointer_lock);
     prepare(&mut host);
     event_loop.spawn_app(host);
     Ok(control)

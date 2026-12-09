@@ -5,11 +5,15 @@ import { join } from 'node:path';
 export interface ReplayInput {
   axes?: Record<string, number>;
   actions?: Record<string, boolean>;
+  mouse_delta?: [number, number];
 }
 
 /** The values of a game, as `GameState` in `phi_engine` gives them. */
 export interface GameState {
   positions: Record<string, [number, number, number]>;
+  positions2d?: Record<string, [number, number]>;
+  /** The world affine matrix of each named child with a 3D transform. */
+  worldTransforms3d?: Record<string, number[]>;
   lights: Record<string, number>;
   /** The texts of the visible interface layers, in the order of the interface tree. */
   texts: string[];
@@ -30,12 +34,10 @@ export interface Recording {
   states: GameState[];
 }
 
-/** The desktop test in `crates/phi_engine/tests/lampwarden/replay.rs` writes this file. */
-const LAMPWARDEN = join(import.meta.dirname, '../replay/lampwarden.jsonl');
-
 /** The first line has the names, and each other line has one update. */
-export const readLampwardenRecording = async (): Promise<Recording> => {
-  const [header, ...lines] = (await readFile(LAMPWARDEN, 'utf8')).trimEnd().split('\n');
+const readRecording = async (file: string): Promise<Recording> => {
+  const path = join(import.meta.dirname, '../replay', file);
+  const [header, ...lines] = (await readFile(path, 'utf8')).trimEnd().split('\n');
   const names = JSON.parse(header) as RecordedNames;
   const updates = lines.map((line) => JSON.parse(line) as { input: ReplayInput; state: GameState });
   return {
@@ -44,3 +46,7 @@ export const readLampwardenRecording = async (): Promise<Recording> => {
     states: updates.map(({ state }) => state),
   };
 };
+
+export const readLampwardenRecording = (): Promise<Recording> => readRecording('lampwarden.jsonl');
+
+export const readJumpBufferRecording = (): Promise<Recording> => readRecording('jump-buffer.jsonl');

@@ -2,9 +2,12 @@ import type { Page } from '@playwright/test';
 import { devices } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { FEWEST_COLOURS } from './lampwardenSteps';
-import { colourCount, decodePng } from './pngPixels';
+import { captureCanvas, colourCount, decodePng } from './pngPixels';
 
 const LOADER = '/build/index.html';
+
+// Use the same game canvas size as the test page on software graphics.
+const GAME_VIEWPORT = { width: 640, height: 400 };
 
 /** The content security policy of the Browser games HLDD. */
 const POLICY =
@@ -52,11 +55,11 @@ const expectNoSideScroll = async (page: Page): Promise<void> => {
 };
 
 /**
- * Counts the script steps on the page. The engine reads the step function of the bundle once,
- * when the game starts. This script runs before the bundle, so it counts the steps of the
- * function that the bundle sets.
+ * Sets the game viewport and counts script steps. The engine reads the step function once,
+ * so the counter must be installed before the bundle loads.
  */
-const countSteps = async (page: Page): Promise<void> => {
+const prepareGamePage = async (page: Page): Promise<void> => {
+  await page.setViewportSize(GAME_VIEWPORT);
   await page.addInitScript(() => {
     const globals = globalThis as unknown as { steps: number };
     globals.steps = 0;
@@ -85,7 +88,7 @@ const expectGameRuns = (page: Page): Promise<void> =>
 
 /** Selects Play, and waits until the game runs. */
 const playLampwarden = async (page: Page): Promise<void> => {
-  await countSteps(page);
+  await prepareGamePage(page);
   await page.goto(LOADER);
   await playButton(page).click();
   await expectGameRuns(page);
@@ -163,7 +166,7 @@ test('the packaged Basic setting selects Basic before downloading an engine', as
     const path = new URL(request.url()).pathname;
     if (path.endsWith('.wasm')) requested.push(path);
   });
-  await countSteps(page);
+  await prepareGamePage(page);
   await page.goto(`${LOADER}?play&level=standard`);
 
   await expectGameRuns(page);
@@ -176,13 +179,26 @@ test('the loader displays a Standard frame', async ({ page }) => {
     const path = new URL(response.url()).pathname;
     if (path.endsWith('.wasm') && response.ok()) wasm.push(path);
   });
-  await countSteps(page);
+  await page.addInitScript(() => {
+    const frames = globalThis as typeof globalThis & { freezeFrame: boolean };
+    const request = window.requestAnimationFrame.bind(window);
+    frames.freezeFrame = false;
+    window.requestAnimationFrame = (callback) =>
+      request((time) => {
+        if (!frames.freezeFrame) callback(time);
+      });
+  });
+  await prepareGamePage(page);
   await page.goto(`${LOADER}?play&level=standard`);
   await expectGameRuns(page);
 
   const canvas = page.locator('canvas');
   await expect(canvas).toBeFocused();
-  const picture = await decodePng(page, await canvas.screenshot());
+  // Keep the last complete frame so that the screenshot does not compete with software rendering.
+  await page.evaluate(() => {
+    (globalThis as typeof globalThis & { freezeFrame: boolean }).freezeFrame = true;
+  });
+  const picture = await decodePng(page, await captureCanvas(page));
   expect(colourCount(picture)).toBeGreaterThanOrEqual(FEWEST_COLOURS);
   expect(wasm).toEqual(['/build/phi_web_bg.wasm']);
 });
@@ -190,7 +206,7 @@ test('the loader displays a Standard frame', async ({ page }) => {
 test('with ?play in the URL, the game starts with no Play selection and the focus on the canvas', async ({
   page,
 }) => {
-  await countSteps(page);
+  await prepareGamePage(page);
 
   await page.goto(`${LOADER}?play`);
 
@@ -217,7 +233,7 @@ test('Play shows the progress in bytes, and then the game starts with the focus 
     ({ path }) =>
       path.startsWith('phi_web') ||
       ['game/phi.toml', 'game/shim.js', 'game/scripts.js'].includes(path) ||
-      (path.startsWith('game/') && path.endsWith('.scene.json')),
+      (path.startsWith('game/') && path.endsWith('.scn')),
   );
   const totalBytes = loaded.reduce((total, { size }) => total + size, 0);
   let release = () => {};
@@ -231,7 +247,7 @@ test('Play shows the progress in bytes, and then the game starts with the focus 
     await held;
     await route.continue();
   });
-  await countSteps(page);
+  await prepareGamePage(page);
   await page.goto(`${LOADER}?level=standard`);
 
   await playButton(page).click();
@@ -290,21 +306,21 @@ test('a missing file shows its path and a Reload button, and Reload opens the pa
   page,
   pageErrors,
 }) => {
-  await page.route('**/game/scenes/main.scene.json', (route) => route.fulfill({ status: 404 }));
+  await page.route('**/game/scenes/main.scn', (route) => route.fulfill({ status: 404 }));
   await page.goto(LOADER);
 
   await playButton(page).click();
 
   const alert = page.getByRole('alert');
   await expect(alert).toContainText('A game file is missing');
-  await expect(alert).toContainText('game/scenes/main.scene.json');
+  await expect(alert).toContainText('game/scenes/main.scn');
   await expect(reloadButton(page)).toBeFocused();
   await expectScreenshot(page);
   // The browser writes each failed download to the console.
   expect(pageErrors).toEqual([expect.stringContaining('404')]);
   pageErrors.splice(0);
 
-  await page.unroute('**/game/scenes/main.scene.json');
+  await page.unroute('**/game/scenes/main.scn');
   await reloadButton(page).click();
   await expect(playButton(page)).toBeVisible();
 });
@@ -312,6 +328,7 @@ test('a missing file shows its path and a Reload button, and Reload opens the pa
 test('a script that throws shows its message and a Reload button over the last frame', async ({
   page,
 }) => {
+  await page.setViewportSize(GAME_VIEWPORT);
   await page.route('**/game/scripts.js', async (route) => {
     const response = await route.fetch();
     // The game runs for some steps before the error, so that it has a last frame.
@@ -338,6 +355,32 @@ test('a script that throws shows its message and a Reload button over the last f
   await expect(alert).toContainText('the test script failed');
   await expect(reloadButton(page)).toBeVisible();
   await expect(page.locator('canvas')).toBeVisible();
+});
+
+test('a module-level function of the scripts that writes to a frozen value throws a TypeError', async ({
+  page,
+  pageErrors,
+}) => {
+  await page.route('**/game/scripts.js', async (route) => {
+    const response = await route.fetch();
+    // This code is at the top level of the bundle file, so it runs in the mode of the bundle.
+    const writeFrozenValue = `
+      const strictTestLimits = Object.freeze({ speed: 1 });
+      function changeStrictTestSpeed() {
+        strictTestLimits.speed = 2;
+      }
+      changeStrictTestSpeed();`;
+    await route.fulfill({ response, body: `${await response.text()}\n${writeFrozenValue}` });
+  });
+  await page.goto(LOADER);
+
+  await playButton(page).click();
+
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('A game script stopped');
+  await expect(alert).toContainText('TypeError');
+  expect(pageErrors).toEqual([expect.stringContaining("read only property 'speed'")]);
+  pageErrors.splice(0);
 });
 
 test('a script that throws when it loads shows the script error', async ({ page, pageErrors }) => {
@@ -406,7 +449,7 @@ test('a browser without GPU graphics downloads only Basic and draws Lampwarden',
     const { pathname } = new URL(request.url());
     if (pathname.endsWith('.wasm')) artifacts.push(pathname);
   });
-  await countSteps(page);
+  await prepareGamePage(page);
   await page.goto(LOADER);
   await expect(playButton(page)).toBeVisible();
   await playButton(page).click();
@@ -429,7 +472,7 @@ test('a browser without GPU graphics downloads only Basic and draws Lampwarden',
 test('a failure on the first canvas frame stops startup with a graphics error', async ({
   page,
 }) => {
-  await countSteps(page);
+  await prepareGamePage(page);
   await page.addInitScript(() => {
     const { prototype } = CanvasRenderingContext2D;
     const putImageData = Reflect.get<typeof prototype, 'putImageData'>(prototype, 'putImageData');
@@ -482,7 +525,7 @@ test('a Full startup failure uses a new canvas and falls back without reloading 
   );
   const requests: string[] = [];
   page.on('request', (request) => requests.push(new URL(request.url()).pathname));
-  await countSteps(page);
+  await prepareGamePage(page);
 
   await page.goto(`${LOADER}?play&level=full`);
 

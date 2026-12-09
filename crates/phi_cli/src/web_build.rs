@@ -21,6 +21,8 @@ use phi_engine::script::{bundle_script, check_bundle, require_bun, BundleStyle, 
 use phi_engine::ui::BUNDLED_FONT_LICENSE;
 use phi_engine::{ProjectError, ProjectSources, MANIFEST_FILE};
 
+use crate::names_file_error::NamesFileError;
+
 use engine_files::EngineFiles;
 use engine_source::EngineSource;
 use file_list::FileList;
@@ -44,6 +46,7 @@ pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
     let project = ProjectSources::read(&args.project)?;
     check_removed_size_limit(&project.manifest_text)?;
     require_sdk_package(&args.project)?;
+    NamesFileError::check(project.check_names_file(&args.project)?)?;
     let scripts_entry = args.project.join(&project.manifest.project.scripts_entry);
     let scripts = bundle_script(&scripts_entry, BundleStyle::Minified)?;
     check_bundle(&scripts)?;
@@ -57,7 +60,14 @@ pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
     for (path, text) in &project.scenes {
         out.write(&format!("{GAME_FOLDER}/{path}"), text)?;
     }
+    for (path, text) in &project.prefabs {
+        out.write(&format!("{GAME_FOLDER}/{path}"), text)?;
+    }
     for (path, bytes) in &project.fonts {
+        out.write(&format!("{GAME_FOLDER}/{path}"), bytes)?;
+    }
+    for path in &project.assets {
+        let bytes = project.read_asset(&args.project, path)?;
         out.write(&format!("{GAME_FOLDER}/{path}"), bytes)?;
     }
     out.write(
@@ -71,7 +81,7 @@ pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
     engine.write(&out)?;
 
     let files = FileList::of(&out)?;
-    files.write(&out)?;
+    files.write(&out, &project)?;
     let report = GzipReport::measure(&out)?;
     println!("{report}");
     Ok(())
@@ -82,7 +92,8 @@ pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
 pub fn build_engine_files(out: &Path) -> Result<(), WebBuildError> {
     let source = EngineSource::of_this_phi()?;
     source.check_tools()?;
-    source.build(out)
+    source.build(out)?;
+    engine_files::write_tonemap_licenses(out)
 }
 
 fn check_removed_size_limit(manifest: &str) -> Result<(), WebBuildError> {

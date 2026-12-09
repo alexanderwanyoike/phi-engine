@@ -1,13 +1,20 @@
-# Prettier checks only the SDK, the example scripts, the browser tests, the loader page of the web
-# build and the root config files.
+# Prettier checks only the SDK, the example scripts and scenes, the tsconfig.json file of each
+# example, the browser tests, the loader page of the web build and the root config files.
 # The site has its own settings, and the crates and docs have their own formats.
 /*
 !/sdk/
 !/examples/
 /examples/*/*
 !/examples/*/scripts/
+!/examples/*/scenes/
+!/examples/*/tsconfig.json
 !/tests/
 /tests/web/page/build/
+/tests/web/page/jump-buffer/
+/tests/web/page/mouse-look/
+/tests/web/page/template-2d/
+/tests/web/page/meshy-build/
+/tests/web/fixtures/meshy/phi-names.d.ts
 /tests/web/page/hooks/
 !/crates/
 /crates/*
@@ -17,3 +24,8 @@
 !/eslint.config.js
 !/tsconfig.json
 !/.prettierrc.json
+# The names file of the type tests keeps the form that `phi types` writes.
+/tests/sdk-types/phi-names.d.ts
+
+/tests/replay/jump-buffer/phi-names.d.ts
+/tests/web/mouse-look-project/phi-names.d.ts

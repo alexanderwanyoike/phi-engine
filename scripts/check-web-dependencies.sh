@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fails if the web build (phi_web) depends on a crate that must not be in a browser.
-# The live tools, QuickJS and rodio are desktop only. The Basic build has no GPU backend.
+# The live tools and QuickJS are desktop only. The Basic build has no GPU backend.
 #
 # Usage: scripts/check-web-dependencies.sh
 set -euo pipefail
@@ -8,9 +8,14 @@ set -euo pipefail
 repository="$(cd "$(dirname "$0")/.." && pwd -P)"
 cd "$repository"
 
-forbidden=(phi_rpc phi_mcp phi_net rquickjs rodio wesl)
+forbidden=(phi_rpc phi_mcp phi_net rquickjs wesl rayon symphonia)
 
 found=0
+desktop_audio="$(cargo tree --locked -p phi_audio -e normal --prefix none --format '{p}')"
+if grep -Eq '^symphonia([ -]|$)' <<< "$desktop_audio"; then
+  echo "The desktop audio plugin depends on symphonia." >&2
+  found=1
+fi
 for backend in webgl webgpu basic; do
   # A failed cargo tree stops the script here, because set -e covers an assignment.
   tree="$(cargo tree --locked -p phi_web --no-default-features --features "$backend" \
@@ -22,6 +27,24 @@ for backend in webgl webgpu basic; do
       found=1
     fi
   done
+
+  physics_features="$(cargo tree --locked -p phi_web --no-default-features --features "$backend" \
+    --target wasm32-unknown-unknown -e features -i rapier3d)"
+  if ! grep -Fq 'rapier3d feature "enhanced-determinism"' <<< "$physics_features"; then
+    echo "The $backend web build does not use deterministic Rapier 3D." >&2
+    found=1
+  fi
+  if grep -Fq 'rapier3d feature "simd8"' <<< "$physics_features"; then
+    echo "The $backend web build enables the Rapier 3D simd8 feature." >&2
+    found=1
+  fi
+
+  audio_features="$(cargo tree --locked -p phi_web --no-default-features --features "$backend" \
+    --target wasm32-unknown-unknown -e features -i rodio)"
+  if ! grep -Fq 'rodio feature "wasm-bindgen"' <<< "$audio_features"; then
+    echo "The $backend web build does not enable the rodio WebAudio feature." >&2
+    found=1
+  fi
 
   if [ "$backend" = basic ]; then
     build_tree="$(cargo tree --locked -p phi_web --no-default-features --features basic \

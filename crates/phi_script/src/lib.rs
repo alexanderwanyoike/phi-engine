@@ -5,6 +5,8 @@
 //! QuickJS on desktop, with multi-file hot-reload. In a browser, the scripts run in the
 //! JavaScript engine of the page. Each target compiles one script host.
 
+mod asset_preload;
+mod asset_states;
 mod bridge;
 #[cfg(target_arch = "wasm32")]
 mod browser_host;
@@ -14,27 +16,41 @@ mod bun;
 mod bundle_style;
 mod command_error;
 mod commonjs_shim;
+mod image_sizes;
+mod mesh_wire;
 #[cfg(target_arch = "wasm32")]
 mod page_scripts;
+mod physics_calls;
+mod prefab_snapshots;
 mod protocol;
 #[cfg(not(target_arch = "wasm32"))]
 mod quickjs_host;
 mod quit_control;
 mod scene_change;
+mod script_phase;
+mod script_rotation;
+mod script_sounds;
 mod script_source;
 mod script_ui;
 mod session;
+mod sound_paths;
 #[cfg(test)]
 mod tests;
+mod transform_sync;
 #[cfg(not(target_arch = "wasm32"))]
 mod transpile;
 mod ui_command_error;
 #[cfg(not(target_arch = "wasm32"))]
 mod watched_scripts;
+mod wire_body_pose;
+mod wire_interpolated_pose;
+mod wire_physics_data;
+mod wire_physics_event;
+mod wire_prefab;
+mod wire_sprite2d;
+mod wire_transforms;
 mod wire_ui_create;
 mod wire_viewport;
-
-use std::path::PathBuf;
 
 use phi_core::{App, Plugin, Stage, World};
 use thiserror::Error;
@@ -52,27 +68,25 @@ use crate::page_scripts::PageScripts as ScriptLoader;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::quickjs_host::QuickJsHost as ScriptHost;
 pub use crate::quit_control::QuitControl;
-use crate::scene_change::{SceneChange, END_SCENE_PHASE};
+use crate::scene_change::SceneChange;
+use crate::script_phase::ScriptPhase;
 pub use crate::script_source::ScriptSource;
 use crate::session::ScriptSession;
+pub use crate::sound_paths::SoundPaths;
 #[cfg(not(target_arch = "wasm32"))]
-pub use crate::transpile::bundle_script;
+pub use crate::transpile::{bundle_script, is_typescript};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::watched_scripts::WatchedScripts as ScriptLoader;
 
 #[derive(Debug, Error)]
 pub enum ScriptError {
-    #[error("I/O error reading script {path}: {source}")]
-    Io {
-        path: PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
-    #[error("TypeScript bundling failed: {0}")]
+    #[error("the scripts cannot load the scene: {0}")]
+    ScenePhysics(#[from] phi_scene::ScenePhysicsError),
+    #[error("script bundling failed: {0}")]
     Transpile(String),
     #[cfg(not(target_arch = "wasm32"))]
     #[error(
-        "Phi needs Bun {} or later to bundle TypeScript scripts, and `bun` is not on PATH. Install Bun with the command for your system, then open a new terminal.\n  Linux and macOS: curl -fsSL https://bun.com/install | bash\n  Windows: powershell -c \"irm bun.sh/install.ps1|iex\"",
+        "Phi needs Bun {} or later to bundle the scripts, and `bun` is not on PATH. Install Bun with the command for your system, then open a new terminal.\n  Linux and macOS: curl -fsSL https://bun.com/install | bash\n  Windows: powershell -c \"irm bun.sh/install.ps1|iex\"",
         bun::MIN_BUN_VERSION
     )]
     BunMissing,
@@ -90,6 +104,10 @@ pub enum ScriptError {
     BunStart(#[source] std::io::Error),
     #[error("JavaScript runtime error: {0}")]
     Runtime(String),
+    #[error("the scripts cannot change the scene: {0}")]
+    PrefabPlacement(#[from] phi_scene::PrefabPlacementError),
+    #[error("the scripts cannot change the scene: {0}")]
+    ScenePlacement(#[from] phi_scene::SceneError),
     #[error("{}", protocol::mismatch_message(*found))]
     ProtocolMismatch { found: Option<u32> },
 }
@@ -107,7 +125,7 @@ pub struct ScriptRuntime {
     session: Option<ScriptSession>,
     pub reload_count: u32,
     last_error: Option<String>,
-    /// The first error since the last successful load. It is usually the cause of the later errors.
+    /// The first error that can stop the game since the last successful load.
     first_error: Option<String>,
 }
 
@@ -178,7 +196,7 @@ impl ScriptRuntime {
         self.session.as_mut()
     }
 
-    pub fn step_phase(&mut self, world: &mut World, phase: &'static str) {
+    pub(crate) fn step_phase(&mut self, world: &mut World, phase: ScriptPhase) {
         let Some(session) = self.running_session() else {
             return;
         };
@@ -188,26 +206,43 @@ impl ScriptRuntime {
 
     /// Changes the scene if a script asked for it in the last frame.
     fn finish_scene_change(&mut self, world: &mut World) {
-        let Some(SceneChange(scene)) = world.remove_resource::<SceneChange>() else {
+        let Some(mut change) = world.remove_resource::<SceneChange>() else {
             return;
         };
+        match change.ready(world) {
+            Ok(false) => {
+                world.insert_resource(change);
+                return;
+            }
+            Ok(true) => {}
+            Err(error) => {
+                self.record_step(ScriptPhase::EndScene, Err(error.into()));
+                return;
+            }
+        }
         let Some(session) = self.running_session() else {
             return;
         };
-        let result = session.change_scene(world, &scene);
-        self.record_step(END_SCENE_PHASE, result);
+        let result = session.change_scene(world, &change.scene);
+        self.record_step(ScriptPhase::EndScene, result);
     }
 
-    fn record_step(&mut self, phase: &'static str, result: Result<Vec<CommandError>, ScriptError>) {
+    fn record_step(&mut self, phase: ScriptPhase, result: Result<Vec<CommandError>, ScriptError>) {
         match result {
             Ok(command_errors) => {
                 for error in command_errors {
-                    tracing::error!(%error, phase, "Script command failed");
-                    self.record_error(error.to_string());
+                    tracing::error!(%error, ?phase, "Script command failed");
+                    if let CommandError::Lifecycle(message) = error {
+                        #[cfg(target_arch = "wasm32")]
+                        web_sys::console::error_1(&message.as_str().into());
+                        self.last_error = Some(message);
+                    } else {
+                        self.record_error(error.to_string());
+                    }
                 }
             }
             Err(err) => {
-                tracing::error!(%err, phase, "Component script step failed");
+                tracing::error!(%err, ?phase, "Component script step failed");
                 self.record_error(err.to_string());
             }
         }
@@ -247,7 +282,21 @@ impl Plugin for ScriptPlugin {
             let Some(mut rt) = world.remove_resource::<ScriptRuntime>() else {
                 return;
             };
-            rt.step_phase(world, "fixed_update");
+            rt.step_phase(world, ScriptPhase::FixedUpdate);
+            world.insert_resource(rt);
+        });
+
+        app.add_system(Stage::FixedPostUpdate, |world| {
+            if !world
+                .get_resource::<phi_scene::PhysicsEvents>()
+                .is_some_and(|events| !events.0.is_empty())
+            {
+                return;
+            }
+            let Some(mut rt) = world.remove_resource::<ScriptRuntime>() else {
+                return;
+            };
+            rt.step_phase(world, ScriptPhase::Physics);
             world.insert_resource(rt);
         });
 
@@ -255,7 +304,7 @@ impl Plugin for ScriptPlugin {
             let Some(mut rt) = world.remove_resource::<ScriptRuntime>() else {
                 return;
             };
-            rt.step_phase(world, "update");
+            rt.step_phase(world, ScriptPhase::Update);
             world.insert_resource(rt);
         });
     }

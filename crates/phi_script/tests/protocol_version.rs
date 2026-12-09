@@ -56,7 +56,22 @@ fn a_package_with_another_protocol_version_stops_the_scripts() {
         last_error(&app),
         format!(
             "The phi-engine package uses script protocol 999, but this phi ({version}) uses \
-             script protocol 6. Run `yarn add phi-engine@{version}` in the game folder, or \
+             script protocol 29. Run `yarn add phi-engine@{version}` in the game folder, or \
+             update phi to the version of the package. Then start the game again."
+        )
+    );
+    expect_stopped(&app);
+}
+
+#[test]
+fn a_package_of_the_previous_protocol_stops_the_scripts() {
+    let app = run_fixture("previous_protocol");
+    let version = env!("CARGO_PKG_VERSION");
+    assert_eq!(
+        last_error(&app),
+        format!(
+            "The phi-engine package uses script protocol 7, but this phi ({version}) uses \
+             script protocol 29. Run `yarn add phi-engine@{version}` in the game folder, or \
              update phi to the version of the package. Then start the game again."
         )
     );
@@ -71,7 +86,7 @@ fn a_package_without_a_protocol_version_stops_the_scripts() {
         last_error(&app),
         format!(
             "The phi-engine package sets no script protocol version, but this phi ({version}) \
-             uses script protocol 6. Run `yarn add phi-engine@{version}` in the game folder, or \
+             uses script protocol 29. Run `yarn add phi-engine@{version}` in the game folder, or \
              update phi to the version of the package. Then start the game again."
         )
     );
@@ -86,7 +101,7 @@ fn rust_checks_the_protocol_version_before_the_first_step() {
         last_error(&app),
         format!(
             "The phi-engine package uses script protocol 999, but this phi ({version}) uses \
-             script protocol 6. Run `yarn add phi-engine@{version}` in the game folder, or \
+             script protocol 29. Run `yarn add phi-engine@{version}` in the game folder, or \
              update phi to the version of the package. Then start the game again."
         )
     );
@@ -111,7 +126,7 @@ fn a_reload_with_another_protocol_version_stops_the_old_scripts() {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/other_protocol/index.js");
     let other_protocol = fs::read_to_string(fixture).unwrap();
     let this_protocol =
-        other_protocol.replace("__phiProtocolVersion = 999", "__phiProtocolVersion = 6");
+        other_protocol.replace("__phiProtocolVersion = 999", "__phiProtocolVersion = 29");
     fs::write(&entry_file, this_protocol).unwrap();
 
     let mut app = App::new();

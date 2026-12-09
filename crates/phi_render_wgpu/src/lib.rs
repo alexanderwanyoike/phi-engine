@@ -1,11 +1,17 @@
 //! The wgpu backend for the Full and Standard rendering levels.
 
+mod ambient_occlusion;
+mod debug_line_pass;
 mod device_status;
 mod engine_shaders;
 mod gpu;
 #[cfg(not(target_arch = "wasm32"))]
 mod gpu_fallback;
 mod headless;
+mod image_texture;
+mod local_light_gpu;
+mod mesh_draw;
+mod mesh_store;
 mod pass_3d;
 mod pipeline_hdr;
 mod png_file;
@@ -13,9 +19,16 @@ mod present_mode;
 mod readback;
 mod render_caps;
 mod render_error;
+mod sampled_pipeline;
+mod sky_light;
+mod sprite_batch;
+mod sprite_bindings;
+mod sprite_pass;
 mod surface_formats;
 mod surface_frame;
 mod surface_frame_error;
+mod texture_store;
+mod tonemap_bindings;
 mod ui_pass;
 mod ui_screen_uniform;
 mod ui_shape_instance;
@@ -26,11 +39,13 @@ mod windowed;
 mod windowed_frame_renderer;
 
 pub use headless::HeadlessRenderer;
-pub use phi_render::{LightList, MAX_FRAME_POINT_LIGHTS, MAX_MESH_POINT_LIGHTS};
+pub use image_texture::{ImageColorSpace, ImageTexture};
+pub use phi_render::{LightList, MAX_FRAME_LIGHTS, MAX_MESH_LIGHTS};
 pub use pipeline_hdr::HdrPipeline;
 pub use render_caps::RenderCaps;
 pub use render_error::RenderError;
 pub use surface_frame_error::SurfaceFrameError;
+pub use texture_store::TextureStore;
 pub use windowed::WindowedRenderer;
 
 #[cfg(test)]
@@ -125,3 +140,23 @@ mod tests {
         );
     }
 }
+
+mod point_shadow;
+mod shadow_atlas_layout;
+mod shadow_pass;
+mod shadowed_lights;
+mod spot_shadow;
+mod sun_projection;
+
+#[cfg(test)]
+mod shadow_atlas_tests;
+#[cfg(test)]
+mod sun_cascade_tests;
+#[cfg(test)]
+mod sun_projection_tests;
+
+#[cfg(test)]
+mod point_shadow_tests;
+
+#[cfg(test)]
+mod spot_shadow_tests;

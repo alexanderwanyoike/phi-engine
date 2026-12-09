@@ -1,0 +1,40 @@
+{
+  "entities": [
+    {
+      "name": "Thrower",
+      "transform2d": { "position": [0.0, 0.0], "rotation": 0.0, "scale": [1.0, 1.0], "z": 0.0 },
+      "scripts": [
+        { "component": "Thrower", "props": {} },
+        { "component": "Counted", "props": {} }
+      ]
+    },
+    {
+      "name": "Keeper",
+      "transform2d": { "position": [0.0, 0.0], "rotation": 0.0, "scale": [1.0, 1.0], "z": 0.0 },
+      "scripts": [{ "component": "MinionKeeper", "props": {} }]
+    },
+    {
+      "name": "Dropper",
+      "transform2d": { "position": [0.0, 0.0], "rotation": 0.0, "scale": [1.0, 1.0], "z": 0.0 },
+      "scripts": [{ "component": "LootDropper", "props": {} }]
+    },
+    {
+      "name": "Switch",
+      "transform2d": { "position": [0.0, 0.0], "rotation": 0.0, "scale": [1.0, 1.0], "z": 0.0 },
+      "scripts": [
+        { "component": "SceneSwitch", "props": { "next": "scenes/second.scn" } },
+        { "component": "Counted", "props": {} }
+      ]
+    },
+    {
+      "name": "Plain",
+      "transform2d": { "position": [0.0, 0.0], "rotation": 0.0, "scale": [1.0, 1.0], "z": 0.0 },
+      "scripts": [{ "component": "Counted", "props": {} }]
+    },
+    {
+      "name": "Static",
+      "transform2d": { "position": [0.0, 0.0], "rotation": 0.0, "scale": [1.0, 1.0], "z": 0.0 },
+      "scripts": [{ "component": "BackOnDestroy", "props": {} }]
+    }
+  ]
+}

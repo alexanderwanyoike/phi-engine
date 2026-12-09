@@ -8,7 +8,8 @@ use phi_scene::Material3D;
 /// The point-light range and attenuation match the engine's PBR shader.
 pub(crate) struct Lighting<'a> {
     frame: &'a FrameDesc,
-    points: &'a LightList,
+    lights: &'a LightList,
+    pub(crate) double_sided: bool,
     albedo: Vec3,
     emissive: Vec3,
     sun_direction: Vec3,
@@ -19,10 +20,11 @@ pub(crate) struct Lighting<'a> {
 }
 
 impl<'a> Lighting<'a> {
-    pub fn new(frame: &'a FrameDesc, points: &'a LightList, material: &Material3D) -> Self {
+    pub fn new(frame: &'a FrameDesc, lights: &'a LightList, material: &Material3D) -> Self {
         Self {
             frame,
-            points,
+            lights,
+            double_sided: material.double_sided,
             albedo: Vec3::from(material.albedo.to_rgb_array()),
             emissive: Vec3::from(material.emissive.to_rgb_array()) * material.emissive_strength,
             sun_direction: -frame.sun.direction.normalize_or_zero(),
@@ -36,11 +38,14 @@ impl<'a> Lighting<'a> {
     pub fn shade(&self, position: Vec3, normal: Vec3) -> Vec3 {
         let normal = normal.normalize_or_zero();
         let mut direct = self.sun_radiance * normal.dot(self.sun_direction).max(0.0);
-        for &index in self.points.indices() {
-            let light = &self.frame.point_lights[usize::from(index)];
+        for &index in self.lights.indices() {
+            let light = self
+                .frame
+                .local_light(usize::from(index))
+                .expect("the light list index refers to a frame light");
             let to = light.position - position;
             let dist_squared = to.length_squared();
-            let range = light.range();
+            let range = light.range;
             if dist_squared >= range * range {
                 continue;
             }
@@ -48,7 +53,13 @@ impl<'a> Lighting<'a> {
             let direction = to / distance.max(0.001);
             let falloff = (1.0 - dist_squared / (range * range)).clamp(0.0, 1.0);
             let attenuation = falloff * falloff / (1.0 + dist_squared * 0.12);
-            let radiance = Vec3::from(light.color.to_rgb_array()) * light.intensity * attenuation;
+            let spot_attenuation = light
+                .spot
+                .map_or(1.0, |(axis, cone)| cone.attenuation((-axis).dot(direction)));
+            let radiance = Vec3::from(light.color.to_rgb_array())
+                * light.intensity
+                * attenuation
+                * spot_attenuation;
             direct += radiance * normal.dot(direction).max(0.0);
         }
 

@@ -1,13 +1,59 @@
 //! Text-first 2D & 3D scene schema, lighting/post-processing components, and unified command bus.
 
+mod collider_command;
 mod command;
 mod components;
+mod debug_line_source;
+mod debug_lines;
+mod entity_node;
 mod environment;
 mod environment_patch;
-mod project_path;
+mod expanded_prefab_node;
+mod gltf_loader;
+mod hierarchy;
+mod image_asset;
+mod image_loader;
+mod image_mips;
+mod image_path;
+mod image_sampler;
+mod material_3d;
+mod mesh;
+mod mesh_component;
+mod model;
+mod model_instance_node;
+mod model_path;
+mod model_placement;
+mod model_placement_node;
+mod physics;
+mod prefab_component_override;
+mod prefab_document;
+mod prefab_instance;
+mod prefab_instance_node;
+mod prefab_library;
+mod prefab_placement;
+mod prepared_images;
+mod prepared_meshes;
+mod prepared_models;
+mod scene_document;
+mod scene_file;
+mod scene_json;
 mod scene_library;
+mod scene_load_error;
+mod scene_node;
+mod scene_nodes;
+mod scene_revision;
 mod scene_upgrade;
+mod script_props;
+mod shadow_markers;
 mod snapshot;
+mod spot_light;
+mod spot_light_command;
+mod sprite;
+mod sprite_asset_error;
+mod tonemap;
+mod transform_2d_override;
+mod transform_3d_override;
+mod world_transform;
 
 pub use command::{
     apply_scene_command, CommandQueue, PostProcessPatch, SceneCommand, SceneCommandResult,
@@ -17,19 +63,76 @@ pub use components::{
     Camera2D, Camera3D, DirectionalLight, Material3D, Mesh3D, MeshShape3D, PointLight,
     PostProcessSettings, ScriptAttachment, ScriptComponents, Shape2D, Sprite2D,
 };
+pub use debug_line_source::DebugLineSource;
+pub use debug_lines::{DebugLine3D, DebugLines};
+pub use entity_node::EntityNode;
 pub use environment::Environment;
 pub use environment_patch::EnvironmentPatch;
-pub use project_path::{ProjectPath, ProjectPathError};
-pub use scene_library::{SceneLibrary, SceneLibraryError};
-pub use snapshot::{
-    export_scene, load_scene_from_file, load_scene_into_world, snapshot_entities, EntitySnapshot,
-    SceneDocument, SceneLoadError,
+pub use expanded_prefab_node::ExpandedPrefabNode;
+pub use gltf_loader::GltfLoader;
+pub use hierarchy::{
+    ancestors, descendants, despawn_tree, set_parent, ChildOf, Children, HierarchyError,
+    KeepTransform, TransformKind,
 };
+pub use image_asset::Image;
+pub use image_loader::ImageLoader;
+pub use image_path::ImagePath;
+pub use image_sampler::{ImageSampler, ImageSampling, ImageWrap};
+pub use material_3d::AlphaMode;
+pub use mesh::Mesh;
+pub use mesh_component::{MeshFile, MeshFileSource, MeshPath, MeshSource3D};
+pub use model::{Model, ModelNode, ModelPrimitive};
+pub use model_instance_node::{ModelInstance, ModelInstanceNode};
+pub use model_path::ModelPath;
+pub use model_placement::spawn_model;
+pub use phi_asset::{ProjectPath, ProjectPathError};
+pub use physics::validate_collider_shape_3d;
+pub use physics::{
+    has_interpolated_body_3d, has_root_body_3d, Body, BodyImpulse3D, BodyImpulses3D, BodyKind,
+    BodyPose3D, BodyPoses3D, CharacterBody, CharacterSettingsError, Collider2D, Collider3D,
+    ColliderShape2D, ColliderShape3D, CollisionLayerNames, CollisionLayerNamesError,
+    InterpolatedPose2D, InterpolatedPose3D, PhysicsEvent, PhysicsEventKind, PhysicsEvents,
+    PhysicsFields, PhysicsInterpolationEnabled, PhysicsTeleport3D, ScenePhysicsError,
+};
+pub use prefab_component_override::RootPropertyError;
+pub use prefab_document::{PrefabDocument, PrefabNode};
+pub use prefab_instance::PrefabInstance;
+pub use prefab_instance_node::PrefabInstanceNode;
+pub use prefab_library::{PrefabLibrary, PrefabLibraryError};
+pub use prefab_placement::{spawn_prefab, PrefabPlacementError};
+pub use scene_document::{
+    export_scene, load_scene_into_world, PreparedScene, SceneDocument, SceneLoaded,
+    ScenePrepareError,
+};
+pub use scene_file::{check_scene_file, SceneFileError};
+pub use scene_json::{parse_scene_json, SceneJsonError};
+pub use scene_library::{SceneLibrary, SceneLibraryError};
+pub use scene_load_error::SceneLoadError;
+pub use scene_node::SceneNode;
+pub use scene_revision::SceneRevision;
+pub use shadow_markers::{NotShadowCaster, NotShadowReceiver, ShadowMarkerPatch};
+pub use snapshot::{snapshot_entities, EntitySnapshot};
+pub use world_transform::{
+    has_zero_scale_in_2d_chain, invertible_parent_transform_3d, propagate_transforms,
+    render_local_transform_3d, render_world_transform_2d, render_world_transform_3d,
+    set_world_position_2d, set_world_position_3d, world_transform_2d, world_transform_3d,
+    GlobalTransform2D, GlobalTransform3D, SingularParentTransform3D, WorldPosition,
+};
+
+pub use spot_light::SpotLight;
+pub use spot_light_command::{SetSpotLightArgs, SpawnSpotLightArgs};
+pub use sprite::{ImageFilter, ImageRegion, Sprite, SpriteFile};
+pub use sprite_asset_error::SpriteAssetError;
+pub use transform_2d_override::Transform2DOverride;
+pub use transform_3d_override::Transform3DOverride;
+
+pub use tonemap::Tonemap;
 
 use phi_core::{App, Plugin, Stage};
 
 /// Core scene plugin registering 2D/3D cameras, lighting, the environment, post-process settings,
-/// and draining queued `SceneCommand` mutations each `PreUpdate`.
+/// draining queued `SceneCommand` mutations each `PreUpdate`, and calculating the world
+/// transforms each `PostUpdate`.
 pub struct ScenePlugin;
 
 impl Plugin for ScenePlugin {
@@ -38,12 +141,19 @@ impl Plugin for ScenePlugin {
     }
 
     fn build(&self, app: &mut App) {
+        app.world
+            .resource_or_default::<phi_asset::AssetServer>()
+            .add_loader(ImageLoader);
+        app.world
+            .resource_or_default::<phi_asset::AssetServer>()
+            .add_loader(GltfLoader);
         app.insert_resource(Camera2D::default());
         app.insert_resource(Camera3D::default());
         app.insert_resource(DirectionalLight::default());
         app.insert_resource(Environment::default());
         app.insert_resource(PostProcessSettings::default());
         app.insert_resource(CommandQueue::default());
+        app.world.resource_or_default::<CollisionLayerNames>();
         app.add_system(Stage::PreUpdate, |world| {
             let commands = {
                 let Some(q) = world.get_resource_mut::<CommandQueue>() else {
@@ -52,9 +162,12 @@ impl Plugin for ScenePlugin {
                 std::mem::take(&mut q.pending)
             };
             for cmd in commands {
-                let _ = apply_scene_command(world, cmd);
+                if let Err(error) = apply_scene_command(world, cmd) {
+                    world.send_event(error);
+                }
             }
         });
+        app.add_system(Stage::PostUpdate, propagate_transforms);
     }
 }
 
@@ -104,7 +217,7 @@ mod tests {
         assert!(matches!(r2, SceneCommandResult::Spawned { .. }));
         assert!(matches!(r3, SceneCommandResult::Spawned { .. }));
 
-        let doc = export_scene(&world);
+        let doc = export_scene(&world).unwrap();
         assert_eq!(doc.entities.len(), 2);
     }
 }

@@ -1,0 +1,205 @@
+use std::collections::HashMap;
+use std::ops::Range;
+
+use bytemuck::{Pod, Zeroable};
+use phi_core::{Mat4, Vec3};
+use phi_render::{FrameDesc, LightList, MeshInstanceDesc, MAX_MESH_LIGHTS};
+use phi_scene::{AlphaMode, MeshSource3D};
+
+use crate::mesh_store::MeshStore;
+
+pub(crate) const MAX_INSTANCES_3D: usize = 4096;
+const _: () = assert!(MAX_MESH_LIGHTS == 16);
+const LIGHT_INDEX_WORDS: usize = MAX_MESH_LIGHTS / 4;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum MeshCull {
+    Back,
+    Front,
+    None,
+}
+
+impl MeshCull {
+    pub(crate) const ALL: [Self; 3] = [Self::Back, Self::Front, Self::None];
+
+    pub(crate) fn face(self) -> Option<wgpu::Face> {
+        match self {
+            Self::Back => Some(wgpu::Face::Back),
+            Self::Front => Some(wgpu::Face::Front),
+            Self::None => None,
+        }
+    }
+
+    fn for_instance(mesh: &MeshInstanceDesc, mirrored: bool) -> Self {
+        if mesh.material.double_sided {
+            Self::None
+        } else if mirrored {
+            Self::Front
+        } else {
+            Self::Back
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct MeshPass {
+    pub(crate) cull: MeshCull,
+    pub(crate) transparent: bool,
+}
+
+pub(crate) struct MeshDrawRange {
+    pub(crate) mesh: MeshSource3D,
+    pub(crate) pass: MeshPass,
+    pub(crate) instances: Range<u32>,
+    pub(crate) casters: Vec<Range<u32>>,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+pub(crate) struct MeshInstance3D {
+    model: [[f32; 4]; 4],
+    albedo: [f32; 4],
+    emissive_str: [f32; 4],
+    pbr_params: [f32; 4],
+    light_indices: [u32; LIGHT_INDEX_WORDS],
+    light_count: u32,
+    alpha_flags: [u32; 2],
+}
+
+impl MeshInstance3D {
+    fn new(mesh: &MeshInstanceDesc, lights: &LightList, mirrored: bool) -> Self {
+        let material = mesh.material;
+        Self {
+            model: mesh.transform.to_cols_array_2d(),
+            albedo: material.albedo.to_array(),
+            emissive_str: [
+                material.emissive.r,
+                material.emissive.g,
+                material.emissive.b,
+                material.emissive_strength,
+            ],
+            pbr_params: [
+                material.metallic,
+                material.roughness,
+                f32::from(u8::from(mesh.not_shadow_receiver)),
+                material.alpha_cutoff,
+            ],
+            light_indices: packed_light_indices(lights),
+            light_count: lights.indices().len() as u32,
+            alpha_flags: [
+                match material.alpha_mode {
+                    AlphaMode::Opaque => 0,
+                    AlphaMode::Mask => 1,
+                    AlphaMode::Blend => 2,
+                },
+                u32::from(mirrored),
+            ],
+        }
+    }
+}
+
+pub(crate) struct MeshBatches {
+    pub(crate) instances: Vec<MeshInstance3D>,
+    pub(crate) ranges: Vec<MeshDrawRange>,
+}
+
+impl MeshBatches {
+    pub(crate) fn prepare(frame: &FrameDesc, store: &MeshStore, view: Mat4) -> Self {
+        let mut opaque: HashMap<_, Vec<_>> = HashMap::new();
+        let mut transparent = Vec::new();
+        let light_lists = LightList::for_frame(frame);
+        for (mesh, lights) in frame.meshes.iter().zip(&light_lists) {
+            if store.get(mesh.mesh).is_none() {
+                continue;
+            }
+            let mirrored = mesh.transform.determinant() < 0.0;
+            let cull = MeshCull::for_instance(mesh, mirrored);
+            let instance = MeshInstance3D::new(mesh, lights, mirrored);
+            if mesh.material.alpha_mode == AlphaMode::Blend {
+                let center = mesh
+                    .bounds(&frame.assets)
+                    .map_or(Vec3::ZERO, |(min, max)| min * 0.5 + max * 0.5);
+                let depth = view
+                    .transform_point3(mesh.transform.transform_point3(center))
+                    .z;
+                transparent.push((depth, mesh.mesh, cull, instance));
+            } else {
+                let casts = mesh.casts_shadow();
+                opaque
+                    .entry((mesh.mesh, cull))
+                    .or_default()
+                    .push((instance, casts));
+            }
+        }
+
+        let mut batches = Self {
+            instances: Vec::new(),
+            ranges: Vec::new(),
+        };
+        for ((mesh, cull), instances) in opaque {
+            batches.append(
+                mesh,
+                MeshPass {
+                    cull,
+                    transparent: false,
+                },
+                instances,
+            );
+        }
+        // Bevy's Transparent3d phase draws from the farthest mesh to the nearest.
+        transparent.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for (_, mesh, cull, instance) in transparent {
+            batches.append(
+                mesh,
+                MeshPass {
+                    cull,
+                    transparent: true,
+                },
+                [(instance, false)],
+            );
+        }
+        batches
+    }
+
+    fn append(
+        &mut self,
+        mesh: MeshSource3D,
+        pass: MeshPass,
+        instances: impl IntoIterator<Item = (MeshInstance3D, bool)>,
+    ) {
+        let start = self.instances.len() as u32;
+        let mut casters: Vec<Range<u32>> = Vec::new();
+        for (instance, casts) in instances {
+            if self.instances.len() >= MAX_INSTANCES_3D {
+                break;
+            }
+            let index = self.instances.len() as u32;
+            if casts {
+                if let Some(last) = casters.last_mut().filter(|range| range.end == index) {
+                    last.end += 1;
+                } else {
+                    casters.push(index..index + 1);
+                }
+            }
+            self.instances.push(instance);
+        }
+        let end = self.instances.len() as u32;
+        if end > start {
+            self.ranges.push(MeshDrawRange {
+                mesh,
+                pass,
+                instances: start..end,
+                casters,
+            });
+        }
+    }
+}
+
+// The design comes from Godot Engine 4.4-stable (MIT). See THIRD_PARTY.md.
+fn packed_light_indices(light_list: &LightList) -> [u32; LIGHT_INDEX_WORDS] {
+    let mut words = [0; LIGHT_INDEX_WORDS];
+    for (i, &index) in light_list.indices().iter().enumerate() {
+        words[i / 4] |= u32::from(index) << ((i % 4) * 8);
+    }
+    words
+}

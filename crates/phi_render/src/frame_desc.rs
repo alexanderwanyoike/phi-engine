@@ -1,7 +1,10 @@
-use phi_scene::{Environment, PostProcessSettings};
+use std::sync::Arc;
+
+use phi_scene::{DebugLines, Environment, PostProcessSettings};
 
 use crate::{
-    Camera2DDesc, Camera3DDesc, MeshInstanceDesc, PointLightDesc, SpriteDesc, SunDesc, UiFrameDesc,
+    Camera2DDesc, Camera3DDesc, GraphicsSettings, LocalLightDesc, MeshInstanceDesc, PointLightDesc,
+    RenderAssets, SpotLightDesc, SpriteDesc, SunDesc, UiFrameDesc,
 };
 
 /// Everything that the renderer needs to draw one frame. The extract step makes it from the
@@ -9,19 +12,50 @@ use crate::{
 /// and tools can read what a frame shows.
 #[derive(Debug, Clone)]
 pub struct FrameDesc {
+    pub assets: Arc<RenderAssets>,
     pub camera_2d: Camera2DDesc,
     pub camera_3d: Camera3DDesc,
     pub environment: Environment,
     pub sun: SunDesc,
     /// The point lights that have a position, in the order of the world.
     pub point_lights: Vec<PointLightDesc>,
+    pub spot_lights: Vec<SpotLightDesc>,
     /// The visible meshes that have a position, in the order of the world.
     pub meshes: Vec<MeshInstanceDesc>,
     /// The visible sprites, from the lowest `z` to the highest, then by entity ID.
     /// The renderer draws them in this order.
     pub sprites: Vec<SpriteDesc>,
     pub ui: UiFrameDesc,
+    /// Debug geometry that the renderer draws over the scene.
+    pub debug_lines: DebugLines,
     pub post: PostProcessSettings,
+    pub graphics: GraphicsSettings,
     /// The game time in seconds.
     pub time: f32,
+}
+
+impl FrameDesc {
+    /// Point lights followed by spot lights, in the order used by the mesh light lists.
+    pub fn local_lights(&self) -> impl Iterator<Item = LocalLightDesc> + '_ {
+        self.point_lights
+            .iter()
+            .copied()
+            .map(LocalLightDesc::from)
+            .chain(self.spot_lights.iter().copied().map(LocalLightDesc::from))
+    }
+
+    /// Returns a light by its index in the combined light list.
+    pub fn local_light(&self, index: usize) -> Option<LocalLightDesc> {
+        if index < self.point_lights.len() {
+            self.point_lights
+                .get(index)
+                .copied()
+                .map(LocalLightDesc::from)
+        } else {
+            self.spot_lights
+                .get(index - self.point_lights.len())
+                .copied()
+                .map(LocalLightDesc::from)
+        }
+    }
 }

@@ -1,5 +1,5 @@
-use glam::{Mat4, Quat, Vec2, Vec3};
-use serde::{Deserialize, Serialize};
+use glam::{Mat4, Quat, Vec2, Vec3, Vec4};
+use serde::{Deserialize, Deserializer, Serialize};
 
 /// Linear RGBA color. Channel values > 1.0 are valid HDR colors for bloom emission.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -29,6 +29,11 @@ impl Color {
         Self { r, g, b, a: 1.0 }
     }
 
+    /// Converts sRGB channels to linear values and keeps alpha.
+    pub fn from_srgba(r: f32, g: f32, b: f32, a: f32) -> Self {
+        Self::rgba(srgb_to_linear(r), srgb_to_linear(g), srgb_to_linear(b), a)
+    }
+
     pub fn to_array(self) -> [f32; 4] {
         [self.r, self.g, self.b, self.a]
     }
@@ -40,6 +45,14 @@ impl Color {
     pub fn scaled_hdr(self, emissive: f32) -> [f32; 4] {
         let boost = emissive.max(0.0);
         [self.r * boost, self.g * boost, self.b * boost, self.a]
+    }
+}
+
+fn srgb_to_linear(channel: f32) -> f32 {
+    if channel <= 0.04045 {
+        channel / 12.92
+    } else {
+        ((channel + 0.055) / 1.055).powf(2.4)
     }
 }
 
@@ -105,8 +118,34 @@ impl Transform2D {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Transform3D {
     pub position: Vec3,
+    #[serde(deserialize_with = "deserialize_rotation")]
     pub rotation: Quat,
     pub scale: Vec3,
+}
+
+/// Gives a unit rotation for finite, nonzero quaternion coordinates.
+pub fn normalized_rotation(rotation: Quat) -> Option<Quat> {
+    let numbers = Vec4::from_array(rotation.to_array());
+    if !numbers.is_finite() {
+        return None;
+    }
+    let largest = numbers.abs().max_element();
+    if largest == 0.0 {
+        return None;
+    }
+    // Dividing before squaring keeps the length of a finite quaternion in range.
+    (numbers / Vec4::splat(largest))
+        .try_normalize()
+        .map(Quat::from_vec4)
+}
+
+fn deserialize_rotation<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Quat, D::Error> {
+    let rotation = Quat::deserialize(deserializer)?;
+    if rotation.is_normalized() {
+        return Ok(rotation);
+    }
+    normalized_rotation(rotation)
+        .ok_or_else(|| serde::de::Error::custom("a 3D rotation must be finite and not zero"))
 }
 
 impl Default for Transform3D {
@@ -155,6 +194,8 @@ pub enum PauseReason {
     Game,
     /// The window lost the focus, or the player cannot see it.
     Focus,
+    /// A held asset load must finish before the next fixed step.
+    Loading,
 }
 
 /// Frame timing resource automatically updated by `App::tick`.
@@ -167,6 +208,28 @@ pub struct Time {
     pub accumulator: f32,
     /// `Some` while the game is paused.
     pub paused: Option<PauseReason>,
+    /// A loading pause to restore when another pause owner resumes.
+    #[serde(default)]
+    pub loading_held: bool,
+}
+
+impl Time {
+    /// Updates the loading owner without taking the active game or focus pause.
+    pub fn set_loading(&mut self, held: bool) {
+        self.loading_held = held;
+        match (held, self.paused) {
+            (true, None) => self.paused = Some(PauseReason::Loading),
+            (false, Some(PauseReason::Loading)) => self.paused = None,
+            _ => {}
+        }
+    }
+
+    /// A resume can clear a game or focus pause, but not a loading owner.
+    pub fn resume(&mut self) {
+        if self.paused != Some(PauseReason::Loading) {
+            self.paused = self.loading_held.then_some(PauseReason::Loading);
+        }
+    }
 }
 
 impl Default for Time {
@@ -178,6 +241,17 @@ impl Default for Time {
             fixed_dt: 1.0 / 60.0,
             accumulator: 0.0,
             paused: None,
+            loading_held: false,
         }
+    }
+}
+
+impl Time {
+    /// Divides the time left by the duration of one fixed step.
+    ///
+    /// A frame that reaches the fixed step limit keeps only a fraction of a step.
+    /// If a pause leaves one full step or more, the result is 1.
+    pub fn fixed_fraction(&self) -> f32 {
+        (self.accumulator / self.fixed_dt).min(1.0)
     }
 }

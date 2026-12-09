@@ -1,39 +1,62 @@
 name: CI
 
 on:
+  push:
+    branches: [dev]
   pull_request:
     branches: [dev, main]
     # The edited event runs the checks again when the base branch changes.
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # A push to dev replaces the previous push run.
+  # Non-base edits and unrelated labels must not cancel the current CI run.
+  group: ci-${{ github.ref }}${{ (github.event.action == 'edited' && !github.event.changes.base || (github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != 'full-ci') && format('-ignored-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
   # A path filter on the whole workflow would leave its required check pending for documentation PRs.
   changes:
+    if: >-
+      (github.event.action != 'edited' || github.event.changes.base) &&
+      ((github.event.action != 'labeled' && github.event.action != 'unlabeled') || github.event.label.name == 'full-ci')
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      full: ${{ steps.mode.outputs.full }}
+      render-os: ${{ steps.mode.outputs.render-os }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
+      - name: Select CI mode
+        id: mode
+        env:
+          FULL_CI: ${{ github.base_ref == 'main' || contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+        run: |
+          echo "full=$FULL_CI" >> "$GITHUB_OUTPUT"
+          if [ "$FULL_CI" = true ]; then
+            echo 'render-os=["ubuntu-latest","windows-latest","macos-latest"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'render-os=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
+          fi
       - name: Find code changes
         id: diff
-        # The checkout is the PR merge commit. Its first parent is the current base branch.
+        # On a PR, HEAD is the merge commit and its first parent is the current base branch.
         run: |
-          if git diff --quiet HEAD^1 HEAD -- . ':(exclude)docs/**' ':(exclude,glob)*.md' ':(exclude).github/pull_request_template.md'; then
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet HEAD^1 HEAD -- . ':(exclude)docs/**' ':(exclude,glob)*.md' ':(exclude).github/pull_request_template.md'; then
             echo "code=false" >> "$GITHUB_OUTPUT"
           else
             echo "code=true" >> "$GITHUB_OUTPUT"
           fi
 
   release-source:
+    needs: changes
     if: github.base_ref == 'main'
     runs-on: ubuntu-latest
     steps:
@@ -55,8 +78,9 @@ jobs:
       - uses: actions/checkout@v4
       # The phi build --web tests compile the engine for the web.
       - uses: ./.github/actions/web-build-tools
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          components: clippy, rustfmt
+          save-if: ${{ github.event_name == 'push' }}
       - name: Rust format
         run: cargo fmt --all -- --check
       - name: Install the Vulkan software driver
@@ -84,11 +108,13 @@ jobs:
       - name: Run workspace tests
         run: cargo test --workspace --locked
       - name: Run each template headless
+        if: needs.changes.outputs.full == 'true'
         run: |
           for template in templates/*/; do
             cargo run --locked -q -p phi_cli -- run "$template" --screenshot "$RUNNER_TEMP/$(basename "$template").png" --frames 60
           done
       - name: Make and check a new project from each template
+        if: needs.changes.outputs.full == 'true'
         run: scripts/check-new-projects.sh target/debug/phi "$RUNNER_TEMP/new-projects"
       # The prebuilt-web-engine feature needs engine files. Small fixture files are enough here.
       - name: Clippy and tests of phi with the engine files (strict)
@@ -104,14 +130,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ fromJSON(needs.changes.outputs.render-os) }}
     name: Render screenshots (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: runner.os == 'Linux'
         with:
-          toolchain: 1.97.1
+          save-if: ${{ github.event_name == 'push' }}
       - name: Install Linux rendering dependencies
         if: runner.os == 'Linux'
         run: |
@@ -149,7 +178,9 @@ jobs:
         with:
           node-version: 22
           cache: yarn
-          cache-dependency-path: yarn.lock
+          cache-dependency-path: |
+            yarn.lock
+            site/yarn.lock
       - name: Install the workspace packages
         run: yarn install --frozen-lockfile
       - name: Format check
@@ -166,49 +197,58 @@ jobs:
             (cd "$template" && yarn format:check && yarn typecheck && yarn lint)
             echo "::endgroup::"
           done
+      - name: Check the website
+        working-directory: site
+        run: |
+          yarn install --frozen-lockfile
+          yarn format:check
+          yarn typecheck
+          yarn lint
 
   web:
     needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/web-build-tools
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          components: clippy
+          save-if: ${{ github.event_name == 'push' }}
       - name: Check that the web engine has no live tools
-        if: needs.changes.outputs.code == 'true'
         run: scripts/check-web-dependencies.sh
-      - name: Build for WebAssembly
-        if: needs.changes.outputs.code == 'true'
+      - name: Check the WebAssembly compile
         # The engine crates that build for the browser, without the live tools of phi_engine.
         run: >-
-          cargo build --locked --target wasm32-unknown-unknown --no-default-features
-          -p phi_core -p phi_scene -p phi_input -p phi_audio -p phi_render -p phi_render_wgpu -p phi_script -p phi_engine -p phi_web --features phi_web/webgl
+          cargo check --locked --target wasm32-unknown-unknown --no-default-features
+          -p phi_core -p phi_asset -p phi_scene -p phi_input -p phi_audio -p phi_render -p phi_render_wgpu -p phi_script -p phi_engine -p phi_web --features phi_web/webgl
       - name: Clippy for WebAssembly (strict, with the web rules)
-        if: needs.changes.outputs.code == 'true'
         run: scripts/clippy-web.sh
       - uses: actions/setup-node@v4
+        if: needs.changes.outputs.full == 'true'
         with:
           node-version: 22
           cache: yarn
           cache-dependency-path: yarn.lock
       - name: Install the workspace packages
+        if: needs.changes.outputs.full == 'true'
         run: yarn install --frozen-lockfile
       - name: Install Chromium for Playwright
-        if: needs.changes.outputs.code == 'true'
+        if: needs.changes.outputs.full == 'true'
         run: yarn playwright install --with-deps chromium
-      - name: Build Lampwarden for the web and report download sizes
+      - name: Build the web test projects and report download sizes
+        if: needs.changes.outputs.full == 'true'
         shell: bash
         run: |
           {
-            echo '## Lampwarden web build'
+            echo '## Web test builds'
             echo
             echo '```text'
             yarn --silent test:web:build
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Run the browser tests
-        if: needs.changes.outputs.code == 'true'
+        if: needs.changes.outputs.full == 'true'
         run: yarn test:web:browser
 
   # The release workflow runs only on a tag, so this job is its only check before a release tag.
@@ -226,12 +266,13 @@ jobs:
 
   hud-frame-time:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.full == 'true'
     # A job of its own, so that no other build uses the processor during the measurement.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install
       - name: Install Linux audio and input libraries
         run: |
           sudo apt-get update
@@ -251,7 +292,7 @@ jobs:
 
   release-build:
     needs: changes
-    if: github.base_ref == 'main' && needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.full == 'true' && needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -264,21 +305,32 @@ jobs:
   # The dry run needs no npm login.
   npm-package:
     needs: changes
-    if: github.base_ref == 'main' && needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.full == 'true' && needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       # The same npm as the release workflow, because the version check of the dry run can change with npm.
       - uses: ./.github/actions/npm-publish-tools
+      - name: Test the SDK package on dev
+        if: github.base_ref == 'dev'
+        working-directory: sdk
+        # The SDK version can already be on npm between releases.
+        run: |
+          yarn version --new-version "0.0.0-ci.$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT" --no-git-tag-version --non-interactive
+          npm publish --dry-run --tag ci
       - name: Publish the SDK as a dry run
+        if: github.base_ref == 'main'
         working-directory: sdk
         run: npm publish --dry-run
 
   # GitHub counts a skipped required check as passed, so this job must check each result.
   ci-result:
     # Each branch requires its own check, so a result for dev cannot approve a merge into main.
-    name: ci-result-${{ github.base_ref }}
-    if: always()
+    # Match the event test in concurrency so an ignored run cannot replace a failed required check.
+    name: ${{ (github.event.action == 'edited' && !github.event.changes.base || (github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != 'full-ci') && 'ci-ignored-event' || format('ci-result-{0}', github.base_ref) }}
+    if: >-
+      github.event_name == 'pull_request' && always() && (github.event.action != 'edited' || github.event.changes.base) &&
+      ((github.event.action != 'labeled' && github.event.action != 'unlabeled') || github.event.label.name == 'full-ci')
     needs: [changes, release-source, check-and-test, render-screenshots, typescript, web, workflows, hud-frame-time, release-build, npm-package]
     runs-on: ubuntu-latest
     steps:
@@ -286,6 +338,8 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
           CODE: ${{ needs.changes.outputs.code }}
+          FULL_CI: ${{ needs.changes.outputs.full }}
+          EXPECTED_FULL_CI: ${{ github.base_ref == 'main' || contains(github.event.pull_request.labels.*.name, 'full-ci') }}
           CHANGES: ${{ needs.changes.result }}
           SOURCE: ${{ needs.release-source.result }}
           TESTS: ${{ needs.check-and-test.result }}
@@ -309,24 +363,28 @@ jobs:
           }
 
           expect changes "$CHANGES" success
+          expect ci-mode "$FULL_CI" "$EXPECTED_FULL_CI"
           case "$CODE" in
             true) code_job=success ;;
             false) code_job=skipped ;;
             *) echo "::error::The code change result is missing."; exit 1 ;;
           esac
+          case "$FULL_CI" in
+            true) full_job=$code_job ;;
+            false) full_job=skipped ;;
+            *) echo "::error::The CI mode is missing."; exit 1 ;;
+          esac
           expect check-and-test "$TESTS" "$code_job"
           expect render-screenshots "$RENDER_SCREENSHOTS" "$code_job"
           expect typescript "$TYPESCRIPT" "$code_job"
-          expect web "$WEB" success
+          expect web "$WEB" "$code_job"
           expect workflows "$WORKFLOWS" "$code_job"
-          expect hud-frame-time "$HUD_FRAME_TIME" "$code_job"
+          expect hud-frame-time "$HUD_FRAME_TIME" "$full_job"
+          expect release-build "$BUILD" "$full_job"
+          expect npm-package "$NPM_PACKAGE" "$full_job"
 
           if [ "$BASE_REF" = main ]; then
             expect release-source "$SOURCE" success
-            expect release-build "$BUILD" "$code_job"
-            expect npm-package "$NPM_PACKAGE" "$code_job"
           else
             expect release-source "$SOURCE" skipped
-            expect release-build "$BUILD" skipped
-            expect npm-package "$NPM_PACKAGE" skipped
           fi

@@ -1,0 +1,71 @@
+import { Collider2D, Collider3D } from "phi-engine/physics";
+import { Component, registerComponents, type Entity } from "phi-engine/scene";
+
+let physicsCalls = 0;
+
+class TriggerProbe extends Component {
+  public digit = 0;
+  public destroyOtherOnEnter = false;
+
+  private verifyOther(other: Entity): void {
+    if (this.entity.name === "Sensor" ? !other.name.startsWith("Player") : other.name !== "Sensor") {
+      throw new Error("A trigger event must give the other entity.");
+    }
+  }
+
+  override onTriggerEnter(other: Entity): void {
+    this.verifyOther(other);
+    const witness = this.scene.findByName("Witness");
+    if (witness) {
+      witness.transform3d.x = witness.transform3d.x * 10 + this.digit;
+      witness.transform3d.scaleX = witness.transform3d.scaleX * 10 + this.digit;
+    }
+    if (this.destroyOtherOnEnter) other.destroy();
+  }
+
+  override onTriggerExit(other: Entity): void {
+    this.verifyOther(other);
+    const witness = this.scene.findByName("Witness");
+    if (witness) {
+      witness.transform3d.y = witness.transform3d.y * 10 + this.digit;
+      witness.transform3d.scaleX = witness.transform3d.scaleX * 10 + this.digit + 4;
+    }
+  }
+}
+
+class TriggerObserver extends Component {
+  override onUpdate(): void {
+    this.transform3d.z = physicsCalls;
+  }
+}
+
+class InvalidLayerSync extends Component {
+  override onStart(): void {
+    const collider = this.get(Collider3D);
+    if (collider) collider.layers.push("unlisted");
+  }
+}
+
+class InvalidLayerCollection extends Component {
+  public dimension = 3;
+  public field = "layers";
+  public malformed = "null";
+
+  override onStart(): void {
+    const collider = this.dimension === 3 ? this.get(Collider3D) : this.get(Collider2D);
+    if (!collider) throw new Error("The probe needs a collider.");
+    const value = this.malformed === "null" ? null : this.malformed === "undefined" ? undefined : "player";
+    Object.assign(collider, { [this.field]: value });
+  }
+}
+
+registerComponents({ TriggerProbe, TriggerObserver, InvalidLayerSync, InvalidLayerCollection });
+
+const engine = globalThis as typeof globalThis & { __phiStep?: (payload: string) => string };
+const step = engine.__phiStep;
+if (step === undefined) throw new Error("The fixture needs the script runtime.");
+engine.__phiStep = (payload: string): string => {
+  const phase = (JSON.parse(payload) as { phase: string }).phase;
+  if (phase === "physics") physicsCalls += 1;
+  return step(payload);
+};

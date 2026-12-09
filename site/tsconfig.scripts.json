@@ -9,13 +9,15 @@
     "noEmit": true
   },
   "files": [
+    "../sdk/assets/index.ts",
     "../sdk/audio/index.ts",
     "../sdk/game/index.ts",
     "../sdk/input/index.ts",
     "../sdk/math/index.ts",
+    "../sdk/physics/index.ts",
     "../sdk/render/index.ts",
     "../sdk/scene/index.ts",
     "../sdk/ui/index.ts"
   ],
-  "include": ["../examples/lampwarden/scripts/**/*.ts"]
+  "include": ["../examples/lampwarden/scripts/**/*.ts", "../examples/lampwarden/phi-names.d.ts"]
 }

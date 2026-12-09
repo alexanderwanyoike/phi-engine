@@ -1,0 +1,15 @@
+[package]
+name = "phi_physics"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+phi_core.workspace = true
+phi_scene.workspace = true
+serde.workspace = true
+tracing.workspace = true
+thiserror.workspace = true
+libm = "0.2"
+rapier3d = { version = "=0.36.1", default-features = false, features = ["dim3", "f32", "std", "enhanced-determinism", "debug-render"] }

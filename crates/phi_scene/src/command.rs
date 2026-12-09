@@ -1,4 +1,7 @@
-use phi_core::{Color, Entity, Name, Quat, Tag, Transform2D, Transform3D, Vec2, Vec3, World};
+use phi_core::{
+    normalized_rotation, Color, Entity, Name, Quat, Tag, Transform2D, Transform3D, Vec2, Vec3,
+    World,
+};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -6,7 +9,13 @@ use crate::components::{
     Camera2D, Camera3D, Material3D, Mesh3D, MeshShape3D, PointLight, PostProcessSettings, Shape2D,
     Sprite2D,
 };
-use crate::{Environment, EnvironmentPatch};
+use crate::{
+    collider_command, despawn_tree, invertible_parent_transform_3d, set_parent,
+    set_world_position_2d, set_world_position_3d, spot_light_command, Body, BodyImpulse3D,
+    BodyImpulses3D, BodyKind, Collider2D, Collider3D, Environment, EnvironmentPatch, KeepTransform,
+    PhysicsFields, ScenePhysicsError, SetSpotLightArgs, ShadowMarkerPatch, SpawnSpotLightArgs,
+    Tonemap, WorldPosition,
+};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SpawnEntityArgs {
@@ -90,6 +99,8 @@ pub struct UpdateEntityArgs {
     #[serde(default)]
     pub rotation: Option<f32>,
     #[serde(default)]
+    pub rotation3d: Option<[f32; 4]>,
+    #[serde(default)]
     pub scale_x: Option<f32>,
     #[serde(default)]
     pub scale_y: Option<f32>,
@@ -104,7 +115,9 @@ pub struct UpdateEntityArgs {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
 pub struct PostProcessPatch {
+    pub tonemap: Option<Tonemap>,
     pub bloom_enabled: Option<bool>,
     pub bloom_threshold: Option<f32>,
     pub bloom_intensity: Option<f32>,
@@ -113,6 +126,47 @@ pub struct PostProcessPatch {
     pub saturation: Option<f32>,
     pub vibrance: Option<f32>,
     pub contrast: Option<f32>,
+    #[serde(default, deserialize_with = "deserialize_optional_vignette")]
+    pub vignette: Option<f32>,
+}
+
+impl PostProcessPatch {
+    pub fn apply(&self, pp: &mut PostProcessSettings) -> Result<(), SceneError> {
+        if let Some(value) = self.vignette {
+            validate_vignette(f64::from(value))?;
+        }
+        if let Some(tonemap) = self.tonemap {
+            pp.tonemap = tonemap;
+        }
+        if let Some(v) = self.bloom_enabled {
+            pp.bloom_enabled = v;
+        }
+        if let Some(v) = self.bloom_threshold {
+            pp.bloom_threshold = v;
+        }
+        if let Some(v) = self.bloom_intensity {
+            pp.bloom_intensity = v;
+        }
+        if let Some(v) = self.bloom_knee {
+            pp.bloom_knee = v;
+        }
+        if let Some(v) = self.exposure {
+            pp.exposure = v;
+        }
+        if let Some(v) = self.saturation {
+            pp.saturation = v;
+        }
+        if let Some(v) = self.vibrance {
+            pp.vibrance = v;
+        }
+        if let Some(v) = self.contrast {
+            pp.contrast = v;
+        }
+        if let Some(v) = self.vignette {
+            pp.vignette = v;
+        }
+        Ok(())
+    }
 }
 
 /// Unified mutation command shared by Visual Editor, RPC server, MCP adapter, and scripts.
@@ -121,9 +175,45 @@ pub struct PostProcessPatch {
 pub enum SceneCommand {
     SpawnEntity(SpawnEntityArgs),
     SpawnMesh3D(SpawnMesh3DArgs),
+    SpawnSpotLight(SpawnSpotLightArgs),
+    SetSpotLight(SetSpotLightArgs),
+    #[serde(rename = "set_collider2d")]
+    SetCollider2D {
+        id: u64,
+        collider: Option<Collider2D>,
+    },
+    #[serde(rename = "set_collider3d")]
+    SetCollider3D {
+        id: u64,
+        collider: Option<Collider3D>,
+    },
     UpdateEntity(UpdateEntityArgs),
+    SetShadowMarkers {
+        id: u64,
+        patch: ShadowMarkerPatch,
+    },
+    SetPhysics {
+        id: u64,
+        fields: Box<PhysicsFields>,
+    },
+    ResetPhysicsInterpolation {
+        id: u64,
+    },
+    ApplyImpulse {
+        id: u64,
+        impulse: Vec3,
+    },
     DespawnEntity {
         id: u64,
+    },
+    SetParent {
+        id: u64,
+        parent: Option<u64>,
+        keep_world: bool,
+    },
+    SetWorldPosition {
+        id: u64,
+        position: WorldPosition,
     },
     SetPostProcess(PostProcessPatch),
     SetEnvironment(EnvironmentPatch),
@@ -153,8 +243,60 @@ pub enum SceneCommandResult {
 
 #[derive(Debug, Error)]
 pub enum SceneError {
+    #[error("the world has no asset store for mesh {0}")]
+    MeshAssetStore(String),
+    #[error("mesh handle {0} has no path in the world asset store")]
+    UnknownMeshHandle(u32),
+    #[error("asset {0} is not ready")]
+    AssetNotReady(String),
+    #[error("the root rotation of model placement {0} must be finite and not zero")]
+    InvalidModelRotation(String),
+    #[error("the prepared model {0} does not belong to this world")]
+    PreparedModelMismatch(String),
+    #[error("the prepared mesh {0} does not belong to this world")]
+    PreparedMeshMismatch(String),
+    #[error(transparent)]
+    MeshAsset(#[from] phi_asset::AssetPathError),
     #[error("entity {0} does not exist or was despawned")]
     EntityNotFound(u64),
+    #[error("vignette must be finite and non-negative, such as 0.14. It got {0}.")]
+    InvalidVignette(f64),
+    #[error("a 3D rotation must be finite and not zero")]
+    InvalidRotation,
+    #[error(transparent)]
+    Hierarchy(#[from] crate::HierarchyError),
+    #[error(transparent)]
+    PrefabPlacement(#[from] crate::PrefabPlacementError),
+    #[error(transparent)]
+    SpriteAsset(#[from] crate::SpriteAssetError),
+    #[error(transparent)]
+    Physics(#[from] ScenePhysicsError),
+    #[error("entity {0} needs a dynamic 3D body to receive an impulse")]
+    ImpulseBody(u64),
+    #[error("entity {0} needs a moving root 3D body to reset physics interpolation")]
+    InterpolationBody(u64),
+    #[error("entity {id} cannot receive an impulse under singular parent {parent}")]
+    ImpulseParent { id: u64, parent: u64 },
+    #[error("entity {0} needs a finite impulse")]
+    ImpulseValue(u64),
+}
+
+pub(crate) fn validate_vignette(value: f64) -> Result<f32, SceneError> {
+    let strength = value as f32;
+    if value >= 0.0 && strength.is_finite() {
+        Ok(strength)
+    } else {
+        Err(SceneError::InvalidVignette(value))
+    }
+}
+
+fn deserialize_optional_vignette<'de, D: serde::Deserializer<'de>>(
+    input: D,
+) -> Result<Option<f32>, D::Error> {
+    Option::<f64>::deserialize(input)?
+        .map(validate_vignette)
+        .transpose()
+        .map_err(serde::de::Error::custom)
 }
 
 /// Queued commands drained each `PreUpdate` stage.
@@ -174,6 +316,16 @@ pub fn apply_scene_command(
     cmd: SceneCommand,
 ) -> Result<SceneCommandResult, SceneError> {
     match cmd {
+        SceneCommand::SetCollider2D { id, collider } => {
+            collider_command::set_collider(world, id, collider, |node, collider| {
+                node.collider2d = collider
+            })
+        }
+        SceneCommand::SetCollider3D { id, collider } => {
+            collider_command::set_collider(world, id, collider, |node, collider| {
+                node.collider3d = collider
+            })
+        }
         SceneCommand::SpawnEntity(args) => {
             let entity = world.spawn();
             if let Some(name) = args.name {
@@ -198,6 +350,7 @@ pub fn apply_scene_command(
                     emissive: args.emissive,
                     shape: args.shape,
                     visible: true,
+                    ..Default::default()
                 },
             );
             Ok(SceneCommandResult::Spawned {
@@ -232,6 +385,7 @@ pub fn apply_scene_command(
                 roughness: args.roughness.clamp(0.06, 1.0),
                 emissive: albedo,
                 emissive_strength: args.emissive_strength.max(0.0),
+                ..Default::default()
             };
             world.insert_component(entity, Mesh3D::new(args.shape, material));
             if let Some(radius) = args.point_light_radius {
@@ -244,10 +398,48 @@ pub fn apply_scene_command(
                 id: entity.to_u64(),
             })
         }
+        SceneCommand::SpawnSpotLight(args) => spot_light_command::spawn(world, args),
+        SceneCommand::SetSpotLight(args) => spot_light_command::set(world, args),
+        SceneCommand::SetShadowMarkers { id, patch } => {
+            let entity = Entity::from_u64(id);
+            if !world.is_alive(entity) {
+                return Err(SceneError::EntityNotFound(id));
+            }
+            patch.apply(world, entity);
+            Ok(SceneCommandResult::Updated { id })
+        }
         SceneCommand::UpdateEntity(args) => {
             let entity = Entity::from_u64(args.id);
             if !world.is_alive(entity) {
                 return Err(SceneError::EntityNotFound(args.id));
+            }
+            let rotation3d = if let Some(rotation) = args.rotation3d {
+                Some(
+                    normalized_rotation(Quat::from_array(rotation))
+                        .ok_or(SceneError::InvalidRotation)?,
+                )
+            } else if world.get_component::<Transform3D>(entity).is_some() {
+                args.rotation
+                    .map(Quat::from_rotation_y)
+                    .map(|rotation| {
+                        normalized_rotation(rotation)
+                            .map(|_| rotation)
+                            .ok_or(SceneError::InvalidRotation)
+                    })
+                    .transpose()?
+            } else {
+                None
+            };
+            if let (Some(shape), Some(sprite)) =
+                (args.shape, world.get_component::<Sprite2D>(entity))
+            {
+                if sprite.image.is_some() && shape != Shape2D::Quad {
+                    return Err(crate::SpriteAssetError::Entity {
+                        entity: args.id,
+                        source: Box::new(crate::SpriteAssetError::ImageShape),
+                    }
+                    .into());
+                }
             }
             if let Some(tr) = world.get_component_mut::<Transform2D>(entity) {
                 if let Some(x) = args.x {
@@ -269,7 +461,9 @@ pub fn apply_scene_command(
                     tr.scale.y = sy;
                 }
             }
+            let mut pose_changed = false;
             if let Some(tr3) = world.get_component_mut::<Transform3D>(entity) {
+                let old = *tr3;
                 if let Some(x) = args.x {
                     tr3.position.x = x;
                 }
@@ -279,9 +473,13 @@ pub fn apply_scene_command(
                 if let Some(z) = args.z {
                     tr3.position.z = z;
                 }
-                if let Some(rot) = args.rotation {
-                    tr3.rotation = Quat::from_rotation_y(rot);
+                if let Some(rotation) = rotation3d {
+                    tr3.rotation = rotation;
                 }
+                pose_changed = old.position != tr3.position || old.rotation != tr3.rotation;
+            }
+            if pose_changed {
+                crate::physics::reset_interpolation(world, entity);
             }
             if let Some(sprite) = world.get_component_mut::<Sprite2D>(entity) {
                 if let Some(c) = args.color {
@@ -311,40 +509,97 @@ pub fn apply_scene_command(
             }
             Ok(SceneCommandResult::Updated { id: args.id })
         }
+        SceneCommand::SetPhysics { id, fields } => {
+            let entity = Entity::from_u64(id);
+            if !world.is_alive(entity) {
+                return Err(SceneError::EntityNotFound(id));
+            }
+            fields.apply(world, entity)?;
+            if !crate::has_interpolated_body_3d(world, entity) {
+                world.remove_component::<crate::InterpolatedPose3D>(entity);
+            }
+            Ok(SceneCommandResult::Updated { id })
+        }
+        SceneCommand::ResetPhysicsInterpolation { id } => {
+            let entity = Entity::from_u64(id);
+            if !world.is_alive(entity) {
+                return Err(SceneError::EntityNotFound(id));
+            }
+            if !crate::physics::reset_interpolation(world, entity) {
+                return Err(SceneError::InterpolationBody(id));
+            }
+            Ok(SceneCommandResult::Updated { id })
+        }
+        SceneCommand::ApplyImpulse { id, impulse } => {
+            let entity = Entity::from_u64(id);
+            if !world.is_alive(entity) {
+                return Err(SceneError::EntityNotFound(id));
+            }
+            if !impulse.is_finite() {
+                return Err(SceneError::ImpulseValue(id));
+            }
+            if !world
+                .get_component::<Body>(entity)
+                .is_some_and(|body| body.kind == BodyKind::Dynamic)
+                || world.get_component::<Collider2D>(entity).is_some()
+                || (world.get_component::<Transform3D>(entity).is_none()
+                    && world.get_component::<Collider3D>(entity).is_none())
+            {
+                return Err(SceneError::ImpulseBody(id));
+            }
+            invertible_parent_transform_3d(world, entity).map_err(|error| {
+                SceneError::ImpulseParent {
+                    id,
+                    parent: error.parent.to_u64(),
+                }
+            })?;
+            world
+                .resource_or_default::<BodyImpulses3D>()
+                .0
+                .push(BodyImpulse3D { entity, impulse });
+            Ok(SceneCommandResult::Updated { id })
+        }
         SceneCommand::DespawnEntity { id } => {
             let entity = Entity::from_u64(id);
-            if !world.despawn(entity) {
+            if !despawn_tree(world, entity) {
                 return Err(SceneError::EntityNotFound(id));
             }
             Ok(SceneCommandResult::Despawned { id })
         }
+        SceneCommand::SetParent {
+            id,
+            parent,
+            keep_world,
+        } => {
+            let keep = if keep_world {
+                KeepTransform::World
+            } else {
+                KeepTransform::Local
+            };
+            set_parent(
+                world,
+                Entity::from_u64(id),
+                parent.map(Entity::from_u64),
+                keep,
+            )?;
+            Ok(SceneCommandResult::Updated { id })
+        }
+        SceneCommand::SetWorldPosition { id, position } => {
+            let entity = Entity::from_u64(id);
+            match position {
+                WorldPosition::TwoD(position) => set_world_position_2d(world, entity, position)?,
+                WorldPosition::ThreeD(position) => set_world_position_3d(world, entity, position)?,
+            }
+            Ok(SceneCommandResult::Updated { id })
+        }
         SceneCommand::SetPostProcess(patch) => {
-            let pp = world.resource_or_default::<PostProcessSettings>();
-            if let Some(v) = patch.bloom_enabled {
-                pp.bloom_enabled = v;
-            }
-            if let Some(v) = patch.bloom_threshold {
-                pp.bloom_threshold = v;
-            }
-            if let Some(v) = patch.bloom_intensity {
-                pp.bloom_intensity = v;
-            }
-            if let Some(v) = patch.bloom_knee {
-                pp.bloom_knee = v;
-            }
-            if let Some(v) = patch.exposure {
-                pp.exposure = v;
-            }
-            if let Some(v) = patch.saturation {
-                pp.saturation = v;
-            }
-            if let Some(v) = patch.vibrance {
-                pp.vibrance = v;
-            }
-            if let Some(v) = patch.contrast {
-                pp.contrast = v;
-            }
-            Ok(SceneCommandResult::PostProcessUpdated(*pp))
+            let mut pp = world
+                .get_resource::<PostProcessSettings>()
+                .copied()
+                .unwrap_or_default();
+            patch.apply(&mut pp)?;
+            world.insert_resource(pp);
+            Ok(SceneCommandResult::PostProcessUpdated(pp))
         }
         SceneCommand::SetEnvironment(patch) => {
             let environment = world.resource_or_default::<Environment>();

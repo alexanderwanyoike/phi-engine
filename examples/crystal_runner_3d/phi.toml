@@ -1,6 +1,6 @@
 [project]
 name = "Crystal Runner 3D"
-entry_scene = "scenes/main.scene.json"
+entry_scene = "scenes/main.scn"
 scripts_entry = "scripts/index.ts"
 
 [window]
@@ -8,6 +8,7 @@ width = 1280
 height = 720
 
 [post_process]
+tonemap = "aces"
 bloom_enabled = true
 bloom_threshold = 0.90
 bloom_intensity = 0.50

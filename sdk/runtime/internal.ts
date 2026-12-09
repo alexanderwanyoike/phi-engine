@@ -1,0 +1,28 @@
+// The exports map of the package has no path to this file, so game code cannot name these keys.
+
+export const entity = Symbol('entity');
+
+export const scene = Symbol('scene');
+
+export const removeUi = Symbol('removeUi');
+
+export const setEntityParent = Symbol('setEntityParent');
+
+export const answer = Symbol('answer');
+
+export const setEntityWorldTransforms = Symbol('setEntityWorldTransforms');
+export const queueEntityWorldPosition = Symbol('queueEntityWorldPosition');
+
+export const engineData = Symbol('engineData');
+
+export const queueEntityParent = Symbol('queueEntityParent');
+
+export const physicsRotation = Symbol('physicsRotation');
+
+export const physicsVelocity = Symbol('physicsVelocity');
+
+export const bindCharacter = Symbol('bindCharacter');
+export const attachComponent = Symbol('attachComponent');
+export const markEntityDestroyed = Symbol('markEntityDestroyed');
+export const componentName = Symbol('componentName');
+export const fromSpriteSnapshot = Symbol('fromSpriteSnapshot');

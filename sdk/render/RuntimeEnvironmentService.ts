@@ -1,0 +1,26 @@
+import type { EngineOutputBus } from '../runtime/EngineOutputBus';
+import type { EnvironmentService } from './EnvironmentService';
+import type { SkyLightPatch } from './SkyLightPatch';
+
+export class RuntimeEnvironmentService implements EnvironmentService {
+  private bus: EngineOutputBus | null = null;
+
+  attach(bus: EngineOutputBus): void {
+    this.bus = bus;
+  }
+
+  set(patch: SkyLightPatch): void {
+    for (const name of Object.keys(patch) as (keyof SkyLightPatch)[]) {
+      const value = patch[name];
+      if (
+        value !== undefined &&
+        (!Number.isFinite(value) || !Number.isFinite(Math.fround(value)))
+      ) {
+        throw new RangeError(
+          `Environment.set ${name} needs a finite number, such as 0.5. It got ${value}.`,
+        );
+      }
+    }
+    this.bus?.setEnvironment(patch);
+  }
+}

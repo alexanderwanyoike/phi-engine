@@ -2,7 +2,7 @@
   "name": "template-2d",
   "version": "0.0.0",
   "private": true,
-  "description": "A 2D top-down game: a ship that moves with WASD, the arrow keys or a gamepad stick",
+  "description": "A 2D top-down game: an animated player that moves with WASD, the arrow keys or a gamepad stick",
   "license": "MIT OR Apache-2.0",
   "type": "module",
   "scripts": {
@@ -12,7 +12,7 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "phi-engine": "^0.5.0"
+    "phi-engine": "^0.6.0"
   },
   "devDependencies": {
     "eslint": "9.39.5",

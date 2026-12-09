@@ -54,6 +54,8 @@ fn each_value_of_the_environment_can_change() {
             ground_ambient: Some(colour),
             fog_color: Some(colour),
             fog_density: Some(0.5),
+            sky_light_intensity: Some(1.5),
+            sky_light_rotation: Some(0.6),
         },
     );
 
@@ -67,6 +69,8 @@ fn each_value_of_the_environment_can_change() {
             ground_ambient: colour,
             fog_color: colour,
             fog_density: 0.5,
+            sky_light_intensity: 1.5,
+            sky_light_rotation: 0.6,
         }
     );
 }

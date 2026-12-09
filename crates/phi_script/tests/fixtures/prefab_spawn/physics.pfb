@@ -1,0 +1,54 @@
+{
+  "version": 7,
+  "root": {
+    "name": "body",
+    "transform3d": {
+      "position": [
+        0,
+        4,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "body": {
+      "kind": "dynamic"
+    },
+    "collider3d": {},
+    "children": [
+      {
+        "name": "collider",
+        "transform3d": {
+          "position": [
+            1,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "collider3d": {
+          "sensor": true
+        }
+      }
+    ]
+  }
+}

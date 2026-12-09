@@ -1,6 +1,6 @@
 [project]
 name = "ui_hud"
-entry_scene = "scenes/main.scene.json"
+entry_scene = "scenes/main.scn"
 scripts_entry = "scripts/index.ts"
 
 [window]

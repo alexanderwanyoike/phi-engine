@@ -137,7 +137,7 @@ fn template_chooses_the_template() {
     let work = work_folder("choose");
     let output = phi_new(&work, &["my-3d-game", "--template", "3d"]);
     assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
-    let scene = read_json(&work.join("my-3d-game/scenes/main.scene.json"));
+    let scene = read_json(&work.join("my-3d-game/scenes/main.scn"));
     assert!(scene.get("camera3d").is_some(), "not the 3D scene: {scene}");
 }
 
@@ -165,6 +165,30 @@ fn a_new_project_has_each_template_file() {
         .collect();
     assert_eq!(names(&project), template_files);
     assert!(project.join(".gitignore").is_file());
+    assert!(project.join(".gitattributes").is_file());
+}
+
+#[test]
+fn a_new_project_copies_the_template_lockfile() {
+    let work = work_folder("lockfile");
+    for template in ["2d", "3d"] {
+        let output = phi_new(&work, &[template, "--template", template]);
+        assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+        let project_lockfile = work.join(template).join("yarn.lock");
+        assert!(
+            project_lockfile.is_file(),
+            "{template} project has no yarn.lock"
+        );
+        let template_lockfile = repository()
+            .join("templates")
+            .join(template)
+            .join("yarn.lock");
+        assert_eq!(
+            fs::read(project_lockfile).expect("the project lockfile"),
+            fs::read(template_lockfile).expect("the template lockfile"),
+            "{template} project lockfile differs from the template",
+        );
+    }
 }
 
 #[test]
@@ -321,4 +345,24 @@ fn phi_new_gives_the_usual_next_steps_when_yarn_is_on_path() {
         text(&output.stdout),
         "Made my-game from the 2d template.\nNext steps:\n  cd my-game\n  yarn install\n  phi run .\n"
     );
+}
+
+#[test]
+fn phi_new_writes_a_current_names_file_for_each_template() {
+    let work = work_folder("names_file");
+    for template in ["2d", "3d"] {
+        let folder = format!("game-{template}");
+        let output = phi_new(&work, &[&folder, "--template", template]);
+        assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+
+        let project = work.join(&folder);
+        let names = fs::read_to_string(project.join("phi-names.d.ts")).expect("the names file");
+        assert!(names.contains("| \"scenes/main.scn\""), "{names}");
+        let check = Command::new(env!("CARGO_BIN_EXE_phi"))
+            .args(["types", "--check"])
+            .arg(&project)
+            .output()
+            .expect("the phi binary runs");
+        assert_eq!(check.status.code(), Some(0), "{}", text(&check.stderr));
+    }
 }

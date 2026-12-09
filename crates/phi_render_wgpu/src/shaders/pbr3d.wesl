@@ -1,8 +1,12 @@
 import super::scene_color::scene_color;
+import super::ibl_sampling::ibl_light;
+import super::shadow_sampling::{point_visibility, spot_visibility, sun_visibility};
 
-struct PointLightGpu {
-    pos_radius: vec4<f32>,    // xyz, radius
-    color_intensity: vec4<f32>, // rgb, intensity
+struct LocalLightGpu {
+    pos_range: vec4<f32>,
+    color_intensity: vec4<f32>,
+    spot_direction: vec4<f32>,
+    spot_cosines: vec4<f32>,
 };
 
 struct Scene3DUniform {
@@ -14,11 +18,18 @@ struct Scene3DUniform {
     ground_ambient: vec4<f32>,
     fog_color: vec4<f32>,
     fog_params: vec4<f32>, // x: density
-    point_lights: array<PointLightGpu, 256>,
+    sky_light: vec4<f32>, // intensity, sin, cos, last mip
 };
 
 @group(0) @binding(0)
 var<uniform> scene: Scene3DUniform;
+
+@group(0) @binding(1)
+var<uniform> lights: array<LocalLightGpu, 256>;
+
+@if(full_level)
+@group(3) @binding(0)
+var ao_visibility: texture_2d<f32>;
 
 struct VertexIn {
     @location(0) position: vec3<f32>,
@@ -32,53 +43,75 @@ struct InstanceIn {
     @location(5) model_3: vec4<f32>,
     @location(6) albedo: vec4<f32>,
     @location(7) emissive_str: vec4<f32>,  // rgb, emissive_strength
-    @location(8) pbr_params: vec4<f32>,    // metallic, roughness, pad, pad
+    @location(8) pbr_params: vec4<f32>,    // metallic, roughness, skip shadows, alpha cutoff
     @location(9) light_indices: vec4<u32>, // four 8-bit point light indices in each word
     @location(10) light_count: u32,
+    @location(13) alpha_flags: vec2<u32>, // alpha mode, mirrored transform
 };
 
 struct VertexOut {
     @builtin(position) clip_pos: vec4<f32>,
     @location(0) world_pos: vec3<f32>,
     @location(1) world_normal: vec3<f32>,
-    @location(2) albedo: vec3<f32>,
+    @location(2) albedo: vec4<f32>,
     @location(3) emissive: vec3<f32>,
-    @location(4) pbr: vec2<f32>, // metallic, roughness
+    @location(4) pbr: vec4<f32>, // metallic, roughness, skip shadows, alpha cutoff
     // The GLSL back end of naga cannot use the first vertex, and all vertices of an instance
     // have the same light list, so any vertex is correct.
     @location(5) @interpolate(flat, either) light_indices: vec4<u32>,
     @location(6) @interpolate(flat, either) light_count: u32,
+    @location(7) @interpolate(flat, either) alpha_flags: vec2<u32>,
 };
+
+fn max_component(v: vec3<f32>) -> f32 {
+    return max(v.x, max(v.y, v.z));
+}
+
+fn world_normal(normal: vec3<f32>, basis: mat3x3<f32>) -> vec3<f32> {
+    // A common positive scale preserves the normal direction and bounds the cross products.
+    let basis_scale = max_component(max(abs(basis[0]), max(abs(basis[1]), abs(basis[2]))));
+    if basis_scale > 0.0 {
+        let x = basis[0] / basis_scale;
+        let y = basis[1] / basis_scale;
+        let z = basis[2] / basis_scale;
+        let cofactors = mat3x3<f32>(cross(y, z), cross(z, x), cross(x, y));
+        let determinant = dot(x, cofactors[0]);
+        let direction = cofactors * normal;
+        let normal_scale = max_component(abs(direction));
+        if determinant != 0.0 && normal_scale > 0.0 {
+            // Rescaling before normalization prevents a tiny squared length after a shear.
+            return normalize((direction / normal_scale) * sign(determinant));
+        }
+    }
+
+    // A singular basis has no inverse. Keep the existing normal rule for that case.
+    let inv_scale = vec3<f32>(
+        1.0 / max(length(basis[0]), 0.0001),
+        1.0 / max(length(basis[1]), 0.0001),
+        1.0 / max(length(basis[2]), 0.0001),
+    );
+    let normal_basis = mat3x3<f32>(
+        basis[0] * inv_scale.x * inv_scale.x,
+        basis[1] * inv_scale.y * inv_scale.y,
+        basis[2] * inv_scale.z * inv_scale.z,
+    );
+    return normalize(normal_basis * normal);
+}
 
 @vertex
 fn vs_main(v: VertexIn, inst: InstanceIn) -> VertexOut {
     let model = mat4x4<f32>(inst.model_0, inst.model_1, inst.model_2, inst.model_3);
     let world_pos = (model * vec4<f32>(v.position, 1.0)).xyz;
-
-    // Normal matrix via upper-left 3x3 (handles uniform/non-uniform nicely when normalized)
-    let rot_scale = mat3x3<f32>(
-        inst.model_0.xyz,
-        inst.model_1.xyz,
-        inst.model_2.xyz,
-    );
-    let inv_scale = vec3<f32>(
-        1.0 / max(length(rot_scale[0]), 0.0001),
-        1.0 / max(length(rot_scale[1]), 0.0001),
-        1.0 / max(length(rot_scale[2]), 0.0001),
-    );
-    let n_mat = mat3x3<f32>(
-        rot_scale[0] * inv_scale.x * inv_scale.x,
-        rot_scale[1] * inv_scale.y * inv_scale.y,
-        rot_scale[2] * inv_scale.z * inv_scale.z,
-    );
+    let basis = mat3x3<f32>(inst.model_0.xyz, inst.model_1.xyz, inst.model_2.xyz);
 
     var out: VertexOut;
     out.clip_pos = scene.view_proj * vec4<f32>(world_pos, 1.0);
     out.world_pos = world_pos;
-    out.world_normal = normalize(n_mat * v.normal);
-    out.albedo = inst.albedo.rgb;
+    out.world_normal = world_normal(v.normal, basis);
+    out.albedo = inst.albedo;
     out.emissive = inst.emissive_str.rgb * inst.emissive_str.w;
-    out.pbr = inst.pbr_params.xy;
+    out.pbr = inst.pbr_params;
+    out.alpha_flags = inst.alpha_flags;
     out.light_indices = inst.light_indices;
     out.light_count = inst.light_count;
     return out;
@@ -86,25 +119,54 @@ fn vs_main(v: VertexIn, inst: InstanceIn) -> VertexOut {
 
 const PI: f32 = 3.14159265;
 
-fn distribution_ggx(n_dot_h: f32, roughness: f32) -> f32 {
-    let a = roughness * roughness;
-    let a2 = a * a;
-    let denom = n_dot_h * n_dot_h * (a2 - 1.0) + 1.0;
-    return a2 / max(PI * denom * denom, 0.0001);
+// Bevy 0.18.1, pbr_lighting.wgsl (MIT or Apache 2.0). These Filament-based
+// functions use alpha roughness, not the material's perceptual roughness.
+// Fd_Burley takes scalar arguments instead of Bevy's lighting structures.
+// See THIRD_PARTY.md.
+fn D_GGX(roughness: f32, NdotH: f32) -> f32 {
+    let oneMinusNdotHSquared = 1.0 - NdotH * NdotH;
+    let a = NdotH * roughness;
+    let k = roughness / (oneMinusNdotHSquared + a * a);
+    let d = k * k * (1.0 / PI);
+    return d;
 }
 
-fn geometry_schlick_ggx(n_dot_v: f32, roughness: f32) -> f32 {
-    let r = roughness + 1.0;
-    let k = (r * r) / 8.0;
-    return n_dot_v / max(n_dot_v * (1.0 - k) + k, 0.0001);
+
+fn V_SmithGGXCorrelated(roughness: f32, NdotV: f32, NdotL: f32) -> f32 {
+    let a2 = roughness * roughness;
+    let lambdaV = NdotL * sqrt((NdotV - a2 * NdotV) * NdotV + a2);
+    let lambdaL = NdotV * sqrt((NdotL - a2 * NdotL) * NdotL + a2);
+    let v = 0.5 / (lambdaV + lambdaL);
+    return v;
 }
 
-fn geometry_smith(n_dot_v: f32, n_dot_l: f32, roughness: f32) -> f32 {
-    return geometry_schlick_ggx(n_dot_v, roughness) * geometry_schlick_ggx(n_dot_l, roughness);
+
+fn F_Schlick_vec(f0: vec3<f32>, f90: f32, VdotH: f32) -> vec3<f32> {
+    // not using mix to keep the vec3 and float versions identical
+    return f0 + (f90 - f0) * pow(1.0 - VdotH, 5.0);
 }
 
-fn fresnel_schlick(cos_theta: f32, f0: vec3<f32>) -> vec3<f32> {
-    return f0 + (vec3<f32>(1.0) - f0) * pow(clamp(1.0 - cos_theta, 0.0, 1.0), 5.0);
+
+fn F_Schlick(f0: f32, f90: f32, VdotH: f32) -> f32 {
+    // not using mix to keep the vec3 and float versions identical
+    return f0 + (f90 - f0) * pow(1.0 - VdotH, 5.0);
+}
+
+
+fn perceptualRoughnessToRoughness(perceptualRoughness: f32) -> f32 {
+    // clamp perceptual roughness to prevent precision problems
+    // According to Filament design 0.089 is recommended for mobile
+    // Filament uses 0.045 for non-mobile
+    let clampedPerceptualRoughness = clamp(perceptualRoughness, 0.089, 1.0);
+    return clampedPerceptualRoughness * clampedPerceptualRoughness;
+}
+
+
+fn Fd_Burley(roughness: f32, NdotV: f32, NdotL: f32, LdotH: f32) -> f32 {
+    let f90 = 0.5 + 2.0 * roughness * LdotH * LdotH;
+    let lightScatter = F_Schlick(1.0, f90, NdotL);
+    let viewScatter = F_Schlick(1.0, f90, NdotV);
+    return lightScatter * viewScatter * (1.0 / PI);
 }
 
 fn eval_pbr_light(
@@ -117,38 +179,56 @@ fn eval_pbr_light(
     roughness: f32,
     f0: vec3<f32>,
 ) -> vec3<f32> {
-    let n_dot_l = max(dot(n, l), 0.0);
+    let n_dot_l = clamp(dot(n, l), 0.0, 1.0);
     if (n_dot_l <= 0.0001) {
         return vec3<f32>(0.0);
     }
     let h = normalize(v + l);
-    let n_dot_v = max(dot(n, v), 0.001);
-    let n_dot_h = max(dot(n, h), 0.0);
-    let h_dot_v = max(dot(h, v), 0.0);
+    let n_dot_v = clamp(dot(n, v), 0.0001, 1.0);
+    let n_dot_h = clamp(dot(n, h), 0.0, 1.0);
+    let l_dot_h = clamp(dot(l, h), 0.0, 1.0);
+    let alpha = perceptualRoughnessToRoughness(roughness);
 
-    let ndf = distribution_ggx(n_dot_h, roughness);
-    let g = geometry_smith(n_dot_v, n_dot_l, roughness);
-    let f = fresnel_schlick(h_dot_v, f0);
+    let d = D_GGX(alpha, n_dot_h);
+    let visibility = V_SmithGGXCorrelated(alpha, n_dot_v, n_dot_l);
+    let f90 = clamp(dot(f0, vec3<f32>(50.0 * 0.33)), 0.0, 1.0);
+    let f = F_Schlick_vec(f0, f90, l_dot_h);
 
-    let spec = (ndf * g * f) / max(4.0 * n_dot_v * n_dot_l, 0.001);
-    let k_d = (vec3<f32>(1.0) - f) * (1.0 - metallic);
-    return (k_d * albedo / PI + spec) * radiance * n_dot_l;
+    let spec = d * visibility * f;
+    let diffuse = albedo * (1.0 - metallic) * Fd_Burley(alpha, n_dot_v, n_dot_l, l_dot_h);
+    return (diffuse + spec) * radiance * n_dot_l;
+}
+
+fn face_normal(in: VertexOut, front_facing: bool) -> vec3<f32> {
+    let normal = normalize(in.world_normal);
+    return select(-normal, normal, front_facing != (in.alpha_flags.y != 0u));
+}
+
+fn alpha(in: VertexOut) -> f32 {
+    if in.alpha_flags.x == 1u && in.albedo.a < in.pbr.w {
+        discard;
+    }
+    return select(1.0, clamp(in.albedo.a, 0.0, 1.0), in.alpha_flags.x == 2u);
 }
 
 @fragment
-fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
-    let n = normalize(in.world_normal);
+fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
+    let n = face_normal(in, front_facing);
     let v = normalize(scene.camera_pos.xyz - in.world_pos);
     let metallic = clamp(in.pbr.x, 0.0, 1.0);
     let roughness = clamp(in.pbr.y, 0.06, 1.0);
-    let f0 = mix(vec3<f32>(0.04), in.albedo, metallic);
+    let f0 = mix(vec3<f32>(0.04), in.albedo.rgb, metallic);
 
     // 1. Directional Sunlight
     let sun_l = normalize(-scene.sun_dir_intensity.xyz);
     let sun_radiance = scene.sun_color.rgb * scene.sun_dir_intensity.w;
-    var lo = eval_pbr_light(n, v, sun_l, sun_radiance, in.albedo, metallic, roughness, f0);
+    var sun_shadow = 1.0;
+    if in.pbr.z < 0.5 {
+        sun_shadow = sun_visibility(in.world_pos, n, sun_l);
+    }
+    var lo = sun_shadow * eval_pbr_light(n, v, sun_l, sun_radiance, in.albedo.rgb, metallic, roughness, f0);
 
-    // 2. Point lights. The light list design comes from Godot Engine 4.4-stable (MIT). See
+    // 2. Point and spot lights. The light list design comes from Godot Engine 4.4-stable (MIT). See
     // THIRD_PARTY.md. As in Godot, the loop has a fixed bound and stops at the light count.
     // With the light count as the bound, the Intel UHD (TGL GT1) GPU hung on Vulkan.
     for (var i = 0u; i < 16u; i = i + 1u) {
@@ -156,36 +236,73 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
             break;
         }
         let index = (in.light_indices[i / 4u] >> ((i % 4u) * 8u)) & 0xffu;
-        let pl = scene.point_lights[index];
-        let to_light = pl.pos_radius.xyz - in.world_pos;
+        let pl = lights[index];
+        let to_light = pl.pos_range.xyz - in.world_pos;
         let dist = length(to_light);
-        let radius = pl.pos_radius.w;
+        let radius = pl.pos_range.w;
         if (dist < radius) {
             let l = to_light / max(dist, 0.001);
             let falloff = clamp(1.0 - (dist / radius) * (dist / radius), 0.0, 1.0);
             let attenuation = (falloff * falloff) / (1.0 + dist * dist * 0.12);
-            let radiance = pl.color_intensity.rgb * pl.color_intensity.w * attenuation;
-            lo += eval_pbr_light(n, v, l, radiance, in.albedo, metallic, roughness, f0);
+            var spot_attenuation = 1.0;
+            if (pl.spot_direction.w > 0.0) {
+                // Bevy 0.18.1 (MIT/Apache-2.0), pbr_lighting.wgsl: Filament cone attenuation.
+                let cd = dot(-pl.spot_direction.xyz, l);
+                if (cd >= pl.spot_cosines.x) {
+                    spot_attenuation = 1.0;
+                } else if (cd <= pl.spot_cosines.y) {
+                    spot_attenuation = 0.0;
+                } else {
+                    let angular = (cd - pl.spot_cosines.y) / (pl.spot_cosines.x - pl.spot_cosines.y);
+                    spot_attenuation = angular * angular;
+                }
+            }
+            let radiance = pl.color_intensity.rgb * pl.color_intensity.w * attenuation * spot_attenuation;
+            var visibility = 1.0;
+            if in.pbr.z < 0.5 {
+                if pl.spot_direction.w > 0.0 {
+                    visibility = spot_visibility(index, in.world_pos, n, pl.pos_range.xyz, pl.spot_direction.xyz);
+                } else {
+                    visibility = point_visibility(index, in.world_pos, n, pl.pos_range.xyz);
+                }
+            }
+            lo += visibility * eval_pbr_light(n, v, l, radiance, in.albedo.rgb, metallic, roughness, f0);
         }
     }
 
     // 3. Stylized Hemisphere Ambient + Rim Specular Reflection (UE4-inspired look on potatoes!)
     let hemi_t = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
     let hemi_ambient = mix(scene.ground_ambient.rgb, scene.sky_ambient.rgb, hemi_t);
-    let ambient_diffuse = hemi_ambient * in.albedo * (1.0 - metallic * 0.65);
+    let ambient_diffuse = hemi_ambient * in.albedo.rgb * (1.0 - metallic * 0.65);
 
     let r_dir = reflect(-v, n);
     let env_t = clamp(r_dir.y * 0.5 + 0.5, 0.0, 1.0);
     let env_spec = mix(scene.ground_ambient.rgb * 1.4, scene.sky_ambient.rgb * 2.2, env_t);
-    let fresnel_env = fresnel_schlick(max(dot(n, v), 0.0), f0);
+    let fresnel_env = F_Schlick_vec(f0, 1.0, clamp(dot(n, v), 0.0, 1.0));
     let ambient_spec = env_spec * fresnel_env * (1.0 - roughness * 0.85);
 
-    var color = ambient_diffuse + ambient_spec + lo + in.emissive;
+    let sky_light = ibl_light(n, v, in.albedo.rgb, f0, metallic, roughness, scene.sky_light);
+    @if(full_level)
+    var indirect_visibility = 1.0;
+    @if(full_level)
+    if any(textureDimensions(ao_visibility) > vec2<u32>(1u)) {
+        indirect_visibility = textureLoad(ao_visibility, vec2<i32>(in.clip_pos.xy), 0).r;
+    }
+    @if(full_level)
+    var color = (ambient_diffuse + ambient_spec + sky_light) * indirect_visibility + lo + in.emissive;
+    @if(!full_level)
+    var color = ambient_diffuse + ambient_spec + sky_light + lo + in.emissive;
 
     // Exponential distance fog, as the DistanceFog of Bevy (MIT or Apache 2.0). See Environment.
     let cam_dist = length(scene.camera_pos.xyz - in.world_pos);
     let fog_t = 1.0 - exp(-cam_dist * scene.fog_params.x);
     color = mix(color, scene.fog_color.rgb, clamp(fog_t * scene.fog_color.a, 0.0, 1.0));
 
-    return scene_color(max(color, vec3<f32>(0.0)), 1.0, in.clip_pos.xy);
+    return scene_color(max(color, vec3<f32>(0.0)), alpha(in), in.clip_pos.xy);
+}
+
+@if(full_level)
+@fragment
+fn fs_ao_prepass(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
+    return vec4<f32>(face_normal(in, front_facing) * 0.5 + 0.5, alpha(in));
 }

@@ -1,4 +1,4 @@
-import { Input } from "phi-engine/input";
+import { Input, Press } from "phi-engine/input";
 import { Component } from "phi-engine/scene";
 import { Layer, Text } from "phi-engine/ui";
 
@@ -16,7 +16,7 @@ export class StatusLine extends Component {
   }
 
   override onUpdate(_dt: number): void {
-    if (Input.actionJustPressed(this.label)) {
+    if (Input.action(this.label, Press.WasPressed)) {
       this.count += 1;
       this.line.text = `${this.label} ${this.count}`;
     }

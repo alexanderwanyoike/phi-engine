@@ -1,6 +1,6 @@
 import { Audio } from 'phi-engine/audio';
 import { Time } from 'phi-engine/game';
-import { Vector2 } from 'phi-engine/math';
+import { Euler, Vector2 } from 'phi-engine/math';
 import { Component } from 'phi-engine/scene';
 import { Courtyard } from './Courtyard';
 import { groundDistance } from './distance';
@@ -89,7 +89,7 @@ export class Gloom extends Component {
     this.transform3d.x = x;
     this.transform3d.z = y;
     if (direction.lengthSquared() > 0.01) {
-      this.transform3d.rotY = Math.atan2(direction.x, direction.y);
+      this.transform3d.setEuler(new Euler(0, Math.atan2(direction.x, direction.y), 0));
     }
   }
 
@@ -104,6 +104,6 @@ export class Gloom extends Component {
     this.warden.push(push.scale(this.knockback));
     this.lantern.use(this.oilTaken);
     this.restSeconds = this.secondsToRest;
-    Audio.play('hit');
+    Audio.play('assets/sounds/hit.wav');
   }
 }

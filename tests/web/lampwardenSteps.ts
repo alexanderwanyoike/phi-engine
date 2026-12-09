@@ -10,6 +10,9 @@ import type { GameHandle, HookedGame } from './testPage';
  */
 export const FEWEST_COLOURS = 500;
 
+/** Half of the night exposure in Sky.ts. */
+export const HALF_NIGHT_EXPOSURE = 0.5;
+
 /** The part of the step data that the tests read. */
 export interface LastStep {
   phase: 'fixed_update' | 'update' | 'end_scene';
@@ -17,9 +20,11 @@ export interface LastStep {
   elapsed: number;
   pause_reason: PauseReason | null;
   input: {
-    keys_down: string[];
-    actions_pressed: Record<string, boolean>;
+    keys: Record<string, { down: boolean }>;
+    actions: Record<string, { down: boolean }>;
     axes: Record<string, number>;
+    mouse_delta: [number, number];
+    step_mouse_delta: [number, number];
   };
 }
 
@@ -30,6 +35,8 @@ interface StepGlobals {
   time: number;
   titleReady: boolean;
   titleEnded: boolean;
+  mainReady: boolean;
+  exposure: number;
   game: GameHandle | HookedGame;
 }
 
@@ -64,12 +71,24 @@ export const startLampwarden = async (
     globals.time = 0;
     globals.titleReady = false;
     globals.titleEnded = false;
+    globals.mainReady = false;
+    globals.exposure = 0;
     globals.__phiStep = (payload) => {
       globals.lastStep = JSON.parse(payload) as LastStep;
       globals.time = globals.lastStep.elapsed;
       globals.titleReady ||= globals.lastStep.phase === 'update';
       globals.titleEnded ||= globals.lastStep.phase === 'end_scene';
-      return step(payload);
+      const result = step(payload);
+      if (globals.titleEnded && globals.lastStep.phase === 'update') {
+        globals.mainReady = true;
+        const commands = JSON.parse(result) as { op: string; exposure?: number | null }[];
+        for (const command of commands) {
+          if (command.op === 'set_post_process' && command.exposure != null) {
+            globals.exposure = command.exposure;
+          }
+        }
+      }
+      return result;
     };
     globals.game = await phi.start(phi.canvas, await phi.lampwarden(), {
       onError: (error) => {
@@ -81,9 +100,9 @@ export const startLampwarden = async (
   // The host can return before the title has run its first script update.
   await page.waitForFunction(() => (globalThis as unknown as StepGlobals).titleReady);
   await page.locator('canvas').focus();
-  // A key must stay down for a frame, so the test releases it after some frames.
+  // Hold Enter until the main scene has run its first update.
   await page.keyboard.down('Enter');
-  await waitForGameTime(page, 0.25);
+  await page.waitForFunction(() => (globalThis as unknown as StepGlobals).mainReady);
   await page.keyboard.up('Enter');
   expect(
     await page.evaluate(() => (globalThis as unknown as StepGlobals).titleEnded),
@@ -109,3 +128,15 @@ export const gameState = (page: Page): Promise<GameState> =>
 /** Stops the game that `startLampwarden` started. */
 export const stopLampwarden = (page: Page): Promise<void> =>
   page.evaluate(() => (globalThis as unknown as StepGlobals).game.stop());
+
+/** The exposure that Sky gives to the renderer in the main scene. */
+export const mainSceneExposure = (page: Page): Promise<number> =>
+  page.evaluate(() => (globalThis as unknown as StepGlobals).exposure);
+
+/** Waits until the main scene has reached the specified exposure. */
+export const waitForMainSceneExposure = async (page: Page, exposure: number): Promise<void> => {
+  await page.waitForFunction(
+    (minimum) => (globalThis as unknown as StepGlobals).exposure >= minimum,
+    exposure,
+  );
+};

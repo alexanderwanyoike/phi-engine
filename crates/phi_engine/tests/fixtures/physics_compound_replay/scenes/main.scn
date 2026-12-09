@@ -1,0 +1,27 @@
+{
+  "version": 7,
+  "entities": [
+    {
+      "name": "Compound",
+      "transform3d": { "position": [0, 3, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1] },
+      "body": { "kind": "dynamic" },
+      "children": [
+        {
+          "name": "Left",
+          "transform3d": { "position": [-1, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1] },
+          "collider3d": {}
+        },
+        {
+          "name": "Right",
+          "transform3d": { "position": [1, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1] },
+          "collider3d": {}
+        }
+      ]
+    },
+    {
+      "name": "Floor",
+      "transform3d": { "position": [0, -0.5, 0], "rotation": [0, 0, 0, 1], "scale": [20, 1, 20] },
+      "collider3d": {}
+    }
+  ]
+}

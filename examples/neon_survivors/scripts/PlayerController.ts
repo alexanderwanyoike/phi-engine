@@ -1,9 +1,9 @@
 import { Audio } from 'phi-engine/audio';
 import { Time } from 'phi-engine/game';
-import { Input } from 'phi-engine/input';
+import { Input, Press } from 'phi-engine/input';
 import { Color, Vector2 } from 'phi-engine/math';
 import { Camera } from 'phi-engine/render';
-import { Component } from 'phi-engine/scene';
+import { Component, Sprite2D } from 'phi-engine/scene';
 import { spawnBurst } from './ParticleFx';
 import { Projectile } from './Projectile';
 
@@ -34,7 +34,7 @@ export class PlayerController extends Component {
 
   private dashTimer = 0;
 
-  private dashDir = Vector2.RIGHT;
+  private dashDir = Vector2.Right;
 
   private camX = 0;
 
@@ -73,7 +73,7 @@ export class PlayerController extends Component {
       this.level += 1;
       this.hp = Math.min(this.maxHp, this.hp + 1);
       this.shake = 0.35;
-      Audio.play('level_up');
+      Audio.play('assets/sounds/level_up.wav');
       spawnBurst(this.scene, this.transform2d.x, this.transform2d.y, Color.NEON_LIME, 10);
       this.log(`Level up! Level ${this.level} (Score: ${this.score})`);
     }
@@ -84,7 +84,7 @@ export class PlayerController extends Component {
     this.hp -= amount;
     this.invulnTimer = 1.0;
     this.shake = 0.45;
-    Audio.play('hit');
+    Audio.play('assets/sounds/hit.wav');
     spawnBurst(this.scene, this.transform2d.x, this.transform2d.y, Color.DANGER_RED, 8);
     if (this.hp <= 0) {
       this.log(`Shield depleted at Level ${this.level} (Score: ${this.score}) — recharging!`);
@@ -98,7 +98,7 @@ export class PlayerController extends Component {
     this.dashCooldown = Math.max(0, this.dashCooldown - dt);
 
     const move = Input.vector('move_x', 'move_y');
-    if (Input.actionJustPressed('dash') && this.dashCooldown <= 0) {
+    if (Input.action('dash', Press.WasPressed) && this.dashCooldown <= 0) {
       this.dashCooldown = DASH_COOLDOWN;
       this.dashTimer = 0.16;
       this.dashDir =
@@ -106,7 +106,7 @@ export class PlayerController extends Component {
           ? move.normalized()
           : Vector2.fromAngle(this.transform2d.rotation);
       this.shake = Math.max(this.shake, 0.25);
-      Audio.play('dash');
+      Audio.play('assets/sounds/dash.wav');
       spawnBurst(this.scene, this.transform2d.x, this.transform2d.y, Color.NEON_CYAN, 6);
     }
 
@@ -147,19 +147,21 @@ export class PlayerController extends Component {
       this.transform2d.rotation = move.angle();
     }
 
-    if (this.sprite2d) {
+    const sprite = this.get(Sprite2D);
+    if (sprite) {
       if (this.invulnTimer > 0 && Math.floor(Time.elapsed * 24) % 2 === 0) {
-        this.sprite2d.color = Color.DANGER_RED.clone();
-        this.sprite2d.emissive = 4.5;
+        sprite.color = Color.DANGER_RED.clone();
+        sprite.emissive = 4.5;
       } else {
-        this.sprite2d.color = Color.NEON_CYAN.clone();
-        this.sprite2d.emissive = 3.4;
+        sprite.color = Color.NEON_CYAN.clone();
+        sprite.emissive = 3.4;
       }
     }
 
     // Plasma blaster
     this.fireCooldown -= dt;
-    const shouldFire = Input.action('shoot') || (nearestPos !== null && nearestDist < 14.5);
+    const shouldFire =
+      Input.action('shoot', Press.IsDown) || (nearestPos !== null && nearestDist < 14.5);
     if (shouldFire && this.fireCooldown <= 0) {
       this.fireCooldown = Math.max(0.11, 0.24 - this.level * 0.015);
       const dir = Vector2.fromAngle(this.transform2d.rotation);
@@ -182,7 +184,7 @@ export class PlayerController extends Component {
           },
         ],
       });
-      Audio.play('shoot');
+      Audio.play('assets/sounds/shoot.wav');
     }
 
     // Smooth camera follow + shake

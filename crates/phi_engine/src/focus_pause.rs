@@ -1,4 +1,6 @@
 use phi_core::{PauseReason, Time, World};
+#[cfg(not(target_arch = "wasm32"))]
+use phi_input::Cursor;
 use phi_input::InputState;
 
 /// Pauses the game while its window is hidden or has lost the focus, and resumes the game when
@@ -54,15 +56,21 @@ impl FocusPause {
         if let Some(input) = world.get_resource_mut::<InputState>() {
             input.set_focused(has_focus);
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        if !has_focus {
+            if let Some(cursor) = world.get_resource_mut::<Cursor>() {
+                cursor.lock_ended();
+            }
+        }
         if !self.pauses_game {
             return;
         }
         let time = world.resource_or_default::<Time>();
         if has_focus {
             if time.paused == Some(PauseReason::Focus) {
-                time.paused = None;
+                time.resume();
             }
-        } else if time.paused.is_none() {
+        } else if matches!(time.paused, None | Some(PauseReason::Loading)) {
             time.paused = Some(PauseReason::Focus);
         }
     }
@@ -260,5 +268,46 @@ mod tests {
         focus.set_focused(&mut world, true);
 
         assert_eq!(paused(&world), Some(PauseReason::Game));
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn losing_focus_ends_the_lock_and_regaining_focus_does_not_request_it() {
+        use phi_input::{Cursor, CursorMode, CursorState};
+
+        let mut world = world();
+        let mut focus = focused_window(&mut world);
+        let cursor = world.resource_or_default::<Cursor>();
+        cursor.use_window_host();
+        cursor.set_mode(CursorMode::Locked, true);
+        assert!(cursor.take_lock_request());
+        cursor.lock_started();
+
+        focus.set_focused(&mut world, false);
+        let cursor = world.get_resource::<Cursor>().unwrap();
+        assert_eq!(cursor.mode(), CursorMode::Locked);
+        assert_eq!(cursor.state(), CursorState::Pending);
+        assert_eq!(paused(&world), Some(PauseReason::Focus));
+
+        focus.set_focused(&mut world, true);
+        assert_eq!(paused(&world), None);
+        let cursor = world.get_resource_mut::<Cursor>().unwrap();
+        assert_eq!(cursor.state(), CursorState::Pending);
+        assert!(!cursor.take_lock_request());
+        cursor.try_lock_again();
+        assert!(cursor.take_lock_request());
+    }
+
+    #[test]
+    fn focus_pause_takes_priority_over_a_loading_pause() {
+        let mut world = world();
+        let mut focus = focused_window(&mut world);
+        world.resource_or_default::<Time>().set_loading(true);
+        focus.set_focused(&mut world, false);
+        assert_eq!(paused(&world), Some(PauseReason::Focus));
+        focus.set_focused(&mut world, true);
+        assert_eq!(paused(&world), Some(PauseReason::Loading));
+        world.resource_or_default::<Time>().set_loading(false);
+        assert_eq!(paused(&world), None);
     }
 }

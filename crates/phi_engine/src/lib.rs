@@ -3,9 +3,18 @@
 
 mod active_renderer;
 #[cfg(not(target_arch = "wasm32"))]
+mod asset_files;
+mod asset_files_check;
+#[cfg(any(target_arch = "wasm32", test))]
+mod browser_audio;
+#[cfg(not(target_arch = "wasm32"))]
+mod cursor_grab;
+#[cfg(not(target_arch = "wasm32"))]
 mod desktop_listener;
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop_start;
+#[cfg(target_arch = "wasm32")]
+mod fetch_reader;
 mod focus_pause;
 #[cfg(not(target_arch = "wasm32"))]
 mod font_files;
@@ -16,6 +25,8 @@ mod frame_requests;
 mod fullscreen;
 #[cfg(target_arch = "wasm32")]
 mod game_control;
+#[cfg(not(target_arch = "wasm32"))]
+mod game_names;
 mod game_state;
 mod host_error;
 mod host_event;
@@ -25,11 +36,24 @@ mod key_map;
 #[cfg(feature = "live_tools")]
 mod live_tools;
 #[cfg(not(target_arch = "wasm32"))]
+mod model_reload_notices;
+mod mouse_motion;
+#[cfg(not(target_arch = "wasm32"))]
+mod names_file;
+#[cfg(not(target_arch = "wasm32"))]
+mod names_file_state;
+#[cfg(not(target_arch = "wasm32"))]
 mod player_settings;
+#[cfg(any(target_arch = "wasm32", test))]
+mod pointer_lock_change;
+#[cfg(not(target_arch = "wasm32"))]
+mod prefab_files;
 mod presentation_clock;
 mod project;
 #[cfg(not(target_arch = "wasm32"))]
 mod project_sources;
+#[cfg(not(target_arch = "wasm32"))]
+mod project_watch;
 mod quit_requested;
 #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
 mod renderer_start;
@@ -44,6 +68,10 @@ mod test_hook;
 #[cfg(not(target_arch = "wasm32"))]
 mod video_mode;
 #[cfg(target_arch = "wasm32")]
+mod web_asset_wait;
+#[cfg(target_arch = "wasm32")]
+mod web_pointer_lock;
+#[cfg(target_arch = "wasm32")]
 mod web_start;
 mod window;
 mod window_metrics;
@@ -51,6 +79,7 @@ mod window_metrics;
 mod window_mode_now;
 mod windowed_host;
 
+pub use phi_asset as asset;
 pub use phi_audio as audio;
 pub use phi_core as core;
 pub use phi_input as input;
@@ -58,6 +87,7 @@ pub use phi_input as input;
 pub use phi_mcp as mcp;
 #[cfg(feature = "live_tools")]
 pub use phi_net as net;
+pub use phi_physics as physics;
 #[cfg(any(not(target_arch = "wasm32"), feature = "basic"))]
 pub use phi_render_cpu as render_cpu;
 #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
@@ -66,16 +96,20 @@ pub use phi_render_wgpu as render_wgpu;
 /// The frame interface and the default GPU backend.
 pub mod render {
     pub use phi_render::{
-        choose_level, with_current_frame, with_frame, Camera2DDesc, Camera3DDesc, CaptureCallback,
-        DisplayPatch, DisplaySettings, FrameDesc, FrameLimit, FrameLimitError, FramePresentation,
-        FrameRenderer, FrameStats, FrameStatsOverlay, MeshInstanceDesc, ParseRenderPreferenceError,
-        Platform, PointLightDesc, Probe, RenderInfo, RenderLevel, RenderPlugin, RenderPreference,
-        RenderSettings, RgbaImage, SpriteDesc, SunDesc, UiFrameDesc, UiOverlayDesc, WindowMode,
+        choose_level, with_current_frame, with_frame, AmbientOcclusion, Camera2DDesc, Camera3DDesc,
+        CaptureCallback, DisplayPatch, DisplaySettings, FrameDesc, FrameLimit, FrameLimitError,
+        FramePresentation, FrameRenderer, FrameStats, FrameStatsOverlay, GraphicsPatch,
+        GraphicsSettings, InvalidMsaa, InvalidShadowAtlasSize, InvalidShadowedLightLimit,
+        MeshInstanceDesc, Msaa, ParseRenderPreferenceError, Platform, PointLightDesc, Probe,
+        RenderAssets, RenderInfo, RenderLevel, RenderPlugin, RenderPreference, RenderSettings,
+        RgbaImage, ShadowAtlasSize, ShadowQuality, ShadowedLightLimit, SpotCone, SpotLightDesc,
+        SpriteDesc, SunDesc, UiFrameDesc, UiOverlayDesc, WindowMode, PBR_NEUTRAL_LICENSE,
+        TONY_LUT_LICENSE,
     };
     #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
     pub use phi_render_wgpu::{
         HdrPipeline, HeadlessRenderer, LightList, RenderCaps, RenderError, SurfaceFrameError,
-        WindowedRenderer, MAX_FRAME_POINT_LIGHTS, MAX_MESH_POINT_LIGHTS,
+        WindowedRenderer, MAX_FRAME_LIGHTS, MAX_MESH_LIGHTS,
     };
 }
 #[cfg(feature = "live_tools")]
@@ -87,20 +121,30 @@ pub use phi_ui as ui;
 #[cfg(not(target_arch = "wasm32"))]
 pub use desktop_start::run_windowed;
 #[cfg(target_arch = "wasm32")]
+pub use fetch_reader::FetchReader;
+#[cfg(target_arch = "wasm32")]
 pub use game_control::GameControl;
+#[cfg(not(target_arch = "wasm32"))]
+pub use game_names::GameNames;
 pub use game_state::GameState;
 pub use host_error::HostError;
 pub use host_listener::HostListener;
+#[cfg(not(target_arch = "wasm32"))]
+pub use names_file::{check_names_file, write_names_file, NAMES_FILE};
+#[cfg(not(target_arch = "wasm32"))]
+pub use names_file_state::NamesFileState;
 pub use project::{
     LoadedProject, ProjectError, ProjectManifest, ProjectMeta, UiMeta, WindowMeta, MANIFEST_FILE,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use project_sources::ProjectSources;
-pub use replay_input::ReplayInput;
+pub use replay_input::{ReplayInput, ReplayStep};
 #[cfg(not(target_arch = "wasm32"))]
 pub use runner::{init_logging, run_project, run_project_with_level, RunMode};
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
 pub use test_hook::{GameStopped, TestHook};
+#[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
+pub use web_asset_wait::wait_for_browser_frame;
 #[cfg(target_arch = "wasm32")]
 pub use web_start::start_in_canvas;
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
@@ -114,14 +158,17 @@ pub mod prelude {
     #[cfg(not(target_arch = "wasm32"))]
     pub use crate::runner::{run_project, RunMode};
     pub use crate::window::WindowConfig;
-    pub use phi_audio::{AudioPlugin, AudioStats, PlaySoundEvent, SoundEffect};
+    pub use phi_audio::{
+        AudioOutput, AudioPlugin, AudioStats, PlaySound, Sound, SoundFormat, SoundId, SoundIds,
+        StopSound,
+    };
     pub use phi_core::{
         App, Color, Entity, Mat4, Name, Plugin, Quat, Stage, Tag, Time, Transform2D, Transform3D,
         Vec2, Vec3, World,
     };
     pub use phi_input::{
-        AxisConfig, GamepadAxis, GamepadButton, InputBinding, InputMap, InputPlugin, InputSnapshot,
-        InputState, KeyCode, MouseButton,
+        AxisConfig, Cursor, CursorMode, CursorState, GamepadAxis, GamepadButton, InputBinding,
+        InputMap, InputPhase, InputPlugin, InputSnapshot, InputState, KeyCode, MouseButton,
     };
     #[cfg(feature = "live_tools")]
     pub use phi_mcp::{McpProxy, McpServer};
@@ -134,9 +181,11 @@ pub mod prelude {
     #[cfg(feature = "live_tools")]
     pub use phi_rpc::{ProjectFolder, RpcClient, RpcDispatcher, RpcSession, RpcTcpServer};
     pub use phi_scene::{
-        Camera2D, Camera3D, DirectionalLight, Material3D, Mesh3D, MeshShape3D, PointLight,
+        Camera2D, Camera3D, DirectionalLight, Material3D, Mesh, Mesh3D, MeshFile, MeshFileSource,
+        MeshPath, MeshShape3D, MeshSource3D, Model, NotShadowCaster, NotShadowReceiver, PointLight,
         PostProcessPatch, PostProcessSettings, SceneCommand, SceneDocument, ScenePlugin,
-        ScriptAttachment, ScriptComponents, Shape2D, Sprite2D,
+        ScriptAttachment, ScriptComponents, ShadowMarkerPatch, Shape2D, SpotLight, Sprite2D,
+        Tonemap,
     };
     pub use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 }
@@ -144,11 +193,21 @@ pub mod prelude {
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
+    use std::time::Duration;
 
     use crate::project::LoadedProject;
-    use phi_audio::AudioStats;
+    use phi_asset::{AssetPath, AssetServer};
+    use phi_audio::{AudioStats, Sound};
     use phi_core::{Tag, Transform2D, Transform3D};
     use phi_input::InputState;
+
+    fn ready_sound(app: &mut phi_core::App, path: &str) {
+        let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+        server.load::<Sound>(path).unwrap();
+        server
+            .wait_ready(&[AssetPath::new(path).unwrap()], Duration::from_secs(5))
+            .unwrap();
+    }
 
     fn repo_root() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -163,6 +222,7 @@ mod tests {
     fn neon_survivors_2d_project_loads_runs_oop_components_and_responds_to_input_map() {
         let project = LoadedProject::load(repo_root().join("examples/neon_survivors")).unwrap();
         let mut app = project.build_app(true).unwrap();
+        ready_sound(&mut app, "assets/sounds/shoot.wav");
         app.startup();
 
         app.world
@@ -208,6 +268,7 @@ mod tests {
     fn crystal_runner_3d_project_loads_runs_3d_physics_and_jump_action() {
         let project = LoadedProject::load(repo_root().join("examples/crystal_runner_3d")).unwrap();
         let mut app = project.build_app(true).unwrap();
+        ready_sound(&mut app, "assets/sounds/jump.wav");
         app.startup();
 
         // Trigger jump + forward movement through the game's own phi.toml InputMap

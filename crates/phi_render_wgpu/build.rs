@@ -8,14 +8,23 @@ fn main() -> Result<(), Box<dyn Error>> {
     for (level, full) in [("full", true), ("standard", false)] {
         for shader in [
             "bloom",
+            "debug_lines",
+            "fxaa",
             "pbr3d",
+            "shadow_depth",
             "postprocess",
             "sky3d",
+            "sky_cube_filter",
             "sprite2d",
+            "sprite_image",
             "ui_shapes",
         ]
         .into_iter()
         .chain((!full).then_some("background2d"))
+        .chain(full.then_some("hdr_scene_probe"))
+        .chain(full.then_some("ao_depth"))
+        .chain(full.then_some("ao_visibility"))
+        .chain(full.then_some("ao_denoise"))
         {
             let source = shaders.join(format!("{shader}.wesl"));
             let name = format!("{shader}-{level}.wgsl");

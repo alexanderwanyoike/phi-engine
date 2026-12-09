@@ -28,7 +28,10 @@ impl GameError {
 impl From<ProjectError> for GameError {
     fn from(error: ProjectError) -> Self {
         let kind = match error {
-            ProjectError::MissingScene(_) | ProjectError::MissingFont(_) => ErrorKind::MissingFile,
+            ProjectError::MissingScene(_)
+            | ProjectError::MissingFont(_)
+            | ProjectError::MissingPrefab { .. }
+            | ProjectError::MissingAsset { .. } => ErrorKind::MissingFile,
             _ => ErrorKind::Engine,
         };
         Self::new(kind, error.to_string())
@@ -50,6 +53,8 @@ impl From<HostError> for GameError {
             HostError::CpuGraphics(_) => ErrorKind::Engine,
             HostError::Script(_) => ErrorKind::Script,
             HostError::EventLoop(_) => ErrorKind::Engine,
+            #[cfg(target_arch = "wasm32")]
+            HostError::PointerLock(_) => ErrorKind::Engine,
         };
         Self::new(kind, error.to_string())
     }
@@ -77,15 +82,20 @@ mod tests {
 
     #[test]
     fn a_missing_scene_is_a_missing_file_with_its_path() {
-        let error = GameError::from(ProjectError::MissingScene(
-            "scenes/main.scene.json".to_owned(),
-        ));
+        let error = GameError::from(ProjectError::MissingScene("scenes/main.scn".to_owned()));
 
         assert_eq!(error.kind, ErrorKind::MissingFile);
-        assert!(
-            error.message.contains("scenes/main.scene.json"),
-            "{error:?}"
-        );
+        assert!(error.message.contains("scenes/main.scn"), "{error:?}");
+    }
+
+    #[test]
+    fn a_missing_prefab_is_a_missing_file_with_its_path() {
+        let error = GameError::from(ProjectError::MissingPrefab {
+            scene: "scenes/main.scn".into(),
+            prefab: "prefabs/room.pfb".into(),
+        });
+        assert_eq!(error.kind, ErrorKind::MissingFile);
+        assert!(error.message.contains("prefabs/room.pfb"));
     }
 
     #[test]
@@ -94,6 +104,20 @@ mod tests {
 
         assert_eq!(error.kind, ErrorKind::MissingFile);
         assert!(error.message.contains("fonts/Extra.ttf"), "{error:?}");
+    }
+
+    #[test]
+    fn a_missing_asset_is_a_missing_file_with_its_scene_and_path() {
+        let error = GameError::from(ProjectError::MissingAsset {
+            scene: "scenes/main.scn".into(),
+            path: "assets/images/player.png".into(),
+        });
+        assert_eq!(error.kind, ErrorKind::MissingFile);
+        assert!(error.message.contains("scenes/main.scn"), "{error:?}");
+        assert!(
+            error.message.contains("assets/images/player.png"),
+            "{error:?}"
+        );
     }
 
     #[test]

@@ -34,6 +34,9 @@ fn light(position: Vec3) -> PointLightDesc {
         color: Color::rgb(1.0, 0.7, 0.4),
         intensity: 6.0,
         radius: 4.0,
+        shadows: false,
+        shadow_depth_bias: 0.08,
+        shadow_normal_bias: 0.6,
     }
 }
 

@@ -1,5 +1,6 @@
+use phi_asset::Handle;
 use phi_core::{Color, Transform2D};
-use phi_scene::Shape2D;
+use phi_scene::{Image, ImageFilter, ImageRegion, Shape2D};
 
 /// A visible 2D shape of a frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -9,4 +10,20 @@ pub struct SpriteDesc {
     pub color: Color,
     /// The multiplier of the colour. A value above 1 makes the shape glow.
     pub emissive: f32,
+    pub image: Option<Handle<Image>>,
+    pub region: Option<ImageRegion>,
+    pub filter: ImageFilter,
+}
+
+impl SpriteDesc {
+    /// The original pixel rectangle, including the full image when no region is set.
+    pub fn pixel_region(&self, image: &Image) -> Option<ImageRegion> {
+        let region = self.region.unwrap_or(ImageRegion {
+            x: 0,
+            y: 0,
+            width: image.width(),
+            height: image.height(),
+        });
+        region.fits(image.width(), image.height()).then_some(region)
+    }
 }

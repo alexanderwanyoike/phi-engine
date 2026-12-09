@@ -26,8 +26,8 @@ export class XpCrystal extends Component {
     if (dist < this.pickupRadius) {
       const player = playerEntity.getComponent(PlayerController);
       player?.grantXp(1);
-      Audio.play('pickup');
-      this.destroySelf();
+      Audio.play('assets/sounds/pickup.wav');
+      this.entity.destroy();
     }
   }
 

@@ -4,38 +4,48 @@
 
 use glam::{Mat3, Vec3};
 
-use crate::mesh_gen::primitive_bounds;
-use crate::{MeshInstanceDesc, PointLightDesc};
+use crate::{FrameDesc, LocalLightDesc, MeshInstanceDesc, RenderAssets};
 
-/// The 3D pass uses at most this many point lights per frame so an 8-bit index can name each one.
-pub const MAX_FRAME_POINT_LIGHTS: usize = 256;
-const _: () = assert!(MAX_FRAME_POINT_LIGHTS <= 1 << u8::BITS);
+/// The combined point and spot light limit for a frame.
+pub const MAX_FRAME_LIGHTS: usize = 256;
+const _: () = assert!(MAX_FRAME_LIGHTS <= 1 << u8::BITS);
 
-/// A mesh gets this many point lights at most.
-pub const MAX_MESH_POINT_LIGHTS: usize = 16;
+/// The combined point and spot light limit for a mesh.
+pub const MAX_MESH_LIGHTS: usize = 16;
 
-/// The point lights that reach one mesh, as indices into the point lights of the frame.
+/// The local lights that reach one mesh, as indices into the combined lights of the frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct LightList {
     len: u8,
-    indices: [u8; MAX_MESH_POINT_LIGHTS],
+    indices: [u8; MAX_MESH_LIGHTS],
 }
 
 impl LightList {
-    /// The light list of each mesh, in the order of the meshes. A light is in the list of a
-    /// mesh when its range reaches the box around the mesh and its intensity is not 0.
-    pub fn for_each_mesh(meshes: &[MeshInstanceDesc], lights: &[PointLightDesc]) -> Vec<Self> {
-        let lights = &lights[..lights.len().min(MAX_FRAME_POINT_LIGHTS)];
+    /// The point and spot light list of each mesh, in the order of the meshes. A light is
+    /// in a mesh list when its range reaches the box, its intensity is not 0, and its
+    /// spot cone can reach the box.
+    pub fn for_frame(frame: &FrameDesc) -> Vec<Self> {
+        let lights: Vec<_> = frame.local_lights().take(MAX_FRAME_LIGHTS).collect();
+        Self::for_local_lights(&frame.meshes, &lights, &frame.assets)
+    }
+
+    fn for_local_lights(
+        meshes: &[MeshInstanceDesc],
+        lights: &[LocalLightDesc],
+        assets: &RenderAssets,
+    ) -> Vec<Self> {
         meshes
             .iter()
             .map(|mesh| {
-                let (min, max) = world_box(mesh);
+                let Some((min, max)) = world_box(mesh, assets) else {
+                    return Self::default();
+                };
                 let mut list = Self::default();
                 let reaching = lights
                     .iter()
                     .zip(0..=u8::MAX)
                     .filter(|(light, _)| light.intensity != 0.0 && reaches(light, min, max))
-                    .take(MAX_MESH_POINT_LIGHTS);
+                    .take(MAX_MESH_LIGHTS);
                 for (_, index) in reaching {
                     list.indices[usize::from(list.len)] = index;
                     list.len += 1;
@@ -53,15 +63,33 @@ impl LightList {
 
 /// The smallest box along the world axes that holds the box of the primitive after the
 /// transform of the mesh.
-fn world_box(mesh: &MeshInstanceDesc) -> (Vec3, Vec3) {
-    let (min, max) = primitive_bounds(mesh.shape);
+fn world_box(mesh: &MeshInstanceDesc, assets: &RenderAssets) -> Option<(Vec3, Vec3)> {
+    let (min, max) = mesh.bounds(assets)?;
     let centre = mesh.transform.transform_point3((min + max) * 0.5);
     let axes = Mat3::from_mat4(mesh.transform);
     let half = axes.abs() * ((max - min) * 0.5);
-    (centre - half, centre + half)
+    Some((centre - half, centre + half))
 }
 
-fn reaches(light: &PointLightDesc, min: Vec3, max: Vec3) -> bool {
+fn reaches(light: &LocalLightDesc, min: Vec3, max: Vec3) -> bool {
     let nearest = light.position.clamp(min, max);
-    nearest.distance_squared(light.position) < light.range() * light.range()
+    let reaches_range = nearest.distance_squared(light.position) < light.range * light.range;
+    if !reaches_range {
+        return false;
+    }
+    let Some((direction, cone)) = light.spot else {
+        return true;
+    };
+    let direction = direction.normalize_or_zero();
+    if direction == Vec3::ZERO {
+        return true;
+    }
+    // The sphere around the box encloses the mesh. In the cone's axial plane the
+    // signed distance from the sphere centre to the cone side must not exceed its radius.
+    let centre = (min + max) * 0.5 - light.position;
+    let radius = ((max - min) * 0.5).length();
+    let axial = centre.dot(direction);
+    let radial = (centre - axial * direction).length();
+    let sin_outer = (1.0 - cone.cos_outer * cone.cos_outer).max(0.0).sqrt();
+    axial >= -radius && radial * cone.cos_outer - axial * sin_outer <= radius
 }

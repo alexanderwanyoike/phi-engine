@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::math::Time;
+use crate::math::{PauseReason, Time};
 use crate::world::World;
 
 /// Deterministic execution stages for systems.
@@ -9,6 +9,8 @@ pub enum Stage {
     Startup,
     PreUpdate,
     FixedUpdate,
+    /// Runs after `FixedUpdate` in each fixed step.
+    FixedPostUpdate,
     Update,
     PostUpdate,
     Render,
@@ -87,33 +89,53 @@ impl App {
 
     /// Advances the simulation by one frame of length `dt` seconds.
     ///
-    /// While `Time::paused` is `Some`, the frame runs no `FixedUpdate` and the game time does
-    /// not increase. The other stages still run. A pause during the fixed steps stops the steps
-    /// that are left.
+    /// While `Time::paused` is `Some`, the frame runs no fixed steps and the game time does
+    /// not increase. The other frame stages still run. A pause during a fixed step lets that
+    /// step finish and stops any later steps.
     pub fn tick(&mut self, dt: f32) {
         if !self.started {
             self.startup();
         }
 
         let clamped_dt = dt.clamp(0.0, 0.25);
-        {
+        let pause_at_start = {
             let time = self.world.resource_or_default::<Time>();
             time.delta = clamped_dt;
             time.frame += 1;
-            if time.paused.is_none() {
+            time.paused
+        };
+
+        self.run_stage(Stage::PreUpdate);
+        {
+            let time = self.world.resource_or_default::<Time>();
+            // Loading can start or end in PreUpdate. Other pauses keep the frame's original time.
+            let advances = match (pause_at_start, time.paused) {
+                (_, Some(PauseReason::Loading)) => false,
+                (Some(PauseReason::Loading), None) | (None, _) => true,
+                _ => false,
+            };
+            if advances && !time.loading_held {
                 time.elapsed += clamped_dt as f64;
                 time.accumulator += clamped_dt;
             }
         }
 
-        self.run_stage(Stage::PreUpdate);
-        for _ in 0..8 {
+        const MAX_FIXED_STEPS: usize = 8;
+        let mut fixed_steps = 0;
+        for _ in 0..MAX_FIXED_STEPS {
             let time = self.world.resource_or_default::<Time>();
             if time.paused.is_some() || time.accumulator < time.fixed_dt {
                 break;
             }
             time.accumulator -= time.fixed_dt;
             self.run_stage(Stage::FixedUpdate);
+            self.run_stage(Stage::FixedPostUpdate);
+            fixed_steps += 1;
+        }
+        if fixed_steps == MAX_FIXED_STEPS {
+            let time = self.world.resource_or_default::<Time>();
+            // Like Godot, drop whole steps above the limit instead of catching up later.
+            time.accumulator %= time.fixed_dt;
         }
         self.run_stage(Stage::Update);
         self.run_stage(Stage::PostUpdate);

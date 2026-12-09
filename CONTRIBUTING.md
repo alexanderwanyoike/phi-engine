@@ -42,7 +42,9 @@ Documentation and format changes do not need new tests.
 
 ### Change a template
 
-The 2D and 3D starter games are real projects in `templates/<name>/`. `phi new` copies them from the `phi` binary, so rebuild `phi` after you change a template. Change a template as a game: run it with `cargo run -p phi_cli -- run templates/<name>`. Each template has its own ESLint, Prettier and TypeScript setup, because it must work alone after `phi new` copies it. In the template folder, run `yarn format:check`, `yarn typecheck` and `yarn lint`. The `description` in its `package.json` is the text that `phi new --list` shows.
+The 2D and 3D starter games are real projects in `templates/<name>/`. `phi new` copies them from the `phi` binary, so rebuild `phi` after you change a template. Change a template as a game: run it with `cargo run -p phi_cli -- run templates/<name>`. Each template has its own ESLint, Prettier and TypeScript setup, because it must work alone after `phi new` copies it. Prettier formats the `.scn` scene files and the `.pfb` prefab files with its JSON parser, and `.gitattributes` tells GitHub to show them as JSON. In the template folder, run `yarn format:check`, `yarn typecheck` and `yarn lint`. The `description` in its `package.json` is the text that `phi new --list` shows. Each template and example commits a `phi-names.d.ts`. After you change `phi.toml` or a scene file of one of them, `phi run` of the folder writes the file again. You can also run `cargo run -p phi_cli -- types <folder>`. Commit the file. A cargo test fails when the file is out of date.
+
+When a template dependency changes, [update its lockfile](docs/RELEASING.md#update-a-template-lockfile).
 
 After you change a template or `phi new`, check a new project from each template as CI does. The script needs an empty folder outside the repository, and `mktemp -d` makes a new one for each run:
 
@@ -54,6 +56,7 @@ scripts/check-new-projects.sh target/debug/phi "$(mktemp -d)"
 ## Meet the quality rules
 
 - Correct the cause of a problem. Do not add a workaround.
+- Follow the [script API style guide](docs/API_STYLE.md) for each new or changed public name in `sdk/` and each new script example.
 - Do not merge `TODO` comments, code that is not used, or code that only looks complete. Put later work on a card.
 - Do not hide errors or turn off a check to make CI pass.
 - Say that something works only if a test or recorded manual check proves it. Keep the docs and website in agreement with the code.
@@ -61,14 +64,18 @@ scripts/check-new-projects.sh target/debug/phi "$(mktemp -d)"
 
 ## Check and review the change
 
+The repository pins Rust in `rust-toolchain.toml`. Rustup selects the version, Clippy, rustfmt and the WebAssembly target from the file. CI uses the same file.
+
 The workspace tests also test `phi build --web`. They need the WebAssembly target of Rust, `wasm-opt`, and the `wasm-bindgen` CLI at the version of the `wasm-bindgen` crate in `Cargo.lock`. On Linux x86_64, install them with these commands. On other systems, get binaryen from its [releases page](https://github.com/WebAssembly/binaryen/releases).
 
 ```bash
-rustup target add wasm32-unknown-unknown
+rustup toolchain install
 cargo install wasm-bindgen-cli --version 0.2.130 --locked
 scripts/install-binaryen.sh ~/.local/binaryen
 export PATH="$HOME/.local/binaryen/bin:$PATH"
 ```
+
+To upgrade Rust, change the channel in `rust-toolchain.toml`. Update the workspace `rust-version` in `Cargo.toml` if the minimum supported version changes. Install the new toolchain and run the local checks below and the CI checks in a PR before merging.
 
 Run these commands before you push:
 
@@ -82,7 +89,11 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 ```
 
-If the change affects the web build, also run the browser tests. They need the tools above, Bun, and Chromium for Playwright:
+`yarn typecheck` checks the SDK with the root `tsconfig.json`, and each example with the `tsconfig.json` in its folder. Each example is a separate program, so a name that one game adds to the SDK types is not visible in the other games. ESLint uses the `tsconfig.json` that is nearest to each file. When you add an example, give it a `tsconfig.json` and add `tsc -p examples/<name>` to the `typecheck` script in the root `package.json`.
+
+`yarn typecheck` also checks the type tests of the SDK in `tests/sdk-types/`. A line that the SDK types must refuse has a `// @ts-expect-error` comment with the reason. If the types accept that line, `tsc` gives an error, so the test fails. The package does not include these tests.
+
+Also run the browser tests before you push. They need the tools above, Bun, and Chromium for Playwright:
 
 ```bash
 yarn playwright install chromium
@@ -106,5 +117,7 @@ cargo bench --locked -p phi_engine --bench hud_frame_time
 ```
 
 Also complete the checks in [AGENTS.md](AGENTS.md) that apply to the change. Use the feature as a user would. For a visual change, put screenshots of the result in the **Tested** section of the PR. Use image URLs that all reviewers can open.
+
+For code PRs into `dev`, CI runs Rust, TypeScript, Linux render, WebAssembly compile and workflow checks. TypeScript checks include the templates and site. For a release PR into `main`, CI adds the Windows and macOS render tests. It also runs each template headless, checks new projects, builds and tests the web game, and measures HUD frame time. CI checks the release build and SDK publish dry run. Use the `full-ci` label on a PR into `dev` to run these additional checks. Its npm dry run uses a temporary SDK version, so the released version does not fail the check. Documentation-only PRs do not run the code jobs. The website workflow runs on relevant PRs into `main` and pushes to `main`.
 
 After you open the PR, get a review from a person or agent that did not write the change. Correct each problem, or explain why it is not part of the PR. Then get another review. A PR with only a few changed lines, one configuration change or a fix in one file needs only one review.

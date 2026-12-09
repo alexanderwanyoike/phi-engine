@@ -37,7 +37,7 @@ The measurements are from the owner's laptop, with Rust 1.96.1 and two build job
 | State | Archived on 2026-10-21. Its README says that it is unmaintained and that Bevy moved to WESL. | Maintained. Commits on 2026-12-02. Releases 0.4.0 (2026-05-19), 0.5.0 (2026-09-13) and 0.6.0 (2026-10-04). 28 contributors. |
 | Users | Bevy up to 0.19 (0.19 uses `naga_oil` 0.22, with WESL as an option) | Bevy 0.20.1 (`bevy_shader` uses `wesl` 0.6.0 with `naga-ext`) |
 | `naga` and `wgpu` 30 | Needs `naga` 30 (`^30`). Each `wgpu` major version needs a new `naga_oil` release, and no new release will come. | No `naga` dependency. The output is WGSL text, so a `wgpu` upgrade does not need a new `wesl` release. |
-| Minimum Rust | 1.84 | 1.97.1. Rust 1.96.1 builds it with `--ignore-rust-version`. CI uses the stable Rust. |
+| Minimum Rust | 1.84 | 1.97.1. Rust 1.96.1 builds it with `--ignore-rust-version`. At the time of this decision, CI used stable Rust. See `rust-toolchain.toml` for the current pin. |
 
 ### Language
 

@@ -10,15 +10,17 @@ The SDK connects your TypeScript code to the engine. Each time we build this web
 
 Import each name from its module, for example `import { Component } from 'phi-engine/scene'`. The package root `phi-engine` exports nothing.
 
-| Module                                     | Exports                                                                                                                |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| [`phi-engine/scene`](./reference/scene/)   | `Component`, `Entity`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight` |
-| [`phi-engine/math`](./reference/math/)     | `Vector2`, `Vector3`, `Color`                                                                                          |
-| [`phi-engine/game`](./reference/game/)     | `Game`, `Time`                                                                                                         |
-| [`phi-engine/input`](./reference/input/)   | `Input`                                                                                                                |
-| [`phi-engine/audio`](./reference/audio/)   | `Audio`, `SoundName`                                                                                                   |
-| [`phi-engine/render`](./reference/render/) | `Camera`, `PostProcess`                                                                                                |
-| [`phi-engine/ui`](./reference/ui/)         | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings` |
+| Module                                       | Exports                                                                                                                                                                                                                                                                                                                                                |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [`phi-engine/scene`](./reference/scene/)     | `Component`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and the types `Entity`, `EngineData`, `EngineDataClass`, `PrefabPath`, `PrefabSpawnOptions`, `ScenePath`, `SceneAccessor`, `SceneService`, `EntityBlueprint`, `WorldTransform2D`, `WorldTransform3D` and `ShadowMarkerPatch` |
+| [`phi-engine/math`](./reference/math/)       | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder`                                                                                                                                                                                                                                                                         |
+| [`phi-engine/game`](./reference/game/)       | `Game`, `Time` and the type `GameNames`                                                                                                                                                                                                                                                                                                                |
+| [`phi-engine/input`](./reference/input/)     | `Input`, `Key`, `Press`, `Cursor` and the types `ActionName`, `AxisName`, `KeyName`, `PressQuestion`, `CursorMode` and `CursorState`                                                                                                                                                                                                                   |
+| [`phi-engine/assets`](./reference/assets/)   | `Assets`, `AssetsService`, `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath`                                                                                                                                                                                                                                                              |
+| [`phi-engine/audio`](./reference/audio/)     | `Audio`, `AudioService`, `PlayingSound`, `SoundOptions`                                                                                                                                                                                                                                                                                                |
+| [`phi-engine/physics`](./reference/physics/) | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions`                                                                                                                                                                          |
+| [`phi-engine/render`](./reference/render/)   | `Camera`, `Environment`, `PostProcess`, `PostProcessPatch`, `Tonemap`                                                                                                                                                                                                                                                                                  |
+| [`phi-engine/ui`](./reference/ui/)           | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings`                                                                                                                                                                                                                                 |
 
 Use the version of the package that is the same as the version of `phi`. The package and `phi` must use the same script protocol. If the protocols are different, `phi` stops the scripts. The error tells you to run `yarn add phi-engine@<phi version>` or to update `phi`, and then to start the game again.
 
@@ -26,39 +28,130 @@ Use the version of the package that is the same as the version of `phi`. The pac
 
 Extend [`Component`](./reference/scene/classes/Component.md) and add the methods that you need.
 
-| Method              | When it runs                                                                                                                                 |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `onStart()`         | One time, usually before the first update of the component                                                                                   |
-| `onFixedUpdate(dt)` | 60 times for each second of game time, for movement and game rules                                                                           |
-| `onUpdate(dt)`      | One time for each frame, for the camera and visual changes. While the game is paused, only on components with `static runsWhenPaused = true` |
-| `onDestroy()`       | When a script destroys the entity, or after another tool removes it                                                                          |
+| Method                                          | When it runs                                                                                                                                 |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `onStart()`                                     | One time, before the first fixed or frame update of the component                                                                            |
+| `onFixedUpdate(dt)`                             | 60 times for each second of game time, for movement and game rules                                                                           |
+| `onTriggerEnter(other)`, `onTriggerExit(other)` | After a fixed step when this entity enters or leaves a sensor, or detects another collider                                                   |
+| `onUpdate(dt)`                                  | One time for each frame, for the camera and visual changes. While the game is paused, only on components with `static runsWhenPaused = true` |
+| `onDestroy()`                                   | When a script destroys the entity, or after another tool removes it                                                                          |
 
-::: warning Start order
-If `onStart()` adds an entity, the components of that entity can get an update before their own `onStart()`. This can also occur when a script uses `addComponent()` on an existing entity. Before `onStart()` runs, do not use values that only it sets.
-:::
+A component added after the start pass begins waits for the next fixed or frame update phase. Its `onStart()` runs before its first update, regardless of the order of entities.
 
-Use `this.entity` to get the entity. Use `this.scene` to find, add and remove entities. Use `this.ui` to show the interface elements of the component. Phi removes them when the component is destroyed.
+Use `this.entity` to get the entity, and `this.entity.destroy()` to remove it. Use `this.scene` to find and add entities. Use `this.ui` to show the interface elements of the component. Phi removes them when the component is destroyed.
 
 ## Services
 
-| Service                                                              | Use                                             |
-| -------------------------------------------------------------------- | ----------------------------------------------- |
-| [`Input`](./reference/input/interfaces/InputService.md)              | Read actions, axes, keys and the mouse position |
-| [`Game`](./reference/game/interfaces/GameService.md)                 | Pause and resume the game                       |
-| [`Time`](./reference/game/interfaces/TimeService.md)                 | Read the elapsed time and frame number          |
-| [`Camera`](./reference/render/interfaces/CameraService.md)           | Move the 2D or 3D camera                        |
-| [`Audio`](./reference/audio/interfaces/AudioService.md)              | Play one of the built-in sounds                 |
-| [`PostProcess`](./reference/render/interfaces/PostProcessService.md) | Change bloom, saturation and exposure           |
+| Service                                                              | Use                                                                                                                                                      |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`Input`](./reference/input/interfaces/InputService.md)              | Ask questions about actions and keys with `Press`. Read axes and mouse input. Request and read the cursor with `Input.setCursor()` and `Input.cursor()`. |
+| [`Game`](./reference/game/interfaces/GameService.md)                 | Pause and resume the game                                                                                                                                |
+| [`Time`](./reference/game/interfaces/TimeService.md)                 | Read the elapsed time and frame number (read-only)                                                                                                       |
+| [`Camera`](./reference/render/interfaces/CameraService.md)           | Move the 2D or 3D camera                                                                                                                                 |
+| [`Audio`](./reference/audio/interfaces/AudioService.md)              | Play a WAV or Ogg sound file                                                                                                                             |
+| [`Environment`](./reference/render/interfaces/EnvironmentService.md) | Change procedural sky light intensity and rotation                                                                                                       |
+| [`PostProcess`](./reference/render/interfaces/PostProcessService.md) | Change bloom, saturation, exposure, tone map and vignette                                                                                                |
 
 ## Scene objects
 
+Use `entity.get(Mesh3D)` or `this.get(Mesh3D)` in a script component to get the mesh. Both calls give `null` if the entity has no mesh. Read transforms directly with `transform2d` and `transform3d`. Use `getComponent()` for script components.
+
 | Object                                                                                                                  | Use                                                 |
 | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| [`Entity`](./reference/scene/classes/Entity.md)                                                                         | Contains transforms, visuals, lights and components |
+| [`Entity`](./reference/scene/interfaces/Entity.md)                                                                      | Contains transforms, visuals, lights and components |
 | [`Transform2D`](./reference/scene/classes/Transform2D.md) and [`Transform3D`](./reference/scene/classes/Transform3D.md) | Set the position, rotation and scale                |
 | [`Sprite2D`](./reference/scene/classes/Sprite2D.md) and [`Mesh3D`](./reference/scene/classes/Mesh3D.md)                 | Set the shape and material                          |
-| [`PointLight`](./reference/scene/classes/PointLight.md)                                                                 | Set the light colour, strength and radius           |
+| [`PointLight`](./reference/scene/classes/PointLight.md)                                                                 | Set light colour, strength, radius and shadows      |
+| [`SpotLight`](./reference/scene/classes/SpotLight.md)                                                                   | Set light colour, range, cone angles and shadows    |
 | [`EntityBlueprint`](./reference/scene/interfaces/EntityBlueprint.md)                                                    | Describe an entity that `scene.spawn()` will make   |
+
+Use `entity.parent` and `entity.children` to read direct links. Use `entity.findChild('gun-pivot')` to find the first descendant with that name. Use `entity.setParent(parent)` to change the link while keeping the world transform. `entity.destroy()` removes the tree. If a parent change is pending or another tool changed the tree, the destruction hooks run in the next phase, when Rust confirms the removed entities.
+
+Read a child's position, rotation and scale with `worldTransform2d` or `worldTransform3d`. These read-only values come from the start of the phase. A root shows its current local values. Use `setWorldPosition2d(position)` or `setWorldPosition3d(position)` to move an entity after the phase.
+
+Use `this.scene.spawnPrefab('prefabs/room.pfb', { parent: this.entity })` to make an instance. Read the root, children and components in the same phase. Run `phi types` to update the prefab paths that TypeScript accepts. The root options are in [`PrefabSpawnOptions`](./reference/scene/interfaces/PrefabSpawnOptions.md).
+
+## Physics
+
+Use `this.get(Body)` and `this.get(Collider3D)` to read physics data in a component. Read the latest body pose with `this.transform3d`. `Physics.applyImpulse(entity, impulse)` applies an impulse to a dynamic 3D body on the next fixed step. See the [physics reference](./reference/physics/).
+
+For a player with a character body and a collider, call `moveAndSlide()` during the fixed step. Velocity is in world space. Movement changes the local transform under the parent.
+
+```typescript
+import { CharacterBody3D } from 'phi-engine/physics';
+import { Component } from 'phi-engine/scene';
+
+class Player extends Component {
+  override onFixedUpdate(dt: number): void {
+    const body = this.get(CharacterBody3D);
+    if (!body) return;
+    if (!body.isOnFloor()) body.velocity.y -= 9.81 * dt;
+    body.velocity.z = -3;
+    body.moveAndSlide();
+  }
+}
+```
+
+The call updates the position and velocity. The floor, wall, ceiling and slide collision results are available on the next line.
+
+Set the limits before a move.
+
+```typescript
+body.maxStepHeight = 0.3;
+body.minStepWidth = 0.1;
+body.floorSnapLength = 0.1;
+body.floorMaxAngle = Math.PI / 4;
+```
+
+Distances use engine units. Set the step height or snap length to zero to disable that behaviour. Ground snap does not apply during a jump.
+
+Use `Physics.intersectRay()` to find the first 3D collider along a ray.
+
+```typescript
+import { Vector3 } from 'phi-engine/math';
+import { Physics } from 'phi-engine/physics';
+import { Component } from 'phi-engine/scene';
+
+class GroundProbe extends Component {
+  override onFixedUpdate(): void {
+    const hit = Physics.intersectRay(this.transform3d.position, new Vector3(0, -1, 0), 2, {
+      exclude: [this.entity],
+    });
+    if (hit) this.transform3d.y = hit.point.y + 1;
+  }
+}
+```
+
+A ray gives a hit or `null`. Use the optional mask, exclusion list and sensor flag to select colliders.
+
+Use `Physics.interpolatedPosition(entity)` to follow the shown position instead of the physics position. This keeps a camera smooth when the display runs faster than the fixed physics steps. Call `Physics.resetPhysicsInterpolation(entity)` after a teleport. The call gives the current pose if interpolation is off.
+
+A 3D collider without a body joins the nearest ancestor 3D body in its 3D transform chain. A ray hit still gives the child collider entity.
+
+Collider shapes and offsets are read-only. Set a new value to change the shape or offset. The setter checks the new value at once.
+
+Use a shape cast to stop a camera arm before a wall.
+
+```typescript
+import { Vector3 } from 'phi-engine/math';
+import { Physics } from 'phi-engine/physics';
+import { Component } from 'phi-engine/scene';
+
+class CameraArm extends Component {
+  override onUpdate(): void {
+    const hit = Physics.castShape(
+      { kind: 'sphere', radius: 0.2 },
+      this.transform3d.position,
+      new Vector3(0, 0, 1),
+      5,
+      { exclude: [this.entity] },
+    );
+    this.log(String(hit?.distance ?? 5));
+  }
+}
+```
+
+`Physics.intersectShape()` returns the entities that overlap a shape. Both calls accept the same options as a ray.
 
 ## Interface elements
 

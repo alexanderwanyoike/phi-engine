@@ -1,9 +1,9 @@
 import { Audio } from 'phi-engine/audio';
 import { Time } from 'phi-engine/game';
-import { Input } from 'phi-engine/input';
-import { Color, Vector3 } from 'phi-engine/math';
+import { Input, Press } from 'phi-engine/input';
+import { Color, Euler, Vector3 } from 'phi-engine/math';
 import { Camera } from 'phi-engine/render';
-import { Component } from 'phi-engine/scene';
+import { Component, Mesh3D } from 'phi-engine/scene';
 
 const BOOST_COST = 0.45;
 
@@ -44,6 +44,9 @@ export class HoverCraftController extends Component {
 
   private camPos = new Vector3(0, 7.2, 13.5);
 
+  /** The turn around the Y axis. The craft also rolls, so the rotation alone does not keep it. */
+  private yaw = 0;
+
   /** The boost energy, from 0 to 1. A boost needs `BOOST_COST`. */
   get boostCharge(): number {
     return this.boostEnergy;
@@ -51,6 +54,7 @@ export class HoverCraftController extends Component {
 
   override onStart(): void {
     this.hp = this.maxHp;
+    this.yaw = this.transform3d.euler().y;
     this.log('Crystal Runner 3D ready — WASD/Arrows to pilot, Space to jump, Shift to boost');
   }
 
@@ -60,10 +64,10 @@ export class HoverCraftController extends Component {
     if (nextLevel > this.level) {
       this.level = nextLevel;
       this.hp = Math.min(this.maxHp, this.hp + 1);
-      Audio.play('level_up');
+      Audio.play('assets/sounds/level_up.wav');
       this.log(`Reached Level ${this.level} (Score: ${this.score})`);
     } else {
-      Audio.play('pickup');
+      Audio.play('assets/sounds/pickup.wav');
     }
   }
 
@@ -74,7 +78,7 @@ export class HoverCraftController extends Component {
     this.vx += knockX * 14.0;
     this.vz += knockZ * 14.0;
     this.vy = 5.5;
-    Audio.play('hit');
+    Audio.play('assets/sounds/hit.wav');
     if (this.hp <= 0) {
       this.log(`Hull breached at Score ${this.score} — resetting shield!`);
       this.hp = this.maxHp;
@@ -93,14 +97,14 @@ export class HoverCraftController extends Component {
     const nx = inputLen > 1 ? ix / inputLen : ix;
     const nz = inputLen > 1 ? iz / inputLen : iz;
 
-    if (Input.actionJustPressed('boost') && this.boostEnergy >= BOOST_COST) {
+    if (Input.action('boost', Press.WasPressed) && this.boostEnergy >= BOOST_COST) {
       this.boostEnergy -= BOOST_COST;
       this.boostTimer = 0.28;
-      const bx = inputLen > 0.1 ? nx : Math.sin(this.transform3d.rotY);
-      const bz = inputLen > 0.1 ? nz : -Math.cos(this.transform3d.rotY);
+      const bx = inputLen > 0.1 ? nx : Math.sin(this.yaw);
+      const bz = inputLen > 0.1 ? nz : -Math.cos(this.yaw);
       this.vx = bx * 24.0;
       this.vz = bz * 24.0;
-      Audio.play('dash');
+      Audio.play('assets/sounds/dash.wav');
     }
 
     this.vx += nx * this.acceleration * dt;
@@ -119,9 +123,9 @@ export class HoverCraftController extends Component {
 
     // Vertical jump & gravity
     const grounded = this.transform3d.y <= this.hoverHeight + 0.03;
-    if (grounded && Input.actionJustPressed('jump')) {
+    if (grounded && Input.action('jump', Press.WasPressed)) {
       this.vy = this.jumpForce;
-      Audio.play('jump');
+      Audio.play('assets/sounds/jump.wav');
     }
     this.vy -= this.gravity * dt;
 
@@ -144,23 +148,24 @@ export class HoverCraftController extends Component {
 
     // Yaw toward movement + bank tilt on steering
     if (horizSpeed > 0.4) {
-      this.transform3d.rotY = Math.atan2(this.vx, this.vz);
+      this.yaw = Math.atan2(this.vx, this.vz);
     }
-    this.transform3d.rotZ = -nx * 0.25;
+    this.transform3d.setEuler(new Euler(0, this.yaw, -nx * 0.25));
   }
 
   override onUpdate(dt: number): void {
     // Hit flash / boost glow feedback
-    if (this.mesh3d) {
+    const mesh = this.get(Mesh3D);
+    if (mesh) {
       if (this.invulnTimer > 0 && Math.floor(Time.elapsed * 20) % 2 === 0) {
-        this.mesh3d.emissive = Color.DANGER_RED.clone();
-        this.mesh3d.emissiveStrength = 3.2;
+        mesh.emissive = Color.DANGER_RED.clone();
+        mesh.emissiveStrength = 3.2;
       } else if (this.boostTimer > 0) {
-        this.mesh3d.emissive = Color.NEON_GOLD.clone();
-        this.mesh3d.emissiveStrength = 3.0;
+        mesh.emissive = Color.NEON_GOLD.clone();
+        mesh.emissiveStrength = 3.0;
       } else {
-        this.mesh3d.emissive = Color.NEON_CYAN.clone();
-        this.mesh3d.emissiveStrength = 1.7;
+        mesh.emissive = Color.NEON_CYAN.clone();
+        mesh.emissiveStrength = 1.7;
       }
     }
 

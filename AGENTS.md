@@ -19,6 +19,7 @@ Always keep these docs in sync when changing architecture or APIs:
 - `docs/PLUGINS.md` — Plugin contract and checklist
 - `docs/RENDERING.md` — `wgpu` HDR pipeline, bloom, color grading, 2D/3D passes
 - `docs/SCRIPTING.md` — TypeScript API surface & QuickJS / browser JS bridge
+- `docs/API_STYLE.md`: the rules for each public name of the script API. Each PRD, HLDD and review follows them.
 - `docs/MCP_SPEC.md` — JSON-RPC 2.0 MCP tool definitions and schemas
 - `docs/NETCODE.md` — Socket protocol for LAN, dedicated servers, and WASM clients
 - [Phi Project in Notion](https://app.notion.com/p/429b86307d1c8172b171d280de39d656): the only source for the plan, status and next tasks. Do not use `docs/ROADMAP.md` to plan work.
@@ -28,15 +29,18 @@ Always keep these docs in sync when changing architecture or APIs:
 
 ```text
 phi_core          (no internal deps — pure ECS, math, Plugin trait)
-  ├── phi_scene   (depends on: phi_core)
+  ├── phi_asset   (depends on: phi_core)
+  ├── phi_scene   (depends on: phi_core, phi_asset)
   ├── phi_input   (depends on: phi_core)
-  ├── phi_audio   (depends on: phi_core)
+  ├── phi_audio   (depends on: phi_core, phi_asset)
+  ├── phi_net     (depends on: phi_core)
+  ├── phi_physics (depends on: phi_core, phi_scene)
   ├── phi_ui      (depends on: phi_core, phi_input)
-  ├── phi_render       (depends on: phi_core, phi_scene, phi_ui; no GPU backend)
-  ├── phi_render_wgpu  (depends on: phi_render, phi_core, phi_scene, phi_ui)
-  ├── phi_render_cpu   (depends on: phi_render, phi_core, phi_scene, phi_ui; no GPU backend)
-  ├── phi_script  (depends on: phi_core, phi_scene, phi_input, phi_audio, phi_ui)
-  ├── phi_rpc     (depends on: phi_core, phi_scene, phi_input, phi_ui, phi_render, phi_render_wgpu, phi_render_cpu)
+  ├── phi_render       (depends on: phi_core, phi_asset, phi_scene, phi_ui; no GPU backend)
+  ├── phi_render_wgpu  (depends on: phi_render, phi_core, phi_asset, phi_scene, phi_ui)
+  ├── phi_render_cpu   (depends on: phi_render, phi_core, phi_asset, phi_scene, phi_ui; no GPU backend)
+  ├── phi_script  (depends on: phi_core, phi_asset, phi_scene, phi_input, phi_audio, phi_ui, phi_physics)
+  ├── phi_rpc     (depends on: phi_core, phi_asset, phi_scene, phi_input, phi_ui, phi_render, phi_render_wgpu, phi_render_cpu)
   ├── phi_mcp     (depends on: phi_core, phi_rpc)
   ├── phi_engine  (facade re-exporting all crates & plugin bundles)
   └── phi_web     (browser start point; depends on: phi_engine without live_tools)

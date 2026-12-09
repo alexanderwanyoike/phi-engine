@@ -9,7 +9,9 @@ use serde_json::{json, Value};
 
 use crate::bridge::apply_runtime_commands;
 use crate::protocol::decode_commands;
+use crate::script_sounds::ScriptSounds;
 use crate::script_ui::ScriptUi;
+use crate::transform_sync::TransformSync;
 
 /// The world and the maps that the commands of one session change.
 #[derive(Default)]
@@ -19,6 +21,7 @@ struct Bridge {
     world_to_js: HashMap<Entity, i64>,
     spawned: Vec<Entity>,
     ui: ScriptUi,
+    sounds: ScriptSounds,
 }
 
 impl Bridge {
@@ -30,7 +33,11 @@ impl Bridge {
             &mut self.js_to_world,
             &mut self.world_to_js,
             &mut self.spawned,
-            &mut self.ui,
+            crate::bridge::CommandEffects {
+                ui: &mut self.ui,
+                transforms: &mut TransformSync::default(),
+                sounds: &mut self.sounds,
+            },
             commands,
         )
         .iter()

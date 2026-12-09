@@ -1,10 +1,13 @@
 use phi_core::Color;
 use serde_json::{Map, Value};
 
+use crate::scene_nodes::visit_nodes;
 use crate::Environment;
 
+pub(crate) const PHYSICS_SCENE_VERSION: u32 = 7;
+
 /// The version of the scene files that this version of Phi reads and writes.
-pub(crate) const SCENE_VERSION: u32 = 3;
+pub(crate) const SCENE_VERSION: u32 = 16;
 
 /// The look of each version 1 scene: the sky and the ambient light that a scene with no values
 /// got, and the glow and the fog that the shaders added to each scene.
@@ -14,6 +17,8 @@ const VERSION_1_ENVIRONMENT: Environment = Environment {
     sky_horizon_glow: Color::rgb(0.108, 0.036, 0.162),
     sky_ambient: Color::rgb(0.16, 0.24, 0.44),
     ground_ambient: Color::rgb(0.09, 0.05, 0.14),
+    sky_light_intensity: 0.0,
+    sky_light_rotation: 0.0,
     fog_color: Color::rgba(0.06, 0.05, 0.14, 0.55),
     fog_density: 0.016,
 };
@@ -33,13 +38,80 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
             "the scene has version {version}, but this version of Phi reads scenes up to version {SCENE_VERSION}"
         ));
     }
+    if version < u64::from(PHYSICS_SCENE_VERSION) {
+        check_legacy_physics(scene)?;
+    }
     if version < 2 {
         version_1_to_2(scene);
     }
     if version < 3 {
         version_2_to_3(scene);
     }
+    if version < 4 {
+        version_3_to_4(scene);
+    }
+    if version < 5 {
+        version_4_to_5(scene);
+    }
+    if version < 6 {
+        version_5_to_6(scene);
+    }
+    if version < 7 {
+        version_6_to_7(scene);
+    }
+    if version < 8 {
+        scene.insert("version".to_owned(), Value::from(8_u32));
+    }
+    if version < 9 {
+        scene.insert("version".to_owned(), Value::from(9_u32));
+    }
+    if version < 10 {
+        scene.insert("version".to_owned(), Value::from(10_u32));
+    }
+    if version < 11 {
+        scene.insert("version".to_owned(), Value::from(11_u32));
+    }
+    if version < 12 {
+        scene.insert("version".to_owned(), Value::from(12_u32));
+    }
+    if version < 13 {
+        scene.insert("version".to_owned(), Value::from(13_u32));
+    }
+    if version < 14 {
+        scene.insert("version".to_owned(), Value::from(14_u32));
+    }
+    if version < 15 {
+        scene.insert("version".to_owned(), Value::from(15_u32));
+    }
+    if version < 16 {
+        scene.insert("version".to_owned(), Value::from(16_u32));
+    }
     Ok(())
+}
+
+fn check_legacy_physics(scene: &Map<String, Value>) -> Result<(), String> {
+    let Some(entities) = scene.get("entities").and_then(Value::as_array) else {
+        return Ok(());
+    };
+    visit_nodes(
+        entities,
+        |entity| {
+            entity
+                .get("children")
+                .and_then(Value::as_array)
+                .map_or(&[][..], Vec::as_slice)
+        },
+        |entity, path| {
+            for field in ["body", "collider2d", "collider3d", "character_body"] {
+                if entity.get(field).is_some_and(|value| !value.is_null()) {
+                    return Err(format!(
+                        "{path}.{field}: physics fields need scene version {PHYSICS_SCENE_VERSION}"
+                    ));
+                }
+            }
+            Ok(())
+        },
+    )
 }
 
 /// Version 2 moves the sky colours out of `camera3d` and the ambient light out of
@@ -72,9 +144,88 @@ fn version_2_to_3(scene: &mut Map<String, Value>) {
     scene.insert("version".to_owned(), Value::from(3_u32));
 }
 
+/// Version 4 can nest entities in `children`. A version 3 scene has a flat list, so only the
+/// `id` of each entity goes. The loader never read it, and version 4 has no `id`.
+fn version_3_to_4(scene: &mut Map<String, Value>) {
+    if let Some(Value::Array(entities)) = scene.get_mut("entities") {
+        for entity in entities.iter_mut().filter_map(Value::as_object_mut) {
+            entity.remove("id");
+        }
+    }
+    scene.insert("version".to_owned(), Value::from(4_u32));
+}
+
+/// Version 5 adds the tone map choice without changing the look of older scenes.
+fn version_4_to_5(scene: &mut Map<String, Value>) {
+    let post = scene
+        .entry("post_process".to_owned())
+        .or_insert_with(|| Value::Object(Map::new()));
+    if let Value::Object(post) = post {
+        post.entry("tonemap").or_insert_with(|| Value::from("aces"));
+    }
+    scene.insert("version".to_owned(), Value::from(5_u32));
+}
+
+/// Version 6 preserves the edge darkening that older shaders applied.
+fn version_5_to_6(scene: &mut Map<String, Value>) {
+    let post = scene
+        .entry("post_process".to_owned())
+        .or_insert_with(|| Value::Object(Map::new()));
+    if let Value::Object(post) = post {
+        post.entry("vignette").or_insert_with(|| Value::from(0.14));
+    }
+    scene.insert("version".to_owned(), Value::from(6_u32));
+}
+
+fn version_6_to_7(scene: &mut Map<String, Value>) {
+    scene.insert("version".to_owned(), Value::from(7_u32));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_upgrade_writes_aces_if_post_process_is_absent() {
+        for version in [1, 2, 3, 4] {
+            let mut scene = serde_json::json!({"version": version});
+            upgrade_scene(&mut scene).unwrap();
+            assert_eq!(
+                scene["post_process"],
+                serde_json::json!({"tonemap": "aces", "vignette": 0.14})
+            );
+        }
+    }
+
+    #[test]
+    fn version_4_upgrades_by_adding_only_the_new_post_process_fields() {
+        let mut scene = serde_json::json!({
+            "version": 4,
+            "entities": [{"name": "parent", "children": [{"name": "child"}]}],
+            "post_process": {"saturation": 0.5}
+        });
+        let mut expected = scene.clone();
+        expected["version"] = serde_json::json!(SCENE_VERSION);
+        expected["post_process"]["tonemap"] = serde_json::json!("aces");
+        expected["post_process"]["vignette"] = serde_json::json!(0.14);
+
+        upgrade_scene(&mut scene).unwrap();
+
+        assert_eq!(scene, expected);
+    }
+
+    #[test]
+    fn version_5_upgrades_without_changing_the_tonemap() {
+        let mut scene = serde_json::json!({
+            "version": 5,
+            "post_process": {"tonemap": "pbr_neutral", "saturation": 0.5}
+        });
+        let mut expected = scene.clone();
+        expected["version"] = serde_json::json!(SCENE_VERSION);
+        expected["post_process"]["vignette"] = serde_json::json!(0.14);
+        upgrade_scene(&mut scene).unwrap();
+        assert_eq!(scene, expected);
+    }
 
     #[test]
     fn upgrading_the_scene_json_removes_only_the_old_grid_field() {
@@ -90,8 +241,37 @@ mod tests {
                     serde_json::json!({"half_height": 8.0}),
                     "version {version}, grid enabled {enabled}"
                 );
-                assert_eq!(scene["version"], 3);
+                assert_eq!(scene["version"], SCENE_VERSION);
             }
         }
+    }
+
+    #[test]
+    fn the_upgrade_from_version_3_removes_the_id_of_each_entity() {
+        let mut scene = serde_json::json!({
+            "version": 3,
+            "entities": [{ "id": 4, "name": "hero" }, { "id": 9 }]
+        });
+
+        upgrade_scene(&mut scene).expect("upgrade a version 3 scene");
+
+        assert_eq!(
+            scene,
+            serde_json::json!({ "version": SCENE_VERSION, "entities": [{ "name": "hero" }, {}], "post_process": {"tonemap": "aces", "vignette": 0.14} })
+        );
+    }
+
+    #[test]
+    fn the_upgrade_from_version_6_only_changes_the_version() {
+        let mut scene = serde_json::json!({
+            "version": 6,
+            "entities": [{"name": "Parent", "children": [{"name": "Child"}]}]
+        });
+        let mut expected = scene.clone();
+        expected["version"] = Value::from(SCENE_VERSION);
+
+        upgrade_scene(&mut scene).expect("upgrade a version 6 scene");
+
+        assert_eq!(scene, expected);
     }
 }

@@ -16,7 +16,7 @@ use crate::{RenderCaps, RenderError};
 pub struct HeadlessRenderer {
     caps: RenderCaps,
     status: DeviceStatus,
-    instance: wgpu::Instance,
+    gpu: crate::gpu::HeadlessGpu,
     device: wgpu::Device,
     queue: wgpu::Queue,
     pipeline: HdrPipeline,
@@ -75,15 +75,23 @@ impl HeadlessRenderer {
     ) -> Result<Self, RenderError> {
         let adapter = &gpu.adapter;
         let (w, h) = headless_capture_size(width, height);
-        let caps = RenderCaps::from_adapter(adapter, forced)?;
+        let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+        let caps = RenderCaps::from_adapter(adapter, forced)?.with_output_format(adapter, format);
 
         let (device, queue) = pollster::block_on(
             adapter.request_device(&crate::gpu::device_descriptor("phi_headless_device", &caps)),
         )?;
 
         let status = DeviceStatus::watch(&device);
-        let format = wgpu::TextureFormat::Rgba8UnormSrgb;
-        let pipeline = HdrPipeline::new_with_level(&device, &queue, format, w, h, caps.level)?;
+        let pipeline = HdrPipeline::new_with_level(
+            &device,
+            &queue,
+            format,
+            w,
+            h,
+            caps.level,
+            caps.msaa4_available,
+        )?;
 
         let output_texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("phi_headless_output"),
@@ -106,7 +114,7 @@ impl HeadlessRenderer {
         Ok(Self {
             caps,
             status,
-            instance: gpu.instance.clone(),
+            gpu: gpu.clone(),
             device,
             queue,
             pipeline,
@@ -123,7 +131,7 @@ impl HeadlessRenderer {
 
     /// The pipeline statistics of this renderer.
     pub fn frame_stats(&self) -> FrameStats {
-        let mut stats = FrameStats::new(self.caps.info());
+        let mut stats = self.caps.frame_stats();
         stats.pipelines_made_during_play = self.pipeline.pipelines_made_during_play();
         stats
     }
@@ -144,7 +152,7 @@ impl HeadlessRenderer {
     ) -> Result<Vec<u8>, RenderError> {
         self.status.check()?;
         self.pipeline
-            .render(&self.device, &self.queue, frame, fonts, &self.output_view);
+            .render(&self.device, &self.queue, frame, fonts, &self.output_view)?;
 
         let mut encoder = self
             .device
@@ -169,9 +177,8 @@ impl HeadlessRenderer {
         self.status.check()?;
         // A failed native device wait can panic through Device::poll. The instance poll
         // gives us the device loss callback and returns control to the capture.
-        self.instance.poll_all(true);
+        self.gpu.poll_wait();
         self.status.check()?;
-        // A concurrent instance poll can take our callback and invoke it on another thread.
         #[cfg(not(target_arch = "wasm32"))]
         let result = rx.recv();
         #[cfg(target_arch = "wasm32")]
@@ -221,18 +228,46 @@ mod tests {
 
     #[test]
     fn a_device_destroyed_during_readback_gives_a_typed_loss() {
+        use std::sync::mpsc::channel;
+        use std::time::Duration;
+
         let renderer = HeadlessRenderer::new(16, 16).expect("headless renderer");
+        let mut other = HeadlessRenderer::new(16, 16).expect("second headless renderer");
         let mut encoder = renderer.device.create_command_encoder(&Default::default());
         let readback = Readback::copy(&renderer.device, &mut encoder, &renderer.output_texture);
         renderer.queue.submit([encoder.finish()]);
-        let (sender, receiver) = std::sync::mpsc::channel();
+        let (sender, receiver) = channel();
+        let (mapped, mapping_started) = channel();
+        let (release, resume) = channel();
         readback.read(move |result| {
-            let _ = sender.send(result);
+            sender.send(result).unwrap();
+            mapped.send(()).unwrap();
+            // wgpu delivers the loss callback after the mapping callback returns.
+            resume.recv_timeout(Duration::from_secs(10)).unwrap();
         });
 
         renderer.device.destroy();
 
-        let result = renderer.finish_readback(receiver);
+        let result = std::thread::scope(|scope| {
+            scope.spawn(|| {
+                let frame = FrameDesc::extract(&phi_core::World::new());
+                other.render_to_rgba8(&frame, None).unwrap();
+            });
+            mapping_started
+                .recv_timeout(Duration::from_secs(10))
+                .unwrap();
+            let (started, capture_started) = channel();
+            let (done, capture) = channel();
+            let renderer = &renderer;
+            scope.spawn(move || {
+                started.send(()).unwrap();
+                done.send(renderer.finish_readback(receiver)).unwrap();
+            });
+            capture_started.recv().unwrap();
+            let early_result = capture.recv_timeout(Duration::from_millis(250));
+            release.send(()).unwrap();
+            early_result.unwrap_or_else(|_| capture.recv().unwrap())
+        });
         assert!(
             matches!(result, Err(RenderError::DeviceLost(_))),
             "expected device loss, got {:?}",
@@ -294,3 +329,7 @@ mod tests {
         }
     }
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "texture_store_tests.rs"]
+mod texture_store_tests;

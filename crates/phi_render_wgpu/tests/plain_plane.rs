@@ -42,6 +42,7 @@ fn assert_plane_and_sky(requested: Option<RenderLevel>) {
         ground_ambient: Color::BLACK,
         fog_color: Color::BLACK,
         fog_density: 0.0,
+        ..Default::default()
     });
     world.insert_resource(PostProcessSettings {
         bloom_enabled: false,

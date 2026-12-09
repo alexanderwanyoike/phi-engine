@@ -38,12 +38,13 @@ pub(crate) fn draw_triangle(
     depth: &mut [f32],
     triangle: [ClipVertex; 3],
     lighting: &Lighting<'_>,
+    mirrored: bool,
 ) {
     if triangle.iter().any(|v| !v.clip.is_finite()) {
         return;
     }
     if triangle.iter().copied().all(ClipVertex::inside) {
-        draw_clipped_triangle(scene, depth, triangle, lighting);
+        draw_clipped_triangle(scene, depth, triangle, lighting, mirrored);
     } else {
         let polygon = clip_triangle(triangle);
         for i in 2..polygon.len() {
@@ -52,6 +53,7 @@ pub(crate) fn draw_triangle(
                 depth,
                 [polygon[0], polygon[i - 1], polygon[i]],
                 lighting,
+                mirrored,
             );
         }
     }
@@ -93,6 +95,7 @@ fn draw_clipped_triangle(
     depth: &mut [f32],
     triangle: [ClipVertex; 3],
     lighting: &Lighting<'_>,
+    mirrored: bool,
 ) {
     let size = Vec2::new(scene.width as f32, scene.height as f32);
     let [Some(a), Some(b), Some(c)] = triangle.map(|v| ScreenVertex::project(v, size)) else {
@@ -105,6 +108,10 @@ fn draw_clipped_triangle(
     if area.abs() < f64::from(f32::EPSILON) {
         return;
     }
+    let front = (area < 0.0) != mirrored;
+    if !front && !lighting.double_sided {
+        return;
+    }
     let min = a.screen.min(b.screen).min(c.screen).floor().max(Vec2::ZERO);
     let max = a.screen.max(b.screen).max(c.screen).ceil().min(size);
     let inverse_area = area.recip();
@@ -113,7 +120,6 @@ fn draw_clipped_triangle(
     let bc_top_left = bc.is_top_left(winding);
     let ca_top_left = ca.is_top_left(winding);
 
-    // Both windings are visible; the GPU pipeline has no back-face culling.
     for y in min.y as u32..max.y as u32 {
         for x in min.x as u32..max.x as u32 {
             let point = DVec2::new(f64::from(x) + 0.5, f64::from(y) + 0.5);
@@ -150,7 +156,7 @@ fn draw_clipped_triangle(
             let normal =
                 (a.normal_over_w * wa + b.normal_over_w * wb + c.normal_over_w * wc) / inverse_w;
             depth[index] = z;
-            scene.pixels[index] = lighting.shade(position, normal);
+            scene.pixels[index] = lighting.shade(position, if front { normal } else { -normal });
         }
     }
 }
@@ -178,7 +184,10 @@ mod tests {
         let mut depth = vec![f32::INFINITY; scene.pixels.len()];
         let frame = FrameDesc::extract(&World::new());
         let lights = LightList::default();
-        let material = Material3D::emissive(Color::WHITE, 1.0);
+        let material = Material3D {
+            double_sided: true,
+            ..Material3D::emissive(Color::WHITE, 1.0)
+        };
         let lighting = Lighting::new(&frame, &lights, &material);
         let a = vertex(-0.7864881, 0.9864881, 0.5);
         let b = vertex(0.8075377, -0.6075377, 0.5);
@@ -188,12 +197,14 @@ mod tests {
             &mut depth,
             [a, b, vertex(0.9, 0.9, 0.5)],
             &lighting,
+            false,
         );
         draw_triangle(
             &mut scene,
             &mut depth,
             [b, a, vertex(-0.9, -0.9, 0.5)],
             &lighting,
+            false,
         );
 
         assert!(
@@ -206,7 +217,10 @@ mod tests {
     fn adjacent_triangles_cover_their_shared_edge_after_clipping() {
         let frame = FrameDesc::extract(&World::new());
         let lights = LightList::default();
-        let material = Material3D::emissive(Color::WHITE, 1.0);
+        let material = Material3D {
+            double_sided: true,
+            ..Material3D::emissive(Color::WHITE, 1.0)
+        };
         let lighting = Lighting::new(&frame, &lights, &material);
         let near = [
             vertex(-0.82718235, -0.82718235, -0.7641447),
@@ -224,8 +238,8 @@ mod tests {
         let covered = [(near, (62, 37)), (left, (2, 92))].map(|([a, b, c, d], (x, y))| {
             let mut scene = HdrImage::new(100, 100).expect("100 by 100 scene must fit");
             let mut depth = vec![f32::INFINITY; scene.pixels.len()];
-            draw_triangle(&mut scene, &mut depth, [a, b, c], &lighting);
-            draw_triangle(&mut scene, &mut depth, [b, a, d], &lighting);
+            draw_triangle(&mut scene, &mut depth, [a, b, c], &lighting, false);
+            draw_triangle(&mut scene, &mut depth, [b, a, d], &lighting, false);
             scene.at(x, y).x > 0.0
         });
 
@@ -242,7 +256,10 @@ mod tests {
         let mut depth = vec![f32::INFINITY; scene.pixels.len()];
         let frame = FrameDesc::extract(&World::new());
         let lights = LightList::default();
-        let material = Material3D::emissive(Color::WHITE, 1.0);
+        let material = Material3D {
+            double_sided: true,
+            ..Material3D::emissive(Color::WHITE, 1.0)
+        };
         let lighting = Lighting::new(&frame, &lights, &material);
         let triangle = [
             vertex(-0.6, -0.01, 0.3),
@@ -250,7 +267,7 @@ mod tests {
             vertex(0.0, 0.09, -0.2),
         ];
 
-        draw_triangle(&mut scene, &mut depth, triangle, &lighting);
+        draw_triangle(&mut scene, &mut depth, triangle, &lighting, false);
 
         assert!(scene.at(50, 48).x > 0.0, "sample inside the triangle");
         assert!(scene.at(50, 47).x > 0.0, "sample on the near clip edge");
@@ -260,7 +277,10 @@ mod tests {
     fn a_far_clip_edge_on_a_sample_row_keeps_its_coverage() {
         let frame = FrameDesc::extract(&World::new());
         let lights = LightList::default();
-        let material = Material3D::emissive(Color::WHITE, 1.0);
+        let material = Material3D {
+            double_sided: true,
+            ..Material3D::emissive(Color::WHITE, 1.0)
+        };
         let lighting = Lighting::new(&frame, &lights, &material);
         let unit_w = [
             vertex(-0.6, -0.01, 0.0035),
@@ -282,7 +302,7 @@ mod tests {
         let covered = [unit_w, perspective].map(|triangle| {
             let mut scene = HdrImage::new(100, 100).expect("100 by 100 scene must fit");
             let mut depth = vec![f32::INFINITY; scene.pixels.len()];
-            draw_triangle(&mut scene, &mut depth, triangle, &lighting);
+            draw_triangle(&mut scene, &mut depth, triangle, &lighting, false);
             assert!(scene.at(50, 48).x > 0.0, "sample inside the triangle");
             scene.at(50, 47).x > 0.0
         });
@@ -300,7 +320,10 @@ mod tests {
         let mut depth = vec![f32::INFINITY; scene.pixels.len()];
         let frame = FrameDesc::extract(&World::new());
         let lights = LightList::default();
-        let material = Material3D::emissive(Color::WHITE, 1.0);
+        let material = Material3D {
+            double_sided: true,
+            ..Material3D::emissive(Color::WHITE, 1.0)
+        };
         let lighting = Lighting::new(&frame, &lights, &material);
         let triangle = [
             vertex(-0.75, 0.5, 1.0),
@@ -308,7 +331,7 @@ mod tests {
             vertex(-0.6875, 0.875, 1.0_f32.next_down()),
         ];
 
-        draw_triangle(&mut scene, &mut depth, triangle, &lighting);
+        draw_triangle(&mut scene, &mut depth, triangle, &lighting, false);
 
         assert!(scene.at(26, 16).x > 0.0, "sample inside the far plane");
     }
@@ -317,8 +340,14 @@ mod tests {
     fn the_top_left_rule_assigns_the_shared_edge_in_both_windings() {
         let frame = FrameDesc::extract(&World::new());
         let lights = LightList::default();
-        let red = Material3D::emissive(Color::rgb(1.0, 0.0, 0.0), 1.0);
-        let green = Material3D::emissive(Color::rgb(0.0, 1.0, 0.0), 1.0);
+        let red = Material3D {
+            double_sided: true,
+            ..Material3D::emissive(Color::rgb(1.0, 0.0, 0.0), 1.0)
+        };
+        let green = Material3D {
+            double_sided: true,
+            ..Material3D::emissive(Color::rgb(0.0, 1.0, 0.0), 1.0)
+        };
         let lighting = [
             Lighting::new(&frame, &lights, &red),
             Lighting::new(&frame, &lights, &green),
@@ -338,7 +367,7 @@ mod tests {
                     if reverse_winding {
                         triangle.swap(0, 1);
                     }
-                    draw_triangle(&mut scene, &mut depth, triangle, &lighting[index]);
+                    draw_triangle(&mut scene, &mut depth, triangle, &lighting[index], false);
                 }
                 let pixel = scene.at(1, 1);
                 assert!(

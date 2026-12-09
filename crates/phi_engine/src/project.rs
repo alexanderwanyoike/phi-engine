@@ -1,15 +1,20 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 #[cfg(not(target_arch = "wasm32"))]
 use std::path::Path;
 use std::path::PathBuf;
 
+use phi_asset::{AssetPath, AssetPlugin, AssetServer};
 use phi_audio::AudioPlugin;
 use phi_core::App;
+#[cfg(not(target_arch = "wasm32"))]
+use phi_core::Stage;
 use phi_input::{InputMap, InputPlugin};
-use phi_render::{DisplaySettings, RenderPlugin, RenderSettings};
+use phi_physics::{Physics3DPlugin, PhysicsSettings};
+use phi_render::{DisplaySettings, GraphicsSettings, RenderPlugin, RenderSettings};
 use phi_scene::{
-    load_scene_into_world, PostProcessSettings, SceneDocument, SceneLibrary, SceneLoadError,
-    ScenePlugin,
+    check_scene_file, load_scene_into_world, parse_scene_json, PrefabDocument, PrefabLibrary,
+    PrefabLibraryError, PrefabPlacementError, SceneDocument, SceneError, SceneFileError,
+    SceneLibrary, SceneLoadError, ScenePhysicsError, ScenePlugin, ScenePrepareError,
 };
 use phi_script::{ScriptPlugin, ScriptSource};
 use phi_ui::{UiFontError, UiFonts, UiPlugin};
@@ -17,7 +22,11 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 #[cfg(not(target_arch = "wasm32"))]
+use crate::names_file::report_names_file_update;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::project_sources::ProjectSources;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::project_watch::ProjectWatch;
 use crate::window::WindowConfig;
 
 /// The name of the manifest file of a project.
@@ -43,6 +52,48 @@ pub enum ProjectError {
     Scene(#[from] SceneLoadError),
     #[error("the project has no scene file {0}")]
     MissingScene(String),
+    #[error("invalid [post_process] settings in phi.toml: {0}")]
+    PostProcess(#[source] SceneError),
+    #[error(transparent)]
+    SceneFile(#[from] SceneFileError),
+    #[error("the entry scene in phi.toml is not valid: {0}")]
+    EntryScene(#[source] SceneFileError),
+    #[error("failed to parse prefab JSON {path}: {source}")]
+    PrefabJson {
+        path: String,
+        #[source]
+        source: serde_json::Error,
+    },
+    #[error("invalid prefab physics in {path}: {source}")]
+    PrefabPhysics {
+        path: String,
+        #[source]
+        source: ScenePhysicsError,
+    },
+    #[error(transparent)]
+    PrefabLibrary(#[from] PrefabLibraryError),
+    #[error("scene {scene} needs the missing prefab {prefab}")]
+    MissingPrefab { scene: String, prefab: String },
+    #[error("document {scene} needs the missing asset {path}")]
+    MissingAsset { scene: String, path: String },
+    #[cfg(not(target_arch = "wasm32"))]
+    #[error(transparent)]
+    AssetWait(#[from] phi_asset::WaitError),
+    #[cfg(target_arch = "wasm32")]
+    #[error("cannot wait for the entry scene assets: {0}")]
+    AssetWait(String),
+    #[error("cannot place scene {scene}: {source}")]
+    ScenePlacement {
+        scene: String,
+        #[source]
+        source: SceneError,
+    },
+    #[error("scene {scene} has an invalid prefab placement: {source}")]
+    PrefabPlacement {
+        scene: String,
+        #[source]
+        source: PrefabPlacementError,
+    },
     #[error("the project has no font file {0}, which phi.toml lists")]
     MissingFont(String),
     #[cfg(feature = "live_tools")]
@@ -75,7 +126,7 @@ pub struct ProjectMeta {
 }
 
 fn default_entry_scene() -> String {
-    "scenes/main.scene.json".to_string()
+    "scenes/main.scn".to_string()
 }
 
 fn default_scripts_entry() -> String {
@@ -123,7 +174,7 @@ pub struct ProjectManifest {
     #[serde(default)]
     pub window: WindowMeta,
     #[serde(default)]
-    pub post_process: Option<PostProcessSettings>,
+    pub post_process: Option<phi_scene::PostProcessPatch>,
     #[serde(default)]
     pub input: InputMap,
     #[serde(default)]
@@ -132,49 +183,111 @@ pub struct ProjectManifest {
     pub display: DisplaySettings,
     #[serde(default)]
     pub render: RenderSettings,
+    #[serde(default)]
+    pub graphics: GraphicsSettings,
+    #[serde(default)]
+    pub physics: PhysicsSettings,
 }
 
-/// A project in memory: its manifest, its scenes and font files by path, and the place of its scripts.
+/// The manifest, scenes, prefabs, fonts and script source of a project in memory.
 #[derive(Debug, Clone)]
 pub struct LoadedProject {
     pub manifest: ProjectManifest,
     scenes: BTreeMap<String, SceneDocument>,
+    prefabs: PrefabLibrary,
     /// The font files by path, in the order of `phi.toml`.
     fonts: Vec<(String, Vec<u8>)>,
     scripts: ScriptSource,
+    #[cfg(not(target_arch = "wasm32"))]
+    last_names_error: Option<String>,
+    #[cfg(not(target_arch = "wasm32"))]
+    project_dir: Option<PathBuf>,
+    #[cfg(not(target_arch = "wasm32"))]
+    sound_paths: Option<phi_script::SoundPaths>,
 }
 
 impl LoadedProject {
-    /// Reads the project files of a folder, and watches its scripts for changes. It fails when
-    /// a program that the scripts need, such as Bun, is missing or too old.
+    /// Reads the project files of a folder, writes its `phi-names.d.ts`, and watches its
+    /// scripts for changes. It fails when a program that the scripts need, such as Bun, is
+    /// missing or too old.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn load(project_dir: impl AsRef<Path>) -> Result<Self, ProjectError> {
         let project_dir = project_dir.as_ref();
         let sources = ProjectSources::read(project_dir)?;
+        let mut last_names_error = None;
+        report_names_file_update(
+            project_dir,
+            sources.write_names_file(project_dir),
+            &mut last_names_error,
+        );
         let scripts =
             ScriptSource::Watched(project_dir.join(&sources.manifest.project.scripts_entry));
         scripts.require_tools().map_err(ProjectError::ScriptTools)?;
-        Self::from_sources(
+        let mut project = Self::from_sources(
             &sources.manifest_text,
             sources.scenes,
+            sources.prefabs,
             sources.fonts,
             scripts,
-        )
+        )?;
+        project.check_asset_files(project_dir, &sources.assets)?;
+        project.project_dir = Some(project_dir.to_path_buf());
+        project.last_names_error = last_names_error;
+        project.sound_paths = Some(phi_script::SoundPaths::new(sources.assets));
+        Ok(project)
     }
 
-    /// Makes a project from the text of `phi.toml`, the text of its scenes and the bytes of its
-    /// font files, by project path. The scenes must include the entry scene, and the fonts must
-    /// include each font that `phi.toml` lists.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn check_asset_files(
+        &self,
+        project_dir: &Path,
+        available: &BTreeSet<String>,
+    ) -> Result<(), ProjectError> {
+        self.check_asset_paths(|document, paths| {
+            crate::asset_files_check::check_paths(project_dir, document, paths.iter().cloned())?;
+            crate::asset_files_check::check_list(available, document, paths)
+        })
+    }
+
+    /// Checks that every asset in every scene and prefab has a file in the project list.
+    pub fn check_assets(&self, available: &BTreeSet<String>) -> Result<(), ProjectError> {
+        self.check_asset_paths(|document, paths| {
+            crate::asset_files_check::check_list(available, document, paths)
+        })
+    }
+
+    fn check_asset_paths(
+        &self,
+        mut check: impl FnMut(&str, BTreeSet<AssetPath>) -> Result<(), ProjectError>,
+    ) -> Result<(), ProjectError> {
+        for (scene_path, scene) in &self.scenes {
+            let paths = scene
+                .asset_paths(&self.prefabs)
+                .map_err(|error| prefab_error(scene_path, error))?;
+            check(scene_path, paths)?;
+        }
+        for (path, prefab) in self.prefabs.iter() {
+            check(path, prefab.asset_paths())?;
+        }
+        Ok(())
+    }
+
+    /// Makes a project from the manifest, scene and prefab text, and font bytes.
+    ///
+    /// # Errors
+    ///
+    /// Gives an error for invalid text or prefab paths, a missing entry scene, or a missing font.
     pub fn from_sources(
         manifest: &str,
         scenes: BTreeMap<String, String>,
+        prefabs: BTreeMap<String, String>,
         mut fonts: BTreeMap<String, Vec<u8>>,
         scripts: ScriptSource,
     ) -> Result<Self, ProjectError> {
         let manifest = parse_manifest(manifest)?;
         let mut scenes: BTreeMap<String, SceneDocument> = scenes
             .into_iter()
-            .map(|(path, text)| match serde_json::from_str(&text) {
+            .map(|(path, text)| match parse_scene_json(text.as_bytes()) {
                 Ok(scene) => Ok((path, scene)),
                 Err(source) => Err(SceneLoadError::Json {
                     path: PathBuf::from(path),
@@ -182,10 +295,41 @@ impl LoadedProject {
                 }),
             })
             .collect::<Result<_, _>>()?;
-        if let Some(post_process) = manifest.post_process {
+        for (path, scene) in &scenes {
+            scene
+                .validate_physics(&manifest.physics.layers)
+                .map_err(|source| SceneLoadError::Physics {
+                    path: PathBuf::from(path),
+                    source,
+                })?;
+        }
+        if let Some(post_process) = &manifest.post_process {
             for scene in scenes.values_mut() {
-                scene.post_process = post_process;
+                post_process
+                    .apply(&mut scene.post_process)
+                    .map_err(ProjectError::PostProcess)?;
             }
+        }
+        let prefabs: BTreeMap<String, PrefabDocument> = prefabs
+            .into_iter()
+            .map(|(path, text)| match serde_json::from_str(&text) {
+                Ok(prefab) => Ok((path, prefab)),
+                Err(source) => Err(ProjectError::PrefabJson { path, source }),
+            })
+            .collect::<Result<_, _>>()?;
+        for (path, prefab) in &prefabs {
+            prefab
+                .validate_physics(&manifest.physics.layers)
+                .map_err(|source| ProjectError::PrefabPhysics {
+                    path: path.clone(),
+                    source,
+                })?;
+        }
+        let prefabs = PrefabLibrary::new(prefabs)?;
+        for (path, scene) in &scenes {
+            scene
+                .check_prefabs(&prefabs, &manifest.physics.layers)
+                .map_err(|error| prefab_error(path, error))?;
         }
         let fonts = manifest
             .ui
@@ -199,8 +343,15 @@ impl LoadedProject {
         let project = Self {
             manifest,
             scenes,
+            prefabs,
             fonts,
             scripts,
+            #[cfg(not(target_arch = "wasm32"))]
+            last_names_error: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            project_dir: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            sound_paths: None,
         };
         project.entry_scene()?;
         Ok(project)
@@ -222,27 +373,142 @@ impl LoadedProject {
         }
     }
 
-    /// Instantiates a configured `phi_core::App` from this project manifest and loads its entry scene.
+    /// Builds the desktop game after the entry scene's assets have finished loading.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn build_app(&self, headless_audio: bool) -> Result<App, ProjectError> {
+        let server = if let Some(path) = &self.project_dir {
+            let reader = phi_asset::DirReader::new(path).map_err(|source| ProjectError::Io {
+                path: path.clone(),
+                source,
+            })?;
+            AssetServer::new(reader)
+        } else {
+            AssetServer::default()
+        };
+        self.build_app_with_assets(headless_audio, server)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn build_app_with_assets(
+        &self,
+        headless_audio: bool,
+        server: AssetServer,
+    ) -> Result<App, ProjectError> {
+        let mut app = self.prepare_app(headless_audio, server)?;
+        let server = app.world.resource_or_default::<AssetServer>();
+        server.complete_held()?;
+        self.load_entry_scene(&mut app)?;
+        Ok(app)
+    }
+
+    /// Builds the browser game without blocking the page while its assets load.
+    #[cfg(target_arch = "wasm32")]
+    pub async fn build_app(&self, headless_audio: bool) -> Result<App, ProjectError> {
+        self.build_app_with_assets(headless_audio, AssetServer::default())
+            .await
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub async fn build_app_with_assets(
+        &self,
+        headless_audio: bool,
+        server: AssetServer,
+    ) -> Result<App, ProjectError> {
+        let mut app = self.prepare_app(headless_audio, server)?;
+        crate::web_asset_wait::wait_for_assets(&mut app).await?;
+        self.load_entry_scene(&mut app)?;
+        Ok(app)
+    }
+
+    fn prepare_app(&self, headless_audio: bool, server: AssetServer) -> Result<App, ProjectError> {
         let fonts = self
             .fonts
             .iter()
             .map(|(path, data)| (path.as_str(), data.as_slice()));
         let mut app = App::new();
-        app.insert_resource(UiFonts::with_fonts(fonts)?)
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(paths) = &self.sound_paths {
+            app.insert_resource(paths.clone());
+        }
+        app.insert_resource(server)
+            .insert_resource(UiFonts::with_fonts(fonts)?)
+            .add_plugin(AssetPlugin)
             .add_plugin(InputPlugin::with_map(self.manifest.input.clone()))
             .add_plugin(UiPlugin)
             .add_plugin(ScenePlugin)
             .add_plugin(AudioPlugin {
                 headless: headless_audio,
             })
+            .insert_resource(self.manifest.physics.clone())
+            .add_plugin(Physics3DPlugin)
             .add_plugin(ScriptPlugin::new(self.scripts.clone()))
             .add_plugin(RenderPlugin)
             .insert_resource(SceneLibrary::new(self.scenes.clone()))
+            .insert_resource(self.prefabs.clone())
             .insert_resource(self.manifest.display)
-            .insert_resource(self.manifest.render);
-        load_scene_into_world(&mut app.world, self.entry_scene()?);
+            .insert_resource(self.manifest.render)
+            .insert_resource(self.manifest.graphics);
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(folder) = &self.project_dir {
+            match ProjectWatch::new(
+                folder,
+                &self.manifest.project.entry_scene,
+                self.last_names_error.clone(),
+                &mut app.world,
+            ) {
+                Ok(mut watch) => {
+                    app.add_system(Stage::PreUpdate, move |world| watch.check(world));
+                }
+                Err(error) => {
+                    tracing::warn!(%error, folder = %folder.display(), "Could not watch project files");
+                }
+            }
+        }
+        let paths = self
+            .entry_scene()?
+            .asset_paths(&self.prefabs)
+            .map_err(|error| prefab_error(&self.manifest.project.entry_scene, error))?;
+        app.world.resource_or_default::<AssetServer>().hold(paths);
         Ok(app)
+    }
+
+    fn load_entry_scene(&self, app: &mut App) -> Result<(), ProjectError> {
+        load_scene_into_world(&mut app.world, self.entry_scene()?).map_err(
+            |error| match error {
+                ScenePrepareError::Physics(source) => ProjectError::from(SceneLoadError::Physics {
+                    path: PathBuf::from(&self.manifest.project.entry_scene),
+                    source,
+                }),
+                ScenePrepareError::Sprite(source) => ProjectError::ScenePlacement {
+                    scene: self.manifest.project.entry_scene.clone(),
+                    source: source.into(),
+                },
+                ScenePrepareError::Assets(source) => ProjectError::ScenePlacement {
+                    scene: self.manifest.project.entry_scene.clone(),
+                    source,
+                },
+                ScenePrepareError::Prefab(source) => {
+                    prefab_error(&self.manifest.project.entry_scene, source)
+                }
+            },
+        )?;
+        Ok(())
+    }
+}
+
+fn prefab_error(scene: &str, error: PrefabPlacementError) -> ProjectError {
+    match error {
+        PrefabPlacementError::Lookup {
+            source: PrefabLibraryError::Missing(prefab),
+            ..
+        } => ProjectError::MissingPrefab {
+            scene: scene.to_owned(),
+            prefab,
+        },
+        source => ProjectError::PrefabPlacement {
+            scene: scene.to_owned(),
+            source,
+        },
     }
 }
 
@@ -265,10 +531,12 @@ impl LoadedProject {
 }
 
 pub(crate) fn parse_manifest(text: &str) -> Result<ProjectManifest, ProjectError> {
-    toml::from_str(text).map_err(|source| ProjectError::Toml {
+    let manifest: ProjectManifest = toml::from_str(text).map_err(|source| ProjectError::Toml {
         path: PathBuf::from(MANIFEST_FILE),
         source,
-    })
+    })?;
+    check_scene_file(&manifest.project.entry_scene).map_err(ProjectError::EntryScene)?;
+    Ok(manifest)
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
@@ -281,6 +549,17 @@ mod tests {
         let manifest = parse_manifest("[project]\nname = 'Test'\n[web]\nmax_gzip_kb = 2000\n")
             .expect("the removed web setting does not affect game loading");
         assert_eq!(manifest.project.name, "Test");
+    }
+
+    #[test]
+    fn the_asset_plugin_sets_the_loading_pause_before_input() {
+        let project = LoadedProject::load(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden"),
+        )
+        .unwrap();
+        let app = project.build_app(true).unwrap();
+        // The systems of a stage run in the order that the plugins add them.
+        assert_eq!(&app.registered_plugins()[..2], &["phi_asset", "phi_input"]);
     }
 
     #[test]

@@ -259,6 +259,141 @@ fn a_text_scale_that_a_script_sets_stays_after_its_scene_change() {
 }
 
 #[test]
+fn a_scene_keeps_its_tonemap_unless_the_manifest_sets_it() {
+    use phi_scene::SceneDocument;
+    use phi_script::ScriptSource;
+    use std::collections::BTreeMap;
+
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/scene_change");
+    let manifest = std::fs::read_to_string(fixture.join("phi.toml")).unwrap();
+    let scenes = BTreeMap::from([
+        (
+            "scenes/first.scn".to_string(),
+            phi_scene::Tonemap::PbrNeutral,
+        ),
+        (
+            "scenes/second.scn".to_string(),
+            phi_scene::Tonemap::TonyMcMapface,
+        ),
+    ])
+    .into_iter()
+    .map(|(path, choice)| {
+        let mut scene: SceneDocument =
+            serde_json::from_str(&std::fs::read_to_string(fixture.join(&path)).unwrap()).unwrap();
+        scene.post_process.tonemap = choice;
+        (path, serde_json::to_string(&scene).unwrap())
+    })
+    .collect::<BTreeMap<_, _>>();
+
+    for (manifest, choices) in [
+        (
+            manifest.replace(
+                "bloom_enabled = false\nbloom_threshold = 1.0\nbloom_intensity = 0.7\nbloom_knee = 0.3\nexposure = 1.4\n",
+                "",
+            ).replace("vibrance = 0.0\ncontrast = 1.0\n", ""),
+            [phi_scene::Tonemap::PbrNeutral, phi_scene::Tonemap::TonyMcMapface],
+        ),
+        (
+            manifest.clone(),
+            [
+                phi_scene::Tonemap::PbrNeutral,
+                phi_scene::Tonemap::TonyMcMapface,
+            ],
+        ),
+        (
+            manifest.replace(
+                "contrast = 1.0",
+                r#"contrast = 1.0
+tonemap = "aces""#,
+            ),
+            [phi_scene::Tonemap::Aces; 2],
+        ),
+    ] {
+        let project = LoadedProject::from_sources(
+            &manifest,
+            scenes.clone(),
+            BTreeMap::new(),
+            BTreeMap::new(),
+            ScriptSource::Watched(fixture.join("scripts/index.ts")),
+        )
+        .unwrap();
+        let mut app = project.build_app(true).unwrap();
+        app.startup();
+        run(&mut app, 2);
+        for (index, choice) in choices.into_iter().enumerate() {
+            let settings = app.world.get_resource::<PostProcessSettings>().unwrap();
+            assert_eq!(settings.tonemap, choice);
+            assert_eq!(
+                settings.saturation, 0.5,
+                "the manifest still sets the older fields"
+            );
+            if index == 0 {
+                press_next(&mut app);
+                assert_eq!(names(&app), SECOND_SCENE);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_scene_keeps_its_vignette_unless_the_manifest_sets_it() {
+    use phi_scene::SceneDocument;
+    use phi_script::ScriptSource;
+    use std::collections::BTreeMap;
+
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/scene_change");
+    let manifest = std::fs::read_to_string(fixture.join("phi.toml")).unwrap();
+    let scenes = BTreeMap::from([
+        ("scenes/first.scn".to_string(), 0.0),
+        ("scenes/second.scn".to_string(), 0.6),
+    ])
+    .into_iter()
+    .map(|(path, choice)| {
+        let mut scene: SceneDocument =
+            serde_json::from_str(&std::fs::read_to_string(fixture.join(&path)).unwrap()).unwrap();
+        scene.post_process.vignette = choice;
+        (path, serde_json::to_string(&scene).unwrap())
+    })
+    .collect::<BTreeMap<_, _>>();
+
+    for (manifest, choices) in [
+        (manifest.clone(), [0.0, 0.6]),
+        (
+            manifest.replace(
+                "contrast = 1.0",
+                r#"contrast = 1.0
+vignette = 0.3"#,
+            ),
+            [0.3; 2],
+        ),
+    ] {
+        let project = LoadedProject::from_sources(
+            &manifest,
+            scenes.clone(),
+            BTreeMap::new(),
+            BTreeMap::new(),
+            ScriptSource::Watched(fixture.join("scripts/index.ts")),
+        )
+        .unwrap();
+        let mut app = project.build_app(true).unwrap();
+        app.startup();
+        run(&mut app, 2);
+        for (index, choice) in choices.into_iter().enumerate() {
+            let settings = app.world.get_resource::<PostProcessSettings>().unwrap();
+            assert_eq!(settings.vignette, choice);
+            assert_eq!(
+                settings.saturation, 0.5,
+                "the manifest still sets the older fields"
+            );
+            if index == 0 {
+                press_next(&mut app);
+                assert_eq!(names(&app), SECOND_SCENE);
+            }
+        }
+    }
+}
+
+#[test]
 fn a_scene_change_keeps_the_post_process_of_phi_toml() {
     let mut app = start();
     let project_post_process = *app.world.get_resource::<PostProcessSettings>().unwrap();
@@ -300,7 +435,7 @@ fn a_scene_change_keeps_the_focus_pause_of_the_window() {
 
 #[test]
 fn a_path_outside_the_project_gives_an_error_and_keeps_the_scene() {
-    for path in ["../scene_change/scenes/second.scene.json", "/etc/hostname"] {
+    for path in ["../scene_change/scenes/second.scn", "/etc/hostname"] {
         let mut app = start_with_next(path);
 
         press_next(&mut app);
@@ -314,14 +449,124 @@ fn a_path_outside_the_project_gives_an_error_and_keeps_the_scene() {
 
 #[test]
 fn a_path_without_a_scene_gives_an_error_and_keeps_the_scene() {
-    let mut app = start_with_next("scenes/missing.scene.json");
+    let mut app = start_with_next("scenes/missing.scn");
 
     press_next(&mut app);
 
     let error = script_error(&app).expect("the scene change gives an error");
     assert!(
-        error.contains("the project has no scene file scenes/missing.scene.json"),
+        error.contains("the project has no scene file scenes/missing.scn"),
         "{error}"
     );
     assert_eq!(names(&app), FIRST_SCENE);
+}
+
+#[test]
+fn a_scene_change_waits_for_a_held_asset_before_the_first_fixed_step() {
+    use phi_asset::{
+        AssetError, AssetLoader, AssetPath, AssetServer, DependencyBytes, FileReader, LoadContext,
+        ReadResult,
+    };
+    use phi_core::Stage;
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    struct DelayedReader {
+        ready: Rc<Cell<bool>>,
+        pending: Option<AssetPath>,
+    }
+
+    impl FileReader for DelayedReader {
+        fn start(&mut self, path: &AssetPath) {
+            self.pending = Some(path.clone());
+        }
+
+        fn poll(&mut self) -> Vec<ReadResult> {
+            if self.ready.get() {
+                self.pending
+                    .take()
+                    .map(|path| (path, Ok(vec![42])))
+                    .into_iter()
+                    .collect()
+            } else {
+                Vec::new()
+            }
+        }
+    }
+
+    struct TestLoader;
+    impl AssetLoader for TestLoader {
+        fn extensions(&self) -> &'static [&'static str] {
+            &["png"]
+        }
+
+        fn load(
+            &self,
+            bytes: &[u8],
+            _: &DependencyBytes,
+            context: &mut LoadContext,
+        ) -> Result<(), AssetError> {
+            context.set_asset(bytes.to_vec());
+            Ok(())
+        }
+    }
+
+    let ready = Rc::new(Cell::new(false));
+    let mut server = AssetServer::new(DelayedReader {
+        ready: ready.clone(),
+        pending: None,
+    });
+    server.add_loader(TestLoader);
+    let path = AssetPath::new("assets/images/fixture.png").unwrap();
+    let handle = server.load::<Vec<u8>>(&path.to_string()).unwrap();
+    let mut app = start();
+    app.insert_resource(server);
+    app.world
+        .get_resource_mut::<InputState>()
+        .unwrap()
+        .set_synthetic_action("next", true);
+    app.tick(FRAME);
+    app.world
+        .get_resource_mut::<InputState>()
+        .unwrap()
+        .set_synthetic_action("next", false);
+    app.world
+        .get_resource_mut::<AssetServer>()
+        .unwrap()
+        .hold([path]);
+    let before = app.world.get_resource::<Time>().unwrap().elapsed;
+
+    let fixed_steps = Rc::new(Cell::new(0));
+    let observed_steps = fixed_steps.clone();
+    app.add_system(Stage::FixedUpdate, move |world| {
+        let assets = world
+            .get_resource::<AssetServer>()
+            .unwrap()
+            .assets::<Vec<u8>>();
+        assert_eq!(assets.get(handle).unwrap().as_slice(), &[42]);
+        observed_steps.set(observed_steps.get() + 1);
+    });
+
+    for frame in 0..3 {
+        if frame == 1 {
+            app.world.resource_or_default::<Time>().paused = Some(PauseReason::Focus);
+        } else if frame == 2 {
+            app.world.resource_or_default::<Time>().paused = None;
+        }
+        app.tick(FRAME);
+        assert_eq!(names(&app), FIRST_SCENE);
+        let time = app.world.get_resource::<Time>().unwrap();
+        assert_eq!(time.elapsed, before);
+        let reason = if frame == 1 {
+            PauseReason::Focus
+        } else {
+            PauseReason::Loading
+        };
+        assert_eq!(time.paused, Some(reason));
+        assert_eq!(fixed_steps.get(), 0);
+    }
+    ready.set(true);
+    app.tick(FRAME);
+    assert_eq!(names(&app), SECOND_SCENE);
+    assert_eq!(fixed_steps.get(), 1);
 }

@@ -7,8 +7,18 @@ license.workspace = true
 
 [dependencies]
 phi_core.workspace = true
+phi_asset.workspace = true
+hound = "3.5"
+lewton = "0.10"
 serde.workspace = true
 tracing.workspace = true
+thiserror.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 rodio.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+rodio = { workspace = true, features = ["wasm-bindgen"] }
+
+[dev-dependencies]
+tracing-subscriber.workspace = true

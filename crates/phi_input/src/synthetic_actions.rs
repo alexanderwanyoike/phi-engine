@@ -29,11 +29,18 @@ impl SyntheticActions {
             .map(|name| (name, self.states.is_down(name)))
     }
 
+    pub(crate) fn waiting_presses(&self) -> impl Iterator<Item = (&String, u8)> {
+        self.names.iter().filter_map(|name| {
+            let frames = self.states.waiting_press_frames(name);
+            (frames != 0).then_some((name, frames))
+        })
+    }
+
     pub(crate) fn clear(&mut self) {
         *self = Self::default();
     }
 
     pub(crate) fn end_frame(&mut self) {
-        self.states.end_frame();
+        self.states.end_update();
     }
 }

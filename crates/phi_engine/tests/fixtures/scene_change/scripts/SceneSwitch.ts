@@ -1,4 +1,4 @@
-import { Input } from 'phi-engine/input';
+import { Input, Press } from 'phi-engine/input';
 import { Scene } from 'phi-engine/scene';
 import { Layer, Settings, Text } from 'phi-engine/ui';
 import { Counted } from './Counted';
@@ -22,7 +22,7 @@ export class SceneSwitch extends Counted {
   }
 
   override onUpdate(_dt: number): void {
-    if (!Input.actionJustPressed('next')) return;
+    if (!Input.action('next', Press.WasPressed)) return;
     if (this.textScale !== 0) Settings.textScale = this.textScale;
     Scene.change(this.next);
   }

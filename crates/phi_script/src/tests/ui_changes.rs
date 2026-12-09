@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 
 use crate::bridge::{RuntimeCommand, StepPayload, WireEntity, WireScriptAttachment};
 use crate::quickjs_host::QuickJsHost;
+use crate::script_phase::ScriptPhase;
 use crate::transpile::bundle_script;
 use crate::wire_viewport::WireViewport;
 use crate::BundleStyle;
@@ -38,9 +39,11 @@ fn step_with(
     last_step_failed: bool,
 ) -> Vec<RuntimeCommand> {
     let payload = StepPayload {
-        phase: "update",
+        phase: ScriptPhase::Update,
         dt: 1.0 / 60.0,
         fixed_dt: 1.0 / 60.0,
+        fixed_fraction: 0.0,
+        interpolation_enabled: true,
         elapsed: frame as f64 / 60.0,
         frame,
         paused: false,
@@ -48,9 +51,23 @@ fn step_with(
         input: InputSnapshot::default(),
         viewport: WireViewport::from(&UiViewport::default()),
         ui_events: Vec::new(),
+        sound_paths: None,
         can_quit: false,
+        collision_layers: vec!["default".to_owned()].into(),
         live_ids: vec![1],
         new_entities,
+        image_sizes: Default::default(),
+        prefabs: None,
+        asset_states: &[],
+        world_transforms: &[],
+        local_transforms: &[],
+        stale_tree: false,
+        removed_ids: &[],
+        parent_updates: &[],
+        body_poses: Vec::new(),
+        physics_events: Vec::new(),
+        interpolated_poses: Vec::new(),
+        rejected_spawns: &[],
         last_step_failed,
     };
     host.step(&payload)
@@ -69,7 +86,10 @@ fn step_with(
 
 fn entity_with<'a>(component: &'a str, props: &'a Map<String, Value>) -> WireEntity<'a> {
     WireEntity {
+        world_transform2d: None,
+        world_transform3d: None,
         id: 1,
+        parent: None,
         name: None,
         tag: None,
         transform2d: None,
@@ -77,6 +97,13 @@ fn entity_with<'a>(component: &'a str, props: &'a Map<String, Value>) -> WireEnt
         transform3d: None,
         mesh3d: None,
         point_light: None,
+        spot_light: None,
+        physics: crate::wire_physics_data::WirePhysicsData {
+            body: None,
+            collider2d: None,
+            collider3d: None,
+            character_body: None,
+        },
         scripts: vec![WireScriptAttachment { component, props }],
     }
 }

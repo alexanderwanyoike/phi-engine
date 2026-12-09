@@ -69,8 +69,6 @@ export class Night extends Component {
   }
 
   override onFixedUpdate(): void {
-    // A night adds its Glooms here, not in onStart() or a button callback. An entity that those
-    // add can get an update before its own onStart(), and the Glooms need their onStart() first.
     if (this.nextNight !== null) {
       this.startNight(this.nextNight);
       this.nextNight = null;
@@ -97,11 +95,11 @@ export class Night extends Component {
   private checkResult(): void {
     if (this.lantern.level === 0) {
       this.enter('lost');
-      Audio.play('explosion');
+      Audio.play('assets/sounds/explosion.wav');
     } else if (this.lamps.every((lamp) => lamp.isBurning)) {
       this.enter(this.currentNight === this.nights ? 'won' : 'dawn');
       this.gates.removeAll();
-      Audio.play('level_up');
+      Audio.play('assets/sounds/level_up.wav');
     }
   }
 

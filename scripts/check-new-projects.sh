@@ -43,10 +43,33 @@ for template in "${templates[@]}"; do
   echo "== $template"
   project="$work/$template/game"
   "$phi" new "$project" --template "$template"
+  "$phi" types --check "$project"
   (
     cd "$project"
-    yarn add --silent "phi-engine@file:${package[0]}"
+    # The SDK under test can have a version that npm does not have yet.
+    node -e '
+      const fs = require("node:fs");
+      const package = require("./package.json");
+      delete package.dependencies["phi-engine"];
+      fs.writeFileSync("package.json", JSON.stringify(package, null, 2) + "\n");
+    '
+    yarn install --frozen-lockfile
+    yarn add --silent --offline "phi-engine@file:${package[0]}"
     yarn format:check
+    # `prettier --check .` passes when it skips a file, so make sure that it checks each scene.
+    scenes=(scenes/*.scn)
+    if [ "${#scenes[@]}" -eq 0 ]; then
+      echo "The $template project has no .scn scene file." >&2
+      exit 1
+    fi
+    for scene in "${scenes[@]}"; do
+      info="$(yarn --silent prettier --file-info "$scene")"
+      if ! node -e 'const info = JSON.parse(process.argv[1]);
+        process.exit(!info.ignored && info.inferredParser === "json" ? 0 : 1);' "$info"; then
+        echo "Prettier does not check $scene of the $template project as JSON: $info" >&2
+        exit 1
+      fi
+    done
     yarn typecheck
     yarn lint
   )

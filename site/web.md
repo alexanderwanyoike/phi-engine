@@ -16,10 +16,10 @@ First, install the tools in [Run and change a game](/guide#install-the-tools). T
 - The `wasm-bindgen` CLI, at the same version as the `wasm-bindgen` crate of the engine
 - `wasm-opt` from [binaryen](https://github.com/WebAssembly/binaryen/releases)
 
-In your copy of the repository, add the target and the `wasm-bindgen` CLI:
+In your copy of the repository, install the toolchain and target from `rust-toolchain.toml`, and install the `wasm-bindgen` CLI:
 
 ```bash
-rustup target add wasm32-unknown-unknown
+rustup toolchain install
 cargo install wasm-bindgen-cli --version 0.2.130 --locked
 ```
 
@@ -72,18 +72,20 @@ The first build compiles the Full (WebGPU), Standard (WebGL2) and Basic (CPU) en
 
 ## The output folder
 
-| File                                         | Content                                                  |
-| -------------------------------------------- | -------------------------------------------------------- |
-| `index.html`                                 | The loader page, with the name and controls of the game  |
-| `loader.js`, `render-level.js`, `loader.css` | The scripts and style of the loader page                 |
-| `screenshot.webp`                            | The picture of the game that the page shows before Play  |
-| `phi_web_bg.wasm`, `phi_web.js`              | The Standard engine and its JavaScript bindings          |
-| `full/phi_web_bg.wasm`, `full/phi_web.js`    | The Full engine and its JavaScript bindings              |
-| `basic/phi_web_bg.wasm`, `basic/phi_web.js`  | The Basic engine and its JavaScript bindings             |
-| `game/phi.toml`, `game/scenes/`              | The project file and all the scenes                      |
-| `game/scripts.js`, `game/shim.js`            | The script bundle and the CommonJS globals that it needs |
-| `game/fonts/OFL.txt`                         | The license of the fonts that are in the engine          |
-| `files.json`                                 | The name and size of each file                           |
+| File                                         | Content                                                      |
+| -------------------------------------------- | ------------------------------------------------------------ |
+| `index.html`                                 | The loader page, with the name and controls of the game      |
+| `loader.js`, `render-level.js`, `loader.css` | The scripts and style of the loader page                     |
+| `screenshot.webp`                            | The picture of the game that the page shows before Play      |
+| `phi_web_bg.wasm`, `phi_web.js`              | The Standard engine and its JavaScript bindings              |
+| `full/phi_web_bg.wasm`, `full/phi_web.js`    | The Full engine and its JavaScript bindings                  |
+| `basic/phi_web_bg.wasm`, `basic/phi_web.js`  | The Basic engine and its JavaScript bindings                 |
+| `game/phi.toml`, `game/scenes/`              | The project file and all the scenes                          |
+| `game/prefabs/`                              | The prefab files, with their project paths                   |
+| `game/scripts.js`, `game/shim.js`            | The script bundle and the CommonJS globals that it needs     |
+| `game/fonts/OFL.txt`                         | The license of the fonts that are in the engine              |
+| `licenses/`                                  | The licenses for the PBR Neutral and TonyMcMapface tone maps |
+| `files.json`                                 | The name and size of each file                               |
 
 If `phi.toml` lists font files in its `[ui]` table, the build copies them to the same paths in `game/`. The web game cannot use them yet.
 
@@ -101,7 +103,7 @@ A browser does not start the game from a file on the disk. Serve the folder with
 python3 -m http.server 8080 --bind 127.0.0.1 --directory dist/lampwarden
 ```
 
-Open `http://127.0.0.1:8080/` in your browser, and select Play. When the game starts, it has the keyboard focus. Use the controls of the game. Tab moves the focus out of the game, and the game pauses. To stop the server, press Ctrl+C.
+Open `http://127.0.0.1:8080/` in your browser, and select Play. When the game starts, it has the keyboard focus. The first key or mouse press in the game starts sound output. Use the controls of the game. Tab moves the focus out of the game, and the game pauses. To stop the server, press Ctrl+C.
 
 On desktop Linux the page starts with Standard when WebGL2 is available. Select **Enable WebGPU** to save a preference for Full in this browser. Add `?level=full` to try it for one session. Use `?level=standard` or `?level=basic` to set a lower limit. The level in `phi.toml` also limits the choice.
 
@@ -127,6 +129,8 @@ Put the frame on your page only after the player chooses to open the game, and t
 ```html
 <iframe src="lampwarden/?play" title="Lampwarden" allow="gamepad"></iframe>
 ```
+
+If the game uses cursor lock and the frame has a `sandbox` attribute, include `allow-pointer-lock` in its sandbox permissions. Without this permission, the browser does not lock the cursor.
 
 ## Build your own game
 

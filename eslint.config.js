@@ -6,6 +6,10 @@ const typescriptFiles = [
   'sdk/**/*.ts',
   'examples/*/scripts/**/*.ts',
   'tests/web/*.ts',
+  'tests/replay/*/scripts/**/*.ts',
+  'tests/web/mouse-look-project/scripts/**/*.ts',
+  'tests/web/fixtures/meshy/scripts/**/*.ts',
+  'tests/sdk-types/**/*.ts',
   // The loader page has JSDoc types, and its tsconfig.json checks them.
   'crates/phi_cli/web/*.{js,d.ts}',
 ];
@@ -26,6 +30,11 @@ export default [
       '!crates/phi_cli/web/',
       'target/',
       'tests/web/page/build/',
+      'tests/web/page/jump-buffer/',
+      'tests/web/page/mouse-look/',
+      'tests/web/page/template-2d/',
+      'tests/web/page/meshy-build/',
+      'tests/web/fixtures/meshy/phi-names.d.ts',
       'tests/web/page/hooks/',
     ],
   },
@@ -71,7 +80,7 @@ export default [
       // The Rust host reads these global names of the runtime.
       'no-underscore-dangle': [
         underscoreLevel,
-        { ...underscoreOptions, allow: ['__phiProtocolVersion', '__phiStep'] },
+        { ...underscoreOptions, allow: ['__phiProtocolVersion', '__phiStep', '__phiPhysics'] },
       ],
       // Named exports keep one name for each class in each import. The scenes and
       // registerComponents() find a component by that class name.
@@ -85,6 +94,14 @@ export default [
       ],
       // noImplicitReturns in tsconfig.json checks the return paths with the types.
       'consistent-return': 'off',
+    },
+  },
+  {
+    // phi-names.d.ts of each game adds its names to this interface by module augmentation,
+    // which needs an interface to add to. The SDK has no names of its own.
+    files: ['sdk/game/GameNames.ts'],
+    rules: {
+      '@typescript-eslint/no-empty-object-type': ['error', { allowInterfaces: 'always' }],
     },
   },
   {

@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
-use phi_core::{Name, Transform3D, World};
-use phi_scene::PointLight;
+use phi_core::{Name, World};
+use phi_scene::{world_transform_2d, world_transform_3d, ChildOf, PointLight};
 use phi_ui::{ElementId, ElementProps, UiTree};
 use serde::{Deserialize, Serialize};
 
@@ -9,8 +9,18 @@ use serde::{Deserialize, Serialize};
 /// is in the state by its name, so the names that a replay compares must be unique.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameState {
-    /// The position of each named entity that has a 3D transform.
+    /// The world position of each named entity. A 2D-only position has Z zero.
     pub positions: BTreeMap<String, [f32; 3]>,
+    /// The world position of each named 2D entity.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub positions2d: BTreeMap<String, [f32; 2]>,
+    /// The affine world transform of each named 3D child, by matrix column.
+    #[serde(
+        rename = "worldTransforms3d",
+        default,
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub world_transforms3d: BTreeMap<String, [f32; 12]>,
     /// The intensity of each named point light.
     pub lights: BTreeMap<String, f32>,
     /// The texts of the visible interface layers, in the order of the interface tree.
@@ -23,10 +33,22 @@ impl GameState {
     pub fn of(world: &World) -> Self {
         let mut state = Self::default();
         for (entity, Name(name)) in world.query::<Name>() {
-            if let Some(transform) = world.get_component::<Transform3D>(entity) {
+            if let Some(transform) = world_transform_3d(world, entity) {
                 state
                     .positions
-                    .insert(name.clone(), transform.position.to_array());
+                    .insert(name.clone(), transform.0.translation.to_array());
+                if world.get_component::<ChildOf>(entity).is_some() {
+                    state
+                        .world_transforms3d
+                        .insert(name.clone(), transform.0.to_cols_array());
+                }
+            }
+            if let Some(transform) = world_transform_2d(world, entity) {
+                let [x, y] = transform.affine.translation.to_array();
+                state.positions.entry(name.clone()).or_insert([x, y, 0.0]);
+                state
+                    .positions2d
+                    .insert(name.clone(), transform.affine.translation.to_array());
             }
             if let Some(light) = world.get_component::<PointLight>(entity) {
                 state.lights.insert(name.clone(), light.intensity);
@@ -54,7 +76,7 @@ impl GameState {
 
 #[cfg(test)]
 mod tests {
-    use phi_core::{Color, Name, Transform3D, World};
+    use phi_core::{Color, Name, Transform2D, Transform3D, World};
     use phi_scene::PointLight;
     use phi_ui::{
         BarProps, Element, ElementId, ElementProps, LayerProps, OwnerId, TextProps, TextSize,
@@ -138,6 +160,39 @@ mod tests {
                 "bars": [0.25],
             })
         );
+    }
+
+    #[test]
+    fn the_state_has_named_2d_positions_in_the_xy_plane() {
+        let mut world = World::new();
+        let player = world.spawn();
+        world.insert_component(player, Name("Player".to_owned()));
+        world.insert_component(player, Transform2D::from_xy(3.0, 5.0).with_z(2.0));
+        let unnamed = world.spawn();
+        world.insert_component(unnamed, Transform2D::from_xy(7.0, 9.0));
+
+        assert_eq!(
+            GameState::of(&world).positions,
+            [("Player".to_owned(), [3.0, 5.0, 0.0])].into(),
+        );
+    }
+
+    #[test]
+    fn a_named_child_has_its_world_position_in_the_state() {
+        let mut world = World::new();
+        let parent = world.spawn();
+        world.insert_component(parent, Transform3D::from_xyz(4.0, 5.0, 6.0));
+        let child = world.spawn();
+        world.insert_component(child, Name("child".into()));
+        world.insert_component(child, Transform3D::from_xyz(1.0, 2.0, 3.0));
+        phi_scene::set_parent(
+            &mut world,
+            child,
+            Some(parent),
+            phi_scene::KeepTransform::Local,
+        )
+        .unwrap();
+        assert_eq!(GameState::of(&world).positions["child"], [5.0, 7.0, 9.0]);
     }
 
     #[test]

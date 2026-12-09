@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs;
+use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -46,8 +47,19 @@ fn copy_fixture(name: &str, project: &Path) {
     }
 }
 
-/// A copy of a fixture outside the repository, so that it cannot find the repository
-/// node_modules.
+/// Gives a copied project its own SDK package, independent of the Cargo target folder.
+fn copy_project_with_sdk(name: &str, project: &Path) {
+    copy_fixture(name, project);
+    let sdk = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../sdk")
+        .canonicalize()
+        .expect("the repository SDK");
+    let modules = project.join("node_modules");
+    fs::create_dir_all(&modules).expect("the project node_modules folder");
+    symlink(sdk, modules.join("phi-engine")).expect("the local phi-engine package");
+}
+
+/// A copy outside the repository with no SDK package.
 fn project_outside_repository(fixture_name: &str, name: &str) -> PathBuf {
     let project = std::env::temp_dir().join(format!("phi-build-web-{name}-{}", std::process::id()));
     remove_old(&project);
@@ -74,6 +86,82 @@ fn build_web_command(project: &Path, out: &Path) -> Command {
         .arg("--out")
         .arg(out);
     command
+}
+
+/// Writes the phi-names.d.ts of a project after a test changes its names.
+fn write_names(project: &Path) {
+    let output = Command::new(env!("CARGO_BIN_EXE_phi"))
+        .arg("types")
+        .arg(project)
+        .output()
+        .expect("the phi binary runs");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
+fn a_missing_or_stale_names_file_stops_a_web_build_without_writing_it() {
+    let work = work_folder("names_file");
+    let project = work.join("game");
+    copy_fixture("web_two_scenes", &project);
+    let names = project.join("phi-names.d.ts");
+    let out = work.join("web");
+    fs::remove_file(&names).expect("a project with no names file");
+
+    for (contents, problem) in [(None, "missing"), (Some("old names"), "out of date")] {
+        if let Some(text) = contents {
+            fs::write(&names, text).expect("a stale names file");
+        }
+        let output = build_web(&project, &out);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{stderr}");
+        assert!(
+            stderr.contains(&format!(
+                "phi-names.d.ts is {problem}. Run phi types and commit the file."
+            )),
+            "{stderr}"
+        );
+        assert!(!out.exists(), "the failed build made the output folder");
+        match contents {
+            Some(text) => assert_eq!(fs::read_to_string(&names).expect("the old file"), text),
+            None => assert!(!names.exists(), "the build wrote the missing file"),
+        }
+    }
+}
+
+#[test]
+fn a_javascript_project_builds_without_a_names_file() {
+    let work = work_folder("javascript_names");
+    let project = work.join("game");
+    copy_fixture("web_two_scenes", &project);
+    let names = project.join("phi-names.d.ts");
+    fs::remove_file(&names).expect("a project with no names file");
+    let manifest = project.join("phi.toml");
+    let text = fs::read_to_string(&manifest).expect("phi.toml");
+    fs::write(
+        &manifest,
+        text.replace("scripts/index.ts", "scripts/index.js"),
+    )
+    .expect("a JavaScript entry");
+    let script = phi_engine::script::bundle_script(
+        &project.join("scripts/index.ts"),
+        phi_engine::script::BundleStyle::Minified,
+    )
+    .expect("a JavaScript bundle");
+    fs::write(project.join("scripts/index.js"), script).expect("the JavaScript entry");
+
+    let out = work.join("web");
+    let output = build_web(&project, &out);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(out.join("game/scripts.js").is_file());
+    assert!(!names.exists());
 }
 
 /// The paths of all the files in a folder, relative to it, with `/` between the parts.
@@ -114,11 +202,15 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
             "full/phi_web_bg.wasm",
             "game/fonts/OFL.txt",
             "game/phi.toml",
-            "game/scenes/main.scene.json",
-            "game/scenes/second.scene.json",
+            "game/prefabs/props/marker.pfb",
+            "game/scenes/main.scn",
+            "game/scenes/prefabs.scn",
+            "game/scenes/second.scn",
             "game/scripts.js",
             "game/shim.js",
             "index.html",
+            "licenses/pbr-neutral-Apache-2.0.txt",
+            "licenses/tony-mc-mapface-MIT.txt",
             "loader.css",
             "loader.js",
             "phi_web.js",
@@ -155,6 +247,31 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
         fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../phi_ui/fonts/OFL.txt"))
             .expect("the license of the bundled fonts"),
         "OFL.txt is not the license of the bundled fonts"
+    );
+
+    for (packaged, source) in [
+        (
+            "licenses/pbr-neutral-Apache-2.0.txt",
+            "pbr_neutral.LICENSE-APACHE",
+        ),
+        (
+            "licenses/tony-mc-mapface-MIT.txt",
+            "tony_mc_mapface.LICENSE-MIT",
+        ),
+    ] {
+        let license = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../phi_render/assets/tonemaps")
+            .join(source);
+        assert_eq!(
+            fs::read(out.join(packaged)).unwrap(),
+            fs::read(license).unwrap()
+        );
+    }
+
+    let prefab = "prefabs/props/marker.pfb";
+    assert_eq!(
+        fs::read(out.join("game").join(prefab)).unwrap(),
+        fs::read(project.join(prefab)).unwrap()
     );
 
     let files_json: Value =
@@ -244,9 +361,8 @@ fn on_path(program: &str) -> PathBuf {
 #[test]
 fn a_large_build_succeeds_and_shows_the_sizes() {
     let work = work_folder("large_build");
-    // In the work folder, the project finds the phi-engine package of the repository.
     let project = work.join("game");
-    copy_fixture("web_two_scenes", &project);
+    copy_project_with_sdk("web_two_scenes", &project);
     // Distinct entity names keep the scene large even after gzip.
     let alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut state = 1_u32;
@@ -264,14 +380,15 @@ fn a_large_build_succeeds_and_shows_the_sizes() {
         })
         .collect();
     let scene = serde_json::json!({ "version": 1, "entities": entities });
-    fs::write(project.join("scenes/large.scene.json"), scene.to_string()).expect("a large scene");
+    fs::write(project.join("scenes/large.scn"), scene.to_string()).expect("a large scene");
+    write_names(&project);
 
     let output = build_web(&project, &work.join("web"));
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
-        stdout.contains("game/scenes/large.scene.json"),
+        stdout.contains("game/scenes/large.scn"),
         "no large scene size: {stdout}"
     );
     assert!(
@@ -291,7 +408,7 @@ fn a_large_build_succeeds_and_shows_the_sizes() {
 fn a_manifest_with_the_removed_size_limit_says_to_remove_it() {
     let work = work_folder("legacy_size_limit");
     let project = work.join("game");
-    copy_fixture("web_two_scenes", &project);
+    copy_project_with_sdk("web_two_scenes", &project);
     let mut manifest = fs::read_to_string(project.join("phi.toml")).expect("phi.toml");
     manifest.push_str("\n[web]\nmax_gzip_kb = 100000\n");
     fs::write(project.join("phi.toml"), manifest).expect("the old limit in phi.toml");
@@ -359,7 +476,7 @@ fn a_build_does_not_remove_a_folder_with_a_files_json_of_another_program() {
 fn the_web_build_copies_the_font_files_that_phi_toml_lists() {
     let work = work_folder("fonts");
     let project = work.join("game");
-    copy_fixture("web_two_scenes", &project);
+    copy_project_with_sdk("web_two_scenes", &project);
     let font = fs::read(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../phi_ui/fonts/HankenGrotesk-SemiBold.ttf"),
     )
@@ -395,10 +512,33 @@ fn a_missing_font_in_phi_toml_stops_the_web_build_with_its_path() {
 }
 
 #[test]
+fn a_scene_file_with_the_old_extension_stops_the_web_build_with_the_new_name() {
+    let work = work_folder("old_scene_extension");
+    let project = work.join("game");
+    copy_project_with_sdk("web_two_scenes", &project);
+    fs::rename(
+        project.join("scenes/second.scn"),
+        project.join("scenes/second.scene.json"),
+    )
+    .expect("the old name of the second scene");
+    let out = work.join("web");
+
+    let output = build_web(&project, &out);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "stderr: {stderr}");
+    assert!(
+        stderr.contains("scenes/second.scene.json")
+            && stderr.contains("Rename it to scenes/second.scn"),
+        "no rename error: {stderr}"
+    );
+    assert!(!out.exists(), "the failed build made the output folder");
+}
+
+#[test]
 fn a_project_without_a_screenshot_stops_the_web_build_and_says_how_to_make_one() {
     let work = work_folder("no_screenshot");
     let project = work.join("game");
-    copy_fixture("web_two_scenes", &project);
+    copy_project_with_sdk("web_two_scenes", &project);
     fs::remove_file(project.join("screenshot.webp")).expect("no screenshot in the project");
     let out = work.join("web");
 
@@ -416,7 +556,7 @@ fn a_project_without_a_screenshot_stops_the_web_build_and_says_how_to_make_one()
 fn the_loader_page_shows_the_name_and_the_controls_of_the_project_as_html_text() {
     let work = work_folder("loader_page");
     let project = work.join("game");
-    copy_fixture("web_two_scenes", &project);
+    copy_project_with_sdk("web_two_scenes", &project);
     let manifest = fs::read_to_string(project.join("phi.toml"))
         .expect("phi.toml")
         .replace("name = \"web_two_scenes\"", "name = \"Lamps & <Glooms>\"");
@@ -430,6 +570,7 @@ negative = [{ device = "key", code = "A" }, { device = "key", code = "Left" }]
 gamepad_axis = "LeftStickX"
 "#;
     fs::write(project.join("phi.toml"), manifest + input).expect("the project phi.toml");
+    write_names(&project);
     let out = work.join("web");
 
     let output = build_web(&project, &out);
@@ -443,7 +584,10 @@ gamepad_axis = "LeftStickX"
         "<th scope=\"row\">Light</th><td>Space</td><td>South button</td>",
         "<th scope=\"row\">Move x</th><td>A, Left arrow, D, Right arrow</td><td>Left stick, left and right</td>",
     ] {
-        assert!(page.contains(expected), "no {expected} in index.html:\n{page}");
+        assert!(
+            page.contains(expected),
+            "no {expected} in index.html:\n{page}"
+        );
     }
     assert!(
         !page.contains("{{"),
@@ -574,6 +718,8 @@ printf '{"reason":"compiler-artifact","target":{"name":"phi_web"},"filenames":["
             "basic/phi_web_bg.wasm",
             "full/phi_web.js",
             "full/phi_web_bg.wasm",
+            "licenses/pbr-neutral-Apache-2.0.txt",
+            "licenses/tony-mc-mapface-MIT.txt",
             "phi_web.js",
             "phi_web_bg.wasm",
         ];
@@ -706,3 +852,51 @@ mod engine_files_in_phi {
         }
     }
 }
+
+#[test]
+fn the_web_build_ships_each_non_hidden_asset_and_lists_its_size() {
+    let folder = work_folder("assets");
+    let project = folder.join("project");
+    let out = folder.join("web");
+    copy_fixture("web_two_scenes", &project);
+    let files = [
+        ("assets/sounds/step.wav", &[1, 2, 3][..]),
+        ("assets/models/crate.bin", &[0, 255, 7, 8][..]),
+        ("assets/.private", &[9][..]),
+        ("assets/.cache/image.png", &[9][..]),
+    ];
+    for (path, data) in files {
+        let file = project.join(path);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, data).unwrap();
+    }
+    write_names(&project);
+
+    write_names(&project);
+    let output = build_web(&project, &out);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let manifest: Value =
+        serde_json::from_slice(&fs::read(out.join("files.json")).unwrap()).unwrap();
+    let listed = manifest["files"].as_array().unwrap();
+    for (path, data) in &files[..2] {
+        let packaged = format!("game/{path}");
+        assert_eq!(fs::read(out.join(&packaged)).unwrap(), *data);
+        assert!(listed
+            .iter()
+            .any(|entry| entry["path"] == packaged && entry["size"] == data.len()));
+    }
+    for (path, _) in &files[2..] {
+        assert!(!out.join("game").join(path).exists());
+        assert!(!listed
+            .iter()
+            .any(|entry| entry["path"] == format!("game/{path}")));
+    }
+    assert!(String::from_utf8_lossy(&output.stdout).contains("Assets total"));
+}
+
+#[path = "build_web/asset_classification.rs"]
+mod asset_classification;

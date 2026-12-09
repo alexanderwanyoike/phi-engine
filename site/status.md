@@ -32,8 +32,6 @@ Phi is in early development. This page compares the planned engine with the curr
 
 - Windows and saved images cannot be more than 2048 physical pixels wide or high. The display scale changes the physical size of a window. Phi can stop if the window is larger than this limit.
 - The renderer does not show more than 4,096 3D meshes, 16,384 sprites or 256 rectangles in the screen display. It does not give a warning.
-- A component can get an update before `onStart()`. This can occur when another `onStart()` adds its entity, or when a script uses `addComponent()` on an existing entity.
-- In `onFixedUpdate()`, `Input.actionJustPressed()` and `Input.actionJustReleased()` can miss a change or report it more than once. Use them in `onUpdate()`.
 - A 3D plane always shows a blue grid.
 - After the scripts add an entity, they do not see changes that other tools make to its data. When a script changes that entity, it replaces those changes. If a script sets its own old value again and changes nothing else in the entity, the engine does not receive the value. The [scripting notes](https://github.com/alexanderwanyoike/phi-engine/blob/main/docs/SCRIPTING.md#changes-from-other-tools) give an example.
 - If a script step fails, its spawn, destroy, camera, screen display, image and sound commands are lost.
