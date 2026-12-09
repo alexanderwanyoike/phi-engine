@@ -15,6 +15,7 @@ declare module "phi-engine/game" {
     axes: never;
     scenes:
       | "scenes/main.scn"
+      | "scenes/prefabs.scn"
       | "scenes/second.scn";
     models: never;
     images: never;
