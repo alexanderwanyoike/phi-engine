@@ -42,6 +42,7 @@ mod scene_load_error;
 mod scene_node;
 mod scene_nodes;
 mod scene_revision;
+mod scene_source;
 mod scene_upgrade;
 mod script_props;
 mod shadow_markers;
@@ -110,6 +111,7 @@ pub use scene_library::{SceneLibrary, SceneLibraryError};
 pub use scene_load_error::SceneLoadError;
 pub use scene_node::SceneNode;
 pub use scene_revision::SceneRevision;
+pub use scene_source::SceneSourcePath;
 pub use shadow_markers::{NotShadowCaster, NotShadowReceiver, ShadowMarkerPatch};
 pub use snapshot::{snapshot_entities, EntitySnapshot};
 pub use world_transform::{

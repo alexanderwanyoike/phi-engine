@@ -292,6 +292,7 @@ fn load_prepared_scene(
         world.despawn(left);
     }
 
+    world.remove_resource::<crate::SceneSourcePath>();
     world.remove_resource::<BodyImpulses3D>();
     world.remove_resource::<BodyPoses3D>();
     world.remove_resource::<PhysicsEvents>();

@@ -201,7 +201,10 @@ impl ScriptRuntime {
             return;
         };
         let result = session.step(world, phase);
-        self.record_step(phase, result);
+        let source = world
+            .get_resource::<phi_scene::SceneSourcePath>()
+            .map(|source| source.0.as_str());
+        self.record_step(phase, result, source);
     }
 
     /// Changes the scene if a script asked for it in the last frame.
@@ -216,18 +219,27 @@ impl ScriptRuntime {
             }
             Ok(true) => {}
             Err(error) => {
-                self.record_step(ScriptPhase::EndScene, Err(error.into()));
+                self.record_step(ScriptPhase::EndScene, Err(error.into()), Some(&change.path));
                 return;
             }
         }
         let Some(session) = self.running_session() else {
             return;
         };
+        let revision = world.get_resource::<phi_scene::SceneRevision>().copied();
         let result = session.change_scene(world, &change.scene);
-        self.record_step(ScriptPhase::EndScene, result);
+        if revision != world.get_resource::<phi_scene::SceneRevision>().copied() {
+            world.insert_resource(phi_scene::SceneSourcePath(change.path));
+        }
+        self.record_step(ScriptPhase::EndScene, result, None);
     }
 
-    fn record_step(&mut self, phase: ScriptPhase, result: Result<Vec<CommandError>, ScriptError>) {
+    fn record_step(
+        &mut self,
+        phase: ScriptPhase,
+        result: Result<Vec<CommandError>, ScriptError>,
+        source: Option<&str>,
+    ) {
         match result {
             Ok(command_errors) => {
                 for error in command_errors {
@@ -242,8 +254,10 @@ impl ScriptRuntime {
                 }
             }
             Err(err) => {
-                tracing::error!(%err, ?phase, "Component script step failed");
-                self.record_error(err.to_string());
+                let message =
+                    source.map_or_else(|| err.to_string(), |path| format!("{path}: {err}"));
+                tracing::error!(error = %message, ?phase, "Component script step failed");
+                self.record_error(message);
             }
         }
     }
