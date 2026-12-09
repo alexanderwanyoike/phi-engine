@@ -1,6 +1,7 @@
 import { Cursor, Input, Press } from 'phi-engine/input';
 import { Component, registerComponents } from 'phi-engine/scene';
 import { Button, Layer } from 'phi-engine/ui';
+import { PauseProbe } from './PauseProbe';
 
 class MouseProbe extends Component {
   override onFixedUpdate(): void {
@@ -24,4 +25,4 @@ class MouseProbe extends Component {
   }
 }
 
-registerComponents({ MouseProbe });
+registerComponents({ MouseProbe, PauseProbe });

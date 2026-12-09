@@ -53,6 +53,8 @@ use crate::host_event::HostEvent;
 use crate::host_listener::HostListener;
 use crate::key_input::key_input;
 use crate::mouse_motion::{mouse_motion, mouse_position};
+#[cfg(target_arch = "wasm32")]
+use crate::pointer_lock_change::BrowserEscape;
 use crate::presentation_clock::PresentationClock;
 use crate::quit_requested::quit_requested;
 #[cfg(not(target_arch = "wasm32"))]
@@ -79,6 +81,8 @@ pub(crate) struct WindowedHost<L: HostListener> {
     first_frame_submitted: bool,
     #[cfg(target_arch = "wasm32")]
     pointer_lock: Option<WebPointerLock>,
+    #[cfg(target_arch = "wasm32")]
+    browser_escape: BrowserEscape,
     last_frame: Instant,
     presentation_clock: PresentationClock,
     metrics: WindowMetrics,
@@ -128,6 +132,8 @@ impl<L: HostListener> WindowedHost<L> {
             first_frame_submitted: false,
             #[cfg(target_arch = "wasm32")]
             pointer_lock: None,
+            #[cfg(target_arch = "wasm32")]
+            browser_escape: BrowserEscape::default(),
             last_frame: Instant::now(),
             presentation_clock: PresentationClock::default(),
             metrics: WindowMetrics {
@@ -260,6 +266,12 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             #[cfg(target_arch = "wasm32")]
             HostEvent::PointerLock(change) => {
                 change.apply(self.app.world.resource_or_default::<Cursor>());
+                if self.browser_escape.changed(change) {
+                    if let Some(input) = self.app.world.get_resource_mut::<InputState>() {
+                        input.set_key(phi_input::KeyCode::Escape, true);
+                        input.set_key(phi_input::KeyCode::Escape, false);
+                    }
+                }
                 self.sync_web_cursor();
             }
             #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
@@ -268,7 +280,11 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     .renderer
                     .as_mut()
                     .expect("a page gets the game handle when the renderer is ready");
+                let frame = self.app.world.resource_or_default::<phi_core::Time>().frame;
                 hook(&mut self.app, renderer);
+                if self.app.world.resource_or_default::<phi_core::Time>().frame != frame {
+                    self.browser_escape.end_frame();
+                }
                 self.sync_web_cursor();
             }
         }
@@ -335,6 +351,12 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 ..
             } => {
                 if let PhysicalKey::Code(code) = event.physical_key {
+                    #[cfg(target_arch = "wasm32")]
+                    if code == winit::keyboard::KeyCode::Escape
+                        && self.browser_escape.drops_escape()
+                    {
+                        return;
+                    }
                     let pressed = event.state == ElementState::Pressed;
                     key_input(
                         &mut self.app.world,
@@ -416,6 +438,8 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     self.app.tick(dt);
                     #[cfg(not(target_arch = "wasm32"))]
                     self.apply_desktop_cursor();
+                    #[cfg(target_arch = "wasm32")]
+                    self.browser_escape.end_frame();
                     #[cfg(target_arch = "wasm32")]
                     self.sync_web_cursor();
                     #[cfg(target_arch = "wasm32")]
