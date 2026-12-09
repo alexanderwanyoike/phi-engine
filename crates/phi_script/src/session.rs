@@ -118,9 +118,7 @@ impl ScriptSession {
         if let Some(tree) = world.get_resource_mut::<UiTree>() {
             std::mem::take(&mut self.ui).remove_all(tree);
         }
-        prepared
-            .load(world)
-            .map_err(|error| ScriptError::ScenePlacement(error.into()))?;
+        prepared.load(world).map_err(ScriptError::ScenePlacement)?;
         self.js_to_world.clear();
         self.world_to_js.clear();
         self.last_body_poses.clear();
@@ -304,9 +302,11 @@ impl ScriptSession {
             &mut self.js_to_world,
             &mut self.world_to_js,
             &mut self.script_spawned,
-            &mut self.ui,
-            &mut self.transforms,
-            &mut self.sounds,
+            crate::bridge::CommandEffects {
+                ui: &mut self.ui,
+                transforms: &mut self.transforms,
+                sounds: &mut self.sounds,
+            },
             cmds,
         );
         self.rejected_spawns

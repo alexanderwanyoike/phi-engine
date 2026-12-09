@@ -131,9 +131,11 @@ fn invalid_sprite_commands_leave_the_sprite_and_apply_later_commands() {
             &mut js_to_world,
             &mut world_to_js,
             &mut Vec::new(),
-            &mut ScriptUi::default(),
-            &mut crate::transform_sync::TransformSync::default(),
-            &mut crate::script_sounds::ScriptSounds::default(),
+            crate::bridge::CommandEffects {
+                ui: &mut ScriptUi::default(),
+                transforms: &mut crate::transform_sync::TransformSync::default(),
+                sounds: &mut crate::script_sounds::ScriptSounds::default(),
+            },
             vec![
                 command,
                 RuntimeCommand::SetCamera2d {

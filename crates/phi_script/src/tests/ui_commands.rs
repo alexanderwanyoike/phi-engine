@@ -33,9 +33,11 @@ impl Bridge {
             &mut self.js_to_world,
             &mut self.world_to_js,
             &mut self.spawned,
-            &mut self.ui,
-            &mut TransformSync::default(),
-            &mut self.sounds,
+            crate::bridge::CommandEffects {
+                ui: &mut self.ui,
+                transforms: &mut TransformSync::default(),
+                sounds: &mut self.sounds,
+            },
             commands,
         )
         .iter()

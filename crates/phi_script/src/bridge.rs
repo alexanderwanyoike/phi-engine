@@ -384,6 +384,12 @@ pub(crate) fn script_parent(
     .transpose()
 }
 
+pub(crate) struct CommandEffects<'a> {
+    pub ui: &'a mut ScriptUi,
+    pub transforms: &'a mut TransformSync,
+    pub sounds: &'a mut ScriptSounds,
+}
+
 /// Applies the commands in order. Gives the errors of refused commands and the
 /// recoverable errors that the scripts reported. The other commands still apply.
 pub fn apply_runtime_commands(
@@ -391,11 +397,14 @@ pub fn apply_runtime_commands(
     js_to_world: &mut HashMap<i64, Entity>,
     world_to_js: &mut HashMap<Entity, i64>,
     script_spawned: &mut Vec<Entity>,
-    ui: &mut ScriptUi,
-    transforms: &mut TransformSync,
-    sounds: &mut ScriptSounds,
+    effects: CommandEffects<'_>,
     cmds: Vec<RuntimeCommand>,
 ) -> Vec<CommandError> {
+    let CommandEffects {
+        ui,
+        transforms,
+        sounds,
+    } = effects;
     let mut errors = Vec::new();
     let mut despawned_ids = HashSet::new();
     for cmd in cmds {
@@ -886,9 +895,11 @@ mod tests {
             &mut js_to_world,
             &mut world_to_js,
             &mut spawned,
-            &mut ScriptUi::default(),
-            &mut TransformSync::default(),
-            &mut ScriptSounds::default(),
+            CommandEffects {
+                ui: &mut ScriptUi::default(),
+                transforms: &mut TransformSync::default(),
+                sounds: &mut ScriptSounds::default(),
+            },
             vec![command],
         );
         assert_eq!(errors.len(), 1, "a spawn with an unknown layer must fail");
@@ -918,9 +929,11 @@ mod tests {
             &mut HashMap::from([(1, entity)]),
             &mut HashMap::from([(entity, 1)]),
             &mut Vec::new(),
-            &mut ScriptUi::default(),
-            &mut TransformSync::default(),
-            &mut ScriptSounds::default(),
+            CommandEffects {
+                ui: &mut ScriptUi::default(),
+                transforms: &mut TransformSync::default(),
+                sounds: &mut ScriptSounds::default(),
+            },
             vec![command],
         );
 
@@ -945,9 +958,11 @@ mod tests {
             &mut js_to_world,
             &mut world_to_js,
             &mut Vec::new(),
-            &mut ScriptUi::default(),
-            &mut TransformSync::default(),
-            &mut ScriptSounds::default(),
+            CommandEffects {
+                ui: &mut ScriptUi::default(),
+                transforms: &mut TransformSync::default(),
+                sounds: &mut ScriptSounds::default(),
+            },
             vec![RuntimeCommand::Despawn { id: 1 }],
         );
 
