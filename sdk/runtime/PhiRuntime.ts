@@ -11,6 +11,7 @@ import { EntityValues } from './EntityValues';
 import type { EntityWorld } from './EntityWorld';
 import { RuntimeEntity } from './RuntimeEntity';
 import { Color } from '../math/Color';
+import { Quaternion } from '../math/Quaternion';
 import type { EngineOutputBus } from './EngineOutputBus';
 import type { SoundName } from '../audio/SoundName';
 import type { InputSnapshotWire } from '../input/InputService';
@@ -50,9 +51,8 @@ interface WireEntity {
     x: number;
     y: number;
     z: number;
-    rot_x: number;
-    rot_y: number;
-    rot_z: number;
+    /** `[x, y, z, w]` of a quaternion. */
+    rotation: [number, number, number, number];
     scale_x: number;
     scale_y: number;
     scale_z: number;
@@ -128,9 +128,7 @@ function serializeEntity(e: RuntimeEntity): Record<string, unknown> {
       x: e.transform3d.x,
       y: e.transform3d.y,
       z: e.transform3d.z,
-      rot_x: e.transform3d.rotX,
-      rot_y: e.transform3d.rotY,
-      rot_z: e.transform3d.rotZ,
+      rotation: e.transform3d.rotation.toArray(),
       scale_x: e.transform3d.scaleX,
       scale_y: e.transform3d.scaleY,
       scale_z: e.transform3d.scaleZ,
@@ -383,9 +381,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
         x: we.transform3d.x,
         y: we.transform3d.y,
         z: we.transform3d.z,
-        rotX: we.transform3d.rot_x,
-        rotY: we.transform3d.rot_y,
-        rotZ: we.transform3d.rot_z,
+        rotation: new Quaternion(...we.transform3d.rotation),
         scaleX: we.transform3d.scale_x,
         scaleY: we.transform3d.scale_y,
         scaleZ: we.transform3d.scale_z,

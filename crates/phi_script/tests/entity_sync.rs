@@ -167,14 +167,13 @@ fn fields(app: &App, entity: Entity) -> Vec<f32> {
     let m = world.get_component::<Mesh3D>(entity).unwrap();
     let light = world.get_component::<PointLight>(entity).unwrap();
     let spot = world.get_component::<SpotLight>(entity).unwrap();
-    let (rot_x, rot_y, rot_z) = t3.rotation.to_euler(glam::EulerRot::XYZ);
 
     let mut values = vec![t2.position.x, t2.position.y, t2.rotation];
     values.extend([t2.scale.x, t2.scale.y, t2.z]);
     values.extend(s.color.to_array());
     values.push(s.emissive);
     values.extend(t3.position.to_array());
-    values.extend([rot_x, rot_y, rot_z]);
+    values.extend(t3.rotation.to_array());
     values.extend(t3.scale.to_array());
     values.extend(m.material.albedo.to_array());
     values.extend([m.material.metallic, m.material.roughness]);

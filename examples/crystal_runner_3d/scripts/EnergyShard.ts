@@ -42,7 +42,7 @@ export class EnergyShard extends Component {
   }
 
   override onUpdate(dt: number): void {
-    this.transform3d.rotY += 2.2 * dt;
+    this.transform3d.rotateY(2.2 * dt);
     this.transform3d.y = this.baseY + Math.sin(Time.elapsed * 3.2 + this.phase) * 0.35;
   }
 }

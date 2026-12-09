@@ -138,7 +138,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | Module | Exports |
 | :--- | :--- |
 | `phi-engine/scene` | `Component`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and their types, such as `Entity`, `EntityBlueprint`, `SceneAccessor` and `SceneService` |
-| `phi-engine/math` | `Vector2`, `Vector3`, `Color` |
+| `phi-engine/math` | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder` |
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input` and the type `InputDevice` |
 | `phi-engine/audio` | `Audio`, `SoundName` |
@@ -204,7 +204,7 @@ Register all component classes in `scripts/index.ts` via `registerComponents({ .
 
 ### Named Values
 
-`phi-engine/math` has these named values: `Vector2.Zero`, `Vector2.One`, `Vector2.Right`, `Vector2.Up`, `Vector3.Zero`, `Vector3.One`, `Vector3.Up`, `Color.White` and `Color.Black`. All scripts use the same object for a named value, so the object is frozen and its type is read-only. A named value never changes:
+`phi-engine/math` has these named values: `Vector2.Zero`, `Vector2.One`, `Vector2.Right`, `Vector2.Up`, `Vector3.Zero`, `Vector3.One`, `Vector3.Up`, `Quaternion.Identity`, `Color.White` and `Color.Black`. All scripts use the same object for a named value, so the object is frozen and its type is read-only. A named value never changes:
 
 - A write such as `Vector3.Up.y = 2` is a TypeScript error.
 - At run time, a write throws a `TypeError` on the desktop and in the browser, because the scripts run in strict mode (see [The Same Game on Both Targets](#the-same-game-on-both-targets)).
@@ -222,6 +222,49 @@ start.y = 2; // the copy changes, Vector3.Up stays (0, 1, 0)
 ```
 
 `Vector3.toArray()` gives `[x, y, z]`, as `Color.toArray()` gives `[r, g, b, a]`.
+
+### 3D Rotations
+
+`transform3d.rotation` is a `Quaternion`. Rust, the scene files and the step data also keep a 3D rotation as a quaternion `[x, y, z, w]`. A `Quaternion` does not change. Its fields are read-only, and each method gives a new one. To turn an entity, set a new rotation or use a helper of `Transform3D`, as this component does.
+
+```ts
+import { Euler, Quaternion, Vector3 } from "phi-engine/math";
+import { Component, type Entity } from "phi-engine/scene";
+
+export class Turret extends Component {
+  public target: Entity | null = null;
+
+  override onStart(): void {
+    this.transform3d.setEuler(Euler.fromDegrees(0, 90, 0)); // yaw of 90 degrees
+  }
+
+  override onUpdate(dt: number): void {
+    if (this.target) {
+      this.transform3d.lookAt(this.target.transform3d.position); // -Z points to the target
+    } else {
+      this.transform3d.rotateY(1.5 * dt); // turn around the world Y axis
+    }
+    const forward = this.transform3d.rotation.rotate(new Vector3(0, 0, -1));
+    const tilt = Quaternion.fromAxisAngle(new Vector3(1, 0, 0), 0.2);
+    const tilted = this.transform3d.rotation.multiply(tilt); // tilt first, then the rotation
+    const half = Quaternion.Identity.slerp(tilted, 0.5);
+    this.log(`${forward.toArray()} ${this.transform3d.euler().y} ${half.w}`);
+  }
+}
+```
+
+- A set of `transform3d.rotation` keeps the normalized quaternion, with a length of 1. Thus the script reads the same rotation that Rust gets. A quaternion with no length, such as `new Quaternion(0, 0, 0, 0)`, throws a `RangeError` at the set, and the entity keeps its rotation.
+- Rotation helpers throw a `RangeError` for a number that is not finite, such as `NaN`. The message names the call. `quaternion.normalized()` gives the same rotation with a length of 1.
+- The rotation and angle values are frozen. Set a new value to change the rotation of an entity.
+- A scene file with a zero or non-finite 3D rotation reports the path of the field. Scene commands refuse such rotations before they change the entity.
+- `Quaternion.fromAxisAngle(axis, angle)` turns `angle` radians around `axis`. The axis needs a length, but not a length of 1. An axis with no length throws a `RangeError`.
+- `Quaternion.lookRotation(forward, up?)` turns -Z to `forward`, as Bevy and Godot do. A `forward` with no length gives -Z, and an `up` along `forward` gives another up.
+- `a.multiply(b)` is the rotation `b` and then `a`. `slerp(to, t)` goes the short way. `rotate(v)` turns a `Vector3`.
+- `Euler` writes and reads a rotation as three angles in radians: `x` (pitch), `y` (yaw) and `z` (roll), and an `order`. Make one with `new Euler(x, y, z, order?)` or `Euler.fromDegrees(x, y, z, order?)`. `Quaternion.fromEuler(euler)` gives its rotation, and `Euler.fromQuaternion(q, order?)` gives the angles of a rotation. `transform3d.setEuler(euler)` and `transform3d.euler()` use them.
+- The order is one of the six orders of glam `EulerRot`: `XYZ`, `XZY`, `YXZ`, `YZX`, `ZXY` and `ZYX`. Each turn is around a local axis of the entity after the turns before it. The default is `YXZ` (yaw, then pitch, then roll), as in Godot 4.
+- Near a pitch of 90 degrees in the default order, the yaw and the roll turn around the same axis. Then `Euler.fromQuaternion()` gives all of that turn to the yaw and a roll of 0, as glam does. The angles give the same rotation, but they can be different from the angles that you set.
+- Phi 0.5.0 and older gave `rotX`, `rotY` and `rotZ` in the `XYZ` order. A script that kept those angles gives `new Euler(rotX, rotY, rotZ, "XYZ")`.
+- `transform2d.rotation` stays one angle in radians.
 
 ### The Names of the Game
 
@@ -407,8 +450,9 @@ Each target compiles one script host, so `phi_script` has no host trait. `Script
 1. Rust sends the full, current data of each new entity in each step until a step has no error. Rust then knows that the scripts accepted the entity. After that, Rust sends only the entity ID in each step.
 2. The scripts add a new entity once and keep that copy. If a later error makes the step fail, Rust sends the entity again, but the scripts ignore the new data. If an error occurs while the scripts add an entity, they try to add it again in the next step.
 3. The scripts use the IDs only to find the entities that Rust added and that are now gone. If another tool removes an entity that a script added, the scripts still keep it.
-4. The scripts send an entity back only when one of its values changed. `sdk/runtime/EntityValues.ts` finds these changes. There is one exception. When a script adds an entity, the scripts send its full data in the spawn command, and then again in the next update.
-5. If a step fails, the scripts send the current values of the entities that they sent in that step. They also send its interface commands again. They do not repeat its other commands, such as spawn, destroy, camera, post-process, pause and sound commands.
+4. A 3D rotation moves as the four numbers `[x, y, z, w]` of a quaternion, with no conversion. The scripts send only normalized rotations, because `transform3d.rotation` refuses a wrong value at the set (see "3D Rotations"). Rust also normalizes each rotation that it gets, as a guard. If a rotation has no length, or if a number is too large for a 32-bit number, Rust gives a command error. The entity then keeps its old rotation, and its other values still change.
+5. The scripts send an entity back only when one of its values changed. `sdk/runtime/EntityValues.ts` finds these changes. There is one exception. When a script adds an entity, the scripts send its full data in the spawn command, and then again in the next update.
+6. If a step fails, the scripts send the current values of the entities that they sent in that step. They also send its interface commands again. They do not repeat its other commands, such as spawn, destroy, camera, post-process, pause and sound commands.
 
 ### Script Protocol Version
 
