@@ -53,14 +53,14 @@ Use `this.entity` to get the entity. Use `this.scene` to find, add and remove en
 
 ## Scene objects
 
-| Object                                                                                                                  | Use                                                 |
-| ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| [`Entity`](./reference/scene/classes/Entity.md)                                                                         | Contains transforms, visuals, lights and components |
-| [`Transform2D`](./reference/scene/classes/Transform2D.md) and [`Transform3D`](./reference/scene/classes/Transform3D.md) | Set the position, rotation and scale                |
-| [`Sprite2D`](./reference/scene/classes/Sprite2D.md) and [`Mesh3D`](./reference/scene/classes/Mesh3D.md)                 | Set the shape and material. A file mesh has no built-in shape.                          |
-| [`PointLight`](./reference/scene/classes/PointLight.md)                                                                 | Set light colour, strength, radius and shadows      |
-| [`SpotLight`](./reference/scene/classes/SpotLight.md)                                                                   | Set light colour, range, cone angles and shadows    |
-| [`EntityBlueprint`](./reference/scene/interfaces/EntityBlueprint.md)                                                    | Describe an entity that `scene.spawn()` will make   |
+| Object                                                                                                                  | Use                                                            |
+| ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| [`Entity`](./reference/scene/classes/Entity.md)                                                                         | Contains transforms, visuals, lights and components            |
+| [`Transform2D`](./reference/scene/classes/Transform2D.md) and [`Transform3D`](./reference/scene/classes/Transform3D.md) | Set the position, rotation and scale                           |
+| [`Sprite2D`](./reference/scene/classes/Sprite2D.md) and [`Mesh3D`](./reference/scene/classes/Mesh3D.md)                 | Set the shape and material. A file mesh has no built-in shape. |
+| [`PointLight`](./reference/scene/classes/PointLight.md)                                                                 | Set light colour, strength, radius and shadows                 |
+| [`SpotLight`](./reference/scene/classes/SpotLight.md)                                                                   | Set light colour, range, cone angles and shadows               |
+| [`EntityBlueprint`](./reference/scene/interfaces/EntityBlueprint.md)                                                    | Describe an entity that `scene.spawn()` will make              |
 
 ## Interface elements
 

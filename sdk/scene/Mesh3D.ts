@@ -14,10 +14,12 @@ export class Mesh3D {
     this.source = { shape: value };
   }
 
+  /** @internal */
   get [MeshSource](): MeshSourceWire {
     return this.source;
   }
 
+  /** @internal */
   set [MeshSource](value: MeshSourceWire) {
     this.source = value;
   }
