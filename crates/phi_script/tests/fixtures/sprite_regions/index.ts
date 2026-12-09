@@ -1,4 +1,4 @@
-import { Component, registerComponents } from 'phi-engine/scene';
+import { Component, Sprite2D, registerComponents } from 'phi-engine/scene';
 
 class SpriteRegionChange extends Component {
   override onStart(): void {
@@ -61,7 +61,8 @@ class SpriteRangeProbe extends Component {
     } catch (error) {
       if (!(error instanceof Error) || !error.message.includes('assets/sounds/step.wav')) throw error;
     }
-    sprite.region = { x: 2, y: 0, width: 2, height: 2 };
+    const selectedFrame = { x: 2, y: 0, width: 2, height: 2, frame: 1 };
+    sprite.region = selectedFrame;
   }
 }
 
@@ -71,6 +72,12 @@ class SpriteFreeLoad extends Component {
   override onStart(): void {
     const sprite = this.sprite2d;
     if (!sprite) throw new Error('A sprite is required');
+    try {
+      new Sprite2D({ image: free, region: { x: 0, y: 0, width: 1, height: 1 } });
+      throw new Error('The constructor accepted a region without image dimensions');
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+    }
     sprite.region = null;
     sprite.image = free;
     try {
@@ -90,4 +97,14 @@ class SpriteFreeLoad extends Component {
   }
 }
 
-registerComponents({ SpriteRegionChange, SpriteWireProbe, SpriteRangeProbe, SpriteFreeLoad });
+class FailedImageSnapshot extends Component {
+  override onStart(): void {
+    const sprite = this.sprite2d;
+    if (!sprite || sprite.image !== 'assets/images/missing.png' || sprite.region?.width !== 2) {
+      throw new Error('The failed image lost its scene region');
+    }
+    sprite.emissive = 0.5;
+  }
+}
+
+registerComponents({ SpriteRegionChange, SpriteWireProbe, SpriteRangeProbe, SpriteFreeLoad, FailedImageSnapshot });

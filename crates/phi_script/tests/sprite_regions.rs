@@ -164,3 +164,31 @@ fn an_image_can_load_freely_and_a_region_needs_its_dimensions() {
         Some(SECOND)
     );
 }
+
+#[test]
+fn a_scene_sprite_keeps_its_region_when_its_image_failed_to_load() {
+    let (mut app, entity) = start("FailedImageSnapshot");
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    let handle = server.load::<Image>("assets/images/missing.png").unwrap();
+    server.poll();
+    assert!(matches!(
+        server.handle_state(handle),
+        Some(phi_asset::LoadState::Failed(_))
+    ));
+    app.world
+        .get_component_mut::<Sprite2D>(entity)
+        .unwrap()
+        .image = Some(handle);
+    app.tick(1.0 / 60.0);
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .last_error(),
+        None
+    );
+    let sprite = app.world.get_component::<Sprite2D>(entity).unwrap();
+    assert_eq!(sprite.image, Some(handle));
+    assert_eq!(sprite.region, Some(FIRST));
+    assert_eq!(sprite.emissive, 0.5);
+}
