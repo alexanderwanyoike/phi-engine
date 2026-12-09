@@ -26,12 +26,7 @@ export class CharacterBody3D {
     if (!this.#owner?.isAlive) {
       throw new Error('CharacterBody3D.moveAndSlide needs a live character.');
     }
-    const movement = runtimePhysics.moveCharacter(
-      this.#owner,
-      this.velocity,
-      this.safeMargin,
-      this.floorMaxAngle,
-    );
+    const movement = runtimePhysics.moveCharacter(this.#owner, this.velocity, this);
     this.#owner.transform3d.position = movement.position;
     this.velocity = movement.velocity;
     this.#movement = movement;
@@ -81,6 +76,7 @@ export class CharacterBody3D {
 
   #floorSnapLength = 0.1;
 
+  /** The maximum downward snap distance. Zero disables snap. */
   get floorSnapLength(): number {
     return this.#floorSnapLength;
   }
@@ -101,6 +97,7 @@ export class CharacterBody3D {
 
   #maxStepHeight = 0.3;
 
+  /** The maximum automatic step height. Zero disables steps. */
   get maxStepHeight(): number {
     return this.#maxStepHeight;
   }
@@ -111,6 +108,7 @@ export class CharacterBody3D {
 
   #minStepWidth = 0.1;
 
+  /** The free space necessary to step forward. */
   get minStepWidth(): number {
     return this.#minStepWidth;
   }

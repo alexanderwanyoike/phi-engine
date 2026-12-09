@@ -1,0 +1,481 @@
+{
+  "version": 5,
+  "entities": [
+    {
+      "name": "Floor",
+      "transform3d": {
+        "position": [
+          0,
+          -0.5,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          20,
+          1,
+          20
+        ]
+      },
+      "collider3d": {}
+    },
+    {
+      "name": "Low step",
+      "transform3d": {
+        "position": [
+          1,
+          0.15,
+          -4
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          0.3,
+          2
+        ]
+      },
+      "collider3d": {}
+    },
+    {
+      "name": "Step back wall",
+      "transform3d": {
+        "position": [
+          1.8,
+          0.75,
+          -4
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.4,
+          1.5,
+          2
+        ]
+      },
+      "collider3d": {}
+    },
+    {
+      "name": "High step",
+      "transform3d": {
+        "position": [
+          1,
+          0.25,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          0.5,
+          2
+        ]
+      },
+      "collider3d": {}
+    },
+    {
+      "name": "Slope 30",
+      "transform3d": {
+        "position": [
+          0,
+          -0.1,
+          20
+        ],
+        "rotation": [
+          0,
+          0,
+          0.25881904510252074,
+          0.9659258262890683
+        ],
+        "scale": [
+          8,
+          0.2,
+          3
+        ]
+      },
+      "collider3d": {}
+    },
+    {
+      "name": "Slope 60",
+      "transform3d": {
+        "position": [
+          0,
+          -0.1,
+          24
+        ],
+        "rotation": [
+          0,
+          0,
+          0.49999999999999994,
+          0.8660254037844387
+        ],
+        "scale": [
+          8,
+          0.2,
+          3
+        ]
+      },
+      "collider3d": {}
+    },
+    {
+      "name": "Ledge",
+      "transform3d": {
+        "position": [
+          -1,
+          0.025,
+          8
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          2,
+          0.05,
+          2
+        ]
+      },
+      "collider3d": {}
+    },
+    {
+      "name": "Player",
+      "transform3d": {
+        "position": [
+          0,
+          0.51,
+          -4
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "character_body": {},
+      "collider3d": {
+        "shape": {
+          "capsule": {
+            "radius": 0.2,
+            "height": 1
+          }
+        }
+      },
+      "scripts": [
+        {
+          "component": "StepProbe",
+          "props": {}
+        }
+      ]
+    },
+    {
+      "name": "Low result",
+      "transform3d": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "name": "High result",
+      "transform3d": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Limited result",
+      "transform3d": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Shallow result",
+      "transform3d": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Steep result",
+      "transform3d": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Snap result",
+      "transform3d": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Jump result",
+      "transform3d": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Width result",
+      "transform3d": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Strict slope result",
+      "transform3d": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "name": "No snap result",
+      "transform3d": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Jump ledge",
+      "transform3d": {
+        "position": [-1, 0.025, 6],
+        "rotation": [0, 0, 0, 1],
+        "scale": [2, 0.05, 1.8]
+      },
+      "collider3d": {}
+    },
+    {
+      "name": "Low ceiling",
+      "transform3d": {
+        "position": [-0.5, 1.17, 6],
+        "rotation": [0, 0, 0, 1],
+        "scale": [1.2, 0.2, 1.8]
+      },
+      "collider3d": {}
+    },
+    {
+      "name": "Zero step result",
+      "transform3d": {
+        "position": [0, 0, 0],
+        "rotation": [0, 0, 0, 1],
+        "scale": [1, 1, 1]
+      }
+    },
+    {
+      "name": "Snap velocity",
+      "transform3d": {
+        "position": [0, 0, 0],
+        "rotation": [0, 0, 0, 1],
+        "scale": [1, 1, 1]
+      }
+    },
+    {
+      "name": "Blocked jump result",
+      "transform3d": {
+        "position": [0, 0, 0],
+        "rotation": [0, 0, 0, 1],
+        "scale": [1, 1, 1]
+      }
+    },
+    {
+      "name": "No snap velocity",
+      "transform3d": {
+        "position": [0, 0, 0],
+        "rotation": [0, 0, 0, 1],
+        "scale": [1, 1, 1]
+      }
+    },
+    {
+      "name": "Seam slope",
+      "transform3d": {
+        "position": [0, -0.1, 28],
+        "rotation": [0, 0, 0.25881904510252074, 0.9659258262890683],
+        "scale": [3, 0.2, 2]
+      },
+      "collider3d": {}
+    },
+    {
+      "name": "Seam floor",
+      "transform3d": {
+        "position": [0, -0.5, 28],
+        "rotation": [0, 0, 0, 1],
+        "scale": [3, 1, 2]
+      },
+      "collider3d": {}
+    },
+    {
+      "name": "Seam normal",
+      "transform3d": {
+        "position": [0, 0, 0],
+        "rotation": [0, 0, 0, 1],
+        "scale": [1, 1, 1]
+      }
+    }
+  ]
+}

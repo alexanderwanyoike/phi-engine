@@ -1,5 +1,5 @@
 use phi_core::{Entity, Transform3D, Vec3};
-use rapier3d::control::{CharacterLength, KinematicCharacterController};
+use rapier3d::control::{CharacterAutostep, CharacterLength, KinematicCharacterController};
 use rapier3d::geometry::{ContactManifold, Shape};
 use rapier3d::math::Pose;
 use rapier3d::parry::bounding_volume::BoundingVolume;
@@ -26,16 +26,8 @@ impl PhysicsWorld3D {
         if !request.rotation.is_normalized() {
             return Err(CharacterMoveError::InvalidRotation(request.rotation));
         }
-        if !request.safe_margin.is_finite() || request.safe_margin <= 0.0 {
-            return Err(CharacterMoveError::InvalidSafeMargin(request.safe_margin));
-        }
-        if !request.floor_max_angle.is_finite()
-            || !(0.0..=std::f32::consts::FRAC_PI_2).contains(&request.floor_max_angle)
-        {
-            return Err(CharacterMoveError::InvalidFloorMaxAngle(
-                request.floor_max_angle,
-            ));
-        }
+        let settings = request.settings;
+        settings.validate()?;
         if !request.fixed_dt.is_finite() || request.fixed_dt <= 0.0 {
             return Err(CharacterMoveError::InvalidFixedDt(request.fixed_dt));
         }
@@ -63,10 +55,16 @@ impl PhysicsWorld3D {
             scale: Vec3::ONE,
         }) * local_pose;
         let controller = KinematicCharacterController {
-            offset: CharacterLength::Absolute(request.safe_margin),
-            max_slope_climb_angle: request.floor_max_angle,
-            min_slope_slide_angle: request.floor_max_angle,
-            snap_to_ground: None,
+            offset: CharacterLength::Absolute(settings.safe_margin),
+            max_slope_climb_angle: settings.floor_max_angle,
+            min_slope_slide_angle: settings.floor_max_angle,
+            autostep: (settings.max_step_height > 0.0).then_some(CharacterAutostep {
+                max_height: CharacterLength::Absolute(settings.max_step_height),
+                min_width: CharacterLength::Absolute(settings.min_step_width),
+                include_dynamic_bodies: true,
+            }),
+            snap_to_ground: (settings.floor_snap_length > 0.0 && request.velocity.y <= 0.0)
+                .then_some(CharacterLength::Absolute(settings.floor_snap_length)),
             ..Default::default()
         };
         let filter = QueryFilter::default()
@@ -82,7 +80,7 @@ impl PhysicsWorld3D {
             on_ceiling: false,
             collisions: Vec::new(),
         };
-        let floor_threshold = floor_dot(request.floor_max_angle);
+        let floor_threshold = floor_dot(settings.floor_max_angle);
         let movement = controller.move_shape(
             request.fixed_dt,
             &pipeline,
@@ -98,10 +96,7 @@ impl PhysicsWorld3D {
                 } else {
                     output.wall_normal = Some(normal);
                 }
-                let inward = output.velocity.dot(normal);
-                if inward < 0.0 {
-                    output.velocity -= inward * normal;
-                }
+                slide_velocity(&mut output.velocity, normal);
                 output.collisions.push(SlideCollision3D {
                     entity: Entity::from_u64(pipeline.colliders[collision.handle].user_data as u64),
                     point: Vec3::from_array(collision.hit.witness1.to_array()),
@@ -112,13 +107,21 @@ impl PhysicsWorld3D {
         output.position += Vec3::from_array(movement.translation.to_array());
         if movement.grounded && output.floor_normal.is_none() && request.velocity.y <= 0.0 {
             let end = Pose::from_translation(movement.translation) * pose;
-            output.floor_normal = find_floor_normal(
+            let contact_distance = settings.safe_margin + controller.normal_nudge_factor;
+            if let Some(floor) = find_floor_contact(
                 &pipeline,
                 shape.as_ref(),
                 &end,
-                request.safe_margin,
+                settings.safe_margin,
+                contact_distance,
                 floor_threshold,
-            )?;
+            )? {
+                output.floor_normal = Some(floor.normal);
+                // Ground prediction can precede actual contact. Only a contact removes velocity.
+                if floor.distance <= contact_distance {
+                    slide_velocity(&mut output.velocity, floor.normal);
+                }
+            }
         }
         let character = self
             .bodies
@@ -130,20 +133,33 @@ impl PhysicsWorld3D {
     }
 }
 
-fn find_floor_normal(
+fn slide_velocity(velocity: &mut Vec3, normal: Vec3) {
+    let inward = velocity.dot(normal);
+    if inward < 0.0 {
+        *velocity -= inward * normal;
+    }
+}
+
+struct FloorContact {
+    normal: Vec3,
+    distance: f32,
+}
+
+fn find_floor_contact(
     pipeline: &QueryPipeline<'_>,
     shape: &dyn Shape,
     pose: &Pose,
     margin: f32,
+    contact_distance: f32,
     floor_threshold: f32,
-) -> Result<Option<Vec3>, CharacterMoveError> {
+) -> Result<Option<FloorContact>, CharacterMoveError> {
     // Rapier's ground prediction uses contact manifolds within the offset plus 0.05 (Apache-2.0).
     let prediction = margin + 0.05;
     let bounds = shape.compute_aabb(pose).loosened(prediction);
     let mut colliders: Vec<_> = pipeline.intersect_aabb_conservative(bounds).collect();
     colliders.sort_by_key(|(_, collider)| Entity::from_u64(collider.user_data as u64).index);
     let mut manifolds: Vec<ContactManifold> = Vec::new();
-    let mut floor = None::<Vec3>;
+    let mut floor = None::<FloorContact>;
     for (_, collider) in colliders {
         manifolds.clear();
         DefaultQueryDispatcher
@@ -162,11 +178,26 @@ fn find_floor_normal(
             })?;
         for manifold in &manifolds {
             let normal = Vec3::from_array((-(pose.rotation * manifold.local_n1)).to_array());
-            if normal.y >= floor_threshold
-                && manifold.points.iter().any(|point| point.dist <= prediction)
-                && floor.is_none_or(|best| normal.y > best.y)
-            {
-                floor = Some(normal);
+            if normal.y < floor_threshold {
+                continue;
+            }
+            let distance = manifold
+                .points
+                .iter()
+                .map(|point| point.dist)
+                .filter(|distance| *distance <= prediction)
+                .min_by(f32::total_cmp);
+            if let Some(distance) = distance {
+                if floor.as_ref().is_none_or(|best| {
+                    let contact = distance <= contact_distance;
+                    let best_contact = best.distance <= contact_distance;
+                    (contact && !best_contact)
+                        || (contact == best_contact
+                            && (normal.y > best.normal.y
+                                || (normal.y == best.normal.y && distance < best.distance)))
+                }) {
+                    floor = Some(FloorContact { normal, distance });
+                }
             }
         }
     }

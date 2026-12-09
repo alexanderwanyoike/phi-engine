@@ -8,6 +8,7 @@ use phi_physics::{
     CharacterMove3D, CharacterMoveError, CharacterMovement3D, PhysicsQueryError, PhysicsWorld3D,
     QueryOptions3D, RayHit3D, RayQuery3D, ShapeCastQuery3D, ShapeOverlapQuery3D,
 };
+use phi_scene::CharacterBody;
 use phi_scene::ColliderShape3D;
 use serde::{Deserialize, Serialize};
 
@@ -63,8 +64,7 @@ enum Request {
         position: Vec3,
         rotation: Quat,
         velocity: Vec3,
-        safe_margin: f32,
-        floor_max_angle: f32,
+        settings: CharacterBody,
     },
 }
 
@@ -283,8 +283,7 @@ impl PhysicsCallSlot {
                 position,
                 rotation,
                 velocity,
-                safe_margin,
-                floor_max_angle,
+                settings,
             } => {
                 if context.phase != ScriptPhase::FixedUpdate {
                     return Err(PhysicsCallError::WrongPhase);
@@ -299,8 +298,7 @@ impl PhysicsCallSlot {
                     position,
                     rotation,
                     velocity,
-                    safe_margin,
-                    floor_max_angle,
+                    settings,
                     fixed_dt: context.fixed_dt,
                 })?;
                 Ok(Response::Character(WireCharacterMovement::from_movement(

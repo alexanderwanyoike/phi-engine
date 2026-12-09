@@ -1,6 +1,7 @@
 import type { SkyLightPatch } from '../render/SkyLightPatch';
 import type { ColliderShape3D } from '../physics/ColliderShape3D';
 import type { ShapeHit } from '../physics/ShapeHit';
+import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
 import type { SoundName } from '../audio/SoundName';
 import type { PostProcessPatch } from '../render/PostProcessPatch';
 import type { ShadowMarkerPatch } from '../scene/ShadowMarkerPatch';
@@ -24,8 +25,7 @@ export interface EngineOutputBus {
   moveCharacter(
     entity: Entity,
     velocity: Vector3,
-    safeMargin: number,
-    floorMaxAngle: number,
+    settings: Required<CharacterBodyOptions>,
   ): CharacterMovement;
   castShape(
     shape: ColliderShape3D,

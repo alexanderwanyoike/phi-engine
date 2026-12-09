@@ -55,6 +55,16 @@ type WireShape3D =
   | { capsule: { radius: number; height: number } }
   | { cylinder: { radius: number; height: number } };
 
+export function writeCharacter(characterBody: Required<CharacterBodyOptions>): WireCharacterBody {
+  return {
+    floor_max_angle: characterBody.floorMaxAngle,
+    floor_snap_length: characterBody.floorSnapLength,
+    safe_margin: characterBody.safeMargin,
+    max_step_height: characterBody.maxStepHeight,
+    min_step_width: characterBody.minStepWidth,
+  };
+}
+
 export interface WirePhysicsData {
   body?: WireBody;
   collider2d?: WireCollider & { shape: WireShape2D; offset: [number, number] };
@@ -236,13 +246,7 @@ export function serializePhysicsData(
     };
   }
   if (characterBody) {
-    data.character_body = {
-      floor_max_angle: characterBody.floorMaxAngle,
-      floor_snap_length: characterBody.floorSnapLength,
-      safe_margin: characterBody.safeMargin,
-      max_step_height: characterBody.maxStepHeight,
-      min_step_width: characterBody.minStepWidth,
-    };
+    data.character_body = writeCharacter(characterBody);
   }
   return data;
 }

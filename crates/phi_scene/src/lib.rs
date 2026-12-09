@@ -55,10 +55,10 @@ pub use hierarchy::{
 pub use physics::validate_collider_shape_3d;
 pub use physics::{
     has_interpolated_body_3d, has_root_body_3d, Body, BodyImpulse3D, BodyImpulses3D, BodyKind,
-    BodyPose3D, BodyPoses3D, CharacterBody, Collider2D, Collider3D, ColliderShape2D,
-    ColliderShape3D, CollisionLayerNames, CollisionLayerNamesError, InterpolatedPose2D,
-    InterpolatedPose3D, PhysicsEvent, PhysicsEventKind, PhysicsEvents, PhysicsFields,
-    PhysicsInterpolationEnabled, PhysicsTeleport3D, ScenePhysicsError,
+    BodyPose3D, BodyPoses3D, CharacterBody, CharacterSettingsError, Collider2D, Collider3D,
+    ColliderShape2D, ColliderShape3D, CollisionLayerNames, CollisionLayerNamesError,
+    InterpolatedPose2D, InterpolatedPose3D, PhysicsEvent, PhysicsEventKind, PhysicsEvents,
+    PhysicsFields, PhysicsInterpolationEnabled, PhysicsTeleport3D, ScenePhysicsError,
 };
 pub use prefab_component_override::RootPropertyError;
 pub use prefab_document::{PrefabDocument, PrefabNode};

@@ -1,4 +1,5 @@
 use phi_core::{Entity, Quat, Vec3};
+use phi_scene::{CharacterBody, CharacterSettingsError};
 
 #[derive(Debug)]
 pub struct CharacterMove3D {
@@ -8,8 +9,7 @@ pub struct CharacterMove3D {
     pub rotation: Quat,
     /// The requested velocity in world space.
     pub velocity: Vec3,
-    pub safe_margin: f32,
-    pub floor_max_angle: f32,
+    pub settings: CharacterBody,
     pub fixed_dt: f32,
 }
 
@@ -47,10 +47,8 @@ pub enum CharacterMoveError {
         "CharacterBody3D.moveAndSlide needs a unit rotation, such as (0, 0, 0, 1). It got {0:?}."
     )]
     InvalidRotation(Quat),
-    #[error("CharacterBody3D.moveAndSlide needs a positive safeMargin, such as 0.01. It got {0}.")]
-    InvalidSafeMargin(f32),
-    #[error("CharacterBody3D.moveAndSlide needs floorMaxAngle from 0 to pi/2, such as 0.7854. It got {0}.")]
-    InvalidFloorMaxAngle(f32),
+    #[error("CharacterBody3D.moveAndSlide: {0}")]
+    InvalidSettings(#[from] CharacterSettingsError),
     #[error("CharacterBody3D.moveAndSlide needs a positive fixed step time, such as 0.0167. It got {0}.")]
     InvalidFixedDt(f32),
     #[error("CharacterBody3D.moveAndSlide cannot calculate the ground contact of entity {0:?}.")]

@@ -95,6 +95,17 @@ class Player extends Component {
 
 The call updates the position and velocity. The floor, wall, ceiling and slide collision results are available on the next line.
 
+Set the limits before a move.
+
+```typescript
+body.maxStepHeight = 0.3;
+body.minStepWidth = 0.1;
+body.floorSnapLength = 0.1;
+body.floorMaxAngle = Math.PI / 4;
+```
+
+Distances use engine units. Set the step height or snap length to zero to disable that behaviour. Ground snap does not apply during a jump.
+
 Use `Physics.intersectRay()` to find the first 3D collider along a ray.
 
 ```typescript
