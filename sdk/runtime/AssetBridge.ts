@@ -41,9 +41,11 @@ class AssetBridge implements AssetsService {
 
   preload(paths: readonly PreloadPath[]): void {
     if (!Array.isArray(paths)) {
-      throw new Error('Assets.preload needs an array of asset or prefab paths.');
+      throw new Error(
+        `Assets.preload needs an array of asset or prefab paths, such as ['assets/images/hero.png']. It got ${String(paths)}.`,
+      );
     }
-    const checked = paths.map((path) => checkedPath(path, 'preload'));
+    const checked = Array.from(paths, (path) => checkedPath(path, 'preload'));
     this.bus?.preloadAssets(checked);
   }
 
