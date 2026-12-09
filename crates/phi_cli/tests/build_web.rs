@@ -190,7 +190,9 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
             "full/phi_web_bg.wasm",
             "game/fonts/OFL.txt",
             "game/phi.toml",
+            "game/prefabs/props/marker.pfb",
             "game/scenes/main.scn",
+            "game/scenes/prefabs.scn",
             "game/scenes/second.scn",
             "game/scripts.js",
             "game/shim.js",
@@ -253,6 +255,12 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
             fs::read(license).unwrap()
         );
     }
+
+    let prefab = "prefabs/props/marker.pfb";
+    assert_eq!(
+        fs::read(out.join("game").join(prefab)).unwrap(),
+        fs::read(project.join(prefab)).unwrap()
+    );
 
     let files_json: Value =
         serde_json::from_str(&fs::read_to_string(out.join("files.json")).expect("files.json"))

@@ -81,6 +81,7 @@ The first build compiles the Full (WebGPU), Standard (WebGL2) and Basic (CPU) en
 | `full/phi_web_bg.wasm`, `full/phi_web.js`    | The Full engine and its JavaScript bindings                  |
 | `basic/phi_web_bg.wasm`, `basic/phi_web.js`  | The Basic engine and its JavaScript bindings                 |
 | `game/phi.toml`, `game/scenes/`              | The project file and all the scenes                          |
+| `game/prefabs/` | The prefab files, with their project paths |
 | `game/scripts.js`, `game/shim.js`            | The script bundle and the CommonJS globals that it needs     |
 | `game/fonts/OFL.txt`                         | The license of the fonts that are in the engine              |
 | `licenses/`                                  | The licenses for the PBR Neutral and TonyMcMapface tone maps |

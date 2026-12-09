@@ -1,0 +1,23 @@
+{
+  "version": 4,
+  "root": {
+    "name": "Marker",
+    "transform2d": {
+      "position": [3, 4],
+      "rotation": 0,
+      "scale": [1, 1],
+      "z": 0
+    },
+    "children": [
+      {
+        "name": "MarkerChild",
+        "transform2d": {
+          "position": [2, 1],
+          "rotation": 0,
+          "scale": [1, 1],
+          "z": 0
+        }
+      }
+    ]
+  }
+}

@@ -25,6 +25,8 @@ export interface GameFiles {
   manifest: string;
   /** The text of each scene by project path, with the entry scene. */
   scenes: Record<string, string>;
+  /** The text of each prefab by project path. */
+  prefabs: Record<string, string>;
 }
 
 export interface GameError extends Error {
@@ -79,11 +81,11 @@ fn start_game(
     files: &GameFiles,
     report: &Rc<PageReport>,
 ) -> Result<GameHandle, GameError> {
-    let (manifest, scenes) = read_game_files(files)?;
+    let files = read_game_files(files)?;
     let project = LoadedProject::from_sources(
-        &manifest,
-        scenes,
-        BTreeMap::new(),
+        &files.manifest,
+        files.scenes,
+        files.prefabs,
         BTreeMap::new(),
         ScriptSource::Page,
     )?;
