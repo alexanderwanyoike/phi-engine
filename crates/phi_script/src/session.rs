@@ -106,7 +106,7 @@ impl ScriptSession {
         let prepared = scene.prepare(world).map_err(|error| match error {
             phi_scene::ScenePrepareError::Physics(source) => ScriptError::ScenePhysics(source),
             phi_scene::ScenePrepareError::Prefab(source) => ScriptError::PrefabPlacement(source),
-            phi_scene::ScenePrepareError::Mesh(source) => ScriptError::ScenePlacement(source),
+            phi_scene::ScenePrepareError::Assets(source) => ScriptError::ScenePlacement(source),
             phi_scene::ScenePrepareError::Sprite(source) => {
                 ScriptError::ScenePlacement(source.into())
             }

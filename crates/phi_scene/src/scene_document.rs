@@ -33,8 +33,8 @@ pub enum ScenePrepareError {
     Prefab(#[from] PrefabPlacementError),
     #[error(transparent)]
     Sprite(#[from] crate::SpriteAssetError),
-    #[error(transparent)]
-    Mesh(#[from] SceneError),
+    #[error("cannot prepare scene assets: {0}")]
+    Assets(#[from] SceneError),
 }
 
 /// A full scene document, as in a `.scn` file. Phi loads it at the start, and RPC can export it
