@@ -13,6 +13,8 @@ const TYPES: Record<string, string> = {
   '.json': 'application/json',
   '.toml': 'text/plain',
   '.wasm': 'application/wasm',
+  '.wav': 'audio/wav',
+  '.ogg': 'audio/ogg',
   '.webp': 'image/webp',
 };
 
@@ -23,7 +25,8 @@ const TYPES: Record<string, string> = {
 export const serveFolder = async (root: string, port: number): Promise<Server> => {
   const server = createServer((request, response) => {
     const path = new URL(request.url ?? '/', 'http://localhost').pathname;
-    const file = normalize(join(root, path === '/' ? 'index.html' : path));
+    const servedPath = root === ROOT && path.startsWith('/game/assets/') ? `/build${path}` : path;
+    const file = normalize(join(root, servedPath === '/' ? 'index.html' : servedPath));
     if (!file.startsWith(root + sep)) {
       response.writeHead(403).end();
       return;
