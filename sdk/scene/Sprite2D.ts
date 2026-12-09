@@ -28,7 +28,7 @@ function checkedImage(path: unknown): string | null {
   return path;
 }
 
-function checkRegion(region: ImageRegion, image: string | null): Readonly<ImageRegion> {
+function checkRegion(region: ImageRegion, image: string | null, requireReady = true): ImageRegion {
   if (
     typeof region !== 'object' ||
     region === null ||
@@ -46,6 +46,11 @@ function checkRegion(region: ImageRegion, image: string | null): Readonly<ImageR
     );
   }
   const size = imageSize(image);
+  if (requireReady && !size) {
+    throw new RangeError(
+      `Sprite2D.region needs a loaded image, such as assets/images/hero.png. Image ${image} has no size yet.`,
+    );
+  }
   if (size && (region.x + region.width > size[0] || region.y + region.height > size[1])) {
     throw new RangeError(
       `Sprite2D.region must fit image ${image} (${size[0]} x ${size[1]}), such as { x: 0, y: 0, width: 1, height: 1 }. It got ${JSON.stringify(region)}.`,
@@ -75,7 +80,9 @@ export class Sprite2D {
     this.visible = init?.visible ?? true;
     this.shape = init?.shape ?? 'quad';
     this.image = init?.image ?? null;
-    this.region = init?.region ?? null;
+    // A scene can still name a failed image. Keep its region in the script snapshot.
+    const region = init?.region ?? null;
+    this.currentRegion = region === null ? null : checkRegion(region, this.currentImage, false);
     this.filter = init?.filter ?? 'smooth';
   }
 
@@ -99,7 +106,9 @@ export class Sprite2D {
     if (checked !== null && this.shape !== 'quad') {
       throw new Error(`Sprite2D.image needs shape quad. It got ${this.shape} for ${checked}.`);
     }
-    if (this.currentRegion !== null) checkRegion(this.currentRegion, checked);
+    if (this.currentRegion !== null && checked !== this.currentImage) {
+      checkRegion(this.currentRegion, checked);
+    }
     this.currentImage = checked;
   }
 

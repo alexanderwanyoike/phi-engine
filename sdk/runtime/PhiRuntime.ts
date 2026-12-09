@@ -213,7 +213,9 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
       entity.hasTransform2d = true;
     }
     if (blueprint.sprite2d) {
-      entity.sprite2d = new Sprite2D(blueprint.sprite2d);
+      const sprite = new Sprite2D({ ...blueprint.sprite2d, region: null });
+      sprite.region = blueprint.sprite2d.region ?? null;
+      entity.sprite2d = sprite;
     }
     if (blueprint.transform3d || blueprint.mesh3d || blueprint.pointLight || blueprint.spotLight) {
       entity.transform3d = new Transform3D(blueprint.transform3d);
