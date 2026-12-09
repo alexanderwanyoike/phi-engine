@@ -10,16 +10,16 @@ The SDK connects your TypeScript code to the engine. Each time we build this web
 
 Import each name from its module, for example `import { Component } from 'phi-engine/scene'`. The package root `phi-engine` exports nothing.
 
-| Module                                     | Exports                                                                                                                                         |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`phi-engine/scene`](./reference/scene/)   | `Component`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and the types `Entity`, `ScenePath` and `ShadowMarkerPatch` |
-| [`phi-engine/math`](./reference/math/)     | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder`                                                                                                                   |
-| [`phi-engine/game`](./reference/game/)     | `Game`, `Time` and the type `GameNames`                                                                                                         |
-| [`phi-engine/input`](./reference/input/)   | `Input`, `Key`, `Press`, `Cursor` and the types `ActionName`, `AxisName`, `KeyName`, `PressQuestion`, `CursorMode` and `CursorState`                                                                                                                                         |
-| [`phi-engine/audio`](./reference/audio/)   | `Audio`, `SoundName`                                                                                                                            |
-| [`phi-engine/physics`](./reference/physics/) | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types                                                                                                              |
-| [`phi-engine/render`](./reference/render/) | `Camera`, `Environment`, `PostProcess`, `PostProcessPatch`, `Tonemap` |
-| [`phi-engine/ui`](./reference/ui/)         | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings`                          |
+| Module                                       | Exports                                                                                                                                                                               |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`phi-engine/scene`](./reference/scene/)     | `Component`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and the types `Entity`, `ScenePath` and `ShadowMarkerPatch` |
+| [`phi-engine/math`](./reference/math/)       | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder`                                                                                                        |
+| [`phi-engine/game`](./reference/game/)       | `Game`, `Time` and the type `GameNames`                                                                                                                                               |
+| [`phi-engine/input`](./reference/input/)     | `Input`, `Key`, `Press`, `Cursor` and the types `ActionName`, `AxisName`, `KeyName`, `PressQuestion`, `CursorMode` and `CursorState`                                                  |
+| [`phi-engine/audio`](./reference/audio/)     | `Audio`, `SoundName`                                                                                                                                                                  |
+| [`phi-engine/physics`](./reference/physics/) | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types                                                           |
+| [`phi-engine/render`](./reference/render/)   | `Camera`, `Environment`, `PostProcess`, `PostProcessPatch`, `Tonemap`                                                                                                                 |
+| [`phi-engine/ui`](./reference/ui/)           | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings`                                                                |
 
 Use the version of the package that is the same as the version of `phi`. The package and `phi` must use the same script protocol. If the protocols are different, `phi` stops the scripts. The error tells you to run `yarn add phi-engine@<phi version>` or to update `phi`, and then to start the game again.
 
@@ -50,21 +50,21 @@ Use `this.entity` to get the entity, and `this.entity.destroy()` to remove it. U
 | [`Time`](./reference/game/interfaces/TimeService.md)                 | Read the elapsed time and frame number (read-only)                                                                                                       |
 | [`Camera`](./reference/render/interfaces/CameraService.md)           | Move the 2D or 3D camera                                                                                                                                 |
 | [`Audio`](./reference/audio/interfaces/AudioService.md)              | Play one of the built-in sounds                                                                                                                          |
-| [`Environment`](./reference/render/interfaces/EnvironmentService.md) | Change procedural sky light intensity and rotation |
+| [`Environment`](./reference/render/interfaces/EnvironmentService.md) | Change procedural sky light intensity and rotation                                                                                                       |
 | [`PostProcess`](./reference/render/interfaces/PostProcessService.md) | Change bloom, saturation and exposure                                                                                                                    |
 
 ## Scene objects
 
 Use `entity.get(Mesh3D)` or `this.get(Mesh3D)` in a script component to get the mesh. Both calls give `null` if the entity has no mesh. Read transforms directly with `transform2d` and `transform3d`. Use `getComponent()` for script components.
 
-| Object                                                                                                                  | Use                                                   |
-| ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| [`Entity`](./reference/scene/interfaces/Entity.md)                                                                      | Contains transforms, visuals, lights and components   |
-| [`Transform2D`](./reference/scene/classes/Transform2D.md) and [`Transform3D`](./reference/scene/classes/Transform3D.md) | Set the position, rotation and scale                  |
-| [`Sprite2D`](./reference/scene/classes/Sprite2D.md) and [`Mesh3D`](./reference/scene/classes/Mesh3D.md)                 | Set the shape and material                            |
-| [`PointLight`](./reference/scene/classes/PointLight.md)                                                                 | Set light colour, strength, radius and shadows        |
-| [`SpotLight`](./reference/scene/classes/SpotLight.md)                                                                   | Set light colour, range, cone angles and shadows |
-| [`EntityBlueprint`](./reference/scene/interfaces/EntityBlueprint.md)                                                    | Describe an entity that `scene.spawn()` will make     |
+| Object                                                                                                                  | Use                                                 |
+| ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| [`Entity`](./reference/scene/interfaces/Entity.md)                                                                      | Contains transforms, visuals, lights and components |
+| [`Transform2D`](./reference/scene/classes/Transform2D.md) and [`Transform3D`](./reference/scene/classes/Transform3D.md) | Set the position, rotation and scale                |
+| [`Sprite2D`](./reference/scene/classes/Sprite2D.md) and [`Mesh3D`](./reference/scene/classes/Mesh3D.md)                 | Set the shape and material                          |
+| [`PointLight`](./reference/scene/classes/PointLight.md)                                                                 | Set light colour, strength, radius and shadows      |
+| [`SpotLight`](./reference/scene/classes/SpotLight.md)                                                                   | Set light colour, range, cone angles and shadows    |
+| [`EntityBlueprint`](./reference/scene/interfaces/EntityBlueprint.md)                                                    | Describe an entity that `scene.spawn()` will make   |
 
 Use `entity.parent` and `entity.children` to read direct links. Use `entity.findChild('gun-pivot')` to find the first descendant with that name. Use `entity.setParent(parent)` to change the link while keeping the world transform. `entity.destroy()` removes the tree. If a parent change is pending or another tool changed the tree, the destruction hooks run in the next phase, when Rust confirms the removed entities.
 
