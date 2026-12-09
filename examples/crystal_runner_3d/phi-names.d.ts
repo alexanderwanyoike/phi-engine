@@ -1,4 +1,4 @@
-// Made by phi from phi.toml and the scene files. Do not change it by hand.
+// Made by phi from phi.toml and the project files. Do not change it by hand.
 // Run `phi types` to write it again.
 export {};
 
@@ -19,5 +19,8 @@ declare module "phi-engine/game" {
       | "move_z";
     scenes:
       | "scenes/main.scn";
+    models: never;
+    images: never;
+    sounds: never;
   }
 }

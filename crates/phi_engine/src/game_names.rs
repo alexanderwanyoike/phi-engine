@@ -1,10 +1,12 @@
 use std::collections::BTreeSet;
 
+use phi_asset::{AssetKind, AssetPath};
 use phi_ui::UiAction;
 
+use crate::project::ProjectManifest;
 use crate::project_sources::ProjectSources;
 
-const HEADER: &str = r#"// Made by phi from phi.toml and the scene files. Do not change it by hand.
+const HEADER: &str = r#"// Made by phi from phi.toml and the project files. Do not change it by hand.
 // Run `phi types` to write it again.
 export {};
 
@@ -20,14 +22,29 @@ pub struct GameNames {
     actions: BTreeSet<String>,
     axes: BTreeSet<String>,
     scenes: BTreeSet<String>,
+    models: BTreeSet<String>,
+    images: BTreeSet<String>,
+    sounds: BTreeSet<String>,
 }
 
 impl GameNames {
     /// The actions of `phi.toml` and of `phi_ui::UiAction::names()`, the axes of `phi.toml`, and
-    /// the scene keys.
+    /// the scene and asset paths.
     pub fn from_sources(sources: &ProjectSources) -> Self {
-        let input = &sources.manifest.input;
-        Self {
+        Self::from_paths(
+            &sources.manifest,
+            sources.scenes.keys().cloned(),
+            sources.assets.iter().cloned(),
+        )
+    }
+
+    pub(crate) fn from_paths(
+        manifest: &ProjectManifest,
+        scenes: impl IntoIterator<Item = String>,
+        assets: impl IntoIterator<Item = String>,
+    ) -> Self {
+        let input = &manifest.input;
+        let mut names = Self {
             actions: input
                 .actions
                 .keys()
@@ -35,8 +52,26 @@ impl GameNames {
                 .chain(UiAction::names().map(str::to_owned))
                 .collect(),
             axes: input.axes.keys().cloned().collect(),
-            scenes: sources.scenes.keys().cloned().collect(),
+            scenes: scenes.into_iter().collect(),
+            models: BTreeSet::new(),
+            images: BTreeSet::new(),
+            sounds: BTreeSet::new(),
+        };
+        for path in assets {
+            let Ok(asset) = AssetPath::new(&path) else {
+                continue;
+            };
+            if asset.label().is_some() || asset.file().as_str() != path {
+                continue;
+            }
+            match asset.kind() {
+                Ok(AssetKind::Model) => names.models.insert(path),
+                Ok(AssetKind::Image) => names.images.insert(path),
+                Ok(AssetKind::Sound) => names.sounds.insert(path),
+                Err(_) => continue,
+            };
         }
+        names
     }
 
     /// The text of `phi-names.d.ts`. The same names always give the same text.
@@ -46,6 +81,9 @@ impl GameNames {
             ("actions", &self.actions),
             ("axes", &self.axes),
             ("scenes", &self.scenes),
+            ("models", &self.models),
+            ("images", &self.images),
+            ("sounds", &self.sounds),
         ] {
             text.push_str("    ");
             text.push_str(kind);
@@ -82,7 +120,7 @@ mod tests {
                 .collect(),
             prefabs: BTreeMap::new(),
             fonts: BTreeMap::new(),
-            assets: Default::default(),
+            assets: BTreeSet::new(),
         }
     }
 
@@ -109,7 +147,7 @@ negative = [{ device = "key", code = "A" }]
         let text = names(GAME, &["scenes/title.scn", "scenes/main.scn"]);
         assert_eq!(
             text,
-            r#"// Made by phi from phi.toml and the scene files. Do not change it by hand.
+            r#"// Made by phi from phi.toml and the project files. Do not change it by hand.
 // Run `phi types` to write it again.
 export {};
 
@@ -130,6 +168,9 @@ declare module "phi-engine/game" {
     scenes:
       | "scenes/main.scn"
       | "scenes/title.scn";
+    models: never;
+    images: never;
+    sounds: never;
   }
 }
 "#

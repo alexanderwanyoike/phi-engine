@@ -1,4 +1,5 @@
 import type { EngineOutputBus } from '../runtime/EngineOutputBus';
+import type { ScenePath } from './ScenePath';
 
 export class SceneService {
   private bus: EngineOutputBus | null = null;
@@ -15,7 +16,7 @@ export class SceneService {
    * be a relative path in the project, to a `.scn` file in the folder of the entry scene.
    * If the scripts ask for more than one scene in a frame, the last valid scene loads.
    */
-  change(path: string): void {
+  change(path: ScenePath): void {
     this.bus?.changeScene(path);
   }
 }

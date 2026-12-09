@@ -6,6 +6,8 @@ use std::path::PathBuf;
 use phi_asset::{AssetPath, AssetPlugin, AssetServer};
 use phi_audio::AudioPlugin;
 use phi_core::App;
+#[cfg(not(target_arch = "wasm32"))]
+use phi_core::Stage;
 use phi_input::{InputMap, InputPlugin};
 use phi_render::{DisplaySettings, GraphicsSettings, RenderPlugin, RenderSettings};
 use phi_scene::{
@@ -18,6 +20,10 @@ use phi_ui::{UiFontError, UiFonts, UiPlugin};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+#[cfg(not(target_arch = "wasm32"))]
+use crate::names_file::report_names_file_update;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::names_watch::NamesWatch;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::project_sources::ProjectSources;
 use crate::window::WindowConfig;
@@ -183,15 +189,24 @@ pub struct LoadedProject {
     scripts: ScriptSource,
     #[cfg(not(target_arch = "wasm32"))]
     project_dir: Option<PathBuf>,
+    #[cfg(not(target_arch = "wasm32"))]
+    last_names_error: Option<String>,
 }
 
 impl LoadedProject {
-    /// Reads the project files of a folder, and watches its scripts for changes. It fails when
-    /// a program that the scripts need, such as Bun, is missing or too old.
+    /// Reads the project files of a folder, writes its `phi-names.d.ts`, and watches its
+    /// scripts for changes. It fails when a program that the scripts need, such as Bun, is
+    /// missing or too old.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn load(project_dir: impl AsRef<Path>) -> Result<Self, ProjectError> {
         let project_dir = project_dir.as_ref();
         let sources = ProjectSources::read(project_dir)?;
+        let mut last_names_error = None;
+        report_names_file_update(
+            project_dir,
+            sources.write_names_file(project_dir),
+            &mut last_names_error,
+        );
         let scripts =
             ScriptSource::Watched(project_dir.join(&sources.manifest.project.scripts_entry));
         scripts.require_tools().map_err(ProjectError::ScriptTools)?;
@@ -204,6 +219,7 @@ impl LoadedProject {
         )?;
         project.check_asset_files(project_dir, &sources.assets)?;
         project.project_dir = Some(project_dir.to_path_buf());
+        project.last_names_error = last_names_error;
         Ok(project)
     }
 
@@ -300,6 +316,8 @@ impl LoadedProject {
             scripts,
             #[cfg(not(target_arch = "wasm32"))]
             project_dir: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            last_names_error: None,
         };
         project.entry_scene()?;
         Ok(project)
@@ -390,6 +408,25 @@ impl LoadedProject {
             .insert_resource(self.manifest.display)
             .insert_resource(self.manifest.render)
             .insert_resource(self.manifest.graphics);
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(folder) = self
+            .project_dir
+            .as_ref()
+            .filter(|_| phi_script::is_typescript(Path::new(&self.manifest.project.scripts_entry)))
+        {
+            match NamesWatch::new(
+                folder,
+                &self.manifest.project.entry_scene,
+                self.last_names_error.clone(),
+            ) {
+                Ok(mut names) => {
+                    app.add_system(Stage::PreUpdate, move |_| names.check());
+                }
+                Err(error) => {
+                    tracing::warn!(%error, folder = %folder.display(), "Could not watch project files");
+                }
+            }
+        }
         let paths = self
             .entry_scene()?
             .asset_paths(&self.prefabs)
