@@ -17,6 +17,7 @@ import type { Entity } from '../scene/Entity';
 import type { ShadowMarkerPatch } from '../scene/ShadowMarkerPatch';
 import type { CheckedEntityBlueprint, EntityBlueprintInput } from '../scene/SceneAccessor';
 import { EntityValues } from './EntityValues';
+import type { ComponentPropsCall } from './componentProps';
 import type { EntityWorld } from './EntityWorld';
 import { RuntimeEntity } from './RuntimeEntity';
 import { Color } from '../math/Color';
@@ -379,15 +380,19 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
         const id = this.nextLocalId;
         this.nextLocalId -= 1;
         const nodeParent = node.parent_index === null ? parent : entities[node.parent_index];
-        const entity = this.addWorldEntity({
-          ...node,
-          id,
-          parent: nodeParent?.id ?? null,
-          scripts: node.scripts?.map(({ component, props }) => ({
-            component,
-            props: JSON.parse(JSON.stringify(props)) as Record<string, unknown>,
-          })),
-        });
+        const entity = this.addWorldEntity(
+          {
+            ...node,
+            id,
+            parent: nodeParent?.id ?? null,
+            scripts: node.scripts?.map(({ component, props }) => ({
+              component,
+              props: JSON.parse(JSON.stringify(props)) as Record<string, unknown>,
+            })),
+          },
+          true,
+          'scene.spawnPrefab()',
+        );
         entities.push(entity);
         entity[setEntityParent](nodeParent);
         if (nodeParent) setWorldTransforms(entity, {}, true);
@@ -503,8 +508,12 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
     if (blueprint.components) {
       for (const spec of blueprint.components) {
-        const component = entity.addComponent(spec.type);
-        if (spec.props) Object.assign(component, spec.props);
+        entity[attachComponent](
+          spec.type,
+          this[componentName](spec.type),
+          'scene.spawn()',
+          spec.props,
+        );
       }
     }
 
@@ -891,7 +900,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
   }
 
-  private addWorldEntity(we: WireEntity, attachScripts = true): RuntimeEntity {
+  private addWorldEntity(we: WireEntity, attachScripts = true, call: ComponentPropsCall = "scene load"): RuntimeEntity {
     const entity = new RuntimeEntity(we.id, we.name ?? '', we.tag ?? '', this);
     setLocalTransforms(entity, we);
     entity.hasTransform2d = Boolean(we.transform2d);
@@ -960,7 +969,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       for (const s of we.scripts) {
         const ctor = this.registry.get(s.component);
         if (ctor) {
-          entity[attachComponent](ctor, s.component, s.props);
+          entity[attachComponent](ctor, s.component, call, s.props);
         } else {
           this.log(`Warning: component '${s.component}' is not registered`);
         }

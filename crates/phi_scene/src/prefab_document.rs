@@ -1,4 +1,4 @@
-use std::{collections::BTreeSet, convert::Infallible, fmt};
+use std::{collections::BTreeSet, fmt};
 
 use phi_asset::AssetPath;
 
@@ -10,6 +10,7 @@ use serde_path_to_error::{Path, Segment};
 use crate::physics::{validate_entity_layers, validate_physics_entity};
 use crate::scene_nodes::visit_scene_entities;
 use crate::scene_upgrade::{PHYSICS_SCENE_VERSION, SCENE_VERSION};
+use crate::script_props::{check_entity_props, ScriptPropError};
 use crate::{CollisionLayerNames, EntityNode, SceneNode, ScenePhysicsError};
 
 const FIRST_PREFAB_VERSION: u32 = 4;
@@ -33,12 +34,13 @@ struct PrefabInput {
 struct PrefabEntity(EntityNode<PrefabEntity>);
 
 impl PrefabEntity {
-    fn into_scene_entity(self) -> EntityNode {
-        self.0
-            .try_map_children(|_, child| {
-                Ok::<_, Infallible>(SceneNode::from(child.into_scene_entity()))
-            })
-            .unwrap_or_else(|never| match never {})
+    fn into_scene_entity(self, path: &str) -> Result<EntityNode, ScriptPropError> {
+        check_entity_props(&self.0, path)?;
+        self.0.try_map_children(|index, child| {
+            child
+                .into_scene_entity(&format!("{path}.children[{index}]"))
+                .map(SceneNode::from)
+        })
     }
 }
 
@@ -85,7 +87,7 @@ impl<'de> Deserialize<'de> for PrefabDocument {
         })?;
         let prefab = Self {
             version,
-            root: root.into_scene_entity(),
+            root: root.into_scene_entity("root").map_err(D::Error::custom)?,
         };
         prefab.validate_fields().map_err(D::Error::custom)?;
         Ok(prefab)

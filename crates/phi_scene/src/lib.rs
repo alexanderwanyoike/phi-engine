@@ -34,6 +34,7 @@ mod scene_node;
 mod scene_nodes;
 mod scene_revision;
 mod scene_upgrade;
+mod script_props;
 mod shadow_markers;
 mod snapshot;
 mod spot_light;
