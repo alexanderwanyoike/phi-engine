@@ -569,3 +569,55 @@ fn post_process_set_refuses_a_wrong_vignette_at_the_call() {
         .unwrap();
     assert_eq!(settings.vignette, 0.6);
 }
+
+#[test]
+fn scripts_read_the_tree_and_forget_a_branch_removed_by_rust() {
+    use phi_core::Name;
+    use phi_scene::despawn_tree;
+
+    let (mut app, reader) = start_with("entity_tree", "TreeReader");
+    app.world
+        .insert_component(reader, Name("reader".to_owned()));
+    let [second, leaf, first] = [app.world.spawn(), app.world.spawn(), app.world.spawn()];
+    for (entity, name) in [(second, "second"), (leaf, "leaf"), (first, "first")] {
+        app.world.insert_component(entity, Name(name.to_owned()));
+    }
+    app.world.insert_component(first, script("RemoveLeaf"));
+    app.world.insert_component(leaf, script("CountLeafRemoval"));
+    set_parent(&mut app.world, first, Some(reader), KeepTransform::Local).unwrap();
+    set_parent(&mut app.world, leaf, Some(first), KeepTransform::Local).unwrap();
+    set_parent(&mut app.world, second, Some(reader), KeepTransform::Local).unwrap();
+
+    run(&mut app);
+    assert_eq!(position(&app, reader).x, 1.0);
+
+    assert!(despawn_tree(&mut app.world, first));
+    run(&mut app);
+    assert_eq!(position(&app, reader).y, 1.0);
+    let transform = app.world.get_component::<Transform2D>(reader).unwrap();
+    assert_eq!(transform.rotation, 1.0, "the leaf gets one onDestroy");
+}
+
+#[test]
+fn scripts_read_the_new_sibling_order_after_a_failed_step() {
+    use phi_core::Name;
+
+    let (mut app, root) = start_with("entity_tree", "RetryOrderReader");
+    let first = app.world.spawn();
+    let second = app.world.spawn();
+    for (child, name) in [(first, "first"), (second, "second")] {
+        app.world.insert_component(child, Name(name.to_owned()));
+        set_parent(&mut app.world, child, Some(root), KeepTransform::Local).unwrap();
+    }
+
+    app.tick(0.0);
+    assert!(
+        last_error(&app).is_some_and(|error| error.contains("The first step fails")),
+        "the first update must fail after it links the tree"
+    );
+
+    set_parent(&mut app.world, first, Some(root), KeepTransform::Local).unwrap();
+    app.tick(0.0);
+
+    assert_eq!(position(&app, root).x, 1.0);
+}

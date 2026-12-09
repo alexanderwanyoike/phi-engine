@@ -104,6 +104,8 @@ An entity can have a parent and children, in 2D and 3D. [ADR 0012](adr/0012-enti
 
 Each engine crate must remove an entity with `despawn_tree`. `SceneCommand::DespawnEntity` (and thus RPC and MCP), the `despawn` command of the scripts and the scene loader use it. `World::despawn` of `phi_core` removes only one entity. If code removes a parent with `World::despawn`, its children stay. The hierarchy functions skip a parent or a child that is not alive, so the children of a removed parent are roots for `ancestors`.
 
+The script step includes the parent ID of each new entity. Rust assigns the script IDs in depth-first child order. The SDK links the entities before their components start.
+
 ### World Transforms
 
 Rust is the only place that calculates world transforms ([ADR 0012](adr/0012-entity-tree-and-prefabs.md)). The design comes from Bevy's `bevy_transform`.

@@ -22,6 +22,9 @@ export interface Entity {
   pointLight: PointLight | null;
   spotLight: SpotLight | null;
   readonly isAlive: boolean;
+  readonly parent: Entity | null;
+  readonly children: readonly Entity[];
+  findChild(name: string): Entity | null;
   addComponent<T extends Component>(
     ComponentType: ComponentConstructor<T>,
     props?: ComponentProps<T>,

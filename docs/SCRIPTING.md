@@ -15,7 +15,22 @@ Each new or changed name of the public script API follows the [script API style 
 
 Each hook is optional. `Component` has no body for the hooks, so a class that extends `Component` directly must not call a hook on `super`.
 
-`entity.destroy()` sends one `despawn` command. Rust then removes the entity, all its children in the Rust world and their children, with `phi_scene::despawn_tree`. The scripts cannot read the tree yet. A child that Rust added leaves the copy of the scripts in the next step, as an entity that another tool removes.
+`entity.destroy()` sends one `despawn` command. Rust removes the entity and its descendants with `phi_scene::despawn_tree`. Each removed descendant that Rust added leaves the script copy in the next step.
+
+### Entity Trees
+
+`entity.parent` gives the parent, or `null` for a root. `entity.children` is a read-only list of the direct children in the script tree. The script keeps the order of accepted children and adds new children to the end. `findChild(name)` searches descendants in depth-first child order and gives `null` when no name matches. Each script can read the tree in `onStart()`.
+
+```ts
+import { Component } from 'phi-engine/scene';
+
+export class AimTurret extends Component {
+  override onStart(): void {
+    const pivot = this.entity.findChild('gun-pivot');
+    if (pivot) pivot.transform2d.rotation = Math.PI / 2;
+  }
+}
+```
 
 ### Input in Each Phase
 
@@ -480,8 +495,8 @@ Each target compiles one script host, so `phi_script` has no host trait. `Script
 
 ## How Data Moves Between Rust and the Scripts
 
-1. Rust sends the full, current data of each new entity in each step until a step has no error. Rust then knows that the scripts accepted the entity. After that, Rust sends only the entity ID in each step.
-2. The scripts add a new entity once and keep that copy. If a later error makes the step fail, Rust sends the entity again, but the scripts ignore the new data. If an error occurs while the scripts add an entity, they try to add it again in the next step.
+1. Rust sends the full, current data of each new entity in each step until a step has no error. The data includes the script ID of the parent, or `null`. Rust assigns IDs from each root down, in depth-first child order. Rust then knows that the scripts accepted the entity. After that, Rust sends only the entity ID in each step.
+2. The scripts add a new entity once and keep that copy. If a step fails, Rust sends the entity again. The scripts update its tree links and keep its other data. If an error occurs while the scripts add an entity, they try to add it again in the next step.
 3. The scripts use the IDs only to find the entities that Rust added and that are now gone. If another tool removes an entity that a script added, the scripts still keep it.
 4. A 3D rotation moves as the four numbers `[x, y, z, w]` of a quaternion, with no conversion. The scripts send only normalized rotations, because `transform3d.rotation` refuses a wrong value at the set (see "3D Rotations"). Rust also normalizes each rotation that it gets, as a guard. If a rotation has no length, or if a number is too large for a 32-bit number, Rust gives a command error. The entity then keeps its old rotation, and its other values still change.
 5. The scripts send an entity back only when one of its values changed. `sdk/runtime/EntityValues.ts` finds these changes. There is one exception. When a script adds an entity, the scripts send its full data in the spawn command, and then again in the next update.
@@ -501,7 +516,7 @@ Change `SCRIPT_PROTOCOL_VERSION` in `crates/phi_script/src/protocol.rs` and `PRO
 
 Scripts do not replace a change that another tool makes to an entity that no script changed. There are two limits after the scripts add an entity:
 
-- Scripts do not see changes that other tools make to its data.
+- Scripts do not see changes that other tools make to its data or its parent.
 - The scripts compare new values with their own old values, not with the values in Rust. If a script sets its old value again, the scripts do not send it. For example, the scripts last had an x value of 0, and another tool changes it to 3. If a script sets x to 0, it stays at 3 in Rust.
 
 If a script changes any value of the entity, the scripts send all its data. This replaces all the changes that other tools made to the same data.

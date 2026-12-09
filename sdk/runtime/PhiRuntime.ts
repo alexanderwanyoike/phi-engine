@@ -28,9 +28,11 @@ import { interfaceBridge } from './interfaceBridge';
 import { Settings } from '../ui/Settings';
 import type { ViewportWire } from './ViewportWire';
 import type { UiEventWire } from './UiEventWire';
+import { setEntityParent } from './internal';
 
 interface WireEntity {
   id: number;
+  parent: number | null;
   name: string | null;
   tag: string | null;
   transform2d?: {
@@ -91,7 +93,7 @@ interface StepInputWire {
   /** The element events of this frame, in the update phase only. */
   ui_events: UiEventWire[];
   can_quit: boolean;
-  /** The current data of the entities that the scripts have not accepted, in ID order. */
+  /** The current data of the entities that the scripts have not accepted, in tree order. */
   new_entities: WireEntity[];
   /** All the entities in the world. */
   live_ids: number[];
@@ -346,10 +348,21 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   // --- Host Bridge Execution ---
 
   private addNewEntities(newEntities: WireEntity[]): void {
-    for (const entity of newEntities) {
+    // Creation advances an ID counter. Tree order can change before a retry.
+    const byId = [...newEntities].sort((a, b) => a.id - b.id);
+    for (const entity of byId) {
       if (entity.id > this.lastAddedWorldId) {
         this.addWorldEntity(entity);
         this.lastAddedWorldId = entity.id;
+      }
+    }
+    // Remove earlier links before restoring the child order from this step.
+    for (const { id } of newEntities) {
+      this.entities.get(id)?.[setEntityParent](null);
+    }
+    for (const { id, parent } of newEntities) {
+      if (parent !== null) {
+        this.entities.get(id)?.[setEntityParent](this.entities.get(parent) ?? null);
       }
     }
   }
@@ -447,13 +460,20 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   /** Removes the entities that another tool removed from the world. */
   private removeMissingEntities(liveIds: Set<number>): void {
+    const errors: unknown[] = [];
     for (const [id, ent] of Array.from(this.entities.entries())) {
       if (id > 0 && !liveIds.has(id)) {
-        ent.markDestroyed();
-        this.entities.delete(id);
-        this.sharedValues.delete(id);
+        try {
+          if (ent.isAlive) ent.markDestroyed();
+        } catch (error) {
+          errors.push(error);
+        } finally {
+          this.entities.delete(id);
+          this.sharedValues.delete(id);
+        }
       }
     }
+    if (errors.length > 0) throw errors[0];
   }
 
   /**

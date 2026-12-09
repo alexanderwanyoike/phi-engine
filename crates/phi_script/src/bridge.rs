@@ -6,7 +6,7 @@ use phi_core::{
 };
 use phi_input::InputSnapshot;
 use phi_scene::{
-    apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D, Material3D, Mesh3D,
+    ancestors, apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D, Material3D, Mesh3D,
     MeshShape3D, PointLight, PostProcessPatch, SceneCommand, SceneLibrary, ScriptComponents,
     Shape2D, SpotLight, Sprite2D, Tonemap,
 };
@@ -123,6 +123,7 @@ pub struct WireScriptAttachment<'a> {
 #[derive(Debug, Serialize)]
 pub struct WireEntity<'a> {
     pub id: i64,
+    pub parent: Option<i64>,
     pub name: Option<&'a str>,
     pub tag: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -157,7 +158,7 @@ pub struct StepPayload<'a> {
     pub ui_events: Vec<UiEvent>,
     /// The host can close the game, so `Game.quit()` works.
     pub can_quit: bool,
-    /// The current data of the entities that the scripts have not accepted, in ID order.
+    /// The current data of the entities that the scripts have not accepted, in tree order.
     pub new_entities: Vec<WireEntity<'a>>,
     /// All the entities in the world, so that the scripts can find the removed ones.
     pub live_ids: Vec<i64>,
@@ -256,7 +257,7 @@ pub enum RuntimeCommand {
     },
 }
 
-/// Gives an ID to each new entity. Returns the full data of those after `last_accepted_id`.
+/// Gives each new entity an ID in tree order. Returns the data of IDs after `last_accepted_id`.
 /// Entities that scripts add have IDs below zero, so this does not include them.
 pub fn serialize_world_entities<'a>(
     world: &'a World,
@@ -265,8 +266,21 @@ pub fn serialize_world_entities<'a>(
     next_world_js_id: &mut i64,
     last_accepted_id: i64,
 ) -> Vec<WireEntity<'a>> {
+    let entities = world.entities();
+    if entities.iter().all(|entity| {
+        world_to_js
+            .get(entity)
+            .is_some_and(|&id| id <= last_accepted_id)
+    }) {
+        return Vec::new();
+    }
+
     let mut out = Vec::new();
-    for entity in world.entities() {
+    let roots = entities
+        .into_iter()
+        .filter(|&entity| ancestors(world, entity).next().is_none());
+    let tree_order = roots.flat_map(|root| std::iter::once(root).chain(descendants(world, root)));
+    for entity in tree_order {
         let js_id = *world_to_js.entry(entity).or_insert_with(|| {
             let assigned = *next_world_js_id;
             *next_world_js_id += 1;
@@ -336,6 +350,9 @@ pub fn serialize_world_entities<'a>(
 
         out.push(WireEntity {
             id: js_id,
+            parent: ancestors(world, entity)
+                .next()
+                .and_then(|parent| world_to_js.get(&parent).copied()),
             name: world.get_component::<Name>(entity).map(|n| n.0.as_str()),
             tag: world.get_component::<Tag>(entity).map(|t| t.0.as_str()),
             transform2d,
@@ -349,8 +366,6 @@ pub fn serialize_world_entities<'a>(
             scripts,
         });
     }
-    // The world uses the slots of removed entities again, so its order is not the ID order.
-    out.sort_by_key(|entity| entity.id);
     out
 }
 
@@ -672,6 +687,62 @@ mod tests {
     }
 
     #[test]
+    fn script_entity_tree_ids_follow_child_order_when_slots_are_reused() {
+        let mut world = World::new();
+        let earlier = world.spawn();
+        let free = world.spawn();
+        let parent = world.spawn();
+        let sibling = world.spawn();
+        assert!(world.despawn(free));
+        let child = world.spawn();
+        set_parent(&mut world, sibling, Some(parent), KeepTransform::Local).unwrap();
+        set_parent(&mut world, child, Some(parent), KeepTransform::Local).unwrap();
+        let mut world_to_js = HashMap::new();
+        let mut js_to_world = HashMap::new();
+        let mut next_id = 1;
+
+        for _ in 0..2 {
+            let wire = serialize_world_entities(
+                &world,
+                &mut world_to_js,
+                &mut js_to_world,
+                &mut next_id,
+                0,
+            );
+            let wire = serde_json::to_value(wire).unwrap();
+            assert_eq!(
+                [1, 2, 3, 4].map(|id| js_to_world[&id]),
+                [earlier, parent, sibling, child]
+            );
+            assert_eq!(wire[0]["parent"], serde_json::Value::Null);
+            assert_eq!(wire[1]["parent"], serde_json::Value::Null);
+            assert_eq!(wire[2]["parent"], 2);
+            assert_eq!(wire[3]["parent"], 2);
+        }
+    }
+
+    #[test]
+    fn a_failed_step_resends_pending_children_in_the_current_tree_order() {
+        let mut world = World::new();
+        let [root, first, second] = [world.spawn(), world.spawn(), world.spawn()];
+        set_parent(&mut world, first, Some(root), KeepTransform::Local).unwrap();
+        set_parent(&mut world, second, Some(root), KeepTransform::Local).unwrap();
+        let mut world_to_js = HashMap::new();
+        let mut js_to_world = HashMap::new();
+        let mut next_id = 1;
+        let mut send = |world: &World| -> Vec<i64> {
+            serialize_world_entities(world, &mut world_to_js, &mut js_to_world, &mut next_id, 0)
+                .iter()
+                .map(|wire| wire.id)
+                .collect()
+        };
+
+        assert_eq!(send(&world), [1, 2, 3]);
+        set_parent(&mut world, first, Some(root), KeepTransform::Local).unwrap();
+        assert_eq!(send(&world), [1, 3, 2]);
+    }
+
+    #[test]
     fn each_entity_is_sent_in_full_until_the_scripts_accept_it() {
         let mut world = World::new();
         let mut world_to_js = HashMap::new();
@@ -696,11 +767,11 @@ mod tests {
         assert_eq!(send(&world, 0), [1, 2]);
         assert!(send(&world, 2).is_empty());
 
-        // Entity 4 uses the first slot again, but the scripts must receive entity 3 first.
+        // Entity 4 uses the first slot again, so it comes before entity 3 in root order.
         world.spawn();
         assert_eq!(send(&world, 2), [3]);
         world.despawn(first);
         world.spawn();
-        assert_eq!(send(&world, 2), [3, 4]);
+        assert_eq!(send(&world, 2), [4, 3]);
     }
 }

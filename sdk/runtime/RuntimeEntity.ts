@@ -38,6 +38,12 @@ export class RuntimeEntity implements Entity {
 
   private alive = true;
 
+  private parentEntity: RuntimeEntity | null = null;
+
+  private readonly childEntities = new Set<RuntimeEntity>();
+
+  private childList: readonly Entity[] | undefined;
+
   private readonly world: EntityWorld;
 
   constructor(id: number, name: string, tag: string, world: EntityWorld) {
@@ -57,6 +63,43 @@ export class RuntimeEntity implements Entity {
 
   get isAlive(): boolean {
     return this.alive;
+  }
+
+  get parent(): Entity | null {
+    return this.parentEntity;
+  }
+
+  get children(): readonly Entity[] {
+    this.childList ??= Object.freeze([...this.childEntities]);
+    return this.childList;
+  }
+
+  /** Finds the first descendant with this name, in depth-first order as in Godot's find_child. */
+  findChild(name: string): Entity | null {
+    const pending = [...this.children].reverse();
+    let next = pending.pop();
+    while (next) {
+      if (next.name === name) return next;
+      const { children } = next;
+      for (let i = children.length - 1; i >= 0; i -= 1) {
+        pending.push(children[i]);
+      }
+      next = pending.pop();
+    }
+    return null;
+  }
+
+  [internal.setEntityParent](parent: RuntimeEntity | null): void {
+    if (this.parentEntity === parent) return;
+    if (this.parentEntity) {
+      this.parentEntity.childEntities.delete(this);
+      this.parentEntity.childList = undefined;
+    }
+    this.parentEntity = parent;
+    if (this.parentEntity) {
+      this.parentEntity.childEntities.add(this);
+      this.parentEntity.childList = undefined;
+    }
   }
 
   addComponent<T extends Component>(
@@ -103,6 +146,10 @@ export class RuntimeEntity implements Entity {
         errors.push(error);
       }
       comp[internal.removeUi]();
+    }
+    this[internal.setEntityParent](null);
+    for (const child of this.childEntities) {
+      child[internal.setEntityParent](null);
     }
     if (errors.length > 0) throw errors[0];
   }

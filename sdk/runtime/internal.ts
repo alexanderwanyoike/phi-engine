@@ -5,3 +5,5 @@ export const entity = Symbol('entity');
 export const scene = Symbol('scene');
 
 export const removeUi = Symbol('removeUi');
+
+export const setEntityParent = Symbol('setEntityParent');
