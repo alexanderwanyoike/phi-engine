@@ -484,7 +484,6 @@ mod tests {
 
     use super::RpcDispatcher;
     use crate::project_folder::ProjectFolder;
-    use crate::{validate_rpc_params, RpcErrorObject};
 
     fn dispatcher() -> RpcDispatcher {
         // These tests save no capture.
