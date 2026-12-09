@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use phi_core::{Color, Vec3, World};
 use phi_scene::{DebugLine3D, DebugLines};
 use rapier3d::dynamics::{RigidBodyBuilder, RigidBodySet};
@@ -9,7 +11,7 @@ use rapier3d::pipeline::{
 };
 
 use crate::body_3d::{body_type, BodyInput};
-use crate::collider_3d::collider;
+use crate::compound_colliders_3d::collect_parts;
 use crate::physics_world_3d::PhysicsWorld3D;
 use crate::{rapier_math, PhysicsSettings};
 
@@ -23,11 +25,19 @@ pub(crate) fn collect(world: &World) -> Option<DebugLines> {
     let mut bodies = RigidBodySet::new();
     let mut colliders = ColliderSet::new();
     let physics = world.get_resource::<PhysicsWorld3D>();
-    for entity in world.entities() {
-        let Ok(Some(input)) = BodyInput::read(world, entity) else {
-            continue;
-        };
-        let Some(data) = input.collider else {
+    let mut inputs: BTreeMap<_, _> = world
+        .entities()
+        .into_iter()
+        .filter_map(|entity| {
+            BodyInput::read(world, entity)
+                .ok()
+                .flatten()
+                .map(|input| (entity.index, (entity, input)))
+        })
+        .collect();
+    let parts = collect_parts(world, &mut inputs);
+    for (index, (entity, input)) in inputs {
+        let Some(parts) = parts.get(&index) else {
             continue;
         };
         let mut body = RigidBodyBuilder::new(body_type(input.settings.kind))
@@ -37,11 +47,9 @@ pub(crate) fn collect(world: &World) -> Option<DebugLines> {
             *body.activation_mut() = *simulated.activation();
         }
         let parent = bodies.insert(body);
-        colliders.insert_with_parent(
-            collider(entity, data, input.world_transform.scale, &settings.layers),
-            parent,
-            &mut bodies,
-        );
+        for part in parts {
+            colliders.insert_with_parent(part.builder(&settings.layers), parent, &mut bodies);
+        }
     }
     let mut lines = DebugLines::default();
     DebugRenderPipeline::new(

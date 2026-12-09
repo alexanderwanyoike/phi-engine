@@ -5,7 +5,10 @@ use phi_scene::{
     ancestors, Body, CharacterBody, Collider3D, CollisionLayerNames, GlobalTransform3D,
 };
 use rapier3d::{
-    dynamics::RigidBodyHandle, geometry::ColliderHandle, math::Pose, pipeline::PhysicsWorld,
+    dynamics::RigidBodyHandle,
+    geometry::{ColliderBuilder, ColliderHandle},
+    math::Pose,
+    pipeline::PhysicsWorld,
 };
 
 use crate::{
@@ -19,6 +22,10 @@ pub(crate) struct ColliderPart<'a> {
 }
 
 impl ColliderPart<'_> {
+    pub(crate) fn builder(&self, layers: &CollisionLayerNames) -> ColliderBuilder {
+        collider(self.entity, self.data, self.relative.scale, layers).position(self.pose())
+    }
+
     fn pose(&self) -> Pose {
         let mut local = self.relative;
         local.position += local.rotation * (self.data.offset * local.scale);
@@ -191,8 +198,7 @@ impl ColliderBindings {
                 }
                 rapier.remove_collider(bound.handle);
             }
-            let builder =
-                collider(part.entity, part.data, part.relative.scale, layers).position(part.pose());
+            let builder = part.builder(layers);
             let handle = rapier.insert_collider(builder, Some(body));
             self.0.insert(
                 part.entity.index,
