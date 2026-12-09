@@ -74,5 +74,8 @@ test('a script props error gives the registered name and key in a minified brows
     },
     filesFor('AttachReserved', { operation: 'addEntity' }),
   );
-  expect(error).toContain("Component 'Target' cannot set engine member 'entity'");
+  expect(error).toContain(
+    "entity.addComponent(): Component 'Target' cannot set engine member 'entity'",
+  );
+  expect(error).toContain('such as { speed: 2 }');
 });
