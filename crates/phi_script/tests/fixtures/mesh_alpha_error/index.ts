@@ -15,7 +15,7 @@ function rejectsCutoff(call: () => void, value: number): void {
 export class MeshAlphaError extends Component {
   override onStart(): void {
     const mesh = new Mesh3D();
-    for (const cutoff of [-0.25, Number.NaN, Number.POSITIVE_INFINITY]) {
+    for (const cutoff of [-0.25, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_VALUE]) {
       rejectsCutoff(() => new Mesh3D({ alphaCutoff: cutoff }), cutoff);
       rejectsCutoff(() => { mesh.alphaCutoff = cutoff; }, cutoff);
     }

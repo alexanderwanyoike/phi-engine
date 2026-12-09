@@ -71,7 +71,7 @@ export class Mesh3D {
   }
 
   set alphaCutoff(value: number) {
-    if (!Number.isFinite(value) || value < 0) {
+    if (!Number.isFinite(value) || !Number.isFinite(Math.fround(value)) || value < 0) {
       throw new RangeError(
         `Mesh3D.alphaCutoff needs a finite number at or above 0, such as 0.5. It got ${value}.`,
       );
