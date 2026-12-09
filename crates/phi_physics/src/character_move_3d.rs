@@ -3,8 +3,10 @@ use phi_core::{Entity, Quat, Vec3};
 #[derive(Debug)]
 pub struct CharacterMove3D {
     pub entity: Entity,
+    /// The local pose of the character in the script mirror.
     pub position: Vec3,
     pub rotation: Quat,
+    /// The requested velocity in world space.
     pub velocity: Vec3,
     pub safe_margin: f32,
     pub floor_max_angle: f32,
@@ -20,6 +22,7 @@ pub struct SlideCollision3D {
 
 #[derive(Debug)]
 pub struct CharacterMovement3D {
+    /// The new local position. Velocity and collision facts are in world space.
     pub position: Vec3,
     pub velocity: Vec3,
     pub floor_normal: Option<Vec3>,

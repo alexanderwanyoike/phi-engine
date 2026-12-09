@@ -10,10 +10,11 @@ use crate::components::{
     Sprite2D,
 };
 use crate::{
-    collider_command, despawn_tree, set_parent, set_world_position_2d, set_world_position_3d,
-    spot_light_command, Body, BodyImpulse3D, BodyImpulses3D, BodyKind, ChildOf, Collider2D,
-    Collider3D, Environment, EnvironmentPatch, KeepTransform, PhysicsFields, ScenePhysicsError,
-    SetSpotLightArgs, ShadowMarkerPatch, SpawnSpotLightArgs, Tonemap, WorldPosition,
+    collider_command, despawn_tree, invertible_parent_transform_3d, set_parent,
+    set_world_position_2d, set_world_position_3d, spot_light_command, Body, BodyImpulse3D,
+    BodyImpulses3D, BodyKind, ChildOf, Collider2D, Collider3D, Environment, EnvironmentPatch,
+    KeepTransform, PhysicsFields, ScenePhysicsError, SetSpotLightArgs, ShadowMarkerPatch,
+    SpawnSpotLightArgs, Tonemap, WorldPosition,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -254,10 +255,12 @@ pub enum SceneError {
     PrefabPlacement(#[from] crate::PrefabPlacementError),
     #[error(transparent)]
     Physics(#[from] ScenePhysicsError),
-    #[error("entity {0} needs a dynamic root 3D body to receive an impulse")]
+    #[error("entity {0} needs a dynamic 3D body to receive an impulse")]
     ImpulseBody(u64),
     #[error("entity {0} needs a moving root 3D body to reset physics interpolation")]
     InterpolationBody(u64),
+    #[error("entity {id} cannot receive an impulse under singular parent {parent}")]
+    ImpulseParent { id: u64, parent: u64 },
     #[error("entity {0} needs a finite impulse")]
     ImpulseValue(u64),
 }
@@ -509,13 +512,18 @@ pub fn apply_scene_command(
             if !world
                 .get_component::<Body>(entity)
                 .is_some_and(|body| body.kind == BodyKind::Dynamic)
-                || world.get_component::<ChildOf>(entity).is_some()
                 || world.get_component::<Collider2D>(entity).is_some()
                 || (world.get_component::<Transform3D>(entity).is_none()
                     && world.get_component::<Collider3D>(entity).is_none())
             {
                 return Err(SceneError::ImpulseBody(id));
             }
+            invertible_parent_transform_3d(world, entity).map_err(|error| {
+                SceneError::ImpulseParent {
+                    id,
+                    parent: error.parent.to_u64(),
+                }
+            })?;
             world
                 .resource_or_default::<BodyImpulses3D>()
                 .0

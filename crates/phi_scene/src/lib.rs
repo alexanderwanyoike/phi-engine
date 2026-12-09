@@ -79,10 +79,10 @@ pub use scene_revision::SceneRevision;
 pub use shadow_markers::{NotShadowCaster, NotShadowReceiver, ShadowMarkerPatch};
 pub use snapshot::{snapshot_entities, EntitySnapshot};
 pub use world_transform::{
-    has_zero_scale_in_2d_chain, propagate_transforms, render_local_transform_3d,
-    render_world_transform_2d, render_world_transform_3d, set_world_position_2d,
-    set_world_position_3d, world_transform_2d, world_transform_3d, GlobalTransform2D,
-    GlobalTransform3D, WorldPosition,
+    has_zero_scale_in_2d_chain, invertible_parent_transform_3d, propagate_transforms,
+    render_local_transform_3d, render_world_transform_2d, render_world_transform_3d,
+    set_world_position_2d, set_world_position_3d, world_transform_2d, world_transform_3d,
+    GlobalTransform2D, GlobalTransform3D, SingularParentTransform3D, WorldPosition,
 };
 
 pub use spot_light::SpotLight;

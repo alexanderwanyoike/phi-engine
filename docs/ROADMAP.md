@@ -113,7 +113,7 @@ Exit criteria:
 
 **Features:** Physics and collisions, Landscapes, Skeletal animation, Particles.
 
-Version 7 scenes can store body, collider and character settings. The project loader runs fixed-step physics for root 3D bodies. Full and Standard can show collider outlines in captures. Projects can set named collision layers and masks. Scripts read physics data and dynamic poses, and can apply impulses to 3D bodies. Scripts receive trigger enter and exit events. Scripts can cast 3D rays in each phase. Render poses interpolate between fixed steps for root 3D bodies, and child entities follow the interpolated render pose.
+Version 7 scenes can store body, collider and character settings. The project loader runs fixed-step physics for 3D bodies, including children under moving parents. Full and Standard can show collider outlines in captures. Projects can set named collision layers and masks. Scripts read physics data and dynamic poses, and can apply impulses to 3D bodies. Scripts receive trigger enter and exit events. Scripts can cast 3D rays in each phase. Render poses interpolate between fixed steps for root 3D bodies, and child entities follow the interpolated render pose.
 
 Exit criteria:
 

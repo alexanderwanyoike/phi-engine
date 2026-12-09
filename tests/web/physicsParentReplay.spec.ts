@@ -1,0 +1,51 @@
+import { execFileSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { GameState } from './replayRecording';
+import { expect, openTestPage, test } from './fixtures';
+
+const fixture = join(
+  import.meta.dirname,
+  '../../crates/phi_engine/tests/fixtures/physics_parent_replay',
+);
+
+for (const basic of [false, true]) {
+  test(`a rotating parent gives the exact crate replay on ${basic ? 'Basic' : 'Standard'}`, async ({
+    page,
+  }) => {
+    const manifestText = await readFile(join(fixture, 'phi.toml'), 'utf8');
+    const sceneText = await readFile(join(fixture, 'scenes/main.scn'), 'utf8');
+    const expected = (await readFile(join(fixture, 'recording.jsonl'), 'utf8'))
+      .trimEnd()
+      .split('\n')
+      .map((line) => JSON.parse(line) as GameState);
+    const scripts = execFileSync(
+      'bun',
+      ['build', join(fixture, 'scripts/index.ts'), '--format=iife', '--target=browser'],
+      { encoding: 'utf8' },
+    );
+    await openTestPage(page, { hooks: true, basic });
+    await page.addScriptTag({ content: scripts });
+    const actual = await page.evaluate(
+      async ({ manifest, scene, count }) => {
+        const game = await window.phi.steppedGame({
+          manifest,
+          scenes: { 'scenes/main.scn': scene },
+        });
+        try {
+          const states: GameState[] = [];
+          await Array.from({ length: count }).reduce<Promise<void>>(async (before) => {
+            await before;
+            await game.stepFixed({});
+            states.push(await game.state());
+          }, Promise.resolve());
+          return states;
+        } finally {
+          game.stop();
+        }
+      },
+      { manifest: manifestText, scene: sceneText, count: expected.length },
+    );
+    expect(actual).toEqual(expected);
+  });
+}

@@ -2,8 +2,8 @@ use std::collections::{btree_map::Entry, BTreeMap};
 
 use phi_core::{Entity, Time, World};
 use phi_scene::{
-    BodyImpulses3D, BodyPoses3D, CollisionLayerNames, InterpolatedPose3D, PhysicsEvents,
-    PhysicsTeleport3D, SceneRevision,
+    ancestors, has_interpolated_body_3d, BodyImpulses3D, BodyPoses3D, CollisionLayerNames,
+    InterpolatedPose3D, PhysicsEvents, PhysicsTeleport3D, SceneRevision,
 };
 use rapier3d::dynamics::RigidBody;
 use rapier3d::parry::partitioning::Bvh;
@@ -32,8 +32,26 @@ impl PhysicsWorld3D {
             .cloned()
             .unwrap_or_default();
         let layers = &self.query_layers;
-        self.bodies.retain(|_, body| {
-            if BodyInput::read(world, body.entity).is_some() {
+        let inputs: BTreeMap<_, _> = world
+            .entities()
+            .into_iter()
+            .filter_map(|entity| match BodyInput::read(world, entity) {
+                Ok(input) => input.map(|input| (entity.index, (entity, input))),
+                Err(error) => {
+                    tracing::warn!(
+                        ?entity,
+                        %error,
+                        "Physics body disabled by a singular parent transform"
+                    );
+                    None
+                }
+            })
+            .collect();
+        self.bodies.retain(|index, body| {
+            if inputs
+                .get(index)
+                .is_some_and(|(entity, _)| *entity == body.entity)
+            {
                 true
             } else {
                 self.rapier.remove_body(body.handle);
@@ -42,10 +60,7 @@ impl PhysicsWorld3D {
         });
 
         // Rapier determinism needs the same insertion order on each target.
-        for entity in world.entities() {
-            let Some(input) = BodyInput::read(world, entity) else {
-                continue;
-            };
+        for (entity, input) in inputs.into_values() {
             match self.bodies.entry(entity.index) {
                 Entry::Occupied(mut entry) => {
                     entry
@@ -63,6 +78,7 @@ impl PhysicsWorld3D {
         self.sync(world, KinematicSync::Teleport);
         for body in self.bodies.values() {
             if body.is_moving()
+                && has_interpolated_body_3d(world, body.entity)
                 && world
                     .get_component::<InterpolatedPose3D>(body.entity)
                     .is_none()
@@ -106,10 +122,11 @@ impl PhysicsWorld3D {
             .query::<InterpolatedPose3D>()
             .into_iter()
             .filter_map(|(entity, _)| {
-                (!self
-                    .bodies
-                    .get(&entity.index)
-                    .is_some_and(|body| body.entity == entity && body.is_moving()))
+                (!self.bodies.get(&entity.index).is_some_and(|body| {
+                    body.entity == entity
+                        && body.is_moving()
+                        && has_interpolated_body_3d(world, entity)
+                }))
                 .then_some(entity)
             })
             .collect();
@@ -122,19 +139,34 @@ impl PhysicsWorld3D {
             self.rapier.gravity = rapier_math::vector(settings.gravity);
             self.rapier.integration_parameters.dt = world.resource_or_default::<Time>().fixed_dt;
             events = self.triggers.step(&mut self.rapier, world);
-            for body in self.bodies.values_mut() {
-                let before = body.transform();
-                if let Some(pose) = body.write_pose(&self.rapier, world) {
+            // An independent child pose must use the parent's new pose, not the previous step.
+            let mut order: Vec<_> = self
+                .bodies
+                .values()
+                .filter(|body| body.needs_writeback())
+                .map(|body| (ancestors(world, body.entity).count(), body.entity.index))
+                .collect();
+            order.sort_unstable();
+            for (_, index) in order {
+                if let Some(pose) = self
+                    .bodies
+                    .get_mut(&index)
+                    .and_then(|body| body.write_pose(&self.rapier, world))
+                {
                     poses.0.push(pose);
                 }
-                if body.is_moving() {
+            }
+            poses.0.sort_unstable_by_key(|pose| pose.entity.index);
+            for body in self.bodies.values_mut() {
+                if body.is_moving() && has_interpolated_body_3d(world, body.entity) {
                     let mut interpolation = world
                         .get_component::<InterpolatedPose3D>(body.entity)
                         .copied()
-                        .unwrap_or_else(|| InterpolatedPose3D::new(before));
+                        .unwrap_or_else(|| InterpolatedPose3D::new(body.transform()));
                     interpolation.advance(body.transform(), settings.interpolation);
                     world.insert_component(body.entity, interpolation);
                 }
+                body.remember_inherited_motion(world);
             }
         }
         world.insert_resource(poses);
@@ -169,5 +201,7 @@ mod queries;
 
 #[cfg(test)]
 mod layer_tests;
+#[cfg(test)]
+mod parent_tests;
 #[cfg(test)]
 mod tests;

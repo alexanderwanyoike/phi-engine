@@ -88,3 +88,42 @@ fn impulses_require_finite_values_and_dynamic_bodies() {
     assert_eq!(queue.0[0].entity, entity);
     assert_eq!(queue.0[0].impulse, Vec3::ONE);
 }
+
+#[test]
+fn an_impulse_rejects_a_dynamic_body_below_a_singular_parent() {
+    use phi_core::{Transform3D, Vec3, World};
+    use phi_scene::{
+        apply_scene_command, set_parent, Body, BodyImpulses3D, BodyKind, KeepTransform,
+        SceneCommand,
+    };
+
+    let mut world = World::new();
+    let parent = world.spawn();
+    world.insert_component(
+        parent,
+        Transform3D::default().with_scale(Vec3::new(0.0, 1.0, 1.0)),
+    );
+    let child = world.spawn();
+    world.insert_component(child, Transform3D::default());
+    world.insert_component(
+        child,
+        Body {
+            kind: BodyKind::Dynamic,
+            ..Default::default()
+        },
+    );
+    set_parent(&mut world, child, Some(parent), KeepTransform::Local).unwrap();
+
+    let result = apply_scene_command(
+        &mut world,
+        SceneCommand::ApplyImpulse {
+            id: child.to_u64(),
+            impulse: Vec3::X,
+        },
+    );
+    assert!(
+        result.is_err(),
+        "a singular parent cannot write back the physics pose"
+    );
+    assert!(world.get_resource::<BodyImpulses3D>().is_none());
+}

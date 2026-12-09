@@ -6,15 +6,18 @@ use phi_engine::LoadedProject;
 use phi_script::{ScriptRuntime, ScriptSource};
 
 fn app(component: &str) -> App {
+    app_from_scene(
+        &include_str!("fixtures/physics_character/scenes/main.scn")
+            .replace("CharacterProbe", component),
+    )
+}
+
+fn app_from_scene(scene: &str) -> App {
     let scripts = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/physics_character/scripts/index.ts");
     LoadedProject::from_sources(
         include_str!("fixtures/physics_character/phi.toml"),
-        BTreeMap::from([(
-            "scenes/main.scn".to_owned(),
-            include_str!("fixtures/physics_character/scenes/main.scn")
-                .replace("CharacterProbe", component),
-        )]),
+        BTreeMap::from([("scenes/main.scn".to_owned(), scene.to_owned())]),
         BTreeMap::new(),
         BTreeMap::new(),
         ScriptSource::Watched(scripts),
@@ -88,6 +91,54 @@ fn a_character_spawned_in_the_phase_can_move_at_the_next_sync() {
         None
     );
     assert!((position(&app, "New character").y - 0.51).abs() < 0.03);
+}
+
+#[test]
+fn a_character_script_reads_the_local_pose_that_keeps_its_world_position() {
+    use phi_scene::world_transform_3d;
+    use serde_json::json;
+
+    let mut scene: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/physics_character/scenes/main.scn")).unwrap();
+    let entities = scene["entities"].as_array_mut().unwrap();
+    let mut player = entities.remove(3);
+    player["transform3d"]["position"] = json!([-3, 2, 0]);
+    player["scripts"][0]["component"] = json!("ParentCharacterProbe");
+    entities.push(json!({
+        "name": "Parent",
+        "transform3d": {"position": [3, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]},
+        "children": [player]
+    }));
+    let mut app = app_from_scene(&scene.to_string());
+    app.step_frames(1, 1.0 / 60.0);
+    let compensated = position(&app, "Player").x;
+    assert!((compensated + 10.0).abs() < 1e-4);
+    app.step_frames(1, 1.0 / 60.0);
+
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .first_error(),
+        None
+    );
+    let player = app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .find(|(_, name)| name.0 == "Player")
+        .unwrap()
+        .0;
+    let world_position: Vec3 = world_transform_3d(&app.world, player)
+        .unwrap()
+        .0
+        .translation
+        .into();
+    assert!(
+        world_position.x.abs() < 1e-4 && (world_position.y - 0.51).abs() < 0.03,
+        "{world_position:?}"
+    );
+    assert_eq!(position(&app, "Results").x, compensated);
 }
 
 #[test]

@@ -768,14 +768,14 @@ export class Crate extends Component {
 }
 ```
 
-Use `body`, `collider2d`, `collider3d` and `characterBody` in an entity blueprint. A character needs a collider and cannot have a body. The shape has a `kind` field, for example `{ kind: "sphere", radius: 0.5 }`. Shape sizes and offsets use engine units. An impulse needs a dynamic root 3D body and applies on the next fixed step. It is cancelled if the entity is removed or the body is no longer dynamic. It does not repeat after a failed script step. Physics validates numeric settings and shapes at the call. Shape and offset values are read-only. To change an offset, clone the vector, change the clone and set the offset to it. To change a shape, make a new shape and set the collider shape to it. An impulse is also cancelled if its target is removed or becomes static during the same script phase.
+Use `body`, `collider2d`, `collider3d` and `characterBody` in an entity blueprint. A character needs a collider and cannot have a body. The shape has a `kind` field, for example `{ kind: "sphere", radius: 0.5 }`. Shape sizes and offsets use engine units. An impulse needs a dynamic 3D body and applies on the next fixed step. It is cancelled if the entity is removed, the body is no longer dynamic or its parent transform becomes singular. An impulse under a singular parent is rejected. It does not repeat after a failed script step. Physics validates numeric settings and shapes at the call. Shape and offset values are read-only. To change an offset, clone the vector, change the clone and set the offset to it. To change a shape, make a new shape and set the collider shape to it. An impulse is also cancelled if its target is removed or becomes static during the same script phase.
 
-Physics sends changed dynamic 3D poses and velocities before each script phase. In `onFixedUpdate()`, the transform has the result of the last fixed step. In `onUpdate()`, it has the latest result. `Body.linearVelocity` and `Body.angularVelocity` give copies of the latest 3D velocities. The runtime accepts the pose as shared data, so a colour change does not move a body. This also applies to the initial quaternion of a new entity. If Rust rejects a physics spawn, its next step tells the runtime to remove the script copy.
+Physics sends changed dynamic 3D poses and velocities before each script phase, as well as the local poses of character bodies under parents. In `onFixedUpdate()`, the transform has the result of the last fixed step. In `onUpdate()`, it has the latest result. `Body.linearVelocity` and `Body.angularVelocity` give copies of the latest 3D velocities. The runtime accepts the pose as shared data, so a colour change does not move a body. This also applies to the initial quaternion of a new entity. If Rust rejects a physics spawn, its next step tells the runtime to remove the script copy.
 
 
 ### Character movement
 
-Use a 3D character body with a collider and no separate body. The safe margin must be positive. The maximum floor angle is from 0 to Math.PI / 2. Set its `velocity` and call `moveAndSlide()` in `onFixedUpdate()`. The script adds gravity.
+Use a 3D character body with a collider and no separate body. The safe margin must be positive. The maximum floor angle is from 0 to Math.PI / 2. Set its world-space `velocity` and call `moveAndSlide()` in `onFixedUpdate()`. The script adds gravity. A parent does not move the character. Rust converts the world movement result to its local transform.
 
 ```typescript
 import { CharacterBody3D } from "phi-engine/physics";

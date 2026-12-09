@@ -76,7 +76,7 @@ Use `this.scene.spawnPrefab('prefabs/room.pfb', { parent: this.entity })` to mak
 
 Use `this.get(Body)` and `this.get(Collider3D)` to read physics data in a component. Read the latest body pose with `this.transform3d`. `Physics.applyImpulse(entity, impulse)` applies an impulse to a dynamic 3D body on the next fixed step. See the [physics reference](./reference/physics/).
 
-For a player with a character body and a collider, call `moveAndSlide()` during the fixed step.
+For a player with a character body and a collider, call `moveAndSlide()` during the fixed step. Velocity is in world space. Movement changes the local transform under the parent.
 
 ```typescript
 import { CharacterBody3D } from 'phi-engine/physics';

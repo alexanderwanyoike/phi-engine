@@ -45,6 +45,8 @@ impl PhysicsWorld3D {
             .get(&request.entity.index)
             .filter(|body| body.entity == request.entity && body.is_character)
             .ok_or_else(missing)?;
+        let (world_position, world_rotation) =
+            body.character_world_pose(request.position, request.rotation);
         let collider = self.rapier.bodies[body.handle]
             .colliders()
             .first()
@@ -56,8 +58,8 @@ impl PhysicsWorld3D {
             .copied()
             .unwrap_or(Pose::IDENTITY);
         let pose = rapier_math::pose(Transform3D {
-            position: request.position,
-            rotation: request.rotation,
+            position: world_position,
+            rotation: world_rotation,
             scale: Vec3::ONE,
         }) * local_pose;
         let controller = KinematicCharacterController {
@@ -73,7 +75,7 @@ impl PhysicsWorld3D {
             .groups(collider.collision_groups());
         let pipeline = self.query_pipeline(filter);
         let mut output = CharacterMovement3D {
-            position: request.position,
+            position: world_position,
             velocity: request.velocity,
             floor_normal: None,
             wall_normal: None,
@@ -118,6 +120,12 @@ impl PhysicsWorld3D {
                 floor_threshold,
             )?;
         }
+        let character = self
+            .bodies
+            .get_mut(&request.entity.index)
+            .ok_or_else(missing)?;
+        output.position =
+            character.remember_character_move(output.position, world_rotation, request.rotation);
         Ok(output)
     }
 }

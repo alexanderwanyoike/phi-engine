@@ -1,0 +1,29 @@
+{
+  "version": 5,
+  "entities": [
+    {
+      "name": "Turntable",
+      "transform3d": { "position": [0, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1] },
+      "scripts": [{"component": "RotatePlatform", "props": {}}],
+      "children": [
+        {
+          "name": "Platform",
+          "transform3d": { "position": [2, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1] },
+          "body": { "kind": "kinematic" },
+          "collider3d": { "shape": { "box": { "half_extents": [1.5, 0.2, 1.5] } }, "friction": 1 }
+        }
+      ]
+    },
+    {
+      "name": "Crate",
+      "transform3d": { "position": [2, 0.7, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1] },
+      "body": { "kind": "dynamic" },
+      "collider3d": { "friction": 1 }
+    },
+    {
+      "name": "Floor",
+      "transform3d": { "position": [0, -3, 0], "rotation": [0, 0, 0, 1], "scale": [20, 1, 20] },
+      "collider3d": {}
+    }
+  ]
+}
