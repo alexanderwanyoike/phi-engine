@@ -16,10 +16,10 @@ First, install the tools in [Run and change a game](/guide#install-the-tools). T
 - The `wasm-bindgen` CLI, at the same version as the `wasm-bindgen` crate of the engine
 - `wasm-opt` from [binaryen](https://github.com/WebAssembly/binaryen/releases)
 
-In your copy of the repository, add the target and the `wasm-bindgen` CLI:
+In your copy of the repository, install the toolchain and target from `rust-toolchain.toml`, and install the `wasm-bindgen` CLI:
 
 ```bash
-rustup target add wasm32-unknown-unknown
+rustup toolchain install
 cargo install wasm-bindgen-cli --version 0.2.130 --locked
 ```
 
