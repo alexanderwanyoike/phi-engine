@@ -99,3 +99,37 @@ fn after_a_scene_change_the_prop_error_names_the_new_file() {
     assert!(error.starts_with("scenes/after.scn:"), "{error}");
     assert!(error.contains("speeed"), "{error}");
 }
+
+#[test]
+fn cleanup_prop_errors_keep_the_source_scene_path() {
+    let scripts = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../phi_script/tests/fixtures/reserved_component_props/index.ts");
+    for operation in ["destroy", "change"] {
+        let mut app = LoadedProject::from_sources(
+            "[project]\nname = 'Component props'\n",
+            BTreeMap::from([
+                ("scenes/main.scn".to_owned(), json!({
+                    "version":16,
+                    "entities":[{"name":"Player","scripts":[{"component":"CleanupProps","props":{"operation":operation}}]}]
+                }).to_string()),
+                ("scenes/after.scn".to_owned(), json!({"version":16, "entities":[]}).to_string()),
+            ]),
+            BTreeMap::new(), BTreeMap::new(), ScriptSource::Watched(scripts.clone())
+        ).unwrap().build_app(true).unwrap();
+        app.step_frames(2, 1.0 / 60.0);
+        let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+        assert_eq!(
+            runtime.first_error(),
+            None,
+            "cleanup must not stop the scripts"
+        );
+        let error = runtime.last_error().expect("cleanup prop error");
+        assert!(
+            error.starts_with("scenes/main.scn:"),
+            "{operation}: {error}"
+        );
+        for term in ["Player", "Target", "speeed", "Did you mean 'speed'?"] {
+            assert!(error.contains(term), "{error}");
+        }
+    }
+}
