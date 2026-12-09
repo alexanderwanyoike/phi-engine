@@ -51,13 +51,6 @@ impl PrefabLibrary {
         self.resolve(path).map(|(_, prefab)| prefab.as_ref())
     }
 
-    /// Lists all project prefabs by their normalized paths.
-    pub fn iter(&self) -> impl Iterator<Item = (&str, &PrefabDocument)> {
-        self.prefabs
-            .iter()
-            .map(|(path, prefab)| (path.as_str(), prefab.as_ref()))
-    }
-
     pub(crate) fn resolve(
         &self,
         path: &str,

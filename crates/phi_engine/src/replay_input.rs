@@ -140,7 +140,7 @@ mod tests {
     fn a_step_runs_one_fixed_update_with_the_input() {
         let mut app = app();
 
-        lit_and_moving().step_fixed(&mut app).unwrap();
+        lit_and_moving().step_fixed(&mut app).unwrap().unwrap();
 
         assert_eq!(app.world.get_resource::<Seen>().unwrap(), &[(0.5, true)]);
     }
@@ -149,8 +149,11 @@ mod tests {
     fn a_step_releases_the_input_that_it_does_not_give() {
         let mut app = app();
 
-        lit_and_moving().step_fixed(&mut app).unwrap();
-        ReplayInput::default().step_fixed(&mut app).unwrap();
+        lit_and_moving().step_fixed(&mut app).unwrap().unwrap();
+        ReplayInput::default()
+            .step_fixed(&mut app)
+            .unwrap()
+            .unwrap();
 
         assert_eq!(
             app.world.get_resource::<Seen>().unwrap(),
@@ -163,7 +166,7 @@ mod tests {
         let mut app = app();
         let input: ReplayInput =
             serde_json::from_value(serde_json::json!({"mouse_delta":[12.0,-3.0]})).unwrap();
-        input.step_fixed(&mut app);
+        input.step_fixed(&mut app).unwrap();
         let state = app.world.get_resource::<InputState>().unwrap();
         assert_eq!(state.mouse_delta(), Vec2::new(12.0, -3.0));
         assert_eq!(state.step_mouse_delta(), Vec2::new(12.0, -3.0));
@@ -172,7 +175,7 @@ mod tests {
             serde_json::json!([12.0, -3.0])
         );
 
-        ReplayInput::default().step_fixed(&mut app);
+        ReplayInput::default().step_fixed(&mut app).unwrap();
         let state = app.world.get_resource::<InputState>().unwrap();
         assert_eq!(state.mouse_delta(), Vec2::ZERO);
         assert_eq!(state.step_mouse_delta(), Vec2::ZERO);
@@ -230,8 +233,11 @@ mod tests {
         let mut app = app();
         app.insert_resource(server).add_plugin(AssetPlugin);
 
-        lit_and_moving().step_fixed(&mut app).unwrap();
-        ReplayInput::default().step_fixed(&mut app).unwrap();
+        lit_and_moving().step_fixed(&mut app).unwrap().unwrap();
+        ReplayInput::default()
+            .step_fixed(&mut app)
+            .unwrap()
+            .unwrap();
         assert_eq!(
             app.world.get_resource::<Seen>().unwrap(),
             &[(0.5, true), (0.0, false)]
@@ -241,6 +247,9 @@ mod tests {
     #[test]
     #[should_panic(expected = "InputPlugin")]
     fn a_step_needs_the_input_of_the_app() {
-        lit_and_moving().step_fixed(&mut App::new()).unwrap();
+        lit_and_moving()
+            .step_fixed(&mut App::new())
+            .unwrap()
+            .unwrap();
     }
 }
