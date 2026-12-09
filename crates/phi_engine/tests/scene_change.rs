@@ -313,6 +313,7 @@ tonemap = "aces""#,
             &manifest,
             scenes.clone(),
             BTreeMap::new(),
+            BTreeMap::new(),
             ScriptSource::Watched(fixture.join("scripts/index.ts")),
         )
         .unwrap();
@@ -369,6 +370,7 @@ vignette = 0.3"#,
         let project = LoadedProject::from_sources(
             &manifest,
             scenes.clone(),
+            BTreeMap::new(),
             BTreeMap::new(),
             ScriptSource::Watched(fixture.join("scripts/index.ts")),
         )
