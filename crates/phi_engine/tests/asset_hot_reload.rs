@@ -97,3 +97,276 @@ fn a_png_save_raises_the_version_of_the_same_handle() {
     );
     assert_eq!(server(&app).path(handle).unwrap().to_string(), IMAGE);
 }
+
+fn save(file: &Path, bytes: &[u8]) {
+    let temporary = file.with_extension("new");
+    fs::write(&temporary, bytes).unwrap();
+    fs::rename(temporary, file).unwrap();
+}
+
+fn version<T: Asset>(app: &App, handle: Handle<T>) -> u32 {
+    server(app).assets::<T>().version(handle).unwrap()
+}
+
+#[test]
+fn a_javascript_game_reloads_assets_without_a_names_file() {
+    let project = project();
+    let root = project.path();
+    let manifest = root.join(MANIFEST_FILE);
+    let text = fs::read_to_string(&manifest).unwrap();
+    fs::write(&manifest, text.replace("index.ts", "index.js")).unwrap();
+    let file = root.join(IMAGE);
+    fs::write(&file, RED).unwrap();
+    let mut app = start(root);
+    let handle = load::<Image>(&mut app, IMAGE);
+    let initial = version(&app, handle);
+
+    save(&file, BLUE);
+    wait_for(
+        &mut app,
+        "the JavaScript game did not reload the image",
+        |app| version(app, handle) > initial,
+    );
+    assert!(!root.join(phi_engine::NAMES_FILE).exists());
+}
+
+#[derive(Clone, Default)]
+struct Events(std::sync::Arc<std::sync::Mutex<Vec<String>>>);
+
+impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for Events {
+    fn on_event(&self, event: &tracing::Event<'_>, _: tracing_subscriber::layer::Context<'_, S>) {
+        struct Fields(Vec<String>);
+        impl tracing::field::Visit for Fields {
+            fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+                self.0.push(format!("{}={value:?}", field.name()));
+            }
+        }
+        let mut fields = Fields(Vec::new());
+        event.record(&mut fields);
+        self.0.lock().unwrap().push(fields.0.join(" "));
+    }
+}
+
+impl Events {
+    fn count(&self, path: &str, message: &str) -> usize {
+        self.0
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|event| event.contains(path) && event.contains(message))
+            .count()
+    }
+}
+
+#[test]
+fn a_failed_reload_preserves_the_data_and_reports_the_path_until_a_good_save() {
+    use phi_asset::LoadState;
+    use tracing_subscriber::layer::SubscriberExt;
+
+    let project = project();
+    let file = project.path().join(IMAGE);
+    fs::write(&file, RED).unwrap();
+    let mut app = start(project.path());
+    let handle = load::<Image>(&mut app, IMAGE);
+    let initial = server(&app).assets::<Image>();
+    let old_data = initial.get(handle).unwrap().clone();
+    let old_version = initial.version(handle).unwrap();
+    let events = Events::default();
+    let subscriber = tracing_subscriber::registry().with(events.clone());
+
+    tracing::subscriber::with_default(subscriber, || {
+        save(&file, b"not an image");
+        wait_for(&mut app, "a bad PNG reload did not report failure", |app| {
+            matches!(server(app).handle_state(handle), Some(LoadState::Failed(_)))
+        });
+    });
+    assert!(events.count(IMAGE, "error=") > 0);
+    let failed = server(&app).assets::<Image>();
+    assert_eq!(failed.version(handle), Some(old_version));
+    assert!(std::sync::Arc::ptr_eq(
+        failed.get(handle).unwrap(),
+        &old_data
+    ));
+
+    save(&file, BLUE);
+    wait_for(&mut app, "a good save did not recover the image", |app| {
+        matches!(server(app).handle_state(handle), Some(LoadState::Ready))
+            && version(app, handle) > old_version
+    });
+    assert_eq!(&old_data.mips().unwrap()[0][..4], &[240, 20, 30, 255]);
+    let current = server(&app).assets::<Image>();
+    assert_eq!(
+        &current.get(handle).unwrap().mips().unwrap()[0][..4],
+        &[30, 60, 230, 255]
+    );
+}
+
+const MODEL: &str = "assets/models/hero.gltf";
+const BUFFER: &str = "assets/models/mesh.bin";
+const MESH: &str = "assets/models/hero.gltf#Mesh0/Primitive0";
+const MODEL_SCENE: &str = "assets/models/hero.gltf#Scene0";
+
+fn model_file(translation: f32) -> Vec<u8> {
+    serde_json::to_vec(&serde_json::json!({
+        "asset": { "version": "2.0" },
+        "buffers": [{ "uri": "mesh.bin", "byteLength": 36 }],
+        "bufferViews": [{ "buffer": 0, "byteOffset": 0, "byteLength": 36, "target": 34962 }],
+        "accessors": [{
+            "bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3",
+            "min": [0, 0, 0], "max": [1, 1, 0]
+        }],
+        "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 } }] }],
+        "images": [{ "uri": "../images/nested/hero.png" }],
+        "nodes": [{ "mesh": 0, "translation": [translation, 0, 0] }],
+        "scenes": [{ "nodes": [0] }],
+        "scene": 0
+    }))
+    .unwrap()
+}
+
+fn vertices(x: f32) -> Vec<u8> {
+    [0.0_f32, 0.0, 0.0, 1.0, 0.0, 0.0, x, 1.0, 0.0]
+        .into_iter()
+        .flat_map(f32::to_le_bytes)
+        .collect()
+}
+
+fn model_project() -> tempfile::TempDir {
+    let project = project();
+    let root = project.path();
+    fs::create_dir_all(root.join("assets/models")).unwrap();
+    fs::write(root.join(IMAGE), RED).unwrap();
+    fs::write(root.join(BUFFER), vertices(0.0)).unwrap();
+    fs::write(root.join(MODEL), model_file(0.0)).unwrap();
+    project
+}
+
+#[test]
+fn a_gltf_buffer_or_image_save_reloads_the_model_and_its_mesh_and_scene_labels() {
+    use phi_scene::{Mesh, Model};
+
+    let project = model_project();
+    let root = project.path();
+    let mut app = start(root);
+    let mesh = load::<Mesh>(&mut app, MESH);
+    let model = load::<Model>(&mut app, MODEL);
+    let scene = load::<Model>(&mut app, MODEL_SCENE);
+    let first_mesh = server(&app).assets::<Mesh>();
+    let initial = (
+        version(&app, mesh),
+        version(&app, model),
+        version(&app, scene),
+    );
+
+    save(&root.join(BUFFER), &vertices(0.5));
+    wait_for(
+        &mut app,
+        "the buffer save did not reload all model parts",
+        |app| {
+            version(app, mesh) > initial.0
+                && version(app, model) > initial.1
+                && version(app, scene) > initial.2
+        },
+    );
+    assert_eq!(first_mesh.get(mesh).unwrap().positions[2][0], 0.0);
+    assert_eq!(
+        server(&app).assets::<Mesh>().get(mesh).unwrap().positions[2][0],
+        0.5
+    );
+    let second = (
+        version(&app, mesh),
+        version(&app, model),
+        version(&app, scene),
+    );
+    save(&root.join(IMAGE), BLUE);
+    wait_for(
+        &mut app,
+        "the image dependency did not reload the glTF",
+        |app| {
+            version(app, mesh) > second.0
+                && version(app, model) > second.1
+                && version(app, scene) > second.2
+        },
+    );
+    assert_eq!(server(&app).path(mesh).unwrap().to_string(), MESH);
+}
+
+#[test]
+fn a_saved_model_has_new_node_data_and_reports_the_next_scene_load_once() {
+    use phi_scene::Model;
+    use tracing_subscriber::layer::SubscriberExt;
+
+    let project = model_project();
+    let file = project.path().join(MODEL);
+    let mut app = start(project.path());
+    let handle = load::<Model>(&mut app, MODEL);
+    let old = server(&app).assets::<Model>();
+    let initial = old.version(handle).unwrap();
+    let events = Events::default();
+    let subscriber = tracing_subscriber::registry().with(events.clone());
+
+    tracing::subscriber::with_default(subscriber, || {
+        save(&file, &model_file(2.0));
+        wait_for(&mut app, "the model file did not reload", |app| {
+            version(app, handle) > initial
+        });
+        assert_eq!(
+            server(&app).assets::<Model>().get(handle).unwrap().nodes()[0]
+                .transform
+                .position
+                .x,
+            2.0
+        );
+        assert_eq!(events.count(MODEL, "next scene load"), 1);
+        let current = version(&app, handle);
+        save(&file, &model_file(3.0));
+        wait_for(&mut app, "the second model save did not reload", |app| {
+            version(app, handle) > current
+        });
+        assert_eq!(
+            server(&app).assets::<Model>().get(handle).unwrap().nodes()[0]
+                .transform
+                .position
+                .x,
+            3.0
+        );
+        assert_eq!(events.count(MODEL, "next scene load"), 1);
+    });
+    assert_eq!(
+        old.get(handle).unwrap().nodes()[0].transform.position.x,
+        0.0
+    );
+}
+
+#[test]
+fn a_sound_save_replaces_the_encoded_data_and_preserves_an_old_sound_view() {
+    use phi_audio::Sound;
+
+    const PATH: &str = "assets/sounds/step.wav";
+    const QUIET: &[u8] = include_bytes!("fixtures/asset_reload/quiet.wav");
+    const LOUD: &[u8] = include_bytes!("fixtures/asset_reload/loud.wav");
+    let project = project();
+    let root = project.path();
+    fs::create_dir_all(root.join("assets/sounds")).unwrap();
+    let file = root.join(PATH);
+    fs::write(&file, QUIET).unwrap();
+    let mut app = start(root);
+    let handle = load::<Sound>(&mut app, PATH);
+    let old = server(&app).assets::<Sound>();
+    let initial = old.version(handle).unwrap();
+
+    save(&file, LOUD);
+    wait_for(&mut app, "the sound file did not reload", |app| {
+        version(app, handle) > initial
+    });
+    assert_eq!(old.get(handle).unwrap().bytes().as_ref(), QUIET);
+    assert_eq!(
+        server(&app)
+            .assets::<Sound>()
+            .get(handle)
+            .unwrap()
+            .bytes()
+            .as_ref(),
+        LOUD
+    );
+}
