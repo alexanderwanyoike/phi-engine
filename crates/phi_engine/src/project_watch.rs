@@ -11,6 +11,7 @@ use notify_debouncer_mini::{
 use phi_asset::{AssetServer, ProjectPath};
 use phi_core::World;
 
+use crate::asset_files::{expand_asset_changes, read_asset_inventory, AssetInventory};
 use crate::model_reload_notices::ModelReloadNotices;
 use crate::names_file::{report_names_file_update, write_watched_names};
 use crate::project::{ProjectError, MANIFEST_FILE};
@@ -30,6 +31,7 @@ pub(crate) struct ProjectWatch {
     events: Receiver<DebounceEventResult>,
     last_error: Option<String>,
     model_notices: ModelReloadNotices,
+    assets: AssetInventory,
 }
 
 impl ProjectWatch {
@@ -55,6 +57,7 @@ impl ProjectWatch {
             events,
             last_error,
             model_notices: ModelReloadNotices::default(),
+            assets: AssetInventory::new(),
         };
         watch.watch_dirs();
         // A save after project load can precede the first watch event.
@@ -97,18 +100,22 @@ impl ProjectWatch {
                 Err(error) => tracing::warn!(%error, "Could not watch project files"),
             }
         }
-        if let Some(server) = world.get_resource_mut::<AssetServer>() {
-            self.model_notices.report(server);
-            if !asset_changes.is_empty() {
-                self.model_notices.track(server, &asset_changes);
-                server.reload_changed(&asset_changes);
-            }
-        }
+        let mut reload = asset_changes.clone();
+        // The previous inventory supplies aliases of deleted targets.
+        expand_asset_changes(&self.assets, &asset_changes, &mut reload);
         if rewatch {
             self.watch_dirs();
         }
         if refresh || rewatch {
             self.refresh();
+        }
+        expand_asset_changes(&self.assets, &asset_changes, &mut reload);
+        if let Some(server) = world.get_resource_mut::<AssetServer>() {
+            self.model_notices.report(server);
+            if !reload.is_empty() {
+                self.model_notices.track(server, &reload);
+                server.reload_changed(&reload);
+            }
         }
     }
 
@@ -118,7 +125,10 @@ impl ProjectWatch {
     }
 
     fn refresh(&mut self) {
-        let result = self.refresh_names();
+        let result = read_asset_inventory(&self.project_dir).and_then(|assets| {
+            self.assets = assets;
+            self.refresh_names()
+        });
         report_names_file_update(&self.project_dir, result, &mut self.last_error);
     }
 
@@ -131,7 +141,11 @@ impl ProjectWatch {
             self.scene_dir = scene_dir;
             self.watch_dirs();
         }
-        write_watched_names(&self.project_dir, &manifest)
+        write_watched_names(
+            &self.project_dir,
+            &manifest,
+            self.assets.keys().map(|path| path.as_str().to_owned()),
+        )
     }
 
     fn watch_dirs(&mut self) {

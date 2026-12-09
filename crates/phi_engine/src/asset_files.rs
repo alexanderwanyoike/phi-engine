@@ -1,9 +1,13 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
+use phi_asset::ProjectPath;
+
 use crate::ProjectError;
+
+pub(crate) type AssetInventory = BTreeMap<ProjectPath, ProjectPath>;
 
 struct Folder {
     path: String,
@@ -24,7 +28,14 @@ fn visible_target(root: &Path, target: &Path) -> bool {
 }
 
 pub(crate) fn read_asset_paths(project_dir: &Path) -> Result<BTreeSet<String>, ProjectError> {
-    let mut paths = BTreeSet::new();
+    Ok(read_asset_inventory(project_dir)?
+        .into_keys()
+        .map(|path| path.as_str().to_owned())
+        .collect())
+}
+
+pub(crate) fn read_asset_inventory(project_dir: &Path) -> Result<AssetInventory, ProjectError> {
+    let mut paths = AssetInventory::new();
     let root = project_dir.join("assets");
     match fs::symlink_metadata(&root) {
         Ok(metadata) if metadata.file_type().is_symlink() => return Ok(paths),
@@ -79,9 +90,58 @@ pub(crate) fn read_asset_paths(project_dir: &Path) -> Result<BTreeSet<String>, P
                 ancestors.push(target);
                 folders.push(Folder { path, ancestors });
             } else if kind.is_file() {
-                paths.insert(path);
+                let relative = target.strip_prefix(&canonical_root).map_err(|_| {
+                    io_error(&file)(io::Error::new(
+                        ErrorKind::PermissionDenied,
+                        "asset is outside assets",
+                    ))
+                })?;
+                let target = Path::new("assets").join(relative);
+                paths.insert(
+                    project_path(Path::new(&path), &file)?,
+                    project_path(&target, &file)?,
+                );
             }
         }
     }
     Ok(paths)
+}
+
+fn project_path(path: &Path, file: &Path) -> Result<ProjectPath, ProjectError> {
+    let text = path.to_str().ok_or_else(|| {
+        io_error(file)(io::Error::new(
+            ErrorKind::InvalidData,
+            "asset name is not UTF-8",
+        ))
+    })?;
+    ProjectPath::new(text)
+        .map_err(|source| io_error(file)(io::Error::new(ErrorKind::InvalidData, source)))
+}
+
+pub(crate) fn expand_asset_changes(
+    inventory: &AssetInventory,
+    changes: &BTreeSet<ProjectPath>,
+    reload: &mut BTreeSet<ProjectPath>,
+) {
+    if changes.is_empty() {
+        return;
+    }
+    let mut targets = changes.clone();
+    let matches = |path: &ProjectPath, set: &BTreeSet<ProjectPath>| {
+        set.iter()
+            .any(|change| path.as_path().starts_with(change.as_path()))
+    };
+    targets.extend(
+        inventory
+            .iter()
+            .filter(|(path, _)| matches(path, changes))
+            .map(|(_, target)| target.clone()),
+    );
+    reload.extend(
+        inventory
+            .iter()
+            .filter(|(_, target)| matches(target, &targets))
+            .map(|(path, _)| path.clone()),
+    );
+    reload.extend(targets);
 }
