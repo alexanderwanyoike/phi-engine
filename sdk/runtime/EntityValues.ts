@@ -1,5 +1,5 @@
-import type { Entity } from '../scene/Entity';
 import type { Color } from '../math/Color';
+import type { RuntimeEntity } from './RuntimeEntity';
 
 type Value = number | string | boolean;
 
@@ -17,7 +17,7 @@ export class EntityValues {
   private hasChanged = false;
 
   /** Stores the current values. Returns true if one is different from the last call. */
-  update(entity: Entity): boolean {
+  update(entity: RuntimeEntity): boolean {
     this.index = 0;
     this.readTransform2D(entity);
     this.readSprite2D(entity);
@@ -32,7 +32,7 @@ export class EntityValues {
     return hasChanged;
   }
 
-  private readTransform2D({ hasTransform2d, transform2d: t }: Entity): void {
+  private readTransform2D({ hasTransform2d, transform2d: t }: RuntimeEntity): void {
     this.read(hasTransform2d);
     if (!hasTransform2d) return;
     this.read(t.x);
@@ -43,7 +43,7 @@ export class EntityValues {
     this.read(t.z);
   }
 
-  private readSprite2D({ sprite2d: s }: Entity): void {
+  private readSprite2D({ sprite2d: s }: RuntimeEntity): void {
     this.read(s !== null);
     if (!s) return;
     this.readColor(s.color);
@@ -52,7 +52,7 @@ export class EntityValues {
     this.read(s.visible);
   }
 
-  private readTransform3D({ hasTransform3d, transform3d: t }: Entity): void {
+  private readTransform3D({ hasTransform3d, transform3d: t }: RuntimeEntity): void {
     this.read(hasTransform3d);
     if (!hasTransform3d) return;
     this.read(t.x);
@@ -66,7 +66,7 @@ export class EntityValues {
     this.read(t.scaleZ);
   }
 
-  private readMesh3D({ mesh3d: m }: Entity): void {
+  private readMesh3D({ mesh3d: m }: RuntimeEntity): void {
     this.read(m !== null);
     if (!m) return;
     this.read(m.shape);
@@ -78,7 +78,7 @@ export class EntityValues {
     this.read(m.visible);
   }
 
-  private readPointLight({ pointLight: p }: Entity): void {
+  private readPointLight({ pointLight: p }: RuntimeEntity): void {
     this.read(p !== null);
     if (!p) return;
     this.readColor(p.color);
@@ -86,7 +86,7 @@ export class EntityValues {
     this.read(p.radius);
   }
 
-  private readSpotLight({ spotLight: s }: Entity): void {
+  private readSpotLight({ spotLight: s }: RuntimeEntity): void {
     this.read(s !== null);
     if (!s) return;
     this.readColor(s.color);

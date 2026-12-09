@@ -14,7 +14,7 @@ export class Projectile extends Component {
     this.transform2d.translate(this.vx * dt, this.vy * dt);
     this.life -= dt;
     if (this.life <= 0) {
-      this.destroySelf();
+      this.entity.destroy();
       return;
     }
 
@@ -23,7 +23,7 @@ export class Projectile extends Component {
       const dist = this.transform2d.position.distanceTo(enemyEntity.transform2d.position);
       if (enemy && dist < enemy.radius + 0.35) {
         enemy.takeDamage(this.damage);
-        this.destroySelf();
+        this.entity.destroy();
         return;
       }
     }

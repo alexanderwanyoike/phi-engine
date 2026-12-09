@@ -90,6 +90,21 @@ fn set_x(app: &mut App, entity: Entity, x: f32) {
 }
 
 #[test]
+fn a_script_destroys_its_entity_once() {
+    let (mut app, counter) = start_with("self_destroyer", "DestroyCounter");
+    let destroyed = app.world.spawn();
+    app.world
+        .insert_component(destroyed, Transform2D::default());
+    app.world
+        .insert_component(destroyed, script("SelfDestroyer"));
+    app.step_frames(3, 1.0 / 60.0);
+    expect_no_error(&app);
+
+    assert!(!app.world.is_alive(destroyed));
+    assert_eq!(position(&app, counter).x, 1.0);
+}
+
+#[test]
 fn scripts_keep_a_change_from_another_tool() {
     let (mut app, _) = start();
     let item = add_item(&mut app);

@@ -22,7 +22,7 @@ export class ParticleFx extends Component {
     this.vy *= 0.92;
     this.life -= dt;
     if (this.life <= 0) {
-      this.destroySelf();
+      this.entity.destroy();
       return;
     }
 

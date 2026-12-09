@@ -27,7 +27,7 @@ export class XpCrystal extends Component {
       const player = playerEntity.getComponent(PlayerController);
       player?.grantXp(1);
       Audio.play('pickup');
-      this.destroySelf();
+      this.entity.destroy();
     }
   }
 

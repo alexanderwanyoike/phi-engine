@@ -5,9 +5,11 @@ import { Sprite2D } from '../scene/Sprite2D';
 import { Transform2D } from '../scene/Transform2D';
 import { Transform3D } from '../scene/Transform3D';
 import type { Component, ComponentClass, ComponentConstructor } from '../scene/Component';
-import { Entity } from '../scene/Entity';
-import type { EntityBlueprint, SceneAccessor } from '../scene/SceneAccessor';
+import type { Entity } from '../scene/Entity';
+import type { EntityBlueprint } from '../scene/SceneAccessor';
 import { EntityValues } from './EntityValues';
+import type { EntityWorld } from './EntityWorld';
+import { RuntimeEntity } from './RuntimeEntity';
 import { Color } from '../math/Color';
 import type { EngineOutputBus } from './EngineOutputBus';
 import type { SoundName } from '../audio/SoundName';
@@ -101,7 +103,7 @@ interface OutCommand {
   [key: string]: unknown;
 }
 
-function serializeEntity(e: Entity): Record<string, unknown> {
+function serializeEntity(e: RuntimeEntity): Record<string, unknown> {
   const data: Record<string, unknown> = {};
   if (e.hasTransform2d) {
     data.transform2d = {
@@ -165,7 +167,7 @@ function serializeEntity(e: Entity): Record<string, unknown> {
   return data;
 }
 
-function serializeSpawn(e: Entity): OutCommand {
+function serializeSpawn(e: RuntimeEntity): OutCommand {
   return {
     op: 'spawn',
     local_id: e.id,
@@ -175,10 +177,10 @@ function serializeSpawn(e: Entity): OutCommand {
   };
 }
 
-export class PhiRuntime implements SceneAccessor, EngineOutputBus {
+export class PhiRuntime implements EntityWorld, EngineOutputBus {
   private readonly registry = new Map<string, ComponentConstructor>();
 
-  private readonly entities = new Map<number, Entity>();
+  private readonly entities = new Map<number, RuntimeEntity>();
 
   /** Rust sends entities again if a step fails. This prevents the scripts from adding one twice. */
   private lastAddedWorldId = 0;
@@ -214,9 +216,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
   spawn<const C extends readonly Component[]>(blueprint: EntityBlueprint<C>): Entity {
     const id = this.nextLocalId;
     this.nextLocalId -= 1;
-    const entity = new Entity(id, blueprint.name ?? '', blueprint.tag ?? '', this, (m) =>
-      this.log(m),
-    );
+    const entity = new RuntimeEntity(id, blueprint.name ?? '', blueprint.tag ?? '', this);
 
     if (blueprint.transform2d || blueprint.sprite2d) {
       entity.transform2d = new Transform2D(blueprint.transform2d);
@@ -255,7 +255,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     return entity;
   }
 
-  destroy(entity: Entity): void {
+  destroy(entity: RuntimeEntity): void {
     if (!entity.isAlive) return;
     entity.markDestroyed();
     this.entities.delete(entity.id);
@@ -357,7 +357,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
   }
 
   private addWorldEntity(we: WireEntity): void {
-    const entity = new Entity(we.id, we.name ?? '', we.tag ?? '', this, (m) => this.log(m));
+    const entity = new RuntimeEntity(we.id, we.name ?? '', we.tag ?? '', this);
     if (we.transform2d) {
       entity.transform2d = new Transform2D({
         x: we.transform2d.x,
@@ -498,7 +498,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
   }
 
   /** Finds out if an entity changed since the last call, and stores its current values. */
-  private hasChanged(e: Entity): boolean {
+  private hasChanged(e: RuntimeEntity): boolean {
     let values = this.sharedValues.get(e.id);
     if (!values) {
       values = new EntityValues();
