@@ -14,6 +14,7 @@ fn a_compound_body_falls_and_keeps_its_child_shapes() {
             include_str!("fixtures/physics_compound_replay/scenes/main.scn").to_owned(),
         )]),
         BTreeMap::new(),
+        BTreeMap::new(),
         ScriptSource::Watched(fixture.join("scripts/index.ts")),
     )
     .unwrap()
