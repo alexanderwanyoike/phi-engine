@@ -492,6 +492,9 @@ impl LoadedProject {
                 }
             },
         )?;
+        app.world.insert_resource(phi_scene::SceneSourcePath(
+            self.manifest.project.entry_scene.clone(),
+        ));
         Ok(())
     }
 }

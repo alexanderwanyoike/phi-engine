@@ -67,7 +67,7 @@ registerComponents({ Spinner });
 
 A component can use `onTriggerEnter(other)` and `onTriggerExit(other)` to react to a 3D sensor.
 
-An entity in a scene uses the component by its name. The `props` set public fields of the game component. Phi does not let props set engine members such as `entity`, `scene` or a lifecycle method.
+An entity in a scene uses the component by its name. The `props` set public fields of the game component. Phi rejects unknown fields with the scene path, entity, component, prop and a nearby field name if one exists. Phi does not let props set engine members such as `entity`, `scene` or a lifecycle method. Use `#private` fields for values that props must not set at run time.
 
 ```json
 "scripts": [{ "component": "Spinner", "props": { "speed": 3 } }]

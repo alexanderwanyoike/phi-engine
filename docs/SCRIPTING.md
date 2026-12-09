@@ -518,7 +518,7 @@ export class Spark extends Component {
 
 `getComponent()` and `scene.findAllWith()` also accept an abstract base class, typed as `ComponentClass`. They find the components that are instances of that class. For example, Neon Survivors finds each `Hittable`.
 
-Register all component classes in `scripts/index.ts` via `registerComponents({ ... })`, then attach them to entities in `scenes/main.scn` with exported `props` or spawn them at runtime via `this.scene.spawn({ ..., components: [{ type: MyComponent, props: { ... } }] })`.
+Register all component classes in `scripts/index.ts` via `registerComponents({ ... })`, then attach them to entities in `scenes/main.scn` with exported `props` or spawn them at runtime via `this.scene.spawn({ ..., components: [{ type: MyComponent, props: { ... } }] })`. Each prop must name a declared writable field or setter of that component. An unknown field gives a script error with the scene file, entity, component, prop and a nearby field name if one exists. TypeScript removes its `private` and `protected` modifiers from the JavaScript bundle. Use an ECMAScript `#private` field to keep a value inaccessible to scene props at run time.
 
 Props set the fields of a game component. Do not set a member that `Component` supplies, such as `entity`, `scene` or a lifecycle method. Phi rejects these keys in `addComponent()`, `scene.spawn()`, scene files and prefab files. The error gives the component name and the key. A script call error also gives the call and an example of a game-defined setting. A file error gives the entity name and the JSON path of the key. For a prefab placement without a name, it gives the prefab path.
 

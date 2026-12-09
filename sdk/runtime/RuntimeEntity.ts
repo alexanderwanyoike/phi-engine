@@ -9,7 +9,11 @@ import type { Collider3D } from '../physics/Collider3D';
 import type { CharacterBody2D } from '../physics/CharacterBody2D';
 import type { CharacterBody3D } from '../physics/CharacterBody3D';
 import type { Component, ComponentClass, ComponentConstructor } from '../scene/Component';
-import { checkComponentProps, type ComponentPropsCall } from './componentProps';
+import {
+  checkComponentFields,
+  checkComponentProps,
+  type ComponentPropsCall,
+} from './componentProps';
 import type { ComponentProps } from '../scene/ComponentProps';
 import type { EngineData } from '../scene/EngineData';
 import type { EngineDataClass } from '../scene/EngineDataClass';
@@ -260,9 +264,12 @@ export class RuntimeEntity implements Entity {
     name: string,
     call: ComponentPropsCall,
     props?: ComponentProps<T>,
+    source?: string,
   ): T {
     if (props) checkComponentProps(call, name, props);
     const instance = new ComponentType();
+    if (props)
+      checkComponentFields(call, name, this.name || `#${this.id}`, instance, props, source);
     instance[internal.entity] = this;
     instance[internal.scene] = this.world;
     if (props) {
