@@ -41,3 +41,53 @@ fn a_script_material_change_keeps_the_mesh_from_a_file() {
     assert_eq!(mesh.source, source);
     assert_eq!(mesh.material.roughness, 0.75);
 }
+
+#[test]
+fn a_script_reads_and_changes_the_alpha_settings_and_mesh_path() {
+    use phi_scene::{AlphaMode, MeshSource3D};
+
+    let mut app = App::new();
+    let script =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mesh_materials/index.ts");
+    app.add_plugin(ScenePlugin)
+        .add_plugin(ScriptPlugin::new(ScriptSource::Watched(script)));
+    let path = MeshPath::new("assets/models/triangle.glb#Mesh0/Primitive0").unwrap();
+    let source = MeshFileSource::Asset(path).resolve(&mut app.world).unwrap();
+    let entity = app.world.spawn();
+    app.world.insert_component(entity, Transform3D::default());
+    app.world.insert_component(
+        entity,
+        Mesh3D {
+            source,
+            material: Material3D {
+                alpha_mode: AlphaMode::Mask,
+                alpha_cutoff: 0.25,
+                double_sided: true,
+                ..Material3D::default()
+            },
+            visible: true,
+        },
+    );
+    app.world.insert_component(
+        entity,
+        ScriptComponents(vec![ScriptAttachment {
+            component: "MeshMaterials".to_owned(),
+            props: serde_json::Map::new(),
+        }]),
+    );
+    app.step_frames(2, 1.0 / 60.0);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert!(runtime.last_error().is_none(), "{:?}", runtime.last_error());
+    let mesh = app.world.get_component::<Mesh3D>(entity).unwrap();
+    assert_eq!(mesh.material.alpha_mode, AlphaMode::Blend);
+    assert_eq!(mesh.material.alpha_cutoff, 0.75);
+    assert!(!mesh.material.double_sided);
+    assert!(matches!(mesh.source, MeshSource3D::Asset(_)));
+    let source = MeshFileSource::from_runtime(mesh.source, &app.world).unwrap();
+    assert_eq!(
+        source,
+        MeshFileSource::Asset(
+            MeshPath::new("assets/models/triangle.glb#Mesh1/Primitive0").unwrap()
+        )
+    );
+}
