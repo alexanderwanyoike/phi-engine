@@ -96,6 +96,8 @@ fn a_png_save_raises_the_version_of_the_same_handle() {
         &[30, 60, 230, 255]
     );
     assert_eq!(server(&app).path(handle).unwrap().to_string(), IMAGE);
+    let frame = app.world.get_resource::<phi_render::FrameDesc>().unwrap();
+    assert_eq!(frame.assets.images.version(handle), current.version(handle));
 }
 
 fn save(file: &Path, bytes: &[u8]) {

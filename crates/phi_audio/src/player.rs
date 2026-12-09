@@ -40,22 +40,7 @@ mod tests {
 
     #[test]
     fn the_player_streams_and_loops_at_the_requested_volume() {
-        let mut bytes = Cursor::new(Vec::new());
-        let mut writer = hound::WavWriter::new(
-            &mut bytes,
-            hound::WavSpec {
-                channels: 1,
-                sample_rate: 8000,
-                bits_per_sample: 16,
-                sample_format: hound::SampleFormat::Int,
-            },
-        )
-        .unwrap();
-        for _ in 0..16 {
-            writer.write_sample(16384i16).unwrap();
-        }
-        writer.finalize().unwrap();
-        let sound = load("assets/sounds/tone.wav", bytes.into_inner());
+        let sound = load("assets/sounds/tone.wav", wav(16384));
         let (mixer, mut output) = rodio::mixer::mixer(
             ChannelCount::new(1).unwrap(),
             SampleRate::new(8000).unwrap(),
@@ -87,6 +72,70 @@ mod tests {
         assert!(samples[..2048].iter().any(|sample| sample.abs() > 0.01));
         assert!(samples[2048..].iter().any(|sample| sample.abs() > 0.01));
         assert!(!player.empty());
+    }
+
+    fn wav(sample: i16) -> Vec<u8> {
+        let mut bytes = Cursor::new(Vec::new());
+        let mut writer = hound::WavWriter::new(
+            &mut bytes,
+            hound::WavSpec {
+                channels: 1,
+                sample_rate: 8000,
+                bits_per_sample: 16,
+                sample_format: hound::SampleFormat::Int,
+            },
+        )
+        .unwrap();
+        for _ in 0..16 {
+            writer.write_sample(sample).unwrap();
+        }
+        writer.finalize().unwrap();
+        bytes.into_inner()
+    }
+
+    #[test]
+    fn a_playing_sound_keeps_its_stream_after_the_asset_reloads() {
+        const PATH: &str = "assets/sounds/tone.wav";
+        let reader = MemoryReader::default();
+        reader.insert(PATH, wav(4096)).unwrap();
+        let mut app = App::new();
+        app.insert_resource(AssetServer::new(reader.clone()))
+            .add_plugin(AudioPlugin { headless: true });
+        let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+        let handle = server.load::<Sound>(PATH).unwrap();
+        server.poll();
+
+        let old = server.assets::<Sound>();
+        let (mixer, mut output) = rodio::mixer::mixer(
+            ChannelCount::new(1).unwrap(),
+            SampleRate::new(8000).unwrap(),
+        );
+        let old_player = start(&mixer, old.get(handle).unwrap(), 1.0, true).unwrap();
+        assert!(output
+            .by_ref()
+            .take(32)
+            .all(|sample| (sample - 0.125).abs() < 0.0001));
+
+        reader.insert(PATH, wav(16384)).unwrap();
+        server.reload(AssetPath::new(PATH).unwrap().file());
+        server.poll();
+        let new = server.assets::<Sound>();
+        assert_eq!(new.version(handle), Some(old.version(handle).unwrap() + 1));
+        assert!(output
+            .by_ref()
+            .take(32)
+            .all(|sample| (sample - 0.125).abs() < 0.0001));
+        assert!(!old_player.empty());
+
+        let (new_mixer, new_output) = rodio::mixer::mixer(
+            ChannelCount::new(1).unwrap(),
+            SampleRate::new(8000).unwrap(),
+        );
+        let new_player = start(&new_mixer, new.get(handle).unwrap(), 1.0, true).unwrap();
+        assert!(new_output
+            .take(32)
+            .all(|sample| (sample - 0.5).abs() < 0.0001));
+        assert!(!new_player.empty());
     }
 
     fn load(path: &str, bytes: Vec<u8>) -> std::sync::Arc<Sound> {
