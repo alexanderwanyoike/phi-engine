@@ -305,6 +305,7 @@ impl LoadedProject {
             folder: None,
             #[cfg(not(target_arch = "wasm32"))]
             last_names_error: None,
+            #[cfg(not(target_arch = "wasm32"))]
             project_dir: None,
         };
         project.entry_scene()?;
