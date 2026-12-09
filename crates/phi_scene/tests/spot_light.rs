@@ -10,7 +10,9 @@ fn a_spot_light_survives_loading_and_exporting_a_scene() {
         "range": 6.0,
         "inner_angle": 0.25,
         "outer_angle": 0.5,
-        "shadows": true
+        "shadows": true,
+        "shadow_depth_bias": 0.02_f32,
+        "shadow_normal_bias": 1.8_f32
     });
     let scene: SceneDocument = serde_json::from_value(json!({
         "version": 2,
@@ -63,7 +65,9 @@ fn a_child_spot_light_survives_a_version_4_scene_load_and_export() {
         "range": 6.0,
         "inner_angle": 0.25,
         "outer_angle": 0.5,
-        "shadows": true
+        "shadows": true,
+        "shadow_depth_bias": 0.02_f32,
+        "shadow_normal_bias": 1.8_f32
     });
     let entities = json!([{
         "name": "Parent",
@@ -89,7 +93,7 @@ fn a_child_spot_light_survives_a_version_4_scene_load_and_export() {
     assert_eq!(serde_json::to_value(light).unwrap(), spot);
 
     let exported = serde_json::to_value(export_scene(&world)).unwrap();
-    assert_eq!(exported["version"], 10);
+    assert_eq!(exported["version"], 11);
     assert_eq!(exported["entities"], entities);
 
     let listing = serde_json::to_value(snapshot_entities(&world)).unwrap();

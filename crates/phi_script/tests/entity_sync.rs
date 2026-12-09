@@ -369,6 +369,8 @@ fn scripts_send_a_change_to_each_field() {
             inner_angle: 0.25,
             outer_angle: 0.5,
             shadows: true,
+            shadow_depth_bias: 0.02,
+            shadow_normal_bias: 1.8,
         },
     );
     let body = world.spawn();
@@ -661,6 +663,8 @@ fn scripts_create_and_change_spot_lights() {
             inner_angle: 0.25,
             outer_angle: 0.5,
             shadows: true,
+            shadow_depth_bias: 0.25,
+            shadow_normal_bias: 0.5,
         },
     );
 
@@ -672,6 +676,9 @@ fn scripts_create_and_change_spot_lights() {
             .intensity,
         4.0
     );
+    let updated = app.world.get_component::<SpotLight>(entity).unwrap();
+    assert_eq!(updated.shadow_depth_bias, 0.125);
+    assert_eq!(updated.shadow_normal_bias, 0.75);
     let spawned = app
         .world
         .query::<SpotLight>()
@@ -684,6 +691,8 @@ fn scripts_create_and_change_spot_lights() {
         .expect("the script created a spot light");
     assert_eq!(spawned.1.range, 8.0);
     assert!(!spawned.1.shadows);
+    assert_eq!(spawned.1.shadow_depth_bias, 0.5);
+    assert_eq!(spawned.1.shadow_normal_bias, 0.25);
 }
 
 #[test]
@@ -698,6 +707,8 @@ fn scripts_refuse_invalid_spot_cone_angles() {
             inner_angle: 0.25,
             outer_angle: 0.5,
             shadows: false,
+            shadow_depth_bias: 0.02,
+            shadow_normal_bias: 1.8,
         },
     );
     run(&mut app);
@@ -723,6 +734,8 @@ fn check_script_spot_angles(inner: f32, outer: f32, expected: f64) {
             inner_angle: inner,
             outer_angle: outer,
             shadows: false,
+            shadow_depth_bias: 0.02,
+            shadow_normal_bias: 1.8,
         },
     );
     run(&mut app);

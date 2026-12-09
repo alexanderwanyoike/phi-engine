@@ -40,7 +40,7 @@ fn a_version_1_scene_moves_its_sky_and_its_ambient_light_into_the_environment() 
     .unwrap();
 
     let (fog_color, fog_density) = version_1_fog();
-    assert_eq!(scene.version, 10);
+    assert_eq!(scene.version, 11);
     assert_eq!(
         scene.environment,
         Environment {
@@ -108,25 +108,25 @@ fn an_exported_scene_loads_again_with_the_same_environment() {
     let text = serde_json::to_string(&scene).unwrap();
     let loaded: SceneDocument = serde_json::from_str(&text).unwrap();
 
-    assert_eq!(loaded.version, 10);
+    assert_eq!(loaded.version, 11);
     assert_eq!(loaded.environment, scene.environment);
 }
 
 #[test]
 fn a_scene_from_a_later_version_of_phi_is_an_error() {
-    let error = serde_json::from_str::<SceneDocument>(r#"{ "version": 11 }"#)
+    let error = serde_json::from_str::<SceneDocument>(r#"{ "version": 12 }"#)
         .unwrap_err()
         .to_string();
 
     assert_eq!(
         error,
-        "the scene has version 11, but this version of Phi reads scenes up to version 10"
+        "the scene has version 12, but this version of Phi reads scenes up to version 11"
     );
 }
 
 #[test]
-fn a_scene_of_each_older_version_loads_as_version_10() {
-    for version in [1, 2, 3, 4, 5, 6, 7, 8, 9] {
+fn a_scene_of_each_older_version_loads_as_version_11() {
+    for version in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] {
         let entity = if version < 4 {
             serde_json::json!({ "id": 7, "name": "hero" })
         } else {
@@ -138,7 +138,7 @@ fn a_scene_of_each_older_version_loads_as_version_10() {
         }))
         .unwrap_or_else(|error| panic!("version {version}: {error}"));
 
-        assert_eq!(scene.version, 10, "version {version}");
+        assert_eq!(scene.version, 11, "version {version}");
         assert_eq!(
             scene.entities[0].as_entity().unwrap().name.as_deref(),
             Some("hero")
@@ -215,7 +215,7 @@ fn assert_legacy_grid_is_removed(enabled: bool) {
         upgraded["camera2d"].get("show_grid").is_none(),
         "the old camera grid field must be removed"
     );
-    assert_eq!(scene.version, 10);
+    assert_eq!(scene.version, 11);
     assert_eq!(
         upgraded["camera2d"]["position"],
         serde_json::json!([2.0, 3.0])
@@ -245,7 +245,7 @@ fn an_old_scene_keeps_aces_and_a_new_scene_can_choose_its_tonemap() {
         "version": 2, "post_process": post
     }))
     .unwrap();
-    assert_eq!(old.version, 10);
+    assert_eq!(old.version, 11);
     assert_eq!(to_value(&old).unwrap()["post_process"]["tonemap"], "aces");
 
     for choice in ["aces", "pbr_neutral", "tony_mc_mapface"] {
@@ -275,7 +275,7 @@ fn older_scenes_keep_the_default_vignette() {
         "version": 2, "post_process": post
     }))
     .unwrap();
-    assert_eq!(old.version, 10);
+    assert_eq!(old.version, 11);
     let strength = to_value(&old).unwrap()["post_process"]["vignette"]
         .as_f64()
         .unwrap();

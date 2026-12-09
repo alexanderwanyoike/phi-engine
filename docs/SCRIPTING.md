@@ -855,7 +855,18 @@ export class Lamp extends Component {
 }
 ```
 
-A component can also read and change `this.get(SpotLight)`. The `shadows` field defaults to false; shadows arrive in a later card.
+A component can also read and change `this.get(SpotLight)`. On Full and Standard, set `shadows` to true to cast shadows. It defaults to false.
+
+```ts
+const light = this.get(SpotLight);
+if (light) {
+  light.shadows = true;
+  light.shadowDepthBias = 0.02;
+  light.shadowNormalBias = 1.8;
+}
+```
+
+The bias setters reject non-finite values at the call. The bias fields are also optional in the spot light of a scene spawn.
 
 Use `get(Type)` on an entity or component to read its `Sprite2D`, `Mesh3D`, `PointLight` or `SpotLight`. The result has the specified type, or is `null` when the data is absent. Read and change transforms directly with `transform2d` and `transform3d`. Use `getComponent()` for script components.
 

@@ -75,4 +75,4 @@ Read a child's world position, rotation and scale with `worldTransform2d` or `wo
 - [SDK reference](https://alexanderwanyoike.github.io/phi-engine/sdk)
 - [Repository](https://github.com/alexanderwanyoike/phi-engine)
 
-Point lights can cast shadows on Full and Standard. In a component, set `this.pointLight.shadows = true` when the entity has a point light.
+Point and spot lights can cast shadows on Full and Standard. Set `this.pointLight.shadows` or `this.spotLight.shadows` to true when the entity has that light.

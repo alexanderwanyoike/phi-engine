@@ -126,6 +126,8 @@ fn spot_lights(world: &World, transform: TransformLookup<GlobalTransform3D>) -> 
                 range: light.range.max(0.0),
                 cone: SpotCone::new(light.inner_angle, light.outer_angle),
                 shadows: light.shadows,
+                shadow_depth_bias: light.shadow_depth_bias,
+                shadow_normal_bias: light.shadow_normal_bias,
             })
         })
         .collect()

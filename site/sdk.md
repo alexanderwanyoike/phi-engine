@@ -62,7 +62,7 @@ Use `entity.get(Mesh3D)` or `this.get(Mesh3D)` in a script component to get the 
 | [`Transform2D`](./reference/scene/classes/Transform2D.md) and [`Transform3D`](./reference/scene/classes/Transform3D.md) | Set the position, rotation and scale                  |
 | [`Sprite2D`](./reference/scene/classes/Sprite2D.md) and [`Mesh3D`](./reference/scene/classes/Mesh3D.md)                 | Set the shape and material                            |
 | [`PointLight`](./reference/scene/classes/PointLight.md)                                                                 | Set light colour, strength, radius and shadows        |
-| [`SpotLight`](./reference/scene/classes/SpotLight.md)                                                                   | Set the light colour, strength, range and cone angles |
+| [`SpotLight`](./reference/scene/classes/SpotLight.md)                                                                   | Set light colour, range, cone angles and shadows |
 | [`EntityBlueprint`](./reference/scene/interfaces/EntityBlueprint.md)                                                    | Describe an entity that `scene.spawn()` will make     |
 
 Use `entity.parent` and `entity.children` to read direct links. Use `entity.findChild('gun-pivot')` to find the first descendant with that name. Use `entity.setParent(parent)` to change the link while keeping the world transform. `entity.destroy()` removes the tree. If a parent change is pending or another tool changed the tree, the destruction hooks run in the next phase, when Rust confirms the removed entities.

@@ -50,7 +50,7 @@ fn version_three_loads_with_no_physics_fields() {
     let legacy = json!({"version": 3, "entities": [{"name": "Tree"}]});
     let scene: SceneDocument = serde_json::from_value(legacy).unwrap();
     let encoded = serde_json::to_value(scene).unwrap();
-    assert_eq!(encoded["version"], 10);
+    assert_eq!(encoded["version"], 11);
     let entity = &encoded["entities"][0];
     assert_eq!(entity["name"], "Tree");
     for key in ["body", "collider2d", "collider3d", "character_body"] {
@@ -473,11 +473,11 @@ fn a_version_four_spot_light_exports_in_version_five_without_physics() {
     let entities = json!([{"name": "Parent", "children": [{"spot_light": spot}]}]);
     let scene: SceneDocument =
         serde_json::from_value(json!({"version": 4, "entities": entities})).unwrap();
-    assert_eq!(serde_json::to_value(&scene).unwrap()["version"], 10);
+    assert_eq!(serde_json::to_value(&scene).unwrap()["version"], 11);
 
     let mut world = World::new();
     load_scene_into_world(&mut world, &scene).unwrap();
     let exported = serde_json::to_value(export_scene(&world)).unwrap();
-    assert_eq!(exported["version"], 10);
+    assert_eq!(exported["version"], 11);
     assert_eq!(exported["entities"], entities);
 }

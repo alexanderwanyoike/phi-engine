@@ -3,9 +3,11 @@ use phi_render::{FrameDesc, RenderLevel, ShadowQuality};
 
 use crate::point_shadow::{point_shadow_projections, selected_point_lights, MAX_POINT_SHADOWS};
 use crate::shadow_atlas_layout::{ShadowAtlasLayout, ShadowSlot, POINT_FACE_COUNT};
+use crate::spot_shadow::{selected_spot_lights, SpotProjection, MAX_SPOT_SHADOWS};
 use crate::sun_projection::{cascade_depths, SunProjection, MAX_CASCADES};
 
-const MAX_SHADOW_SLOTS: usize = MAX_CASCADES + MAX_POINT_SHADOWS * POINT_FACE_COUNT;
+const MAX_SHADOW_SLOTS: usize =
+    MAX_CASCADES + MAX_POINT_SHADOWS * POINT_FACE_COUNT + MAX_SPOT_SHADOWS;
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
@@ -23,7 +25,7 @@ struct CascadeUniform {
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
-struct PointFaceUniform {
+struct LocalMapUniform {
     clip_from_world: [[f32; 4]; 4],
     atlas_origin: [f32; 2],
     slot_side: f32,
@@ -37,7 +39,17 @@ struct PointShadowUniform {
     depth_bias: f32,
     normal_bias: f32,
     padding: f32,
-    faces: [PointFaceUniform; POINT_FACE_COUNT],
+    faces: [LocalMapUniform; POINT_FACE_COUNT],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct SpotShadowUniform {
+    light_index: u32,
+    depth_bias: f32,
+    normal_bias: f32,
+    padding: f32,
+    map: LocalMapUniform,
 }
 
 #[repr(C)]
@@ -49,8 +61,9 @@ struct ShadowUniform {
     quality: u32,
     cascade_count: u32,
     cascades: [CascadeUniform; MAX_CASCADES],
-    point_count: [u32; 4],
+    local_count: [u32; 4],
     points: [PointShadowUniform; MAX_POINT_SHADOWS],
+    spots: [SpotShadowUniform; MAX_SPOT_SHADOWS],
 }
 
 pub(crate) struct ShadowPass {
@@ -258,22 +271,30 @@ impl ShadowPass {
                     let slot = layout
                         .point_slot(index as u32, face as u32)
                         .expect("a point light has six atlas slots");
-                    let clip_from_world = projection.to_cols_array_2d();
-                    point.faces[face] = PointFaceUniform {
-                        clip_from_world,
-                        atlas_origin: slot.origin.map(|coordinate| coordinate as f32),
-                        slot_side: slot.side as f32,
-                        padding: 0.0,
-                    };
-                    queue.write_buffer(
-                        &self.depth_buffers[self.slots.len()],
-                        0,
-                        bytemuck::bytes_of(&clip_from_world),
-                    );
-                    self.slots.push(slot);
+                    point.faces[face] = self.write_local_map(queue, slot, projection);
                 }
                 uniform.points[index] = point;
-                uniform.point_count[0] += 1;
+                uniform.local_count[0] += 1;
+            }
+            for light_index in selected_spot_lights(frame, level) {
+                let light = &frame.spot_lights[light_index];
+                let index = uniform.local_count[1];
+                let Some(slot) = layout.spot_slot(index) else {
+                    break;
+                };
+                let Some(projection) =
+                    SpotProjection::fit(light, slot.side, frame.graphics.shadow_quality)
+                else {
+                    continue;
+                };
+                uniform.spots[index as usize] = SpotShadowUniform {
+                    light_index: (frame.point_lights.len() + light_index) as u32,
+                    depth_bias: light.shadow_depth_bias,
+                    normal_bias: projection.normal_offset_per_unit,
+                    padding: 0.0,
+                    map: self.write_local_map(queue, slot, projection.clip_from_world),
+                };
+                uniform.local_count[1] += 1;
             }
             if !self.slots.is_empty() {
                 self.resize(device, layout.side());
@@ -281,6 +302,27 @@ impl ShadowPass {
             }
         }
         queue.write_buffer(&self.buffer, 0, bytemuck::bytes_of(&uniform));
+    }
+
+    fn write_local_map(
+        &mut self,
+        queue: &wgpu::Queue,
+        slot: ShadowSlot,
+        projection: phi_core::Mat4,
+    ) -> LocalMapUniform {
+        let clip_from_world = projection.to_cols_array_2d();
+        queue.write_buffer(
+            &self.depth_buffers[self.slots.len()],
+            0,
+            bytemuck::bytes_of(&clip_from_world),
+        );
+        self.slots.push(slot);
+        LocalMapUniform {
+            clip_from_world,
+            atlas_origin: slot.origin.map(|coordinate| coordinate as f32),
+            slot_side: slot.side as f32,
+            padding: 0.0,
+        }
     }
 
     pub(crate) fn begin<'a>(

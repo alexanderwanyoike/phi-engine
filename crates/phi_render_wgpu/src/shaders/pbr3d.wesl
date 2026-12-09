@@ -1,5 +1,5 @@
 import super::scene_color::scene_color;
-import super::shadow_sampling::{point_visibility, sun_visibility};
+import super::shadow_sampling::{point_visibility, spot_visibility, sun_visibility};
 
 struct LocalLightGpu {
     pos_range: vec4<f32>,
@@ -238,8 +238,12 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
             }
             let radiance = pl.color_intensity.rgb * pl.color_intensity.w * attenuation * spot_attenuation;
             var visibility = 1.0;
-            if in.pbr.z < 0.5 && pl.spot_direction.w <= 0.0 {
-                visibility = point_visibility(index, in.world_pos, n, pl.pos_range.xyz);
+            if in.pbr.z < 0.5 {
+                if pl.spot_direction.w > 0.0 {
+                    visibility = spot_visibility(index, in.world_pos, n, pl.pos_range.xyz, pl.spot_direction.xyz);
+                } else {
+                    visibility = point_visibility(index, in.world_pos, n, pl.pos_range.xyz);
+                }
             }
             lo += visibility * eval_pbr_light(n, v, l, radiance, in.albedo, metallic, roughness, f0);
         }

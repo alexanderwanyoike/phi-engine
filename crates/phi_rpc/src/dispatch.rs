@@ -703,7 +703,8 @@ mod tests {
         let mut light = json!({
             "color": {"r": 1.0, "g": 0.5, "b": 0.25, "a": 1.0},
             "intensity": 8.0, "range": 6.0,
-            "inner_angle": 0.25, "outer_angle": 0.5, "shadows": false
+            "inner_angle": 0.25, "outer_angle": 0.5, "shadows": false,
+            "shadow_depth_bias": 0.02_f32, "shadow_normal_bias": 1.8_f32
         });
         let result = rpc
             .dispatch(
@@ -717,6 +718,8 @@ mod tests {
             .unwrap();
         let id = result["id"].as_u64().unwrap();
         light["range"] = json!(8.0);
+        light["shadow_depth_bias"] = json!(0.125);
+        light["shadow_normal_bias"] = json!(0.75);
         rpc.dispatch(
             &mut app,
             "scene.set_spot_light",

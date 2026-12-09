@@ -311,7 +311,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "scene_export_json",
-            "description": "Export the active scene as a version 10 scene file. It keeps cameras, lighting, post-process settings and physics data. Each root has its children nested in order.",
+            "description": "Export the active scene as a version 11 scene file. It keeps cameras, lighting, post-process settings and physics data. Each root has its children nested in order.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
@@ -462,7 +462,9 @@ fn spot_light_schema() -> Value {
             "range": {"type": "number", "description": "Maximum distance in world units."},
             "inner_angle": {"type": "number", "description": "Fully lit cone half-angle in radians."},
             "outer_angle": {"type": "number", "description": "Outer cone half-angle in radians."},
-            "shadows": {"type": "boolean", "description": "Reserved for the shadow renderer; defaults to false."}
+            "shadows": {"type": "boolean", "description": "Cast shadows on Full and Standard; defaults to false."},
+            "shadow_depth_bias": {"type": "number", "description": "Offset toward the spot light; defaults to 0.02."},
+            "shadow_normal_bias": {"type": "number", "description": "Offset in texel diagonals along the normal; defaults to 1.8."}
         }
     })
 }
@@ -574,6 +576,12 @@ mod tests {
                 tool["inputSchema"]["properties"]["light"]["properties"]["shadows"]["type"],
                 "boolean"
             );
+            for field in ["shadow_depth_bias", "shadow_normal_bias"] {
+                assert_eq!(
+                    tool["inputSchema"]["properties"]["light"]["properties"][field]["type"],
+                    "number"
+                );
+            }
         }
     }
 

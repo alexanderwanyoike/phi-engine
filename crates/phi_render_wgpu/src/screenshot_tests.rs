@@ -24,6 +24,8 @@ mod marker_scene;
 mod point_shadow_scene;
 #[path = "../tests/support/spot_scene.rs"]
 mod spot_scene;
+#[path = "../tests/support/spot_shadow_scene.rs"]
+mod spot_shadow_scene;
 
 const WIDTH: u32 = 256;
 const HEIGHT: u32 = 144;
@@ -222,7 +224,7 @@ fn a_small_color_change_across_the_frame_fails_the_comparison() {
     );
 }
 
-fn scenes() -> [(&'static str, FrameDesc); 10] {
+fn scenes() -> [(&'static str, FrameDesc); 11] {
     let mut world = World::new();
     let sun_scene: SceneDocument =
         serde_json::from_str(include_str!("../tests/fixtures/sun-shadow.scn"))
@@ -248,6 +250,7 @@ fn scenes() -> [(&'static str, FrameDesc); 10] {
         ),
         ("shadow-markers", marker_scene::frame(true, true)),
         ("point-shadow", point_shadow_scene::frame(true)),
+        ("spot-shadow", spot_shadow_scene::frame(true)),
     ]
 }
 

@@ -10,6 +10,26 @@ class SpotChanger extends Component {
         || light.outerAngle !== 0.5 || !light.shadows) {
       throw new Error('Rust must send each spot light field to the script');
     }
+    if (light.shadowDepthBias !== 0.25 || light.shadowNormalBias !== 0.5) {
+      throw new Error('Rust must send the spot shadow biases');
+    }
+    for (const field of ['shadowDepthBias', 'shadowNormalBias'] as const) {
+      const previous = light[field];
+      for (const value of [NaN, Infinity, -Infinity, Number.MAX_VALUE]) {
+        let rejected = false;
+        try {
+          light[field] = value;
+        } catch (error) {
+          rejected =
+            error instanceof RangeError &&
+            error.message.includes(`SpotLight.${field}`) &&
+            error.message.includes(String(value));
+        }
+        if (!rejected || light[field] !== previous) throw new Error(`Accepted invalid ${field}`);
+      }
+    }
+    light.shadowDepthBias = 0.125;
+    light.shadowNormalBias = 0.75;
     light.intensity = 4;
     this.scene.spawn({
       name: 'New lamp',
@@ -20,6 +40,8 @@ class SpotChanger extends Component {
         range: 6,
         innerAngle: 0.25,
         outerAngle: 0.5,
+        shadowDepthBias: 0.5,
+        shadowNormalBias: 0.25,
       },
     });
   }

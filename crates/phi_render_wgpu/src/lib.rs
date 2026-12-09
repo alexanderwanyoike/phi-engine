@@ -132,6 +132,8 @@ mod tests {
 mod point_shadow;
 mod shadow_atlas_layout;
 mod shadow_pass;
+mod shadowed_lights;
+mod spot_shadow;
 mod sun_projection;
 
 #[cfg(test)]
@@ -143,3 +145,6 @@ mod sun_projection_tests;
 
 #[cfg(test)]
 mod point_shadow_tests;
+
+#[cfg(test)]
+mod spot_shadow_tests;

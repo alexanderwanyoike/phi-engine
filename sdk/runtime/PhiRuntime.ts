@@ -51,6 +51,19 @@ import { queueEntityParent, queueEntityWorldPosition, setEntityParent } from './
 import { setLocalTransforms, setWorldTransforms } from './WireTransforms';
 import type { WireTransforms, WireTransformUpdate } from './WireTransforms';
 
+function serializeSpotLight(light: SpotLight) {
+  return {
+    color: light.color.toArray(),
+    intensity: light.intensity,
+    range: light.range,
+    inner_angle: light.innerAngle,
+    outer_angle: light.outerAngle,
+    shadows: light.shadows,
+    shadow_depth_bias: light.shadowDepthBias,
+    shadow_normal_bias: light.shadowNormalBias,
+  };
+}
+
 interface WireEntity extends WireTransforms, WirePhysicsData {
   id: number;
   parent: number | null;
@@ -81,14 +94,7 @@ interface WireEntity extends WireTransforms, WirePhysicsData {
     shadow_depth_bias: number;
     shadow_normal_bias: number;
   };
-  spot_light?: {
-    color: [number, number, number, number];
-    intensity: number;
-    range: number;
-    inner_angle: number;
-    outer_angle: number;
-    shadows: boolean;
-  };
+  spot_light?: ReturnType<typeof serializeSpotLight>;
   scripts?: { component: string; props: Record<string, unknown> }[];
 }
 
@@ -215,14 +221,7 @@ function serializeEntity(e: RuntimeEntity, layers: readonly string[]): Record<st
     };
   }
   if (spotLight) {
-    data.spot_light = {
-      color: spotLight.color.toArray(),
-      intensity: spotLight.intensity,
-      range: spotLight.range,
-      inner_angle: spotLight.innerAngle,
-      outer_angle: spotLight.outerAngle,
-      shadows: spotLight.shadows,
-    };
+    data.spot_light = serializeSpotLight(spotLight);
   }
   return { ...data, ...serializePhysicsData(e, layers) };
 }
@@ -804,6 +803,8 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
         inner_angle: innerAngle,
         outer_angle: outerAngle,
         shadows,
+        shadow_depth_bias: shadowDepthBias,
+        shadow_normal_bias: shadowNormalBias,
       } = we.spot_light;
       entity[engineData].spotLight = new SpotLight({
         color: new Color(color[0], color[1], color[2], color[3]),
@@ -813,6 +814,8 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
         innerAngle: Math.min(innerAngle, Math.PI / 2),
         outerAngle: Math.min(outerAngle, Math.PI / 2),
         shadows,
+        shadowDepthBias,
+        shadowNormalBias,
       });
     }
     hydratePhysicsData(entity, we);

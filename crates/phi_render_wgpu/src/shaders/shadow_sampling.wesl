@@ -1,4 +1,4 @@
-import super::shadow_uniform::{CascadeUniform, MAX_CASCADES, MAX_POINT_SHADOWS, ShadowUniform};
+import super::shadow_uniform::{CascadeUniform, LocalMapUniform, MAX_CASCADES, MAX_POINT_SHADOWS, MAX_SPOT_SHADOWS, ShadowUniform};
 
 @group(2) @binding(0) var<uniform> shadow_maps: ShadowUniform;
 @group(2) @binding(1) var shadow_atlas: texture_depth_2d;
@@ -97,7 +97,7 @@ fn point_face(delta: vec3<f32>) -> u32 {
 
 fn point_visibility(light_index: u32, world: vec3<f32>, normal: vec3<f32>, light_position: vec3<f32>) -> f32 {
     for (var index = 0u; index < MAX_POINT_SHADOWS; index += 1u) {
-        if index >= shadow_maps.point_count.x {
+        if index >= shadow_maps.local_count.x {
             break;
         }
         let point = shadow_maps.points[index];
@@ -114,20 +114,46 @@ fn point_visibility(light_index: u32, world: vec3<f32>, normal: vec3<f32>, light
         }
         let offset = world + normal * point.normal_bias * distance - normalize(delta) * point.depth_bias;
         let face = point.faces[point_face(offset - light_position)];
-        let homogeneous = face.clip_from_world * vec4(offset, 1.0);
-        if homogeneous.w <= 0.0 {
+        return local_map_visibility(face, offset);
+    }
+    return 1.0;
+}
+
+
+fn local_map_visibility(map: LocalMapUniform, offset: vec3<f32>) -> f32 {
+    let homogeneous = map.clip_from_world * vec4(offset, 1.0);
+    if homogeneous.w <= 0.0 {
+        return 1.0;
+    }
+    let clip = homogeneous.xyz / homogeneous.w;
+    if clip.z < 0.0 || clip.z > 1.0 {
+        return 1.0;
+    }
+    let uv = clip.xy * vec2(0.5, -0.5) + vec2(0.5);
+    let pixel = map.atlas_origin + uv * map.slot_side;
+    if shadow_maps.quality == 1u {
+        return sample_shadow(pixel, clip.z, map.atlas_origin, map.slot_side);
+    }
+    return gaussian_shadow(pixel, clip.z, map.atlas_origin, map.slot_side);
+}
+
+fn spot_visibility(light_index: u32, world: vec3<f32>, normal: vec3<f32>, light_position: vec3<f32>, direction: vec3<f32>) -> f32 {
+    for (var index = 0u; index < MAX_SPOT_SHADOWS; index += 1u) {
+        if index >= shadow_maps.local_count.y {
+            break;
+        }
+        let spot = shadow_maps.spots[index];
+        if spot.light_index != light_index {
+            continue;
+        }
+        // Bevy 0.18.1 shadows.wgsl (MIT or Apache-2.0): bias follows the perspective texel size.
+        let delta = world - light_position;
+        let distance = dot(delta, direction);
+        if distance <= 0.0001 {
             return 1.0;
         }
-        let clip = homogeneous.xyz / homogeneous.w;
-        if clip.z < 0.0 || clip.z > 1.0 {
-            return 1.0;
-        }
-        let uv = clip.xy * vec2(0.5, -0.5) + vec2(0.5);
-        let pixel = face.atlas_origin + uv * face.slot_side;
-        if shadow_maps.quality == 1u {
-            return sample_shadow(pixel, clip.z, face.atlas_origin, face.slot_side);
-        }
-        return gaussian_shadow(pixel, clip.z, face.atlas_origin, face.slot_side);
+        let offset = world + normal * spot.normal_bias * distance - normalize(delta) * spot.depth_bias;
+        return local_map_visibility(spot.map, offset);
     }
     return 1.0;
 }
