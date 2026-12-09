@@ -1,6 +1,7 @@
 import type { ImagePath } from '../assets/ImagePath';
 import { Color } from '../math/Color';
 import { imageSize } from '../runtime/ImageSizes';
+import { fromSpriteSnapshot } from '../runtime/internal';
 import type { ImageFilter } from './ImageFilter';
 import type { ImageRegion } from './ImageRegion';
 
@@ -87,8 +88,7 @@ export class Sprite2D {
     this.filter = init?.filter ?? 'smooth';
   }
 
-  /** @internal */
-  static fromSnapshot(init: Sprite2DOptions): Sprite2D {
+  static [fromSpriteSnapshot](init: Sprite2DOptions): Sprite2D {
     const sprite = new Sprite2D({ ...init, region: null });
     const region = init.region ?? null;
     // A scene can still name a failed image. Keep its region in the script snapshot.
