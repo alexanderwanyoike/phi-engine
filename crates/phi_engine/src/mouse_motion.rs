@@ -23,7 +23,6 @@ pub(crate) fn mouse_position(
     position: PhysicalPosition<f64>,
     size: PhysicalSize<u32>,
 ) {
-    #[cfg(not(target_arch = "wasm32"))]
     if world
         .get_resource::<Cursor>()
         .is_some_and(|cursor| cursor.state() == CursorState::Locked)
@@ -43,12 +42,10 @@ pub(crate) fn mouse_position(
 mod tests {
     use phi_core::{App, Vec2};
     use phi_input::{Cursor, CursorMode, InputPlugin, InputState};
-    #[cfg(not(target_arch = "wasm32"))]
     use winit::dpi::{PhysicalPosition, PhysicalSize};
     use winit::event::{DeviceEvent, MouseScrollDelta};
 
     use super::mouse_motion;
-    #[cfg(not(target_arch = "wasm32"))]
     use super::mouse_position;
 
     #[test]
@@ -94,9 +91,8 @@ mod tests {
         );
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
-    fn the_locked_desktop_cursor_keeps_its_position() {
+    fn the_locked_cursor_keeps_its_position() {
         let mut app = App::new();
         app.add_plugin(InputPlugin::default());
         mouse_position(
