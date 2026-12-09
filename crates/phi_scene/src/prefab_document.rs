@@ -1,4 +1,4 @@
-use std::{convert::Infallible, fmt};
+use std::fmt;
 
 use serde::de::{value::MapAccessDeserializer, Error as _, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
@@ -6,6 +6,7 @@ use serde_json::value::RawValue;
 use serde_path_to_error::{Path, Segment};
 
 use crate::scene_upgrade::SCENE_VERSION;
+use crate::script_props::{check_entity_props, ScriptPropError};
 use crate::{EntityNode, SceneNode};
 
 const FIRST_PREFAB_VERSION: u32 = 4;
@@ -29,12 +30,13 @@ struct PrefabInput {
 struct PrefabEntity(EntityNode<PrefabEntity>);
 
 impl PrefabEntity {
-    fn into_scene_entity(self) -> EntityNode {
-        self.0
-            .try_map_children(|_, child| {
-                Ok::<_, Infallible>(SceneNode::from(child.into_scene_entity()))
-            })
-            .unwrap_or_else(|never| match never {})
+    fn into_scene_entity(self, path: &str) -> Result<EntityNode, ScriptPropError> {
+        check_entity_props(&self.0, path)?;
+        self.0.try_map_children(|index, child| {
+            child
+                .into_scene_entity(&format!("{path}.children[{index}]"))
+                .map(SceneNode::from)
+        })
     }
 }
 
@@ -81,7 +83,7 @@ impl<'de> Deserialize<'de> for PrefabDocument {
         })?;
         Ok(Self {
             version,
-            root: root.into_scene_entity(),
+            root: root.into_scene_entity("root").map_err(D::Error::custom)?,
         })
     }
 }

@@ -377,8 +377,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
     if (blueprint.components) {
       for (const spec of blueprint.components) {
-        const component = entity.addComponent(spec.type);
-        if (spec.props) Object.assign(component, spec.props);
+        entity[attachComponent](spec.type, this[componentName](spec.type), spec.props);
       }
     }
 

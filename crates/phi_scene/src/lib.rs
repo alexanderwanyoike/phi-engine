@@ -19,6 +19,7 @@ mod scene_library;
 mod scene_load_error;
 mod scene_node;
 mod scene_upgrade;
+mod script_props;
 mod snapshot;
 mod spot_light;
 mod spot_light_command;
