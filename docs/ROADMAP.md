@@ -61,7 +61,7 @@ Exit criteria:
 | --- | --- |
 | Renderer foundation | In development |
 | Materials and shaders | To do |
-| Game assets | Asset store, held scene loads, web asset packaging, typed names, PNG/JPEG and glTF mesh and material assets complete. Model placement in scenes and prefabs complete. Script prefab placement and remaining game APIs to do. |
+| Game assets | Asset store, held scene loads, web asset packaging, typed names, PNG/JPEG and glTF mesh and material assets complete. Model placement in scenes and prefabs and the Meshy-sized model fixture complete. Script prefab placement and remaining game APIs to do. |
 | Editor core | To do |
 
 The Full, Standard and Basic renderers draw child entities at their world transforms.

@@ -293,6 +293,24 @@ A placement can set `name`, `tag` and fields of either root transform. Use `prop
 
 The metallic and roughness values of glTF materials are linear, as are their base and emissive colours. The glTF loader keeps the alpha mode, cutoff and double-sided flag. It registers each texture image with its wrap and filter modes. The Pro look texture cards add the material texture links.
 
+#### Model fixture and texture memory
+
+The Meshy model test generates a 30,000-triangle GLB with 90,000 indexed vertices. It has normals, UVs, three 256 x 256 JPEG maps and no tangents. The test checks the generated tangent frame and the texture mip chains. The same GLB draws on Full, Standard and Basic. The web test build writes it to the test project and captures it in Chrome.
+
+The optional `lukos_texture_memory` test uploads the three source maps of the Lukos Path 2 player model through `TextureStore`. Each map is 2048 x 2048. Set these variables to the base colour, packed metallic and roughness, and normal PNG files.
+
+```sh
+PHI_LUKOS_BASE_COLOUR=/path/base.png \
+PHI_LUKOS_METALLIC_ROUGHNESS=/path/packed.png \
+PHI_LUKOS_NORMAL=/path/normal.png \
+cargo test -p phi_render_wgpu --test lukos_texture_memory -- --ignored --nocapture
+```
+
+The Intel UHD Graphics (TGL GT1) Vulkan backend reported 76,582,116 bytes (73.03 MiB) of texture allocations. The RGBA mip chains contained 67,108,860 bytes (64 MiB). All three images released their decoded CPU pixels after upload.
+
+This measures the player model's textures, not the whole game. The Phi game project does not yet have these model files, and material texture links are in the Pro look cards.
+
+
 Full and Standard draw opaque and mask meshes first. Mask fragments below the cutoff do not write colour or depth. Blend meshes draw back to front without writing depth. The shadow and AO passes exclude blend meshes. Basic draws blend meshes as opaque. Each level culls back faces unless the material is double-sided. A mirrored transform reverses the front face. Double-sided back faces use their reversed normals.
 
 Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes. Version 14 adds the `mesh` path as an alternative to `shape`. Version 15 adds the alpha mode, cutoff and double-sided material settings. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model instance nodes. `scene.export` writes version 16. A scene with a later version gives an error.
