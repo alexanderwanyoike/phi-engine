@@ -70,3 +70,32 @@ fn a_prefab_prop_error_names_its_path_on_spawn() {
         assert!(error.contains(word), "{error}");
     }
 }
+
+#[test]
+fn after_a_scene_change_the_prop_error_names_the_new_file() {
+    let scripts = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../phi_script/tests/fixtures/reserved_component_props/index.ts");
+    let mut app = LoadedProject::from_sources(
+        "[project]\nname = 'Component props'\n",
+        BTreeMap::from([
+            ("scenes/main.scn".to_owned(), json!({
+                "version":16,
+                "entities":[{"name":"Switch","scripts":[{"component":"AttachReserved","props":{"operation":"nextScene"}}]}]
+            }).to_string()),
+            ("scenes/after.scn".to_owned(), json!({
+                "version":16,
+                "entities":[{"name":"Player","scripts":[{"component":"Target","props":{"speeed":7}}]}]
+            }).to_string()),
+        ]),
+        BTreeMap::new(), BTreeMap::new(), ScriptSource::Watched(scripts)
+    ).unwrap().build_app(true).unwrap();
+    app.step_frames(2, 1.0 / 60.0);
+    let error = app
+        .world
+        .get_resource::<ScriptRuntime>()
+        .unwrap()
+        .first_error()
+        .unwrap();
+    assert!(error.starts_with("scenes/after.scn:"), "{error}");
+    assert!(error.contains("speeed"), "{error}");
+}

@@ -1,4 +1,4 @@
-import { Component, registerComponents } from 'phi-engine/scene';
+import { Component, registerComponents, Scene } from 'phi-engine/scene';
 
 class TargetSettings extends Component {
   public speed = 0;
@@ -50,6 +50,10 @@ class AttachReserved extends Component {
       case 'spawnUnknown': {
         const props = { speed: 7, [this.key]: 1 };
         this.scene.spawn({ name: 'child', components: [{ type: TargetSettings, props }] });
+        break;
+      }
+      case 'nextScene': {
+        Scene.change('scenes/after.scn');
         break;
       }
       case 'prefabUnknown': {
