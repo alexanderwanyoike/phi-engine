@@ -16,6 +16,7 @@ fn app(component: &str) -> App {
                 .replace("StepProbe", component),
         )]),
         BTreeMap::new(),
+        BTreeMap::new(),
         ScriptSource::Watched(scripts),
     )
     .unwrap()
