@@ -5,7 +5,7 @@ use phi_audio::{PlaySoundEvent, SoundEffect};
 use phi_core::{
     Color, Entity, Name, PauseReason, Quat, Tag, Time, Transform2D, Transform3D, Vec2, Vec3, World,
 };
-use phi_input::InputSnapshot;
+use phi_input::{Cursor, CursorMode, InputSnapshot};
 use phi_scene::{
     ancestors, apply_scene_command, descendants, despawn_tree, Body, CharacterBody, PhysicsFields, Camera2D, Camera3D, Collider2D, Collider3D, SceneError, Material3D, Mesh3D,
     MeshShape3D, PointLight, PostProcessPatch, SceneCommand, SceneLibrary, ScriptComponents,
@@ -296,6 +296,10 @@ pub enum RuntimeCommand {
     },
     SetPaused {
         paused: bool,
+    },
+    SetCursor {
+        mode: CursorMode,
+        free_in_menus: bool,
     },
     SetTextScale {
         scale: f32,
@@ -678,6 +682,14 @@ pub fn apply_runtime_commands(
             }
             RuntimeCommand::SetPaused { paused } => {
                 world.resource_or_default::<Time>().paused = paused.then_some(PauseReason::Game);
+            }
+            RuntimeCommand::SetCursor {
+                mode,
+                free_in_menus,
+            } => {
+                world
+                    .resource_or_default::<Cursor>()
+                    .set_mode(mode, free_in_menus);
             }
             RuntimeCommand::SetTextScale { scale } => {
                 let viewport = world.resource_or_default::<UiViewport>();

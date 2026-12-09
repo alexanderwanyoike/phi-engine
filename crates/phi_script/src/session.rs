@@ -2,7 +2,7 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 use phi_core::{Entity, PauseReason, Time, World};
-use phi_input::InputState;
+use phi_input::InputSnapshot;
 use phi_scene::{
     despawn_tree, propagate_transforms, set_parent, Children, KeepTransform,
     SceneDocument, CollisionLayerNames, PrefabLibrary,
@@ -123,10 +123,7 @@ impl ScriptSession {
             propagate_transforms(world);
         }
         let time = world.get_resource::<Time>().copied().unwrap_or_default();
-        let input = world
-            .get_resource::<InputState>()
-            .map(|input| input.snapshot(phase.input_phase()))
-            .unwrap_or_default();
+        let input = InputSnapshot::of(world, phase.input_phase());
         let viewport = world
             .get_resource::<UiViewport>()
             .copied()

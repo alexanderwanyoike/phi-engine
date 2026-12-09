@@ -1,4 +1,8 @@
 import type { InputSnapshotWire } from './InputSnapshotWire';
+import type { EngineOutputBus } from './EngineOutputBus';
+import { Cursor } from '../input/Cursor';
+import type { CursorMode } from '../input/CursorMode';
+import type { CursorState } from '../input/CursorState';
 import type { InputService } from '../input/InputService';
 import { runtimeTime } from './RuntimeTime';
 import { Vector2 } from '../math/Vector2';
@@ -33,10 +37,17 @@ export class RuntimeInput implements InputService {
     mouse_ndc: [0, 0],
     mouse_delta: [0, 0],
     step_mouse_delta: [0, 0],
+    cursor_state: Cursor.Free,
     last_device: 'keyboard',
   };
 
   private fixedStep = false;
+
+  private bus: EngineOutputBus | null = null;
+
+  attach(bus: EngineOutputBus): void {
+    this.bus = bus;
+  }
 
   sync(snapshot: InputSnapshotWire, fixedStep: boolean): void {
     this.snap = snapshot;
@@ -67,6 +78,14 @@ export class RuntimeInput implements InputService {
   mouseDelta(): Vector2 {
     const [x, y] = this.fixedStep ? this.snap.step_mouse_delta : this.snap.mouse_delta;
     return new Vector2(x, y);
+  }
+
+  setCursor(mode: CursorMode, options?: { freeInMenus?: boolean }): void {
+    this.bus?.setCursor(mode, options?.freeInMenus ?? true);
+  }
+
+  cursor(): CursorState {
+    return this.snap.cursor_state;
   }
 
   mousePosition(): Vector2 {

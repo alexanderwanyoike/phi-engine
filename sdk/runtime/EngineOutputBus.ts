@@ -1,6 +1,7 @@
 import type { SoundName } from '../audio/SoundName';
 import type { PostProcessPatch } from '../render/PostProcessPatch';
 import type { ShadowMarkerPatch } from '../scene/ShadowMarkerPatch';
+import type { CursorMode } from '../input/CursorMode';
 
 export interface EngineOutputBus {
   playSound(sound: SoundName): void;
@@ -13,6 +14,7 @@ export interface EngineOutputBus {
   ): void;
   setPostProcess(patch: PostProcessPatch): void;
   setPaused(paused: boolean): void;
+  setCursor(mode: CursorMode, freeInMenus: boolean): void;
   setTextScale(scale: number): void;
   quit(): void;
   changeScene(path: string): void;

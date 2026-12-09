@@ -225,6 +225,8 @@ Before each frame on the desktop, the host applies each value of the `DisplaySet
 
 `WindowedHost::device_event()` gives `DeviceEvent::MouseMotion` to `InputState::add_mouse_motion()` on the desktop and in the browser. `InputState` drops device movement while the window has no focus. `CursorMoved` remains separate and gives the absolute mouse position.
 
+The `Cursor` resource in `phi_input` keeps the requested mode and the actual state. It stays across scene changes and script reloads. By default, headless games confirm a lock without a window. A window host can take a lock request once and then report the result. The state gives `free` while a modal menu is open if the game enables that rule. `InputSnapshot::of` reads both the input and cursor resources for each script step and RPC response.
+
 On the web, winit prevents the default action of all keys on the canvas, and that includes Tab. The web start turns this off with `with_prevent_default(false)`. `loader.js` of the web build then prevents the default action only for the keys that `capturedKeys()` gives, so the game keys do not scroll the page and Tab still leaves the canvas. This filter is only in `loader.js`. The test page in `tests/web` does not have it.
 
 ## Browser Start (`phi_web`)
