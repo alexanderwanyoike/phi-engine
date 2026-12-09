@@ -32,6 +32,8 @@ mod names_file;
 mod names_file_state;
 #[cfg(not(target_arch = "wasm32"))]
 mod player_settings;
+#[cfg(not(target_arch = "wasm32"))]
+mod prefab_files;
 mod presentation_clock;
 mod project;
 #[cfg(not(target_arch = "wasm32"))]

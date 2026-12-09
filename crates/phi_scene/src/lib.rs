@@ -7,6 +7,8 @@ mod environment;
 mod environment_patch;
 mod hierarchy;
 mod physics;
+mod prefab_document;
+mod prefab_library;
 mod project_path;
 mod scene_document;
 mod scene_file;
@@ -40,6 +42,8 @@ pub use physics::{
     Body, BodyKind, CharacterBody, Collider2D, Collider3D, ColliderShape2D, ColliderShape3D,
     CollisionLayerNames, ScenePhysicsError,
 };
+pub use prefab_document::{PrefabDocument, PrefabNode};
+pub use prefab_library::{PrefabLibrary, PrefabLibraryError};
 pub use project_path::{ProjectPath, ProjectPathError};
 pub use scene_document::{export_scene, load_scene_into_world, SceneDocument, SceneLoaded};
 pub use scene_file::{check_scene_file, SceneFileError};

@@ -1,0 +1,61 @@
+use std::collections::BTreeMap;
+
+use thiserror::Error;
+
+use crate::{PrefabDocument, ProjectPath, ProjectPathError};
+
+/// Holds the project prefabs by path, with `/` between path parts.
+#[derive(Debug, Clone, Default)]
+pub struct PrefabLibrary {
+    prefabs: BTreeMap<String, PrefabDocument>,
+}
+
+impl PrefabLibrary {
+    /// Makes a library from prefabs keyed by project paths.
+    ///
+    /// # Errors
+    ///
+    /// Gives an error if a key is not a `.pfb` path under `prefabs/` or repeats a normalized key.
+    pub fn new(prefabs: BTreeMap<String, PrefabDocument>) -> Result<Self, PrefabLibraryError> {
+        let mut normalized = BTreeMap::new();
+        for (path, prefab) in prefabs {
+            let project_path = ProjectPath::new(&path)?;
+            let file = project_path.as_path();
+            if !file.starts_with("prefabs") || file.extension().is_none_or(|ext| ext != "pfb") {
+                return Err(PrefabLibraryError::NotAPrefab(path));
+            }
+            let key = project_path.as_str().to_owned();
+            if normalized.insert(key.clone(), prefab).is_some() {
+                return Err(PrefabLibraryError::Duplicate(key));
+            }
+        }
+        Ok(Self {
+            prefabs: normalized,
+        })
+    }
+
+    /// Finds a prefab by its project path.
+    ///
+    /// # Errors
+    ///
+    /// Gives an error if the path is outside the project or has no prefab.
+    pub fn get(&self, path: &str) -> Result<&PrefabDocument, PrefabLibraryError> {
+        let path = ProjectPath::new(path)?;
+        self.prefabs
+            .get(path.as_str())
+            .ok_or_else(|| PrefabLibraryError::Missing(path.as_str().to_owned()))
+    }
+}
+
+/// A prefab path is invalid, repeated, or absent from the project.
+#[derive(Debug, Error)]
+pub enum PrefabLibraryError {
+    #[error(transparent)]
+    NotInProject(#[from] ProjectPathError),
+    #[error("'{0}' is not a prefab path. Use a .pfb file in prefabs/")]
+    NotAPrefab(String),
+    #[error("the project has more than one prefab file with path {0}")]
+    Duplicate(String),
+    #[error("the project has no prefab file {0}")]
+    Missing(String),
+}

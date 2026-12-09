@@ -66,3 +66,131 @@ fn an_entry_scene_that_is_not_a_scn_file_is_an_error() {
          name of a scene file ends in .scn"
     );
 }
+
+#[test]
+fn a_desktop_project_loads_prefabs_from_subfolders_by_project_path() {
+    let manifest = format!("{MANIFEST}scripts_entry = 'scripts/index.js'\n");
+    let project = project("prefab-subfolders", &manifest, &["scenes/main.scn"]);
+    fs::create_dir_all(project.join("scripts")).unwrap();
+    fs::write(project.join("scripts/index.js"), "").unwrap();
+    fs::create_dir_all(project.join("prefabs/rooms")).unwrap();
+    fs::write(
+        project.join("prefabs/rooms/entrance.pfb"),
+        r#"{"version":4,"root":{"name":"Entrance","children":[{"name":"Door"}]}}"#,
+    )
+    .unwrap();
+    fs::write(project.join("prefabs/notes.txt"), "notes").unwrap();
+    fs::write(project.join("outside.pfb"), "this file is outside prefabs").unwrap();
+
+    let sources = ProjectSources::read(&project).unwrap();
+    assert_eq!(
+        sources
+            .prefabs
+            .keys()
+            .map(String::as_str)
+            .collect::<Vec<_>>(),
+        ["prefabs/rooms/entrance.pfb"],
+    );
+    let app = phi_engine::LoadedProject::load(&project)
+        .unwrap()
+        .build_app(true)
+        .unwrap();
+    let library = app
+        .world
+        .get_resource::<phi_scene::PrefabLibrary>()
+        .expect("the project puts its prefabs in the world");
+    let prefab = library.get("prefabs/rooms/entrance.pfb").unwrap();
+    assert_eq!(prefab.root.children[0].name.as_deref(), Some("Door"));
+}
+
+#[test]
+fn a_project_without_a_prefabs_folder_has_an_empty_library() {
+    let manifest = format!("{MANIFEST}scripts_entry = 'scripts/index.js'\n");
+    let project = project("no-prefab-folder", &manifest, &["scenes/main.scn"]);
+    assert!(ProjectSources::read(&project).unwrap().prefabs.is_empty());
+
+    let app = phi_engine::LoadedProject::load(&project)
+        .unwrap()
+        .build_app(true)
+        .unwrap();
+    let library = app
+        .world
+        .get_resource::<phi_scene::PrefabLibrary>()
+        .unwrap();
+    let error = library.get("prefabs/missing.pfb").unwrap_err();
+    assert!(
+        matches!(error, phi_scene::PrefabLibraryError::Missing(path) if path == "prefabs/missing.pfb")
+    );
+}
+
+#[test]
+fn a_bad_prefab_names_its_file_when_the_project_loads() {
+    let manifest = format!("{MANIFEST}scripts_entry = 'scripts/index.js'\n");
+    let project = project("invalid-prefab", &manifest, &["scenes/main.scn"]);
+    fs::create_dir(project.join("prefabs")).unwrap();
+    fs::write(
+        project.join("prefabs/bad.pfb"),
+        r#"{"version":4,"root":{"children":[{"prefab":"prefabs/other.pfb"}]}}"#,
+    )
+    .unwrap();
+
+    let error = phi_engine::LoadedProject::load(&project)
+        .expect_err("a reference inside a prefab stops startup")
+        .to_string();
+    assert!(error.contains("prefabs/bad.pfb"), "{error}");
+    assert!(
+        error.contains("Prefabs inside prefabs are not in this version"),
+        "{error}"
+    );
+}
+
+#[test]
+fn commands_that_use_scene_names_do_not_read_prefab_files() {
+    let project = project("scene-names-only", MANIFEST, &["scenes/main.scn"]);
+    fs::create_dir(project.join("prefabs")).unwrap();
+    fs::write(project.join("prefabs/unreadable.pfb"), [0xff]).unwrap();
+
+    assert!(ProjectSources::read(&project).is_err());
+    phi_engine::write_names_file(&project).expect("the names depend on the scenes");
+}
+
+#[cfg(unix)]
+#[test]
+fn discovery_skips_a_symbolic_link_to_the_prefabs_folder() {
+    use std::os::unix::fs::symlink;
+
+    let game = project("prefab-link", MANIFEST, &["scenes/main.scn"]);
+    let other = project("prefabs-outside-project", MANIFEST, &["scenes/main.scn"]);
+    fs::write(other.join("outside.pfb"), r#"{"version":4,"root":{}}"#).unwrap();
+    symlink(&other, game.join("prefabs")).unwrap();
+
+    assert!(ProjectSources::read(&game).unwrap().prefabs.is_empty());
+}
+
+#[test]
+fn supplied_prefabs_use_the_same_path_rules_as_project_files() {
+    use std::collections::BTreeMap;
+
+    for (paths, expected) in [
+        (vec!["prefabs/room.txt"], "prefabs/room.txt"),
+        (vec!["other/room.pfb"], "other/room.pfb"),
+        (
+            vec!["prefabs/room.pfb", "prefabs//room.pfb"],
+            "prefabs/room.pfb",
+        ),
+    ] {
+        let prefabs = paths
+            .into_iter()
+            .map(|path| (path.to_owned(), r#"{"version":4,"root":{}}"#.to_owned()))
+            .collect();
+        let error = phi_engine::LoadedProject::from_sources(
+            MANIFEST,
+            BTreeMap::from([("scenes/main.scn".to_owned(), SCENE.to_owned())]),
+            prefabs,
+            BTreeMap::new(),
+            phi_script::ScriptSource::Watched(PathBuf::from("scripts/index.ts")),
+        )
+        .expect_err("each source must have a distinct .pfb path under prefabs");
+        assert!(error.to_string().contains(expected), "{error}");
+    }
+}

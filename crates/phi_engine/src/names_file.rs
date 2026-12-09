@@ -35,7 +35,7 @@ pub fn check_names_file(project_dir: &Path) -> Result<NamesFileState, ProjectErr
 
 /// The text of the names file, or `None` when the scripts are not TypeScript.
 fn names_text(project_dir: &Path) -> Result<Option<String>, ProjectError> {
-    let sources = ProjectSources::read(project_dir)?;
+    let sources = ProjectSources::read_without_prefabs(project_dir)?;
     let scripts_entry = Path::new(&sources.manifest.project.scripts_entry);
     Ok(is_typescript(scripts_entry).then(|| GameNames::from_sources(&sources).to_typescript()))
 }
