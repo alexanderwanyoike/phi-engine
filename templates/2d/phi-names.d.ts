@@ -19,7 +19,8 @@ declare module "phi-engine/game" {
     scenes:
       | "scenes/main.scn";
     models: never;
-    images: never;
+    images:
+      | "assets/images/player.png";
     sounds: never;
   }
 }
