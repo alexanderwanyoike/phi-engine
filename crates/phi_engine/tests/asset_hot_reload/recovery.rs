@@ -39,3 +39,48 @@ fn a_model_notice_survives_a_failed_save_until_its_dependency_is_repaired() {
         assert_eq!(events.count(MODEL, "next scene load"), 1);
     });
 }
+
+#[cfg(unix)]
+#[test]
+fn retargeting_a_file_alias_only_reloads_its_changed_resolution() {
+    use std::os::unix::fs::symlink;
+
+    const SECOND: &str = "assets/images/second.png";
+    const ALIAS: &str = "assets/images/alias.png";
+    const SIBLING: &str = "assets/images/sibling.png";
+    let project = project();
+    let root = project.path();
+    fs::write(root.join(IMAGE), RED).unwrap();
+    fs::write(root.join(SECOND), BLUE).unwrap();
+    symlink("nested/hero.png", root.join(ALIAS)).unwrap();
+    symlink("nested/hero.png", root.join(SIBLING)).unwrap();
+    let mut app = start(root);
+    let alias = load::<Image>(&mut app, ALIAS);
+    let unchanged = [
+        load::<Image>(&mut app, IMAGE),
+        load::<Image>(&mut app, SECOND),
+        load::<Image>(&mut app, SIBLING),
+    ];
+    let initial = version(&app, alias);
+    let versions = unchanged.map(|handle| version(&app, handle));
+
+    let temporary = root.join("assets/images/.new-alias");
+    symlink("second.png", &temporary).unwrap();
+    fs::rename(temporary, root.join(ALIAS)).unwrap();
+    wait_for(&mut app, "the retargeted alias did not reload", |app| {
+        version(app, alias) > initial
+            && unchanged
+                .iter()
+                .all(|&handle| matches!(server(app).handle_state(handle), Some(LoadState::Ready)))
+    });
+    assert_eq!(
+        &server(&app)
+            .assets::<Image>()
+            .get(alias)
+            .unwrap()
+            .mips()
+            .unwrap()[0][..4],
+        &[30, 60, 230, 255]
+    );
+    assert_eq!(unchanged.map(|handle| version(&app, handle)), versions);
+}
