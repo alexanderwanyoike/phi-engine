@@ -1,9 +1,9 @@
-import { Component, registerComponents } from 'phi-engine/scene';
+import { Component, PointLight, registerComponents } from 'phi-engine/scene';
 import { Color } from 'phi-engine/math';
 
 class PointShadowExample extends Component {
   override onStart(): void {
-    const light = this.pointLight;
+    const light = this.get(PointLight);
     if (!light?.shadows) throw new Error('The point light lost its shadow setting');
     for (const field of ['shadowDepthBias', 'shadowNormalBias'] as const) {
       const previous = light[field];
@@ -34,7 +34,8 @@ class PointShadowExample extends Component {
   }
 
   override onUpdate(): void {
-    if (this.pointLight) this.pointLight.shadows = false;
+    const light = this.get(PointLight);
+    if (light) light.shadows = false;
   }
 }
 
