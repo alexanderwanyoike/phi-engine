@@ -1,5 +1,5 @@
 use phi_asset::AssetServer;
-use phi_scene::{Image, ImageFilter, ImageRegion};
+use phi_scene::{Image, ImageFilter, ImageRegion, Shape2D};
 
 use super::*;
 

@@ -2,7 +2,7 @@ import type { Color } from '../math/Color';
 import type { Component, ComponentClass, ComponentSpec } from './Component';
 import type { Entity } from './Entity';
 import type { MeshShape3D } from './Mesh3D';
-import type { Shape2D } from './Sprite2D';
+import type { Sprite2DOptions } from './Sprite2D';
 import type { SpotLightOptions } from './SpotLight';
 import type { Transform2D } from './Transform2D';
 import type { Transform3D } from './Transform3D';
@@ -12,12 +12,7 @@ export interface EntityBlueprint<C extends readonly Component[] = Component[]> {
   name?: string;
   tag?: string;
   transform2d?: Partial<Transform2D>;
-  sprite2d?: {
-    color?: Color;
-    emissive?: number;
-    shape?: Shape2D;
-    visible?: boolean;
-  };
+  sprite2d?: Sprite2DOptions;
   transform3d?: Partial<Transform3D>;
   mesh3d?: {
     shape?: MeshShape3D;

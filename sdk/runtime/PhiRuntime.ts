@@ -24,6 +24,8 @@ import { interfaceBridge } from './interfaceBridge';
 import { Settings } from '../ui/Settings';
 import type { ViewportWire } from './ViewportWire';
 import type { UiEventWire } from './UiEventWire';
+import { spriteFromWire, spriteToWire, type SpriteWire } from './SpriteWire';
+import { syncImageSizes, type ImageSizesWire } from './ImageSizes';
 
 interface WireEntity {
   id: number;
@@ -37,12 +39,7 @@ interface WireEntity {
     scale_y: number;
     z: number;
   };
-  sprite2d?: {
-    color: [number, number, number, number];
-    emissive: number;
-    shape: string;
-    visible: boolean;
-  };
+  sprite2d?: SpriteWire;
   transform3d?: {
     x: number;
     y: number;
@@ -90,6 +87,7 @@ interface StepInputWire {
   can_quit: boolean;
   /** The current data of the entities that the scripts have not accepted, in ID order. */
   new_entities: WireEntity[];
+  image_sizes: ImageSizesWire;
   /** All the entities in the world. */
   live_ids: number[];
   last_step_failed: boolean;
@@ -112,14 +110,7 @@ function serializeEntity(e: Entity): Record<string, unknown> {
       z: e.transform2d.z,
     };
   }
-  if (e.sprite2d) {
-    data.sprite2d = {
-      color: e.sprite2d.color.toArray(),
-      emissive: e.sprite2d.emissive,
-      shape: e.sprite2d.shape,
-      visible: e.sprite2d.visible,
-    };
-  }
+  if (e.sprite2d) data.sprite2d = spriteToWire(e.sprite2d);
   if (e.hasTransform3d) {
     data.transform3d = {
       x: e.transform3d.x,
@@ -366,15 +357,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
       });
       entity.hasTransform2d = true;
     }
-    if (we.sprite2d) {
-      const c = we.sprite2d.color;
-      entity.sprite2d = new Sprite2D({
-        color: new Color(c[0], c[1], c[2], c[3]),
-        emissive: we.sprite2d.emissive,
-        shape: we.sprite2d.shape as Sprite2D['shape'],
-        visible: we.sprite2d.visible,
-      });
-    }
+    if (we.sprite2d) entity.sprite2d = spriteFromWire(we.sprite2d);
     if (we.transform3d) {
       entity.transform3d = new Transform3D({
         x: we.transform3d.x,
@@ -508,6 +491,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
   step(payloadJson: string): string {
     const payload = JSON.parse(payloadJson) as StepInputWire;
     this.pendingCommands = [];
+    syncImageSizes(payload.image_sizes);
     Time.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
     Game.sync(payload.pause_reason, payload.can_quit);
     Input.sync(payload.input);

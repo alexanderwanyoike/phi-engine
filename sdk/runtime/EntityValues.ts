@@ -1,7 +1,7 @@
 import type { Entity } from '../scene/Entity';
 import type { Color } from '../math/Color';
 
-type Value = number | string | boolean;
+type Value = number | string | boolean | null;
 
 /**
  * The last values of an entity that Rust and the scripts both had.
@@ -50,6 +50,16 @@ export class EntityValues {
     this.read(s.emissive);
     this.read(s.shape);
     this.read(s.visible);
+    this.read(s.image);
+    const { region } = s;
+    this.read(region !== null);
+    if (region !== null) {
+      this.read(region.x);
+      this.read(region.y);
+      this.read(region.width);
+      this.read(region.height);
+    }
+    this.read(s.filter);
   }
 
   private readTransform3D({ hasTransform3d, transform3d: t }: Entity): void {

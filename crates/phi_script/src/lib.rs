@@ -14,6 +14,7 @@ mod bun;
 mod bundle_style;
 mod command_error;
 mod commonjs_shim;
+mod image_sizes;
 #[cfg(target_arch = "wasm32")]
 mod page_scripts;
 mod protocol;
@@ -32,6 +33,7 @@ mod transpile;
 mod ui_command_error;
 #[cfg(not(target_arch = "wasm32"))]
 mod watched_scripts;
+mod wire_sprite2d;
 mod wire_ui_create;
 mod wire_viewport;
 

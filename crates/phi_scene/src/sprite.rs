@@ -1,3 +1,5 @@
+use std::convert::Infallible;
+
 use phi_asset::{AssetServer, Handle};
 use phi_core::{Color, World};
 use serde::{Deserialize, Deserializer, Serialize};
@@ -25,6 +27,16 @@ impl ImageRegion {
                 .y
                 .checked_add(self.height)
                 .is_some_and(|bottom| bottom <= height)
+    }
+    pub(crate) fn check_bounds(self, path: &str, image: &Image) -> Result<(), SpriteAssetError> {
+        if !self.fits(image.width(), image.height()) {
+            return Err(SpriteAssetError::RegionOutsideImage {
+                path: path.to_owned(),
+                width: image.width(),
+                height: image.height(),
+            });
+        }
+        Ok(())
     }
 }
 
@@ -95,15 +107,20 @@ impl<I> Sprite<I> {
     }
 
     pub(crate) fn map_image<J>(self, map: impl FnOnce(I) -> J) -> Sprite<J> {
-        Sprite {
+        self.try_map_image(|image| Ok::<_, Infallible>(map(image)))
+            .unwrap_or_else(|never| match never {})
+    }
+
+    fn try_map_image<J, E>(self, map: impl FnOnce(I) -> Result<J, E>) -> Result<Sprite<J>, E> {
+        Ok(Sprite {
             color: self.color,
             emissive: self.emissive,
             shape: self.shape,
             visible: self.visible,
-            image: self.image.map(map),
+            image: self.image.map(map).transpose()?,
             region: self.region,
             filter: self.filter,
-        }
+        })
     }
 }
 
@@ -117,13 +134,31 @@ impl Sprite2D {
         }
     }
 
-    pub(crate) fn to_file(self, world: &World) -> SpriteFile {
+    /// Gives the file paths of a runtime sprite. Its image handle must belong to this world.
+    pub fn to_file(self, world: &World) -> SpriteFile {
         self.map_image(|handle| {
             let path = world
                 .get_resource::<AssetServer>()
                 .and_then(|server| server.path(handle))
                 .expect("a sprite image handle belongs to the world asset server");
             ImagePath::new(&path.to_string()).expect("a sprite image names an image file")
+        })
+    }
+}
+
+impl SpriteFile {
+    /// Starts a free load if necessary. Validates the region against available image data.
+    pub fn load(self, world: &mut World) -> Result<Sprite2D, SpriteAssetError> {
+        self.validate()?;
+        let region = self.region;
+        self.try_map_image(|image| {
+            let path = image.asset_path().to_string();
+            let server = world.resource_or_default::<AssetServer>();
+            let handle = server.load::<Image>(&path)?;
+            if let (Some(region), Some(image)) = (region, server.assets::<Image>().get(handle)) {
+                region.check_bounds(&path, image)?;
+            }
+            Ok(handle)
         })
     }
 }

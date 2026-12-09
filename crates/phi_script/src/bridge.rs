@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use phi_audio::{PlaySoundEvent, SoundEffect};
 use phi_core::{
@@ -8,7 +8,7 @@ use phi_input::InputSnapshot;
 use phi_scene::{
     apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D, Material3D, Mesh3D,
     MeshShape3D, PointLight, PostProcessPatch, SceneCommand, SceneLibrary, ScriptComponents,
-    Shape2D, SpotLight, Sprite2D, SpriteAssetError,
+    SpotLight, Sprite2D, SpriteAssetError,
 };
 use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
 use serde::{Deserialize, Serialize};
@@ -20,6 +20,7 @@ use crate::scene_change::SceneChange;
 use crate::script_phase::ScriptPhase;
 use crate::script_ui::ScriptUi;
 use crate::ui_command_error::UiCommandError;
+use crate::wire_sprite2d::WireSprite2D;
 use crate::wire_ui_create::WireUiCreate;
 use crate::wire_viewport::WireViewport;
 
@@ -31,14 +32,6 @@ pub struct WireTransform2D {
     pub scale_x: f32,
     pub scale_y: f32,
     pub z: f32,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct WireSprite2D {
-    pub color: [f32; 4],
-    pub emissive: f32,
-    pub shape: Shape2D,
-    pub visible: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -159,6 +152,7 @@ pub struct StepPayload<'a> {
     pub can_quit: bool,
     /// The current data of the entities that the scripts have not accepted, in ID order.
     pub new_entities: Vec<WireEntity<'a>>,
+    pub image_sizes: BTreeMap<String, [u32; 2]>,
     /// All the entities in the world, so that the scripts can find the removed ones.
     pub live_ids: Vec<i64>,
     /// The last step failed, so the world may not have its changes.
@@ -286,12 +280,7 @@ pub fn serialize_world_entities<'a>(
             });
         let sprite2d = world
             .get_component::<Sprite2D>(entity)
-            .map(|s| WireSprite2D {
-                color: s.color.to_array(),
-                emissive: s.emissive,
-                shape: s.shape,
-                visible: s.visible,
-            });
+            .map(|s| WireSprite2D::from_world(*s, world));
         let transform3d = world.get_component::<Transform3D>(entity).map(|t| {
             let (rx, ry, rz) = t.rotation.to_euler(glam::EulerRot::XYZ);
             WireTransform3D {
@@ -544,24 +533,13 @@ fn apply_entity_components(
     mesh3d: Option<WireMesh3D>,
     point_light: Option<WirePointLight>,
 ) -> Result<(), SpriteAssetError> {
-    let sprite = sprite2d.map(|s| Sprite2D {
-        color: Color::rgba(s.color[0], s.color[1], s.color[2], s.color[3]),
-        emissive: s.emissive,
-        shape: s.shape,
-        visible: s.visible,
-        ..world
-            .get_component::<Sprite2D>(entity)
-            .copied()
-            .unwrap_or_default()
-    });
-    if let Some(sprite) = sprite {
-        sprite
-            .validate()
-            .map_err(|source| SpriteAssetError::Entity {
-                entity: entity.to_u64(),
-                source: Box::new(source),
-            })?;
-    }
+    let sprite = sprite2d
+        .map(|sprite| sprite.load(world))
+        .transpose()
+        .map_err(|source| SpriteAssetError::Entity {
+            entity: entity.to_u64(),
+            source: Box::new(source),
+        })?;
     if let Some(t) = transform2d {
         world.insert_component(
             entity,

@@ -52,6 +52,7 @@ fn step_with(
         can_quit: false,
         live_ids: vec![1],
         new_entities,
+        image_sizes: Default::default(),
         last_step_failed,
     };
     host.step(&payload)

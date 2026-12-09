@@ -9,6 +9,7 @@ use crate::bridge::{
     apply_runtime_commands, live_script_ids, serialize_world_entities, StepPayload,
 };
 use crate::command_error::CommandError;
+use crate::image_sizes::image_sizes;
 use crate::quit_control::QuitControl;
 use crate::scene_change::SceneChange;
 use crate::script_phase::ScriptPhase;
@@ -125,6 +126,7 @@ impl ScriptSession {
                     .get_resource::<QuitControl>()
                     .is_some_and(QuitControl::can_quit),
                 new_entities,
+                image_sizes: image_sizes(world),
                 live_ids: live_script_ids(world, &self.world_to_js),
                 last_step_failed: self.last_step_failed,
             };
