@@ -11,6 +11,7 @@ use notify_debouncer_mini::{
 use phi_asset::{AssetServer, ProjectPath};
 use phi_core::World;
 
+use crate::model_reload_notices::ModelReloadNotices;
 use crate::names_file::{report_names_file_update, write_watched_names};
 use crate::project::{ProjectError, MANIFEST_FILE};
 use crate::project_sources::ProjectSources;
@@ -28,6 +29,7 @@ pub(crate) struct ProjectWatch {
     debouncer: Debouncer<RecommendedWatcher>,
     events: Receiver<DebounceEventResult>,
     last_error: Option<String>,
+    model_notices: ModelReloadNotices,
 }
 
 impl ProjectWatch {
@@ -52,6 +54,7 @@ impl ProjectWatch {
             debouncer,
             events,
             last_error,
+            model_notices: ModelReloadNotices::default(),
         };
         watch.watch_dirs();
         // A save after project load can precede the first watch event.
@@ -95,7 +98,9 @@ impl ProjectWatch {
             }
         }
         if let Some(server) = world.get_resource_mut::<AssetServer>() {
+            self.model_notices.report(server);
             if !asset_changes.is_empty() {
+                self.model_notices.track(server, &asset_changes);
                 server.reload_changed(&asset_changes);
             }
         }

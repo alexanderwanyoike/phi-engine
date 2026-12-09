@@ -29,6 +29,8 @@ mod key_map;
 #[cfg(feature = "live_tools")]
 mod live_tools;
 #[cfg(not(target_arch = "wasm32"))]
+mod model_reload_notices;
+#[cfg(not(target_arch = "wasm32"))]
 mod names_file;
 #[cfg(not(target_arch = "wasm32"))]
 mod names_file_state;
