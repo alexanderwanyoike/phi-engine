@@ -49,6 +49,7 @@ fn build_app(scene: Value) -> App {
         "[project]\nname='Trigger events'\n[physics]\nlayers=['sensor','player','ghost']\n",
         BTreeMap::from([("scenes/main.scn".to_owned(), scene.to_string())]),
         BTreeMap::new(),
+        BTreeMap::new(),
         ScriptSource::Watched(script),
     )
     .unwrap()
