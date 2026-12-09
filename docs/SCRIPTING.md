@@ -268,10 +268,15 @@ export class Turret extends Component {
 
 ### The Names of the Game
 
-`phi types` writes `phi-names.d.ts` in the project folder. The file holds the names that the game defines: the actions and axes of `phi.toml`, the engine actions (`pause` and the `ui_` actions), and the scene files in the folder of the entry scene. It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
+Phi writes `phi-names.d.ts` in the project folder. The file holds the names that the game defines: the actions and axes of `phi.toml`, the engine actions (`pause` and the `ui_` actions), and the scene files in the folder of the entry scene. It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
+
+* `phi new` writes the file of the new project.
+* `phi run` writes the file at the start. It uses desktop file events to update the names after a change to `phi.toml` or the scene folder. The running game uses its input map and scenes from startup. If `phi.toml` does not parse, Phi logs one warning for the error and keeps the last names file.
+* `phi types` writes the file now, for example before a commit with no game run.
+* `phi build --web` checks the file and leaves it as it was. A missing or stale file gives the error of `phi types --check`.
 
 ```ts
-// phi-names.d.ts, made by `phi types`
+// phi-names.d.ts, made by phi
 export {};
 
 declare module "phi-engine/game" {

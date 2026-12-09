@@ -43,6 +43,7 @@ for template in "${templates[@]}"; do
   echo "== $template"
   project="$work/$template/game"
   "$phi" new "$project" --template "$template"
+  "$phi" types --check "$project"
   (
     cd "$project"
     # The SDK under test can have a version that npm does not have yet.

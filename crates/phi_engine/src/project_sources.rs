@@ -29,13 +29,7 @@ impl ProjectSources {
     ///
     /// Gives an error when a required file cannot be read or the manifest is invalid.
     pub fn read_without_prefabs(project_dir: &Path) -> Result<Self, ProjectError> {
-        let manifest_path = project_dir.join(MANIFEST_FILE);
-        let manifest_text =
-            std::fs::read_to_string(&manifest_path).map_err(|source| ProjectError::Io {
-                path: manifest_path,
-                source,
-            })?;
-        let manifest = parse_manifest(&manifest_text)?;
+        let (manifest_text, manifest) = Self::read_manifest(project_dir)?;
         let scenes = read_scene_files(project_dir, &manifest.project.entry_scene)?;
         let fonts = read_font_files(project_dir, &manifest.ui.fonts)?;
         Ok(Self {
@@ -45,5 +39,18 @@ impl ProjectSources {
             prefabs: BTreeMap::new(),
             fonts,
         })
+    }
+
+    pub(crate) fn read_manifest(
+        project_dir: &Path,
+    ) -> Result<(String, ProjectManifest), ProjectError> {
+        let manifest_path = project_dir.join(MANIFEST_FILE);
+        let manifest_text =
+            std::fs::read_to_string(&manifest_path).map_err(|source| ProjectError::Io {
+                path: manifest_path,
+                source,
+            })?;
+        let manifest = parse_manifest(&manifest_text)?;
+        Ok((manifest_text, manifest))
     }
 }

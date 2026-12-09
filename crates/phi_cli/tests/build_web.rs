@@ -76,6 +76,82 @@ fn build_web_command(project: &Path, out: &Path) -> Command {
     command
 }
 
+/// Writes the phi-names.d.ts of a project after a test changes its names.
+fn write_names(project: &Path) {
+    let output = Command::new(env!("CARGO_BIN_EXE_phi"))
+        .arg("types")
+        .arg(project)
+        .output()
+        .expect("the phi binary runs");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
+fn a_missing_or_stale_names_file_stops_a_web_build_without_writing_it() {
+    let work = work_folder("names_file");
+    let project = work.join("game");
+    copy_fixture("web_two_scenes", &project);
+    let names = project.join("phi-names.d.ts");
+    let out = work.join("web");
+    fs::remove_file(&names).expect("a project with no names file");
+
+    for (contents, problem) in [(None, "missing"), (Some("old names"), "out of date")] {
+        if let Some(text) = contents {
+            fs::write(&names, text).expect("a stale names file");
+        }
+        let output = build_web(&project, &out);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{stderr}");
+        assert!(
+            stderr.contains(&format!(
+                "phi-names.d.ts is {problem}. Run phi types and commit the file."
+            )),
+            "{stderr}"
+        );
+        assert!(!out.exists(), "the failed build made the output folder");
+        match contents {
+            Some(text) => assert_eq!(fs::read_to_string(&names).expect("the old file"), text),
+            None => assert!(!names.exists(), "the build wrote the missing file"),
+        }
+    }
+}
+
+#[test]
+fn a_javascript_project_builds_without_a_names_file() {
+    let work = work_folder("javascript_names");
+    let project = work.join("game");
+    copy_fixture("web_two_scenes", &project);
+    let names = project.join("phi-names.d.ts");
+    fs::remove_file(&names).expect("a project with no names file");
+    let manifest = project.join("phi.toml");
+    let text = fs::read_to_string(&manifest).expect("phi.toml");
+    fs::write(
+        &manifest,
+        text.replace("scripts/index.ts", "scripts/index.js"),
+    )
+    .expect("a JavaScript entry");
+    let script = phi_engine::script::bundle_script(
+        &project.join("scripts/index.ts"),
+        phi_engine::script::BundleStyle::Minified,
+    )
+    .expect("a JavaScript bundle");
+    fs::write(project.join("scripts/index.js"), script).expect("the JavaScript entry");
+
+    let out = work.join("web");
+    let output = build_web(&project, &out);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(out.join("game/scripts.js").is_file());
+    assert!(!names.exists());
+}
+
 /// The paths of all the files in a folder, relative to it, with `/` between the parts.
 fn files_in(folder: &Path) -> Vec<String> {
     let mut files = Vec::new();
@@ -286,6 +362,7 @@ fn a_large_build_succeeds_and_shows_the_sizes() {
         .collect();
     let scene = serde_json::json!({ "version": 1, "entities": entities });
     fs::write(project.join("scenes/large.scn"), scene.to_string()).expect("a large scene");
+    write_names(&project);
 
     let output = build_web(&project, &work.join("web"));
     let stderr = String::from_utf8_lossy(&output.stderr);
@@ -474,6 +551,7 @@ negative = [{ device = "key", code = "A" }, { device = "key", code = "Left" }]
 gamepad_axis = "LeftStickX"
 "#;
     fs::write(project.join("phi.toml"), manifest + input).expect("the project phi.toml");
+    write_names(&project);
     let out = work.join("web");
 
     let output = build_web(&project, &out);
@@ -487,7 +565,10 @@ gamepad_axis = "LeftStickX"
         "<th scope=\"row\">Light</th><td>Space</td><td>South button</td>",
         "<th scope=\"row\">Move x</th><td>A, Left arrow, D, Right arrow</td><td>Left stick, left and right</td>",
     ] {
-        assert!(page.contains(expected), "no {expected} in index.html:\n{page}");
+        assert!(
+            page.contains(expected),
+            "no {expected} in index.html:\n{page}"
+        );
     }
     assert!(
         !page.contains("{{"),

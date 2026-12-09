@@ -29,6 +29,8 @@ tracing-subscriber.workspace = true
 phi_render_wgpu.workspace = true
 phi_render_cpu.workspace = true
 etcetera.workspace = true
+notify-debouncer-mini.workspace = true
+tempfile.workspace = true
 pollster.workspace = true
 spin_sleep.workspace = true
 
