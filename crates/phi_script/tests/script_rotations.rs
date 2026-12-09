@@ -80,7 +80,7 @@ fn rust_reads_the_four_numbers_of_a_rotation_that_a_script_spawns() {
 
 #[test]
 fn a_script_reads_the_four_numbers_of_a_rotation_from_rust() {
-    let (mut app, entity) = start("CopyRotation", TURNED.map(f64::from));
+    let (mut app, entity) = start_with("CopyRotation", json!({}), Transform3D::default());
     let rotation = Quat::from_array(TURNED);
     app.world
         .get_component_mut::<Transform3D>(entity)

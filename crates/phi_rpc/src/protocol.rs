@@ -1,6 +1,9 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+/// The JSON-RPC code for an argument that violates the method schema.
+pub const INVALID_PARAMS: i32 = -32602;
+
 /// The first request on each connection. Its `token` must be the token of the session.
 pub const AUTHENTICATE_METHOD: &str = "session.authenticate";
 

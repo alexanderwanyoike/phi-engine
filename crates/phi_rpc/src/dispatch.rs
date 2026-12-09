@@ -17,6 +17,7 @@ use serde_json::{json, Map, Value};
 use crate::capture_renderer::{CaptureError, CaptureRenderer};
 use crate::graphics_status::GraphicsStatus;
 use crate::project_folder::ProjectFolder;
+use crate::{validate_rpc_params, RpcErrorObject};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -175,6 +176,31 @@ impl RpcDispatcher {
         method: &str,
         params: Value,
     ) -> Result<Value, String> {
+        self.dispatch_with_code(app, method, params)
+            .map_err(|error| error.message)
+    }
+
+    /// Runs a request and preserves the wire error code.
+    pub fn dispatch_with_code(
+        &mut self,
+        app: &mut App,
+        method: &str,
+        params: Value,
+    ) -> Result<Value, RpcErrorObject> {
+        validate_rpc_params(method, &params)?;
+        self.dispatch_validated(app, method, object_params(params))
+            .map_err(|message| RpcErrorObject {
+                code: -32000,
+                message,
+            })
+    }
+
+    fn dispatch_validated(
+        &mut self,
+        app: &mut App,
+        method: &str,
+        params: Value,
+    ) -> Result<Value, String> {
         match method {
             "engine.state" => {
                 let time = app
@@ -290,6 +316,8 @@ impl RpcDispatcher {
                 crate::scene_assets::wait_for_scene_assets(&mut app.world, &document)?;
                 let entities = load_scene_into_world(&mut app.world, &document)
                     .map_err(|error| error.to_string())?;
+                app.world
+                    .insert_resource(phi_scene::SceneSourcePath(path.to_owned()));
                 Ok(json!({ "loaded_entities": entities.len(), "path": path }))
             }
             "render.post_process" => {
@@ -427,20 +455,19 @@ impl RpcDispatcher {
                 Ok(json!({ "input": InputSnapshot::of(&app.world, InputPhase::Frame) }))
             }
             "playtest.step" => {
-                let count = params.get("count").and_then(|v| v.as_u64()).unwrap_or(1) as u32;
+                let count = params.get("count").and_then(Value::as_f64).unwrap_or(1.0) as u32;
                 let dt = params
                     .get("dt")
                     .and_then(|v| v.as_f64())
                     .unwrap_or(1.0 / 60.0) as f32;
-                let clamped = count.min(3600);
-                app.step_frames(clamped, dt);
+                app.step_frames(count, dt);
                 let time = app
                     .world
                     .get_resource::<Time>()
                     .copied()
                     .unwrap_or_default();
                 Ok(json!({
-                    "stepped": clamped,
+                    "stepped": count,
                     "frame": time.frame,
                     "elapsed_seconds": time.elapsed,
                     "entity_count": app.world.entity_count(),

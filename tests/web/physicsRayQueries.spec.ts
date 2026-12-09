@@ -58,7 +58,7 @@ for (const basic of [false, true]) {
     expect(state.positions['Fixed hit'][0]).toBe(1.5);
     expect(state.positions['Update hit'][0]).toBe(3.5);
     expect(pageErrors).toEqual([
-      'onDestroy() in ThrowingDestroyProbe: Error: Expected destroy hook failure.',
+      'scenes/main.scn: onDestroy() in ThrowingDestroyProbe: Error: Expected destroy hook failure.',
     ]);
     pageErrors.splice(0);
   });

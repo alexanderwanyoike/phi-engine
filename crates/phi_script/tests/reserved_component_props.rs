@@ -169,3 +169,66 @@ fn file_and_runtime_reserved_members_match_the_component_declaration() {
         }
     }
 }
+
+#[test]
+fn unlisted_runtime_props_name_the_entity_and_nearest_field() {
+    for operation in ["dynamic", "spawnUnknown"] {
+        let (mut app, entity) = fixture_with_key(operation, "speeed");
+        app.world
+            .insert_component(entity, phi_core::Name("probe".to_owned()));
+        app.tick(1.0 / 60.0);
+        let error = app
+            .world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .last_error()
+            .expect("an unknown field must give a script error");
+        let name = if operation == "dynamic" {
+            "probe"
+        } else {
+            "child"
+        };
+        assert!(
+            error.contains(&format!("Entity '{name}', component 'Target'")),
+            "{error}"
+        );
+        assert!(error.contains("speeed"), "{error}");
+        assert!(error.contains("Did you mean 'speed'?"), "{error}");
+    }
+}
+
+#[test]
+fn a_shadowed_setter_is_not_a_writable_field() {
+    let (mut app, entity) = fixture("shadowed");
+    app.world
+        .insert_component(entity, phi_core::Name("probe".to_owned()));
+    app.tick(1.0 / 60.0);
+    let error = app
+        .world
+        .get_resource::<ScriptRuntime>()
+        .unwrap()
+        .last_error()
+        .unwrap();
+    assert!(
+        error.contains("Entity 'probe', component 'ShadowedSettings' has no field 'setting'"),
+        "{error}"
+    );
+    assert!(error.contains("{}"), "{error}");
+}
+
+#[test]
+fn an_unrelated_prop_name_gives_an_example_instead_of_a_guess() {
+    let (mut app, entity) = fixture_with_key("dynamic", "completelyUnrelated");
+    app.world
+        .insert_component(entity, phi_core::Name("probe".to_owned()));
+    app.tick(1.0 / 60.0);
+    let error = app
+        .world
+        .get_resource::<ScriptRuntime>()
+        .unwrap()
+        .last_error()
+        .unwrap();
+    assert!(error.contains("completelyUnrelated"), "{error}");
+    assert!(error.contains("Use a declared field, such as"), "{error}");
+    assert!(!error.contains("Did you mean"), "{error}");
+}

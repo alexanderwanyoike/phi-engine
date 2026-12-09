@@ -65,6 +65,8 @@ Use `entity.get(Mesh3D)` or `this.get(Mesh3D)` in a script component to get the 
 | [`SpotLight`](./reference/scene/classes/SpotLight.md)                                                                   | Set light colour, range, cone angles and shadows    |
 | [`EntityBlueprint`](./reference/scene/interfaces/EntityBlueprint.md)                                                    | Describe an entity that `scene.spawn()` will make   |
 
+In a transform constructor, blueprint or prefab override, use `position` and `scale` vectors or the corresponding scalar fields. Do not mix vector and scalar forms for the same position or scale.
+
 Use `entity.parent` and `entity.children` to read direct links. Use `entity.findChild('gun-pivot')` to find the first descendant with that name. Use `entity.setParent(parent)` to change the link while keeping the world transform. `entity.destroy()` removes the tree. If a parent change is pending or another tool changed the tree, the destruction hooks run in the next phase, when Rust confirms the removed entities.
 
 Read a child's position, rotation and scale with `worldTransform2d` or `worldTransform3d`. These read-only values come from the start of the phase. A root shows its current local values. Use `setWorldPosition2d(position)` or `setWorldPosition3d(position)` to move an entity after the phase.

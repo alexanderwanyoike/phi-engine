@@ -5,13 +5,15 @@ use phi_scene::{PrefabLibrary, PrefabPlacementError, SceneDocument};
 /// The scene that the scripts asked for stays pending until its assets are ready.
 pub(crate) struct SceneChange {
     pub scene: SceneDocument,
+    pub path: String,
     requested: bool,
 }
 
 impl SceneChange {
-    pub fn new(scene: SceneDocument) -> Self {
+    pub fn new(scene: SceneDocument, path: String) -> Self {
         Self {
             scene,
+            path,
             requested: false,
         }
     }

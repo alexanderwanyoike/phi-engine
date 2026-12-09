@@ -35,7 +35,9 @@ export class AimTurret extends Component {
 }
 ```
 
-A blueprint can give an entity a `parent` and a list of `children`. The runtime adds the tree at once. The transforms of each child are local to its parent. A new child gets its world transform from Rust in the next phase.
+Use scalar fields or vectors for the position and scale in a blueprint, transform constructor or prefab override. For example, `transform3d: { position: new Vector3(3, 4, 5), scale: new Vector3(2, 2, 2) }`. Use `Vector2` for 2D. Do not give both a vector and its scalar fields for the same position or scale. Invalid options throw an error.
+
+A blueprint can give an entity a `parent` and a list of `children`. The runtime checks every transform before it adds the tree. An invalid child transform does not add the parent. The runtime adds the tree at once. The transforms of each child are local to its parent. A new child gets its world transform from Rust in the next phase.
 
 Use `entity.setParent(parent)` to keep its world transform. Give `{ keepWorldTransform: false }` to keep its local transform. A parent of `null` makes the entity a root. The script links change at once. A rejected Rust command restores the last accepted link and child order in the next phase.
 
@@ -530,7 +532,7 @@ export class Spark extends Component {
 
 `getComponent()` and `scene.findAllWith()` also accept an abstract base class, typed as `ComponentClass`. They find the components that are instances of that class. For example, Neon Survivors finds each `Hittable`.
 
-Register all component classes in `scripts/index.ts` via `registerComponents({ ... })`, then attach them to entities in `scenes/main.scn` with exported `props` or spawn them at runtime via `this.scene.spawn({ ..., components: [{ type: MyComponent, props: { ... } }] })`.
+Register all component classes in `scripts/index.ts` via `registerComponents({ ... })`, then attach them to entities in `scenes/main.scn` with exported `props` or spawn them at runtime via `this.scene.spawn({ ..., components: [{ type: MyComponent, props: { ... } }] })`. Each prop must name a declared writable field or setter of that component. An unknown field gives a script error with the scene file, entity, component, prop and a nearby field name if one exists. TypeScript removes its `private` and `protected` modifiers from the JavaScript bundle. Use an ECMAScript `#private` field to keep a value inaccessible to scene props at run time.
 
 Props set the fields of a game component. Do not set a member that `Component` supplies, such as `entity`, `scene` or a lifecycle method. Phi rejects these keys in `addComponent()`, `scene.spawn()`, scene files and prefab files. The error gives the component name and the key. A script call error also gives the call and an example of a game-defined setting. A file error gives the entity name and the JSON path of the key. For a prefab placement without a name, it gives the prefab path.
 
@@ -1094,13 +1096,13 @@ export class CameraArm extends Component {
 A script can add a spot light to a scene. A spot light points along its local negative Z axis. The two cone half-angles are finite numbers in radians. The angles must satisfy 0 <= inner <= outer <= pi/2. A wrong angle throws a `RangeError` at the call. Its range is in world units. Intensity has the same units and distance falloff as a point light.
 
 ```ts
-import { Color } from "phi-engine/math";
+import { Color, Quaternion, Vector3 } from "phi-engine/math";
 import { Component, SpotLight } from "phi-engine/scene";
 
 export class Lamp extends Component {
   override onStart(): void {
     const entity = this.scene.spawn({
-      transform3d: { y: 3, rotX: -Math.PI / 2 },
+      transform3d: { y: 3, rotation: Quaternion.fromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2) },
       spotLight: {
         color: Color.White,
         intensity: 8,
