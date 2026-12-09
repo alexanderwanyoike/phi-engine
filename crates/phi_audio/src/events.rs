@@ -17,12 +17,13 @@ impl SoundId {
 }
 
 /// One ID source for sound commands from different callers.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct SoundIds {
     last: u64,
 }
 
 impl SoundIds {
+    /// Gives a new ID, or None when there are no free IDs.
     pub fn allocate(&mut self) -> Option<SoundId> {
         self.last = self.last.checked_add(1)?;
         Some(SoundId::new(self.last))
