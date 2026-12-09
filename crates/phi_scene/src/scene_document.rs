@@ -4,11 +4,16 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
 use crate::components::{Camera2D, Camera3D, DirectionalLight, PostProcessSettings};
+use crate::physics::{validate_collision_layers, validate_physics_fields};
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
-    ancestors, despawn_tree, propagate_transforms, set_parent, EntityNode, Environment,
-    KeepTransform,
+    ancestors, despawn_tree, propagate_transforms, set_parent, CollisionLayerNames, EntityNode,
+    Environment, KeepTransform, ScenePhysicsError,
 };
+
+/// Sent after a scene replaces the entities and scene resources in the world.
+#[derive(Debug, Clone, Copy)]
+pub struct SceneLoaded;
 
 /// A full scene document, as in a `.scn` file. Phi loads it at the start, and RPC can export it
 /// while the game runs.
@@ -47,8 +52,24 @@ impl<'de> Deserialize<'de> for SceneDocument {
         let mut scene = Value::deserialize(deserializer)?;
         upgrade_scene(&mut scene).map_err(D::Error::custom)?;
         let mut track = serde_path_to_error::Track::new();
-        Self::deserialize(serde_path_to_error::Deserializer::new(scene, &mut track))
-            .map_err(|error| D::Error::custom(serde_path_to_error::Error::new(track.path(), error)))
+        let document = Self::deserialize(serde_path_to_error::Deserializer::new(scene, &mut track))
+            .map_err(|error| {
+                D::Error::custom(serde_path_to_error::Error::new(track.path(), error))
+            })?;
+        validate_physics_fields(&document.entities).map_err(D::Error::custom)?;
+        Ok(document)
+    }
+}
+
+impl SceneDocument {
+    /// Checks the physics fields with the given layers.
+    ///
+    /// # Errors
+    ///
+    /// Gives the JSON path of the first invalid physics field.
+    pub fn validate_physics(&self, layers: &CollisionLayerNames) -> Result<(), ScenePhysicsError> {
+        validate_physics_fields(&self.entities)?;
+        validate_collision_layers(&self.entities, layers)
     }
 }
 
@@ -82,11 +103,20 @@ pub fn export_scene(world: &World) -> SceneDocument {
     }
 }
 
-/// Clears the existing entities, and puts the cameras, the sun, the environment, the
-/// post-process settings and the trees of entities of a `SceneDocument` into `world`. Gives the
-/// new entities depth-first, each parent before its children. The entities get their world
-/// transforms, so a capture before the first frame has them.
-pub fn load_scene_into_world(world: &mut World, doc: &SceneDocument) -> Vec<Entity> {
+/// Replaces the scene and sets the world transforms before it sends [`SceneLoaded`].
+/// Gives the new entities depth-first, each parent before its children.
+///
+/// # Errors
+///
+/// An invalid physics field gives its JSON path. The world stays as it was.
+pub fn load_scene_into_world(
+    world: &mut World,
+    doc: &SceneDocument,
+) -> Result<Vec<Entity>, ScenePhysicsError> {
+    world.get_resource::<CollisionLayerNames>().map_or_else(
+        || doc.validate_physics(&CollisionLayerNames::default()),
+        |layers| doc.validate_physics(layers),
+    )?;
     for root in roots(world) {
         despawn_tree(world, root);
     }
@@ -120,7 +150,8 @@ pub fn load_scene_into_world(world: &mut World, doc: &SceneDocument) -> Vec<Enti
         );
     }
     propagate_transforms(world);
-    spawned
+    world.send_event(SceneLoaded);
+    Ok(spawned)
 }
 
 /// The entities without a live parent, in world order.

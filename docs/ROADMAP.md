@@ -107,6 +107,8 @@ Exit criteria:
 
 **Features:** Physics and collisions, Landscapes, Skeletal animation, Particles.
 
+Version 7 scenes can store body, collider and character settings.
+
 Exit criteria:
 
 - [ ] Rigid bodies, joints, a character controller and scene queries work in 2D and 3D, on the desktop and in the browser.

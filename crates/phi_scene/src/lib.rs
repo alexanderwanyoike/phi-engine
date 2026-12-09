@@ -6,11 +6,14 @@ mod entity_node;
 mod environment;
 mod environment_patch;
 mod hierarchy;
+mod physics;
 mod project_path;
 mod scene_document;
 mod scene_file;
+mod scene_json;
 mod scene_library;
 mod scene_load_error;
+mod scene_nodes;
 mod scene_upgrade;
 mod snapshot;
 mod spot_light;
@@ -33,9 +36,14 @@ pub use hierarchy::{
     ancestors, descendants, despawn_tree, set_parent, ChildOf, Children, HierarchyError,
     KeepTransform,
 };
+pub use physics::{
+    Body, BodyKind, CharacterBody, Collider2D, Collider3D, ColliderShape2D, ColliderShape3D,
+    CollisionLayerNames, ScenePhysicsError,
+};
 pub use project_path::{ProjectPath, ProjectPathError};
-pub use scene_document::{export_scene, load_scene_into_world, SceneDocument};
+pub use scene_document::{export_scene, load_scene_into_world, SceneDocument, SceneLoaded};
 pub use scene_file::{check_scene_file, SceneFileError};
+pub use scene_json::{parse_scene_json, SceneJsonError};
 pub use scene_library::{SceneLibrary, SceneLibraryError};
 pub use scene_load_error::SceneLoadError;
 pub use snapshot::{snapshot_entities, EntitySnapshot};
@@ -68,6 +76,7 @@ impl Plugin for ScenePlugin {
         app.insert_resource(Environment::default());
         app.insert_resource(PostProcessSettings::default());
         app.insert_resource(CommandQueue::default());
+        app.world.resource_or_default::<CollisionLayerNames>();
         app.add_system(Stage::PreUpdate, |world| {
             let commands = {
                 let Some(q) = world.get_resource_mut::<CommandQueue>() else {

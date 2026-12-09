@@ -8,8 +8,8 @@ use phi_core::App;
 use phi_input::{InputMap, InputPlugin};
 use phi_render::{DisplaySettings, GraphicsSettings, RenderPlugin, RenderSettings};
 use phi_scene::{
-    check_scene_file, load_scene_into_world, SceneDocument, SceneError, SceneFileError,
-    SceneLibrary, SceneLoadError, ScenePlugin,
+    check_scene_file, load_scene_into_world, parse_scene_json, CollisionLayerNames, SceneDocument,
+    SceneError, SceneFileError, SceneLibrary, SceneLoadError, ScenePlugin,
 };
 use phi_script::{ScriptPlugin, ScriptSource};
 use phi_ui::{UiFontError, UiFonts, UiPlugin};
@@ -182,7 +182,7 @@ impl LoadedProject {
         let manifest = parse_manifest(manifest)?;
         let mut scenes: BTreeMap<String, SceneDocument> = scenes
             .into_iter()
-            .map(|(path, text)| match serde_json::from_str(&text) {
+            .map(|(path, text)| match parse_scene_json(text.as_bytes()) {
                 Ok(scene) => Ok((path, scene)),
                 Err(source) => Err(SceneLoadError::Json {
                     path: PathBuf::from(path),
@@ -190,6 +190,15 @@ impl LoadedProject {
                 }),
             })
             .collect::<Result<_, _>>()?;
+        let layers = CollisionLayerNames::default();
+        for (path, scene) in &scenes {
+            scene
+                .validate_physics(&layers)
+                .map_err(|source| SceneLoadError::Physics {
+                    path: PathBuf::from(path),
+                    source,
+                })?;
+        }
         if let Some(post_process) = &manifest.post_process {
             for scene in scenes.values_mut() {
                 post_process
@@ -252,7 +261,12 @@ impl LoadedProject {
             .insert_resource(self.manifest.display)
             .insert_resource(self.manifest.render)
             .insert_resource(self.manifest.graphics);
-        load_scene_into_world(&mut app.world, self.entry_scene()?);
+        load_scene_into_world(&mut app.world, self.entry_scene()?).map_err(|source| {
+            SceneLoadError::Physics {
+                path: PathBuf::from(&self.manifest.project.entry_scene),
+                source,
+            }
+        })?;
         Ok(app)
     }
 }
