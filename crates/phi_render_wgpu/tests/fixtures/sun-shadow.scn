@@ -1,0 +1,134 @@
+{
+  "version": 4,
+  "camera3d": {
+    "position": [
+      0,
+      4.5,
+      7
+    ],
+    "target": [
+      0,
+      0.5,
+      0
+    ],
+    "up": [
+      0,
+      1,
+      0
+    ],
+    "fov_y_degrees": 46,
+    "near": 0.1,
+    "far": 25
+  },
+  "directional_light": {
+    "direction": [
+      1,
+      -2,
+      0
+    ],
+    "color": {
+      "r": 1,
+      "g": 0.92,
+      "b": 0.8,
+      "a": 1
+    },
+    "intensity": 2,
+    "shadows": true
+  },
+  "post_process": {
+    "bloom_enabled": false,
+    "bloom_threshold": 0.85,
+    "bloom_intensity": 0.55,
+    "bloom_knee": 0.35,
+    "exposure": 1.12,
+    "saturation": 1.28,
+    "vibrance": 0.22,
+    "contrast": 1.06
+  },
+  "entities": [
+    {
+      "name": "Floor",
+      "transform3d": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          10,
+          1,
+          10
+        ]
+      },
+      "mesh3d": {
+        "shape": "plane",
+        "visible": true,
+        "material": {
+          "albedo": {
+            "r": 0.5,
+            "g": 0.56,
+            "b": 0.57,
+            "a": 1
+          },
+          "metallic": 0,
+          "roughness": 0.65,
+          "emissive": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "emissive_strength": 0
+        }
+      }
+    },
+    {
+      "name": "Cube",
+      "transform3d": {
+        "position": [
+          0,
+          1,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1.2,
+          1.2,
+          1.2
+        ]
+      },
+      "mesh3d": {
+        "shape": "cube",
+        "visible": true,
+        "material": {
+          "albedo": {
+            "r": 0.59,
+            "g": 0.34,
+            "b": 0.22,
+            "a": 1
+          },
+          "metallic": 0,
+          "roughness": 0.65,
+          "emissive": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "emissive_strength": 0
+        }
+      }
+    }
+  ]
+}

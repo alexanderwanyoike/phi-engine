@@ -398,6 +398,16 @@ window_mode = "borderless" # windowed, borderless or fullscreen
 - **A change from the system**: when the system or the player changes the fullscreen state, for example with the green button of macOS or a key of the window manager, the host puts the new mode in `DisplaySettings` (`window_mode_now.rs`). A window that the system made fullscreen is `"borderless"`. Thus RPC gives the real mode, and a later change back works. winit 0.30 does not see a change of the window manager on X11, so there the setting keeps the old mode.
 - **Browser**: a page ignores the display settings, because the browser gives each frame (`requestAnimationFrame`) and a page can go fullscreen only after an action of the player.
 
+## Sun Shadows
+
+A scene turns on sun shadows with `directional_light.shadows`. The default is false. Full and Standard draw the visible meshes into a `Depth32Float` shadow atlas before the 3D scene pass. The sun uses an orthographic projection that covers the camera view. The atlas reserves part of its area for local lights.
+
+The default atlas size is 4096 on Full and 2048 on Standard. The `shadow_atlas_size` setting applies up to the device limit. The renderer uses a comparison sampler. `shadow_quality` of `high` uses the Bevy nine-tap Gaussian filter, `low` uses one bilinear comparison, and `off` skips the shadow pass. Basic draws without shadows.
+
+`directional_light.shadow_depth_bias` defaults to 0.02 world units. It moves the point towards the sun for the depth test. `directional_light.shadow_normal_bias` defaults to 1.8 times the diagonal of a shadow texel. It moves the point along its surface normal. Shadows reduce direct sun light. The scene keeps its ambient and local light.
+
+See [ADR 0014](adr/0014-one-shadow-atlas.md) for the atlas layout.
+
 ## Graphics Settings
 
 The `GraphicsSettings` resource sets the requested render effect quality. The renderer receives it in `FrameDesc`. The defaults are:
@@ -420,9 +430,9 @@ ambient_occlusion = "high"
 
 The game sets its defaults in `phi.toml`. The desktop player can override each value in the `[graphics]` table of the same player settings file as the display settings. A bad value in the player settings file stops the game and gives the path of the file. A browser reads only the graphics settings in `phi.toml`, not the player file or RPC. The RPC methods do not write to either file.
 
-Use `phi rpc graphics` to read the values of a running game, or `phi rpc set-graphics '{"fxaa":true}'` to change one. The corresponding RPC methods are `render.graphics` and `render.set_graphics`. An invalid update leaves all settings unchanged.
+Use `phi rpc graphics` to read the settings of a running game. Use `phi rpc set-graphics '{"shadow_quality":"low"}'` to change the shadow quality. The corresponding RPC methods are `render.graphics` and `render.set_graphics`. An invalid update leaves all settings unchanged.
 
-No render effect uses the new settings yet. Full, Standard and Basic draw as before.
+On Full and Standard, changes to `shadow_quality` and `shadow_atlas_size` take effect on the next frame. Basic draws without sun shadows.
 
 ## High-Density Displays
 

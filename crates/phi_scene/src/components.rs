@@ -177,6 +177,21 @@ pub struct DirectionalLight {
     pub direction: Vec3,
     pub color: Color,
     pub intensity: f32,
+    #[serde(default)]
+    pub shadows: bool,
+    #[serde(default = "sun_depth_bias")]
+    pub shadow_depth_bias: f32,
+    #[serde(default = "sun_normal_bias")]
+    pub shadow_normal_bias: f32,
+}
+
+// Default directional shadow biases from Bevy 0.18.1 (MIT or Apache-2.0).
+const fn sun_depth_bias() -> f32 {
+    0.02
+}
+
+const fn sun_normal_bias() -> f32 {
+    1.8
 }
 
 impl Default for DirectionalLight {
@@ -185,6 +200,9 @@ impl Default for DirectionalLight {
             direction: Vec3::new(-0.55, -0.80, -0.45),
             color: Color::rgb(1.0, 0.92, 0.82),
             intensity: 2.8,
+            shadows: false,
+            shadow_depth_bias: sun_depth_bias(),
+            shadow_normal_bias: sun_normal_bias(),
         }
     }
 }

@@ -6,6 +6,7 @@ pub(crate) struct EngineShaders {
     pub(crate) level: RenderLevel,
     pub(crate) bloom: &'static str,
     pub(crate) background2d: Option<&'static str>,
+    pub(crate) sun_shadow_depth: &'static str,
     pub(crate) pbr3d: &'static str,
     pub(crate) postprocess: &'static str,
     pub(crate) sky3d: &'static str,
@@ -19,6 +20,7 @@ impl EngineShaders {
         bloom: include_str!(concat!(env!("OUT_DIR"), "/bloom-full.wgsl")),
         background2d: None,
         pbr3d: include_str!(concat!(env!("OUT_DIR"), "/pbr3d-full.wgsl")),
+        sun_shadow_depth: include_str!(concat!(env!("OUT_DIR"), "/sun_shadow_depth-full.wgsl")),
         postprocess: include_str!(concat!(env!("OUT_DIR"), "/postprocess-full.wgsl")),
         sky3d: include_str!(concat!(env!("OUT_DIR"), "/sky3d-full.wgsl")),
         sprite2d: include_str!(concat!(env!("OUT_DIR"), "/sprite2d-full.wgsl")),
@@ -32,6 +34,7 @@ impl EngineShaders {
             "/background2d-standard.wgsl"
         ))),
         pbr3d: include_str!(concat!(env!("OUT_DIR"), "/pbr3d-standard.wgsl")),
+        sun_shadow_depth: include_str!(concat!(env!("OUT_DIR"), "/sun_shadow_depth-standard.wgsl")),
         postprocess: include_str!(concat!(env!("OUT_DIR"), "/postprocess-standard.wgsl")),
         sky3d: include_str!(concat!(env!("OUT_DIR"), "/sky3d-standard.wgsl")),
         sprite2d: include_str!(concat!(env!("OUT_DIR"), "/sprite2d-standard.wgsl")),

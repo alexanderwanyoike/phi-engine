@@ -6,7 +6,7 @@ use phi_render::{FrameDesc, RenderLevel};
 use phi_render_cpu::CpuRenderer;
 use phi_scene::{
     Camera2D, Camera3D, DirectionalLight, Environment, Material3D, Mesh3D, MeshShape3D, PointLight,
-    PostProcessSettings, Shape2D, Sprite2D,
+    PostProcessSettings, SceneDocument, Shape2D, Sprite2D,
 };
 
 use super::HeadlessRenderer;
@@ -216,11 +216,17 @@ fn a_small_color_change_across_the_frame_fails_the_comparison() {
     );
 }
 
-fn scenes() -> [(&'static str, FrameDesc); 6] {
+fn scenes() -> [(&'static str, FrameDesc); 7] {
+    let mut world = World::new();
+    let sun_scene: SceneDocument =
+        serde_json::from_str(include_str!("../tests/fixtures/sun-shadow.scn"))
+            .expect("load the sun shadow scene");
+    phi_scene::load_scene_into_world(&mut world, &sun_scene).unwrap();
     [
         ("2d", sprite_scene()),
         ("3d", mesh_scene()),
         ("spot", spot_scene::frame(6.0)),
+        ("sun-shadow", FrameDesc::extract(&world)),
         (
             "tonemap-aces",
             tonemap_scene::color_scene(Tonemap::Aces, true),
@@ -346,6 +352,7 @@ fn material_row() -> FrameDesc {
         direction: -Vec3::Z,
         color: Color::WHITE,
         intensity: 0.35,
+        ..Default::default()
     });
     world.insert_resource(Environment {
         sky_ambient: Color::BLACK,
@@ -397,6 +404,7 @@ fn bright_smooth_metal_stays_bright_with_or_without_bloom() {
         direction: -Vec3::Z,
         color: Color::WHITE,
         intensity: 100.0,
+        ..Default::default()
     });
     world.insert_resource(Environment {
         sky_ambient: Color::BLACK,

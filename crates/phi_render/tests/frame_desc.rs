@@ -34,6 +34,9 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
         direction: Vec3::new(0.0, -1.0, 0.0),
         color: Color::rgb(1.0, 0.9, 0.8),
         intensity: 3.5,
+        shadows: true,
+        shadow_depth_bias: 0.1,
+        shadow_normal_bias: 2.0,
     };
     let environment = Environment {
         sky_zenith: Color::rgb(0.0, 0.1, 0.4),
@@ -88,6 +91,9 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
             direction: sun.direction,
             color: sun.color,
             intensity: sun.intensity,
+            shadows: sun.shadows,
+            shadow_depth_bias: sun.shadow_depth_bias,
+            shadow_normal_bias: sun.shadow_normal_bias,
         }
     );
     assert_eq!(frame.post, post);

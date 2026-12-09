@@ -13,7 +13,7 @@ use bytemuck::{Pod, Zeroable};
 use phi_ui::{UiFonts, UiStatus};
 use wgpu::util::DeviceExt;
 
-use crate::pass_3d::{Pass3D, DEPTH_FORMAT};
+use crate::pass_3d::{MeshDrawRange, Pass3D, DEPTH_FORMAT};
 use crate::ui_pass::UiPass;
 use crate::ui_target::UiTarget;
 use crate::ui_text_error::UiTextError;
@@ -923,6 +923,13 @@ impl HdrPipeline {
             label: Some("phi_frame_encoder"),
         });
 
+        let draw_ranges =
+            (!frame.meshes.is_empty()).then(|| self.pass_3d.prepare(device, queue, frame, aspect));
+        if let Some(ranges) = &draw_ranges {
+            self.pass_3d.draw_shadow(&mut encoder, ranges);
+        }
+
+        let instance_count = instances.len() as u32;
         if standard {
             let scene_view = if direct {
                 output_view
@@ -931,14 +938,12 @@ impl HdrPipeline {
             };
             self.render_standard_scene(
                 &mut encoder,
-                queue,
-                frame,
                 scene_view,
-                aspect,
-                instances.len() as u32,
+                draw_ranges.as_deref(),
+                instance_count,
             );
         } else {
-            self.render_full_scene(&mut encoder, queue, frame, aspect, instances.len() as u32);
+            self.render_full_scene(&mut encoder, frame, draw_ranges.as_deref(), instance_count);
         }
 
         // Stage 2 & 3: Mip-chain bloom
@@ -1089,14 +1094,10 @@ impl HdrPipeline {
     fn render_standard_scene(
         &self,
         encoder: &mut wgpu::CommandEncoder,
-        queue: &wgpu::Queue,
-        frame: &FrameDesc,
         scene_view: &wgpu::TextureView,
-        aspect: f32,
+        draw_ranges: Option<&[MeshDrawRange]>,
         instance_count: u32,
     ) {
-        let has_3d = !frame.meshes.is_empty();
-        let draw_ranges = has_3d.then(|| self.pass_3d.prepare(queue, frame, aspect));
         // Godot Compatibility uses an 8-bit forward scene target with tonemapping
         // in the scene fragments. See THIRD_PARTY.md.
         let mut rpass = self.begin_3d_pass(encoder, scene_view);
@@ -1120,14 +1121,12 @@ impl HdrPipeline {
     fn render_full_scene(
         &self,
         encoder: &mut wgpu::CommandEncoder,
-        queue: &wgpu::Queue,
         frame: &FrameDesc,
-        aspect: f32,
+        draw_ranges: Option<&[MeshDrawRange]>,
         instance_count: u32,
     ) {
-        let has_3d = !frame.meshes.is_empty();
-        if has_3d {
-            let draw_ranges = self.pass_3d.prepare(queue, frame, aspect);
+        let has_3d = draw_ranges.is_some();
+        if let Some(draw_ranges) = draw_ranges {
             let mut rpass = self.begin_3d_pass(encoder, &self.targets.scene_view);
             self.pass_3d.draw(&mut rpass, draw_ranges, None);
         }
