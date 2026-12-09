@@ -228,6 +228,7 @@ pub enum RuntimeCommand {
         exposure: Option<f32>,
         #[serde(default)]
         tonemap: Option<Tonemap>,
+        vignette: Option<f32>,
     },
     PlaySound {
         sound: String,
@@ -467,17 +468,20 @@ pub fn apply_runtime_commands(
                 saturation,
                 exposure,
                 tonemap,
+                vignette,
             } => {
-                let _ = apply_scene_command(
+                let result = apply_scene_command(
                     world,
                     SceneCommand::SetPostProcess(PostProcessPatch {
                         bloom_intensity,
                         saturation,
                         exposure,
                         tonemap,
+                        vignette,
                         ..Default::default()
                     }),
                 );
+                errors.extend(result.err().map(CommandError::PostProcess));
             }
             RuntimeCommand::PlaySound { sound } => {
                 if let Some(sfx) = SoundEffect::from_name(&sound) {

@@ -533,3 +533,25 @@ fn scripts_receive_the_maximum_spot_angle_from_rust() {
 fn scripts_receive_normalized_native_spot_angles() {
     check_script_spot_angles(f32::NAN, f32::INFINITY, 0.0);
 }
+
+#[test]
+fn a_script_disables_the_vignette() {
+    let (mut app, _) = start_with("vignette", "VignettePicker");
+    run(&mut app);
+    let post_process = app
+        .world
+        .get_resource::<phi_scene::PostProcessSettings>()
+        .unwrap();
+    assert_eq!(post_process.vignette, 0.0);
+}
+
+#[test]
+fn post_process_set_refuses_a_wrong_vignette_at_the_call() {
+    let (mut app, _) = start_with("vignette", "InvalidVignettePicker");
+    run(&mut app);
+    let settings = app
+        .world
+        .get_resource::<phi_scene::PostProcessSettings>()
+        .unwrap();
+    assert_eq!(settings.vignette, 0.6);
+}

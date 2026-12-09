@@ -321,6 +321,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
       saturation: patch.saturation ?? null,
       exposure: patch.exposure ?? null,
       tonemap: patch.tonemap ?? null,
+      vignette: patch.vignette ?? null,
     });
   }
 

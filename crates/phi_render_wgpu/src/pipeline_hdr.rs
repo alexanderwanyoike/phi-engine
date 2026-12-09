@@ -6,6 +6,7 @@ use phi_render::{
     FrameDesc, RenderLevel, BLOOM_FILTER_RADIUS, FULL_BLOOM_FIRST_MIP_DIVISOR,
     FULL_BLOOM_MIP_COUNT, SPRITE_HOT_CORE_EMISSIVE_BOOST, SPRITE_HOT_CORE_SCALE,
 };
+use phi_scene::PostProcessSettings;
 
 use crate::RenderError;
 use bytemuck::{Pod, Zeroable};
@@ -64,7 +65,8 @@ struct PostProcessUniform {
     tonemap: u32,
     target_size: [f32; 2],
     // WebGL2 requires a uniform buffer size divisible by 16.
-    _pad_tail: [u32; 2],
+    vignette: f32,
+    _pad_tail: u32,
 }
 
 struct BloomMip {
@@ -291,7 +293,8 @@ impl HdrPipeline {
                 grade_in_scene: 0,
                 tonemap: 0,
                 target_size: [width as f32, height as f32],
-                _pad_tail: [0; 2],
+                vignette: PostProcessSettings::default().vignette,
+                _pad_tail: 0,
             }),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
@@ -889,7 +892,8 @@ impl HdrPipeline {
                 grade_in_scene: u32::from(direct),
                 tonemap: pp.tonemap as u32,
                 target_size: [self.targets.width as f32, self.targets.height as f32],
-                _pad_tail: [0; 2],
+                vignette: pp.vignette,
+                _pad_tail: 0,
             }),
         );
 

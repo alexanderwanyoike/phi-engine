@@ -5,4 +5,5 @@ export interface PostProcessPatch {
   saturation?: number;
   exposure?: number;
   tonemap?: Tonemap;
+  vignette?: number;
 }

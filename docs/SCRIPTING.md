@@ -447,9 +447,9 @@ export class Lamp extends Component {
 
 A component can also read and change `this.spotLight`. The `shadows` field defaults to false; shadows arrive in a later card.
 
-## Scene Tone Map
+## Scene Post-Process Settings
 
-Set the tone map from a component:
+Set the tone map and vignette from a component:
 
 ```ts
 import { Component } from 'phi-engine/scene';
@@ -457,11 +457,11 @@ import { PostProcess } from 'phi-engine/render';
 
 export class TonePicker extends Component {
   override onStart(): void {
-    PostProcess.set({ tonemap: 'pbr_neutral' });
+    PostProcess.set({ tonemap: 'pbr_neutral', vignette: 0 });
   }
 }
 ```
 
-The choices are `aces` (the default), `pbr_neutral` and `tony_mc_mapface`. The call throws an error for any other choice. Other post-process settings stay unchanged.
+The choices are `aces` (the default), `pbr_neutral` and `tony_mc_mapface`. The call throws an error for any other choice. A vignette strength of zero disables edge darkening. Use a non-negative number that stays finite as a 32-bit float. Invalid strengths give a `RangeError` at the call.
 
-Pass an object with fields from `PostProcessPatch`. An unknown field or a different input type gives an error at the call.
+Pass an object with fields from `PostProcessPatch`. An unknown field or a different input type gives an error at the call. To change one setting, pass only that field.

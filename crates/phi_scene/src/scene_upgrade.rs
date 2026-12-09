@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 use crate::Environment;
 
 /// The version of the scene files that this version of Phi reads and writes.
-pub(crate) const SCENE_VERSION: u32 = 5;
+pub(crate) const SCENE_VERSION: u32 = 6;
 
 /// The look of each version 1 scene: the sky and the ambient light that a scene with no values
 /// got, and the glow and the fog that the shaders added to each scene.
@@ -44,6 +44,9 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
     }
     if version < 5 {
         version_4_to_5(scene);
+    }
+    if version < 6 {
+        version_5_to_6(scene);
     }
     Ok(())
 }
@@ -100,6 +103,17 @@ fn version_4_to_5(scene: &mut Map<String, Value>) {
     scene.insert("version".to_owned(), Value::from(5_u32));
 }
 
+/// Version 6 preserves the edge darkening that older shaders applied.
+fn version_5_to_6(scene: &mut Map<String, Value>) {
+    let post = scene
+        .entry("post_process".to_owned())
+        .or_insert_with(|| Value::Object(Map::new()));
+    if let Value::Object(post) = post {
+        post.entry("vignette").or_insert_with(|| Value::from(0.14));
+    }
+    scene.insert("version".to_owned(), Value::from(6_u32));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -111,21 +125,22 @@ mod tests {
             upgrade_scene(&mut scene).unwrap();
             assert_eq!(
                 scene["post_process"],
-                serde_json::json!({"tonemap": "aces"})
+                serde_json::json!({"tonemap": "aces", "vignette": 0.14})
             );
         }
     }
 
     #[test]
-    fn version_4_upgrades_by_adding_only_the_tone_map() {
+    fn version_4_upgrades_by_adding_only_the_new_post_process_fields() {
         let mut scene = serde_json::json!({
             "version": 4,
             "entities": [{"name": "parent", "children": [{"name": "child"}]}],
             "post_process": {"saturation": 0.5}
         });
         let mut expected = scene.clone();
-        expected["version"] = serde_json::json!(5);
+        expected["version"] = serde_json::json!(6);
         expected["post_process"]["tonemap"] = serde_json::json!("aces");
+        expected["post_process"]["vignette"] = serde_json::json!(0.14);
 
         upgrade_scene(&mut scene).unwrap();
 
@@ -146,7 +161,7 @@ mod tests {
                     serde_json::json!({"half_height": 8.0}),
                     "version {version}, grid enabled {enabled}"
                 );
-                assert_eq!(scene["version"], 5);
+                assert_eq!(scene["version"], 6);
             }
         }
     }
@@ -162,7 +177,7 @@ mod tests {
 
         assert_eq!(
             scene,
-            serde_json::json!({ "version": 5, "entities": [{ "name": "hero" }, {}], "post_process": {"tonemap": "aces"} })
+            serde_json::json!({ "version": 6, "entities": [{ "name": "hero" }, {}], "post_process": {"tonemap": "aces", "vignette": 0.14} })
         );
     }
 }

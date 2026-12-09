@@ -118,10 +118,15 @@ pub struct PostProcessPatch {
     pub saturation: Option<f32>,
     pub vibrance: Option<f32>,
     pub contrast: Option<f32>,
+    #[serde(default, deserialize_with = "deserialize_optional_vignette")]
+    pub vignette: Option<f32>,
 }
 
 impl PostProcessPatch {
-    pub fn apply(&self, pp: &mut PostProcessSettings) {
+    pub fn apply(&self, pp: &mut PostProcessSettings) -> Result<(), SceneError> {
+        if let Some(value) = self.vignette {
+            validate_vignette(f64::from(value))?;
+        }
         if let Some(tonemap) = self.tonemap {
             pp.tonemap = tonemap;
         }
@@ -149,6 +154,10 @@ impl PostProcessPatch {
         if let Some(v) = self.contrast {
             pp.contrast = v;
         }
+        if let Some(v) = self.vignette {
+            pp.vignette = v;
+        }
+        Ok(())
     }
 }
 
@@ -194,6 +203,26 @@ pub enum SceneCommandResult {
 pub enum SceneError {
     #[error("entity {0} does not exist or was despawned")]
     EntityNotFound(u64),
+    #[error("vignette must be finite and non-negative, such as 0.14. It got {0}.")]
+    InvalidVignette(f64),
+}
+
+pub(crate) fn validate_vignette(value: f64) -> Result<f32, SceneError> {
+    let strength = value as f32;
+    if value >= 0.0 && strength.is_finite() {
+        Ok(strength)
+    } else {
+        Err(SceneError::InvalidVignette(value))
+    }
+}
+
+fn deserialize_optional_vignette<'de, D: serde::Deserializer<'de>>(
+    input: D,
+) -> Result<Option<f32>, D::Error> {
+    Option::<f64>::deserialize(input)?
+        .map(validate_vignette)
+        .transpose()
+        .map_err(serde::de::Error::custom)
 }
 
 /// Queued commands drained each `PreUpdate` stage.
@@ -360,9 +389,13 @@ pub fn apply_scene_command(
             Ok(SceneCommandResult::Despawned { id })
         }
         SceneCommand::SetPostProcess(patch) => {
-            let pp = world.resource_or_default::<PostProcessSettings>();
-            patch.apply(pp);
-            Ok(SceneCommandResult::PostProcessUpdated(*pp))
+            let mut pp = world
+                .get_resource::<PostProcessSettings>()
+                .copied()
+                .unwrap_or_default();
+            patch.apply(&mut pp)?;
+            world.insert_resource(pp);
+            Ok(SceneCommandResult::PostProcessUpdated(pp))
         }
         SceneCommand::SetEnvironment(patch) => {
             let environment = world.resource_or_default::<Environment>();

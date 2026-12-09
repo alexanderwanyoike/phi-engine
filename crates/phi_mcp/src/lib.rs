@@ -289,12 +289,12 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "scene_export_json",
-            "description": "Export the active scene (cameras, lighting, post-process settings and entities) as a scene file of version 5. Each root has its children nested in `children`, in their order.",
+            "description": "Export the active scene (cameras, lighting, post-process settings and entities) as a scene file of version 6. Each root has its children nested in `children`, in their order.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
             "name": "render_set_post_process",
-            "description": "Live-tune HDR bloom, exposure, saturation, vibrance, contrast and tone mapping.",
+            "description": "Live-tune HDR bloom, exposure, saturation, vibrance, contrast, tone mapping and vignette.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -306,7 +306,8 @@ fn tool_definitions() -> Value {
                     "exposure": { "type": "number" },
                     "saturation": { "type": "number" },
                     "vibrance": { "type": "number" },
-                    "contrast": { "type": "number" }
+                    "contrast": { "type": "number" },
+                    "vignette": { "type": "number", "minimum": 0, "description": "Strength of edge darkening. Zero disables it." }
                 },
                 "additionalProperties": false
             }
@@ -492,6 +493,20 @@ mod tests {
             json!(["aces", "pbr_neutral", "tony_mc_mapface"])
         );
         assert_eq!(tool["inputSchema"]["additionalProperties"], false);
+    }
+
+    #[test]
+    fn the_post_process_tool_requires_non_negative_vignette_strength() {
+        let tools = tool_definitions();
+        let tool = tools
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == "render_set_post_process")
+            .unwrap();
+        let schema = &tool["inputSchema"]["properties"]["vignette"];
+        assert_eq!(schema["type"], "number");
+        assert_eq!(schema["minimum"], 0);
     }
 
     #[test]

@@ -792,6 +792,22 @@ mod tests {
     }
 
     #[test]
+    fn rpc_can_disable_the_vignette_without_changing_other_settings() {
+        let mut app = App::new();
+        let mut rpc = dispatcher();
+        let mut before =
+            rpc.dispatch(&mut app, "engine.state", json!({})).unwrap()["post_process"].clone();
+        assert!((before["vignette"].as_f64().unwrap() - 0.14).abs() < 1e-6);
+        rpc.dispatch(&mut app, "render.post_process", json!({"vignette":0.0}))
+            .unwrap();
+        before["vignette"] = json!(0.0);
+        assert_eq!(
+            rpc.dispatch(&mut app, "engine.state", json!({})).unwrap()["post_process"],
+            before
+        );
+    }
+
+    #[test]
     fn set_display_changes_the_display_settings_of_the_running_game() {
         let mut app = App::new();
         app.world.insert_resource(DisplaySettings::default());

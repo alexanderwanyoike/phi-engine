@@ -125,7 +125,7 @@ The shader sources in `crates/phi_render_wgpu/src/shaders` use WESL ([ADR 0008](
 
 The levels share the shading and color-grading functions. WESL includes the tone map in the Standard scene shaders and in the Full post-process shader. The renderer selects the generated WGSL of the active GPU level. The WESL compiler is a build dependency only. The web dependency check refuses it as a runtime dependency of `phi_web`.
 
-The workspace needs Rust 1.97.1 or newer. Use the toolchain that `rust-toolchain.toml` specifies to build the engine.
+The workspace needs Rust 1.97.1 or newer.
 
 ```mermaid
 flowchart LR
@@ -248,7 +248,11 @@ Version 4 puts trees of entities in scene files. An entity can hold `children`, 
 
 ### Scene File Version 5
 
-Version 5 adds `post_process.tonemap`. The upgrade gives older scenes ACES when they do not state a tone map, so there is no change to their look. `scene.export` writes version 5. A scene with a version that is later than 5 is an error.
+Version 5 adds `post_process.tonemap`. The upgrade gives older scenes ACES when they do not state a tone map, so there is no change to their look.
+
+### Scene File Version 6
+
+Version 6 adds `post_process.vignette`. Older scenes without a value keep the original strength of 0.14. `scene.export` writes version 6. A scene with a version later than 6 is an error.
 
 ## Interface Pass
 
@@ -334,7 +338,7 @@ The web game spike of 2026-12-02 drew a frame in 8.94 ms on the same GPU, and La
 
 - **Levels**: Full uses the real adapter limits on Vulkan, Metal, DirectX 12 or WebGPU. Standard uses `Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits())`. These defaults ask for four color attachments. WebGL2 guarantees four. The texture sizes come from the adapter. Basic uses the CPU renderer on the desktop and draws to a 2D canvas in the browser.
 - **Choice**: the renderer asks for the high-performance GPU. On desktop it first asks for Vulkan, Metal or DX12. If that attempt fails, it opens a new instance for OpenGL and tries Standard. macOS skips OpenGL. This follows the fallback design of Godot 4.4 (see [THIRD_PARTY.md](../THIRD_PARTY.md)). `choose_level` applies the available levels and the player's maximum. The web output has a WebGL2-only Standard build, a WebGPU-only Full build and a CPU-only Basic build. The loader chooses before the engine download. It skips fallback WebGPU adapters. Desktop Linux uses WebGL2 first unless the player selects Enable WebGPU or opens `?level=full`. Android uses the normal browser order. The project level from `phi.toml` caps the choice. If a GPU level cannot start, the loader tries the next level with a new canvas.
-- **Loss of the GPU device**: wgpu reports a lost device through its callback. The host tries OpenGL if the primary device is lost or reports an internal or out-of-memory error while the window starts or draws. A failure to configure the window surface at start or resize also starts this recovery. The game keeps its world and starts drawing again when the new device is ready. If OpenGL also fails, or macOS has no usable primary device, the host starts Basic on the CPU. A shader validation error is not a backend failure. The window does not poll the GPU explicitly: wgpu 30 can panic if a poll detects device loss. Headless readback polls the shared wgpu instance and checks the capture device's status before it takes the pixels. A poll can collect callbacks for another renderer. Native headless polls hold the shared instance lock until wgpu completes the callback batch. This lets RPC and MCP recover when the device is lost during the wait.
+- **Loss of the GPU device**: wgpu reports a lost device through its callback. The host tries OpenGL if the primary device is lost or reports an internal or out-of-memory error while the window starts or draws. A failure to configure the window surface at start or resize also starts this recovery. The game keeps its world and starts drawing again when the new device is ready. If OpenGL also fails, or macOS has no usable primary device, the host starts Basic on the CPU. A shader validation error is not a backend failure. The window does not poll the GPU explicitly: wgpu 30 can panic if a poll detects device loss. Headless readback polls the shared wgpu instance and checks the capture device's status before it takes the pixels. This lets RPC and MCP recover when the device is lost during the wait.
 - **Checks**: `WGPU_BACKEND=gl` limits the GPU backends for a test, so the primary attempt fails. On the owner's laptop, OpenGL on Intel works. OpenGL on NVIDIA still reports a lost parent device with wgpu 30. The engine does not disable validation.
 - **Settings**: the `[render]` table of `phi.toml` has a `level` value of `auto`, `full`, `standard` or `basic`. The player settings file can replace it. `phi run --render-level standard` takes precedence over both files, also for a screenshot. The selected level never exceeds this maximum.
 - **RPC**: `render.level` gives the current level, adapter name and requested level. With a `level` argument, it requests a new maximum. The game starts the requested renderer before the next frame. A later query gives the new active level. The CLI command is `phi rpc render-level [level]`. A request for Basic starts the CPU renderer on the desktop.
@@ -433,6 +437,7 @@ All parameters live in `PostProcessSettings`. AI agents can change them while th
 
 | Parameter | Default | What it does |
 | :--- | :---: | :--- |
+| `vignette` | `0.14` | Strength of edge darkening. Zero disables it. |
 | `tonemap` | `aces` | `aces`, `pbr_neutral` or `tony_mc_mapface` |
 | `bloom_enabled` | `true` | Toggle bloom pass on/off |
 | `bloom_threshold` | `0.85` | Minimum HDR brightness before a pixel starts glowing |
@@ -443,6 +448,12 @@ All parameters live in `PostProcessSettings`. AI agents can change them while th
 | `vibrance` | `0.22` | Smart saturation that boosts muted colors without clipping neon |
 | `contrast` | `1.06` | S-curve contrast around mid-gray |
 
+
+### Vignette
+
+For a pixel at normalized screen coordinates `uv`, let `p = 2 * uv - 1`. The renderer multiplies the graded scene colour by `clamp(1 - dot(p, p) * vignette, 0, 1)` before it draws the interface. The strength must be finite and zero or more.
+
+Set `post_process.vignette` in a scene file or set `vignette` in the `[post_process]` table of `phi.toml`. A manifest strength overrides the scene strength at startup and during script scene changes. RPC scene loads use the strength in the scene file.
 
 ### Tone Map Choice
 

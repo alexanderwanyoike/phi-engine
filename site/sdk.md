@@ -41,14 +41,14 @@ Use `this.entity` to get the entity. Use `this.scene` to find, add and remove en
 
 ## Services
 
-| Service                                                              | Use                                             |
-| -------------------------------------------------------------------- | ----------------------------------------------- |
-| [`Input`](./reference/input/interfaces/InputService.md)              | Read actions, axes, keys and the mouse position |
-| [`Game`](./reference/game/interfaces/GameService.md)                 | Pause and resume the game                       |
-| [`Time`](./reference/game/interfaces/TimeService.md)                 | Read the elapsed time and frame number          |
-| [`Camera`](./reference/render/interfaces/CameraService.md)           | Move the 2D or 3D camera                        |
-| [`Audio`](./reference/audio/interfaces/AudioService.md)              | Play one of the built-in sounds                 |
-| [`PostProcess`](./reference/render/interfaces/PostProcessService.md) | Change bloom, saturation, exposure and tone map |
+| Service                                                              | Use                                                       |
+| -------------------------------------------------------------------- | --------------------------------------------------------- |
+| [`Input`](./reference/input/interfaces/InputService.md)              | Read actions, axes, keys and the mouse position           |
+| [`Game`](./reference/game/interfaces/GameService.md)                 | Pause and resume the game                                 |
+| [`Time`](./reference/game/interfaces/TimeService.md)                 | Read the elapsed time and frame number                    |
+| [`Camera`](./reference/render/interfaces/CameraService.md)           | Move the 2D or 3D camera                                  |
+| [`Audio`](./reference/audio/interfaces/AudioService.md)              | Play one of the built-in sounds                           |
+| [`PostProcess`](./reference/render/interfaces/PostProcessService.md) | Change bloom, saturation, exposure, tone map and vignette |
 
 ## Scene objects
 

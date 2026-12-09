@@ -2,7 +2,7 @@ import type { EngineOutputBus } from '../runtime/EngineOutputBus';
 
 import type { PostProcessPatch } from './PostProcessPatch';
 
-const fields = new Set(['bloomIntensity', 'saturation', 'exposure', 'tonemap']);
+const fields = new Set(['bloomIntensity', 'saturation', 'exposure', 'tonemap', 'vignette']);
 
 export class PostProcessService {
   private bus: EngineOutputBus | null = null;
@@ -18,13 +18,14 @@ export class PostProcessService {
         `PostProcess.set needs an object such as { tonemap: 'pbr_neutral' }. It got ${String(patch)}.`,
       );
     }
-    const unknownField = Object.keys(patch).find((field) => !fields.has(field));
+    const settings = { ...patch };
+    const unknownField = Object.keys(settings).find((field) => !fields.has(field));
     if (unknownField !== undefined) {
       throw new Error(
         `PostProcess.set does not know ${unknownField}. Use a setting such as { tonemap: 'pbr_neutral' }.`,
       );
     }
-    const { tonemap } = patch;
+    const { tonemap, vignette } = settings;
     if (
       tonemap !== undefined &&
       tonemap !== 'aces' &&
@@ -35,6 +36,17 @@ export class PostProcessService {
         `PostProcess.set needs a tone map such as pbr_neutral. It got ${String(tonemap)}.`,
       );
     }
-    this.bus?.setPostProcess(patch);
+    if (
+      vignette !== undefined &&
+      (typeof vignette !== 'number' || vignette < 0 || !Number.isFinite(Math.fround(vignette)))
+    ) {
+      const type = typeof vignette;
+      const value =
+        vignette !== null && (type === 'object' || type === 'function') ? type : String(vignette);
+      throw new RangeError(
+        `PostProcess.set needs a non-negative 32-bit float for vignette, such as 0.14. It got ${value}.`,
+      );
+    }
+    this.bus?.setPostProcess(settings);
   }
 }

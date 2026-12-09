@@ -220,6 +220,8 @@ pub struct PostProcessSettings {
     pub saturation: f32,
     pub vibrance: f32,
     pub contrast: f32,
+    #[serde(deserialize_with = "deserialize_vignette")]
+    pub vignette: f32,
 }
 
 impl Default for PostProcessSettings {
@@ -234,8 +236,14 @@ impl Default for PostProcessSettings {
             saturation: 1.28,
             vibrance: 0.22,
             contrast: 1.06,
+            vignette: 0.14,
         }
     }
+}
+
+fn deserialize_vignette<'de, D: serde::Deserializer<'de>>(input: D) -> Result<f32, D::Error> {
+    let value = f64::deserialize(input)?;
+    crate::command::validate_vignette(value).map_err(serde::de::Error::custom)
 }
 
 /// Declarative script component attachment stored on an entity (analogous to a Unity

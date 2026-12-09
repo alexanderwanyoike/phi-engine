@@ -51,8 +51,9 @@ fn tone_and_grade(hdr: Vec3, u: f32, v: f32, settings: &PostProcessSettings) -> 
     color = Vec3::splat(color.dot(luma)).lerp(color, settings.saturation);
     color = ((color - Vec3::splat(0.5)) * settings.contrast + Vec3::splat(0.5))
         .clamp(Vec3::ZERO, Vec3::ONE);
-    let vignette =
-        (1.0 - (((u * 2.0 - 1.0).powi(2) + (v * 2.0 - 1.0).powi(2)) * 0.14)).clamp(0.72, 1.0);
+    let vignette = (1.0
+        - (((u * 2.0 - 1.0).powi(2) + (v * 2.0 - 1.0).powi(2)) * settings.vignette))
+        .clamp(0.0, 1.0);
     color * vignette
 }
 
