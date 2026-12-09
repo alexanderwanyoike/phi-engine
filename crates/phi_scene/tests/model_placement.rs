@@ -214,7 +214,7 @@ fn a_not_ready_model_cannot_change_the_world() {
     let scene =
         serde_json::from_value(json!({"version": 15, "entities": [{"model": FILE}]})).unwrap();
     assert!(
-        matches!(load_scene_into_world(&mut world, &scene), Err(phi_scene::ScenePrepareError::Mesh(SceneError::AssetNotReady(path))) if path == FILE)
+        matches!(load_scene_into_world(&mut world, &scene), Err(phi_scene::ScenePrepareError::Assets(SceneError::AssetNotReady(path))) if path == FILE)
     );
     assert_eq!(world.entities(), [previous]);
 }

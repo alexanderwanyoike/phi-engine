@@ -483,7 +483,7 @@ impl LoadedProject {
                     scene: self.manifest.project.entry_scene.clone(),
                     source: source.into(),
                 },
-                ScenePrepareError::Mesh(source) => ProjectError::ScenePlacement {
+                ScenePrepareError::Assets(source) => ProjectError::ScenePlacement {
                     scene: self.manifest.project.entry_scene.clone(),
                     source,
                 },
