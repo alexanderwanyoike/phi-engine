@@ -171,3 +171,47 @@ fn version_fourteen_materials_get_opaque_defaults() {
     assert_eq!(material.alpha_cutoff, 0.5);
     assert!(!material.double_sided);
 }
+
+#[test]
+fn a_negative_gltf_alpha_cutoff_reports_the_material_path() {
+    let (mut root, bin) = gltf_fixture::indexed_mesh(3, &[0, 1, 2]);
+    root["materials"] = json!([{"alphaMode": "MASK", "alphaCutoff": -0.2}]);
+    root["meshes"][0]["primitives"][0]["material"] = json!(0);
+    let reader = MemoryReader::default();
+    reader.insert(FILE, gltf_fixture::glb(root, bin)).unwrap();
+    let mut server = AssetServer::new(reader);
+    server.add_loader(GltfLoader);
+    let path = format!("{FILE}#Material0");
+    let handle = server.load::<Material3D>(&path).unwrap();
+    server.poll();
+    assert!(matches!(
+        server.handle_state(handle),
+        Some(LoadState::Failed(phi_asset::AssetError::Parse { path: failed, cause, .. }))
+            if failed == path && cause.contains("cutoff")
+    ));
+}
+
+#[test]
+fn scene_and_wire_materials_refuse_negative_cutoffs_but_accept_values_above_one() {
+    let mut scene_value = serde_json::to_value(Material3D::default()).unwrap();
+    let mut wire_value =
+        serde_json::to_value(Material3D::default().map_color(phi_core::Color::to_array)).unwrap();
+    scene_value["alpha_cutoff"] = json!(-0.25);
+    wire_value["alpha_cutoff"] = json!(-0.25);
+    assert!(serde_json::from_value::<Material3D>(scene_value.clone()).is_err());
+    assert!(serde_json::from_value::<Material3D<[f32; 4]>>(wire_value.clone()).is_err());
+    scene_value["alpha_cutoff"] = json!(2.0);
+    wire_value["alpha_cutoff"] = json!(2.0);
+    assert_eq!(
+        serde_json::from_value::<Material3D>(scene_value)
+            .unwrap()
+            .alpha_cutoff,
+        2.0
+    );
+    assert_eq!(
+        serde_json::from_value::<Material3D<[f32; 4]>>(wire_value)
+            .unwrap()
+            .alpha_cutoff,
+        2.0
+    );
+}

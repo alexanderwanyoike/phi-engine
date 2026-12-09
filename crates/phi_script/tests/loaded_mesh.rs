@@ -91,3 +91,23 @@ fn a_script_reads_and_changes_the_alpha_settings_and_mesh_path() {
         )
     );
 }
+
+#[test]
+fn scripts_reject_invalid_alpha_cutoffs_at_the_call() {
+    let mut app = App::new();
+    let script =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mesh_alpha_error/index.ts");
+    app.add_plugin(ScenePlugin)
+        .add_plugin(ScriptPlugin::new(ScriptSource::Watched(script)));
+    let entity = app.world.spawn();
+    app.world.insert_component(
+        entity,
+        ScriptComponents(vec![ScriptAttachment {
+            component: "MeshAlphaError".to_owned(),
+            props: serde_json::Map::new(),
+        }]),
+    );
+    app.step_frames(1, 1.0 / 60.0);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(runtime.last_error(), None);
+}
