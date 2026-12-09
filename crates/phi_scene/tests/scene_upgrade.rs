@@ -116,13 +116,13 @@ fn an_exported_scene_loads_again_with_the_same_environment() {
 
 #[test]
 fn a_scene_from_a_later_version_of_phi_is_an_error() {
-    let error = serde_json::from_str::<SceneDocument>(r#"{ "version": 16 }"#)
+    let error = serde_json::from_str::<SceneDocument>(r#"{ "version": 17 }"#)
         .unwrap_err()
         .to_string();
 
     assert_eq!(
         error,
-        "the scene has version 16, but this version of Phi reads scenes up to version 15"
+        "the scene has version 17, but this version of Phi reads scenes up to version 16"
     );
 }
 
