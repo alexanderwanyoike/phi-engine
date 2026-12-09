@@ -37,7 +37,7 @@ export class AimTurret extends Component {
 
 Use scalar fields or vectors for the position and scale in a blueprint, transform constructor or prefab override. For example, `transform3d: { position: new Vector3(3, 4, 5), scale: new Vector3(2, 2, 2) }`. Use `Vector2` for 2D. Do not give both a vector and its scalar fields for the same position or scale. Invalid options throw an error.
 
-A blueprint can give an entity a `parent` and a list of `children`. The runtime adds the tree at once. The transforms of each child are local to its parent. A new child gets its world transform from Rust in the next phase.
+A blueprint can give an entity a `parent` and a list of `children`. The runtime checks every transform before it adds the tree. An invalid child transform does not add the parent. The runtime adds the tree at once. The transforms of each child are local to its parent. A new child gets its world transform from Rust in the next phase.
 
 Use `entity.setParent(parent)` to keep its world transform. Give `{ keepWorldTransform: false }` to keep its local transform. A parent of `null` makes the entity a root. The script links change at once. A rejected Rust command restores the last accepted link and child order in the next phase.
 

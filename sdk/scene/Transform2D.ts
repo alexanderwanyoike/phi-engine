@@ -1,4 +1,5 @@
 import { Vector2 } from '../math/Vector2';
+import { readTransformOptions } from '../runtime/internal';
 import {
   checkTransformNumber,
   checkTransformOptions,
@@ -19,8 +20,6 @@ export type Transform2DValues = Partial<
   Pick<Transform2D, 'x' | 'y' | 'rotation' | 'scaleX' | 'scaleY' | 'z'>
 >;
 
-const readOptions = Symbol('readTransformOptions');
-
 export function applyTransform2DValues(current: Transform2D, values: Transform2DValues): void {
   Object.assign(current, {
     x: values.x ?? current.x,
@@ -33,7 +32,10 @@ export function applyTransform2DValues(current: Transform2D, values: Transform2D
 }
 
 export class Transform2D {
-  static [readOptions](init: Transform2DOptions | undefined, call: string): Transform2DValues {
+  static [readTransformOptions](
+    init: Transform2DOptions | undefined,
+    call: string,
+  ): Transform2DValues {
     if (init === undefined) return {};
     checkTransformOptions(init, call, [
       'position',
@@ -58,9 +60,10 @@ export class Transform2D {
       init instanceof Transform2D ? undefined : init.scale,
       { 'transform2d.scaleX': init.scaleX, 'transform2d.scaleY': init.scaleY },
     );
-    checkTransformNumber(call, 'transform2d.rotation', init.rotation);
-    checkTransformNumber(call, 'transform2d.z', init.z);
-    return { x, y, scaleX, scaleY, rotation: init.rotation, z: init.z };
+    const { rotation, z } = init;
+    checkTransformNumber(call, 'transform2d.rotation', rotation);
+    checkTransformNumber(call, 'transform2d.z', z);
+    return { x, y, scaleX, scaleY, rotation, z };
   }
 
   public x = 0;
@@ -76,7 +79,7 @@ export class Transform2D {
   public z = 0;
 
   constructor(init?: Transform2DOptions) {
-    applyTransform2DValues(this, Transform2D[readOptions](init, 'new Transform2D'));
+    applyTransform2DValues(this, Transform2D[readTransformOptions](init, 'new Transform2D'));
   }
 
   get position(): Vector2 {
@@ -93,8 +96,12 @@ export class Transform2D {
   }
 
   set scale(value: Vector2) {
-    this.scaleX = value.x;
-    this.scaleY = value.y;
+    const x = value?.x;
+    const y = value?.y;
+    checkTransformNumber('Transform2D.scale', 'x', x, true);
+    checkTransformNumber('Transform2D.scale', 'y', y, true);
+    this.scaleX = x;
+    this.scaleY = y;
   }
 
   translate(dx: number, dy: number): void {
@@ -112,5 +119,5 @@ export function readTransform2D(
   init: Transform2DOptions | undefined,
   call: string,
 ): Transform2DValues {
-  return Transform2D[readOptions](init, call);
+  return Transform2D[readTransformOptions](init, call);
 }
