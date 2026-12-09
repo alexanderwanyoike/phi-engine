@@ -370,3 +370,90 @@ fn a_sound_save_replaces_the_encoded_data_and_preserves_an_old_sound_view() {
         LOUD
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn a_target_save_reloads_file_and_folder_aliases_even_after_a_missing_file() {
+    use phi_asset::LoadState;
+    use std::os::unix::fs::symlink;
+
+    const ALIAS: &str = "assets/images/alias.png";
+    const DIRECTORY_ALIAS: &str = "assets/images/alias-dir/hero.png";
+    let project = project();
+    let root = project.path();
+    let file = root.join(IMAGE);
+    fs::write(&file, RED).unwrap();
+    symlink("nested/hero.png", root.join(ALIAS)).unwrap();
+    symlink("nested", root.join("assets/images/alias-dir")).unwrap();
+    let mut app = start(root);
+    let handles = [
+        load::<Image>(&mut app, IMAGE),
+        load::<Image>(&mut app, ALIAS),
+        load::<Image>(&mut app, DIRECTORY_ALIAS),
+    ];
+    let initial = handles.map(|handle| version(&app, handle));
+
+    save(&file, BLUE);
+    wait_for(
+        &mut app,
+        "the changed target did not reload its aliases",
+        |app| {
+            handles
+                .iter()
+                .zip(initial)
+                .all(|(&handle, before)| version(app, handle) > before)
+        },
+    );
+    let reloaded = handles.map(|handle| version(&app, handle));
+
+    fs::remove_file(&file).unwrap();
+    wait_for(
+        &mut app,
+        "the missing target did not fail each alias",
+        |app| {
+            handles.iter().all(|&handle| {
+                matches!(server(app).handle_state(handle), Some(LoadState::Failed(_)))
+            })
+        },
+    );
+    assert_eq!(handles.map(|handle| version(&app, handle)), reloaded);
+
+    fs::write(&file, RED).unwrap();
+    wait_for(
+        &mut app,
+        "the restored target did not reload its aliases",
+        |app| {
+            handles.iter().zip(reloaded).all(|(&handle, before)| {
+                version(app, handle) > before
+                    && matches!(server(app).handle_state(handle), Some(LoadState::Ready))
+            })
+        },
+    );
+}
+
+#[test]
+fn replacing_an_asset_subfolder_reloads_its_files() {
+    let project = project();
+    let root = project.path();
+    let file = root.join(IMAGE);
+    fs::write(&file, RED).unwrap();
+    let mut app = start(root);
+    let handle = load::<Image>(&mut app, IMAGE);
+    let initial = version(&app, handle);
+    let replacement = root.join("replacement");
+    fs::create_dir_all(&replacement).unwrap();
+    fs::write(replacement.join("hero.png"), BLUE).unwrap();
+    fs::rename(file.parent().unwrap(), root.join("old-folder")).unwrap();
+    fs::rename(replacement, file.parent().unwrap()).unwrap();
+
+    wait_for(
+        &mut app,
+        "the replaced folder did not reload its image",
+        |app| version(app, handle) > initial,
+    );
+    let current = version(&app, handle);
+    save(&file, RED);
+    wait_for(&mut app, "the new folder is not watched", |app| {
+        version(app, handle) > current
+    });
+}
