@@ -139,7 +139,7 @@ fn a_visual_edit_keeps_the_initial_quaternion_bits() {
                 roughness: 0.5,
                 emissive: [0.0; 4],
                 emissive_strength: 0.0,
-                ..Default::default()
+                ..phi_scene::Material3D::default().map_color(phi_core::Color::to_array)
             },
             visible: true,
         }),
