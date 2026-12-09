@@ -64,9 +64,9 @@ impl HdrPipeline {
                         threshold: 0.85,
                         knee: 0.35,
                         filter_radius: BLOOM_FILTER_RADIUS,
-                        exposure: 1.0,
                         max_input: HDR_BLOOM_SUM_LIMIT / mip_count as f32,
-                        _pad: 0.0,
+                        _pad0: 0.0,
+                        _pad1: 0.0,
                     }),
                     usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 });
