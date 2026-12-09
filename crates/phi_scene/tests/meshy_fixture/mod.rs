@@ -1,0 +1,154 @@
+use std::f32::consts::TAU;
+
+use image::{codecs::jpeg::JpegEncoder, RgbImage};
+use serde_json::{json, Value};
+
+#[path = "../gltf_fixture/glb.rs"]
+mod glb;
+
+const RING_CELLS: u32 = 150;
+const TUBE_CELLS: u32 = 100;
+const TEXTURE_SIZE: u32 = 256;
+
+struct Vertex {
+    position: [f32; 3],
+    normal: [f32; 3],
+    uv: [f32; 2],
+}
+
+fn vertex(ring: u32, tube: u32) -> Vertex {
+    let u = ring as f32 / RING_CELLS as f32;
+    let v = tube as f32 / TUBE_CELLS as f32;
+    let (sin_ring, cos_ring) = (u * TAU).sin_cos();
+    let (sin_tube, cos_tube) = (v * TAU).sin_cos();
+    let radius = 0.75 + 0.28 * cos_tube;
+    Vertex {
+        position: [radius * cos_ring, radius * sin_ring, 0.28 * sin_tube],
+        normal: [cos_tube * cos_ring, cos_tube * sin_ring, sin_tube],
+        uv: [u, v],
+    }
+}
+
+fn geometry() -> Vec<Vertex> {
+    let mut vertices = Vec::with_capacity((RING_CELLS * TUBE_CELLS * 6) as usize);
+    for r in 0..RING_CELLS {
+        for t in 0..TUBE_CELLS {
+            vertices.extend([
+                vertex(r, t),
+                vertex(r + 1, t),
+                vertex(r + 1, t + 1),
+                vertex(r, t),
+                vertex(r + 1, t + 1),
+                vertex(r, t + 1),
+            ]);
+        }
+    }
+    vertices
+}
+
+fn jpeg(pixel: impl Fn(u32, u32) -> image::Rgb<u8>) -> Vec<u8> {
+    let image = RgbImage::from_fn(TEXTURE_SIZE, TEXTURE_SIZE, pixel);
+    let mut bytes = Vec::new();
+    JpegEncoder::new_with_quality(&mut bytes, 90)
+        .encode_image(&image)
+        .unwrap();
+    bytes
+}
+
+fn view(binary: &mut Vec<u8>, bytes: impl IntoIterator<Item = u8>) -> Value {
+    while !binary.len().is_multiple_of(4) {
+        binary.push(0);
+    }
+    let offset = binary.len();
+    binary.extend(bytes);
+    json!({"buffer": 0, "byteOffset": offset, "byteLength": binary.len() - offset})
+}
+
+pub fn glb() -> Vec<u8> {
+    let vertices = geometry();
+    let count = vertices.len() as u32;
+    let mut binary = Vec::new();
+    let views = vec![
+        view(
+            &mut binary,
+            vertices
+                .iter()
+                .flat_map(|v| v.position)
+                .flat_map(f32::to_le_bytes),
+        ),
+        view(
+            &mut binary,
+            vertices
+                .iter()
+                .flat_map(|v| v.normal)
+                .flat_map(f32::to_le_bytes),
+        ),
+        view(
+            &mut binary,
+            vertices
+                .iter()
+                .flat_map(|v| v.uv)
+                .flat_map(f32::to_le_bytes),
+        ),
+        view(&mut binary, (0..count).flat_map(u32::to_le_bytes)),
+        view(
+            &mut binary,
+            jpeg(|x, y| {
+                let shade = if (x / 32 + y / 32).is_multiple_of(2) {
+                    35
+                } else {
+                    0
+                };
+                image::Rgb([210 + shade, 100 + shade, 45])
+            }),
+        ),
+        view(
+            &mut binary,
+            jpeg(|x, _| image::Rgb([0, 120 + (x / 4) as u8, 64])),
+        ),
+        view(&mut binary, jpeg(|_, _| image::Rgb([128, 128, 255]))),
+    ];
+    glb::glb(
+        json!({
+            "asset": {"version": "2.0"},
+            "scene": 0,
+            "scenes": [{"nodes": [0]}],
+            "nodes": [{"name": "Ring", "mesh": 0}],
+            "meshes": [{"primitives": [{
+                "attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2},
+                "indices": 3, "material": 0
+            }]}],
+            "buffers": [{"byteLength": binary.len()}],
+            "bufferViews": views,
+            "accessors": [
+                {"bufferView": 0, "componentType": 5126, "count": count, "type": "VEC3", "min": [-1.03,-1.03,-0.28], "max": [1.03,1.03,0.28]},
+                {"bufferView": 1, "componentType": 5126, "count": count, "type": "VEC3"},
+                {"bufferView": 2, "componentType": 5126, "count": count, "type": "VEC2"},
+                {"bufferView": 3, "componentType": 5125, "count": count, "type": "SCALAR"}
+            ],
+            "images": [
+                {"bufferView": 4, "mimeType": "image/jpeg"},
+                {"bufferView": 5, "mimeType": "image/jpeg"},
+                {"bufferView": 6, "mimeType": "image/jpeg"}
+            ],
+            "samplers": [{"magFilter": 9729, "minFilter": 9987}],
+            "textures": [
+                {"source": 0, "sampler": 0},
+                {"source": 1, "sampler": 0},
+                {"source": 2, "sampler": 0}
+            ],
+            "materials": [{
+                "pbrMetallicRoughness": {
+                    "baseColorFactor": [0.85, 0.35, 0.12, 1.0],
+                    "baseColorTexture": {"index": 0},
+                    "metallicFactor": 0.15,
+                    "roughnessFactor": 0.7,
+                    "metallicRoughnessTexture": {"index": 1}
+                },
+                "normalTexture": {"index": 2},
+                "emissiveFactor": [0.12, 0.04, 0.01]
+            }]
+        }),
+        binary,
+    )
+}
