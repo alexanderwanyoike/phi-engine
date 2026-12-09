@@ -2207,10 +2207,10 @@ path-parse@^1.0.7:
   resolved "https://registry.yarnpkg.com/path-parse/-/path-parse-1.0.7.tgz#fbc114b60ca42b30d9daf5858e4bd68bbedb6735"
   integrity sha512-LDJzPVEEEPR+y48z93A0Ed0yXb8pAByGWo/k5YYdYgpY2/2EsOsksJrq7lOHxryrVOn1ejG6oAp8ahvOIQD8sw==
 
-phi-engine@^0.5.0:
-  version "0.5.0"
-  resolved "https://registry.yarnpkg.com/phi-engine/-/phi-engine-0.5.0.tgz#e2ad9c6217f5aa1592d8d59181b94b3f97588b66"
-  integrity sha512-7xVtVCzKXli2QzcbuYe33NKa3IpzD1gpN9YYLtDRYmmPMH47rlLnOIoAd8HLfyYNEwETAQPWwSIVIG6L2HSlqw==
+phi-engine@^0.6.0:
+  version "0.6.0"
+  resolved "https://registry.yarnpkg.com/phi-engine/-/phi-engine-0.6.0.tgz#38ebda811cb37f09f0653b060cb2824616ce2934"
+  integrity sha512-+UTiwJ9bF9NM55ivAKQGxB0EC9PXiymktzMMKEkw0ZuzbKzKMQUij0M0Fc4hio6wupuIkRpUkA8GrzSEyAc8vA==
 
 picocolors@^1.1.1:
   version "1.1.1"
