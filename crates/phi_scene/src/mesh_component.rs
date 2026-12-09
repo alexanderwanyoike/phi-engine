@@ -98,19 +98,17 @@ fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
 impl MeshFileSource {
     /// Converts live geometry to its file form.
     ///
-    /// # Panics
-    /// An asset handle must belong to the world asset server and name a mesh primitive.
-    pub fn from_runtime(source: MeshSource3D, world: &World) -> Self {
+    /// # Errors
+    /// Returns an error if the world cannot resolve a mesh primitive path.
+    pub fn from_runtime(source: MeshSource3D, world: &World) -> Result<Self, SceneError> {
         match source {
-            MeshSource3D::Shape(shape) => Self::Shape(shape),
+            MeshSource3D::Shape(shape) => Ok(Self::Shape(shape)),
             MeshSource3D::Asset(handle) => {
                 let path = world
                     .get_resource::<AssetServer>()
                     .and_then(|server| server.path(handle))
-                    .expect("the mesh handle belongs to the world asset server");
-                Self::Asset(
-                    MeshPath::new(&path.to_string()).expect("the mesh handle names a primitive"),
-                )
+                    .ok_or(SceneError::UnknownMeshHandle(handle.id()))?;
+                Ok(Self::Asset(MeshPath::new(&path.to_string())?))
             }
         }
     }
@@ -168,7 +166,8 @@ impl Mesh3D {
         }
     }
 
-    pub(crate) fn to_file(self, world: &World) -> MeshFile {
-        self.map_source(|source| MeshFileSource::from_runtime(source, world))
+    pub(crate) fn to_file(self, world: &World) -> Result<MeshFile, SceneError> {
+        let source = MeshFileSource::from_runtime(self.source, world)?;
+        Ok(self.map_source(|_| source))
     }
 }

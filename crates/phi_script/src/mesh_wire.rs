@@ -15,16 +15,16 @@ pub struct WireMesh3D {
 }
 
 impl WireMesh3D {
-    pub(crate) fn from_component(mesh: &Mesh3D, world: &World) -> Self {
-        Self {
-            source: MeshFileSource::from_runtime(mesh.source, world),
+    pub(crate) fn from_component(mesh: &Mesh3D, world: &World) -> Result<Self, SceneError> {
+        Ok(Self {
+            source: MeshFileSource::from_runtime(mesh.source, world)?,
             albedo: mesh.material.albedo.to_array(),
             metallic: mesh.material.metallic,
             roughness: mesh.material.roughness,
             emissive: mesh.material.emissive.to_array(),
             emissive_strength: mesh.material.emissive_strength,
             visible: mesh.visible,
-        }
+        })
     }
 
     pub(crate) fn resolve(self, world: &mut World) -> Result<Mesh3D, SceneError> {

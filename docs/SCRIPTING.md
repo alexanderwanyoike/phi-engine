@@ -133,7 +133,7 @@ export class TitleMenu extends Component {
 
 ### File Meshes
 
-A scene can give a mesh path in place of a built-in shape. The `shape` of its script mesh is `null` until a script selects a built-in shape. Scripts can still change the material.
+A scene can give a mesh path in place of a built-in shape. The `shape` of its script mesh is `null` until a script selects a built-in shape. Scripts can still change the material. An invalid live mesh handle gives a script error.
 
 ### Mesh Shadow Markers
 

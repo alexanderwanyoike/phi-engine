@@ -33,7 +33,7 @@ fn run_one_second(project: &LoadedProject) -> serde_json::Value {
     app.step_frames(60, 1.0 / 60.0);
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
     assert_eq!(runtime.first_error(), None);
-    serde_json::to_value(export_scene(&app.world)).unwrap()
+    serde_json::to_value(export_scene(&app.world).unwrap()).unwrap()
 }
 
 #[test]

@@ -164,6 +164,8 @@ pub enum SceneCommandResult {
 pub enum SceneError {
     #[error("the world has no asset store for mesh {0}")]
     MeshAssetStore(String),
+    #[error("mesh handle {0} has no path in the world asset store")]
+    UnknownMeshHandle(u32),
     #[error("the prepared mesh {0} does not belong to this world")]
     PreparedMeshMismatch(String),
     #[error(transparent)]

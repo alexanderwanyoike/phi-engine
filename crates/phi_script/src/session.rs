@@ -109,7 +109,7 @@ impl ScriptSession {
                 &mut self.js_to_world,
                 &mut self.next_world_js_id,
                 self.last_accepted_id,
-            );
+            )?;
             let payload = StepPayload {
                 phase,
                 dt: time.delta,

@@ -7,8 +7,8 @@ use phi_core::{
 use phi_input::InputSnapshot;
 use phi_scene::{
     apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D, EnvironmentPatch, Mesh3D,
-    PointLight, PostProcessPatch, SceneCommand, SceneLibrary, ScriptComponents, ShadowMarkerPatch,
-    Shape2D, SpotLight, Sprite2D,
+    PointLight, PostProcessPatch, SceneCommand, SceneError, SceneLibrary, ScriptComponents,
+    ShadowMarkerPatch, Shape2D, SpotLight, Sprite2D,
 };
 use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
 use serde::{Deserialize, Serialize};
@@ -221,7 +221,7 @@ pub fn serialize_world_entities<'a>(
     js_to_world: &mut HashMap<i64, Entity>,
     next_world_js_id: &mut i64,
     last_accepted_id: i64,
-) -> Vec<WireEntity<'a>> {
+) -> Result<Vec<WireEntity<'a>>, SceneError> {
     let mut out = Vec::new();
     for entity in world.entities() {
         let js_id = *world_to_js.entry(entity).or_insert_with(|| {
@@ -268,7 +268,8 @@ pub fn serialize_world_entities<'a>(
         });
         let mesh3d = world
             .get_component::<Mesh3D>(entity)
-            .map(|mesh| WireMesh3D::from_component(mesh, world));
+            .map(|mesh| WireMesh3D::from_component(mesh, world))
+            .transpose()?;
         let point_light = world
             .get_component::<PointLight>(entity)
             .map(|p| WirePointLight {
@@ -308,7 +309,7 @@ pub fn serialize_world_entities<'a>(
     }
     // The world uses the slots of removed entities again, so its order is not the ID order.
     out.sort_by_key(|entity| entity.id);
-    out
+    Ok(out)
 }
 
 pub fn live_script_ids(world: &World, world_to_js: &HashMap<Entity, i64>) -> Vec<i64> {
@@ -623,6 +624,7 @@ mod tests {
                 &mut next_id,
                 last_accepted_id,
             )
+            .unwrap()
             .iter()
             .map(|entity| entity.id)
             .collect()

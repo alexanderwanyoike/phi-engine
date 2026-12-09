@@ -53,8 +53,11 @@ impl<'de> Deserialize<'de> for SceneDocument {
     }
 }
 
-pub fn export_scene(world: &World) -> SceneDocument {
-    SceneDocument {
+/// Writes the live scene, including mesh asset paths.
+/// # Errors
+/// Returns an error if a mesh handle does not name a primitive.
+pub fn export_scene(world: &World) -> Result<SceneDocument, SceneError> {
+    Ok(SceneDocument {
         version: SCENE_VERSION,
         camera2d: world
             .get_resource::<Camera2D>()
@@ -79,8 +82,8 @@ pub fn export_scene(world: &World) -> SceneDocument {
         entities: roots(world)
             .into_iter()
             .map(|root| EntityNode::from_tree(world, root))
-            .collect(),
-    }
+            .collect::<Result<_, _>>()?,
+    })
 }
 
 /// Clears the existing entities, and puts the cameras, the sun, the environment, the

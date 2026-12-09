@@ -2,7 +2,7 @@ use phi_core::{Transform2D, Transform3D, World};
 use serde::Serialize;
 
 use crate::components::{PointLight, ScriptAttachment, Sprite2D};
-use crate::{EntityNode, MeshFile, SpotLight};
+use crate::{EntityNode, MeshFile, SceneError, SpotLight};
 
 /// One entity of the RPC listing. Scene files use `EntityNode`.
 #[derive(Debug, Clone, Serialize)]
@@ -28,13 +28,13 @@ pub struct EntitySnapshot {
     pub scripts: Vec<ScriptAttachment>,
 }
 
-pub fn snapshot_entities(world: &World) -> Vec<EntitySnapshot> {
+pub fn snapshot_entities(world: &World) -> Result<Vec<EntitySnapshot>, SceneError> {
     world
         .entities()
         .into_iter()
         .map(|entity| {
-            let node = EntityNode::from_entity(world, entity);
-            EntitySnapshot {
+            let node = EntityNode::from_entity(world, entity)?;
+            Ok(EntitySnapshot {
                 id: entity.to_u64(),
                 name: node.name,
                 tag: node.tag,
@@ -45,7 +45,7 @@ pub fn snapshot_entities(world: &World) -> Vec<EntitySnapshot> {
                 point_light: node.point_light,
                 spot_light: node.spot_light,
                 scripts: node.scripts,
-            }
+            })
         })
         .collect()
 }

@@ -149,7 +149,7 @@ mod tests {
         assert!(matches!(r2, SceneCommandResult::Spawned { .. }));
         assert!(matches!(r3, SceneCommandResult::Spawned { .. }));
 
-        let doc = export_scene(&world);
+        let doc = export_scene(&world).unwrap();
         assert_eq!(doc.entities.len(), 2);
     }
 }
