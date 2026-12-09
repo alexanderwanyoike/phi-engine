@@ -80,3 +80,86 @@ test('a script props error gives the registered name and key in a minified brows
   );
   expect(error).toContain('such as { speed: 2 }');
 });
+
+test('an unknown scene prop names the scene, entity, component and nearest field', async ({
+  page,
+}) => {
+  const fixture = join(
+    import.meta.dirname,
+    '../../crates/phi_script/tests/fixtures/reserved_component_props/index.ts',
+  );
+  const { stdout: bundle } = await promisify(execFile)('bun', [
+    'build',
+    fixture,
+    '--target=browser',
+    '--format=cjs',
+    '--minify',
+  ]);
+  await page.route('**/build/game/scripts.js', (route) =>
+    route.fulfill({ body: bundle, contentType: 'text/javascript' }),
+  );
+  await openTestPage(page, { hooks: true });
+  const error = await page.evaluate(
+    async (files) => {
+      try {
+        const game = await window.phi.startStepped(window.phi.canvas, files, { onError: () => {} });
+        try {
+          await game.stepFixed({});
+          return null;
+        } finally {
+          game.stop();
+        }
+      } catch (thrown) {
+        return (thrown as GameError).message;
+      }
+    },
+    filesFor('Target', { speeed: 7 }),
+  );
+  expect(error).toContain('scenes/main.scn');
+  expect(error).toContain("Entity 'lamp', component 'Target'");
+  expect(error).toContain('speeed');
+  expect(error).toContain("Did you mean 'speed'?");
+});
+
+test('a cleanup prop error gives the source scene path and lets browser scripts continue', async ({
+  page,
+  pageErrors,
+}) => {
+  const fixture = join(
+    import.meta.dirname,
+    '../../crates/phi_script/tests/fixtures/reserved_component_props/index.ts',
+  );
+  const { stdout: bundle } = await promisify(execFile)('bun', [
+    'build',
+    fixture,
+    '--target=browser',
+    '--format=cjs',
+    '--minify',
+  ]);
+  await page.route('**/build/game/scripts.js', (route) =>
+    route.fulfill({ body: bundle, contentType: 'text/javascript' }),
+  );
+  await openTestPage(page, { hooks: true });
+  await page.evaluate(
+    async (files) => {
+      const game = await window.phi.startStepped(window.phi.canvas, files, {
+        onError: (error) => {
+          throw error;
+        },
+      });
+      try {
+        await game.stepFixed({});
+        await game.stepFixed({});
+      } finally {
+        game.stop();
+      }
+    },
+    filesFor('CleanupProps', { operation: 'destroy' }),
+  );
+  expect(pageErrors).toEqual([
+    expect.stringContaining(
+      "scenes/main.scn: onDestroy() in CleanupProps: TypeError: entity.addComponent(): Entity 'lamp', component 'Target' has no field 'speeed'",
+    ),
+  ]);
+  pageErrors.splice(0);
+});

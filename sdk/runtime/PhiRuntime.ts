@@ -404,6 +404,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
           },
           true,
           'scene.spawnPrefab()',
+          path,
         );
         entities.push(entity);
         entity[setEntityParent](nodeParent);
@@ -917,6 +918,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     we: WireEntity,
     attachScripts = true,
     call: ComponentPropsCall = 'scene load',
+    source?: string,
   ): RuntimeEntity {
     const entity = new RuntimeEntity(we.id, we.name ?? '', we.tag ?? '', this);
     setLocalTransforms(entity, we);
@@ -966,7 +968,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       for (const s of we.scripts) {
         const ctor = this.registry.get(s.component);
         if (ctor) {
-          entity[attachComponent](ctor, s.component, call, s.props);
+          entity[attachComponent](ctor, s.component, call, s.props, source);
         } else {
           this.log(`Warning: component '${s.component}' is not registered`);
         }
