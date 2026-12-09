@@ -59,6 +59,12 @@ playtest_inject_input { "clear": true }                       the devices contro
 
 Each frame shows at most one change of an action. If the press and the release both come before one frame, the game shows the press in one frame and the release in the next frame, as for a quick tap of a key. Do not send `clear` between the press and the release, because `clear` also removes the changes that wait for the next frames. `ui_up`, `ui_down`, `ui_left` and `ui_right` move the focus. A modal menu, such as the Lampwarden title, gives the focus to its first button. A game of `phi run --rpc` also steps itself in its window, so its frames continue between the calls. Mouse movement goes to the next frame that the game runs. In headless mode, it goes to the first frame of `playtest_step_frames`.
 
+## Argument Validation
+
+The MCP tool list and the native RPC methods use the same input schemas. Each tool sets `additionalProperties: false`. A call with an unlisted argument gives JSON-RPC error `-32602` with the argument and the accepted names. A value outside the schema's range gives the same error with the field and its allowed range. For example, `playtest_step_frames` accepts `count` from 1 to 3600; `frames` or `count: 12000` gives an error without advancing the game.
+
+Phi checks the schemas with the MIT-licensed [jsonschema](https://docs.rs/jsonschema/0.65.0/jsonschema/) crate without HTTP or file retrieval features.
+
 ## Error Codes of the TCP Port
 
 These codes come from the port of `phi run --rpc`. The stdio MCP server keeps the connection open after an error.
@@ -69,6 +75,7 @@ These codes come from the port of `phi run --rpc`. The stdio MCP server keeps th
 | `-32600` | A line is JSON, but it is not a JSON-RPC 2.0 request. The server closes the connection. |
 | `-32001` | The first line is not `session.authenticate` with the token of the session. The server closes the connection. A first line that is too long or too slow gets no reply. |
 | `-32002` | Too many clients wait for their first line. The server closes the connection. |
+| `-32602` | An argument does not satisfy the method schema. The request makes no change. |
 | `-32000` | A method failed. The message gives the reason. |
 
 ## Transport

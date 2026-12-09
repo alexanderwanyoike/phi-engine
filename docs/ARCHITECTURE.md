@@ -102,7 +102,7 @@ A scene or prefab can place a model node. Preparation checks the ready model and
 
 ## Scene Commands (`phi_scene`)
 
-The RPC server (`phi_rpc`) changes the scene through **`phi_scene::SceneCommand`**, so `phi rpc`, MCP (`phi_mcp`) and agents have the same operations. A later visual editor must use the same commands. A rejected command in the scene command queue sends a `SceneError` event.
+The RPC crate owns the schemas that validate the native methods and describe the MCP tools. The RPC server (`phi_rpc`) changes the scene through **`phi_scene::SceneCommand`**, so `phi rpc`, MCP (`phi_mcp`) and agents have the same operations. A later visual editor must use the same commands. A rejected command in the scene command queue sends a `SceneError` event.
 
 The scripts and the scene loader do not use `SceneCommand` for each change:
 
