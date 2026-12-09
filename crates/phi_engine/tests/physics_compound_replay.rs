@@ -1,5 +1,6 @@
 use std::{collections::BTreeMap, path::Path};
 
+use phi_core::{Name, Transform3D};
 use phi_engine::{GameState, LoadedProject, ReplayInput};
 use phi_script::{ScriptRuntime, ScriptSource};
 
@@ -35,8 +36,24 @@ fn a_compound_body_falls_and_keeps_its_child_shapes() {
     );
     let final_positions = &states.last().unwrap().positions;
     assert!((final_positions["Compound"][1] - 0.5).abs() < 0.03);
-    assert_eq!(final_positions["Left"], [-1.0, 0.0, 0.0]);
-    assert_eq!(final_positions["Right"], [1.0, 0.0, 0.0]);
+    for (name, expected) in [("Left", [-1.0, 0.0, 0.0]), ("Right", [1.0, 0.0, 0.0])] {
+        let child = app
+            .world
+            .query::<Name>()
+            .into_iter()
+            .find(|(_, candidate)| candidate.0 == name)
+            .unwrap()
+            .0;
+        assert_eq!(
+            app.world
+                .get_component::<Transform3D>(child)
+                .unwrap()
+                .position
+                .to_array(),
+            expected
+        );
+        assert!((final_positions[name][1] - final_positions["Compound"][1]).abs() < 0.03);
+    }
 
     let recording = fixture.join("recording.jsonl");
     if std::env::var_os("PHI_RECORD_REPLAY").is_some() {
