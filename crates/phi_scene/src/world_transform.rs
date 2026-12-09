@@ -9,9 +9,11 @@
 mod global_transform_2d;
 mod global_transform_3d;
 mod local_transform;
+mod world_position;
 
 pub use global_transform_2d::GlobalTransform2D;
 pub use global_transform_3d::GlobalTransform3D;
+pub use world_position::{set_world_position_2d, set_world_position_3d, WorldPosition};
 
 use local_transform::LocalTransform;
 use phi_core::{Entity, Transform2D, Transform3D, World};

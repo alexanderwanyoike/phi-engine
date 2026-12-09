@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
@@ -8,11 +8,18 @@ use crate::project::ProjectError;
 pub(crate) fn read_prefab_files(
     project_dir: &Path,
 ) -> Result<BTreeMap<String, String>, ProjectError> {
-    let io_error = |path: &Path| {
-        let path = path.to_path_buf();
-        move |source| ProjectError::Io { path, source }
-    };
-    let mut prefabs = BTreeMap::new();
+    prefab_paths(project_dir)?
+        .into_iter()
+        .map(|path| {
+            let file = project_dir.join(&path);
+            let text = fs::read_to_string(&file).map_err(io_error(&file))?;
+            Ok((path, text))
+        })
+        .collect()
+}
+
+pub(crate) fn prefab_paths(project_dir: &Path) -> Result<BTreeSet<String>, ProjectError> {
+    let mut prefabs = BTreeSet::new();
     let root = project_dir.join("prefabs");
     match fs::symlink_metadata(&root) {
         Ok(metadata) if metadata.file_type().is_symlink() => return Ok(prefabs),
@@ -35,10 +42,14 @@ pub(crate) fn read_prefab_files(
             if kind.is_dir() {
                 folders.push(format!("{folder}/{name}"));
             } else if kind.is_file() && path.extension().is_some_and(|ext| ext == "pfb") {
-                let text = fs::read_to_string(&path).map_err(io_error(&path))?;
-                prefabs.insert(format!("{folder}/{name}"), text);
+                prefabs.insert(format!("{folder}/{name}"));
             }
         }
     }
     Ok(prefabs)
+}
+
+fn io_error(path: &Path) -> impl FnOnce(std::io::Error) -> ProjectError {
+    let path = path.to_path_buf();
+    move |source| ProjectError::Io { path, source }
 }

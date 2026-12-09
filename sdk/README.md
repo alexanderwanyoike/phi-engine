@@ -10,16 +10,16 @@ The package contains only TypeScript source files. Phi bundles the scripts of a 
 
 Import each name from its module. The package root `phi-engine` exports nothing.
 
-| Module              | Exports                                                                                                                                                               |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `phi-engine/scene`  | `Component`, `Entity`, `Scene`, `ScenePath`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight`, `ShadowMarkerPatch` |
-| `phi-engine/math`   | `Vector2`, `Vector3`, `Color`                                                                                                                                         |
-| `phi-engine/game`   | `Game`, `GameNames`, `Time`                                                                                                                                           |
-| `phi-engine/input`  | `Input`, `ActionName`, `AxisName`                                                                                                                                     |
-| `phi-engine/assets` | `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath`                                                                                                        |
-| `phi-engine/audio`  | `Audio`, `SoundName`                                                                                                                                                  |
-| `phi-engine/render` | `Camera`, `Environment`, `PostProcess`                                                                                                                                |
-| `phi-engine/ui`     | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings`                                                |
+| Module              | Exports                                                                                                                                                                                                   |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `phi-engine/scene`  | `Component`, `Entity`, `Scene`, `ScenePath`, `PrefabPath`, `PrefabSpawnOptions`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight`, `ShadowMarkerPatch` |
+| `phi-engine/math`   | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color`                                                                                                                                                      |
+| `phi-engine/game`   | `Game`, `GameNames`, `Time`                                                                                                                                                                               |
+| `phi-engine/input`  | `Input`, `ActionName`, `AxisName`                                                                                                                                                                         |
+| `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath`                                                                                                                 |
+| `phi-engine/audio`  | `Audio`, `SoundName`                                                                                                                                                                                      |
+| `phi-engine/render` | `Camera`, `Environment`, `PostProcess`                                                                                                                                                                    |
+| `phi-engine/ui`     | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings`                                                                                    |
 
 Use the version of the package that is the same as the version of `phi`. The package and `phi` must use the same script protocol. If the protocols are different, `phi` stops the scripts. The error tells you to run `yarn add phi-engine@<phi version>` or to update `phi`, and then to start the game again.
 
@@ -55,6 +55,12 @@ An entity in a scene uses the component by its name. The `props` set the public 
 ```json
 "scripts": [{ "component": "Spinner", "props": { "speed": 3 } }]
 ```
+
+Read the entity tree with `this.entity.parent`, `this.entity.children` and `this.entity.findChild(name)`.
+
+Use `this.scene.spawnPrefab('prefabs/room.pfb', { parent: this.entity })` to add a prefab tree. The root, its children and components are ready to read at once. Run `phi types` to update the prefab paths that TypeScript accepts.
+
+Read a child's world position, rotation and scale with `worldTransform2d` or `worldTransform3d`. These values come from the start of the phase. Roots show the current local values. `setWorldPosition2d(position)` and `setWorldPosition3d(position)` move the entity after the phase.
 
 ## Learn more
 

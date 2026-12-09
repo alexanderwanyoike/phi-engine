@@ -5,6 +5,8 @@
 //! QuickJS on desktop, with multi-file hot-reload. In a browser, the scripts run in the
 //! JavaScript engine of the page. Each target compiles one script host.
 
+mod asset_preload;
+mod asset_states;
 mod bridge;
 #[cfg(target_arch = "wasm32")]
 mod browser_host;
@@ -23,16 +25,20 @@ mod quickjs_host;
 mod quit_control;
 mod scene_change;
 mod script_phase;
+mod script_rotation;
 mod script_source;
 mod script_ui;
 mod session;
 #[cfg(test)]
 mod tests;
+mod transform_sync;
 #[cfg(not(target_arch = "wasm32"))]
 mod transpile;
 mod ui_command_error;
 #[cfg(not(target_arch = "wasm32"))]
 mod watched_scripts;
+mod wire_prefab;
+mod wire_transforms;
 mod wire_ui_create;
 mod wire_viewport;
 

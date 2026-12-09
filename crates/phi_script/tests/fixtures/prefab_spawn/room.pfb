@@ -1,0 +1,8 @@
+{"version":4,"root":{
+  "name":"room","tag":"authored",
+  "transform2d":{"position":[1,2],"rotation":0.5,"scale":[2,3],"z":3},
+  "transform3d":{"position":[4,5,6],"rotation":[0,0,0,1],"scale":[2,3,4]},
+  "scripts":[{"component":"Marker","props":{"value":8,"settings":{"values":[8]}}}],
+  "children":[{"name":"leaf","transform2d":{"position":[2,3],"rotation":0,"scale":[1,1],"z":0},
+  "scripts":[{"component":"Marker","props":{"value":42}}]}]
+}}

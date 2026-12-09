@@ -1,4 +1,7 @@
-use phi_core::{Color, Entity, Name, Quat, Tag, Transform2D, Transform3D, Vec2, Vec3, World};
+use phi_core::{
+    normalized_rotation, Color, Entity, Name, Quat, Tag, Transform2D, Transform3D, Vec2, Vec3,
+    World,
+};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -7,8 +10,9 @@ use crate::components::{
     Sprite2D,
 };
 use crate::{
-    despawn_tree, spot_light_command, Environment, EnvironmentPatch, SetSpotLightArgs,
-    ShadowMarkerPatch, SpawnSpotLightArgs,
+    despawn_tree, set_parent, set_world_position_2d, set_world_position_3d, spot_light_command,
+    Environment, EnvironmentPatch, HierarchyError, KeepTransform, SetSpotLightArgs,
+    ShadowMarkerPatch, SpawnSpotLightArgs, WorldPosition,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -93,6 +97,8 @@ pub struct UpdateEntityArgs {
     #[serde(default)]
     pub rotation: Option<f32>,
     #[serde(default)]
+    pub rotation3d: Option<[f32; 4]>,
+    #[serde(default)]
     pub scale_x: Option<f32>,
     #[serde(default)]
     pub scale_y: Option<f32>,
@@ -133,6 +139,15 @@ pub enum SceneCommand {
     },
     DespawnEntity {
         id: u64,
+    },
+    SetParent {
+        id: u64,
+        parent: Option<u64>,
+        keep_world: bool,
+    },
+    SetWorldPosition {
+        id: u64,
+        position: WorldPosition,
     },
     SetPostProcess(PostProcessPatch),
     SetEnvironment(EnvironmentPatch),
@@ -178,8 +193,10 @@ pub enum SceneError {
     MeshAsset(#[from] phi_asset::AssetPathError),
     #[error("entity {0} does not exist or was despawned")]
     EntityNotFound(u64),
+    #[error("a 3D rotation must be finite and not zero")]
+    InvalidRotation,
     #[error(transparent)]
-    Hierarchy(#[from] crate::HierarchyError),
+    Hierarchy(#[from] HierarchyError),
     #[error(transparent)]
     PrefabPlacement(#[from] crate::PrefabPlacementError),
 }
@@ -272,7 +289,7 @@ pub fn apply_scene_command(
                 id: entity.to_u64(),
             })
         }
-        SceneCommand::SpawnSpotLight(args) => Ok(spot_light_command::spawn(world, args)),
+        SceneCommand::SpawnSpotLight(args) => spot_light_command::spawn(world, args),
         SceneCommand::SetSpotLight(args) => spot_light_command::set(world, args),
         SceneCommand::SetShadowMarkers { id, patch } => {
             let entity = Entity::from_u64(id);
@@ -287,6 +304,23 @@ pub fn apply_scene_command(
             if !world.is_alive(entity) {
                 return Err(SceneError::EntityNotFound(args.id));
             }
+            let rotation3d = if let Some(rotation) = args.rotation3d {
+                Some(
+                    normalized_rotation(Quat::from_array(rotation))
+                        .ok_or(SceneError::InvalidRotation)?,
+                )
+            } else if world.get_component::<Transform3D>(entity).is_some() {
+                args.rotation
+                    .map(Quat::from_rotation_y)
+                    .map(|rotation| {
+                        normalized_rotation(rotation)
+                            .map(|_| rotation)
+                            .ok_or(SceneError::InvalidRotation)
+                    })
+                    .transpose()?
+            } else {
+                None
+            };
             if let Some(tr) = world.get_component_mut::<Transform2D>(entity) {
                 if let Some(x) = args.x {
                     tr.position.x = x;
@@ -317,8 +351,8 @@ pub fn apply_scene_command(
                 if let Some(z) = args.z {
                     tr3.position.z = z;
                 }
-                if let Some(rot) = args.rotation {
-                    tr3.rotation = Quat::from_rotation_y(rot);
+                if let Some(rotation) = rotation3d {
+                    tr3.rotation = rotation;
                 }
             }
             if let Some(sprite) = world.get_component_mut::<Sprite2D>(entity) {
@@ -355,6 +389,32 @@ pub fn apply_scene_command(
                 return Err(SceneError::EntityNotFound(id));
             }
             Ok(SceneCommandResult::Despawned { id })
+        }
+        SceneCommand::SetParent {
+            id,
+            parent,
+            keep_world,
+        } => {
+            let keep = if keep_world {
+                KeepTransform::World
+            } else {
+                KeepTransform::Local
+            };
+            set_parent(
+                world,
+                Entity::from_u64(id),
+                parent.map(Entity::from_u64),
+                keep,
+            )?;
+            Ok(SceneCommandResult::Updated { id })
+        }
+        SceneCommand::SetWorldPosition { id, position } => {
+            let entity = Entity::from_u64(id);
+            match position {
+                WorldPosition::TwoD(position) => set_world_position_2d(world, entity, position)?,
+                WorldPosition::ThreeD(position) => set_world_position_3d(world, entity, position)?,
+            }
+            Ok(SceneCommandResult::Updated { id })
         }
         SceneCommand::SetPostProcess(patch) => {
             let pp = world.resource_or_default::<PostProcessSettings>();

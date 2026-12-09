@@ -25,7 +25,7 @@ impl ProjectSources {
         Ok(sources)
     }
 
-    /// Reads the project files for tools that do not use prefabs.
+    /// Reads the manifest, scenes, fonts and asset paths for tools that use these files.
     pub fn read_without_prefabs(project_dir: &Path) -> Result<Self, ProjectError> {
         let (manifest_text, manifest) = Self::read_manifest(project_dir)?;
         let scenes = read_scene_files(project_dir, &manifest.project.entry_scene)?;

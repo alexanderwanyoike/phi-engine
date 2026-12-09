@@ -18,6 +18,7 @@ declare module "phi-engine/game" {
       | "move_z";
     scenes:
       | "scenes/main.scn";
+    prefabs: never;
     models: never;
     images: never;
     sounds: never;

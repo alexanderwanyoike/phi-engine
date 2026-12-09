@@ -15,7 +15,93 @@ Each new or changed name of the public script API follows the [script API style 
 
 Each hook is optional. `Component` has no body for the hooks, so a class that extends `Component` directly must not call a hook on `super`.
 
-`entity.destroy()` sends one `despawn` command. Rust then removes the entity, all its children in the Rust world and their children, with `phi_scene::despawn_tree`. The scripts cannot read the tree yet. A child that Rust added leaves the copy of the scripts in the next step, as an entity that another tool removes.
+`entity.destroy()` sends one `despawn` command. Rust removes the entity and its descendants with `phi_scene::despawn_tree`. Each entity that Rust removes leaves the script copy, including entities that scripts spawned.
+
+### Entity Trees
+
+`entity.parent` gives the parent, or `null` for a root. `entity.children` is a read-only list of the direct children in the script tree. The script keeps the order of accepted children and adds new children to the end. `findChild(name)` searches descendants in depth-first child order and gives `null` when no name matches. Each script can read the tree in `onStart()`.
+
+```ts
+import { Component } from 'phi-engine/scene';
+
+export class AimTurret extends Component {
+  override onStart(): void {
+    const pivot = this.entity.findChild('gun-pivot');
+    if (pivot) pivot.transform2d.rotation = Math.PI / 2;
+  }
+}
+```
+
+A blueprint can give an entity a `parent` and a list of `children`. The runtime adds the tree at once. The transforms of each child are local to its parent. A new child gets its world transform from Rust in the next phase.
+
+Use `entity.setParent(parent)` to keep its world transform. Give `{ keepWorldTransform: false }` to keep its local transform. A parent of `null` makes the entity a root. The script links change at once. A rejected Rust command restores the last accepted link and child order in the next phase.
+
+```ts
+import { Component } from 'phi-engine/scene';
+
+export class CarryMarker extends Component {
+  override onStart(): void {
+    const rig = this.scene.spawn({
+      parent: this.entity,
+      children: [{ name: 'marker', transform3d: { y: 1 } }],
+    });
+    rig.findChild('marker')?.setParent(this.entity, { keepWorldTransform: false });
+    rig.destroy();
+  }
+}
+```
+
+`entity.destroy()` removes the tree. Each descendant gets `onDestroy()` before its parent. If a parent change is pending in this phase or Rust knows that the script tree has an old link, the runtime waits for Rust to confirm which entities it removed before it runs the hooks.
+
+### Spawn a Prefab
+
+Use `scene.spawnPrefab(path, options)` to place a prefab from the project. It gives the root entity. The root, its descendants and their script components are ready to read in the same phase.
+
+```ts
+import { Component } from 'phi-engine/scene';
+
+export class RoomBuilder extends Component {
+  override onStart(): void {
+    const room = this.scene.spawnPrefab('prefabs/room.pfb', {
+      name: 'room-1',
+      parent: this.entity,
+      transform3d: { x: 4 },
+    });
+    const marker = room.findChild('marker');
+    if (marker) marker.transform3d.y = 2;
+  }
+}
+```
+
+`PrefabSpawnOptions` accepts `name`, `tag`, `parent`, `transform2d` and `transform3d`. The transform options replace only the given fields on the root and are local to the parent. Invalid transform values throw an error before the runtime makes the instance. A new child gets its world transform from Rust in the next phase. Each instance has its own component properties.
+
+Run `phi types` after adding or removing a prefab file. The generated `PrefabPath` type accepts only prefab paths in the project. An unknown path from runtime data throws an error at the call.
+
+### Read and Set World Transforms
+
+Use `entity.worldTransform2d` or `entity.worldTransform3d` for a read-only position, rotation and scale. The 2D result also gives `z`. The 3D rotation is a `Quaternion`.
+
+Rust calculates a child's world transform at the start of fixed update and update. If a script moves a parent in that phase, the next phase shows the child's new world transform. A root shows its current local transform immediately.
+
+`setWorldPosition2d(position)` and `setWorldPosition3d(position)` ask Rust to move the entity. Rust applies the move after the local changes from that phase. The new local and world positions are available in the next fixed update or update. Each method and getter throws an error with the entity name when it has no transform of that kind.
+
+```ts
+import { Vector3 } from 'phi-engine/math';
+import { Camera } from 'phi-engine/render';
+import { Component } from 'phi-engine/scene';
+
+export class PlaceMarker extends Component {
+  override onStart(): void {
+    const marker = this.entity.findChild('marker');
+    marker?.setWorldPosition3d(new Vector3(4, 0, 2));
+  }
+
+  override onUpdate(): void {
+    const marker = this.entity.findChild('marker');
+    if (marker) Camera.set3D(new Vector3(8, 5, 8), marker.worldTransform3d.position);
+  }
+}
+```
 
 ### Input in Each Phase
 
@@ -170,17 +256,44 @@ export class LampGlass extends Component {
 
 The mesh keeps its normal lighting when it stops casting shadows. To stop it from receiving a sun shadow, set `notShadowReceiver` to `true`.
 
+## Preload assets
+
+`Assets.preload(paths)` holds the game until the requested files finish loading. The list can contain typed asset paths and prefab paths. A prefab holds all the files that it references. A failed file ends its hold but is not ready.
+
+Use `Assets.isReady(path)` to read the state at the start of the current script step. A preload does not change this state during the call. A game that reads `isReady` in `onFixedUpdate` for a free load can differ between targets. Use a held preload when the next fixed step needs the asset.
+
+```ts
+import { Assets } from 'phi-engine/assets';
+import { Component } from 'phi-engine/scene';
+
+export class RoomLoader extends Component {
+  static override runsWhenPaused = true;
+
+  ready = false;
+
+  override onStart(): void {
+    Assets.preload(['prefabs/room.pfb', 'assets/images/hero.png']);
+  }
+
+  override onUpdate(): void {
+    this.ready = Assets.isReady('prefabs/room.pfb');
+  }
+}
+```
+
+The runtime receives only asset states that changed since an accepted step. A preload from a failed script step is not replayed.
+
 ## Writing a Component
 
 Import each name from its module of the `phi-engine` package. In this repository, `yarn install` at the root links the package to `sdk/`:
 
 | Module | Exports |
 | :--- | :--- |
-| `phi-engine/scene` | `Component`, `Entity`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and their types, such as `EntityBlueprint`, `ScenePath`, `SceneAccessor`, `SceneService` and `ShadowMarkerPatch` |
-| `phi-engine/math` | `Vector2`, `Vector3`, `Color` |
+| `phi-engine/scene` | `Component`, `Entity`, `Scene`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` and their types, such as `EntityBlueprint`, `ScenePath`, `PrefabPath`, `PrefabSpawnOptions`, `SceneAccessor` `SceneService` and `ShadowMarkerPatch` |
+| `phi-engine/math` | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder` |
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input` and the types `ActionName`, `AxisName` and `InputDevice` |
-| `phi-engine/assets` | `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath` |
+| `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath` |
 | `phi-engine/audio` | `Audio`, `SoundName` |
 | `phi-engine/render` | `Camera`, `Environment`, `PostProcess` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
@@ -227,7 +340,7 @@ Register all component classes in `scripts/index.ts` via `registerComponents({ .
 
 ### Named Values
 
-`phi-engine/math` has these named values: `Vector2.Zero`, `Vector2.One`, `Vector2.Right`, `Vector2.Up`, `Vector3.Zero`, `Vector3.One`, `Vector3.Up`, `Color.White` and `Color.Black`. All scripts use the same object for a named value, so the object is frozen and its type is read-only. A named value never changes:
+`phi-engine/math` has these named values: `Vector2.Zero`, `Vector2.One`, `Vector2.Right`, `Vector2.Up`, `Vector3.Zero`, `Vector3.One`, `Vector3.Up`, `Quaternion.Identity`, `Color.White` and `Color.Black`. All scripts use the same object for a named value, so the object is frozen and its type is read-only. A named value never changes:
 
 - A write such as `Vector3.Up.y = 2` is a TypeScript error.
 - At run time, a write in a class method throws a `TypeError`, because a class body is always strict code. On the desktop, a write in other code also throws, because the desktop runs the bundle in strict mode. In the browser, a write in other code fails with no error until scripts run in strict mode there (Bug card "Game scripts run in strict mode on the desktop and in the browser").
@@ -246,12 +359,55 @@ start.y = 2; // the copy changes, Vector3.Up stays (0, 1, 0)
 
 `Vector3.toArray()` gives `[x, y, z]`, as `Color.toArray()` gives `[r, g, b, a]`.
 
+### 3D Rotations
+
+`transform3d.rotation` is a `Quaternion`. Rust, the scene files and the step data also keep a 3D rotation as a quaternion `[x, y, z, w]`. A `Quaternion` does not change. Its fields are read-only, and each method gives a new one. To turn an entity, set a new rotation or use a helper of `Transform3D`, as this component does.
+
+```ts
+import { Euler, Quaternion, Vector3 } from "phi-engine/math";
+import { Component, type Entity } from "phi-engine/scene";
+
+export class Turret extends Component {
+  public target: Entity | null = null;
+
+  override onStart(): void {
+    this.transform3d.setEuler(Euler.fromDegrees(0, 90, 0)); // yaw of 90 degrees
+  }
+
+  override onUpdate(dt: number): void {
+    if (this.target) {
+      this.transform3d.lookAt(this.target.transform3d.position); // -Z points to the target
+    } else {
+      this.transform3d.rotateY(1.5 * dt); // turn around the world Y axis
+    }
+    const forward = this.transform3d.rotation.rotate(new Vector3(0, 0, -1));
+    const tilt = Quaternion.fromAxisAngle(new Vector3(1, 0, 0), 0.2);
+    const tilted = this.transform3d.rotation.multiply(tilt); // tilt first, then the rotation
+    const half = Quaternion.Identity.slerp(tilted, 0.5);
+    this.log(`${forward.toArray()} ${this.transform3d.euler().y} ${half.w}`);
+  }
+}
+```
+
+- A set of `transform3d.rotation` keeps the normalized quaternion, with a length of 1. Thus the script reads the same rotation that Rust gets. A quaternion with no length, such as `new Quaternion(0, 0, 0, 0)`, throws a `RangeError` at the set, and the entity keeps its rotation.
+- Rotation helpers throw a `RangeError` for a number that is not finite, such as `NaN`. The message names the call. `quaternion.normalized()` gives the same rotation with a length of 1.
+- The rotation and angle values are frozen. Set a new value to change the rotation of an entity.
+- A scene file with a zero or non-finite 3D rotation reports the path of the field. Scene commands refuse such rotations before they change the entity.
+- `Quaternion.fromAxisAngle(axis, angle)` turns `angle` radians around `axis`. The axis needs a length, but not a length of 1. An axis with no length throws a `RangeError`.
+- `Quaternion.lookRotation(forward, up?)` turns -Z to `forward`, as Bevy and Godot do. A `forward` with no length gives -Z, and an `up` along `forward` gives another up.
+- `a.multiply(b)` is the rotation `b` and then `a`. `slerp(to, t)` goes the short way. `rotate(v)` turns a `Vector3`.
+- `Euler` writes and reads a rotation as three angles in radians: `x` (pitch), `y` (yaw) and `z` (roll), and an `order`. Make one with `new Euler(x, y, z, order?)` or `Euler.fromDegrees(x, y, z, order?)`. `Quaternion.fromEuler(euler)` gives its rotation, and `Euler.fromQuaternion(q, order?)` gives the angles of a rotation. `transform3d.setEuler(euler)` and `transform3d.euler()` use them.
+- The order is one of the six orders of glam `EulerRot`: `XYZ`, `XZY`, `YXZ`, `YZX`, `ZXY` and `ZYX`. Each turn is around a local axis of the entity after the turns before it. The default is `YXZ` (yaw, then pitch, then roll), as in Godot 4.
+- Near a pitch of 90 degrees in the default order, the yaw and the roll turn around the same axis. Then `Euler.fromQuaternion()` gives all of that turn to the yaw and a roll of 0, as glam does. The angles give the same rotation, but they can be different from the angles that you set.
+- Phi 0.5.0 and older gave `rotX`, `rotY` and `rotZ` in the `XYZ` order. A script that kept those angles gives `new Euler(rotX, rotY, rotZ, "XYZ")`.
+- `transform2d.rotation` stays one angle in radians.
+
 ### The Names of the Game
 
-Phi writes `phi-names.d.ts` in the project folder. The file holds the names that the game defines, such as actions, axes, scenes and asset paths. It also holds the engine actions (`pause` and the `ui_` actions). It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
+Phi writes `phi-names.d.ts` in the project folder. The file holds the names that the game defines, such as actions, axes, scene, prefab and asset paths. It also holds the engine actions (`pause` and the `ui_` actions). It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
 
 * `phi new` writes the file of the new project.
-* `phi run` writes the file at the start. It uses desktop file events to update the names after a change to `phi.toml`, the scene folder or `assets/`. The running game uses its input map and scenes from startup. If `phi.toml` does not parse, Phi logs one warning for the error and keeps the last names file.
+* `phi run` writes the file at the start. It uses desktop file events to update the names after a change to `phi.toml`, the scene folder, `prefabs/` or `assets/`. The running game uses its input map and scenes from startup. If `phi.toml` does not parse, Phi logs one warning for the error and keeps the last names file.
 * `phi types` writes the file now, for example before a commit with no game run.
 * `phi build --web` checks the file and leaves it as it was. A missing or stale file gives the error of `phi types --check`.
 
@@ -275,6 +431,8 @@ declare module "phi-engine/game" {
     scenes:
       | "scenes/main.scn"
       | "scenes/title.scn";
+    prefabs:
+      | "prefabs/room.pfb";
     models:
       | "assets/models/hero.glb";
     images:
@@ -472,6 +630,8 @@ Rust checks each interface command. A wrong kind, a property that does not exist
 - **Desktop**: `phi_script` bundles `scripts/index.ts` and the `phi-engine` modules via `bun build --target=browser --format=cjs` into an embedded QuickJS host (`rquickjs`), watching the `scripts/` directory for automatic hot-reload. `--format=cjs` needs Bun 1.1.30 or later. Before the first bundle, `phi_script` runs `bun --version` one time. A game with a TypeScript entry file does not start when Bun is missing or too old, and the error gives the install command or `bun upgrade`. `phi build --web` checks Bun with the same function, so both commands give the same message.
 - **WebAssembly**: the page loads the same bundle with a `<script>` tag, after a small script that sets the CommonJS globals `module` and `exports`. The browser script host (`browser_host.rs`) calls `globalThis.__phiStep` with the same JSON as the desktop, in the same update order. Rust evaluates no code from text, so the page does not need `unsafe-eval`. The scripts load once and do not reload. A JavaScript exception becomes a script error with its message, and the game stops.
 
+The web loader fetches the project prefabs before startup. It supplies their text by project path with the scene files. The replay state gives the world positions of named 2D and 3D entities.
+
 ### The Same Game on Both Targets
 
 A replay gives the same input to the desktop and to a browser. Then it compares the states. CI does this with Lampwarden (`tests/web/replay.spec.ts`). Each of its 134,693 values is equal on both targets. These rules keep the two targets equal:
@@ -484,11 +644,16 @@ Each target compiles one script host, so `phi_script` has no host trait. `Script
 
 ## How Data Moves Between Rust and the Scripts
 
-1. Rust sends the full, current data of each new entity in each step until a step has no error. Rust then knows that the scripts accepted the entity. After that, Rust sends only the entity ID in each step.
-2. The scripts add a new entity once and keep that copy. If a later error makes the step fail, Rust sends the entity again, but the scripts ignore the new data. If an error occurs while the scripts add an entity, they try to add it again in the next step.
-3. The scripts use the IDs only to find the entities that Rust added and that are now gone. If another tool removes an entity that a script added, the scripts still keep it.
-4. The scripts send an entity back only when one of its values changed. `sdk/runtime/EntityValues.ts` finds these changes. There is one exception. When a script adds an entity, the scripts send its full data in the spawn command, and then again in the next update.
-5. If a step fails, the scripts send the current values of the entities that they sent in that step. They also send its interface commands again. They do not repeat its other commands, such as spawn, destroy, camera, post-process, pause and sound commands.
+1. Rust sends the current data of each new entity until a step succeeds. It includes the parent ID, or `null`, and the `world_transform2d` and `world_transform3d` fields of a child when available. Rust assigns IDs from each root down, in depth-first child order.
+2. The scripts add a new entity once and keep that copy. If a step fails, Rust sends the entity again. The scripts update its tree links and keep its other data. If an error occurs while the scripts add an entity, they try to add it again in the next step.
+3. The scripts use the live IDs to find removed entities, including ones that scripts spawned. If Rust cannot guarantee that the script tree is current, it confirms the destruction order in the next phase.
+4. A 3D rotation moves as the four numbers `[x, y, z, w]` of a quaternion, with no conversion. The scripts send only normalized rotations, because `transform3d.rotation` refuses a wrong value at the set (see "3D Rotations"). Rust also normalizes each rotation that it gets, as a guard. If a rotation has no length, or if a number is too large for a 32-bit number, Rust gives a command error. The entity then keeps its old rotation, and its other values still change.
+5. The scripts send an entity back only when one of its values changed. `sdk/runtime/EntityValues.ts` finds these changes. There is one exception. When a script adds an entity, the scripts send its full data in the spawn command, and then again in the next update.
+6. If a step fails, the scripts send the current values of the entities that they sent in that step. They also send its interface commands again. The runtime also repeats pending spawns, parent changes, destruction and world position commands. Camera, post-process, pause and sound commands do not repeat.
+7. Rust sends changed child snapshots in `world_transforms`. After a failed step, Rust sends the current values of the child snapshots that the failed step tried to update. If a snapshot is no longer needed, `use_local: true` tells the script copy to use its local transform again.
+8. The runtime sends each `spawn` in parent-first order. It sends `set_parent`, `set_world_position` and `despawn` in call order after all local changes. `parent_updates` corrects a refused parent change. The `set_world_position` command has either `position2d` or `position3d`. After a world move or keep-world parent change succeeds, Rust sends the new local transform in `local_transforms`. The runtime applies each acknowledgment once before it checks for changes from scripts.
+
+9. Rust sends the flat library of prefab nodes in `prefabs` after a scene load or script reload, until a step succeeds. The runtime copies the nodes with new local IDs. Each `spawnPrefab` sends one `spawn_prefab` followed by the entity syncs. Rust calls `phi_scene::spawn_prefab` and maps the IDs in node order.
 
 ### Script Protocol Version
 
@@ -504,7 +669,7 @@ Change `SCRIPT_PROTOCOL_VERSION` in `crates/phi_script/src/protocol.rs` and `PRO
 
 Scripts do not replace a change that another tool makes to an entity that no script changed. There are two limits after the scripts add an entity:
 
-- Scripts do not see changes that other tools make to its data.
+- The script copy keeps its local data and links. Rust includes changes from other tools in a child's world transform.
 - The scripts compare new values with their own old values, not with the values in Rust. If a script sets its old value again, the scripts do not send it. For example, the scripts last had an x value of 0, and another tool changes it to 3. If a script sets x to 0, it stays at 3 in Rust.
 
 If a script changes any value of the entity, the scripts send all its data. This replaces all the changes that other tools made to the same data.

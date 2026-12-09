@@ -17,11 +17,14 @@ export class EntityValues {
 
   private hasChanged = false;
 
+  private transform3dIndex = 0;
+
   /** Stores the current values. Returns true if one is different from the last call. */
   update(entity: Entity): boolean {
     this.index = 0;
     this.readTransform2D(entity);
     this.readSprite2D(entity);
+    this.transform3dIndex = this.index;
     this.readTransform3D(entity);
     this.readMesh3D(entity);
     this.readPointLight(entity);
@@ -31,6 +34,20 @@ export class EntityValues {
     const { hasChanged } = this;
     this.hasChanged = false;
     return hasChanged;
+  }
+
+  /** Accepts transform fields that came from Rust without clearing any unsent changes. */
+  acceptTransforms(entity: Entity, twoD: boolean, threeD: boolean): void {
+    const dirty = this.hasChanged;
+    if (twoD && this.values[0] === true) {
+      this.index = 0;
+      this.readTransform2D(entity);
+    }
+    if (threeD && this.values[this.transform3dIndex] === true) {
+      this.index = this.transform3dIndex;
+      this.readTransform3D(entity);
+    }
+    this.hasChanged = dirty;
   }
 
   private readTransform2D({ hasTransform2d, transform2d: t }: Entity): void {
@@ -59,9 +76,10 @@ export class EntityValues {
     this.read(t.x);
     this.read(t.y);
     this.read(t.z);
-    this.read(t.rotX);
-    this.read(t.rotY);
-    this.read(t.rotZ);
+    this.read(t.rotation.x);
+    this.read(t.rotation.y);
+    this.read(t.rotation.z);
+    this.read(t.rotation.w);
     this.read(t.scaleX);
     this.read(t.scaleY);
     this.read(t.scaleZ);

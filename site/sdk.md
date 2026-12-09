@@ -12,11 +12,11 @@ Import each name from its module, for example `import { Component } from 'phi-en
 
 | Module                                     | Exports                                                                                                                                          |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [`phi-engine/scene`](./reference/scene/)   | `Component`, `Entity`, `Scene`, `ScenePath`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` |
-| [`phi-engine/math`](./reference/math/)     | `Vector2`, `Vector3`, `Color`                                                                                                                    |
+| [`phi-engine/scene`](./reference/scene/)   | `Component`, `Entity`, `Scene`, `ScenePath`, `PrefabPath`, `PrefabSpawnOptions`, `registerComponents`, `Transform2D`, `Transform3D`, `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight` |
+| [`phi-engine/math`](./reference/math/)     | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color`                                                                                                                    |
 | [`phi-engine/game`](./reference/game/)     | `Game`, `Time`                                                                                                                                   |
 | [`phi-engine/input`](./reference/input/)   | `Input`, `ActionName`, `AxisName`                                                                                                                |
-| [`phi-engine/assets`](./reference/assets/) | `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath`                                                                                   |
+| [`phi-engine/assets`](./reference/assets/) | `Assets`, `AssetsService`, `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath`                                                                                   |
 | [`phi-engine/audio`](./reference/audio/)   | `Audio`, `SoundName`                                                                                                                             |
 | [`phi-engine/render`](./reference/render/) | `Camera`, `Environment`, `PostProcess`                                                                                                           |
 | [`phi-engine/ui`](./reference/ui/)         | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings`                           |
@@ -62,6 +62,12 @@ Use `this.entity` to get the entity. Use `this.scene` to find, add and remove en
 | [`PointLight`](./reference/scene/classes/PointLight.md)                                                                 | Set light colour, strength, radius and shadows              |
 | [`SpotLight`](./reference/scene/classes/SpotLight.md)                                                                   | Set light colour, range, cone angles and shadows            |
 | [`EntityBlueprint`](./reference/scene/interfaces/EntityBlueprint.md)                                                    | Describe an entity that `scene.spawn()` will make           |
+
+Use `entity.parent` and `entity.children` to read direct links. Use `entity.findChild('gun-pivot')` to find the first descendant with that name. Use `entity.setParent(parent)` to change the link while keeping the world transform. `entity.destroy()` removes the tree. If a parent change is pending or another tool changed the tree, the destruction hooks run in the next phase, when Rust confirms the removed entities.
+
+Read a child's position, rotation and scale with `worldTransform2d` or `worldTransform3d`. These read-only values come from the start of the phase. A root shows its current local values. Use `setWorldPosition2d(position)` or `setWorldPosition3d(position)` to move an entity after the phase.
+
+Use `this.scene.spawnPrefab('prefabs/room.pfb', { parent: this.entity })` to make an instance. Read the root, children and components in the same phase. Run `phi types` to update the prefab paths that TypeScript accepts. The root options are in [`PrefabSpawnOptions`](./reference/scene/interfaces/PrefabSpawnOptions.md).
 
 ## Interface elements
 

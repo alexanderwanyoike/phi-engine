@@ -35,6 +35,13 @@ impl PrefabLibrary {
         })
     }
 
+    /// The project paths and their prefabs, in path order.
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &PrefabDocument)> {
+        self.prefabs
+            .iter()
+            .map(|(path, prefab)| (path.as_str(), prefab.as_ref()))
+    }
+
     /// Finds a prefab by its project path.
     ///
     /// # Errors
@@ -42,13 +49,6 @@ impl PrefabLibrary {
     /// Gives an error if the path is outside the project or has no prefab.
     pub fn get(&self, path: &str) -> Result<&PrefabDocument, PrefabLibraryError> {
         self.resolve(path).map(|(_, prefab)| prefab.as_ref())
-    }
-
-    /// Lists all project prefabs by their normalized paths.
-    pub fn iter(&self) -> impl Iterator<Item = (&str, &PrefabDocument)> {
-        self.prefabs
-            .iter()
-            .map(|(path, prefab)| (path.as_str(), prefab.as_ref()))
     }
 
     pub(crate) fn resolve(

@@ -385,6 +385,11 @@ impl LoadedProject {
             .insert_resource(self.manifest.display)
             .insert_resource(self.manifest.render)
             .insert_resource(self.manifest.graphics);
+        let paths = self
+            .entry_scene()?
+            .asset_paths(&self.prefabs)
+            .map_err(|error| prefab_error(&self.manifest.project.entry_scene, error))?;
+        app.world.resource_or_default::<AssetServer>().hold(paths);
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(folder) = self
             .project_dir
@@ -404,11 +409,6 @@ impl LoadedProject {
                 }
             }
         }
-        let paths = self
-            .entry_scene()?
-            .asset_paths(&self.prefabs)
-            .map_err(|error| prefab_error(&self.manifest.project.entry_scene, error))?;
-        app.world.resource_or_default::<AssetServer>().hold(paths);
         Ok(app)
     }
 

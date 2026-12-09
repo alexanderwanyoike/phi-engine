@@ -22,6 +22,7 @@ pub struct GameNames {
     actions: BTreeSet<String>,
     axes: BTreeSet<String>,
     scenes: BTreeSet<String>,
+    prefabs: BTreeSet<String>,
     models: BTreeSet<String>,
     images: BTreeSet<String>,
     sounds: BTreeSet<String>,
@@ -29,11 +30,12 @@ pub struct GameNames {
 
 impl GameNames {
     /// The actions of `phi.toml` and of `phi_ui::UiAction::names()`, the axes of `phi.toml`, and
-    /// the scene and asset paths.
-    pub fn from_sources(sources: &ProjectSources) -> Self {
+    /// the scene, prefab and asset paths.
+    pub fn from_sources(sources: &ProjectSources, prefabs: BTreeSet<String>) -> Self {
         Self::from_paths(
             &sources.manifest,
             sources.scenes.keys().cloned(),
+            prefabs,
             sources.assets.iter().cloned(),
         )
     }
@@ -41,6 +43,7 @@ impl GameNames {
     pub(crate) fn from_paths(
         manifest: &ProjectManifest,
         scenes: impl IntoIterator<Item = String>,
+        prefabs: BTreeSet<String>,
         assets: impl IntoIterator<Item = String>,
     ) -> Self {
         let input = &manifest.input;
@@ -53,6 +56,7 @@ impl GameNames {
                 .collect(),
             axes: input.axes.keys().cloned().collect(),
             scenes: scenes.into_iter().collect(),
+            prefabs,
             models: BTreeSet::new(),
             images: BTreeSet::new(),
             sounds: BTreeSet::new(),
@@ -81,6 +85,7 @@ impl GameNames {
             ("actions", &self.actions),
             ("axes", &self.axes),
             ("scenes", &self.scenes),
+            ("prefabs", &self.prefabs),
             ("models", &self.models),
             ("images", &self.images),
             ("sounds", &self.sounds),
@@ -125,7 +130,7 @@ mod tests {
     }
 
     fn names(manifest_text: &str, scenes: &[&str]) -> String {
-        GameNames::from_sources(&sources(manifest_text, scenes)).to_typescript()
+        GameNames::from_sources(&sources(manifest_text, scenes), BTreeSet::new()).to_typescript()
     }
 
     const GAME: &str = r#"
@@ -168,6 +173,7 @@ declare module "phi-engine/game" {
     scenes:
       | "scenes/main.scn"
       | "scenes/title.scn";
+    prefabs: never;
     models: never;
     images: never;
     sounds: never;
@@ -193,6 +199,7 @@ declare module "phi-engine/game" {
         let text = names("[project]\nname = 'Game'\n", &[]);
         assert!(text.contains("    axes: never;\n"), "{text}");
         assert!(text.contains("    scenes: never;\n"), "{text}");
+        assert!(text.contains("    prefabs: never;\n"), "{text}");
     }
 
     #[test]
