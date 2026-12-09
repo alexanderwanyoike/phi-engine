@@ -293,6 +293,18 @@ fn tool_definitions() -> Value {
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
+            "name": "scene_load_file",
+            "description": "Load a scene file of the project into the live world. Use a relative .scn path without .., such as scenes/main.scn.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["path"],
+                "properties": {
+                    "path": { "type": "string", "description": "The project-relative .scn file path." }
+                },
+                "additionalProperties": false
+            }
+        },
+        {
             "name": "render_set_post_process",
             "description": "Live-tune HDR bloom, exposure, saturation, vibrance, and contrast.",
             "inputSchema": {
