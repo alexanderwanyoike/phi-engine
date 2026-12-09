@@ -27,7 +27,7 @@ fn a_mesh_path_round_trips_through_world_components() {
     load_scene_into_world(&mut world, &document).unwrap();
     let entity = world.entities()[0];
     assert!(world.get_component::<Mesh3D>(entity).is_some());
-    let exported = serde_json::to_value(export_scene(&world)).unwrap();
+    let exported = serde_json::to_value(export_scene(&world).unwrap()).unwrap();
     assert_eq!(exported["entities"][0]["mesh3d"]["mesh"], MESH);
     assert!(exported["entities"][0]["mesh3d"].get("shape").is_none());
 }
@@ -63,7 +63,7 @@ fn a_builtin_shape_keeps_the_shape_field() {
     let document: SceneDocument = serde_json::from_value(scene(json!({"shape": "cube"}))).unwrap();
     let mut world = World::new();
     load_scene_into_world(&mut world, &document).unwrap();
-    let exported = serde_json::to_value(export_scene(&world)).unwrap();
+    let exported = serde_json::to_value(export_scene(&world).unwrap()).unwrap();
     assert_eq!(exported["entities"][0]["mesh3d"]["shape"], "cube");
     assert!(exported["entities"][0]["mesh3d"].get("mesh").is_none());
 }

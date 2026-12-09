@@ -13,7 +13,7 @@ fn a_load_removes_a_child_that_its_parent_no_longer_lists() {
     let [parent, child] = [world.spawn(), world.spawn()];
     set_parent(&mut world, child, Some(parent), KeepTransform::Local).unwrap();
     world.remove_component::<Children>(parent);
-    let empty_scene = export_scene(&World::new());
+    let empty_scene = export_scene(&World::new()).unwrap();
 
     load_scene_into_world(&mut world, &empty_scene).unwrap();
 
@@ -27,7 +27,7 @@ fn a_load_gives_each_entity_its_world_transform_before_the_first_frame() {
     source.insert_component(mesh, Transform3D::from_xyz(1.0, 2.0, 3.0));
     let sprite = source.spawn();
     source.insert_component(sprite, Transform2D::from_xy(4.0, 5.0).with_z(2.0));
-    let scene = export_scene(&source);
+    let scene = export_scene(&source).unwrap();
     let mut world = World::new();
 
     let spawned = load_scene_into_world(&mut world, &scene).unwrap();

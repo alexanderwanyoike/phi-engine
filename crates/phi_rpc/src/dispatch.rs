@@ -214,7 +214,7 @@ impl RpcDispatcher {
                 }))
             }
             "scene.list" => {
-                let entities = snapshot_entities(&app.world);
+                let entities = snapshot_entities(&app.world).map_err(|error| error.to_string())?;
                 Ok(json!({ "count": entities.len(), "entities": entities }))
             }
             "scene.spawn" => {
@@ -272,7 +272,7 @@ impl RpcDispatcher {
                 serde_json::to_value(res).map_err(|e| e.to_string())
             }
             "scene.export" => {
-                let doc = export_scene(&app.world);
+                let doc = export_scene(&app.world).map_err(|error| error.to_string())?;
                 serde_json::to_value(doc).map_err(|e| e.to_string())
             }
             "scene.load" => {

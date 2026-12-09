@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::components::{Mesh3D, PointLight, ScriptAttachment, ScriptComponents, Sprite2D};
 use crate::prepared_meshes::PreparedMeshes;
-use crate::{Children, MeshFile, NotShadowCaster, NotShadowReceiver, SpotLight};
+use crate::{Children, MeshFile, NotShadowCaster, NotShadowReceiver, SceneError, SpotLight};
 
 /// One entity of a scene file, with its children nested in their order.
 ///
@@ -40,23 +40,23 @@ pub struct EntityNode {
 
 impl EntityNode {
     /// The node of `entity` with the nodes of its live children, in their order.
-    pub(crate) fn from_tree(world: &World, entity: Entity) -> Self {
+    pub(crate) fn from_tree(world: &World, entity: Entity) -> Result<Self, SceneError> {
         let children = world
             .get_component::<Children>(entity)
             .map_or(&[][..], Children::as_slice)
             .iter()
             .filter(|&&child| world.is_alive(child))
             .map(|&child| Self::from_tree(world, child))
-            .collect();
-        Self {
+            .collect::<Result<_, _>>()?;
+        Ok(Self {
             children,
-            ..Self::from_entity(world, entity)
-        }
+            ..Self::from_entity(world, entity)?
+        })
     }
 
     /// The node of the components of `entity`, without its children.
-    pub(crate) fn from_entity(world: &World, entity: Entity) -> Self {
-        Self {
+    pub(crate) fn from_entity(world: &World, entity: Entity) -> Result<Self, SceneError> {
+        Ok(Self {
             name: world.get_component::<Name>(entity).map(|n| n.0.clone()),
             tag: world.get_component::<Tag>(entity).map(|t| t.0.clone()),
             transform2d: world.get_component::<Transform2D>(entity).copied(),
@@ -65,7 +65,8 @@ impl EntityNode {
             mesh3d: world
                 .get_component::<Mesh3D>(entity)
                 .copied()
-                .map(|mesh| mesh.to_file(world)),
+                .map(|mesh| mesh.to_file(world))
+                .transpose()?,
             not_shadow_caster: world.get_component::<NotShadowCaster>(entity).is_some(),
             not_shadow_receiver: world.get_component::<NotShadowReceiver>(entity).is_some(),
             point_light: world.get_component::<PointLight>(entity).copied(),
@@ -75,7 +76,7 @@ impl EntityNode {
                 .map(|s| s.0.clone())
                 .unwrap_or_default(),
             children: Vec::new(),
-        }
+        })
     }
 
     /// Puts the components of this node, but not its children, on `entity`.
