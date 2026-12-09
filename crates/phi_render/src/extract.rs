@@ -1,12 +1,11 @@
 use std::sync::Arc;
 
-use phi_core::{Entity, Mat4, Time, Transform2D, Transform3D, Vec2, Vec3, World};
+use phi_core::{Entity, Mat4, Time, Transform2D, Vec2, Vec3, World};
 use phi_scene::{
-    ancestors, has_interpolated_body_3d, has_zero_scale_in_2d_chain, world_transform_2d,
-    world_transform_3d, Camera2D, Camera3D, DebugLines, DirectionalLight, Environment,
-    GlobalTransform2D, GlobalTransform3D, InterpolatedPose3D, Mesh3D, NotShadowCaster,
-    NotShadowReceiver, PhysicsInterpolationEnabled, PointLight, PostProcessSettings, SpotLight,
-    Sprite2D,
+    ancestors, has_zero_scale_in_2d_chain, render_local_transform_3d, render_world_transform_2d,
+    render_world_transform_3d, Camera2D, Camera3D, DebugLines, DirectionalLight, Environment,
+    GlobalTransform2D, GlobalTransform3D, Mesh3D, NotShadowCaster, NotShadowReceiver, PointLight,
+    PostProcessSettings, SpotLight, Sprite2D,
 };
 use phi_ui::{UiDrawList, UiFonts, UiLayout, UiViewport};
 
@@ -20,7 +19,7 @@ type TransformLookup<T> = fn(&World, Entity) -> Option<T>;
 impl FrameDesc {
     /// Reads a fresh frame from the world without changing the cached transforms.
     pub fn extract(world: &World) -> Self {
-        Self::read(world, world_transform_2d, world_transform_3d)
+        Self::read(world, render_world_transform_2d, render_world_transform_3d)
     }
 
     pub(crate) fn extract_propagated(world: &World) -> Self {
@@ -84,23 +83,6 @@ fn resource_or_default<R: Copy + Default + 'static>(world: &World) -> R {
     world.get_resource::<R>().copied().unwrap_or_default()
 }
 
-fn render_transform(world: &World, entity: Entity) -> Option<Transform3D> {
-    let transform = *world.get_component::<Transform3D>(entity)?;
-    if !resource_or_default::<PhysicsInterpolationEnabled>(world).0 {
-        return Some(transform);
-    }
-    let Some(pose) = world.get_component::<InterpolatedPose3D>(entity) else {
-        return Some(transform);
-    };
-    if !has_interpolated_body_3d(world, entity) {
-        return Some(transform);
-    }
-    let fraction = world
-        .get_resource::<Time>()
-        .map_or(0.0, Time::fixed_fraction);
-    Some(pose.transform(fraction, transform.scale))
-}
-
 fn point_lights(
     world: &World,
     transform: TransformLookup<GlobalTransform3D>,
@@ -109,12 +91,7 @@ fn point_lights(
         .query::<PointLight>()
         .into_iter()
         .filter_map(|(entity, light)| {
-            let global = transform(world, entity)?;
-            let GlobalTransform3D(affine) = if has_interpolated_body_3d(world, entity) {
-                render_transform(world, entity).map_or(global, GlobalTransform3D::from)
-            } else {
-                global
-            };
+            let GlobalTransform3D(affine) = transform(world, entity)?;
             Some(PointLightDesc {
                 position: affine.translation.into(),
                 color: light.color,
@@ -133,14 +110,9 @@ fn spot_lights(world: &World, transform: TransformLookup<GlobalTransform3D>) -> 
         .query::<SpotLight>()
         .into_iter()
         .filter_map(|(entity, light)| {
-            let global = transform(world, entity)?;
-            let GlobalTransform3D(affine) = if has_interpolated_body_3d(world, entity) {
-                render_transform(world, entity).map_or(global, GlobalTransform3D::from)
-            } else {
-                global
-            };
+            let GlobalTransform3D(affine) = transform(world, entity)?;
             // The cone and its range are properties of the light, independent of its own scale.
-            let forward = world.get_component::<Transform3D>(entity)?.rotation * Vec3::NEG_Z;
+            let forward = render_local_transform_3d(world, entity)?.rotation * Vec3::NEG_Z;
             let direction = ancestors(world, entity)
                 .next()
                 .and_then(|parent| transform(world, parent))
@@ -168,12 +140,7 @@ fn meshes(world: &World, transform: TransformLookup<GlobalTransform3D>) -> Vec<M
         .into_iter()
         .filter(|(_, mesh)| mesh.visible)
         .filter_map(|(entity, mesh)| {
-            let global = transform(world, entity)?;
-            let GlobalTransform3D(affine) = if has_interpolated_body_3d(world, entity) {
-                render_transform(world, entity).map_or(global, GlobalTransform3D::from)
-            } else {
-                global
-            };
+            let GlobalTransform3D(affine) = transform(world, entity)?;
             Some(MeshInstanceDesc {
                 shape: mesh.shape,
                 transform: Mat4::from(affine),

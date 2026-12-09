@@ -7,6 +7,7 @@ mod collider3d;
 mod collision_layer_names;
 mod events;
 mod fields;
+mod interpolated_pose_2d;
 mod interpolated_pose_3d;
 mod interpolation_enabled;
 mod validation;
@@ -21,7 +22,8 @@ pub use collider3d::{Collider3D, ColliderShape3D};
 pub use collision_layer_names::{CollisionLayerNames, CollisionLayerNamesError};
 pub use events::{PhysicsEvent, PhysicsEventKind, PhysicsEvents};
 pub use fields::PhysicsFields;
-pub(crate) use interpolated_pose_3d::reset_interpolation;
+pub use interpolated_pose_2d::InterpolatedPose2D;
+pub(crate) use interpolated_pose_3d::{can_render_interpolated_body_3d, reset_interpolation};
 pub use interpolated_pose_3d::{
     has_interpolated_body_3d, has_root_body_3d, InterpolatedPose3D, PhysicsTeleport3D,
 };

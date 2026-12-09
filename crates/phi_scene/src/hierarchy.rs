@@ -19,6 +19,7 @@ pub use transform_kind::TransformKind;
 use phi_core::{Entity, World};
 
 use crate::world_transform::keep_world_transform;
+use crate::{InterpolatedPose2D, InterpolatedPose3D};
 
 /// Makes `parent` the parent of `child`, or makes `child` a root when `parent` is `None`.
 /// The child goes at the end of the children of its new parent, also when the parent is the
@@ -30,11 +31,17 @@ pub fn set_parent(
     keep: KeepTransform,
 ) -> Result<(), HierarchyError> {
     check_parent(world, child, parent)?;
+    let parent_changed = world.get_component::<ChildOf>(child).map(ChildOf::parent) != parent;
     match keep {
         KeepTransform::Local => link(world, child, parent),
         KeepTransform::World => {
             keep_world_transform(world, child, parent, |world| link(world, child, parent))?;
         }
+    }
+    if parent_changed {
+        // The previous pose belongs to the old parent coordinate system.
+        world.remove_component::<InterpolatedPose2D>(child);
+        world.remove_component::<InterpolatedPose3D>(child);
     }
     Ok(())
 }

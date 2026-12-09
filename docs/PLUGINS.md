@@ -23,8 +23,6 @@ impl Plugin for MyAwesomePlugin {
 }
 ```
 
-Use `Stage::FixedPostUpdate` for systems that must run after `FixedUpdate` on each fixed step. After a fixed step starts, both stages run. A pause stops the fixed steps that come after the current step. This order follows the [Bevy fixed schedule](https://docs.rs/bevy_app/0.18.1/bevy_app/struct.FixedPostUpdate.html).
-
 ## Why the Core Kernel Is *Not* a Plugin
 
 `phi_core` (`App`, `World`, `Entity`, `Time`, `Stage`, and the `Plugin` trait itself) is the **non-plugin kernel** — the tiny host that everything else plugs into. Making the kernel itself a plugin would add indirection without benefit; keeping it as a rock-solid ~300-line foundation means every optional capability cleanly extends it via `app.add_plugin(...)`.

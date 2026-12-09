@@ -55,9 +55,9 @@ pub use hierarchy::{
 pub use physics::{
     has_interpolated_body_3d, has_root_body_3d, Body, BodyImpulse3D, BodyImpulses3D, BodyKind,
     BodyPose3D, BodyPoses3D, CharacterBody, Collider2D, Collider3D, ColliderShape2D,
-    ColliderShape3D, CollisionLayerNames, CollisionLayerNamesError, InterpolatedPose3D,
-    PhysicsEvent, PhysicsEventKind, PhysicsEvents, PhysicsFields, PhysicsInterpolationEnabled,
-    PhysicsTeleport3D, ScenePhysicsError,
+    ColliderShape3D, CollisionLayerNames, CollisionLayerNamesError, InterpolatedPose2D,
+    InterpolatedPose3D, PhysicsEvent, PhysicsEventKind, PhysicsEvents, PhysicsFields,
+    PhysicsInterpolationEnabled, PhysicsTeleport3D, ScenePhysicsError,
 };
 pub use prefab_component_override::RootPropertyError;
 pub use prefab_document::{PrefabDocument, PrefabNode};
@@ -79,8 +79,10 @@ pub use scene_revision::SceneRevision;
 pub use shadow_markers::{NotShadowCaster, NotShadowReceiver, ShadowMarkerPatch};
 pub use snapshot::{snapshot_entities, EntitySnapshot};
 pub use world_transform::{
-    has_zero_scale_in_2d_chain, propagate_transforms, set_world_position_2d, set_world_position_3d,
-    world_transform_2d, world_transform_3d, GlobalTransform2D, GlobalTransform3D, WorldPosition,
+    has_zero_scale_in_2d_chain, propagate_transforms, render_local_transform_3d,
+    render_world_transform_2d, render_world_transform_3d, set_world_position_2d,
+    set_world_position_3d, world_transform_2d, world_transform_3d, GlobalTransform2D,
+    GlobalTransform3D, WorldPosition,
 };
 
 pub use spot_light::SpotLight;
