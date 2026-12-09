@@ -7,15 +7,16 @@ use phi_core::{
 use phi_input::{Cursor, CursorMode, InputSnapshot};
 use phi_scene::{
     ancestors, apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D,
-    EnvironmentPatch, Material3D, Mesh3D, MeshShape3D, PhysicsFields, PointLight, PostProcessPatch,
-    SceneCommand, SceneError, SceneLibrary, ScriptComponents, ShadowMarkerPatch, Shape2D,
-    SpotLight, Sprite, Sprite2D, SpriteAssetError, Tonemap, WorldPosition,
+    EnvironmentPatch, Mesh3D, PhysicsFields, PointLight, PostProcessPatch, SceneCommand,
+    SceneError, SceneLibrary, ScriptComponents, ShadowMarkerPatch, Shape2D, SpotLight, Sprite,
+    Sprite2D, SpriteAssetError, Tonemap, WorldPosition,
 };
 use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::command_error::CommandError;
+pub use crate::mesh_wire::WireMesh3D;
 use crate::quit_control::QuitControl;
 use crate::scene_change::SceneChange;
 use crate::script_phase::ScriptPhase;
@@ -42,17 +43,6 @@ pub struct WireSprite2D {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub struct WireMesh3D {
-    pub shape: MeshShape3D,
-    pub albedo: [f32; 4],
-    pub metallic: f32,
-    pub roughness: f32,
-    pub emissive: [f32; 4],
-    pub emissive_strength: f32,
-    pub visible: bool,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
 pub struct WirePointLight {
     pub color: [f32; 4],
     pub intensity: f32,
@@ -71,20 +61,6 @@ impl<I> From<&Sprite<I>> for WireSprite2D {
             emissive: sprite.emissive,
             shape: sprite.shape,
             visible: sprite.visible,
-        }
-    }
-}
-
-impl From<&Mesh3D> for WireMesh3D {
-    fn from(mesh: &Mesh3D) -> Self {
-        Self {
-            shape: mesh.shape,
-            albedo: mesh.material.albedo.to_array(),
-            metallic: mesh.material.metallic,
-            roughness: mesh.material.roughness,
-            emissive: mesh.material.emissive.to_array(),
-            emissive_strength: mesh.material.emissive_strength,
-            visible: mesh.visible,
         }
     }
 }
@@ -324,14 +300,14 @@ pub fn serialize_world_entities<'a>(
     js_to_world: &mut HashMap<i64, Entity>,
     next_world_js_id: &mut i64,
     last_accepted_id: i64,
-) -> Vec<WireEntity<'a>> {
+) -> Result<Vec<WireEntity<'a>>, SceneError> {
     let entities = world.entities();
     if entities.iter().all(|entity| {
         world_to_js
             .get(entity)
             .is_some_and(|&id| id <= last_accepted_id)
     }) {
-        return Vec::new();
+        return Ok(Vec::new());
     }
 
     let mut out = Vec::new();
@@ -359,7 +335,10 @@ pub fn serialize_world_entities<'a>(
         let transform3d = world
             .get_component::<Transform3D>(entity)
             .map(WireTransform3D::from);
-        let mesh3d = world.get_component::<Mesh3D>(entity).map(WireMesh3D::from);
+        let mesh3d = world
+            .get_component::<Mesh3D>(entity)
+            .map(|mesh| WireMesh3D::from_component(mesh, world))
+            .transpose()?;
         let point_light = world
             .get_component::<PointLight>(entity)
             .map(WirePointLight::from);
@@ -397,7 +376,7 @@ pub fn serialize_world_entities<'a>(
             scripts,
         });
     }
-    out
+    Ok(out)
 }
 
 pub fn live_script_ids(world: &World, world_to_js: &HashMap<Entity, i64>) -> Vec<i64> {
@@ -455,6 +434,13 @@ pub fn apply_runtime_commands(
                     Ok(parent) => parent,
                     Err(error) => {
                         errors.push(error);
+                        continue;
+                    }
+                };
+                let mesh3d = match mesh3d.map(|mesh| mesh.resolve(world)).transpose() {
+                    Ok(mesh) => mesh,
+                    Err(error) => {
+                        errors.push(error.into());
                         continue;
                     }
                 };
@@ -526,6 +512,13 @@ pub fn apply_runtime_commands(
             } => {
                 if let Some(&entity) = js_to_world.get(&id) {
                     if world.is_alive(entity) {
+                        let mesh3d = match mesh3d.map(|mesh| mesh.resolve(world)).transpose() {
+                            Ok(mesh) => mesh,
+                            Err(error) => {
+                                errors.push(error.into());
+                                continue;
+                            }
+                        };
                         match apply_entity_components(
                             world,
                             entity,
@@ -816,7 +809,7 @@ fn apply_entity_components(
     entity: Entity,
     transform2d: Option<WireTransform2D>,
     sprite2d: Option<WireSprite2D>,
-    mesh3d: Option<WireMesh3D>,
+    mesh3d: Option<Mesh3D>,
     point_light: Option<WirePointLight>,
 ) -> Result<(), SpriteAssetError> {
     let sprite = sprite2d.map(|s| Sprite2D {
@@ -851,26 +844,8 @@ fn apply_entity_components(
     if let Some(sprite) = sprite {
         world.insert_component(entity, sprite);
     }
-    if let Some(m) = mesh3d {
-        world.insert_component(
-            entity,
-            Mesh3D {
-                shape: m.shape,
-                material: Material3D {
-                    albedo: Color::rgba(m.albedo[0], m.albedo[1], m.albedo[2], m.albedo[3]),
-                    metallic: m.metallic,
-                    roughness: m.roughness,
-                    emissive: Color::rgba(
-                        m.emissive[0],
-                        m.emissive[1],
-                        m.emissive[2],
-                        m.emissive[3],
-                    ),
-                    emissive_strength: m.emissive_strength,
-                },
-                visible: m.visible,
-            },
-        );
+    if let Some(mesh) = mesh3d {
+        world.insert_component(entity, mesh);
     }
     if let Some(p) = point_light {
         world.insert_component(
@@ -1031,7 +1006,8 @@ mod tests {
                 &mut js_to_world,
                 &mut next_id,
                 0,
-            );
+            )
+            .unwrap();
             let wire = serde_json::to_value(wire).unwrap();
             assert_eq!(
                 [1, 2, 3, 4].map(|id| js_to_world[&id]),
@@ -1055,6 +1031,7 @@ mod tests {
         let mut next_id = 1;
         let mut send = |world: &World| -> Vec<i64> {
             serialize_world_entities(world, &mut world_to_js, &mut js_to_world, &mut next_id, 0)
+                .unwrap()
                 .iter()
                 .map(|wire| wire.id)
                 .collect()
@@ -1079,6 +1056,7 @@ mod tests {
                 &mut next_id,
                 last_accepted_id,
             )
+            .unwrap()
             .iter()
             .map(|entity| entity.id)
             .collect()

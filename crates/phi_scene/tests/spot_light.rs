@@ -31,7 +31,7 @@ fn a_spot_light_survives_loading_and_exporting_a_scene() {
     load_scene_into_world(&mut world, &scene).unwrap();
 
     assert_eq!(
-        serde_json::to_value(export_scene(&world)).unwrap()["entities"][0]["spot_light"],
+        serde_json::to_value(export_scene(&world).unwrap()).unwrap()["entities"][0]["spot_light"],
         spot
     );
 }
@@ -92,11 +92,11 @@ fn a_child_spot_light_survives_a_version_4_scene_load_and_export() {
     let light = world.get_component::<SpotLight>(spawned[1]).unwrap();
     assert_eq!(serde_json::to_value(light).unwrap(), spot);
 
-    let exported = serde_json::to_value(export_scene(&world)).unwrap();
-    assert_eq!(exported["version"], 13);
+    let exported = serde_json::to_value(export_scene(&world).unwrap()).unwrap();
+    assert_eq!(exported["version"], 14);
     assert_eq!(exported["entities"], entities);
 
-    let listing = serde_json::to_value(snapshot_entities(&world)).unwrap();
+    let listing = serde_json::to_value(snapshot_entities(&world).unwrap()).unwrap();
     let child = listing
         .as_array()
         .unwrap()

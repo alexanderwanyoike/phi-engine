@@ -111,9 +111,9 @@ fn loading_and_exporting_a_scene_keeps_its_physics_data() {
     load_scene_into_world(&mut world, &scene).unwrap();
 
     let expected = serde_json::to_value(scene).unwrap();
-    let actual = serde_json::to_value(export_scene(&world)).unwrap();
+    let actual = serde_json::to_value(export_scene(&world).unwrap()).unwrap();
     assert_eq!(actual["entities"], expected["entities"]);
-    let listing = phi_scene::snapshot_entities(&world);
+    let listing = phi_scene::snapshot_entities(&world).unwrap();
     assert_eq!(listing.len(), 2);
     assert!(listing[1].character_body.is_some());
     let collider = serde_json::to_value(&listing[1]).unwrap();
@@ -484,7 +484,7 @@ fn a_version_four_spot_light_exports_in_the_current_version_without_physics() {
 
     let mut world = World::new();
     load_scene_into_world(&mut world, &scene).unwrap();
-    let exported = serde_json::to_value(export_scene(&world)).unwrap();
+    let exported = serde_json::to_value(export_scene(&world).unwrap()).unwrap();
     assert_eq!(exported["version"], 12);
     let mut expected = entities;
     expected[0]["children"][0]["spot_light"]["shadow_depth_bias"] = json!(0.02_f32);

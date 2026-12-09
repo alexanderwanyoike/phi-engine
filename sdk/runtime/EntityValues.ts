@@ -1,3 +1,4 @@
+import { MeshSource } from './MeshSource';
 import type { Body } from '../physics/Body';
 import type { Collider2D } from '../physics/Collider2D';
 import type { Collider3D } from '../physics/Collider3D';
@@ -150,7 +151,8 @@ export class EntityValues {
   private readMesh3D(m: Mesh3D | null): void {
     this.read(m !== null);
     if (!m) return;
-    this.read(m.shape);
+    const source = m[MeshSource];
+    this.read('shape' in source ? source.shape : source.mesh);
     this.readColor(m.albedo);
     this.read(m.metallic);
     this.read(m.roughness);

@@ -10,12 +10,13 @@ use crate::components::{Camera2D, Camera3D, DirectionalLight, PostProcessSetting
 use crate::physics::{validate_collision_layers, validate_physics_fields};
 use crate::prefab_placement::{prepare_prefab, spawn_prepared_prefab, PreparedPrefab};
 use crate::prepared_images::PreparedImages;
+use crate::prepared_meshes::PreparedMeshes;
 use crate::scene_node::read_at;
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
     ancestors, despawn_tree, propagate_transforms, set_parent, BodyImpulses3D, BodyPoses3D,
     CollisionLayerNames, EntityNode, Environment, KeepTransform, PhysicsEvents, PrefabLibrary,
-    PrefabPlacementError, SceneNode, ScenePhysicsError, SceneRevision,
+    PrefabPlacementError, SceneError, SceneNode, ScenePhysicsError, SceneRevision,
 };
 
 /// Sent after a scene replaces the entities and scene resources in the world.
@@ -30,6 +31,8 @@ pub enum ScenePrepareError {
     Prefab(#[from] PrefabPlacementError),
     #[error(transparent)]
     Sprite(#[from] crate::SpriteAssetError),
+    #[error(transparent)]
+    Mesh(#[from] SceneError),
 }
 
 /// A full scene document, as in a `.scn` file. Phi loads it at the start, and RPC can export it
@@ -90,8 +93,11 @@ impl<'de> Deserialize<'de> for SceneDocument {
     }
 }
 
-pub fn export_scene(world: &World) -> SceneDocument {
-    SceneDocument {
+/// Writes the live scene, including mesh asset paths.
+/// # Errors
+/// Returns an error if a mesh handle does not name a primitive.
+pub fn export_scene(world: &World) -> Result<SceneDocument, SceneError> {
+    Ok(SceneDocument {
         version: SCENE_VERSION,
         camera2d: world
             .get_resource::<Camera2D>()
@@ -116,9 +122,9 @@ pub fn export_scene(world: &World) -> SceneDocument {
         entities: roots(world)
             .into_iter()
             .map(|root| EntityNode::from_tree(world, root))
-            .map(SceneNode::from)
-            .collect(),
-    }
+            .map(|node| node.map(SceneNode::from))
+            .collect::<Result<_, _>>()?,
+    })
 }
 
 impl SceneDocument {
@@ -213,10 +219,17 @@ impl SceneDocument {
             })
             .chain(prefabs.iter().flat_map(PreparedPrefab::sprite_files));
         let images = PreparedImages::new(world, sprites)?;
+        let meshes = PreparedMeshes::new(
+            world,
+            self.nodes()
+                .filter_map(|(_, node)| node.as_entity().and_then(|entity| entity.mesh3d.as_ref()))
+                .chain(prefabs.iter().flat_map(PreparedPrefab::mesh_files)),
+        )?;
         Ok(PreparedScene {
             doc: self,
             prefabs,
             images,
+            meshes,
         })
     }
 }
@@ -226,17 +239,20 @@ pub struct PreparedScene<'a> {
     doc: &'a SceneDocument,
     prefabs: Vec<PreparedPrefab>,
     images: PreparedImages,
+    meshes: PreparedMeshes,
 }
 
 impl PreparedScene<'_> {
     /// Replaces the current scene. Gives the new entities depth-first, with world transforms.
-    pub fn load(self, world: &mut World) -> Result<Vec<Entity>, crate::SpriteAssetError> {
+    pub fn load(self, world: &mut World) -> Result<Vec<Entity>, SceneError> {
         self.images.check_target(world)?;
+        self.meshes.check_target(world)?;
         Ok(load_prepared_scene(
             world,
             self.doc,
             self.prefabs,
             &self.images,
+            &self.meshes,
         ))
     }
 }
@@ -255,6 +271,7 @@ fn load_prepared_scene(
     doc: &SceneDocument,
     prefabs: Vec<PreparedPrefab>,
     images: &PreparedImages,
+    meshes: &PreparedMeshes,
 ) -> Vec<Entity> {
     for root in roots(world) {
         despawn_tree(world, root);
@@ -281,7 +298,7 @@ fn load_prepared_scene(
         match node {
             SceneNode::Entity(node) => {
                 let entity = world.spawn();
-                node.insert_components(world, entity, images);
+                node.insert_components(world, entity, images, meshes);
                 if parent.is_some() {
                     set_parent(world, entity, parent, KeepTransform::Local)
                         .expect("a new entity under a parent that this load made cannot fail");
@@ -299,7 +316,7 @@ fn load_prepared_scene(
                     .next()
                     .expect("the scene prepared each prefab in order");
                 spawned.extend(spawn_prepared_prefab(
-                    world, prepared, instance, parent, images,
+                    world, prepared, instance, parent, images, meshes,
                 ));
             }
         }

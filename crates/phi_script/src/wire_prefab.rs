@@ -50,7 +50,7 @@ impl<'a> From<PrefabNode<'a>> for WirePrefabNode<'a> {
             transform2d: entity.transform2d.as_ref().map(Into::into),
             transform3d: entity.transform3d.as_ref().map(Into::into),
             sprite2d: entity.sprite2d.as_ref().map(Into::into),
-            mesh3d: entity.mesh3d.as_ref().map(Into::into),
+            mesh3d: entity.mesh3d.as_ref().map(WireMesh3D::from_file),
             point_light: entity.point_light.as_ref().map(Into::into),
             spot_light: entity
                 .spot_light

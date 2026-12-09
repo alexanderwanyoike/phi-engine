@@ -237,7 +237,7 @@ fn the_frame_has_the_visible_meshes_with_a_position() {
     assert_eq!(
         frame.meshes,
         vec![MeshInstanceDesc {
-            shape: MeshShape3D::Cylinder,
+            mesh: phi_scene::MeshSource3D::Shape(MeshShape3D::Cylinder),
             transform: transform.matrix(),
             material: mesh.material,
             not_shadow_caster: false,

@@ -37,7 +37,9 @@ fn prefab_nodes_keep_depth_first_order_and_parent_indices() {
 
 #[test]
 fn prefab_version_must_match_the_entity_format() {
-    let current = phi_scene::export_scene(&phi_core::World::new()).version;
+    let current = phi_scene::export_scene(&phi_core::World::new())
+        .unwrap()
+        .version;
     for version in [3, current + 1] {
         let text = format!(r#"{{"version": {version}, "root": {{}}}}"#);
         let error = serde_json::from_str::<PrefabDocument>(&text)

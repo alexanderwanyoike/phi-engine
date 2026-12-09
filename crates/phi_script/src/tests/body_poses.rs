@@ -131,7 +131,7 @@ fn a_visual_edit_keeps_the_initial_quaternion_bits() {
             scale_z: 1.0,
         }),
         mesh3d: Some(WireMesh3D {
-            shape: MeshShape3D::Cube,
+            source: phi_scene::MeshFileSource::Shape(MeshShape3D::Cube),
             albedo: [0.25, 0.3, 0.4, 1.0],
             metallic: 0.0,
             roughness: 0.5,

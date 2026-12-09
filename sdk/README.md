@@ -22,6 +22,8 @@ Import each name from its module. The package root `phi-engine` exports nothing.
 | `phi-engine/render`  | `Camera`, `Environment`, `PostProcess`, `PostProcessPatch`, `Tonemap`                                                                                                                                                                                                                                                                                  |
 | `phi-engine/ui`      | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings`                                                                                                                                                                                                                                 |
 
+A scene mesh from a model file has a null `Mesh3D.shape`. Its material can change from a script. Set a built-in shape to replace its geometry.
+
 The service interfaces contain only game API members. The properties of `Time` are read-only. Use `Input.mousePosition()` to read the pointer position in the game window from -1 to 1 on each axis. `Input.mouseDelta()` gives mouse movement in pixels for the current phase. `Input.setCursor(Cursor.Locked)` requests a cursor lock. `Input.cursor()` reads its state.
 
 Use the version of the package that is the same as the version of `phi`. The package and `phi` must use the same script protocol. If the protocols are different, `phi` stops the scripts. The error tells you to run `yarn add phi-engine@<phi version>` or to update `phi`, and then to start the game again.

@@ -1,8 +1,11 @@
 use phi_core::{Transform2D, Transform3D, World};
 use serde::Serialize;
 
-use crate::components::{Mesh3D, PointLight, ScriptAttachment};
-use crate::{Body, CharacterBody, Collider2D, Collider3D, EntityNode, SpotLight, SpriteFile};
+use crate::components::{PointLight, ScriptAttachment};
+use crate::{
+    Body, CharacterBody, Collider2D, Collider3D, EntityNode, MeshFile, SceneError, SpotLight,
+    SpriteFile,
+};
 
 /// One entity of the RPC listing. Scene files use `EntityNode`.
 #[derive(Debug, Clone, Serialize)]
@@ -19,7 +22,7 @@ pub struct EntitySnapshot {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transform3d: Option<Transform3D>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub mesh3d: Option<Mesh3D>,
+    pub mesh3d: Option<MeshFile>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub point_light: Option<PointLight>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -36,13 +39,13 @@ pub struct EntitySnapshot {
     pub scripts: Vec<ScriptAttachment>,
 }
 
-pub fn snapshot_entities(world: &World) -> Vec<EntitySnapshot> {
+pub fn snapshot_entities(world: &World) -> Result<Vec<EntitySnapshot>, SceneError> {
     world
         .entities()
         .into_iter()
         .map(|entity| {
-            let node = EntityNode::from_entity(world, entity);
-            EntitySnapshot {
+            let node = EntityNode::from_entity(world, entity)?;
+            Ok(EntitySnapshot {
                 id: entity.to_u64(),
                 name: node.name,
                 tag: node.tag,
@@ -57,7 +60,7 @@ pub fn snapshot_entities(world: &World) -> Vec<EntitySnapshot> {
                 collider3d: node.collider3d,
                 character_body: node.character_body,
                 scripts: node.scripts,
-            }
+            })
         })
         .collect()
 }

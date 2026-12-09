@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use phi_core::{Mat4, Vec3};
-use phi_render::{primitive_bounds, FrameDesc, MeshInstanceDesc, ShadowQuality};
+use phi_render::{FrameDesc, MeshInstanceDesc, RenderAssets, ShadowQuality};
 
 pub(crate) const MAX_CASCADES: usize = 4;
 pub(crate) const OVERLAP_FACTOR: f32 = 0.8;
@@ -107,7 +107,7 @@ impl SunProjection {
             .meshes
             .iter()
             .filter(|mesh| !mesh.not_shadow_caster)
-            .map(|mesh| closest_depth(mesh, light_from_world))
+            .filter_map(|mesh| closest_depth(mesh, light_from_world, &frame.assets))
             .fold(max.z, f32::max);
         let clip_from_light = Mat4::orthographic_rh(
             centre.x - half,
@@ -129,10 +129,14 @@ fn normal_bias_texels(normal_bias: f32) -> f32 {
     normal_bias * std::f32::consts::SQRT_2
 }
 
-fn closest_depth(mesh: &MeshInstanceDesc, light_from_world: Mat4) -> f32 {
-    let (min, max) = primitive_bounds(mesh.shape);
+fn closest_depth(
+    mesh: &MeshInstanceDesc,
+    light_from_world: Mat4,
+    assets: &RenderAssets,
+) -> Option<f32> {
+    let (min, max) = mesh.bounds(assets)?;
     let transform = light_from_world * mesh.transform;
     let centre = transform.transform_point3((min + max) * 0.5).z;
     let axis = Vec3::new(transform.x_axis.z, transform.y_axis.z, transform.z_axis.z);
-    centre + axis.abs().dot((max - min) * 0.5)
+    Some(centre + axis.abs().dot((max - min) * 0.5))
 }

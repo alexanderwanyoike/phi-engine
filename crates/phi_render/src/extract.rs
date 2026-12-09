@@ -144,7 +144,7 @@ fn meshes(world: &World, transform: TransformLookup<GlobalTransform3D>) -> Vec<M
         .filter_map(|(entity, mesh)| {
             let GlobalTransform3D(affine) = transform(world, entity)?;
             Some(MeshInstanceDesc {
-                shape: mesh.shape,
+                mesh: mesh.source,
                 transform: Mat4::from(affine),
                 material: mesh.material,
                 not_shadow_caster: world.get_component::<NotShadowCaster>(entity).is_some(),

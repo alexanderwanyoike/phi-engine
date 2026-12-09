@@ -77,23 +77,7 @@ impl Material3D {
     }
 }
 
-/// 3D renderable mesh component combining primitive geometry and a PBR material.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct Mesh3D {
-    pub shape: MeshShape3D,
-    pub material: Material3D,
-    pub visible: bool,
-}
-
-impl Mesh3D {
-    pub fn new(shape: MeshShape3D, material: Material3D) -> Self {
-        Self {
-            shape,
-            material,
-            visible: true,
-        }
-    }
-}
+pub use crate::mesh_component::Mesh3D;
 
 /// Active 2D orthographic camera resource.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

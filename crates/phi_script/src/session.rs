@@ -105,6 +105,7 @@ impl ScriptSession {
         let prepared = scene.prepare(world).map_err(|error| match error {
             phi_scene::ScenePrepareError::Physics(source) => ScriptError::ScenePhysics(source),
             phi_scene::ScenePrepareError::Prefab(source) => ScriptError::PrefabPlacement(source),
+            phi_scene::ScenePrepareError::Mesh(source) => ScriptError::ScenePlacement(source),
             phi_scene::ScenePrepareError::Sprite(source) => {
                 ScriptError::ScenePlacement(source.into())
             }
@@ -167,13 +168,21 @@ impl ScriptSession {
         let current_body_poses;
         let (cmds_result, context, transforms) = {
             let (new_entities, transforms, live_ids) = {
-                let mut new_entities = serialize_world_entities(
+                let mut new_entities = match serialize_world_entities(
                     world,
                     &mut self.world_to_js,
                     &mut self.js_to_world,
                     &mut self.next_world_js_id,
                     self.last_accepted_id,
-                );
+                ) {
+                    Ok(entities) => entities,
+                    Err(error) => {
+                        if let Some(physics) = physics {
+                            world.insert_resource(physics);
+                        }
+                        return Err(error.into());
+                    }
+                };
                 let transforms = self.transforms.prepare(
                     world,
                     &self.world_to_js,

@@ -13,7 +13,7 @@ pub(crate) fn set_collider<T: Clone + 'static>(
     if !world.is_alive(entity) {
         return Err(SceneError::EntityNotFound(id));
     }
-    let mut node = EntityNode::from_entity(world, entity);
+    let mut node = EntityNode::from_entity(world, entity)?;
     patch_node(&mut node, collider.clone());
     validate_physics_entity(&node, "entities[0]").map_err(|error| error.at_entity(id))?;
     world

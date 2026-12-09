@@ -256,7 +256,7 @@ fn a_mesh_child_of_a_falling_body_follows_its_render_pose() {
     let rendered_child = frame
         .meshes
         .iter()
-        .find(|mesh| mesh.shape == MeshShape3D::Sphere)
+        .find(|mesh| mesh.mesh == phi_scene::MeshSource3D::Shape(MeshShape3D::Sphere))
         .unwrap();
     let expected = Vec3::new(2.0, 4.0, 0.0).lerp(body_position + Vec3::X * 2.0, 0.5);
     assert_eq!(rendered_child.transform.w_axis.truncate(), expected);

@@ -16,6 +16,7 @@ mod image_mips;
 mod image_path;
 mod image_sampler;
 mod mesh;
+mod mesh_component;
 mod model;
 mod physics;
 mod prefab_component_override;
@@ -25,6 +26,7 @@ mod prefab_instance_node;
 mod prefab_library;
 mod prefab_placement;
 mod prepared_images;
+mod prepared_meshes;
 mod scene_document;
 mod scene_file;
 mod scene_json;
@@ -69,6 +71,7 @@ pub use image_loader::ImageLoader;
 pub use image_path::ImagePath;
 pub use image_sampler::{ImageSampler, ImageSampling, ImageWrap};
 pub use mesh::Mesh;
+pub use mesh_component::{MeshFile, MeshFileSource, MeshPath, MeshSource3D};
 pub use model::{Model, ModelNode, ModelPrimitive};
 pub use phi_asset::{ProjectPath, ProjectPathError};
 pub use physics::validate_collider_shape_3d;
@@ -202,7 +205,7 @@ mod tests {
         assert!(matches!(r2, SceneCommandResult::Spawned { .. }));
         assert!(matches!(r3, SceneCommandResult::Spawned { .. }));
 
-        let doc = export_scene(&world);
+        let doc = export_scene(&world).unwrap();
         assert_eq!(doc.entities.len(), 2);
     }
 }

@@ -9,7 +9,7 @@ fn scene_with(entities: &Value) -> SceneDocument {
 }
 
 fn exported_entities(world: &World) -> Value {
-    serde_json::to_value(export_scene(world)).unwrap()["entities"].clone()
+    serde_json::to_value(export_scene(world).unwrap()).unwrap()["entities"].clone()
 }
 
 fn name(world: &World, entity: Entity) -> &str {

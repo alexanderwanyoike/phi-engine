@@ -8,6 +8,7 @@ use crate::physics::{
 };
 use crate::prefab_component_override::{PrefabComponentOverride, RootPropertyError};
 use crate::prepared_images::PreparedImages;
+use crate::prepared_meshes::PreparedMeshes;
 use crate::{
     set_parent, CollisionLayerNames, EntityNode, HierarchyError, KeepTransform, PrefabDocument,
     PrefabInstance, PrefabInstanceNode, PrefabLibrary, PrefabLibraryError, ProjectPath, SceneError,
@@ -52,6 +53,14 @@ pub(crate) struct PreparedPrefab {
 }
 
 impl PreparedPrefab {
+    pub(crate) fn mesh_files(&self) -> impl Iterator<Item = &crate::MeshFile> {
+        self.prefab
+            .nodes()
+            .into_iter()
+            .filter_map(|node| node.entity.mesh3d.as_ref())
+            .chain(self.root.as_deref().and_then(|root| root.mesh3d.as_ref()))
+    }
+
     pub(crate) fn sprite_files(&self) -> impl Iterator<Item = (String, &SpriteFile)> {
         self.prefab
             .nodes()
@@ -104,7 +113,8 @@ pub fn spawn_prefab(
         .unwrap_or(&default_layers);
     let prepared = prepare_prefab(library, instance, Some(layers))?;
     let images = PreparedImages::new(world, prepared.sprite_files())?;
-    Ok(spawn_prepared_prefab(world, prepared, instance, parent, &images)[0])
+    let meshes = PreparedMeshes::new(world, prepared.mesh_files())?;
+    Ok(spawn_prepared_prefab(world, prepared, instance, parent, &images, &meshes)[0])
 }
 
 pub(crate) fn prepare_prefab(
@@ -202,6 +212,7 @@ pub(crate) fn spawn_prepared_prefab(
     instance: &PrefabInstanceNode,
     parent: Option<Entity>,
     images: &PreparedImages,
+    meshes: &PreparedMeshes,
 ) -> Vec<Entity> {
     let nodes = prepared.prefab.nodes();
     let mut spawned = Vec::with_capacity(nodes.len());
@@ -212,7 +223,7 @@ pub(crate) fn spawn_prepared_prefab(
         } else {
             node.entity
         };
-        source.insert_components(world, entity, images);
+        source.insert_components(world, entity, images, meshes);
         if let Some(parent) = node.parent_index.map(|index| spawned[index]).or(parent) {
             set_parent(world, entity, Some(parent), KeepTransform::Local)
                 .expect("the parent is live and the prefab entity is new");

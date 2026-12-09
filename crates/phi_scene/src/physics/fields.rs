@@ -2,7 +2,7 @@ use phi_core::{Entity, World};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Body, CharacterBody, Collider2D, Collider3D, CollisionLayerNames, EntityNode, ScenePhysicsError,
+    Body, CharacterBody, Collider2D, Collider3D, CollisionLayerNames, EntityNode, SceneError,
 };
 
 use super::{validate_entity_layers, validate_physics_entity};
@@ -25,8 +25,8 @@ impl PhysicsFields {
             && self.character_body.is_none()
     }
 
-    pub(crate) fn apply(self, world: &mut World, entity: Entity) -> Result<(), ScenePhysicsError> {
-        let mut node = EntityNode::from_entity(world, entity);
+    pub(crate) fn apply(self, world: &mut World, entity: Entity) -> Result<(), SceneError> {
+        let mut node = EntityNode::from_entity(world, entity)?;
         if let Some(body) = self.body {
             node.body = Some(body);
         }

@@ -3,13 +3,13 @@ use serde_json::{Map, Value};
 use thiserror::Error;
 
 use crate::{
-    Body, CharacterBody, Collider2D, Collider3D, EntityNode, Mesh3D, PointLight, SpotLight,
+    Body, CharacterBody, Collider2D, Collider3D, EntityNode, MeshFile, PointLight, SpotLight,
     SpriteAssetError, SpriteFile,
 };
 
 pub(crate) enum PrefabComponentOverride {
     Sprite(SpriteFile),
-    Mesh(Mesh3D),
+    Mesh(MeshFile),
     PointLight(PointLight),
     SpotLight(SpotLight),
     Body(Body),
@@ -36,6 +36,7 @@ impl PrefabComponentOverride {
                 .transpose(),
             "Mesh3D" => root
                 .mesh3d
+                .clone()
                 .map(|base| with_properties(base, props, false, true).map(Self::Mesh))
                 .transpose(),
             "PointLight" => root

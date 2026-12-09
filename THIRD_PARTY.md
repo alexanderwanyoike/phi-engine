@@ -66,3 +66,5 @@ Phi copies designs and code only from projects with a permissive license. Each e
 | [Bevy AudioSource](https://docs.rs/bevy_audio/0.20.1/bevy_audio/struct.AudioSource.html) | MIT or Apache 2.0 | Keep encoded bytes for streaming audio rather than decoded samples. | `crates/phi_audio/src/sound.rs` |
 | [Bevy 0.20](https://github.com/bevyengine/bevy/blob/v0.20.0/crates/bevy_gltf/src/loader/mod.rs) `bevy_gltf` | MIT or Apache 2.0 | Primitive and scene labels, data URIs, and the separation of shared vertices for flat normals. Phi uses its own asset store. | `crates/phi_scene/src/gltf_loader.rs`, `crates/phi_scene/src/gltf_loader/` |
 | [gltf 1.4.1](https://github.com/gltf-rs/gltf) | MIT or Apache 2.0 | glTF 2.0 document and buffer access. Tests create GLB files with gltf-json. | `crates/phi_scene/` |
+
+| [Bevy 0.20 mesh primitives](https://github.com/bevyengine/bevy/tree/v0.20.0/crates/bevy_mesh/src/primitives/dim3) | MIT or Apache 2.0 | UV layout for cuboids and UV spheres. Phi keeps its existing primitive geometry and supplies a tangent basis. | `crates/phi_render/src/mesh_gen.rs` |

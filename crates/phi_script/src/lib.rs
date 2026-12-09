@@ -16,6 +16,7 @@ mod bun;
 mod bundle_style;
 mod command_error;
 mod commonjs_shim;
+mod mesh_wire;
 #[cfg(target_arch = "wasm32")]
 mod page_scripts;
 mod physics_calls;
