@@ -237,6 +237,11 @@ fn the_running_game_updates_names_after_asset_changes() {
     fs::create_dir_all(project.join("assets/sounds")).unwrap();
     fs::write(project.join("assets/sounds/first.ogg"), []).unwrap();
     wait_for_names(&mut app, &project, "assets/sounds/first.ogg");
+    assert!(app
+        .world
+        .get_resource::<phi_script::SoundPaths>()
+        .unwrap()
+        .contains("assets/sounds/first.ogg"));
 
     fs::create_dir_all(project.join("assets/sounds/footsteps")).unwrap();
     let new = project.join("assets/sounds/footsteps/step.wav");
@@ -263,4 +268,7 @@ fn the_running_game_updates_names_after_asset_changes() {
     fs::create_dir_all(project.join("assets")).unwrap();
     fs::write(project.join("assets/again.wav"), []).unwrap();
     wait_for_names(&mut app, &project, "assets/again.wav");
+    let paths = app.world.get_resource::<phi_script::SoundPaths>().unwrap();
+    assert!(paths.contains("assets/again.wav"));
+    assert!(!paths.contains("assets/sounds/first.ogg"));
 }
