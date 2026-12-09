@@ -11,7 +11,8 @@ use phi_ui::{UiDrawList, UiFonts, UiLayout, UiViewport};
 
 use crate::{
     Camera2DDesc, Camera3DDesc, FrameDesc, FrameStats, FrameStatsOverlay, GraphicsSettings,
-    MeshInstanceDesc, PointLightDesc, SpotCone, SpotLightDesc, SpriteDesc, SunDesc, UiFrameDesc,
+    MeshInstanceDesc, PointLightDesc, RenderAssets, SpotCone, SpotLightDesc, SpriteDesc, SunDesc,
+    UiFrameDesc,
 };
 
 type TransformLookup<T> = fn(&World, Entity) -> Option<T>;
@@ -39,6 +40,7 @@ impl FrameDesc {
         let camera_3d = resource_or_default::<Camera3D>(world);
         let sun = resource_or_default::<DirectionalLight>(world);
         Self {
+            assets: RenderAssets::extract(world),
             camera_2d: Camera2DDesc {
                 position: camera_2d.position,
                 half_height: camera_2d.half_height,

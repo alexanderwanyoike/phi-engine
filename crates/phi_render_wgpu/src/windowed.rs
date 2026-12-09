@@ -255,7 +255,7 @@ impl WindowedRenderer {
                 ..Default::default()
             });
         self.pipeline
-            .render(&self.device, &self.queue, frame, fonts, &view);
+            .render(&self.device, &self.queue, frame, fonts, &view)?;
         self.status.check()?;
         let cpu_work = work_started.elapsed();
         self.queue.present(surface_texture);
@@ -302,8 +302,13 @@ impl WindowedRenderer {
             view_formats: &[],
         });
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-        self.pipeline
-            .render(&self.device, &self.queue, frame, fonts, &view);
+        if let Err(error) = self
+            .pipeline
+            .render(&self.device, &self.queue, frame, fonts, &view)
+        {
+            done(Err(error));
+            return;
+        }
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {

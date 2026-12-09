@@ -63,7 +63,7 @@ Exit criteria:
 | --- | --- |
 | Renderer foundation | In development |
 | Materials and shaders | To do |
-| Game assets | Asset store, held scene loads and web asset packaging complete. Format loaders and game APIs to do. |
+| Game assets | Asset store, typed handles, held scene loads, web asset packaging, PNG/JPEG decode and GPU texture uploads complete. Sprite drawing and other format loaders and game APIs to do. |
 | Editor core | To do |
 
 The Full, Standard and Basic renderers draw child entities at their world transforms.

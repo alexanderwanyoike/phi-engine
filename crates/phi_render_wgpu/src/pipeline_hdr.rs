@@ -161,6 +161,7 @@ pub struct HdrPipeline {
     device: wgpu::Device,
     pipeline_counts: Mutex<(isize, u64)>,
     sampler: wgpu::Sampler,
+    textures: crate::TextureStore,
 
     pass_3d: Pass3D,
 
@@ -621,6 +622,7 @@ impl HdrPipeline {
             device: device.clone(),
             pipeline_counts: Mutex::new((warm_pipeline_count, 0)),
             sampler,
+            textures: crate::TextureStore::default(),
             pass_3d,
             cam_buf,
             cam_bg,
@@ -709,6 +711,14 @@ impl HdrPipeline {
         );
     }
 
+    pub fn textures(&self) -> &crate::TextureStore {
+        &self.textures
+    }
+
+    pub fn textures_mut(&mut self) -> &mut crate::TextureStore {
+        &mut self.textures
+    }
+
     /// Draws the frame with the selected GPU level and the interface into `output_view`.
     /// The interface pass draws only shapes when the fonts are absent.
     pub fn render(
@@ -718,7 +728,8 @@ impl HdrPipeline {
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
         output_view: &wgpu::TextureView,
-    ) {
+    ) -> Result<(), RenderError> {
+        self.textures.prepare(&frame.assets.images);
         let samples = frame.graphics.msaa.effective(self.msaa4_available);
         if self.attachments.samples != samples {
             self.attachments = SceneAttachments::new(
@@ -916,6 +927,7 @@ impl HdrPipeline {
         self.keep_text_error(drawn);
 
         queue.submit(Some(encoder.finish()));
+        Ok(())
     }
 }
 

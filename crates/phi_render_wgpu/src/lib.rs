@@ -8,6 +8,7 @@ mod gpu;
 #[cfg(not(target_arch = "wasm32"))]
 mod gpu_fallback;
 mod headless;
+mod image_texture;
 mod local_light_gpu;
 mod pass_3d;
 mod pipeline_hdr;
@@ -21,6 +22,7 @@ mod sky_light;
 mod surface_formats;
 mod surface_frame;
 mod surface_frame_error;
+mod texture_store;
 mod tonemap_bindings;
 mod ui_pass;
 mod ui_screen_uniform;
@@ -32,11 +34,13 @@ mod windowed;
 mod windowed_frame_renderer;
 
 pub use headless::HeadlessRenderer;
+pub use image_texture::{ImageColorSpace, ImageTexture};
 pub use phi_render::{LightList, MAX_FRAME_LIGHTS, MAX_MESH_LIGHTS};
 pub use pipeline_hdr::HdrPipeline;
 pub use render_caps::RenderCaps;
 pub use render_error::RenderError;
 pub use surface_frame_error::SurfaceFrameError;
+pub use texture_store::TextureStore;
 pub use windowed::WindowedRenderer;
 
 #[cfg(test)]
