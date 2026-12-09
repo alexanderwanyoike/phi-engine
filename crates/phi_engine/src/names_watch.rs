@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
@@ -6,6 +7,9 @@ use notify_debouncer_mini::notify::{self, ErrorKind, RecommendedWatcher, Recursi
 use notify_debouncer_mini::{
     DebounceEventResult, DebouncedEventBatch, DebouncedEventKind, Debouncer,
 };
+
+use phi_asset::{AssetServer, ProjectPath};
+use phi_core::World;
 
 use crate::names_file::{report_names_file_update, write_watched_names};
 use crate::project::{ProjectError, MANIFEST_FILE};
@@ -55,9 +59,10 @@ impl NamesWatch {
         Ok(watch)
     }
 
-    pub(crate) fn check(&mut self) {
+    pub(crate) fn check(&mut self, world: &mut World) {
         let mut refresh = false;
         let mut rewatch = false;
+        let mut asset_changes = BTreeSet::new();
         for batch in self.events.try_iter() {
             match batch {
                 Ok(DebouncedEventBatch::Events(events)) => {
@@ -66,6 +71,11 @@ impl NamesWatch {
                             continue;
                         }
                         let path = event.path.as_path();
+                        if path.starts_with(&self.asset_dir) {
+                            if let Some(file) = self.project_path(path) {
+                                asset_changes.insert(file);
+                            }
+                        }
                         rewatch |= path == self.asset_dir
                             || (path != self.project_dir && self.scene_dir.starts_with(path));
                         refresh |= path == self.manifest_path
@@ -74,9 +84,19 @@ impl NamesWatch {
                                 && is_scene_path(path));
                     }
                 }
-                Ok(DebouncedEventBatch::Rescan) => rewatch = true,
+                Ok(DebouncedEventBatch::Rescan) => {
+                    rewatch = true;
+                    asset_changes.insert(
+                        ProjectPath::new("assets").expect("the asset folder is a project path"),
+                    );
+                }
                 Ok(_) => {}
                 Err(error) => tracing::warn!(%error, "Could not watch project files"),
+            }
+        }
+        if let Some(server) = world.get_resource_mut::<AssetServer>() {
+            if !asset_changes.is_empty() {
+                server.reload_changed(&asset_changes);
             }
         }
         if rewatch {
@@ -85,6 +105,11 @@ impl NamesWatch {
         if refresh || rewatch {
             self.refresh();
         }
+    }
+
+    fn project_path(&self, path: &Path) -> Option<ProjectPath> {
+        let relative = path.strip_prefix(&self.project_dir).ok()?.to_str()?;
+        ProjectPath::new(relative).ok()
     }
 
     fn refresh(&mut self) {

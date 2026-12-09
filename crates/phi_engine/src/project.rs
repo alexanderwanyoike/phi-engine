@@ -285,18 +285,14 @@ impl LoadedProject {
             .insert_resource(self.manifest.render)
             .insert_resource(self.manifest.graphics);
         #[cfg(not(target_arch = "wasm32"))]
-        if let Some(folder) = self
-            .project_dir
-            .as_ref()
-            .filter(|_| phi_script::is_typescript(Path::new(&self.manifest.project.scripts_entry)))
-        {
+        if let Some(folder) = self.project_dir.as_ref() {
             match NamesWatch::new(
                 folder,
                 &self.manifest.project.entry_scene,
                 self.last_names_error.clone(),
             ) {
                 Ok(mut names) => {
-                    app.add_system(Stage::PreUpdate, move |_| names.check());
+                    app.add_system(Stage::PreUpdate, move |world| names.check(world));
                 }
                 Err(error) => {
                     tracing::warn!(%error, folder = %folder.display(), "Could not watch project files");
