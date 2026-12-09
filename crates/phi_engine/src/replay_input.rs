@@ -140,7 +140,7 @@ mod tests {
     fn a_step_runs_one_fixed_update_with_the_input() {
         let mut app = app();
 
-        lit_and_moving().step_fixed(&mut app).unwrap().unwrap();
+        lit_and_moving().step_fixed(&mut app).unwrap();
 
         assert_eq!(app.world.get_resource::<Seen>().unwrap(), &[(0.5, true)]);
     }
@@ -149,11 +149,8 @@ mod tests {
     fn a_step_releases_the_input_that_it_does_not_give() {
         let mut app = app();
 
-        lit_and_moving().step_fixed(&mut app).unwrap().unwrap();
-        ReplayInput::default()
-            .step_fixed(&mut app)
-            .unwrap()
-            .unwrap();
+        lit_and_moving().step_fixed(&mut app).unwrap();
+        ReplayInput::default().step_fixed(&mut app).unwrap();
 
         assert_eq!(
             app.world.get_resource::<Seen>().unwrap(),
@@ -233,11 +230,8 @@ mod tests {
         let mut app = app();
         app.insert_resource(server).add_plugin(AssetPlugin);
 
-        lit_and_moving().step_fixed(&mut app).unwrap().unwrap();
-        ReplayInput::default()
-            .step_fixed(&mut app)
-            .unwrap()
-            .unwrap();
+        lit_and_moving().step_fixed(&mut app).unwrap();
+        ReplayInput::default().step_fixed(&mut app).unwrap();
         assert_eq!(
             app.world.get_resource::<Seen>().unwrap(),
             &[(0.5, true), (0.0, false)]
@@ -247,9 +241,6 @@ mod tests {
     #[test]
     #[should_panic(expected = "InputPlugin")]
     fn a_step_needs_the_input_of_the_app() {
-        lit_and_moving()
-            .step_fixed(&mut App::new())
-            .unwrap()
-            .unwrap();
+        lit_and_moving().step_fixed(&mut App::new()).unwrap();
     }
 }
