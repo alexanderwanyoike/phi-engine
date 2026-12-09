@@ -265,7 +265,11 @@ impl InputState {
             .map(|axis| {
                 let raw = self.gamepad_axis(axis);
                 if raw.abs() >= config.deadzone {
-                    raw
+                    if config.invert_gamepad_axis {
+                        -raw
+                    } else {
+                        raw
+                    }
                 } else {
                     0.0
                 }

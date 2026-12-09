@@ -38,3 +38,4 @@ gamepad_axis = "LeftStickX"
 positive = [{ device = "key", code = "S" }, { device = "key", code = "Down" }]
 negative = [{ device = "key", code = "W" }, { device = "key", code = "Up" }]
 gamepad_axis = "LeftStickY"
+invert_gamepad_axis = true
