@@ -32,6 +32,7 @@ fn step<'a>(
         ui_events: Vec::new(),
         can_quit: false,
         collision_layers: vec!["default".to_owned()].into(),
+        image_sizes: Default::default(),
         prefabs: None,
         world_transforms: &[],
         local_transforms: &[],

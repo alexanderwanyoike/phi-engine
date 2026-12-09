@@ -25,3 +25,4 @@ export const bindCharacter = Symbol('bindCharacter');
 export const attachComponent = Symbol('attachComponent');
 export const markEntityDestroyed = Symbol('markEntityDestroyed');
 export const componentName = Symbol('componentName');
+export const fromSpriteSnapshot = Symbol('fromSpriteSnapshot');

@@ -1,5 +1,5 @@
 use std::borrow::Cow;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use phi_core::{
     Color, Entity, Name, PauseReason, Quat, Tag, Time, Transform2D, Transform3D, Vec2, Vec3, World,
@@ -8,8 +8,8 @@ use phi_input::{Cursor, CursorMode, InputSnapshot};
 use phi_scene::{
     ancestors, apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D,
     EnvironmentPatch, Mesh3D, PhysicsFields, PointLight, PostProcessPatch, SceneCommand,
-    SceneError, SceneLibrary, ScriptComponents, ShadowMarkerPatch, Shape2D, SpotLight, Sprite,
-    Sprite2D, SpriteAssetError, Tonemap, WorldPosition,
+    SceneError, SceneLibrary, ScriptComponents, ShadowMarkerPatch, SpotLight, Sprite2D,
+    SpriteAssetError, Tonemap, WorldPosition,
 };
 use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
 use serde::{Deserialize, Serialize};
@@ -30,17 +30,10 @@ use crate::wire_interpolated_pose::WireInterpolatedPose3D;
 use crate::wire_physics_data::WirePhysicsData;
 use crate::wire_physics_event::WirePhysicsEvent;
 use crate::wire_prefab::{SpawnPrefabCommand, WirePrefabs};
+pub use crate::wire_sprite2d::WireSprite2D;
 use crate::wire_transforms::{TransformUpdate, WireTransform2D, WireTransform3D};
 use crate::wire_ui_create::WireUiCreate;
 use crate::wire_viewport::WireViewport;
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct WireSprite2D {
-    pub color: [f32; 4],
-    pub emissive: f32,
-    pub shape: Shape2D,
-    pub visible: bool,
-}
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct WirePointLight {
@@ -53,17 +46,6 @@ pub struct WirePointLight {
 }
 
 pub type WireSpotLight = SpotLight<[f32; 4]>;
-
-impl<I> From<&Sprite<I>> for WireSprite2D {
-    fn from(sprite: &Sprite<I>) -> Self {
-        Self {
-            color: sprite.color.to_array(),
-            emissive: sprite.emissive,
-            shape: sprite.shape,
-            visible: sprite.visible,
-        }
-    }
-}
 
 impl From<&PointLight> for WirePointLight {
     fn from(light: &PointLight) -> Self {
@@ -136,6 +118,7 @@ pub struct StepPayload<'a> {
     pub sound_paths: Option<&'a BTreeSet<String>>,
     /// The current data of the entities that the scripts have not accepted, in tree order.
     pub new_entities: Vec<WireEntity<'a>>,
+    pub image_sizes: BTreeMap<String, [u32; 2]>,
     pub(crate) prefabs: Option<WirePrefabs<'a>>,
     pub(crate) asset_states: &'a [crate::asset_states::WireAssetState],
     pub(crate) world_transforms: &'a [TransformUpdate],
@@ -331,7 +314,7 @@ pub fn serialize_world_entities<'a>(
             .map(WireTransform2D::from);
         let sprite2d = world
             .get_component::<Sprite2D>(entity)
-            .map(WireSprite2D::from);
+            .map(|sprite| WireSprite2D::from_world(*sprite, world));
         let transform3d = world
             .get_component::<Transform3D>(entity)
             .map(WireTransform3D::from);
@@ -812,24 +795,13 @@ fn apply_entity_components(
     mesh3d: Option<Mesh3D>,
     point_light: Option<WirePointLight>,
 ) -> Result<(), SpriteAssetError> {
-    let sprite = sprite2d.map(|s| Sprite2D {
-        color: Color::rgba(s.color[0], s.color[1], s.color[2], s.color[3]),
-        emissive: s.emissive,
-        shape: s.shape,
-        visible: s.visible,
-        ..world
-            .get_component::<Sprite2D>(entity)
-            .copied()
-            .unwrap_or_default()
-    });
-    if let Some(sprite) = sprite {
-        sprite
-            .validate()
-            .map_err(|source| SpriteAssetError::Entity {
-                entity: entity.to_u64(),
-                source: Box::new(source),
-            })?;
-    }
+    let sprite = sprite2d
+        .map(|sprite| sprite.load(world, entity))
+        .transpose()
+        .map_err(|source| SpriteAssetError::Entity {
+            entity: entity.to_u64(),
+            source: Box::new(source),
+        })?;
     if let Some(t) = transform2d {
         world.insert_component(
             entity,

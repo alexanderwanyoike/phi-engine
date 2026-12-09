@@ -14,7 +14,7 @@ import { engineData } from './internal';
 import { validateColliderLayers } from './validateCollisionLayers';
 import type { RuntimeEntity } from './RuntimeEntity';
 
-type Value = number | string | boolean;
+type Value = number | string | boolean | null;
 
 type Transform3DValues = Pick<
   Transform3D,
@@ -103,6 +103,16 @@ export class EntityValues {
     this.read(s.emissive);
     this.read(s.shape);
     this.read(s.visible);
+    this.read(s.image);
+    const { region } = s;
+    this.read(region !== null);
+    if (region !== null) {
+      this.read(region.x);
+      this.read(region.y);
+      this.read(region.width);
+      this.read(region.height);
+    }
+    this.read(s.filter);
   }
 
   /** Accept the pose without accepting scale changes that the script has not sent. */

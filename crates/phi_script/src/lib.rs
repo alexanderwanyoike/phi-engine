@@ -16,6 +16,7 @@ mod bun;
 mod bundle_style;
 mod command_error;
 mod commonjs_shim;
+mod image_sizes;
 mod mesh_wire;
 #[cfg(target_arch = "wasm32")]
 mod page_scripts;
@@ -45,6 +46,7 @@ mod wire_interpolated_pose;
 mod wire_physics_data;
 mod wire_physics_event;
 mod wire_prefab;
+mod wire_sprite2d;
 mod wire_transforms;
 mod wire_ui_create;
 mod wire_viewport;

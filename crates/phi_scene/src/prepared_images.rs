@@ -54,16 +54,12 @@ impl PreparedImages {
                 let Some(image) = assets.get(handles[path]) else {
                     continue;
                 };
-                if !region.fits(image.width(), image.height()) {
-                    return Err(SpriteAssetError::Field {
+                region
+                    .check_bounds(&path.to_string(), image)
+                    .map_err(|source| SpriteAssetError::Field {
                         field,
-                        source: Box::new(SpriteAssetError::RegionOutsideImage {
-                            path: path.to_string(),
-                            width: image.width(),
-                            height: image.height(),
-                        }),
-                    });
-                }
+                        source: Box::new(source),
+                    })?;
             }
         }
         Ok(Self { handles, assets })

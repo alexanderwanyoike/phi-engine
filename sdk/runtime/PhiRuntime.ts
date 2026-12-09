@@ -73,6 +73,8 @@ import type { UiEventWire } from './UiEventWire';
 import { setLocalTransforms, setWorldTransforms } from './WireTransforms';
 import type { WireTransforms, WireTransformUpdate } from './WireTransforms';
 import { moveCharacter, type CharacterMovement } from './moveCharacter';
+import { spriteFromWire, spriteToWire, type SpriteWire } from './SpriteWire';
+import { syncImageSizes, type ImageSizesWire } from './ImageSizes';
 
 function serializeSpotLight(light: SpotLight) {
   return {
@@ -94,12 +96,7 @@ interface WireEntity extends WireTransforms, WirePhysicsData {
   world_transform3d?: WireTransforms['transform3d'];
   name: string | null;
   tag: string | null;
-  sprite2d?: {
-    color: [number, number, number, number];
-    emissive: number;
-    shape: string;
-    visible: boolean;
-  };
+  sprite2d?: SpriteWire;
   mesh3d?: MeshSourceWire & {
     albedo: [number, number, number, number];
     metallic: number;
@@ -159,6 +156,7 @@ interface StepInputWire {
   sound_paths?: string[];
   /** The current data of the entities that the scripts have not accepted, in tree order. */
   new_entities: WireEntity[];
+  image_sizes: ImageSizesWire;
   prefabs: Record<string, WirePrefabNode[]> | null;
   asset_states: AssetStateWire[];
   world_transforms: WireTransformUpdate[];
@@ -207,14 +205,7 @@ function serializeEntity(e: RuntimeEntity, layers: readonly string[]): Record<st
       z: e.transform2d.z,
     };
   }
-  if (sprite2d) {
-    data.sprite2d = {
-      color: sprite2d.color.toArray(),
-      emissive: sprite2d.emissive,
-      shape: sprite2d.shape,
-      visible: sprite2d.visible,
-    };
-  }
+  if (sprite2d) data.sprite2d = spriteToWire(sprite2d);
   if (e.hasTransform3d) {
     data.transform3d = {
       x: e.transform3d.x,
@@ -905,15 +896,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     setLocalTransforms(entity, we);
     entity.hasTransform2d = Boolean(we.transform2d);
     entity.hasTransform3d = Boolean(we.transform3d);
-    if (we.sprite2d) {
-      const c = we.sprite2d.color;
-      entity[engineData].sprite2d = new Sprite2D({
-        color: new Color(c[0], c[1], c[2], c[3]),
-        emissive: we.sprite2d.emissive,
-        shape: we.sprite2d.shape as Sprite2D['shape'],
-        visible: we.sprite2d.visible,
-      });
-    }
+    if (we.sprite2d) entity[engineData].sprite2d = spriteFromWire(we.sprite2d);
     if (we.mesh3d) {
       const a = we.mesh3d.albedo;
       const em = we.mesh3d.emissive;
@@ -1159,6 +1142,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   private runPhase(payloadJson: string): string {
     const payload = JSON.parse(payloadJson) as StepInputWire;
 
+    syncImageSizes(payload.image_sizes);
     assetBridge.sync(payload.asset_states);
     if (payload.sound_paths) runtimeAudio.syncPaths(payload.sound_paths);
     this.pendingImpulses = [];

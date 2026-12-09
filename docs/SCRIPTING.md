@@ -397,7 +397,31 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/render` | `Camera`, `Environment`, `PostProcess` and the types `Tonemap` and `PostProcessPatch` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
 
-A scene file can supply an image for a Sprite2D. Script changes to its color, emissive or visibility keep the image, region and filter. Changing its shape to a non-quad gives a command error. The image setter arrives with the script image card.
+### Image sprites
+
+A sprite uses `image` (a typed `ImagePath` or `null`), `region` (an `ImageRegion` or `null`) and `filter` (`smooth` or `pixelated`). Set the shape to `quad` for an image. A null region draws the full image. A null image draws the shape.
+
+An invalid image path or a path to a different file type gives an error at the assignment. A missing file with valid path syntax gives an asset load error. A script can set an image before it finishes loading. This free load does not hold the game. To change to a new region, the image must have loaded. An invalid rectangle gives a `RangeError` at the set. Clear the region before you remove the image or replace it with an image that is not ready.
+
+The 2D template has a four-frame sheet. The script changes the region at fixed steps. Frame timing is game code.
+
+```ts
+import { Component } from 'phi-engine/scene';
+
+export class WalkCycle extends Component {
+  private elapsed = 0;
+
+  override onFixedUpdate(dt: number): void {
+    const sprite = this.sprite2d;
+    if (!sprite) return;
+    this.elapsed += dt;
+    const frame = Math.floor(this.elapsed * 8) % 4;
+    sprite.region = { x: frame * 16, y: 0, width: 16, height: 24 };
+  }
+}
+```
+
+Give the sprite its image in the scene file so it loads before the script starts. The same data fields are available in a sprite of a `scene.spawn()` blueprint.
 
 The package root `phi-engine` exports nothing. ESLint refuses an import of the package root and a relative import of the `sdk/` folder. Each module has its own folder in `sdk/`, with one class in each file. The `exports` map in `sdk/package.json` lists only the `index.ts` file of each module, so the runtime in `sdk/runtime/` and the wire types stay internal.
 

@@ -31,6 +31,7 @@ export default [
       'tests/web/page/build/',
       'tests/web/page/jump-buffer/',
       'tests/web/page/mouse-look/',
+      'tests/web/page/template-2d/',
       'tests/web/page/hooks/',
     ],
   },

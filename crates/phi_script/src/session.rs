@@ -15,6 +15,7 @@ use crate::bridge::{
     apply_runtime_commands, live_script_ids, serialize_world_entities, StepPayload,
 };
 use crate::command_error::CommandError;
+use crate::image_sizes::image_sizes;
 use crate::physics_calls::PhysicsCallContext;
 use crate::quit_control::QuitControl;
 use crate::scene_change::SceneChange;
@@ -251,6 +252,7 @@ impl ScriptSession {
                     .filter(|_| sound_paths_revision.is_some())
                     .map(SoundPaths::paths),
                 new_entities,
+                image_sizes: image_sizes(world),
                 prefabs,
                 asset_states: &asset_snapshot.changes,
                 world_transforms: &transforms.world_updates,
