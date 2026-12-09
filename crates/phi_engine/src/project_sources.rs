@@ -70,5 +70,4 @@ impl ProjectSources {
         let manifest = parse_manifest(&manifest_text)?;
         Ok((manifest_text, manifest))
     }
-
 }

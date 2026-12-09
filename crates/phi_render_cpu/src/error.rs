@@ -6,6 +6,12 @@ use thiserror::Error;
 pub enum CpuRenderError {
     #[error("could not allocate the CPU render target of {width} by {height} pixels")]
     TargetSize { width: u32, height: u32 },
+    #[error("the CPU renderer could not restore image {handle:?}: {source}")]
+    AssetImage {
+        handle: phi_asset::Handle<phi_scene::Image>,
+        #[source]
+        source: image::ImageError,
+    },
     #[error("the CPU renderer needs the interface fonts to draw text")]
     NoFonts,
     #[error("the CPU renderer has no shaped text for interface element {0}")]

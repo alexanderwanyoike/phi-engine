@@ -174,3 +174,188 @@ fn a_region_narrower_than_a_reduced_texel_samples_its_center() {
         "{center:?}"
     );
 }
+
+#[test]
+fn basic_draws_the_same_sprite_sheet_region_as_full() {
+    use phi_render_cpu::CpuRenderer;
+
+    let selected = frame();
+    let mut full = HeadlessRenderer::new_with_level(SIZE, SIZE, Some(RenderLevel::Full)).unwrap();
+    let mut basic = CpuRenderer::new(SIZE, SIZE).unwrap();
+    let gpu = full.render_to_rgba8(&selected, None).unwrap();
+    basic.render(&selected, None).unwrap();
+    let cpu = basic.rgba();
+    let active = cpu
+        .chunks_exact(4)
+        .zip(gpu.chunks_exact(4))
+        .filter(|(a, b)| a[1] > 20 || b[1] > 20);
+    let (error, channels) = active.fold((0_u32, 0_u32), |(error, channels), (a, b)| {
+        (
+            error
+                + a[..3]
+                    .iter()
+                    .zip(&b[..3])
+                    .map(|(x, y)| u32::from(x.abs_diff(*y)))
+                    .sum::<u32>(),
+            channels + 3,
+        )
+    });
+    assert!(
+        channels > 0 && error as f32 / (channels as f32) < 15.0,
+        "sprite mean RGB error: {}",
+        error as f32 / channels as f32
+    );
+
+    for (x, y) in [(24, 24), (32, 32), (39, 39)] {
+        let expected = pixel(&gpu, x, y);
+        let actual = pixel(cpu, x, y);
+        assert!(
+            actual[..3]
+                .iter()
+                .zip(&expected[..3])
+                .all(|(a, b)| a.abs_diff(*b) <= 8),
+            "({x},{y}) Basic {actual:?}, Full {expected:?}"
+        );
+    }
+}
+
+#[test]
+fn basic_samples_both_colours_and_blends_tint_in_draw_order() {
+    use phi_render_cpu::CpuRenderer;
+
+    let mut frame = frame();
+    let mut basic = CpuRenderer::new(SIZE, SIZE).unwrap();
+    frame.sprites[0].region = None;
+    basic.render(&frame, None).unwrap();
+    assert!(pixel(basic.rgba(), 24, 32)[0] > 180 && pixel(basic.rgba(), 24, 32)[1] < 20);
+    assert!(pixel(basic.rgba(), 40, 32)[1] > 180 && pixel(basic.rgba(), 40, 32)[0] < 20);
+    frame.sprites[0].filter = ImageFilter::Smooth;
+    basic.render(&frame, None).unwrap();
+    assert!(pixel(basic.rgba(), 32, 32)[0] > 80 && pixel(basic.rgba(), 32, 32)[1] > 80);
+
+    frame.sprites[0].region = Some(ImageRegion {
+        x: 1,
+        y: 0,
+        width: 1,
+        height: 1,
+    });
+    frame.sprites[0].color = Color::rgba(1.0, 0.25, 1.0, 0.5);
+    let mut full = HeadlessRenderer::new_with_level(SIZE, SIZE, Some(RenderLevel::Full)).unwrap();
+    let gpu = full.render_to_rgba8(&frame, None).unwrap();
+    basic.render(&frame, None).unwrap();
+    let cpu = basic.rgba();
+    let expected = pixel(&gpu, 32, 32);
+    let actual = pixel(cpu, 32, 32);
+    assert!(
+        actual[..3]
+            .iter()
+            .zip(&expected[..3])
+            .all(|(a, b)| a.abs_diff(*b) <= 8),
+        "Basic {actual:?}, Full {expected:?}"
+    );
+
+    let mut shape = frame.sprites[0];
+    shape.image = None;
+    shape.region = None;
+    shape.color = Color::rgb(0.0, 0.0, 1.0);
+    frame.sprites.push(shape);
+    basic.render(&frame, None).unwrap();
+    assert!(pixel(basic.rgba(), 32, 32)[2] > 180 && pixel(basic.rgba(), 32, 32)[1] < 20);
+    frame.sprites.reverse();
+    basic.render(&frame, None).unwrap();
+    assert!(pixel(basic.rgba(), 32, 32)[1] > 40 && pixel(basic.rgba(), 32, 32)[2] > 120);
+}
+
+#[test]
+fn basic_smooth_sampling_matches_full_for_transparent_texels() {
+    use phi_render_cpu::CpuRenderer;
+
+    let mut frame = frame_from_sheet(2, &[255, 255, 255, 255, 0, 0, 0, 0]);
+    frame.sprites[0].region = None;
+    frame.sprites[0].filter = ImageFilter::Smooth;
+    let mut full = HeadlessRenderer::new_with_level(SIZE, SIZE, Some(RenderLevel::Full)).unwrap();
+    let gpu = full.render_to_rgba8(&frame, None).unwrap();
+    let mut basic = CpuRenderer::new(SIZE, SIZE).unwrap();
+    basic.render(&frame, None).unwrap();
+    let expected = pixel(&gpu, 32, 32);
+    let actual = pixel(basic.rgba(), 32, 32);
+    assert!(
+        actual[..3]
+            .iter()
+            .zip(&expected[..3])
+            .all(|(a, b)| a.abs_diff(*b) <= 12),
+        "Basic {actual:?}, Full {expected:?}"
+    );
+}
+
+#[test]
+fn basic_keeps_the_linear_precision_of_dark_emissive_images() {
+    use phi_render_cpu::CpuRenderer;
+
+    let mut frame = frame_from_sheet(2, &[6, 6, 6, 255, 6, 6, 6, 255]);
+    frame.sprites[0].emissive = 50.0;
+    let mut full = HeadlessRenderer::new_with_level(SIZE, SIZE, Some(RenderLevel::Full)).unwrap();
+    let gpu = full.render_to_rgba8(&frame, None).unwrap();
+    let mut basic = CpuRenderer::new(SIZE, SIZE).unwrap();
+    basic.render(&frame, None).unwrap();
+    let expected = pixel(&gpu, 32, 32);
+    let actual = pixel(basic.rgba(), 32, 32);
+    assert!(
+        actual[..3]
+            .iter()
+            .zip(&expected[..3])
+            .all(|(a, b)| a.abs_diff(*b) <= 12),
+        "Basic {actual:?}, Full {expected:?}"
+    );
+}
+
+#[test]
+fn basic_rotates_a_nonuniform_image_sprite_like_full() {
+    use phi_render_cpu::CpuRenderer;
+
+    let mut frame = frame();
+    frame.sprites[0].region = None;
+    frame.sprites[0].transform.scale.y = 0.5;
+    frame.sprites[0].transform.rotation = std::f32::consts::FRAC_PI_2;
+    let mut full = HeadlessRenderer::new_with_level(SIZE, SIZE, Some(RenderLevel::Full)).unwrap();
+    let gpu = full.render_to_rgba8(&frame, None).unwrap();
+    let mut basic = CpuRenderer::new(SIZE, SIZE).unwrap();
+    basic.render(&frame, None).unwrap();
+    for (y, channel) in [(24, 1), (40, 0)] {
+        let expected = pixel(&gpu, 32, y);
+        let actual = pixel(basic.rgba(), 32, y);
+        assert!(expected[channel] > 180 && actual[channel] > 180);
+        assert!(
+            actual[..3]
+                .iter()
+                .zip(&expected[..3])
+                .all(|(a, b)| a.abs_diff(*b) <= 8),
+            "Basic {actual:?}, Full {expected:?}"
+        );
+    }
+}
+
+#[test]
+fn basic_smoothly_interpolates_unequal_dark_emissive_texels() {
+    use phi_render_cpu::CpuRenderer;
+
+    let mut frame = frame_from_sheet(2, &[0, 0, 0, 255, 13, 13, 13, 255]);
+    frame.sprites[0].region = None;
+    frame.sprites[0].filter = ImageFilter::Smooth;
+    frame.sprites[0].emissive = 50.0;
+    let mut full = HeadlessRenderer::new_with_level(SIZE, SIZE, Some(RenderLevel::Full)).unwrap();
+    let gpu = full.render_to_rgba8(&frame, None).unwrap();
+    let mut basic = CpuRenderer::new(SIZE, SIZE).unwrap();
+    basic.render(&frame, None).unwrap();
+    for x in [24, 28, 30, 32, 36, 40] {
+        let expected = pixel(&gpu, x, 32);
+        let actual = pixel(basic.rgba(), x, 32);
+        assert!(
+            actual[..3]
+                .iter()
+                .zip(&expected[..3])
+                .all(|(a, b)| a.abs_diff(*b) <= 12),
+            "x={x}: Basic {actual:?}, Full {expected:?}"
+        );
+    }
+}
