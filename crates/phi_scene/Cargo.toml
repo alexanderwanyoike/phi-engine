@@ -8,6 +8,9 @@ license.workspace = true
 [dependencies]
 phi_core.workspace = true
 phi_asset.workspace = true
+gltf = { version = "1.4.1", default-features = false, features = ["names", "utils", "KHR_materials_emissive_strength"] }
+base64 = "0.22"
+percent-encoding = "2.3"
 glam.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }
@@ -15,3 +18,8 @@ serde_path_to_error.workspace = true
 thiserror.workspace = true
 
 image = { workspace = true, features = ["png", "jpeg"] }
+
+[dev-dependencies]
+tracing.workspace = true
+tracing-subscriber.workspace = true
+gltf-json = { version = "1.4.1", features = ["names"] }

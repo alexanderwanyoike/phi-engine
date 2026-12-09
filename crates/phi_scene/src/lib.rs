@@ -8,12 +8,15 @@ mod debug_lines;
 mod entity_node;
 mod environment;
 mod environment_patch;
+mod gltf_loader;
 mod hierarchy;
 mod image_asset;
 mod image_loader;
 mod image_mips;
 mod image_path;
 mod image_sampler;
+mod mesh;
+mod model;
 mod physics;
 mod prefab_component_override;
 mod prefab_document;
@@ -55,6 +58,7 @@ pub use debug_lines::{DebugLine3D, DebugLines};
 pub use entity_node::EntityNode;
 pub use environment::Environment;
 pub use environment_patch::EnvironmentPatch;
+pub use gltf_loader::GltfLoader;
 pub use hierarchy::{
     ancestors, descendants, despawn_tree, set_parent, ChildOf, Children, HierarchyError,
     KeepTransform, TransformKind,
@@ -63,6 +67,8 @@ pub use image_asset::Image;
 pub use image_loader::ImageLoader;
 pub use image_path::ImagePath;
 pub use image_sampler::{ImageSampler, ImageSampling, ImageWrap};
+pub use mesh::Mesh;
+pub use model::{Model, ModelNode, ModelPrimitive};
 pub use phi_asset::{ProjectPath, ProjectPathError};
 pub use physics::validate_collider_shape_3d;
 pub use physics::{
@@ -122,6 +128,9 @@ impl Plugin for ScenePlugin {
         app.world
             .resource_or_default::<phi_asset::AssetServer>()
             .add_loader(ImageLoader);
+        app.world
+            .resource_or_default::<phi_asset::AssetServer>()
+            .add_loader(GltfLoader);
         app.insert_resource(Camera2D::default());
         app.insert_resource(Camera3D::default());
         app.insert_resource(DirectionalLight::default());
