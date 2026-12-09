@@ -53,7 +53,9 @@ export class AudioRuntime implements AudioService {
     }
     checkSoundPath(sound);
     if (this.soundPaths && !this.soundPaths.has(sound)) {
-      throw new Error(`Audio.play needs a sound file in the project. It got ${String(sound)}.`);
+      throw new Error(
+        `Audio.play needs a sound file in the project, such as assets/sounds/jump.wav. It got ${String(sound)}.`,
+      );
     }
     const { bus } = this;
     let id = bus?.playSound(sound, volume, options.loop ?? false);
