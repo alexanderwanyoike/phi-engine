@@ -153,7 +153,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 
 A sprite uses `image` (a typed `ImagePath` or `null`), `region` (an `ImageRegion` or `null`) and `filter` (`smooth` or `pixelated`). Set the shape to `quad` for an image. A null region draws the full image. A null image draws the shape.
 
-A script can set an image before it finishes loading. This free load does not hold the game. To change to a new region, the image must have loaded. An invalid rectangle gives a `RangeError` at the set. Clear the region before you remove the image or replace it with an image that is not ready.
+An invalid image path or a path to a different file type gives an error at the assignment. A missing file with valid path syntax gives an asset load error. A script can set an image before it finishes loading. This free load does not hold the game. To change to a new region, the image must have loaded. An invalid rectangle gives a `RangeError` at the set. Clear the region before you remove the image or replace it with an image that is not ready.
 
 The 2D template has a four-frame sheet. The script changes the region at fixed steps. Frame timing is game code.
 
