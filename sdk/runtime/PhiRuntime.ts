@@ -667,7 +667,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   // --- EngineOutputBus ---
 
   preloadAssets(paths: readonly string[]): void {
-    this.pendingCommands.push({ op: "preload", paths: [...paths] });
+    this.pendingCommands.push({ op: 'preload', paths: [...paths] });
   }
 
   playSound(path: SoundPath, volume: number, looped: boolean): number {
@@ -910,7 +910,11 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
   }
 
-  private addWorldEntity(we: WireEntity, attachScripts = true, call: ComponentPropsCall = "scene load"): RuntimeEntity {
+  private addWorldEntity(
+    we: WireEntity,
+    attachScripts = true,
+    call: ComponentPropsCall = 'scene load',
+  ): RuntimeEntity {
     const entity = new RuntimeEntity(we.id, we.name ?? '', we.tag ?? '', this);
     setLocalTransforms(entity, we);
     entity.hasTransform2d = Boolean(we.transform2d);

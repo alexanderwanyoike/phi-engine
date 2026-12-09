@@ -247,10 +247,20 @@ export class RuntimeEntity implements Entity {
     ComponentType: ComponentConstructor<T>,
     props?: ComponentProps<T>,
   ): T {
-    return this[internal.attachComponent](ComponentType, this.world[internal.componentName](ComponentType), "entity.addComponent()", props);
+    return this[internal.attachComponent](
+      ComponentType,
+      this.world[internal.componentName](ComponentType),
+      'entity.addComponent()',
+      props,
+    );
   }
 
-  [internal.attachComponent]<T extends Component>(ComponentType: ComponentConstructor<T>, name: string, call: ComponentPropsCall, props?: ComponentProps<T>): T {
+  [internal.attachComponent]<T extends Component>(
+    ComponentType: ComponentConstructor<T>,
+    name: string,
+    call: ComponentPropsCall,
+    props?: ComponentProps<T>,
+  ): T {
     if (props) checkComponentProps(call, name, props);
     const instance = new ComponentType();
     instance[internal.entity] = this;
@@ -290,7 +300,9 @@ export class RuntimeEntity implements Entity {
       try {
         comp.onDestroy?.();
       } catch (error) {
-        errors.push(`onDestroy() in ${this.componentNames.get(comp) ?? comp.constructor.name}: ${errorText(error)}`);
+        errors.push(
+          `onDestroy() in ${this.componentNames.get(comp) ?? comp.constructor.name}: ${errorText(error)}`,
+        );
       }
       comp[internal.removeUi]();
     }
