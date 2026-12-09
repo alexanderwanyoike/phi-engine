@@ -6,12 +6,14 @@ const room = 'prefabs/model-room.pfb';
 export class SpawnModelPrefab extends Component {
   override onStart(): void {
     if (!Assets.isReady(room)) throw new Error('The prefab must be ready');
-    try {
-      this.scene.spawnPrefab('assets/models/assembly.gltf' as PrefabPath);
-      throw new Error('A model path cannot be a prefab');
-    } catch (error) {
-      if (!(error instanceof Error) || !error.message.includes('the project has no prefab file assets/models/assembly.gltf')) {
-        throw error;
+    for (const invalid of ['assets/models/assembly.gltf', null]) {
+      try {
+        this.scene.spawnPrefab(invalid as unknown as PrefabPath);
+        throw new Error('An invalid value cannot name a prefab');
+      } catch (error) {
+        if (!(error instanceof Error) || !error.message.includes(`the project has no prefab file ${String(invalid)}`)) {
+          throw error;
+        }
       }
     }
     const copy = this.scene.spawnPrefab(room, { name: 'copy', parent: this.entity });
