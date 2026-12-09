@@ -2,6 +2,8 @@ import { Vector2, Vector3 } from 'phi-engine/math';
 import { Component, registerComponents, Transform2D, Transform3D, type EntityBlueprint, type PrefabSpawnOptions } from 'phi-engine/scene';
 
 class PlaceEntities extends Component {
+  public probeWorldScale = false;
+
   override onStart(): void {
     const three = this.scene.spawn({
       name: 'three',
@@ -50,6 +52,12 @@ class PlaceEntities extends Component {
       throw new Error('The transform constructor ignored a declared accessor or existing transform.');
     }
     this.scene.spawn({ name: 'provided', transform3d: options3d });
+
+    if (this.probeWorldScale) {
+      this.scene.spawn({ name: 'three-scale', parent: three, transform3d: {} });
+      this.scene.spawn({ name: 'copy-scale', parent: prefab, transform3d: {} });
+      this.scene.spawn({ name: 'two-scale', parent: two, transform2d: { x: 1, y: 1 } });
+    }
 
     const mixed = { position: new Vector3(3, 4, 5), x: 9 };
     for (const call of [

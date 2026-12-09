@@ -195,7 +195,12 @@ test('vector blueprint and prefab transforms place entities in the browser', asy
   const files = await gameFiles();
   files.scenes['scenes/prefabs.scn'] = JSON.stringify({
     version: 8,
-    entities: [{ name: 'actor', scripts: [{ component: 'PlaceEntities' }] }],
+    entities: [
+      {
+        name: 'actor',
+        scripts: [{ component: 'PlaceEntities', props: { probeWorldScale: true } }],
+      },
+    ],
   });
   files.prefabs['prefabs/room.pfb'] = JSON.stringify({
     version: 16,
@@ -217,8 +222,9 @@ test('vector blueprint and prefab transforms place entities in the browser', asy
   }, files);
   expect(state.positions.three).toEqual([3, 4, 5]);
   expect(state.positions2d?.two).toEqual([6, 7]);
+  expect(state.positions2d?.['two-scale']).toEqual([8, 10]);
   expect(state.positions.copy).toEqual([8, 9, 10]);
   expect(state.positions.provided).toEqual([10, 11, 12]);
-  expect(state.worldTransforms3d?.three).toEqual([2, 0, 0, 0, 2, 0, 0, 0, 2, 3, 4, 5]);
-  expect(state.worldTransforms3d?.copy).toEqual([4, 0, 0, 0, 5, 0, 0, 0, 6, 8, 9, 10]);
+  expect(state.worldTransforms3d?.['three-scale']).toEqual([2, 0, 0, 0, 2, 0, 0, 0, 2, 3, 4, 5]);
+  expect(state.worldTransforms3d?.['copy-scale']).toEqual([4, 0, 0, 0, 5, 0, 0, 0, 6, 8, 9, 10]);
 });
