@@ -1,0 +1,78 @@
+import { execFile } from 'node:child_process';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { expect, openTestPage, test } from './fixtures';
+import type { GameError, GameFiles } from './testPage';
+
+function filesFor(component: string, props: Record<string, unknown>): GameFiles {
+  return {
+    manifest: '[project]\nname = "Component props"\n',
+    prefabs: {},
+    scenes: {
+      'scenes/main.scn': JSON.stringify({
+        version: 8,
+        entities: [
+          {
+            name: 'lamp',
+            scripts: [{ component, props }],
+          },
+        ],
+      }),
+    },
+  };
+}
+
+test('a scene props error gives the entity, component and JSON path in the browser', async ({
+  page,
+}) => {
+  await openTestPage(page, { hooks: true });
+  const error = await page.evaluate(
+    async (files) => {
+      try {
+        const game = await window.phi.startStepped(window.phi.canvas, files, { onError: () => {} });
+        game.stop();
+        return null;
+      } catch (thrown) {
+        return (thrown as GameError).message;
+      }
+    },
+    filesFor('Target', { scene: 1 }),
+  );
+  expect(error).toContain("Entity 'lamp', component 'Target'");
+  expect(error).toContain('entities[0].scripts[0].props.scene');
+});
+
+test('a script props error gives the registered name and key in a minified browser bundle', async ({
+  page,
+}) => {
+  const fixture = join(
+    import.meta.dirname,
+    '../../crates/phi_script/tests/fixtures/reserved_component_props/index.ts',
+  );
+  const { stdout: bundle } = await promisify(execFile)('bun', [
+    'build',
+    fixture,
+    '--target=browser',
+    '--format=cjs',
+    '--minify',
+  ]);
+  await page.route('**/build/game/scripts.js', (route) =>
+    route.fulfill({ body: bundle, contentType: 'text/javascript' }),
+  );
+  await openTestPage(page, { hooks: true });
+  const error = await page.evaluate(
+    async (files) => {
+      const game = await window.phi.startStepped(window.phi.canvas, files, { onError: () => {} });
+      try {
+        await game.stepFixed({});
+        return null;
+      } catch (thrown) {
+        return (thrown as GameError).message;
+      } finally {
+        game.stop();
+      }
+    },
+    filesFor('AttachReserved', { operation: 'addEntity' }),
+  );
+  expect(error).toContain("Component 'Target' cannot set engine member 'entity'");
+});
