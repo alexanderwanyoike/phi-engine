@@ -400,7 +400,11 @@ window_mode = "borderless" # windowed, borderless or fullscreen
 
 ## Sun Shadows
 
-A scene turns on sun shadows with `directional_light.shadows`. The default is false. Full and Standard draw the visible meshes into a `Depth32Float` shadow atlas before the 3D scene pass. The sun uses an orthographic projection that covers the camera view. The atlas reserves part of its area for local lights.
+A scene turns on sun shadows with `directional_light.shadows`. The default is false. Full and Standard draw the visible meshes into a `Depth32Float` shadow atlas before the 3D scene pass. The atlas reserves part of its area for local lights.
+
+Full draws four sun cascades, and Standard draws two, including on WebGL2. Each cascade covers part of the camera view with its own orthographic projection. The first range is 0.1 to 10 world units from the camera. The remaining far bounds grow by a constant ratio up to 150 units. Adjacent maps overlap over 20 percent of the previous far bound. The renderer blends both samples in that range.
+
+Each projection has a fixed width for its camera range and field of view. Its centre moves in whole texels in light space so small camera movements keep the same shadow grid. A border reserves one texel for the snap, the receiver normal bias in texels, and room for the comparison filter. This keeps biased receivers and their filter taps inside the projection. See [NVIDIA's Cascaded Shadow Maps paper](https://developer.download.nvidia.com/SDK/10.5/opengl/src/cascaded_shadow_maps/doc/cascaded_shadow_maps.pdf) for the depth ranges and [Bevy's cascade code](https://github.com/bevyengine/bevy/blob/v0.18.1/crates/bevy_light/src/cascade.rs) for the texel snap.
 
 The default atlas size is 4096 on Full and 2048 on Standard. The `shadow_atlas_size` setting applies up to the device limit. The renderer uses a comparison sampler. `shadow_quality` of `high` uses the Bevy nine-tap Gaussian filter, `low` uses one bilinear comparison, and `off` skips the shadow pass. Basic draws without shadows.
 

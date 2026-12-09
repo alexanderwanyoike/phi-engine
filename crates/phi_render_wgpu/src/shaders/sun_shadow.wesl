@@ -1,20 +1,20 @@
-import super::sun_shadow_uniform::SunShadowUniform;
+import super::sun_shadow_uniform::{CascadeUniform, MAX_CASCADES, SunShadowUniform};
 
 @group(2) @binding(0) var<uniform> sun_shadow: SunShadowUniform;
 @group(2) @binding(1) var shadow_atlas: texture_depth_2d;
 @group(2) @binding(2) var shadow_compare: sampler_comparison;
 
-fn sample_shadow(pixel: vec2<f32>, depth: f32) -> f32 {
+fn sample_shadow(pixel: vec2<f32>, depth: f32, cascade: CascadeUniform) -> f32 {
     // A comparison tap must not read across a slot boundary, even at the edge.
-    let first = sun_shadow.atlas.xy + vec2(0.5);
-    let last = sun_shadow.atlas.xy + vec2(sun_shadow.atlas.z - 0.5);
-    let uv = clamp(pixel, first, last) * sun_shadow.atlas.w;
+    let first = cascade.atlas_origin + vec2(0.5);
+    let last = cascade.atlas_origin + vec2(cascade.slot_side - 0.5);
+    let uv = clamp(pixel, first, last) * sun_shadow.inverse_atlas_size;
     return textureSampleCompareLevel(shadow_atlas, shadow_compare, uv, depth);
 }
 
 // Bevy 0.18.1, shadow_sampling.wgsl (MIT or Apache-2.0). The Castano filter
 // packs three weights on each axis into nine bilinear comparison taps.
-fn gaussian_shadow(pixel: vec2<f32>, depth: f32) -> f32 {
+fn gaussian_shadow(pixel: vec2<f32>, depth: f32, cascade: CascadeUniform) -> f32 {
     let centre = floor(pixel + vec2(0.5));
     let fraction = pixel + vec2(0.5) - centre;
     let base = centre - vec2(0.5);
@@ -26,36 +26,58 @@ fn gaussian_shadow(pixel: vec2<f32>, depth: f32) -> f32 {
     let p2 = fraction / w2 + 2.0;
 
     let row0 =
-        w0.x * sample_shadow(base + vec2(p0.x, p0.y), depth) +
-        w1 * sample_shadow(base + vec2(p1.x, p0.y), depth) +
-        w2.x * sample_shadow(base + vec2(p2.x, p0.y), depth);
+        w0.x * sample_shadow(base + vec2(p0.x, p0.y), depth, cascade) +
+        w1 * sample_shadow(base + vec2(p1.x, p0.y), depth, cascade) +
+        w2.x * sample_shadow(base + vec2(p2.x, p0.y), depth, cascade);
     let row1 =
-        w0.x * sample_shadow(base + vec2(p0.x, p1.y), depth) +
-        w1 * sample_shadow(base + p1, depth) +
-        w2.x * sample_shadow(base + vec2(p2.x, p1.y), depth);
+        w0.x * sample_shadow(base + vec2(p0.x, p1.y), depth, cascade) +
+        w1 * sample_shadow(base + p1, depth, cascade) +
+        w2.x * sample_shadow(base + vec2(p2.x, p1.y), depth, cascade);
     let row2 =
-        w0.x * sample_shadow(base + vec2(p0.x, p2.y), depth) +
-        w1 * sample_shadow(base + vec2(p1.x, p2.y), depth) +
-        w2.x * sample_shadow(base + p2, depth);
+        w0.x * sample_shadow(base + vec2(p0.x, p2.y), depth, cascade) +
+        w1 * sample_shadow(base + vec2(p1.x, p2.y), depth, cascade) +
+        w2.x * sample_shadow(base + p2, depth, cascade);
     return (w0.y * row0 + w1 * row1 + w2.y * row2) * (1.0 / 144.0);
 }
 
-fn sun_visibility(world: vec3<f32>, normal: vec3<f32>, to_sun: vec3<f32>) -> f32 {
-    let quality = sun_shadow.bias_quality.z;
-    if quality == 0.0 {
-        return 1.0;
-    }
+fn cascade_visibility(cascade: CascadeUniform, world: vec3<f32>, normal: vec3<f32>, to_sun: vec3<f32>) -> f32 {
     // Bevy 0.18.1, shadows.wgsl (MIT or Apache-2.0). Scale normal bias
     // by the world size of a texel so the offset follows the projection.
-    let offset = normal * sun_shadow.bias_quality.x + to_sun * sun_shadow.bias_quality.y;
-    let clip = (sun_shadow.clip_from_world * vec4(world + offset, 1.0)).xyz;
+    let offset = normal * cascade.normal_offset + to_sun * sun_shadow.depth_bias;
+    let clip = (cascade.clip_from_world * vec4(world + offset, 1.0)).xyz;
     let uv = clip.xy * vec2(0.5, -0.5) + vec2(0.5);
     if any(uv < vec2(0.0)) || any(uv > vec2(1.0)) || clip.z < 0.0 || clip.z > 1.0 {
         return 1.0;
     }
-    let pixel = sun_shadow.atlas.xy + uv * sun_shadow.atlas.z;
-    if quality == 1.0 {
-        return sample_shadow(pixel, clip.z);
+    let pixel = cascade.atlas_origin + uv * cascade.slot_side;
+    if sun_shadow.quality == 1u {
+        return sample_shadow(pixel, clip.z, cascade);
     }
-    return gaussian_shadow(pixel, clip.z);
+    return gaussian_shadow(pixel, clip.z, cascade);
+}
+
+// Bevy 0.18.1, shadows.wgsl (MIT or Apache-2.0). Blend both maps over their shared depth range.
+fn sun_visibility(world: vec3<f32>, normal: vec3<f32>, to_sun: vec3<f32>) -> f32 {
+    let depth = dot(sun_shadow.camera_depth, vec4(world, 1.0));
+    for (var index = 0u; index < MAX_CASCADES; index += 1u) {
+        if index >= sun_shadow.cascade_count {
+            break;
+        }
+        let cascade = sun_shadow.cascades[index];
+        if depth < cascade.far {
+            if depth < cascade.near {
+                break;
+            }
+            let shadow = cascade_visibility(cascade, world, normal, to_sun);
+            if index + 1u < sun_shadow.cascade_count {
+                let next = sun_shadow.cascades[index + 1u];
+                if depth > next.near {
+                    let amount = (depth - next.near) / (cascade.far - next.near);
+                    return mix(shadow, cascade_visibility(next, world, normal, to_sun), amount);
+                }
+            }
+            return shadow;
+        }
+    }
+    return 1.0;
 }

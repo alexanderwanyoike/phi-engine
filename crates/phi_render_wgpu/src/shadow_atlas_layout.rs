@@ -34,6 +34,10 @@ impl ShadowAtlasLayout {
         self.side
     }
 
+    pub(crate) fn sun_slot_count(self) -> usize {
+        self.sun_slots as usize
+    }
+
     pub(crate) fn sun_slot(self, index: u32) -> Option<ShadowSlot> {
         if index >= self.sun_slots {
             return None;
