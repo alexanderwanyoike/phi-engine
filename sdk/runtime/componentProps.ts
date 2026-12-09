@@ -44,7 +44,7 @@ function editDistance(left: string, right: string): number {
 function nearestField(key: string, fields: string[]): string | undefined {
   let nearest: string | undefined;
   let best = 3;
-  for (const field of fields.sort()) {
+  for (const field of fields) {
     if (Math.abs(field.length - key.length) < best) {
       const distance = editDistance(key, field);
       if (distance < best) {
@@ -57,20 +57,20 @@ function nearestField(key: string, fields: string[]): string | undefined {
 }
 
 function componentFields(instance: Component): string[] {
-  const fields = new Set<string>();
-  for (const field of Object.getOwnPropertyNames(instance)) {
-    const descriptor = Object.getOwnPropertyDescriptor(instance, field);
-    if (!engineMembers.has(field) && (descriptor?.writable || descriptor?.set)) fields.add(field);
-  }
-  let prototype = Reflect.getPrototypeOf(instance);
-  while (prototype && prototype !== Component.prototype) {
-    for (const field of Object.getOwnPropertyNames(prototype)) {
-      const descriptor = Object.getOwnPropertyDescriptor(prototype, field);
-      if (!engineMembers.has(field) && descriptor?.set) fields.add(field);
+  const seen = new Set(engineMembers);
+  const fields: string[] = [];
+  let owner: object | null = instance;
+  while (owner && owner !== Component.prototype) {
+    for (const field of Object.getOwnPropertyNames(owner)) {
+      if (!seen.has(field)) {
+        seen.add(field);
+        const descriptor = Object.getOwnPropertyDescriptor(owner, field);
+        if (descriptor?.set || (owner === instance && descriptor?.writable)) fields.push(field);
+      }
     }
-    prototype = Reflect.getPrototypeOf(prototype);
+    owner = Reflect.getPrototypeOf(owner);
   }
-  return [...fields];
+  return fields.sort();
 }
 
 export function checkComponentFields(
@@ -86,7 +86,13 @@ export function checkComponentFields(
   if (key === undefined) return;
   const nearest = nearestField(key, fields);
   const location = source ? `${call} ${source}` : call;
-  const suggestion = nearest ? ` Did you mean '${nearest}'?` : '';
+  const example = fields[0];
+  let suggestion = ' Use empty props, {}.';
+  if (nearest) {
+    suggestion = ` Did you mean '${nearest}'?`;
+  } else if (example) {
+    suggestion = ` Use a declared field, such as '${example}', or empty props, {}.`;
+  }
   throw new TypeError(
     `${location}: Entity '${entity}', component '${name}' has no field '${key}'.${suggestion}`,
   );

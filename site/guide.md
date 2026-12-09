@@ -93,7 +93,7 @@ The script file must register each component:
 
 <<< ../examples/lampwarden/scripts/index.ts
 
-The scene connects the `Hearth` component to the `Hearth` entity. Values in `props` replace the public values of the component. Thus, `refillPerSecond` in the scene replaces the value in `Hearth.ts`. The [SDK overview](./sdk) lists the other methods and services.
+The scene connects the `Hearth` component to the `Hearth` entity. Values in `props` replace the public values of the component. Thus, `refillPerSecond` in the scene replaces the value in `Hearth.ts`. An unknown field gives a script error with the scene path, entity, component, prop and a nearby field name if one exists. Use `#private` fields for values that props must not set at run time. The [SDK overview](./sdk) lists the other methods and services.
 
 ## Save an image
 
