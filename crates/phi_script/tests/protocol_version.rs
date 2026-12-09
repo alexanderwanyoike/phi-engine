@@ -109,9 +109,7 @@ fn a_reload_with_another_protocol_version_stops_the_old_scripts() {
     let entry_file = folder.join("index.js");
     let fixture =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/other_protocol/index.js");
-    let other_protocol = fs::read_to_string(fixture)
-        .unwrap()
-        .replace("__phiProtocolVersion = 2499", "__phiProtocolVersion = 8");
+    let other_protocol = fs::read_to_string(fixture).unwrap();
     let this_protocol =
         other_protocol.replace("__phiProtocolVersion = 999", "__phiProtocolVersion = 27");
     fs::write(&entry_file, this_protocol).unwrap();
