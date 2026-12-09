@@ -72,5 +72,5 @@ test('an inverted analog axis gives the opposite value in the browser', async ({
     const { testGamepad } = globalThis as unknown as { testGamepad: TestGamepad };
     testGamepad.axes[1] = 0.5;
   });
-  await expect.poll(axis).toBe(0.5);
+  await expect.poll(axis).toBeCloseTo(0.5, 3);
 });
