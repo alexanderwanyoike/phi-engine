@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use phi_core::{
     Color, Entity, Name, PauseReason, Quat, Tag, Time, Transform2D, Transform3D, Vec2, Vec3, World,
@@ -157,6 +157,9 @@ pub struct StepPayload<'a> {
     pub ui_events: Vec<UiEvent>,
     /// The host can close the game, so `Game.quit()` works.
     pub can_quit: bool,
+    /// The current project sound paths until the scripts accept the change.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sound_paths: Option<&'a BTreeSet<String>>,
     /// The current data of the entities that the scripts have not accepted, in ID order.
     pub new_entities: Vec<WireEntity<'a>>,
     /// All the entities in the world, so that the scripts can find the removed ones.

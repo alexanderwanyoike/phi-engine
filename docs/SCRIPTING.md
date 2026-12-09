@@ -307,7 +307,7 @@ Without `phi-names.d.ts`, each name type is `never`. TypeScript rejects each nam
 
 Put WAV and Ogg sound files in `assets/`. Run `phi types` to add their paths to the names file. On the desktop, `Audio.play()` plays a sound file by its `SoundPath`.
 
-The default volume is 1 and the default loop value is false. A negative or non-finite volume gives a `RangeError`. A wrong file path gives an error. A sound that is not ready starts after it loads, and the game does not wait. Phi logs one warning for each late sound path.
+The default volume is 1 and the default loop value is false. A negative or non-finite volume gives a `RangeError`, as does a volume outside the float range of the engine. A malformed path or a path not in the sound inventory gives an error at the call. A listed file that cannot be read gives an asset load error. A sound that is not ready starts after it loads, and the game does not wait. Phi logs one warning for each late sound path.
 
 ```ts
 import { Audio, type PlayingSound } from "phi-engine/audio";

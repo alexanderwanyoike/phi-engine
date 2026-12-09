@@ -185,6 +185,8 @@ pub struct LoadedProject {
     project_dir: Option<PathBuf>,
     #[cfg(not(target_arch = "wasm32"))]
     last_names_error: Option<String>,
+    #[cfg(not(target_arch = "wasm32"))]
+    sound_paths: Option<phi_script::SoundPaths>,
 }
 
 impl LoadedProject {
@@ -214,6 +216,7 @@ impl LoadedProject {
         project.check_asset_files(project_dir, &sources.assets)?;
         project.project_dir = Some(project_dir.to_path_buf());
         project.last_names_error = last_names_error;
+        project.sound_paths = Some(phi_script::SoundPaths::new(sources.assets));
         Ok(project)
     }
 
@@ -312,6 +315,8 @@ impl LoadedProject {
             project_dir: None,
             #[cfg(not(target_arch = "wasm32"))]
             last_names_error: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            sound_paths: None,
         };
         project.entry_scene()?;
         Ok(project)
@@ -386,6 +391,10 @@ impl LoadedProject {
             .iter()
             .map(|(path, data)| (path.as_str(), data.as_slice()));
         let mut app = App::new();
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(paths) = &self.sound_paths {
+            app.insert_resource(paths.clone());
+        }
         app.insert_resource(server)
             .insert_resource(UiFonts::with_fonts(fonts)?)
             .add_plugin(AssetPlugin)
@@ -403,18 +412,15 @@ impl LoadedProject {
             .insert_resource(self.manifest.render)
             .insert_resource(self.manifest.graphics);
         #[cfg(not(target_arch = "wasm32"))]
-        if let Some(folder) = self
-            .project_dir
-            .as_ref()
-            .filter(|_| phi_script::is_typescript(Path::new(&self.manifest.project.scripts_entry)))
-        {
+        if let Some(folder) = &self.project_dir {
             match NamesWatch::new(
                 folder,
                 &self.manifest.project.entry_scene,
                 self.last_names_error.clone(),
+                &mut app.world,
             ) {
                 Ok(mut names) => {
-                    app.add_system(Stage::PreUpdate, move |_| names.check());
+                    app.add_system(Stage::PreUpdate, move |world| names.check(world));
                 }
                 Err(error) => {
                     tracing::warn!(%error, folder = %folder.display(), "Could not watch project files");

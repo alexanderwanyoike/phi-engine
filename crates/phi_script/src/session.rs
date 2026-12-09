@@ -15,7 +15,7 @@ use crate::script_phase::ScriptPhase;
 use crate::script_sounds::ScriptSounds;
 use crate::script_ui::ScriptUi;
 use crate::wire_viewport::WireViewport;
-use crate::{ScriptError, ScriptHost};
+use crate::{ScriptError, ScriptHost, SoundPaths};
 
 /// One loaded script bundle and the entity IDs that its scripts know.
 pub struct ScriptSession {
@@ -25,6 +25,7 @@ pub struct ScriptSession {
     script_spawned: Vec<Entity>,
     ui: ScriptUi,
     sounds: ScriptSounds,
+    sound_paths_revision: Option<u64>,
     next_world_js_id: i64,
     /// The scripts have accepted the world entities with IDs up to this one.
     last_accepted_id: i64,
@@ -40,6 +41,7 @@ impl ScriptSession {
             script_spawned: Vec::new(),
             ui: ScriptUi::default(),
             sounds: ScriptSounds::default(),
+            sound_paths_revision: None,
             next_world_js_id: 1,
             last_accepted_id: 0,
             last_step_failed: false,
@@ -107,6 +109,10 @@ impl ScriptSession {
             _ => Vec::new(),
         };
 
+        let sound_paths = world
+            .get_resource::<SoundPaths>()
+            .filter(|inventory| self.sound_paths_revision != Some(inventory.revision()));
+        let sound_paths_revision = sound_paths.map(SoundPaths::revision);
         let cmds_result = {
             let new_entities = serialize_world_entities(
                 world,
@@ -129,6 +135,7 @@ impl ScriptSession {
                 can_quit: world
                     .get_resource::<QuitControl>()
                     .is_some_and(QuitControl::can_quit),
+                sound_paths: sound_paths.map(SoundPaths::paths),
                 new_entities,
                 live_ids: live_script_ids(world, &self.world_to_js),
                 last_step_failed: self.last_step_failed,
@@ -138,6 +145,9 @@ impl ScriptSession {
 
         self.last_step_failed = cmds_result.is_err();
         let cmds = cmds_result?;
+        if let Some(revision) = sound_paths_revision {
+            self.sound_paths_revision = Some(revision);
+        }
         self.last_accepted_id = self.next_world_js_id - 1;
         let mut errors = apply_runtime_commands(
             world,

@@ -5,12 +5,16 @@ use phi_audio::{is_sound_active, PlaySound, Sound, SoundId, SoundIds, StopSound}
 use phi_core::World;
 use thiserror::Error;
 
+use crate::SoundPaths;
+
 #[derive(Debug, Error)]
 pub enum SoundCommandError {
     #[error(transparent)]
     Asset(#[from] AssetPathError),
     #[error("{0}: use a WAV or Ogg file path in assets/")]
     Path(String),
+    #[error("{0}: this sound is not in the project")]
+    MissingPath(String),
     #[error("Audio.play needs a volume of 0 or more, such as 0.5. It got {0}.")]
     Volume(f32),
     #[error("the script already has a sound with ID {0}")]
@@ -47,6 +51,12 @@ impl ScriptSounds {
         let asset = AssetPath::new(path)?;
         if asset.kind()? != AssetKind::Sound || asset.label().is_some() {
             return Err(SoundCommandError::Path(path.to_owned()));
+        }
+        if world
+            .get_resource::<SoundPaths>()
+            .is_some_and(|paths| !paths.contains(path))
+        {
+            return Err(SoundCommandError::MissingPath(path.to_owned()));
         }
         if self.ids.contains_key(&local_id) {
             return Err(SoundCommandError::DuplicateId(local_id));

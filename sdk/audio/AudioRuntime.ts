@@ -29,8 +29,14 @@ function checkSoundPath(path: unknown): void {
 export class AudioRuntime implements AudioService {
   private bus: EngineOutputBus | null = null;
 
+  private soundPaths: ReadonlySet<string> | null = null;
+
   attach(bus: EngineOutputBus): void {
     this.bus = bus;
+  }
+
+  syncPaths(paths: readonly string[]): void {
+    this.soundPaths = new Set(paths);
   }
 
   play(sound: SoundPath, options: SoundOptions = {}): PlayingSound {
@@ -40,7 +46,17 @@ export class AudioRuntime implements AudioService {
         `Audio.play needs a volume of 0 or more, such as 0.5. It got ${volume}.`,
       );
     }
+    if (!Number.isFinite(Math.fround(volume))) {
+      throw new RangeError(
+        `Audio.play needs a volume that fits in a 32-bit float, such as 0.5. It got ${volume}.`,
+      );
+    }
     checkSoundPath(sound);
+    if (this.soundPaths && !this.soundPaths.has(sound)) {
+      throw new Error(
+        `Audio.play needs a sound file in the project, such as assets/sounds/jump.wav. It got ${String(sound)}.`,
+      );
+    }
     const { bus } = this;
     let id = bus?.playSound(sound, volume, options.loop ?? false);
     return {

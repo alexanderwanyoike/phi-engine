@@ -12,6 +12,7 @@ struct PendingSounds {
     failed: BTreeSet<String>,
 }
 
+/// True while the sound waits for its file or has playback that has not ended.
 pub fn is_sound_active(world: &World, id: SoundId) -> bool {
     world
         .get_resource::<PendingSounds>()
@@ -24,13 +25,19 @@ pub fn is_sound_active(world: &World, id: SoundId) -> bool {
 pub(crate) fn update_audio(world: &mut World) {
     world.resource_or_default::<AudioOutput>().prune_finished();
     let mut pending = world.remove_resource::<PendingSounds>().unwrap_or_default();
-    let stops = world.drain_events::<StopSound>();
-    // A stop for an earlier request takes effect even if its data became ready this frame.
-    for stop in &stops {
-        pending.events.remove(&stop.id);
+    let stops: BTreeSet<_> = world
+        .drain_events::<StopSound>()
+        .into_iter()
+        .map(|stop| stop.id)
+        .collect();
+    // A stop cancels the request even if its file is ready in this frame.
+    for id in &stops {
+        pending.events.remove(id);
     }
     for event in world.drain_events::<PlaySound>() {
-        pending.events.insert(event.id, event);
+        if !stops.contains(&event.id) {
+            pending.events.insert(event.id, event);
+        }
     }
     if !pending.events.is_empty() {
         let assets = world
@@ -78,8 +85,7 @@ pub(crate) fn update_audio(world: &mut World) {
             }
         }
     }
-    for StopSound { id } in stops {
-        pending.events.remove(&id);
+    for id in stops {
         world.resource_or_default::<AudioOutput>().stop(id);
     }
     world.insert_resource(pending);
