@@ -39,6 +39,7 @@ fn step<'a>(
         removed_ids: &[],
         parent_updates: &[],
         live_ids: vec![1],
+        sound_paths: None,
         new_entities,
         body_poses,
         physics_events: Vec::new(),
