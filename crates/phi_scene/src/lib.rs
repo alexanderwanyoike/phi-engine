@@ -6,6 +6,10 @@ mod entity_node;
 mod environment;
 mod environment_patch;
 mod hierarchy;
+mod image_asset;
+mod image_loader;
+mod image_mips;
+mod image_sampler;
 mod scene_document;
 mod scene_file;
 mod scene_library;
@@ -31,6 +35,9 @@ pub use hierarchy::{
     ancestors, descendants, despawn_tree, set_parent, ChildOf, Children, HierarchyError,
     KeepTransform,
 };
+pub use image_asset::Image;
+pub use image_loader::ImageLoader;
+pub use image_sampler::{ImageSampler, ImageSampling, ImageWrap};
 pub use phi_asset::{ProjectPath, ProjectPathError};
 pub use scene_document::{export_scene, load_scene_into_world, SceneDocument};
 pub use scene_file::{check_scene_file, SceneFileError};
@@ -58,6 +65,9 @@ impl Plugin for ScenePlugin {
     }
 
     fn build(&self, app: &mut App) {
+        app.world
+            .resource_or_default::<phi_asset::AssetServer>()
+            .add_loader(ImageLoader);
         app.insert_resource(Camera2D::default());
         app.insert_resource(Camera3D::default());
         app.insert_resource(DirectionalLight::default());

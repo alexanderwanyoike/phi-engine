@@ -33,6 +33,12 @@ pub enum RenderError {
     UnsupportedSurface,
     #[error("failed to save image: {0}")]
     Image(#[from] image::ImageError),
+    #[error("cannot restore the pixels of image {handle}: {source}")]
+    AssetImage {
+        handle: u32,
+        #[source]
+        source: image::ImageError,
+    },
     #[error("GPU readback failed")]
     ReadbackFailed,
     #[error("the GPU did not finish the work: {0}")]

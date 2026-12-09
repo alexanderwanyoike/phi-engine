@@ -78,9 +78,9 @@ pub mod render {
         FramePresentation, FrameRenderer, FrameStats, FrameStatsOverlay, GraphicsPatch,
         GraphicsSettings, InvalidMsaa, InvalidShadowAtlasSize, InvalidShadowedLightLimit,
         MeshInstanceDesc, Msaa, ParseRenderPreferenceError, Platform, PointLightDesc, Probe,
-        RenderInfo, RenderLevel, RenderPlugin, RenderPreference, RenderSettings, RgbaImage,
-        ShadowAtlasSize, ShadowQuality, ShadowedLightLimit, SpotCone, SpotLightDesc, SpriteDesc,
-        SunDesc, UiFrameDesc, UiOverlayDesc, WindowMode,
+        RenderAssets, RenderInfo, RenderLevel, RenderPlugin, RenderPreference, RenderSettings,
+        RgbaImage, ShadowAtlasSize, ShadowQuality, ShadowedLightLimit, SpotCone, SpotLightDesc,
+        SpriteDesc, SunDesc, UiFrameDesc, UiOverlayDesc, WindowMode,
     };
     #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
     pub use phi_render_wgpu::{
