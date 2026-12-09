@@ -37,8 +37,12 @@ impl AssetLoader for GltfLoader {
         warn_unsupported(&file, context);
         for (index, material) in file.materials().enumerate() {
             let label = format!("Material{index}");
+            let labelled = path
+                .with_label(&label)
+                .map_err(|error| invalid(&path, error))?;
+            let material = material::read(&material).map_err(|error| invalid(&labelled, error))?;
             context
-                .add_label(&label, material::read(&material))
+                .add_label(&label, material)
                 .map_err(|error| invalid(&path, error))?;
         }
         for texture in file.textures() {

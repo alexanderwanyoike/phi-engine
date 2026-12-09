@@ -150,6 +150,8 @@ const mesh = new Mesh3D({
 mesh.alphaMode = "blend";
 ```
 
+The alpha cutoff must be finite and at or above 0. A wrong value throws a RangeError at the call.
+
 ### Mesh Shadow Markers
 
 Use `Scene.setShadowMarkers` to add or remove a mesh shadow marker during play. `true` adds the marker and `false` removes it. An omitted key keeps its value.

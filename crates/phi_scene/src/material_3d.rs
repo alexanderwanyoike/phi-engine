@@ -1,5 +1,5 @@
 use phi_core::Color;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -20,7 +20,7 @@ pub struct Material3D<C = Color> {
     pub emissive_strength: f32,
     #[serde(default)]
     pub alpha_mode: AlphaMode,
-    #[serde(default = "default_cutoff")]
+    #[serde(default = "default_cutoff", deserialize_with = "deserialize_cutoff")]
     pub alpha_cutoff: f32,
     #[serde(default)]
     pub double_sided: bool,
@@ -28,6 +28,22 @@ pub struct Material3D<C = Color> {
 
 const fn default_cutoff() -> f32 {
     0.5
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("alpha cutoff must be a finite number at or above 0, such as 0.5. It is {0}")]
+pub(crate) struct InvalidAlphaCutoff(f32);
+
+pub(crate) fn check_cutoff(value: f32) -> Result<f32, InvalidAlphaCutoff> {
+    if value.is_finite() && value >= 0.0 {
+        Ok(value)
+    } else {
+        Err(InvalidAlphaCutoff(value))
+    }
+}
+
+fn deserialize_cutoff<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32, D::Error> {
+    check_cutoff(f32::deserialize(deserializer)?).map_err(serde::de::Error::custom)
 }
 
 impl<C> Material3D<C> {
