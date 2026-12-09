@@ -59,6 +59,9 @@ fn a_mesh_receives_both_point_and_spot_lights() {
         color: Color::rgb(1.0, 0.0, 0.0),
         intensity: 12.0,
         radius: 6.0,
+        shadows: false,
+        shadow_depth_bias: 0.08,
+        shadow_normal_bias: 0.6,
     });
     for level in [RenderLevel::Full, RenderLevel::Standard] {
         let mut renderer = HeadlessRenderer::new_with_level(SIDE, SIDE, Some(level)).unwrap();

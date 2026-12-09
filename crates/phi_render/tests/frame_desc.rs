@@ -260,6 +260,9 @@ fn the_frame_has_the_point_lights_with_a_position() {
             color: light.color,
             intensity: light.intensity,
             radius: light.radius,
+            shadows: false,
+            shadow_depth_bias: 0.08,
+            shadow_normal_bias: 0.6,
         }]
     );
 }

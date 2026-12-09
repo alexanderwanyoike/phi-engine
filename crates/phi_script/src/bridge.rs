@@ -54,6 +54,9 @@ pub struct WirePointLight {
     pub color: [f32; 4],
     pub intensity: f32,
     pub radius: f32,
+    pub shadows: bool,
+    pub shadow_depth_bias: f32,
+    pub shadow_normal_bias: f32,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -97,6 +100,9 @@ impl From<&PointLight> for WirePointLight {
             color: light.color.to_array(),
             intensity: light.intensity,
             radius: light.radius,
+            shadows: light.shadows,
+            shadow_depth_bias: light.shadow_depth_bias,
+            shadow_normal_bias: light.shadow_normal_bias,
         }
     }
 }
@@ -811,6 +817,9 @@ fn apply_entity_components(
                 color: Color::rgba(p.color[0], p.color[1], p.color[2], p.color[3]),
                 intensity: p.intensity,
                 radius: p.radius,
+                shadows: p.shadows,
+                shadow_depth_bias: p.shadow_depth_bias,
+                shadow_normal_bias: p.shadow_normal_bias,
             },
         );
     }

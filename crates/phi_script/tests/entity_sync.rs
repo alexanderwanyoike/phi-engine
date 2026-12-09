@@ -39,6 +39,37 @@ fn scripts_add_and_remove_shadow_markers() {
     assert_eq!(app.world.query::<NotShadowCaster>().len(), 1);
 }
 
+#[test]
+fn scripts_read_and_change_point_light_shadow_settings() {
+    let (mut app, entity) = start_with("point_light_shadows", "PointShadowExample");
+    app.world.insert_component(entity, Transform3D::default());
+    app.world.insert_component(
+        entity,
+        PointLight {
+            shadows: true,
+            ..PointLight::new(Color::WHITE, 12.0, 8.0)
+        },
+    );
+    app.step_frames(1, 1.0 / 60.0);
+    expect_no_error(&app);
+    let lights = app.world.query::<PointLight>();
+    assert_eq!(lights.len(), 2);
+    let current = app.world.get_component::<PointLight>(entity).unwrap();
+    assert_eq!(current.shadow_depth_bias, 0.25);
+    assert_eq!(current.shadow_normal_bias, 0.5);
+    let spawned = lights.iter().find(|(id, _)| *id != entity).unwrap().1;
+    assert!(spawned.shadows);
+    assert_eq!(spawned.shadow_depth_bias, 0.08);
+    app.step_frames(1, 1.0 / 60.0);
+    assert!(
+        !app.world
+            .get_component::<PointLight>(entity)
+            .unwrap()
+            .shadows
+    );
+    expect_no_error(&app);
+}
+
 /// Starts the scripts in a fixture folder, with the component on one entity.
 fn start_with(fixture: &str, component: &str) -> (App, Entity) {
     start_with_file(&fixture_file(fixture), component)

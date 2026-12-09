@@ -10,6 +10,9 @@ pub struct PointLightDesc {
     pub color: Color,
     pub intensity: f32,
     pub radius: f32,
+    pub shadows: bool,
+    pub shadow_depth_bias: f32,
+    pub shadow_normal_bias: f32,
 }
 
 impl PointLightDesc {

@@ -10,6 +10,7 @@ import type { ComponentProps } from './ComponentProps';
 import type { MeshShape3D } from './Mesh3D';
 import type { PrefabPath } from './PrefabPath';
 import type { PrefabSpawnOptions } from './PrefabSpawnOptions';
+import type { PointLight } from './PointLight';
 import type { Shape2D } from './Sprite2D';
 import type { SpotLightOptions } from './SpotLight';
 import type { Transform2D } from './Transform2D';
@@ -38,11 +39,8 @@ export interface EntityBlueprint<C extends readonly Component[] = Component[]> {
     emissiveStrength?: number;
     visible?: boolean;
   };
-  pointLight?: {
-    color: Color;
-    intensity: number;
-    radius: number;
-  };
+  pointLight?: Pick<PointLight, 'color' | 'intensity' | 'radius'> &
+    Partial<Pick<PointLight, 'shadows' | 'shadowDepthBias' | 'shadowNormalBias'>>;
   spotLight?: SpotLightOptions;
   body?: BodyOptions;
   collider2d?: Collider2DOptions;

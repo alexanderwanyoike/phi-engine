@@ -877,3 +877,18 @@ export class TonePicker extends Component {
 The choices are `aces` (the default), `pbr_neutral` and `tony_mc_mapface`. The call throws an error for any other choice. A vignette strength of zero disables edge darkening. Use a non-negative number that stays finite as a 32-bit float. Invalid strengths give a `RangeError` at the call.
 
 Pass an object with fields from `PostProcessPatch`. An unknown field or a different input type gives an error at the call. To change one setting, pass only that field.
+
+## Point light shadows
+
+Set the fields on a point light to change its shadow settings during play:
+
+```ts
+const light = this.get(PointLight);
+if (light) {
+  light.shadows = true;
+  light.shadowDepthBias = 0.08;
+  light.shadowNormalBias = 0.6;
+}
+```
+
+The same fields are optional in the point light of a scene spawn. Full and Standard draw the shadows. Basic ignores the shadow settings.

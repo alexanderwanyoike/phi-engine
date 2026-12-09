@@ -10,7 +10,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             "bloom",
             "debug_lines",
             "pbr3d",
-            "sun_shadow_depth",
+            "shadow_depth",
             "postprocess",
             "sky3d",
             "sprite2d",

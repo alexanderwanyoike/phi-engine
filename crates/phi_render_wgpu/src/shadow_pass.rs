@@ -1,8 +1,11 @@
 use bytemuck::{Pod, Zeroable};
 use phi_render::{FrameDesc, RenderLevel, ShadowQuality};
 
-use crate::shadow_atlas_layout::{ShadowAtlasLayout, ShadowSlot};
+use crate::point_shadow::{point_shadow_projections, selected_point_lights, MAX_POINT_SHADOWS};
+use crate::shadow_atlas_layout::{ShadowAtlasLayout, ShadowSlot, POINT_FACE_COUNT};
 use crate::sun_projection::{cascade_depths, SunProjection, MAX_CASCADES};
+
+const MAX_SHADOW_SLOTS: usize = MAX_CASCADES + MAX_POINT_SHADOWS * POINT_FACE_COUNT;
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
@@ -20,6 +23,25 @@ struct CascadeUniform {
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
+struct PointFaceUniform {
+    clip_from_world: [[f32; 4]; 4],
+    atlas_origin: [f32; 2],
+    slot_side: f32,
+    padding: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct PointShadowUniform {
+    light_index: u32,
+    depth_bias: f32,
+    normal_bias: f32,
+    padding: f32,
+    faces: [PointFaceUniform; POINT_FACE_COUNT],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
 struct ShadowUniform {
     camera_depth: [f32; 4],
     inverse_atlas_size: f32,
@@ -27,12 +49,14 @@ struct ShadowUniform {
     quality: u32,
     cascade_count: u32,
     cascades: [CascadeUniform; MAX_CASCADES],
+    point_count: [u32; 4],
+    points: [PointShadowUniform; MAX_POINT_SHADOWS],
 }
 
-pub(crate) struct SunShadowPass {
+pub(crate) struct ShadowPass {
     buffer: wgpu::Buffer,
-    depth_buffers: [wgpu::Buffer; MAX_CASCADES],
-    depth_groups: [wgpu::BindGroup; MAX_CASCADES],
+    depth_buffers: [wgpu::Buffer; MAX_SHADOW_SLOTS],
+    depth_groups: [wgpu::BindGroup; MAX_SHADOW_SLOTS],
     depth_pipeline: wgpu::RenderPipeline,
     pub(crate) sample_layout: wgpu::BindGroupLayout,
     pub(crate) sample_group: wgpu::BindGroup,
@@ -42,25 +66,25 @@ pub(crate) struct SunShadowPass {
     slots: Vec<ShadowSlot>,
 }
 
-impl SunShadowPass {
+impl ShadowPass {
     pub(crate) fn new(
         device: &wgpu::Device,
         source: &str,
         vertices: &[Option<wgpu::VertexBufferLayout<'_>>],
     ) -> Self {
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("phi_sun_shadow_uniform"),
+            label: Some("phi_shadow_uniform"),
             size: std::mem::size_of::<ShadowUniform>() as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
         let depth_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("phi_sun_shadow_depth_layout"),
+            label: Some("phi_shadow_depth_layout"),
             entries: &[uniform_entry::<[[f32; 4]; 4]>(wgpu::ShaderStages::VERTEX)],
         });
         let depth_buffers = std::array::from_fn(|_| {
             device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("phi_sun_shadow_depth_uniform"),
+                label: Some("phi_shadow_depth_uniform"),
                 size: std::mem::size_of::<[[f32; 4]; 4]>() as u64,
                 usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
@@ -68,7 +92,7 @@ impl SunShadowPass {
         });
         let depth_groups = std::array::from_fn(|index| {
             device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("phi_sun_shadow_depth_group"),
+                label: Some("phi_shadow_depth_group"),
                 layout: &depth_layout,
                 entries: &[wgpu::BindGroupEntry {
                     binding: 0,
@@ -77,16 +101,16 @@ impl SunShadowPass {
             })
         });
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("phi_sun_shadow_depth_shader"),
+            label: Some("phi_shadow_depth_shader"),
             source: wgpu::ShaderSource::Wgsl(source.into()),
         });
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("phi_sun_shadow_depth_pipeline_layout"),
+            label: Some("phi_shadow_depth_pipeline_layout"),
             bind_group_layouts: &[Some(&depth_layout)],
             immediate_size: 0,
         });
         let depth_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("phi_sun_shadow_depth_pipeline"),
+            label: Some("phi_shadow_depth_pipeline"),
             layout: Some(&layout),
             vertex: wgpu::VertexState {
                 module: &shader,
@@ -109,7 +133,7 @@ impl SunShadowPass {
         });
 
         let sample_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("phi_sun_shadow_sample_layout"),
+            label: Some("phi_shadow_sample_layout"),
             entries: &[
                 uniform_entry::<ShadowUniform>(wgpu::ShaderStages::FRAGMENT),
                 wgpu::BindGroupLayoutEntry {
@@ -131,7 +155,7 @@ impl SunShadowPass {
             ],
         });
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("phi_sun_shadow_compare"),
+            label: Some("phi_shadow_compare"),
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
             compare: Some(wgpu::CompareFunction::LessEqual),
@@ -150,7 +174,7 @@ impl SunShadowPass {
             sampler,
             atlas,
             size,
-            slots: Vec::with_capacity(MAX_CASCADES),
+            slots: Vec::with_capacity(MAX_SHADOW_SLOTS),
         }
     }
 
@@ -169,48 +193,91 @@ impl SunShadowPass {
             ShadowQuality::High => 2,
         };
         let mut uniform = ShadowUniform::zeroed();
-        if frame.sun.shadows && quality > 0 {
+        if quality > 0 {
             let layout = ShadowAtlasLayout::new(
                 level,
                 frame.graphics.shadow_atlas_size,
                 device.limits().max_texture_dimension_2d,
             );
-            let camera = frame.camera_3d;
-            let camera_forward = (camera.target - camera.position).normalize_or_zero();
-            uniform.camera_depth = camera_forward
-                .extend(-camera_forward.dot(camera.position))
-                .to_array();
-            uniform.depth_bias = frame.sun.shadow_depth_bias;
             uniform.quality = quality;
-            for (index, depth) in cascade_depths(layout.sun_slot_count()).enumerate() {
-                let Some(slot) = layout.sun_slot(index as u32) else {
+            if frame.sun.shadows {
+                let camera = frame.camera_3d;
+                let camera_forward = (camera.target - camera.position).normalize_or_zero();
+                uniform.camera_depth = camera_forward
+                    .extend(-camera_forward.dot(camera.position))
+                    .to_array();
+                uniform.depth_bias = frame.sun.shadow_depth_bias;
+                for (index, depth) in cascade_depths(layout.sun_slot_count()).enumerate() {
+                    let Some(slot) = layout.sun_slot(index as u32) else {
+                        break;
+                    };
+                    let Some(projection) =
+                        SunProjection::fit(frame, aspect, depth.clone(), slot.side)
+                    else {
+                        break;
+                    };
+                    let clip_from_world = projection.clip_from_world.to_cols_array_2d();
+                    uniform.cascades[index] = CascadeUniform {
+                        clip_from_world,
+                        atlas_origin: slot.origin.map(|coordinate| coordinate as f32),
+                        slot_side: slot.side as f32,
+                        normal_offset: projection.normal_offset(frame.sun.shadow_normal_bias),
+                        near: depth.start,
+                        far: depth.end,
+                        padding: [0.0; 2],
+                    };
+                    queue.write_buffer(
+                        &self.depth_buffers[index],
+                        0,
+                        bytemuck::bytes_of(&clip_from_world),
+                    );
+                    self.slots.push(slot);
+                }
+                uniform.cascade_count = self.slots.len() as u32;
+            }
+            for (index, light_index) in selected_point_lights(frame, level).into_iter().enumerate()
+            {
+                let light = &frame.point_lights[light_index];
+                let Some(first_slot) = layout.point_slot(index as u32, 0) else {
                     break;
                 };
-                let Some(projection) = SunProjection::fit(frame, aspect, depth.clone(), slot.side)
-                else {
-                    break;
+                // Bevy 0.18.1 light.rs scales the bias at one world unit from the light.
+                let normal_bias = light.shadow_normal_bias
+                    * (2.0 / first_slot.side as f32)
+                    * std::f32::consts::SQRT_2;
+                let mut point = PointShadowUniform {
+                    light_index: light_index as u32,
+                    depth_bias: light.shadow_depth_bias,
+                    normal_bias,
+                    ..PointShadowUniform::zeroed()
                 };
-                let clip_from_world = projection.clip_from_world.to_cols_array_2d();
-                uniform.cascades[index] = CascadeUniform {
-                    clip_from_world,
-                    atlas_origin: slot.origin.map(|coordinate| coordinate as f32),
-                    slot_side: slot.side as f32,
-                    normal_offset: projection.normal_offset(frame.sun.shadow_normal_bias),
-                    near: depth.start,
-                    far: depth.end,
-                    padding: [0.0; 2],
-                };
-                queue.write_buffer(
-                    &self.depth_buffers[index],
-                    0,
-                    bytemuck::bytes_of(&clip_from_world),
-                );
-                self.slots.push(slot);
+                for (face, projection) in point_shadow_projections(light.position, light.range())
+                    .into_iter()
+                    .enumerate()
+                {
+                    let slot = layout
+                        .point_slot(index as u32, face as u32)
+                        .expect("a point light has six atlas slots");
+                    let clip_from_world = projection.to_cols_array_2d();
+                    point.faces[face] = PointFaceUniform {
+                        clip_from_world,
+                        atlas_origin: slot.origin.map(|coordinate| coordinate as f32),
+                        slot_side: slot.side as f32,
+                        padding: 0.0,
+                    };
+                    queue.write_buffer(
+                        &self.depth_buffers[self.slots.len()],
+                        0,
+                        bytemuck::bytes_of(&clip_from_world),
+                    );
+                    self.slots.push(slot);
+                }
+                uniform.points[index] = point;
+                uniform.point_count[0] += 1;
             }
             if !self.slots.is_empty() {
                 self.resize(device, layout.side());
                 uniform.inverse_atlas_size = (self.size as f32).recip();
-                uniform.cascade_count = self.slots.len() as u32;
             }
         }
         queue.write_buffer(&self.buffer, 0, bytemuck::bytes_of(&uniform));
@@ -224,7 +291,7 @@ impl SunShadowPass {
             return None;
         }
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("phi_sun_shadow_depth_pass"),
+            label: Some("phi_shadow_depth_pass"),
             color_attachments: &[],
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                 view: &self.atlas,
@@ -312,7 +379,7 @@ fn sample_group(
     sampler: &wgpu::Sampler,
 ) -> wgpu::BindGroup {
     device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("phi_sun_shadow_sample_group"),
+        label: Some("phi_shadow_sample_group"),
         layout,
         entries: &[
             wgpu::BindGroupEntry {

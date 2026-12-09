@@ -73,7 +73,14 @@ interface WireEntity extends WireTransforms, WirePhysicsData {
     emissive_strength: number;
     visible: boolean;
   };
-  point_light?: { color: [number, number, number, number]; intensity: number; radius: number };
+  point_light?: {
+    color: [number, number, number, number];
+    intensity: number;
+    radius: number;
+    shadows: boolean;
+    shadow_depth_bias: number;
+    shadow_normal_bias: number;
+  };
   spot_light?: {
     color: [number, number, number, number];
     intensity: number;
@@ -202,6 +209,9 @@ function serializeEntity(e: RuntimeEntity, layers: readonly string[]): Record<st
       color: pointLight.color.toArray(),
       intensity: pointLight.intensity,
       radius: pointLight.radius,
+      shadows: pointLight.shadows,
+      shadow_depth_bias: pointLight.shadowDepthBias,
+      shadow_normal_bias: pointLight.shadowNormalBias,
     };
   }
   if (spotLight) {
@@ -431,6 +441,11 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
         blueprint.pointLight.intensity,
         blueprint.pointLight.radius,
       );
+      entity[engineData].pointLight.shadows = blueprint.pointLight.shadows ?? entity[engineData].pointLight.shadows;
+      entity[engineData].pointLight.shadowDepthBias =
+        blueprint.pointLight.shadowDepthBias ?? entity[engineData].pointLight.shadowDepthBias;
+      entity[engineData].pointLight.shadowNormalBias =
+        blueprint.pointLight.shadowNormalBias ?? entity[engineData].pointLight.shadowNormalBias;
     }
 
     if (blueprint.spotLight) {
@@ -777,6 +792,9 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
         we.point_light.intensity,
         we.point_light.radius,
       );
+      entity[engineData].pointLight.shadows = we.point_light.shadows;
+      entity[engineData].pointLight.shadowDepthBias = we.point_light.shadow_depth_bias;
+      entity[engineData].pointLight.shadowNormalBias = we.point_light.shadow_normal_bias;
     }
     if (we.spot_light) {
       const {

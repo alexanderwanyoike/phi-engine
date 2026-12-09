@@ -132,7 +132,7 @@ fn a_3d_tree_with_grandchildren_is_the_same_after_a_load_and_an_export() {
                         {
                             "name": "camera-arm",
                             "transform3d": transform3d(0.0, 5.0, 10.5),
-                            "point_light": { "color": color(), "intensity": 6.0, "radius": 4.0 }
+                            "point_light": { "color": color(), "intensity": 6.0, "radius": 4.0, "shadows": false, "shadow_depth_bias": 0.08_f32, "shadow_normal_bias": 0.6_f32 }
                         }
                     ]
                 }
