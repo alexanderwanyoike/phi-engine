@@ -13,9 +13,14 @@ const engineMembers = new Set([
   'onDestroy',
 ]);
 
-export function checkComponentProps(name: string, props: object): void {
+export type ComponentPropsCall =
+  'entity.addComponent()' | 'scene.spawn()' | 'scene.spawnPrefab()' | 'scene load';
+
+export function checkComponentProps(call: ComponentPropsCall, name: string, props: object): void {
   const key = Object.keys(props).find((prop) => engineMembers.has(prop));
   if (key !== undefined) {
-    throw new TypeError(`Component '${name}' cannot set engine member '${key}'.`);
+    throw new TypeError(
+      `${call}: Component '${name}' cannot set engine member '${key}'. Use a game-defined setting, such as { speed: 2 } on a component with a speed field.`,
+    );
   }
 }

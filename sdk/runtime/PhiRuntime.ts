@@ -14,6 +14,7 @@ import type {
   SceneAccessor,
 } from '../scene/SceneAccessor';
 import { EntityValues } from './EntityValues';
+import type { ComponentPropsCall } from './componentProps';
 import { withCleanupErrors } from './scriptErrors';
 import { applyPrefabTransforms } from './applyPrefabTransforms';
 import { validatePrefabTransforms } from './validatePrefabTransforms';
@@ -285,15 +286,18 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
         const id = this.nextLocalId;
         this.nextLocalId -= 1;
         const nodeParent = node.parent_index === null ? parent : entities[node.parent_index];
-        const entity = this.addWorldEntity({
-          ...node,
-          id,
-          parent: nodeParent?.id ?? null,
-          scripts: node.scripts?.map(({ component, props }) => ({
-            component,
-            props: JSON.parse(JSON.stringify(props)) as Record<string, unknown>,
-          })),
-        });
+        const entity = this.addWorldEntity(
+          {
+            ...node,
+            id,
+            parent: nodeParent?.id ?? null,
+            scripts: node.scripts?.map(({ component, props }) => ({
+              component,
+              props: JSON.parse(JSON.stringify(props)) as Record<string, unknown>,
+            })),
+          },
+          'scene.spawnPrefab()',
+        );
         entities.push(entity);
         entity[setEntityParent](nodeParent);
         if (nodeParent) setWorldTransforms(entity, {}, true);
@@ -377,7 +381,12 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
 
     if (blueprint.components) {
       for (const spec of blueprint.components) {
-        entity[attachComponent](spec.type, this[componentName](spec.type), spec.props);
+        entity[attachComponent](
+          spec.type,
+          this[componentName](spec.type),
+          'scene.spawn()',
+          spec.props,
+        );
       }
     }
 
@@ -614,7 +623,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
     }
   }
 
-  private addWorldEntity(we: WireEntity): Entity {
+  private addWorldEntity(we: WireEntity, call: ComponentPropsCall = 'scene load'): Entity {
     const entity = new Entity(we.id, we.name ?? '', we.tag ?? '', this, (m) => this.log(m));
     setLocalTransforms(entity, we);
     entity.hasTransform2d = Boolean(we.transform2d);
@@ -675,7 +684,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
       for (const s of we.scripts) {
         const ctor = this.registry.get(s.component);
         if (ctor) {
-          entity[attachComponent](ctor, s.component, s.props);
+          entity[attachComponent](ctor, s.component, call, s.props);
         } else {
           this.log(`Warning: component '${s.component}' is not registered`);
         }

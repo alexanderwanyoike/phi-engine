@@ -7,7 +7,7 @@ import {
   setEntityParent,
   setEntityWorldTransforms,
 } from '../runtime/internal';
-import { checkComponentProps } from '../runtime/componentProps';
+import { checkComponentProps, type ComponentPropsCall } from '../runtime/componentProps';
 import { errorText } from '../runtime/scriptErrors';
 import { worldFromLocal2d, worldFromLocal3d } from '../runtime/WireTransforms';
 import type { Vector2 } from '../math/Vector2';
@@ -233,15 +233,21 @@ export class Entity {
   }
 
   addComponent<T extends Component>(ComponentType: ComponentConstructor<T>, props?: Partial<T>): T {
-    return this[attachComponent](ComponentType, this.scene[componentName](ComponentType), props);
+    return this[attachComponent](
+      ComponentType,
+      this.scene[componentName](ComponentType),
+      'entity.addComponent()',
+      props,
+    );
   }
 
   [attachComponent]<T extends Component>(
     ComponentType: ComponentConstructor<T>,
     name: string,
+    call: ComponentPropsCall,
     props?: object,
   ): T {
-    if (props) checkComponentProps(name, props);
+    if (props) checkComponentProps(call, name, props);
     const instance = new ComponentType();
     instance.entity = this;
     instance.scene = this.scene;
