@@ -47,8 +47,6 @@ export class EntityValues {
 
   private hasChanged = false;
 
-  private transform3dIndex = 0;
-
   /** Stores the current values. Returns true if one is different from the last call. */
   update(entity: RuntimeEntity, layers: readonly string[]): boolean {
     const { sprite2d, mesh3d, pointLight, spotLight, body, collider2d, collider3d, characterBody } =
@@ -58,7 +56,6 @@ export class EntityValues {
     this.index = 0;
     this.readTransform2D(entity);
     this.readSprite2D(sprite2d);
-    this.transform3dIndex = this.index;
     this.readTransform3D(entity);
     this.readMesh3D(mesh3d);
     this.readPointLight(pointLight);
@@ -81,9 +78,8 @@ export class EntityValues {
       this.index = 0;
       this.readTransform2D(entity);
     }
-    if (threeD && this.values[this.transform3dIndex] === true) {
-      this.index = this.transform3dIndex;
-      this.readTransform3D(entity);
+    if (threeD && this.transform3d !== null) {
+      this.transform3d = transform3DValues(entity.transform3d);
     }
     this.hasChanged = dirty;
   }
