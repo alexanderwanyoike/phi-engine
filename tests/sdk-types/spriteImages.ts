@@ -30,3 +30,6 @@ sprite.filter = 'linear';
 sprite.region = { x: 0, y: 0, width: 16 };
 // @ts-expect-error A spawn uses the same typed image path.
 export const wrongBlueprint: EntityBlueprint = { sprite2d: { image: 'assets/sounds/step.wav' } };
+
+// @ts-expect-error Engine snapshot hydration is not a game API.
+export type SnapshotFactory = typeof Sprite2D.fromSnapshot;
