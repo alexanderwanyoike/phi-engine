@@ -2,6 +2,7 @@ import type { Color } from '../math/Color';
 import { queueEntityWorldPosition } from '../runtime/internal';
 import type { Component, ComponentClass, ComponentConstructor, ComponentSpec } from './Component';
 import type { Entity } from './Entity';
+import type { ComponentProps } from './ComponentProps';
 import type { MeshShape3D } from './Mesh3D';
 import type { Shape2D } from './Sprite2D';
 import type { SpotLightOptions } from './SpotLight';
@@ -47,7 +48,7 @@ export type EntityBlueprintInput = Omit<EntityBlueprint, 'components' | 'childre
 };
 
 type CheckComponent<S> = S extends { type: ComponentConstructor<infer C>; props: infer P }
-  ? S & { props: { [K in keyof P]: K extends keyof C ? C[K] : never } }
+  ? S & { props: { [K in keyof P]: K extends keyof ComponentProps<C> ? ComponentProps<C>[K] : never } }
   : S;
 
 type CheckComponents<S> = S extends readonly unknown[]
