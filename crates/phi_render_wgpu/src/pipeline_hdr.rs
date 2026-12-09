@@ -4,7 +4,7 @@ use crate::engine_shaders::EngineShaders;
 use crate::tonemap_bindings::TonemapBindings;
 use phi_render::{
     FrameDesc, Msaa, RenderLevel, BLOOM_FILTER_RADIUS, FULL_BLOOM_FIRST_MIP_DIVISOR,
-    FULL_BLOOM_MIP_COUNT, SPRITE_HOT_CORE_EMISSIVE_BOOST, SPRITE_HOT_CORE_SCALE,
+    FULL_BLOOM_MIP_COUNT,
 };
 use phi_scene::PostProcessSettings;
 
@@ -16,6 +16,8 @@ use wgpu::util::DeviceExt;
 use crate::debug_line_pass::DebugLinePass;
 use crate::pass_3d::{MeshDrawRange, Pass3D, DEPTH_FORMAT};
 use crate::sampled_pipeline::SampledPipeline;
+use crate::sprite_batch::SpriteBatch;
+use crate::sprite_pass::SpritePass;
 use crate::ui_pass::UiPass;
 use crate::ui_target::UiTarget;
 use crate::ui_text_error::UiTextError;
@@ -26,7 +28,6 @@ pub const HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const STANDARD_BLOOM_MIP_COUNT: usize = 4;
 // Reserve space below the f16 maximum for rounding in the additive bloom chain.
 const HDR_BLOOM_SUM_LIMIT: f32 = 65000.0;
-const MAX_SPRITES: usize = 16_384;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -34,14 +35,6 @@ struct Camera2DUniform {
     view_pos: [f32; 2],
     half_size: [f32; 2],
     clear_color: [f32; 4],
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-struct SpriteInstance {
-    pos_rot_z: [f32; 4],
-    scale_shape_em: [f32; 4],
-    color: [f32; 4],
 }
 
 #[repr(C)]
@@ -167,7 +160,6 @@ pub struct HdrPipeline {
 
     cam_buf: wgpu::Buffer,
     cam_bg: wgpu::BindGroup,
-    instance_buf: wgpu::Buffer,
     pp_buf: wgpu::Buffer,
     tonemap_bindings: TonemapBindings,
 
@@ -175,7 +167,7 @@ pub struct HdrPipeline {
     post_bgl: wgpu::BindGroupLayout,
 
     background_pipeline: Option<SampledPipeline>,
-    sprite_pipeline: SampledPipeline,
+    sprites: SpritePass,
     prefilter_pipeline: wgpu::RenderPipeline,
     downsample_pipeline: wgpu::RenderPipeline,
     upsample_pipeline: wgpu::RenderPipeline,
@@ -287,13 +279,6 @@ impl HdrPipeline {
             }],
         });
 
-        let instance_buf = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("phi_sprite_instances"),
-            size: (MAX_SPRITES * std::mem::size_of::<SpriteInstance>()) as u64,
-            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-
         let pp_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("phi_pp_buf"),
             contents: bytemuck::bytes_of(&PostProcessUniform {
@@ -397,10 +382,6 @@ impl HdrPipeline {
             ],
         });
 
-        let sprite_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("phi_sprite_shader"),
-            source: wgpu::ShaderSource::Wgsl(shaders.sprite2d.into()),
-        });
         let bloom_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("phi_bloom_shader"),
             source: wgpu::ShaderSource::Wgsl(shaders.bloom.into()),
@@ -458,47 +439,14 @@ impl HdrPipeline {
             )
         });
 
-        let sprite_pipeline = SampledPipeline::new(
+        let sprites = SpritePass::new(
             device,
-            wgpu::RenderPipelineDescriptor {
-                label: Some("phi_sprite_pipeline"),
-                layout: Some(&scene_layout),
-                vertex: wgpu::VertexState {
-                    module: &sprite_shader,
-                    entry_point: Some("vs_main"),
-                    buffers: &[Some(wgpu::VertexBufferLayout {
-                        array_stride: std::mem::size_of::<SpriteInstance>() as wgpu::BufferAddress,
-                        step_mode: wgpu::VertexStepMode::Instance,
-                        attributes: &wgpu::vertex_attr_array![
-                            0 => Float32x4,
-                            1 => Float32x4,
-                            2 => Float32x4,
-                        ],
-                    })],
-                    compilation_options: Default::default(),
-                },
-                fragment: Some(wgpu::FragmentState {
-                    module: &sprite_shader,
-                    entry_point: Some("fs_main"),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: target_config.format,
-                        blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                    compilation_options: wgpu::PipelineCompilationOptions {
-                        constants: &[
-                            ("0", f64::from(SPRITE_HOT_CORE_SCALE)),
-                            ("1", f64::from(SPRITE_HOT_CORE_EMISSIVE_BOOST)),
-                        ],
-                        ..Default::default()
-                    },
-                }),
-                primitive: wgpu::PrimitiveState::default(),
-                depth_stencil: forward_2d_depth,
-                multisample: wgpu::MultisampleState::default(),
-                multiview_mask: None,
-                cache: None,
-            },
+            &shaders,
+            &scene_layout,
+            &cam_bgl,
+            forward_bgl,
+            target_config.format,
+            forward_2d_depth,
             msaa4_available,
         );
 
@@ -626,13 +574,12 @@ impl HdrPipeline {
             pass_3d,
             cam_buf,
             cam_bg,
-            instance_buf,
             pp_buf,
             tonemap_bindings,
             bloom_bgl,
             post_bgl,
             background_pipeline,
-            sprite_pipeline,
+            sprites,
             prefilter_pipeline,
             downsample_pipeline,
             upsample_pipeline,
@@ -814,27 +761,9 @@ impl HdrPipeline {
             }),
         );
 
-        let instances: Vec<SpriteInstance> = frame
+        let sprites = self
             .sprites
-            .iter()
-            .take(MAX_SPRITES)
-            .map(|sprite| {
-                let tr = &sprite.transform;
-                SpriteInstance {
-                    pos_rot_z: [tr.position.x, tr.position.y, tr.rotation, tr.z],
-                    scale_shape_em: [
-                        tr.scale.x,
-                        tr.scale.y,
-                        sprite.shape.as_u32() as f32,
-                        sprite.emissive,
-                    ],
-                    color: sprite.color.to_array(),
-                }
-            })
-            .collect();
-        if !instances.is_empty() {
-            queue.write_buffer(&self.instance_buf, 0, bytemuck::cast_slice(&instances));
-        }
+            .prepare(device, queue, frame, &mut self.textures)?;
 
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("phi_frame_encoder"),
@@ -854,21 +783,15 @@ impl HdrPipeline {
             self.pass_3d.draw_ao(&mut encoder, ranges);
         }
 
-        let instance_count = instances.len() as u32;
         if standard {
             let scene_view = if direct {
                 scene_output
             } else {
                 &self.targets.scene_view
             };
-            self.render_standard_scene(
-                &mut encoder,
-                scene_view,
-                draw_ranges.as_deref(),
-                instance_count,
-            );
+            self.render_standard_scene(&mut encoder, scene_view, draw_ranges.as_deref(), &sprites);
         } else {
-            self.render_full_scene(&mut encoder, frame, draw_ranges.as_deref(), instance_count);
+            self.render_full_scene(&mut encoder, frame, draw_ranges.as_deref(), &sprites);
         }
 
         if bloom_enabled {

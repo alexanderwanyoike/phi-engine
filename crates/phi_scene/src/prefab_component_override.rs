@@ -4,11 +4,11 @@ use thiserror::Error;
 
 use crate::{
     Body, CharacterBody, Collider2D, Collider3D, EntityNode, Mesh3D, PointLight, SpotLight,
-    Sprite2D,
+    SpriteAssetError, SpriteFile,
 };
 
 pub(crate) enum PrefabComponentOverride {
-    Sprite(Sprite2D),
+    Sprite(SpriteFile),
     Mesh(Mesh3D),
     PointLight(PointLight),
     SpotLight(SpotLight),
@@ -27,37 +27,46 @@ impl PrefabComponentOverride {
         match name {
             "Sprite2D" => root
                 .sprite2d
-                .map(|base| with_properties(base, props, true).map(Self::Sprite))
+                .clone()
+                .map(|base| {
+                    let sprite: SpriteFile = with_properties(base, props, true, true)?;
+                    sprite.validate()?;
+                    Ok(Self::Sprite(sprite))
+                })
                 .transpose(),
             "Mesh3D" => root
                 .mesh3d
-                .map(|base| with_properties(base, props, true).map(Self::Mesh))
+                .map(|base| with_properties(base, props, false, true).map(Self::Mesh))
                 .transpose(),
             "PointLight" => root
                 .point_light
-                .map(|base| with_properties(base, props, true).map(Self::PointLight))
+                .map(|base| with_properties(base, props, false, true).map(Self::PointLight))
                 .transpose(),
             "SpotLight" => root
                 .spot_light
-                .map(|base| with_properties(base, props, true).map(Self::SpotLight))
+                .map(|base| with_properties(base, props, false, true).map(Self::SpotLight))
                 .transpose(),
             "Body" => root
                 .body
-                .map(|base| with_properties(base, props, false).map(Self::Body))
+                .map(|base| with_properties(base, props, false, false).map(Self::Body))
                 .transpose(),
             "Collider2D" => root
                 .collider2d
                 .as_ref()
-                .map(|base| with_properties(base.clone(), props, false).map(Self::Collider2D))
+                .map(|base| {
+                    with_properties(base.clone(), props, false, false).map(Self::Collider2D)
+                })
                 .transpose(),
             "Collider3D" => root
                 .collider3d
                 .as_ref()
-                .map(|base| with_properties(base.clone(), props, false).map(Self::Collider3D))
+                .map(|base| {
+                    with_properties(base.clone(), props, false, false).map(Self::Collider3D)
+                })
                 .transpose(),
             "CharacterBody" => root
                 .character_body
-                .map(|base| with_properties(base, props, false).map(Self::CharacterBody))
+                .map(|base| with_properties(base, props, false, false).map(Self::CharacterBody))
                 .transpose(),
             _ => Ok(None),
         }
@@ -79,6 +88,8 @@ impl PrefabComponentOverride {
 
 #[derive(Debug, Error)]
 pub enum RootPropertyError {
+    #[error(transparent)]
+    Sprite(#[from] SpriteAssetError),
     #[error(".{0} is not a property of this component")]
     UnknownProperty(String),
     #[error(".{0} must be a JSON object")]
@@ -96,6 +107,7 @@ pub enum RootPropertyError {
 fn with_properties<T: Serialize + DeserializeOwned>(
     base: T,
     props: &Map<String, Value>,
+    allow_omitted_fields: bool,
     check_nested_fields: bool,
 ) -> Result<T, RootPropertyError> {
     let Value::Object(mut fields) =
@@ -104,14 +116,16 @@ fn with_properties<T: Serialize + DeserializeOwned>(
         unreachable!("scene components serialize as objects");
     };
     for (name, value) in props {
-        let field = fields
-            .get_mut(name)
-            .ok_or_else(|| RootPropertyError::UnknownProperty(name.clone()))?;
-        // Physics types check their own fields and can replace a shape with another variant.
-        if check_nested_fields {
-            validate_property(field, value, name)?;
+        if let Some(field) = fields.get_mut(name) {
+            if check_nested_fields && !(allow_omitted_fields && value.is_null()) {
+                validate_property(field, value, name)?;
+            }
+            *field = value.clone();
+        } else if allow_omitted_fields {
+            fields.insert(name.clone(), value.clone());
+        } else {
+            return Err(RootPropertyError::UnknownProperty(name.clone()));
         }
-        *field = value.clone();
     }
     serde_path_to_error::deserialize(Value::Object(fields)).map_err(|error| {
         RootPropertyError::InvalidProperty {

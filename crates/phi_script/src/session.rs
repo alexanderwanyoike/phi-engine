@@ -96,6 +96,9 @@ impl ScriptSession {
         let prepared = scene.prepare(world).map_err(|error| match error {
             phi_scene::ScenePrepareError::Physics(source) => ScriptError::ScenePhysics(source),
             phi_scene::ScenePrepareError::Prefab(source) => ScriptError::PrefabPlacement(source),
+            phi_scene::ScenePrepareError::Sprite(source) => {
+                ScriptError::ScenePlacement(source.into())
+            }
         })?;
         let ended = self.step(world, ScriptPhase::EndScene);
         // An onDestroy() cannot know that the scene ends, so its request for a scene, such as
@@ -104,7 +107,9 @@ impl ScriptSession {
         if let Some(tree) = world.get_resource_mut::<UiTree>() {
             std::mem::take(&mut self.ui).remove_all(tree);
         }
-        prepared.load(world);
+        prepared
+            .load(world)
+            .map_err(|error| ScriptError::ScenePlacement(error.into()))?;
         self.js_to_world.clear();
         self.world_to_js.clear();
         self.last_body_poses.clear();

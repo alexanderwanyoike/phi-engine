@@ -12,6 +12,7 @@ mod hierarchy;
 mod image_asset;
 mod image_loader;
 mod image_mips;
+mod image_path;
 mod image_sampler;
 mod physics;
 mod prefab_component_override;
@@ -20,6 +21,7 @@ mod prefab_instance;
 mod prefab_instance_node;
 mod prefab_library;
 mod prefab_placement;
+mod prepared_images;
 mod scene_document;
 mod scene_file;
 mod scene_json;
@@ -33,6 +35,8 @@ mod shadow_markers;
 mod snapshot;
 mod spot_light;
 mod spot_light_command;
+mod sprite;
+mod sprite_asset_error;
 mod tonemap;
 mod transform_2d_override;
 mod transform_3d_override;
@@ -57,6 +61,7 @@ pub use hierarchy::{
 };
 pub use image_asset::Image;
 pub use image_loader::ImageLoader;
+pub use image_path::ImagePath;
 pub use image_sampler::{ImageSampler, ImageSampling, ImageWrap};
 pub use phi_asset::{ProjectPath, ProjectPathError};
 pub use physics::validate_collider_shape_3d;
@@ -94,6 +99,8 @@ pub use world_transform::{
 
 pub use spot_light::SpotLight;
 pub use spot_light_command::{SetSpotLightArgs, SpawnSpotLightArgs};
+pub use sprite::{ImageFilter, ImageRegion, Sprite, SpriteFile};
+pub use sprite_asset_error::SpriteAssetError;
 pub use transform_2d_override::Transform2DOverride;
 pub use transform_3d_override::Transform3DOverride;
 

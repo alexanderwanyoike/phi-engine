@@ -168,6 +168,9 @@ fn sprites(world: &World, transform: TransformLookup<GlobalTransform2D>) -> Vec<
                     shape: sprite.shape,
                     color: sprite.color,
                     emissive: sprite.emissive,
+                    image: sprite.image,
+                    region: sprite.region,
+                    filter: sprite.filter,
                 },
             ))
         })

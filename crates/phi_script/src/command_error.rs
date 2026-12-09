@@ -1,4 +1,6 @@
-use phi_scene::{PrefabLibraryError, PrefabPlacementError, SceneError, SceneLibraryError};
+use phi_scene::{
+    PrefabLibraryError, PrefabPlacementError, SceneError, SceneLibraryError, SpriteAssetError,
+};
 use thiserror::Error;
 
 use crate::script_rotation::RotationError;
@@ -19,6 +21,8 @@ pub enum CommandError {
     UnknownImpulseBody(i64),
     #[error("the scripts cannot reset physics interpolation for unknown entity {0}")]
     UnknownInterpolationBody(i64),
+    #[error(transparent)]
+    Sprite(#[from] SpriteAssetError),
     #[error("the scripts cannot change the scene: {0}")]
     Scene(#[from] SceneLibraryError),
     #[error("the scripts cannot set post-process settings: {0}")]

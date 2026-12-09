@@ -15,6 +15,22 @@ Phi decodes PNG and JPEG files to RGBA8 and generates mip levels with a 2 x 2 bo
 
 GPU uploads release decoded CPU pixels. The compressed source stays with the image, so a later renderer or a fallback can decode the same data. Basic keeps decoded pixels. The shared frame view does not change when only the upload state changes.
 
+A sprite in a scene or prefab can name a PNG or JPEG file. Its optional region gives pixel coordinates in the original image. The filter is `smooth` or `pixelated`. An image requires shape `quad`. The transform controls the sprite size, and color and emissive modify the sampled pixels. Full and Standard batch adjacent sprites with the same image and filter without changing the draw order. Basic image drawing is the next card.
+
+Example sprite in a scene:
+
+```json
+{
+  "color": { "r": 1, "g": 1, "b": 1, "a": 1 },
+  "emissive": 1,
+  "shape": "quad",
+  "visible": true,
+  "image": "assets/images/sheet.png",
+  "region": { "x": 0, "y": 0, "width": 32, "height": 32 },
+  "filter": "pixelated"
+}
+```
+
 ## Full: HDR Scene Pipeline
 
 Normally, colors on your monitor go from `0.0` (black) to `1.0` (full brightness). If we draw directly to the screen, a "glowing neon laser" and a "white paper sheet" both top out at `1.0` — the GPU can't tell which one should glow!
@@ -303,7 +319,7 @@ A placement can set `name`, `tag` and fields of either root transform. Use `prop
 
 `load_scene_into_world` makes each root in file order, then its children depth-first. `scene.export` gives the expanded entity tree in `Children` order.
 
-Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes. `scene.export` writes version 12. A scene with a version later than 12 gives an error.
+Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes. Version 13 adds sprite image paths and regions. `scene.export` writes version 13. A scene with a version later than 13 gives an error.
 
 ## Interface Pass
 

@@ -254,6 +254,8 @@ pub enum SceneError {
     #[error(transparent)]
     PrefabPlacement(#[from] crate::PrefabPlacementError),
     #[error(transparent)]
+    SpriteAsset(#[from] crate::SpriteAssetError),
+    #[error(transparent)]
     Physics(#[from] ScenePhysicsError),
     #[error("entity {0} needs a dynamic 3D body to receive an impulse")]
     ImpulseBody(u64),
@@ -334,6 +336,7 @@ pub fn apply_scene_command(
                     emissive: args.emissive,
                     shape: args.shape,
                     visible: true,
+                    ..Default::default()
                 },
             );
             Ok(SceneCommandResult::Spawned {
@@ -412,6 +415,17 @@ pub fn apply_scene_command(
             } else {
                 None
             };
+            if let (Some(shape), Some(sprite)) =
+                (args.shape, world.get_component::<Sprite2D>(entity))
+            {
+                if sprite.image.is_some() && shape != Shape2D::Quad {
+                    return Err(crate::SpriteAssetError::Entity {
+                        entity: args.id,
+                        source: Box::new(crate::SpriteAssetError::ImageShape),
+                    }
+                    .into());
+                }
+            }
             if let Some(tr) = world.get_component_mut::<Transform2D>(entity) {
                 if let Some(x) = args.x {
                     tr.position.x = x;

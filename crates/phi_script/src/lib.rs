@@ -96,6 +96,8 @@ pub enum ScriptError {
     Runtime(String),
     #[error("the scripts cannot change the scene: {0}")]
     PrefabPlacement(#[from] phi_scene::PrefabPlacementError),
+    #[error("the scripts cannot change the scene: {0}")]
+    ScenePlacement(#[from] phi_scene::SceneError),
     #[error("{}", protocol::mismatch_message(*found))]
     ProtocolMismatch { found: Option<u32> },
 }

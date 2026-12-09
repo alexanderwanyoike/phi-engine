@@ -10,7 +10,8 @@ use phi_scene::{
     ancestors, apply_scene_command, descendants, despawn_tree, Body, Camera2D, Camera3D,
     CharacterBody, Collider2D, Collider3D, EnvironmentPatch, Material3D, Mesh3D, MeshShape3D,
     PhysicsFields, PointLight, PostProcessPatch, SceneCommand, SceneError, SceneLibrary,
-    ScriptComponents, ShadowMarkerPatch, Shape2D, SpotLight, Sprite2D, Tonemap, WorldPosition,
+    ScriptComponents, ShadowMarkerPatch, Shape2D, SpotLight, Sprite, Sprite2D, SpriteAssetError,
+    Tonemap, WorldPosition,
 };
 use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
 use serde::{Deserialize, Serialize};
@@ -63,8 +64,8 @@ pub struct WirePointLight {
 
 pub type WireSpotLight = SpotLight<[f32; 4]>;
 
-impl From<&Sprite2D> for WireSprite2D {
-    fn from(sprite: &Sprite2D) -> Self {
+impl<I> From<&Sprite<I>> for WireSprite2D {
+    fn from(sprite: &Sprite<I>) -> Self {
         Self {
             color: sprite.color.to_array(),
             emissive: sprite.emissive,
@@ -455,7 +456,18 @@ pub fn apply_runtime_commands(
                 if let Some(t) = tag {
                     world.insert_component(entity, Tag(t));
                 }
-                apply_entity_components(world, entity, transform2d, sprite2d, mesh3d, point_light);
+                if let Err(error) = apply_entity_components(
+                    world,
+                    entity,
+                    transform2d,
+                    sprite2d,
+                    mesh3d,
+                    point_light,
+                ) {
+                    world.despawn(entity);
+                    errors.push(error.into());
+                    continue;
+                }
                 if let Some(t) = transform3d {
                     let error = apply_transform3d(world, entity, local_id, t).err();
                     errors.extend(error.map(CommandError::from));
@@ -505,24 +517,28 @@ pub fn apply_runtime_commands(
             } => {
                 if let Some(&entity) = js_to_world.get(&id) {
                     if world.is_alive(entity) {
-                        apply_entity_components(
+                        match apply_entity_components(
                             world,
                             entity,
                             transform2d,
                             sprite2d,
                             mesh3d,
                             point_light,
-                        );
-                        if let Some(t) = transform3d {
-                            let error = apply_transform3d(world, entity, id, t).err();
-                            errors.extend(error.map(CommandError::from));
+                        ) {
+                            Ok(()) => {
+                                if let Some(t) = transform3d {
+                                    let error = apply_transform3d(world, entity, id, t).err();
+                                    errors.extend(error.map(CommandError::from));
+                                }
+                                apply_spot_light(world, entity, spot_light);
+                                errors.extend(
+                                    apply_physics_fields(world, entity, physics)
+                                        .err()
+                                        .map(CommandError::from),
+                                );
+                            }
+                            Err(error) => errors.push(error.into()),
                         }
-                        apply_spot_light(world, entity, spot_light);
-                        errors.extend(
-                            apply_physics_fields(world, entity, physics)
-                                .err()
-                                .map(CommandError::from),
-                        );
                     }
                 }
             }
@@ -777,7 +793,25 @@ fn apply_entity_components(
     sprite2d: Option<WireSprite2D>,
     mesh3d: Option<WireMesh3D>,
     point_light: Option<WirePointLight>,
-) {
+) -> Result<(), SpriteAssetError> {
+    let sprite = sprite2d.map(|s| Sprite2D {
+        color: Color::rgba(s.color[0], s.color[1], s.color[2], s.color[3]),
+        emissive: s.emissive,
+        shape: s.shape,
+        visible: s.visible,
+        ..world
+            .get_component::<Sprite2D>(entity)
+            .copied()
+            .unwrap_or_default()
+    });
+    if let Some(sprite) = sprite {
+        sprite
+            .validate()
+            .map_err(|source| SpriteAssetError::Entity {
+                entity: entity.to_u64(),
+                source: Box::new(source),
+            })?;
+    }
     if let Some(t) = transform2d {
         world.insert_component(
             entity,
@@ -789,16 +823,8 @@ fn apply_entity_components(
             },
         );
     }
-    if let Some(s) = sprite2d {
-        world.insert_component(
-            entity,
-            Sprite2D {
-                color: Color::rgba(s.color[0], s.color[1], s.color[2], s.color[3]),
-                emissive: s.emissive,
-                shape: s.shape,
-                visible: s.visible,
-            },
-        );
+    if let Some(sprite) = sprite {
+        world.insert_component(entity, sprite);
     }
     if let Some(m) = mesh3d {
         world.insert_component(
@@ -834,6 +860,7 @@ fn apply_entity_components(
             },
         );
     }
+    Ok(())
 }
 
 /// Applies the position and the scale also when Rust refuses the rotation. The entity then keeps
@@ -1043,3 +1070,7 @@ mod tests {
         assert_eq!(send(&world, 2), [4, 3]);
     }
 }
+
+#[cfg(test)]
+#[path = "sprite_image_sync_tests.rs"]
+mod sprite_image_sync_tests;

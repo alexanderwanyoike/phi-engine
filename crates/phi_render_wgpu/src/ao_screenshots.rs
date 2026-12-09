@@ -111,7 +111,9 @@ fn a_device_with_four_storage_textures_still_draws_full_without_ao() {
     let mut frame = ao_scene::frame();
     let mut render = |quality| {
         frame.graphics.ambient_occlusion = quality;
-        pipeline.render(&device, &queue, &frame, None, &view);
+        pipeline
+            .render(&device, &queue, &frame, None, &view)
+            .unwrap();
         let mut encoder = device.create_command_encoder(&Default::default());
         let read = Readback::copy(&device, &mut encoder, &output);
         queue.submit([encoder.finish()]);

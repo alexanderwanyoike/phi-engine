@@ -172,6 +172,9 @@ fn the_frame_has_the_visible_sprites_with_a_position_from_the_lowest_z() {
         shape: sprite.shape,
         color: sprite.color,
         emissive: sprite.emissive,
+        image: sprite.image,
+        region: sprite.region,
+        filter: sprite.filter,
     };
     assert_eq!(frame.sprites, vec![desc(low, plain), desc(high, glow)]);
 }

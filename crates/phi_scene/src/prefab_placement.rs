@@ -7,10 +7,11 @@ use crate::physics::{
     validate_entity_layers, validate_physics_dimensions, validate_physics_entity,
 };
 use crate::prefab_component_override::{PrefabComponentOverride, RootPropertyError};
+use crate::prepared_images::PreparedImages;
 use crate::{
     set_parent, CollisionLayerNames, EntityNode, HierarchyError, KeepTransform, PrefabDocument,
     PrefabInstance, PrefabInstanceNode, PrefabLibrary, PrefabLibraryError, ProjectPath, SceneError,
-    ScenePhysicsError, ScriptComponents,
+    ScenePhysicsError, ScriptComponents, SpriteFile,
 };
 
 #[derive(Debug, Error)]
@@ -50,6 +51,42 @@ pub(crate) struct PreparedPrefab {
     root: Option<Box<EntityNode>>,
 }
 
+impl PreparedPrefab {
+    pub(crate) fn sprite_files(&self) -> impl Iterator<Item = (String, &SpriteFile)> {
+        self.prefab
+            .nodes()
+            .into_iter()
+            .enumerate()
+            .filter_map(|(index, node)| {
+                node.entity.sprite2d.as_ref().map(|sprite| {
+                    (
+                        format!("prefab {} node[{index}].sprite2d", self.path.as_str()),
+                        sprite,
+                    )
+                })
+            })
+            .chain(
+                self.root
+                    .as_deref()
+                    .and_then(|root| root.sprite2d.as_ref())
+                    .map(|sprite| {
+                        (
+                            format!("prefab {} props.Sprite2D", self.path.as_str()),
+                            sprite,
+                        )
+                    }),
+            )
+    }
+
+    pub(crate) fn asset_paths(&self) -> std::collections::BTreeSet<phi_asset::AssetPath> {
+        let mut paths = self.prefab.asset_paths();
+        if let Some(root) = self.root.as_deref() {
+            paths.extend(root.asset_paths());
+        }
+        paths
+    }
+}
+
 /// Places a prefab under an optional parent. Gives its root. An invalid instance leaves the
 /// world unchanged.
 pub fn spawn_prefab(
@@ -65,14 +102,15 @@ pub fn spawn_prefab(
     let layers = world
         .get_resource::<CollisionLayerNames>()
         .unwrap_or(&default_layers);
-    let prepared = prepare_prefab(library, instance, layers)?;
-    Ok(spawn_prepared_prefab(world, prepared, instance, parent)[0])
+    let prepared = prepare_prefab(library, instance, Some(layers))?;
+    let images = PreparedImages::new(world, prepared.sprite_files())?;
+    Ok(spawn_prepared_prefab(world, prepared, instance, parent, &images)[0])
 }
 
 pub(crate) fn prepare_prefab(
     library: &PrefabLibrary,
     instance: &PrefabInstanceNode,
-    layers: &CollisionLayerNames,
+    layers: Option<&CollisionLayerNames>,
 ) -> Result<PreparedPrefab, PrefabPlacementError> {
     let (path, prefab) =
         library
@@ -94,7 +132,9 @@ pub(crate) fn prepare_prefab(
         path: path.as_str().to_owned(),
         source: Box::new(source),
     };
-    prefab.validate_physics(layers).map_err(physics_error)?;
+    if let Some(layers) = layers {
+        prefab.validate_physics(layers).map_err(physics_error)?;
+    }
     let mut components = Vec::new();
     for (component, props) in &instance.props {
         let engine = PrefabComponentOverride::read(root, component, props).map_err(|source| {
@@ -134,7 +174,9 @@ pub(crate) fn prepare_prefab(
             component.apply(&mut effective);
         }
         validate_physics_entity(&effective, "root").map_err(physics_error)?;
-        validate_entity_layers(&effective, "root", layers).map_err(physics_error)?;
+        if let Some(layers) = layers {
+            validate_entity_layers(&effective, "root", layers).map_err(physics_error)?;
+        }
         Some(Box::new(effective))
     };
     let effective = overridden_root.as_deref().unwrap_or(root);
@@ -159,6 +201,7 @@ pub(crate) fn spawn_prepared_prefab(
     prepared: PreparedPrefab,
     instance: &PrefabInstanceNode,
     parent: Option<Entity>,
+    images: &PreparedImages,
 ) -> Vec<Entity> {
     let nodes = prepared.prefab.nodes();
     let mut spawned = Vec::with_capacity(nodes.len());
@@ -169,7 +212,7 @@ pub(crate) fn spawn_prepared_prefab(
         } else {
             node.entity
         };
-        source.insert_components(world, entity);
+        source.insert_components(world, entity, images);
         if let Some(parent) = node.parent_index.map(|index| spawned[index]).or(parent) {
             set_parent(world, entity, Some(parent), KeepTransform::Local)
                 .expect("the parent is live and the prefab entity is new");

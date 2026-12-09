@@ -16,6 +16,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             "sky3d",
             "sky_cube_filter",
             "sprite2d",
+            "sprite_image",
             "ui_shapes",
         ]
         .into_iter()

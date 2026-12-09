@@ -94,7 +94,7 @@ The RPC server (`phi_rpc`) changes the scene through **`phi_scene::SceneCommand`
 The scripts and the scene loader do not use `SceneCommand` for each change:
 
 * `load_scene_into_world` checks the physics data of a scene and replaces the scene in the `World`. An `EntityNode` holds its `children`, and the loader links them with `set_parent`. The loader sends `SceneLoaded` after all entities load. `SceneDocument` upgrades older scene files. See [Scene File Versions](RENDERING.md#scene-file-versions).
-* `load_scene_into_world` loads a `.scn` file into the `World`. Scene version 8 adds prefab placements. Each root and child is a `SceneNode` that holds an entity or a prefab placement. The [scene file format](RENDERING.md#scene-file-versions) gives the upgrade rules.
+* `load_scene_into_world` loads a `.scn` file into the `World`. Scene version 8 adds prefab placements. Version 13 adds sprite image paths, pixel regions and sampling filters. File paths resolve to image handles before a scene replaces the current world. Each root and child is a `SceneNode` that holds an entity or a prefab placement. The [scene file format](RENDERING.md#scene-file-versions) gives the upgrade rules.
 * The loader checks all prefab paths and root properties before it removes the old scene. It then places the prefab entities in depth-first order and marks each instance root with `PrefabInstance`.
 * The bridge of `phi_script` spawns, changes and removes the entities of the scripts in the `World`. It sends `SceneCommand::SetPostProcess` for `PostProcess` changes.
 * The interface commands of the scripts change `UiTree` (see "Game Interface" below).

@@ -82,6 +82,12 @@ pub enum ProjectError {
     #[cfg(target_arch = "wasm32")]
     #[error("cannot wait for the entry scene assets: {0}")]
     AssetWait(String),
+    #[error("cannot place scene {scene}: {source}")]
+    ScenePlacement {
+        scene: String,
+        #[source]
+        source: SceneError,
+    },
     #[error("scene {scene} has an invalid prefab placement: {source}")]
     PrefabPlacement {
         scene: String,
@@ -471,6 +477,10 @@ impl LoadedProject {
                     path: PathBuf::from(&self.manifest.project.entry_scene),
                     source,
                 }),
+                ScenePrepareError::Sprite(source) => ProjectError::ScenePlacement {
+                    scene: self.manifest.project.entry_scene.clone(),
+                    source: source.into(),
+                },
                 ScenePrepareError::Prefab(source) => {
                     prefab_error(&self.manifest.project.entry_scene, source)
                 }
