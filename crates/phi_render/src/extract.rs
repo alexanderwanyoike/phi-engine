@@ -3,7 +3,7 @@ use std::sync::Arc;
 use phi_core::{Entity, Mat4, Time, Transform2D, Transform3D, Vec2, Vec3, World};
 use phi_scene::{
     ancestors, has_zero_scale_in_2d_chain, world_transform_2d, world_transform_3d, Camera2D,
-    Camera3D, DirectionalLight, Environment, GlobalTransform2D, GlobalTransform3D, Mesh3D, NotShadowCaster, NotShadowReceiver,
+    Camera3D, DebugLines, DirectionalLight, Environment, GlobalTransform2D, GlobalTransform3D, Mesh3D, NotShadowCaster, NotShadowReceiver,
     PointLight, PostProcessSettings, SpotLight, Sprite2D,
 };
 use phi_ui::{UiDrawList, UiFonts, UiLayout, UiViewport};
@@ -65,6 +65,10 @@ impl FrameDesc {
             meshes: meshes(world, transform_3d),
             sprites: sprites(world, transform_2d),
             ui: ui(world),
+            debug_lines: world
+                .get_resource::<DebugLines>()
+                .cloned()
+                .unwrap_or_default(),
             post: resource_or_default::<PostProcessSettings>(world),
             graphics: resource_or_default::<GraphicsSettings>(world),
             time: world

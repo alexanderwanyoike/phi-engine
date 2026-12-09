@@ -9,12 +9,15 @@ pub struct PhysicsSettings {
     /// The 3D acceleration from gravity in world units per second squared.
     #[serde(deserialize_with = "finite_gravity")]
     pub gravity: Vec3,
+    /// Shows 3D collider shapes in the debug overlay.
+    pub debug_view: bool,
 }
 
 impl Default for PhysicsSettings {
     fn default() -> Self {
         Self {
             gravity: Vec3::new(0.0, -9.81, 0.0),
+            debug_view: false,
         }
     }
 }

@@ -124,6 +124,29 @@ fn a_direct_kinematic_transform_edit_teleports_without_velocity() {
 }
 
 #[test]
+fn the_debug_view_draws_without_registering_simulation_bodies() {
+    use phi_scene::{Collider3D, DebugLines};
+
+    let mut app = App::new();
+    app.insert_resource(crate::PhysicsSettings {
+        debug_view: true,
+        ..Default::default()
+    });
+    app.add_plugin(Physics3DPlugin);
+    let entity = app.world.spawn();
+    app.world.insert_component(entity, Collider3D::default());
+
+    app.tick(0.0);
+    let lines = app.world.get_resource::<DebugLines>().unwrap();
+    assert!(!lines.lines_3d.is_empty());
+    let physics = app.world.get_resource::<PhysicsWorld3D>().unwrap();
+    assert!(
+        physics.bodies.is_empty(),
+        "drawing must not register a simulation body"
+    );
+}
+
+#[test]
 fn a_kinematic_body_moving_during_a_fixed_step_pushes_a_dynamic_body() {
     use crate::PhysicsSettings;
     use phi_core::Transform3D;
@@ -133,6 +156,7 @@ fn a_kinematic_body_moving_during_a_fixed_step_pushes_a_dynamic_body() {
     app.add_plugin(Physics3DPlugin);
     app.insert_resource(PhysicsSettings {
         gravity: phi_core::Vec3::ZERO,
+        ..PhysicsSettings::default()
     });
     let pusher = app.world.spawn();
     app.world.insert_component(pusher, Transform3D::default());

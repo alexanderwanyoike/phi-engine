@@ -1,5 +1,5 @@
 use phi_core::World;
-use phi_scene::propagate_transforms;
+use phi_scene::{propagate_transforms, DebugLineSource};
 use phi_ui::UiFonts;
 
 use crate::FrameDesc;
@@ -13,6 +13,7 @@ pub fn with_frame<T>(
 ) -> T {
     if world.get_resource::<FrameDesc>().is_none() {
         propagate_transforms(world);
+        DebugLineSource::refresh(world);
     }
     with_fonts(world, |world, fonts| {
         match world.get_resource::<FrameDesc>() {
@@ -30,6 +31,7 @@ pub fn with_current_frame<T>(
     draw: impl FnOnce(&FrameDesc, Option<&mut UiFonts>) -> T,
 ) -> T {
     propagate_transforms(world);
+    DebugLineSource::refresh(world);
     let frame = FrameDesc::extract_propagated(world);
     with_fonts(world, |_, fonts| draw(&frame, fonts))
 }

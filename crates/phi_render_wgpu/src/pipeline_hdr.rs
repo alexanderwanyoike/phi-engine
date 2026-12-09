@@ -13,6 +13,7 @@ use bytemuck::{Pod, Zeroable};
 use phi_ui::{UiFonts, UiStatus};
 use wgpu::util::DeviceExt;
 
+use crate::debug_line_pass::DebugLinePass;
 use crate::pass_3d::{MeshDrawRange, Pass3D, DEPTH_FORMAT};
 use crate::ui_pass::UiPass;
 use crate::ui_target::UiTarget;
@@ -178,6 +179,7 @@ pub struct HdrPipeline {
     upsample_pipeline: wgpu::RenderPipeline,
     post_pipeline: wgpu::RenderPipeline,
     ui_pass: UiPass,
+    debug_lines: DebugLinePass,
     ui_status: UiStatus,
 
     targets: RenderTargets,
@@ -563,6 +565,7 @@ impl HdrPipeline {
         });
 
         let ui_pass = UiPass::new(device, queue, output_format, &shaders);
+        let debug_lines = DebugLinePass::new(device, output_format, shaders.debug_lines);
 
         let targets = Self::create_targets(
             device,
@@ -596,6 +599,7 @@ impl HdrPipeline {
             upsample_pipeline,
             post_pipeline,
             ui_pass,
+            debug_lines,
             ui_status: UiStatus::default(),
             targets,
         }
@@ -1053,6 +1057,8 @@ impl HdrPipeline {
             view: output_view,
             size: (self.targets.width, self.targets.height),
         };
+        self.debug_lines
+            .render(device, &mut encoder, frame, &target);
         let drawn = self
             .ui_pass
             .render(device, queue, &mut encoder, &frame.ui, fonts, target);

@@ -1,7 +1,8 @@
 use std::collections::{btree_map::Entry, BTreeMap};
 
-use phi_core::{Time, World};
+use phi_core::{Entity, Time, World};
 use phi_scene::SceneRevision;
+use rapier3d::dynamics::RigidBody;
 use rapier3d::pipeline::PhysicsWorld;
 
 use crate::body_3d::{Body3D, BodyInput, KinematicSync};
@@ -54,6 +55,14 @@ impl PhysicsWorld3D {
         for body in self.bodies.values_mut() {
             body.write_pose(&self.rapier, world);
         }
+    }
+
+    pub fn body(&self, entity: Entity) -> Option<&RigidBody> {
+        let body = self.bodies.get(&entity.index)?;
+        if body.entity != entity {
+            return None;
+        }
+        self.rapier.bodies.get(body.handle)
     }
 
     pub fn reset_on_scene_load(&mut self, world: &World) {

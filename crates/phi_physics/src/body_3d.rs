@@ -134,7 +134,7 @@ impl Body3D {
     }
 }
 
-fn body_type(kind: BodyKind) -> RigidBodyType {
+pub(crate) fn body_type(kind: BodyKind) -> RigidBodyType {
     match kind {
         BodyKind::Static => RigidBodyType::Fixed,
         BodyKind::Kinematic => RigidBodyType::KinematicPositionBased,

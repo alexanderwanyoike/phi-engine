@@ -1,4 +1,4 @@
-use phi_scene::{Environment, PostProcessSettings};
+use phi_scene::{DebugLines, Environment, PostProcessSettings};
 
 use crate::{
     Camera2DDesc, Camera3DDesc, GraphicsSettings, LocalLightDesc, MeshInstanceDesc, PointLightDesc,
@@ -23,6 +23,8 @@ pub struct FrameDesc {
     /// The renderer draws them in this order.
     pub sprites: Vec<SpriteDesc>,
     pub ui: UiFrameDesc,
+    /// Debug geometry that the renderer draws over the scene.
+    pub debug_lines: DebugLines,
     pub post: PostProcessSettings,
     pub graphics: GraphicsSettings,
     /// The game time in seconds.

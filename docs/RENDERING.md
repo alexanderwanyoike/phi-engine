@@ -99,6 +99,21 @@ flowchart LR
 - `render.capture`, `phi run --screenshot` and the `capture()` test hook use `with_current_frame`. It updates world transforms before extraction, so a capture shows changes made between ticks. `with_frame` also updates transforms before the first tick.
 - **World access**: in `phi_render`, outside the tests, only `extract.rs` and `with_frame.rs` use `World`. The passes, `HdrPipeline`, `HeadlessRenderer` and `WindowedRenderer` do not.
 
+## Collider Debug View
+
+Turn on the view in the project manifest.
+
+```toml
+[physics]
+debug_view = true
+```
+
+The physics plugin reads collider shapes and poses from the current scene in `PostUpdate`. A live capture refreshes the lines before it extracts the frame. Both paths use Rapier to draw the collider shapes without advancing the simulation.
+
+Full and Standard draw the lines over the scene after tone mapping and before the interface. The pipeline is ready at warm-up, and the depth buffer cannot hide a line. The same lines appear in headless captures.
+
+The debug renderer uses Rapier's default collider style. It converts the [HSL colour](https://www.w3.org/TR/css-color-4/#hsl-to-rgb) to linear RGB for the frame.
+
 ## Renderer Crates
 
 `phi_render` has the frame description, extraction, levels, display settings, statistics and the `FrameRenderer` trait. It builds without a GPU or window backend. `phi_render_wgpu` implements the Full and Standard levels. It contains `WindowedRenderer`, `HeadlessRenderer`, `HdrPipeline`, GPU errors and capabilities, render passes and the shader compiler. `phi_render_cpu` implements Basic with no GPU dependency.

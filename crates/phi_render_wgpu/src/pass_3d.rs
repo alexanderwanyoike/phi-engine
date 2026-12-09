@@ -369,14 +369,7 @@ impl Pass3D {
             }),
         );
 
-        let view = Mat4::look_at_rh(cam.position, cam.target, cam.up);
-        let proj = Mat4::perspective_rh(
-            cam.fov_y_degrees.to_radians(),
-            aspect.max(0.1),
-            cam.near,
-            cam.far,
-        );
-        let view_proj = proj * view;
+        let view_proj = cam.view_projection(aspect);
 
         let mut lights = [LocalLightGpu::zeroed(); MAX_FRAME_LIGHTS];
         for (slot, light) in lights.iter_mut().zip(frame.local_lights()) {
