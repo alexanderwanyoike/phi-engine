@@ -352,6 +352,8 @@ mesh.alphaMode = "blend";
 
 The alpha cutoff must be finite and at or above 0. A wrong value throws a RangeError at the call.
 
+Models placed in a scene or prefab file give the scripts the expanded entity tree. The model root has the optional name and tag from the file.
+
 ### Mesh Shadow Markers
 
 Use `Scene.setShadowMarkers` to add or remove a mesh shadow marker during play. `true` adds the marker and `false` removes it. An omitted key keeps its value.

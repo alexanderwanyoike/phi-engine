@@ -76,8 +76,7 @@ impl EntityNode {
             .map_or(&[][..], Children::as_slice)
             .iter()
             .filter(|&&child| world.is_alive(child))
-            .map(|&child| Self::from_tree(world, child))
-            .map(|node| node.map(SceneNode::from))
+            .map(|&child| SceneNode::from_tree(world, child))
             .collect::<Result<_, _>>()?;
         Ok(Self {
             children,

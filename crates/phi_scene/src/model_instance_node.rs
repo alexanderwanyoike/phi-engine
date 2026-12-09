@@ -1,0 +1,56 @@
+use phi_core::{Entity, Name, Tag, Transform3D, World};
+use serde::{Deserialize, Serialize};
+
+use crate::{ModelPath, SceneError, Transform3DOverride};
+
+/// A model placement in a scene or prefab file.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelInstanceNode {
+    pub model: ModelPath,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tag: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transform3d: Option<Transform3DOverride>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
+}
+
+impl ModelInstanceNode {
+    pub(crate) fn check_transform(&self) -> Result<(), SceneError> {
+        if self
+            .transform3d
+            .is_some_and(|patch| !patch.has_valid_rotation())
+        {
+            return Err(SceneError::InvalidModelRotation(self.model.to_string()));
+        }
+        Ok(())
+    }
+}
+
+/// Identifies the root of a model instance. The file supplies the nodes below it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModelInstance {
+    pub path: ModelPath,
+    pub hidden: bool,
+}
+
+impl ModelInstance {
+    pub(crate) fn to_node(&self, world: &World, root: Entity) -> ModelInstanceNode {
+        ModelInstanceNode {
+            model: self.path.clone(),
+            name: world.get_component::<Name>(root).map(|name| name.0.clone()),
+            tag: world.get_component::<Tag>(root).map(|tag| tag.0.clone()),
+            transform3d: world.get_component::<Transform3D>(root).map(|transform| {
+                Transform3DOverride {
+                    position: Some(transform.position),
+                    rotation: Some(transform.rotation),
+                    scale: Some(transform.scale),
+                }
+            }),
+            hidden: self.hidden,
+        }
+    }
+}

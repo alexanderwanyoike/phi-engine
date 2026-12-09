@@ -1,3 +1,6 @@
+use crate::model_placement::spawn_prepared_model;
+use crate::prepared_meshes::PreparedMeshes;
+use crate::prepared_models::PreparedModels;
 use std::sync::Arc;
 
 use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
@@ -8,11 +11,10 @@ use crate::physics::{
 };
 use crate::prefab_component_override::{PrefabComponentOverride, RootPropertyError};
 use crate::prepared_images::PreparedImages;
-use crate::prepared_meshes::PreparedMeshes;
 use crate::{
-    set_parent, CollisionLayerNames, EntityNode, HierarchyError, KeepTransform, PrefabDocument,
-    PrefabInstance, PrefabInstanceNode, PrefabLibrary, PrefabLibraryError, ProjectPath, SceneError,
-    ScenePhysicsError, ScriptComponents, SpriteFile,
+    set_parent, CollisionLayerNames, EntityNode, HierarchyError, KeepTransform, ModelInstanceNode,
+    PrefabDocument, PrefabInstance, PrefabInstanceNode, PrefabLibrary, PrefabLibraryError,
+    ProjectPath, SceneError, SceneNode, ScenePhysicsError, ScriptComponents, SpriteFile,
 };
 
 #[derive(Debug, Error)]
@@ -53,12 +55,8 @@ pub(crate) struct PreparedPrefab {
 }
 
 impl PreparedPrefab {
-    pub(crate) fn mesh_files(&self) -> impl Iterator<Item = &crate::MeshFile> {
-        self.prefab
-            .nodes()
-            .into_iter()
-            .filter_map(|node| node.entity.mesh3d.as_ref())
-            .chain(self.root.as_deref().and_then(|root| root.mesh3d.as_ref()))
+    pub(crate) fn model_instances(&self) -> Vec<&ModelInstanceNode> {
+        self.prefab.model_instances()
     }
 
     pub(crate) fn sprite_files(&self) -> impl Iterator<Item = (String, &SpriteFile)> {
@@ -67,12 +65,15 @@ impl PreparedPrefab {
             .into_iter()
             .enumerate()
             .filter_map(|(index, node)| {
-                node.entity.sprite2d.as_ref().map(|sprite| {
-                    (
-                        format!("prefab {} node[{index}].sprite2d", self.path.as_str()),
-                        sprite,
-                    )
-                })
+                node.node
+                    .as_entity()
+                    .and_then(|entity| entity.sprite2d.as_ref())
+                    .map(|sprite| {
+                        (
+                            format!("prefab {} node[{index}].sprite2d", self.path.as_str()),
+                            sprite,
+                        )
+                    })
             })
             .chain(
                 self.root
@@ -113,8 +114,9 @@ pub fn spawn_prefab(
         .unwrap_or(&default_layers);
     let prepared = prepare_prefab(library, instance, Some(layers))?;
     let images = PreparedImages::new(world, prepared.sprite_files())?;
-    let meshes = PreparedMeshes::new(world, prepared.mesh_files())?;
-    Ok(spawn_prepared_prefab(world, prepared, instance, parent, &images, &meshes)[0])
+    let meshes = PreparedMeshes::new(world, prepared.asset_paths())?;
+    let models = PreparedModels::new(world, prepared.model_instances())?;
+    Ok(spawn_prepared_prefab(world, prepared, instance, parent, &images, &meshes, &models)[0])
 }
 
 pub(crate) fn prepare_prefab(
@@ -137,7 +139,7 @@ pub(crate) fn prepare_prefab(
             path.as_str().to_owned(),
         ));
     }
-    let root = prefab.root();
+    let root = prefab.root().as_entity();
     let physics_error = |source| PrefabPlacementError::Physics {
         path: path.as_str().to_owned(),
         source: Box::new(source),
@@ -147,17 +149,20 @@ pub(crate) fn prepare_prefab(
     }
     let mut components = Vec::new();
     for (component, props) in &instance.props {
-        let engine = PrefabComponentOverride::read(root, component, props).map_err(|source| {
-            PrefabPlacementError::InvalidRootProperty {
+        let engine = root
+            .map_or(Ok(None), |root| {
+                PrefabComponentOverride::read(root, component, props)
+            })
+            .map_err(|source| PrefabPlacementError::InvalidRootProperty {
                 path: path.as_str().to_owned(),
                 component: component.clone(),
                 source,
-            }
-        })?;
-        let script = root
-            .scripts
-            .iter()
-            .any(|script| script.component == *component);
+            })?;
+        let script = root.is_some_and(|root| {
+            root.scripts
+                .iter()
+                .any(|script| script.component == *component)
+        });
         match (engine, script) {
             (Some(engine), false) => components.push(engine),
             (None, true) => {}
@@ -178,7 +183,7 @@ pub(crate) fn prepare_prefab(
     let overridden_root = if components.is_empty() {
         None
     } else {
-        let mut effective = root.clone();
+        let mut effective = root.expect("root props require an entity").clone();
         effective.children.clear();
         for component in components {
             component.apply(&mut effective);
@@ -189,16 +194,17 @@ pub(crate) fn prepare_prefab(
         }
         Some(Box::new(effective))
     };
-    let effective = overridden_root.as_deref().unwrap_or(root);
-    validate_physics_dimensions(
-        effective,
-        "root",
-        effective.transform2d.is_some()
-            || instance.transform2d.is_some_and(|patch| !patch.is_empty()),
-        effective.transform3d.is_some()
-            || instance.transform3d.is_some_and(|patch| !patch.is_empty()),
-    )
-    .map_err(physics_error)?;
+    if let Some(effective) = overridden_root.as_deref().or(root) {
+        validate_physics_dimensions(
+            effective,
+            "root",
+            effective.transform2d.is_some()
+                || instance.transform2d.is_some_and(|patch| !patch.is_empty()),
+            effective.transform3d.is_some()
+                || instance.transform3d.is_some_and(|patch| !patch.is_empty()),
+        )
+        .map_err(physics_error)?;
+    }
     Ok(PreparedPrefab {
         path,
         prefab: Arc::clone(prefab),
@@ -213,22 +219,40 @@ pub(crate) fn spawn_prepared_prefab(
     parent: Option<Entity>,
     images: &PreparedImages,
     meshes: &PreparedMeshes,
+    models: &PreparedModels,
 ) -> Vec<Entity> {
     let nodes = prepared.prefab.nodes();
-    let mut spawned = Vec::with_capacity(nodes.len());
+    let mut spawned = Vec::new();
+    let mut node_entities = Vec::with_capacity(nodes.len());
     for (index, node) in nodes.into_iter().enumerate() {
-        let entity = world.spawn();
-        let source = if index == 0 {
-            prepared.root.as_deref().unwrap_or(node.entity)
-        } else {
-            node.entity
-        };
-        source.insert_components(world, entity, images, meshes);
-        if let Some(parent) = node.parent_index.map(|index| spawned[index]).or(parent) {
-            set_parent(world, entity, Some(parent), KeepTransform::Local)
-                .expect("the parent is live and the prefab entity is new");
+        let parent = node
+            .parent_index
+            .map(|index| node_entities[index])
+            .or(parent);
+        match node.node {
+            SceneNode::Entity(node) => {
+                let entity = world.spawn();
+                let source = if index == 0 {
+                    prepared.root.as_deref().unwrap_or(node)
+                } else {
+                    node
+                };
+                source.insert_components(world, entity, images, meshes);
+                if let Some(parent) = parent {
+                    set_parent(world, entity, Some(parent), KeepTransform::Local)
+                        .expect("the parent is live and the prefab entity is new");
+                }
+                node_entities.push(entity);
+                spawned.push(entity);
+            }
+            SceneNode::Model(instance) => {
+                let tree =
+                    spawn_prepared_model(world, models.get(&instance.model), instance, parent);
+                node_entities.push(tree[0]);
+                spawned.extend(tree);
+            }
+            SceneNode::Prefab(_) => unreachable!("prefabs cannot hold other prefabs"),
         }
-        spawned.push(entity);
     }
     apply_root_changes(world, spawned[0], instance);
     world.insert_component(

@@ -101,7 +101,7 @@ fn a_desktop_project_loads_prefabs_from_subfolders_by_project_path() {
         .expect("the project puts its prefabs in the world");
     let prefab = library.get("prefabs/rooms/entrance.pfb").unwrap();
     assert_eq!(
-        prefab.root().children[0]
+        prefab.root().as_entity().unwrap().children[0]
             .as_entity()
             .unwrap()
             .name

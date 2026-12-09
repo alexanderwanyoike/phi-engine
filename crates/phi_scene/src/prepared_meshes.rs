@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use phi_asset::{AssetPath, AssetServer, Handle};
 use phi_core::World;
 
-use crate::{Mesh, Mesh3D, MeshFile, MeshFileSource, MeshSource3D, SceneError};
+use crate::{Mesh, Mesh3D, MeshFile, MeshFileSource, MeshPath, MeshSource3D, SceneError};
 
 /// Resolve the file paths before the scene replaces any entities.
 #[derive(Default)]
@@ -12,22 +12,22 @@ pub(crate) struct PreparedMeshes {
 }
 
 impl PreparedMeshes {
-    pub(crate) fn new<'a>(
+    pub(crate) fn new(
         world: &mut World,
-        meshes: impl IntoIterator<Item = &'a MeshFile>,
+        paths: impl IntoIterator<Item = AssetPath>,
     ) -> Result<Self, SceneError> {
         let mut handles = BTreeMap::new();
-        for mesh in meshes {
-            let MeshFileSource::Asset(path) = &mesh.source else {
+        for path in paths {
+            let Ok(mesh) = MeshPath::new(&path.to_string()) else {
                 continue;
             };
-            if handles.contains_key(path.asset_path()) {
+            if handles.contains_key(&path) {
                 continue;
             }
-            let MeshSource3D::Asset(handle) = mesh.source.resolve(world)? else {
+            let MeshSource3D::Asset(handle) = MeshFileSource::Asset(mesh).resolve(world)? else {
                 unreachable!("the source is a file path");
             };
-            handles.insert(path.asset_path().clone(), handle);
+            handles.insert(path, handle);
         }
         Ok(Self { handles })
     }

@@ -42,7 +42,10 @@ pub(crate) struct WirePrefabNode<'a> {
 
 impl<'a> From<PrefabNode<'a>> for WirePrefabNode<'a> {
     fn from(node: PrefabNode<'a>) -> Self {
-        let entity = node.entity;
+        let entity = node
+            .node
+            .as_entity()
+            .expect("model prefab expansion is not available to scripts");
         Self {
             parent_index: node.parent_index,
             name: entity.name.as_deref(),

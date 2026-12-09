@@ -331,6 +331,8 @@ Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_r
 
 Full and Standard draw opaque and mask meshes first. Mask fragments below the cutoff do not write colour or depth. Blend meshes draw back to front without writing depth. The shadow and AO passes exclude blend meshes. Basic draws blend meshes as opaque. Each level culls back faces unless the material is double-sided. A mirrored transform reverses the front face. Double-sided back faces use their reversed normals.
 
+Version 16 adds model placements in scene and prefab trees.
+
 Version 15 adds material alpha mode, cutoff and double-sided fields.
 
 Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field.

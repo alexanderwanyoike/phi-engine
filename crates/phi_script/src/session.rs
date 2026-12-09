@@ -204,6 +204,12 @@ impl ScriptSession {
                     .map_or_else(Default::default, |library| {
                         library
                             .iter()
+                            .filter(|(_, prefab)| {
+                                prefab
+                                    .nodes()
+                                    .iter()
+                                    .all(|node| node.node.as_entity().is_some())
+                            })
                             .map(|(path, prefab)| {
                                 (
                                     path,

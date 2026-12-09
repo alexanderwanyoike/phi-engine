@@ -18,11 +18,16 @@ fn prefab_nodes_keep_depth_first_order_and_parent_indices() {
     .expect("a prefab uses the same entities as a scene");
 
     assert_eq!(prefab.version, 4);
-    assert!(prefab.root().transform3d.is_some());
+    assert!(prefab.root().as_entity().unwrap().transform3d.is_some());
     let nodes = prefab.nodes();
     let order: Vec<_> = nodes
         .iter()
-        .map(|node| (node.entity.name.as_deref(), node.parent_index))
+        .map(|node| {
+            (
+                node.node.as_entity().unwrap().name.as_deref(),
+                node.parent_index,
+            )
+        })
         .collect();
     assert_eq!(
         order,

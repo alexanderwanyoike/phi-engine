@@ -7,15 +7,17 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
 use crate::components::{Camera2D, Camera3D, DirectionalLight, PostProcessSettings};
+use crate::model_placement::spawn_prepared_model;
 use crate::physics::{validate_collision_layers, validate_physics_fields};
 use crate::prefab_placement::{prepare_prefab, spawn_prepared_prefab, PreparedPrefab};
 use crate::prepared_images::PreparedImages;
 use crate::prepared_meshes::PreparedMeshes;
+use crate::prepared_models::PreparedModels;
 use crate::scene_node::read_at;
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
     ancestors, despawn_tree, propagate_transforms, set_parent, BodyImpulses3D, BodyPoses3D,
-    CollisionLayerNames, EntityNode, Environment, KeepTransform, PhysicsEvents, PrefabLibrary,
+    CollisionLayerNames, Environment, KeepTransform, PhysicsEvents, PrefabLibrary,
     PrefabPlacementError, SceneError, SceneNode, ScenePhysicsError, SceneRevision,
 };
 
@@ -121,8 +123,7 @@ pub fn export_scene(world: &World) -> Result<SceneDocument, SceneError> {
             .unwrap_or_default(),
         entities: roots(world)
             .into_iter()
-            .map(|root| EntityNode::from_tree(world, root))
-            .map(|node| node.map(SceneNode::from))
+            .map(|root| SceneNode::from_tree(world, root))
             .collect::<Result<_, _>>()?,
     })
 }
@@ -137,6 +138,9 @@ impl SceneDocument {
         for (_, node) in self.nodes() {
             match node {
                 SceneNode::Entity(entity) => paths.extend(entity.asset_paths()),
+                SceneNode::Model(instance) => {
+                    paths.insert(instance.model.asset_path().clone());
+                }
                 SceneNode::Prefab(instance) => {
                     paths.extend(prepare_prefab(library, instance, None)?.asset_paths())
                 }
@@ -215,21 +219,24 @@ impl SceneDocument {
                     .sprite2d
                     .as_ref()
                     .map(|sprite| (format!("{path}.sprite2d"), sprite)),
-                SceneNode::Prefab(_) => None,
+                SceneNode::Prefab(_) | SceneNode::Model(_) => None,
             })
             .chain(prefabs.iter().flat_map(PreparedPrefab::sprite_files));
         let images = PreparedImages::new(world, sprites)?;
-        let meshes = PreparedMeshes::new(
+        let paths = self.asset_paths(world.get_resource::<PrefabLibrary>().unwrap_or(&empty))?;
+        let meshes = PreparedMeshes::new(world, paths)?;
+        let models = PreparedModels::new(
             world,
-            self.nodes()
-                .filter_map(|(_, node)| node.as_entity().and_then(|entity| entity.mesh3d.as_ref()))
-                .chain(prefabs.iter().flat_map(PreparedPrefab::mesh_files)),
+            SceneNode::model_instances(&self.entities)
+                .into_iter()
+                .chain(prefabs.iter().flat_map(PreparedPrefab::model_instances)),
         )?;
         Ok(PreparedScene {
             doc: self,
             prefabs,
             images,
             meshes,
+            models,
         })
     }
 }
@@ -240,6 +247,7 @@ pub struct PreparedScene<'a> {
     prefabs: Vec<PreparedPrefab>,
     images: PreparedImages,
     meshes: PreparedMeshes,
+    models: PreparedModels,
 }
 
 impl PreparedScene<'_> {
@@ -247,12 +255,14 @@ impl PreparedScene<'_> {
     pub fn load(self, world: &mut World) -> Result<Vec<Entity>, SceneError> {
         self.images.check_target(world)?;
         self.meshes.check_target(world)?;
+        self.models.check_target(world)?;
         Ok(load_prepared_scene(
             world,
             self.doc,
             self.prefabs,
             &self.images,
             &self.meshes,
+            &self.models,
         ))
     }
 }
@@ -272,6 +282,7 @@ fn load_prepared_scene(
     prefabs: Vec<PreparedPrefab>,
     images: &PreparedImages,
     meshes: &PreparedMeshes,
+    models: &PreparedModels,
 ) -> Vec<Entity> {
     for root in roots(world) {
         despawn_tree(world, root);
@@ -311,12 +322,20 @@ fn load_prepared_scene(
                         .map(|child| (child, Some(entity))),
                 );
             }
+            SceneNode::Model(instance) => {
+                spawned.extend(spawn_prepared_model(
+                    world,
+                    models.get(&instance.model),
+                    instance,
+                    parent,
+                ));
+            }
             SceneNode::Prefab(instance) => {
                 let prepared = prefabs
                     .next()
                     .expect("the scene prepared each prefab in order");
                 spawned.extend(spawn_prepared_prefab(
-                    world, prepared, instance, parent, images, meshes,
+                    world, prepared, instance, parent, images, meshes, models,
                 ));
             }
         }
