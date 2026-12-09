@@ -3,6 +3,7 @@ use std::collections::{HashMap, HashSet};
 
 use phi_core::{Entity, PauseReason, Time, World};
 use phi_input::InputSnapshot;
+use phi_physics::PhysicsWorld3D;
 use phi_scene::{
     despawn_tree, propagate_transforms, set_parent, Children, KeepTransform,
     SceneDocument, CollisionLayerNames, PrefabLibrary,
@@ -13,11 +14,12 @@ use crate::bridge::{
     apply_runtime_commands, live_script_ids, serialize_world_entities, StepPayload,
 };
 use crate::command_error::CommandError;
+use crate::physics_calls::PhysicsCallContext;
 use crate::quit_control::QuitControl;
 use crate::scene_change::SceneChange;
 use crate::script_phase::ScriptPhase;
 use crate::script_ui::ScriptUi;
-use crate::transform_sync::{PhaseTransforms, TransformSync};
+use crate::transform_sync::TransformSync;
 use crate::wire_prefab::WirePrefabNode;
 use crate::wire_body_pose::{read_body_poses, WireBodyPose3D};
 use crate::wire_physics_event::read_physics_events;
@@ -134,11 +136,13 @@ impl ScriptSession {
             _ => Vec::new(),
         };
 
+        let mut physics = world.remove_resource::<PhysicsWorld3D>();
+        if let Some(physics) = &mut physics {
+            physics.prepare_queries(world);
+        }
         let current_body_poses;
-        let (cmds_result, transforms) = {
-            let (new_entities, transforms, live_ids) = if phase == ScriptPhase::EndScene {
-                (Vec::new(), PhaseTransforms::default(), Vec::new())
-            } else {
+        let (cmds_result, context, transforms) = {
+            let (new_entities, transforms, live_ids) = {
                 let mut new_entities = serialize_world_entities(
                     world,
                     &mut self.world_to_js,
@@ -216,8 +220,21 @@ impl ScriptSession {
                 rejected_spawns: &self.rejected_spawns,
                 last_step_failed: self.last_step_failed,
             };
-            (self.host.step(&payload), transforms)
+            let context = PhysicsCallContext {
+                physics,
+                js_to_world: std::mem::take(&mut self.js_to_world),
+                world_to_js: std::mem::take(&mut self.world_to_js),
+            };
+            let (result, context) = self.host
+                .physics()
+                .with_context(context, || self.host.step(&payload));
+            (result, context, transforms)
         };
+        self.js_to_world = context.js_to_world;
+        self.world_to_js = context.world_to_js;
+        if let Some(physics) = context.physics {
+            world.insert_resource(physics);
+        }
 
         self.last_step_failed = cmds_result.is_err();
         let cmds = match cmds_result {

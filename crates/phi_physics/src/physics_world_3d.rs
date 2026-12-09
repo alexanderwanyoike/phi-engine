@@ -3,6 +3,7 @@ use std::collections::{btree_map::Entry, BTreeMap};
 use phi_core::{Entity, Time, World};
 use phi_scene::{BodyImpulses3D, BodyPoses3D, CollisionLayerNames, PhysicsEvents, SceneRevision};
 use rapier3d::dynamics::RigidBody;
+use rapier3d::parry::partitioning::Bvh;
 use rapier3d::pipeline::PhysicsWorld;
 
 use crate::body_3d::{Body3D, BodyInput, KinematicSync};
@@ -10,19 +11,24 @@ use crate::trigger_collector_3d::TriggerCollector3D;
 use crate::{rapier_math, PhysicsSettings};
 
 #[derive(Default)]
-pub(crate) struct PhysicsWorld3D {
+pub struct PhysicsWorld3D {
     rapier: PhysicsWorld,
     bodies: BTreeMap<u32, Body3D>,
     scene_revision: SceneRevision,
     triggers: TriggerCollector3D,
+    query_bvh: Option<Bvh>,
+    query_layers: CollisionLayerNames,
 }
 
 impl PhysicsWorld3D {
-    pub fn sync(&mut self, world: &World, motion: KinematicSync) {
+    pub(crate) fn sync(&mut self, world: &World, motion: KinematicSync) {
+        self.query_bvh = None;
         self.reset_on_scene_load(world);
-        let layers = world
+        self.query_layers = world
             .get_resource::<CollisionLayerNames>()
-            .expect("the physics plugin installs its layer names");
+            .cloned()
+            .unwrap_or_default();
+        let layers = &self.query_layers;
         self.bodies.retain(|_, body| {
             if BodyInput::read(world, body.entity).is_some() {
                 true
@@ -50,7 +56,7 @@ impl PhysicsWorld3D {
         }
     }
 
-    pub fn step(&mut self, world: &mut World) {
+    pub(crate) fn step(&mut self, world: &mut World) {
         self.sync(world, KinematicSync::Move);
         let mut impulses = world
             .remove_resource::<BodyImpulses3D>()
@@ -96,7 +102,7 @@ impl PhysicsWorld3D {
         self.rapier.bodies.get(body.handle)
     }
 
-    pub fn reset_on_scene_load(&mut self, world: &World) {
+    pub(crate) fn reset_on_scene_load(&mut self, world: &World) {
         let revision = world
             .get_resource::<SceneRevision>()
             .copied()
@@ -106,9 +112,12 @@ impl PhysicsWorld3D {
             self.rapier = PhysicsWorld::default();
             self.bodies.clear();
             self.triggers = TriggerCollector3D::default();
+            self.query_bvh = None;
         }
     }
 }
+
+mod queries;
 
 #[cfg(test)]
 mod layer_tests;

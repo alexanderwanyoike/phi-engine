@@ -782,11 +782,34 @@ import { Component, type Entity } from "phi-engine/scene";
 export class Pickup extends Component {
   override onTriggerEnter(other: Entity): void {
     if (other.tag === "player") this.entity.destroy();
+
+### Ray Queries
+
+`Physics.intersectRay(from, direction, maxDistance, options)` gives the first 3D hit or `null`. The hit has the entity, point, surface normal and distance. The direction does not need a length of one.
+
+```typescript
+import { Vector3 } from "phi-engine/math";
+import { Physics } from "phi-engine/physics";
+import { Component } from "phi-engine/scene";
+
+export class WallProbe extends Component {
+  override onFixedUpdate(): void {
+    const hit = Physics.intersectRay(
+      this.transform3d.position,
+      new Vector3(0, 0, -1),
+      5,
+      { exclude: [this.entity] },
+    );
+    if (hit) this.transform3d.position = hit.point;
   }
 }
 ```
 
 The hooks receive the other entity. Phi sorts events by kind, then by the entity indices. If a collider is removed, both live entities receive the exit. Phi skips an entity that is destroyed before its callback. A step with no trigger events calls no physics script phase.
+
+The optional `mask` selects layer names from `phi.toml`. Omit it to query all layers. An empty mask selects none. The optional `exclude` list leaves out entities. Set `includeSensors: true` to query sensors too. Sensors are off by default.
+
+Queries work in all script phases. They see the physics state and scene edits from before the phase. A script spawn, move or removal in this phase appears in the next phase. A layer name that is not in the project, a zero direction or a non-finite value causes a script error.
 
 ### Changes from Other Tools
 

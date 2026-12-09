@@ -1,13 +1,15 @@
-use rquickjs::CatchResultExt;
+use rquickjs::{function::Func, CatchResultExt};
 
 use crate::bridge::{RuntimeCommand, StepPayload};
 use crate::commonjs_shim::COMMONJS_SHIM;
+use crate::physics_calls::{PhysicsCallSlot, PHYSICS_GLOBAL};
 use crate::protocol::{check_version, decode_commands, encode_step, PROTOCOL_GLOBAL, STEP_GLOBAL};
 use crate::ScriptError;
 
 pub struct QuickJsHost {
     _runtime: rquickjs::Runtime,
     context: rquickjs::Context,
+    physics: PhysicsCallSlot,
 }
 
 impl QuickJsHost {
@@ -17,7 +19,15 @@ impl QuickJsHost {
         let context =
             rquickjs::Context::full(&runtime).map_err(|e| ScriptError::Runtime(e.to_string()))?;
 
+        let physics = PhysicsCallSlot::default();
+        let calls = physics.clone();
         context.with(|ctx| -> Result<(), ScriptError> {
+            ctx.globals()
+                .set(
+                    PHYSICS_GLOBAL,
+                    Func::from(move |input: String| calls.call(&input)),
+                )
+                .map_err(|e| ScriptError::Runtime(e.to_string()))?;
             ctx.eval::<(), _>(COMMONJS_SHIM)
                 .map_err(|e| ScriptError::Runtime(format!("CommonJS shim failed: {e}")))?;
             ctx.eval::<(), _>(bundled_js).map_err(|e| {
@@ -37,7 +47,12 @@ impl QuickJsHost {
         Ok(Self {
             _runtime: runtime,
             context,
+            physics,
         })
+    }
+
+    pub(crate) fn physics(&self) -> &PhysicsCallSlot {
+        &self.physics
     }
 
     pub fn step(&self, payload: &StepPayload<'_>) -> Result<Vec<RuntimeCommand>, ScriptError> {

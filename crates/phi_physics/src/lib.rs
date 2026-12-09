@@ -8,6 +8,9 @@ mod physics_settings;
 mod physics_world_3d;
 mod rapier_math;
 mod trigger_collector_3d;
+mod ray_query_3d;
 
 pub use physics_3d_plugin::Physics3DPlugin;
 pub use physics_settings::PhysicsSettings;
+pub use physics_world_3d::PhysicsWorld3D;
+pub use ray_query_3d::{PhysicsQueryError, QueryOptions3D, RayHit3D, RayQuery3D};

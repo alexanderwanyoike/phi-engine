@@ -75,6 +75,25 @@ Use `this.scene.spawnPrefab('prefabs/room.pfb', { parent: this.entity })` to mak
 
 Use `this.get(Body)` and `this.get(Collider3D)` to read physics data in a component. Read the latest body pose with `this.transform3d`. `Physics.applyImpulse(entity, impulse)` applies an impulse to a dynamic 3D body on the next fixed step. See the [physics reference](./reference/physics/).
 
+Use `Physics.intersectRay()` to find the first 3D collider along a ray.
+
+```typescript
+import { Vector3 } from 'phi-engine/math';
+import { Physics } from 'phi-engine/physics';
+import { Component } from 'phi-engine/scene';
+
+class GroundProbe extends Component {
+  override onFixedUpdate(): void {
+    const hit = Physics.intersectRay(this.transform3d.position, new Vector3(0, -1, 0), 2, {
+      exclude: [this.entity],
+    });
+    if (hit) this.transform3d.y = hit.point.y + 1;
+  }
+}
+```
+
+A ray gives a hit or `null`. Use the optional mask, exclusion list and sensor flag to select colliders.
+
 Collider shapes and offsets are read-only. Set a new value to change the shape or offset. The setter checks the new value at once.
 
 ## Interface elements

@@ -57,22 +57,23 @@
       const lampwarden = () => files('build', ['scenes/title.scn', 'scenes/main.scn']);
       const jumpBuffer = () => files('jump-buffer', ['scenes/main.scn']);
 
-      const stepped = async (readFiles) => {
+      const steppedGame = async (files) => {
         if (!engine.startStepped) {
           throw new Error('the page has no engine with the test hooks');
         }
-        return engine.startStepped(canvas, await readFiles(), {
+        return engine.startStepped(canvas, files, {
           onError: (error) => {
             throw error;
           },
         });
       };
-      const steppedLampwarden = () => stepped(lampwarden);
-      const steppedJumpBuffer = () => stepped(jumpBuffer);
+      const steppedLampwarden = async () => steppedGame(await lampwarden());
+      const steppedJumpBuffer = async () => steppedGame(await jumpBuffer());
 
       await engine.default();
       window.phi = {
         start: engine.start,
+        steppedGame,
         startStepped: engine.startStepped,
         steppedLampwarden,
         steppedJumpBuffer,

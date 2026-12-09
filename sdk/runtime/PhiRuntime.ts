@@ -6,6 +6,7 @@ import { Transform2D } from '../scene/Transform2D';
 import { Transform3D } from '../scene/Transform3D';
 import type { Component, ComponentClass, ComponentConstructor } from '../scene/Component';
 import { validateCollisionLayers } from './validateCollisionLayers';
+import { validateRayOptions } from './validateRayOptions';
 import type { PrefabPath } from '../scene/PrefabPath';
 import type { PrefabSpawnOptions } from '../scene/PrefabSpawnOptions';
 import { applyPrefabTransforms } from './applyPrefabTransforms';
@@ -24,6 +25,9 @@ import { Quaternion } from '../math/Quaternion';
 import { Vector3 } from '../math/Vector3';
 import { hydratePhysicsData, serializePhysicsData, spawnPhysicsData, type WirePhysicsData } from './PhysicsWire';
 import { runtimePhysics } from '../physics/Physics';
+import type { RayHit } from '../physics/RayHit';
+import type { RayOptions } from '../physics/RayOptions';
+import { intersectRay } from './intersectRay';
 import { Body } from '../physics/Body';
 import type { EngineOutputBus } from './EngineOutputBus';
 import type { PostProcessPatch } from '../render/PostProcessPatch';
@@ -241,6 +245,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   private readonly entities = new Map<number, RuntimeEntity>();
 
+
   /** Rust sends entities again if a step fails. This prevents the scripts from adding one twice. */
   private lastAddedWorldId = 0;
 
@@ -251,6 +256,8 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   private pendingCommands: OutCommand[] = [];
 
   private collisionLayers: readonly string[] = ['default'];
+
+  private readonly destroyedDuringPhase = new Map<number, RuntimeEntity>();
 
   private pendingSpawns: SpawnCommand[] = [];
 
@@ -499,6 +506,22 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     );
   }
 
+  intersectRay(
+    from: Vector3,
+    direction: Vector3,
+    maxDistance: number,
+    options: RayOptions,
+  ): RayHit | null {
+    validateRayOptions(options, this.collisionLayers);
+    return intersectRay(
+      from,
+      direction,
+      maxDistance,
+      options,
+      (id) => this.entities.get(id) ?? this.destroyedDuringPhase.get(id),
+    );
+  }
+
   findByName(name: string): Entity | null {
     for (const e of this.entities.values()) {
       if (e.isAlive && e.name === name) return e;
@@ -609,12 +632,12 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   // --- Host Bridge Execution ---
 
-  private addNewEntities(newEntities: WireEntity[]): void {
+  private addNewEntities(newEntities: WireEntity[], attachScripts = true): void {
     // Creation advances an ID counter. Tree order can change before a retry.
     const byId = [...newEntities].sort((a, b) => a.id - b.id);
     for (const entity of byId) {
       if (entity.id > this.lastAddedWorldId) {
-        this.addWorldEntity(entity);
+        this.addWorldEntity(entity, attachScripts);
         this.lastAddedWorldId = entity.id;
       }
     }
@@ -720,7 +743,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
   }
 
-  private addWorldEntity(we: WireEntity): RuntimeEntity {
+  private addWorldEntity(we: WireEntity, attachScripts = true): RuntimeEntity {
     const entity = new RuntimeEntity(we.id, we.name ?? '', we.tag ?? '', this);
     setLocalTransforms(entity, we);
     entity.hasTransform2d = Boolean(we.transform2d);
@@ -778,7 +801,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     // Store the values from Rust now, because component properties can change them.
     const values = new EntityValues();
     values.update(entity, this.collisionLayers);
-    if (we.scripts) {
+    if (attachScripts && we.scripts) {
       for (const s of we.scripts) {
         const ctor = this.registry.get(s.component);
         if (ctor) {
@@ -821,6 +844,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       } catch (error) {
         errors.push(error);
       } finally {
+        this.destroyedDuringPhase.set(entity.id, entity);
         this.entities.delete(entity.id);
         this.sharedValues.delete(entity.id);
         this.acceptedLocalIds.delete(entity.id);
@@ -949,6 +973,9 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.pendingCommands = [];
     this.pendingImpulses = [];
     this.collisionLayers = payload.collision_layers;
+    for (const id of this.destroyedDuringPhase.keys()) {
+      if (!payload.live_ids.includes(id)) this.destroyedDuringPhase.delete(id);
+    }
     runtimeTime.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
     runtimeGame.sync(payload.pause_reason, payload.can_quit);
     runtimeInput.sync(payload.input, payload.phase === 'fixed_update');
@@ -971,7 +998,10 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     // A script error can end this step before the flush, so clear the list here.
     this.lastSentIds = [];
     if (payload.phase === 'end_scene') {
+      // The last query snapshot can include new colliders. Give them identities, not scripts.
+      this.addNewEntities(payload.new_entities, false);
       this.endScene();
+      this.destroyedDuringPhase.clear();
       return JSON.stringify(this.pendingCommands);
     }
     if (payload.prefabs) this.prefabs = new Map(Object.entries(payload.prefabs));
