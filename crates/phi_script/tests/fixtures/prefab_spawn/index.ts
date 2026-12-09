@@ -1,5 +1,6 @@
 import { registerComponents } from 'phi-engine/scene';
 import type { GameNames } from 'phi-engine/game';
+import { PhysicsPrefab } from './PhysicsPrefab';
 import { BuildPrefab } from './BuildPrefab';
 import { Marker } from './Marker';
 import { RejectPrefab } from './RejectPrefab';
@@ -17,7 +18,7 @@ declare module 'phi-engine/game' {
   }
 }
 
-registerComponents({ BuildPrefab, Marker, RejectPrefab, RetryPrefab, SeparateProps, OverrideRotation, CancelPendingPrefab, KeepPendingPrefab, RejectPrefabOptions, RestoreExistingChild });
+registerComponents({ PhysicsPrefab, BuildPrefab, Marker, RejectPrefab, RetryPrefab, SeparateProps, OverrideRotation, CancelPendingPrefab, KeepPendingPrefab, RejectPrefabOptions, RestoreExistingChild });
 
 const bridge = globalThis as typeof globalThis & { __phiStep: (payload: string) => string };
 const step = bridge.__phiStep;

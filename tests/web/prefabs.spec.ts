@@ -124,3 +124,44 @@ test('the browser places and spawns prefab trees in the same game', async ({ pag
   expect(state.positions2d?.leaf?.[0]).toBeCloseTo(16.9713, 3);
   expect(state.positions2d?.leaf?.[1]).toBeCloseTo(16.6102, 3);
 });
+
+test('a script-spawned prefab gives its body and child collider to scripts', async ({ page }) => {
+  const scriptFixture = join(
+    import.meta.dirname,
+    '../../crates/phi_script/tests/fixtures/prefab_spawn',
+  );
+  const { stdout: bundle } = await promisify(execFile)('bun', [
+    'build',
+    join(scriptFixture, 'index.ts'),
+    '--target=browser',
+    '--format=cjs',
+  ]);
+  await page.route('**/build/game/scripts.js', (route) =>
+    route.fulfill({ body: bundle, contentType: 'text/javascript' }),
+  );
+  await openTestPage(page, { hooks: true });
+  const files = await gameFiles();
+  files.scenes['scenes/prefabs.scn'] = JSON.stringify({
+    version: 7,
+    entities: [
+      {
+        name: 'probe',
+        transform2d: { position: [0, 0], rotation: 0, scale: [1, 1], z: 0 },
+        scripts: [{ component: 'PhysicsPrefab' }],
+      },
+    ],
+  });
+  files.prefabs['prefabs/room.pfb'] = await readFile(join(scriptFixture, 'physics.pfb'), 'utf8');
+  const state = await page.evaluate(async (gameFilesToStart) => {
+    const game = await window.phi.startStepped(window.phi.canvas, gameFilesToStart, {
+      onError: () => {},
+    });
+    try {
+      await game.stepFixed({});
+      return await game.state();
+    } finally {
+      game.stop();
+    }
+  }, files);
+  expect(state.positions.probe[0]).toBe(1);
+});

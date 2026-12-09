@@ -5,8 +5,8 @@ use std::time::{Duration, SystemTime};
 
 use phi_core::{App, Entity, Name, Tag, Transform2D, Transform3D, Vec2, Vec3};
 use phi_scene::{
-    ChildOf, PrefabDocument, PrefabInstance, PrefabLibrary, ScenePlugin, ScriptAttachment,
-    ScriptComponents,
+    Body, ChildOf, Collider3D, PrefabDocument, PrefabInstance, PrefabLibrary, ScenePlugin,
+    ScriptAttachment, ScriptComponents,
 };
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
@@ -53,6 +53,36 @@ fn named(app: &App, name: &str) -> Entity {
         .find(|(_, value)| value.0 == name)
         .unwrap()
         .0
+}
+
+#[test]
+fn a_script_reads_physics_on_a_spawned_prefab_in_the_same_step() {
+    let (mut app, actor) = start(fixture("prefab_spawn"), "PhysicsPrefab");
+    app.world.insert_resource(
+        PrefabLibrary::new(BTreeMap::from([(
+            "prefabs/room.pfb".into(),
+            serde_json::from_str::<PrefabDocument>(include_str!(
+                "fixtures/prefab_spawn/physics.pfb"
+            ))
+            .unwrap(),
+        )]))
+        .unwrap(),
+    );
+    app.tick(0.0);
+    assert_eq!(runtime(&app).first_error(), None);
+    assert_eq!(
+        app.world
+            .get_component::<Transform2D>(actor)
+            .unwrap()
+            .position
+            .x,
+        1.0
+    );
+    let root = named(&app, "body");
+    let child = named(&app, "collider");
+    assert!(app.world.get_component::<Body>(root).is_some());
+    assert!(app.world.get_component::<Collider3D>(root).is_some());
+    assert!(app.world.get_component::<Collider3D>(child).unwrap().sensor);
 }
 
 #[test]
