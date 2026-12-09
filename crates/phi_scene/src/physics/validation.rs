@@ -2,8 +2,8 @@ use phi_core::Vec2;
 use thiserror::Error;
 
 use super::{ColliderShape2D, ColliderShape3D, CollisionLayerNames};
-use crate::scene_nodes::visit_nodes;
-use crate::SceneNode;
+use crate::scene_nodes::visit_scene_entities;
+use crate::{EntityNode, SceneNode};
 
 /// A physics field that the scene cannot use. The error includes its JSON path.
 #[derive(Debug, Error)]
@@ -15,7 +15,11 @@ pub struct ScenePhysicsError {
 }
 
 impl ScenePhysicsError {
-    fn new(entity_path: &str, field: impl std::fmt::Display, message: impl Into<String>) -> Self {
+    pub(crate) fn new(
+        entity_path: &str,
+        field: impl std::fmt::Display,
+        message: impl Into<String>,
+    ) -> Self {
         Self {
             entity_path: entity_path.to_owned(),
             field: field.to_string(),
@@ -30,105 +34,115 @@ impl ScenePhysicsError {
 }
 
 pub(crate) fn validate_physics_fields(entities: &[SceneNode]) -> Result<(), ScenePhysicsError> {
-    visit_nodes(
-        entities,
-        |node| {
-            node.as_entity()
-                .map_or(&[], |entity| entity.children.as_slice())
-        },
-        |node, path| {
-            let Some(entity) = node.as_entity() else {
-                return Ok(());
-            };
-            if entity.collider2d.is_some() && entity.collider3d.is_some() {
-                return Err(ScenePhysicsError::new(
-                    path,
-                    "collider3d",
-                    "an entity cannot have both a 2D collider and a 3D collider",
-                ));
-            }
-            if let Some(body) = entity.body {
-                check_nonnegative_fields(
-                    path,
-                    "body",
-                    &[
-                        ("linear_damping", body.linear_damping),
-                        ("angular_damping", body.angular_damping),
-                    ],
-                )?;
-                check_finite(path, "body.gravity_scale", body.gravity_scale)?;
-            }
-            if let Some(character) = entity.character_body {
-                if entity.body.is_some() {
-                    return Err(ScenePhysicsError::new(
-                        path,
-                        "character_body",
-                        "a character body cannot share an entity with a body",
-                    ));
-                }
-                if entity.collider2d.is_none() && entity.collider3d.is_none() {
-                    return Err(ScenePhysicsError::new(
-                        path,
-                        "character_body",
-                        "a character body needs a collider",
-                    ));
-                }
-                check_nonnegative_fields(
-                    path,
-                    "character_body",
-                    &[
-                        ("floor_max_angle", character.floor_max_angle),
-                        ("floor_snap_length", character.floor_snap_length),
-                        ("safe_margin", character.safe_margin),
-                        ("max_step_height", character.max_step_height),
-                        ("min_step_width", character.min_step_width),
-                    ],
-                )?;
-            }
+    visit_scene_entities(entities, "entities", validate_physics_entity)
+}
 
-            if let Some(collider) = &entity.collider2d {
-                if entity.transform3d.is_some() && entity.transform2d.is_none() {
-                    return Err(ScenePhysicsError::new(
-                        path,
-                        "collider2d",
-                        "a 3D entity cannot use a 2D collider",
-                    ));
-                }
-                check_nonnegative_fields(
-                    path,
-                    "collider2d",
-                    &[
-                        ("friction", collider.friction),
-                        ("restitution", collider.restitution),
-                        ("density", collider.density),
-                    ],
-                )?;
-                check_offset(path, "collider2d", collider.offset.to_array())?;
-                validate_2d(path, &collider.shape)?;
-            }
-            if let Some(collider) = &entity.collider3d {
-                if entity.transform2d.is_some() && entity.transform3d.is_none() {
-                    return Err(ScenePhysicsError::new(
-                        path,
-                        "collider3d",
-                        "a 2D entity cannot use a 3D collider",
-                    ));
-                }
-                check_nonnegative_fields(
-                    path,
-                    "collider3d",
-                    &[
-                        ("friction", collider.friction),
-                        ("restitution", collider.restitution),
-                        ("density", collider.density),
-                    ],
-                )?;
-                check_offset(path, "collider3d", collider.offset.to_array())?;
-                validate_3d(path, &collider.shape)?;
-            }
-            Ok(())
-        },
-    )
+pub(crate) fn validate_physics_entity(
+    entity: &EntityNode,
+    path: &str,
+) -> Result<(), ScenePhysicsError> {
+    if entity.collider2d.is_some() && entity.collider3d.is_some() {
+        return Err(ScenePhysicsError::new(
+            path,
+            "collider3d",
+            "an entity cannot have both a 2D collider and a 3D collider",
+        ));
+    }
+    if let Some(body) = entity.body {
+        check_nonnegative_fields(
+            path,
+            "body",
+            &[
+                ("linear_damping", body.linear_damping),
+                ("angular_damping", body.angular_damping),
+            ],
+        )?;
+        check_finite(path, "body.gravity_scale", body.gravity_scale)?;
+    }
+    if let Some(character) = entity.character_body {
+        if entity.body.is_some() {
+            return Err(ScenePhysicsError::new(
+                path,
+                "character_body",
+                "a character body cannot share an entity with a body",
+            ));
+        }
+        if entity.collider2d.is_none() && entity.collider3d.is_none() {
+            return Err(ScenePhysicsError::new(
+                path,
+                "character_body",
+                "a character body needs a collider",
+            ));
+        }
+        check_nonnegative_fields(
+            path,
+            "character_body",
+            &[
+                ("floor_max_angle", character.floor_max_angle),
+                ("floor_snap_length", character.floor_snap_length),
+                ("safe_margin", character.safe_margin),
+                ("max_step_height", character.max_step_height),
+                ("min_step_width", character.min_step_width),
+            ],
+        )?;
+    }
+
+    validate_physics_dimensions(
+        entity,
+        path,
+        entity.transform2d.is_some(),
+        entity.transform3d.is_some(),
+    )?;
+    if let Some(collider) = &entity.collider2d {
+        check_nonnegative_fields(
+            path,
+            "collider2d",
+            &[
+                ("friction", collider.friction),
+                ("restitution", collider.restitution),
+                ("density", collider.density),
+            ],
+        )?;
+        check_offset(path, "collider2d", collider.offset.to_array())?;
+        validate_2d(path, &collider.shape)?;
+    }
+    if let Some(collider) = &entity.collider3d {
+        check_nonnegative_fields(
+            path,
+            "collider3d",
+            &[
+                ("friction", collider.friction),
+                ("restitution", collider.restitution),
+                ("density", collider.density),
+            ],
+        )?;
+        check_offset(path, "collider3d", collider.offset.to_array())?;
+        validate_3d(path, &collider.shape)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn validate_physics_dimensions(
+    entity: &EntityNode,
+    path: &str,
+    has_2d: bool,
+    has_3d: bool,
+) -> Result<(), ScenePhysicsError> {
+    if entity.collider2d.is_some() && has_3d && !has_2d {
+        return Err(ScenePhysicsError::new(
+            path,
+            "collider2d",
+            "a 3D entity cannot use a 2D collider",
+        ));
+    }
+    if entity.collider3d.is_some() && has_2d && !has_3d {
+        return Err(ScenePhysicsError::new(
+            path,
+            "collider3d",
+            "a 2D entity cannot use a 3D collider",
+        ));
+    }
+    Ok(())
 }
 
 fn check_nonnegative_fields(
@@ -291,31 +305,29 @@ pub(crate) fn validate_collision_layers(
     entities: &[SceneNode],
     layers: &CollisionLayerNames,
 ) -> Result<(), ScenePhysicsError> {
-    visit_nodes(
-        entities,
-        |node| {
-            node.as_entity()
-                .map_or(&[], |entity| entity.children.as_slice())
-        },
-        |node, path| {
-            let Some(entity) = node.as_entity() else {
-                return Ok(());
-            };
-            if let Some(collider) = &entity.collider2d {
-                check_layers(path, "collider2d", "layers", &collider.layers, layers)?;
-                if let Some(mask) = &collider.mask {
-                    check_layers(path, "collider2d", "mask", mask, layers)?;
-                }
-            }
-            if let Some(collider) = &entity.collider3d {
-                check_layers(path, "collider3d", "layers", &collider.layers, layers)?;
-                if let Some(mask) = &collider.mask {
-                    check_layers(path, "collider3d", "mask", mask, layers)?;
-                }
-            }
-            Ok(())
-        },
-    )
+    visit_scene_entities(entities, "entities", |entity, path| {
+        validate_entity_layers(entity, path, layers)
+    })
+}
+
+pub(crate) fn validate_entity_layers(
+    entity: &EntityNode,
+    path: &str,
+    layers: &CollisionLayerNames,
+) -> Result<(), ScenePhysicsError> {
+    if let Some(collider) = &entity.collider2d {
+        check_layers(path, "collider2d", "layers", &collider.layers, layers)?;
+        if let Some(mask) = &collider.mask {
+            check_layers(path, "collider2d", "mask", mask, layers)?;
+        }
+    }
+    if let Some(collider) = &entity.collider3d {
+        check_layers(path, "collider3d", "layers", &collider.layers, layers)?;
+        if let Some(mask) = &collider.mask {
+            check_layers(path, "collider3d", "mask", mask, layers)?;
+        }
+    }
+    Ok(())
 }
 
 fn check_layers(

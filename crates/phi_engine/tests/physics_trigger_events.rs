@@ -3,7 +3,7 @@ use std::path::Path;
 
 use phi_core::{App, Entity, Name, Transform3D, Vec3};
 use phi_engine::LoadedProject;
-use phi_scene::Collider3D;
+use phi_scene::{Body, BodyKind, Collider3D, PrefabInstance};
 use phi_script::{ScriptRuntime, ScriptSource};
 use serde_json::{json, Value};
 
@@ -35,7 +35,7 @@ fn scene(sensor_kind: &str, players: &[(&str, &str)]) -> Value {
         "transform3d":transform(0.0,[1.0;3]),
         "scripts":[{"component":"TriggerObserver","props":{}}]
     }));
-    json!({"version":5,"entities":entities})
+    json!({"version":7,"entities":entities})
 }
 
 fn app(sensor_kind: &str, players: &[(&str, &str)]) -> App {
@@ -43,12 +43,16 @@ fn app(sensor_kind: &str, players: &[(&str, &str)]) -> App {
 }
 
 fn build_app(scene: Value) -> App {
+    build_app_with_prefabs(scene, BTreeMap::new())
+}
+
+fn build_app_with_prefabs(scene: Value, prefabs: BTreeMap<String, String>) -> App {
     let script = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/physics_trigger_events/index.ts");
     LoadedProject::from_sources(
         "[project]\nname='Trigger events'\n[physics]\nlayers=['sensor','player','ghost']\n",
         BTreeMap::from([("scenes/main.scn".to_owned(), scene.to_string())]),
-        BTreeMap::new(),
+        prefabs,
         BTreeMap::new(),
         ScriptSource::Watched(script),
     )
@@ -272,4 +276,102 @@ fn malformed_layer_collections_give_a_named_error_before_change_detection() {
             );
         }
     }
+}
+
+#[test]
+fn a_placed_prefab_keeps_its_body_and_sensor_and_sends_trigger_events() {
+    let mut document = scene("static", &[("Player", "player")]);
+    let mut root = document["entities"][0].take();
+    root["collider3d"]["sensor"] = json!(false);
+    document["entities"][0] = json!({
+        "prefab":"prefabs/sensor.pfb",
+        "props":{"Collider3D":{"sensor":true}}
+    });
+    document["version"] = json!(8);
+    let mut app = build_app_with_prefabs(
+        document,
+        BTreeMap::from([(
+            "prefabs/sensor.pfb".to_owned(),
+            json!({"version":7,"root":root}).to_string(),
+        )]),
+    );
+    let sensor = entity(&app, "Sensor");
+    assert_eq!(
+        app.world.get_component::<Body>(sensor).unwrap().kind,
+        BodyKind::Static
+    );
+    let collider = app.world.get_component::<Collider3D>(sensor).unwrap();
+    assert!(collider.sensor);
+    assert_eq!(collider.layers, ["sensor"]);
+    assert_eq!(
+        app.world
+            .get_component::<PrefabInstance>(sensor)
+            .unwrap()
+            .path,
+        "prefabs/sensor.pfb"
+    );
+
+    step(&mut app);
+    assert_eq!(witness(&app), Vec3::ZERO);
+    set_x(&mut app, "Player", 0.0);
+    step(&mut app);
+    assert_eq!(witness(&app), Vec3::new(12.0, 0.0, 1.0));
+    set_x(&mut app, "Player", 5.0);
+    step(&mut app);
+    assert_eq!(witness(&app), Vec3::new(12.0, 12.0, 2.0));
+}
+
+#[test]
+fn a_project_refuses_an_unused_prefab_with_an_unknown_collision_layer() {
+    let error = LoadedProject::from_sources(
+        "[project]\nname='Trigger events'\n[physics]\nlayers=['sensor','player']\n",
+        BTreeMap::from([(
+            "scenes/main.scn".to_owned(),
+            json!({"version":8}).to_string(),
+        )]),
+        BTreeMap::from([(
+            "prefabs/sensor.pfb".to_owned(),
+            json!({"version":7,"root":{"collider3d":{"sensor":true,"layers":["unknown"]}}})
+                .to_string(),
+        )]),
+        BTreeMap::new(),
+        ScriptSource::Watched(Path::new("scripts/index.ts").to_path_buf()),
+    )
+    .expect_err("all prefab layer names must exist in the project")
+    .to_string();
+    assert!(
+        error.contains("prefabs/sensor.pfb")
+            && error.contains("root.collider3d.layers[0]")
+            && error.contains("unknown"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_project_refuses_unknown_layers_in_prefab_placement_overrides() {
+    let error = LoadedProject::from_sources(
+        "[project]\nname='Trigger events'\n[physics]\nlayers=['sensor','player']\n",
+        BTreeMap::from([(
+            "scenes/main.scn".to_owned(),
+            json!({"version":8,"entities":[{
+                "prefab":"prefabs/sensor.pfb",
+                "props":{"Collider3D":{"mask":["unknown"]}}
+            }]})
+            .to_string(),
+        )]),
+        BTreeMap::from([(
+            "prefabs/sensor.pfb".to_owned(),
+            json!({"version":7,"root":{"collider3d":{"sensor":true}}}).to_string(),
+        )]),
+        BTreeMap::new(),
+        ScriptSource::Watched(Path::new("scripts/index.ts").to_path_buf()),
+    )
+    .expect_err("prefab override layer names must exist in the project")
+    .to_string();
+    assert!(
+        error.contains("prefabs/sensor.pfb")
+            && error.contains("root.collider3d.mask[0]")
+            && error.contains("unknown"),
+        "{error}"
+    );
 }

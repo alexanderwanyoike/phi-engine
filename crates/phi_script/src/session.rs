@@ -93,7 +93,10 @@ impl ScriptSession {
         world: &mut World,
         scene: &SceneDocument,
     ) -> Result<Vec<CommandError>, ScriptError> {
-        let prepared = scene.prepare(world)?;
+        let prepared = scene.prepare(world).map_err(|error| match error {
+            phi_scene::ScenePrepareError::Physics(source) => ScriptError::ScenePhysics(source),
+            phi_scene::ScenePrepareError::Prefab(source) => ScriptError::PrefabPlacement(source),
+        })?;
         let ended = self.step(world, ScriptPhase::EndScene);
         // An onDestroy() cannot know that the scene ends, so its request for a scene, such as
         // the next level when a boss goes, must not replace the scene that loads now.

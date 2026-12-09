@@ -11,9 +11,9 @@ use phi_input::{InputMap, InputPlugin};
 use phi_physics::{Physics3DPlugin, PhysicsSettings};
 use phi_render::{DisplaySettings, GraphicsSettings, RenderPlugin, RenderSettings};
 use phi_scene::{
-    check_scene_file, load_scene_into_world, parse_scene_json, PrefabLibrary,
+    check_scene_file, load_scene_into_world, parse_scene_json, PrefabDocument, ScenePhysicsError, PrefabLibrary,
     PrefabLibraryError, PrefabPlacementError, SceneDocument, SceneError, SceneFileError,
-    SceneLibrary, SceneLoadError, ScenePlugin, ScenePreparationError,
+    SceneLibrary, SceneLoadError, ScenePlugin, ScenePrepareError,
 };
 use phi_script::{ScriptPlugin, ScriptSource};
 use phi_ui::{UiFontError, UiFonts, UiPlugin};
@@ -62,6 +62,12 @@ pub enum ProjectError {
         path: String,
         #[source]
         source: serde_json::Error,
+    },
+    #[error("invalid prefab physics in {path}: {source}")]
+    PrefabPhysics {
+        path: String,
+        #[source]
+        source: ScenePhysicsError,
     },
     #[error(transparent)]
     PrefabLibrary(#[from] PrefabLibraryError),
@@ -253,17 +259,25 @@ impl LoadedProject {
                     .map_err(ProjectError::PostProcess)?;
             }
         }
-        let prefabs = prefabs
+        let prefabs: BTreeMap<String, PrefabDocument> = prefabs
             .into_iter()
             .map(|(path, text)| match serde_json::from_str(&text) {
                 Ok(prefab) => Ok((path, prefab)),
                 Err(source) => Err(ProjectError::PrefabJson { path, source }),
             })
             .collect::<Result<_, _>>()?;
+        for (path, prefab) in &prefabs {
+            prefab
+                .validate_physics(&manifest.physics.layers)
+                .map_err(|source| ProjectError::PrefabPhysics {
+                    path: path.clone(),
+                    source,
+                })?;
+        }
         let prefabs = PrefabLibrary::new(prefabs)?;
         for (path, scene) in &scenes {
             scene
-                .check_prefabs(&prefabs)
+                .check_prefabs(&prefabs, &manifest.physics.layers)
                 .map_err(|error| prefab_error(path, error))?;
         }
         let fonts = manifest
@@ -346,13 +360,13 @@ impl LoadedProject {
         }
         load_scene_into_world(&mut app.world, self.entry_scene()?).map_err(
             |error| match error {
-                ScenePreparationError::Physics(source) => {
+                ScenePrepareError::Physics(source) => {
                     ProjectError::from(SceneLoadError::Physics {
                         path: PathBuf::from(&self.manifest.project.entry_scene),
                         source,
                     })
                 }
-                ScenePreparationError::Prefab(source) => {
+                ScenePrepareError::Prefab(source) => {
                     prefab_error(&self.manifest.project.entry_scene, source)
                 }
             },

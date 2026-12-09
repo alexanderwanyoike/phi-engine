@@ -27,7 +27,10 @@ pub use interpolated_pose_3d::{
 };
 pub use interpolation_enabled::PhysicsInterpolationEnabled;
 pub use validation::ScenePhysicsError;
-pub(crate) use validation::{validate_collision_layers, validate_physics_fields};
+pub(crate) use validation::{
+    validate_collision_layers, validate_entity_layers, validate_physics_dimensions,
+    validate_physics_entity, validate_physics_fields,
+};
 
 fn default_radius() -> f32 {
     0.5

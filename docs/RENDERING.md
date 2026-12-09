@@ -274,7 +274,7 @@ Version 5 adds `post_process.tonemap`. The upgrade gives older scenes ACES when 
 
 Version 6 adds `post_process.vignette`. Older scenes without a value keep the original strength of 0.14.
 
-Version 8 adds prefab placements. Place a prefab at a root or in `children` with its path in the project. The given values replace fields on the prefab root.
+Version 8 adds prefab placements. A prefab of version 7 or later can contain physics data on any node. The same field and layer checks apply to scenes and prefabs. Earlier prefabs cannot contain physics fields. Place a prefab at a root or in `children` with its path in the project. The given values replace fields on the prefab root.
 
 ```json
 {

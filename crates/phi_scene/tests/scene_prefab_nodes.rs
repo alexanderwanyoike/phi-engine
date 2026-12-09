@@ -303,3 +303,183 @@ fn an_invalid_engine_component_property_keeps_the_current_scene() {
         assert_eq!(world.entities(), vec![old]);
     }
 }
+
+#[test]
+fn invalid_prefab_physics_leaves_the_active_scene_unchanged() {
+    use phi_core::World;
+    use phi_scene::load_scene_into_world;
+
+    for (root, placement, field) in [
+        (
+            json!({"children":[{"collider3d":{"layers":["absent"]}}]}),
+            json!({"prefab":"prefabs/door.pfb"}),
+            "root.children[0].collider3d.layers[0]",
+        ),
+        (
+            json!({"collider3d":{}}),
+            json!({"prefab":"prefabs/door.pfb","transform2d":{"z":1}}),
+            "root.collider3d",
+        ),
+    ] {
+        let mut world = World::new();
+        let old = world.spawn();
+        world.insert_resource(prefab_library(json!({"version":7,"root":root})));
+        let scene: SceneDocument = serde_json::from_value(json!({
+            "version":8,"entities":[placement]
+        }))
+        .unwrap();
+        let error = load_scene_into_world(&mut world, &scene)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("prefabs/door.pfb") && error.contains(field),
+            "{error}"
+        );
+        assert_eq!(world.entities(), vec![old]);
+    }
+}
+
+#[test]
+fn prefab_physics_overrides_apply_only_to_the_root() {
+    use phi_core::World;
+    use phi_scene::{load_scene_into_world, Body, BodyKind, ChildOf, Collider3D, ColliderShape3D};
+
+    let mut world = World::new();
+    world.insert_resource(prefab_library(json!({
+        "version": 7,
+        "root": {
+            "body": {"kind": "dynamic"},
+            "collider3d": {},
+            "children": [{"body": {}, "collider3d": {"sensor": true}}]
+        }
+    })));
+    let scene: SceneDocument = serde_json::from_value(json!({
+        "version": 8,
+        "entities": [
+            {"prefab": "prefabs/door.pfb", "props": {
+                "Body": {"gravity_scale": 0.5},
+                "Collider3D": {"friction": 0.25, "shape": {"sphere": {"radius": 0.3}}}
+            }},
+            {"prefab": "prefabs/door.pfb"}
+        ]
+    }))
+    .unwrap();
+
+    let entities = load_scene_into_world(&mut world, &scene).unwrap();
+    let [root, sensor, default_root, default_sensor] = entities[..] else {
+        panic!("unexpected prefab entity order: {entities:?}");
+    };
+    assert_eq!(
+        world.get_component::<Body>(root).unwrap().kind,
+        BodyKind::Dynamic
+    );
+    assert_eq!(
+        world.get_component::<Body>(root).unwrap().gravity_scale,
+        0.5
+    );
+    assert_eq!(
+        world.get_component::<Collider3D>(root).unwrap().friction,
+        0.25
+    );
+    assert!(!world.get_component::<Collider3D>(root).unwrap().sensor);
+    assert_eq!(
+        world.get_component::<Collider3D>(root).unwrap().shape,
+        ColliderShape3D::Sphere { radius: 0.3 }
+    );
+    for (child, parent) in [(sensor, root), (default_sensor, default_root)] {
+        assert_eq!(
+            world.get_component::<ChildOf>(child).unwrap().parent(),
+            parent
+        );
+        assert_eq!(
+            world.get_component::<Body>(child).unwrap().kind,
+            BodyKind::Static
+        );
+        assert!(world.get_component::<Collider3D>(child).unwrap().sensor);
+        assert_eq!(
+            world.get_component::<Collider3D>(child).unwrap().friction,
+            0.5
+        );
+    }
+    assert_eq!(
+        world
+            .get_component::<Body>(default_root)
+            .unwrap()
+            .gravity_scale,
+        1.0
+    );
+    assert_eq!(
+        world
+            .get_component::<Collider3D>(default_root)
+            .unwrap()
+            .friction,
+        0.5
+    );
+}
+
+#[test]
+fn invalid_physics_overrides_refuse_the_placement_before_it_changes_the_world() {
+    use phi_core::World;
+    use phi_scene::load_scene_into_world;
+
+    let mut world = World::new();
+    let old = world.spawn();
+    world.insert_resource(prefab_library(json!({
+        "version": 7,
+        "root": {"body": {"kind": "dynamic"}, "collider3d": {}}
+    })));
+    for (props, field) in [
+        (
+            json!({"Body": {"linear_damping": -1}}),
+            "root.body.linear_damping",
+        ),
+        (
+            json!({"Collider3D": {"mask": ["missing"]}}),
+            "root.collider3d.mask[0]",
+        ),
+    ] {
+        let scene: SceneDocument = serde_json::from_value(json!({
+            "version": 8,
+            "entities": [{"prefab": "prefabs/door.pfb", "props": props}]
+        }))
+        .unwrap();
+        let error = load_scene_into_world(&mut world, &scene)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains(field), "{error}");
+        assert_eq!(world.entities(), vec![old]);
+    }
+}
+
+#[test]
+fn a_prefab_sets_character_and_2d_collider_properties() {
+    use phi_core::World;
+    use phi_scene::{load_scene_into_world, CharacterBody, Collider2D};
+
+    let mut world = World::new();
+    world.insert_resource(prefab_library(json!({
+        "version": 7,
+        "root": {"character_body": {}, "collider2d": {}}
+    })));
+    let scene: SceneDocument = serde_json::from_value(json!({
+        "version": 8,
+        "entities": [{"prefab": "prefabs/door.pfb", "props": {
+            "CharacterBody": {"floor_snap_length": 0.5},
+            "Collider2D": {"density": 2.0}
+        }}]
+    }))
+    .unwrap();
+
+    let root = load_scene_into_world(&mut world, &scene).unwrap()[0];
+    assert_eq!(
+        world
+            .get_component::<CharacterBody>(root)
+            .unwrap()
+            .floor_snap_length,
+        0.5
+    );
+    assert_eq!(
+        world.get_component::<Collider2D>(root).unwrap().density,
+        2.0
+    );
+}

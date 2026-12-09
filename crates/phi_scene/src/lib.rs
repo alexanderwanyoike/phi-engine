@@ -67,7 +67,7 @@ pub use prefab_placement::{spawn_prefab, PrefabPlacementError};
 pub use project_path::{ProjectPath, ProjectPathError};
 pub use scene_document::{
     export_scene, load_scene_into_world, PreparedScene, SceneDocument, SceneLoaded,
-    ScenePreparationError,
+    ScenePrepareError,
 };
 pub use scene_file::{check_scene_file, SceneFileError};
 pub use scene_json::{parse_scene_json, SceneJsonError};

@@ -250,8 +250,8 @@ pub enum SceneError {
     Hierarchy(#[from] crate::HierarchyError),
     #[error(transparent)]
     PrefabPlacement(#[from] crate::PrefabPlacementError),
-    #[error("invalid collider command: {0}")]
-    Collider(#[from] ScenePhysicsError),
+    #[error(transparent)]
+    Physics(#[from] ScenePhysicsError),
     #[error("entity {0} needs a dynamic root 3D body to receive an impulse")]
     ImpulseBody(u64),
     #[error("entity {0} needs a moving root 3D body to reset physics interpolation")]

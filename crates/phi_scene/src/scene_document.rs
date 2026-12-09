@@ -9,13 +9,22 @@ use crate::prefab_placement::{prepare_prefab, spawn_prepared_prefab, PreparedPre
 use crate::scene_node::read_at;
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
-    BodyImpulses3D, BodyPoses3D, ancestors, despawn_tree, propagate_transforms, set_parent, CollisionLayerNames, EntityNode,
-    Environment, PhysicsEvents, KeepTransform, PrefabLibrary, PrefabPlacementError, SceneNode, ScenePhysicsError, SceneRevision,
+    ancestors, despawn_tree, propagate_transforms, set_parent, BodyImpulses3D, BodyPoses3D,
+    CollisionLayerNames, EntityNode, Environment, KeepTransform, PhysicsEvents, PrefabLibrary,
+    PrefabPlacementError, SceneNode, ScenePhysicsError, SceneRevision,
 };
 
 /// Sent after a scene replaces the entities and scene resources in the world.
 #[derive(Debug, Clone, Copy)]
 pub struct SceneLoaded;
+
+#[derive(Debug, thiserror::Error)]
+pub enum ScenePrepareError {
+    #[error(transparent)]
+    Physics(#[from] ScenePhysicsError),
+    #[error(transparent)]
+    Prefab(#[from] PrefabPlacementError),
+}
 
 /// A full scene document, as in a `.scn` file. Phi loads it at the start, and RPC can export it
 /// while the game runs.
@@ -107,20 +116,25 @@ pub fn export_scene(world: &World) -> SceneDocument {
 }
 
 impl SceneDocument {
-    /// Checks every prefab placement before the scene can replace the current scene.
+    /// Checks the physics fields and gives the first invalid field's JSON path.
     pub fn validate_physics(&self, layers: &CollisionLayerNames) -> Result<(), ScenePhysicsError> {
         validate_physics_fields(&self.entities)?;
         validate_collision_layers(&self.entities, layers)
     }
 
-    /// Checks every prefab placement before the scene can replace the current scene.
-    pub fn check_prefabs(&self, library: &PrefabLibrary) -> Result<(), PrefabPlacementError> {
-        self.prepare_prefabs(library).map(drop)
+    /// Checks every prefab placement, including collision layers and effective root properties.
+    pub fn check_prefabs(
+        &self,
+        library: &PrefabLibrary,
+        layers: &CollisionLayerNames,
+    ) -> Result<(), PrefabPlacementError> {
+        self.prepare_prefabs(library, layers).map(drop)
     }
 
     fn prepare_prefabs(
         &self,
         library: &PrefabLibrary,
+        layers: &CollisionLayerNames,
     ) -> Result<Vec<PreparedPrefab>, PrefabPlacementError> {
         let mut prefabs = Vec::new();
         let mut nodes: Vec<_> = self.entities.iter().rev().collect();
@@ -128,7 +142,7 @@ impl SceneDocument {
             match node {
                 SceneNode::Entity(entity) => nodes.extend(entity.children.iter().rev()),
                 SceneNode::Prefab(instance) => {
-                    prefabs.push(prepare_prefab(library, instance)?);
+                    prefabs.push(prepare_prefab(library, instance, layers)?);
                 }
             }
         }
@@ -136,24 +150,17 @@ impl SceneDocument {
     }
 
     /// Checks this scene against the world's prefabs before it ends the current scene.
-    pub fn prepare(&self, world: &World) -> Result<PreparedScene<'_>, ScenePreparationError> {
-        world.get_resource::<CollisionLayerNames>().map_or_else(
-            || self.validate_physics(&CollisionLayerNames::default()),
-            |layers| self.validate_physics(layers),
-        )?;
+    pub fn prepare(&self, world: &World) -> Result<PreparedScene<'_>, ScenePrepareError> {
+        let default_layers = CollisionLayerNames::default();
+        let layers = world
+            .get_resource::<CollisionLayerNames>()
+            .unwrap_or(&default_layers);
+        self.validate_physics(layers)?;
         let empty = PrefabLibrary::default();
         let library = world.get_resource::<PrefabLibrary>().unwrap_or(&empty);
-        let prefabs = self.prepare_prefabs(library)?;
+        let prefabs = self.prepare_prefabs(library, layers)?;
         Ok(PreparedScene { doc: self, prefabs })
     }
-}
-
-#[derive(Debug, thiserror::Error)]
-pub enum ScenePreparationError {
-    #[error(transparent)]
-    Physics(#[from] ScenePhysicsError),
-    #[error(transparent)]
-    Prefab(#[from] PrefabPlacementError),
 }
 
 /// A scene and the prefab library that passed its placement checks.
@@ -174,7 +181,7 @@ impl PreparedScene<'_> {
 pub fn load_scene_into_world(
     world: &mut World,
     doc: &SceneDocument,
-) -> Result<Vec<Entity>, ScenePreparationError> {
+) -> Result<Vec<Entity>, ScenePrepareError> {
     Ok(doc.prepare(world)?.load(world))
 }
 

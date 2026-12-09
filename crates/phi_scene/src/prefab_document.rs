@@ -5,8 +5,10 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::value::RawValue;
 use serde_path_to_error::{Path, Segment};
 
-use crate::scene_upgrade::SCENE_VERSION;
-use crate::{EntityNode, SceneNode};
+use crate::physics::{validate_entity_layers, validate_physics_entity};
+use crate::scene_nodes::visit_scene_entities;
+use crate::scene_upgrade::{PHYSICS_SCENE_VERSION, SCENE_VERSION};
+use crate::{CollisionLayerNames, EntityNode, SceneNode, ScenePhysicsError};
 
 const FIRST_PREFAB_VERSION: u32 = 4;
 
@@ -79,10 +81,12 @@ impl<'de> Deserialize<'de> for PrefabDocument {
             }
             D::Error::custom(format!("root.{error}"))
         })?;
-        Ok(Self {
+        let prefab = Self {
             version,
             root: root.into_scene_entity(),
-        })
+        };
+        prefab.validate_fields().map_err(D::Error::custom)?;
+        Ok(prefab)
     }
 }
 
@@ -109,6 +113,45 @@ pub struct PrefabNode<'a> {
 impl PrefabDocument {
     pub fn root(&self) -> &EntityNode {
         &self.root
+    }
+
+    /// Checks all physics fields and the layer names of a project.
+    ///
+    /// # Errors
+    /// Gives the first invalid physics field, unsupported prefab version or unknown layer.
+    pub fn validate_physics(&self, layers: &CollisionLayerNames) -> Result<(), ScenePhysicsError> {
+        self.validate_fields()?;
+        self.visit_entities(|entity, path| validate_entity_layers(entity, path, layers))
+    }
+
+    fn validate_fields(&self) -> Result<(), ScenePhysicsError> {
+        self.visit_entities(|entity, path| {
+            if self.version < PHYSICS_SCENE_VERSION {
+                for (field, present) in [
+                    ("body", entity.body.is_some()),
+                    ("collider2d", entity.collider2d.is_some()),
+                    ("collider3d", entity.collider3d.is_some()),
+                    ("character_body", entity.character_body.is_some()),
+                ] {
+                    if present {
+                        return Err(ScenePhysicsError::new(
+                            path,
+                            field,
+                            format!("physics fields need prefab version {PHYSICS_SCENE_VERSION}"),
+                        ));
+                    }
+                }
+            }
+            validate_physics_entity(entity, path)
+        })
+    }
+
+    fn visit_entities(
+        &self,
+        mut check: impl FnMut(&EntityNode, &str) -> Result<(), ScenePhysicsError>,
+    ) -> Result<(), ScenePhysicsError> {
+        check(&self.root, "root")?;
+        visit_scene_entities(&self.root.children, "root.children", check)
     }
 
     /// Lists the nodes in depth-first order, with each parent before its children.

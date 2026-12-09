@@ -121,3 +121,55 @@ fn a_prefab_reports_the_first_bad_field() {
         "{error}"
     );
 }
+
+#[test]
+fn prefab_physics_fields_need_version_seven_at_the_root_and_in_children() {
+    for (root, path) in [
+        (serde_json::json!({"body":{}}), "root.body"),
+        (
+            serde_json::json!({"children":[{"collider3d":{"sensor":true}}]}),
+            "root.children[0].collider3d",
+        ),
+        (
+            serde_json::json!({"children":[{"children":[{"collider2d":{}}]}]}),
+            "root.children[0].children[0].collider2d",
+        ),
+        (
+            serde_json::json!({"character_body":{}}),
+            "root.character_body",
+        ),
+    ] {
+        let text = serde_json::json!({"version":4,"root":root}).to_string();
+        let error = serde_json::from_str::<PrefabDocument>(&text)
+            .expect_err("physics fields need prefab version 7")
+            .to_string();
+        assert!(
+            error.contains(path) && error.contains("version 7"),
+            "{error}"
+        );
+    }
+}
+
+#[test]
+fn prefab_physics_fields_use_the_scene_checks_and_report_the_node_path() {
+    for (root, path) in [
+        (
+            serde_json::json!({"body":{"linear_damping":-1}}),
+            "root.body.linear_damping",
+        ),
+        (
+            serde_json::json!({"children":[{"collider3d":{"density":-1}}]}),
+            "root.children[0].collider3d.density",
+        ),
+        (
+            serde_json::json!({"children":[{"collider2d":{},"collider3d":{}}]}),
+            "root.children[0].collider3d",
+        ),
+    ] {
+        let text = serde_json::json!({"version":7,"root":root}).to_string();
+        let error = serde_json::from_str::<PrefabDocument>(&text)
+            .expect_err("prefabs use the scene physics rules")
+            .to_string();
+        assert!(error.contains(path), "{error}");
+    }
+}
