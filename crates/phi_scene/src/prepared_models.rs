@@ -59,7 +59,12 @@ impl PreparedModel {
         let server = world
             .get_resource::<AssetServer>()
             .ok_or_else(|| SceneError::PreparedModelMismatch(path.to_string()))?;
-        if server.path(self.handle) != Some(path.asset_path()) {
+        if server.path(self.handle) != Some(path.asset_path())
+            || !server
+                .assets::<Model>()
+                .get(self.handle)
+                .is_some_and(|model| Arc::ptr_eq(model, &self.model))
+        {
             return Err(SceneError::PreparedModelMismatch(path.to_string()));
         }
         for (node, meshes) in self.model.nodes().iter().zip(&self.meshes) {
