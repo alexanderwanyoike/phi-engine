@@ -1,4 +1,4 @@
-import { Color } from 'phi-engine/math';
+import { Color, Quaternion, Vector3 } from 'phi-engine/math';
 import { Component, SpotLight, registerComponents } from 'phi-engine/scene';
 
 class SpotChanger extends Component {
@@ -33,7 +33,7 @@ class SpotChanger extends Component {
     light.intensity = 4;
     this.scene.spawn({
       name: 'New lamp',
-      transform3d: { y: 3, rotX: -Math.PI / 2 },
+      transform3d: { y: 3, rotation: Quaternion.fromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2) },
       spotLight: {
         color: Color.White,
         intensity: 8,
