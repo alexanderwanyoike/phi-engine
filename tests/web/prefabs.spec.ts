@@ -211,7 +211,9 @@ test('vector blueprint and prefab transforms place entities in the browser', asy
   });
   const state = await page.evaluate(async (gameFilesToStart) => {
     const game = await window.phi.startStepped(window.phi.canvas, gameFilesToStart, {
-      onError: () => {},
+      onError: (error) => {
+        throw error;
+      },
     });
     try {
       await game.stepFixed({});
