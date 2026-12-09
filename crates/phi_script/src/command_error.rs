@@ -1,4 +1,4 @@
-use phi_scene::{SceneError, SceneLibraryError};
+use phi_scene::{PrefabPlacementError, SceneError, SceneLibraryError};
 use thiserror::Error;
 
 use crate::ui_command_error::UiCommandError;
@@ -14,4 +14,6 @@ pub enum CommandError {
     MissingShadowMarkerEntity(i64),
     #[error(transparent)]
     SceneCommand(#[from] SceneError),
+    #[error("the scripts cannot load the scene assets: {0}")]
+    SceneAssets(#[from] PrefabPlacementError),
 }

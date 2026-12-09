@@ -286,6 +286,8 @@ impl RpcDispatcher {
                     .project
                     .read_scene(&project_path)
                     .map_err(|e| e.to_string())?;
+                #[cfg(not(target_arch = "wasm32"))]
+                crate::scene_assets::wait_for_scene_assets(&mut app.world, &document)?;
                 let entities = load_scene_into_world(&mut app.world, &document)
                     .map_err(|error| error.to_string())?;
                 Ok(json!({ "loaded_entities": entities.len(), "path": path }))

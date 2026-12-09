@@ -17,12 +17,12 @@ pub const NAMES_FILE: &str = "phi-names.d.ts";
 /// Writes `phi-names.d.ts` when its text is different from the names of the project. Gives
 /// the state of the file before the write.
 pub fn write_names_file(project_dir: &Path) -> Result<NamesFileState, ProjectError> {
-    ProjectSources::read(project_dir)?.write_names_file(project_dir)
+    ProjectSources::read_without_prefabs(project_dir)?.write_names_file(project_dir)
 }
 
 /// Compares the names file with the project on disk.
 pub fn check_names_file(project_dir: &Path) -> Result<NamesFileState, ProjectError> {
-    ProjectSources::read(project_dir)?.check_names_file(project_dir)
+    ProjectSources::read_without_prefabs(project_dir)?.check_names_file(project_dir)
 }
 
 impl ProjectSources {

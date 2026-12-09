@@ -76,7 +76,7 @@ impl ScriptSession {
         self.script_spawned.clear();
         let time = world.resource_or_default::<Time>();
         if time.paused == Some(PauseReason::Game) {
-            time.paused = None;
+            time.resume();
         }
         ended
     }
@@ -134,13 +134,22 @@ impl ScriptSession {
         self.last_step_failed = cmds_result.is_err();
         let cmds = cmds_result?;
         self.last_accepted_id = self.next_world_js_id - 1;
-        Ok(apply_runtime_commands(
+        let mut errors = apply_runtime_commands(
             world,
             &mut self.js_to_world,
             &mut self.world_to_js,
             &mut self.script_spawned,
             &mut self.ui,
             cmds,
-        ))
+        );
+        if phase != ScriptPhase::EndScene {
+            if let Some(mut change) = world.remove_resource::<SceneChange>() {
+                match change.request_assets(world) {
+                    Ok(()) => world.insert_resource(change),
+                    Err(error) => errors.push(error.into()),
+                }
+            }
+        }
+        Ok(errors)
     }
 }

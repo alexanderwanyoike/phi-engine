@@ -3,22 +3,30 @@ use std::path::Path;
 
 use crate::asset_files::read_asset_paths;
 use crate::font_files::read_font_files;
+use crate::prefab_files::read_prefab_files;
 use crate::project::{parse_manifest, ProjectError, ProjectManifest, MANIFEST_FILE};
 use crate::scene_files::read_scene_files;
 
-/// The project files in a folder: the text of `phi.toml` and of each scene, and the bytes of
-/// each listed font file and the paths of the asset files.
+/// The manifest, scene and prefab text, font bytes and asset paths of a project.
 #[derive(Debug, Clone)]
 pub struct ProjectSources {
     pub manifest_text: String,
     pub manifest: ProjectManifest,
     pub scenes: BTreeMap<String, String>,
+    pub prefabs: BTreeMap<String, String>,
     pub fonts: BTreeMap<String, Vec<u8>>,
     pub assets: BTreeSet<String>,
 }
 
 impl ProjectSources {
     pub fn read(project_dir: &Path) -> Result<Self, ProjectError> {
+        let mut sources = Self::read_without_prefabs(project_dir)?;
+        sources.prefabs = read_prefab_files(project_dir)?;
+        Ok(sources)
+    }
+
+    /// Reads the project files for tools that do not use prefabs.
+    pub fn read_without_prefabs(project_dir: &Path) -> Result<Self, ProjectError> {
         let (manifest_text, manifest) = Self::read_manifest(project_dir)?;
         let scenes = read_scene_files(project_dir, &manifest.project.entry_scene)?;
         let fonts = read_font_files(project_dir, &manifest.ui.fonts)?;
@@ -27,6 +35,7 @@ impl ProjectSources {
             manifest_text,
             manifest,
             scenes,
+            prefabs: BTreeMap::new(),
             fonts,
             assets,
         })

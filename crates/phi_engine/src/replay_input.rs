@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
-use phi_core::{App, Time};
+use phi_asset::{sync_loading_pause, AssetServer};
+use phi_core::{App, PauseReason, Time};
 use phi_input::InputState;
 use serde::{Deserialize, Serialize};
 
@@ -14,14 +15,31 @@ pub struct ReplayInput {
     pub actions: BTreeMap<String, bool>,
 }
 
+/// A loading wait does not consume the recorded input.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[must_use]
+pub enum ReplayStep {
+    Complete,
+    WaitingForAssets,
+}
+
 impl ReplayInput {
-    /// Gives the app only this synthetic input, and advances it by one frame of `fixed_dt`. In
-    /// a game that only these steps advance, each step is one fixed update, except in a pause.
-    pub fn step_fixed(&self, app: &mut App) {
+    /// Applies the record only when no held load prevents its fixed update.
+    pub fn try_step_fixed(&self, app: &mut App) -> ReplayStep {
+        if let Some(server) = app.world.get_resource_mut::<AssetServer>() {
+            if server.is_holding() {
+                server.poll();
+                if server.is_holding() {
+                    return ReplayStep::WaitingForAssets;
+                }
+            }
+            sync_loading_pause(&mut app.world);
+        }
         let input = app
             .world
             .get_resource_mut::<InputState>()
             .expect("a replay steps an app with the InputPlugin");
+        let before_step = input.step();
         input.clear_synthetic();
         for (name, &value) in &self.axes {
             input.set_synthetic_axis(name.as_str(), value);
@@ -29,8 +47,38 @@ impl ReplayInput {
         for (name, &pressed) in &self.actions {
             input.set_synthetic_action(name.as_str(), pressed);
         }
-        let fixed_dt = app.world.resource_or_default::<Time>().fixed_dt;
+        let time = app.world.resource_or_default::<Time>();
+        let before_pause = time.paused;
+        let fixed_dt = time.fixed_dt;
         app.tick(fixed_dt);
+        let after_step = app
+            .world
+            .get_resource::<InputState>()
+            .expect("a replay keeps the InputPlugin resource")
+            .step();
+        let loading = app
+            .world
+            .get_resource::<Time>()
+            .is_some_and(|time| time.paused == Some(PauseReason::Loading));
+        if after_step == before_step && loading && before_pause.is_none() {
+            ReplayStep::WaitingForAssets
+        } else {
+            ReplayStep::Complete
+        }
+    }
+
+    /// Waits on the desktop without using an input record for the waiting frames.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn step_fixed(&self, app: &mut App) -> Result<(), phi_asset::WaitError> {
+        loop {
+            if self.try_step_fixed(app) == ReplayStep::Complete {
+                return Ok(());
+            }
+            app.world
+                .get_resource_mut::<AssetServer>()
+                .expect("a replay waits only for a held asset load")
+                .complete_held()?;
+        }
     }
 }
 
@@ -67,7 +115,7 @@ mod tests {
     fn a_step_runs_one_fixed_update_with_the_input() {
         let mut app = app();
 
-        lit_and_moving().step_fixed(&mut app);
+        lit_and_moving().step_fixed(&mut app).unwrap();
 
         assert_eq!(app.world.get_resource::<Seen>().unwrap(), &[(0.5, true)]);
     }
@@ -76,9 +124,52 @@ mod tests {
     fn a_step_releases_the_input_that_it_does_not_give() {
         let mut app = app();
 
-        lit_and_moving().step_fixed(&mut app);
-        ReplayInput::default().step_fixed(&mut app);
+        lit_and_moving().step_fixed(&mut app).unwrap();
+        ReplayInput::default().step_fixed(&mut app).unwrap();
 
+        assert_eq!(
+            app.world.get_resource::<Seen>().unwrap(),
+            &[(0.5, true), (0.0, false)]
+        );
+    }
+
+    #[test]
+    fn a_held_load_does_not_consume_the_first_replay_input() {
+        use phi_asset::{
+            AssetError, AssetLoader, AssetPath, AssetPlugin, AssetServer, DependencyBytes,
+            LoadContext, MemoryReader,
+        };
+
+        struct Loader;
+        impl AssetLoader for Loader {
+            fn extensions(&self) -> &'static [&'static str] {
+                &["png"]
+            }
+            fn dependencies(&self, _: &[u8], _: &AssetPath) -> Result<Vec<AssetPath>, AssetError> {
+                Ok(vec![AssetPath::new("assets/images/fixture.bin").unwrap()])
+            }
+            fn load(
+                &self,
+                _: &[u8],
+                _: &DependencyBytes,
+                context: &mut LoadContext,
+            ) -> Result<(), AssetError> {
+                context.set_asset(());
+                Ok(())
+            }
+        }
+
+        let reader = MemoryReader::default();
+        reader.insert("assets/images/fixture.png", vec![1]).unwrap();
+        reader.insert("assets/images/fixture.bin", vec![2]).unwrap();
+        let mut server = AssetServer::new(reader);
+        server.add_loader(Loader);
+        server.hold([AssetPath::new("assets/images/fixture.png").unwrap()]);
+        let mut app = app();
+        app.insert_resource(server).add_plugin(AssetPlugin);
+
+        lit_and_moving().step_fixed(&mut app).unwrap();
+        ReplayInput::default().step_fixed(&mut app).unwrap();
         assert_eq!(
             app.world.get_resource::<Seen>().unwrap(),
             &[(0.5, true), (0.0, false)]
@@ -88,6 +179,6 @@ mod tests {
     #[test]
     #[should_panic(expected = "InputPlugin")]
     fn a_step_needs_the_input_of_the_app() {
-        lit_and_moving().step_fixed(&mut App::new());
+        lit_and_moving().step_fixed(&mut App::new()).unwrap();
     }
 }

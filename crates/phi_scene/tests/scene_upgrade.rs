@@ -136,7 +136,10 @@ fn each_flat_scene_version_loads_as_version_15() {
         .unwrap_or_else(|error| panic!("version {version}: {error}"));
 
         assert_eq!(scene.version, 15, "version {version}");
-        assert_eq!(scene.entities[0].name.as_deref(), Some("hero"));
+        assert_eq!(
+            scene.entities[0].as_entity().unwrap().name.as_deref(),
+            Some("hero")
+        );
     }
 }
 

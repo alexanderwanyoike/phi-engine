@@ -3,9 +3,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::path::PathBuf;
 
-use phi_asset::AssetPlugin;
-#[cfg(not(target_arch = "wasm32"))]
-use phi_asset::AssetServer;
+use phi_asset::{AssetPlugin, AssetServer};
 use phi_audio::AudioPlugin;
 use phi_core::App;
 #[cfg(not(target_arch = "wasm32"))]
@@ -13,8 +11,9 @@ use phi_core::Stage;
 use phi_input::{InputMap, InputPlugin};
 use phi_render::{DisplaySettings, GraphicsSettings, RenderPlugin, RenderSettings};
 use phi_scene::{
-    check_scene_file, load_scene_into_world, PostProcessSettings, SceneDocument, SceneFileError,
-    SceneLibrary, SceneLoadError, ScenePlugin,
+    check_scene_file, load_scene_into_world, PostProcessSettings, PrefabLibrary,
+    PrefabLibraryError, PrefabPlacementError, SceneDocument, SceneFileError, SceneLibrary,
+    SceneLoadError, ScenePlugin,
 };
 use phi_script::{ScriptPlugin, ScriptSource};
 use phi_ui::{UiFontError, UiFonts, UiPlugin};
@@ -58,6 +57,30 @@ pub enum ProjectError {
     SceneFile(#[from] SceneFileError),
     #[error("the entry scene in phi.toml is not valid: {0}")]
     EntryScene(#[source] SceneFileError),
+    #[error("failed to parse prefab JSON {path}: {source}")]
+    PrefabJson {
+        path: String,
+        #[source]
+        source: serde_json::Error,
+    },
+    #[error(transparent)]
+    PrefabLibrary(#[from] PrefabLibraryError),
+    #[error("scene {scene} needs the missing prefab {prefab}")]
+    MissingPrefab { scene: String, prefab: String },
+    #[error("document {scene} needs the missing asset {path}")]
+    MissingAsset { scene: String, path: String },
+    #[cfg(not(target_arch = "wasm32"))]
+    #[error(transparent)]
+    AssetWait(#[from] phi_asset::WaitError),
+    #[cfg(target_arch = "wasm32")]
+    #[error("cannot wait for the entry scene assets: {0}")]
+    AssetWait(String),
+    #[error("scene {scene} has an invalid prefab placement: {source}")]
+    PrefabPlacement {
+        scene: String,
+        #[source]
+        source: PrefabPlacementError,
+    },
     #[error("the project has no font file {0}, which phi.toml lists")]
     MissingFont(String),
     #[cfg(feature = "live_tools")]
@@ -151,11 +174,12 @@ pub struct ProjectManifest {
     pub graphics: GraphicsSettings,
 }
 
-/// A project in memory: its manifest, its scenes and font files by path, and the place of its scripts.
+/// The manifest, scenes, prefabs, fonts and script source of a project in memory.
 #[derive(Debug, Clone)]
 pub struct LoadedProject {
     pub manifest: ProjectManifest,
     scenes: BTreeMap<String, SceneDocument>,
+    prefabs: PrefabLibrary,
     /// The font files by path, in the order of `phi.toml`.
     fonts: Vec<(String, Vec<u8>)>,
     scripts: ScriptSource,
@@ -185,20 +209,41 @@ impl LoadedProject {
         let mut project = Self::from_sources(
             &sources.manifest_text,
             sources.scenes,
+            sources.prefabs,
             sources.fonts,
             scripts,
         )?;
+        project.check_asset_files(project_dir)?;
         project.project_dir = Some(project_dir.to_path_buf());
         project.last_names_error = last_names_error;
         Ok(project)
     }
 
-    /// Makes a project from the text of `phi.toml`, the text of its scenes and the bytes of its
-    /// font files, by project path. The scenes must include the entry scene, and the fonts must
-    /// include each font that `phi.toml` lists.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn check_asset_files(&self, project_dir: &Path) -> Result<(), ProjectError> {
+        use crate::asset_files_check::check_paths;
+
+        for (scene_path, scene) in &self.scenes {
+            let paths = scene
+                .asset_paths(&self.prefabs)
+                .map_err(|error| prefab_error(scene_path, error))?;
+            check_paths(project_dir, scene_path, paths)?;
+        }
+        for (path, prefab) in self.prefabs.iter() {
+            check_paths(project_dir, path, prefab.asset_paths())?;
+        }
+        Ok(())
+    }
+
+    /// Makes a project from the manifest, scene and prefab text, and font bytes.
+    ///
+    /// # Errors
+    ///
+    /// Gives an error for invalid text or prefab paths, a missing entry scene, or a missing font.
     pub fn from_sources(
         manifest: &str,
         scenes: BTreeMap<String, String>,
+        prefabs: BTreeMap<String, String>,
         mut fonts: BTreeMap<String, Vec<u8>>,
         scripts: ScriptSource,
     ) -> Result<Self, ProjectError> {
@@ -218,6 +263,19 @@ impl LoadedProject {
                 scene.post_process = post_process;
             }
         }
+        let prefabs = prefabs
+            .into_iter()
+            .map(|(path, text)| match serde_json::from_str(&text) {
+                Ok(prefab) => Ok((path, prefab)),
+                Err(source) => Err(ProjectError::PrefabJson { path, source }),
+            })
+            .collect::<Result<_, _>>()?;
+        let prefabs = PrefabLibrary::new(prefabs)?;
+        for (path, scene) in &scenes {
+            scene
+                .check_prefabs(&prefabs)
+                .map_err(|error| prefab_error(path, error))?;
+        }
         let fonts = manifest
             .ui
             .fonts
@@ -230,6 +288,7 @@ impl LoadedProject {
         let project = Self {
             manifest,
             scenes,
+            prefabs,
             fonts,
             scripts,
             #[cfg(not(target_arch = "wasm32"))]
@@ -257,25 +316,64 @@ impl LoadedProject {
         }
     }
 
-    /// Instantiates a configured `phi_core::App` from this project manifest and loads its entry scene.
+    /// Builds the desktop game after the entry scene's assets have finished loading.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn build_app(&self, headless_audio: bool) -> Result<App, ProjectError> {
+        let server = if let Some(path) = &self.project_dir {
+            let reader = phi_asset::DirReader::new(path).map_err(|source| ProjectError::Io {
+                path: path.clone(),
+                source,
+            })?;
+            AssetServer::new(reader)
+        } else {
+            AssetServer::default()
+        };
+        self.build_app_with_assets(headless_audio, server)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn build_app_with_assets(
+        &self,
+        headless_audio: bool,
+        server: AssetServer,
+    ) -> Result<App, ProjectError> {
+        let mut app = self.prepare_app(headless_audio, server)?;
+        let server = app.world.resource_or_default::<AssetServer>();
+        server.complete_held()?;
+        self.load_entry_scene(&mut app)?;
+        Ok(app)
+    }
+
+    /// Builds the browser game without blocking the page while its assets load.
+    #[cfg(target_arch = "wasm32")]
+    pub async fn build_app(&self, headless_audio: bool) -> Result<App, ProjectError> {
+        self.build_app_with_assets(headless_audio, AssetServer::default())
+            .await
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub async fn build_app_with_assets(
+        &self,
+        headless_audio: bool,
+        server: AssetServer,
+    ) -> Result<App, ProjectError> {
+        let mut app = self.prepare_app(headless_audio, server)?;
+        crate::web_asset_wait::wait_for_assets(&mut app).await?;
+        self.load_entry_scene(&mut app)?;
+        Ok(app)
+    }
+
+    fn prepare_app(&self, headless_audio: bool, server: AssetServer) -> Result<App, ProjectError> {
         let fonts = self
             .fonts
             .iter()
             .map(|(path, data)| (path.as_str(), data.as_slice()));
         let mut app = App::new();
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some(path) = &self.project_dir {
-            let reader = phi_asset::DirReader::new(path).map_err(|source| ProjectError::Io {
-                path: path.clone(),
-                source,
-            })?;
-            app.insert_resource(AssetServer::new(reader));
-        }
-        app.insert_resource(UiFonts::with_fonts(fonts)?)
+        app.insert_resource(server)
+            .insert_resource(UiFonts::with_fonts(fonts)?)
+            .add_plugin(AssetPlugin)
             .add_plugin(InputPlugin::with_map(self.manifest.input.clone()))
             .add_plugin(UiPlugin)
-            .add_plugin(AssetPlugin)
             .add_plugin(ScenePlugin)
             .add_plugin(AudioPlugin {
                 headless: headless_audio,
@@ -283,6 +381,7 @@ impl LoadedProject {
             .add_plugin(ScriptPlugin::new(self.scripts.clone()))
             .add_plugin(RenderPlugin)
             .insert_resource(SceneLibrary::new(self.scenes.clone()))
+            .insert_resource(self.prefabs.clone())
             .insert_resource(self.manifest.display)
             .insert_resource(self.manifest.render)
             .insert_resource(self.manifest.graphics);
@@ -305,8 +404,40 @@ impl LoadedProject {
                 }
             }
         }
-        load_scene_into_world(&mut app.world, self.entry_scene()?)?;
+        let paths = self
+            .entry_scene()?
+            .asset_paths(&self.prefabs)
+            .map_err(|error| prefab_error(&self.manifest.project.entry_scene, error))?;
+        app.world.resource_or_default::<AssetServer>().hold(paths);
         Ok(app)
+    }
+
+    fn load_entry_scene(&self, app: &mut App) -> Result<(), ProjectError> {
+        load_scene_into_world(&mut app.world, self.entry_scene()?).map_err(
+            |error| match error {
+                phi_scene::SceneError::PrefabPlacement(source) => {
+                    prefab_error(&self.manifest.project.entry_scene, source)
+                }
+                source => source.into(),
+            },
+        )?;
+        Ok(())
+    }
+}
+
+fn prefab_error(scene: &str, error: PrefabPlacementError) -> ProjectError {
+    match error {
+        PrefabPlacementError::Lookup {
+            source: PrefabLibraryError::Missing(prefab),
+            ..
+        } => ProjectError::MissingPrefab {
+            scene: scene.to_owned(),
+            prefab,
+        },
+        source => ProjectError::PrefabPlacement {
+            scene: scene.to_owned(),
+            source,
+        },
     }
 }
 
@@ -350,14 +481,14 @@ mod tests {
     }
 
     #[test]
-    fn the_input_plugin_is_first_so_each_fixed_step_starts_with_the_input_step() {
+    fn the_asset_plugin_sets_the_loading_pause_before_input() {
         let project = LoadedProject::load(
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden"),
         )
         .unwrap();
         let app = project.build_app(true).unwrap();
         // The systems of a stage run in the order that the plugins add them.
-        assert_eq!(app.registered_plugins().first(), Some(&"phi_input"));
+        assert_eq!(&app.registered_plugins()[..2], &["phi_asset", "phi_input"]);
     }
 
     #[test]

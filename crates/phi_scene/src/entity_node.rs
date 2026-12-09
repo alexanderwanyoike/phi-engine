@@ -1,9 +1,12 @@
+use phi_asset::AssetPath;
 use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
 use serde::{Deserialize, Serialize};
 
 use crate::components::{Mesh3D, PointLight, ScriptAttachment, ScriptComponents, Sprite2D};
 use crate::prepared_meshes::PreparedMeshes;
-use crate::{Children, MeshFile, NotShadowCaster, NotShadowReceiver, SceneError, SpotLight};
+use crate::{
+    Children, MeshFile, NotShadowCaster, NotShadowReceiver, SceneError, SceneNode, SpotLight,
+};
 
 /// One entity of a scene file, with its children nested in their order.
 ///
@@ -11,7 +14,8 @@ use crate::{Children, MeshFile, NotShadowCaster, NotShadowReceiver, SceneError, 
 /// field is an error.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct EntityNode {
+#[serde(bound(deserialize = "Child: Deserialize<'de>"))]
+pub struct EntityNode<Child = SceneNode> {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -35,10 +39,17 @@ pub struct EntityNode {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scripts: Vec<ScriptAttachment>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub children: Vec<EntityNode>,
+    pub children: Vec<Child>,
 }
 
 impl EntityNode {
+    pub(crate) fn asset_paths(&self) -> impl Iterator<Item = AssetPath> + '_ {
+        self.mesh3d.iter().filter_map(|mesh| match &mesh.source {
+            crate::MeshFileSource::Asset(path) => Some(path.asset_path().clone()),
+            crate::MeshFileSource::Shape(_) => None,
+        })
+    }
+
     /// The node of `entity` with the nodes of its live children, in their order.
     pub(crate) fn from_tree(world: &World, entity: Entity) -> Result<Self, SceneError> {
         let children = world
@@ -46,14 +57,44 @@ impl EntityNode {
             .map_or(&[][..], Children::as_slice)
             .iter()
             .filter(|&&child| world.is_alive(child))
-            .map(|&child| Self::from_tree(world, child))
+            .map(|&child| Self::from_tree(world, child).map(SceneNode::from))
             .collect::<Result<_, _>>()?;
         Ok(Self {
             children,
             ..Self::from_entity(world, entity)?
         })
     }
+}
 
+impl<Child> EntityNode<Child> {
+    pub(crate) fn try_map_children<T, E>(
+        self,
+        mut map: impl FnMut(usize, Child) -> Result<T, E>,
+    ) -> Result<EntityNode<T>, E> {
+        let children = self
+            .children
+            .into_iter()
+            .enumerate()
+            .map(|(i, child)| map(i, child))
+            .collect::<Result<_, _>>()?;
+        Ok(EntityNode {
+            name: self.name,
+            tag: self.tag,
+            transform2d: self.transform2d,
+            sprite2d: self.sprite2d,
+            transform3d: self.transform3d,
+            mesh3d: self.mesh3d,
+            not_shadow_caster: self.not_shadow_caster,
+            not_shadow_receiver: self.not_shadow_receiver,
+            point_light: self.point_light,
+            spot_light: self.spot_light,
+            scripts: self.scripts,
+            children,
+        })
+    }
+}
+
+impl EntityNode {
     /// The node of the components of `entity`, without its children.
     pub(crate) fn from_entity(world: &World, entity: Entity) -> Result<Self, SceneError> {
         Ok(Self {

@@ -166,7 +166,7 @@ fn version_fourteen_materials_get_opaque_defaults() {
     }))
     .unwrap();
     assert_eq!(scene.version, 15);
-    let material = &scene.entities[0].mesh3d.as_ref().unwrap().material;
+    let material = &scene.entities[0].as_entity().unwrap().mesh3d.as_ref().unwrap().material;
     assert_eq!(material.alpha_mode, AlphaMode::Opaque);
     assert_eq!(material.alpha_cutoff, 0.5);
     assert!(!material.double_sided);

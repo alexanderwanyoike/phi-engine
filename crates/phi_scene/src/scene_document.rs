@@ -1,14 +1,19 @@
+use std::collections::BTreeSet;
+
+use phi_asset::AssetPath;
 use phi_core::{Entity, World};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
 use crate::components::{Camera2D, Camera3D, DirectionalLight, PostProcessSettings};
+use crate::prefab_placement::{prepare_prefab, spawn_prepared_prefab, PreparedPrefab};
 use crate::prepared_meshes::PreparedMeshes;
+use crate::scene_node::read_at;
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
     ancestors, despawn_tree, propagate_transforms, set_parent, EntityNode, Environment,
-    KeepTransform, SceneError,
+    KeepTransform, PrefabLibrary, PrefabPlacementError, SceneError, SceneNode,
 };
 
 /// A full scene document, as in a `.scn` file. Phi loads it at the start, and RPC can export it
@@ -31,7 +36,7 @@ pub struct SceneDocument {
     pub post_process: PostProcessSettings,
     /// The roots, each with its children nested.
     #[serde(default)]
-    pub entities: Vec<EntityNode>,
+    pub entities: Vec<SceneNode>,
 }
 
 impl Serialize for SceneDocument {
@@ -47,9 +52,24 @@ impl<'de> Deserialize<'de> for SceneDocument {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let mut scene = Value::deserialize(deserializer)?;
         upgrade_scene(&mut scene).map_err(D::Error::custom)?;
+        let nodes = scene
+            .as_object_mut()
+            .and_then(|object| object.remove("entities"));
         let mut track = serde_path_to_error::Track::new();
-        Self::deserialize(serde_path_to_error::Deserializer::new(scene, &mut track))
-            .map_err(|error| D::Error::custom(serde_path_to_error::Error::new(track.path(), error)))
+        let mut doc = Self::deserialize(serde_path_to_error::Deserializer::new(scene, &mut track))
+            .map_err(|error| {
+                D::Error::custom(serde_path_to_error::Error::new(track.path(), error))
+            })?;
+        if let Some(nodes) = nodes {
+            let nodes: Vec<Value> = read_at(nodes, "entities").map_err(D::Error::custom)?;
+            doc.entities = nodes
+                .into_iter()
+                .enumerate()
+                .map(|(index, node)| SceneNode::read_json(node, &format!("entities[{index}]")))
+                .collect::<Result<_, _>>()
+                .map_err(D::Error::custom)?;
+        }
+        Ok(doc)
     }
 }
 
@@ -81,15 +101,93 @@ pub fn export_scene(world: &World) -> Result<SceneDocument, SceneError> {
             .unwrap_or_default(),
         entities: roots(world)
             .into_iter()
-            .map(|root| EntityNode::from_tree(world, root))
+            .map(|root| EntityNode::from_tree(world, root).map(SceneNode::from))
             .collect::<Result<_, _>>()?,
     })
 }
 
-/// Clears the existing entities, and puts the cameras, the sun, the environment, the
-/// post-process settings and the trees of entities of a `SceneDocument` into `world`. Gives the
-/// new entities depth-first, each parent before its children. The entities get their world
-/// transforms, so a capture before the first frame has them.
+impl SceneDocument {
+    /// Includes paths in the scene tree and in each prefab that the scene places.
+    pub fn asset_paths(
+        &self,
+        library: &PrefabLibrary,
+    ) -> Result<BTreeSet<AssetPath>, PrefabPlacementError> {
+        let mut paths = BTreeSet::new();
+        let mut nodes: Vec<_> = self.entities.iter().collect();
+        while let Some(node) = nodes.pop() {
+            match node {
+                SceneNode::Entity(entity) => {
+                    paths.extend(entity.asset_paths());
+                    nodes.extend(&entity.children);
+                }
+                SceneNode::Prefab(instance) => {
+                    let prepared = prepare_prefab(library, instance)?;
+                    paths.extend(prepared.asset_paths());
+                }
+            }
+        }
+        Ok(paths)
+    }
+
+    /// Checks every prefab placement before the scene can replace the current scene.
+    pub fn check_prefabs(&self, library: &PrefabLibrary) -> Result<(), PrefabPlacementError> {
+        self.prepare_prefabs(library).map(drop)
+    }
+
+    fn prepare_prefabs(
+        &self,
+        library: &PrefabLibrary,
+    ) -> Result<Vec<PreparedPrefab>, PrefabPlacementError> {
+        let mut prefabs = Vec::new();
+        let mut nodes: Vec<_> = self.entities.iter().rev().collect();
+        while let Some(node) = nodes.pop() {
+            match node {
+                SceneNode::Entity(entity) => nodes.extend(entity.children.iter().rev()),
+                SceneNode::Prefab(instance) => {
+                    prefabs.push(prepare_prefab(library, instance)?);
+                }
+            }
+        }
+        Ok(prefabs)
+    }
+
+    /// Checks this scene against the world's prefabs before it ends the current scene.
+    pub fn prepare(&self, world: &mut World) -> Result<PreparedScene<'_>, SceneError> {
+        let empty = PrefabLibrary::default();
+        let library = world.get_resource::<PrefabLibrary>().unwrap_or(&empty);
+        let prefabs = self.prepare_prefabs(library)?;
+        let paths = self.asset_paths(library)?;
+        let meshes = PreparedMeshes::new(world, paths)?;
+        Ok(PreparedScene {
+            doc: self,
+            prefabs,
+            meshes,
+        })
+    }
+}
+
+/// A scene and the prefab library that passed its placement checks.
+pub struct PreparedScene<'a> {
+    doc: &'a SceneDocument,
+    prefabs: Vec<PreparedPrefab>,
+    meshes: PreparedMeshes,
+}
+
+impl PreparedScene<'_> {
+    /// Replaces the current scene. Gives the new entities depth-first, with world transforms.
+    pub fn load(self, world: &mut World) -> Result<Vec<Entity>, SceneError> {
+        self.meshes.check_target(world)?;
+        Ok(load_prepared_scene(
+            world,
+            self.doc,
+            self.prefabs,
+            &self.meshes,
+        ))
+    }
+}
+
+/// Replaces the entities, cameras and scene settings. Invalid prefab placements leave the
+/// world unchanged. Gives the new entities depth-first, with their world transforms ready.
 pub fn load_scene_into_world(
     world: &mut World,
     doc: &SceneDocument,
@@ -97,39 +195,10 @@ pub fn load_scene_into_world(
     doc.prepare(world)?.load(world)
 }
 
-impl SceneDocument {
-    /// Resolves mesh paths before the world changes.
-    ///
-    /// # Errors
-    /// Returns an error for a mesh path that the asset store cannot resolve.
-    pub fn prepare(&self, world: &mut World) -> Result<PreparedScene<'_>, SceneError> {
-        Ok(PreparedScene {
-            doc: self,
-            meshes: PreparedMeshes::new(world, &self.entities)?,
-        })
-    }
-}
-
-/// A scene with resolved asset handles.
-pub struct PreparedScene<'a> {
-    doc: &'a SceneDocument,
-    meshes: PreparedMeshes,
-}
-
-impl PreparedScene<'_> {
-    /// Replaces the entities and gives the new entities in depth-first order.
-    ///
-    /// # Errors
-    /// Returns an error if a prepared handle does not belong to this world.
-    pub fn load(self, world: &mut World) -> Result<Vec<Entity>, SceneError> {
-        self.meshes.check_target(world)?;
-        Ok(load_prepared_scene(world, self.doc, &self.meshes))
-    }
-}
-
 fn load_prepared_scene(
     world: &mut World,
     doc: &SceneDocument,
+    prefabs: Vec<PreparedPrefab>,
     meshes: &PreparedMeshes,
 ) -> Vec<Entity> {
     for root in roots(world) {
@@ -147,22 +216,35 @@ fn load_prepared_scene(
     world.insert_resource(doc.post_process);
 
     let mut spawned = Vec::new();
-    let mut pending: Vec<(&EntityNode, Option<Entity>)> =
+    let mut prefabs = prefabs.into_iter();
+    let mut pending: Vec<(&SceneNode, Option<Entity>)> =
         doc.entities.iter().rev().map(|node| (node, None)).collect();
     while let Some((node, parent)) = pending.pop() {
-        let entity = world.spawn();
-        node.insert_components(world, entity, meshes);
-        if parent.is_some() {
-            set_parent(world, entity, parent, KeepTransform::Local)
-                .expect("a new entity under a parent that this load made cannot fail");
+        match node {
+            SceneNode::Entity(node) => {
+                let entity = world.spawn();
+                node.insert_components(world, entity, meshes);
+                if parent.is_some() {
+                    set_parent(world, entity, parent, KeepTransform::Local)
+                        .expect("a new entity under a parent that this load made cannot fail");
+                }
+                spawned.push(entity);
+                pending.extend(
+                    node.children
+                        .iter()
+                        .rev()
+                        .map(|child| (child, Some(entity))),
+                );
+            }
+            SceneNode::Prefab(instance) => {
+                let prepared = prefabs
+                    .next()
+                    .expect("the scene prepared each prefab in order");
+                spawned.extend(spawn_prepared_prefab(
+                    world, prepared, instance, parent, meshes,
+                ));
+            }
         }
-        spawned.push(entity);
-        pending.extend(
-            node.children
-                .iter()
-                .rev()
-                .map(|child| (child, Some(entity))),
-        );
     }
     propagate_transforms(world);
     spawned

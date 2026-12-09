@@ -95,6 +95,8 @@ pub enum ScriptError {
     BunStart(#[source] std::io::Error),
     #[error("JavaScript runtime error: {0}")]
     Runtime(String),
+    #[error("the scripts cannot change the scene: {0}")]
+    PrefabPlacement(#[from] phi_scene::PrefabPlacementError),
     #[error("{}", protocol::mismatch_message(*found))]
     ProtocolMismatch { found: Option<u32> },
 }
@@ -193,13 +195,24 @@ impl ScriptRuntime {
 
     /// Changes the scene if a script asked for it in the last frame.
     fn finish_scene_change(&mut self, world: &mut World) {
-        let Some(SceneChange(scene)) = world.remove_resource::<SceneChange>() else {
+        let Some(mut change) = world.remove_resource::<SceneChange>() else {
             return;
         };
+        match change.ready(world) {
+            Ok(false) => {
+                world.insert_resource(change);
+                return;
+            }
+            Ok(true) => {}
+            Err(error) => {
+                self.record_step(ScriptPhase::EndScene, Err(error.into()));
+                return;
+            }
+        }
         let Some(session) = self.running_session() else {
             return;
         };
-        let result = session.change_scene(world, &scene);
+        let result = session.change_scene(world, &change.scene);
         self.record_step(ScriptPhase::EndScene, result);
     }
 

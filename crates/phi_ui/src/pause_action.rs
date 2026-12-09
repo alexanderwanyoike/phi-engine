@@ -18,9 +18,9 @@ pub(crate) fn toggle_pause(world: &mut World) {
         return;
     }
     let time = world.resource_or_default::<Time>();
-    time.paused = match time.paused {
-        None => Some(PauseReason::Game),
-        Some(PauseReason::Game) => None,
-        Some(PauseReason::Focus) => Some(PauseReason::Focus),
-    };
+    match time.paused {
+        None => time.paused = Some(PauseReason::Game),
+        Some(PauseReason::Game) => time.resume(),
+        Some(PauseReason::Focus | PauseReason::Loading) => {}
+    }
 }

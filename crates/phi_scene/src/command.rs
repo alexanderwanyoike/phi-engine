@@ -172,6 +172,10 @@ pub enum SceneError {
     MeshAsset(#[from] phi_asset::AssetPathError),
     #[error("entity {0} does not exist or was despawned")]
     EntityNotFound(u64),
+    #[error(transparent)]
+    Hierarchy(#[from] crate::HierarchyError),
+    #[error(transparent)]
+    PrefabPlacement(#[from] crate::PrefabPlacementError),
 }
 
 /// Queued commands drained each `PreUpdate` stage.

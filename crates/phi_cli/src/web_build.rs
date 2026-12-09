@@ -43,7 +43,7 @@ pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
     let engine = EngineFiles::of_this_phi()?;
     require_bun()?;
     engine.check_tools()?;
-    let project = ProjectSources::read(&args.project)?;
+    let project = ProjectSources::read_without_prefabs(&args.project)?;
     check_removed_size_limit(&project.manifest_text)?;
     require_sdk_package(&args.project)?;
     NamesFileError::check(project.check_names_file(&args.project)?)?;
