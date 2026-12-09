@@ -5,7 +5,7 @@ use phi_asset::{AssetPath, AssetPlugin, AssetServer, Handle, MemoryReader};
 use phi_audio::{AudioPlugin, PlaySound, Sound};
 use phi_core::{App, Stage};
 use phi_scene::{ScenePlugin, ScriptAttachment, ScriptComponents};
-use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
+use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource, SoundPaths};
 
 const JUMP: &str = "assets/sounds/jump.wav";
 
@@ -18,7 +18,8 @@ fn app_with_sound(entry: PathBuf) -> (App, Handle<Sound>) {
         )
         .unwrap();
     let mut app = App::new();
-    app.insert_resource(AssetServer::new(reader))
+    app.insert_resource(SoundPaths::new([JUMP.to_owned()]))
+        .insert_resource(AssetServer::new(reader))
         .add_plugin(AssetPlugin)
         .add_plugin(AudioPlugin { headless: true })
         .add_plugin(ScenePlugin)

@@ -13,12 +13,13 @@ class SoundControls extends Component {
         if (!error.message.includes('Audio.play')) throw error;
       }
     }
-    const wrong = 'assets/images/wrong.png' as SoundPath;
-    try {
-      Audio.play(wrong);
-      throw new Error('Audio.play accepted a wrong path.');
-    } catch (error) {
-      if (!(error instanceof Error) || !error.message.includes(wrong)) throw error;
+    for (const wrong of ['assets/images/wrong.png', 'assets/sounds/missing.wav']) {
+      try {
+        Audio.play(wrong as SoundPath);
+        throw new Error('Audio.play accepted a wrong path.');
+      } catch (error) {
+        if (!(error instanceof Error) || !error.message.includes(wrong)) throw error;
+      }
     }
     const playing = Audio.play('assets/sounds/jump.wav', { volume: 0.25, loop: true });
     playing.stop();
