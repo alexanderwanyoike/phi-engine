@@ -1,6 +1,7 @@
 import { Euler } from '../math/Euler';
 import { normalizedQuaternionValues, Quaternion, requireFiniteVector } from '../math/Quaternion';
 import { Vector3 } from '../math/Vector3';
+import { physicsRotation } from '../runtime/internal';
 
 export class Transform3D {
   public x: number;
@@ -37,6 +38,11 @@ export class Transform3D {
     this.#rotation = new Quaternion(
       ...normalizedQuaternionValues(rotation, 'Transform3D.rotation'),
     );
+  }
+
+  /** The physics engine already normalized this f32 quaternion. Keep its exact values. */
+  [physicsRotation](rotation: Quaternion): void {
+    this.#rotation = rotation;
   }
 
   get position(): Vector3 {

@@ -100,9 +100,10 @@ The loader checks each collider's layer list and mask against `CollisionLayerNam
 
 The project loader adds `Physics3DPlugin` before the scripts on the desktop and in the browser.
 The plugin reads root 3D bodies and colliders in entity index order before and after `FixedUpdate`.
-It steps Rapier in `FixedPostUpdate` and writes dynamic poses to the world.
+It steps Rapier in `FixedPostUpdate` and writes dynamic poses to the world and to `BodyPoses3D`. The script session sends the changed poses and velocities in its next phase. The runtime updates the shared values before it calls the game scripts.
+`SceneCommand::SetPhysics` checks the physics fields of a script spawn or sync. `SceneCommand::ApplyImpulse` checks the entity and puts the impulse in `BodyImpulses3D` until the next fixed step. The physics plugin updates mass properties and applies the impulses after sync and before Rapier steps. It cancels an impulse if the body is gone or is no longer dynamic. A rejected physics spawn sends its script ID in the next accepted step so the runtime removes that entity.
 A direct edit to a body sets its pose and clears its velocity. A script that moves a kinematic body in the fixed step sets its next Rapier pose. Rapier gives that body a velocity for the step.
-A scene load changes the scene revision. Physics starts a new Rapier world when the revision changes.
+A scene load clears the body poses and pending impulses and changes the scene revision. Physics starts a new Rapier world when the revision changes.
 
 ```toml
 [physics]

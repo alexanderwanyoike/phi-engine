@@ -1,0 +1,157 @@
+use std::path::Path;
+
+use phi_scene::{Body, BodyKind, Collider3D};
+use phi_ui::UiViewport;
+
+use crate::bridge::{RuntimeCommand, StepPayload, WireEntity};
+use crate::quickjs_host::QuickJsHost;
+use crate::script_phase::ScriptPhase;
+use crate::transpile::bundle_script;
+use crate::wire_body_pose::WireBodyPose3D;
+use crate::wire_viewport::WireViewport;
+use crate::BundleStyle;
+
+fn step<'a>(
+    host: &QuickJsHost,
+    frame: u64,
+    new_entities: Vec<WireEntity<'a>>,
+    body_poses: Vec<WireBodyPose3D>,
+) -> Vec<RuntimeCommand> {
+    host.step(&StepPayload {
+        phase: ScriptPhase::Update,
+        dt: 1.0 / 60.0,
+        fixed_dt: 1.0 / 60.0,
+        elapsed: frame as f64 / 60.0,
+        frame,
+        paused: false,
+        pause_reason: None,
+        input: Default::default(),
+        viewport: WireViewport::from(&UiViewport::default()),
+        ui_events: Vec::new(),
+        can_quit: false,
+        collision_layers: vec!["default".to_owned()].into(),
+        prefabs: None,
+        world_transforms: &[],
+        local_transforms: &[],
+        stale_tree: false,
+        removed_ids: &[],
+        parent_updates: &[],
+        live_ids: vec![1],
+        new_entities,
+        body_poses,
+        rejected_spawns: &[],
+        last_step_failed: false,
+    })
+    .unwrap()
+}
+
+#[test]
+fn a_physics_pose_does_not_echo_even_when_it_adds_an_implicit_transform() {
+    let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/item_counter/index.ts");
+    let host = QuickJsHost::new(&bundle_script(&entry, BundleStyle::Readable).unwrap()).unwrap();
+    let body = Body {
+        kind: BodyKind::Dynamic,
+        ..Body::default()
+    };
+    let collider = Collider3D::default();
+    let entity = WireEntity {
+        id: 1,
+        parent: None,
+        world_transform2d: None,
+        world_transform3d: None,
+        name: None,
+        tag: None,
+        transform2d: None,
+        sprite2d: None,
+        transform3d: None,
+        mesh3d: None,
+        point_light: None,
+        spot_light: None,
+        body: Some(&body),
+        collider2d: None,
+        collider3d: Some(&collider),
+        character_body: None,
+        scripts: Vec::new(),
+    };
+    assert!(step(&host, 1, vec![entity], Vec::new()).is_empty());
+
+    let pose = WireBodyPose3D {
+        id: 1,
+        position: [0.0, -0.1, 0.0],
+        rotation: [0.0, 0.0, 0.0, 1.0],
+        linear_velocity: [0.0, -1.0, 0.0],
+        angular_velocity: [0.0; 3],
+    };
+    let commands = step(&host, 2, Vec::new(), vec![pose]);
+    assert!(
+        commands.is_empty(),
+        "the pose came from physics: {commands:?}"
+    );
+}
+
+#[test]
+fn a_visual_edit_keeps_the_initial_quaternion_bits() {
+    use crate::bridge::{WireMesh3D, WireScriptAttachment};
+    use crate::wire_transforms::WireTransform3D;
+    use phi_scene::MeshShape3D;
+
+    let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/initial_pose/index.ts");
+    let host = QuickJsHost::new(&bundle_script(&entry, BundleStyle::Readable).unwrap()).unwrap();
+    let props = serde_json::Map::new();
+    let component = std::f32::consts::FRAC_1_SQRT_2.next_down();
+    let rotation = [component, 0.0, 0.0, component];
+    let body = Body {
+        kind: BodyKind::Dynamic,
+        ..Body::default()
+    };
+    let entity = WireEntity {
+        id: 1,
+        parent: None,
+        world_transform2d: None,
+        world_transform3d: None,
+        name: None,
+        tag: None,
+        transform2d: None,
+        sprite2d: None,
+        transform3d: Some(WireTransform3D {
+            x: 0.0,
+            y: 2.0,
+            z: 0.0,
+            rotation,
+            scale_x: 1.0,
+            scale_y: 1.0,
+            scale_z: 1.0,
+        }),
+        mesh3d: Some(WireMesh3D {
+            shape: MeshShape3D::Cube,
+            albedo: [0.25, 0.3, 0.4, 1.0],
+            metallic: 0.0,
+            roughness: 0.5,
+            emissive: [0.0; 4],
+            emissive_strength: 0.0,
+            visible: true,
+        }),
+        point_light: None,
+        spot_light: None,
+        body: Some(&body),
+        collider2d: None,
+        collider3d: None,
+        character_body: None,
+        scripts: vec![WireScriptAttachment {
+            component: "ColourOnStart",
+            props: &props,
+        }],
+    };
+    let commands = step(&host, 1, vec![entity], Vec::new());
+    let [RuntimeCommand::SyncEntity {
+        transform3d: Some(transform),
+        ..
+    }] = commands.as_slice()
+    else {
+        panic!("the script sends its colour change: {commands:?}");
+    };
+    assert_eq!(
+        transform.rotation, rotation,
+        "a visual edit cannot normalize an accepted quaternion again"
+    );
+}

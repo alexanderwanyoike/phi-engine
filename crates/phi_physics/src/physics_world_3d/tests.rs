@@ -147,6 +147,96 @@ fn the_debug_view_draws_without_registering_simulation_bodies() {
 }
 
 #[test]
+fn an_impulse_to_a_removed_entity_does_not_move_its_reused_slot() {
+    use phi_core::{Transform3D, Vec3};
+    use phi_scene::{apply_scene_command, Body, BodyImpulses3D, BodyKind, SceneCommand};
+
+    let mut app = App::new();
+    app.add_plugin(Physics3DPlugin);
+    let old = app.world.spawn();
+    let body = Body {
+        kind: BodyKind::Dynamic,
+        gravity_scale: 0.0,
+        ..Body::default()
+    };
+    app.world.insert_component(old, body);
+    app.world.insert_component(old, Transform3D::default());
+    apply_scene_command(
+        &mut app.world,
+        SceneCommand::ApplyImpulse {
+            id: old.to_u64(),
+            impulse: Vec3::X,
+        },
+    )
+    .unwrap();
+
+    app.world.despawn(old);
+    let replacement = app.world.spawn();
+    assert_eq!(old.index, replacement.index);
+    assert_ne!(old, replacement);
+    app.world.insert_component(replacement, body);
+    app.world
+        .insert_component(replacement, Transform3D::default());
+    app.tick(Time::default().fixed_dt);
+
+    assert_eq!(
+        app.world
+            .get_component::<Transform3D>(replacement)
+            .unwrap()
+            .position,
+        Vec3::ZERO
+    );
+    assert!(app
+        .world
+        .get_resource::<BodyImpulses3D>()
+        .unwrap()
+        .0
+        .is_empty());
+}
+
+#[test]
+fn a_queued_impulse_is_cancelled_if_its_body_is_no_longer_dynamic() {
+    use phi_core::{Transform3D, Vec3};
+    use phi_scene::{apply_scene_command, Body, BodyImpulses3D, BodyKind, SceneCommand};
+
+    let mut app = App::new();
+    app.add_plugin(Physics3DPlugin);
+    let entity = app.world.spawn();
+    app.world.insert_component(
+        entity,
+        Body {
+            kind: BodyKind::Dynamic,
+            ..Body::default()
+        },
+    );
+    app.world.insert_component(entity, Transform3D::default());
+    apply_scene_command(
+        &mut app.world,
+        SceneCommand::ApplyImpulse {
+            id: entity.to_u64(),
+            impulse: Vec3::X,
+        },
+    )
+    .unwrap();
+    app.world.insert_component(entity, Body::default());
+    app.tick(Time::default().fixed_dt);
+
+    assert_eq!(
+        app.world
+            .get_component::<Transform3D>(entity)
+            .unwrap()
+            .position,
+        Vec3::ZERO
+    );
+    assert!(app
+        .world
+        .get_resource::<BodyImpulses3D>()
+        .unwrap()
+        .0
+        .is_empty());
+}
+
+#[test]
 fn a_kinematic_body_moving_during_a_fixed_step_pushes_a_dynamic_body() {
     use crate::PhysicsSettings;
     use phi_core::Transform3D;

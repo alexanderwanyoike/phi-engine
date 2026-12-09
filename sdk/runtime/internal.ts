@@ -16,3 +16,7 @@ export const queueEntityWorldPosition = Symbol('queueEntityWorldPosition');
 export const engineData = Symbol('engineData');
 
 export const queueEntityParent = Symbol('queueEntityParent');
+
+export const physicsRotation = Symbol('physicsRotation');
+
+export const physicsVelocity = Symbol('physicsVelocity');

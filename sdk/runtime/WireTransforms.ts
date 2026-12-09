@@ -6,7 +6,7 @@ import type { WorldTransform3D } from '../scene/WorldTransform3D';
 import { Quaternion } from '../math/Quaternion';
 import { Vector2 } from '../math/Vector2';
 import { Vector3 } from '../math/Vector3';
-import { setEntityWorldTransforms } from './internal';
+import { physicsRotation, setEntityWorldTransforms } from './internal';
 
 interface WireTransform2D {
   x: number;
@@ -55,7 +55,7 @@ export function setLocalTransforms(
     local.x = transform3d.x;
     local.y = transform3d.y;
     local.z = transform3d.z;
-    local.rotation = new Quaternion(...transform3d.rotation);
+    local[physicsRotation](new Quaternion(...transform3d.rotation));
     local.scaleX = transform3d.scale_x;
     local.scaleY = transform3d.scale_y;
     local.scaleZ = transform3d.scale_z;

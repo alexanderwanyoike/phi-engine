@@ -11,12 +11,17 @@ pub enum CommandError {
     Ui(#[from] UiCommandError),
     #[error(transparent)]
     Rotation(#[from] RotationError),
+    #[error(transparent)]
+    Mutation(#[from] SceneError),
+    #[error("script spawn {local_id}: {source}")]
+    SpawnPhysics { local_id: i64, source: SceneError },
+    #[error("the scripts cannot apply an impulse to unknown entity {0}")]
+    UnknownImpulseBody(i64),
     #[error("the scripts cannot change the scene: {0}")]
     Scene(#[from] SceneLibraryError),
     #[error("the scripts cannot set post-process settings: {0}")]
     PostProcess(#[source] SceneError),
-    #[error(transparent)]
-    SceneCommand(#[from] SceneError),
+
     #[error("the world position cannot be set for unknown script entity {0}")]
     UnknownTransformEntity(i64),
     #[error("the parent cannot be set for unknown script entity {0}")]
@@ -37,6 +42,4 @@ pub enum CommandError {
     WorldPositionDimensions,
     #[error("the scripts cannot find entity {0} for the shadow marker change")]
     MissingShadowMarkerEntity(i64),
-    #[error("script spawn {local_id}: {source}")]
-    SpawnCollider { local_id: i64, source: SceneError },
 }

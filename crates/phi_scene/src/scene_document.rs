@@ -9,7 +9,7 @@ use crate::prefab_placement::{prepare_prefab, spawn_prepared_prefab, PreparedPre
 use crate::scene_node::read_at;
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
-    ancestors, despawn_tree, propagate_transforms, set_parent, CollisionLayerNames, EntityNode,
+    BodyImpulses3D, BodyPoses3D, ancestors, despawn_tree, propagate_transforms, set_parent, CollisionLayerNames, EntityNode,
     Environment, KeepTransform, PrefabLibrary, PrefabPlacementError, SceneNode, ScenePhysicsError, SceneRevision,
 };
 
@@ -191,6 +191,8 @@ fn load_prepared_scene(
         world.despawn(left);
     }
 
+    world.remove_resource::<BodyImpulses3D>();
+    world.remove_resource::<BodyPoses3D>();
     world.insert_resource(doc.camera2d);
     world.insert_resource(doc.camera3d);
     world.insert_resource(doc.directional_light);

@@ -67,7 +67,17 @@ const MODULE_NAMES: [(&str, &[&str]); 8] = [
         "phi-engine/math",
         &["Color", "Euler", "Quaternion", "Vector2", "Vector3"],
     ),
-    ("phi-engine/physics", &[]),
+    (
+        "phi-engine/physics",
+        &[
+            "Body",
+            "CharacterBody2D",
+            "CharacterBody3D",
+            "Collider2D",
+            "Collider3D",
+            "Physics",
+        ],
+    ),
     ("phi-engine/render", &["Camera", "PostProcess"]),
     (
         "phi-engine/scene",

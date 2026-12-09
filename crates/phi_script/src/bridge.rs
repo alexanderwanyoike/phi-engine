@@ -7,7 +7,7 @@ use phi_core::{
 };
 use phi_input::InputSnapshot;
 use phi_scene::{
-    ancestors, apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D, Collider2D, Collider3D, SceneError, Material3D, Mesh3D,
+    ancestors, apply_scene_command, descendants, despawn_tree, Body, CharacterBody, PhysicsFields, Camera2D, Camera3D, Collider2D, Collider3D, SceneError, Material3D, Mesh3D,
     MeshShape3D, PointLight, PostProcessPatch, SceneCommand, SceneLibrary, ScriptComponents,
     ShadowMarkerPatch, Shape2D, SpotLight, Sprite2D, Tonemap, WorldPosition,
 };
@@ -25,6 +25,7 @@ use crate::transform_sync::TransformSync;
 use crate::ui_command_error::UiCommandError;
 use crate::wire_prefab::{SpawnPrefabCommand, WirePrefabs};
 use crate::wire_transforms::{TransformUpdate, WireTransform2D, WireTransform3D};
+use crate::wire_body_pose::WireBodyPose3D;
 use crate::wire_ui_create::WireUiCreate;
 use crate::wire_viewport::WireViewport;
 
@@ -159,6 +160,14 @@ pub struct WireEntity<'a> {
     pub point_light: Option<WirePointLight>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub spot_light: Option<WireSpotLight>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body: Option<&'a Body>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub collider2d: Option<&'a Collider2D>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub collider3d: Option<&'a Collider3D>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub character_body: Option<&'a CharacterBody>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub scripts: Vec<WireScriptAttachment<'a>>,
 }
@@ -188,6 +197,8 @@ pub struct StepPayload<'a> {
     pub(crate) stale_tree: bool,
     pub(crate) removed_ids: &'a [i64],
     pub(crate) parent_updates: &'a [crate::transform_sync::ParentUpdate],
+    pub body_poses: Vec<WireBodyPose3D>,
+    pub rejected_spawns: &'a [i64],
     /// All the entities in the world, so that the scripts can find the removed ones.
     pub live_ids: Vec<i64>,
     /// The last step failed, so the world may not have its changes.
@@ -216,10 +227,8 @@ pub enum RuntimeCommand {
         point_light: Option<WirePointLight>,
         #[serde(default)]
         spot_light: Option<WireSpotLight>,
-        #[serde(default)]
-        collider2d: Option<Box<Collider2D>>,
-        #[serde(default)]
-        collider3d: Option<Box<Collider3D>>,
+        #[serde(flatten)]
+        physics: PhysicsFields,
     },
     SpawnPrefab(SpawnPrefabCommand),
     SyncEntity {
@@ -236,6 +245,12 @@ pub enum RuntimeCommand {
         point_light: Option<WirePointLight>,
         #[serde(default)]
         spot_light: Option<WireSpotLight>,
+        #[serde(flatten)]
+        physics: PhysicsFields,
+    },
+    ApplyImpulse {
+        id: i64,
+        impulse: [f32; 3],
     },
     Despawn {
         id: i64,
@@ -379,6 +394,10 @@ pub fn serialize_world_entities<'a>(
             spot_light: world
                 .get_component::<SpotLight>(entity)
                 .map(WireSpotLight::from),
+            body: world.get_component::<Body>(entity),
+            collider2d: world.get_component::<Collider2D>(entity),
+            collider3d: world.get_component::<Collider3D>(entity),
+            character_body: world.get_component::<CharacterBody>(entity),
             scripts,
         });
     }
@@ -433,8 +452,7 @@ pub fn apply_runtime_commands(
                 mesh3d,
                 point_light,
                 spot_light,
-                collider2d,
-                collider3d,
+                physics,
             } => {
                 let parent_entity = match script_parent(world, js_to_world, parent) {
                     Ok(parent) => parent,
@@ -456,14 +474,12 @@ pub fn apply_runtime_commands(
                     errors.extend(error.map(CommandError::from));
                 }
                 apply_spot_light(world, entity, spot_light);
-                if let Err(source) = apply_spawn_colliders(
-                    world,
-                    entity,
-                    collider2d.map(|collider| *collider),
-                    collider3d.map(|collider| *collider),
-                ) {
+                if let Err(error) = apply_physics_fields(world, entity, physics) {
+                    errors.push(CommandError::SpawnPhysics {
+                        local_id,
+                        source: error,
+                    });
                     world.despawn(entity);
-                    errors.push(CommandError::SpawnCollider { local_id, source });
                     continue;
                 }
                 if let Some(parent_entity) = parent_entity {
@@ -498,6 +514,7 @@ pub fn apply_runtime_commands(
                 mesh3d,
                 point_light,
                 spot_light,
+                physics,
             } => {
                 if let Some(&entity) = js_to_world.get(&id) {
                     if world.is_alive(entity) {
@@ -514,9 +531,28 @@ pub fn apply_runtime_commands(
                             errors.extend(error.map(CommandError::from));
                         }
                         apply_spot_light(world, entity, spot_light);
+                        errors.extend(
+                            apply_physics_fields(world, entity, physics)
+                                .err()
+                                .map(CommandError::from),
+                        );
                     }
                 }
             }
+            RuntimeCommand::ApplyImpulse { id, impulse } => match js_to_world.get(&id) {
+                Some(entity) => errors.extend(
+                    apply_scene_command(
+                        world,
+                        SceneCommand::ApplyImpulse {
+                            id: entity.to_u64(),
+                            impulse: Vec3::from_array(impulse),
+                        },
+                    )
+                    .err()
+                    .map(CommandError::from),
+                ),
+                None => errors.push(CommandError::UnknownImpulseBody(id)),
+            },
             RuntimeCommand::Despawn { id } => {
                 if let Some(&entity) = js_to_world.get(&id) {
                     for removed in descendants(world, entity).into_iter().rev().chain([entity]) {
@@ -678,31 +714,21 @@ pub fn apply_runtime_commands(
     errors
 }
 
-fn apply_spawn_colliders(
+fn apply_physics_fields(
     world: &mut World,
     entity: Entity,
-    collider2d: Option<Collider2D>,
-    collider3d: Option<Collider3D>,
+    fields: PhysicsFields,
 ) -> Result<(), SceneError> {
-    let id = entity.to_u64();
-    if collider2d.is_some() {
-        apply_scene_command(
-            world,
-            SceneCommand::SetCollider2D {
-                id,
-                collider: collider2d,
-            },
-        )?;
+    if fields.is_empty() {
+        return Ok(());
     }
-    if collider3d.is_some() {
-        apply_scene_command(
-            world,
-            SceneCommand::SetCollider3D {
-                id,
-                collider: collider3d,
-            },
-        )?;
-    }
+    apply_scene_command(
+        world,
+        SceneCommand::SetPhysics {
+            id: entity.to_u64(),
+            fields: Box::new(fields),
+        },
+    )?;
     Ok(())
 }
 
@@ -783,10 +809,15 @@ fn apply_transform3d(
     script_id: i64,
     t: WireTransform3D,
 ) -> Result<(), RotationError> {
-    let rotation = script_rotation(script_id, t.rotation);
     let old_rotation = world
         .get_component::<Transform3D>(entity)
         .map_or(Quat::IDENTITY, |old| old.rotation);
+    // Keep the exact simulated quaternion when another component changed.
+    let rotation = if Quat::from_array(t.rotation) == old_rotation {
+        Ok(old_rotation)
+    } else {
+        script_rotation(script_id, t.rotation)
+    };
     world.insert_component(
         entity,
         Transform3D {

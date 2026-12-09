@@ -1,4 +1,10 @@
+import type { Body } from '../physics/Body';
+import type { Collider2D } from '../physics/Collider2D';
+import type { Collider3D } from '../physics/Collider3D';
+import type { CharacterBody2D } from '../physics/CharacterBody2D';
+import type { CharacterBody3D } from '../physics/CharacterBody3D';
 import type { Color } from '../math/Color';
+import type { Transform3D } from '../scene/Transform3D';
 import type { Mesh3D } from '../scene/Mesh3D';
 import type { PointLight } from '../scene/PointLight';
 import type { SpotLight } from '../scene/SpotLight';
@@ -7,6 +13,23 @@ import { engineData } from './internal';
 import type { RuntimeEntity } from './RuntimeEntity';
 
 type Value = number | string | boolean;
+
+type Transform3DValues = Pick<
+  Transform3D,
+  'x' | 'y' | 'z' | 'rotation' | 'scaleX' | 'scaleY' | 'scaleZ'
+>;
+
+function transform3DValues(t: Transform3D): Transform3DValues {
+  return {
+    x: t.x,
+    y: t.y,
+    z: t.z,
+    rotation: t.rotation,
+    scaleX: t.scaleX,
+    scaleY: t.scaleY,
+    scaleZ: t.scaleZ,
+  };
+}
 
 /**
  * The last values of an entity that Rust and the scripts both had.
@@ -17,6 +40,8 @@ type Value = number | string | boolean;
 export class EntityValues {
   private readonly values: Value[] = [];
 
+  private transform3d: Transform3DValues | null = null;
+
   private index = 0;
 
   private hasChanged = false;
@@ -25,7 +50,8 @@ export class EntityValues {
 
   /** Stores the current values. Returns true if one is different from the last call. */
   update(entity: RuntimeEntity): boolean {
-    const { sprite2d, mesh3d, pointLight, spotLight } = entity[engineData];
+    const { sprite2d, mesh3d, pointLight, spotLight, body, collider2d, collider3d, characterBody } =
+      entity[engineData];
     this.index = 0;
     this.readTransform2D(entity);
     this.readSprite2D(sprite2d);
@@ -34,6 +60,10 @@ export class EntityValues {
     this.readMesh3D(mesh3d);
     this.readPointLight(pointLight);
     this.readSpotLight(spotLight);
+    this.readBody(body);
+    this.readCollider2D(collider2d);
+    this.readCollider3D(collider3d);
+    this.readCharacterBody(characterBody);
 
     // An error above keeps the flag, so the next call still reports the change.
     const { hasChanged } = this;
@@ -75,19 +105,41 @@ export class EntityValues {
     this.read(s.visible);
   }
 
+  /** Accept the pose without accepting scale changes that the script has not sent. */
+  acceptPhysicsPose({ transform3d: t }: RuntimeEntity): void {
+    this.transform3d ??= transform3DValues(t);
+    const old = this.transform3d;
+    old.x = t.x;
+    old.y = t.y;
+    old.z = t.z;
+    old.rotation = t.rotation;
+  }
+
   private readTransform3D({ hasTransform3d, transform3d: t }: RuntimeEntity): void {
-    this.read(hasTransform3d);
-    if (!hasTransform3d) return;
-    this.read(t.x);
-    this.read(t.y);
-    this.read(t.z);
-    this.read(t.rotation.x);
-    this.read(t.rotation.y);
-    this.read(t.rotation.z);
-    this.read(t.rotation.w);
-    this.read(t.scaleX);
-    this.read(t.scaleY);
-    this.read(t.scaleZ);
+    const old = this.transform3d;
+    if (!hasTransform3d) {
+      if (old) {
+        this.transform3d = null;
+        this.hasChanged = true;
+      }
+      return;
+    }
+    if (
+      old &&
+      old.x === t.x &&
+      old.y === t.y &&
+      old.z === t.z &&
+      old.rotation.x === t.rotation.x &&
+      old.rotation.y === t.rotation.y &&
+      old.rotation.z === t.rotation.z &&
+      old.rotation.w === t.rotation.w &&
+      old.scaleX === t.scaleX &&
+      old.scaleY === t.scaleY &&
+      old.scaleZ === t.scaleZ
+    )
+      return;
+    this.transform3d = transform3DValues(t);
+    this.hasChanged = true;
   }
 
   private readMesh3D(m: Mesh3D | null): void {
@@ -119,6 +171,84 @@ export class EntityValues {
     this.read(s.innerAngle);
     this.read(s.outerAngle);
     this.read(s.shadows);
+  }
+
+  private readBody(body: Body | null): void {
+    this.read(body !== null);
+    if (!body) return;
+    this.read(body.kind);
+    this.read(body.linearDamping);
+    this.read(body.angularDamping);
+    this.read(body.gravityScale);
+    this.read(body.ccd);
+    this.read(body.lockRotation);
+  }
+
+  private readCollider(collider: Collider2D | Collider3D): void {
+    this.read(collider.sensor);
+    this.read(collider.friction);
+    this.read(collider.restitution);
+    this.read(collider.density);
+    this.read(collider.contactEvents);
+    this.read(collider.layers.length);
+    collider.layers.forEach((layer) => this.read(layer));
+    this.read(collider.mask !== null);
+    if (collider.mask) {
+      this.read(collider.mask.length);
+      collider.mask.forEach((layer) => this.read(layer));
+    }
+  }
+
+  private readCollider2D(collider: Collider2D | null): void {
+    this.read(collider !== null);
+    if (!collider) return;
+    this.readCollider(collider);
+    this.read(collider.offset.x);
+    this.read(collider.offset.y);
+    const { shape } = collider;
+    this.read(shape.kind);
+    if (shape.kind === 'rectangle') {
+      this.read(shape.halfExtents.x);
+      this.read(shape.halfExtents.y);
+    } else if (shape.kind === 'polygon') {
+      this.read(shape.points.length);
+      shape.points.forEach((point) => {
+        this.read(point.x);
+        this.read(point.y);
+      });
+    } else {
+      this.read(shape.radius);
+      if (shape.kind === 'capsule') this.read(shape.height);
+    }
+  }
+
+  private readCollider3D(collider: Collider3D | null): void {
+    this.read(collider !== null);
+    if (!collider) return;
+    this.readCollider(collider);
+    this.read(collider.offset.x);
+    this.read(collider.offset.y);
+    this.read(collider.offset.z);
+    const { shape } = collider;
+    this.read(shape.kind);
+    if (shape.kind === 'box') {
+      this.read(shape.halfExtents.x);
+      this.read(shape.halfExtents.y);
+      this.read(shape.halfExtents.z);
+    } else {
+      this.read(shape.radius);
+      if (shape.kind !== 'sphere') this.read(shape.height);
+    }
+  }
+
+  private readCharacterBody(character: CharacterBody2D | CharacterBody3D | null): void {
+    this.read(character !== null);
+    if (!character) return;
+    this.read(character.floorMaxAngle);
+    this.read(character.floorSnapLength);
+    this.read(character.safeMargin);
+    this.read(character.maxStepHeight);
+    this.read(character.minStepWidth);
   }
 
   private readColor({ r, g, b, a }: Color): void {

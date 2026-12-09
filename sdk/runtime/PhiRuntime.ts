@@ -5,7 +5,6 @@ import { Sprite2D } from '../scene/Sprite2D';
 import { Transform2D } from '../scene/Transform2D';
 import { Transform3D } from '../scene/Transform3D';
 import type { Component, ComponentClass, ComponentConstructor } from '../scene/Component';
-import type { ColliderLayerOptions } from '../physics/ColliderLayerOptions';
 import { validatedCollisionLayers } from './validatedCollisionLayers';
 import type { PrefabPath } from '../scene/PrefabPath';
 import type { PrefabSpawnOptions } from '../scene/PrefabSpawnOptions';
@@ -21,9 +20,14 @@ import { EntityValues } from './EntityValues';
 import type { EntityWorld } from './EntityWorld';
 import { RuntimeEntity } from './RuntimeEntity';
 import { Color } from '../math/Color';
+import { Quaternion } from '../math/Quaternion';
+import { Vector3 } from '../math/Vector3';
+import { hydratePhysicsData, serializePhysicsData, spawnPhysicsData, type WirePhysicsData } from './PhysicsWire';
+import { runtimePhysics } from '../physics/Physics';
+import { Body } from '../physics/Body';
 import type { EngineOutputBus } from './EngineOutputBus';
 import type { PostProcessPatch } from '../render/PostProcessPatch';
-import { engineData } from './internal';
+import { engineData, physicsRotation, physicsVelocity } from './internal';
 import type { SoundName } from '../audio/SoundName';
 import type { InputSnapshotWire } from './InputSnapshotWire';
 import { runtimeAudio } from './RuntimeAudio';
@@ -42,7 +46,7 @@ import { queueEntityParent, queueEntityWorldPosition, setEntityParent } from './
 import { setLocalTransforms, setWorldTransforms } from './WireTransforms';
 import type { WireTransforms, WireTransformUpdate } from './WireTransforms';
 
-interface WireEntity extends WireTransforms {
+interface WireEntity extends WireTransforms, WirePhysicsData {
   id: number;
   parent: number | null;
   world_transform2d?: WireTransforms['transform2d'];
@@ -82,6 +86,13 @@ type WirePrefabNode = Omit<
 > & {
   parent_index: number | null;
 };
+interface WireBodyPose3D {
+  id: number;
+  position: [number, number, number];
+  rotation: [number, number, number, number];
+  linear_velocity: [number, number, number];
+  angular_velocity: [number, number, number];
+}
 
 interface StepInputWire {
   phase: 'fixed_update' | 'update' | 'end_scene';
@@ -105,6 +116,8 @@ interface StepInputWire {
   stale_tree: boolean;
   removed_ids: number[];
   parent_updates: { id: number; parent: number | null; parent_index: number | null }[];
+  body_poses: WireBodyPose3D[];
+  rejected_spawns: number[];
   /** All the entities in the world. */
   live_ids: number[];
   last_step_failed: boolean;
@@ -189,10 +202,10 @@ function serializeEntity(e: RuntimeEntity): Record<string, unknown> {
       shadows: spotLight.shadows,
     };
   }
-  return data;
+  return { ...data, ...serializePhysicsData(e) };
 }
 
-function serializeSpawn(e: RuntimeEntity, collider2d: ColliderLayerOptions | undefined, collider3d: ColliderLayerOptions | undefined): SpawnCommand {
+function serializeSpawn(e: RuntimeEntity): SpawnCommand {
   return {
     op: 'spawn',
     local_id: e.id,
@@ -200,8 +213,6 @@ function serializeSpawn(e: RuntimeEntity, collider2d: ColliderLayerOptions | und
     name: e.name || null,
     tag: e.tag || null,
     ...serializeEntity(e),
-    collider2d,
-    collider3d,
   };
 }
 
@@ -238,6 +249,11 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   private readonly appliedParentUpdates = new Set<number>();
 
   private readonly appliedLocalTransforms = new Set<number>();
+  private pendingImpulses: {
+    op: 'apply_impulse';
+    id: number;
+    impulse: [number, number, number];
+  }[] = [];
 
   private nextLocalId = -1;
 
@@ -245,6 +261,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   private readonly startedComponents = new WeakSet<Component>();
 
   constructor() {
+    runtimePhysics.attach(this);
     runtimeAudio.attach(this);
     runtimeCamera.attach(this);
     runtimeGame.attach(this);
@@ -392,6 +409,8 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       entity[engineData].spotLight = new SpotLight(blueprint.spotLight);
     }
 
+    spawnPhysicsData(entity, blueprint);
+
     if (blueprint.components) {
       for (const spec of blueprint.components) {
         const component = entity.addComponent(spec.type);
@@ -402,7 +421,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.entities.set(id, entity);
     entity[setEntityParent](parent);
     if (parent) setWorldTransforms(entity, {}, true);
-    this.pendingSpawns.push(serializeSpawn(entity, collider2d, collider3d));
+    this.pendingSpawns.push(serializeSpawn(entity));
     for (const child of blueprint.children ?? []) {
       this.spawnOne(child, entity);
     }
@@ -533,6 +552,17 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.pendingCommands.push({ op: 'quit' });
   }
 
+  applyImpulse(id: number, impulse: [number, number, number]): void {
+    const entity = this.entities.get(id);
+    if (!entity || (!entity.hasTransform3d && !entity[engineData].collider3d)) {
+      throw new RangeError(
+        'Physics.applyImpulse needs a 3D entity, such as one with transform3d. ' +
+          `It got entity ${id} with no 3D transform or collider.`,
+      );
+    }
+    this.pendingImpulses.push({ op: 'apply_impulse', id, impulse });
+  }
+
   changeScene(path: string): void {
     this.pendingCommands.push({ op: 'change_scene', path });
   }
@@ -574,6 +604,26 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
           entity[setEntityParent](this.entities.get(parent) ?? null);
         }
         setWorldTransforms(entity, { transform2d: twoD, transform3d: threeD }, parent !== null);
+      }
+    }
+  }
+
+  private applyBodyPoses(poses: WireBodyPose3D[]): void {
+    for (const pose of poses) {
+      const entity = this.entities.get(pose.id);
+      if (entity) {
+        const [x, y, z] = pose.position;
+        if (!entity.hasTransform3d) entity.transform3d = new Transform3D();
+        entity.hasTransform3d = true;
+        entity.transform3d.x = x;
+        entity.transform3d.y = y;
+        entity.transform3d.z = z;
+        entity.transform3d[physicsRotation](new Quaternion(...pose.rotation));
+        entity[engineData].body?.[physicsVelocity](
+          new Vector3(...pose.linear_velocity),
+          new Vector3(...pose.angular_velocity),
+        );
+        this.sharedValues.get(pose.id)?.acceptPhysicsPose(entity);
       }
     }
   }
@@ -699,6 +749,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
         shadows,
       });
     }
+    hydratePhysicsData(entity, we);
     // Store the values from Rust now, because component properties can change them.
     const values = new EntityValues();
     values.update(entity);
@@ -753,6 +804,15 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       }
     }
     if (errors.length > 0) throw errors[0];
+  }
+
+  private removeRejectedSpawns(ids: number[]): void {
+    for (const id of ids) {
+      const entity = this.entities.get(id);
+      this.entities.delete(id);
+      this.sharedValues.delete(id);
+      if (entity?.isAlive) entity.markDestroyed();
+    }
   }
 
   /** Removes the entities that another tool removed from the world. */
@@ -847,6 +907,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   step(payloadJson: string): string {
     const payload = JSON.parse(payloadJson) as StepInputWire;
     this.pendingCommands = [];
+    this.pendingImpulses = [];
     this.collisionLayers = payload.collision_layers;
     runtimeTime.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
     runtimeGame.sync(payload.pause_reason, payload.can_quit);
@@ -875,6 +936,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
     if (payload.prefabs) this.prefabs = new Map(Object.entries(payload.prefabs));
     this.staleTree = payload.stale_tree;
+    this.removeRejectedSpawns(payload.rejected_spawns);
     this.addNewEntities(payload.new_entities);
     this.syncPhaseTransforms(payload);
     if (payload.last_step_failed) this.restorePendingParents();
@@ -889,6 +951,8 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
         }
       }
     }
+
+    this.applyBodyPoses(payload.body_poses);
 
     // 1. Run onStart() for all newly attached components
     for (const ent of Array.from(this.entities.values())) {
@@ -922,7 +986,11 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.flushEntityStateUpdates();
     // All local changes must reach Rust before tree and world position commands.
     this.pendingCommands.push(...this.pendingTreeCommands);
-    this.pendingCommands.push(...interfaceBridge.flush());
+    const impulses = this.pendingImpulses.filter(({ id }) => {
+      const entity = this.entities.get(id);
+      return entity?.isAlive && entity.get(Body)?.kind === 'dynamic';
+    });
+    this.pendingCommands.push(...impulses, ...interfaceBridge.flush());
     return JSON.stringify(this.pendingCommands);
   }
 }

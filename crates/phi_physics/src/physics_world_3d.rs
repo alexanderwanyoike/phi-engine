@@ -1,7 +1,7 @@
 use std::collections::{btree_map::Entry, BTreeMap};
 
 use phi_core::{Entity, Time, World};
-use phi_scene::{CollisionLayerNames, SceneRevision};
+use phi_scene::{BodyImpulses3D, BodyPoses3D, CollisionLayerNames, SceneRevision};
 use rapier3d::dynamics::RigidBody;
 use rapier3d::pipeline::PhysicsWorld;
 
@@ -50,16 +50,38 @@ impl PhysicsWorld3D {
 
     pub fn step(&mut self, world: &mut World) {
         self.sync(world, KinematicSync::Move);
-        if self.bodies.is_empty() {
-            return;
+        let mut impulses = world
+            .remove_resource::<BodyImpulses3D>()
+            .unwrap_or_default();
+        for command in impulses.0.drain(..) {
+            if let Some(body) = self
+                .bodies
+                .get(&command.entity.index)
+                .filter(|body| body.entity == command.entity)
+            {
+                let rigid_body = &mut self.rapier.bodies[body.handle];
+                if rigid_body.is_dynamic() {
+                    // Rapier defers mass changes until its step. An impulse needs the new mass now.
+                    rigid_body.recompute_mass_properties_from_colliders(&self.rapier.colliders);
+                    rigid_body.apply_impulse(rapier_math::vector(command.impulse), true);
+                }
+            }
         }
-        let settings = world.resource_or_default::<PhysicsSettings>();
-        self.rapier.gravity = rapier_math::vector(settings.gravity);
-        self.rapier.integration_parameters.dt = world.resource_or_default::<Time>().fixed_dt;
-        self.rapier.step();
-        for body in self.bodies.values_mut() {
-            body.write_pose(&self.rapier, world);
+        world.insert_resource(impulses);
+        let mut poses = world.remove_resource::<BodyPoses3D>().unwrap_or_default();
+        poses.0.clear();
+        if !self.bodies.is_empty() {
+            let settings = world.resource_or_default::<PhysicsSettings>();
+            self.rapier.gravity = rapier_math::vector(settings.gravity);
+            self.rapier.integration_parameters.dt = world.resource_or_default::<Time>().fixed_dt;
+            self.rapier.step();
+            poses.0.extend(
+                self.bodies
+                    .values_mut()
+                    .filter_map(|body| body.write_pose(&self.rapier, world)),
+            );
         }
+        world.insert_resource(poses);
     }
 
     pub fn body(&self, entity: Entity) -> Option<&RigidBody> {

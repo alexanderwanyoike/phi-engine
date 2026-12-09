@@ -59,6 +59,8 @@ fn step_with(
         stale_tree: false,
         removed_ids: &[],
         parent_updates: &[],
+        body_poses: Vec::new(),
+        rejected_spawns: &[],
         last_step_failed,
     };
     host.step(&payload)
@@ -89,6 +91,10 @@ fn entity_with<'a>(component: &'a str, props: &'a Map<String, Value>) -> WireEnt
         mesh3d: None,
         point_light: None,
         spot_light: None,
+        body: None,
+        collider2d: None,
+        collider3d: None,
+        character_body: None,
         scripts: vec![WireScriptAttachment { component, props }],
     }
 }

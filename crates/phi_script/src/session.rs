@@ -19,6 +19,7 @@ use crate::script_phase::ScriptPhase;
 use crate::script_ui::ScriptUi;
 use crate::transform_sync::{PhaseTransforms, TransformSync};
 use crate::wire_prefab::WirePrefabNode;
+use crate::wire_body_pose::{read_body_poses, WireBodyPose3D};
 use crate::wire_viewport::WireViewport;
 use crate::{ScriptError, ScriptHost};
 
@@ -35,6 +36,8 @@ pub struct ScriptSession {
     last_accepted_id: i64,
     last_step_failed: bool,
     prefabs_accepted: bool,
+    last_body_poses: HashMap<i64, WireBodyPose3D>,
+    rejected_spawns: Vec<i64>,
 }
 
 impl ScriptSession {
@@ -50,6 +53,8 @@ impl ScriptSession {
             last_accepted_id: 0,
             last_step_failed: false,
             prefabs_accepted: false,
+            last_body_poses: HashMap::new(),
+            rejected_spawns: Vec::new(),
         }
     }
 
@@ -95,6 +100,8 @@ impl ScriptSession {
         prepared.load(world);
         self.js_to_world.clear();
         self.world_to_js.clear();
+        self.last_body_poses.clear();
+        self.rejected_spawns.clear();
         self.script_spawned.clear();
         self.transforms = TransformSync::default();
         self.prefabs_accepted = false;
@@ -129,6 +136,7 @@ impl ScriptSession {
             _ => Vec::new(),
         };
 
+        let current_body_poses;
         let (cmds_result, transforms) = {
             let (new_entities, transforms, live_ids) = if phase == ScriptPhase::EndScene {
                 (Vec::new(), PhaseTransforms::default(), Vec::new())
@@ -173,6 +181,8 @@ impl ScriptSession {
                             .collect()
                     })
             });
+            current_body_poses = read_body_poses(world, &self.world_to_js);
+            let body_poses = current_body_poses.iter().copied().filter(|pose| self.last_body_poses.get(&pose.id) != Some(pose)).collect();
             let payload = StepPayload {
                 phase,
                 dt: time.delta,
@@ -199,6 +209,8 @@ impl ScriptSession {
                 removed_ids: &transforms.removed_ids,
                 parent_updates: &transforms.parent_updates,
                 live_ids,
+                body_poses,
+                rejected_spawns: &self.rejected_spawns,
                 last_step_failed: self.last_step_failed,
             };
             (self.host.step(&payload), transforms)
@@ -217,7 +229,10 @@ impl ScriptSession {
             self.last_accepted_id = self.next_world_js_id - 1;
             self.prefabs_accepted = true;
         }
-        Ok(apply_runtime_commands(
+        self.last_body_poses.clear();
+        self.last_body_poses.extend(current_body_poses.into_iter().map(|pose| (pose.id, pose)));
+        self.rejected_spawns.clear();
+        let errors = apply_runtime_commands(
             world,
             &mut self.js_to_world,
             &mut self.world_to_js,
@@ -225,6 +240,12 @@ impl ScriptSession {
             &mut self.ui,
             &mut self.transforms,
             cmds,
-        ))
+        );
+        self.rejected_spawns
+            .extend(errors.iter().filter_map(|error| match error {
+                CommandError::SpawnPhysics { local_id, .. } => Some(*local_id),
+                _ => None,
+            }));
+        Ok(errors)
     }
 }

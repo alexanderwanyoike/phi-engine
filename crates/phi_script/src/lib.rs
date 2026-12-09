@@ -36,6 +36,7 @@ mod ui_command_error;
 mod watched_scripts;
 mod wire_prefab;
 mod wire_transforms;
+mod wire_body_pose;
 mod wire_ui_create;
 mod wire_viewport;
 

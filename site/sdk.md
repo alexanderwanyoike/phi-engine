@@ -17,7 +17,7 @@ Import each name from its module, for example `import { Component } from 'phi-en
 | [`phi-engine/game`](./reference/game/)     | `Game`, `Time` and the type `GameNames`                                                                                                         |
 | [`phi-engine/input`](./reference/input/)   | `Input`, `Key`, `Press` and the types `ActionName`, `AxisName`, `KeyName` and `PressQuestion`                                                                                                                                         |
 | [`phi-engine/audio`](./reference/audio/)   | `Audio`, `SoundName`                                                                                                                            |
-| [`phi-engine/physics`](./reference/physics/) | `LayerName`, `ColliderLayerOptions`                                                                                                              |
+| [`phi-engine/physics`](./reference/physics/) | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types                                                                                                              |
 | [`phi-engine/render`](./reference/render/) | `Camera`, `PostProcess`, `PostProcessPatch`, `Tonemap` |
 | [`phi-engine/ui`](./reference/ui/)         | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings`                          |
 
@@ -69,6 +69,12 @@ Use `entity.parent` and `entity.children` to read direct links. Use `entity.find
 Read a child's position, rotation and scale with `worldTransform2d` or `worldTransform3d`. These read-only values come from the start of the phase. A root shows its current local values. Use `setWorldPosition2d(position)` or `setWorldPosition3d(position)` to move an entity after the phase.
 
 Use `this.scene.spawnPrefab('prefabs/room.pfb', { parent: this.entity })` to make an instance. Read the root, children and components in the same phase. Run `phi types` to update the prefab paths that TypeScript accepts. The root options are in [`PrefabSpawnOptions`](./reference/scene/interfaces/PrefabSpawnOptions.md).
+
+## Physics
+
+Use `this.get(Body)` and `this.get(Collider3D)` to read physics data in a component. Read the latest body pose with `this.transform3d`. `Physics.applyImpulse(entity, impulse)` applies an impulse to a dynamic 3D body on the next fixed step. See the [physics reference](./reference/physics/).
+
+Collider shapes and offsets are read-only. Set a new value to change the shape or offset. The setter checks the new value at once.
 
 ## Interface elements
 

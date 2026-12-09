@@ -308,7 +308,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input`, `Key`, `Press` and the types `ActionName`, `AxisName`, `InputDevice`, `KeyName` and `PressQuestion` |
 | `phi-engine/audio` | `Audio`, `SoundName` |
-| `phi-engine/physics` | `LayerName`, `ColliderLayerOptions` |
+| `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types |
 | `phi-engine/render` | `Camera`, `PostProcess` and the types `Tonemap` and `PostProcessPatch` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
 
@@ -701,18 +701,40 @@ In a browser, the page loads the bundle before `start`. The browser script host 
 
 Change `SCRIPT_PROTOCOL_VERSION` in `crates/phi_script/src/protocol.rs` and `PROTOCOL_VERSION` in `sdk/runtime/protocol.ts` together. Change them when one side can no longer read the data of the other side.
 
+### Physics Data
+
+Import physics data classes from `phi-engine/physics`. Use `entity.get(Body)` or `this.get(Collider3D)` to read the data of an entity. The calls give `null` if the data is absent. The character class matches the dimension of its collider.
+
+```typescript
+import { Vector3 } from "phi-engine/math";
+import { Body, Physics } from "phi-engine/physics";
+import { Component } from "phi-engine/scene";
+
+export class Crate extends Component {
+  override onStart(): void {
+    if (this.get(Body)?.kind === "dynamic") {
+      Physics.applyImpulse(this.entity, new Vector3(0, 2, 0));
+    }
+  }
+}
+```
+
+Use `body`, `collider2d`, `collider3d` and `characterBody` in an entity blueprint. A character needs a collider and cannot have a body. The shape has a `kind` field, for example `{ kind: "sphere", radius: 0.5 }`. Shape sizes and offsets use engine units. An impulse needs a dynamic root 3D body and applies on the next fixed step. It is cancelled if the entity is removed or the body is no longer dynamic. It does not repeat after a failed script step. Physics validates numeric settings and shapes at the call. Shape and offset values are read-only. To change an offset, clone the vector, change the clone and set the offset to it. To change a shape, make a new shape and set the collider shape to it. An impulse is also cancelled if its target is removed or becomes static during the same script phase.
+
+Physics sends changed dynamic 3D poses and velocities before each script phase. In `onFixedUpdate()`, the transform has the result of the last fixed step. In `onUpdate()`, it has the latest result. `Body.linearVelocity` and `Body.angularVelocity` give copies of the latest 3D velocities. The runtime accepts the pose as shared data, so a colour change does not move a body. This also applies to the initial quaternion of a new entity. If Rust rejects a physics spawn, its next step tells the runtime to remove the script copy.
+
 ### Changes from Other Tools
 
 Scripts do not replace a change that another tool makes to an entity that no script changed. There are two limits after the scripts add an entity:
 
-- The script copy keeps its local data and links. Rust includes changes from other tools in a child's world transform.
+- The script copy keeps its local data and links. Rust includes changes from other tools in a child's world transform and reads physics body poses.
 - The scripts compare new values with their own old values, not with the values in Rust. If a script sets its old value again, the scripts do not send it. For example, the scripts last had an x value of 0, and another tool changes it to 3. If a script sets x to 0, it stays at 3 in Rust.
 
 If a script changes any value of the entity, the scripts send all its data. This replaces all the changes that other tools made to the same data.
 
 ### Add a Field That Scripts Can Change
 
-1. Add the field to its engine component. Give a new engine data class a private type-only member. Include the class in `EngineData`, the scene module exports and `RuntimeEntity.get()`. Add its data to the runtime and Rust wire types. If a blueprint can set the field, make sure that `spawn()` copies it.
+1. Add the field to its engine component. Give a new engine data class a private type-only member. Include the class in `EngineData`, its module exports and `RuntimeEntity.get()`. Add its data to the runtime and Rust wire types. If a blueprint can set the field, make sure that `spawn()` copies it.
 2. Add the field to `sdk/runtime/EntityValues.ts`.
 3. Add it to `EntityChanger.ts` and to `fields()` in `entity_sync.rs`. Use the same order in both files. The test changes each field separately. It checks only the data from the scripts to Rust, so also test the data from Rust to the scripts.
 
