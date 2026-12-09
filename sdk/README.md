@@ -27,6 +27,8 @@ Use the version of the package that is the same as the version of `phi`. The pac
 
 Use `Physics.intersectRay(from, direction, maxDistance, { exclude: [entity] })` for a 3D ray. It gives a typed `RayHit` or `null`. The optional `RayOptions` also select layer names and sensors.
 
+Use `Physics.interpolatedPosition(entity)` for the shown position of a moving root 3D body. `Physics.resetPhysicsInterpolation(entity)` resets the render poses after a teleport. `Time.fixedFraction` gives the fraction of a fixed step.
+
 Collider shapes and offsets are read-only values. Set a new shape or offset to change it. The setter checks the replacement before it stores it.
 
 ## Install

@@ -1,7 +1,6 @@
 use phi_core::{App, Plugin, Stage, World};
-use phi_scene::DebugLineSource;
+use phi_scene::{DebugLineSource, PhysicsInterpolationEnabled};
 
-use crate::body_3d::KinematicSync;
 use crate::collider_debug_3d::collect;
 use crate::physics_world_3d::PhysicsWorld3D;
 use crate::PhysicsSettings;
@@ -16,6 +15,7 @@ impl Plugin for Physics3DPlugin {
     }
 
     fn build(&self, app: &mut App) {
+        sync_interpolation_setting(&mut app.world);
         let layers = app
             .world
             .resource_or_default::<PhysicsSettings>()
@@ -24,10 +24,9 @@ impl Plugin for Physics3DPlugin {
         app.insert_resource(layers)
             .insert_resource(PhysicsWorld3D::default())
             .insert_resource(DebugLineSource(collect))
+            .add_system(Stage::PreUpdate, sync_interpolation_setting)
             .add_system(Stage::FixedUpdate, |world| {
-                with_physics_world(world, |physics, world| {
-                    physics.sync(world, KinematicSync::Teleport)
-                });
+                with_physics_world(world, PhysicsWorld3D::prepare_step);
             })
             .add_system(Stage::FixedPostUpdate, |world| {
                 with_physics_world(world, PhysicsWorld3D::step);
@@ -37,6 +36,11 @@ impl Plugin for Physics3DPlugin {
             })
             .add_system(Stage::PostUpdate, DebugLineSource::refresh);
     }
+}
+
+fn sync_interpolation_setting(world: &mut World) {
+    let enabled = world.resource_or_default::<PhysicsSettings>().interpolation;
+    world.resource_or_default::<PhysicsInterpolationEnabled>().0 = enabled;
 }
 
 fn with_physics_world(world: &mut World, step: impl FnOnce(&mut PhysicsWorld3D, &mut World)) {

@@ -811,6 +811,28 @@ The optional `mask` selects layer names from `phi.toml`. Omit it to query all la
 
 Queries work in all script phases. They see the physics state and scene edits from before the phase. A script spawn, move or removal in this phase appears in the next phase. A layer name that is not in the project, a zero direction or a non-finite value causes a script error.
 
+### Physics Interpolation
+
+The renderer blends the last two fixed poses of a moving 3D body. The script transform and RPC reads give the authoritative physics pose. Use `Physics.interpolatedPosition(entity)` to follow the shown position, or read `Time.fixedFraction` for the fraction of a fixed step.
+
+```typescript
+import { Vector3 } from "phi-engine/math";
+import { Physics } from "phi-engine/physics";
+import { Camera } from "phi-engine/render";
+import { Component } from "phi-engine/scene";
+
+export class FollowCamera extends Component {
+  override onUpdate(): void {
+    const position = Physics.interpolatedPosition(this.entity);
+    if (position) Camera.set3D(position.add(new Vector3(0, 4, 6)), position);
+  }
+}
+```
+
+The position is `null` for an entity without a moving root 3D body. A moving root body with a 3D collider and no transform starts at the origin. Child interpolation belongs to the world transform pass. After a teleport, call `Physics.resetPhysicsInterpolation(this.entity)` to set both render poses to the new transform. The new render position is available on the next line. The reset also makes physics treat the move as a teleport, even when interpolation is off.
+
+Interpolation is on by default. Set `interpolation = false` in the `[physics]` section of `phi.toml` to turn it off. When off, the call and the renderer give the current world position. A script position edit in the current phase takes precedence. The render pose can be one fixed step behind the simulation when interpolation is on.
+
 ### Changes from Other Tools
 
 Scripts do not replace a change that another tool makes to an entity that no script changed. There are two limits after the scripts add an entity:

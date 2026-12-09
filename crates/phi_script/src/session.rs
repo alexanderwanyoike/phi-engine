@@ -23,6 +23,7 @@ use crate::transform_sync::TransformSync;
 use crate::wire_prefab::WirePrefabNode;
 use crate::wire_body_pose::{read_body_poses, WireBodyPose3D};
 use crate::wire_physics_event::read_physics_events;
+use crate::wire_interpolated_pose::read_interpolated_poses;
 use crate::wire_viewport::WireViewport;
 use crate::{ScriptError, ScriptHost};
 
@@ -189,6 +190,12 @@ impl ScriptSession {
                 phase,
                 dt: time.delta,
                 fixed_dt: time.fixed_dt,
+                fixed_fraction: time.fixed_fraction(),
+                interpolation_enabled: world
+                    .get_resource::<phi_scene::PhysicsInterpolationEnabled>()
+                    .copied()
+                    .unwrap_or_default()
+                    .0,
                 elapsed: time.elapsed,
                 frame: time.frame,
                 paused: time.paused.is_some(),
@@ -217,6 +224,7 @@ impl ScriptSession {
                 } else {
                     Vec::new()
                 },
+                interpolated_poses: read_interpolated_poses(world, &self.world_to_js),
                 rejected_spawns: &self.rejected_spawns,
                 last_step_failed: self.last_step_failed,
             };

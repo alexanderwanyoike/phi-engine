@@ -106,6 +106,10 @@ Before a script phase, the session syncs the physics world with the scene. It ta
 
 The typed `PhysicsWorld3D::intersect_ray` method uses Rapier's query pipeline. The query BVH uses current collider bounds and does not change the simulation's collision pairs. The first query in a phase builds this BVH from the collider handles. The next queries in that phase use the same BVH. The script bridge maps its entity IDs to world IDs and back.
 
+Each moving root 3D body has an `InterpolatedPose3D` component with its last two fixed poses. Physics records the initial pose before the first fixed move. It advances the pose history after each fixed step. It does not change the authoritative simulation pose for rendering.
+
+`Time::fixed_fraction()` is the ratio of the remaining frame time to the fixed step time. The extract uses this fraction to blend the two poses. The script session sends eligible root body poses and the interpolation setting with the fraction. Thus the scripts can read the same render position without a physics transform change. A teleport resets both poses. An explicit reset marks a physics teleport until the next fixed step. The physics sync clears kinematic velocity for that move.
+
 A direct edit to a body sets its pose and clears its velocity. A script that moves a kinematic body in the fixed step sets its next Rapier pose. Rapier gives that body a velocity for the step.
 A scene load clears the body poses and pending impulses and changes the scene revision. Physics starts a new Rapier world when the revision changes.
 

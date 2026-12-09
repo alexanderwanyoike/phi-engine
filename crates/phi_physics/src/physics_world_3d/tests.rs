@@ -293,3 +293,58 @@ fn a_kinematic_body_moving_during_a_fixed_step_pushes_a_dynamic_body() {
         "the kinematic body must push the dynamic body"
     );
 }
+
+#[test]
+fn a_fixed_step_interpolation_reset_marks_a_kinematic_teleport() {
+    use crate::PhysicsSettings;
+    use phi_core::{Transform3D, Vec3};
+    use phi_scene::{apply_scene_command, Body, BodyKind, Collider3D, SceneCommand};
+    use rapier3d::math::Vector;
+
+    for interpolation in [false, true] {
+        let mut app = App::new();
+        app.add_plugin(Physics3DPlugin);
+        app.insert_resource(PhysicsSettings {
+            gravity: Vec3::ZERO,
+            interpolation,
+            ..Default::default()
+        });
+        let entity = app.world.spawn();
+        app.world.insert_component(entity, Transform3D::default());
+        app.world.insert_component(entity, Collider3D::default());
+        app.world.insert_component(
+            entity,
+            Body {
+                kind: BodyKind::Kinematic,
+                ..Body::default()
+            },
+        );
+
+        let dt = Time::default().fixed_dt;
+        app.tick(dt);
+        app.add_system(Stage::FixedUpdate, move |world| {
+            world
+                .get_component_mut::<Transform3D>(entity)
+                .unwrap()
+                .position
+                .x = 5.0;
+            apply_scene_command(
+                world,
+                SceneCommand::ResetPhysicsInterpolation {
+                    id: entity.to_u64(),
+                },
+            )
+            .unwrap();
+        });
+        app.tick(dt);
+
+        let physics = app.world.get_resource::<PhysicsWorld3D>().unwrap();
+        let body = &physics.rapier.bodies[physics.bodies[&entity.index].handle];
+        assert_eq!(body.translation(), Vector::new(5.0, 0.0, 0.0));
+        assert_eq!(
+            body.linvel(),
+            Vector::ZERO,
+            "an explicit reset must teleport even if interpolation is off"
+        );
+    }
+}

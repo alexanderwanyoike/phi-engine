@@ -94,6 +94,8 @@ class GroundProbe extends Component {
 
 A ray gives a hit or `null`. Use the optional mask, exclusion list and sensor flag to select colliders.
 
+Use `Physics.interpolatedPosition(entity)` to follow the shown position instead of the physics position. This keeps a camera smooth when the display runs faster than the fixed physics steps. Call `Physics.resetPhysicsInterpolation(entity)` after a teleport. The call gives the current pose if interpolation is off.
+
 Collider shapes and offsets are read-only. Set a new value to change the shape or offset. The setter checks the new value at once.
 
 ## Interface elements

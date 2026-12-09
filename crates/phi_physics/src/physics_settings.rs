@@ -13,6 +13,7 @@ pub struct PhysicsSettings {
     /// Shows 3D collider shapes in the debug overlay.
     pub debug_view: bool,
     pub layers: CollisionLayerNames,
+    pub interpolation: bool,
 }
 
 impl Default for PhysicsSettings {
@@ -21,6 +22,7 @@ impl Default for PhysicsSettings {
             gravity: Vec3::new(0.0, -9.81, 0.0),
             debug_view: false,
             layers: CollisionLayerNames::default(),
+            interpolation: true,
         }
     }
 }

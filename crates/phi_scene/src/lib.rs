@@ -53,10 +53,10 @@ pub use hierarchy::{
     KeepTransform, TransformKind,
 };
 pub use physics::{
-    Body, BodyImpulse3D, BodyImpulses3D, BodyKind, BodyPose3D, BodyPoses3D, CharacterBody,
-    Collider2D, Collider3D, ColliderShape2D, ColliderShape3D, CollisionLayerNames,
-    CollisionLayerNamesError, PhysicsEvent, PhysicsEventKind, PhysicsEvents, PhysicsFields,
-    ScenePhysicsError,
+    has_interpolated_body_3d, has_root_body_3d, Body, BodyImpulse3D, BodyImpulses3D, BodyKind,
+    BodyPose3D, BodyPoses3D, CharacterBody, Collider2D, Collider3D, ColliderShape2D,
+    ColliderShape3D, CollisionLayerNames, CollisionLayerNamesError, PhysicsEvent, PhysicsEventKind, PhysicsEvents, InterpolatedPose3D, PhysicsFields,
+    PhysicsInterpolationEnabled, PhysicsTeleport3D, ScenePhysicsError,
 };
 pub use prefab_component_override::RootPropertyError;
 pub use prefab_document::{PrefabDocument, PrefabNode};

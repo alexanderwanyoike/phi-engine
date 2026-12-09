@@ -1,7 +1,7 @@
 use std::collections::{btree_map::Entry, BTreeMap};
 
 use phi_core::{Entity, Time, World};
-use phi_scene::{BodyImpulses3D, BodyPoses3D, CollisionLayerNames, PhysicsEvents, SceneRevision};
+use phi_scene::{BodyImpulses3D, BodyPoses3D, CollisionLayerNames, PhysicsEvents, InterpolatedPose3D, PhysicsTeleport3D, SceneRevision};
 use rapier3d::dynamics::RigidBody;
 use rapier3d::parry::partitioning::Bvh;
 use rapier3d::pipeline::PhysicsWorld;
@@ -56,8 +56,29 @@ impl PhysicsWorld3D {
         }
     }
 
-    pub(crate) fn step(&mut self, world: &mut World) {
+    pub fn prepare_step(&mut self, world: &mut World) {
+        self.sync(world, KinematicSync::Teleport);
+        for body in self.bodies.values() {
+            if body.is_moving()
+                && world
+                    .get_component::<InterpolatedPose3D>(body.entity)
+                    .is_none()
+            {
+                world.insert_component(body.entity, InterpolatedPose3D::new(body.transform()));
+            }
+        }
+    }
+
+    pub fn step(&mut self, world: &mut World) {
         self.sync(world, KinematicSync::Move);
+        let teleports = world
+            .query::<PhysicsTeleport3D>()
+            .into_iter()
+            .map(|(entity, _)| entity)
+            .collect::<Vec<_>>();
+        for entity in teleports {
+            world.remove_component::<PhysicsTeleport3D>(entity);
+        }
         let mut impulses = world
             .remove_resource::<BodyImpulses3D>()
             .unwrap_or_default();
@@ -78,17 +99,40 @@ impl PhysicsWorld3D {
         world.insert_resource(impulses);
         let mut poses = world.remove_resource::<BodyPoses3D>().unwrap_or_default();
         poses.0.clear();
+        let stale: Vec<_> = world
+            .query::<InterpolatedPose3D>()
+            .into_iter()
+            .filter_map(|(entity, _)| {
+                (!self
+                    .bodies
+                    .get(&entity.index)
+                    .is_some_and(|body| body.entity == entity && body.is_moving()))
+                .then_some(entity)
+            })
+            .collect();
+        for entity in stale {
+            world.remove_component::<InterpolatedPose3D>(entity);
+        }
         let mut events = Vec::new();
         if !self.bodies.is_empty() || self.triggers.has_known_colliders() {
-            let settings = world.resource_or_default::<PhysicsSettings>();
+            let settings = world.resource_or_default::<PhysicsSettings>().clone();
             self.rapier.gravity = rapier_math::vector(settings.gravity);
             self.rapier.integration_parameters.dt = world.resource_or_default::<Time>().fixed_dt;
             events = self.triggers.step(&mut self.rapier, world);
-            poses.0.extend(
-                self.bodies
-                    .values_mut()
-                    .filter_map(|body| body.write_pose(&self.rapier, world)),
-            );
+            for body in self.bodies.values_mut() {
+                let before = body.transform();
+                if let Some(pose) = body.write_pose(&self.rapier, world) {
+                    poses.0.push(pose);
+                }
+                if body.is_moving() {
+                    let mut interpolation = world
+                        .get_component::<InterpolatedPose3D>(body.entity)
+                        .copied()
+                        .unwrap_or_else(|| InterpolatedPose3D::new(before));
+                    interpolation.advance(body.transform(), settings.interpolation);
+                    world.insert_component(body.entity, interpolation);
+                }
+            }
         }
         world.insert_resource(poses);
         world.insert_resource(PhysicsEvents(events));

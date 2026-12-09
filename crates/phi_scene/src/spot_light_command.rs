@@ -62,6 +62,7 @@ pub(crate) fn set(
         .get_component::<Transform3D>(entity)
         .copied()
         .unwrap_or_default();
+    let old = transform;
     if let Some(position) = args.position {
         transform.position = Vec3::from_array(position);
     }
@@ -69,6 +70,9 @@ pub(crate) fn set(
         transform.rotation = rotation(angles)?;
     }
     world.insert_component(entity, transform);
+    if old.position != transform.position || old.rotation != transform.rotation {
+        crate::physics::reset_interpolation(world, entity);
+    }
     world.insert_component(entity, args.light.normalized());
     Ok(SceneCommandResult::Updated { id: args.id })
 }

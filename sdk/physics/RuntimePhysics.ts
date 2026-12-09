@@ -24,6 +24,14 @@ export class RuntimePhysics implements PhysicsService {
     return this.bus.intersectRay(from, direction, maxDistance, options);
   }
 
+  interpolatedPosition(entity: Entity): Vector3 | null {
+    return this.bus?.interpolatedPosition(entity.id) ?? null;
+  }
+
+  resetPhysicsInterpolation(entity: Entity): void {
+    this.bus?.resetPhysicsInterpolation(entity.id);
+  }
+
   /** Applies an impulse to a dynamic 3D body on the next fixed step. */
   applyImpulse(entity: Entity, impulse: Vector3): void {
     const body = entity.get(Body);

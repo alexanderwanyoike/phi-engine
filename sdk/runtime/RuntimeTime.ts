@@ -9,6 +9,8 @@ export class RuntimeTime implements TimeService {
 
   private frameValue = 0;
 
+  private fixedFractionValue = 0;
+
   get elapsed(): number {
     return this.elapsedValue;
   }
@@ -25,11 +27,14 @@ export class RuntimeTime implements TimeService {
     return this.frameValue;
   }
 
-  sync(elapsed: number, delta: number, fixedDelta: number, frame: number): void {
+  get fixedFraction(): number { return this.fixedFractionValue; }
+
+  sync(elapsed: number, delta: number, fixedDelta: number, frame: number, fixedFraction: number): void {
     this.elapsedValue = elapsed;
     this.deltaValue = delta;
     this.fixedDeltaValue = fixedDelta;
     this.frameValue = frame;
+    this.fixedFractionValue = fixedFraction;
   }
 }
 

@@ -17,6 +17,8 @@ pub enum CommandError {
     SpawnPhysics { local_id: i64, source: SceneError },
     #[error("the scripts cannot apply an impulse to unknown entity {0}")]
     UnknownImpulseBody(i64),
+    #[error("the scripts cannot reset physics interpolation for unknown entity {0}")]
+    UnknownInterpolationBody(i64),
     #[error("the scripts cannot change the scene: {0}")]
     Scene(#[from] SceneLibraryError),
     #[error("the scripts cannot set post-process settings: {0}")]

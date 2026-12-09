@@ -27,6 +27,7 @@ use crate::wire_prefab::{SpawnPrefabCommand, WirePrefabs};
 use crate::wire_transforms::{TransformUpdate, WireTransform2D, WireTransform3D};
 use crate::wire_body_pose::WireBodyPose3D;
 use crate::wire_physics_event::WirePhysicsEvent;
+use crate::wire_interpolated_pose::WireInterpolatedPose3D;
 use crate::wire_ui_create::WireUiCreate;
 use crate::wire_viewport::WireViewport;
 
@@ -144,6 +145,8 @@ pub struct StepPayload<'a> {
     pub phase: ScriptPhase,
     pub dt: f32,
     pub fixed_dt: f32,
+    pub fixed_fraction: f32,
+    pub interpolation_enabled: bool,
     pub elapsed: f64,
     pub frame: u64,
     pub paused: bool,
@@ -167,6 +170,7 @@ pub struct StepPayload<'a> {
     pub body_poses: Vec<WireBodyPose3D>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub physics_events: Vec<WirePhysicsEvent>,
+    pub interpolated_poses: Vec<WireInterpolatedPose3D>,
     pub rejected_spawns: &'a [i64],
     /// All the entities in the world, so that the scripts can find the removed ones.
     pub live_ids: Vec<i64>,
@@ -216,6 +220,9 @@ pub enum RuntimeCommand {
         spot_light: Option<WireSpotLight>,
         #[serde(flatten)]
         physics: PhysicsFields,
+    },
+    ResetInterpolation {
+        id: i64,
     },
     ApplyImpulse {
         id: i64,
@@ -512,6 +519,19 @@ pub fn apply_runtime_commands(
                     }
                 }
             }
+            RuntimeCommand::ResetInterpolation { id } => match js_to_world.get(&id) {
+                Some(entity) => errors.extend(
+                    apply_scene_command(
+                        world,
+                        SceneCommand::ResetPhysicsInterpolation {
+                            id: entity.to_u64(),
+                        },
+                    )
+                    .err()
+                    .map(CommandError::from),
+                ),
+                None => errors.push(CommandError::UnknownInterpolationBody(id)),
+            },
             RuntimeCommand::ApplyImpulse { id, impulse } => match js_to_world.get(&id) {
                 Some(entity) => errors.extend(
                     apply_scene_command(

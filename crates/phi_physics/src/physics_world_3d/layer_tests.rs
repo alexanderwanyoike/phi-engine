@@ -12,6 +12,7 @@ fn app() -> App {
     app.insert_resource(PhysicsSettings {
         gravity: Vec3::ZERO,
         debug_view: false,
+        interpolation: true,
         layers: CollisionLayerNames::new(
             ["world", "player", "trigger", "props"]
                 .map(str::to_owned)

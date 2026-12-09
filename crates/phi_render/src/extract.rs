@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use phi_core::{Entity, Mat4, Time, Transform2D, Transform3D, Vec2, Vec3, World};
 use phi_scene::{
-    ancestors, has_zero_scale_in_2d_chain, world_transform_2d, world_transform_3d, Camera2D,
+    has_interpolated_body_3d, PhysicsInterpolationEnabled, InterpolatedPose3D, ancestors, has_zero_scale_in_2d_chain, world_transform_2d, world_transform_3d, Camera2D,
     Camera3D, DebugLines, DirectionalLight, Environment, GlobalTransform2D, GlobalTransform3D, Mesh3D, NotShadowCaster, NotShadowReceiver,
     PointLight, PostProcessSettings, SpotLight, Sprite2D,
 };
@@ -82,6 +82,23 @@ fn resource_or_default<R: Copy + Default + 'static>(world: &World) -> R {
     world.get_resource::<R>().copied().unwrap_or_default()
 }
 
+fn render_transform(world: &World, entity: Entity) -> Option<Transform3D> {
+    let transform = *world.get_component::<Transform3D>(entity)?;
+    if !resource_or_default::<PhysicsInterpolationEnabled>(world).0 {
+        return Some(transform);
+    }
+    let Some(pose) = world.get_component::<InterpolatedPose3D>(entity) else {
+        return Some(transform);
+    };
+    if !has_interpolated_body_3d(world, entity) {
+        return Some(transform);
+    }
+    let fraction = world
+        .get_resource::<Time>()
+        .map_or(0.0, Time::fixed_fraction);
+    Some(pose.transform(fraction, transform.scale))
+}
+
 fn point_lights(
     world: &World,
     transform: TransformLookup<GlobalTransform3D>,
@@ -90,7 +107,12 @@ fn point_lights(
         .query::<PointLight>()
         .into_iter()
         .filter_map(|(entity, light)| {
-            let GlobalTransform3D(affine) = transform(world, entity)?;
+            let global = transform(world, entity)?;
+            let GlobalTransform3D(affine) = if has_interpolated_body_3d(world, entity) {
+                render_transform(world, entity).map_or(global, GlobalTransform3D::from)
+            } else {
+                global
+            };
             Some(PointLightDesc {
                 position: affine.translation.into(),
                 color: light.color,
@@ -109,7 +131,12 @@ fn spot_lights(world: &World, transform: TransformLookup<GlobalTransform3D>) -> 
         .query::<SpotLight>()
         .into_iter()
         .filter_map(|(entity, light)| {
-            let GlobalTransform3D(affine) = transform(world, entity)?;
+            let global = transform(world, entity)?;
+            let GlobalTransform3D(affine) = if has_interpolated_body_3d(world, entity) {
+                render_transform(world, entity).map_or(global, GlobalTransform3D::from)
+            } else {
+                global
+            };
             // The cone and its range are properties of the light, independent of its own scale.
             let forward = world.get_component::<Transform3D>(entity)?.rotation * Vec3::NEG_Z;
             let direction = ancestors(world, entity)
@@ -139,7 +166,12 @@ fn meshes(world: &World, transform: TransformLookup<GlobalTransform3D>) -> Vec<M
         .into_iter()
         .filter(|(_, mesh)| mesh.visible)
         .filter_map(|(entity, mesh)| {
-            let GlobalTransform3D(affine) = transform(world, entity)?;
+            let global = transform(world, entity)?;
+            let GlobalTransform3D(affine) = if has_interpolated_body_3d(world, entity) {
+                render_transform(world, entity).map_or(global, GlobalTransform3D::from)
+            } else {
+                global
+            };
             Some(MeshInstanceDesc {
                 shape: mesh.shape,
                 transform: Mat4::from(affine),

@@ -14,6 +14,8 @@ export interface EngineOutputBus {
     maxDistance: number,
     options: RayOptions,
   ): RayHit | null;
+  interpolatedPosition(id: number): Vector3 | null;
+  resetPhysicsInterpolation(id: number): void;
   applyImpulse(id: number, impulse: [number, number, number]): void;
   setCamera2D(x: number, y: number, halfHeight?: number): void;
   setCamera3D(

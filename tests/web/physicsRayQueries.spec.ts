@@ -37,7 +37,6 @@ async function runRay(page: Page, basic: boolean, component: string) {
       }
     },
     { manifest: manifestText, scene: sceneText },
-      prefabs: {},
   );
 }
 

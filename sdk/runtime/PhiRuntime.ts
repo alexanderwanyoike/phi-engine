@@ -29,6 +29,7 @@ import type { RayHit } from '../physics/RayHit';
 import type { RayOptions } from '../physics/RayOptions';
 import { intersectRay } from './intersectRay';
 import { Body } from '../physics/Body';
+import { InterpolationHistory, type WireInterpolatedPose3D } from './InterpolationHistory';
 import type { EngineOutputBus } from './EngineOutputBus';
 import type { PostProcessPatch } from '../render/PostProcessPatch';
 import { engineData, physicsRotation, physicsVelocity } from './internal';
@@ -122,6 +123,8 @@ interface StepInputWire {
   phase: 'fixed_update' | 'physics' | 'update' | 'end_scene';
   dt: number;
   fixed_dt: number;
+  fixed_fraction: number;
+  interpolation_enabled: boolean;
   elapsed: number;
   frame: number;
   paused: boolean;
@@ -142,6 +145,7 @@ interface StepInputWire {
   parent_updates: { id: number; parent: number | null; parent_index: number | null }[];
   body_poses: WireBodyPose3D[];
   physics_events?: WirePhysicsEvent[];
+  interpolated_poses: WireInterpolatedPose3D[];
   rejected_spawns: number[];
   /** All the entities in the world. */
   live_ids: number[];
@@ -290,6 +294,10 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     id: number;
     impulse: [number, number, number];
   }[] = [];
+
+  private readonly interpolation = new InterpolationHistory();
+
+  private readonly pendingInterpolationResets = new Set<number>();
 
   private nextLocalId = -1;
 
@@ -612,6 +620,36 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   quit(): void {
     this.pendingCommands.push({ op: 'quit' });
+  }
+
+  private canInterpolate(entity: RuntimeEntity | undefined): entity is RuntimeEntity {
+    return this.interpolation.canInterpolate(entity, (id) =>
+      this.pendingCommands.some((command) => command.op === 'spawn' && command.local_id === id),
+    );
+  }
+
+  interpolatedPosition(id: number): Vector3 | null {
+    const entity = this.entities.get(id);
+    if (!this.canInterpolate(entity)) return null;
+    if (!this.interpolation.enabled) {
+      // A script edit made in this phase takes precedence over the incoming world position.
+      if (this.sharedValues.get(id)?.hasPositionChange(entity) !== false) {
+        return entity.transform3d.position;
+      }
+      return this.interpolation.position(id, 1) ?? entity.transform3d.position;
+    }
+    return this.interpolation.position(id, runtimeTime.fixedFraction) ?? entity.transform3d.position;
+  }
+
+  resetPhysicsInterpolation(id: number): void {
+    const entity = this.entities.get(id);
+    if (!this.canInterpolate(entity)) {
+      throw new RangeError(
+        `Physics.resetPhysicsInterpolation needs a moving root 3D body, such as a dynamic crate. It got entity ${id}.`,
+      );
+    }
+    this.interpolation.reset(id, entity.transform3d.position);
+    this.pendingInterpolationResets.add(id);
   }
 
   applyImpulse(id: number, impulse: [number, number, number]): void {
@@ -993,11 +1031,13 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     const payload = JSON.parse(payloadJson) as StepInputWire;
     this.pendingCommands = [];
     this.pendingImpulses = [];
+    this.pendingInterpolationResets.clear();
+    this.interpolation.sync(payload.interpolated_poses, payload.interpolation_enabled);
     this.collisionLayers = payload.collision_layers;
     for (const id of this.destroyedDuringPhase.keys()) {
       if (!payload.live_ids.includes(id)) this.destroyedDuringPhase.delete(id);
     }
-    runtimeTime.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
+    runtimeTime.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame, payload.fixed_fraction);
     runtimeGame.sync(payload.pause_reason, payload.can_quit);
     runtimeInput.sync(payload.input, payload.phase === 'fixed_update');
     interfaceBridge.sync(payload.viewport);
@@ -1080,6 +1120,10 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.flushEntityStateUpdates();
     // All local changes must reach Rust before tree and world position commands.
     this.pendingCommands.push(...this.pendingTreeCommands);
+    for (const id of this.pendingInterpolationResets) {
+      if (this.canInterpolate(this.entities.get(id)))
+        this.pendingCommands.push({ op: 'reset_interpolation', id });
+    }
     const impulses = this.pendingImpulses.filter(({ id }) => {
       const entity = this.entities.get(id);
       return entity?.isAlive && entity.get(Body)?.kind === 'dynamic';

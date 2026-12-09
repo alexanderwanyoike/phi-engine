@@ -3,4 +3,7 @@ export interface TimeService {
   readonly delta: number;
   readonly fixedDelta: number;
   readonly frame: number;
+
+  /** The fraction of the next fixed step, from 0 to 1. */
+  readonly fixedFraction: number;
 }
