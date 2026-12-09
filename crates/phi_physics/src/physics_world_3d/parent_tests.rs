@@ -188,8 +188,11 @@ fn a_character_moves_in_world_space_and_keeps_its_pose_under_a_moving_parent() {
             position: Vec3::new(0.0, 2.0, 0.0),
             rotation: Quat::IDENTITY,
             velocity: Vec3::new(0.0, -120.0, 0.0),
-            safe_margin: 0.01,
-            floor_max_angle: std::f32::consts::FRAC_PI_4,
+            settings: phi_scene::CharacterBody {
+                safe_margin: 0.01,
+                floor_max_angle: std::f32::consts::FRAC_PI_4,
+                ..Default::default()
+            },
             fixed_dt: 1.0 / 60.0,
         })
         .unwrap();
