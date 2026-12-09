@@ -54,6 +54,9 @@ fn step_with(
         new_entities,
         world_transforms: &[],
         local_transforms: &[],
+        stale_tree: false,
+        removed_ids: &[],
+        parent_updates: &[],
         last_step_failed,
     };
     host.step(&payload)

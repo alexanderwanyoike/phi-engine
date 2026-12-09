@@ -57,7 +57,7 @@ export class RuntimeEntity implements Entity {
 
   private readonly childEntities = new Set<RuntimeEntity>();
 
-  private childList: readonly Entity[] | undefined;
+  private childList: readonly RuntimeEntity[] | undefined;
 
   private usesWorldSnapshot = false;
 
@@ -82,11 +82,11 @@ export class RuntimeEntity implements Entity {
     return this.alive;
   }
 
-  get parent(): Entity | null {
+  get parent(): RuntimeEntity | null {
     return this.parentEntity;
   }
 
-  get children(): readonly Entity[] {
+  get children(): readonly RuntimeEntity[] {
     this.childList ??= Object.freeze([...this.childEntities]);
     return this.childList;
   }
@@ -157,15 +157,54 @@ export class RuntimeEntity implements Entity {
     return null;
   }
 
-  [internal.setEntityParent](parent: RuntimeEntity | null): void {
-    if (this.parentEntity === parent) return;
+  /** Changes the parent now. Rust calculates the new local transform in the next phase. */
+  setParent(parent: Entity | null, options?: { keepWorldTransform?: boolean }): void {
+    const keepWorld = options?.keepWorldTransform ?? true;
+    if (typeof keepWorld !== 'boolean') {
+      throw new Error(
+        `setParent needs keepWorldTransform to be true or false. It got ${String(keepWorld)}. Use { keepWorldTransform: false } to keep the local transform.`,
+      );
+    }
+    if (!this.isAlive)
+      throw new Error(
+        `setParent: entity ${this.id} does not exist or was despawned. Use a live entity, such as this.entity.`,
+      );
+    if (parent && (!(parent instanceof RuntimeEntity) || !parent.isAlive || parent.world !== this.world)) {
+      throw new Error(
+        `setParent: the parent ${parent.id} does not exist or was despawned. Use a live parent or null.`,
+      );
+    }
+    for (let ancestor = parent; ancestor; ancestor = ancestor.parent) {
+      if (ancestor === this) {
+        throw new Error(
+          `entity ${parent?.id} is in the tree of entity ${this.id}, so it cannot be its parent. Use an unrelated entity or null.`,
+        );
+      }
+    }
+    this.world[internal.queueEntityParent](this, parent, keepWorld);
+    this[internal.setEntityParent](parent);
+  }
+
+  [internal.setEntityParent](parent: RuntimeEntity | null, index?: number): void {
+    // A retry can contain newer Rust links than the script originally checked.
+    for (let ancestor = parent; ancestor; ancestor = ancestor.parent) {
+      if (ancestor === this) return;
+    }
     if (this.parentEntity) {
       this.parentEntity.childEntities.delete(this);
       this.parentEntity.childList = undefined;
     }
     this.parentEntity = parent;
     if (this.parentEntity) {
-      this.parentEntity.childEntities.add(this);
+      const siblings = this.parentEntity.childEntities;
+      if (index === undefined || index >= siblings.size) {
+        siblings.add(this);
+      } else {
+        const children = [...siblings];
+        children.splice(index, 0, this);
+        siblings.clear();
+        for (const child of children) siblings.add(child);
+      }
       this.parentEntity.childList = undefined;
     }
   }

@@ -10,7 +10,7 @@ use crate::components::{
     Sprite2D,
 };
 use crate::{
-    despawn_tree, set_world_position_2d, set_world_position_3d, spot_light_command, Environment,
+    despawn_tree, set_parent, KeepTransform, set_world_position_2d, set_world_position_3d, spot_light_command, Environment,
     EnvironmentPatch, SetSpotLightArgs, SpawnSpotLightArgs, ShadowMarkerPatch, Tonemap, WorldPosition,
 };
 
@@ -181,6 +181,11 @@ pub enum SceneCommand {
     },
     DespawnEntity {
         id: u64,
+    },
+    SetParent {
+        id: u64,
+        parent: Option<u64>,
+        keep_world: bool,
     },
     SetWorldPosition {
         id: u64,
@@ -431,6 +436,24 @@ pub fn apply_scene_command(
                 return Err(SceneError::EntityNotFound(id));
             }
             Ok(SceneCommandResult::Despawned { id })
+        }
+        SceneCommand::SetParent {
+            id,
+            parent,
+            keep_world,
+        } => {
+            let keep = if keep_world {
+                KeepTransform::World
+            } else {
+                KeepTransform::Local
+            };
+            set_parent(
+                world,
+                Entity::from_u64(id),
+                parent.map(Entity::from_u64),
+                keep,
+            )?;
+            Ok(SceneCommandResult::Updated { id })
         }
         SceneCommand::SetWorldPosition { id, position } => {
             let entity = Entity::from_u64(id);

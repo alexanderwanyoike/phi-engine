@@ -6,8 +6,11 @@ import { Transform2D } from '../scene/Transform2D';
 import { Transform3D } from '../scene/Transform3D';
 import type { Component, ComponentClass, ComponentConstructor } from '../scene/Component';
 import type { Entity } from '../scene/Entity';
-import type { EntityBlueprint } from '../scene/SceneAccessor';
 import type { ShadowMarkerPatch } from '../scene/ShadowMarkerPatch';
+import type {
+  CheckedEntityBlueprint,
+  EntityBlueprintInput,
+} from '../scene/SceneAccessor';
 import { EntityValues } from './EntityValues';
 import type { EntityWorld } from './EntityWorld';
 import { RuntimeEntity } from './RuntimeEntity';
@@ -29,7 +32,7 @@ import { engineData } from './internal';
 import { Settings } from '../ui/Settings';
 import type { ViewportWire } from './ViewportWire';
 import type { UiEventWire } from './UiEventWire';
-import { queueEntityWorldPosition, setEntityParent } from './internal';
+import { queueEntityParent, queueEntityWorldPosition, setEntityParent } from './internal';
 import { setLocalTransforms, setWorldTransforms } from './WireTransforms';
 import type { WireTransforms, WireTransformUpdate } from './WireTransforms';
 
@@ -84,6 +87,9 @@ interface StepInputWire {
   new_entities: WireEntity[];
   world_transforms: WireTransformUpdate[];
   local_transforms: WireTransformUpdate[];
+  stale_tree: boolean;
+  removed_ids: number[];
+  parent_updates: { id: number; parent: number | null; parent_index: number | null }[];
   /** All the entities in the world. */
   live_ids: number[];
   last_step_failed: boolean;
@@ -93,6 +99,14 @@ interface OutCommand {
   op: string;
   [key: string]: unknown;
 }
+
+type SpawnCommand = OutCommand & { op: 'spawn'; local_id: number };
+
+type TreeCommand =
+  | { op: 'despawn'; id: number }
+  | { op: 'set_parent'; id: number; parent: number | null; keep_world: boolean }
+  | { op: 'set_world_position'; id: number; position2d: [number, number] }
+  | { op: 'set_world_position'; id: number; position3d: [number, number, number] };
 
 function serializeEntity(e: RuntimeEntity): Record<string, unknown> {
   const { sprite2d, mesh3d, pointLight, spotLight } = e[engineData];
@@ -157,10 +171,11 @@ function serializeEntity(e: RuntimeEntity): Record<string, unknown> {
   return data;
 }
 
-function serializeSpawn(e: RuntimeEntity): OutCommand {
+function serializeSpawn(e: RuntimeEntity): SpawnCommand {
   return {
     op: 'spawn',
     local_id: e.id,
+    parent: e.parent?.id ?? null,
     name: e.name || null,
     tag: e.tag || null,
     ...serializeEntity(e),
@@ -181,7 +196,19 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   private pendingCommands: OutCommand[] = [];
 
-  private pendingWorldPositions: OutCommand[] = [];
+  private pendingSpawns: SpawnCommand[] = [];
+
+  private pendingTreeCommands: TreeCommand[] = [];
+
+  private readonly destroying = new Set<RuntimeEntity>();
+
+  private staleTree = false;
+
+  private readonly deferredDestructions = new Set<RuntimeEntity>();
+
+  private readonly acceptedLocalIds = new Set<number>();
+
+  private readonly appliedParentUpdates = new Set<number>();
 
   private readonly appliedLocalTransforms = new Set<number>();
 
@@ -207,7 +234,22 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   // --- SceneAccessor ---
 
-  spawn<const C extends readonly Component[]>(blueprint: EntityBlueprint<C>): Entity {
+  spawn<const B extends EntityBlueprintInput>(blueprint: B & CheckedEntityBlueprint<B>): Entity {
+    return this.spawnOne(blueprint, blueprint.parent ?? null);
+  }
+
+  private spawnOne(blueprint: EntityBlueprintInput, parent: Entity | null): RuntimeEntity {
+    if (
+      parent &&
+      (!(parent instanceof RuntimeEntity) || !parent.isAlive ||
+        this.destroying.has(parent) ||
+        this.deferredDestructions.has(parent) ||
+        this.entities.get(parent.id) !== parent)
+    ) {
+      throw new Error(
+        `spawn: the parent ${parent.id} does not exist or was despawned. Use a live parent, such as this.entity.`,
+      );
+    }
     const id = this.nextLocalId;
     this.nextLocalId -= 1;
     const entity = new RuntimeEntity(id, blueprint.name ?? '', blueprint.tag ?? '', this);
@@ -240,28 +282,65 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
     if (blueprint.components) {
       for (const spec of blueprint.components) {
-        entity.addComponent(spec.type, spec.props);
+        const component = entity.addComponent(spec.type);
+        if (spec.props) Object.assign(component, spec.props);
       }
     }
 
     this.entities.set(id, entity);
-    this.pendingCommands.push(serializeSpawn(entity));
+    entity[setEntityParent](parent);
+    if (parent) setWorldTransforms(entity, {}, true);
+    this.pendingSpawns.push(serializeSpawn(entity));
+    for (const child of blueprint.children ?? []) {
+      this.spawnOne(child, entity);
+    }
     return entity;
   }
 
   destroy(entity: RuntimeEntity): void {
-    if (!entity.isAlive) return;
-    entity.markDestroyed();
-    this.entities.delete(entity.id);
-    this.sharedValues.delete(entity.id);
-    this.pendingCommands.push({ op: 'despawn', id: entity.id });
+    if (!entity.isAlive || this.destroying.has(entity) || this.deferredDestructions.has(entity))
+      return;
+    this.pendingTreeCommands.push({ op: 'despawn', id: entity.id });
+    if (this.staleTree || this.pendingTreeCommands.some((command) => command.op === 'set_parent')) {
+      this.deferredDestructions.add(entity);
+      return;
+    }
+    const tree = new Set<RuntimeEntity>();
+    const pending = [entity];
+    while (pending.length) {
+      const node = pending.pop();
+      if (node && !tree.has(node) && node.isAlive) {
+        tree.add(node);
+        pending.push(...node.children);
+      }
+    }
+    this.destroyEntities(tree);
+  }
+
+  [queueEntityParent](entity: RuntimeEntity, parent: RuntimeEntity | null, keepWorld: boolean): void {
+    if (this.deferredDestructions.has(entity)) {
+      throw new Error(
+        `setParent: entity ${entity.id} does not exist or was despawned. Use a live entity, such as this.entity.`,
+      );
+    }
+    if (parent && (this.destroying.has(parent) || this.deferredDestructions.has(parent))) {
+      throw new Error(
+        `setParent: the parent ${parent.id} does not exist or was despawned. Use a live parent or null.`,
+      );
+    }
+    this.pendingTreeCommands.push({
+      op: 'set_parent',
+      id: entity.id,
+      parent: parent?.id ?? null,
+      keep_world: keepWorld,
+    });
   }
 
   [queueEntityWorldPosition](
     id: number,
     position: [number, number] | [number, number, number],
   ): void {
-    this.pendingWorldPositions.push(
+    this.pendingTreeCommands.push(
       position.length === 2
         ? { op: 'set_world_position', id, position2d: position }
         : { op: 'set_world_position', id, position3d: position },
@@ -388,6 +467,18 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   }
 
   private syncPhaseTransforms(payload: StepInputWire): void {
+    const parentUpdates = payload.parent_updates.filter(
+      ({ id }) => !this.appliedParentUpdates.has(id),
+    );
+    for (const { id } of parentUpdates) this.entities.get(id)?.[setEntityParent](null);
+    for (const update of parentUpdates) {
+      const entity = this.entities.get(update.id);
+      if (entity) {
+        const parent = update.parent === null ? null : (this.entities.get(update.parent) ?? null);
+        entity[setEntityParent](parent, update.parent_index ?? undefined);
+        this.appliedParentUpdates.add(update.id);
+      }
+    }
     for (const update of payload.world_transforms) {
       const entity = this.entities.get(update.id);
       if (entity) setWorldTransforms(entity, update, !update.use_local || entity.parent !== null);
@@ -401,6 +492,16 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
           .get(entity.id)
           ?.acceptTransforms(entity, Boolean(update.transform2d), Boolean(update.transform3d));
         this.appliedLocalTransforms.add(update.id);
+      }
+    }
+  }
+
+  private restorePendingParents(): void {
+    for (const command of this.pendingTreeCommands) {
+      if (command.op === 'set_parent') {
+        const entity = this.entities.get(command.id);
+        const parent = command.parent === null ? null : this.entities.get(command.parent);
+        if (entity && parent !== undefined) entity[setEntityParent](parent);
       }
     }
   }
@@ -476,44 +577,82 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.sharedValues.set(we.id, values);
   }
 
-  /** Removes the entities that another tool removed from the world. */
-  private removeMissingEntities(liveIds: Set<number>): void {
+  private destroyEntities(entities: Set<RuntimeEntity>, removedIds: number[] = []): void {
+    const pending = [...entities].filter(
+      (entity) => !entity.parent || !entities.has(entity.parent),
+    );
+    const order: RuntimeEntity[] = [];
+    while (pending.length) {
+      const entity = pending.pop();
+      if (entity) {
+        order.push(entity);
+        pending.push(...entity.children.filter((child) => entities.has(child)));
+      }
+    }
+    const confirmed = removedIds
+      .map((id) => this.entities.get(id))
+      .filter((entity): entity is RuntimeEntity => entity !== undefined && entities.has(entity));
+    const confirmedSet = new Set(confirmed);
+    const destructionOrder = [
+      ...confirmed,
+      ...order.reverse().filter((entity) => !confirmedSet.has(entity)),
+    ];
+    for (const entity of destructionOrder) this.destroying.add(entity);
     const errors: unknown[] = [];
-    for (const [id, ent] of Array.from(this.entities.entries())) {
-      if (id > 0 && !liveIds.has(id)) {
-        try {
-          if (ent.isAlive) ent.markDestroyed();
-        } catch (error) {
-          errors.push(error);
-        } finally {
-          this.entities.delete(id);
-          this.sharedValues.delete(id);
-        }
+    for (const entity of destructionOrder) {
+      try {
+        if (entity.isAlive) entity.markDestroyed();
+      } catch (error) {
+        errors.push(error);
+      } finally {
+        this.entities.delete(entity.id);
+        this.sharedValues.delete(entity.id);
+        this.acceptedLocalIds.delete(entity.id);
+        this.deferredDestructions.delete(entity);
+        this.destroying.delete(entity);
       }
     }
     if (errors.length > 0) throw errors[0];
   }
 
-  /**
-   * Gives onDestroy() to each entity of the scene. An error in one entity does not stop the
-   * other entities, and the step then gives the first error. An entity that an onDestroy()
-   * spawns now never starts. Rust removes all entities and elements after this step.
-   */
-  private endScene(): void {
-    const errors: unknown[] = [];
-    Array.from(this.entities.values()).forEach((entity) => {
-      // An earlier onDestroy() can destroy an entity of this list.
-      if (!entity.isAlive) return;
-      try {
-        entity.markDestroyed();
-      } catch (error) {
-        errors.push(error);
+  /** Removes the entities that another tool removed from the world. */
+  private removeMissingEntities(liveIds: Set<number>, removedIds: number[]): void {
+    const missing = new Set<RuntimeEntity>();
+    for (const entity of this.entities.values()) {
+      if ((entity.id > 0 || this.acceptedLocalIds.has(entity.id)) && !liveIds.has(entity.id))
+        missing.add(entity);
+    }
+    if (!missing.size) return;
+    const pending = [...missing];
+    while (pending.length) {
+      const entity = pending.pop();
+      if (entity) {
+        for (const child of entity.children) {
+          if (!liveIds.has(child.id) && !missing.has(child)) {
+            missing.add(child);
+            pending.push(child);
+          }
+        }
       }
-    });
-    this.entities.clear();
-    this.sharedValues.clear();
-    interfaceBridge.clear();
-    if (errors.length > 0) throw errors[0];
+    }
+    const ids = new Set([...missing].map((entity) => entity.id));
+    this.pendingSpawns = this.pendingSpawns.filter((command) => !ids.has(command.local_id));
+    this.pendingTreeCommands = this.pendingTreeCommands.filter((command) => !ids.has(command.id));
+    this.destroyEntities(missing, removedIds);
+  }
+
+  private endScene(): void {
+    try {
+      this.destroyEntities(new Set(this.entities.values()));
+    } finally {
+      this.entities.clear();
+      this.sharedValues.clear();
+      this.pendingSpawns = [];
+      this.pendingTreeCommands = [];
+      this.acceptedLocalIds.clear();
+      this.deferredDestructions.clear();
+      interfaceBridge.clear();
+    }
   }
 
   /** Sends each entity that a script changed. */
@@ -545,7 +684,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   step(payloadJson: string): string {
     const payload = JSON.parse(payloadJson) as StepInputWire;
     this.pendingCommands = [];
-    this.pendingWorldPositions = [];
+
     Time.sync(payload.elapsed, payload.dt, payload.fixed_dt, payload.frame);
     Game.sync(payload.pause_reason, payload.can_quit);
     Input.sync(payload.input);
@@ -553,17 +692,30 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     Settings.sync(payload.viewport.text_scale);
     interfaceBridge.begin(payload.last_step_failed);
     if (payload.last_step_failed) this.forgetLastSentValues();
-    else this.appliedLocalTransforms.clear();
+    else {
+      this.appliedLocalTransforms.clear();
+      this.appliedParentUpdates.clear();
+      for (const command of this.pendingSpawns) {
+        if (this.entities.has(command.local_id)) {
+          this.acceptedLocalIds.add(command.local_id);
+        }
+      }
+      this.deferredDestructions.clear();
+      this.pendingSpawns = [];
+      this.pendingTreeCommands = [];
+    }
     // A script error can end this step before the flush, so clear the list here.
     this.lastSentIds = [];
     if (payload.phase === 'end_scene') {
       this.endScene();
       return JSON.stringify(this.pendingCommands);
     }
+    this.staleTree = payload.stale_tree;
     this.addNewEntities(payload.new_entities);
     this.syncPhaseTransforms(payload);
+    if (payload.last_step_failed) this.restorePendingParents();
     try {
-      this.removeMissingEntities(new Set(payload.live_ids));
+      this.removeMissingEntities(new Set(payload.live_ids), payload.removed_ids);
     } finally {
       // A removed parent's onDestroy still reads the snapshot until the runtime unlinks the child.
       for (const update of payload.world_transforms) {
@@ -602,9 +754,10 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
 
     // 3. Emit synchronized entity component state back to Rust ECS World
+    this.pendingCommands.unshift(...this.pendingSpawns);
     this.flushEntityStateUpdates();
-    // A parent's local change in this phase must reach Rust before any world positions.
-    this.pendingCommands.push(...this.pendingWorldPositions);
+    // All local changes must reach Rust before tree and world position commands.
+    this.pendingCommands.push(...this.pendingTreeCommands);
     this.pendingCommands.push(...interfaceBridge.flush());
     return JSON.stringify(this.pendingCommands);
   }
