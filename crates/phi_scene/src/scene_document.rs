@@ -7,13 +7,15 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
 use crate::components::{Camera2D, Camera3D, DirectionalLight, PostProcessSettings};
+use crate::model_placement::spawn_prepared_model;
 use crate::prefab_placement::{prepare_prefab, spawn_prepared_prefab, PreparedPrefab};
 use crate::prepared_meshes::PreparedMeshes;
+use crate::prepared_models::PreparedModels;
 use crate::scene_node::read_at;
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
-    ancestors, despawn_tree, propagate_transforms, set_parent, EntityNode, Environment,
-    KeepTransform, PrefabLibrary, PrefabPlacementError, SceneError, SceneNode,
+    ancestors, despawn_tree, propagate_transforms, set_parent, Environment, KeepTransform,
+    PrefabLibrary, PrefabPlacementError, SceneError, SceneNode,
 };
 
 /// A full scene document, as in a `.scn` file. Phi loads it at the start, and RPC can export it
@@ -101,7 +103,7 @@ pub fn export_scene(world: &World) -> Result<SceneDocument, SceneError> {
             .unwrap_or_default(),
         entities: roots(world)
             .into_iter()
-            .map(|root| EntityNode::from_tree(world, root).map(SceneNode::from))
+            .map(|root| SceneNode::from_tree(world, root))
             .collect::<Result<_, _>>()?,
     })
 }
@@ -119,6 +121,9 @@ impl SceneDocument {
                 SceneNode::Entity(entity) => {
                     paths.extend(entity.asset_paths());
                     nodes.extend(&entity.children);
+                }
+                SceneNode::Model(instance) => {
+                    paths.insert(instance.model.asset_path().clone());
                 }
                 SceneNode::Prefab(instance) => {
                     let prepared = prepare_prefab(library, instance)?;
@@ -143,6 +148,7 @@ impl SceneDocument {
         while let Some(node) = nodes.pop() {
             match node {
                 SceneNode::Entity(entity) => nodes.extend(entity.children.iter().rev()),
+                SceneNode::Model(_) => {}
                 SceneNode::Prefab(instance) => {
                     prefabs.push(prepare_prefab(library, instance)?);
                 }
@@ -158,10 +164,17 @@ impl SceneDocument {
         let prefabs = self.prepare_prefabs(library)?;
         let paths = self.asset_paths(library)?;
         let meshes = PreparedMeshes::new(world, paths)?;
+        let models = PreparedModels::new(
+            world,
+            SceneNode::model_instances(&self.entities)
+                .into_iter()
+                .chain(prefabs.iter().flat_map(PreparedPrefab::model_instances)),
+        )?;
         Ok(PreparedScene {
             doc: self,
             prefabs,
             meshes,
+            models,
         })
     }
 }
@@ -171,17 +184,20 @@ pub struct PreparedScene<'a> {
     doc: &'a SceneDocument,
     prefabs: Vec<PreparedPrefab>,
     meshes: PreparedMeshes,
+    models: PreparedModels,
 }
 
 impl PreparedScene<'_> {
     /// Replaces the current scene. Gives the new entities depth-first, with world transforms.
     pub fn load(self, world: &mut World) -> Result<Vec<Entity>, SceneError> {
         self.meshes.check_target(world)?;
+        self.models.check_target(world)?;
         Ok(load_prepared_scene(
             world,
             self.doc,
             self.prefabs,
             &self.meshes,
+            &self.models,
         ))
     }
 }
@@ -200,6 +216,7 @@ fn load_prepared_scene(
     doc: &SceneDocument,
     prefabs: Vec<PreparedPrefab>,
     meshes: &PreparedMeshes,
+    models: &PreparedModels,
 ) -> Vec<Entity> {
     for root in roots(world) {
         despawn_tree(world, root);
@@ -236,12 +253,20 @@ fn load_prepared_scene(
                         .map(|child| (child, Some(entity))),
                 );
             }
+            SceneNode::Model(instance) => {
+                spawned.extend(spawn_prepared_model(
+                    world,
+                    models.get(&instance.model),
+                    instance,
+                    parent,
+                ));
+            }
             SceneNode::Prefab(instance) => {
                 let prepared = prefabs
                     .next()
                     .expect("the scene prepared each prefab in order");
                 spawned.extend(spawn_prepared_prefab(
-                    world, prepared, instance, parent, meshes,
+                    world, prepared, instance, parent, meshes, models,
                 ));
             }
         }

@@ -77,6 +77,16 @@ impl Default for Material3D {
 }
 
 impl Material3D {
+    /// The implicit material of a glTF primitive with no material index.
+    pub fn gltf_default() -> Self {
+        Self {
+            metallic: 1.0,
+            roughness: 1.0,
+            emissive_strength: 1.0,
+            ..Self::default()
+        }
+    }
+
     pub fn pbr(albedo: Color, metallic: f32, roughness: f32) -> Self {
         Self {
             albedo,

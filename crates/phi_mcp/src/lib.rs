@@ -310,7 +310,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "scene_export_json",
-            "description": "Export the active scene (cameras, lighting, post-process settings and entities) as a scene file of version 15. Each root has its children nested in `children`, in their order.",
+            "description": "Export the active scene (cameras, lighting, post-process settings and entities) as a scene file of version 16. Model roots keep their model paths. Other entities have their children nested in order.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {

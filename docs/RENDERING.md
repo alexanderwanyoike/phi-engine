@@ -293,7 +293,23 @@ The metallic and roughness values of glTF materials are linear, as are their bas
 
 Full and Standard draw opaque and mask meshes first. Mask fragments below the cutoff do not write colour or depth. Blend meshes draw back to front without writing depth. The shadow and AO passes exclude blend meshes. Basic draws blend meshes as opaque. Each level culls back faces unless the material is double-sided. A mirrored transform reverses the front face. Double-sided back faces use their reversed normals.
 
-Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes. Version 14 adds the `mesh` path as an alternative to `shape`. Version 15 adds the alpha mode, cutoff and double-sided material settings. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. `scene.export` writes version 15. A scene with a version later than 15 gives an error.
+Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes. Version 14 adds the `mesh` path as an alternative to `shape`. Version 15 adds the alpha mode, cutoff and double-sided material settings. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model instance nodes. `scene.export` writes version 16. A scene with a later version gives an error.
+
+#### Model nodes
+
+A model path names a glTF file or one of its scenes with a label such as `#Scene0`. A scene or prefab can use a model node:
+
+```json
+{
+  "model": "assets/models/crate.glb#Scene0",
+  "name": "Crate",
+  "transform3d": { "position": [2, 0, 0] },
+  "hidden": false
+}
+```
+
+A model node can give `name`, `tag`, `transform3d` and `hidden`. It cannot give `children`, `scripts` or `props`. Put a script on an entity above the model. The scene waits for its model assets before it replaces the active scene. The exported model node keeps the changed root values.
+
 
 ## Interface Pass
 

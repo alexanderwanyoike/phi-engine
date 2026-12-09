@@ -1,0 +1,130 @@
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use phi_asset::{Asset, AssetPath, AssetServer, Handle, LoadState};
+use phi_core::World;
+
+use crate::{
+    Material3D, Mesh, Mesh3D, MeshSource3D, Model, ModelInstanceNode, ModelPath, SceneError,
+};
+
+pub(crate) struct PreparedModel {
+    model: Arc<Model>,
+    handle: Handle<Model>,
+    meshes: Vec<Vec<Mesh3D>>,
+}
+
+impl PreparedModel {
+    fn new(world: &mut World, path: &ModelPath) -> Result<Self, SceneError> {
+        let server = world
+            .get_resource_mut::<AssetServer>()
+            .ok_or_else(|| SceneError::AssetNotReady(path.to_string()))?;
+        let handle = ready_handle::<Model>(server, path.asset_path())?;
+        let model = server
+            .assets::<Model>()
+            .get(handle)
+            .cloned()
+            .ok_or_else(|| SceneError::AssetNotReady(path.to_string()))?;
+        let materials = server.assets::<Material3D>();
+        let mut meshes = Vec::with_capacity(model.nodes().len());
+        for node in model.nodes() {
+            let mut primitives = Vec::with_capacity(node.primitives.len());
+            for primitive in &node.primitives {
+                let mesh = ready_handle::<Mesh>(server, &primitive.mesh)?;
+                let material = match &primitive.material {
+                    Some(path) => {
+                        let handle = ready_handle::<Material3D>(server, path)?;
+                        **materials
+                            .get(handle)
+                            .ok_or_else(|| SceneError::AssetNotReady(path.to_string()))?
+                    }
+                    None => Material3D::gltf_default(),
+                };
+                primitives.push(Mesh3D {
+                    source: MeshSource3D::Asset(mesh),
+                    material,
+                    visible: true,
+                });
+            }
+            meshes.push(primitives);
+        }
+        Ok(Self {
+            model,
+            handle,
+            meshes,
+        })
+    }
+
+    fn check_target(&self, path: &ModelPath, world: &World) -> Result<(), SceneError> {
+        let server = world
+            .get_resource::<AssetServer>()
+            .ok_or_else(|| SceneError::PreparedModelMismatch(path.to_string()))?;
+        if server.path(self.handle) != Some(path.asset_path()) {
+            return Err(SceneError::PreparedModelMismatch(path.to_string()));
+        }
+        for (node, meshes) in self.model.nodes().iter().zip(&self.meshes) {
+            for (primitive, mesh) in node.primitives.iter().zip(meshes) {
+                let MeshSource3D::Asset(handle) = mesh.source else {
+                    unreachable!("a model primitive has a mesh handle");
+                };
+                if server.path(handle) != Some(&primitive.mesh) {
+                    return Err(SceneError::PreparedMeshMismatch(primitive.mesh.to_string()));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn nodes(&self) -> impl Iterator<Item = (&crate::ModelNode, &[Mesh3D])> {
+        self.model
+            .nodes()
+            .iter()
+            .zip(self.meshes.iter().map(Vec::as_slice))
+    }
+}
+
+fn ready_handle<T: Asset>(
+    server: &mut AssetServer,
+    path: &AssetPath,
+) -> Result<Handle<T>, SceneError> {
+    let handle = server.load::<T>(&path.to_string())?;
+    if server.handle_state(handle) != Some(LoadState::Ready) {
+        return Err(SceneError::AssetNotReady(path.to_string()));
+    }
+    Ok(handle)
+}
+
+#[derive(Default)]
+pub(crate) struct PreparedModels {
+    models: BTreeMap<ModelPath, PreparedModel>,
+}
+
+impl PreparedModels {
+    pub(crate) fn new<'a>(
+        world: &mut World,
+        instances: impl IntoIterator<Item = &'a ModelInstanceNode>,
+    ) -> Result<Self, SceneError> {
+        let mut models = BTreeMap::new();
+        for instance in instances {
+            instance.check_transform()?;
+            if !models.contains_key(&instance.model) {
+                models.insert(
+                    instance.model.clone(),
+                    PreparedModel::new(world, &instance.model)?,
+                );
+            }
+        }
+        Ok(Self { models })
+    }
+
+    pub(crate) fn check_target(&self, world: &World) -> Result<(), SceneError> {
+        for (path, model) in &self.models {
+            model.check_target(path, world)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn get(&self, path: &ModelPath) -> &PreparedModel {
+        &self.models[path]
+    }
+}

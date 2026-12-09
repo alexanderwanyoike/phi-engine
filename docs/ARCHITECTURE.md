@@ -92,6 +92,8 @@ The loader keeps the glTF axes (+Y up, +Z front). Turn a model 180 degrees about
 
 The scene plugin registers the PNG and JPEG loader. An image holds RGBA8 mip levels and sampler values. The extract step shares an `Arc<RenderAssets>` in `FrameDesc`. It replaces the view when an image or mesh version changes. Scene files name a mesh with a path. The live mesh component holds a typed handle. Model textures keep their glTF sampler. Texture slots follow in the Pro look cards.
 
+A scene or prefab can place a model node. Preparation checks the ready model and all its primitive assets before the scene changes. Each instance root keeps a ModelInstance path. The loader makes one entity for each imported node. A node with multiple primitives gets child entities for them. The export keeps the root overrides and omits the imported entities.
+
 ## Scene Commands (`phi_scene`)
 
 The RPC server (`phi_rpc`) changes the scene through **`phi_scene::SceneCommand`**, so `phi rpc`, MCP (`phi_mcp`) and agents have the same operations. A later visual editor must use the same commands.

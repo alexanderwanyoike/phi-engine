@@ -1,4 +1,6 @@
+use crate::model_placement::spawn_prepared_model;
 use crate::prepared_meshes::PreparedMeshes;
+use crate::prepared_models::PreparedModels;
 use phi_asset::AssetPath;
 use std::{collections::BTreeSet, sync::Arc};
 
@@ -7,8 +9,9 @@ use thiserror::Error;
 
 use crate::prefab_component_override::{PrefabComponentOverride, RootPropertyError};
 use crate::{
-    set_parent, HierarchyError, KeepTransform, PrefabDocument, PrefabInstance, PrefabInstanceNode,
-    PrefabLibrary, PrefabLibraryError, ProjectPath, SceneError, ScriptComponents,
+    set_parent, HierarchyError, KeepTransform, ModelInstanceNode, PrefabDocument, PrefabInstance,
+    PrefabInstanceNode, PrefabLibrary, PrefabLibraryError, ProjectPath, SceneError, SceneNode,
+    ScriptComponents,
 };
 
 #[derive(Debug, Error)]
@@ -43,6 +46,10 @@ pub(crate) struct PreparedPrefab {
 }
 
 impl PreparedPrefab {
+    pub(crate) fn model_instances(&self) -> Vec<&ModelInstanceNode> {
+        self.prefab.model_instances()
+    }
+
     pub(crate) fn asset_paths(&self) -> BTreeSet<AssetPath> {
         let mut paths = self.prefab.asset_paths();
         paths.extend(
@@ -67,7 +74,8 @@ pub fn spawn_prefab(
     }
     let prepared = prepare_prefab(library, instance)?;
     let meshes = PreparedMeshes::new(world, prepared.asset_paths())?;
-    Ok(spawn_prepared_prefab(world, prepared, instance, parent, &meshes)[0])
+    let models = PreparedModels::new(world, prepared.model_instances())?;
+    Ok(spawn_prepared_prefab(world, prepared, instance, parent, &meshes, &models)[0])
 }
 
 pub(crate) fn prepare_prefab(
@@ -89,20 +97,23 @@ pub(crate) fn prepare_prefab(
             path.as_str().to_owned(),
         ));
     }
-    let root = prefab.root();
+    let root = prefab.root().as_entity();
     let mut components = Vec::new();
     for (component, props) in &instance.props {
-        let engine = PrefabComponentOverride::read(root, component, props).map_err(|source| {
-            PrefabPlacementError::InvalidRootProperty {
+        let engine = root
+            .map_or(Ok(None), |root| {
+                PrefabComponentOverride::read(root, component, props)
+            })
+            .map_err(|source| PrefabPlacementError::InvalidRootProperty {
                 path: path.as_str().to_owned(),
                 component: component.clone(),
                 source,
-            }
-        })?;
-        let script = root
-            .scripts
-            .iter()
-            .any(|script| script.component == *component);
+            })?;
+        let script = root.is_some_and(|root| {
+            root.scripts
+                .iter()
+                .any(|script| script.component == *component)
+        });
         match (engine, script) {
             (Some(engine), false) => components.push(engine),
             (None, true) => {}
@@ -133,17 +144,35 @@ pub(crate) fn spawn_prepared_prefab(
     instance: &PrefabInstanceNode,
     parent: Option<Entity>,
     meshes: &PreparedMeshes,
+    models: &PreparedModels,
 ) -> Vec<Entity> {
     let nodes = prepared.prefab.nodes();
-    let mut spawned = Vec::with_capacity(nodes.len());
+    let mut spawned = Vec::new();
+    let mut node_entities = Vec::with_capacity(nodes.len());
     for node in nodes {
-        let entity = world.spawn();
-        node.entity.insert_components(world, entity, meshes);
-        if let Some(parent) = node.parent_index.map(|index| spawned[index]).or(parent) {
-            set_parent(world, entity, Some(parent), KeepTransform::Local)
-                .expect("the parent is live and the prefab entity is new");
+        let parent = node
+            .parent_index
+            .map(|index| node_entities[index])
+            .or(parent);
+        match node.node {
+            SceneNode::Entity(node) => {
+                let entity = world.spawn();
+                node.insert_components(world, entity, meshes);
+                if let Some(parent) = parent {
+                    set_parent(world, entity, Some(parent), KeepTransform::Local)
+                        .expect("the parent is live and the prefab entity is new");
+                }
+                node_entities.push(entity);
+                spawned.push(entity);
+            }
+            SceneNode::Model(instance) => {
+                let tree =
+                    spawn_prepared_model(world, models.get(&instance.model), instance, parent);
+                node_entities.push(tree[0]);
+                spawned.extend(tree);
+            }
+            SceneNode::Prefab(_) => unreachable!("prefabs cannot hold other prefabs"),
         }
-        spawned.push(entity);
     }
     apply_root_changes(world, spawned[0], instance);
     for component in prepared.components {
