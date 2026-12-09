@@ -1,3 +1,4 @@
+import { MeshSource } from './MeshSource';
 import type { Body } from '../physics/Body';
 import type { Collider2D } from '../physics/Collider2D';
 import type { Collider3D } from '../physics/Collider3D';
@@ -13,7 +14,7 @@ import { engineData } from './internal';
 import { validateColliderLayers } from './validateCollisionLayers';
 import type { RuntimeEntity } from './RuntimeEntity';
 
-type Value = number | string | boolean;
+type Value = number | string | boolean | null;
 
 type Transform3DValues = Pick<
   Transform3D,
@@ -102,6 +103,16 @@ export class EntityValues {
     this.read(s.emissive);
     this.read(s.shape);
     this.read(s.visible);
+    this.read(s.image);
+    const { region } = s;
+    this.read(region !== null);
+    if (region !== null) {
+      this.read(region.x);
+      this.read(region.y);
+      this.read(region.width);
+      this.read(region.height);
+    }
+    this.read(s.filter);
   }
 
   /** Accept the pose without accepting scale changes that the script has not sent. */
@@ -150,12 +161,16 @@ export class EntityValues {
   private readMesh3D(m: Mesh3D | null): void {
     this.read(m !== null);
     if (!m) return;
-    this.read(m.shape);
+    const source = m[MeshSource];
+    this.read('shape' in source ? source.shape : source.mesh);
     this.readColor(m.albedo);
     this.read(m.metallic);
     this.read(m.roughness);
     this.readColor(m.emissive);
     this.read(m.emissiveStrength);
+    this.read(m.alphaMode);
+    this.read(m.alphaCutoff);
+    this.read(m.doubleSided);
     this.read(m.visible);
   }
 

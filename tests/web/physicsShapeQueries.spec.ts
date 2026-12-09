@@ -25,6 +25,7 @@ for (const basic of [false, true]) {
           manifest,
           scenes: { 'scenes/main.scn': scene },
           prefabs: {},
+          assets: [],
         });
         try {
           await game.stepFixed({});

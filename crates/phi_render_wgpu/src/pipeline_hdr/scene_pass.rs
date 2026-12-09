@@ -1,6 +1,6 @@
 use phi_render::FrameDesc;
 
-use super::{HdrPipeline, MeshDrawRange};
+use super::{HdrPipeline, MeshDrawRange, SpriteBatch};
 
 impl HdrPipeline {
     fn begin_3d_pass<'a>(
@@ -35,7 +35,7 @@ impl HdrPipeline {
         encoder: &mut wgpu::CommandEncoder,
         scene_view: &wgpu::TextureView,
         draw_ranges: Option<&[MeshDrawRange]>,
-        instance_count: u32,
+        sprites: &SpriteBatch,
     ) {
         // Godot Compatibility uses an 8-bit forward scene target with tonemapping
         // in the scene fragments. See THIRD_PARTY.md.
@@ -60,7 +60,7 @@ impl HdrPipeline {
             }
             rpass.draw(0..3, 0..1);
         }
-        self.draw_2d(&mut rpass, instance_count);
+        self.draw_2d(&mut rpass, sprites);
     }
 
     pub(super) fn render_full_scene(
@@ -68,18 +68,18 @@ impl HdrPipeline {
         encoder: &mut wgpu::CommandEncoder,
         frame: &FrameDesc,
         draw_ranges: Option<&[MeshDrawRange]>,
-        instance_count: u32,
+        sprites: &SpriteBatch,
     ) {
         let has_3d = draw_ranges.is_some();
         if let Some(draw_ranges) = draw_ranges {
             let mut rpass =
-                self.begin_3d_pass(encoder, &self.targets.scene_view, instance_count == 0);
+                self.begin_3d_pass(encoder, &self.targets.scene_view, sprites.is_empty());
             self.pass_3d
                 .draw(&mut rpass, draw_ranges, None, self.attachments.samples);
         }
 
         // Stage 1B: Instanced Analytical SDF/Sprite Pass (blends over 3D if both active)
-        if !has_3d || instance_count != 0 {
+        if !has_3d || !sprites.is_empty() {
             let load_op = if has_3d {
                 wgpu::LoadOp::Load
             } else {
@@ -104,19 +104,19 @@ impl HdrPipeline {
                 multiview_mask: None,
             });
 
-            self.draw_2d(&mut rpass, instance_count);
+            self.draw_2d(&mut rpass, sprites);
         }
     }
 
-    fn draw_2d(&self, rpass: &mut wgpu::RenderPass<'_>, instance_count: u32) {
-        if instance_count != 0 {
-            rpass.set_pipeline(self.sprite_pipeline.for_samples(self.attachments.samples));
-            rpass.set_bind_group(0, &self.cam_bg, &[]);
-            if self.target_config.level == phi_render::RenderLevel::Standard {
-                rpass.set_bind_group(1, &self.tonemap_bindings.group, &[]);
-            }
-            rpass.set_vertex_buffer(0, self.instance_buf.slice(..));
-            rpass.draw(0..6, 0..instance_count);
-        }
+    fn draw_2d(&self, rpass: &mut wgpu::RenderPass<'_>, sprites: &SpriteBatch) {
+        let forward = (self.target_config.level == phi_render::RenderLevel::Standard)
+            .then_some(&self.tonemap_bindings.group);
+        self.sprites.draw(
+            rpass,
+            &self.cam_bg,
+            forward,
+            sprites,
+            self.attachments.samples,
+        );
     }
 }

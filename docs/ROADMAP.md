@@ -63,7 +63,7 @@ Exit criteria:
 | --- | --- |
 | Renderer foundation | In development |
 | Materials and shaders | To do |
-| Game assets | To do |
+| Game assets | Asset store, typed handles, held scene loads, web asset packaging, PNG/JPEG decode and GPU texture uploads, desktop and browser sound files, glTF model decoding, script preloads and desktop asset reload complete. Scripts set sprite images. Image sprites draw on Full, Standard and Basic. Scene and script prefab model placement complete. Meshy-sized model verification complete. Remaining agent APIs to do. |
 | Editor core | To do |
 
 The Full, Standard and Basic renderers draw child entities at their world transforms.

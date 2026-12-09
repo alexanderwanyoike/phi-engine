@@ -159,3 +159,17 @@ fn a_pause_during_the_fixed_updates_stops_the_other_steps_of_the_frame() {
         "the steps that did not run stay for the frames after the pause"
     );
 }
+
+#[test]
+fn a_game_pause_that_starts_in_preupdate_keeps_the_time_of_that_frame() {
+    let mut app = app();
+    app.add_system(Stage::PreUpdate, |world| {
+        world.resource_or_default::<Time>().paused = Some(PauseReason::Game);
+    });
+    let step = 1.0 / 60.0;
+    app.tick(step);
+    let time = app.world.get_resource::<Time>().unwrap();
+    assert_eq!(time.elapsed, f64::from(step));
+    assert_eq!(time.accumulator, step);
+    assert_eq!(body(&app).fixed_steps, 0);
+}

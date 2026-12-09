@@ -24,7 +24,7 @@ fn a_compound_body_falls_and_keeps_its_child_shapes() {
 
     let mut states = Vec::new();
     for _ in 0..120 {
-        ReplayInput::default().step_fixed(&mut app);
+        ReplayInput::default().step_fixed(&mut app).unwrap();
         states.push(GameState::of(&app.world));
     }
     assert_eq!(

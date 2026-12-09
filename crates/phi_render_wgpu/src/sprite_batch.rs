@@ -1,0 +1,100 @@
+use std::ops::Range;
+
+use bytemuck::{Pod, Zeroable};
+use phi_asset::Handle;
+use phi_render::{FrameDesc, SpriteDesc};
+use phi_scene::{Image, ImageFilter};
+
+pub(crate) const MAX_SPRITES: usize = 16_384;
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+pub(crate) struct SpriteInstance {
+    pos_rot_z: [f32; 4],
+    scale_shape_em: [f32; 4],
+    color: [f32; 4],
+    uv_rect: [f32; 4],
+}
+
+impl SpriteInstance {
+    pub(crate) const ATTRIBUTES: [wgpu::VertexAttribute; 4] = wgpu::vertex_attr_array![
+        0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4
+    ];
+
+    fn new(sprite: &SpriteDesc, uv_rect: [f32; 4]) -> Self {
+        let tr = &sprite.transform;
+        Self {
+            pos_rot_z: [tr.position.x, tr.position.y, tr.rotation, tr.z],
+            scale_shape_em: [
+                tr.scale.x,
+                tr.scale.y,
+                sprite.shape.as_u32() as f32,
+                sprite.emissive,
+            ],
+            color: sprite.color.to_array(),
+            uv_rect,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SpriteKind {
+    Shape,
+    Image(Handle<Image>, ImageFilter),
+}
+
+pub(crate) struct SpriteRun {
+    pub(crate) kind: SpriteKind,
+    pub(crate) instances: Range<u32>,
+}
+
+pub(crate) struct SpriteBatch {
+    pub(crate) instances: Vec<SpriteInstance>,
+    pub(crate) runs: Vec<SpriteRun>,
+}
+
+impl SpriteBatch {
+    pub(crate) fn new(frame: &FrameDesc) -> Self {
+        let mut batch = Self {
+            instances: Vec::with_capacity(frame.sprites.len().min(MAX_SPRITES)),
+            runs: Vec::new(),
+        };
+        for sprite in frame.sprites.iter().take(MAX_SPRITES) {
+            let (kind, uv_rect) = match sprite.image {
+                None => (SpriteKind::Shape, [0.0, 0.0, 1.0, 1.0]),
+                Some(handle) => {
+                    let Some(image) = frame.assets.images.get(handle) else {
+                        continue;
+                    };
+                    let Some(region) = sprite.pixel_region(image) else {
+                        continue;
+                    };
+                    let w = image.width() as f32;
+                    let h = image.height() as f32;
+                    let uv = [
+                        region.x as f32 / w,
+                        region.y as f32 / h,
+                        (region.x + region.width) as f32 / w,
+                        (region.y + region.height) as f32 / h,
+                    ];
+                    (SpriteKind::Image(handle, sprite.filter), uv)
+                }
+            };
+            let index = batch.instances.len() as u32;
+            batch.instances.push(SpriteInstance::new(sprite, uv_rect));
+            if let Some(run) = batch.runs.last_mut().filter(|run| run.kind == kind) {
+                run.instances.end += 1;
+            } else {
+                batch.runs.push(SpriteRun {
+                    kind,
+                    instances: index..index + 1,
+                });
+            }
+        }
+        batch
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.instances.is_empty()
+    }
+}

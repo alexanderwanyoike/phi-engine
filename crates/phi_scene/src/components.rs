@@ -19,36 +19,7 @@ impl Shape2D {
     }
 }
 
-/// 2D visual sprite component. `emissive > 1.0` pushes color into HDR so it triggers bloom glow.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct Sprite2D {
-    pub color: Color,
-    pub emissive: f32,
-    pub shape: Shape2D,
-    pub visible: bool,
-}
-
-impl Default for Sprite2D {
-    fn default() -> Self {
-        Self {
-            color: Color::WHITE,
-            emissive: 1.0,
-            shape: Shape2D::Quad,
-            visible: true,
-        }
-    }
-}
-
-impl Sprite2D {
-    pub fn neon(color: Color, emissive: f32, shape: Shape2D) -> Self {
-        Self {
-            color,
-            emissive,
-            shape,
-            visible: true,
-        }
-    }
-}
+pub use crate::sprite::Sprite2D;
 
 /// Built-in procedural 3D primitive mesh types for rapid prototyping & stylized 3D worlds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
@@ -62,67 +33,9 @@ pub enum MeshShape3D {
     Pyramid,
 }
 
-/// PBR material component for 3D meshes. Emissive colors > 1.0 trigger the shared HDR bloom pass.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct Material3D {
-    pub albedo: Color,
-    pub metallic: f32,
-    pub roughness: f32,
-    pub emissive: Color,
-    pub emissive_strength: f32,
-}
+pub use crate::material_3d::Material3D;
 
-impl Default for Material3D {
-    fn default() -> Self {
-        Self {
-            albedo: Color::WHITE,
-            metallic: 0.15,
-            roughness: 0.45,
-            emissive: Color::BLACK,
-            emissive_strength: 0.0,
-        }
-    }
-}
-
-impl Material3D {
-    pub fn pbr(albedo: Color, metallic: f32, roughness: f32) -> Self {
-        Self {
-            albedo,
-            metallic: metallic.clamp(0.0, 1.0),
-            roughness: roughness.clamp(0.06, 1.0),
-            emissive: Color::BLACK,
-            emissive_strength: 0.0,
-        }
-    }
-
-    pub fn emissive(color: Color, strength: f32) -> Self {
-        Self {
-            albedo: color,
-            metallic: 0.1,
-            roughness: 0.25,
-            emissive: color,
-            emissive_strength: strength.max(0.0),
-        }
-    }
-}
-
-/// 3D renderable mesh component combining primitive geometry and a PBR material.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct Mesh3D {
-    pub shape: MeshShape3D,
-    pub material: Material3D,
-    pub visible: bool,
-}
-
-impl Mesh3D {
-    pub fn new(shape: MeshShape3D, material: Material3D) -> Self {
-        Self {
-            shape,
-            material,
-            visible: true,
-        }
-    }
-}
+pub use crate::mesh_component::Mesh3D;
 
 /// Active 2D orthographic camera resource.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

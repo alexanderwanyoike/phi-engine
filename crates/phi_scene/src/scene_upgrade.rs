@@ -7,7 +7,7 @@ use crate::Environment;
 pub(crate) const PHYSICS_SCENE_VERSION: u32 = 7;
 
 /// The version of the scene files that this version of Phi reads and writes.
-pub(crate) const SCENE_VERSION: u32 = 12;
+pub(crate) const SCENE_VERSION: u32 = 16;
 
 /// The look of each version 1 scene: the sky and the ambient light that a scene with no values
 /// got, and the glow and the fog that the shaders added to each scene.
@@ -73,6 +73,18 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
     }
     if version < 12 {
         scene.insert("version".to_owned(), Value::from(12_u32));
+    }
+    if version < 13 {
+        scene.insert("version".to_owned(), Value::from(13_u32));
+    }
+    if version < 14 {
+        scene.insert("version".to_owned(), Value::from(14_u32));
+    }
+    if version < 15 {
+        scene.insert("version".to_owned(), Value::from(15_u32));
+    }
+    if version < 16 {
+        scene.insert("version".to_owned(), Value::from(16_u32));
     }
     Ok(())
 }

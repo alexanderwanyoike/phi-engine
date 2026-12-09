@@ -14,7 +14,7 @@ fn a_scene_load_in_render_resets_rapier_before_the_next_step() {
         .rapier
         .integration_parameters
         .normalized_allowed_linear_error = 0.25;
-    let empty_scene = export_scene(&app.world);
+    let empty_scene = export_scene(&app.world).unwrap();
     let mut loaded = false;
     app.add_system(Stage::Render, move |world| {
         if !loaded {

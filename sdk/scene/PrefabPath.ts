@@ -1,3 +1,3 @@
-import type { GameNames } from '../game/GameNames';
+import type { NameOf } from '../game/NameOf';
 
-export type PrefabPath = GameNames extends { prefabs: infer Path extends string } ? Path : never;
+export type PrefabPath = NameOf<'prefabs'>;

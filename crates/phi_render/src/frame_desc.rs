@@ -1,8 +1,10 @@
+use std::sync::Arc;
+
 use phi_scene::{DebugLines, Environment, PostProcessSettings};
 
 use crate::{
     Camera2DDesc, Camera3DDesc, GraphicsSettings, LocalLightDesc, MeshInstanceDesc, PointLightDesc,
-    SpotLightDesc, SpriteDesc, SunDesc, UiFrameDesc,
+    RenderAssets, SpotLightDesc, SpriteDesc, SunDesc, UiFrameDesc,
 };
 
 /// Everything that the renderer needs to draw one frame. The extract step makes it from the
@@ -10,6 +12,7 @@ use crate::{
 /// and tools can read what a frame shows.
 #[derive(Debug, Clone)]
 pub struct FrameDesc {
+    pub assets: Arc<RenderAssets>,
     pub camera_2d: Camera2DDesc,
     pub camera_3d: Camera3DDesc,
     pub environment: Environment,

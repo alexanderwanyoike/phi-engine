@@ -23,7 +23,7 @@ fn a_rotating_parent_and_its_platform_give_the_recorded_crate_positions() {
 
     let mut states = Vec::new();
     for _ in 0..90 {
-        ReplayInput::default().step_fixed(&mut app);
+        ReplayInput::default().step_fixed(&mut app).unwrap();
         states.push(GameState::of(&app.world));
     }
     assert_eq!(

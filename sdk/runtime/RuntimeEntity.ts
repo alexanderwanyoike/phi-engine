@@ -9,6 +9,7 @@ import type { Collider3D } from '../physics/Collider3D';
 import type { CharacterBody2D } from '../physics/CharacterBody2D';
 import type { CharacterBody3D } from '../physics/CharacterBody3D';
 import type { Component, ComponentClass, ComponentConstructor } from '../scene/Component';
+import { checkComponentProps, type ComponentPropsCall } from './componentProps';
 import type { ComponentProps } from '../scene/ComponentProps';
 import type { EngineData } from '../scene/EngineData';
 import type { EngineDataClass } from '../scene/EngineDataClass';
@@ -21,6 +22,7 @@ import { Transform2D } from '../scene/Transform2D';
 import { Transform3D } from '../scene/Transform3D';
 import type { EntityWorld } from './EntityWorld';
 import * as internal from './internal';
+import { errorText } from './scriptErrors';
 
 function isEngineCoordinate(value: number): boolean {
   return Number.isFinite(value) && Number.isFinite(Math.fround(value));
@@ -63,6 +65,8 @@ export class RuntimeEntity implements Entity {
   };
 
   public readonly components: Component[] = [];
+
+  private readonly componentNames = new WeakMap<Component, string>();
 
   private alive = true;
 
@@ -243,12 +247,28 @@ export class RuntimeEntity implements Entity {
     ComponentType: ComponentConstructor<T>,
     props?: ComponentProps<T>,
   ): T {
+    return this[internal.attachComponent](
+      ComponentType,
+      this.world[internal.componentName](ComponentType),
+      'entity.addComponent()',
+      props,
+    );
+  }
+
+  [internal.attachComponent]<T extends Component>(
+    ComponentType: ComponentConstructor<T>,
+    name: string,
+    call: ComponentPropsCall,
+    props?: ComponentProps<T>,
+  ): T {
+    if (props) checkComponentProps(call, name, props);
     const instance = new ComponentType();
     instance[internal.entity] = this;
     instance[internal.scene] = this.world;
     if (props) {
       Object.assign(instance, props);
     }
+    this.componentNames.set(instance, name);
     this.components.push(instance);
     return instance;
   }
@@ -271,16 +291,18 @@ export class RuntimeEntity implements Entity {
   /**
    * Marks the entity as removed, runs the onDestroy() hook of each component and removes its
    * interface elements. An error in one component does not stop the other components, and
-   * the first error is thrown after all of them.
+   * the runtime reports each error after cleanup.
    */
-  markDestroyed(): void {
+  [internal.markEntityDestroyed](): string[] {
     this.alive = false;
-    const errors: unknown[] = [];
+    const errors: string[] = [];
     for (const comp of this.components) {
       try {
         comp.onDestroy?.();
       } catch (error) {
-        errors.push(error);
+        errors.push(
+          `onDestroy() in ${this.componentNames.get(comp) ?? comp.constructor.name}: ${errorText(error)}`,
+        );
       }
       comp[internal.removeUi]();
     }
@@ -288,6 +310,6 @@ export class RuntimeEntity implements Entity {
     for (const child of this.childEntities) {
       child[internal.setEntityParent](null);
     }
-    if (errors.length > 0) throw errors[0];
+    return errors;
   }
 }

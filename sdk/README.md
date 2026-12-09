@@ -16,10 +16,13 @@ Import each name from its module. The package root `phi-engine` exports nothing.
 | `phi-engine/math`    | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder`                                                                                                                                                                                                                                                                         |
 | `phi-engine/game`    | `Game`, `Time` and the type `GameNames`                                                                                                                                                                                                                                                                                                                |
 | `phi-engine/input`   | `Input`, `Key`, `Press`, `Cursor` and the types `ActionName`, `AxisName`, `KeyName`, `PressQuestion`, `CursorMode` and `CursorState`                                                                                                                                                                                                                   |
-| `phi-engine/audio`   | `Audio` and the type `SoundName`                                                                                                                                                                                                                                                                                                                       |
+| `phi-engine/assets`  | `Assets`, `AssetsService`, `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath`                                                                                                                                                                                                                                                              |
+| `phi-engine/audio`   | `Audio`, `AudioService`, `PlayingSound`, `SoundOptions`                                                                                                                                                                                                                                                                                                |
 | `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions`                                                                                                                                                                          |
 | `phi-engine/render`  | `Camera`, `Environment`, `PostProcess`, `PostProcessPatch`, `Tonemap`                                                                                                                                                                                                                                                                                  |
 | `phi-engine/ui`      | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings`                                                                                                                                                                                                                                 |
+
+A scene mesh from a model file has a null `Mesh3D.shape`. Its material can change from a script. Set a built-in shape to replace its geometry.
 
 The service interfaces contain only game API members. The properties of `Time` are read-only. Use `Input.mousePosition()` to read the pointer position in the game window from -1 to 1 on each axis. `Input.mouseDelta()` gives mouse movement in pixels for the current phase. `Input.setCursor(Cursor.Locked)` requests a cursor lock. `Input.cursor()` reads its state.
 
@@ -64,7 +67,7 @@ registerComponents({ Spinner });
 
 A component can use `onTriggerEnter(other)` and `onTriggerExit(other)` to react to a 3D sensor.
 
-An entity in a scene uses the component by its name. The `props` set the public fields.
+An entity in a scene uses the component by its name. The `props` set public fields of the game component. Phi does not let props set engine members such as `entity`, `scene` or a lifecycle method.
 
 ```json
 "scripts": [{ "component": "Spinner", "props": { "speed": 3 } }]
@@ -73,6 +76,8 @@ An entity in a scene uses the component by its name. The `props` set the public 
 Read the entity tree with `this.entity.parent`, `this.entity.children` and `this.entity.findChild(name)`.
 
 Use `this.scene.spawnPrefab('prefabs/room.pfb', { parent: this.entity })` to add a prefab tree. The root, its children and components are ready to read at once. Run `phi types` to update the prefab paths that TypeScript accepts.
+
+For a prefab with models or images, call `Assets.preload(['prefabs/room.pfb'])` first. When `Assets.isReady('prefabs/room.pfb')` is true, the script can spawn it and read all imported nodes in the same phase.
 
 Read a child's world position, rotation and scale with `worldTransform2d` or `worldTransform3d`. These values come from the start of the phase. Roots show the current local values. `setWorldPosition2d(position)` and `setWorldPosition3d(position)` move the entity after the phase.
 

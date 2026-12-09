@@ -1,3 +1,4 @@
+import { MeshSource } from './MeshSource';
 import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
 import { Mesh3D } from '../scene/Mesh3D';
 import { PointLight } from '../scene/PointLight';
@@ -10,12 +11,14 @@ import { validateCollisionLayers } from './validateCollisionLayers';
 import { validateRayOptions } from './validateRayOptions';
 import type { PrefabPath } from '../scene/PrefabPath';
 import type { PrefabSpawnOptions } from '../scene/PrefabSpawnOptions';
+import { withCleanupErrors } from './scriptErrors';
 import { applyPrefabTransforms } from './applyPrefabTransforms';
 import { validatePrefabTransforms } from './validatePrefabTransforms';
 import type { Entity } from '../scene/Entity';
 import type { ShadowMarkerPatch } from '../scene/ShadowMarkerPatch';
 import type { CheckedEntityBlueprint, EntityBlueprintInput } from '../scene/SceneAccessor';
 import { EntityValues } from './EntityValues';
+import type { ComponentPropsCall } from './componentProps';
 import type { EntityWorld } from './EntityWorld';
 import { RuntimeEntity } from './RuntimeEntity';
 import { Color } from '../math/Color';
@@ -38,6 +41,9 @@ import { InterpolationHistory, type WireInterpolatedPose3D } from './Interpolati
 import type { EngineOutputBus } from './EngineOutputBus';
 import type { PostProcessPatch } from '../render/PostProcessPatch';
 import {
+  attachComponent,
+  componentName,
+  markEntityDestroyed,
   engineData,
   physicsRotation,
   physicsVelocity,
@@ -45,7 +51,9 @@ import {
   queueEntityWorldPosition,
   setEntityParent,
 } from './internal';
-import type { SoundName } from '../audio/SoundName';
+import { assetBridge } from './AssetBridge';
+import type { AssetStateWire } from './AssetStateWire';
+import type { SoundPath } from '../assets/SoundPath';
 import type { InputSnapshotWire } from './InputSnapshotWire';
 import type { CursorMode } from '../input/CursorMode';
 import { runtimeAudio } from './RuntimeAudio';
@@ -65,6 +73,39 @@ import type { UiEventWire } from './UiEventWire';
 import { setLocalTransforms, setWorldTransforms } from './WireTransforms';
 import type { WireTransforms, WireTransformUpdate } from './WireTransforms';
 import { moveCharacter, type CharacterMovement } from './moveCharacter';
+import { spriteFromWire, spriteToWire, type SpriteWire } from './SpriteWire';
+import { syncImageSizes, type ImageSizesWire } from './ImageSizes';
+
+function serializeMesh3D(mesh: Mesh3D) {
+  return {
+    ...mesh[MeshSource],
+    albedo: mesh.albedo.toArray(),
+    metallic: mesh.metallic,
+    roughness: mesh.roughness,
+    emissive: mesh.emissive.toArray(),
+    emissive_strength: mesh.emissiveStrength,
+    alpha_mode: mesh.alphaMode,
+    alpha_cutoff: mesh.alphaCutoff,
+    double_sided: mesh.doubleSided,
+    visible: mesh.visible,
+  };
+}
+
+function deserializeMesh3D(mesh: ReturnType<typeof serializeMesh3D>): Mesh3D {
+  const result = new Mesh3D({
+    albedo: new Color(...mesh.albedo),
+    metallic: mesh.metallic,
+    roughness: mesh.roughness,
+    emissive: new Color(...mesh.emissive),
+    emissiveStrength: mesh.emissive_strength,
+    alphaMode: mesh.alpha_mode,
+    alphaCutoff: mesh.alpha_cutoff,
+    doubleSided: mesh.double_sided,
+    visible: mesh.visible,
+  });
+  result[MeshSource] = 'mesh' in mesh ? { mesh: mesh.mesh } : { shape: mesh.shape };
+  return result;
+}
 
 function serializeSpotLight(light: SpotLight) {
   return {
@@ -86,21 +127,8 @@ interface WireEntity extends WireTransforms, WirePhysicsData {
   world_transform3d?: WireTransforms['transform3d'];
   name: string | null;
   tag: string | null;
-  sprite2d?: {
-    color: [number, number, number, number];
-    emissive: number;
-    shape: string;
-    visible: boolean;
-  };
-  mesh3d?: {
-    shape: string;
-    albedo: [number, number, number, number];
-    metallic: number;
-    roughness: number;
-    emissive: [number, number, number, number];
-    emissive_strength: number;
-    visible: boolean;
-  };
+  sprite2d?: SpriteWire;
+  mesh3d?: ReturnType<typeof serializeMesh3D>;
   point_light?: {
     color: [number, number, number, number];
     intensity: number;
@@ -149,9 +177,12 @@ interface StepInputWire {
   ui_events: UiEventWire[];
   can_quit: boolean;
   collision_layers: readonly string[];
+  sound_paths?: string[];
   /** The current data of the entities that the scripts have not accepted, in tree order. */
   new_entities: WireEntity[];
+  image_sizes: ImageSizesWire;
   prefabs: Record<string, WirePrefabNode[]> | null;
+  asset_states: AssetStateWire[];
   world_transforms: WireTransformUpdate[];
   local_transforms: WireTransformUpdate[];
   stale_tree: boolean;
@@ -198,14 +229,7 @@ function serializeEntity(e: RuntimeEntity, layers: readonly string[]): Record<st
       z: e.transform2d.z,
     };
   }
-  if (sprite2d) {
-    data.sprite2d = {
-      color: sprite2d.color.toArray(),
-      emissive: sprite2d.emissive,
-      shape: sprite2d.shape,
-      visible: sprite2d.visible,
-    };
-  }
+  if (sprite2d) data.sprite2d = spriteToWire(sprite2d);
   if (e.hasTransform3d) {
     data.transform3d = {
       x: e.transform3d.x,
@@ -217,17 +241,7 @@ function serializeEntity(e: RuntimeEntity, layers: readonly string[]): Record<st
       scale_z: e.transform3d.scaleZ,
     };
   }
-  if (mesh3d) {
-    data.mesh3d = {
-      shape: mesh3d.shape,
-      albedo: mesh3d.albedo.toArray(),
-      metallic: mesh3d.metallic,
-      roughness: mesh3d.roughness,
-      emissive: mesh3d.emissive.toArray(),
-      emissive_strength: mesh3d.emissiveStrength,
-      visible: mesh3d.visible,
-    };
-  }
+  if (mesh3d) data.mesh3d = serializeMesh3D(mesh3d);
   if (pointLight) {
     data.point_light = {
       color: pointLight.color.toArray(),
@@ -259,8 +273,9 @@ function dispatchTrigger(
   entity: RuntimeEntity,
   other: RuntimeEntity,
   kind: WirePhysicsEvent['kind'],
+  components: readonly Component[],
 ): void {
-  for (const component of entity.components) {
+  for (const component of components) {
     if (!entity.isAlive) break;
     if (kind === 'trigger_enter') component.onTriggerEnter?.(other);
     else component.onTriggerExit?.(other);
@@ -315,6 +330,8 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   private nextLocalId = -1;
 
+  private nextSoundId = 1;
+
   /** The components whose onStart() has run. It is weak, so removed components do not stay. */
   private readonly startedComponents = new WeakSet<Component>();
 
@@ -323,6 +340,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   constructor() {
     runtimePhysics.attach(this);
     runtimeAudio.attach(this);
+    assetBridge.attach(this);
     runtimeCamera.attach(this);
     runtimeGame.attach(this);
     runtimeInput.attach(this);
@@ -340,6 +358,13 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   // --- SceneAccessor ---
 
+  [componentName](type: ComponentConstructor): string {
+    for (const [name, ctor] of this.registry) {
+      if (ctor === type) return name;
+    }
+    return type.name;
+  }
+
   spawn<const B extends EntityBlueprintInput>(blueprint: B & CheckedEntityBlueprint<B>): Entity {
     return this.spawnOne(blueprint, blueprint.parent ?? null);
   }
@@ -347,6 +372,11 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   spawnPrefab(path: PrefabPath, options: PrefabSpawnOptions = {}): Entity {
     const nodes = this.prefabs.get(path);
     if (!nodes) {
+      if (assetBridge.knowsPrefab(path)) {
+        throw new Error(
+          `spawnPrefab: the assets of prefab ${String(path)} are not ready. Call Assets.preload(['${String(path)}']) first.`,
+        );
+      }
       const example = this.prefabs.keys().next().value ?? 'prefabs/room.pfb';
       throw new Error(
         `spawnPrefab: the project has no prefab file ${String(path)}. Use a project prefab path, such as '${example}'.`,
@@ -361,15 +391,19 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
         const id = this.nextLocalId;
         this.nextLocalId -= 1;
         const nodeParent = node.parent_index === null ? parent : entities[node.parent_index];
-        const entity = this.addWorldEntity({
-          ...node,
-          id,
-          parent: nodeParent?.id ?? null,
-          scripts: node.scripts?.map(({ component, props }) => ({
-            component,
-            props: JSON.parse(JSON.stringify(props)) as Record<string, unknown>,
-          })),
-        });
+        const entity = this.addWorldEntity(
+          {
+            ...node,
+            id,
+            parent: nodeParent?.id ?? null,
+            scripts: node.scripts?.map(({ component, props }) => ({
+              component,
+              props: JSON.parse(JSON.stringify(props)) as Record<string, unknown>,
+            })),
+          },
+          true,
+          'scene.spawnPrefab()',
+        );
         entities.push(entity);
         entity[setEntityParent](nodeParent);
         if (nodeParent) setWorldTransforms(entity, {}, true);
@@ -485,8 +519,12 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
     if (blueprint.components) {
       for (const spec of blueprint.components) {
-        const component = entity.addComponent(spec.type);
-        if (spec.props) Object.assign(component, spec.props);
+        entity[attachComponent](
+          spec.type,
+          this[componentName](spec.type),
+          'scene.spawn()',
+          spec.props,
+        );
       }
     }
 
@@ -629,8 +667,19 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   // --- EngineOutputBus ---
 
-  playSound(sound: SoundName): void {
-    this.pendingCommands.push({ op: 'play_sound', sound });
+  preloadAssets(paths: readonly string[]): void {
+    this.pendingCommands.push({ op: 'preload', paths: [...paths] });
+  }
+
+  playSound(path: SoundPath, volume: number, looped: boolean): number {
+    const id = this.nextSoundId;
+    this.nextSoundId += 1;
+    this.pendingCommands.push({ op: 'play_sound', id, path, volume, loop: looped });
+    return id;
+  }
+
+  stopSound(id: number): void {
+    this.pendingCommands.push({ op: 'stop_sound', id });
   }
 
   setCamera2D(x: number, y: number, halfHeight?: number): void {
@@ -862,33 +911,17 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
   }
 
-  private addWorldEntity(we: WireEntity, attachScripts = true): RuntimeEntity {
+  private addWorldEntity(
+    we: WireEntity,
+    attachScripts = true,
+    call: ComponentPropsCall = 'scene load',
+  ): RuntimeEntity {
     const entity = new RuntimeEntity(we.id, we.name ?? '', we.tag ?? '', this);
     setLocalTransforms(entity, we);
     entity.hasTransform2d = Boolean(we.transform2d);
     entity.hasTransform3d = Boolean(we.transform3d);
-    if (we.sprite2d) {
-      const c = we.sprite2d.color;
-      entity[engineData].sprite2d = new Sprite2D({
-        color: new Color(c[0], c[1], c[2], c[3]),
-        emissive: we.sprite2d.emissive,
-        shape: we.sprite2d.shape as Sprite2D['shape'],
-        visible: we.sprite2d.visible,
-      });
-    }
-    if (we.mesh3d) {
-      const a = we.mesh3d.albedo;
-      const em = we.mesh3d.emissive;
-      entity[engineData].mesh3d = new Mesh3D({
-        shape: we.mesh3d.shape as Mesh3D['shape'],
-        albedo: new Color(a[0], a[1], a[2], a[3]),
-        metallic: we.mesh3d.metallic,
-        roughness: we.mesh3d.roughness,
-        emissive: new Color(em[0], em[1], em[2], em[3]),
-        emissiveStrength: we.mesh3d.emissive_strength,
-        visible: we.mesh3d.visible,
-      });
-    }
+    if (we.sprite2d) entity[engineData].sprite2d = spriteFromWire(we.sprite2d);
+    if (we.mesh3d) entity[engineData].mesh3d = deserializeMesh3D(we.mesh3d);
     if (we.point_light) {
       const pc = we.point_light.color;
       entity[engineData].pointLight = new PointLight(
@@ -931,7 +964,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       for (const s of we.scripts) {
         const ctor = this.registry.get(s.component);
         if (ctor) {
-          entity.addComponent(ctor, s.props);
+          entity[attachComponent](ctor, s.component, call, s.props);
         } else {
           this.log(`Warning: component '${s.component}' is not registered`);
         }
@@ -966,7 +999,11 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     const errors: unknown[] = [];
     for (const entity of destructionOrder) {
       try {
-        if (entity.isAlive) entity.markDestroyed();
+        if (entity.isAlive) {
+          for (const message of entity[markEntityDestroyed]()) {
+            this.pendingCommands.push({ op: 'lifecycle_error', message });
+          }
+        }
       } catch (error) {
         errors.push(error);
       } finally {
@@ -986,7 +1023,11 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       const entity = this.entities.get(id);
       this.entities.delete(id);
       this.sharedValues.delete(id);
-      if (entity?.isAlive) entity.markDestroyed();
+      if (entity?.isAlive) {
+        for (const message of entity[markEntityDestroyed]()) {
+          this.pendingCommands.push({ op: 'lifecycle_error', message });
+        }
+      }
     }
   }
 
@@ -1082,21 +1123,42 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     return values.update(e, this.collisionLayers);
   }
 
-  private dispatchPhysicsEvents(events: WirePhysicsEvent[]): void {
+  private dispatchPhysicsEvents(
+    events: WirePhysicsEvent[],
+    active: ReadonlyMap<RuntimeEntity, readonly Component[]>,
+  ): void {
     for (const event of events) {
       const first = this.entities.get(event.first);
       const second = this.entities.get(event.second);
       if (first?.isAlive && second?.isAlive) {
-        dispatchTrigger(first, second, event.kind);
-        dispatchTrigger(second, first, event.kind);
+        dispatchTrigger(first, second, event.kind, active.get(first) ?? []);
+        dispatchTrigger(second, first, event.kind, active.get(second) ?? []);
       }
     }
   }
 
   /** Called by phi_script in each active script phase. */
   step(payloadJson: string): string {
-    const payload = JSON.parse(payloadJson) as StepInputWire;
     this.pendingCommands = [];
+    try {
+      return this.runPhase(payloadJson);
+    } catch (error) {
+      const reports = this.pendingCommands.flatMap((command) =>
+        command.op === 'lifecycle_error' && typeof command.message === 'string'
+          ? [command.message]
+          : [],
+      );
+      if (!reports.length) throw error;
+      throw withCleanupErrors(error, reports);
+    }
+  }
+
+  private runPhase(payloadJson: string): string {
+    const payload = JSON.parse(payloadJson) as StepInputWire;
+
+    syncImageSizes(payload.image_sizes);
+    assetBridge.sync(payload.asset_states);
+    if (payload.sound_paths) runtimeAudio.syncPaths(payload.sound_paths);
     this.pendingImpulses = [];
     this.pendingInterpolationResets.clear();
     this.interpolation.sync(payload.interpolated_poses, payload.interpolation_enabled);
@@ -1158,14 +1220,17 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
     this.applyBodyPoses(payload.body_poses);
 
-    // 1. Run onStart() for all newly attached components
-    for (const ent of Array.from(this.entities.values())) {
-      if (ent.isAlive) {
-        for (const comp of ent.components) {
-          if (!this.startedComponents.has(comp)) {
-            this.startedComponents.add(comp);
-            comp.onStart?.();
-          }
+    // Both hook passes use one snapshot. A component attached during a hook waits for the
+    // next phase, regardless of the order of entities or components.
+    const active = new Map(
+      Array.from(this.entities.values(), (entity) => [entity, [...entity.components]]),
+    );
+    for (const [entity, components] of active) {
+      for (const comp of components) {
+        if (!entity.isAlive) break;
+        if (!this.startedComponents.has(comp)) {
+          this.startedComponents.add(comp);
+          comp.onStart?.();
         }
       }
     }
@@ -1174,11 +1239,11 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     interfaceBridge.dispatch(payload.ui_events);
 
     if (payload.phase === 'physics') {
-      this.dispatchPhysicsEvents(payload.physics_events ?? []);
+      this.dispatchPhysicsEvents(payload.physics_events ?? [], active);
     } else {
-      for (const ent of Array.from(this.entities.values())) {
-        for (const comp of ent.components) {
-          if (!ent.isAlive) break;
+      for (const [entity, components] of active) {
+        for (const comp of components) {
+          if (!entity.isAlive) break;
           if (payload.phase === 'fixed_update') {
             this.inFixedUpdate = true;
             try {

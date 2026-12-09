@@ -206,7 +206,7 @@ jobs:
         # The engine crates that build for the browser, without the live tools of phi_engine.
         run: >-
           cargo check --locked --target wasm32-unknown-unknown --no-default-features
-          -p phi_core -p phi_scene -p phi_input -p phi_audio -p phi_render -p phi_render_wgpu -p phi_script -p phi_engine -p phi_web --features phi_web/webgl
+          -p phi_core -p phi_asset -p phi_scene -p phi_input -p phi_audio -p phi_render -p phi_render_wgpu -p phi_script -p phi_engine -p phi_web --features phi_web/webgl
       - name: Clippy for WebAssembly (strict, with the web rules)
         run: scripts/clippy-web.sh
       - uses: actions/setup-node@v4
@@ -221,12 +221,12 @@ jobs:
       - name: Install Chromium for Playwright
         if: needs.changes.outputs.full == 'true'
         run: yarn playwright install --with-deps chromium
-      - name: Build Lampwarden for the web and report download sizes
+      - name: Build the web test projects and report download sizes
         if: needs.changes.outputs.full == 'true'
         shell: bash
         run: |
           {
-            echo '## Lampwarden web build'
+            echo '## Web test builds'
             echo
             echo '```text'
             yarn --silent test:web:build

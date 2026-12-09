@@ -2,7 +2,7 @@ import type { SkyLightPatch } from '../render/SkyLightPatch';
 import type { ColliderShape3D } from '../physics/ColliderShape3D';
 import type { ShapeHit } from '../physics/ShapeHit';
 import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
-import type { SoundName } from '../audio/SoundName';
+import type { SoundPath } from '../assets/SoundPath';
 import type { PostProcessPatch } from '../render/PostProcessPatch';
 import type { ShadowMarkerPatch } from '../scene/ShadowMarkerPatch';
 import type { CursorMode } from '../input/CursorMode';
@@ -13,7 +13,9 @@ import type { RayHit } from '../physics/RayHit';
 import type { RayOptions } from '../physics/RayOptions';
 
 export interface EngineOutputBus {
-  playSound(sound: SoundName): void;
+  playSound(path: SoundPath, volume: number, looped: boolean): number;
+  stopSound(id: number): void;
+  preloadAssets(paths: readonly string[]): void;
   intersectRay(
     from: Vector3,
     direction: Vector3,

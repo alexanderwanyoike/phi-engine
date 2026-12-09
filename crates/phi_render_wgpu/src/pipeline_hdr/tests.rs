@@ -42,13 +42,15 @@ fn standard_draws_directly_to_a_window_with_a_small_side() {
         });
         pipeline.resize(&device, width, height);
         let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
-        pipeline.render(
-            &device,
-            &queue,
-            &frame,
-            None,
-            &output.create_view(&Default::default()),
-        );
+        pipeline
+            .render(
+                &device,
+                &queue,
+                &frame,
+                None,
+                &output.create_view(&Default::default()),
+            )
+            .unwrap();
         let error = pollster::block_on(scope.pop());
         assert!(
             error.is_none(),
@@ -93,13 +95,15 @@ fn the_public_pipeline_keeps_a_filterable_scene_with_a_float_output() {
     });
     let mut frame = FrameDesc::extract(&phi_core::World::new());
     frame.post.bloom_enabled = false;
-    pipeline.render(
-        &device,
-        &queue,
-        &frame,
-        None,
-        &output.create_view(&Default::default()),
-    );
+    pipeline
+        .render(
+            &device,
+            &queue,
+            &frame,
+            None,
+            &output.create_view(&Default::default()),
+        )
+        .unwrap();
     let error = pollster::block_on(scope.pop());
     assert!(
         error.is_none(),
@@ -206,13 +210,15 @@ fn a_pipeline_without_four_sample_support_uses_one_sample() {
     });
     let frame = FrameDesc::extract(&phi_core::World::new());
     assert_eq!(frame.graphics.msaa, Msaa::X4);
-    pipeline.render(
-        &device,
-        &queue,
-        &frame,
-        None,
-        &output.create_view(&Default::default()),
-    );
+    pipeline
+        .render(
+            &device,
+            &queue,
+            &frame,
+            None,
+            &output.create_view(&Default::default()),
+        )
+        .unwrap();
     assert_eq!(pipeline.attachments.samples, Msaa::Off);
     assert!(pipeline.fxaa.input().is_some());
     assert!(pollster::block_on(scope.pop()).is_none());

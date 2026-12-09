@@ -25,15 +25,14 @@ export interface ComponentSpec<T extends Component = Component> {
  * The base class for a component of an entity. Use it as you use Unity's `MonoBehaviour`
  * or a script on a Godot node.
  *
- * Lifecycle methods. Usually `onStart()` runs first. A component can get an update before
- * `onStart()` if another `onStart()` adds its entity, or if a script uses `addComponent()`
- * on an existing entity.
+ * Lifecycle methods. Phi calls `onStart()` before the first fixed or frame update of a
+ * component. A component added after the start pass begins waits until the next phase.
  * 1. `onStart()`: called once when the component enters the scene.
  * 2. `onFixedUpdate(dt)`: called 60 times for each second of game time.
  * 3. `onUpdate(dt)`: called once per rendered frame. While the game is paused, only on the
  *    components with `runsWhenPaused`.
  * 4. `onDestroy()`: called before a script removes the owning entity, after another tool
- *    removes it, or at the end of the scene. After it, Phi removes the layers of `this.ui`.
+ *    removes it, or at the end of the scene. After it, Phi removes the layers of `this.ui`. A failed cleanup hook reports its error without stopping other scripts.
  */
 export abstract class Component {
   /**
@@ -110,5 +109,6 @@ export abstract class Component {
   /** Called when this entity or the other entity leaves a sensor. */
   onTriggerExit?(other: Entity): void;
 
+  /** Called when the entity is removed or the scene ends. */
   onDestroy?(): void;
 }

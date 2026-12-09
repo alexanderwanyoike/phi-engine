@@ -9,6 +9,57 @@ Phi Engine targets **clean, vibrant, UE4-era graphics** that run smoothly on int
 
 Phi grows its own renderer on `wgpu` and uses focused libraries, not a full renderer from another project. [ADR 0007](adr/0007-own-wgpu-renderer.md) gives the reason and the rules to copy code with credit.
 
+## Image Assets
+
+Phi decodes PNG and JPEG files to RGBA8 and generates mip levels with a 2 x 2 box filter. Each GPU renderer owns a texture store by handle, version and color space. It uploads a texture when a draw requests it, not when an unused image loads. The first mip that fits the device texture limit is the base level. Color uses sRGB and data uses linear formats.
+
+GPU uploads release decoded CPU pixels. The compressed source stays with the image, so a later renderer or a fallback can decode the same data. Basic keeps decoded pixels. The shared frame view does not change when only the upload state changes.
+
+A sprite in a scene or prefab can name a PNG or JPEG file. Its optional region gives pixel coordinates in the original image. The filter is `smooth` or `pixelated`. An image requires shape `quad`. The transform controls the sprite size, and color and emissive modify the sampled pixels. Full and Standard batch adjacent sprites with the same image and filter without changing the draw order. Basic uses tiny-skia patterns of the image region with nearest or bilinear filtering and blends the tinted pixels into the HDR scene. It retains CPU pixel data. The tiny-skia alpha pattern provides coverage. The renderer samples straight linear RGB at the same coordinates in float precision to preserve dark emissive gradients before blending. It drops cached regions that were not drawn in the previous frame.
+
+Example sprite in a scene:
+
+```json
+{
+  "color": { "r": 1, "g": 1, "b": 1, "a": 1 },
+  "emissive": 1,
+  "shape": "quad",
+  "visible": true,
+  "image": "assets/images/sheet.png",
+  "region": { "x": 0, "y": 0, "width": 32, "height": 32 },
+  "filter": "pixelated"
+}
+```
+
+## Mesh Assets
+
+A scene file gives either a built-in `shape` or a glTF `mesh` path on a `mesh3d` component. The path names one primitive, for example `assets/models/crate.glb#Mesh0/Primitive0`. The other fields of the component do not change.
+
+Full and Standard use the same vertex layout for both sources. Each vertex has a position, normal, UV0 and tangent. The GPU keeps built-in index buffers as 16-bit values. It uploads 32-bit index buffers for loaded meshes and replaces them when their asset data or version changes.
+
+Basic reads the shared mesh data and draws the triangles with the material's base colour. It does not sample textures. Light selection and shadow depth bounds use the box of the loaded mesh. A mesh that is not ready does not draw.
+
+The metallic and roughness values of glTF materials are linear, as are their base and emissive colours. The glTF loader keeps the alpha mode, cutoff and double-sided flag. It registers each texture image with its wrap and filter modes. The Pro look texture cards add the material texture links.
+
+Full and Standard draw opaque and mask meshes first. Mask fragments below the cutoff do not write colour or depth. Blend meshes draw back to front without writing depth. The shadow and AO passes exclude blend meshes. Basic draws blend meshes as opaque. Each level culls back faces unless the material is double-sided. A mirrored transform reverses the front face. Double-sided back faces use their reversed normals.
+
+#### Model fixture and texture memory
+
+The Meshy model test generates a 30,000-triangle GLB with 90,000 indexed vertices. It has normals, UVs, three 256 x 256 JPEG maps and no tangents. The test checks the generated tangent frame and the texture mip chains. The same GLB draws on Full, Standard and Basic. The web test build writes it to the test project and captures it in Chrome.
+
+The optional `lukos_texture_memory` test uploads the three source maps of the Lukos Path 2 player model through `TextureStore`. Each map is 2048 x 2048. Set these variables to the base colour, packed metallic and roughness, and normal PNG files.
+
+```sh
+PHI_LUKOS_BASE_COLOUR=/path/base.png \
+PHI_LUKOS_METALLIC_ROUGHNESS=/path/packed.png \
+PHI_LUKOS_NORMAL=/path/normal.png \
+cargo test -p phi_render_wgpu --test lukos_texture_memory -- --ignored --nocapture
+```
+
+The Intel UHD Graphics (TGL GT1) Vulkan backend reported 76,582,116 bytes (73.03 MiB) of texture allocations. The RGBA mip chains contained 67,108,860 bytes (64 MiB). All three images released their decoded CPU pixels after upload.
+
+This measures the player model's textures, not the whole game. The Phi game project does not yet have these model files, and material texture links are in the Pro look cards.
+
 ## Full: HDR Scene Pipeline
 
 Normally, colors on your monitor go from `0.0` (black) to `1.0` (full brightness). If we draw directly to the screen, a "glowing neon laser" and a "white paper sheet" both top out at `1.0` — the GPU can't tell which one should glow!
@@ -182,7 +233,7 @@ flowchart LR
     U --> S
 ```
 
-- **Reach**: the CPU makes a box around each mesh from the box of its primitive (`mesh_gen::primitive_bounds`) and its transform. A light is in the list of a mesh when it is nearer to that box than its range. For a point light, the range is its radius, but at least 0.5 (`PointLightDesc::range`). For a spot light, its range is the maximum distance along the cone. The shader uses the same range. Godot tests the box of the light against the box of the object. Phi tests the sphere of the light, so fewer lights go into each list. For a spot light, Phi also tests the bounding sphere of the mesh box against the outer cone. A mesh that is fully behind the light or outside the cone cannot use a place in the bounded list. The sphere can include space outside the box, so it can retain a light that reaches that space.
+- **Reach**: the CPU makes a box around each mesh from the box of its built-in or loaded mesh and its transform. A light is in the list of a mesh when it is nearer to that box than its range. For a point light, the range is its radius, but at least 0.5 (`PointLightDesc::range`). For a spot light, its range is the maximum distance along the cone. The shader uses the same range. Godot tests the box of the light against the box of the object. Phi tests the sphere of the light, so fewer lights go into each list. For a spot light, Phi also tests the bounding sphere of the mesh box against the outer cone. A mesh that is fully behind the light or outside the cone cannot use a place in the bounded list. The sphere can include space outside the box, so it can retain a light that reaches that space.
 - **Intensity 0**: a light with intensity 0 is in no list. Thus a game can turn a light off with intensity 0, and the light costs nothing.
 - **Limits**: the 3D pass sends the first 256 local lights of the frame to the GPU (`MAX_FRAME_LIGHTS`), with point lights before spot lights. They use a separate 16 KiB uniform buffer, the guaranteed WebGL2 limit. A mesh gets the first 16 lights that reach it, in the order of the frame (`MAX_MESH_LIGHTS`). Godot also keeps the first lights of each object, 8 by default.
 - **GPU data**: each mesh instance has its light count and 16 light indices of 8 bits in one `vec4<u32>`. The fragment shader gets them as flat values (`pbr3d.wesl` gives the sampling).
@@ -297,7 +348,24 @@ A placement can set `name`, `tag` and fields of either root transform. Use `prop
 
 `load_scene_into_world` makes each root in file order, then its children depth-first. `scene.export` gives the expanded entity tree in `Children` order.
 
-Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes. `scene.export` writes version 12. A scene with a version later than 12 gives an error.
+Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes.
+
+Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. `scene.export` writes version 16. A scene with a later version gives an error.
+
+#### Model nodes
+
+A model path names a glTF file or one of its scenes with a label such as `#Scene0`. A scene or prefab can use a model node:
+
+```json
+{
+  "model": "assets/models/crate.glb#Scene0",
+  "name": "Crate",
+  "transform3d": { "position": [2, 0, 0] },
+  "hidden": false
+}
+```
+
+A model node can give `name`, `tag`, `transform3d` and `hidden`. It cannot give `children`, `scripts` or `props`. Put a script on an entity above the model. The scene waits for its model assets before it replaces the active scene. The exported model node keeps the changed root values.
 
 ## Interface Pass
 

@@ -1,0 +1,66 @@
+import type { AssetsService, PreloadPath } from '../assets/AssetsService';
+import type { AssetStateWire } from './AssetStateWire';
+import type { EngineOutputBus } from './EngineOutputBus';
+
+function checkedPath(value: unknown, operation: 'preload' | 'isReady'): string {
+  if (typeof value === 'string') {
+    const parts = value.split('/');
+    const canonical = parts.every((part) => part !== '' && part !== '.' && part !== '..');
+    const asset =
+      value.startsWith('assets/') &&
+      /\/[^/]+\.(glb|gltf|png|jpg|jpeg|wav|ogg)$/i.test(value) &&
+      !value.includes('#');
+    const prefab = value.startsWith('prefabs/') && /\/[^/]+\.pfb$/.test(value);
+    if (
+      canonical &&
+      !value.includes('\\') &&
+      !value.includes(':') &&
+      !value.includes('\0') &&
+      (asset || prefab)
+    )
+      return value;
+  }
+  throw new Error(
+    `Assets.${operation} needs an asset or prefab path, such as assets/images/hero.png. It got ${String(value)}.`,
+  );
+}
+
+class AssetBridge implements AssetsService {
+  private bus: Pick<EngineOutputBus, 'preloadAssets'> | null = null;
+
+  private readonly states = new Map<string, AssetStateWire['state']>();
+
+  attach(bus: Pick<EngineOutputBus, 'preloadAssets'>): void {
+    this.bus = bus;
+    this.states.clear();
+  }
+
+  sync(changes: readonly AssetStateWire[]): void {
+    for (const { path, state } of changes) this.states.set(path, state);
+  }
+
+  preload(paths: readonly PreloadPath[]): void {
+    if (!Array.isArray(paths)) {
+      throw new Error(
+        `Assets.preload needs an array of asset or prefab paths, such as ['assets/images/hero.png']. It got ${String(paths)}.`,
+      );
+    }
+    const checked = Array.from(paths, (path) => checkedPath(path, 'preload'));
+    this.bus?.preloadAssets(checked);
+  }
+
+  knowsPrefab(path: unknown): boolean {
+    return (
+      typeof path === 'string' &&
+      path.startsWith('prefabs/') &&
+      path.endsWith('.pfb') &&
+      this.states.has(path)
+    );
+  }
+
+  isReady(path: PreloadPath): boolean {
+    return this.states.get(checkedPath(path, 'isReady')) === 'ready';
+  }
+}
+
+export const assetBridge = new AssetBridge();

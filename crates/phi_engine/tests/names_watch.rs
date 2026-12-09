@@ -87,6 +87,40 @@ fn a_javascript_game_runs_without_a_names_file() {
 }
 
 #[test]
+fn a_javascript_game_refreshes_sound_paths_without_a_names_file() {
+    let project = project("javascript_assets");
+    fs::write(
+        project.join(MANIFEST_FILE),
+        MANIFEST.replace("scripts/index.ts", "scripts/index.js"),
+    )
+    .expect("a JavaScript entry");
+    let mut app = start(&project);
+    let path = "assets/sounds/jump.wav";
+    assert!(!app
+        .world
+        .get_resource::<phi_script::SoundPaths>()
+        .unwrap()
+        .contains(path));
+    fs::create_dir_all(project.join("assets/sounds")).unwrap();
+    fs::write(project.join(path), []).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !app
+        .world
+        .get_resource::<phi_script::SoundPaths>()
+        .unwrap()
+        .contains(path)
+    {
+        app.step_frames(1, FRAME);
+        assert!(
+            Instant::now() < deadline,
+            "the sound inventory did not refresh"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(!project.join(NAMES_FILE).exists());
+}
+
+#[test]
 fn a_save_between_load_and_watch_updates_the_names_and_scene_watch() {
     let project = project("startup_save");
     let loaded = LoadedProject::load(&project).expect("the project loads");
@@ -227,4 +261,48 @@ fn a_broken_phi_toml_keeps_the_old_names_file() {
 
     fs::write(project.join("new/scenes/added.scn"), SCENE).expect("another scene");
     wait_for_names(&mut app, &project, "new/scenes/added.scn");
+}
+
+#[test]
+fn the_running_game_updates_names_after_asset_changes() {
+    let project = project("asset_changes");
+    let mut app = start(&project);
+
+    fs::create_dir_all(project.join("assets/sounds")).unwrap();
+    fs::write(project.join("assets/sounds/first.ogg"), []).unwrap();
+    wait_for_names(&mut app, &project, "assets/sounds/first.ogg");
+    assert!(app
+        .world
+        .get_resource::<phi_script::SoundPaths>()
+        .unwrap()
+        .contains("assets/sounds/first.ogg"));
+
+    fs::create_dir_all(project.join("assets/sounds/footsteps")).unwrap();
+    let new = project.join("assets/sounds/footsteps/step.wav");
+    fs::write(&new, []).unwrap();
+    wait_for_names(&mut app, &project, "assets/sounds/footsteps/step.wav");
+
+    let replacement = project.join("assets/sounds/footsteps/run.wav");
+    fs::rename(new, &replacement).unwrap();
+    let text = wait_for_names(&mut app, &project, "assets/sounds/footsteps/run.wav");
+    assert!(!text.contains("assets/sounds/footsteps/step.wav"), "{text}");
+
+    fs::remove_dir_all(project.join("assets")).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        app.step_frames(1, FRAME);
+        let text = names(&project);
+        if text.contains("    sounds: never;") {
+            break;
+        }
+        assert!(Instant::now() < deadline, "{text}");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+
+    fs::create_dir_all(project.join("assets")).unwrap();
+    fs::write(project.join("assets/again.wav"), []).unwrap();
+    wait_for_names(&mut app, &project, "assets/again.wav");
+    let paths = app.world.get_resource::<phi_script::SoundPaths>().unwrap();
+    assert!(paths.contains("assets/again.wav"));
+    assert!(!paths.contains("assets/sounds/first.ogg"));
 }

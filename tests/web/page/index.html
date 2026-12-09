@@ -48,6 +48,10 @@
       const files = async (folder, scenePaths) => ({
         manifest: await text(`${folder}/game/phi.toml`),
         prefabs: {},
+        assets: JSON.parse(await text(`${folder}/files.json`))
+          .files.map(({ path }) => path)
+          .filter((path) => path.startsWith('game/assets/'))
+          .map((path) => path.slice('game/'.length)),
         scenes: Object.fromEntries(
           await Promise.all(
             scenePaths.map(async (path) => [path, await text(`${folder}/game/${path}`)]),

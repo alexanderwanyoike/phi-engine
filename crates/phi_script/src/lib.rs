@@ -5,6 +5,8 @@
 //! QuickJS on desktop, with multi-file hot-reload. In a browser, the scripts run in the
 //! JavaScript engine of the page. Each target compiles one script host.
 
+mod asset_preload;
+mod asset_states;
 mod bridge;
 #[cfg(target_arch = "wasm32")]
 mod browser_host;
@@ -14,9 +16,12 @@ mod bun;
 mod bundle_style;
 mod command_error;
 mod commonjs_shim;
+mod image_sizes;
+mod mesh_wire;
 #[cfg(target_arch = "wasm32")]
 mod page_scripts;
 mod physics_calls;
+mod prefab_snapshots;
 mod protocol;
 #[cfg(not(target_arch = "wasm32"))]
 mod quickjs_host;
@@ -24,9 +29,11 @@ mod quit_control;
 mod scene_change;
 mod script_phase;
 mod script_rotation;
+mod script_sounds;
 mod script_source;
 mod script_ui;
 mod session;
+mod sound_paths;
 #[cfg(test)]
 mod tests;
 mod transform_sync;
@@ -40,6 +47,7 @@ mod wire_interpolated_pose;
 mod wire_physics_data;
 mod wire_physics_event;
 mod wire_prefab;
+mod wire_sprite2d;
 mod wire_transforms;
 mod wire_ui_create;
 mod wire_viewport;
@@ -64,6 +72,7 @@ use crate::scene_change::SceneChange;
 use crate::script_phase::ScriptPhase;
 pub use crate::script_source::ScriptSource;
 use crate::session::ScriptSession;
+pub use crate::sound_paths::SoundPaths;
 #[cfg(not(target_arch = "wasm32"))]
 pub use crate::transpile::{bundle_script, is_typescript};
 #[cfg(not(target_arch = "wasm32"))]
@@ -97,6 +106,8 @@ pub enum ScriptError {
     Runtime(String),
     #[error("the scripts cannot change the scene: {0}")]
     PrefabPlacement(#[from] phi_scene::PrefabPlacementError),
+    #[error("the scripts cannot change the scene: {0}")]
+    ScenePlacement(#[from] phi_scene::SceneError),
     #[error("{}", protocol::mismatch_message(*found))]
     ProtocolMismatch { found: Option<u32> },
 }
@@ -114,7 +125,7 @@ pub struct ScriptRuntime {
     session: Option<ScriptSession>,
     pub reload_count: u32,
     last_error: Option<String>,
-    /// The first error since the last successful load. It is usually the cause of the later errors.
+    /// The first error that can stop the game since the last successful load.
     first_error: Option<String>,
 }
 
@@ -195,13 +206,24 @@ impl ScriptRuntime {
 
     /// Changes the scene if a script asked for it in the last frame.
     fn finish_scene_change(&mut self, world: &mut World) {
-        let Some(SceneChange(scene)) = world.remove_resource::<SceneChange>() else {
+        let Some(mut change) = world.remove_resource::<SceneChange>() else {
             return;
         };
+        match change.ready(world) {
+            Ok(false) => {
+                world.insert_resource(change);
+                return;
+            }
+            Ok(true) => {}
+            Err(error) => {
+                self.record_step(ScriptPhase::EndScene, Err(error.into()));
+                return;
+            }
+        }
         let Some(session) = self.running_session() else {
             return;
         };
-        let result = session.change_scene(world, &scene);
+        let result = session.change_scene(world, &change.scene);
         self.record_step(ScriptPhase::EndScene, result);
     }
 
@@ -210,7 +232,13 @@ impl ScriptRuntime {
             Ok(command_errors) => {
                 for error in command_errors {
                     tracing::error!(%error, ?phase, "Script command failed");
-                    self.record_error(error.to_string());
+                    if let CommandError::Lifecycle(message) = error {
+                        #[cfg(target_arch = "wasm32")]
+                        web_sys::console::error_1(&message.as_str().into());
+                        self.last_error = Some(message);
+                    } else {
+                        self.record_error(error.to_string());
+                    }
                 }
             }
             Err(err) => {

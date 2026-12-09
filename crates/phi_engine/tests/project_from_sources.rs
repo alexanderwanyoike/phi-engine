@@ -33,7 +33,7 @@ fn run_one_second(project: &LoadedProject) -> serde_json::Value {
     app.step_frames(60, 1.0 / 60.0);
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
     assert_eq!(runtime.first_error(), None);
-    serde_json::to_value(export_scene(&app.world)).unwrap()
+    serde_json::to_value(export_scene(&app.world).unwrap()).unwrap()
 }
 
 #[test]
@@ -356,7 +356,14 @@ fn prefabs_supplied_as_text_are_available_in_the_app() {
         .get_resource::<phi_scene::PrefabLibrary>()
         .expect("the app has the prefab library");
     assert_eq!(
-        library.get(path).unwrap().root().name.as_deref(),
+        library
+            .get(path)
+            .unwrap()
+            .root()
+            .as_entity()
+            .unwrap()
+            .name
+            .as_deref(),
         Some("Room")
     );
 }

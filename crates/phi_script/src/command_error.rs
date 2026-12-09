@@ -1,12 +1,19 @@
-use phi_scene::{PrefabLibraryError, SceneError, SceneLibraryError};
+use phi_scene::{
+    PrefabLibraryError, PrefabPlacementError, SceneError, SceneLibraryError, SpriteAssetError,
+};
 use thiserror::Error;
 
 use crate::script_rotation::RotationError;
+use crate::script_sounds::SoundCommandError;
 use crate::ui_command_error::UiCommandError;
 
-/// A command of the scripts that Rust refuses. The other commands of the step still apply.
+/// An error reported from a script command. The other commands of the step still apply.
 #[derive(Debug, Error)]
 pub enum CommandError {
+    #[error("{0}")]
+    Lifecycle(String),
+    #[error("the scripts cannot preload assets: {0}")]
+    AssetPreload(#[from] crate::asset_preload::AssetPreloadError),
     #[error(transparent)]
     Ui(#[from] UiCommandError),
     #[error(transparent)]
@@ -19,6 +26,10 @@ pub enum CommandError {
     UnknownImpulseBody(i64),
     #[error("the scripts cannot reset physics interpolation for unknown entity {0}")]
     UnknownInterpolationBody(i64),
+    #[error(transparent)]
+    Sprite(#[from] SpriteAssetError),
+    #[error(transparent)]
+    Sound(#[from] SoundCommandError),
     #[error("the scripts cannot change the scene: {0}")]
     Scene(#[from] SceneLibraryError),
     #[error("the scripts cannot set post-process settings: {0}")]
@@ -44,4 +55,6 @@ pub enum CommandError {
     WorldPositionDimensions,
     #[error("the scripts cannot find entity {0} for the shadow marker change")]
     MissingShadowMarkerEntity(i64),
+    #[error("the scripts cannot load the scene assets: {0}")]
+    SceneAssets(#[from] PrefabPlacementError),
 }

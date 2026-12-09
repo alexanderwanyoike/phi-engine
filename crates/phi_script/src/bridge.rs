@@ -1,26 +1,27 @@
 use std::borrow::Cow;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use phi_audio::{PlaySoundEvent, SoundEffect};
 use phi_core::{
     Color, Entity, Name, PauseReason, Quat, Tag, Time, Transform2D, Transform3D, Vec2, Vec3, World,
 };
 use phi_input::{Cursor, CursorMode, InputSnapshot};
 use phi_scene::{
     ancestors, apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D,
-    EnvironmentPatch, Material3D, Mesh3D, MeshShape3D, PhysicsFields, PointLight, PostProcessPatch,
-    SceneCommand, SceneError, SceneLibrary, ScriptComponents, ShadowMarkerPatch, Shape2D,
-    SpotLight, Sprite2D, Tonemap, WorldPosition,
+    EnvironmentPatch, Mesh3D, PhysicsFields, PointLight, PostProcessPatch, SceneCommand,
+    SceneError, SceneLibrary, ScriptComponents, ShadowMarkerPatch, SpotLight, Sprite2D,
+    SpriteAssetError, Tonemap, WorldPosition,
 };
 use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::command_error::CommandError;
+pub use crate::mesh_wire::WireMesh3D;
 use crate::quit_control::QuitControl;
 use crate::scene_change::SceneChange;
 use crate::script_phase::ScriptPhase;
 use crate::script_rotation::{script_rotation, RotationError};
+use crate::script_sounds::ScriptSounds;
 use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
 use crate::ui_command_error::UiCommandError;
@@ -29,28 +30,10 @@ use crate::wire_interpolated_pose::WireInterpolatedPose3D;
 use crate::wire_physics_data::WirePhysicsData;
 use crate::wire_physics_event::WirePhysicsEvent;
 use crate::wire_prefab::{SpawnPrefabCommand, WirePrefabs};
+pub use crate::wire_sprite2d::WireSprite2D;
 use crate::wire_transforms::{TransformUpdate, WireTransform2D, WireTransform3D};
 use crate::wire_ui_create::WireUiCreate;
 use crate::wire_viewport::WireViewport;
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct WireSprite2D {
-    pub color: [f32; 4],
-    pub emissive: f32,
-    pub shape: Shape2D,
-    pub visible: bool,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct WireMesh3D {
-    pub shape: MeshShape3D,
-    pub albedo: [f32; 4],
-    pub metallic: f32,
-    pub roughness: f32,
-    pub emissive: [f32; 4],
-    pub emissive_strength: f32,
-    pub visible: bool,
-}
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct WirePointLight {
@@ -63,31 +46,6 @@ pub struct WirePointLight {
 }
 
 pub type WireSpotLight = SpotLight<[f32; 4]>;
-
-impl From<&Sprite2D> for WireSprite2D {
-    fn from(sprite: &Sprite2D) -> Self {
-        Self {
-            color: sprite.color.to_array(),
-            emissive: sprite.emissive,
-            shape: sprite.shape,
-            visible: sprite.visible,
-        }
-    }
-}
-
-impl From<&Mesh3D> for WireMesh3D {
-    fn from(mesh: &Mesh3D) -> Self {
-        Self {
-            shape: mesh.shape,
-            albedo: mesh.material.albedo.to_array(),
-            metallic: mesh.material.metallic,
-            roughness: mesh.material.roughness,
-            emissive: mesh.material.emissive.to_array(),
-            emissive_strength: mesh.material.emissive_strength,
-            visible: mesh.visible,
-        }
-    }
-}
 
 impl From<&PointLight> for WirePointLight {
     fn from(light: &PointLight) -> Self {
@@ -155,9 +113,14 @@ pub struct StepPayload<'a> {
     /// The host can close the game, so `Game.quit()` works.
     pub can_quit: bool,
     pub collision_layers: Cow<'a, [String]>,
+    /// The current project sound paths until the scripts accept the change.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sound_paths: Option<&'a BTreeSet<String>>,
     /// The current data of the entities that the scripts have not accepted, in tree order.
     pub new_entities: Vec<WireEntity<'a>>,
+    pub image_sizes: BTreeMap<String, [u32; 2]>,
     pub(crate) prefabs: Option<WirePrefabs<'a>>,
+    pub(crate) asset_states: &'a [crate::asset_states::WireAssetState],
     pub(crate) world_transforms: &'a [TransformUpdate],
     pub(crate) local_transforms: &'a [TransformUpdate],
     pub(crate) stale_tree: bool,
@@ -270,7 +233,17 @@ pub enum RuntimeCommand {
         patch: EnvironmentPatch,
     },
     PlaySound {
-        sound: String,
+        id: u64,
+        path: String,
+        volume: f32,
+        #[serde(rename = "loop")]
+        looped: bool,
+    },
+    StopSound {
+        id: u64,
+    },
+    Preload {
+        paths: Vec<String>,
     },
     SetPaused {
         paused: bool,
@@ -297,6 +270,9 @@ pub enum RuntimeCommand {
     Log {
         message: String,
     },
+    LifecycleError {
+        message: String,
+    },
 }
 
 /// Gives each new entity an ID in tree order. Returns the data of IDs after `last_accepted_id`.
@@ -307,14 +283,14 @@ pub fn serialize_world_entities<'a>(
     js_to_world: &mut HashMap<i64, Entity>,
     next_world_js_id: &mut i64,
     last_accepted_id: i64,
-) -> Vec<WireEntity<'a>> {
+) -> Result<Vec<WireEntity<'a>>, SceneError> {
     let entities = world.entities();
     if entities.iter().all(|entity| {
         world_to_js
             .get(entity)
             .is_some_and(|&id| id <= last_accepted_id)
     }) {
-        return Vec::new();
+        return Ok(Vec::new());
     }
 
     let mut out = Vec::new();
@@ -338,11 +314,14 @@ pub fn serialize_world_entities<'a>(
             .map(WireTransform2D::from);
         let sprite2d = world
             .get_component::<Sprite2D>(entity)
-            .map(WireSprite2D::from);
+            .map(|sprite| WireSprite2D::from_world(*sprite, world));
         let transform3d = world
             .get_component::<Transform3D>(entity)
             .map(WireTransform3D::from);
-        let mesh3d = world.get_component::<Mesh3D>(entity).map(WireMesh3D::from);
+        let mesh3d = world
+            .get_component::<Mesh3D>(entity)
+            .map(|mesh| WireMesh3D::from_component(mesh, world))
+            .transpose()?;
         let point_light = world
             .get_component::<PointLight>(entity)
             .map(WirePointLight::from);
@@ -380,7 +359,7 @@ pub fn serialize_world_entities<'a>(
             scripts,
         });
     }
-    out
+    Ok(out)
 }
 
 pub fn live_script_ids(world: &World, world_to_js: &HashMap<Entity, i64>) -> Vec<i64> {
@@ -405,17 +384,27 @@ pub(crate) fn script_parent(
     .transpose()
 }
 
-/// Applies the commands in order. Gives the errors of the commands that Rust refused. The other
-/// commands still apply.
+pub(crate) struct CommandEffects<'a> {
+    pub ui: &'a mut ScriptUi,
+    pub transforms: &'a mut TransformSync,
+    pub sounds: &'a mut ScriptSounds,
+}
+
+/// Applies the commands in order. Gives the errors of refused commands and the
+/// recoverable errors that the scripts reported. The other commands still apply.
 pub fn apply_runtime_commands(
     world: &mut World,
     js_to_world: &mut HashMap<i64, Entity>,
     world_to_js: &mut HashMap<Entity, i64>,
     script_spawned: &mut Vec<Entity>,
-    ui: &mut ScriptUi,
-    transforms: &mut TransformSync,
+    effects: CommandEffects<'_>,
     cmds: Vec<RuntimeCommand>,
 ) -> Vec<CommandError> {
+    let CommandEffects {
+        ui,
+        transforms,
+        sounds,
+    } = effects;
     let mut errors = Vec::new();
     let mut despawned_ids = HashSet::new();
     for cmd in cmds {
@@ -440,6 +429,13 @@ pub fn apply_runtime_commands(
                         continue;
                     }
                 };
+                let mesh3d = match mesh3d.map(|mesh| mesh.resolve(world)).transpose() {
+                    Ok(mesh) => mesh,
+                    Err(error) => {
+                        errors.push(error.into());
+                        continue;
+                    }
+                };
                 let entity = world.spawn();
                 if let Some(n) = name {
                     world.insert_component(entity, Name(n));
@@ -447,7 +443,18 @@ pub fn apply_runtime_commands(
                 if let Some(t) = tag {
                     world.insert_component(entity, Tag(t));
                 }
-                apply_entity_components(world, entity, transform2d, sprite2d, mesh3d, point_light);
+                if let Err(error) = apply_entity_components(
+                    world,
+                    entity,
+                    transform2d,
+                    sprite2d,
+                    mesh3d,
+                    point_light,
+                ) {
+                    world.despawn(entity);
+                    errors.push(error.into());
+                    continue;
+                }
                 if let Some(t) = transform3d {
                     let error = apply_transform3d(world, entity, local_id, t).err();
                     errors.extend(error.map(CommandError::from));
@@ -497,24 +504,35 @@ pub fn apply_runtime_commands(
             } => {
                 if let Some(&entity) = js_to_world.get(&id) {
                     if world.is_alive(entity) {
-                        apply_entity_components(
+                        let mesh3d = match mesh3d.map(|mesh| mesh.resolve(world)).transpose() {
+                            Ok(mesh) => mesh,
+                            Err(error) => {
+                                errors.push(error.into());
+                                continue;
+                            }
+                        };
+                        match apply_entity_components(
                             world,
                             entity,
                             transform2d,
                             sprite2d,
                             mesh3d,
                             point_light,
-                        );
-                        if let Some(t) = transform3d {
-                            let error = apply_transform3d(world, entity, id, t).err();
-                            errors.extend(error.map(CommandError::from));
+                        ) {
+                            Ok(()) => {
+                                if let Some(t) = transform3d {
+                                    let error = apply_transform3d(world, entity, id, t).err();
+                                    errors.extend(error.map(CommandError::from));
+                                }
+                                apply_spot_light(world, entity, spot_light);
+                                errors.extend(
+                                    apply_physics_fields(world, entity, physics)
+                                        .err()
+                                        .map(CommandError::from),
+                                );
+                            }
+                            Err(error) => errors.push(error.into()),
                         }
-                        apply_spot_light(world, entity, spot_light);
-                        errors.extend(
-                            apply_physics_fields(world, entity, physics)
-                                .err()
-                                .map(CommandError::from),
-                        );
                     }
                 }
             }
@@ -677,13 +695,31 @@ pub fn apply_runtime_commands(
                         .map(CommandError::from),
                 );
             }
-            RuntimeCommand::PlaySound { sound } => {
-                if let Some(sfx) = SoundEffect::from_name(&sound) {
-                    world.send_event(PlaySoundEvent(sfx));
+            RuntimeCommand::Preload { paths } => {
+                errors.extend(
+                    crate::asset_preload::preload(world, paths)
+                        .err()
+                        .map(CommandError::from),
+                );
+            }
+            RuntimeCommand::PlaySound {
+                id,
+                path,
+                volume,
+                looped,
+            } => {
+                if let Err(error) = sounds.play(world, id, &path, volume, looped) {
+                    errors.push(error.into());
                 }
             }
+            RuntimeCommand::StopSound { id } => sounds.stop(world, id),
             RuntimeCommand::SetPaused { paused } => {
-                world.resource_or_default::<Time>().paused = paused.then_some(PauseReason::Game);
+                let time = world.resource_or_default::<Time>();
+                if paused {
+                    time.paused = Some(PauseReason::Game);
+                } else {
+                    time.resume();
+                }
             }
             RuntimeCommand::SetCursor {
                 mode,
@@ -702,7 +738,7 @@ pub fn apply_runtime_commands(
             RuntimeCommand::ChangeScene { path } => {
                 match world.resource_or_default::<SceneLibrary>().get(&path) {
                     Ok(scene) => {
-                        let scene = SceneChange(scene.clone());
+                        let scene = SceneChange::new(scene.clone());
                         world.insert_resource(scene);
                     }
                     Err(error) => errors.push(error.into()),
@@ -722,6 +758,9 @@ pub fn apply_runtime_commands(
             }
             RuntimeCommand::Log { message } => {
                 tracing::info!(target: "phi_script", "{message}");
+            }
+            RuntimeCommand::LifecycleError { message } => {
+                errors.push(CommandError::Lifecycle(message));
             }
         }
     }
@@ -762,9 +801,16 @@ fn apply_entity_components(
     entity: Entity,
     transform2d: Option<WireTransform2D>,
     sprite2d: Option<WireSprite2D>,
-    mesh3d: Option<WireMesh3D>,
+    mesh3d: Option<Mesh3D>,
     point_light: Option<WirePointLight>,
-) {
+) -> Result<(), SpriteAssetError> {
+    let sprite = sprite2d
+        .map(|sprite| sprite.load(world, entity))
+        .transpose()
+        .map_err(|source| SpriteAssetError::Entity {
+            entity: entity.to_u64(),
+            source: Box::new(source),
+        })?;
     if let Some(t) = transform2d {
         world.insert_component(
             entity,
@@ -776,37 +822,11 @@ fn apply_entity_components(
             },
         );
     }
-    if let Some(s) = sprite2d {
-        world.insert_component(
-            entity,
-            Sprite2D {
-                color: Color::rgba(s.color[0], s.color[1], s.color[2], s.color[3]),
-                emissive: s.emissive,
-                shape: s.shape,
-                visible: s.visible,
-            },
-        );
+    if let Some(sprite) = sprite {
+        world.insert_component(entity, sprite);
     }
-    if let Some(m) = mesh3d {
-        world.insert_component(
-            entity,
-            Mesh3D {
-                shape: m.shape,
-                material: Material3D {
-                    albedo: Color::rgba(m.albedo[0], m.albedo[1], m.albedo[2], m.albedo[3]),
-                    metallic: m.metallic,
-                    roughness: m.roughness,
-                    emissive: Color::rgba(
-                        m.emissive[0],
-                        m.emissive[1],
-                        m.emissive[2],
-                        m.emissive[3],
-                    ),
-                    emissive_strength: m.emissive_strength,
-                },
-                visible: m.visible,
-            },
-        );
+    if let Some(mesh) = mesh3d {
+        world.insert_component(entity, mesh);
     }
     if let Some(p) = point_light {
         world.insert_component(
@@ -821,6 +841,7 @@ fn apply_entity_components(
             },
         );
     }
+    Ok(())
 }
 
 /// Applies the position and the scale also when Rust refuses the rotation. The entity then keeps
@@ -874,8 +895,11 @@ mod tests {
             &mut js_to_world,
             &mut world_to_js,
             &mut spawned,
-            &mut ScriptUi::default(),
-            &mut TransformSync::default(),
+            CommandEffects {
+                ui: &mut ScriptUi::default(),
+                transforms: &mut TransformSync::default(),
+                sounds: &mut ScriptSounds::default(),
+            },
             vec![command],
         );
         assert_eq!(errors.len(), 1, "a spawn with an unknown layer must fail");
@@ -905,8 +929,11 @@ mod tests {
             &mut HashMap::from([(1, entity)]),
             &mut HashMap::from([(entity, 1)]),
             &mut Vec::new(),
-            &mut ScriptUi::default(),
-            &mut TransformSync::default(),
+            CommandEffects {
+                ui: &mut ScriptUi::default(),
+                transforms: &mut TransformSync::default(),
+                sounds: &mut ScriptSounds::default(),
+            },
             vec![command],
         );
 
@@ -931,8 +958,11 @@ mod tests {
             &mut js_to_world,
             &mut world_to_js,
             &mut Vec::new(),
-            &mut ScriptUi::default(),
-            &mut TransformSync::default(),
+            CommandEffects {
+                ui: &mut ScriptUi::default(),
+                transforms: &mut TransformSync::default(),
+                sounds: &mut ScriptSounds::default(),
+            },
             vec![RuntimeCommand::Despawn { id: 1 }],
         );
 
@@ -963,7 +993,8 @@ mod tests {
                 &mut js_to_world,
                 &mut next_id,
                 0,
-            );
+            )
+            .unwrap();
             let wire = serde_json::to_value(wire).unwrap();
             assert_eq!(
                 [1, 2, 3, 4].map(|id| js_to_world[&id]),
@@ -987,6 +1018,7 @@ mod tests {
         let mut next_id = 1;
         let mut send = |world: &World| -> Vec<i64> {
             serialize_world_entities(world, &mut world_to_js, &mut js_to_world, &mut next_id, 0)
+                .unwrap()
                 .iter()
                 .map(|wire| wire.id)
                 .collect()
@@ -1011,6 +1043,7 @@ mod tests {
                 &mut next_id,
                 last_accepted_id,
             )
+            .unwrap()
             .iter()
             .map(|entity| entity.id)
             .collect()
@@ -1030,3 +1063,7 @@ mod tests {
         assert_eq!(send(&world, 2), [4, 3]);
     }
 }
+
+#[cfg(test)]
+#[path = "sprite_image_sync_tests.rs"]
+mod sprite_image_sync_tests;

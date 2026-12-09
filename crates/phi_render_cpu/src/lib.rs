@@ -4,15 +4,19 @@ mod bloom;
 #[cfg(target_arch = "wasm32")]
 mod canvas;
 mod clip;
+mod cpu_images;
 mod cpu_renderer;
 mod error;
 mod hdr_image;
+mod image_sprite;
 mod lighting;
+mod linear_region;
 mod paths;
 mod post_process;
 mod rasterizer;
 mod scene_2d;
 mod scene_3d;
+mod sprite_placement;
 mod ui_pass;
 #[cfg(not(target_arch = "wasm32"))]
 mod windowed;

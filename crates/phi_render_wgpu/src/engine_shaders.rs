@@ -14,6 +14,7 @@ pub(crate) struct EngineShaders {
     pub(crate) sky_cube_filter: &'static str,
     pub(crate) sky3d: &'static str,
     pub(crate) sprite2d: &'static str,
+    pub(crate) sprite_image: &'static str,
     pub(crate) ui_shapes: &'static str,
 }
 
@@ -30,6 +31,7 @@ impl EngineShaders {
         sky_cube_filter: include_str!(concat!(env!("OUT_DIR"), "/sky_cube_filter-full.wgsl")),
         sky3d: include_str!(concat!(env!("OUT_DIR"), "/sky3d-full.wgsl")),
         sprite2d: include_str!(concat!(env!("OUT_DIR"), "/sprite2d-full.wgsl")),
+        sprite_image: include_str!(concat!(env!("OUT_DIR"), "/sprite_image-full.wgsl")),
         ui_shapes: include_str!(concat!(env!("OUT_DIR"), "/ui_shapes-full.wgsl")),
     };
     pub(crate) const STANDARD: Self = Self {
@@ -47,6 +49,7 @@ impl EngineShaders {
         sky_cube_filter: include_str!(concat!(env!("OUT_DIR"), "/sky_cube_filter-standard.wgsl")),
         sky3d: include_str!(concat!(env!("OUT_DIR"), "/sky3d-standard.wgsl")),
         sprite2d: include_str!(concat!(env!("OUT_DIR"), "/sprite2d-standard.wgsl")),
+        sprite_image: include_str!(concat!(env!("OUT_DIR"), "/sprite_image-standard.wgsl")),
         ui_shapes: include_str!(concat!(env!("OUT_DIR"), "/ui_shapes-standard.wgsl")),
     };
     pub(crate) fn for_level(level: RenderLevel) -> Result<Self, RenderError> {

@@ -11,7 +11,8 @@ use phi_ui::{UiDrawList, UiFonts, UiLayout, UiViewport};
 
 use crate::{
     Camera2DDesc, Camera3DDesc, FrameDesc, FrameStats, FrameStatsOverlay, GraphicsSettings,
-    MeshInstanceDesc, PointLightDesc, SpotCone, SpotLightDesc, SpriteDesc, SunDesc, UiFrameDesc,
+    MeshInstanceDesc, PointLightDesc, RenderAssets, SpotCone, SpotLightDesc, SpriteDesc, SunDesc,
+    UiFrameDesc,
 };
 
 type TransformLookup<T> = fn(&World, Entity) -> Option<T>;
@@ -39,6 +40,7 @@ impl FrameDesc {
         let camera_3d = resource_or_default::<Camera3D>(world);
         let sun = resource_or_default::<DirectionalLight>(world);
         Self {
+            assets: RenderAssets::extract(world),
             camera_2d: Camera2DDesc {
                 position: camera_2d.position,
                 half_height: camera_2d.half_height,
@@ -142,7 +144,7 @@ fn meshes(world: &World, transform: TransformLookup<GlobalTransform3D>) -> Vec<M
         .filter_map(|(entity, mesh)| {
             let GlobalTransform3D(affine) = transform(world, entity)?;
             Some(MeshInstanceDesc {
-                shape: mesh.shape,
+                mesh: mesh.source,
                 transform: Mat4::from(affine),
                 material: mesh.material,
                 not_shadow_caster: world.get_component::<NotShadowCaster>(entity).is_some(),
@@ -166,6 +168,9 @@ fn sprites(world: &World, transform: TransformLookup<GlobalTransform2D>) -> Vec<
                     shape: sprite.shape,
                     color: sprite.color,
                     emissive: sprite.emissive,
+                    image: sprite.image,
+                    region: sprite.region,
+                    filter: sprite.filter,
                 },
             ))
         })

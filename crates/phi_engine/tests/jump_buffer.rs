@@ -21,7 +21,7 @@ fn step_jump(app: &mut App, pressed: bool) -> ReplayInput {
         actions: [("jump".to_owned(), pressed)].into(),
         ..Default::default()
     };
-    input.step_fixed(app);
+    input.step_fixed(app).unwrap();
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
     assert!(
         runtime.last_error().is_none(),

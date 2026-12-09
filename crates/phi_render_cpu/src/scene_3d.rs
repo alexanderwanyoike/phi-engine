@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use glam::{Mat4, Vec3};
 use phi_render::{generate_primitive, FrameDesc, LightList, MeshData};
-use phi_scene::MeshShape3D;
+use phi_scene::{MeshShape3D, MeshSource3D};
 
 use crate::{
     clip::ClipVertex, hdr_image::HdrImage, lighting::Lighting, rasterizer::draw_triangle,
@@ -43,47 +43,82 @@ impl Scene3d {
         let light_lists = LightList::for_frame(frame);
 
         for (mesh, lights) in frame.meshes.iter().zip(&light_lists) {
-            let primitive = self
-                .primitives
-                .entry(mesh.shape)
-                .or_insert_with(|| generate_primitive(mesh.shape));
+            if mesh.material.is_masked_out() {
+                continue;
+            }
+            let mirrored = mesh.transform.determinant() < 0.0;
             let normal_transform = mesh.transform.inverse().transpose();
-            let vertices: Vec<_> = primitive
-                .vertices
-                .iter()
-                .map(|vertex| {
-                    let position = mesh.transform.transform_point3(Vec3::from(vertex.position));
-                    let normal = normal_transform
-                        .transform_vector3(Vec3::from(vertex.normal))
-                        .normalize_or_zero();
-                    ClipVertex {
-                        clip: view_projection * position.extend(1.0),
-                        position,
-                        normal,
-                    }
-                })
-                .collect();
+            let clip = |position: [f32; 3], normal: [f32; 3]| {
+                let position = mesh.transform.transform_point3(Vec3::from(position));
+                let normal = normal_transform
+                    .transform_vector3(Vec3::from(normal))
+                    .normalize_or_zero();
+                ClipVertex {
+                    clip: view_projection * position.extend(1.0),
+                    position,
+                    normal,
+                }
+            };
             let lighting = Lighting::new(frame, lights, &mesh.material);
-            for triangle in primitive.indices.as_chunks::<3>().0 {
-                let indices = [
-                    usize::from(triangle[0]),
-                    usize::from(triangle[1]),
-                    usize::from(triangle[2]),
-                ];
-                draw_triangle(
-                    scene,
-                    &mut self.depth,
-                    [
-                        vertices[indices[0]],
-                        vertices[indices[1]],
-                        vertices[indices[2]],
-                    ],
-                    &lighting,
-                );
+            match mesh.mesh {
+                MeshSource3D::Shape(shape) => {
+                    let primitive = self
+                        .primitives
+                        .entry(shape)
+                        .or_insert_with(|| generate_primitive(shape));
+                    let vertices = primitive
+                        .vertices
+                        .iter()
+                        .map(|v| clip(v.position, v.normal))
+                        .collect::<Vec<_>>();
+                    for triangle in primitive.indices.as_chunks::<3>().0 {
+                        draw_mesh_triangle(
+                            scene,
+                            &mut self.depth,
+                            &vertices,
+                            triangle.map(u32::from),
+                            &lighting,
+                            mirrored,
+                        );
+                    }
+                }
+                MeshSource3D::Asset(handle) => {
+                    let Some(asset) = frame.assets.meshes.get(handle) else {
+                        continue;
+                    };
+                    let vertices = asset
+                        .positions
+                        .iter()
+                        .zip(&asset.normals)
+                        .map(|(&position, &normal)| clip(position, normal))
+                        .collect::<Vec<_>>();
+                    for &triangle in asset.indices.as_chunks::<3>().0 {
+                        draw_mesh_triangle(
+                            scene,
+                            &mut self.depth,
+                            &vertices,
+                            triangle,
+                            &lighting,
+                            mirrored,
+                        );
+                    }
+                }
             }
         }
         Ok(())
     }
+}
+
+fn draw_mesh_triangle(
+    scene: &mut HdrImage,
+    depth: &mut [f32],
+    vertices: &[ClipVertex],
+    triangle: [u32; 3],
+    lighting: &Lighting<'_>,
+    mirrored: bool,
+) {
+    let [a, b, c] = triangle.map(|index| vertices[index as usize]);
+    draw_triangle(scene, depth, [a, b, c], lighting, mirrored);
 }
 
 fn sky(scene: &mut HdrImage, frame: &FrameDesc) {

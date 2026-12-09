@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::io::{self, ErrorKind, Write};
 use std::path::Path;
 
@@ -69,6 +70,7 @@ impl ProjectSources {
 pub(crate) fn write_watched_names(
     project_dir: &Path,
     manifest: &ProjectManifest,
+    assets: BTreeSet<String>,
 ) -> Result<NamesFileState, ProjectError> {
     let scripts_entry = Path::new(&manifest.project.scripts_entry);
     if !is_typescript(scripts_entry) {
@@ -85,7 +87,8 @@ pub(crate) fn write_watched_names(
             Err(source) => return Err(ProjectError::Io { path, source }),
         }
     }
-    let text = GameNames::from_paths(manifest, scenes, prefab_paths(project_dir)?).to_typescript();
+    let text =
+        GameNames::from_paths(manifest, scenes, prefab_paths(project_dir)?, assets).to_typescript();
     write_names_text(project_dir, &text)
 }
 

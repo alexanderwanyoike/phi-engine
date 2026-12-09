@@ -2,8 +2,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use phi_core::{Entity, Quat, Vec2, Vec3, World};
 use phi_scene::{
-    descendants, spawn_prefab, PrefabInstanceNode, PrefabLibrary, PrefabNode, Transform2DOverride,
-    Transform3DOverride,
+    descendants, spawn_prefab, ExpandedPrefabNode, PrefabInstanceNode, PrefabLibrary,
+    Transform2DOverride, Transform3DOverride,
 };
 use serde::{Deserialize, Serialize};
 
@@ -40,17 +40,17 @@ pub(crate) struct WirePrefabNode<'a> {
     scripts: Vec<WireScriptAttachment<'a>>,
 }
 
-impl<'a> From<PrefabNode<'a>> for WirePrefabNode<'a> {
-    fn from(node: PrefabNode<'a>) -> Self {
-        let entity = node.entity;
+impl<'a> From<&'a ExpandedPrefabNode> for WirePrefabNode<'a> {
+    fn from(node: &'a ExpandedPrefabNode) -> Self {
+        let entity = &node.entity;
         Self {
             parent_index: node.parent_index,
             name: entity.name.as_deref(),
             tag: entity.tag.as_deref(),
             transform2d: entity.transform2d.as_ref().map(Into::into),
             transform3d: entity.transform3d.as_ref().map(Into::into),
-            sprite2d: entity.sprite2d.as_ref().map(Into::into),
-            mesh3d: entity.mesh3d.as_ref().map(Into::into),
+            sprite2d: entity.sprite2d.clone().map(WireSprite2D::from_file),
+            mesh3d: entity.mesh3d.as_ref().map(WireMesh3D::from_file),
             point_light: entity.point_light.as_ref().map(Into::into),
             spot_light: entity
                 .spot_light
@@ -93,7 +93,7 @@ impl SpawnPrefabCommand {
             .get_resource::<PrefabLibrary>()
             .cloned()
             .unwrap_or_default();
-        let nodes = library.get(&self.path)?.nodes();
+        let nodes = library.get(&self.path)?.expanded_nodes(world)?;
         if self.local_ids.len() != nodes.len() {
             return Err(CommandError::PrefabIdCount {
                 path: self.path,

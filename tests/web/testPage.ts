@@ -9,6 +9,7 @@ export interface GameFiles {
   manifest: string;
   scenes: Record<string, string>;
   prefabs: Record<string, string>;
+  assets: string[];
 }
 
 export interface GameHandle {
@@ -16,10 +17,21 @@ export interface GameHandle {
   capturedKeys(): string[];
 }
 
+/** The replay state and the audio state of the test game. */
+export interface HookedState extends GameState {
+  audio: {
+    hardware_available: boolean;
+    total_played: number;
+    last_sound: string | null;
+  };
+}
+
 /** A game of the engine with the test hooks. */
 export interface HookedGame extends GameHandle {
+  readAsset(path: string): Promise<Uint8Array>;
+  holdTestAsset(): Promise<void>;
   stepFixed(input: ReplayInput): Promise<void>;
-  state(): Promise<GameState>;
+  state(): Promise<HookedState>;
   /** A PNG file of the frame from the renderer. */
   capture(): Promise<Uint8Array>;
 }

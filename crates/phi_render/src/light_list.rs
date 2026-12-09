@@ -4,8 +4,7 @@
 
 use glam::{Mat3, Vec3};
 
-use crate::mesh_gen::primitive_bounds;
-use crate::{FrameDesc, LocalLightDesc, MeshInstanceDesc};
+use crate::{FrameDesc, LocalLightDesc, MeshInstanceDesc, RenderAssets};
 
 /// The combined point and spot light limit for a frame.
 pub const MAX_FRAME_LIGHTS: usize = 256;
@@ -27,14 +26,20 @@ impl LightList {
     /// spot cone can reach the box.
     pub fn for_frame(frame: &FrameDesc) -> Vec<Self> {
         let lights: Vec<_> = frame.local_lights().take(MAX_FRAME_LIGHTS).collect();
-        Self::for_local_lights(&frame.meshes, &lights)
+        Self::for_local_lights(&frame.meshes, &lights, &frame.assets)
     }
 
-    fn for_local_lights(meshes: &[MeshInstanceDesc], lights: &[LocalLightDesc]) -> Vec<Self> {
+    fn for_local_lights(
+        meshes: &[MeshInstanceDesc],
+        lights: &[LocalLightDesc],
+        assets: &RenderAssets,
+    ) -> Vec<Self> {
         meshes
             .iter()
             .map(|mesh| {
-                let (min, max) = world_box(mesh);
+                let Some((min, max)) = world_box(mesh, assets) else {
+                    return Self::default();
+                };
                 let mut list = Self::default();
                 let reaching = lights
                     .iter()
@@ -58,12 +63,12 @@ impl LightList {
 
 /// The smallest box along the world axes that holds the box of the primitive after the
 /// transform of the mesh.
-fn world_box(mesh: &MeshInstanceDesc) -> (Vec3, Vec3) {
-    let (min, max) = primitive_bounds(mesh.shape);
+fn world_box(mesh: &MeshInstanceDesc, assets: &RenderAssets) -> Option<(Vec3, Vec3)> {
+    let (min, max) = mesh.bounds(assets)?;
     let centre = mesh.transform.transform_point3((min + max) * 0.5);
     let axes = Mat3::from_mat4(mesh.transform);
     let half = axes.abs() * ((max - min) * 0.5);
-    (centre - half, centre + half)
+    Some((centre - half, centre + half))
 }
 
 fn reaches(light: &LocalLightDesc, min: Vec3, max: Vec3) -> bool {

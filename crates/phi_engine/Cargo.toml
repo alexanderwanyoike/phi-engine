@@ -7,6 +7,7 @@ license.workspace = true
 
 [dependencies]
 phi_core.workspace = true
+phi_asset.workspace = true
 phi_scene.workspace = true
 phi_input.workspace = true
 phi_ui.workspace = true
@@ -41,7 +42,7 @@ phi_render_cpu = { workspace = true, optional = true }
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
 js-sys.workspace = true
-web-sys = { workspace = true, features = ["Document", "DomException", "Element", "Event", "EventTarget", "HtmlCanvasElement", "KeyboardEvent", "Navigator", "UserActivation", "Window"] }
+web-sys = { workspace = true, features = ["Document", "DomException", "Element", "Event", "EventTarget", "HtmlCanvasElement", "KeyboardEvent", "Navigator", "Response", "UserActivation", "Window"] }
 
 [features]
 default = ["live_tools"]

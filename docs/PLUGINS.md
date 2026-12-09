@@ -31,7 +31,9 @@ impl Plugin for MyAwesomePlugin {
 
 Games can either register individual plugins or use a preset bundle from `phi_engine`:
 
+* **`AssetPlugin`**: The shared store for project assets. The project loader adds it before input. It applies completed loads and updates the loading pause in `PreUpdate`.
 * **`ScenePlugin`**: Text-first scene schema, camera, environment (sky, ambient light and fog), post-processing settings, unified Editor/MCP command bus, and the world transforms of the entity tree in `PostUpdate`.
+* **`AudioPlugin`**: Registers WAV and Ogg Vorbis asset loaders and handles `PlaySound` and `StopSound` in PostUpdate. Headless output keeps the play stats and loop IDs without starting a device.
 * **`Game2DPlugins`**: `ScenePlugin` + `InputPlugin` + `AudioPlugin` + `ScriptPlugin` (plus `phi_render` for extraction and `phi_render_wgpu` for windowed or headless rendering).
 * **`Physics3DPlugin`**: Simulates 3D bodies and collects trigger events in `FixedPostUpdate`. The project loader adds it before the script plugin and sets its gravity, interpolation flag and collision layers from `[physics]` in `phi.toml`. The script plugin uses its typed 3D ray query API during each script phase. It records the two most recent fixed poses for moving root 3D bodies. When the debug view is on, it gives the renderer collider lines in `PostUpdate`.
 * **`RenderPlugin`**: The extract step of `phi_render`, which writes the `FrameDesc` that the windowed and the headless renderers draw. The project loader (`LoadedProject::build_app`) adds it after all the other plugins. Register `PostUpdate` systems that write local transforms before `ScenePlugin` so that propagation includes their changes. See [Frame description](RENDERING.md#frame-description).

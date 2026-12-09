@@ -1,4 +1,4 @@
-// Made by phi from phi.toml, scene files and prefab paths. Do not change it by hand.
+// Made by phi from phi.toml and the project files. Do not change it by hand.
 // Run `phi types` to write it again.
 export {};
 
@@ -22,5 +22,14 @@ declare module "phi-engine/game" {
     layers:
       | "default";
     prefabs: never;
+    models: never;
+    images: never;
+    sounds:
+      | "assets/sounds/dash.wav"
+      | "assets/sounds/explosion.wav"
+      | "assets/sounds/hit.wav"
+      | "assets/sounds/level_up.wav"
+      | "assets/sounds/pickup.wav"
+      | "assets/sounds/shoot.wav";
   }
 }

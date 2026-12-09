@@ -3,29 +3,50 @@ use std::f32::consts::FRAC_1_SQRT_2;
 use phi_core::{Vec2, Vec3};
 use phi_render::{FrameDesc, SpriteDesc, SPRITE_HOT_CORE_EMISSIVE_BOOST, SPRITE_HOT_CORE_SCALE};
 use phi_scene::Shape2D;
-use tiny_skia::{FillRule, Mask, Path, PathBuilder, Point, Rect, Transform};
+use tiny_skia::{FillRule, Mask, Path, PathBuilder, Point, Rect};
 
 use crate::{
+    cpu_images::CpuImages,
     hdr_image::HdrImage,
+    image_sprite,
     paths::{polygon, rounded_rect},
+    sprite_placement::SpritePlacement,
     CpuRenderError,
 };
 
-pub(crate) fn draw(scene: &mut HdrImage, frame: &FrameDesc) -> Result<(), CpuRenderError> {
+pub(crate) fn draw(
+    scene: &mut HdrImage,
+    frame: &FrameDesc,
+    images: &mut CpuImages,
+) -> Result<(), CpuRenderError> {
     scene
         .pixels
         .fill(Vec3::from(frame.camera_2d.clear_color.to_rgb_array()));
-    draw_sprites(scene, frame)
+    draw_sprites(scene, frame, images)
 }
 
-pub(crate) fn draw_sprites(scene: &mut HdrImage, frame: &FrameDesc) -> Result<(), CpuRenderError> {
+pub(crate) fn draw_sprites(
+    scene: &mut HdrImage,
+    frame: &FrameDesc,
+    images: &mut CpuImages,
+) -> Result<(), CpuRenderError> {
     let camera = frame.camera_2d;
     let units_per_pixel = 2.0 * camera.half_height.max(0.001) / scene.height as f32;
     for sprite in &frame.sprites {
         let centre = Vec2::new(scene.width as f32, scene.height as f32) * 0.5
             + (sprite.transform.position - camera.position) * Vec2::new(1.0, -1.0)
                 / units_per_pixel;
-        draw_sprite(scene, sprite, centre, units_per_pixel.recip())?;
+        let Some(placement) = SpritePlacement::new(scene, sprite, centre, units_per_pixel.recip())
+        else {
+            continue;
+        };
+        if sprite.image.is_some() {
+            if let Some(region) = images.region(&frame.assets.images, sprite)? {
+                image_sprite::draw(scene, sprite, &placement, region)?;
+            }
+        } else {
+            draw_sprite(scene, sprite, &placement)?;
+        }
     }
     Ok(())
 }
@@ -33,37 +54,15 @@ pub(crate) fn draw_sprites(scene: &mut HdrImage, frame: &FrameDesc) -> Result<()
 fn draw_sprite(
     scene: &mut HdrImage,
     sprite: &SpriteDesc,
-    centre: Vec2,
-    pixels_per_unit: f32,
+    placement: &SpritePlacement,
 ) -> Result<(), CpuRenderError> {
-    let scale = sprite.transform.scale * pixels_per_unit;
-    if !centre.is_finite() || !scale.is_finite() || scale.x == 0.0 || scale.y == 0.0 {
-        return Ok(());
-    }
-    let (sin, cos) = sprite.transform.rotation.sin_cos();
-    let extent = Vec2::new(
-        cos.abs() * scale.x.abs() + sin.abs() * scale.y.abs(),
-        sin.abs() * scale.x.abs() + cos.abs() * scale.y.abs(),
-    );
-    let left = (centre.x - extent.x).floor().clamp(0.0, scene.width as f32) as u32;
-    let top = (centre.y - extent.y)
-        .floor()
-        .clamp(0.0, scene.height as f32) as u32;
-    let right = (centre.x + extent.x).ceil().clamp(0.0, scene.width as f32) as u32;
-    let bottom = (centre.y + extent.y).ceil().clamp(0.0, scene.height as f32) as u32;
-    if left >= right || top >= bottom {
-        return Ok(());
-    }
-    let width = right - left;
-    let height = bottom - top;
-    let transform = Transform::from_row(
-        cos * scale.x,
-        -sin * scale.x,
-        -sin * scale.y,
-        -cos * scale.y,
-        centre.x - left as f32,
-        centre.y - top as f32,
-    );
+    let SpritePlacement {
+        left,
+        top,
+        width,
+        height,
+        transform,
+    } = *placement;
     let Some(inverse) = transform.invert() else {
         return Ok(());
     };

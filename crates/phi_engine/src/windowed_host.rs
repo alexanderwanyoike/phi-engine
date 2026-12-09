@@ -40,6 +40,8 @@ use winit::window::Fullscreen;
 use winit::window::{Window, WindowAttributes, WindowId};
 
 use crate::active_renderer::ActiveRenderer;
+#[cfg(target_arch = "wasm32")]
+use crate::browser_audio::resume_audio;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::cursor_grab::CursorGrab;
 use crate::focus_pause::FocusPause;
@@ -350,6 +352,11 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 is_synthetic,
                 ..
             } => {
+                let pressed = event.state == ElementState::Pressed;
+                #[cfg(target_arch = "wasm32")]
+                if pressed && !event.repeat && !is_synthetic {
+                    resume_audio(&mut self.app.world);
+                }
                 if let PhysicalKey::Code(code) = event.physical_key {
                     #[cfg(target_arch = "wasm32")]
                     if code == winit::keyboard::KeyCode::Escape
@@ -357,7 +364,6 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     {
                         return;
                     }
-                    let pressed = event.state == ElementState::Pressed;
                     key_input(
                         &mut self.app.world,
                         code,
@@ -387,6 +393,10 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             }
             WindowEvent::MouseInput { state, button, .. } => {
                 let pressed = state == ElementState::Pressed;
+                #[cfg(target_arch = "wasm32")]
+                if pressed {
+                    resume_audio(&mut self.app.world);
+                }
                 let mapped = match button {
                     MouseButton::Left => Some(PhiMouseButton::Left),
                     MouseButton::Right => Some(PhiMouseButton::Right),

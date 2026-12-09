@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "crates/phi_core",
+    "crates/phi_asset",
     "crates/phi_scene",
     "crates/phi_input",
     "crates/phi_ui",
@@ -58,7 +59,7 @@ js-sys = "0.3"
 web-sys = "0.3"
 image = { version = "0.25", default-features = false }
 gilrs = "0.11"
-rodio = { version = "0.19", default-features = false }
+rodio = { version = "0.23", default-features = false, features = ["playback", "hound", "lewton"] }
 rquickjs = "0.9"
 getrandom = { version = "0.4", features = ["std"] }
 subtle = "2.6"
@@ -71,6 +72,7 @@ naga = { version = "30", features = ["wgsl-in"] }
 wesl = "0.6"
 
 phi_core = { path = "crates/phi_core" }
+phi_asset = { path = "crates/phi_asset" }
 phi_scene = { path = "crates/phi_scene" }
 phi_input = { path = "crates/phi_input" }
 phi_ui = { path = "crates/phi_ui" }

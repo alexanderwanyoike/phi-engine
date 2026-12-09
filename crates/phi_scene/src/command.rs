@@ -243,6 +243,20 @@ pub enum SceneCommandResult {
 
 #[derive(Debug, Error)]
 pub enum SceneError {
+    #[error("the world has no asset store for mesh {0}")]
+    MeshAssetStore(String),
+    #[error("mesh handle {0} has no path in the world asset store")]
+    UnknownMeshHandle(u32),
+    #[error("asset {0} is not ready")]
+    AssetNotReady(String),
+    #[error("the root rotation of model placement {0} must be finite and not zero")]
+    InvalidModelRotation(String),
+    #[error("the prepared model {0} does not belong to this world")]
+    PreparedModelMismatch(String),
+    #[error("the prepared mesh {0} does not belong to this world")]
+    PreparedMeshMismatch(String),
+    #[error(transparent)]
+    MeshAsset(#[from] phi_asset::AssetPathError),
     #[error("entity {0} does not exist or was despawned")]
     EntityNotFound(u64),
     #[error("vignette must be finite and non-negative, such as 0.14. It got {0}.")]
@@ -253,6 +267,8 @@ pub enum SceneError {
     Hierarchy(#[from] crate::HierarchyError),
     #[error(transparent)]
     PrefabPlacement(#[from] crate::PrefabPlacementError),
+    #[error(transparent)]
+    SpriteAsset(#[from] crate::SpriteAssetError),
     #[error(transparent)]
     Physics(#[from] ScenePhysicsError),
     #[error("entity {0} needs a dynamic 3D body to receive an impulse")]
@@ -334,6 +350,7 @@ pub fn apply_scene_command(
                     emissive: args.emissive,
                     shape: args.shape,
                     visible: true,
+                    ..Default::default()
                 },
             );
             Ok(SceneCommandResult::Spawned {
@@ -368,6 +385,7 @@ pub fn apply_scene_command(
                 roughness: args.roughness.clamp(0.06, 1.0),
                 emissive: albedo,
                 emissive_strength: args.emissive_strength.max(0.0),
+                ..Default::default()
             };
             world.insert_component(entity, Mesh3D::new(args.shape, material));
             if let Some(radius) = args.point_light_radius {
@@ -412,6 +430,17 @@ pub fn apply_scene_command(
             } else {
                 None
             };
+            if let (Some(shape), Some(sprite)) =
+                (args.shape, world.get_component::<Sprite2D>(entity))
+            {
+                if sprite.image.is_some() && shape != Shape2D::Quad {
+                    return Err(crate::SpriteAssetError::Entity {
+                        entity: args.id,
+                        source: Box::new(crate::SpriteAssetError::ImageShape),
+                    }
+                    .into());
+                }
+            }
             if let Some(tr) = world.get_component_mut::<Transform2D>(entity) {
                 if let Some(x) = args.x {
                     tr.position.x = x;

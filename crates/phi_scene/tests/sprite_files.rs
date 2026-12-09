@@ -1,0 +1,266 @@
+use std::collections::BTreeMap;
+use std::time::Duration;
+
+use image::{codecs::png::PngEncoder, ExtendedColorType, ImageEncoder};
+use phi_asset::{AssetPath, AssetServer, MemoryReader};
+use phi_core::{App, Color};
+use phi_scene::{
+    export_scene, load_scene_into_world, ImageFilter, ImageRegion, PrefabDocument, PrefabLibrary,
+    SceneDocument, ScenePlugin, Sprite2D,
+};
+use serde_json::{json, Value};
+
+const PATH: &str = "assets/images/sheet.png";
+const OTHER: &str = "assets/images/other.png";
+
+fn sprite(path: &str, width: u32, shape: &str) -> Value {
+    json!({
+        "color": Color::WHITE,
+        "emissive": 1.0,
+        "shape": shape,
+        "visible": true,
+        "image": path,
+        "region": { "x": 1, "y": 0, "width": width, "height": 1 },
+        "filter": "pixelated"
+    })
+}
+
+fn app() -> App {
+    let mut bytes = Vec::new();
+    PngEncoder::new(&mut bytes)
+        .write_image(&[255; 16], 2, 2, ExtendedColorType::Rgba8)
+        .unwrap();
+    let reader = MemoryReader::default();
+    reader.insert(PATH, bytes.clone()).unwrap();
+    reader.insert(OTHER, bytes).unwrap();
+    let mut app = App::new();
+    app.insert_resource(AssetServer::new(reader))
+        .add_plugin(ScenePlugin);
+    let paths = [
+        AssetPath::new(PATH).unwrap(),
+        AssetPath::new(OTHER).unwrap(),
+    ];
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    server.hold(paths.clone());
+    server.wait_ready(&paths, Duration::from_secs(2)).unwrap();
+    app
+}
+
+fn scene(sprite: Value) -> SceneDocument {
+    serde_json::from_value(json!({
+        "version": 8,
+        "entities": [{"name": "sprite", "sprite2d": sprite}]
+    }))
+    .unwrap()
+}
+
+#[test]
+fn an_image_path_round_trips_through_a_typed_sprite_handle() {
+    let node = sprite(PATH, 1, "quad");
+    let scene = scene(node.clone());
+    let paths = scene.asset_paths(&PrefabLibrary::default()).unwrap();
+    assert_eq!(
+        paths.into_iter().collect::<Vec<_>>(),
+        [AssetPath::new(PATH).unwrap()]
+    );
+    let mut app = app();
+    let entity = load_scene_into_world(&mut app.world, &scene).unwrap()[0];
+    let sprite = app.world.get_component::<Sprite2D>(entity).unwrap();
+    let server = app.world.get_resource::<AssetServer>().unwrap();
+    assert_eq!(
+        server.path(sprite.image.unwrap()).unwrap().to_string(),
+        PATH
+    );
+    assert_eq!(
+        sprite.region,
+        Some(ImageRegion {
+            x: 1,
+            y: 0,
+            width: 1,
+            height: 1
+        })
+    );
+    assert_eq!(sprite.filter, ImageFilter::Pixelated);
+    let exported = serde_json::to_value(export_scene(&app.world).unwrap()).unwrap();
+    assert_eq!(exported["version"], 16);
+    assert_eq!(exported["entities"][0]["sprite2d"], node);
+}
+
+#[test]
+fn an_image_with_a_non_quad_shape_has_a_field_error() {
+    let error = serde_json::from_value::<SceneDocument>(json!({
+        "version": 8,
+        "entities": [{"sprite2d": sprite(PATH, 1, "circle")}]
+    }))
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("entities[0].sprite2d") && error.contains("quad"),
+        "{error}"
+    );
+}
+
+#[test]
+fn an_out_of_bounds_region_does_not_replace_the_current_scene() {
+    let mut app = app();
+    let old = app.world.spawn();
+    let error = load_scene_into_world(&mut app.world, &scene(sprite(PATH, 2, "quad")))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains(PATH) && error.contains("entities[0].sprite2d") && error.contains("region"),
+        "{error}"
+    );
+    assert_eq!(app.world.entities(), [old]);
+}
+
+#[test]
+fn a_prefab_image_override_is_included_in_the_hold_and_resolved() {
+    let prefab: PrefabDocument = serde_json::from_value(json!({
+        "version": 8,
+        "root": { "sprite2d": sprite(PATH, 1, "quad") }
+    }))
+    .unwrap();
+    let library =
+        PrefabLibrary::new(BTreeMap::from([("prefabs/sprite.pfb".to_owned(), prefab)])).unwrap();
+    let scene: SceneDocument = serde_json::from_value(json!({
+        "version": 8,
+        "entities": [{ "prefab": "prefabs/sprite.pfb", "props": {"Sprite2D": {"image": OTHER}} }]
+    }))
+    .unwrap();
+    let paths = scene.asset_paths(&library).unwrap();
+    assert!(paths.contains(&AssetPath::new(PATH).unwrap()));
+    assert!(paths.contains(&AssetPath::new(OTHER).unwrap()));
+    let mut app = app();
+    app.insert_resource(library);
+    let entity = load_scene_into_world(&mut app.world, &scene).unwrap()[0];
+    let sprite = app.world.get_component::<Sprite2D>(entity).unwrap();
+    let server = app.world.get_resource::<AssetServer>().unwrap();
+    assert_eq!(
+        server.path(sprite.image.unwrap()).unwrap().to_string(),
+        OTHER
+    );
+}
+
+#[test]
+fn a_shape_change_on_an_image_sprite_is_rejected_before_other_changes() {
+    use phi_scene::{apply_scene_command, SceneCommand, UpdateEntityArgs};
+
+    let mut app = app();
+    let entity = load_scene_into_world(&mut app.world, &scene(sprite(PATH, 1, "quad"))).unwrap()[0];
+    let before = *app.world.get_component::<Sprite2D>(entity).unwrap();
+    let patch: UpdateEntityArgs = serde_json::from_value(json!({
+        "id": entity.to_u64(), "shape": "circle", "emissive": 4.0
+    }))
+    .unwrap();
+    let error = apply_scene_command(&mut app.world, SceneCommand::UpdateEntity(patch)).unwrap_err();
+    assert!(
+        error.to_string().contains("quad")
+            && error.to_string().contains(&entity.to_u64().to_string())
+    );
+    assert_eq!(
+        *app.world.get_component::<Sprite2D>(entity).unwrap(),
+        before
+    );
+}
+
+#[test]
+fn a_corrupt_image_keeps_its_handle_and_does_not_stop_scene_placement() {
+    use phi_asset::LoadState;
+    let reader = MemoryReader::default();
+    reader.insert(PATH, vec![0, 1, 2]).unwrap();
+    let mut app = App::new();
+    app.insert_resource(AssetServer::new(reader))
+        .add_plugin(ScenePlugin);
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    server.hold([AssetPath::new(PATH).unwrap()]);
+    server.complete_held().unwrap();
+    let entity = load_scene_into_world(&mut app.world, &scene(sprite(PATH, 1, "quad"))).unwrap()[0];
+    let sprite = app.world.get_component::<Sprite2D>(entity).unwrap();
+    let server = app.world.get_resource::<AssetServer>().unwrap();
+    assert!(matches!(
+        server.handle_state(sprite.image.unwrap()),
+        Some(LoadState::Failed(_))
+    ));
+}
+
+#[test]
+fn a_prefab_override_can_remove_optional_image_fields() {
+    let prefab: PrefabDocument = serde_json::from_value(json!({
+        "version": 8, "root": { "sprite2d": sprite(PATH, 1, "quad") }
+    }))
+    .unwrap();
+    let library =
+        PrefabLibrary::new(BTreeMap::from([("prefabs/sprite.pfb".to_owned(), prefab)])).unwrap();
+    let mut app = app();
+    app.insert_resource(library);
+    for props in [
+        json!({"region": null}),
+        json!({"image": null, "region": null}),
+    ] {
+        let scene: SceneDocument = serde_json::from_value(json!({
+            "version": 8,
+            "entities": [{ "prefab": "prefabs/sprite.pfb", "props": {"Sprite2D": props} }]
+        }))
+        .unwrap();
+        let entity = load_scene_into_world(&mut app.world, &scene).unwrap()[0];
+        let sprite = app.world.get_component::<Sprite2D>(entity).unwrap();
+        assert_eq!(sprite.region, None);
+        assert_eq!(sprite.image.is_none(), props.get("image").is_some());
+    }
+}
+
+#[test]
+fn prepared_images_cannot_be_loaded_into_an_unprepared_world() {
+    let mut origin = app();
+    let doc = scene(sprite(PATH, 1, "quad"));
+    let prepared = doc.prepare(&mut origin.world).unwrap();
+    let mut target = App::new();
+    let old = target.world.spawn();
+    assert!(prepared.load(&mut target.world).is_err());
+    assert_eq!(target.world.entities(), [old]);
+}
+
+#[test]
+fn invalid_image_fields_report_the_scene_path() {
+    let mut empty = sprite(PATH, 0, "quad");
+    let mut no_image = sprite(PATH, 1, "quad");
+    no_image.as_object_mut().unwrap().remove("image");
+    let invalid = [(&mut empty, "positive"), (&mut no_image, "needs an image")];
+    for (sprite, expected) in invalid {
+        let error = serde_json::from_value::<SceneDocument>(json!({
+            "version": 8, "entities": [{"sprite2d": sprite}]
+        }))
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.contains("entities[0].sprite2d") && error.contains(expected),
+            "{error}"
+        );
+    }
+    for path in ["assets/models/test.gltf", "assets/images/sheet.png#label"] {
+        let error = serde_json::from_value::<SceneDocument>(json!({
+            "version": 8, "entities": [{"sprite2d": sprite(path, 1, "quad")}]
+        }))
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.contains("entities[0].sprite2d.image") && error.contains(path),
+            "{error}"
+        );
+    }
+}
+
+#[test]
+fn an_image_not_prepared_for_placement_leaves_the_current_scene() {
+    let mut app = App::new();
+    let old = app.world.spawn();
+    let error = load_scene_into_world(&mut app.world, &scene(sprite(PATH, 1, "quad")))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("entities[0].sprite2d") && error.contains("not ready"),
+        "{error}"
+    );
+    assert_eq!(app.world.entities(), [old]);
+}

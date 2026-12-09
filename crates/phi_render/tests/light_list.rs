@@ -7,7 +7,7 @@ use phi_scene::{Material3D, MeshShape3D};
 
 fn cube(position: Vec3, scale: Vec3, rotation: Quat) -> MeshInstanceDesc {
     MeshInstanceDesc {
-        shape: MeshShape3D::Cube,
+        mesh: phi_scene::MeshSource3D::Shape(MeshShape3D::Cube),
         transform: Mat4::from_scale_rotation_translation(scale, rotation, position),
         material: Material3D::default(),
         not_shadow_caster: false,
@@ -97,7 +97,7 @@ fn a_turned_mesh_gets_the_lights_along_its_turned_length() {
 #[test]
 fn a_light_just_above_the_top_of_a_pyramid_reaches_it() {
     let pyramid = MeshInstanceDesc {
-        shape: MeshShape3D::Pyramid,
+        mesh: phi_scene::MeshSource3D::Shape(MeshShape3D::Pyramid),
         transform: Mat4::IDENTITY,
         material: Material3D::default(),
         not_shadow_caster: false,

@@ -8,7 +8,20 @@ const NAMES_FILE: &str = "phi-names.d.ts";
 const OUT_OF_DATE: &str = "phi-names.d.ts is out of date. Run phi types and commit the file.";
 const MISSING: &str = "phi-names.d.ts is missing. Run phi types and commit the file.";
 
-/// A copy of the phi.toml and the scenes of a fixture project, with a jump action.
+fn copy_folder(source: &Path, target: &Path) {
+    fs::create_dir_all(target).expect("the fixture folder");
+    for entry in fs::read_dir(source).expect("the fixture files") {
+        let entry = entry.expect("a fixture entry");
+        let path = target.join(entry.file_name());
+        if entry.file_type().expect("the fixture type").is_dir() {
+            copy_folder(&entry.path(), &path);
+        } else {
+            fs::copy(entry.path(), path).expect("a copy of the fixture file");
+        }
+    }
+}
+
+/// A copy of the phi.toml, scenes and prefabs of a fixture project, with a jump action.
 fn project(test: &str) -> PathBuf {
     let project = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join("types_command")
@@ -20,15 +33,15 @@ fn project(test: &str) -> PathBuf {
         _ => {}
     }
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/web_two_scenes");
-    fs::create_dir_all(project.join("scenes")).expect("the scene folder");
-    for entry in fs::read_dir(fixture.join("scenes")).expect("the fixture scenes") {
-        let scene = entry.expect("a fixture scene").path();
-        let name = scene.file_name().expect("a file name");
-        fs::copy(&scene, project.join("scenes").join(name)).expect("a copy of the scene");
+    for folder in ["scenes", "prefabs"] {
+        copy_folder(&fixture.join(folder), &project.join(folder));
     }
-    let prefab = "prefabs/props/marker.pfb";
     fs::create_dir_all(project.join("prefabs/props")).expect("the prefab folder");
-    fs::copy(fixture.join(prefab), project.join(prefab)).expect("a copy of the prefab");
+    fs::copy(
+        fixture.join("prefabs/props/marker.pfb"),
+        project.join("prefabs/props/marker.pfb"),
+    )
+    .expect("a copy of the referenced prefab");
     let manifest = fs::read_to_string(fixture.join("phi.toml")).expect("phi.toml");
     fs::write(
         project.join("phi.toml"),
@@ -174,5 +187,64 @@ fn phi_types_fails_without_a_project() {
     assert!(
         text(&output.stderr).contains("failed to read the project file"),
         "{output:?}"
+    );
+}
+
+#[test]
+fn a_new_sound_file_changes_the_names_file() {
+    let project = project("sound_assets");
+    assert_eq!(phi_types(&project, &[]).status.code(), Some(0));
+    fs::create_dir_all(project.join("assets/sounds")).expect("the sound folder");
+    fs::write(project.join("assets/sounds/step.wav"), []).expect("a sound file");
+
+    let check = phi_types(&project, &["--check"]);
+    assert_eq!(check.status.code(), Some(1), "{check:?}");
+    assert_eq!(phi_types(&project, &[]).status.code(), Some(0));
+    let names = fs::read_to_string(project.join(NAMES_FILE)).expect("the names file");
+    assert!(
+        names.contains("    sounds:\n      | \"assets/sounds/step.wav\";"),
+        "{names}"
+    );
+    assert_eq!(phi_types(&project, &["--check"]).status.code(), Some(0));
+}
+
+#[test]
+fn phi_types_lists_usable_asset_files_by_kind() {
+    let project = project("asset_kinds");
+    for name in [
+        "assets/models/z.glb",
+        "assets/models/a.gltf",
+        "assets/models/a.bin",
+        "assets/images/hero.PNG",
+        "assets/images/hero.jpg",
+        "assets/images/hero.jpeg",
+        "assets/sounds/music.ogg",
+        "assets/sounds/step.wav",
+        "assets/sounds/notes.txt",
+        "assets/.hidden/secret.png",
+        "assets/images/.private.png",
+        "assets/sounds/not-a-file.wav/ignored.txt",
+    ] {
+        let path = project.join(name);
+        fs::create_dir_all(path.parent().expect("the asset folder")).unwrap();
+        fs::write(path, []).unwrap();
+    }
+    let output = phi_types(&project, &[]);
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let names = fs::read_to_string(project.join(NAMES_FILE)).expect("the names file");
+    assert!(
+        names.contains(concat!(
+            "    models:\n",
+            "      | \"assets/models/a.gltf\"\n",
+            "      | \"assets/models/z.glb\";\n",
+            "    images:\n",
+            "      | \"assets/images/hero.PNG\"\n",
+            "      | \"assets/images/hero.jpeg\"\n",
+            "      | \"assets/images/hero.jpg\";\n",
+            "    sounds:\n",
+            "      | \"assets/sounds/music.ogg\"\n",
+            "      | \"assets/sounds/step.wav\";\n",
+        )),
+        "{names}"
     );
 }

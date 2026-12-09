@@ -8,13 +8,15 @@ use phi_ui::{UiFonts, UiStatus};
 use tiny_skia::{FilterQuality, Pixmap, PixmapPaint, Transform};
 
 use crate::{
-    hdr_image::HdrImage, post_process, scene_2d, scene_3d::Scene3d, ui_pass, CpuRenderError,
+    cpu_images::CpuImages, hdr_image::HdrImage, post_process, scene_2d, scene_3d::Scene3d, ui_pass,
+    CpuRenderError,
 };
 
 /// Draws the Basic level scene at half size and the interface at output size.
 pub struct CpuRenderer {
     scene: HdrImage,
     scene_3d: Scene3d,
+    images: CpuImages,
     picture: Pixmap,
     cache: SwashCache,
     stats: FrameStats,
@@ -29,6 +31,7 @@ impl CpuRenderer {
             scene: HdrImage::new(width.div_ceil(2), height.div_ceil(2))?,
             picture: alloc_picture(width, height)?,
             scene_3d: Scene3d::default(),
+            images: CpuImages::default(),
             cache: SwashCache::new(),
             stats: FrameStats::new(RenderInfo {
                 level: RenderLevel::Basic,
@@ -64,11 +67,12 @@ impl CpuRenderer {
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
     ) -> Result<(), CpuRenderError> {
+        self.images.prepare(&frame.assets.images);
         if frame.meshes.is_empty() {
-            scene_2d::draw(&mut self.scene, frame)?;
+            scene_2d::draw(&mut self.scene, frame, &mut self.images)?;
         } else {
             self.scene_3d.draw(&mut self.scene, frame)?;
-            scene_2d::draw_sprites(&mut self.scene, frame)?;
+            scene_2d::draw_sprites(&mut self.scene, frame, &mut self.images)?;
         }
         let (width, height) = self.dimensions();
         let scene = post_process::picture(&self.scene, &frame.post, (width, height))?;

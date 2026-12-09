@@ -12,9 +12,11 @@ Each new or changed name of the public script API follows the [script API style 
 | `FixedUpdate` | Fixed 60 Hz (`dt = 1/60`), never while paused | `onFixedUpdate(dt)` | Movement, gravity, collisions, physics |
 | `FixedPostUpdate` | After a fixed physics step with trigger events | `onTriggerEnter(other)`, `onTriggerExit(other)` | React to sensors |
 | `Update` | Every rendered frame. While paused, only on components with `runsWhenPaused` | `onUpdate(dt)` | Camera smoothing, animations, hit-flash, HUD, menus |
-| Despawn | Once before removal, also at the end of a scene | `onDestroy()` | Death bursts, dropping loot, cleanup |
+| Despawn | Once at removal, also at the end of a scene | `onDestroy()` | Death bursts, dropping loot, cleanup |
 
 Each hook is optional. `Component` has no body for the hooks, so a class that extends `Component` directly must not call a hook on `super`.
+
+At the start of each fixed or frame update phase, Phi takes one list of the entities and their components. Each new component on the list gets `onStart()` once, before its first `onFixedUpdate()` or `onUpdate()`. A component that a script adds during a start hook, an update hook or an interface callback waits for the next phase. A destroy hook that runs during synchronization, before the start hooks, can add a component to the current list. The order of the entities does not change these rules.
 
 `entity.destroy()` sends one `despawn` command. Rust removes the entity and its descendants with `phi_scene::despawn_tree`. Each entity that Rust removes leaves the script copy, including entities that scripts spawned.
 
@@ -52,7 +54,7 @@ export class CarryMarker extends Component {
 }
 ```
 
-`entity.destroy()` removes the tree. Each descendant gets `onDestroy()` before its parent. If a parent change is pending in this phase or Rust knows that the script tree has an old link, the runtime waits for Rust to confirm which entities it removed before it runs the hooks.
+`entity.destroy()` removes the tree. Each descendant gets `onDestroy()` before its parent. If a parent change is pending in this phase or Rust knows that the script tree has an old link, the runtime waits for Rust to confirm which entities it removed before it runs the hooks. This rule also applies when another tool removes an entity. If a hook throws, the other destroy hooks and scripts continue. The entity is removed, and Phi reports the component name and error in the log. For a registered component it reports its registered name. The browser reports it in the console without stopping the game. If a later script throws in the same phase, Phi includes the cleanup error in that exception report.
 
 ### Spawn a Prefab
 
@@ -77,6 +79,30 @@ export class RoomBuilder extends Component {
 `PrefabSpawnOptions` accepts `name`, `tag`, `parent`, `transform2d` and `transform3d`. The transform options replace only the given fields on the root and are local to the parent. Invalid transform values throw an error before the runtime makes the instance. A new child gets its world transform from Rust in the next phase. Each instance has its own component properties.
 
 Run `phi types` after adding or removing a prefab file. The generated `PrefabPath` type accepts only prefab paths in the project. An unknown path from runtime data throws an error at the call.
+
+Preload a prefab with models or images before the script needs it. If a model is not ready or an image has not completed its load, `spawnPrefab()` gives an error with the preload call. A failed image does not prevent placement, but the sprite cannot draw that image. After a successful hold, the next script step can read the full imported tree.
+
+```ts
+import { Assets } from 'phi-engine/assets';
+import { Component } from 'phi-engine/scene';
+
+export class ModelRoomBuilder extends Component {
+  private spawned = false;
+
+  override onStart(): void {
+    Assets.preload(['prefabs/model-room.pfb']);
+  }
+
+  override onFixedUpdate(): void {
+    if (!this.spawned && Assets.isReady('prefabs/model-room.pfb')) {
+      const room = this.scene.spawnPrefab('prefabs/model-room.pfb');
+      const body = room.findChild('body');
+      if (body) body.transform3d.y = 2;
+      this.spawned = true;
+    }
+  }
+}
+```
 
 ### Read and Set World Transforms
 
@@ -264,7 +290,9 @@ The `pause` action pauses a running game and resumes a game that the game paused
 
 `Game.pause()` and `Game.resume()` in `phi-engine/game` send a `set_paused` command. Rust applies it after the step, so `Game.paused` changes on the next step. If `onFixedUpdate()` pauses the game, the other fixed steps of that frame do not run. `Game.pauseReason` tells why the game is paused. It is `'game'` after `Game.pause()`, and `null` while the game runs.
 
-The window host pauses the game with the reason `'focus'` when the window or the page loses the focus, or when the player cannot see it. It also releases all keys, mouse buttons and gamepad input, because the window gets no release after it loses the focus. When the window is visible and has the focus again, the host resumes the game. It resumes only its own pause. A game that `Game.pause()` paused stays paused. If a script calls `Game.pause()` during a focus pause, the reason becomes `'game'`, and the game stays paused when the focus comes back. `Game.resume()` ends a pause of each reason. A game that runs with `phi run --rpc` does not pause for focus, so `phi rpc step` and agents can run it while the window is in the background. While its window is hidden, it takes no steps of its own, and `phi rpc step` still steps it.
+The window host pauses the game with the reason `'focus'` when the window or the page loses the focus, or when the player cannot see it. It also releases all keys, mouse buttons and gamepad input, because the window gets no release after it loses the focus. When the window is visible and has the focus again, the host resumes the game. It resumes only its own pause. A game that `Game.pause()` paused stays paused. If a script calls `Game.pause()` during a focus pause, the reason becomes `'game'`, and the game stays paused when the focus comes back. `Game.resume()` ends a game or focus pause. It does not end a loading pause. A game that runs with `phi run --rpc` does not pause for focus, so `phi rpc step` and agents can run it while the window is in the background. While its window is hidden, it takes no steps of its own, and `phi rpc step` still steps it.
+
+The reason is `'loading'` while the game waits for held assets. Fixed updates and game time stop. Components with `runsWhenPaused` can still show a loading screen. The asset store resumes its own pause when all held loads end.
 
 While the game is paused, Rust runs no `FixedUpdate` and the game time (`Time.elapsed`) does not increase. `Time.delta` still gives the frame time. `onStart()` and `onDestroy()` still run on all components. Only the components with `static runsWhenPaused = true` get `onUpdate()`, so a pause menu must set it, as this example shows. Button callbacks run on all components, also while the game is paused.
 
@@ -322,13 +350,33 @@ export class TitleMenu extends Component {
 ```
 
 - `Scene.change()` sends a `change_scene` command. Rust changes the scene at the start of the next frame, so all components finish the frame, and the player sees the full old scene in that frame. If the scripts ask for more than one scene in a frame, the last valid scene loads.
-- Each component of the old scene gets `onDestroy()` once. An entity that an `onDestroy()` spawns at this time never starts. If an `onDestroy()` throws, the other components still get `onDestroy()`, and the script error gives the first error. A `Scene.change()` in `onDestroy()` at this time does nothing, because the scene already changes. Then Rust removes all entities, also the entities that scripts spawned, and all interface elements. Rust loads the new scene, and the scripts get its entities in the first step of the same frame, as at the start of the game. Thus the first frame of the new scene shows the elements that its `onStart()` makes.
+- Each component of the old scene gets `onDestroy()` once. An entity that an `onDestroy()` spawns at this time never starts. If an `onDestroy()` throws, the other components still get `onDestroy()`, and Phi reports each error with the component name. The next scene still starts. A `Scene.change()` in `onDestroy()` at this time does nothing, because the scene already changes. Then Rust removes all entities, also the entities that scripts spawned, and all interface elements. Rust loads the new scene, and the scripts get its entities in the first step of the same frame, as at the start of the game. Thus the first frame of the new scene shows the elements that its `onStart()` makes.
 - A pause of the game ends. A focus pause stays, because the window host ends it when the window has the focus again.
 - The path must be a relative path in the project, without `..`, to a `.scn` file. Rust checks it with the same rules as `scene.load` in RPC. A path outside the project, a path that does not end in `.scn`, or a path that has no scene, gives a script error, and the scene does not change. For a `.scene.json` path, the error tells you to rename the file to `.scn`.
 - The scenes of a project are the `.scn` files in the folder of the entry scene. A scene file is JSON. `phi build --web` puts the same files in the web build. Phi does not read the old `.scene.json` extension. If the folder has a `.scene.json` file, or `entry_scene` in `phi.toml` ends in `.scene.json`, `phi` stops with an error that tells you to rename it to `.scn`.
 - The entities of a prefab placement enter the scene with their root overrides. The components see the new properties when they start.
 - The text scale of the player, the input map and the post-process of `phi.toml` stay. The state of the components goes. The scripts do not load again, so the values of module variables stay.
 - Lampwarden starts at `scenes/title.scn`. Its `TitleMenu` starts the game scene, and the `PauseMenu` and the dawn, win and loss screens of `NightResult` go back to the title.
+
+### File Meshes
+
+A scene or script can give a mesh path in place of a built-in shape. The unused source is `null`. An invalid live mesh handle gives a script error. The typed `mesh` path names one glTF primitive.
+
+```ts
+import { Mesh3D } from "phi-engine/scene";
+
+const mesh = new Mesh3D({
+  mesh: "assets/models/crate.glb#Mesh0/Primitive0",
+  alphaMode: "mask",
+  alphaCutoff: 0.5,
+  doubleSided: true,
+});
+mesh.alphaMode = "blend";
+```
+
+The alpha cutoff must be finite and at or above 0. A wrong value throws a RangeError at the call.
+
+Models placed in a scene or prefab file give the scripts the expanded entity tree. The model root has the optional name and tag from the file.
 
 ### Mesh Shadow Markers
 
@@ -346,6 +394,33 @@ export class LampGlass extends Component {
 
 The mesh keeps its normal lighting when it stops casting shadows. To stop it from receiving a sun shadow, set `notShadowReceiver` to `true`.
 
+## Preload assets
+
+`Assets.preload(paths)` holds the game until the requested files finish loading. The list can contain typed asset paths and prefab paths. A prefab holds all the files that it references. A failed file ends its hold but is not ready.
+
+Use `Assets.isReady(path)` to read the state at the start of the current script step. A preload does not change this state during the call. A game that reads `isReady` in `onFixedUpdate` for a free load can differ between targets. Use a held preload when the next fixed step needs the asset.
+
+```ts
+import { Assets } from 'phi-engine/assets';
+import { Component } from 'phi-engine/scene';
+
+export class RoomLoader extends Component {
+  static override runsWhenPaused = true;
+
+  ready = false;
+
+  override onStart(): void {
+    Assets.preload(['prefabs/room.pfb', 'assets/images/hero.png']);
+  }
+
+  override onUpdate(): void {
+    this.ready = Assets.isReady('prefabs/room.pfb');
+  }
+}
+```
+
+The runtime receives only asset states that changed since an accepted step. A preload from a failed script step is not replayed.
+
 ## Writing a Component
 
 Import each name from its module of the `phi-engine` package. In this repository, `yarn install` at the root links the package to `sdk/`:
@@ -356,10 +431,37 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/math` | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder` |
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input`, `Key`, `Press`, `Cursor` and the types `ActionName`, `AxisName`, `InputDevice`, `KeyName`, `PressQuestion`, `CursorMode` and `CursorState` |
-| `phi-engine/audio` | `Audio`, `SoundName` |
+| `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath` |
+| `phi-engine/audio` | `Audio`, `AudioService`, `PlayingSound`, `SoundOptions` |
 | `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
 | `phi-engine/render` | `Camera`, `Environment`, `PostProcess` and the types `Tonemap` and `PostProcessPatch` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
+
+### Image sprites
+
+A sprite uses `image` (a typed `ImagePath` or `null`), `region` (an `ImageRegion` or `null`) and `filter` (`smooth` or `pixelated`). Set the shape to `quad` for an image. A null region draws the full image. A null image draws the shape.
+
+An invalid image path or a path to a different file type gives an error at the assignment. A missing file with valid path syntax gives an asset load error. A script can set an image before it finishes loading. This free load does not hold the game. To change to a new region, the image must have loaded. An invalid rectangle gives a `RangeError` at the set. Clear the region before you remove the image or replace it with an image that is not ready.
+
+The 2D template has a four-frame sheet. The script changes the region at fixed steps. Frame timing is game code.
+
+```ts
+import { Component, Sprite2D } from 'phi-engine/scene';
+
+export class WalkCycle extends Component {
+  private elapsed = 0;
+
+  override onFixedUpdate(dt: number): void {
+    const sprite = this.get(Sprite2D);
+    if (!sprite) return;
+    this.elapsed += dt;
+    const frame = Math.floor(this.elapsed * 8) % 4;
+    sprite.region = { x: frame * 16, y: 0, width: 16, height: 24 };
+  }
+}
+```
+
+Give the sprite its image in the scene file so it loads before the script starts. The same data fields are available in a sprite of a `scene.spawn()` blueprint.
 
 The package root `phi-engine` exports nothing. ESLint refuses an import of the package root and a relative import of the `sdk/` folder. Each module has its own folder in `sdk/`, with one class in each file. The `exports` map in `sdk/package.json` lists only the `index.ts` file of each module, so the runtime in `sdk/runtime/` and the wire types stay internal.
 
@@ -382,7 +484,7 @@ export class HoverCraftController extends Component {
 
     if (this.transform3d.y <= 0.86 && Input.action("jump", Press.WasPressed)) {
       this.vy = this.jumpForce;
-      Audio.play("jump");
+      Audio.play("assets/sounds/jump.wav");
     }
     this.vy -= 26.0 * dt;
     this.transform3d.y = Math.max(0.85, this.transform3d.y + this.vy * dt);
@@ -417,6 +519,8 @@ export class Spark extends Component {
 `getComponent()` and `scene.findAllWith()` also accept an abstract base class, typed as `ComponentClass`. They find the components that are instances of that class. For example, Neon Survivors finds each `Hittable`.
 
 Register all component classes in `scripts/index.ts` via `registerComponents({ ... })`, then attach them to entities in `scenes/main.scn` with exported `props` or spawn them at runtime via `this.scene.spawn({ ..., components: [{ type: MyComponent, props: { ... } }] })`.
+
+Props set the fields of a game component. Do not set a member that `Component` supplies, such as `entity`, `scene` or a lifecycle method. Phi rejects these keys in `addComponent()`, `scene.spawn()`, scene files and prefab files. The error gives the component name and the key. A script call error also gives the call and an example of a game-defined setting. A file error gives the entity name and the JSON path of the key. For a prefab placement without a name, it gives the prefab path.
 
 ### Named Values
 
@@ -484,10 +588,10 @@ export class Turret extends Component {
 
 ### The Names of the Game
 
-Phi writes `phi-names.d.ts` in the project folder. The file holds the names that the game defines: the actions and axes of `phi.toml`, the engine actions (`pause` and the `ui_` actions), the collision layers, the prefab paths, and the scene files in the folder of the entry scene. It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
+Phi writes `phi-names.d.ts` in the project folder. The file holds the names that the game defines: the actions and axes of `phi.toml`, the engine actions (`pause` and the `ui_` actions), the collision layers, the prefab and asset paths, and the scene files in the folder of the entry scene. It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
 
 * `phi new` writes the file of the new project.
-* `phi run` writes the file at the start. It uses desktop file events to update the names after a change to `phi.toml` or the scene folder. The running game uses its input map and scenes from startup. If `phi.toml` does not parse, Phi logs one warning for the error and keeps the last names file.
+* `phi run` writes the file at the start. It uses desktop file events to update the names after a change to `phi.toml`, the scene folder, `prefabs/` or `assets/`. The running game uses its input map and scenes from startup. A desktop asset save reloads the file at its existing handle. A failed reload keeps the old data. This also works in JavaScript games. If `phi.toml` does not parse, Phi logs one warning for the error and keeps the last names file.
 * `phi types` writes the file now, for example before a commit with no game run.
 * `phi build --web` checks the file and leaves it as it was. A missing or stale file gives the error of `phi types --check`.
 
@@ -516,6 +620,12 @@ declare module "phi-engine/game" {
       | "world";
     prefabs:
       | "prefabs/room.pfb";
+    models:
+      | "assets/models/hero.glb";
+    images:
+      | "assets/images/hero.png";
+    sounds:
+      | "assets/sounds/step.wav";
   }
 }
 ```
@@ -554,6 +664,25 @@ export class Walker extends Component {
 }
 ```
 
+The `phi-engine/assets` module has a type for each asset kind. Phi lists files in `assets/` and its subfolders. It does not list hidden files or folders.
+
+| Type | File extensions |
+| :--- | :--- |
+| `ModelPath` | `.glb`, `.gltf` |
+| `ImagePath` | `.png`, `.jpg`, `.jpeg` |
+| `SoundPath` | `.wav`, `.ogg` |
+
+`AssetPath` is the union of these three types. Other files, such as `.bin` files, are not names. `MeshPath` adds a mesh and primitive number to a `ModelPath`. TypeScript checks the model path and the form of the label, not the numbers in the file.
+
+```ts
+import type { ImagePath, MeshPath, SoundPath } from "phi-engine/assets";
+
+export const hero: ImagePath = "assets/images/hero.png";
+export const step: SoundPath = "assets/sounds/step.wav";
+export const heroMesh: MeshPath = "assets/models/hero.glb#Mesh0/Primitive0";
+// An ImagePath cannot take the step sound path.
+```
+
 Without `phi-names.d.ts`, each name type is `never`. TypeScript rejects each name. Run `phi types` to write the file. Entity names and tags stay `string`, because the scripts make them while the game runs.
 
 ### Collision Layers
@@ -580,6 +709,33 @@ export class PropSpawner extends Component {
 ```
 
 Both colliders must accept a layer of the other collider. Without a layer list, a collider uses the first layer. Without a mask, it accepts all layers. An empty mask accepts none. A wrong layer name is a TypeScript error and throws during a script spawn.
+
+### Play sound files
+
+Put WAV and Ogg sound files in `assets/`. Run `phi types` to add their paths to the names file. `Audio.play()` plays a sound file by its `SoundPath` on the desktop and in the browser.
+
+The default volume is 1 and the default loop value is false. A negative or non-finite volume gives a `RangeError`, as does a volume outside the float range of the engine. A malformed path or a path not in the sound inventory gives an error at the call. A listed file that cannot be read gives an asset load error. A sound that is not ready starts after it loads, and the game does not wait. Phi logs one warning for each late sound path.
+
+In a browser, the first key or mouse press in the game starts audio output. Phi drops one-shot requests before that press. It keeps loop requests and starts them when the output and the file are ready.
+
+```ts
+import { Audio, type PlayingSound } from "phi-engine/audio";
+import { Component } from "phi-engine/scene";
+
+export class LevelMusic extends Component {
+  private music: PlayingSound | null = null;
+
+  override onStart(): void {
+    this.music = Audio.play("assets/sounds/music.ogg", { volume: 0.4, loop: true });
+  }
+
+  override onDestroy(): void {
+    this.music?.stop();
+  }
+}
+```
+
+`stop()` does nothing when a sound has ended. Sound playback continues across a scene change unless a script stops it. A script reload stops the sounds of the previous script session.
 
 ## Interface Elements
 
@@ -698,7 +854,7 @@ export class SettingsMenu extends Component {
 | Rust to script | `ui_events` in the step data of the update phase | A list of `{ id, kind: "press" }` and `{ id, kind: "change", value }`. The value is a boolean for a toggle, a number for a slider and an option index for a choice |
 | Script to Rust | `set_text_scale` | `scale`, from 1 to 2 |
 | Script to Rust | `set_paused` | `paused`, true or false |
-| Rust to script | `paused` and `pause_reason` in the step data | True while the game is paused, and `"game"`, `"focus"` or null |
+| Rust to script | `paused` and `pause_reason` in the step data | True while the game is paused, and `"game"`, `"focus"`, `"loading"` or null |
 | Script to Rust | `quit` | Nothing. Rust ignores it where the host cannot close the game |
 | Rust to script | `can_quit` in the step data | True where `Game.quit()` closes the game |
 | Script to Rust | `change_scene` | `path`, a path in the project |
@@ -711,8 +867,8 @@ Rust checks each interface command. A wrong kind, a property that does not exist
 
 ## Desktop vs. WebAssembly Execution
 
-- **Desktop**: `phi_script` bundles the entry file (`scripts_entry` in `phi.toml`, TypeScript or JavaScript) and the `phi-engine` modules via `bun build --target=browser --format=cjs --banner='"use strict";'` into an embedded QuickJS host (`rquickjs`), watching the `scripts/` directory for automatic hot-reload. `--format=cjs` and `--banner` need Bun 1.1.30 or later. Before the first bundle, `phi_script` runs `bun --version` one time. A game does not start when Bun is missing or too old, and the error gives the install command or `bun upgrade`. `phi build --web` checks Bun with the same function, so both commands give the same message.
-- **WebAssembly**: the page loads the same bundle with a `<script>` tag, after a small script that sets the CommonJS globals `module` and `exports`. The browser script host (`browser_host.rs`) calls `globalThis.__phiStep` with the same JSON as the desktop, in the same update order. Rust evaluates no code from text, so the page does not need `unsafe-eval`. The scripts load once and do not reload. A JavaScript exception becomes a script error with its message, and the game stops.
+- **Desktop**: `phi_script` bundles the entry file (`scripts_entry` in `phi.toml`, TypeScript or JavaScript) and the `phi-engine` modules via `bun build --target=browser --format=cjs --banner='"use strict";'` into an embedded QuickJS host (`rquickjs`), watching the `scripts/` directory for automatic hot-reload. `--format=cjs` and `--banner` need Bun 1.1.30 or later. Before the first bundle, `phi_script` runs `bun --version` one time. A game does not start when Bun is missing or too old, and the error gives the install command or `bun upgrade`. `phi build --web` checks Bun with the same function, so both commands give the same message. When a JavaScript `Error` occurs during bundle evaluation or a component step, Phi reports its name and message. The desktop includes the QuickJS stack when available.
+- **WebAssembly**: the page loads the same bundle with a `<script>` tag, after a small script that sets the CommonJS globals `module` and `exports`. The browser script host (`browser_host.rs`) calls `globalThis.__phiStep` with the same JSON as the desktop, in the same update order. Rust evaluates no code from text, so the page does not need `unsafe-eval`. The scripts load once and do not reload. An uncaught JavaScript exception becomes a script error with its message, and the game stops. Phi catches errors from individual destroy hooks and reports them without stopping the game.
 
 The web loader fetches the project prefabs before startup. It supplies their text by project path with the scene files. The replay state gives the world positions of named 2D and 3D entities.
 
@@ -738,7 +894,7 @@ Each target compiles one script host, so `phi_script` has no host trait. `Script
 7. Rust sends changed child snapshots in `world_transforms`. After a failed step, Rust sends the current values of the child snapshots that the failed step tried to update. If a snapshot is no longer needed, `use_local: true` tells the script copy to use its local transform again.
 8. The runtime sends each `spawn` in parent-first order. It sends `set_parent`, `set_world_position` and `despawn` in call order after all local changes. `parent_updates` corrects a refused parent change. The `set_world_position` command has either `position2d` or `position3d`. After a world move or keep-world parent change succeeds, Rust sends the new local transform in `local_transforms`. The runtime applies each acknowledgment once before it checks for changes from scripts.
 
-9. Rust sends the flat library of prefab nodes in `prefabs` after a scene load or script reload, until a step succeeds. The runtime copies the nodes with new local IDs. Each `spawnPrefab` sends one `spawn_prefab` followed by the entity syncs. Rust calls `phi_scene::spawn_prefab` and maps the IDs in node order.
+9. Rust sends the flat library of ready prefab nodes in `prefabs` after a scene load, script reload or change in model readiness, model version or image load completion. A new instance uses the current model data. Existing instances keep their copied material values and node transforms. A model node expands to its root, imported nodes and primitive children. The runtime receives the replacement library until a step succeeds. The runtime copies the nodes with new local IDs. Each `spawnPrefab` sends one `spawn_prefab` followed by the entity syncs. Rust calls `phi_scene::spawn_prefab` and maps the IDs in node order.
 
 ### Script Protocol Version
 

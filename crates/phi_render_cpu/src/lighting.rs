@@ -9,6 +9,7 @@ use phi_scene::Material3D;
 pub(crate) struct Lighting<'a> {
     frame: &'a FrameDesc,
     lights: &'a LightList,
+    pub(crate) double_sided: bool,
     albedo: Vec3,
     emissive: Vec3,
     sun_direction: Vec3,
@@ -23,6 +24,7 @@ impl<'a> Lighting<'a> {
         Self {
             frame,
             lights,
+            double_sided: material.double_sided,
             albedo: Vec3::from(material.albedo.to_rgb_array()),
             emissive: Vec3::from(material.emissive.to_rgb_array()) * material.emissive_strength,
             sun_direction: -frame.sun.direction.normalize_or_zero(),

@@ -7,7 +7,7 @@ import { browserRenderLevels, isDesktopLinux, renderLevelCap } from './render-le
 /** @typedef {import('./render-level.js').Level} Level */
 /** @typedef {typeof import('./phi_web.js')} WebEngine */
 /** @typedef {{ bindings: string, wasm: string }} EngineFiles */
-/** @typedef {{ path: string, size: number }} ListedFile */
+/** @typedef {{ path: string, size: number, kind?: "scene" | "prefab" }} ListedFile */
 /** @typedef {Pick<Progress, 'add'>} DownloadProgress */
 
 /** The folder of the project files in the build. */
@@ -273,7 +273,8 @@ const isListedFile = (value) =>
   'path' in value &&
   typeof value.path === 'string' &&
   'size' in value &&
-  typeof value.size === 'number';
+  typeof value.size === 'number' &&
+  (!('kind' in value) || value.kind === 'scene' || value.kind === 'prefab');
 
 const listedFiles = async () => {
   const response = await request('files.json');
@@ -355,7 +356,10 @@ const loadGameFiles = async (manifestPath, scenePaths, prefabPaths, sizes, progr
     downloadProjectText(prefabPaths, progress),
     runScripts(sizes, progress),
   ]);
-  return { manifest, scenes, prefabs };
+  const assets = [...sizes.keys()]
+    .filter((path) => path.startsWith(`${GAME_FOLDER}assets/`))
+    .map((path) => path.slice(GAME_FOLDER.length));
+  return { manifest, scenes, prefabs, assets };
 };
 
 const replaceCanvas = () => {
@@ -366,13 +370,10 @@ const replaceCanvas = () => {
 };
 
 const loadAndStart = async () => {
-  const sizes = new Map((await listedFiles()).map(({ path, size }) => [path, size]));
-  const scenePaths = [...sizes.keys()].filter(
-    (path) => path.startsWith(GAME_FOLDER) && path.endsWith('.scn'),
-  );
-  const prefabPaths = [...sizes.keys()].filter(
-    (path) => path.startsWith(GAME_FOLDER) && path.endsWith('.pfb'),
-  );
+  const listed = await listedFiles();
+  const sizes = new Map(listed.map(({ path, size }) => [path, size]));
+  const scenePaths = listed.filter(({ kind }) => kind === 'scene').map(({ path }) => path);
+  const prefabPaths = listed.filter(({ kind }) => kind === 'prefab').map(({ path }) => path);
   const manifestPath = `${GAME_FOLDER}phi.toml`;
   const sharedSize = [manifestPath, ...SCRIPT_FILES, ...scenePaths, ...prefabPaths].reduce(
     (total, path) => total + (sizes.get(path) ?? 0),

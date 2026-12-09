@@ -16,7 +16,7 @@ While the game is paused:
 - `onUpdate()` runs only on the components that have `static runsWhenPaused = true`. A pause menu must have it.
 - Button callbacks run on all components.
 
-`Game.pauseReason` tells why the game is paused. It is `'game'` when the player or a script paused the game. It is `'focus'` when the window lost the focus. The window resumes a focus pause by itself, so a menu must not open for it.
+`Game.pauseReason` tells why the game is paused. It is `'game'` when the player or a script paused the game. It is `'focus'` when the window lost the focus. The window resumes a focus pause by itself. The reason is `'loading'` while assets load. A pause menu must not open for either of these reasons.
 
 ## Make the menu panel
 
