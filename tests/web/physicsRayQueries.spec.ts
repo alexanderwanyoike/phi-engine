@@ -53,9 +53,13 @@ for (const basic of [false, true]) {
     const state = await runRay(page, basic, 'RayValidationProbe');
     expect(state.positions.Results).toEqual([13, 1, 3.5]);
   });
-  test(`ray identity when destruction throws on ${level}`, async ({ page }) => {
+  test(`ray identity when destruction throws on ${level}`, async ({ page, pageErrors }) => {
     const state = await runRay(page, basic, 'RayDestroyCallbackProbe');
     expect(state.positions['Fixed hit'][0]).toBe(1.5);
     expect(state.positions['Update hit'][0]).toBe(3.5);
+    expect(pageErrors).toEqual([
+      'onDestroy() in ThrowingDestroyProbe: Error: Expected destroy hook failure.',
+    ]);
+    pageErrors.splice(0);
   });
 }
