@@ -98,16 +98,18 @@ The loader keeps the glTF axes (+Y up, +Z front). Turn a model 180 degrees about
 Scripts send a `preload` command for an asset or prefab path. The script layer expands prefab paths with `PrefabDocument::asset_paths()`, then holds the combined paths in the asset server. It updates the loading pause before the next fixed step. Each script session sends changed asset and prefab states at the start of a step. Only a successful step accepts that snapshot.
 
 
+A scene or prefab can place a model node. Preparation checks the ready model and all its primitive assets before the scene changes. Each instance root keeps a `ModelInstance` path. The loader makes one entity for each imported node. A node with multiple primitives gets child entities for them. The export keeps the root overrides and omits the imported entities.
+
 ## Scene Commands (`phi_scene`)
 
 The RPC server (`phi_rpc`) changes the scene through **`phi_scene::SceneCommand`**, so `phi rpc`, MCP (`phi_mcp`) and agents have the same operations. A later visual editor must use the same commands. A rejected command in the scene command queue sends a `SceneError` event.
 
 The scripts and the scene loader do not use `SceneCommand` for each change:
 
-* `load_scene_into_world` checks the scene physics and replaces the scene in the `World`. Scene version 8 adds prefab placements. Version 13 adds sprite image paths, pixel regions and sampling filters. File paths resolve to image handles before a scene replaces the current world. Each root and child is a `SceneNode` that holds an entity or a prefab placement. The loader links them with `set_parent` and sends `SceneLoaded` after all entities load. `SceneDocument` upgrades older scene files. See [Scene File Versions](RENDERING.md#scene-file-versions).
+* `load_scene_into_world` checks the scene physics and replaces the scene in the `World`. Scene version 8 adds prefab placements. Version 13 adds sprite image paths, pixel regions and sampling filters. File paths resolve to image handles before a scene replaces the current world. Each root and child is a `SceneNode` that holds an entity, a prefab placement or a model placement. The loader links them with `set_parent` and sends `SceneLoaded` after all entities load. `SceneDocument` upgrades older scene files. See [Scene File Versions](RENDERING.md#scene-file-versions).
 * The loader checks all prefab paths and root properties before it removes the old scene. Placement overrides can change the fields of an existing Body, Collider2D, Collider3D or CharacterBody on the root. The loader checks the resulting physics fields and layer names before placement. It then places the prefab entities in depth-first order and marks each instance root with `PrefabInstance`.
 * The bridge of `phi_script` spawns, changes and removes the entities of the scripts in the `World`. It sends `SceneCommand::SetPostProcess` for `PostProcess` changes.
-* Script protocol 28 sends sprite image paths, regions and filters in entity data, spawn and sync commands. Each step supplies the decoded image dimensions in `image_sizes`. The SDK uses these dimensions to check new regions.
+* Script protocol 29 sends sprite image paths, regions and filters in entity data, spawn and sync commands. Each step supplies the decoded image dimensions in `image_sizes`. The SDK uses these dimensions to check new regions.
 * The interface commands of the scripts change `UiTree` (see "Game Interface" below).
 * `Scene.change()` loads a scene from `SceneLibrary` at the start of the next frame (see "Projects in Memory" below).
 

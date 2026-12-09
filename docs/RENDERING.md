@@ -39,6 +39,27 @@ Full and Standard use the same vertex layout for both sources. Each vertex has a
 
 Basic reads the shared mesh data and draws the triangles with the material's base colour. It does not sample textures. Light selection and shadow depth bounds use the box of the loaded mesh. A mesh that is not ready does not draw.
 
+The metallic and roughness values of glTF materials are linear, as are their base and emissive colours. The glTF loader keeps the alpha mode, cutoff and double-sided flag. It registers each texture image with its wrap and filter modes. The Pro look texture cards add the material texture links.
+
+Full and Standard draw opaque and mask meshes first. Mask fragments below the cutoff do not write colour or depth. Blend meshes draw back to front without writing depth. The shadow and AO passes exclude blend meshes. Basic draws blend meshes as opaque. Each level culls back faces unless the material is double-sided. A mirrored transform reverses the front face. Double-sided back faces use their reversed normals.
+
+#### Model fixture and texture memory
+
+The Meshy model test generates a 30,000-triangle GLB with 90,000 indexed vertices. It has normals, UVs, three 256 x 256 JPEG maps and no tangents. The test checks the generated tangent frame and the texture mip chains. The same GLB draws on Full, Standard and Basic. The web test build writes it to the test project and captures it in Chrome.
+
+The optional `lukos_texture_memory` test uploads the three source maps of the Lukos Path 2 player model through `TextureStore`. Each map is 2048 x 2048. Set these variables to the base colour, packed metallic and roughness, and normal PNG files.
+
+```sh
+PHI_LUKOS_BASE_COLOUR=/path/base.png \
+PHI_LUKOS_METALLIC_ROUGHNESS=/path/packed.png \
+PHI_LUKOS_NORMAL=/path/normal.png \
+cargo test -p phi_render_wgpu --test lukos_texture_memory -- --ignored --nocapture
+```
+
+The Intel UHD Graphics (TGL GT1) Vulkan backend reported 76,582,116 bytes (73.03 MiB) of texture allocations. The RGBA mip chains contained 67,108,860 bytes (64 MiB). All three images released their decoded CPU pixels after upload.
+
+This measures the player model's textures, not the whole game. The Phi game project does not yet have these model files, and material texture links are in the Pro look cards.
+
 ## Full: HDR Scene Pipeline
 
 Normally, colors on your monitor go from `0.0` (black) to `1.0` (full brightness). If we draw directly to the screen, a "glowing neon laser" and a "white paper sheet" both top out at `1.0` — the GPU can't tell which one should glow!
@@ -327,35 +348,24 @@ A placement can set `name`, `tag` and fields of either root transform. Use `prop
 
 `load_scene_into_world` makes each root in file order, then its children depth-first. `scene.export` gives the expanded entity tree in `Children` order.
 
-Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes. The metallic and roughness values of glTF materials are linear, as are their base and emissive colours. The glTF loader keeps the alpha mode, cutoff and double-sided flag. It registers each texture image with its wrap and filter modes. The Pro look texture cards add the material texture links.
+Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes.
 
-#### Model fixture and texture memory
+Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. `scene.export` writes version 16. A scene with a later version gives an error.
 
-The Meshy model test generates a 30,000-triangle GLB with 90,000 indexed vertices. It has normals, UVs, three 256 x 256 JPEG maps and no tangents. The test checks the generated tangent frame and the texture mip chains. The same GLB draws on Full, Standard and Basic. The web test build writes it to the test project and captures it in Chrome.
+#### Model nodes
 
-The optional `lukos_texture_memory` test uploads the three source maps of the Lukos Path 2 player model through `TextureStore`. Each map is 2048 x 2048. Set these variables to the base colour, packed metallic and roughness, and normal PNG files.
+A model path names a glTF file or one of its scenes with a label such as `#Scene0`. A scene or prefab can use a model node:
 
-```sh
-PHI_LUKOS_BASE_COLOUR=/path/base.png \
-PHI_LUKOS_METALLIC_ROUGHNESS=/path/packed.png \
-PHI_LUKOS_NORMAL=/path/normal.png \
-cargo test -p phi_render_wgpu --test lukos_texture_memory -- --ignored --nocapture
+```json
+{
+  "model": "assets/models/crate.glb#Scene0",
+  "name": "Crate",
+  "transform3d": { "position": [2, 0, 0] },
+  "hidden": false
+}
 ```
 
-The Intel UHD Graphics (TGL GT1) Vulkan backend reported 76,582,116 bytes (73.03 MiB) of texture allocations. The RGBA mip chains contained 67,108,860 bytes (64 MiB). All three images released their decoded CPU pixels after upload.
-
-This measures the player model's textures, not the whole game. The Phi game project does not yet have these model files, and material texture links are in the Pro look cards.
-
-
-Full and Standard draw opaque and mask meshes first. Mask fragments below the cutoff do not write colour or depth. Blend meshes draw back to front without writing depth. The shadow and AO passes exclude blend meshes. Basic draws blend meshes as opaque. Each level culls back faces unless the material is double-sided. A mirrored transform reverses the front face. Double-sided back faces use their reversed normals.
-
-Version 16 adds model placements in scene and prefab trees.
-
-Version 15 adds material alpha mode, cutoff and double-sided fields.
-
-Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field.
-
-Version 13 adds sprite image paths and regions. `scene.export` writes version 13. A scene with a version later than 13 gives an error.
+A model node can give `name`, `tag`, `transform3d` and `hidden`. It cannot give `children`, `scripts` or `props`. Put a script on an entity above the model. The scene waits for its model assets before it replaces the active scene. The exported model node keeps the changed root values.
 
 ## Interface Pass
 
