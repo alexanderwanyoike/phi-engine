@@ -316,7 +316,14 @@ fn prefabs_supplied_as_text_are_available_in_the_app() {
         .get_resource::<phi_scene::PrefabLibrary>()
         .expect("the app has the prefab library");
     assert_eq!(
-        library.get(path).unwrap().root().name.as_deref(),
+        library
+            .get(path)
+            .unwrap()
+            .root()
+            .as_entity()
+            .unwrap()
+            .name
+            .as_deref(),
         Some("Room")
     );
 }
