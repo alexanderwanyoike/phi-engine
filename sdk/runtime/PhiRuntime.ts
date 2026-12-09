@@ -1,4 +1,4 @@
-import { MeshSource, type MeshSourceWire } from './MeshSource';
+import { MeshSource } from './MeshSource';
 import { Mesh3D } from '../scene/Mesh3D';
 import { PointLight } from '../scene/PointLight';
 import { SpotLight } from '../scene/SpotLight';
@@ -28,6 +28,37 @@ import { interfaceBridge } from './interfaceBridge';
 import { Settings } from '../ui/Settings';
 import type { ViewportWire } from './ViewportWire';
 import type { UiEventWire } from './UiEventWire';
+
+function serializeMesh3D(mesh: Mesh3D) {
+  return {
+    ...mesh[MeshSource],
+    albedo: mesh.albedo.toArray(),
+    metallic: mesh.metallic,
+    roughness: mesh.roughness,
+    emissive: mesh.emissive.toArray(),
+    emissive_strength: mesh.emissiveStrength,
+    alpha_mode: mesh.alphaMode,
+    alpha_cutoff: mesh.alphaCutoff,
+    double_sided: mesh.doubleSided,
+    visible: mesh.visible,
+  };
+}
+
+function deserializeMesh3D(mesh: ReturnType<typeof serializeMesh3D>): Mesh3D {
+  const source = 'mesh' in mesh ? { mesh: mesh.mesh } : { shape: mesh.shape };
+  return new Mesh3D({
+    ...source,
+    albedo: new Color(...mesh.albedo),
+    metallic: mesh.metallic,
+    roughness: mesh.roughness,
+    emissive: new Color(...mesh.emissive),
+    emissiveStrength: mesh.emissive_strength,
+    alphaMode: mesh.alpha_mode,
+    alphaCutoff: mesh.alpha_cutoff,
+    doubleSided: mesh.double_sided,
+    visible: mesh.visible,
+  });
+}
 
 function serializeSpotLight(light: SpotLight) {
   return {
@@ -71,14 +102,7 @@ interface WireEntity {
     scale_y: number;
     scale_z: number;
   };
-  mesh3d?: MeshSourceWire & {
-    albedo: [number, number, number, number];
-    metallic: number;
-    roughness: number;
-    emissive: [number, number, number, number];
-    emissive_strength: number;
-    visible: boolean;
-  };
+  mesh3d?: ReturnType<typeof serializeMesh3D>;
   point_light?: {
     color: [number, number, number, number];
     intensity: number;
@@ -150,15 +174,7 @@ function serializeEntity(e: Entity): Record<string, unknown> {
     };
   }
   if (e.mesh3d) {
-    data.mesh3d = {
-      ...e.mesh3d[MeshSource],
-      albedo: e.mesh3d.albedo.toArray(),
-      metallic: e.mesh3d.metallic,
-      roughness: e.mesh3d.roughness,
-      emissive: e.mesh3d.emissive.toArray(),
-      emissive_strength: e.mesh3d.emissiveStrength,
-      visible: e.mesh3d.visible,
-    };
+    data.mesh3d = serializeMesh3D(e.mesh3d);
   }
   if (e.pointLight) {
     data.point_light = {
@@ -429,18 +445,7 @@ export class PhiRuntime implements SceneAccessor, EngineOutputBus {
       entity.hasTransform3d = true;
     }
     if (we.mesh3d) {
-      const a = we.mesh3d.albedo;
-      const em = we.mesh3d.emissive;
-      entity.mesh3d = new Mesh3D({
-        albedo: new Color(a[0], a[1], a[2], a[3]),
-        metallic: we.mesh3d.metallic,
-        roughness: we.mesh3d.roughness,
-        emissive: new Color(em[0], em[1], em[2], em[3]),
-        emissiveStrength: we.mesh3d.emissive_strength,
-        visible: we.mesh3d.visible,
-      });
-      entity.mesh3d[MeshSource] =
-        'mesh' in we.mesh3d ? { mesh: we.mesh3d.mesh } : { shape: we.mesh3d.shape };
+      entity.mesh3d = deserializeMesh3D(we.mesh3d);
     }
     if (we.point_light) {
       const pc = we.point_light.color;

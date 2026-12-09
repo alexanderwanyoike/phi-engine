@@ -133,7 +133,19 @@ export class TitleMenu extends Component {
 
 ### File Meshes
 
-A scene can give a mesh path in place of a built-in shape. The `shape` of its script mesh is `null` until a script selects a built-in shape. Scripts can still change the material. An invalid live mesh handle gives a script error.
+A scene or script can give a mesh path in place of a built-in shape. The unused source is `null`. An invalid live mesh handle gives a script error. The typed `mesh` path names one glTF primitive.
+
+```ts
+import { Mesh3D } from "phi-engine/scene";
+
+const mesh = new Mesh3D({
+  mesh: "assets/models/crate.glb#Mesh0/Primitive0",
+  alphaMode: "mask",
+  alphaCutoff: 0.5,
+  doubleSided: true,
+});
+mesh.alphaMode = "blend";
+```
 
 ### Mesh Shadow Markers
 

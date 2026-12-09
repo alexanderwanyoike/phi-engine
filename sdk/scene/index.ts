@@ -5,7 +5,7 @@ export {
   type ComponentSpec,
 } from './Component';
 export { Entity } from './Entity';
-export { Mesh3D, type MeshShape3D } from './Mesh3D';
+export { Mesh3D, type AlphaMode, type Mesh3DOptions, type MeshShape3D } from './Mesh3D';
 export { PointLight } from './PointLight';
 export { SpotLight, type SpotLightOptions } from './SpotLight';
 export { registerComponents } from './registerComponents';

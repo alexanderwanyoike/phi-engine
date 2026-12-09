@@ -1,7 +1,7 @@
 import type { Color } from '../math/Color';
 import type { Component, ComponentClass, ComponentSpec } from './Component';
 import type { Entity } from './Entity';
-import type { MeshShape3D } from './Mesh3D';
+import type { Mesh3DOptions } from './Mesh3D';
 import type { PointLight } from './PointLight';
 import type { Shape2D } from './Sprite2D';
 import type { SpotLightOptions } from './SpotLight';
@@ -20,15 +20,7 @@ export interface EntityBlueprint<C extends readonly Component[] = Component[]> {
     visible?: boolean;
   };
   transform3d?: Partial<Transform3D>;
-  mesh3d?: {
-    shape?: MeshShape3D;
-    albedo?: Color;
-    metallic?: number;
-    roughness?: number;
-    emissive?: Color;
-    emissiveStrength?: number;
-    visible?: boolean;
-  };
+  mesh3d?: Mesh3DOptions;
   pointLight?: Pick<PointLight, 'color' | 'intensity' | 'radius'> &
     Partial<Pick<PointLight, 'shadows' | 'shadowDepthBias' | 'shadowNormalBias'>>;
   spotLight?: SpotLightOptions;

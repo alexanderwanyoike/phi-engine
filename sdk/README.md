@@ -64,3 +64,5 @@ An entity in a scene uses the component by its name. The `props` set the public 
 - [Repository](https://github.com/alexanderwanyoike/phi-engine)
 
 Point and spot lights can cast shadows on Full and Standard. Set `this.pointLight.shadows` or `this.spotLight.shadows` to true when the entity has that light.
+
+The `Mesh3D.mesh` property takes a typed `MeshPath`. Use `alphaMode`, `alphaCutoff` and `doubleSided` to control the material.

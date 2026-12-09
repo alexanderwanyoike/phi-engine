@@ -81,3 +81,5 @@ Make a HUD or a menu from the elements in `phi-engine/ui`. Add a layer with `thi
 | [`Spacer`](./reference/ui/classes/Spacer.md)                                            | Add empty space                                        |
 | [`Theme`](./reference/ui/interfaces/ThemeValues.md)                                     | Set the default colours and sizes of new elements      |
 | [`Settings`](./reference/ui/interfaces/SettingsService.md)                              | Set the text size of the player, from 1 to 2           |
+
+The `Mesh3D.mesh` property takes a typed `MeshPath`. Use `alphaMode`, `alphaCutoff` and `doubleSided` to control the material.

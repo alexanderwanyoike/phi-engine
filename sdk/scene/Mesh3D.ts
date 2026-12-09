@@ -1,7 +1,26 @@
+import type { MeshPath } from '../assets/MeshPath';
 import { Color } from '../math/Color';
 import { MeshSource, type MeshSourceWire } from '../runtime/MeshSource';
 
 export type MeshShape3D = 'cube' | 'sphere' | 'plane' | 'cylinder' | 'pyramid';
+
+export type AlphaMode = 'opaque' | 'mask' | 'blend';
+
+export type Mesh3DOptions = Partial<
+  Pick<
+    Mesh3D,
+    | 'albedo'
+    | 'metallic'
+    | 'roughness'
+    | 'emissive'
+    | 'emissiveStrength'
+    | 'alphaMode'
+    | 'alphaCutoff'
+    | 'doubleSided'
+    | 'visible'
+  >
+> &
+  ({ shape?: MeshShape3D; mesh?: never } | { mesh: MeshPath; shape?: never });
 
 export class Mesh3D {
   private source: MeshSourceWire;
@@ -14,12 +33,16 @@ export class Mesh3D {
     this.source = { shape: value };
   }
 
-  get [MeshSource](): MeshSourceWire {
-    return this.source;
+  get mesh(): MeshPath | null {
+    return 'mesh' in this.source ? this.source.mesh : null;
   }
 
-  set [MeshSource](value: MeshSourceWire) {
-    this.source = value;
+  set mesh(value: MeshPath) {
+    this.source = { mesh: value };
+  }
+
+  get [MeshSource](): MeshSourceWire {
+    return this.source;
   }
 
   public albedo: Color;
@@ -32,23 +55,24 @@ export class Mesh3D {
 
   public emissiveStrength: number;
 
+  public alphaMode: AlphaMode;
+
+  public alphaCutoff: number;
+
+  public doubleSided: boolean;
+
   public visible: boolean;
 
-  constructor(init?: {
-    shape?: MeshShape3D;
-    albedo?: Color;
-    metallic?: number;
-    roughness?: number;
-    emissive?: Color;
-    emissiveStrength?: number;
-    visible?: boolean;
-  }) {
-    this.source = { shape: init?.shape ?? 'cube' };
+  constructor(init?: Mesh3DOptions) {
+    this.source = init?.mesh === undefined ? { shape: init?.shape ?? 'cube' } : { mesh: init.mesh };
     this.albedo = init?.albedo ? init.albedo.clone() : Color.White.clone();
     this.metallic = init?.metallic ?? 0.2;
     this.roughness = init?.roughness ?? 0.4;
     this.emissive = init?.emissive ? init.emissive.clone() : this.albedo.clone();
     this.emissiveStrength = init?.emissiveStrength ?? 0.0;
+    this.alphaMode = init?.alphaMode ?? 'opaque';
+    this.alphaCutoff = init?.alphaCutoff ?? 0.5;
+    this.doubleSided = init?.doubleSided ?? false;
     this.visible = init?.visible ?? true;
   }
 }
