@@ -390,6 +390,8 @@ fn the_frame_draws_children_at_their_world_transforms() {
             inner_angle: 0.25,
             outer_angle: 0.5,
             shadows: false,
+            shadow_depth_bias: 0.02,
+            shadow_normal_bias: 1.8,
         },
     );
     set_parent(&mut world, child, Some(parent), KeepTransform::Local).unwrap();
@@ -447,6 +449,8 @@ fn a_spot_light_keeps_its_beam_when_its_own_scale_changes() {
                 inner_angle: 0.25,
                 outer_angle: 0.5,
                 shadows: false,
+                shadow_depth_bias: 0.02,
+                shadow_normal_bias: 1.8,
             },
         );
         set_parent(&mut world, spot, parent, KeepTransform::Local).unwrap();
