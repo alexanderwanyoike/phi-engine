@@ -15,7 +15,7 @@ Phi decodes PNG and JPEG files to RGBA8 and generates mip levels with a 2 x 2 bo
 
 GPU uploads release decoded CPU pixels. The compressed source stays with the image, so a later renderer or a fallback can decode the same data. Basic keeps decoded pixels. The shared frame view does not change when only the upload state changes.
 
-A sprite in a scene or prefab can name a PNG or JPEG file. Its optional region gives pixel coordinates in the original image. The filter is `smooth` or `pixelated`. An image requires shape `quad`. The transform controls the sprite size, and color and emissive modify the sampled pixels. Full and Standard batch adjacent sprites with the same image and filter without changing the draw order. Basic image drawing is the next card.
+A sprite in a scene or prefab can name a PNG or JPEG file. Its optional region gives pixel coordinates in the original image. The filter is `smooth` or `pixelated`. An image requires shape `quad`. The transform controls the sprite size, and color and emissive modify the sampled pixels. Full and Standard batch adjacent sprites with the same image and filter without changing the draw order. Basic uses tiny-skia patterns of the image region with nearest or bilinear filtering and blends the tinted pixels into the HDR scene. It retains CPU pixel data. The tiny-skia alpha pattern provides coverage. The renderer samples straight linear RGB at the same coordinates in float precision to preserve dark emissive gradients before blending. It drops cached regions that were not drawn in the previous frame.
 
 Example sprite in a scene:
 

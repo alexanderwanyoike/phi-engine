@@ -2619,6 +2619,7 @@ dependencies = [
  "cosmic-text",
  "glam 0.29.3",
  "image",
+ "phi_asset",
  "phi_core",
  "phi_render",
  "phi_scene",
