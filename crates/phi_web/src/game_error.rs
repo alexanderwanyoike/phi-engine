@@ -87,6 +87,16 @@ mod tests {
     }
 
     #[test]
+    fn a_missing_prefab_is_a_missing_file_with_its_path() {
+        let error = GameError::from(ProjectError::MissingPrefab {
+            scene: "scenes/main.scn".into(),
+            prefab: "prefabs/room.pfb".into(),
+        });
+        assert_eq!(error.kind, ErrorKind::MissingFile);
+        assert!(error.message.contains("prefabs/room.pfb"));
+    }
+
+    #[test]
     fn a_missing_font_is_a_missing_file_with_its_path() {
         let error = GameError::from(ProjectError::MissingFont("fonts/Extra.ttf".to_owned()));
 

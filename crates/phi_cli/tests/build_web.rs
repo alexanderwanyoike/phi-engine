@@ -114,7 +114,9 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
             "full/phi_web_bg.wasm",
             "game/fonts/OFL.txt",
             "game/phi.toml",
+            "game/prefabs/props/marker.pfb",
             "game/scenes/main.scn",
+            "game/scenes/prefabs.scn",
             "game/scenes/second.scn",
             "game/scripts.js",
             "game/shim.js",
@@ -155,6 +157,12 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
         fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../phi_ui/fonts/OFL.txt"))
             .expect("the license of the bundled fonts"),
         "OFL.txt is not the license of the bundled fonts"
+    );
+
+    let prefab = "prefabs/props/marker.pfb";
+    assert_eq!(
+        fs::read(out.join("game").join(prefab)).unwrap(),
+        fs::read(project.join(prefab)).unwrap()
     );
 
     let files_json: Value =
@@ -729,3 +737,49 @@ mod engine_files_in_phi {
         }
     }
 }
+
+#[test]
+fn the_web_build_ships_each_non_hidden_asset_and_lists_its_size() {
+    let folder = work_folder("assets");
+    let project = folder.join("project");
+    let out = folder.join("web");
+    copy_fixture("web_two_scenes", &project);
+    let files = [
+        ("assets/sounds/step.wav", &[1, 2, 3][..]),
+        ("assets/models/crate.bin", &[0, 255, 7, 8][..]),
+        ("assets/.private", &[9][..]),
+        ("assets/.cache/image.png", &[9][..]),
+    ];
+    for (path, data) in files {
+        let file = project.join(path);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, data).unwrap();
+    }
+
+    let output = build_web(&project, &out);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let manifest: Value =
+        serde_json::from_slice(&fs::read(out.join("files.json")).unwrap()).unwrap();
+    let listed = manifest["files"].as_array().unwrap();
+    for (path, data) in &files[..2] {
+        let packaged = format!("game/{path}");
+        assert_eq!(fs::read(out.join(&packaged)).unwrap(), *data);
+        assert!(listed
+            .iter()
+            .any(|entry| entry["path"] == packaged && entry["size"] == data.len()));
+    }
+    for (path, _) in &files[2..] {
+        assert!(!out.join("game").join(path).exists());
+        assert!(!listed
+            .iter()
+            .any(|entry| entry["path"] == format!("game/{path}")));
+    }
+    assert!(String::from_utf8_lossy(&output.stdout).contains("Assets total"));
+}
+
+#[path = "build_web/asset_classification.rs"]
+mod asset_classification;

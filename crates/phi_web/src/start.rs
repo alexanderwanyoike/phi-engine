@@ -2,9 +2,12 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use js_sys::Promise;
+use phi_engine::asset::AssetServer;
 use phi_engine::core::App;
 use phi_engine::script::ScriptSource;
-use phi_engine::{start_in_canvas, GameControl, HostError, LoadedProject, WindowConfig};
+use phi_engine::{
+    start_in_canvas, FetchReader, GameControl, HostError, LoadedProject, WindowConfig,
+};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
 use web_sys::HtmlCanvasElement;
@@ -25,6 +28,10 @@ export interface GameFiles {
   manifest: string;
   /** The text of each scene by project path, with the entry scene. */
   scenes: Record<string, string>;
+  /** The text of each prefab by project path. */
+  prefabs: Record<string, string>;
+  /** The asset paths in the web build. */
+  assets: string[];
 }
 
 export interface GameError extends Error {
@@ -79,19 +86,25 @@ async fn start_game(
     files: &GameFiles,
     report: &Rc<PageReport>,
 ) -> Result<GameHandle, GameError> {
-    let (manifest, scenes) = read_game_files(files)?;
+    let files = read_game_files(files)?;
     let project = LoadedProject::from_sources(
-        &manifest,
-        scenes,
-        BTreeMap::new(),
+        &files.manifest,
+        files.scenes,
+        files.prefabs,
         BTreeMap::new(),
         ScriptSource::Page,
     )?;
-    let app = project.build_app(true).await?;
+    project.check_assets(&files.assets)?;
+    #[cfg(feature = "test_hooks")]
+    let hook_assets = files.assets.clone();
+    let server = AssetServer::new(FetchReader::new(files.assets));
+    let app = project.build_app_with_assets(true, server).await?;
     let listener = PageListener::new(Rc::clone(report));
     let control = start_in(app, project.window_config(), canvas, listener)?;
     Ok(GameHandle::new(
         control,
         captured_keys(&project.manifest.input),
+        #[cfg(feature = "test_hooks")]
+        hook_assets,
     ))
 }

@@ -1,12 +1,13 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use crate::asset_files::{read_asset_bytes, read_asset_paths};
 use crate::font_files::read_font_files;
 use crate::prefab_files::read_prefab_files;
 use crate::project::{parse_manifest, ProjectError, ProjectManifest, MANIFEST_FILE};
 use crate::scene_files::read_scene_files;
 
-/// The manifest, scene and prefab text, and font bytes of a project, by project path.
+/// The manifest, scene and prefab text, font bytes and asset paths of a project.
 #[derive(Debug, Clone)]
 pub struct ProjectSources {
     pub manifest_text: String,
@@ -14,6 +15,7 @@ pub struct ProjectSources {
     pub scenes: BTreeMap<String, String>,
     pub prefabs: BTreeMap<String, String>,
     pub fonts: BTreeMap<String, Vec<u8>>,
+    pub assets: BTreeSet<String>,
 }
 
 impl ProjectSources {
@@ -23,7 +25,21 @@ impl ProjectSources {
         Ok(sources)
     }
 
-    /// Reads the manifest, scenes and fonts for tools that use these files.
+    /// Reads a file from the asset inventory, including valid aliases inside the asset folder.
+    pub fn read_asset(&self, project_dir: &Path, path: &str) -> Result<Vec<u8>, ProjectError> {
+        if !self.assets.contains(path) {
+            return Err(ProjectError::Io {
+                path: project_dir.join(path),
+                source: std::io::Error::new(
+                    std::io::ErrorKind::NotFound,
+                    "asset is not in the project inventory",
+                ),
+            });
+        }
+        read_asset_bytes(project_dir, path)
+    }
+
+    /// Reads the manifest, scenes, fonts and asset paths without opening prefab files.
     ///
     /// # Errors
     ///
@@ -38,12 +54,14 @@ impl ProjectSources {
         let manifest = parse_manifest(&manifest_text)?;
         let scenes = read_scene_files(project_dir, &manifest.project.entry_scene)?;
         let fonts = read_font_files(project_dir, &manifest.ui.fonts)?;
+        let assets = read_asset_paths(project_dir)?;
         Ok(Self {
             manifest_text,
             manifest,
             scenes,
             prefabs: BTreeMap::new(),
             fonts,
+            assets,
         })
     }
 }

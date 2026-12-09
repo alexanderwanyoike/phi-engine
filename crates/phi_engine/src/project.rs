@@ -1,9 +1,9 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 #[cfg(not(target_arch = "wasm32"))]
 use std::path::Path;
 use std::path::PathBuf;
 
-use phi_asset::{AssetPlugin, AssetServer};
+use phi_asset::{AssetPath, AssetPlugin, AssetServer};
 use phi_audio::AudioPlugin;
 use phi_core::App;
 use phi_input::{InputMap, InputPlugin};
@@ -202,23 +202,42 @@ impl LoadedProject {
             sources.fonts,
             scripts,
         )?;
-        project.check_asset_files(project_dir)?;
+        project.check_asset_files(project_dir, &sources.assets)?;
         project.project_dir = Some(project_dir.to_path_buf());
         Ok(project)
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    fn check_asset_files(&self, project_dir: &Path) -> Result<(), ProjectError> {
-        use crate::asset_files_check::check_paths;
+    fn check_asset_files(
+        &self,
+        project_dir: &Path,
+        available: &BTreeSet<String>,
+    ) -> Result<(), ProjectError> {
+        self.check_asset_paths(|document, paths| {
+            crate::asset_files_check::check_paths(project_dir, document, paths.iter().cloned())?;
+            crate::asset_files_check::check_list(available, document, paths)
+        })
+    }
 
+    /// Checks that every asset in every scene and prefab has a file in the project list.
+    pub fn check_assets(&self, available: &BTreeSet<String>) -> Result<(), ProjectError> {
+        self.check_asset_paths(|document, paths| {
+            crate::asset_files_check::check_list(available, document, paths)
+        })
+    }
+
+    fn check_asset_paths(
+        &self,
+        mut check: impl FnMut(&str, BTreeSet<AssetPath>) -> Result<(), ProjectError>,
+    ) -> Result<(), ProjectError> {
         for (scene_path, scene) in &self.scenes {
             let paths = scene
                 .asset_paths(&self.prefabs)
                 .map_err(|error| prefab_error(scene_path, error))?;
-            check_paths(project_dir, scene_path, paths)?;
+            check(scene_path, paths)?;
         }
         for (path, prefab) in self.prefabs.iter() {
-            check_paths(project_dir, path, prefab.asset_paths())?;
+            check(path, prefab.asset_paths())?;
         }
         Ok(())
     }

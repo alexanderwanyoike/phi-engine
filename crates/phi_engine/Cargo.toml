@@ -39,7 +39,7 @@ phi_render_cpu = { workspace = true, optional = true }
 wasm-bindgen-futures.workspace = true
 wasm-bindgen.workspace = true
 js-sys.workspace = true
-web-sys = { workspace = true, features = ["HtmlCanvasElement", "Window"] }
+web-sys = { workspace = true, features = ["HtmlCanvasElement", "Window", "Response"] }
 
 [features]
 default = ["live_tools"]

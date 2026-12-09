@@ -41,7 +41,7 @@ pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
     let engine = EngineFiles::of_this_phi()?;
     require_bun()?;
     engine.check_tools()?;
-    let project = ProjectSources::read_without_prefabs(&args.project)?;
+    let project = ProjectSources::read(&args.project)?;
     check_removed_size_limit(&project.manifest_text)?;
     require_sdk_package(&args.project)?;
     let scripts_entry = args.project.join(&project.manifest.project.scripts_entry);
@@ -57,7 +57,14 @@ pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
     for (path, text) in &project.scenes {
         out.write(&format!("{GAME_FOLDER}/{path}"), text)?;
     }
+    for (path, text) in &project.prefabs {
+        out.write(&format!("{GAME_FOLDER}/{path}"), text)?;
+    }
     for (path, bytes) in &project.fonts {
+        out.write(&format!("{GAME_FOLDER}/{path}"), bytes)?;
+    }
+    for path in &project.assets {
+        let bytes = project.read_asset(&args.project, path)?;
         out.write(&format!("{GAME_FOLDER}/{path}"), bytes)?;
     }
     out.write(
@@ -71,7 +78,7 @@ pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
     engine.write(&out)?;
 
     let files = FileList::of(&out)?;
-    files.write(&out)?;
+    files.write(&out, &project)?;
     let report = GzipReport::measure(&out)?;
     println!("{report}");
     Ok(())
