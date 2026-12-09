@@ -40,6 +40,7 @@ fn step<'a>(
         parent_updates: &[],
         live_ids: vec![1],
         sound_paths: None,
+        asset_states: &[],
         new_entities,
         body_poses,
         physics_events: Vec::new(),
