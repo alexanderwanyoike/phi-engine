@@ -41,6 +41,7 @@ export interface TestPage {
    * A script error throws.
    */
   steppedLampwarden(): Promise<HookedGame>;
+  steppedJumpBuffer(): Promise<HookedGame>;
   canvas: HTMLCanvasElement;
   lampwarden(): Promise<GameFiles>;
 }

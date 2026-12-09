@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 /// is in the state by its name, so the names that a replay compares must be unique.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameState {
-    /// The world position of each named entity that has a 3D transform.
+    /// The world position of each named entity. A 2D-only position has Z zero.
     pub positions: BTreeMap<String, [f32; 3]>,
     /// The world position of each named 2D entity.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -44,6 +44,8 @@ impl GameState {
                 }
             }
             if let Some(transform) = world_transform_2d(world, entity) {
+                let [x, y] = transform.affine.translation.to_array();
+                state.positions.entry(name.clone()).or_insert([x, y, 0.0]);
                 state
                     .positions2d
                     .insert(name.clone(), transform.affine.translation.to_array());
@@ -74,7 +76,7 @@ impl GameState {
 
 #[cfg(test)]
 mod tests {
-    use phi_core::{Color, Name, Transform3D, World};
+    use phi_core::{Color, Name, Transform2D, Transform3D, World};
     use phi_scene::PointLight;
     use phi_ui::{
         BarProps, Element, ElementId, ElementProps, LayerProps, OwnerId, TextProps, TextSize,
@@ -157,6 +159,21 @@ mod tests {
                 "texts": ["Night 1 of 3"],
                 "bars": [0.25],
             })
+        );
+    }
+
+    #[test]
+    fn the_state_has_named_2d_positions_in_the_xy_plane() {
+        let mut world = World::new();
+        let player = world.spawn();
+        world.insert_component(player, Name("Player".to_owned()));
+        world.insert_component(player, Transform2D::from_xy(3.0, 5.0).with_z(2.0));
+        let unnamed = world.spawn();
+        world.insert_component(unnamed, Transform2D::from_xy(7.0, 9.0));
+
+        assert_eq!(
+            GameState::of(&world).positions,
+            [("Player".to_owned(), [3.0, 5.0, 0.0])].into(),
         );
     }
 
