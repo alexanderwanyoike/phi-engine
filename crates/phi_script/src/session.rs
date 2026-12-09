@@ -118,9 +118,6 @@ impl ScriptSession {
             .map_err(|error| ScriptError::ScenePlacement(error.into()))?;
         self.js_to_world.clear();
         self.world_to_js.clear();
-        if let Some(revision) = sound_paths_revision {
-            self.sound_paths_revision = Some(revision);
-        }
         self.last_body_poses.clear();
         self.rejected_spawns.clear();
         self.script_spawned.clear();

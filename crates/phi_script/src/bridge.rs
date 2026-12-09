@@ -930,6 +930,7 @@ mod tests {
             &mut spawned,
             &mut ScriptUi::default(),
             &mut TransformSync::default(),
+            &mut ScriptSounds::default(),
             vec![command],
         );
         assert_eq!(errors.len(), 1, "a spawn with an unknown layer must fail");
@@ -961,6 +962,7 @@ mod tests {
             &mut Vec::new(),
             &mut ScriptUi::default(),
             &mut TransformSync::default(),
+            &mut ScriptSounds::default(),
             vec![command],
         );
 
