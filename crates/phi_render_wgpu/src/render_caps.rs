@@ -158,7 +158,11 @@ mod tests {
         .expect("headless GPU adapter");
         let info = adapter.get_info();
         let available = RenderCaps::from_adapter(adapter, None).expect("adapter capabilities");
-        let expected = if info.backend == wgpu::Backend::Gl {
+        let expected = if info.backend == wgpu::Backend::Gl
+            || !supports_full_skinning(
+                &adapter.limits(),
+                adapter.get_downlevel_capabilities().flags,
+            ) {
             RenderLevel::Standard
         } else {
             RenderLevel::Full
