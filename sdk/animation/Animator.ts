@@ -76,7 +76,7 @@ export class Animator<M extends ModelPath = ModelPath> {
     return this.#state.finished;
   }
 
-  play(clip: ClipName<M>, options?: Omit<PlayOptions, 'from'> & { from?: never }): void;
+  play(clip: ClipName<M>, options?: PlayOptions): void;
 
   play<F extends ModelPath>(
     clip: NoInfer<ClipName<F>>,

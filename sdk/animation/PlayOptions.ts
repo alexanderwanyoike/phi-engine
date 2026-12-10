@@ -1,9 +1,8 @@
 import type { ModelPath } from '../assets/ModelPath';
 
-export interface PlayOptions<F extends ModelPath = ModelPath> {
-  from?: F;
+export type PlayOptions<F extends ModelPath = never> = {
   crossfade?: number;
   speed?: number;
   loop?: boolean;
   time?: number;
-}
+} & ([F] extends [never] ? { from?: never } : { from: F });
