@@ -1,5 +1,6 @@
 use phi_render::{choose_level, FrameStats, Platform, Probe, RenderInfo, RenderLevel};
 
+use crate::joint_buffer::BLOCK_BYTES;
 use crate::pass_3d::DEPTH_FORMAT;
 use crate::pipeline_hdr::SceneTargetConfig;
 
@@ -63,7 +64,8 @@ impl RenderCaps {
                 | wgpu::Backend::Dx12
                 | wgpu::Backend::Metal
                 | wgpu::Backend::BrowserWebGpu
-        ) && standard;
+        ) && standard
+            && supports_full_skinning(&limits, adapter.get_downlevel_capabilities().flags);
         let level = choose_level(&Probe {
             platform: if cfg!(target_arch = "wasm32") {
                 Platform::Browser
@@ -85,6 +87,13 @@ impl RenderCaps {
     }
 }
 
+fn supports_full_skinning(limits: &wgpu::Limits, flags: wgpu::DownlevelFlags) -> bool {
+    flags.contains(wgpu::DownlevelFlags::VERTEX_STORAGE)
+        && limits.max_dynamic_storage_buffers_per_pipeline_layout > 0
+        && limits.max_storage_buffers_per_shader_stage > 0
+        && limits.max_storage_buffer_binding_size >= BLOCK_BYTES
+}
+
 pub(crate) fn supports_msaa4(
     color: wgpu::TextureFormatFeatures,
     depth: wgpu::TextureFormatFeatures,
@@ -101,6 +110,33 @@ pub(crate) fn supports_msaa4(
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn full_needs_a_dynamic_storage_joint_binding_in_the_vertex_stage() {
+        let limits = wgpu::Limits::default();
+        let flags = wgpu::DownlevelFlags::VERTEX_STORAGE;
+        assert!(supports_full_skinning(&limits, flags));
+        assert!(!supports_full_skinning(
+            &limits,
+            wgpu::DownlevelFlags::empty()
+        ));
+        for unsupported in [
+            wgpu::Limits {
+                max_dynamic_storage_buffers_per_pipeline_layout: 0,
+                ..limits.clone()
+            },
+            wgpu::Limits {
+                max_storage_buffers_per_shader_stage: 0,
+                ..limits.clone()
+            },
+            wgpu::Limits {
+                max_storage_buffer_binding_size: 4096,
+                ..limits.clone()
+            },
+        ] {
+            assert!(!supports_full_skinning(&unsupported, flags));
+        }
+    }
 
     #[test]
     fn four_samples_need_color_resolve_and_four_sample_depth() {
@@ -131,7 +167,11 @@ mod tests {
         .expect("headless GPU adapter");
         let info = adapter.get_info();
         let available = RenderCaps::from_adapter(adapter, None).expect("adapter capabilities");
-        let expected = if info.backend == wgpu::Backend::Gl {
+        let expected = if info.backend == wgpu::Backend::Gl
+            || !supports_full_skinning(
+                &adapter.limits(),
+                adapter.get_downlevel_capabilities().flags,
+            ) {
             RenderLevel::Standard
         } else {
             RenderLevel::Full

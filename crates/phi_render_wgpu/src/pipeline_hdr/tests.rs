@@ -126,8 +126,9 @@ fn the_public_pipeline_keeps_a_filterable_scene_with_a_float_output() {
 fn standard_uses_an_eight_bit_scene_and_smaller_bloom_targets() {
     let adapter =
         crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("a headless GPU adapter");
-    let caps = crate::RenderCaps::from_adapter(adapter, Some(RenderLevel::Standard))
-        .expect("Standard capabilities");
+    let caps = crate::RenderCaps::from_adapter(adapter, Some(RenderLevel::Full))
+        .expect("Full capabilities");
+    assert_eq!(caps.level, RenderLevel::Full);
     let (device, queue) = pollster::block_on(
         adapter.request_device(&crate::gpu::device_descriptor("forward_path_test", &caps)),
     )

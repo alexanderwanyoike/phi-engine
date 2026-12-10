@@ -1,7 +1,10 @@
+use crate::joint_buffer::JointBuffer;
 use crate::mesh_store::MeshStore;
+use crate::scene_mesh_bindings::SceneMeshBindings;
+use crate::skin_vertex::SkinVertex;
 use bytemuck::{Pod, Zeroable};
 use phi_core::Mat4;
-use phi_render::{FrameDesc, RenderLevel, Vertex3D, MAX_FRAME_LIGHTS};
+use phi_render::{FrameDesc, RenderLevel, SkinningError, Vertex3D, MAX_FRAME_LIGHTS};
 
 use crate::ambient_occlusion::AoPass;
 use crate::engine_shaders::EngineShaders;
@@ -49,8 +52,9 @@ pub struct Pass3D {
 
     scene_buf: wgpu::Buffer,
     lights_buf: wgpu::Buffer,
-    scene_bg: wgpu::BindGroup,
-    pbr_pipelines: [[SampledPipeline; 3]; 2],
+    scene_bindings: SceneMeshBindings,
+    joints: JointBuffer,
+    pbr_pipelines: [[[SampledPipeline; 3]; 2]; 2],
     shadows: ShadowPass,
     ao: Option<AoPass>,
     level: RenderLevel,
@@ -159,56 +163,21 @@ impl Pass3D {
         });
 
         let sky_light = SkyLight::new(device, shaders.level, shaders.sky_cube_filter);
-        let scene_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("phi_scene3d_bgl"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-            ]
-            .into_iter()
-            .chain(SkyLight::sample_layout_entries())
-            .collect::<Vec<_>>(),
-        });
+        let joints = JointBuffer::new(device, shaders.level);
+        let scene_bindings = SceneMeshBindings::new(
+            device,
+            &scene_buf,
+            &lights_buf,
+            &sky_light,
+            &joints,
+            shaders.level,
+        );
 
-        let scene_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("phi_scene3d_bg"),
-            layout: &scene_bgl,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: scene_buf.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: lights_buf.as_entire_binding(),
-                },
-            ]
-            .into_iter()
-            .chain(sky_light.sample_entries())
-            .collect::<Vec<_>>(),
-        });
-
-        let pbr_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("phi_pbr3d_shader"),
-            source: wgpu::ShaderSource::Wgsl(shaders.pbr3d.into()),
+        let pbr_shaders = shaders.pbr3d.map(|source| {
+            device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("phi_pbr3d_shader"),
+                source: wgpu::ShaderSource::Wgsl(source.into()),
+            })
         });
 
         let mesh_vertices = [
@@ -238,62 +207,81 @@ impl Pass3D {
                     13 => Uint32x2,
                 ],
             }),
+            Some(SkinVertex::layout()),
         ];
-        let shadows = ShadowPass::new(device, shaders.shadow_depth, &mesh_vertices);
-        let ao = (shaders.level == RenderLevel::Full)
-            .then(|| AoPass::new(device, &pbr_shader, &scene_bgl, &mesh_vertices));
-        let mut shadowed_scene_layout =
-            vec![Some(&scene_bgl), forward_bgl, Some(&shadows.sample_layout)];
-        if let Some(ao) = &ao {
-            shadowed_scene_layout.push(Some(&ao.sample_layout));
-        }
-        let pbr_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("phi_pbr3d_layout"),
-            bind_group_layouts: &shadowed_scene_layout,
-            immediate_size: 0,
+        let shadows = ShadowPass::new(
+            device,
+            shaders.shadow_depth,
+            &mesh_vertices,
+            &joints,
+            shaders.level,
+        );
+        let ao = (shaders.level == RenderLevel::Full).then(|| {
+            AoPass::new(
+                device,
+                &pbr_shaders,
+                &scene_bindings.layouts,
+                &mesh_vertices,
+            )
         });
-
-        let pbr_pipelines = [false, true].map(|transparent| {
-            MeshCull::ALL.map(|cull| {
-                SampledPipeline::new(
-                    device,
-                    wgpu::RenderPipelineDescriptor {
-                        label: Some("phi_pbr3d_pipeline"),
-                        layout: Some(&pbr_layout),
-                        vertex: wgpu::VertexState {
-                            module: &pbr_shader,
-                            entry_point: Some("vs_main"),
-                            buffers: &mesh_vertices,
-                            compilation_options: Default::default(),
+        let pbr_pipelines = [false, true].map(|skinned| {
+            let variant = usize::from(skinned);
+            let mut shadowed_scene_layout = vec![
+                Some(&scene_bindings.layouts[variant]),
+                forward_bgl,
+                Some(&shadows.sample_layout),
+            ];
+            if let Some(ao) = &ao {
+                shadowed_scene_layout.push(Some(&ao.sample_layout));
+            }
+            let pbr_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("phi_pbr3d_layout"),
+                bind_group_layouts: &shadowed_scene_layout,
+                immediate_size: 0,
+            });
+            let pbr_shader = &pbr_shaders[variant];
+            [false, true].map(|transparent| {
+                MeshCull::ALL.map(|cull| {
+                    SampledPipeline::new(
+                        device,
+                        wgpu::RenderPipelineDescriptor {
+                            label: Some("phi_pbr3d_pipeline"),
+                            layout: Some(&pbr_layout),
+                            vertex: wgpu::VertexState {
+                                module: pbr_shader,
+                                entry_point: Some("vs_main"),
+                                buffers: &mesh_vertices[..2 + variant],
+                                compilation_options: Default::default(),
+                            },
+                            fragment: Some(wgpu::FragmentState {
+                                module: pbr_shader,
+                                entry_point: Some("fs_main"),
+                                targets: &[Some(wgpu::ColorTargetState {
+                                    format: scene_format,
+                                    blend: transparent.then_some(wgpu::BlendState::ALPHA_BLENDING),
+                                    write_mask: wgpu::ColorWrites::ALL,
+                                })],
+                                compilation_options: Default::default(),
+                            }),
+                            primitive: wgpu::PrimitiveState {
+                                topology: wgpu::PrimitiveTopology::TriangleList,
+                                cull_mode: cull.face(),
+                                ..Default::default()
+                            },
+                            depth_stencil: Some(wgpu::DepthStencilState {
+                                format: DEPTH_FORMAT,
+                                depth_write_enabled: Some(!transparent),
+                                depth_compare: Some(wgpu::CompareFunction::Less),
+                                stencil: wgpu::StencilState::default(),
+                                bias: wgpu::DepthBiasState::default(),
+                            }),
+                            multisample: wgpu::MultisampleState::default(),
+                            multiview_mask: None,
+                            cache: None,
                         },
-                        fragment: Some(wgpu::FragmentState {
-                            module: &pbr_shader,
-                            entry_point: Some("fs_main"),
-                            targets: &[Some(wgpu::ColorTargetState {
-                                format: scene_format,
-                                blend: transparent.then_some(wgpu::BlendState::ALPHA_BLENDING),
-                                write_mask: wgpu::ColorWrites::ALL,
-                            })],
-                            compilation_options: Default::default(),
-                        }),
-                        primitive: wgpu::PrimitiveState {
-                            topology: wgpu::PrimitiveTopology::TriangleList,
-                            cull_mode: cull.face(),
-                            ..Default::default()
-                        },
-                        depth_stencil: Some(wgpu::DepthStencilState {
-                            format: DEPTH_FORMAT,
-                            depth_write_enabled: Some(!transparent),
-                            depth_compare: Some(wgpu::CompareFunction::Less),
-                            stencil: wgpu::StencilState::default(),
-                            bias: wgpu::DepthBiasState::default(),
-                        }),
-                        multisample: wgpu::MultisampleState::default(),
-                        multiview_mask: None,
-                        cache: None,
-                    },
-                    msaa4_available,
-                )
+                        msaa4_available,
+                    )
+                })
             })
         });
 
@@ -313,7 +301,8 @@ impl Pass3D {
             sky_light,
             scene_buf,
             lights_buf,
-            scene_bg,
+            scene_bindings,
+            joints,
             pbr_pipelines,
             shadows,
             ao,
@@ -329,7 +318,7 @@ impl Pass3D {
         queue: &wgpu::Queue,
         frame: &FrameDesc,
         size: (u32, u32),
-    ) -> Vec<MeshDrawRange> {
+    ) -> Result<Vec<MeshDrawRange>, SkinningError> {
         self.meshes.prepare(device, frame);
         let aspect = size.0 as f32 / size.1 as f32;
         self.shadows
@@ -380,7 +369,17 @@ impl Pass3D {
         };
         queue.write_buffer(&self.scene_buf, 0, bytemuck::bytes_of(&uniform));
 
-        let batches = MeshBatches::prepare(frame, &self.meshes, view);
+        let batches = MeshBatches::prepare(frame, &self.meshes, view)?;
+        if self.joints.upload(device, queue, &batches.joints) {
+            self.scene_bindings.replace_skin_group(
+                device,
+                &self.scene_buf,
+                &self.lights_buf,
+                &self.sky_light,
+                &self.joints,
+            );
+            self.shadows.replace_skin_groups(device, &self.joints);
+        }
         if !batches.instances.is_empty() {
             queue.write_buffer(
                 &self.instance_buf,
@@ -388,7 +387,7 @@ impl Pass3D {
                 bytemuck::cast_slice(&batches.instances),
             );
         }
-        batches.ranges
+        Ok(batches.ranges)
     }
 
     pub fn draw(
@@ -407,7 +406,6 @@ impl Pass3D {
         rpass.draw(0..3, 0..1);
 
         // Instanced PBR meshes
-        rpass.set_bind_group(0, &self.scene_bg, &[]);
         if let Some(bg) = forward_bg {
             rpass.set_bind_group(1, bg, &[]);
         }
@@ -418,9 +416,11 @@ impl Pass3D {
         rpass.set_vertex_buffer(1, self.instance_buf.slice(..));
         for draw in draw_ranges {
             rpass.set_pipeline(
-                self.pbr_pipelines[usize::from(draw.pass.transparent)][draw.pass.cull as usize]
+                self.pbr_pipelines[usize::from(draw.joint_offset.is_some())]
+                    [usize::from(draw.pass.transparent)][draw.pass.cull as usize]
                     .for_samples(samples),
             );
+            self.scene_bindings.bind(rpass, draw.joint_offset);
             self.draw_mesh(rpass, draw, std::slice::from_ref(&draw.instances));
         }
     }
@@ -434,7 +434,8 @@ impl Pass3D {
             for index in 0..self.shadows.slot_count() {
                 self.shadows.set_slot(&mut pass, index);
                 pass.set_vertex_buffer(1, self.instance_buf.slice(..));
-                for draw in draw_ranges {
+                for draw in draw_ranges.iter().filter(|draw| !draw.casters.is_empty()) {
+                    self.shadows.bind_draw(&mut pass, index, draw.joint_offset);
                     self.draw_mesh(&mut pass, draw, &draw.casters);
                 }
             }
@@ -448,11 +449,13 @@ impl Pass3D {
     pub(crate) fn draw_ao(&self, encoder: &mut wgpu::CommandEncoder, ranges: &[MeshDrawRange]) {
         if let Some(ao) = &self.ao {
             if let Some(mut pass) = ao.begin(encoder) {
-                pass.set_bind_group(0, &self.scene_bg, &[]);
                 pass.set_vertex_buffer(1, self.instance_buf.slice(..));
                 for draw in ranges.iter().filter(|draw| !draw.pass.transparent) {
-                    if let Some(pipeline) = ao.prepass_pipeline(draw.pass.cull) {
+                    if let Some(pipeline) =
+                        ao.prepass_pipeline(draw.pass.cull, draw.joint_offset.is_some())
+                    {
                         pass.set_pipeline(pipeline);
+                        self.scene_bindings.bind(&mut pass, draw.joint_offset);
                         self.draw_mesh(&mut pass, draw, std::slice::from_ref(&draw.instances));
                     }
                 }
@@ -469,6 +472,13 @@ impl Pass3D {
     ) {
         if let Some(gpu_mesh) = self.meshes.get(draw.mesh) {
             rpass.set_vertex_buffer(0, gpu_mesh.vb.slice(..));
+            if draw.joint_offset.is_some() {
+                let skin = gpu_mesh
+                    .skin
+                    .as_ref()
+                    .expect("a prepared skin draw has a skin vertex buffer");
+                rpass.set_vertex_buffer(2, skin.buffer.slice(..));
+            }
             rpass.set_index_buffer(gpu_mesh.ib.slice(..), gpu_mesh.index_format);
             for range in ranges {
                 rpass.draw_indexed(0..gpu_mesh.index_count, 0, range.clone());

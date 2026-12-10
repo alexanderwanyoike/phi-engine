@@ -48,10 +48,13 @@ pub(crate) fn append_skin(
     }
     let first_joint = u32::try_from(matrices.len()).ok()?;
     let joint_count = u32::try_from(count).ok()?;
+    let GlobalTransform3D(root) = transform(world, component.model_root)?;
+    let mirrored = root.matrix3.determinant() < 0.0;
     matrices.extend(posed);
     Some(SkinDesc {
         first_joint,
         joint_count,
         world_box: (min, max),
+        mirrored,
     })
 }

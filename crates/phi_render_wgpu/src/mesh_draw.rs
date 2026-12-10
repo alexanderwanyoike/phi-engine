@@ -3,9 +3,10 @@ use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
 use phi_core::{Mat4, Vec3};
-use phi_render::{FrameDesc, LightList, MeshInstanceDesc, MAX_MESH_LIGHTS};
+use phi_render::{FrameDesc, LightList, MeshInstanceDesc, SkinningError, MAX_MESH_LIGHTS};
 use phi_scene::{AlphaMode, MeshSource3D};
 
+use crate::joint_buffer::{append_palette, JointMatrix};
 use crate::mesh_store::MeshStore;
 
 pub(crate) const MAX_INSTANCES_3D: usize = 4096;
@@ -52,6 +53,7 @@ pub(crate) struct MeshDrawRange {
     pub(crate) pass: MeshPass,
     pub(crate) instances: Range<u32>,
     pub(crate) casters: Vec<Range<u32>>,
+    pub(crate) joint_offset: Option<u32>,
 }
 
 #[repr(C)]
@@ -101,18 +103,36 @@ impl MeshInstance3D {
 pub(crate) struct MeshBatches {
     pub(crate) instances: Vec<MeshInstance3D>,
     pub(crate) ranges: Vec<MeshDrawRange>,
+    pub(crate) joints: Vec<JointMatrix>,
 }
 
 impl MeshBatches {
-    pub(crate) fn prepare(frame: &FrameDesc, store: &MeshStore, view: Mat4) -> Self {
+    pub(crate) fn prepare(
+        frame: &FrameDesc,
+        store: &MeshStore,
+        view: Mat4,
+    ) -> Result<Self, SkinningError> {
         let mut opaque: HashMap<_, Vec<_>> = HashMap::new();
+        let mut skinned = Vec::new();
         let mut transparent = Vec::new();
         let light_lists = LightList::for_frame(frame);
         for (mesh, lights) in frame.meshes.iter().zip(&light_lists) {
-            if store.get(mesh.mesh).is_none() {
+            let Some(gpu_mesh) = store.get(mesh.mesh) else {
                 continue;
-            }
-            let mirrored = mesh.transform.determinant() < 0.0;
+            };
+            let joints = match mesh.skin {
+                Some(skin) => {
+                    let joints = skin.matrices(&frame.joint_matrices)?;
+                    gpu_mesh
+                        .skin
+                        .as_ref()
+                        .ok_or(SkinningError::InvalidAttributes)?
+                        .validate_range(joints.len())?;
+                    Some(joints)
+                }
+                None => None,
+            };
+            let mirrored = mesh.mirrored();
             let cull = MeshCull::for_instance(mesh, mirrored);
             let instance = MeshInstance3D::new(mesh, lights, mirrored);
             if mesh.material.alpha_mode == AlphaMode::Blend {
@@ -122,19 +142,24 @@ impl MeshBatches {
                 let depth = view
                     .transform_point3(mesh.transform.transform_point3(center))
                     .z;
-                transparent.push((depth, mesh.mesh, cull, instance));
+                transparent.push((depth, mesh.mesh, cull, instance, joints));
             } else {
                 let casts = mesh.casts_shadow();
-                opaque
-                    .entry((mesh.mesh, cull))
-                    .or_default()
-                    .push((instance, casts));
+                if let Some(joints) = joints {
+                    skinned.push((mesh.mesh, cull, instance, casts, joints));
+                } else {
+                    opaque
+                        .entry((mesh.mesh, cull))
+                        .or_default()
+                        .push((instance, casts));
+                }
             }
         }
 
         let mut batches = Self {
             instances: Vec::new(),
             ranges: Vec::new(),
+            joints: Vec::new(),
         };
         for ((mesh, cull), instances) in opaque {
             batches.append(
@@ -144,11 +169,23 @@ impl MeshBatches {
                     transparent: false,
                 },
                 instances,
+                None,
+            );
+        }
+        for (mesh, cull, instance, casts, joints) in skinned {
+            batches.append(
+                mesh,
+                MeshPass {
+                    cull,
+                    transparent: false,
+                },
+                [(instance, casts)],
+                Some(joints),
             );
         }
         // Bevy's Transparent3d phase draws from the farthest mesh to the nearest.
         transparent.sort_by(|a, b| a.0.total_cmp(&b.0));
-        for (_, mesh, cull, instance) in transparent {
+        for (_, mesh, cull, instance, joints) in transparent {
             batches.append(
                 mesh,
                 MeshPass {
@@ -156,9 +193,10 @@ impl MeshBatches {
                     transparent: true,
                 },
                 [(instance, false)],
+                joints,
             );
         }
-        batches
+        Ok(batches)
     }
 
     fn append(
@@ -166,6 +204,7 @@ impl MeshBatches {
         mesh: MeshSource3D,
         pass: MeshPass,
         instances: impl IntoIterator<Item = (MeshInstance3D, bool)>,
+        joints: Option<&[Mat4]>,
     ) {
         let start = self.instances.len() as u32;
         let mut casters: Vec<Range<u32>> = Vec::new();
@@ -185,11 +224,13 @@ impl MeshBatches {
         }
         let end = self.instances.len() as u32;
         if end > start {
+            let joint_offset = joints.map(|joints| append_palette(&mut self.joints, joints));
             self.ranges.push(MeshDrawRange {
                 mesh,
                 pass,
                 instances: start..end,
                 casters,
+                joint_offset,
             });
         }
     }

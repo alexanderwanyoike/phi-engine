@@ -46,7 +46,7 @@ impl Scene3d {
             if mesh.material.is_masked_out() {
                 continue;
             }
-            let mirrored = mesh.transform.determinant() < 0.0;
+            let mirrored = mesh.mirrored();
             let normal_transform = mesh.transform.inverse().transpose();
             let world_clip = |position: Vec3, normal: Vec3| ClipVertex {
                 clip: view_projection * position.extend(1.0),

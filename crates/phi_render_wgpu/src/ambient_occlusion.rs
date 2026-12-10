@@ -115,7 +115,7 @@ fn uniform() -> wgpu::BindingType {
 }
 
 struct AoCompute {
-    prepass: [wgpu::RenderPipeline; 3],
+    prepass: [[wgpu::RenderPipeline; 3]; 2],
     depth: ComputePass,
     visibility: ComputePass,
     denoise: ComputePass,
@@ -126,49 +126,52 @@ struct AoCompute {
 impl AoCompute {
     fn new(
         device: &wgpu::Device,
-        shader: &wgpu::ShaderModule,
-        scene_layout: &wgpu::BindGroupLayout,
+        shaders: &[wgpu::ShaderModule; 2],
+        scene_layouts: &[wgpu::BindGroupLayout; 2],
         mesh_vertices: &[Option<wgpu::VertexBufferLayout<'_>>],
     ) -> Self {
-        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("phi_ao_prepass"),
-            bind_group_layouts: &[Some(scene_layout)],
-            immediate_size: 0,
-        });
-        let prepass = MeshCull::ALL.map(|cull| {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        let prepass = [0, 1].map(|variant| {
+            let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("phi_ao_prepass"),
-                layout: Some(&layout),
-                vertex: wgpu::VertexState {
-                    module: shader,
-                    entry_point: Some("vs_main"),
-                    buffers: mesh_vertices,
-                    compilation_options: Default::default(),
-                },
-                fragment: Some(wgpu::FragmentState {
-                    module: shader,
-                    entry_point: Some("fs_ao_prepass"),
-                    compilation_options: Default::default(),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: NORMAL_FORMAT,
-                        blend: None,
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                }),
-                primitive: wgpu::PrimitiveState {
-                    cull_mode: cull.face(),
-                    ..Default::default()
-                },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: DEPTH_FORMAT,
-                    depth_write_enabled: Some(true),
-                    depth_compare: Some(wgpu::CompareFunction::Less),
-                    stencil: Default::default(),
-                    bias: Default::default(),
-                }),
-                multisample: Default::default(),
-                multiview_mask: None,
-                cache: None,
+                bind_group_layouts: &[Some(&scene_layouts[variant])],
+                immediate_size: 0,
+            });
+            let shader = &shaders[variant];
+            MeshCull::ALL.map(|cull| {
+                device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some("phi_ao_prepass"),
+                    layout: Some(&layout),
+                    vertex: wgpu::VertexState {
+                        module: shader,
+                        entry_point: Some("vs_main"),
+                        buffers: &mesh_vertices[..2 + variant],
+                        compilation_options: Default::default(),
+                    },
+                    fragment: Some(wgpu::FragmentState {
+                        module: shader,
+                        entry_point: Some("fs_ao_prepass"),
+                        compilation_options: Default::default(),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format: NORMAL_FORMAT,
+                            blend: None,
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
+                    }),
+                    primitive: wgpu::PrimitiveState {
+                        cull_mode: cull.face(),
+                        ..Default::default()
+                    },
+                    depth_stencil: Some(wgpu::DepthStencilState {
+                        format: DEPTH_FORMAT,
+                        depth_write_enabled: Some(true),
+                        depth_compare: Some(wgpu::CompareFunction::Less),
+                        stencil: Default::default(),
+                        bias: Default::default(),
+                    }),
+                    multisample: Default::default(),
+                    multiview_mask: None,
+                    cache: None,
+                })
             })
         });
         let float = sampled(wgpu::TextureSampleType::Float { filterable: false });
@@ -224,8 +227,8 @@ pub(crate) struct AoPass {
 impl AoPass {
     pub(crate) fn new(
         device: &wgpu::Device,
-        shader: &wgpu::ShaderModule,
-        scene_layout: &wgpu::BindGroupLayout,
+        shaders: &[wgpu::ShaderModule; 2],
+        scene_layouts: &[wgpu::BindGroupLayout; 2],
         mesh_vertices: &[Option<wgpu::VertexBufferLayout<'_>>],
     ) -> Self {
         let sample_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -250,7 +253,7 @@ impl AoPass {
             .create_view(&Default::default()),
         );
         let compute = available(RenderLevel::Full, &device.limits())
-            .then(|| AoCompute::new(device, shader, scene_layout, mesh_vertices));
+            .then(|| AoCompute::new(device, shaders, scene_layouts, mesh_vertices));
         Self {
             sample_layout,
             fallback,
@@ -337,10 +340,14 @@ impl AoPass {
         Some(pass)
     }
 
-    pub(crate) fn prepass_pipeline(&self, cull: MeshCull) -> Option<&wgpu::RenderPipeline> {
+    pub(crate) fn prepass_pipeline(
+        &self,
+        cull: MeshCull,
+        skinned: bool,
+    ) -> Option<&wgpu::RenderPipeline> {
         self.compute
             .as_ref()
-            .map(|compute| &compute.prepass[cull as usize])
+            .map(|compute| &compute.prepass[usize::from(skinned)][cull as usize])
     }
 
     pub(crate) fn compute(&self, encoder: &mut wgpu::CommandEncoder) {

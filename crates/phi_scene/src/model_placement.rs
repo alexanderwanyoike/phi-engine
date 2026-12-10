@@ -66,6 +66,7 @@ pub(crate) fn spawn_prepared_model(
             entity,
             SkinnedMesh3D {
                 skin: skin.handle,
+                model_root: spawned[0],
                 joints,
             },
         );
