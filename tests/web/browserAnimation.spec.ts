@@ -27,6 +27,23 @@ const differingPixels = (a: Pixels, b: Pixels, tolerance: number): number => {
   return count;
 };
 
+const expectBothModelsAndMount = ({ data, width }: Pixels): void => {
+  let greenLeft = 0;
+  let greenRight = 0;
+  let orange = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const [red, green, blue] = data.subarray(i, i + 3);
+    if (green > 100 && green > red + 40 && green > blue + 20) {
+      if ((i / 4) % width < width / 2) greenLeft += 1;
+      else greenRight += 1;
+    }
+    if (red > 120 && red > green + 30 && green > blue + 20) orange += 1;
+  }
+  expect(greenLeft).toBeGreaterThan(10_000);
+  expect(greenRight).toBeGreaterThan(10_000);
+  expect(orange).toBeGreaterThan(300);
+};
+
 const compareClipPose = async (page: Page, level: 'standard' | 'basic'): Promise<void> => {
   const reference = await readFile(join(fixture, `reference-${level}.png`));
   const model = await readFile(join(build, 'game', asset));
@@ -62,9 +79,10 @@ const compareClipPose = async (page: Page, level: 'standard' | 'basic'): Promise
         const still = Array.from(await game.capture());
         const before = (await game.state()).worldTransforms3d?.mount;
         await game.stepFixed({ actions: { animate: true } });
-        for (let i = 0; i < 15; i += 1) {
+        await Array.from({ length: 15 }, () => ({})).reduce<Promise<void>>(async (previous) => {
+          await previous;
           await game.stepFixed({});
-        }
+        }, Promise.resolve());
         return {
           backend,
           still,
@@ -88,7 +106,9 @@ const compareClipPose = async (page: Page, level: 'standard' | 'basic'): Promise
   const movingPixels = await decodePng(page, moving);
   expect(expectedPixels.width).toBe(640);
   expect(expectedPixels.height).toBe(400);
-  expect(differingPixels(expectedPixels, stillPixels, 12)).toBeLessThanOrEqual(2560);
+  expectBothModelsAndMount(expectedPixels);
+  expectBothModelsAndMount(stillPixels);
+  expect(differingPixels(expectedPixels, stillPixels, 12)).toBeLessThanOrEqual(1024);
   expect(differingPixels(stillPixels, movingPixels, 12)).toBeGreaterThan(1000);
   expect(actual.before).toBeDefined();
   expect(actual.after).toBeDefined();
