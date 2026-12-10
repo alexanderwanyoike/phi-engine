@@ -1,0 +1,107 @@
+#[path = "../../phi_scene/tests/gltf_fixture/posed_strip.rs"]
+mod posed_strip;
+
+use phi_asset::AssetServer;
+use phi_core::{Color, Mat4, Quat, Transform3D, Vec3};
+use phi_render::{FrameDesc, LightList};
+use phi_scene::{Mesh, Mesh3D, PointLight, SkinnedMesh3D};
+
+#[test]
+fn local_lights_use_the_posed_world_box_not_the_rest_box() {
+    let mut world = posed_strip::strip_world(false);
+    let posed = world.spawn();
+    world.insert_component(posed, Transform3D::from_xyz(-1.4, 1.0, 0.0));
+    world.insert_component(posed, PointLight::new(Color::WHITE, 1.0, 0.15));
+    let rest = world.spawn();
+    world.insert_component(rest, Transform3D::from_xyz(0.25, 2.4, 0.0));
+    world.insert_component(rest, PointLight::new(Color::WHITE, 1.0, 0.15));
+    let frame = FrameDesc::extract(&world);
+    assert_eq!(LightList::for_frame(&frame)[0].indices(), [0]);
+}
+
+#[test]
+fn vertices_follow_the_weighted_joint_matrices_instead_of_a_mesh_node_transform() {
+    let world = posed_strip::strip_world(false);
+    let server = world.get_resource::<AssetServer>().unwrap();
+    let mesh = world.query::<Mesh3D>()[0].1;
+    let phi_scene::MeshSource3D::Asset(handle) = mesh.source else {
+        panic!("expected an asset mesh")
+    };
+    let assets = server.assets::<Mesh>();
+    let asset = assets.get(handle).unwrap();
+    let joints = [
+        Mat4::IDENTITY,
+        Mat4::from_translation(Vec3::Y)
+            * Mat4::from_quat(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2))
+            * Mat4::from_translation(Vec3::NEG_Y),
+    ];
+    let vertices = phi_render::skin_vertices(asset, &joints).unwrap();
+    for (&actual, expected) in vertices.positions.iter().zip(posed_strip::BENT_POSITIONS) {
+        assert!(
+            actual.abs_diff_eq(Vec3::from_array(expected), 0.00001),
+            "{actual:?} != {expected:?}"
+        );
+    }
+    for normal in vertices.normals {
+        assert!(normal.abs_diff_eq(Vec3::Z, 0.00001));
+    }
+}
+
+#[test]
+fn extract_uses_joint_world_matrices_and_a_posed_world_box() {
+    let world = posed_strip::strip_world(false);
+    let frame = FrameDesc::extract(&world);
+    assert_eq!(frame.meshes.len(), 1);
+    let mesh = frame.meshes[0];
+    assert_eq!(mesh.transform, Mat4::IDENTITY);
+    let skin = mesh.skin.unwrap();
+    assert_eq!(skin.first_joint, 0);
+    assert_eq!(skin.joint_count, 2);
+    assert_eq!(frame.joint_matrices.len(), 2);
+    assert!(frame.joint_matrices[0].abs_diff_eq(Mat4::IDENTITY, 0.00001));
+    let expected_tip = Mat4::from_translation(Vec3::Y)
+        * Mat4::from_quat(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2))
+        * Mat4::from_translation(Vec3::NEG_Y);
+    assert!(frame.joint_matrices[1].abs_diff_eq(expected_tip, 0.00001));
+    let (min, max) = skin.world_box;
+    assert!(min.abs_diff_eq(Vec3::new(-1.5, 0.0, 0.0), 0.00001));
+    assert!(max.abs_diff_eq(Vec3::new(0.5, 1.5, 0.0), 0.00001));
+}
+
+#[test]
+fn hidden_or_unavailable_bones_do_not_leave_a_joint_matrix_range() {
+    let mut world = posed_strip::strip_world(false);
+    let entity = world.query::<SkinnedMesh3D>()[0].0;
+    world.get_component_mut::<Mesh3D>(entity).unwrap().visible = false;
+    let frame = FrameDesc::extract(&world);
+    assert!(frame.meshes.is_empty());
+    assert!(frame.joint_matrices.is_empty());
+    world.get_component_mut::<Mesh3D>(entity).unwrap().visible = true;
+    let tip = world.get_component::<SkinnedMesh3D>(entity).unwrap().joints[1];
+    world.remove_component::<Transform3D>(tip);
+    let frame = FrameDesc::extract(&world);
+    assert!(frame.meshes.is_empty());
+    assert!(frame.joint_matrices.is_empty());
+}
+
+#[test]
+fn each_visible_skin_has_its_own_range() {
+    use phi_scene::{spawn_model, ModelInstanceNode};
+    use serde_json::json;
+    let mut world = posed_strip::strip_world(false);
+    let instance: ModelInstanceNode = serde_json::from_value(
+        json!({"model": posed_strip::STRIP_PATH, "transform3d": {"position": [5, 0, 0]}}),
+    )
+    .unwrap();
+    spawn_model(&mut world, &instance, None).unwrap();
+    let frame = FrameDesc::extract(&world);
+    let skins: Vec<_> = frame.meshes.iter().map(|mesh| mesh.skin.unwrap()).collect();
+    assert_eq!(skins.len(), 2);
+    assert_eq!(frame.joint_matrices.len(), 4);
+    assert_eq!(skins[0].first_joint, 0);
+    assert_eq!(skins[1].first_joint, 2);
+    assert_eq!(skins[0].joint_count, 2);
+    assert_eq!(skins[1].joint_count, 2);
+    assert!(frame.joint_matrices[2]
+        .abs_diff_eq(Mat4::from_translation(Vec3::new(5.0, 0.0, 0.0)), 0.00001));
+}
