@@ -82,6 +82,9 @@ fn animation_requires_an_animator_and_rejects_invalid_values() {
         json!({"id":id,"clip":"Bend","time":-1}),
         json!({"id":id,"clip":"Bend","crossfade":-1}),
         json!({"id":id,"clip":"Bend","from":"assets/models/file.png"}),
+        json!({"id":id,"clip":"Bend","from":"assets/models/absent.glb","speed":1e100}),
+        json!({"id":id,"clip":"Bend","from":"assets/models/absent.glb","crossfade":1e100}),
+        json!({"id":id,"clip":"Bend","from":"assets/models/absent.glb","time":1e100}),
     ] {
         assert_eq!(
             rpc.dispatch_with_code(&mut app, "animation.play", args)
