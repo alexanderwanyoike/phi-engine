@@ -82,7 +82,11 @@ export class Animator<M extends ModelPath = ModelPath> {
     const loop = options.loop === undefined ? false : options.loop;
     checkAnimationNumber(crossfade, 'crossfade');
     checkAnimationNumber(speed, 'speed');
-    if (typeof loop !== 'boolean') throw new TypeError('Animator.play needs a boolean loop flag.');
+    if (typeof loop !== 'boolean') {
+      throw new TypeError(
+        `Animator.play needs a boolean loop flag, such as true. It got ${String(loop)}.`,
+      );
+    }
     const { from } = options;
     if (from !== undefined && typeof from !== 'string') {
       throw new TypeError(
