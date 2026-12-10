@@ -17,6 +17,10 @@ const PREFAB: &str = "prefabs/actor.pfb";
 
 fn model_world() -> World {
     let (root, bytes) = clip_name_model::model_with_clip_names(&[Some("Move")]);
+    load_model(root, bytes)
+}
+
+fn load_model(root: serde_json::Value, bytes: Vec<u8>) -> World {
     let reader = MemoryReader::default();
     reader.insert(MODEL, glb::glb(root, bytes)).unwrap();
     let mut server = AssetServer::new(reader);
@@ -360,4 +364,46 @@ fn a_script_can_attach_a_model_and_export_it_in_a_mount() {
     let mount = world.get_component::<ChildOf>(attachment).unwrap().parent();
     let bone = world.get_component::<ChildOf>(mount).unwrap().parent();
     assert_eq!(world.get_component::<Name>(bone).unwrap().0, "Tip");
+}
+
+#[test]
+fn duplicate_bone_names_resolve_in_file_order_even_after_live_tree_changes() {
+    use phi_scene::{export_scene, load_scene_into_world, set_parent, KeepTransform, SceneError};
+    let (mut root, bytes) = clip_name_model::model_with_clip_names(&[Some("Move")]);
+    root["nodes"].as_array_mut().unwrap().extend([
+        json!({"name":"OtherBranch", "children":[4]}),
+        json!({"name":"Tip"}),
+    ]);
+    root["scenes"][0]["nodes"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!(3));
+    let mut world = load_model(root, bytes);
+    let scene = scene_with_children(json!([
+        attachment_node("Mount", "Body", "Tip"),
+        model_node("Body")
+    ]));
+    load_scene_into_world(&mut world, &scene).unwrap();
+    let body = named(&world, "Body");
+    let tips: Vec<_> = phi_scene::descendants(&world, body)
+        .into_iter()
+        .filter(|&entity| {
+            world
+                .get_component::<Name>(entity)
+                .is_some_and(|n| n.0 == "Tip")
+        })
+        .collect();
+    assert_eq!(tips.len(), 2);
+    let mount = named(&world, "Mount");
+    assert_eq!(
+        world.get_component::<ChildOf>(mount).unwrap().parent(),
+        tips[0]
+    );
+
+    let armature = named(&world, "Armature");
+    set_parent(&mut world, armature, Some(body), KeepTransform::Local).unwrap();
+    set_parent(&mut world, mount, Some(tips[1]), KeepTransform::Local).unwrap();
+    assert!(
+        matches!(export_scene(&world), Err(SceneError::AmbiguousExportBone { model, bone }) if model == "Body" && bone == "Tip")
+    );
 }
