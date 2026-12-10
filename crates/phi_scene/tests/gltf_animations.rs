@@ -1,5 +1,7 @@
 #[path = "gltf_fixture/animation.rs"]
 mod animation_fixture;
+#[path = "gltf_fixture/clip_only.rs"]
+mod clip_only;
 #[path = "gltf_fixture/glb.rs"]
 mod glb;
 #[path = "gltf_fixture/skinned_mesh.rs"]
@@ -109,7 +111,7 @@ fn linear_animation_loads_as_one_clip_with_the_file_times_and_values() {
 
 #[test]
 fn step_and_cubic_spline_keep_the_file_values_and_interpolation() {
-    let (mut root, mut bin) = animation_fixture::clip_only();
+    let (mut root, mut bin) = clip_only::clip_only();
     let animation = add_animation(&mut root, Some("Move"));
     let cubic = [
         [0.0, 0.0, 0.0],
@@ -177,7 +179,7 @@ fn step_and_cubic_spline_keep_the_file_values_and_interpolation() {
 
 #[test]
 fn unnamed_and_named_clips_keep_the_order_of_the_file() {
-    let (mut root, mut bin) = animation_fixture::clip_only();
+    let (mut root, mut bin) = clip_only::clip_only();
     for name in [None, Some("Walk")] {
         let index = add_animation(&mut root, name);
         add_track(
@@ -214,7 +216,7 @@ fn unnamed_and_named_clips_keep_the_order_of_the_file() {
 }
 
 fn expect_error(times: &[f32], values: &[[f32; 3]], interpolation: &str, message: &str) {
-    let (mut root, mut bin) = animation_fixture::clip_only();
+    let (mut root, mut bin) = clip_only::clip_only();
     let animation = add_animation(&mut root, Some("Bad clip"));
     add_track(
         &mut root,
@@ -259,7 +261,7 @@ fn a_clip_from_a_second_file_has_the_same_target_as_the_spawned_bone() {
     let reader = MemoryReader::default();
     let (root, bin) = skin_fixture::skinned_mesh();
     reader.insert(FILE, glb::glb(root, bin)).unwrap();
-    let (mut root, mut bin) = animation_fixture::clip_only();
+    let (mut root, mut bin) = clip_only::clip_only();
     let animation = add_animation(&mut root, Some("Bend"));
     add_track(
         &mut root,
@@ -335,7 +337,7 @@ fn names_are_hashed_with_unambiguous_boundaries() {
 
 #[test]
 fn one_clip_binds_the_name_paths_of_each_explicit_scene() {
-    let (mut root, mut bin) = animation_fixture::clip_only();
+    let (mut root, mut bin) = clip_only::clip_only();
     root["scenes"]
         .as_array_mut()
         .unwrap()
@@ -413,7 +415,7 @@ fn a_morph_weight_channel_does_not_supply_a_transform_track() {
 
 #[test]
 fn a_clip_only_file_without_scenes_keeps_the_root_name_path() {
-    let (mut root, mut bin) = animation_fixture::clip_only();
+    let (mut root, mut bin) = clip_only::clip_only();
     root.as_object_mut().unwrap().remove("scene");
     root.as_object_mut().unwrap().remove("scenes");
     let animation = add_animation(&mut root, Some("Bend"));
@@ -440,7 +442,7 @@ fn a_clip_only_file_without_scenes_keeps_the_root_name_path() {
 #[test]
 fn invalid_rotation_key_values_do_not_load() {
     for invalid_rotation in [[0.0; 4], [0.0, 0.0, 0.0, 2.0]] {
-        let (mut root, mut bin) = animation_fixture::clip_only();
+        let (mut root, mut bin) = clip_only::clip_only();
         let animation = add_animation(&mut root, Some("Broken rotation"));
         add_track(
             &mut root,
@@ -470,7 +472,7 @@ fn invalid_rotation_key_values_do_not_load() {
 
 #[test]
 fn normalized_integer_rotation_keys_keep_their_quantized_values() {
-    let (mut root, mut bin) = animation_fixture::clip_only();
+    let (mut root, mut bin) = clip_only::clip_only();
     let animation = add_animation(&mut root, Some("Turn"));
     add_track(
         &mut root,
@@ -511,7 +513,7 @@ fn normalized_integer_rotation_keys_keep_their_quantized_values() {
 
 #[test]
 fn a_channel_cannot_bind_an_ambiguous_name_path_in_its_scene() {
-    let (mut root, mut bin) = animation_fixture::clip_only();
+    let (mut root, mut bin) = clip_only::clip_only();
     root["nodes"]
         .as_array_mut()
         .unwrap()

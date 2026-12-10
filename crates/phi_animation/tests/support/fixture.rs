@@ -1,5 +1,7 @@
 #[path = "../../../phi_scene/tests/gltf_fixture/animation.rs"]
 mod animation;
+#[path = "../../../phi_scene/tests/gltf_fixture/clip_only.rs"]
+mod clip_only;
 #[path = "../../../phi_scene/tests/gltf_fixture/glb.rs"]
 mod glb;
 #[path = "../../../phi_scene/tests/gltf_fixture/skinned_mesh.rs"]
@@ -145,7 +147,7 @@ pub fn model_glb(length: f32) -> Vec<u8> {
 }
 
 fn external_glb(nonmatching: bool) -> Vec<u8> {
-    let (mut root, mut bin) = animation::clip_only();
+    let (mut root, mut bin) = clip_only::clip_only();
     if nonmatching {
         root["nodes"][1]["name"] = json!("Different armature");
     }

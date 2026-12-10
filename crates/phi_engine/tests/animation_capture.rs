@@ -13,7 +13,6 @@ use phi_scene::{
 };
 use serde_json::json;
 
-#[allow(dead_code)]
 #[path = "../../phi_scene/tests/gltf_fixture/animation.rs"]
 mod animation;
 #[path = "../../phi_scene/tests/gltf_fixture/posed_strip.rs"]
