@@ -104,9 +104,12 @@ fn an_image_with_a_non_quad_shape_has_a_field_error() {
 fn an_out_of_bounds_region_does_not_replace_the_current_scene() {
     let mut app = app();
     let old = app.world.spawn();
-    let error = load_scene_into_world(&mut app.world, &scene(sprite(PATH, 2, "quad")))
-        .unwrap_err()
-        .to_string();
+    let error = load_scene_into_world(&mut app.world, &scene(sprite(PATH, 2, "quad"))).unwrap_err();
+    assert!(
+        matches!(error, phi_scene::ScenePrepareError::Sprite(_)),
+        "{error}"
+    );
+    let error = error.to_string();
     assert!(
         error.contains(PATH) && error.contains("entities[0].sprite2d") && error.contains("region"),
         "{error}"
