@@ -77,7 +77,7 @@ pub use shadow_settings::{
 };
 pub use skin_desc::SkinDesc;
 pub use skin_vertices::{skin_vertices, SkinnedVertices};
-pub use skinning_error::SkinningError;
+pub use skinning_error::{SkinningError, SkinningWarnings};
 pub use spot_cone::SpotCone;
 pub use spot_light_desc::SpotLightDesc;
 pub use sprite_desc::SpriteDesc;

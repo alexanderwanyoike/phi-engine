@@ -4,8 +4,6 @@ use thiserror::Error;
 /// A failure to draw or present a frame on the CPU.
 #[derive(Debug, Error)]
 pub enum CpuRenderError {
-    #[error(transparent)]
-    Skinning(#[from] phi_render::SkinningError),
     #[error("could not allocate the CPU render target of {width} by {height} pixels")]
     TargetSize { width: u32, height: u32 },
     #[error("the CPU renderer could not restore image {handle:?}: {source}")]
