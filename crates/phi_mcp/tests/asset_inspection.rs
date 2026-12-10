@@ -1,5 +1,10 @@
 #![cfg(not(target_arch = "wasm32"))]
 
+#[path = "../../phi_scene/tests/gltf_fixture/animation.rs"]
+mod animation;
+#[path = "../../phi_scene/tests/gltf_fixture/skinned_mesh.rs"]
+mod skin;
+
 #[path = "../../phi_scene/tests/gltf_fixture/inspection.rs"]
 mod warning_fixture;
 

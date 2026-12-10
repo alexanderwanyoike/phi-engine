@@ -1,7 +1,4 @@
-#[path = "animation.rs"]
-mod animation;
-#[path = "skinned_mesh.rs"]
-mod skin;
+use super::{animation, skin};
 
 use serde_json::{json, Value};
 
