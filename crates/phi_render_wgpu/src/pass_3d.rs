@@ -4,7 +4,7 @@ use crate::scene_mesh_bindings::SceneMeshBindings;
 use crate::skin_vertex::SkinVertex;
 use bytemuck::{Pod, Zeroable};
 use phi_core::Mat4;
-use phi_render::{FrameDesc, RenderLevel, SkinningError, Vertex3D, MAX_FRAME_LIGHTS};
+use phi_render::{FrameDesc, RenderLevel, SkinningWarnings, Vertex3D, MAX_FRAME_LIGHTS};
 
 use crate::ambient_occlusion::AoPass;
 use crate::engine_shaders::EngineShaders;
@@ -61,6 +61,7 @@ pub struct Pass3D {
 
     instance_buf: wgpu::Buffer,
     meshes: MeshStore,
+    skin_warnings: SkinningWarnings,
 }
 
 impl Pass3D {
@@ -309,6 +310,7 @@ impl Pass3D {
             level: shaders.level,
             instance_buf,
             meshes,
+            skin_warnings: SkinningWarnings::default(),
         }
     }
 
@@ -318,7 +320,7 @@ impl Pass3D {
         queue: &wgpu::Queue,
         frame: &FrameDesc,
         size: (u32, u32),
-    ) -> Result<Vec<MeshDrawRange>, SkinningError> {
+    ) -> Vec<MeshDrawRange> {
         self.meshes.prepare(device, frame);
         let aspect = size.0 as f32 / size.1 as f32;
         self.shadows
@@ -369,7 +371,7 @@ impl Pass3D {
         };
         queue.write_buffer(&self.scene_buf, 0, bytemuck::bytes_of(&uniform));
 
-        let batches = MeshBatches::prepare(frame, &self.meshes, view)?;
+        let batches = MeshBatches::prepare(frame, &self.meshes, view, &mut self.skin_warnings);
         if self.joints.upload(device, queue, &batches.joints) {
             self.scene_bindings.replace_skin_group(
                 device,
@@ -387,7 +389,7 @@ impl Pass3D {
                 bytemuck::cast_slice(&batches.instances),
             );
         }
-        Ok(batches.ranges)
+        batches.ranges
     }
 
     pub fn draw(

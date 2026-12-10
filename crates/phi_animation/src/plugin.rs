@@ -3,8 +3,7 @@ use phi_scene::{AnimationClip, Animator, PhysicsInterpolationEnabled};
 
 use crate::{
     clock::advance,
-    poses::{clear_render_poses, write_render_poses},
-    write_poses,
+    poses::{clear_render_poses, update_poses},
 };
 
 pub struct AnimationPlugin;
@@ -47,9 +46,7 @@ fn advance_clips(world: &mut World) {
             }
         });
     }
-    if let Err(error) = write_poses(world) {
-        tracing::warn!(%error, "animation simulation pose failed");
-    }
+    update_poses(world, None);
 }
 
 fn pose_for_render(world: &mut World) {
@@ -65,7 +62,5 @@ fn pose_for_render(world: &mut World) {
     let fraction = world
         .get_resource::<Time>()
         .map_or(0.0, Time::fixed_fraction);
-    if let Err(error) = write_render_poses(world, fraction) {
-        tracing::warn!(%error, "animation render pose failed");
-    }
+    update_poses(world, Some(fraction));
 }

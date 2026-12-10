@@ -1,9 +1,11 @@
+use std::collections::BTreeMap;
+
 use phi_core::{Entity, Transform3D, World};
 use phi_scene::{AnimationClip, AnimationTarget, Animator, BoneTrack, PlayingClip, RenderPose3D};
 
 use crate::{
-    clock::render_time, pose_blend::PoseBlend, sample_rotation, sample_vec3, PoseError,
-    SamplingError,
+    clock::render_time, pose_blend::PoseBlend, pose_error::warn_once, sample_rotation, sample_vec3,
+    PoseError, SamplingError,
 };
 
 fn sample(
@@ -43,13 +45,13 @@ fn sample_playing(
 }
 
 fn sample_animator<'a>(
-    animator: &Animator,
-    main: &PlayingClip,
+    animator: &'a Animator,
+    main: &'a PlayingClip,
     clip: &AnimationClip,
     target: &AnimationTarget,
     fraction: Option<f32>,
     lookup: impl Fn(&PlayingClip) -> Option<&'a AnimationClip>,
-) -> Result<Transform3D, SamplingError> {
+) -> Result<Transform3D, (&'a PlayingClip, SamplingError)> {
     let fades = if fraction.is_some() {
         animator.render_fading()
     } else {
@@ -64,24 +66,37 @@ fn sample_animator<'a>(
         let weight = fade.take_weight(&mut remaining, fraction.unwrap_or(1.0));
         if weight > 0.0 {
             blend.add(
-                sample_playing(&fade.playing, clip, target, fraction)?,
+                sample_playing(&fade.playing, clip, target, fraction)
+                    .map_err(|source| (&fade.playing, source))?,
                 weight,
             );
         }
     }
     if remaining == 1.0 {
-        return sample_playing(main, clip, target, fraction);
+        return sample_playing(main, clip, target, fraction).map_err(|source| (main, source));
     }
     if remaining > 0.0 {
-        blend.add(sample_playing(main, clip, target, fraction)?, remaining);
+        blend.add(
+            sample_playing(main, clip, target, fraction).map_err(|source| (main, source))?,
+            remaining,
+        );
     }
-    blend.finish()
+    blend.finish().map_err(|source| (main, source))
 }
 
-fn collect(world: &World, fraction: Option<f32>) -> Result<Vec<(Entity, Transform3D)>, PoseError> {
+#[derive(Default)]
+struct PoseBatch {
+    poses: Vec<(Entity, Entity, Transform3D)>,
+    failures: BTreeMap<u64, PoseError>,
+}
+
+fn collect(world: &World, fraction: Option<f32>) -> PoseBatch {
     let assets = AnimationClip::assets(world);
-    let mut poses = Vec::new();
+    let mut batch = PoseBatch::default();
     for (entity, target) in world.query::<AnimationTarget>() {
+        if batch.failures.contains_key(&target.animator.to_u64()) {
+            continue;
+        }
         let Some(animator) = world.get_component::<Animator>(target.animator) else {
             continue;
         };
@@ -91,13 +106,25 @@ fn collect(world: &World, fraction: Option<f32>) -> Result<Vec<(Entity, Transfor
         let Some(clip) = assets.get(main.clip) else {
             continue;
         };
-        let pose = sample_animator(animator, main, clip, target, fraction, |playing| {
+        match sample_animator(animator, main, clip, target, fraction, |playing| {
             assets.get(playing.clip).map(AsRef::as_ref)
-        })
-        .map_err(|source| PoseError { entity, source })?;
-        poses.push((entity, pose));
+        }) {
+            Ok(pose) => batch.poses.push((target.animator, entity, pose)),
+            Err((playing, source)) => {
+                batch.failures.insert(
+                    target.animator.to_u64(),
+                    PoseError {
+                        animator: target.animator,
+                        entity,
+                        file: playing.file.clone(),
+                        clip: playing.name.clone(),
+                        source,
+                    },
+                );
+            }
+        }
     }
-    Ok(poses)
+    batch
 }
 
 pub(crate) fn clear_render_poses(world: &mut World) {
@@ -111,25 +138,49 @@ pub(crate) fn clear_render_poses(world: &mut World) {
     }
 }
 
+fn apply_poses(world: &mut World, fraction: Option<f32>) -> BTreeMap<u64, PoseError> {
+    let batch = collect(world, fraction);
+    clear_render_poses(world);
+    for (animator, entity, pose) in batch.poses {
+        if !batch.failures.contains_key(&animator.to_u64()) {
+            if fraction.is_some() {
+                world.insert_component(entity, RenderPose3D(pose));
+            } else {
+                world.insert_component(entity, pose);
+            }
+        }
+    }
+    batch.failures
+}
+
+fn report_failures(world: &mut World, failures: &BTreeMap<u64, PoseError>) {
+    for failure in failures.values() {
+        warn_once(world, failure);
+    }
+}
+
 /// Writes the exact simulation pose of every active animation.
 /// Also removes the interpolated poses so an immediate capture uses the exact pose.
 ///
 /// # Errors
-/// Returns an error without changing any local pose if a track cannot be sampled.
+/// Returns an error if a track cannot be sampled. Only the failed animator keeps its old pose.
 pub fn write_poses(world: &mut World) -> Result<(), PoseError> {
-    let poses = collect(world, None)?;
-    clear_render_poses(world);
-    for (entity, pose) in poses {
-        world.insert_component(entity, pose);
-    }
-    Ok(())
+    let failures = apply_poses(world, None);
+    report_failures(world, &failures);
+    failures.into_values().next().map_or(Ok(()), Err)
 }
 
-pub(crate) fn write_render_poses(world: &mut World, fraction: f32) -> Result<(), PoseError> {
-    let poses = collect(world, Some(fraction))?;
-    clear_render_poses(world);
-    for (entity, pose) in poses {
-        world.insert_component(entity, RenderPose3D(pose));
-    }
-    Ok(())
+/// Writes the exact simulation poses for capture after an explicit animation seek.
+///
+/// # Errors
+/// Returns an error if the requested animator cannot be sampled.
+pub fn write_pose_for(world: &mut World, animator: Entity) -> Result<(), PoseError> {
+    let mut failures = apply_poses(world, None);
+    report_failures(world, &failures);
+    failures.remove(&animator.to_u64()).map_or(Ok(()), Err)
+}
+
+pub(crate) fn update_poses(world: &mut World, fraction: Option<f32>) {
+    let failures = apply_poses(world, fraction);
+    report_failures(world, &failures);
 }

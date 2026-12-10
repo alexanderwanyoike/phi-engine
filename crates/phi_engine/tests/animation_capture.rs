@@ -503,3 +503,9 @@ fn rpc_and_mcp_return_invalid_params_for_animation_ranges() {
         );
     }
 }
+
+#[path = "animation_capture/mount.rs"]
+mod mount;
+
+#[path = "animation_capture/recovery.rs"]
+mod recovery;

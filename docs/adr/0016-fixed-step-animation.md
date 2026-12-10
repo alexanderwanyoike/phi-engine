@@ -19,6 +19,8 @@ A bone attachment uses an ordinary entity parent. In a scene or prefab file, the
 
 The animation clock does not depend on frame rate and stops with the simulation. The interpolated view can lag by a fixed step. Each clip can bind to multiple model files with the same bone name paths. Prepared model assets must have unique matching target paths.
 
+Play of the active clip keeps its time while it plays. If a clip does not loop and has ended, play of that clip starts it at 0, as Godot does. A specified time takes precedence.
+
 The scene crate does not need the animation plugin to load, place or edit a model. Crossfades use the same fixed-step clock and render pose. Script access and live animation RPC methods are separate work.
 
 ## Sources

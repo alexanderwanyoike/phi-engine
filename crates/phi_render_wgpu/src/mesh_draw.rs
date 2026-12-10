@@ -3,7 +3,9 @@ use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
 use phi_core::{Mat4, Vec3};
-use phi_render::{FrameDesc, LightList, MeshInstanceDesc, SkinningError, MAX_MESH_LIGHTS};
+use phi_render::{
+    FrameDesc, LightList, MeshInstanceDesc, SkinningError, SkinningWarnings, MAX_MESH_LIGHTS,
+};
 use phi_scene::{AlphaMode, MeshSource3D};
 
 use crate::joint_buffer::{append_palette, JointMatrix};
@@ -111,7 +113,8 @@ impl MeshBatches {
         frame: &FrameDesc,
         store: &MeshStore,
         view: Mat4,
-    ) -> Result<Self, SkinningError> {
+        warnings: &mut SkinningWarnings,
+    ) -> Self {
         let mut opaque: HashMap<_, Vec<_>> = HashMap::new();
         let mut skinned = Vec::new();
         let mut transparent = Vec::new();
@@ -122,13 +125,21 @@ impl MeshBatches {
             };
             let joints = match mesh.skin {
                 Some(skin) => {
-                    let joints = skin.matrices(&frame.joint_matrices)?;
-                    gpu_mesh
-                        .skin
-                        .as_ref()
-                        .ok_or(SkinningError::InvalidAttributes)?
-                        .validate_range(joints.len())?;
-                    Some(joints)
+                    let validated = skin.matrices(&frame.joint_matrices).and_then(|joints| {
+                        gpu_mesh
+                            .skin
+                            .as_ref()
+                            .ok_or(SkinningError::InvalidAttributes)?
+                            .validate_range(joints.len())?;
+                        Ok(joints)
+                    });
+                    match validated {
+                        Ok(joints) => Some(joints),
+                        Err(error) => {
+                            warnings.warn_once(mesh.mesh, error);
+                            continue;
+                        }
+                    }
                 }
                 None => None,
             };
@@ -196,7 +207,7 @@ impl MeshBatches {
                 joints,
             );
         }
-        Ok(batches)
+        batches
     }
 
     fn append(

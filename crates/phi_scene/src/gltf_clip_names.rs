@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -52,6 +54,27 @@ pub(crate) fn check_glb_header(bytes: &[u8]) -> Result<(), GltfClipNamesError> {
 pub(crate) fn animation_name(index: usize, name: Option<&str>) -> String {
     name.map(str::to_owned)
         .unwrap_or_else(|| format!("Animation{index}"))
+}
+
+pub(crate) fn duplicate_name_warnings(file: &gltf::Gltf) -> Vec<String> {
+    let mut first_by_name = BTreeMap::new();
+    let mut warnings = Vec::new();
+    for clip in file.animations() {
+        let index = clip.index();
+        let name = animation_name(index, clip.name());
+        match first_by_name.entry(name.clone()) {
+            std::collections::btree_map::Entry::Occupied(first) => {
+                warnings.push(format!(
+                    "Animation{} and Animation{index} have the same clip name {name}.",
+                    first.get()
+                ));
+            }
+            std::collections::btree_map::Entry::Vacant(first) => {
+                first.insert(index);
+            }
+        }
+    }
+    warnings
 }
 
 #[cfg(test)]

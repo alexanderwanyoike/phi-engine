@@ -29,7 +29,7 @@ function checkedPath(value: unknown, operation: 'preload' | 'isReady'): string {
 class AssetBridge implements AssetsService {
   private bus: Pick<EngineOutputBus, 'preloadAssets'> | null = null;
 
-  private readonly states = new Map<string, AssetStateWire['state']>();
+  private readonly states = new Map<string, AssetStateWire>();
 
   private animationModels = new Map<string, AnimationModelWire>();
 
@@ -40,11 +40,15 @@ class AssetBridge implements AssetsService {
   }
 
   sync(changes: readonly AssetStateWire[]): void {
-    for (const { path, state } of changes) this.states.set(path, state);
+    for (const entry of changes) this.states.set(entry.path, entry);
   }
 
   syncAnimationModels(models: Readonly<Record<string, AnimationModelWire>> | null): void {
     if (models) this.animationModels = new Map(Object.entries(models));
+  }
+
+  assetState(path: string): AssetStateWire | undefined {
+    return this.states.get(path);
   }
 
   animationModel(path: string): AnimationModelWire | undefined {
@@ -71,7 +75,7 @@ class AssetBridge implements AssetsService {
   }
 
   isReady(path: PreloadPath): boolean {
-    return this.states.get(checkedPath(path, 'isReady')) === 'ready';
+    return this.states.get(checkedPath(path, 'isReady'))?.state === 'ready';
   }
 }
 

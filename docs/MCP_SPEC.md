@@ -12,7 +12,7 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. `phi_mcp` expose
 | :--- | :--- |
 | `engine_get_state` | Returns frame count, elapsed time, entity count, camera state, the current `PostProcessSettings` and the current `Environment`. |
 | `scene_list_entities` | Lists all entities in the active world with IDs, names, tags, 2D and 3D transforms, sprite settings, optional physics components and `animator` on model roots. |
-| `scene_get_tree` | Lists the same entities (RPC method `scene.tree`), with parent and child IDs. Gives `count`, root IDs in `roots` and `entities`. Each entity has a `parent` ID (null for a root) and child IDs in `children`, in child order. |
+| `scene_get_tree` | New with skeletal animation. Lists the same entities (new RPC method `scene.tree`), with parent and child IDs. Gives `count`, root IDs in `roots` and `entities`. Each entity has a `parent` ID (null for a root) and child IDs in `children`, in child order. |
 | `animation_play_clip` | Plays a glTF clip (RPC method `animation.play`). Give `id` and `clip`. Optional: `from` (a model file in assets/), `crossfade` in seconds (0 by default), `speed` (1 by default, 0 holds the clip), `loop` (false by default) and `time` in seconds. Gives the AnimatorState. The next capture shows the pose at an explicit time without stepping. |
 | `animation_get_state` | Reads the AnimatorState (RPC method `animation.state`). Give the model root `id`. |
 | `scene_spawn_entity` | Spawns a new entity with name, tag, position, scale, rotation, shape (`quad`, `circle`, `ring`, `diamond`, `triangle`), RGBA color, and HDR `emissive` glow intensity. |
@@ -76,14 +76,18 @@ Start a headless game with `phi run <project> --mcp`. It steps only on request.
 
 1. Call `scene_list_entities` to get the ID of the model root with an `animator`.
 2. Call `animation_play_clip` with `{"id":7,"clip":"Bend","time":0.25,"speed":0}`.
-3. Call `render_capture_viewport` with `{"file_name":"bend-025.png"}`. No step is necessary.
+3. Call `render_capture_viewport` with `{"file_name":"bend-025.png"}`. Do not step the game.
 4. Play the same clip with another time and capture it again. Read the animator's clip clock with `animation_get_state`. Use `engine_get_state` to check that the game frame and elapsed time did not change.
 
-The state has `model`, `clip`, `from`, `time`, `length`, `speed`, `loop` and `finished`. An idle animator has null `clip` and `from`. If `from` gives a file that is not ready, the call waits for the load for up to 30 seconds without a game step. A missing file or unknown clip gives an error. Invalid speed, crossfade or time gives `-32602`. Time must be from zero to the clip length.
+The state has `model`, `clip`, `from`, `time`, `length`, `speed`, `loop` and `finished`. An idle animator has null `clip` and `from`. If the source file has no loaded data, the call can wait up to 30 seconds without a game step. During or after a failed reload, the last good clips remain usable. If the requested clip is not available, the error gives the load state. A missing file or unknown clip gives an error. Invalid speed, crossfade or time gives `-32602`. Time must be from zero to the clip length.
 
-With a nonzero crossfade, the capture has the current blend of the clips. Start a different clip with zero crossfade to remove the outgoing clips before a pose check. A windowed game of `phi run --rpc` steps itself, so pause the game before a pose check.
+With a crossfade greater than 0, the capture shows the current blend of the clips. Start a different clip with zero crossfade to remove the outgoing clips before a pose check. A windowed game of `phi run --rpc` runs its own frames. Speed 0 holds the clip clock, but a script can play a clip between calls. Pause the game before a pose check. If a modal menu controls the input, close it first.
 
-The CLI equivalents need a separate game started with `phi run <project> --rpc`. Pause that game before a pose check:
+1. Call `playtest_inject_input` with `{"actions":{"pause":true}}`.
+2. Run one frame with `playtest_step_frames` and `{"count":1}`.
+3. Call `playtest_inject_input` with `{"clear":true}`.
+
+For the CLI commands below, start a separate game with `phi run <project> --rpc`. Press Escape in the game window to pause it.
 
 ```text
 phi rpc play-clip 7 Bend --time 0.25 --speed 0
@@ -97,9 +101,9 @@ phi rpc clip-state 7
 
 Use `phi asset inspect assets/models/character.glb` to read a model without a running game. Give `--json` for the full `ModelReport`. The tool `assets_inspect_file` takes `{"path":"assets/models/character.glb"}` and gives the same JSON as the CLI for the same path. It reads local model buffers but does not load images or make changes to the file.
 
-The report gives the glTF version and generator, default scene, skins and joints with local and world skeleton root scales, source node names and parent indices, mesh primitives and vertex counts, skin labels, weight counts, and clips. Each clip has its length in seconds, the number of distinct key times, fps (the inverse of the median gap between those times), interpolation modes and horizontal root motion. For each root joint of each skin, root motion is the distance in the XZ plane from the first to the last clip time, in file world space.
+The report gives the glTF version, generator and default scene. It gives the skins, joints and skeleton root scales in local and world space. It gives the node names and parent indices, mesh primitives, vertex counts, skin labels, weight counts and clips. Each clip gives its length in seconds, key time count, fps, interpolation modes and horizontal root motion. The key time count excludes repeats. The fps is the inverse of the median time between these keys. Root motion is the distance in the file world XZ plane from the first to the last clip time. With skins, the report measures each root joint. With no skin, it measures each top animated bone with translation keys. It also checks the scale of that bone and its ancestors.
 
-Warnings identify non-unit local or inherited skeleton root scale, multiple skins, normalized weights, unnamed clips, root motion over 0.05 m, dense STEP samples and duplicate joint names. Dense STEP samples have at least three regularly spaced keys, a median rate of approximately 24 fps or more and gaps within 10% of the median. They are different from sparse held poses. Phi reports these conditions but plays the original clip. A file that violates the loader's supported mesh or animation formats gives the same labelled error.
+Warnings show a local or inherited skeleton root scale other than 1, multiple skins, and corrected weights. They also show unnamed or duplicate clip names, root motion greater than 0.05 m, dense STEP samples and duplicate joint names. Dense STEP samples have three or more regularly spaced keys at about 24 fps or more. The gaps are within 10% of the median. They are different from sparse held poses. Phi gives these warnings but plays the original clip. A mesh or animation format that Phi does not support gives the same labelled error as the loader.
 
 ## Error Codes of the TCP Port
 

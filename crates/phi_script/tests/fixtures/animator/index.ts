@@ -206,4 +206,51 @@ class RejectedSpawnController extends Component {
   }
 }
 
-registerComponents({ PlayRun, ClockState, PlayErrors, LoadMoves, SpawnAnimatedPrefab, FailedPlay, DestroyTip, EndSceneAnimation, RejectedSpawnController, RejectedChild });
+class ReplayFinished extends Component {
+  override onStart(): void {
+    const animator = this.entity.findChild('body')?.get(Animator.of(model));
+    if (!animator) throw new Error('Missing animator.');
+    animator.play('Run', { time: 1 });
+    if (!animator.finished) throw new Error('Expected the clip to be at its end.');
+    animator.play('Run');
+    if (animator.time !== 0 || animator.finished) throw new Error('The finished clip did not start again.');
+    this.transform3d.x = 10;
+  }
+}
+
+class ReloadRun extends Component {
+  override onFixedUpdate(): void {
+    const animator = this.entity.findChild('body')?.get(Animator.of(model));
+    if (!animator) throw new Error('Missing animator.');
+    animator.play('Run', { loop: true, speed: 2 });
+    this.transform3d.x += 1;
+  }
+}
+
+class FailedSource extends Component {
+  override onStart(): void {
+    const animator = this.entity.findChild('body')?.get(Animator.of(model));
+    if (!animator) throw new Error('Missing animator.');
+    try {
+      animator.play('Wave', { from: unready });
+    } catch (error) {
+      if (!(error instanceof Error) || !error.message.includes('not a valid Model') || error.message.includes('preload')) throw error;
+      this.transform3d.x = 11;
+    }
+  }
+}
+
+class NoClips extends Component {
+  override onStart(): void {
+    const animator = this.entity.findChild('body')?.get(Animator.of(model));
+    if (!animator) throw new Error('Expected an idle animator for a model with a skin.');
+    expectError(
+      () => animator.play('Run'),
+      Error,
+      `Animator.play found no clip Run in ${model}. The file has no clips. Load a clip file and use from, such as { from: 'assets/models/moves.glb' }.`,
+    );
+    this.transform3d.x = 11;
+  }
+}
+
+registerComponents({ NoClips, PlayRun, ClockState, PlayErrors, LoadMoves, SpawnAnimatedPrefab, FailedPlay, DestroyTip, EndSceneAnimation, RejectedSpawnController, RejectedChild, ReplayFinished, ReloadRun, FailedSource });

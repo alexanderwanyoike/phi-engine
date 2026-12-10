@@ -20,7 +20,6 @@ fn wire_entity(id: i64, parent: Option<i64>, name: &str) -> WireEntity<'_> {
         parent,
         name: Some(name),
         tag: None,
-        model: None,
         animator: None,
         world_transform2d: None,
         world_transform3d: None,
@@ -100,7 +99,6 @@ fn rejected_spawn_callbacks_read_the_current_animator_snapshot() {
     });
     let path = ModelPath::new("assets/models/strip.glb").unwrap();
     let mut model = wire_entity(2, Some(1), "body");
-    model.model = Some(&path);
     model.animator = Some(animator(&path, 0.1));
     let commands = step(&host, 1, vec![actor, model], Vec::new(), &[]);
     let rejected = commands
@@ -130,4 +128,44 @@ fn rejected_spawn_callbacks_read_the_current_animator_snapshot() {
         .any(|command| matches!(command, RuntimeCommand::SyncEntity {
         id: 1, transform3d: Some(transform), ..
     } if transform.x == 9.0)));
+}
+
+#[test]
+fn only_the_animator_data_contains_the_model_in_entity_and_prefab_wire_data() {
+    use crate::bridge::serialize_world_entities;
+    use crate::wire_prefab::WirePrefabNode;
+    use phi_core::World;
+    use phi_scene::{Animator, AnimatorState, EntityNode, ExpandedPrefabNode, ModelInstance};
+
+    let path = ModelPath::new("assets/models/strip.glb").unwrap();
+    let mut world = World::new();
+    let root = world.spawn();
+    world.insert_component(
+        root,
+        ModelInstance {
+            path: path.clone(),
+            hidden: false,
+        },
+    );
+    world.insert_component(root, Animator::new(path.clone()));
+    let entities = serialize_world_entities(
+        &world,
+        &mut Default::default(),
+        &mut Default::default(),
+        &mut 1,
+        0,
+    )
+    .unwrap();
+    let live = serde_json::to_value(&entities[0]).unwrap();
+    let expanded = ExpandedPrefabNode {
+        parent_index: None,
+        entity: EntityNode::default(),
+        animator: Some(AnimatorState::idle(&path)),
+        animator_targets: Vec::new(),
+    };
+    let prefab = serde_json::to_value(WirePrefabNode::from(&expanded)).unwrap();
+    for value in [live, prefab] {
+        assert_eq!(value["animator"]["model"], path.to_string());
+        assert!(value.get("model").is_none(), "{value}");
+    }
 }

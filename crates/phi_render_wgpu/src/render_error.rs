@@ -4,8 +4,6 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum RenderError {
-    #[error(transparent)]
-    Skinning(#[from] phi_render::SkinningError),
     #[error("primary GPU backend failed: {primary}; OpenGL failed: {standard}")]
     BackendFallback {
         primary: Box<RenderError>,

@@ -15,4 +15,4 @@ mod poses;
 
 pub use plugin::AnimationPlugin;
 pub use pose_error::PoseError;
-pub use poses::write_poses;
+pub use poses::{write_pose_for, write_poses};

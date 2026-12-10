@@ -1,7 +1,10 @@
 use std::collections::HashMap;
 
 use glam::{Mat4, Vec3};
-use phi_render::{generate_primitive, skin_vertices, FrameDesc, LightList, MeshData};
+use phi_render::{
+    generate_primitive, skin_vertices, FrameDesc, LightList, MeshData, SkinningError,
+    SkinningWarnings,
+};
 use phi_scene::{MeshShape3D, MeshSource3D};
 
 use crate::{
@@ -13,6 +16,7 @@ use crate::{
 pub(crate) struct Scene3d {
     depth: Vec<f32>,
     primitives: HashMap<MeshShape3D, MeshData>,
+    skin_warnings: SkinningWarnings,
 }
 
 impl Scene3d {
@@ -63,6 +67,11 @@ impl Scene3d {
             let lighting = Lighting::new(frame, lights, &mesh.material);
             match mesh.mesh {
                 MeshSource3D::Shape(shape) => {
+                    if mesh.skin.is_some() {
+                        self.skin_warnings
+                            .warn_once(mesh.mesh, SkinningError::InvalidAttributes);
+                        continue;
+                    }
                     let primitive = self
                         .primitives
                         .entry(shape)
@@ -88,8 +97,16 @@ impl Scene3d {
                         continue;
                     };
                     let vertices = if let Some(skin) = mesh.skin {
-                        let joints = skin.matrices(&frame.joint_matrices)?;
-                        let posed = skin_vertices(asset, joints)?;
+                        let posed = match skin
+                            .matrices(&frame.joint_matrices)
+                            .and_then(|joints| skin_vertices(asset, joints))
+                        {
+                            Ok(posed) => posed,
+                            Err(error) => {
+                                self.skin_warnings.warn_once(mesh.mesh, error);
+                                continue;
+                            }
+                        };
                         posed
                             .positions
                             .into_iter()

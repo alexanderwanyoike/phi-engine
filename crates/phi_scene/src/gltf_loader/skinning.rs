@@ -16,10 +16,17 @@ pub(super) fn read(
     buffers: &[Vec<u8>],
     count: usize,
 ) -> Result<SkinAttributes, String> {
-    if primitive.attributes().any(|(semantic, _)| {
-        matches!(semantic, Semantic::Joints(set) | Semantic::Weights(set) if set > 0)
-    }) {
-        return Err("Phi uses at most 4 bone weights for each vertex. Export with 4 bone influences.".into());
+    let last_set = primitive
+        .attributes()
+        .filter_map(|(semantic, _)| match semantic {
+            Semantic::Joints(set) | Semantic::Weights(set) => Some(set),
+            _ => None,
+        })
+        .max()
+        .unwrap_or(0);
+    if last_set > 0 {
+        let count = (u64::from(last_set) + 1) * 4;
+        return Err(format!("The mesh has {count} bone weights for each vertex. Phi uses at most 4. Export with 4 bone influences."));
     }
     let reader = primitive.reader(|buffer| buffers.get(buffer.index()).map(Vec::as_slice));
     let (joints, mut weights) = match (reader.read_joints(0), reader.read_weights(0)) {
@@ -58,7 +65,7 @@ pub(super) fn read(
 fn normalize_weights(weights: &mut [[f32; 4]]) -> usize {
     let mut changed = 0;
     for weights in weights {
-        let original = *weights;
+        let has_negative = weights.iter().any(|&weight| weight < 0.0);
         *weights = weights.map(|weight| weight.max(0.0));
         let sum: f64 = weights.iter().map(|&weight| f64::from(weight)).sum();
         if sum == 0.0 {
@@ -66,7 +73,8 @@ fn normalize_weights(weights: &mut [[f32; 4]]) -> usize {
         } else {
             *weights = weights.map(|weight| (f64::from(weight) / sum) as f32);
         }
-        changed += usize::from(*weights != original);
+        // Quantized weights and f32 sums can differ from one by rounding alone.
+        changed += usize::from(has_negative || (sum - 1.0).abs() > 1e-5);
     }
     changed
 }

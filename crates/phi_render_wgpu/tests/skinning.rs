@@ -317,59 +317,41 @@ fn transparent_skins_sort_by_posed_depth_with_rigid_meshes() {
 }
 
 #[test]
-fn invalid_skin_ranges_and_joint_indices_fail_the_gpu_draw() {
-    use phi_render::SkinningError;
-    use phi_render_wgpu::RenderError;
+fn invalid_skin_data_skips_only_that_skin_on_all_levels() {
+    let valid = two_instances(false, Vec3::new(2.6, 0.0, 0.0), false);
+    let mut reference = valid.clone();
+    reference.meshes.remove(0);
+
+    let mut invalid_range = valid.clone();
+    invalid_range.meshes[0].skin.as_mut().unwrap().first_joint = 999;
+    let mut invalid_joint = valid.clone();
+    invalid_joint.meshes[0].skin.as_mut().unwrap().joint_count = 1;
+    let mut empty_palette = valid.clone();
+    empty_palette.meshes[0].skin.as_mut().unwrap().joint_count = 0;
+    let mut missing_attributes = valid;
+    missing_attributes.meshes[0].mesh = phi_scene::MeshSource3D::Shape(MeshShape3D::Cube);
+    let cases = [
+        invalid_range,
+        invalid_joint,
+        empty_palette,
+        missing_attributes,
+    ];
+
+    let mut basic = phi_render_cpu::CpuRenderer::new(WIDTH, HEIGHT).unwrap();
+    basic.render(&reference, None).unwrap();
+    let expected = basic.rgba().to_vec();
+    assert!(expected.chunks_exact(4).filter(|p| foreground(p)).count() > 100);
+    for frame in &cases {
+        basic.render(frame, None).unwrap();
+        assert_eq!(basic.rgba(), expected);
+    }
     for level in [RenderLevel::Full, RenderLevel::Standard] {
         let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
-        let valid = two_instances(false, Vec3::new(2.6, 0.0, 0.0), false);
-        let mut invalid = valid.clone();
-        invalid.meshes[0].skin.as_mut().unwrap().first_joint = 999;
-        assert!(
-            matches!(
-                renderer.render_to_rgba8(&invalid, None),
-                Err(RenderError::Skinning(SkinningError::InvalidRange {
-                    first_joint: 999,
-                    joint_count: 2
-                }))
-            ),
-            "{level:?} must report the invalid frame range"
-        );
-
-        let mut invalid = valid.clone();
-        invalid.meshes[0].skin.as_mut().unwrap().joint_count = 1;
-        assert!(
-            matches!(
-                renderer.render_to_rgba8(&invalid, None),
-                Err(RenderError::Skinning(SkinningError::InvalidJointIndex {
-                    count: 1,
-                    index: 1
-                }))
-            ),
-            "{level:?} must not read another skin's joints"
-        );
-
-        let mut invalid = valid.clone();
-        invalid.meshes[0].skin.as_mut().unwrap().joint_count = 0;
-        assert!(
-            matches!(
-                renderer.render_to_rgba8(&invalid, None),
-                Err(RenderError::Skinning(SkinningError::InvalidJointCount {
-                    count: 0,
-                    limit: 256
-                }))
-            ),
-            "{level:?} must reject an empty palette"
-        );
-
-        let mut invalid = valid.clone();
-        invalid.meshes[0].mesh = phi_scene::MeshSource3D::Shape(MeshShape3D::Cube);
-        assert!(
-            matches!(
-                renderer.render_to_rgba8(&invalid, None),
-                Err(RenderError::Skinning(SkinningError::InvalidAttributes))
-            ),
-            "{level:?} must report absent skin attributes"
-        );
+        let expected = renderer.render_to_rgba8(&reference, None).unwrap();
+        assert!(expected.chunks_exact(4).filter(|p| foreground(p)).count() > 100);
+        for frame in &cases {
+            let actual = renderer.render_to_rgba8(frame, None).unwrap();
+            assert_eq!(actual, expected, "{level:?} healthy skin differs");
+        }
     }
 }

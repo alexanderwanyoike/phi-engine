@@ -120,6 +120,10 @@ pub(super) fn bind_scene(
 ) -> Result<(), AssetError> {
     let path = context.path().clone();
     let mut skin_indices = BTreeMap::new();
+    let mut path_counts = BTreeMap::new();
+    for node in model.nodes() {
+        *path_counts.entry(node.bone_path).or_insert(0_usize) += 1;
+    }
     for (source_index, skin) in source_skins.iter().enumerate() {
         let label = if default_scene {
             format!("Skin{source_index}")
@@ -133,6 +137,11 @@ pub(super) fn bind_scene(
         else {
             continue;
         };
+        let joint_paths: Vec<_> = joints
+            .iter()
+            .map(|&index| model.nodes()[index].bone_path)
+            .collect();
+        let joint_paths_are_unique = joint_paths.iter().all(|path| path_counts[path] == 1);
         skin_indices.insert(source_index, model.skins.len());
         model.skins.push(labelled);
         context
@@ -141,6 +150,8 @@ pub(super) fn bind_scene(
                 Skin {
                     inverse_binds: skin.inverse_binds.clone(),
                     joints,
+                    joint_paths,
+                    joint_paths_are_unique,
                 },
             )
             .map_err(|error| invalid(&path, error))?;

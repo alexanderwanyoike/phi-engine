@@ -419,15 +419,17 @@ TypeScript checks the clip name against the model given to `Animator.of()`. If `
 
 | Option | Default | Description |
 | :--- | :--- | :--- |
-| `from` | The model's own file | A second, ready glTF file with matching bone name paths |
-| `crossfade` | 0 | Fade duration in seconds; zero changes the clip immediately |
+| `from` | The model's own file | A second loaded glTF file with matching bone name paths |
+| `crossfade` | 0 | Fade time in seconds. Zero changes the clip at once |
 | `speed` | 1 | The playback speed; zero holds the pose |
 | `loop` | false | Wrap at the end of the clip |
 | `time` | Unset | Start at a time in seconds, from zero to the clip length |
 
-Repeated play of the same clip keeps its time unless the call gives a time. It can update the speed and loop flag each fixed step. A nonlooping clip holds its end pose and reports `finished`. Negative speeds and fade durations, nonfinite values, times outside the clip, unknown clip names and a file that is not ready give errors at the call.
+Repeated play of a clip that still plays keeps its time unless the call gives a time. It can change the speed and loop flag each fixed step. A clip that does not loop holds its end pose and reports `finished`. Play that clip again to start it at 0 seconds. Speed and fade time must be finite and 0 or more. Clip time must be finite and in the range from 0 to the clip length. An incorrect value gives an error at the call. An unknown clip name or a file with no loaded data also gives an error.
 
 Read the current state with `model`, `clip`, `clipFile`, `time`, `length`, `speed`, `loop` and `finished`. The getters read the data from the start of the current script phase. A successful `play()` updates the same local object at once. Rust advances the clock in the fixed simulation step.
+
+The last good clips remain usable when the file reloads or a reload fails. If a requested clip is not available, the error gives the load state.
 
 A clip can come from another model with matching bone name paths. Preload the clip file in the scene or with `Assets.preload(['assets/models/character-moves.glb'])` before play:
 
@@ -448,7 +450,7 @@ if (tip && marker) {
 }
 ```
 
-The existing local 3D transform of the marker becomes the offset in bone space. Its world transform follows the bone, with the same render interpolation. Scene and prefab files can also set `bone_attachment` on an entity node (see [Bone attachments](RENDERING.md#bone-attachments)). Do not give a file attachment a body or character body.
+The existing local 3D transform of the marker becomes the offset in bone space. Its world transform follows the bone, with the same render interpolation. Scene and prefab files can also set `bone_attachment` on an entity node (see [Bone attachments](RENDERING.md#bone-attachments)). Do not give a file attachment a 2D transform, body or character body. When the model despawns, all its attached entities and their children also despawn.
 
 ### Mesh Shadow Markers
 
@@ -664,7 +666,7 @@ export class Turret extends Component {
 Phi writes `phi-names.d.ts` in the project folder. The file holds the names that the game defines: the actions and axes of `phi.toml`, the engine actions (`pause` and the `ui_` actions), the collision layers, the prefab and asset paths, the clip names of each model, and the scene files in the folder of the entry scene. It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
 
 * `phi new` writes the file of the new project.
-* `phi run` writes the file at the start. It uses desktop file events to update the names after a change to `phi.toml`, the scene folder, `prefabs/` or `assets/`. The running game uses its input map and scenes from startup. A desktop asset save reloads the file at its existing handle. A failed reload keeps the old data. This also works in JavaScript games. If `phi.toml` does not parse, Phi logs one warning for the error and keeps the last names file.
+* `phi run` writes the file at the start. It uses desktop file events to update the names after a change to `phi.toml`, the scene folder, `prefabs/` or `assets/`. The running game uses its input map and scenes from startup. A desktop asset save reloads the file at its existing handle. A failed reload keeps the old data. An Animator can still play an available clip while its file reloads. If the file has no ready value, the call reports a load in progress or the load error. This also works in JavaScript games. If `phi.toml` does not parse, Phi logs one warning for the error and keeps the last names file.
 * `phi types` writes the file now, for example before a commit with no game run.
 * `phi build --web` checks the file and leaves it as it was. A missing or stale file gives the error of `phi types --check`.
 
@@ -974,7 +976,7 @@ Each target compiles one script host, so `phi_script` has no host trait. `Script
 
 ### Animation data
 
-Protocol 30 sends the model path and the animator state on each new model root. Rust also sends the current animator state each phase, the live target path IDs when they change, and the ready clip names, lengths and track IDs when asset versions change. The scripts use the catalog and the instance targets at the start of the phase to check `play()` before queuing the `play_animation` command. As for other normal state changes, the command runs before deferred tree changes of that phase. Rust validates it again in the scene command bus. A repeated play rechecks the binding if its asset changed or no previously matched target remains. A rejected animation command does not stop the other commands of that phase. A failed script phase does not send its play commands again.
+Protocol 30 sends an animator state with the model path on each new animated model root. Rust also sends the current animator state each phase, the live target path IDs when they change, and the ready clip names, lengths and track IDs when asset versions change. The scripts use the catalog and the instance targets at the start of the phase to check `play()` before queuing the `play_animation` command. As for other normal state changes, the command runs before deferred tree changes of that phase. Rust validates it again in the scene command bus. A repeated play rechecks the binding if its asset changed or no previously matched target remains. A rejected animation command does not stop the other commands of that phase. A failed script phase does not send its play commands again.
 
 ### Script Protocol Version
 

@@ -6,6 +6,7 @@ use phi_core::{normalized_rotation, Transform3D};
 use crate::gltf_clip_names::animation_name;
 use crate::gltf_loader::animations::{bind_tracks, source_tracks, TargetPaths};
 use crate::gltf_loader::invalid;
+use crate::model_report::{display_scale, scales_differ};
 use crate::{
     BoneTrack, Interpolation, Keyframes, ModelClipReport, ModelInterpolationReport,
     ModelRootMotionReport,
@@ -23,6 +24,7 @@ pub(super) fn read(
     path: &AssetPath,
     warnings: &mut Vec<String>,
 ) -> Result<Vec<ModelClipReport>, AssetError> {
+    let mut checked_scales = BTreeSet::new();
     file.animations()
         .map(|animation| {
             let label = format!("Animation{}", animation.index());
@@ -47,7 +49,19 @@ pub(super) fn read(
             if let Some(step_fps) = stats.dense_step_fps {
                 warnings.push(format!("{name}: STEP keys at {step_fps:.0} fps show {step_fps:.0} poses each second. Use LINEAR keys."));
             }
-            let root_motion = root_motion(nodes, skins, &tracks)
+            let roots = if skins.is_empty() {
+                let roots = clip_roots(nodes, &tracks);
+                warn_clip_scales(nodes, &roots, &mut checked_scales, warnings);
+                roots.into_iter()
+                    .filter(|index| tracks[index].translation.is_some())
+                    .map(|index| ("clip-only", index))
+                    .collect()
+            } else {
+                skins.iter().flat_map(|skin| {
+                    skin.root_joints.iter().map(|&index| (skin.report.label.as_str(), index))
+                }).collect()
+            };
+            let root_motion = root_motion(nodes, roots, &tracks)
                 .map_err(|error| invalid(&labelled, error))?;
             for motion in &root_motion {
                 if motion.distance > f64::from(0.05_f32) {
@@ -126,14 +140,48 @@ fn frames_per_second(times: &[f32]) -> Option<f64> {
     Some(median.recip())
 }
 
+fn clip_roots(nodes: &SourceNodes, tracks: &BTreeMap<usize, BoneTrack>) -> Vec<usize> {
+    tracks
+        .keys()
+        .copied()
+        .filter(|&node| {
+            !nodes.paths[node]
+                .iter()
+                .take_while(|&&ancestor| ancestor != node)
+                .any(|ancestor| tracks.contains_key(ancestor))
+        })
+        .collect()
+}
+
+fn warn_clip_scales(
+    nodes: &SourceNodes,
+    roots: &[usize],
+    checked: &mut BTreeSet<usize>,
+    warnings: &mut Vec<String>,
+) {
+    for &root in roots {
+        for &node in &nodes.paths[root] {
+            if checked.insert(node) {
+                let scale = nodes.local_scale(node);
+                if scales_differ(scale, [1.0; 3]) {
+                    warnings.push(format!(
+                        "Clip-only skeleton: the skeleton root {} has a scale of {}. Phi expects metres and a scale of 1.",
+                        nodes.reports[node].name, display_scale(scale)
+                    ));
+                }
+            }
+        }
+    }
+}
+
 fn root_motion(
     nodes: &SourceNodes,
-    skins: &[InspectedSkin],
+    roots: Vec<(&str, usize)>,
     tracks: &BTreeMap<usize, BoneTrack>,
 ) -> Result<Vec<ModelRootMotionReport>, String> {
-    let mut motion = Vec::new();
-    for skin in skins {
-        for &joint in &skin.root_joints {
+    roots
+        .into_iter()
+        .map(|(skin, joint)| {
             let start = nodes.world(joint, |index, rest| {
                 endpoint(rest, tracks.get(&index), false)
             })?;
@@ -145,14 +193,13 @@ fn root_motion(
             if !distance.is_finite() {
                 return Err(format!("Node{joint} has nonfinite root motion"));
             }
-            motion.push(ModelRootMotionReport {
-                skin: skin.report.label.clone(),
+            Ok(ModelRootMotionReport {
+                skin: skin.to_owned(),
                 joint: nodes.reports[joint].name.clone(),
                 distance,
-            });
-        }
-    }
-    Ok(motion)
+            })
+        })
+        .collect()
 }
 
 fn endpoint(

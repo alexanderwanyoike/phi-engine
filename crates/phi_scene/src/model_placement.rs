@@ -96,11 +96,7 @@ pub(crate) fn spawn_prepared_model(
             .collect();
         world.insert_component(
             entity,
-            SkinnedMesh3D {
-                skin: skin.handle,
-                model_root: spawned[0],
-                joints,
-            },
+            SkinnedMesh3D::new(skin.handle, spawned[0], joints, skin.binding),
         );
     }
     if prepared.animated() {
