@@ -423,3 +423,31 @@ fn scene_end_callbacks_see_the_current_animation_snapshot() {
     );
     named(&app, "next");
 }
+
+#[test]
+fn rust_refuses_a_repeated_play_when_its_last_bound_target_was_removed() {
+    use phi_scene::{apply_scene_command, despawn_tree, PlayAnimationArgs, SceneCommand};
+
+    let (mut app, _, root) = start("PlayRun");
+    app.tick(0.0);
+    no_errors(&app);
+    let before = animator_state(&app.world, root.to_u64()).unwrap();
+    let tip = named(&app, "Tip");
+    despawn_tree(&mut app.world, tip);
+    let error = apply_scene_command(
+        &mut app.world,
+        SceneCommand::PlayAnimation(PlayAnimationArgs {
+            id: root.to_u64(),
+            clip: "Run".to_owned(),
+            from: None,
+            crossfade: 0.0,
+            speed: 2.0,
+            looped: true,
+            time: None,
+        }),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("no track"), "{error}");
+    assert_eq!(animator_state(&app.world, root.to_u64()).unwrap(), before);
+}
