@@ -32,6 +32,7 @@ mod image_sampler;
 mod imported_model_node;
 mod interpolation;
 mod keyframes;
+mod layer_names;
 mod material_3d;
 mod mesh;
 mod mesh_component;
