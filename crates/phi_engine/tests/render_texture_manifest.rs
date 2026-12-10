@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use phi_engine::{LoadedProject, ProjectError};
+use phi_scene::{RenderTextureSize, RenderTextures, ViewLayerNames};
 use phi_script::ScriptSource;
 use serde_json::json;
 
@@ -124,4 +125,45 @@ fn view_layers_refuse_duplicate_and_empty_names() {
         &["view_layers", "portal", "duplicate"],
     );
     error("[render]\nview_layers = [' ']\n", &["view_layers", "empty"]);
+}
+
+#[test]
+fn the_project_installs_the_texture_and_layer_resources() {
+    let project = load(
+        "[render]\nview_layers = ['portal', 'minimap']\n[render_textures.portal-view]\nscale = 0.5\n[render_textures.map]\nsize = [256, 128]\n",
+    ).unwrap();
+    let app = project.build_app(true).unwrap();
+    let textures = app.world.get_resource::<RenderTextures>().unwrap();
+    let (map_id, map_size) = textures.get("map").unwrap();
+    let (portal_id, portal_size) = textures.get("portal-view").unwrap();
+    assert_eq!(map_id.index(), 0);
+    assert_eq!(portal_id.index(), 1);
+    assert_eq!(map_size, RenderTextureSize::Pixels(256, 128));
+    assert_eq!(portal_size, RenderTextureSize::Scale(0.5));
+    assert_eq!(
+        textures.by_id(portal_id),
+        Some(("portal-view", portal_size))
+    );
+    assert!(textures.get("unknown").is_none());
+    let layers = app.world.get_resource::<ViewLayerNames>().unwrap();
+    assert_eq!(layers.names(), &["default", "portal", "minimap"]);
+    assert_eq!(layers.bit("default"), Some(1));
+    assert_eq!(layers.bit("portal"), Some(2));
+    assert_eq!(layers.bit("minimap"), Some(4));
+}
+
+#[test]
+fn view_layers_use_all_32_bits_and_keep_default_at_zero() {
+    let names: Vec<_> = (1..=31).map(|index| format!("layer{index}")).collect();
+    let layers = ViewLayerNames::new(names).unwrap();
+    assert_eq!(layers.bit("default"), Some(1));
+    assert_eq!(layers.bit("layer31"), Some(1 << 31));
+    assert_eq!(layers.bits(layers.names()), Ok(u32::MAX));
+}
+
+#[test]
+fn a_project_without_view_settings_keeps_only_the_default_layer() {
+    let project = load("").unwrap();
+    assert_eq!(project.manifest.render.view_layers.names(), &["default"]);
+    assert!(project.manifest.render_textures.iter().next().is_none());
 }
