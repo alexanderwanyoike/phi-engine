@@ -58,7 +58,7 @@ pub(super) fn read(
 fn normalize_weights(weights: &mut [[f32; 4]]) -> usize {
     let mut changed = 0;
     for weights in weights {
-        let original = *weights;
+        let has_negative = weights.iter().any(|&weight| weight < 0.0);
         *weights = weights.map(|weight| weight.max(0.0));
         let sum: f64 = weights.iter().map(|&weight| f64::from(weight)).sum();
         if sum == 0.0 {
@@ -66,7 +66,8 @@ fn normalize_weights(weights: &mut [[f32; 4]]) -> usize {
         } else {
             *weights = weights.map(|weight| (f64::from(weight) / sum) as f32);
         }
-        changed += usize::from(*weights != original);
+        // Quantized weights and f32 sums can differ from one by rounding alone.
+        changed += usize::from(has_negative || (sum - 1.0).abs() > 1e-5);
     }
     changed
 }
