@@ -9,9 +9,9 @@ use crate::{AnimationClip, FadingClip, ModelPath, PlayingClip};
 pub struct Animator {
     pub model: ModelPath,
     pub main: Option<PlayingClip>,
-    pub fading: Vec<FadingClip>,
+    fading: Vec<FadingClip>,
     /// The previous fixed step's outgoing layers, including those that reached zero.
-    pub render_fading: Vec<FadingClip>,
+    render_fading: Vec<FadingClip>,
     pub(crate) warned_partial_bindings: BTreeSet<(Handle<AnimationClip>, String)>,
 }
 
@@ -24,6 +24,26 @@ impl Animator {
             render_fading: Vec::new(),
             warned_partial_bindings: BTreeSet::new(),
         }
+    }
+
+    pub fn fading(&self) -> &[FadingClip] {
+        &self.fading
+    }
+
+    pub fn render_fading(&self) -> &[FadingClip] {
+        &self.render_fading
+    }
+
+    /// Advances the outgoing layers and records the complete last step for rendering.
+    /// The caller advances each outgoing clip's clock using its current asset length.
+    pub fn advance_fades(&mut self, dt: f32, mut advance_clip: impl FnMut(&mut PlayingClip)) {
+        for fade in &mut self.fading {
+            advance_clip(&mut fade.playing);
+            fade.advance_weight(dt);
+        }
+        // Render interpolation still needs the layers that reached zero in this step.
+        self.render_fading.clone_from(&self.fading);
+        self.fading.retain(|fade| fade.weight() > 0.0);
     }
 
     pub(crate) fn begin_transition(
@@ -50,8 +70,7 @@ impl Animator {
             self.fading.push(FadingClip::new(old, remaining, seconds));
         }
         for fade in &mut self.fading {
-            fade.playing.last_step = 0.0;
-            fade.last_weight_step = 0.0;
+            fade.reset_render_history();
         }
         self.render_fading.clone_from(&self.fading);
     }

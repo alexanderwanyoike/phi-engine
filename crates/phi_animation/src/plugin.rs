@@ -41,15 +41,11 @@ fn advance_clips(world: &mut World) {
                 advance(main, clip.length, dt);
             }
         }
-        for fade in &mut animator.fading {
-            if let Some(clip) = assets.get(fade.playing.clip) {
-                advance(&mut fade.playing, clip.length, dt);
+        animator.advance_fades(dt, |playing| {
+            if let Some(clip) = assets.get(playing.clip) {
+                advance(playing, clip.length, dt);
             }
-            fade.advance_weight(dt);
-        }
-        // The last expired layer still contributes to render interpolation for this step.
-        animator.render_fading.clone_from(&animator.fading);
-        animator.fading.retain(|fade| fade.weight() > 0.0);
+        });
     }
     if let Err(error) = write_poses(world) {
         tracing::warn!(%error, "animation simulation pose failed");

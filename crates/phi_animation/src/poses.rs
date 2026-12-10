@@ -51,9 +51,9 @@ fn sample_animator<'a>(
     lookup: impl Fn(&PlayingClip) -> Option<&'a AnimationClip>,
 ) -> Result<Transform3D, SamplingError> {
     let fades = if fraction.is_some() {
-        &animator.render_fading
+        animator.render_fading()
     } else {
-        &animator.fading
+        animator.fading()
     };
     let mut remaining = 1.0;
     let mut blend = PoseBlend::default();

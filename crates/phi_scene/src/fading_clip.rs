@@ -4,7 +4,7 @@ use crate::PlayingClip;
 #[derive(Debug, Clone, PartialEq)]
 pub struct FadingClip {
     pub playing: PlayingClip,
-    pub last_weight_step: f32,
+    last_weight_step: f32,
     fall_per_second: f64,
     seconds_left: f64,
 }
@@ -24,11 +24,16 @@ impl FadingClip {
         (self.seconds_left * self.fall_per_second).clamp(0.0, 1.0) as f32
     }
 
-    pub fn advance_weight(&mut self, seconds: f32) {
+    pub(crate) fn advance_weight(&mut self, seconds: f32) {
         let old = self.weight();
         // Count down duration, not a rounded weight, so a one-step fade expires exactly.
         self.seconds_left = (self.seconds_left - f64::from(seconds)).max(0.0);
         self.last_weight_step = old - self.weight();
+    }
+
+    pub(crate) fn reset_render_history(&mut self) {
+        self.playing.last_step = 0.0;
+        self.last_weight_step = 0.0;
     }
 
     /// Greedy layer weight, as in Bevy's AnimationTransitions: the newest outgoing
