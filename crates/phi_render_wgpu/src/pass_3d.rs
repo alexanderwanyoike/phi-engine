@@ -94,6 +94,11 @@ struct ViewDraw<'a> {
 }
 
 impl Pass3D {
+    #[cfg(test)]
+    pub(crate) fn texture_view_count(&self) -> usize {
+        self.views.len()
+    }
+
     pub(crate) fn prepare(
         &mut self,
         device: &wgpu::Device,

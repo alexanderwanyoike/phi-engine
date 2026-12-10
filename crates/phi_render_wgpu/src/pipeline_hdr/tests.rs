@@ -293,3 +293,60 @@ fn standard_texture_views_use_rgba_even_when_the_window_is_bgra() {
     );
     assert!(pollster::block_on(scope.pop()).is_none());
 }
+
+#[test]
+fn a_sky_only_view_releases_its_buffers_when_the_camera_stops() {
+    use phi_core::{Transform3D, World};
+    use phi_scene::{RenderTextureSize, RenderTextures, TextureCamera3D};
+
+    let adapter = crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).unwrap();
+    let caps = crate::RenderCaps::from_adapter(adapter, Some(RenderLevel::Standard)).unwrap();
+    let (device, queue) = pollster::block_on(adapter.request_device(
+        &crate::gpu::device_descriptor("texture_view_lifecycle", &caps),
+    ))
+    .unwrap();
+    let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+    let msaa = caps.with_output_format(adapter, format).msaa4_available;
+    let mut pipeline =
+        HdrPipeline::new_with_level(&device, &queue, format, 64, 64, RenderLevel::Standard, msaa)
+            .unwrap();
+    let output = device
+        .create_texture(&wgpu::TextureDescriptor {
+            label: Some("texture camera lifecycle output"),
+            size: wgpu::Extent3d {
+                width: 64,
+                height: 64,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+        })
+        .create_view(&Default::default());
+    let mut world = World::new();
+    let textures =
+        RenderTextures::new([("sky".to_owned(), RenderTextureSize::Pixels(32, 32))].into())
+            .unwrap();
+    let target = textures.get("sky").unwrap().0;
+    world.insert_resource(textures);
+    let camera = world.spawn();
+    world.insert_component(camera, Transform3D::default());
+    world.insert_component(camera, TextureCamera3D::new(target));
+    pipeline
+        .render(&device, &queue, &FrameDesc::extract(&world), None, &output)
+        .unwrap();
+    assert_eq!(pipeline.pass_3d.texture_view_count(), 1);
+
+    world
+        .get_component_mut::<TextureCamera3D>(camera)
+        .unwrap()
+        .active = false;
+    pipeline
+        .render(&device, &queue, &FrameDesc::extract(&world), None, &output)
+        .unwrap();
+    assert_eq!(pipeline.pass_3d.texture_view_count(), 0);
+    assert!(pipeline.render_texture(target).is_ok());
+}
