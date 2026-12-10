@@ -10,7 +10,7 @@ mod skin;
 use animation::{add_animation, add_track, Track};
 use phi_animation::AnimationPlugin;
 use phi_asset::{AssetServer, MemoryReader};
-use phi_core::{App, Entity, Name, Transform3D, Vec3, World};
+use phi_core::{App, Entity, Name, Quat, Transform3D, Vec3, World};
 use phi_scene::{
     animator_state, apply_scene_command, spawn_model, AnimatorState, GltfLoader, Model,
     ModelInstanceNode, ModelPath, PlayAnimationArgs, SceneCommand, SceneCommandResult, SceneError,
@@ -145,6 +145,32 @@ pub fn model_glb_named(length: f32, name: &str) -> Vec<u8> {
             interpolation: "STEP",
             times: &[0.0, 1.0],
             values: &[[1.0; 3], [2.0; 3]],
+        },
+    );
+    let turn = add_animation(&mut root, Some("Turn"));
+    let rotation = -Quat::from_rotation_z(std::f32::consts::FRAC_PI_2);
+    add_track(
+        &mut root,
+        &mut bin,
+        turn,
+        Track {
+            node: 1,
+            property: "rotation",
+            interpolation: "LINEAR",
+            times: &[0.0, 1.0],
+            values: &[rotation.to_array(), rotation.to_array()],
+        },
+    );
+    add_track(
+        &mut root,
+        &mut bin,
+        turn,
+        Track {
+            node: 1,
+            property: "scale",
+            interpolation: "LINEAR",
+            times: &[0.0, 1.0],
+            values: &[[3.0; 3], [3.0; 3]],
         },
     );
     glb::glb(root, bin)

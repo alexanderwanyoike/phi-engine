@@ -9,6 +9,7 @@ pub use sampling_error::SamplingError;
 
 mod clock;
 mod plugin;
+mod pose_blend;
 mod pose_error;
 mod poses;
 

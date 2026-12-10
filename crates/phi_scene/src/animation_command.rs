@@ -144,9 +144,6 @@ pub(crate) fn play(
     if !args.crossfade.is_finite() || args.crossfade < 0.0 {
         return Err(AnimationError::InvalidCrossfade(args.crossfade).into());
     }
-    if args.crossfade > 0.0 {
-        return Err(AnimationError::CrossfadeNotSupported.into());
-    }
     let file = args.from.unwrap_or_else(|| next.model.clone());
     let (handle, clip, version) = resolve_clip(world, &file, &args.clip)?;
     if let Some(time) = args.time {
@@ -197,16 +194,20 @@ pub(crate) fn play(
             main.looped = args.looped;
             main
         }
-        _ => PlayingClip {
-            clip: handle,
-            name: args.clip,
-            file,
-            time: args.time.unwrap_or(0.0),
-            speed: args.speed,
-            looped: args.looped,
-            last_step: 0.0,
-            bound_version: version,
-        },
+        old => {
+            let main = PlayingClip {
+                clip: handle,
+                name: args.clip,
+                file,
+                time: args.time.unwrap_or(0.0),
+                speed: args.speed,
+                looped: args.looped,
+                last_step: 0.0,
+                bound_version: version,
+            };
+            next.begin_transition(old, &main, args.crossfade);
+            main
+        }
     };
     next.main = Some(main);
     let result = state(&next, clip.length);

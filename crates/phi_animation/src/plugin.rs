@@ -29,19 +29,23 @@ fn advance_clips(world: &mut World) {
     let active: Vec<_> = world
         .query::<Animator>()
         .into_iter()
-        .filter_map(|(entity, animator)| {
-            let main = animator.main.as_ref()?;
-            let clip = assets.get(main.clip)?;
-            Some((entity, clip.length))
-        })
+        .filter(|(_, animator)| animator.main.is_some())
+        .map(|(entity, _)| entity)
         .collect();
-    for (entity, length) in active {
-        if let Some(main) = world
-            .get_component_mut::<Animator>(entity)
-            .and_then(|animator| animator.main.as_mut())
-        {
-            advance(main, length, dt);
+    for entity in active {
+        let Some(animator) = world.get_component_mut::<Animator>(entity) else {
+            continue;
+        };
+        if let Some(main) = &mut animator.main {
+            if let Some(clip) = assets.get(main.clip) {
+                advance(main, clip.length, dt);
+            }
         }
+        animator.advance_fades(dt, |playing| {
+            if let Some(clip) = assets.get(playing.clip) {
+                advance(playing, clip.length, dt);
+            }
+        });
     }
     if let Err(error) = write_poses(world) {
         tracing::warn!(%error, "animation simulation pose failed");

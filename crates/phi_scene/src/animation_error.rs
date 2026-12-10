@@ -28,8 +28,6 @@ pub enum AnimationError {
     InvalidSpeed(f32),
     #[error("Animator.play needs a crossfade of 0 seconds or more, such as 0.1. It got {0}.")]
     InvalidCrossfade(f32),
-    #[error("Animator.play crossfade is not yet supported.")]
-    CrossfadeNotSupported,
     #[error("Animator.play needs a time from 0 to {length} seconds for {clip}, such as 0. It got {time}.")]
     InvalidTime {
         clip: String,
