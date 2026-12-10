@@ -116,8 +116,12 @@ pub fn spawn(world: &mut World, file: &str) -> Entity {
 }
 
 pub fn model_glb(length: f32) -> Vec<u8> {
+    model_glb_named(length, "Move")
+}
+
+pub fn model_glb_named(length: f32, name: &str) -> Vec<u8> {
     let (mut root, mut bin) = skin::skinned_mesh();
-    let move_clip = add_animation(&mut root, Some("Move"));
+    let move_clip = add_animation(&mut root, Some(name));
     add_track(
         &mut root,
         &mut bin,

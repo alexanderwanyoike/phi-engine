@@ -363,3 +363,27 @@ fn changing_the_loop_flag_discards_the_previous_wrap_interpolation() {
         simulated,
     );
 }
+
+#[test]
+fn playing_a_renamed_clip_after_reload_starts_the_new_name() {
+    let mut fixture = Fixture::new();
+    fixture
+        .play(PlayAnimationArgs {
+            time: Some(0.6),
+            ..fixture.args("Move")
+        })
+        .unwrap();
+    fixture
+        .reader
+        .insert(MODEL, support::model_glb_named(1.0, "Walk"))
+        .unwrap();
+    let path = AssetPath::new(MODEL).unwrap();
+    let server = fixture.app.world.get_resource_mut::<AssetServer>().unwrap();
+    server.reload(path.file());
+    server.poll();
+    let state = fixture.play(fixture.args("Walk")).unwrap();
+    assert_eq!(state.clip.as_deref(), Some("Walk"));
+    assert_eq!(state.time, 0.0);
+    write_poses(&mut fixture.app.world).unwrap();
+    assert_eq!(fixture.pose().position, Vec3::Y);
+}
