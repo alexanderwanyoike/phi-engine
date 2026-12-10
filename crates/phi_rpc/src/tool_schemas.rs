@@ -150,7 +150,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
                 "type": "object",
                 "required": ["path"],
                 "properties": {
-                    "path": { "type": "string", "pattern": "^assets/.+\\.(glb|gltf)$" }
+                    "path": { "type": "string", "pattern": "^assets/.+\\.[gG][lL]([bB]|[tT][fF])$" }
                 }
             }
         },
