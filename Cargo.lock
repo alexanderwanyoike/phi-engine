@@ -2706,6 +2706,7 @@ name = "phi_cli"
 version = "0.6.0"
 dependencies = [
  "flate2",
+ "glam 0.29.3",
  "gltf-json",
  "image",
  "phi_engine",
