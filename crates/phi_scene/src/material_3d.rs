@@ -56,10 +56,13 @@ fn deserialize_cutoff<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32,
     check_cutoff(f32::deserialize(deserializer)?).map_err(serde::de::Error::custom)
 }
 
+/// A live material with typed texture links.
 pub type Material3D<C = Color> = Material<C, TextureLink>;
+/// A scene or prefab material with project paths for its maps.
 pub type MaterialFile = Material<Color, TexturePath>;
 
 impl<C, T> Material<C, T> {
+    /// Converts the colour factors and keeps the other material values.
     pub fn map_color<U>(self, mut convert: impl FnMut(C) -> U) -> Material<U, T> {
         Material {
             albedo: convert(self.albedo),
@@ -75,6 +78,10 @@ impl<C, T> Material<C, T> {
         }
     }
 
+    /// Converts each present texture link and keeps the factor values.
+    ///
+    /// # Errors
+    /// Returns the first error from the conversion function.
     pub fn try_map_textures<U, E>(
         self,
         mut convert: impl FnMut(T) -> Result<U, E>,
@@ -93,6 +100,7 @@ impl<C, T> Material<C, T> {
         })
     }
 
+    /// Keeps only the material factors.
     pub fn without_textures<U>(self) -> Material<C, U> {
         Material {
             albedo: self.albedo,

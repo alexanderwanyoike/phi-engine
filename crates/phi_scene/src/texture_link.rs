@@ -3,6 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::{Image, SceneError};
 
+/// A texture used by a live material in the same asset store.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TextureLink {
     Image(Handle<Image>),
@@ -13,6 +14,10 @@ pub enum TextureLink {
 pub struct TexturePath(AssetPath);
 
 impl TexturePath {
+    /// Makes an image link from a project path.
+    ///
+    /// # Errors
+    /// Returns an error for an invalid path, a non-image type or an invalid texture label.
     pub fn new(path: &str) -> Result<Self, AssetPathError> {
         let path = AssetPath::new(path)?;
         let valid = match path.kind()? {
@@ -31,6 +36,7 @@ impl TexturePath {
         Ok(Self(path))
     }
 
+    /// The path and optional glTF texture label.
     pub fn asset_path(&self) -> &AssetPath {
         &self.0
     }
