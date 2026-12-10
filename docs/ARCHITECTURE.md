@@ -21,7 +21,7 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | `phi_render_wgpu` | `phi_render`, `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
 | `phi_render_cpu` | `phi_render`, `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
 | `phi_script` | `phi_core`, `phi_asset`, `phi_scene`, `phi_input`, `phi_ui`, `phi_audio`, `phi_physics` |
-| `phi_rpc` | `phi_core`, `phi_asset`, `phi_scene`, `phi_input`, `phi_ui`, `phi_render`, `phi_render_wgpu`, `phi_render_cpu` |
+| `phi_rpc` | `phi_core`, `phi_asset`, `phi_scene`, `phi_animation`, `phi_input`, `phi_ui`, `phi_render`, `phi_render_wgpu`, `phi_render_cpu` |
 | `phi_mcp` | `phi_core`, `phi_rpc` |
 | `phi_engine` | All of the crates above. `phi_net`, `phi_rpc` and `phi_mcp` only with the `live_tools` feature |
 | `phi_cli` | `phi_engine`, `phi_rpc`, `phi_mcp` |
@@ -124,7 +124,7 @@ In `Update`, the plugin samples the clip at the simulation time minus the unused
 
 ## Scene Commands (`phi_scene`)
 
-The RPC crate owns the schemas that validate the native methods and describe the MCP tools. The RPC server (`phi_rpc`) changes the scene through **`phi_scene::SceneCommand`**, so `phi rpc`, MCP (`phi_mcp`) and agents have the same operations. A later visual editor must use the same commands. A rejected command in the scene command queue sends a `SceneError` event.
+The RPC crate owns the schemas that validate the native methods and describe the MCP tools. The RPC server (`phi_rpc`) changes the scene through **`phi_scene::SceneCommand`**, so `phi rpc`, MCP (`phi_mcp`) and agents have the same operations. A later visual editor must use the same commands. A rejected command in the scene command queue sends a `SceneError` event. The `animation.play` method applies `SceneCommand::PlayAnimation` and returns the `AnimatorState`. With an explicit clip time, it calls `phi_animation::write_poses` and propagates transforms before it returns, with no simulation step. An external clip file uses the same asset wait as a scene load. The entity listing and tree give the animator state of each model root.
 
 The scripts and the scene loader do not use `SceneCommand` for each change:
 
