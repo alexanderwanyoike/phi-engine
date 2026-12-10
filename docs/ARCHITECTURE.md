@@ -194,7 +194,7 @@ scale = 1.0
 size = [256, 256]
 ```
 
-A render texture names a size rule: a window fraction from 0.1 to 2, or two positive pixel dimensions. It defaults to scale 1. A texture cannot have both rules. `RenderTextures` in `phi_scene` assigns project-local IDs in sorted name order.
+A render texture has one size rule. Set a window fraction from 0.1 to 2 or two positive pixel dimensions. The default scale is 1. A texture cannot have both rules. `RenderTextures` in `phi_scene` assigns project-local IDs in sorted name order.
 
 `LayerNames` checks the names of both collision and view layers. `ViewLayerNames` reserves bit 0 for `default` and assigns the next bits in manifest order. A project can add up to 31 unique view layer names.
 

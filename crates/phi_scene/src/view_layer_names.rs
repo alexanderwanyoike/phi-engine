@@ -27,7 +27,7 @@ impl ViewLayerNames {
         if names.iter().any(|name| name == "default") {
             return Err(ViewLayerNamesError::DefaultReserved);
         }
-        // Bevy 0.20.0 RenderLayers (MIT or Apache-2.0): layer 0 is the default.
+        // Bevy 0.20.0 RenderLayers (MIT or Apache-2.0) reserves layer 0 for the default.
         let names = std::iter::once("default".to_owned()).chain(names).collect();
         LayerNames::new(names)
             .map(Self)
