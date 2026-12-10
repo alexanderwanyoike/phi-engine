@@ -448,7 +448,7 @@ if (tip && marker) {
 }
 ```
 
-The existing local 3D transform of the marker becomes the offset in bone space. Its world transform follows the bone, with the same render interpolation. Scene and prefab files can also set `bone_attachment` on an entity node (see [Bone attachments](RENDERING.md#bone-attachments)). Do not give a file attachment a body or character body.
+The existing local 3D transform of the marker becomes the offset in bone space. Its world transform follows the bone, with the same render interpolation. Scene and prefab files can also set `bone_attachment` on an entity node (see [Bone attachments](RENDERING.md#bone-attachments)). Do not give a file attachment a 2D transform, body or character body. When the model despawns, all its attached entities and their children also despawn.
 
 ### Mesh Shadow Markers
 
