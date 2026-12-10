@@ -1,7 +1,7 @@
 use phi_asset::Handle;
 use phi_core::Transform3D;
 
-use crate::{prepared_models::PreparedModel, Mesh3D, ModelInstanceNode, Skin};
+use crate::{prepared_models::PreparedModel, BonePathId, Mesh3D, ModelInstanceNode, Skin};
 
 pub(crate) struct ModelPlacementNode {
     pub parent_index: Option<usize>,
@@ -10,6 +10,7 @@ pub(crate) struct ModelPlacementNode {
     pub transform: Transform3D,
     pub mesh: Option<Mesh3D>,
     pub skin: Option<ModelPlacementSkin>,
+    pub animation_path: Option<BonePathId>,
 }
 
 pub(crate) struct ModelPlacementSkin {
@@ -32,6 +33,7 @@ pub(crate) fn model_placement_nodes(
         transform,
         mesh: None,
         skin: None,
+        animation_path: None,
     }];
     let mut indices = Vec::new();
     let mut skin_bindings = Vec::new();
@@ -53,6 +55,7 @@ pub(crate) fn model_placement_nodes(
                 _ => None,
             },
             skin: None,
+            animation_path: prepared.animated().then_some(node.bone_path),
         });
         if let Some(skin) = node.skin.filter(|_| primitives.len() == 1) {
             skin_bindings.push((index, skin));
@@ -69,6 +72,7 @@ pub(crate) fn model_placement_nodes(
                     transform: Transform3D::default(),
                     mesh: Some(visible_mesh(mesh)),
                     skin: None,
+                    animation_path: None,
                 });
             }
         }

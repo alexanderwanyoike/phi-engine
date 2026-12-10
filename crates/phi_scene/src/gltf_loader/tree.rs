@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use phi_asset::{AssetError, AssetPath};
 
-use crate::{Model, ModelNode, ModelPrimitive};
+use crate::{BonePathId, Model, ModelNode, ModelPrimitive};
 
 use super::{invalid, mesh_label};
 
@@ -10,7 +10,7 @@ pub(super) fn read(
     scene: gltf::Scene<'_>,
     path: &AssetPath,
 ) -> Result<(Model, BTreeMap<usize, usize>), AssetError> {
-    let mut nodes = Vec::new();
+    let mut nodes: Vec<ModelNode> = Vec::new();
     let mut node_indices = BTreeMap::new();
     let mut pending: Vec<_> = scene.nodes().map(|node| (node, None)).collect();
     pending.reverse();
@@ -45,11 +45,21 @@ pub(super) fn read(
         let mut children: Vec<_> = node.children().map(|child| (child, Some(index))).collect();
         children.reverse();
         pending.extend(children);
+        let name = node_name(&node);
+        // As in Bevy collect_path, the hash includes all names from the glTF scene root.
+        let mut names = vec![name.as_str()];
+        let mut ancestor = parent;
+        while let Some(index) = ancestor {
+            names.push(nodes[index].name.as_str());
+            ancestor = nodes[index].parent;
+        }
+        names.reverse();
+        let bone_path = BonePathId::from_names(names.iter().copied());
+        let name_path = names.join("/");
         nodes.push(ModelNode {
-            name: node
-                .name()
-                .map(str::to_owned)
-                .unwrap_or_else(|| format!("Node{}", node.index())),
+            name,
+            bone_path,
+            name_path,
             transform,
             parent,
             skin: node.skin().map(|skin| skin.index()),
@@ -63,4 +73,10 @@ pub(super) fn read(
         },
         node_indices,
     ))
+}
+
+pub(super) fn node_name(node: &gltf::Node<'_>) -> String {
+    node.name()
+        .map(str::to_owned)
+        .unwrap_or_else(|| format!("Node{}", node.index()))
 }
