@@ -16,7 +16,7 @@ fn cube_view() -> (World, RenderTextureId) {
     let target = textures.get("view").unwrap().0;
     world.insert_resource(textures);
     let scene: SceneDocument = serde_json::from_value(json!({
-        "version": 18,
+        "version": 19,
         "entities": [{
             "name": "Texture camera",
             "transform3d": {"position": [0.0, 0.0, 4.0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]},

@@ -27,15 +27,15 @@ fn camera(target: &str) -> Value {
 
 #[test]
 fn an_unknown_camera_target_names_the_file_entity_and_known_targets() {
-    let scene = json!({"version": 18, "entities": [camera("missing")]});
+    let scene = json!({"version": 19, "entities": [camera("missing")]});
     let err = load(scene, BTreeMap::new()).unwrap_err().to_string();
     for word in ["scenes/main.scn", "PortalCamera", "missing", "map"] {
         assert!(err.contains(word), "{word:?} missing in {err}");
     }
 
-    let prefab = json!({"version": 18, "root": camera("missing")});
+    let prefab = json!({"version": 19, "root": camera("missing")});
     let err = load(
-        json!({"version": 18}),
+        json!({"version": 19}),
         [("prefabs/portal.pfb".to_owned(), prefab.to_string())].into(),
     )
     .unwrap_err()
@@ -47,8 +47,8 @@ fn an_unknown_camera_target_names_the_file_entity_and_known_targets() {
 
 #[test]
 fn scene_and_prefab_camera_documents_load_with_a_known_target() {
-    let scene = json!({"version":18, "entities":[camera("map")]});
-    let prefab = json!({"version":18, "root":camera("map")});
+    let scene = json!({"version":19, "entities":[camera("map")]});
+    let prefab = json!({"version":19, "root":camera("map")});
     load(
         scene,
         [("prefabs/portal.pfb".to_owned(), prefab.to_string())].into(),
@@ -58,8 +58,8 @@ fn scene_and_prefab_camera_documents_load_with_a_known_target() {
 
 #[test]
 fn cameras_from_scene_and_prefab_entities_keep_their_named_targets_on_export() {
-    let scene = json!({"version":18, "entities":[camera("map"), {"prefab":"prefabs/portal.pfb"}]});
-    let prefab = json!({"version":18, "root":camera("map")});
+    let scene = json!({"version":19, "entities":[camera("map"), {"prefab":"prefabs/portal.pfb"}]});
+    let prefab = json!({"version":19, "root":camera("map")});
     let project = load(
         scene,
         [("prefabs/portal.pfb".to_owned(), prefab.to_string())].into(),
@@ -108,7 +108,7 @@ fn a_prepared_camera_cannot_be_loaded_against_different_names() {
     );
     let entity = world.spawn();
     let doc: SceneDocument =
-        serde_json::from_value(json!({"version":18, "entities":[camera("map")]})).unwrap();
+        serde_json::from_value(json!({"version":19, "entities":[camera("map")]})).unwrap();
     let prepared = doc.prepare(&mut world).unwrap();
     world.insert_resource(
         RenderTextures::new([("another".to_owned(), RenderTextureSize::Pixels(64, 64))].into())

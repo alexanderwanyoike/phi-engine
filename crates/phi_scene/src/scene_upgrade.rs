@@ -280,4 +280,15 @@ mod tests {
 
         assert_eq!(scene, expected);
     }
+    #[test]
+    fn version_18_upgrades_without_adding_a_texture_camera() {
+        let mut scene = serde_json::json!({
+            "version": 18,
+            "entities": [{"name": "Hero", "children": [{"name": "Mesh"}]}]
+        });
+        let mut expected = scene.clone();
+        expected["version"] = serde_json::json!(19);
+        upgrade_scene(&mut scene).unwrap();
+        assert_eq!(scene, expected);
+    }
 }
