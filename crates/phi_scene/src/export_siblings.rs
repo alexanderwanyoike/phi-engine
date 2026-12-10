@@ -2,8 +2,10 @@ use phi_core::{Entity, Name, Transform3D, World};
 
 use crate::attachment_origin::AttachmentOrigin;
 use crate::imported_model_node::ImportedModelNode;
+use crate::physics::{validate_attachment_body, validate_physics_entity};
 use crate::{
-    descendants, BoneAttachment, Children, EntityNode, ModelInstance, SceneError, SceneNode,
+    descendants, Body, BoneAttachment, CharacterBody, Children, EntityNode, ModelInstance,
+    SceneError, SceneNode,
 };
 
 pub(crate) fn export_siblings(
@@ -106,6 +108,12 @@ fn attached_node(
     bone: Entity,
     attachment: BoneAttachment,
 ) -> Result<SceneNode, SceneError> {
+    let path = format!("entity {}", entity.to_u64());
+    validate_attachment_body(
+        &path,
+        world.get_component::<Body>(entity).is_some(),
+        world.get_component::<CharacterBody>(entity).is_some(),
+    )?;
     let mut node = if world.get_component::<ModelInstance>(entity).is_some() {
         // The file form attaches an entity node, so give a directly attached model a mount.
         EntityNode {
@@ -123,5 +131,6 @@ fn attached_node(
         node.transform3d = None;
     }
     node.bone_attachment = Some(attachment);
+    validate_physics_entity(&node, &path)?;
     Ok(node.into())
 }

@@ -99,7 +99,8 @@ impl<'de> Deserialize<'de> for SceneDocument {
 
 /// Writes the live scene, including mesh asset paths.
 /// # Errors
-/// Returns an error if a mesh handle does not name a primitive.
+/// Returns an error if a mesh handle does not name a primitive, or if a live bone attachment
+/// cannot be represented by the scene file.
 pub fn export_scene(world: &World) -> Result<SceneDocument, SceneError> {
     Ok(SceneDocument {
         version: SCENE_VERSION,
