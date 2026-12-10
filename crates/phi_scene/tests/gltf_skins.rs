@@ -389,3 +389,58 @@ fn a_joint_index_on_an_unused_source_vertex_is_checked_before_flat_normals() {
     bin[offset..offset + 2].copy_from_slice(&2_u16.to_le_bytes());
     expect_load_error(root, bin, MESH, "joint index 2");
 }
+
+#[test]
+fn a_model_with_a_missing_skin_cannot_partially_spawn() {
+    use phi_asset::{AssetLoader, DependencyBytes, LoadContext};
+    use phi_core::World;
+    use phi_scene::{spawn_model, Model, ModelInstanceNode, SceneError};
+
+    struct ModelLoader {
+        model: Model,
+        mesh: Mesh,
+    }
+    impl AssetLoader for ModelLoader {
+        fn extensions(&self) -> &'static [&'static str] {
+            &["glb"]
+        }
+        fn load(
+            &self,
+            _: &[u8],
+            _: &DependencyBytes,
+            context: &mut LoadContext,
+        ) -> Result<(), AssetError> {
+            context
+                .add_label("Mesh0/Primitive0", self.mesh.clone())
+                .unwrap();
+            context.set_asset(self.model.clone());
+            Ok(())
+        }
+    }
+
+    let (root, bin) = fixture::skinned_mesh();
+    let mut source = load_fixture(root, bin);
+    let model = source.load::<Model>(FILE).unwrap();
+    let mesh = source.load::<Mesh>(MESH).unwrap();
+    source.poll();
+    let mut model = (**source.assets::<Model>().get(model).unwrap()).clone();
+    let mesh = (**source.assets::<Mesh>().get(mesh).unwrap()).clone();
+    model.skins.clear();
+
+    let reader = MemoryReader::default();
+    reader.insert(FILE, Vec::new()).unwrap();
+    let mut server = AssetServer::new(reader);
+    server.add_loader(ModelLoader { model, mesh });
+    let handle = server.load::<Model>(FILE).unwrap();
+    server.poll();
+    assert_eq!(server.handle_state(handle), Some(LoadState::Ready));
+    let mut world = World::new();
+    world.insert_resource(server);
+    let existing = world.spawn();
+    let instance: ModelInstanceNode = serde_json::from_value(json!({"model": FILE})).unwrap();
+    assert!(matches!(
+        spawn_model(&mut world, &instance, None),
+        Err(SceneError::PreparedModelMismatch(_))
+    ));
+    assert_eq!(world.entities(), [existing]);
+}
