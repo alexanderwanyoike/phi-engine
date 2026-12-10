@@ -159,7 +159,11 @@ pub(crate) fn play(
     let main = match next.main.take() {
         Some(mut main) if main.clip == handle => {
             let time = args.time.unwrap_or(main.time).min(clip.length);
-            if args.time.is_some() || args.speed == 0.0 || time != main.time {
+            if args.time.is_some()
+                || args.speed == 0.0
+                || time != main.time
+                || main.looped != args.looped
+            {
                 main.last_step = 0.0;
             }
             main.time = time;
