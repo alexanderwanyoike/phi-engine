@@ -29,5 +29,6 @@ wasm-bindgen.workspace = true
 web-sys = { workspace = true, features = ["console"] }
 
 [dev-dependencies]
+phi_animation.workspace = true
 tracing-subscriber.workspace = true
 gltf-json = { version = "1.4.1", features = ["names"] }

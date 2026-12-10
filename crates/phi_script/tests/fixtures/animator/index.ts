@@ -1,3 +1,4 @@
+import { Assets } from 'phi-engine/assets';
 import { Animator } from 'phi-engine/animation';
 import { Component, registerComponents } from 'phi-engine/scene';
 
@@ -18,4 +19,92 @@ class PlayRun extends Component {
   }
 }
 
-registerComponents({ PlayRun });
+
+
+class ClockState extends Component {
+  private steps = 0;
+
+  override onStart(): void {
+    this.entity.findChild('body')?.get(Animator.of(model))?.play('Run', { loop: true, time: 0.25 });
+  }
+
+  override onFixedUpdate(): void {
+    const animator = this.entity.findChild('body')?.get(Animator.of(model));
+    const expected = 0.25 + this.steps * (2 / 60);
+    if (!animator || Math.abs(animator.time - expected) > 0.00001) {
+      throw new Error(`Expected time ${expected}, got ${animator?.time}.`);
+    }
+    animator.play('Run', { loop: true, speed: 2 });
+    if (Math.abs(animator.time - expected) > 0.00001) throw new Error('Repeat play reset time.');
+    this.steps += 1;
+    this.transform3d.x = this.steps;
+  }
+}
+
+function expectError(call: () => void, kind: typeof Error, message: string): void {
+  try {
+    call();
+  } catch (error) {
+    if (!(error instanceof kind) || error.message !== message) throw error;
+    return;
+  }
+  throw new Error(`Expected ${kind.name}: ${message}`);
+}
+
+const moves = 'assets/models/moves.glb';
+const bad = 'assets/models/bad.glb';
+const unready = 'assets/models/unready.glb';
+
+class PlayErrors extends Component {
+  override onStart(): void {
+    const body = this.entity.findChild('body');
+    const animator = body?.get(Animator.of(model));
+    if (!body || !animator || this.get(Animator.of(model)) !== null) throw new Error('Invalid entity state.');
+    expectError(() => body.get(Animator.of(moves)), Error, `get(Animator.of('${moves}')) found the Animator of ${model}.`);
+    expectError(() => animator.play('Run', { crossfade: -1 }), RangeError, 'Animator.play needs a crossfade of 0 seconds or more, such as 0.1. It got -1.');
+    expectError(() => animator.play('Run', { speed: NaN }), RangeError, 'Animator.play needs a speed of 0 or more, such as 1.2. It got NaN.');
+    expectError(() => animator.play('Run', { speed: -1 }), RangeError, 'Animator.play needs a speed of 0 or more, such as 1.2. It got -1.');
+    expectError(() => animator.play('Run', { time: 2 }), RangeError, 'Animator.play needs a time from 0 to 1 seconds for Run, such as 0. It got 2.');
+    expectError(() => animator.play('Run', { time: -0.1 }), RangeError, 'Animator.play needs a time from 0 to 1 seconds for Run, such as 0. It got -0.1.');
+    expectError(() => animator.play('Rnu'), Error, `Animator.play found no clip Rnu in ${model}. It has Run.`);
+    expectError(() => animator.play('Wave', { from: unready }), Error, `Animator.play needs ${unready} to be loaded first. Call Assets.preload(['${unready}']).`);
+    expectError(() => animator.play('Wave', { from: bad }), Error, `Animator.play found no track of Wave in ${bad} that matches ${model}.`);
+    if (animator.clip !== null) throw new Error('An invalid call changed the animator.');
+    animator.play('Wave', { from: moves, speed: 0, time: 0.5, crossfade: 0.1 });
+    if (animator.clip !== 'Wave' || animator.clipFile !== moves || animator.time !== 0.5 ||
+        animator.length !== 1 || animator.speed !== 0 || animator.loop || animator.finished ||
+        animator.model !== model) throw new Error('The external clip did not update the local state.');
+    this.transform3d.x = 4;
+  }
+}
+
+class LoadMoves extends Component {
+  static override runsWhenPaused = true;
+  private played = false;
+
+  override onStart(): void {
+    Assets.preload([unready]);
+  }
+
+  override onUpdate(): void {
+    if (this.played || !Assets.isReady(unready)) return;
+    const animator = this.entity.findChild('body')?.get(Animator.of(model));
+    if (!animator) throw new Error('No animator.');
+    animator.play('Wave', { from: unready, time: 0.75, speed: 0 });
+    this.played = true;
+    this.transform3d.x = 5;
+  }
+}
+
+class SpawnAnimatedPrefab extends Component {
+  override onStart(): void {
+    const copy = this.scene.spawnPrefab('prefabs/animated-room.pfb', { parent: this.entity });
+    const animator = copy.findChild('body')?.get(Animator.of(model));
+    if (!animator || animator.clip !== null) throw new Error('The spawned model has no idle animator.');
+    animator.play('Run', { speed: 0, time: 0.5 });
+    if (animator.clip !== 'Run' || animator.time !== 0.5) throw new Error('The local prefab play failed.');
+    this.transform3d.x = 6;
+  }
+}
+
+registerComponents({ PlayRun, ClockState, PlayErrors, LoadMoves, SpawnAnimatedPrefab });
