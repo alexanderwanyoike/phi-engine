@@ -20,7 +20,6 @@ fn wire_entity(id: i64, parent: Option<i64>, name: &str) -> WireEntity<'_> {
         parent,
         name: Some(name),
         tag: None,
-        model: None,
         animator: None,
         world_transform2d: None,
         world_transform3d: None,
@@ -100,7 +99,6 @@ fn rejected_spawn_callbacks_read_the_current_animator_snapshot() {
     });
     let path = ModelPath::new("assets/models/strip.glb").unwrap();
     let mut model = wire_entity(2, Some(1), "body");
-    model.model = Some(&path);
     model.animator = Some(animator(&path, 0.1));
     let commands = step(&host, 1, vec![actor, model], Vec::new(), &[]);
     let rejected = commands
@@ -162,7 +160,6 @@ fn only_the_animator_data_contains_the_model_in_entity_and_prefab_wire_data() {
     let expanded = ExpandedPrefabNode {
         parent_index: None,
         entity: EntityNode::default(),
-        model: Some(path.clone()),
         animator: Some(AnimatorState::idle(&path)),
         animator_targets: Vec::new(),
     };

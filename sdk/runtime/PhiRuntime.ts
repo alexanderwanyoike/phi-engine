@@ -135,7 +135,6 @@ interface WireEntity extends WireTransforms, WirePhysicsData {
   world_transform3d?: WireTransforms['transform3d'];
   name: string | null;
   tag: string | null;
-  model?: string;
   animator?: AnimatorWire;
   sprite2d?: SpriteWire;
   mesh3d?: ReturnType<typeof serializeMesh3D>;

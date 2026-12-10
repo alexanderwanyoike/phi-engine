@@ -323,7 +323,7 @@ globalThis.__phiStep = (json) => {
   started = true;
   const payload = JSON.parse(json);
   const entity = payload.new_entities.find(e => e.name === 'body');
-  if (!entity || entity.model !== 'assets/models/strip.glb' || entity.animator?.clip !== null) {
+  if (!entity || entity.animator?.model !== 'assets/models/strip.glb' || entity.animator?.clip !== null) {
     throw new Error('the model/animator wire state is missing');
   }
   const play = { op: 'play_animation', id: entity.id, clip: 'Run', from: null, crossfade: 0, speed: 1, loop: true, time: null };
