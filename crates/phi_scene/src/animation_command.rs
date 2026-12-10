@@ -92,13 +92,13 @@ fn resolve_clip(
     Ok((handle, clip))
 }
 
-fn validate_binding(
+fn validate_binding<'a>(
     world: &World,
     entity: Entity,
     model: &ModelPath,
     file: &ModelPath,
-    clip: &AnimationClip,
-) -> Result<(), AnimationError> {
+    clip: &'a AnimationClip,
+) -> Result<Vec<&'a str>, AnimationError> {
     let mut counts = BTreeMap::new();
     for (_, target) in world.query::<AnimationTarget>() {
         if target.animator == entity {
@@ -126,12 +126,7 @@ fn validate_binding(
             model: model.to_string(),
         });
     }
-    if !missing.is_empty() {
-        let count = missing.len();
-        missing.truncate(3);
-        tracing::warn!(clip = %clip.name, %model, %file, count, paths = ?missing, "animation has unmatched tracks");
-    }
-    Ok(())
+    Ok(missing)
 }
 
 pub(crate) fn play(
@@ -174,7 +169,12 @@ pub(crate) fn play(
             main
         }
         _ => {
-            validate_binding(world, entity, &next.model, &file, &clip)?;
+            let missing = validate_binding(world, entity, &next.model, &file, &clip)?;
+            if !missing.is_empty() && next.warned_partial_bindings.insert(handle) {
+                let count = missing.len();
+                let paths = &missing[..count.min(3)];
+                tracing::warn!(clip = %clip.name, model = %next.model, %file, count, ?paths, "animation has unmatched tracks");
+            }
             PlayingClip {
                 clip: handle,
                 name: args.clip,
