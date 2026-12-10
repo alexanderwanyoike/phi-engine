@@ -98,3 +98,7 @@ const compareClipPose = async (page: Page, level: 'standard' | 'basic'): Promise
 test('Standard WebGL2 draws the clip pose of the desktop reference', async ({ page }) => {
   await compareClipPose(page, 'standard');
 });
+
+test('Basic draws the clip pose of the desktop reference', async ({ page }) => {
+  await compareClipPose(page, 'basic');
+});
