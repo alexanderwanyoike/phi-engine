@@ -22,6 +22,6 @@ declare module "phi-engine/game" {
     models: never;
     images: never;
     sounds: never;
-    clips: {};
+    clips: Record<never, never>;
   }
 }
