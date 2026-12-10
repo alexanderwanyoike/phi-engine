@@ -116,7 +116,8 @@ export class Animator<M extends ModelPath = ModelPath> {
     if (options.time !== undefined) checkAnimationTime(options.time, selected.length, clip);
     checkBinding(this.#targets, selected.tracks, clip, file, this.#state.model);
     const repeated = this.#state.clip === clip && this.#state.clip_label === selected.label;
-    const time = Math.min(options.time ?? (repeated ? this.time : 0), selected.length);
+    const finished = !this.loop && this.time >= selected.length;
+    const time = Math.min(options.time ?? (repeated && !finished ? this.time : 0), selected.length);
     this.bus.playAnimation({
       id: this.owner.id,
       clip,
