@@ -225,3 +225,71 @@ fn a_pipeline_without_four_sample_support_uses_one_sample() {
     assert!(pipeline.fxaa.input().is_some());
     assert!(pollster::block_on(scope.pop()).is_none());
 }
+
+#[test]
+fn standard_texture_views_use_rgba_even_when_the_window_is_bgra() {
+    use phi_core::{Transform3D, Vec3, World};
+    use phi_scene::{
+        Material3D, Mesh3D, MeshShape3D, RenderTextureSize, RenderTextures, TextureCamera3D,
+    };
+
+    let adapter = crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).unwrap();
+    let caps = crate::RenderCaps::from_adapter(adapter, Some(RenderLevel::Standard)).unwrap();
+    let (device, queue) = pollster::block_on(
+        adapter.request_device(&crate::gpu::device_descriptor("texture_view_bgra", &caps)),
+    )
+    .unwrap();
+    let format = wgpu::TextureFormat::Bgra8UnormSrgb;
+    let msaa = caps.with_output_format(adapter, format).msaa4_available;
+    let mut pipeline =
+        HdrPipeline::new_with_level(&device, &queue, format, 64, 64, RenderLevel::Standard, msaa)
+            .unwrap();
+    let mut world = World::new();
+    let textures =
+        RenderTextures::new([("view".to_owned(), RenderTextureSize::Pixels(32, 32))].into())
+            .unwrap();
+    let target = textures.get("view").unwrap().0;
+    world.insert_resource(textures);
+    let camera = world.spawn();
+    world.insert_component(
+        camera,
+        Transform3D {
+            position: Vec3::Z * 4.0,
+            ..Default::default()
+        },
+    );
+    world.insert_component(camera, TextureCamera3D::new(target));
+    let cube = world.spawn();
+    world.insert_component(cube, Transform3D::default());
+    world.insert_component(cube, Mesh3D::new(MeshShape3D::Cube, Material3D::default()));
+    let frame = FrameDesc::extract(&world);
+    let output = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("bgra window output"),
+        size: wgpu::Extent3d {
+            width: 64,
+            height: 64,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+        view_formats: &[],
+    });
+    let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
+    pipeline
+        .render(
+            &device,
+            &queue,
+            &frame,
+            None,
+            &output.create_view(&Default::default()),
+        )
+        .unwrap();
+    assert_eq!(
+        pipeline.render_texture(target).unwrap().format(),
+        wgpu::TextureFormat::Rgba8UnormSrgb
+    );
+    assert!(pollster::block_on(scope.pop()).is_none());
+}
