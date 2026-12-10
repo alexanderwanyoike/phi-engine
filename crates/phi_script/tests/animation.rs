@@ -358,3 +358,61 @@ fn a_failed_phase_does_not_replay_animation_commands_and_resyncs_the_object() {
         .clip
         .is_none());
 }
+
+#[test]
+fn destroying_the_only_matching_target_changes_the_next_call_validation() {
+    let (mut app, actor, root) = start("DestroyTip");
+    app.tick(0.0);
+    no_errors(&app);
+    assert!(!app
+        .world
+        .query::<Name>()
+        .iter()
+        .any(|(_, name)| name.0 == "Tip"));
+    app.tick(1.0 / 60.0);
+    no_errors(&app);
+    assert_eq!(
+        app.world
+            .get_component::<Transform3D>(actor)
+            .unwrap()
+            .position
+            .x,
+        8.0
+    );
+    assert!(animator_state(&app.world, root.to_u64())
+        .unwrap()
+        .clip
+        .is_none());
+}
+
+#[test]
+fn scene_end_callbacks_see_the_current_animation_snapshot() {
+    use phi_scene::{
+        apply_scene_command, PlayAnimationArgs, SceneCommand, SceneDocument, SceneLibrary,
+    };
+
+    let (mut app, _, root) = start("EndSceneAnimation");
+    let next: SceneDocument =
+        serde_json::from_value(json!({"version":16,"entities":[{"name":"next"}]})).unwrap();
+    app.insert_resource(SceneLibrary::new(
+        [("scenes/next.scn".to_owned(), next)].into(),
+    ));
+    app.tick(0.0);
+    no_errors(&app);
+    apply_scene_command(
+        &mut app.world,
+        SceneCommand::PlayAnimation(PlayAnimationArgs {
+            id: root.to_u64(),
+            clip: "Run".to_owned(),
+            from: None,
+            crossfade: 0.0,
+            speed: 0.0,
+            looped: false,
+            time: Some(0.8),
+        }),
+    )
+    .unwrap();
+    app.tick(0.0);
+    no_errors(&app);
+    named(&app, "next");
+}

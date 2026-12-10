@@ -1,6 +1,6 @@
 import { Assets } from 'phi-engine/assets';
 import { Animator } from 'phi-engine/animation';
-import { Component, registerComponents } from 'phi-engine/scene';
+import { Component, Scene, registerComponents } from 'phi-engine/scene';
 
 const model = 'assets/models/strip.glb';
 
@@ -60,6 +60,11 @@ class PlayErrors extends Component {
     const body = this.entity.findChild('body');
     const animator = body?.get(Animator.of(model));
     if (!body || !animator || this.get(Animator.of(model)) !== null) throw new Error('Invalid entity state.');
+    expectError(
+      () => animator.play('Run', { from: null as unknown as typeof model }),
+      TypeError,
+      `Animator.play needs a model path for from, such as '${model}'. It got null.`,
+    );
     expectError(
       () => body.get({ model } as unknown as ReturnType<typeof Animator.of>),
       TypeError,
@@ -134,6 +139,39 @@ class FailedPlay extends Component {
     const animator = this.entity.findChild('body')?.get(Animator.of(model));
     if (!animator || animator.clip !== null) throw new Error('Failed play was retained.');
     this.transform3d.x = 7;
+  }
+}
+
+class DestroyTip extends Component {
+  override onStart(): void {
+    const tip = this.entity.findChild('body')?.findChild('Armature')?.findChild('Root')?.findChild('Tip');
+    if (!tip) throw new Error('Missing tip.');
+    tip.destroy();
+  }
+
+  override onFixedUpdate(): void {
+    const animator = this.entity.findChild('body')?.get(Animator.of(model));
+    if (!animator) throw new Error('Missing animator.');
+    expectError(() => animator.play('Run'), Error, `Animator.play found no track of Run in ${model} that matches ${model}.`);
+    if (animator.clip !== null) throw new Error('The missing bone changed the local clip.');
+    this.transform3d.x = 8;
+  }
+}
+
+class EndSceneAnimation extends Component {
+  private animator: Animator<typeof model> | null = null;
+
+  override onStart(): void {
+    this.animator = this.entity.findChild('body')?.get(Animator.of(model)) ?? null;
+    if (!this.animator) throw new Error('Missing animator.');
+    this.animator.play('Run', { time: 0.1, speed: 0 });
+    Scene.change('scenes/next.scn');
+  }
+
+  override onDestroy(): void {
+    if (Math.abs((this.animator?.time ?? 0) - 0.8) > 0.00001) {
+      throw new Error(`End scene has stale animation time ${this.animator?.time}.`);
+    }
   }
 }
 
