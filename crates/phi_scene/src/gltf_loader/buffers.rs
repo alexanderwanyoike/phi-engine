@@ -11,17 +11,32 @@ pub(super) fn dependencies(
     file: &gltf::Gltf,
     path: &AssetPath,
 ) -> Result<Vec<AssetPath>, AssetError> {
-    let buffers = file.buffers().filter_map(|buffer| match buffer.source() {
-        buffer::Source::Uri(uri) => Some(uri),
-        buffer::Source::Bin => None,
-    });
     let images = file.images().filter_map(|image| match image.source() {
         image::Source::Uri { uri, .. } => Some(uri),
         image::Source::View { .. } => None,
     });
-    buffers
-        .chain(images)
-        .filter(|uri| !uri.starts_with("data:"))
+    external_paths(buffer_uris(file).chain(images), path)
+}
+
+pub(super) fn buffer_dependencies(
+    file: &gltf::Gltf,
+    path: &AssetPath,
+) -> Result<Vec<AssetPath>, AssetError> {
+    external_paths(buffer_uris(file), path)
+}
+
+fn buffer_uris(file: &gltf::Gltf) -> impl Iterator<Item = &str> {
+    file.buffers().filter_map(|buffer| match buffer.source() {
+        buffer::Source::Uri(uri) => Some(uri),
+        buffer::Source::Bin => None,
+    })
+}
+
+fn external_paths<'a>(
+    uris: impl Iterator<Item = &'a str>,
+    path: &AssetPath,
+) -> Result<Vec<AssetPath>, AssetError> {
+    uris.filter(|uri| !uri.starts_with("data:"))
         .map(|uri| relative_path(path, uri))
         .collect::<Result<BTreeSet<_>, _>>()
         .map(|paths| paths.into_iter().collect())

@@ -40,6 +40,7 @@ mod model_instance_node;
 mod model_path;
 mod model_placement;
 mod model_placement_node;
+mod model_report;
 mod physics;
 mod play_animation_args;
 mod playing_clip;
@@ -103,7 +104,7 @@ pub use environment_patch::EnvironmentPatch;
 pub use expanded_prefab_node::ExpandedPrefabNode;
 pub use fading_clip::FadingClip;
 pub use gltf_clip_names::{gltf_clip_names, GltfClipNamesError};
-pub use gltf_loader::GltfLoader;
+pub use gltf_loader::{inspect_gltf, inspect_gltf_with_reader, GltfLoader};
 pub use hierarchy::{
     ancestors, descendants, despawn_tree, set_parent, ChildOf, Children, HierarchyError,
     KeepTransform, TransformKind,
@@ -121,6 +122,10 @@ pub use model::{Model, ModelNode, ModelPrimitive};
 pub use model_instance_node::{ModelInstance, ModelInstanceNode};
 pub use model_path::ModelPath;
 pub use model_placement::spawn_model;
+pub use model_report::{
+    ModelBoneReport, ModelClipReport, ModelInterpolationReport, ModelMeshReport, ModelReport,
+    ModelRootMotionReport, ModelSceneReport, ModelSkinReport,
+};
 pub use phi_asset::{ProjectPath, ProjectPathError};
 pub use physics::validate_collider_shape_3d;
 pub use physics::{

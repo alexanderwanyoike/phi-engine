@@ -10,7 +10,7 @@ use super::invalid;
 mod channel;
 mod source_hierarchy;
 
-use source_hierarchy::SourceHierarchy;
+pub(super) use source_hierarchy::SourceHierarchy;
 
 pub(super) struct TargetPath {
     id: BonePathId,
@@ -84,6 +84,14 @@ fn read_clip(
     hierarchy: &SourceHierarchy,
     name: &str,
 ) -> Result<AnimationClip, String> {
+    let (by_node, length) = source_tracks(animation, buffers)?;
+    bind_tracks(&by_node, length, paths, hierarchy, name)
+}
+
+pub(super) fn source_tracks(
+    animation: gltf::Animation<'_>,
+    buffers: &[Vec<u8>],
+) -> Result<(BTreeMap<usize, BoneTrack>, f32), String> {
     let mut by_node = BTreeMap::<usize, BoneTrack>::new();
     let mut length = 0.0_f32;
     for channel in animation.channels() {
@@ -94,8 +102,18 @@ fn read_clip(
         let track = by_node.entry(node).or_default();
         length = length.max(channel::read(channel, buffers, track)?);
     }
+    Ok((by_node, length))
+}
+
+pub(super) fn bind_tracks(
+    by_node: &BTreeMap<usize, BoneTrack>,
+    length: f32,
+    paths: &TargetPaths,
+    hierarchy: &SourceHierarchy,
+    name: &str,
+) -> Result<AnimationClip, String> {
     let mut tracks = BTreeMap::new();
-    for (source, track) in by_node {
+    for (&source, track) in by_node {
         let unplaced;
         let targets = if let Some(paths) = paths.get(&source) {
             paths.as_slice()
