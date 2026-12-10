@@ -144,6 +144,13 @@ pub(crate) fn validate_physics_dimensions(
     has_2d: bool,
     has_3d: bool,
 ) -> Result<(), ScenePhysicsError> {
+    if entity.bone_attachment.is_some() && has_2d {
+        return Err(ScenePhysicsError::new(
+            path,
+            "transform2d",
+            "a bone attachment needs a 3D transform, not a 2D transform",
+        ));
+    }
     if entity.collider2d.is_some() && has_3d && !has_2d {
         return Err(ScenePhysicsError::new(
             path,
