@@ -56,6 +56,8 @@ impl FrameDesc {
                 near: camera_3d.near,
                 far: camera_3d.far,
             },
+            views: crate::texture_view_extract::texture_views(world, transform_3d),
+            render_textures: crate::texture_view_extract::render_textures(world),
             environment: resource_or_default::<Environment>(world),
             sun: SunDesc {
                 direction: sun.direction,

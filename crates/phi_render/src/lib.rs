@@ -37,9 +37,11 @@ mod spot_light_desc;
 mod sprite_desc;
 mod sprite_shading;
 mod sun_desc;
+mod texture_view_extract;
 mod tonemap;
 mod ui_frame_desc;
 mod ui_overlay_desc;
+mod view_desc;
 mod window_mode;
 mod with_frame;
 
@@ -86,5 +88,6 @@ pub use sun_desc::SunDesc;
 pub use tonemap::{map_tone, PBR_NEUTRAL_LICENSE, TONY_LUT_BYTES, TONY_LUT_LICENSE, TONY_LUT_SIZE};
 pub use ui_frame_desc::UiFrameDesc;
 pub use ui_overlay_desc::UiOverlayDesc;
+pub use view_desc::{RenderTextureDesc, ViewDesc};
 pub use window_mode::WindowMode;
 pub use with_frame::{with_current_frame, with_frame};
