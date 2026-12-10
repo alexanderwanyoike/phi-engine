@@ -103,6 +103,33 @@ mod tests {
     use super::*;
 
     #[test]
+    fn full_needs_a_dynamic_storage_joint_binding_in_the_vertex_stage() {
+        let limits = wgpu::Limits::default();
+        let flags = wgpu::DownlevelFlags::VERTEX_STORAGE;
+        assert!(supports_full_skinning(&limits, flags));
+        assert!(!supports_full_skinning(
+            &limits,
+            wgpu::DownlevelFlags::empty()
+        ));
+        for unsupported in [
+            wgpu::Limits {
+                max_dynamic_storage_buffers_per_pipeline_layout: 0,
+                ..limits.clone()
+            },
+            wgpu::Limits {
+                max_storage_buffers_per_shader_stage: 0,
+                ..limits.clone()
+            },
+            wgpu::Limits {
+                max_storage_buffer_binding_size: 4096,
+                ..limits.clone()
+            },
+        ] {
+            assert!(!supports_full_skinning(&unsupported, flags));
+        }
+    }
+
+    #[test]
     fn four_samples_need_color_resolve_and_four_sample_depth() {
         use wgpu::{TextureFormatFeatureFlags as Flags, TextureFormatFeatures, TextureUsages};
 
