@@ -55,7 +55,7 @@ fn assert_material(app: &App, entity: phi_core::Entity) {
 }
 
 #[test]
-fn scene_material_paths_resolve_and_export_in_version_eighteen() {
+fn scene_material_paths_resolve_and_export_in_current_version() {
     let document: SceneDocument = serde_json::from_value(json!({
         "version":18, "entities":[{"name":"mapped","mesh3d":mesh()}]
     }))
