@@ -117,3 +117,31 @@ fn failed_animation_keeps_its_pose_and_other_animators_continue() {
     );
     assert!(log.contains("Broken"), "{log}");
 }
+
+#[test]
+fn exact_pose_errors_follow_animator_id_order() {
+    const BROKEN: &str = "assets/models/broken-rotation.glb";
+    let mut fixture = Fixture::new();
+    fixture.reader.insert(BROKEN, broken_rotation()).unwrap();
+    let server = fixture.app.world.get_resource_mut::<AssetServer>().unwrap();
+    server.load::<Model>(BROKEN).unwrap();
+    server.poll();
+    let first = fixture.root;
+    let second = spawn(&mut fixture.app.world, MODEL);
+    for root in [first, second] {
+        fixture
+            .play(PlayAnimationArgs {
+                from: Some(ModelPath::new(BROKEN).unwrap()),
+                speed: 0.0,
+                time: Some(0.5),
+                ..play_args(root, "Broken")
+            })
+            .unwrap();
+    }
+    for _ in 0..16 {
+        let error = phi_animation::write_poses(&mut fixture.app.world).unwrap_err();
+        assert_eq!(error.animator, first);
+    }
+    let error = phi_animation::write_pose_for(&mut fixture.app.world, second).unwrap_err();
+    assert_eq!(error.animator, second);
+}
