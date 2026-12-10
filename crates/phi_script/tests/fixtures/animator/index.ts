@@ -60,6 +60,21 @@ class PlayErrors extends Component {
     const body = this.entity.findChild('body');
     const animator = body?.get(Animator.of(model));
     if (!body || !animator || this.get(Animator.of(model)) !== null) throw new Error('Invalid entity state.');
+    expectError(
+      () => body.get({ model } as unknown as ReturnType<typeof Animator.of>),
+      TypeError,
+      'get() needs a data class or Animator.of(model).',
+    );
+    expectError(
+      () => animator.play('Run', { speed: null as unknown as number }),
+      RangeError,
+      'Animator.play needs a speed of 0 or more, such as 1.2. It got null.',
+    );
+    expectError(
+      () => animator.play('Run', { crossfade: null as unknown as number }),
+      RangeError,
+      'Animator.play needs a crossfade of 0 seconds or more, such as 0.1. It got null.',
+    );
     expectError(() => body.get(Animator.of(moves)), Error, `get(Animator.of('${moves}')) found the Animator of ${model}.`);
     expectError(() => animator.play('Run', { crossfade: -1 }), RangeError, 'Animator.play needs a crossfade of 0 seconds or more, such as 0.1. It got -1.');
     expectError(() => animator.play('Run', { speed: NaN }), RangeError, 'Animator.play needs a speed of 0 or more, such as 1.2. It got NaN.');
@@ -107,4 +122,19 @@ class SpawnAnimatedPrefab extends Component {
   }
 }
 
-registerComponents({ PlayRun, ClockState, PlayErrors, LoadMoves, SpawnAnimatedPrefab });
+class FailedPlay extends Component {
+  override onStart(): void {
+    const animator = this.entity.findChild('body')?.get(Animator.of(model));
+    if (!animator) throw new Error('Missing animator.');
+    animator.play('Run', { loop: true });
+    throw new Error('intentionally failed phase');
+  }
+
+  override onUpdate(): void {
+    const animator = this.entity.findChild('body')?.get(Animator.of(model));
+    if (!animator || animator.clip !== null) throw new Error('Failed play was retained.');
+    this.transform3d.x = 7;
+  }
+}
+
+registerComponents({ PlayRun, ClockState, PlayErrors, LoadMoves, SpawnAnimatedPrefab, FailedPlay });

@@ -328,3 +328,33 @@ globalThis.__phiStep = (json) => {
     assert!(state.looped);
     named(&app, "still running");
 }
+
+#[test]
+fn a_failed_phase_does_not_replay_animation_commands_and_resyncs_the_object() {
+    let (mut app, actor, root) = start("FailedPlay");
+    app.tick(0.0);
+    assert!(app
+        .world
+        .get_resource::<ScriptRuntime>()
+        .unwrap()
+        .first_error()
+        .unwrap()
+        .contains("intentionally failed phase"));
+    assert!(animator_state(&app.world, root.to_u64())
+        .unwrap()
+        .clip
+        .is_none());
+    app.tick(0.0);
+    assert_eq!(
+        app.world
+            .get_component::<Transform3D>(actor)
+            .unwrap()
+            .position
+            .x,
+        7.0
+    );
+    assert!(animator_state(&app.world, root.to_u64())
+        .unwrap()
+        .clip
+        .is_none());
+}
