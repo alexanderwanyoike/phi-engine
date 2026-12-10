@@ -30,7 +30,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
                 "properties": {
                     "id": { "type": "integer" },
                     "clip": { "type": "string", "minLength": 1 },
-                    "from": { "type": "string", "pattern": "^assets/.+\\.[gG][lL]([bB]|[tT][fF])$" },
+                    "from": model_file_schema(),
                     "crossfade": { "type": "number", "minimum": 0 },
                     "speed": { "type": "number", "minimum": 0 },
                     "loop": { "type": "boolean" },
@@ -184,7 +184,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
                 "type": "object",
                 "required": ["path"],
                 "properties": {
-                    "path": { "type": "string", "pattern": "^assets/.+\\.[gG][lL]([bB]|[tT][fF])$" }
+                    "path": model_file_schema()
                 }
             }
         },
@@ -351,6 +351,10 @@ pub(crate) fn raw_tool_definitions() -> Value {
             }
         }
     ])
+}
+
+fn model_file_schema() -> Value {
+    json!({ "type": "string", "pattern": "^assets/.+\\.[gG][lL]([bB]|[tT][fF])$" })
 }
 
 fn vec3_schema(description: &str) -> Value {
