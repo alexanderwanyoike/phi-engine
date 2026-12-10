@@ -2732,6 +2732,9 @@ name = "phi_engine"
 version = "0.6.0"
 dependencies = [
  "etcetera",
+ "glam 0.29.3",
+ "gltf-json",
+ "image",
  "js-sys",
  "notify-debouncer-mini",
  "phi_animation",
