@@ -297,6 +297,18 @@ impl RpcDispatcher {
                     .map_err(|e| e.to_string())?;
                 serde_json::to_value(res).map_err(|e| e.to_string())
             }
+            #[cfg(not(target_arch = "wasm32"))]
+            "assets.inspect" => {
+                let path = params
+                    .get("path")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "missing string field 'path'".to_owned())?;
+                let report = self
+                    .project
+                    .inspect_model(path)
+                    .map_err(|error| error.to_string())?;
+                serde_json::to_value(report).map_err(|error| error.to_string())
+            }
             "scene.export" => {
                 let doc = export_scene(&app.world).map_err(|error| error.to_string())?;
                 serde_json::to_value(doc).map_err(|e| e.to_string())
