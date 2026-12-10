@@ -57,7 +57,7 @@ fn resolve_clip(
     world: &mut World,
     file: &ModelPath,
     name: &str,
-) -> Result<(Handle<AnimationClip>, Arc<AnimationClip>), SceneError> {
+) -> Result<(Handle<AnimationClip>, Arc<AnimationClip>, u32), SceneError> {
     let server = world
         .get_resource_mut::<AssetServer>()
         .ok_or_else(|| AnimationError::SourceNotReady(file.to_string()))?;
@@ -89,7 +89,10 @@ fn resolve_clip(
         .get(handle)
         .cloned()
         .ok_or_else(|| AnimationError::ClipNotReady(path.to_string()))?;
-    Ok((handle, clip))
+    let version = server
+        .ready_version(path)
+        .ok_or_else(|| AnimationError::ClipNotReady(path.to_string()))?;
+    Ok((handle, clip, version))
 }
 
 fn validate_binding<'a>(
@@ -145,7 +148,7 @@ pub(crate) fn play(
         return Err(AnimationError::CrossfadeNotSupported.into());
     }
     let file = args.from.unwrap_or_else(|| next.model.clone());
-    let (handle, clip) = resolve_clip(world, &file, &args.clip)?;
+    let (handle, clip, version) = resolve_clip(world, &file, &args.clip)?;
     if let Some(time) = args.time {
         if !time.is_finite() || !(0.0..=clip.length).contains(&time) {
             return Err(AnimationError::InvalidTime {
@@ -156,8 +159,29 @@ pub(crate) fn play(
             .into());
         }
     }
+    let repeated = next
+        .main
+        .as_ref()
+        .is_some_and(|main| main.clip == handle && main.name == args.clip);
+    if !repeated
+        || next
+            .main
+            .as_ref()
+            .is_some_and(|main| main.bound_version != version)
+    {
+        let missing = validate_binding(world, entity, &next.model, &file, &clip)?;
+        if !missing.is_empty()
+            && next
+                .warned_partial_bindings
+                .insert((handle, args.clip.clone()))
+        {
+            let count = missing.len();
+            let paths = &missing[..count.min(3)];
+            tracing::warn!(clip = %clip.name, model = %next.model, %file, count, ?paths, "animation has unmatched tracks");
+        }
+    }
     let main = match next.main.take() {
-        Some(mut main) if main.clip == handle && main.name == args.clip => {
+        Some(mut main) if repeated => {
             let time = args.time.unwrap_or(main.time).min(clip.length);
             if args.time.is_some()
                 || args.speed == 0.0
@@ -167,32 +191,22 @@ pub(crate) fn play(
                 main.last_step = 0.0;
             }
             main.time = time;
+            main.bound_version = version;
             main.file = file;
             main.speed = args.speed;
             main.looped = args.looped;
             main
         }
-        _ => {
-            let missing = validate_binding(world, entity, &next.model, &file, &clip)?;
-            if !missing.is_empty()
-                && next
-                    .warned_partial_bindings
-                    .insert((handle, args.clip.clone()))
-            {
-                let count = missing.len();
-                let paths = &missing[..count.min(3)];
-                tracing::warn!(clip = %clip.name, model = %next.model, %file, count, ?paths, "animation has unmatched tracks");
-            }
-            PlayingClip {
-                clip: handle,
-                name: args.clip,
-                file,
-                time: args.time.unwrap_or(0.0),
-                speed: args.speed,
-                looped: args.looped,
-                last_step: 0.0,
-            }
-        }
+        _ => PlayingClip {
+            clip: handle,
+            name: args.clip,
+            file,
+            time: args.time.unwrap_or(0.0),
+            speed: args.speed,
+            looped: args.looped,
+            last_step: 0.0,
+            bound_version: version,
+        },
     };
     next.main = Some(main);
     let result = state(&next, clip.length);

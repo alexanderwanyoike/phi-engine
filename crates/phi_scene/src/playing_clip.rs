@@ -12,4 +12,5 @@ pub struct PlayingClip {
     pub speed: f32,
     pub looped: bool,
     pub last_step: f32,
+    pub(crate) bound_version: u32,
 }
