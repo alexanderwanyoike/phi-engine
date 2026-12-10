@@ -16,12 +16,9 @@ use serde_json::json;
 #[allow(dead_code)]
 #[path = "../../phi_scene/tests/gltf_fixture/animation.rs"]
 mod animation;
-#[path = "../../phi_scene/tests/gltf_fixture/glb.rs"]
-mod glb;
 #[path = "../../phi_scene/tests/gltf_fixture/posed_strip.rs"]
 mod posed_strip;
-#[path = "../../phi_scene/tests/gltf_fixture/skinned_mesh.rs"]
-mod skin;
+use posed_strip::{glb, mesh as skin};
 
 fn animated_strip() -> App {
     let (mut root, mut bin) = skin::skinned_mesh();

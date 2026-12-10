@@ -1,7 +1,7 @@
 #[path = "glb.rs"]
-mod glb;
+pub mod glb;
 #[path = "skinned_mesh.rs"]
-mod mesh;
+pub mod mesh;
 
 use phi_asset::{AssetServer, LoadState, MemoryReader};
 use phi_core::{Color, Name, Quat, Transform3D, Vec3, World};
