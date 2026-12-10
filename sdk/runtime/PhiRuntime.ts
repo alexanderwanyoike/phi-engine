@@ -1173,6 +1173,12 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
   }
 
+  private applyAnimatorUpdates(updates: readonly AnimatorUpdateWire[]): void {
+    for (const update of updates) {
+      this.entities.get(update.id)?.[syncAnimator](update.animator, this);
+    }
+  }
+
   private runPhase(payloadJson: string): string {
     const payload = JSON.parse(payloadJson) as StepInputWire;
 
@@ -1217,6 +1223,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     if (payload.phase === 'end_scene') {
       // The last query snapshot can include new colliders. Give them identities, not scripts.
       this.addNewEntities(payload.new_entities, false);
+      this.applyAnimatorUpdates(payload.animator_updates);
       this.endScene();
       this.destroyedDuringPhase.clear();
       return JSON.stringify(this.pendingCommands);
@@ -1225,6 +1232,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.staleTree = payload.stale_tree;
     this.removeRejectedSpawns(payload.rejected_spawns);
     this.addNewEntities(payload.new_entities);
+    this.applyAnimatorUpdates(payload.animator_updates);
     this.syncPhaseTransforms(payload);
     if (payload.last_step_failed) this.restorePendingParents();
     try {
@@ -1240,9 +1248,6 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
 
     this.applyBodyPoses(payload.body_poses);
-    for (const update of payload.animator_updates) {
-      this.entities.get(update.id)?.[syncAnimator](update.animator, this);
-    }
 
     // Both hook passes use one snapshot. A component attached during a hook waits for the
     // next phase, regardless of the order of entities or components.
