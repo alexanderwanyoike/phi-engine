@@ -77,13 +77,13 @@ Start a headless game with `phi run <project> --mcp`. It steps only on request.
 1. Call `scene_list_entities` to get the ID of the model root with an `animator`.
 2. Call `animation_play_clip` with `{"id":7,"clip":"Bend","time":0.25,"speed":0}`.
 3. Call `render_capture_viewport` with `{"file_name":"bend-025.png"}`. No step is necessary.
-4. Play the same clip with another time and capture it again. Read the simulation clock with `animation_get_state`.
+4. Play the same clip with another time and capture it again. Read the animator's clip clock with `animation_get_state`. Use `engine_get_state` to check that the game frame and elapsed time did not change.
 
-The state has `model`, `clip`, `from`, `time`, `length`, `speed`, `loop` and `finished`. An idle animator has null `clip` and `from`. If `from` gives a file that is not ready, the call waits for the load for up to 30 seconds without a game step. A missing file, unknown clip or invalid time gives an error.
+The state has `model`, `clip`, `from`, `time`, `length`, `speed`, `loop` and `finished`. An idle animator has null `clip` and `from`. If `from` gives a file that is not ready, the call waits for the load for up to 30 seconds without a game step. A missing file or unknown clip gives an error. Invalid speed, crossfade or time gives `-32602`. Time must be from zero to the clip length.
 
 With a nonzero crossfade, the capture has the current blend of the clips. Start a different clip with zero crossfade to remove the outgoing clips before a pose check. A windowed game of `phi run --rpc` steps itself, so pause the game before a pose check.
 
-The CLI equivalents are:
+The CLI equivalents need a separate game started with `phi run <project> --rpc`. Pause that game before a pose check:
 
 ```text
 phi rpc play-clip 7 Bend --time 0.25 --speed 0
@@ -111,7 +111,7 @@ These codes come from the port of `phi run --rpc`. The stdio MCP server keeps th
 | `-32600` | A line is JSON, but it is not a JSON-RPC 2.0 request. The server closes the connection. |
 | `-32001` | The first line is not `session.authenticate` with the token of the session. The server closes the connection. A first line that is too long or too slow gets no reply. |
 | `-32002` | Too many clients wait for their first line. The server closes the connection. |
-| `-32602` | An argument does not satisfy the method schema. The request makes no change. |
+| `-32602` | An argument does not satisfy the method schema or an animation parameter is outside its valid range. The request does not change the scene. |
 | `-32000` | A method failed. The message gives the reason. |
 
 ## Transport
