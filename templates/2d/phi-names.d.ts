@@ -26,5 +26,6 @@ declare module "phi-engine/game" {
       | "assets/images/player.png";
     sounds:
       | "assets/sounds/shoot.wav";
+    clips: Record<never, never>;
   }
 }

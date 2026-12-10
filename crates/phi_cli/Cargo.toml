@@ -29,3 +29,4 @@ which.workspace = true
 
 [dev-dependencies]
 image = { workspace = true, features = ["png"] }
+gltf-json = { version = "1.4.1", features = ["names"] }

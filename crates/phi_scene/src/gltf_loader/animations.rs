@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use gltf::animation::Property;
 use phi_asset::{AssetError, AssetPath, LoadContext};
 
-use crate::{AnimationClip, BonePathId, BoneTrack, Model};
+use crate::{gltf_clip_names::animation_name, AnimationClip, BonePathId, BoneTrack, Model};
 
 use super::invalid;
 
@@ -63,10 +63,7 @@ pub(super) fn read(
     let hierarchy = SourceHierarchy::new(file);
     for animation in file.animations() {
         let label = format!("Animation{}", animation.index());
-        let name = animation
-            .name()
-            .map(str::to_owned)
-            .unwrap_or_else(|| label.clone());
+        let name = animation_name(animation.index(), animation.name());
         let labelled = file_path
             .with_label(&label)
             .map_err(|error| invalid(&file_path, error))?;

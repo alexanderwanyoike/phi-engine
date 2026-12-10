@@ -36,6 +36,12 @@ pub const MANIFEST_FILE: &str = "phi.toml";
 // The live_tools feature adds variants.
 #[non_exhaustive]
 pub enum ProjectError {
+    #[error("cannot read animation clip names in {path}: {source}")]
+    ClipNames {
+        path: String,
+        #[source]
+        source: phi_scene::GltfClipNamesError,
+    },
     #[error("failed to read the project file {path}: {source}")]
     Io {
         path: PathBuf,

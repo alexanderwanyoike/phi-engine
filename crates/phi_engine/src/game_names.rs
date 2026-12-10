@@ -1,9 +1,11 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 use phi_asset::{AssetKind, AssetPath};
+use phi_scene::gltf_clip_names;
 use phi_ui::UiAction;
 
-use crate::project::ProjectManifest;
+use crate::project::{ProjectError, ProjectManifest};
 use crate::project_sources::ProjectSources;
 
 const HEADER: &str = r#"// Made by phi from phi.toml and the project files. Do not change it by hand.
@@ -27,17 +29,25 @@ pub struct GameNames {
     models: BTreeSet<String>,
     images: BTreeSet<String>,
     sounds: BTreeSet<String>,
+    clips: BTreeMap<String, BTreeSet<String>>,
 }
 
 impl GameNames {
     /// The actions of `phi.toml` and of `phi_ui::UiAction::names()`, the axes of `phi.toml`, and
-    /// the scene, prefab and asset paths, and the named collision layers.
-    pub fn from_sources(sources: &ProjectSources, prefabs: BTreeSet<String>) -> Self {
+    /// the scene, prefab and asset paths, the named collision layers and model clip names.
+    /// # Errors
+    /// Gives an error if a model file cannot be read or its GLB framing or JSON is invalid.
+    pub fn from_sources(
+        sources: &ProjectSources,
+        prefabs: BTreeSet<String>,
+        project_dir: &Path,
+    ) -> Result<Self, ProjectError> {
         Self::from_paths(
             &sources.manifest,
             sources.scenes.keys().cloned(),
             prefabs,
             sources.assets.iter().cloned(),
+            |path| sources.read_asset(project_dir, path),
         )
     }
 
@@ -46,7 +56,8 @@ impl GameNames {
         scenes: impl IntoIterator<Item = String>,
         prefabs: BTreeSet<String>,
         assets: impl IntoIterator<Item = String>,
-    ) -> Self {
+        read_model: impl Fn(&str) -> Result<Vec<u8>, ProjectError>,
+    ) -> Result<Self, ProjectError> {
         let input = &manifest.input;
         let mut names = Self {
             actions: input
@@ -62,6 +73,7 @@ impl GameNames {
             models: BTreeSet::new(),
             images: BTreeSet::new(),
             sounds: BTreeSet::new(),
+            clips: BTreeMap::new(),
         };
         for path in assets {
             let Ok(asset) = AssetPath::new(&path) else {
@@ -71,13 +83,24 @@ impl GameNames {
                 continue;
             }
             match asset.kind() {
-                Ok(AssetKind::Model) => names.models.insert(path),
+                Ok(AssetKind::Model) => {
+                    let bytes = read_model(&path)?;
+                    let clips =
+                        gltf_clip_names(&bytes).map_err(|source| ProjectError::ClipNames {
+                            path: path.clone(),
+                            source,
+                        })?;
+                    names
+                        .clips
+                        .insert(path.clone(), clips.into_iter().collect());
+                    names.models.insert(path)
+                }
                 Ok(AssetKind::Image) => names.images.insert(path),
                 Ok(AssetKind::Sound) => names.sounds.insert(path),
                 Err(_) => continue,
             };
         }
-        names
+        Ok(names)
     }
 
     /// The text of `phi-names.d.ts`. The same names always give the same text.
@@ -106,6 +129,28 @@ impl GameNames {
             }
             text.push_str(";\n");
         }
+        if self.clips.is_empty() {
+            text.push_str("    clips: Record<never, never>;\n");
+        } else {
+            text.push_str("    clips: {\n");
+            for (model, clips) in &self.clips {
+                text.push_str("      ");
+                text.push_str(&serde_json::Value::from(model.as_str()).to_string());
+                text.push_str(": ");
+                if clips.is_empty() {
+                    text.push_str("never");
+                } else {
+                    for (index, clip) in clips.iter().enumerate() {
+                        if index != 0 {
+                            text.push_str(" | ");
+                        }
+                        text.push_str(&serde_json::Value::from(clip.as_str()).to_string());
+                    }
+                }
+                text.push_str(";\n");
+            }
+            text.push_str("    };\n");
+        }
         text.push_str(FOOTER);
         text
     }
@@ -133,7 +178,13 @@ mod tests {
     }
 
     fn names(manifest_text: &str, scenes: &[&str]) -> String {
-        GameNames::from_sources(&sources(manifest_text, scenes), BTreeSet::new()).to_typescript()
+        GameNames::from_sources(
+            &sources(manifest_text, scenes),
+            BTreeSet::new(),
+            Path::new("."),
+        )
+        .unwrap()
+        .to_typescript()
     }
 
     const GAME: &str = r#"
@@ -192,6 +243,7 @@ declare module "phi-engine/game" {
     models: never;
     images: never;
     sounds: never;
+    clips: Record<never, never>;
   }
 }
 "#
