@@ -4,4 +4,5 @@ use phi_core::Entity;
 pub(crate) struct ImportedModelNode {
     pub model_root: Entity,
     pub bone_name: Option<String>,
+    pub first_name_match: bool,
 }

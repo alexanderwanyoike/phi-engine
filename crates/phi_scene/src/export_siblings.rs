@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use phi_core::{Entity, Name, Transform3D, World};
 
 use crate::attachment_origin::AttachmentOrigin;
@@ -41,7 +39,6 @@ fn model_attachments(
     siblings: &[Entity],
     parent: Option<Entity>,
 ) -> Result<Vec<(Option<usize>, SceneNode)>, SceneError> {
-    let mut bones = HashMap::new();
     let mut attached = Vec::new();
     for bone in descendants(world, root) {
         let Some(imported) = world.get_component::<ImportedModelNode>(bone) else {
@@ -53,7 +50,6 @@ fn model_attachments(
         let Some(bone_name) = &imported.bone_name else {
             continue;
         };
-        let first = *bones.entry(bone_name.as_str()).or_insert(bone);
         for &child in world
             .get_component::<Children>(bone)
             .map_or(&[][..], Children::as_slice)
@@ -62,7 +58,7 @@ fn model_attachments(
                 continue;
             }
             let model_name = attachment_model_name(world, root, siblings)?;
-            if first != bone {
+            if !imported.first_name_match {
                 return Err(SceneError::AmbiguousExportBone {
                     model: model_name.to_owned(),
                     bone: bone_name.clone(),
