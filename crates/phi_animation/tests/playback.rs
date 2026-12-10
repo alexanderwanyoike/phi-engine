@@ -499,3 +499,22 @@ fn a_mount_tracks_the_simulation_and_render_poses_of_the_bone() {
     assert_position(mounted.translation.into(), bone.transform_point3(offset));
     assert!((bone.matrix3.x_axis.length() - 3.0).abs() < 0.00001);
 }
+
+#[test]
+fn play_of_the_same_finished_clip_starts_it_again() {
+    let mut fixture = Fixture::new();
+    fixture
+        .play(PlayAnimationArgs {
+            time: Some(0.9),
+            ..fixture.args("Move")
+        })
+        .unwrap();
+    fixture.app.step_frames(12, 1.0 / 60.0);
+    assert!(fixture.state().finished);
+    let state = fixture.play(fixture.args("Move")).unwrap();
+    assert_eq!(state.time, 0.0);
+    assert!(!state.finished);
+    fixture.app.tick(1.0 / 60.0);
+    assert!((fixture.state().time - 1.0 / 60.0).abs() < 1e-6);
+    assert_position(fixture.pose().position, Vec3::new(2.0 / 60.0, 1.0, 0.0));
+}
