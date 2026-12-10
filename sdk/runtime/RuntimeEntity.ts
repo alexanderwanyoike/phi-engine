@@ -252,11 +252,11 @@ export class RuntimeEntity implements Entity {
       if (!type || type[internal.animatorKey] !== true) {
         throw new TypeError('get() needs a data class or Animator.of(model).');
       }
-      const animator = this.animator;
+      const { animator } = this;
       if (!animator) return null;
       if (animator.model !== type.model) {
         throw new Error(
-          `get(Animator.of('${type.model}')) found the Animator of ${animator.model}.`,
+          `get(Animator.of('${type.model}')) found the Animator of ${String(animator.model)}.`,
         );
       }
       return animator;

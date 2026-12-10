@@ -8,6 +8,8 @@ import type { AnimatorKey } from './AnimatorKey';
 import type { PlayOptions } from './PlayOptions';
 import { checkAnimationNumber, checkAnimationTime, checkBinding } from './validatePlay';
 
+type ClipFile = [ModelPath, null][number];
+
 export class Animator<M extends ModelPath = ModelPath> {
   #state: AnimatorWire;
 
@@ -49,8 +51,8 @@ export class Animator<M extends ModelPath = ModelPath> {
     return this.#state.clip;
   }
 
-  get clipFile(): ModelPath | null {
-    return this.#state.from as ModelPath | null;
+  get clipFile(): ClipFile {
+    return this.#state.from as ClipFile;
   }
 
   get time(): number {
