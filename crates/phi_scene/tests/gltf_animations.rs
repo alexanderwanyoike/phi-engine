@@ -540,3 +540,8 @@ fn a_channel_cannot_bind_an_ambiguous_name_path_in_its_scene() {
         server.handle_state(handle)
     );
 }
+
+#[test]
+fn cubic_spline_requires_two_keyframes() {
+    expect_error(&[0.0], &[[0.0; 3]; 3], "CUBICSPLINE", "two keyframes");
+}
