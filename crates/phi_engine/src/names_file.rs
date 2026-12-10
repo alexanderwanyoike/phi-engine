@@ -5,6 +5,7 @@ use std::path::Path;
 use phi_script::is_typescript;
 use tempfile::Builder;
 
+use crate::asset_files::read_asset_bytes;
 use crate::game_names::GameNames;
 use crate::names_file_state::NamesFileState;
 use crate::prefab_files::prefab_paths;
@@ -33,7 +34,7 @@ impl ProjectSources {
     ///
     /// Returns an I/O error if the names file exists but cannot be read.
     pub fn check_names_file(&self, project_dir: &Path) -> Result<NamesFileState, ProjectError> {
-        match self.names_text_for_folder(project_dir)? {
+        match self.names_text(project_dir)? {
             Some(text) => file_state(&project_dir.join(NAMES_FILE), &text),
             None => Ok(NamesFileState::NotTypeScript),
         }
@@ -43,27 +44,20 @@ impl ProjectSources {
         &self,
         project_dir: &Path,
     ) -> Result<NamesFileState, ProjectError> {
-        let Some(text) = self.names_text_for_folder(project_dir)? else {
+        let Some(text) = self.names_text(project_dir)? else {
             return Ok(NamesFileState::NotTypeScript);
         };
         write_names_text(project_dir, &text)
     }
 
-    fn names_text_for_folder(&self, project_dir: &Path) -> Result<Option<String>, ProjectError> {
+    /// Gives the declaration text for a TypeScript project, including model clip names.
+    pub fn names_text(&self, project_dir: &Path) -> Result<Option<String>, ProjectError> {
         if !is_typescript(Path::new(&self.manifest.project.scripts_entry)) {
             return Ok(None);
         }
         Ok(Some(
-            GameNames::from_sources(self, prefab_paths(project_dir)?).to_typescript(),
+            GameNames::from_sources(self, prefab_paths(project_dir)?, project_dir)?.to_typescript(),
         ))
-    }
-
-    /// Gives the declaration text for a TypeScript project.
-    pub fn names_text(&self) -> Option<String> {
-        let scripts_entry = Path::new(&self.manifest.project.scripts_entry);
-        is_typescript(scripts_entry).then(|| {
-            GameNames::from_sources(self, self.prefabs.keys().cloned().collect()).to_typescript()
-        })
     }
 }
 
@@ -87,8 +81,14 @@ pub(crate) fn write_watched_names(
             Err(source) => return Err(ProjectError::Io { path, source }),
         }
     }
-    let text =
-        GameNames::from_paths(manifest, scenes, prefab_paths(project_dir)?, assets).to_typescript();
+    let text = GameNames::from_paths(
+        manifest,
+        scenes,
+        prefab_paths(project_dir)?,
+        assets,
+        |path| read_asset_bytes(project_dir, path),
+    )?
+    .to_typescript();
     write_names_text(project_dir, &text)
 }
 
