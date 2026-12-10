@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use phi_core::{Entity, Transform3D, World};
 use phi_scene::{AnimationClip, AnimationTarget, Animator, BoneTrack, PlayingClip, RenderPose3D};
@@ -87,14 +87,14 @@ fn sample_animator<'a>(
 #[derive(Default)]
 struct PoseBatch {
     poses: Vec<(Entity, Entity, Transform3D)>,
-    failures: HashMap<Entity, PoseError>,
+    failures: BTreeMap<u64, PoseError>,
 }
 
 fn collect(world: &World, fraction: Option<f32>) -> PoseBatch {
     let assets = AnimationClip::assets(world);
     let mut batch = PoseBatch::default();
     for (entity, target) in world.query::<AnimationTarget>() {
-        if batch.failures.contains_key(&target.animator) {
+        if batch.failures.contains_key(&target.animator.to_u64()) {
             continue;
         }
         let Some(animator) = world.get_component::<Animator>(target.animator) else {
@@ -112,7 +112,7 @@ fn collect(world: &World, fraction: Option<f32>) -> PoseBatch {
             Ok(pose) => batch.poses.push((target.animator, entity, pose)),
             Err((playing, source)) => {
                 batch.failures.insert(
-                    target.animator,
+                    target.animator.to_u64(),
                     PoseError {
                         animator: target.animator,
                         entity,
@@ -138,11 +138,11 @@ pub(crate) fn clear_render_poses(world: &mut World) {
     }
 }
 
-fn apply_poses(world: &mut World, fraction: Option<f32>) -> HashMap<Entity, PoseError> {
+fn apply_poses(world: &mut World, fraction: Option<f32>) -> BTreeMap<u64, PoseError> {
     let batch = collect(world, fraction);
     clear_render_poses(world);
     for (animator, entity, pose) in batch.poses {
-        if !batch.failures.contains_key(&animator) {
+        if !batch.failures.contains_key(&animator.to_u64()) {
             if fraction.is_some() {
                 world.insert_component(entity, RenderPose3D(pose));
             } else {
@@ -153,7 +153,7 @@ fn apply_poses(world: &mut World, fraction: Option<f32>) -> HashMap<Entity, Pose
     batch.failures
 }
 
-fn report_failures(world: &mut World, failures: &HashMap<Entity, PoseError>) {
+fn report_failures(world: &mut World, failures: &BTreeMap<u64, PoseError>) {
     for failure in failures.values() {
         warn_once(world, failure);
     }
@@ -177,7 +177,7 @@ pub fn write_poses(world: &mut World) -> Result<(), PoseError> {
 pub fn write_pose_for(world: &mut World, animator: Entity) -> Result<(), PoseError> {
     let mut failures = apply_poses(world, None);
     report_failures(world, &failures);
-    failures.remove(&animator).map_or(Ok(()), Err)
+    failures.remove(&animator.to_u64()).map_or(Ok(()), Err)
 }
 
 pub(crate) fn update_poses(world: &mut World, fraction: Option<f32>) {
