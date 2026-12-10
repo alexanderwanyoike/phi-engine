@@ -9,3 +9,12 @@ pub struct AnimationClip {
     pub length: f32,
     pub tracks: BTreeMap<BonePathId, BoneTrack>,
 }
+
+impl AnimationClip {
+    /// Snapshot of the available clips, including the last ready value during reload.
+    pub fn assets(world: &phi_core::World) -> phi_asset::Assets<Self> {
+        world
+            .get_resource::<phi_asset::AssetServer>()
+            .map_or_else(Default::default, |server| server.assets())
+    }
+}

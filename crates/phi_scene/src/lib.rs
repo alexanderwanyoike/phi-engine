@@ -1,8 +1,11 @@
 //! Text-first 2D & 3D scene schema, lighting/post-processing components, and unified command bus.
 
 mod animation_clip;
+mod animation_command;
+mod animation_error;
 mod animation_target;
 mod animator;
+mod animator_state;
 mod bone_path_id;
 mod bone_track;
 mod collider_command;
@@ -32,6 +35,8 @@ mod model_path;
 mod model_placement;
 mod model_placement_node;
 mod physics;
+mod play_animation_args;
+mod playing_clip;
 mod prefab_component_override;
 mod prefab_document;
 mod prefab_instance;
@@ -41,6 +46,7 @@ mod prefab_placement;
 mod prepared_images;
 mod prepared_meshes;
 mod prepared_models;
+mod render_pose_3d;
 mod scene_document;
 mod scene_file;
 mod scene_json;
@@ -66,8 +72,11 @@ mod transform_3d_override;
 mod world_transform;
 
 pub use animation_clip::AnimationClip;
+pub use animation_command::animator_state;
+pub use animation_error::AnimationError;
 pub use animation_target::AnimationTarget;
 pub use animator::Animator;
+pub use animator_state::AnimatorState;
 pub use bone_path_id::BonePathId;
 pub use bone_track::BoneTrack;
 pub use command::{
@@ -111,12 +120,15 @@ pub use physics::{
     InterpolatedPose2D, InterpolatedPose3D, PhysicsEvent, PhysicsEventKind, PhysicsEvents,
     PhysicsFields, PhysicsInterpolationEnabled, PhysicsTeleport3D, ScenePhysicsError,
 };
+pub use play_animation_args::PlayAnimationArgs;
+pub use playing_clip::PlayingClip;
 pub use prefab_component_override::RootPropertyError;
 pub use prefab_document::{PrefabDocument, PrefabNode};
 pub use prefab_instance::PrefabInstance;
 pub use prefab_instance_node::PrefabInstanceNode;
 pub use prefab_library::{PrefabLibrary, PrefabLibraryError};
 pub use prefab_placement::{spawn_prefab, PrefabPlacementError};
+pub use render_pose_3d::RenderPose3D;
 pub use scene_document::{
     export_scene, load_scene_into_world, PreparedScene, SceneDocument, SceneLoaded,
     ScenePrepareError,

@@ -82,12 +82,7 @@ pub(crate) fn spawn_prepared_model(
         );
     }
     if prepared.animated() {
-        world.insert_component(
-            spawned[0],
-            Animator {
-                model: instance.model.clone(),
-            },
-        );
+        world.insert_component(spawned[0], Animator::new(instance.model.clone()));
     }
     world.insert_component(
         spawned[0],

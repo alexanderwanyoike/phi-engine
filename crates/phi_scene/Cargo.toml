@@ -21,7 +21,8 @@ image = { workspace = true, features = ["png", "jpeg"] }
 bevy_mikktspace = "=1.0.0"
 blake3 = { version = "1.8.9", features = ["pure"] }
 
-[dev-dependencies]
 tracing.workspace = true
+
+[dev-dependencies]
 tracing-subscriber.workspace = true
 gltf-json = { version = "1.4.1", features = ["names"] }

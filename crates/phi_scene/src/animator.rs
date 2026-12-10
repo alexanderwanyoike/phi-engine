@@ -1,7 +1,23 @@
-use crate::ModelPath;
+use std::collections::BTreeSet;
 
-/// Identifies the model whose nodes can be animated.
-#[derive(Debug, Clone, PartialEq, Eq)]
+use phi_asset::Handle;
+
+use crate::{AnimationClip, ModelPath, PlayingClip};
+
+/// Identifies the model and its active animation.
+#[derive(Debug, Clone, PartialEq)]
 pub struct Animator {
     pub model: ModelPath,
+    pub main: Option<PlayingClip>,
+    pub(crate) warned_partial_bindings: BTreeSet<(Handle<AnimationClip>, String)>,
+}
+
+impl Animator {
+    pub fn new(model: ModelPath) -> Self {
+        Self {
+            model,
+            main: None,
+            warned_partial_bindings: BTreeSet::new(),
+        }
+    }
 }

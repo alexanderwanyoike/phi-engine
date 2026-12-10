@@ -14,6 +14,7 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | `phi_asset`, `phi_input`, `phi_net` | `phi_core` |
 | `phi_audio` | `phi_core`, `phi_asset` |
 | `phi_scene` | `phi_core`, `phi_asset` |
+| `phi_animation` | `phi_core`, `phi_scene` |
 | `phi_physics` | `phi_core`, `phi_scene` |
 | `phi_ui` | `phi_core`, `phi_input` |
 | `phi_render` | `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
@@ -45,8 +46,10 @@ Startup (runs once at boot)
 │                  onFixedUpdate, and the netcode  │
 │                  of NetServerPlugin (fixed       │
 │                  timestep, 60 Hz)                │
-│      FixedPostUpdate runs the 3D physics step.   │
-│  3. Update:      Scripts onUpdate and UI events  │
+│      FixedPostUpdate runs 3D physics, events     │
+│      and advances the animation clips.          │
+│  3. Update:      Scripts, UI events and sampled  │
+│                  render animation poses         │
 │  4. PostUpdate:  End the input frame, the UI     │
 │                  layout and draw list, the world │
 │                  transforms, audio, and the      │
@@ -58,7 +61,7 @@ Startup (runs once at boot)
 After the frame, the host draws the FrameDesc: the Full HDR scene or the Standard forward scene, bloom and then the interface. Full applies the tone map after bloom; Standard applies it in the scene pass.
 ```
 
-The systems of a stage run in the order that the plugins add them. The project loader adds the plugins in this order: asset store, input, interface, scene, audio, scripts, render. The render plugin is last, so the `FrameDesc` has the changes of all the other systems of the frame.
+The systems of a stage run in the order that the plugins add them. The project loader adds the plugins in this order: asset store, input, interface, scene, audio, physics, scripts, animation, render. The render plugin is last, so the `FrameDesc` has the changes of all the other systems of the frame.
 
 While `Time::paused` is `Some`, the frame starts no fixed steps and `Time::elapsed` does not increase. If a system pauses the game in `FixedUpdate`, `FixedPostUpdate` still finishes that step. If this is before the step limit, the time for later steps stays in the accumulator until the game resumes. The other frame stages still run, so menus and the interface work while the game is paused. The value of `paused` gives the `PauseReason`. `Time::fixed_fraction()` divides the time left by the duration of one fixed step. If a pause leaves one full step or more, the result is 1. After eight fixed steps in one frame, Phi discards the unused whole steps and keeps only the fraction. During slow frames the fixed simulation runs slower than real time and does not catch up later.
 
@@ -103,7 +106,11 @@ Scripts send a `preload` command for an asset or prefab path. The script layer e
 
 
 A scene or prefab can place a model node. Preparation checks the ready model and all its primitive assets before the scene changes. `ScenePrepareError::Assets` wraps `SceneError` from scene preparation or loading a prepared scene. Each instance root keeps a `ModelInstance` path. The loader makes one entity for each imported node. A node with multiple primitives gets child entities for them. Bones are ordinary node entities. Each skinned primitive has a separate `SkinnedMesh3D` component with its skin handle, model root and the joint entities of that instance. The export keeps the root overrides and omits the imported entities. The render extract step uses the propagated joint transforms and inverse bind matrices to give each visible skin a range of world-space joint matrices and posed bounds in the frame. The Basic renderer skins vertices from that range without a GPU dependency. Full and Standard upload the same matrices to one joint buffer, with a dynamic offset for each skinned draw. The forward, shadow and AO vertex stages share one shader module.
-If the model has skins or clips, the model root gets an `Animator` and each imported node gets an `AnimationTarget`. The target stores its animator entity, name path ID and rest transform. Synthetic primitive entities do not get targets. Clips from another file can bind to the same name path IDs. The next card adds the fixed-step clip clock.
+If the model has skins or clips, the model root gets an `Animator` and each imported node gets an `AnimationTarget`. The target stores its animator entity, name path ID and rest transform. Synthetic primitive entities do not get targets. Clips from another ready file can bind to the same name path IDs. `SceneCommand::PlayAnimation` validates the clip, the speed, the loop flag and an optional time before it changes the animator. At least one clip track must match. Duplicate matching target paths give an error. Some unmatched paths give one warning per clip on each animator.
+
+`AnimationPlugin` advances active clips in `FixedPostUpdate` after scripts. A looped clip wraps; another clip holds its end pose. Speed zero holds the current time. Repeated play of the same clip updates the options without starting it again, unless the caller gives a new time. Hot reload keeps the clip handle. The next fixed step limits the clock to the new length. Missing channels use the target's rest transform.
+
+In `Update`, the plugin samples the clip at the simulation time minus the unused fraction of the last fixed step. It writes `RenderPose3D`, not the local transform. The one physics interpolation switch also controls animation interpolation. A pause or loading hold stops the clock and holds the render fraction. `phi_animation::write_poses` writes the exact simulation pose and removes the render poses for an immediate capture. See [ADR 0016](adr/0016-fixed-step-animation.md).
 
 ## Scene Commands (`phi_scene`)
 

@@ -1,7 +1,7 @@
 #[path = "glb.rs"]
-mod glb;
+pub mod glb;
 #[path = "skinned_mesh.rs"]
-mod mesh;
+pub mod mesh;
 
 use phi_asset::{AssetServer, LoadState, MemoryReader};
 use phi_core::{Color, Name, Quat, Transform3D, Vec3, World};
@@ -48,8 +48,31 @@ pub fn strip_world(reference_pose: bool) -> World {
         attributes.remove("JOINTS_0");
         attributes.remove("WEIGHTS_0");
     }
+    let mut world = strip_world_from_glb(glb::glb(root, bin));
+    let strip = world.query::<Mesh3D>()[0].0;
+    if !reference_pose {
+        let tip = world
+            .query::<Name>()
+            .into_iter()
+            .find(|(_, name)| name.0 == "Tip")
+            .unwrap()
+            .0;
+        world
+            .get_component_mut::<Transform3D>(tip)
+            .unwrap()
+            .rotation = Quat::from_rotation_z(std::f32::consts::FRAC_PI_2);
+        world
+            .get_component_mut::<Transform3D>(strip)
+            .unwrap()
+            .position = Vec3::new(0.25, 0.0, 0.0);
+    }
+    world
+}
+
+/// Builds the same camera, material and lighting for a custom strip GLB.
+pub fn strip_world_from_glb(bytes: Vec<u8>) -> World {
     let reader = MemoryReader::default();
-    reader.insert(STRIP_PATH, glb::glb(root, bin)).unwrap();
+    reader.insert(STRIP_PATH, bytes).unwrap();
     let mut server = AssetServer::new(reader);
     server.add_loader(GltfLoader);
     let handle = server.load::<Model>(STRIP_PATH).unwrap();
@@ -84,21 +107,5 @@ pub fn strip_world(reference_pose: bool) -> World {
     let mesh = world.get_component_mut::<Mesh3D>(strip).unwrap();
     mesh.material = Material3D::emissive(Color::rgb(0.1, 0.8, 0.3), 2.0);
     mesh.material.double_sided = true;
-    if !reference_pose {
-        let tip = world
-            .query::<Name>()
-            .into_iter()
-            .find(|(_, name)| name.0 == "Tip")
-            .unwrap()
-            .0;
-        world
-            .get_component_mut::<Transform3D>(tip)
-            .unwrap()
-            .rotation = Quat::from_rotation_z(std::f32::consts::FRAC_PI_2);
-        world
-            .get_component_mut::<Transform3D>(strip)
-            .unwrap()
-            .position = Vec3::new(0.25, 0.0, 0.0);
-    }
     world
 }

@@ -2663,6 +2663,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
+name = "phi_animation"
+version = "0.6.0"
+dependencies = [
+ "glam 0.29.3",
+ "gltf-json",
+ "phi_asset",
+ "phi_core",
+ "phi_scene",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "phi_asset"
 version = "0.6.0"
 dependencies = [
@@ -2717,8 +2732,12 @@ name = "phi_engine"
 version = "0.6.0"
 dependencies = [
  "etcetera",
+ "glam 0.29.3",
+ "gltf-json",
+ "image",
  "js-sys",
  "notify-debouncer-mini",
+ "phi_animation",
  "phi_asset",
  "phi_audio",
  "phi_core",
