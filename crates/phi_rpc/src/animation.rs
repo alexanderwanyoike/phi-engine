@@ -40,8 +40,9 @@ pub(crate) fn play(world: &mut World, params: Value) -> Result<Value, RpcErrorOb
         unreachable!("PlayAnimation returns the animator state");
     };
     if let Some(animator) = exact_pose {
-        phi_animation::write_pose_for(world, animator).map_err(RpcErrorObject::server_error)?;
+        let result = phi_animation::write_pose_for(world, animator);
         propagate_transforms(world);
+        result.map_err(RpcErrorObject::server_error)?;
     }
     serde_json::to_value(state).map_err(RpcErrorObject::server_error)
 }
