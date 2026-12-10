@@ -52,6 +52,9 @@ impl PreparedModel {
         let materials = server.assets::<Material3D>();
         let mut meshes = Vec::with_capacity(model.nodes().len());
         for node in model.nodes() {
+            if node.skin.is_some_and(|index| index >= skins.len()) {
+                return Err(SceneError::PreparedModelMismatch(path.to_string()));
+            }
             let mut primitives = Vec::with_capacity(node.primitives.len());
             for primitive in &node.primitives {
                 let mesh = ready_handle::<Mesh>(server, &primitive.mesh)?;

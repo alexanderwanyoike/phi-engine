@@ -5,6 +5,7 @@ use phi_core::Transform3D;
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Model {
     pub(crate) nodes: Vec<ModelNode>,
+    /// The labelled skins of this scene.
     pub skins: Vec<AssetPath>,
 }
 
@@ -21,6 +22,7 @@ pub struct ModelNode {
     pub name: String,
     pub transform: Transform3D,
     pub parent: Option<usize>,
+    /// Index into the model's skins, not the source glTF skin index.
     pub skin: Option<usize>,
     pub primitives: Vec<ModelPrimitive>,
 }
