@@ -147,3 +147,14 @@ fn asset_inspect_reads_a_standalone_gltf_and_its_buffer() {
     assert_eq!(report["skins"][0]["joint_count"], 2);
     assert_eq!(report["clips"][0]["name"], "Move");
 }
+
+#[test]
+fn the_text_summary_uses_singular_names_for_one_item() {
+    let project = folder("singular");
+    let (root, bin) = model();
+    fs::write(project.join(FILE), glb::glb(root, bin)).unwrap();
+    let result = inspect(&project, FILE, &[]);
+    assert!(result.status.success());
+    let text = String::from_utf8_lossy(&result.stdout);
+    assert!(text.contains("Scene0: 1 mesh, 1 skin, 1 clip"), "{text}");
+}

@@ -43,6 +43,8 @@ fn inspection_reports_each_preparation_warning() {
         "Animation0 has no name",
         "STEP keys at 30 fps",
         "root bone Root moves 2.80 m",
+        "Animation0 (Skin0): the root bone Root moves 2.80 m",
+        "Animation0 (Skin1): the root bone Root moves 2.80 m",
     ] {
         assert!(
             warnings.to_lowercase().contains(&expected.to_lowercase()),
@@ -173,4 +175,25 @@ fn a_nonunit_skeleton_local_scale_warns_even_when_its_parent_compensates() {
         .warnings
         .iter()
         .any(|warning| warning.contains("skeleton root Armature has a scale of 0.01")));
+}
+
+#[test]
+fn a_skeleton_inherits_a_nonunit_world_scale_from_its_parent() {
+    let (mut root, bin) = skin::skinned_mesh();
+    root["nodes"].as_array_mut().unwrap().push(json!({
+        "name":"ScaleParent", "scale":[0.01,0.01,0.01], "children":[2]
+    }));
+    root["scenes"][0]["nodes"] = json!([4, 0]);
+    let report = inspect_gltf(&glb::glb(root, bin), FILE).unwrap();
+    let skin = &report.skins[0];
+    assert_eq!(skin.root_scale, Some([1.0; 3]));
+    assert!(skin
+        .root_world_scale
+        .unwrap()
+        .iter()
+        .all(|scale| (*scale - 0.01).abs() < 0.000001));
+    assert!(report
+        .warnings
+        .iter()
+        .any(|warning| warning.contains("skeleton root Armature has a world scale of 0.01")));
 }
