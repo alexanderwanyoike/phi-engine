@@ -115,7 +115,7 @@ fn normals_use_the_inverse_transpose_of_the_blended_matrix() {
         panic!("expected an asset mesh")
     };
     let assets = server.assets::<Mesh>();
-    let mut asset = assets.get(handle).unwrap().clone();
+    let mut asset = assets.get(handle).unwrap().as_ref().clone();
     asset
         .normals
         .fill(Vec3::new(1.0, 1.0, 0.0).normalize().to_array());
