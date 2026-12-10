@@ -413,7 +413,7 @@ export class WalkAnimation extends Component {
 }
 ```
 
-TypeScript checks the clip name against the model given to `Animator.of()`. If `from` is set, it checks the clip name against that file instead. A variable of type `ModelPath` permits the names of all project models. `ClipName<M>` in `phi-engine/animation` gives the clip names of model path `M`. A model without clips has the type `never` for its own clips.
+TypeScript checks the clip name against the model given to `Animator.of()`. If `from` is set, it checks the clip name against that file instead. A variable of type `ModelPath` permits the names of all project models. `ClipName<M>` in `phi-engine/animation` gives the clip names of model path `M`. A model without clips has the type `never` for its own clips. Use `PlayOptions` for options without a source file and `PlayOptions<F>` for options with the required source file `F`.
 
 `play(clip, options)` accepts these options:
 
@@ -697,7 +697,7 @@ phi types my-game    # write the file of the project in my-game
 phi types --check    # write nothing, and exit with 1 if the file is missing or out of date
 ```
 
-Each kind of name is in sorted order, one name on each line, so a diff shows each added or removed name. A kind with no names is `never`. The `clips` map reads names from glTF JSON without loading animation buffers. It uses the same names as playback, including `Animation0` for the first unnamed animation. Clip names are sorted and a model with no clips maps to `never`. A model file change updates the map. An invalid model JSON keeps the last valid names file. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
+The name lists are in sorted order, one name on each line, so a diff shows each added or removed name. A list with no names is `never`. The clip map has one line per model and uses an empty record if the project has no models. The `clips` map reads names from glTF JSON without loading animation buffers. It uses the same names as playback, including `Animation0` for the first unnamed animation. Clip names are sorted and a model with no clips maps to `never`. A model file change updates the map. An invalid model JSON keeps the last valid names file. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
 
 The SDK calls take these names as types, so TypeScript finds a wrong name before the game runs:
 
