@@ -150,3 +150,20 @@ fn a_skin_range_past_the_frame_end_returns_an_error() {
         })
     );
 }
+
+#[test]
+fn the_model_root_sets_skin_winding_even_when_the_mesh_node_is_reparented() {
+    use phi_scene::{set_parent, KeepTransform, ModelInstance};
+    let mut world = posed_strip::strip_world(false);
+    let root = world.query::<ModelInstance>()[0].0;
+    world
+        .get_component_mut::<Transform3D>(root)
+        .unwrap()
+        .scale
+        .x = -1.0;
+    let mesh = world.query::<SkinnedMesh3D>()[0].0;
+    set_parent(&mut world, mesh, None, KeepTransform::Local).unwrap();
+    let frame = FrameDesc::extract(&world);
+    assert_eq!(frame.meshes.len(), 1);
+    assert!(frame.meshes[0].mirrored());
+}
