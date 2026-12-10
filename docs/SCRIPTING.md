@@ -954,7 +954,7 @@ Each target compiles one script host, so `phi_script` has no host trait. `Script
 
 ### Animation data
 
-Protocol 30 sends the model path and the animator state on each new model root. Rust also sends the current animator state each phase, and the ready model clip names, lengths and target path IDs when asset versions change. The scripts use the catalog to check `play()` before queuing the `play_animation` command. Rust validates it again in the scene command bus. A rejected animation command does not stop the other commands of that phase. A failed script phase does not send its play commands again.
+Protocol 30 sends the model path and the animator state on each new model root. Rust also sends the current animator state each phase, the live target path IDs when they change, and the ready clip names, lengths and track IDs when asset versions change. The scripts use the catalog and the instance targets to check `play()` before queuing the `play_animation` command. Rust validates it again in the scene command bus. A rejected animation command does not stop the other commands of that phase. A failed script phase does not send its play commands again.
 
 ### Script Protocol Version
 
