@@ -12,12 +12,12 @@ struct SourceNode {
 
 /// Some animation-only files do not declare a scene. Their parentless nodes
 /// provide the root names without inventing a scene or changing model placement.
-pub(super) struct SourceHierarchy {
+pub(in crate::gltf_loader) struct SourceHierarchy {
     nodes: Vec<SourceNode>,
 }
 
 impl SourceHierarchy {
-    pub(super) fn new(file: &gltf::Gltf) -> Self {
+    pub(in crate::gltf_loader) fn new(file: &gltf::Gltf) -> Self {
         let mut nodes: Vec<_> = file
             .nodes()
             .map(|node| SourceNode {
@@ -33,17 +33,20 @@ impl SourceHierarchy {
         Self { nodes }
     }
 
-    pub(super) fn path(&self, source: usize) -> Result<TargetPath, String> {
+    pub(in crate::gltf_loader) fn name(&self, index: usize) -> &str {
+        &self.nodes[index].name
+    }
+
+    pub(in crate::gltf_loader) fn path_indices(&self, source: usize) -> Result<Vec<usize>, String> {
         let mut index = source;
-        let mut names = Vec::new();
+        let mut path = Vec::new();
         let mut seen = BTreeSet::new();
         loop {
             if !seen.insert(index) {
                 return Err(format!("Node{source} has a cycle in its name path"));
             }
-            let node = &self.nodes[index];
-            names.push(node.name.as_str());
-            match node.parents.as_slice() {
+            path.push(index);
+            match self.nodes[index].parents.as_slice() {
                 [] => break,
                 [parent] => index = *parent,
                 _ => {
@@ -53,7 +56,13 @@ impl SourceHierarchy {
                 }
             }
         }
-        names.reverse();
+        path.reverse();
+        Ok(path)
+    }
+
+    pub(super) fn path(&self, source: usize) -> Result<TargetPath, String> {
+        let indices = self.path_indices(source)?;
+        let names: Vec<_> = indices.iter().map(|&index| self.name(index)).collect();
         Ok(TargetPath {
             id: BonePathId::from_names(names.iter().copied()),
             name: names.join("/"),

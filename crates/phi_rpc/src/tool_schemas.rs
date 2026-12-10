@@ -143,6 +143,18 @@ pub(crate) fn raw_tool_definitions() -> Value {
             }
         },
         {
+            "name": "assets_inspect_file",
+            "rpcMethod": "assets.inspect",
+            "description": "Inspect the skins, bones, meshes, clips and preparation warnings of a local glTF model file in assets/.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["path"],
+                "properties": {
+                    "path": { "type": "string", "pattern": "^assets/.+\\.[gG][lL]([bB]|[tT][fF])$" }
+                }
+            }
+        },
+        {
             "name": "scene_export_json",
             "rpcMethod": "scene.export",
             "description": "Export the active scene as a version 17 scene file. It keeps cameras, lighting, post-process settings and physics data. Each root has its children nested in order, including bone attachments.",

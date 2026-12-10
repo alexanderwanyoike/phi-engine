@@ -13,6 +13,34 @@ pub(super) struct SourceSkin {
     joint_nodes: Vec<usize>,
 }
 
+impl SourceSkin {
+    pub(super) fn joints_in_scene(
+        &self,
+        model: &Model,
+        source_index: usize,
+        node_indices: &BTreeMap<usize, usize>,
+        labelled: &AssetPath,
+    ) -> Result<Option<Vec<usize>>, AssetError> {
+        let joints = self
+            .joint_nodes
+            .iter()
+            .map(|node| node_indices.get(node).copied())
+            .collect::<Option<Vec<_>>>();
+        if joints.is_none()
+            && model
+                .nodes()
+                .iter()
+                .any(|node| node.skin == Some(source_index))
+        {
+            return Err(invalid(
+                labelled,
+                "A skinned mesh joint is not in the scene",
+            ));
+        }
+        Ok(joints)
+    }
+}
+
 pub(super) fn read(
     file: &gltf::Gltf,
     buffers: &[Vec<u8>],
@@ -101,22 +129,8 @@ pub(super) fn bind_scene(
         let labelled = path
             .with_label(&label)
             .map_err(|error| invalid(&path, error))?;
-        let joints = skin
-            .joint_nodes
-            .iter()
-            .map(|node| node_indices.get(node).copied())
-            .collect::<Option<Vec<_>>>();
-        let Some(joints) = joints else {
-            if model
-                .nodes()
-                .iter()
-                .any(|node| node.skin == Some(source_index))
-            {
-                return Err(invalid(
-                    &labelled,
-                    "A skinned mesh joint is not in the scene",
-                ));
-            }
+        let Some(joints) = skin.joints_in_scene(model, source_index, node_indices, &labelled)?
+        else {
             continue;
         };
         skin_indices.insert(source_index, model.skins.len());

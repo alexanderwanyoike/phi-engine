@@ -2,6 +2,8 @@ mod accessors;
 mod animations;
 mod buffers;
 mod geometry;
+mod inspection;
+pub use inspection::{inspect_gltf, inspect_gltf_with_reader};
 mod material;
 mod node_transform;
 mod skinning;
@@ -37,7 +39,9 @@ impl AssetLoader for GltfLoader {
         let path = context.path().clone();
         let file = parse(bytes, &path)?;
         let data = buffers::read(&file, dependencies, &path)?;
-        warn_unsupported(&file, context);
+        for warning in unsupported_warnings(&file) {
+            context.warn(warning);
+        }
         let source_skins = skins::read(&file, &data, &path)?;
         let mesh_joint_limits = skins::mesh_joint_limits(&file, &source_skins);
         for (index, material) in file.materials().enumerate() {
@@ -123,6 +127,7 @@ impl AssetLoader for GltfLoader {
 }
 
 fn parse(bytes: &[u8], path: &AssetPath) -> Result<gltf::Gltf, AssetError> {
+    crate::gltf_clip_names::check_glb_header(bytes).map_err(|error| invalid(path, error))?;
     let mut file =
         gltf::Gltf::from_slice_without_validation(bytes).map_err(|error| invalid(path, error))?;
     for extension in file.extensions_required() {
@@ -142,9 +147,10 @@ fn supported(extension: &str) -> bool {
     extension == "KHR_materials_emissive_strength"
 }
 
-fn warn_unsupported(file: &gltf::Gltf, context: &mut LoadContext) {
+fn unsupported_warnings(file: &gltf::Gltf) -> Vec<String> {
+    let mut warnings = Vec::new();
     if file.cameras().next().is_some() {
-        context.warn("glTF cameras are not supported.");
+        warnings.push("glTF cameras are not supported.".to_owned());
     }
     if file.meshes().any(|mesh| {
         mesh.primitives()
@@ -154,14 +160,15 @@ fn warn_unsupported(file: &gltf::Gltf, context: &mut LoadContext) {
             channel.target().property() == gltf::animation::Property::MorphTargetWeights
         })
     }) {
-        context.warn("glTF morph targets are not supported.");
+        warnings.push("glTF morph targets are not supported.".to_owned());
     }
     for extension in file
         .extensions_used()
         .filter(|extension| !supported(extension))
     {
-        context.warn(format!("glTF extension {extension} is not supported."));
+        warnings.push(format!("glTF extension {extension} is not supported."));
     }
+    warnings
 }
 
 // Label names follow Bevy's GltfAssetLabel (MIT or Apache-2.0).

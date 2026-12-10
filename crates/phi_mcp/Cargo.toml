@@ -12,5 +12,6 @@ serde_json.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+glam.workspace = true
 phi_input.workspace = true
 phi_scene.workspace = true

@@ -17,15 +17,7 @@ pub enum GltfClipNamesError {
 pub fn gltf_clip_names(bytes: &[u8]) -> Result<Vec<String>, GltfClipNamesError> {
     let container;
     let json = if bytes.starts_with(b"glTF") {
-        let length = bytes
-            .get(8..12)
-            .and_then(|value| <[u8; 4]>::try_from(value).ok())
-            .map(u32::from_le_bytes)
-            .ok_or(GltfClipNamesError::HeaderLength)?;
-        // gltf 1.4 subtracts the header size from this value before checking it.
-        if length < 12 {
-            return Err(GltfClipNamesError::HeaderLength);
-        }
+        check_glb_header(bytes)?;
         // Borrow the JSON chunk without making the Gltf parser own the whole BIN chunk.
         container = gltf::binary::Glb::from_slice(bytes)?;
         container.json.as_ref()
@@ -39,6 +31,22 @@ pub fn gltf_clip_names(bytes: &[u8]) -> Result<Vec<String>, GltfClipNamesError> 
         .enumerate()
         .map(|(index, animation)| animation_name(index, animation.name.as_deref()))
         .collect())
+}
+
+pub(crate) fn check_glb_header(bytes: &[u8]) -> Result<(), GltfClipNamesError> {
+    if !bytes.starts_with(b"glTF") {
+        return Ok(());
+    }
+    let length = bytes
+        .get(8..12)
+        .and_then(|value| <[u8; 4]>::try_from(value).ok())
+        .map(u32::from_le_bytes)
+        .ok_or(GltfClipNamesError::HeaderLength)?;
+    // gltf 1.4 subtracts the header size from this value before checking it.
+    if length < 12 {
+        return Err(GltfClipNamesError::HeaderLength);
+    }
+    Ok(())
 }
 
 pub(crate) fn animation_name(index: usize, name: Option<&str>) -> String {

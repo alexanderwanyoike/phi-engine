@@ -2681,6 +2681,7 @@ dependencies = [
 name = "phi_asset"
 version = "0.6.0"
 dependencies = [
+ "libc",
  "phi_core",
  "thiserror 2.0.21",
  "tracing",
@@ -2706,6 +2707,7 @@ name = "phi_cli"
 version = "0.6.0"
 dependencies = [
  "flate2",
+ "glam 0.29.3",
  "gltf-json",
  "image",
  "phi_engine",
@@ -2785,6 +2787,7 @@ dependencies = [
 name = "phi_mcp"
 version = "0.6.0"
 dependencies = [
+ "glam 0.29.3",
  "phi_core",
  "phi_input",
  "phi_rpc",

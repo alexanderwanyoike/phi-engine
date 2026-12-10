@@ -4,8 +4,11 @@
 //!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|fog|vsync|frame-limit|window-mode|graphics|set-graphics|capture|step|mcp-bridge>
 //!   phi build --web <project_dir> --out <dir>
 //!   phi types [<project_dir>] [--check]
+//!   phi asset inspect <file> [--json]
 //!   phi --version | phi -V
 
+mod asset_inspect;
+mod asset_report_text;
 mod names_file_error;
 mod new_project_error;
 mod package_name;
@@ -39,6 +42,7 @@ fn print_usage() {
          \tphi rpc [--project <dir>] <cmd>     Control a game that uses --rpc (default: this directory)\n\
          \tphi build --web <dir> --out <out>   Make the static files of a web game in <out>\n\
          \tphi types [<dir>] [--check]         Write the names of the project to phi-names.d.ts\n\
+         \tphi asset inspect <file> [--json]   Inspect a glTF model file\n\
          \tphi --version | phi -V              Show the version of phi\n\
          \n\
          Run Options:\n\
@@ -430,6 +434,12 @@ fn main() {
         "rpc" => handle_rpc(&args[1..]),
         "build" => handle_build(&args[1..]),
         "types" => handle_types(&args[1..]),
+        "asset" => {
+            if let Err(error) = asset_inspect::run(&args[1..]) {
+                eprintln!("{error}");
+                std::process::exit(1);
+            }
+        }
         // Not in the usage text, because only scripts/build-web-engine.sh runs it.
         "build-web-engine" => handle_build_web_engine(&args[1..]),
         "--version" | "-V" => println!("phi {}", env!("CARGO_PKG_VERSION")),

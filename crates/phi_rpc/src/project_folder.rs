@@ -19,6 +19,32 @@ impl ProjectFolder {
         }
     }
 
+    /// Inspects a model and its local buffers in this project's assets folder.
+    /// # Errors
+    /// Returns an error if the model path, file, or a required buffer is invalid.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn inspect_model(
+        &self,
+        path: &str,
+    ) -> Result<phi_scene::ModelReport, phi_asset::AssetError> {
+        use phi_asset::{read_project_asset, AssetError, AssetKind, AssetPath};
+
+        let asset = AssetPath::new(path).map_err(|error| AssetError::Parse {
+            path: path.to_owned(),
+            kind: AssetKind::Model,
+            cause: error.to_string(),
+        })?;
+        if asset.label().is_some() || asset.kind() != Ok(AssetKind::Model) {
+            return Err(AssetError::WrongType {
+                path: path.to_owned(),
+            });
+        }
+        let bytes = read_project_asset(&self.project_dir, &asset)?;
+        phi_scene::inspect_gltf_with_reader(&bytes, &asset, |dependency| {
+            read_project_asset(&self.project_dir, dependency)
+        })
+    }
+
     /// Saves a PNG image with this file name in the capture folder, and returns its path.
     pub fn save_capture(&self, file_name: &str, png: &[u8]) -> io::Result<PathBuf> {
         if !is_safe_name(file_name) {
